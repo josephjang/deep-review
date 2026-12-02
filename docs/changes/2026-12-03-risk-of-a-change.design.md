@@ -114,7 +114,7 @@ The controller turns the target into `assessment.failed@1`, where it turns an an
 
 ### The checks of the answer (R3, R5, TD10)
 
-`checkAssessment`, in a new file `src/review/assessment.ts`, throws `StructuralCheckError` for an answer that the requirements refuse, which makes the attempt a failed one, as for every role. It refuses a `worstCase` below the `grade`, a list of `unconfirmed` that is empty while the two differ, and one that is not empty while they are the same. It reads each file of each reason as the engine reads any path that a worker reports, and refuses a path that is a regular file neither at the head nor at the base of the scope. It reads both commits with git, as `gitLineCounts` does for the lines that the writer cites, so a resume in a worktree that moved checks the same files. It refuses an empty text.
+`checkAssessment`, in a new file `src/review/assessment.ts`, throws `StructuralCheckError` for an answer that the requirements refuse, which makes the attempt a failed one, as for every role. It refuses a `worstCase` below the `grade`, a list of `unconfirmed` that is empty while the two differ, and one that is not empty while they are the same. It refuses a file of a reason that is neither a changed path of the scope, the removed ones among them, nor a regular file at the head commit of the scope. It reads the changed paths from the scope on the ledger and the commit with git, so a resume in a worktree that moved checks the same files. A file that a change of the working tree adds, which no commit holds, is a changed path and passes. It refuses an empty text.
 
 The two conditions are cut to what the ledger records by the function that cuts the triage's today, moved out of `normalizeTriageChange`. It refuses nothing, as today.
 
@@ -311,7 +311,7 @@ Tests of `unitsOf` hold the assessor's unit first for a run with the step and th
 
 ### R2 to R6: The answer and its checks
 
-Tests of `checkAssessment` hold each refusal: a worst case below the grade, facts with equal grades, no fact with different grades, a file that neither commit holds, a file that only the base holds, an empty text, and the bounds of the schema. A test of the role reads the table of the grades in `assessor-rubric.md` and holds its three rows to `riskGrades`, in their order, as the test of the severity's table does.
+Tests of `checkAssessment` hold each refusal: a worst case below the grade, facts with equal grades, no fact with different grades, a path that is neither a changed path of the scope nor a file at its head commit, an empty text, and the bounds of the schema. They hold that a removed path of the scope passes, and an untracked file that a change of the working tree adds. A test of the role reads the table of the grades in `assessor-rubric.md` and holds its three rows to `riskGrades`, in their order, as the test of the severity's table does.
 
 ### R7: The two conditions
 
