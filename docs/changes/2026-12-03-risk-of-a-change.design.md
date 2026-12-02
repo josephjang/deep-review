@@ -105,10 +105,12 @@ The controller turns the target into `assessment.failed@1`, where it turns an an
 |---|---|
 | `grade` | One of `riskGrades` |
 | `worstCase` | One of `riskGrades` |
-| `summary` | A text of at most 400 characters: why the change has its grade |
-| `reasons` | One to six entries, each a `fact` of at most 400 characters and one to ten `files` |
-| `unconfirmed` | At most four entries, each a `fact`, where the assessor `looked`, and the `effect` on the grade, of at most 400 characters each |
+| `summary` | A text: why the change has its grade |
+| `reasons` | One to six entries, each a `fact` and one to ten `files` |
+| `unconfirmed` | At most four entries, each a `fact`, where the assessor `looked`, and the `effect` on the grade |
 | `publicInterface`, `wideEffect` | The shape of a condition, `changeConditionOutputSchema` |
+
+The task asks for at most 400 characters of each text. The schema holds each to `changeTextLengthV1`, as it holds the texts of the triage's account. A bound in the schema fails the whole answer, the fresh worker of the retry is not told which text ran long, and a second failure would cost the run its grade and both conditions.
 
 `riskGrades` is `['low', 'medium', 'high']` in `src/review/vocabulary.ts`, in the order from the lowest.
 
