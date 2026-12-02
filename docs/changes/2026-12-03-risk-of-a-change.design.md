@@ -135,7 +135,7 @@ Three kinds are new, and three kinds get a version.
 
 In `src/checkpoint/review-fold.ts`, `ReviewState` gains `assessment`: null until the unit settles, then the recorded answer, or the failure with its reason. The reducers of the two events require a run with `assessmentStep`, the `finders` phase running and the unit unanswered, and the first marks the unit answered. `candidates.recorded@3` goes through `recordCandidates` with an account that holds no condition. Version 2 of the triage's record is refused in a run with `assessmentStep`, and version 3 in a run without it, as the versions of the explanation are held to the configuration.
 
-`ReviewState.change` keeps the account, and the two conditions leave its type. A new function, `conditionsOf(review)`, gives the two conditions with who judged them: the assessor's when an assessment was recorded, the triage's in a run without the step whose triage gave an account, and null otherwise. Every reader of the conditions calls it.
+`ReviewState.change` keeps its shape for a record of version 2: its reading holds the two conditions where it holds them today. The golden test holds each older fixture to every fact that it recorded, and the fixtures since the account of the change record the conditions in that reading, so they fold to what they recorded with no mapping of an older shape. A reading recorded at version 3 holds no condition. A new function, `conditionsOf(review)`, gives the two conditions with who judged them: the assessor's when an assessment was recorded, the triage's from a reading of version 2, and null otherwise. Every reader of the conditions calls it.
 
 The reducer of `risk.graded@1`, in `src/checkpoint/answer-fold.ts`, requires a run with `assessmentStep` whose report is written. `ReviewState` keeps the last one, with the time of its event, as the person's grade. It is no entry of `review.answers`, so it owes no edit and opens no pass. The reducers are assembled in `src/checkpoint/fold.ts`, as the others are.
 
@@ -202,7 +202,7 @@ The assessor's unit is a unit of `finders`, so a stop while it runs is settled a
 
 ### The golden fixture
 
-The three new kinds change the identity of the checkpoint, so the golden test fails until a new fixture exists. `scripts/golden-checkpoint.ts` gains a run at version 14 with a recorded assessment and a person's grade, a run at version 15 with the writer's part, and a run whose assessment failed. `npm run golden -- --output test/fixtures/checkpoints/schema-1-23` writes the fixture. The fixtures up to `schema-1-22` stay, and each still opens and folds.
+The three new kinds and the four new versions change the identity of the checkpoint, so the golden test fails until a new fixture exists. `scripts/golden-checkpoint.ts` gains a run at version 14 with a recorded assessment and a person's grade, a run at version 15 with the writer's part, and a run whose assessment failed. `npm run golden -- --output test/fixtures/checkpoints/schema-1-23` writes the fixture. The fixtures up to `schema-1-22` stay, and each still opens and folds.
 
 ### The skills and the README (R15)
 
