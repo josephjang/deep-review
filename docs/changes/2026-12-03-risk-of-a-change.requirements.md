@@ -126,7 +126,7 @@ The grade rests on what the assessor confirmed from the repository. When two gra
 
 The assessor gives one sentence that says why the change has its grade, and then its reasons, at least one and at most six. Each reason states one fact of the change, in plain words, and names the files that show it. A reason says what the code does, not how sure the assessor is.
 
-The engine checks that each file a reason names is a file of the repository at the reviewed head, or one that the change removes. An answer that names another path fails its check, and the worker runs again as a worker with a failed answer does.
+The engine checks that each file a reason names is a changed file of the scope, or a file of the repository at its head commit. An answer that names another path fails its check, and the worker runs again as a worker with a failed answer does.
 
 ### R4: The weight of what the changed code does is read from the code
 
