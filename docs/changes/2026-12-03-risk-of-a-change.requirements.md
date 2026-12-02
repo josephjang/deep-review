@@ -164,7 +164,7 @@ In the report, in the short form that a command prints, and in the review on a p
 
 In the report and in the short form, the sentences are the assessor's, in its own words. In the review on a pull request, the sentence that says why and each fact that was not confirmed are in the writer's words (R11). The reasons follow as the assessor recorded them, folded, with each file a link at the reviewed head. The two grades as labels are part of what the review always posts ([R5 of the review that always posts](2026-11-14-review-that-always-posts.requirements.md#r5-the-floor-always-fits)): a review cut to its floor still gives them. The text of the section stays as long as the text of the core does.
 
-The words `low`, `medium` and `high` are explained where a reader first meets them, in one fixed line under the grade. The section on how far to trust the review says that a model chose the grade, and that no verifier examined it.
+The words `low`, `medium` and `high` are explained where a reader first meets them, in one fixed line under the grade, in the report and in the review, its floor included. The short form gives the values alone. The report says under the risk that a model chose the grade and that no verifier examined it, and the review says so where it says how far to trust it, in its floor too.
 
 In the review on a pull request the two conditions stay where they are today, among the reasons to look in what needs a person. In the report they follow the risk, where today they close the account of the change. In both they now come from the assessment.
 
