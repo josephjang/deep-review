@@ -182,7 +182,7 @@ From then on the brief gives both: deep-review's grade with its reasons, and the
 
 ### R13: A run whose assessor fails still reaches its report
 
-An assessor that does not complete, or whose answer fails its schema or a check, runs once more as a fresh worker, as every role does. After a second failure the run goes on without an assessment. The brief then says, in the place of the risk, that the risk of the change was not assessed, and lists among what the run did not examine that the assessment did not run and that the two conditions were therefore not judged. No form shows a grade for such a run, and none says `low`. The run budget and a stop hold for the assessor as for any worker, so an assessor lost with its engine runs again when the run resumes.
+An assessor that does not complete, or whose answer fails its schema or a check, runs once more as a fresh worker, as every role does. After a second failure the run goes on without an assessment. The brief then says, in the place of the risk, that the risk of the change was not assessed, and lists among what the run did not examine that the assessment did not run and that the two conditions were therefore not judged. No form shows a grade of deep-review's for such a run, and none says `low`. A person's grade, when one is recorded, shows as the person's. The run budget and a stop hold for the assessor as for any worker, so an assessor lost with its engine runs again when the run resumes.
 
 ### R14: An older run
 
