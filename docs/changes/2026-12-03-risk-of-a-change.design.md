@@ -16,9 +16,9 @@ The assessor is a unit of `finders` (TD1). `phases`, the frozen vocabulary of th
 
 The finders, the verifiers, the sweep, merge-rank, the decider and the fixers keep their tasks and their answers. Their scope block loses the two lines of the conditions (TD6), and nothing else of theirs changes.
 
-### NG3: No change to the placement of a finding, the cleaning or the cuts
+### NG3: No change to the placement of a finding or the cleaning
 
-`fitOrder` in `src/review/pull-request-fit.ts` keeps its rows. The text of the risk leaves the body of a review only with the floor, as the text of the core does, and the comments on the lines do not change.
+The comments on the lines and the cleaning do not change. The order of the cuts gains one piece, the fold of the reasons, which the section on the form of the review gives below. The rest of the text of the risk leaves the body of a review only with the floor, as the text of the core does.
 
 ### NG4: No setting
 
@@ -190,6 +190,8 @@ A new function, `riskSection`, comes after `coreSection` in `renderBody`. For an
 
 `floorBody` gains one line of facts after its notice: the grade and, when it differs, the worst case, or the fixed label that the risk was not assessed. Under it the floor gives the fixed line of what the grades mean, and in its part on trust the fixed sentence that a model chose the grade: `floorBody` composes that part itself and does not call `trustSection`, so the sentence is added in both. `heldConditionsOf` reads the conditions of the brief, and `reasonsToLook` labels the recorded words by who judged them. `needsSection` and `floorBody` read the same part to say that no condition holds or that none was judged, where they read the state of the account today, so a run whose assessment failed reads as not judged (R13). `missingParts` and `postsWriterText` count the new part. `trustSection` gains one fixed sentence when a grade is shown: that a model chose the grade from the code, and that no verifier examined it.
 
+`fitOrder` in `src/review/pull-request-fit.ts` takes the fold of the reasons as the first piece of its second step, whole, before the record of any finding. It is a text that a reader opens to check a statement that stays, the kind that this order takes before any statement. The notice of what the review left out names it, and the command `deep-review report --run <id> --brief`, which prints the risk with its reasons, stands in its place.
+
 `PullRequestWords` and both tables gain the words of the section: its heading, the labels of the grade and of the worst case, the three words of the grades, the line of their meaning, the labels of the facts not confirmed, of the reasons and of the person's grade, the two fixed lines for a run with no grade, the sentence of the trust section, the label of the new kind of gap, and the name of the assessor for recorded words.
 
 ### The command (R12, TD7)
@@ -331,7 +333,7 @@ Tests of `briefOf` hold each state of `risk` and of `conditions`, and the new ga
 
 ### R10 and R11: The review on a pull request
 
-Tests of `riskSection` hold: the two grades as one line of facts, and the grade alone when they are the same; the writer's text, and the assessor's words under the label when the part was dropped; an item for each fact; the folded reasons with their links at the head and at the merge base; the person's grade; the two fixed lines; and each in Korean. A test of `floorBody` holds its line of the grades. Tests of `checkRisk` hold a missing part in a run with an assessment, a wrong count of sentences, a verdict word and an id of a finding. Tests of the merge hold that a run whose assessment failed drops no part for the risk and asks no second writer for it. A test of the words holds the new keys in both tables.
+Tests of `riskSection` hold: the two grades as one line of facts, and the grade alone when they are the same; the writer's text, and the assessor's words under the label when the part was dropped; an item for each fact; the folded reasons with their links at the head and at the merge base; the person's grade; the two fixed lines; and each in Korean. A test of `floorBody` holds its line of the grades. A test of `fitOrder` holds that the fold of the reasons leaves before the first record of a decision, and that the notice names it. Tests of `checkRisk` hold a missing part in a run with an assessment, a wrong count of sentences, a verdict word and an id of a finding. Tests of the merge hold that a run whose assessment failed drops no part for the risk and asks no second writer for it. A test of the words holds the new keys in both tables.
 
 ### R12: A person's grade
 
