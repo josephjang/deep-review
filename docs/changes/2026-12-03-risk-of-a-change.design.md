@@ -170,7 +170,7 @@ A failed assessment adds a gap of a new kind, `assessment`, to `notExamined`, wh
 
 ### The report and its statistics (R10)
 
-The report renders the brief with `briefMarkdown`, so it gains the part with no other change. `report --stats` gains one line under its angles in `src/review/stats-report.ts`: whether the assessor ran.
+The report renders the brief with `briefMarkdown`, so it gains the part with no other change. `report --stats` gains one line under its angles in `src/review/stats-report.ts`: whether the assessor ran, with its wall seconds and its cost. The statistics are summed by the phase of a worker, so the row of `finders` counts the assessor too, and without the line no form would give the numbers that M6 of the requirements records.
 
 ### The writer's answer, version 5 (R11, TD9)
 
