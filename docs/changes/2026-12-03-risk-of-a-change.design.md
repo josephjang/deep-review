@@ -133,7 +133,7 @@ Three kinds are new, and three kinds get a version.
 
 `reviewVocabularyV16` freezes `explanationParts` with `risk`, `changeConditions` as version 15 names them, and `riskGrades`.
 
-In `src/checkpoint/review-fold.ts`, `ReviewState` gains `assessment`: null until the unit settles, then the recorded answer, or the failure with its reason. The reducers of the two events require a run with `assessmentStep`, the `finders` phase running and the unit unanswered, and the first marks the unit answered. `candidates.recorded@3` goes through `recordCandidates` with an account that holds no condition. Version 2 of the triage's record is refused in a run with `assessmentStep`, and version 3 in a run without it, as the versions of the explanation are held to the configuration.
+In `src/checkpoint/review-fold.ts`, `ReviewState` gains `assessment`: null until the unit settles, then the recorded answer, or the failure with its reason. The reducers of the two events require a run with `assessmentStep`, the `finders` phase running and the unit unanswered, and the first marks the unit answered. `candidates.recorded@3` goes through `recordCandidates` with an account that holds no condition. In a run with `assessmentStep`, every unit of `triage`, `finders` and `sweep` records its candidates at version 3, a finder's and the sweep's with `change` null as today, so one run holds one version of the kind, which a test of the controller holds. The fold refuses version 2 in such a run and version 3 in any other, as it holds the versions of the verdicts to the configuration.
 
 `ReviewState.change` keeps its shape for a record of version 2: its reading holds the two conditions where it holds them today. The golden test holds each older fixture to every fact that it recorded, and the fixtures since the account of the change record the conditions in that reading, so they fold to what they recorded with no mapping of an older shape. A reading recorded at version 3 holds no condition. A new function, `conditionsOf(review)`, gives the two conditions with who judged them: the assessor's when an assessment was recorded, the triage's from a reading of version 2, and null otherwise. Every reader of the conditions calls it.
 
@@ -141,7 +141,7 @@ The reducer of `risk.graded@1`, in `src/checkpoint/answer-fold.ts`, requires a r
 
 ### The triage without the conditions (R7, TD5)
 
-In a run with `assessmentStep`, `triageTask` leaves out the two entries that ask for the conditions, and the triage answers in a schema whose `change` holds the five other fields. `contributionEvent` records it as `candidates.recorded@3`. The fragment `roles/fragments/phase1-finders.md` loses the sentence that tells the triage to judge the two. A run configured before this change keeps the task, the schema and the roles it pinned.
+In a run with `assessmentStep`, `triageTask` leaves out the two entries that ask for the conditions, and the triage answers in a schema whose `change` holds the five other fields. `unitOutputSchema` gives the triage of such a run that schema, where it gives a role its schema by the role alone today. `contributionEvent` records it as `candidates.recorded@3`. The fragment `roles/fragments/phase1-finders.md` loses the sentence that tells the triage to judge the two. A run configured before this change keeps the task, the schema and the roles it pinned.
 
 ### The scope block (R7, TD6)
 
@@ -315,7 +315,7 @@ Tests of `checkAssessment` hold each refusal: a worst case below the grade, fact
 
 ### R7: The two conditions
 
-Tests of `triageTask` and of the triage's schema hold the task with and without the two entries by the run's step. Tests of the fold hold version 3 of the triage's record to a run with the step and version 2 to one without. Tests of `conditionsOf` hold each judge and each null. A test of `changeSection` holds the two lines for a run without the step and none for one with it.
+Tests of `triageTask` and of the triage's schema hold the task with and without the two entries by the run's step. Tests of the fold hold version 3 of each record of candidates, the triage's, a finder's and the sweep's, to a run with the step and version 2 to one without. Tests of `conditionsOf` hold each judge and each null. A test of `changeSection` holds the two lines for a run without the step and none for one with it.
 
 ### R9 and R10: The brief and its forms
 
