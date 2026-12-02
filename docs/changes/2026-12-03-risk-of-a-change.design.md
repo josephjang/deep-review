@@ -118,7 +118,7 @@ The task asks for at most 400 characters of each text. The schema holds each to 
 
 `checkAssessment`, in a new file `src/review/assessment.ts`, throws `StructuralCheckError` for an answer that the requirements refuse, which makes the attempt a failed one, as for every role. It refuses a `worstCase` below the `grade`, a list of `unconfirmed` that is empty while the two differ, and one that is not empty while they are the same. It refuses a file of a reason that is neither a changed path of the scope, the removed ones among them, nor a regular file at the head commit of the scope. It reads the changed paths from the scope on the ledger and the commit with git, so a resume in a worktree that moved checks the same files. A file that a change of the working tree adds, which no commit holds, is a changed path and passes. It refuses an empty text.
 
-The two conditions are cut to what the ledger records by the function that cuts the triage's today, moved out of `normalizeTriageChange`. It refuses nothing, as today.
+The two conditions are cut to what the ledger records by `normalizeCondition`, which `normalizeTriageChange` calls today. It refuses nothing, as today.
 
 ### The events and the fold (R9, R12, R13, TD3, TD4, TD7)
 
@@ -162,7 +162,7 @@ A failed assessment adds a gap of a new kind, `assessment`, to `notExamined`, wh
 
 `riskPart` gives the part of the report. For an assessed run it holds the line of the two grades, the fixed line that says what the three grades mean, the person's grade with its note when one is recorded, the assessor's sentence, one line for each fact not confirmed, one line for each reason with its files, and one paragraph with the sentence of the conditions that `accountPart` writes today and the sentence that a model chose the grade and that no verifier examined it. For a failed run it holds the line that the risk was not assessed, and under it the person's grade when one is recorded. For an older run it holds the fixed line of R14. `briefMarkdown` puts it after `accountPart`, before the status line. `accountPart` writes the sentence of the conditions only when the triage judged them, so an older run reads as it does today.
 
-`briefChatForm` gains one line after the line of the change: the grade, and when the worst case differs, the worst case and the count of the facts not confirmed; or that the risk was not assessed. `chatLineLimit` becomes 53. `briefLineLimit` becomes 94: the part has at most 21 lines. Five paragraphs of one line each come with a blank line before each, as the brief separates its paragraphs: the grades, the line of their meaning, the person's grade, the sentence, and the conditions with whose reading it is. A list of at most ten items, four facts and six reasons, comes with one blank line before it.
+`briefChatForm` gains one line after the line of the change: the grade, and when the worst case differs, the worst case and the count of the facts not confirmed; or that the risk was not assessed; or, for an older run, the fixed line of R14. `chatLineLimit` becomes 53. `briefLineLimit` becomes 94: the part has at most 21 lines. Five paragraphs of one line each come with a blank line before each, as the brief separates its paragraphs: the grades, the line of their meaning, the person's grade, the sentence, and the conditions with whose reading it is. A list of at most ten items, four facts and six reasons, comes with one blank line before it.
 
 ### The JSON form, version 6 (R10, R12)
 
@@ -186,13 +186,13 @@ Three texts say today that the triage judged the conditions: the failures that `
 
 ### The form of the review on a pull request (R10, R11, R13, R14)
 
-A new function, `riskSection`, comes after `coreSection` in `renderBody`. For an assessed run it gives: the heading; one line of facts with the grade and, when it differs, the worst case; the fixed line that says what the three grades mean; the person's grade as a labeled value with its note, when one was recorded before the post; the writer's `risk.text`, or the assessor's sentence under the label that names the worker when the part was dropped; one item for each fact not confirmed, in the writer's sentence, or in the assessor's words under that label; and, folded, the assessor's reasons as recorded, each file a link at the reviewed head or at the merge base. For a failed run it gives the heading, the fixed line that the risk was not assessed, and the person's grade under it when one was recorded. For an older run it gives the fixed line of R14. The person's grade has one place in both forms, right under deep-review's own grades or the line that stands for them. Its note is a person's text, and it is cleaned as a worker's text is before it is posted.
+A new function, `riskSection`, comes after `coreSection` in `renderBody`. For an assessed run it gives: the heading; one line of facts with the grade and, when it differs, the worst case; the fixed line that says what the three grades mean; the person's grade as a labeled value with its note, when one was recorded before the post, or, for a run that went on into its fix pass, before the continuation; the writer's `risk.text`, or the assessor's sentence under the label that names the worker when the part was dropped; one item for each fact not confirmed, in the writer's sentence, or in the assessor's words under that label; and, folded, the assessor's reasons as recorded, each file a link at the reviewed head or at the merge base. For a failed run it gives the heading, the fixed line that the risk was not assessed, and the person's grade under it when one was recorded. For an older run it gives the fixed line of R14. The person's grade has one place in both forms, right under deep-review's own grades or the line that stands for them. Its note is a person's text, and it is cleaned as a worker's text is before it is posted.
 
-`floorBody` gains one line of facts after its notice: the grade and, when it differs, the worst case, or the fixed label that the risk was not assessed. Under it the floor gives the fixed line of what the grades mean, and in its part on trust the fixed sentence that a model chose the grade: `floorBody` composes that part itself and does not call `trustSection`, so the sentence is added in both. `heldConditionsOf` reads the conditions of the brief, and `reasonsToLook` labels the recorded words by who judged them. `needsSection` and `floorBody` read the same part to say that no condition holds or that none was judged, where they read the state of the account today, so a run whose assessment failed reads as not judged (R13). `missingParts` and `postsWriterText` count the new part. `trustSection` gains one fixed sentence when a grade is shown: that a model chose the grade from the code, and that no verifier examined it.
+`floorBody` gains one line of facts after its notice: the grade and, when it differs, the worst case, or the fixed label that the risk was not assessed, or, for an older run, the fixed line of R14. Under it the floor gives the fixed line of what the grades mean, and in its part on trust the fixed sentence that a model chose the grade: `floorBody` composes that part itself and does not call `trustSection`, so the sentence is added in both. `heldConditionsOf` reads the conditions of the brief, and `reasonsToLook` labels the recorded words by who judged them. `needsSection` and `floorBody` read the same part to say that no condition holds or that none was judged, where they read the state of the account today, so a run whose assessment failed reads as not judged (R13). `missingParts` and `postsWriterText` count the new part. `trustSection` gains one fixed sentence when a grade is shown: that a model chose the grade from the code, and that no verifier examined it.
 
 `fitOrder` in `src/review/pull-request-fit.ts` takes the fold of the reasons as the first piece of its second step, whole, before the record of any finding. It is a text that a reader opens to check a statement that stays, the kind that this order takes before any statement. The notice of what the review left out names it, and the command `deep-review report --run <id> --brief`, which prints the risk with its reasons, stands in its place.
 
-`PullRequestWords` and both tables gain the words of the section: its heading, the labels of the grade and of the worst case, the three words of the grades, the line of their meaning, the labels of the facts not confirmed, of the reasons and of the person's grade, the two fixed lines for a run with no grade, the sentence of the trust section, the label of the new kind of gap, and the name of the assessor for recorded words.
+`PullRequestWords` and both tables gain the words of the section: its heading, the labels of the grade and of the worst case, the line of what the grades mean, the labels of the facts not confirmed, of the reasons and of the person's grade, the two fixed lines for a run with no grade, the sentence of the trust section, the label of the new kind of gap, the name of the part `risk` for the notice of the missing parts, and the name of the assessor for recorded words. `rolesNotice`, which names each role of a review, gains the assessor. The three grades are shown as they are and never translated, as a severity and a verdict are, and the fixed line gives their meaning in the language of the review.
 
 ### The command (R12, TD7)
 
@@ -200,7 +200,7 @@ A new function, `riskSection`, comes after `coreSection` in `renderBody`. For an
 
 ### The replay (R16, TD11)
 
-`npm run replay-assessor -- --run <id> --samples <n>` is a new script, `scripts/replay-assessor.ts`, over `src/replay/assessor.ts`. It reads the launch of the run's assessor from the ledger, takes its frozen prompt, rewrites it with `replayPrompt` for the tree and the store of the replay, and launches `n` workers with the role the run pinned. It holds each answer to `assessorOutputSchema` and to `checkAssessment`, and writes, for each sample, the two grades, the facts, the reasons, the failures, the time and the cost, and a summary of how many samples gave each grade and each worst case. It appends nothing to the ledger of the run.
+`npm run replay-assessor -- --checkpoint <dir> --run <id> --tree <dir> --output <dir> --runtime <claude|codex> --samples <n>` is a new script, `scripts/replay-assessor.ts`, over `src/replay/assessor.ts`, with the flags that every replay takes. It reads from the ledger the launch of the worker that `assessment.recorded@1` names, or of the unit's last worker when the assessment failed, takes its frozen prompt, rewrites it with `replayPrompt` for the tree and the store of the replay, and launches `n` workers with the role the run pinned. It holds each answer to `assessorOutputSchema` and to `checkAssessment`, and writes, for each sample, the two grades, the facts, the reasons, the failures, the time and the cost, and a summary of how many samples gave each grade and each worst case. It appends nothing to the ledger of the run.
 
 ### An older run and an older engine (R14)
 
@@ -216,7 +216,7 @@ The three new kinds and the four new versions change the identity of the checkpo
 
 ### The skills and the README (R15)
 
-The README changes where it describes what this design changes: the units of the finders' phase and the count of the roles, the triage's account without the conditions, the parts of the top of the brief and the lines of the short form, version 6 of the JSON form, `answer --risk`, the order of the body of a review and its floor, the writer's parts, and the replay script. Step 4 of both skills names the line of the risk among the lines of the top that it shows. The skills' text is a prompt, so that edit is a commit of its own, and `npm run build` rebuilds both artifacts.
+The README changes where it describes what this design changes: the units of the finders' phase and the count of the roles, the triage's account without the conditions, the parts of the top of the brief and the lines of the short form, version 6 of the JSON form, `answer --risk`, the order of the body of a review and its floor, the writer's parts, and the replay script. Step 4 of both skills names the line of the risk among the lines of the top that it shows, and step 6, which runs `deep-review answer` for the user, runs `answer --risk <grade>` when the user gives their own grade. The skills' text is a prompt, so that edit is a commit of its own, and `npm run build` rebuilds both artifacts.
 
 ### The steps of the work
 
@@ -261,7 +261,7 @@ In a run with the assessment the triage is not asked for the conditions, so `can
 
 ### TD6: No worker of such a run gets the conditions in its scope block
 
-Today every worker after the triage reads the two conditions with the triage's account. The finders run while the assessor does, so they cannot have them. The design gives them to no worker of the run through the scope block, so one rule holds for the whole run. It rejects giving them only to the workers that start after the finders' phase, which makes two forms of one block within a run. The writer keeps them in its task. Open question OQ4 asks what the finders lose.
+Today every worker after the triage reads the two conditions with the triage's account. The finders run while the assessor does, so they cannot have them. The design gives them to no worker of the run through the scope block, so one rule holds for the whole run. It rejects giving them only to the workers that start after the finders' phase, which makes two forms of one block within a run. The writer keeps them in its task. Open question OQ3 asks what the finders lose.
 
 ### TD7: A person's grade is a kind of event of its own
 
@@ -277,7 +277,7 @@ Each part of the writer's answer is kept or dropped alone, so a failed sentence 
 
 ### TD10: The engine checks the order of the grades and the files, and nothing of the judgment
 
-The engine can check, exactly and at no cost of a worker, that the worst case is not below the grade, that the list of the facts agrees with the two grades, and that each file exists. It cannot check that a file shows the fact that a reason states, or that a grade is right. The gate reads both (M1, M3 of the requirements). The design rejects a second model that checks the assessment, for the reason that earlier proposals gave for the core of the change: it costs a worker in every run before any run has shown a grade that goes beyond the code.
+The engine can check, exactly and at no cost of a worker, that the worst case is not below the grade, that the list of the facts agrees with the two grades, and that each file exists. It cannot check that a file shows the fact that a reason states, or that a grade is right. The gate reads both (M1, M3 of the requirements). The design rejects a second model that checks the assessment, for the reason that [PD5 of the core of the change](2026-11-09-core-of-the-change-on-the-pull-request.requirements.md#pd5-the-engine-checks-where-the-reason-comes-from-and-the-gate-checks-what-it-says) gave for the core: it costs a worker in every run before any run has shown a grade that goes beyond the code.
 
 ### TD11: The replay sends the recorded prompt again
 
@@ -297,19 +297,15 @@ R16 asks for a public repository that is a service, with migrations and an API, 
 
 PD14 of the requirements checks a sample of them apart. The engine could mark a share of its runs by their ids and ask in the short form for a grade, or the sample could stay a practice of the person, with nothing in the engine. This design builds the record of a person's grade and no mark. The gate grades every one of its changes, so it does not need the answer.
 
-### OQ3: Which words does a review in Korean use for the three grades?
+### OQ3: What do the finders lose without the two conditions?
 
-The values on the ledger are `low`, `medium` and `high`. The table of words gives each language its own, and the Korean ones are the author's to choose.
+TD6 takes the two sentences out of every scope block. Nothing records today whether a finder uses them. The gate compares the findings of the pull request of this change with those of the engine before it on the same commits (R16 of the requirements), and the author reads the difference.
 
-### OQ4: What do the finders lose without the two conditions?
-
-TD6 takes the two sentences out of every scope block. No recorded run shows a finding that depended on them. The gate compares the findings of the pull request of this change with those of an earlier engine on the same commits, and the author reads the difference.
-
-### OQ5: Are ten minutes and the strong tier right for the assessor?
+### OQ4: Are ten minutes and the strong tier right for the assessor?
 
 The policy starts from the triage's values. M6 of the requirements records the assessor's time and cost, and the values change only with that measure.
 
-### OQ6: Does the assessor complete on Codex?
+### OQ5: Does the assessor complete on Codex?
 
 The writer on Codex fails on a tool call that its worker is not given (#99). Whether the assessor meets the same is not known. R16 runs one change on Codex, and R13 says what a reader sees if it fails.
 
@@ -333,7 +329,7 @@ Tests of `briefOf` hold each state of `risk` and of `conditions`, and the new ga
 
 ### R10 and R11: The review on a pull request
 
-Tests of `riskSection` hold: the two grades as one line of facts, and the grade alone when they are the same; the writer's text, and the assessor's words under the label when the part was dropped; an item for each fact; the folded reasons with their links at the head and at the merge base; the person's grade; the two fixed lines; and each in Korean. A test of `floorBody` holds its line of the grades. A test of `fitOrder` holds that the fold of the reasons leaves before the first record of a decision, and that the notice names it. Tests of `checkRisk` hold a missing part in a run with an assessment, a wrong count of sentences, a verdict word and an id of a finding. Tests of the merge hold that a run whose assessment failed drops no part for the risk and asks no second writer for it. A test of the words holds the new keys in both tables.
+Tests of `riskSection` hold: the two grades as one line of facts, and the grade alone when they are the same; the writer's text, and the assessor's words under the label when the part was dropped; an item for each fact; the folded reasons with their links at the head and at the merge base; the person's grade; the two fixed lines; and each in Korean. A test of `floorBody` holds its line of the grades. A test of `fitOrder` holds that the fold of the reasons leaves before the first record of a decision, and that the notice names it. Tests of `checkRisk` hold a missing part in a run with an assessment, a wrong count of sentences, a verdict word and an id of a finding. Tests of the merge hold that a run whose assessment failed drops no part for the risk and asks no second writer for it. A test of the words holds the new keys in both tables, and the line of what the grades mean, in both languages, to the three grades of the rubric, as one holds the line of a severity.
 
 ### R12: A person's grade
 
@@ -342,6 +338,10 @@ Tests of the command hold the usage errors, each refusal with its reason, the ap
 ### R14: An older run
 
 The fixtures up to `schema-1-22` open and fold. A test of the brief holds `risk` as `older` and the conditions as the triage's for a run at version 13, and the forms as they are today but for the fixed line.
+
+### The tests that pin a count or a list
+
+Several tests pin a count or a list that this change moves: the roles of the policy in `test/review/policy.test.ts`, the roles and the vocabulary in `test/review/vocabulary.test.ts` and `test/roles/repository.test.ts`, the units in `test/review/steps.test.ts`, the versions that a run writes in `test/review/controller.test.ts`, and the frozen vocabularies in `test/checkpoint/events-vocabulary.test.ts`. Each changes with what it pins. `test/fixtures/brief-json/` keeps a sample of version 5 of the JSON form, as it keeps `v4.json`.
 
 ### R16: The gate
 

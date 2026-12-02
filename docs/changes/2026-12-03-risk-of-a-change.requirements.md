@@ -120,11 +120,11 @@ The assessor chooses the grade whole. It weighs the five considerations of the n
 | Compatibility | Do data written before the change, and code built against an interface as it was before the change, still work after it? |
 | Tests | Do tests in the repository exercise the behavior that the change alters (R6)? |
 
-The grade rests on what the assessor confirmed from the repository. When two grades both fit what it confirmed, it gives the higher one, and its reasons say why the lower one fits too.
+The grade rests on what the assessor confirmed from the repository. When two grades both fit what it confirmed, it gives the higher one, and its reasons say why the lower one fits too (PD19).
 
 ### R3: The reasons name facts and files
 
-The assessor gives one sentence that says why the change has its grade, and then its reasons, at least one and at most six. Each reason states one fact of the change, in plain words, and names the files that show it. A reason says what the code does, not how sure the assessor is.
+The assessor gives one sentence that says why the change has its grade, and then its reasons, at least one and at most six. Each reason states one fact of the change, in plain words, and names the files that show it, at most ten. A reason says what the code does, not how sure the assessor is.
 
 The engine checks that each file a reason names is a changed file of the scope, or a file of the repository at its head commit. An answer that names another path fails its check, and the worker runs again as a worker with a failed answer does.
 
@@ -136,7 +136,7 @@ A name decides nothing. A test fixture named for payments weighs little. A helpe
 
 ### R5: What the assessor could not confirm, and the worst case
 
-The assessor lists each fact that it needed for the grade and could not confirm from the repository. Each entry says what the fact is, where the assessor looked, and how the grade would differ. It lists a fact only when the fact could raise the grade. Two examples: whether code outside the repository reads a field that the change removes, and how many rows a table holds that a migration rewrites.
+The assessor lists each fact that it needed for the grade and could not confirm from the repository. Each entry says what the fact is, where the assessor looked, and how the grade would differ. It lists a fact only when the fact could raise the grade, and it lists at most four. Two examples: whether code outside the repository reads a field that the change removes, and how many rows a table holds that a migration rewrites.
 
 A statement is not a confirmation. What a commit message says, or a document that the change adds or edits, confirms nothing by itself: the assessor confirms a fact from the code, and from the repository as the base of the change holds it.
 
@@ -190,13 +190,13 @@ A run configured before this change has no assessor. Its two conditions are its 
 
 ### R15: The skills and the README
 
-The README says what the assessor does, what the two grades mean, where they show and how a person records a grade, and that a grade is a model's reading and no act on the merge. Both skills name the line of the risk among the lines of the top of the brief that they show as printed. They still interpret nothing beyond those lines.
+The README says what the assessor does, what the two grades mean, where they show and how a person records a grade, and that a grade is a model's reading and no act on the merge. Both skills name the line of the risk among the lines of the top of the brief that they show as printed. They still interpret nothing beyond those lines. The step of both skills that runs `deep-review answer` for the user also runs `answer --risk <grade>` when the user gives their own grade.
 
 ### R16: The gate
 
 The gate is real runs (principle 12), each read through `publish --dry-run` as well as in its report.
 
-deep-review, built from the branch of this change, reviews the pull request of this change on Claude Code. The engine before this change reviews the same commits of that pull request once, on Claude Code, for M5 and for OQ4 of the design, which both compare with it. The new engine reviews four pull requests in a copy of a public repository that is a service, with migrations and an API, under an account that the author controls: the correction of a document, a change inside one function together with its test, a field added to a response, and a migration that deletes a column together with the field that carried it. Three of the four run on Claude Code, one of them with `review.language = "ko"` from the repository's file, and one runs on Codex.
+deep-review, built from the branch of this change, reviews the pull request of this change on Claude Code. The engine before this change reviews the same commits of that pull request once, on Claude Code, for M5 and for OQ3 of the design, which both compare with it. The new engine reviews four pull requests in a copy of a public repository that is a service, with migrations and an API, under an account that the author controls: the correction of a document, a change inside one function together with its test, a field added to a response, and a migration that deletes a column together with the field that carried it. The four changes are written for the gate, and two of them, the correction of a document and the deleted column, are cases whose grade nobody doubts. Three of the four run on Claude Code, one of them with `review.language = "ko"` from the repository's file, and one runs on Codex.
 
 For each run, a replay runs the assessor four more times on the task that the run recorded, and the five answers are compared (M2). Before reading a report, the author writes down their own grade of its change, and then records it with `deep-review answer --risk` (M1). The author reads each reason against its files (M3). The design's Verification section records each run, each sample and each reading. The author chooses the repository and approves the cost of the runs.
 
@@ -306,6 +306,14 @@ In the review on a pull request the writer says what is at stake, and the engine
 
 The five considerations are named extent, weight, undoing, compatibility and tests. A severity is read from an effect, a reach and a recovery, which are values of one defect. A reader meets both on one page, so the considerations of a change take none of those three names.
 
+### PD18: The grade shows from the first run
+
+On 2026-12-02 the author chose that the report and the review show the grade from the first run that has one, over a grade kept on the ledger and in the JSON form alone until people's grades have measured it. A grade that nobody sees gets no correction, and the labels come from the people who read it. This goes against a decision of the brief of a run, which the section against the vision note names under principle 10.
+
+### PD19: When two grades fit, the higher one
+
+When two grades both fit what the assessor confirmed, it gives the higher one and says why the lower one fits too (R2). The rubric of a severity takes the lower of two values that both fit, since a severity decides only how a finding is shown. A grade of risk says how much a person should look, so a doubt between two grades errs toward the look.
+
 ## Against the vision note
 
 This proposal is read against the vision note of 2026-11-05. It departs from principles 5, 8 and 9, in part from principle 10, and from one earlier decision that rests on principle 10, and it names each.
@@ -322,15 +330,17 @@ The assessment is on the ledger before the brief, the writer or any form reads i
 
 deep-review gives the grade and reports it, and asks nothing. Which risks a repository accepts, and what follows from a grade, stay with the person: this proposal acts on no grade (NG1) and lets no repository redefine one (NG4).
 
-### Principles 5 and 6, the core first, easy to understand with little context
+### Principle 5, the core, the questions, and the departures come first
 
-The proposal departs from principle 5. The principle gives the first part of a report and of a review an order: the core of the change, the questions, the departures, and what the run did not examine. The proposal puts the risk between the core and the questions (PD13). The vision note also counts against a proposal one that "increases what the person must read", and this one does, by a few lines at the top of every review. The reason is that a reader weighs each question and each finding by what is at stake, so the grade is part of knowing what the change is. The next note can say whether the risk joins the order.
+The proposal departs from this principle. The principle gives the first part of a report and of a review an order: the core of the change, the questions, the departures, and what the run did not examine. The proposal puts the risk between the core and the questions (PD13). The vision note also counts against a proposal one that "increases what the person must read", and this one does: by up to 21 lines at the top of the report, ten of them the facts and the reasons with their files, and by a section with a fold in the review. The reason is that a reader weighs each question and each finding by what is at stake, so the grade is part of knowing what the change is. The next note can say whether the risk joins the order.
 
-The proposal serves principle 6. The section is written for the reader with the least context: the grades are explained where they appear, each reason says what the code does in plain words, and the writer says what is at stake in the language of the review (R10, R11). In a run whose writer gave no part, a review in another language shows the assessor's sentences in English, which the same principle accepts today for the triage's account. The assessor's reasons show in every review in the words it recorded, which are English, folded under the writer's text, as the record of a decision is shown today.
+### Principle 6, easy to understand, with little context
+
+The proposal serves this principle. The section is written for the reader with the least context: the grades are explained where they appear, each reason says what the code does in plain words, and the writer says what is at stake in the language of the review (R10, R11). In a run whose writer gave no part, a review in another language shows the assessor's sentences in English, which the same principle accepts today for the triage's account. The assessor's reasons show in every review in the words it recorded, which are English, folded under the writer's text, as the record of a decision is shown today.
 
 ### Principle 7, nothing waits for a person
 
-Nothing waits on the grade. It blocks no run and no merge, an assessor that fails stops nothing (R13), and a person's grade comes later, by a command, and owes no edit (R12).
+Nothing waits on the grade. It blocks no run and no merge, an assessor that fails stops nothing (R13), and a person's grade comes later, by a command, and owes no edit (R12). The principle names the pull request as the surface on which a person answers. A grade is given by the command alone (NG10), so the proposal stops short of the principle there, as the review on the pull request did for its answers.
 
 ### Principle 8, say what was not examined, and when a person must look
 
@@ -346,9 +356,9 @@ The proposal departs from this principle. A person's grade is used to measure th
 
 The proposal serves the principle in part, departs from it in part, and departs from one decision that rests on it. A person's grade is a record on the ledger, so the definitions of the grades can be measured against what people decided (R12, M1).
 
-The rest of the gate has no label on the ledger: the reasons (M3), the conditions under their new judge (M5), the reader with only the top (M7), and what the finders lose (OQ4 of the design). The gate measures them by the author's reading, which the principle calls an approximation. The samples of M2 are kept by the replay, outside the ledger of the run, which the principle does not permit for a measurement. The proposal accepts both for this gate, as the rubric of the severity did for its own.
+The rest of the gate has no label on the ledger: the reasons (M3), the conditions under their new judge (M5), the reader with only the top (M7), and what the finders lose (OQ3 of the design). The gate measures them by the author's reading, which the principle calls an approximation. The samples of M2 are kept by the replay, outside the ledger of the run, which the principle does not permit for a measurement. The proposal accepts both for this gate, as the rubric of the severity did for its own.
 
-The decision that the proposal departs from is of the brief of a run: "It gives no single score. A score for the triage of many pull requests needs the answers of people as labels first" ([its non-goal](2026-10-20-run-brief.requirements.md#a-score-that-ranks-pull-requests)). This proposal shows a grade before any such label exists. On 2026-12-02 the author chose to show the grade from the start. The reason is that a grade nobody sees gets no correction, and the labels come from the people who read it.
+The decision that the proposal departs from is of the brief of a run: "It gives no single score. A score for the triage of many pull requests needs the answers of people as labels first" ([its non-goal](2026-10-20-run-brief.requirements.md#a-score-that-ranks-pull-requests)). This proposal shows a grade before any such label exists (PD18).
 
 ### Principle 11, recovery without a person
 
@@ -356,7 +366,7 @@ A failed assessor gets the one fresh retry that every role gets and then gives w
 
 ### Principle 12, a real run is the gate
 
-R16 is real runs on this repository and on a public repository that is a service, chosen because this repository and the libraries of the earlier gates do not show what a migration or an API puts at risk. M1, M2, M3 and M7 have targets that a run can miss, so the gate can fail.
+R16 is real runs on this repository and on a public repository that is a service, chosen because this repository and the libraries of the earlier gates do not show what a migration or an API puts at risk. M1, M2, M3 and M7 have targets that a run can miss, so the gate can fail. The four changes on that repository are written for the gate and are not changes from its history. So the gate shows how the assessor grades cases that were chosen for it, and not how often the changes of a real repository fall in each grade.
 
 ## Risks
 
