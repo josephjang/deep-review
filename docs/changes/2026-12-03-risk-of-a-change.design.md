@@ -174,7 +174,9 @@ The report renders the brief with `briefMarkdown`, so it gains the part with no 
 
 `writerOutputSchemaV5` is version 4 with one more field, `risk`: null, or a `text` and a list `unconfirmed` of sentences. `explanationVersionOf` gives 5 for a run with `assessmentStep`. A new function in `src/review/writer-task.ts`, `riskAsks`, gives the writer the assessment, the two grades, the sentence, the reasons with their files and the facts not confirmed, and asks for `risk.text`, what is at stake and why, and for one sentence of `risk.unconfirmed` for each fact, in their order. For a run whose assessment failed it tells the writer to give `risk` as null. `coreAsks` and `heldConditions` take the conditions from `conditionsOf`, and the task names the assessor as their judge.
 
-`checkRisk` in `src/review/explanation-checks.ts` holds the part: it is null exactly when the run holds no recorded assessment, `unconfirmed` has one sentence for each fact, no text is empty, and no text names a finding or a candidate of the run or writes a verdict, by the checks that hold the core. A part that fails is refused while an attempt is left and dropped alone on the last, by the existing rule. `roles/fragments/writer-explanation.md` gains the part.
+`risk` is a part of the answer only in a run with a recorded assessment. Today a part passes only with a value that is not null, and a part that no answer passed is dropped, after a second writer was asked for it. So in a run whose assessment failed, the merge of the answers does not pick the part, `explanation.recorded@5` does not ask an explanation with no answer to drop it, and `missingParts` does not count it.
+
+`checkRisk` in `src/review/explanation-checks.ts` holds the part in a run with a recorded assessment: it is not null, `unconfirmed` has one sentence for each fact, no text is empty, and no text names a finding or a candidate of the run or writes a verdict, by the checks that hold the core. A part that fails is refused while an attempt is left and dropped alone on the last, by the existing rule. `roles/fragments/writer-explanation.md` gains the part.
 
 ### The form of the review on a pull request (R10, R11, R13, R14)
 
@@ -323,7 +325,7 @@ Tests of `briefOf` hold each state of `risk` and of `conditions`, and the new ga
 
 ### R10 and R11: The review on a pull request
 
-Tests of `riskSection` hold: the two grades as one line of facts, and the grade alone when they are the same; the writer's text, and the assessor's words under the label when the part was dropped; an item for each fact; the folded reasons with their links at the head and at the merge base; the person's grade; the two fixed lines; and each in Korean. A test of `floorBody` holds its line of the grades. Tests of `checkRisk` hold a part given for a run with no assessment, a missing one, a wrong count of sentences, a verdict word and an id of a finding. A test of the words holds the new keys in both tables.
+Tests of `riskSection` hold: the two grades as one line of facts, and the grade alone when they are the same; the writer's text, and the assessor's words under the label when the part was dropped; an item for each fact; the folded reasons with their links at the head and at the merge base; the person's grade; the two fixed lines; and each in Korean. A test of `floorBody` holds its line of the grades. Tests of `checkRisk` hold a missing part in a run with an assessment, a wrong count of sentences, a verdict word and an id of a finding. Tests of the merge hold that a run whose assessment failed drops no part for the risk and asks no second writer for it. A test of the words holds the new keys in both tables.
 
 ### R12: A person's grade
 
