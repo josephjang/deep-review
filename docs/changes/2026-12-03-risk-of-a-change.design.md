@@ -190,7 +190,7 @@ A new function, `riskSection`, comes after `coreSection` in `renderBody`. For an
 
 ### The command (R12, TD7)
 
-`deep-review answer` takes `--risk <grade>` in `src/command.ts`. With it, `--finding`, `--option`, `--accept`, `--reject`, `--record-only`, `--budget-usd` and `--roles` are a usage error, and `--note`, `--run` and `--repo` hold. A function beside `answerRun` in `src/review/answer.ts` finds the run as `answer` does, refuses a run that is active, blocked or abandoned, one of another worktree, and one configured without the assessment, each with its reason, appends `risk.graded@1`, writes the copy of the report again, and prints the short form and the path. It does not ask `whyNotAnswerable`, since a run with no finding still has a grade.
+`deep-review answer` takes `--risk <grade>` in `src/command.ts`. With it, `--finding`, `--option`, `--accept`, `--reject`, `--record-only`, `--budget-usd` and `--roles` are a usage error, and `--note`, `--run` and `--repo` hold. A function beside `answerRun` in `src/review/answer.ts` takes the run that `--run` names, or the newest run of this worktree that is complete and configured with the assessment, whether or not it ranked a finding. It does not go through `chooseAnswerRun`, which takes the newest run that `whyNotAnswerable` admits and so passes over a run that ranked no finding: a grade given with no `--run` would then go to an older run. It refuses a named run that is active, blocked or abandoned, one of another worktree, and one configured without the assessment, each with its reason, appends `risk.graded@1`, writes the copy of the report again, and prints the short form and the path.
 
 ### The replay (R16, TD11)
 
