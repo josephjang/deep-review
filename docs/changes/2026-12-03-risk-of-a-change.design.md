@@ -1,0 +1,342 @@
+# Technical Design: The risk of a change
+
+Product part: [2026-12-03-risk-of-a-change.requirements.md](2026-12-03-risk-of-a-change.requirements.md).
+
+## Summary
+
+A run that assesses the risk of its change is configured at one of two new versions: `review.configured@14`, version 9's payload, for a run that fixes or whose scope names no pull request, and `review.configured@15`, version 13's payload, for a read-only run of a pull request. The version alone says that the run has an assessor. The assessor is a new role, `assessor`, and a unit of the `finders` phase, launched first among the units of that phase, so it runs beside the nine finders and the review gets no new phase. Its answer holds the grade, the worst case, a sentence, the reasons with their files, the facts not confirmed and the two conditions. The engine checks the order of the two grades and each named file, and records the answer as `assessment.recorded@1`, or `assessment.failed@1` after two failed attempts. The triage of such a run answers without the two conditions, recorded as `candidates.recorded@3`. A person's grade is a new kind of event, `risk.graded@1`, which `deep-review answer --risk` appends. The brief gains two parts, the risk and the conditions with who judged them, and the report, the short form, version 6 of the JSON form and the form of the review on a pull request read them. The writer of a run at version 15 answers in a fifth form with one more part, `risk`, recorded at `explanation.recorded@5`. A new script replays the assessor of a recorded run.
+
+## Non-Goals
+
+### NG1: No new phase
+
+The assessor is a unit of `finders` (TD1). `phases`, the frozen vocabulary of the phases and the versions of the events that name a phase do not change.
+
+### NG2: No change to what the other workers are asked or answer
+
+The finders, the verifiers, the sweep, merge-rank, the decider and the fixers keep their tasks and their answers. Their scope block loses the two lines of the conditions (TD6), and nothing else of theirs changes.
+
+### NG3: No change to the placement of a finding, the cleaning or the cuts
+
+`fitOrder` in `src/review/pull-request-fit.ts` keeps its rows. The text of the risk leaves the body of a review only with the floor, as the text of the core does, and the comments on the lines do not change.
+
+### NG4: No setting
+
+`src/config/settings.ts` gains nothing. The definitions of the grades are in a role prompt fragment, and no repository states a fact for the assessor (NG3 and NG4 of the requirements).
+
+## Context
+
+### One phase runs at a time
+
+The fold holds a run to one running phase: the reducer of `phase.started` in `src/checkpoint/review-fold.ts` refuses a phase while an earlier one is neither finished nor skipped. The planner, `nextStep` in `src/review/steps.ts`, launches the units of the current phase, up to the run's `concurrency` less the workers that run. So a worker runs beside the finders only as a unit of their phase.
+
+### Where a unit's role, task and answer are decided
+
+`unitsOf` in `src/review/steps.ts` gives the units of a phase, and for `finders` it gives one for each finder angle, with the angle as its key. Three functions then switch on the phase of a unit and read the key of a `finders` unit as an angle: `taskFor` and `contributionEvent` in `src/review/phases.ts`, and `degradationOf` in `src/review/steps.ts`. `invocationFor` gives a unit the commit messages by its phase, and `outputSchemaOf` gives its schema by its role. A finder's answer is recorded as `candidates.recorded`, whose reducer holds the key to a finder angle (`requireCandidateUnit`), and a finder that fails twice as `angle.failed@1`, which the fold keeps in `anglesNotRun`. The phase then finishes `degraded`, and the run goes on.
+
+### Two versions of the configuration are live
+
+A new run records `review.configured@13` when its scope names a pull request, and `review.configured@9` otherwise (`src/review/controller.ts`). `explainedConfiguration` in the fold refuses versions 10 to 13 on a run that fixes, or whose scope names no pull request. The state keeps no version: the reducer of each version passes flags to `configure` as `ConfiguredSteps`, and `ReviewState` holds them as booleans, such as `explanationStep` and `writtenForm`.
+
+### The triage's account and the two conditions
+
+The triage answers in `triageOutputSchema`, whose `change` is `changeOutputSchema` in `src/review/schemas.ts`: a title, what, why, its sources, what it rests on, and `publicInterface` and `wideEffect`, each a `holds`, a sentence and files. `normalizeTriageChange` cuts it to what the ledger records and refuses nothing. `candidates.recorded@2` records it as `change`, and `ReviewState.change` holds it.
+
+These read the two conditions. `changeSection` in `src/review/prompts.ts` writes both into the scope block of every worker after the triage. `changeOf` in `src/review/brief.ts` copies them into `BriefChange`, and `accountPart` prints them as the sentences that close the account. `briefJson` writes them inside `change`. `heldConditionsOf` in `src/review/pull-request-form.ts` gives `reasonsToLook` and `floorBody` the ones that hold. `heldConditions` in `src/review/explanation-checks.ts` and `coreAsks` in `src/review/writer-task.ts` give them to the writer and hold its `conditions` to them.
+
+### An answer is about a finding
+
+`answer.recorded@1` holds the id of a candidate, and its reducer, `answerRecorded` in `src/checkpoint/answer-fold.ts`, requires a decision for it. `whyNotAnswerable` in `src/review/answer.ts` refuses a run that ranked no finding. An entry of `review.answers` that no fixer applied counts as owing an edit (`owedAnswers`). No answer today is about the run as a whole.
+
+### The brief and its forms
+
+`briefOf` builds the `Brief` from the fold. `briefMarkdown` gives the top of the report: the title, `accountPart`, the status line, then what needs the person, the facts before a merge and the fixes. `briefChatForm` gives the short form: the title, the line of the change, the status line, the same two parts, and a line that names `report --fixes`. `chatLineLimit` is 52 and `briefLineLimit` 73, and a test holds the second with equality. `briefJsonV5` in `src/review/brief-json.ts` is the newest version of the JSON form, a schema of its own, and a test pins its field names.
+
+### The review on a pull request
+
+`renderBody` joins the sections in order: `headingSection`, `coreSection`, `summarySection`, `needsSection`, `notExaminedSection`, `howSection`, the findings, `trustSection` and `lastSection`. `floorBody` is a body of its own, which holds no text of a worker. The words of both languages are the tables `english` and `korean` of `PullRequestWords` in `src/review/pull-request-words.ts`, and a test holds their keys equal.
+
+### The writer's answer and its versions
+
+The writer answers in `writerOutputSchemaV4` in a run whose flags give version 4 (`explanationVersionOf`). The parts that the engine can drop are `explanationParts`, frozen as `reviewVocabularyV15` in `src/checkpoint/events.ts`. A part that fails on the last attempt is dropped alone into `explanation.recorded@4`.
+
+### The replay tools
+
+`npm run replay` sends the recorded prompt of each verifier again, in samples, and `npm run replay-decider` and `npm run replay-writer` rebuild the task of their worker from the ledger. `replayPrompt` in `src/replay/prompt.ts` rewrites a frozen prompt for the tree and the store of a replay.
+
+## Design
+
+### The configuration, versions 14 and 15 (R1, R14, TD2)
+
+`reviewConfiguredV14` is `reviewConfiguredV9`, and `reviewConfiguredV15` is `reviewConfiguredV13`. `ConfiguredSteps` gains `assessed`, and `configure` keeps it in `ReviewState` as `assessmentStep`. The reducer of version 14 passes version 9's flags with `assessed: true`. The reducer of version 15 goes through `explainedConfiguration` with version 13's flags and `assessed: true`, so it is refused where versions 10 to 13 are. Every older reducer passes `assessed: false`.
+
+The controller records version 15 where it records 13 today, and version 14 where it records 9, and checks the payload against the schema of the version before the run exists, as today.
+
+### The role and its policy (R1)
+
+`reviewRoles` in `src/review/vocabulary.ts` gains `assessor` after the finders' roles. `roles/manifest.json` gains `"assessor": ["assessor-brief.md", "worker-scope.md", "assessor-rubric.md"]`. `assessor-brief.md` and `assessor-rubric.md` are new fragments: the first says what the worker is and what it reads, and the second holds the definitions of the three grades, the five considerations, the rule for two grades that both fit, and the rules of R4, R5 and R6 of the requirements. `roles/policy.json` gains `"assessor": { "tier": "strong", "effort": "high", "budgetUsd": 8, "timeoutMs": 600000 }`, the values of the triage.
+
+`resolvePolicy` requires a policy to name exactly `reviewRoles`. So a directory of roles that `--roles` names must declare `assessor`, as it must declare `writer`. The manifest's `test-assessment` is a role that no review runs, and it has nothing to do with this one.
+
+### The unit (R1, R13, TD1, TD12)
+
+`src/review/vocabulary.ts` gains `assessmentUnitKey`, `'assessment'`. For a run with `assessmentStep`, `unitsOf('finders')` gives the unit `{ phase: 'finders', key: assessmentUnitKey, role: 'assessor' }` first, and then the nine units of the finders. For any other run it gives the nine, as today. `nextStep` launches the units in that order, so the assessor starts with the first finders.
+
+Each function that reads the key of a `finders` unit as an angle first asks whether the unit is the assessor's, by its role, with one predicate. The table gives what each function does for that unit.
+
+| Function | For the assessor's unit |
+|---|---|
+| `taskFor` | `assessorTask`, with the commit messages of the change |
+| `invocationFor` | Gives the commit messages, as it does for the triage |
+| `outputSchemaOf('assessor')` | `assessorOutputSchema` |
+| `contributionEvent` | `checkAssessment`, then `assessment.recorded@1` |
+| `degradationOf` | A new target, `{ kind: 'assessment.failed' }` |
+| `degraded` | A case for the new target: true when the fold holds a failed assessment |
+
+The controller turns the target into `assessment.failed@1`, where it turns an angle's into `angle.failed@1`. The phase then finishes `degraded`, as it does when an angle did not run, and the run goes on (R13). `finders` is not a phase that the run budget degrades, so the budget blocks the run before the assessor as before any finder, and the same command with a higher budget resumes it.
+
+### The task and the answer (R1 to R7)
+
+`assessorTask(messages)` in `src/review/tasks.ts` says what to return and lists the commit messages with `commitMessagesSection`. The scope block gives the patch, the convention sources and the triage's account, as for every worker after the triage. The role prompt holds the rubric, and the task points to it, as the decider's does.
+
+`assessorOutputSchema` in `src/review/schemas.ts` is a strict object. A field that can be absent is nullable, since the launcher refuses an optional one.
+
+| Field | Shape |
+|---|---|
+| `grade` | One of `riskGrades` |
+| `worstCase` | One of `riskGrades` |
+| `summary` | A text of at most 400 characters: why the change has its grade |
+| `reasons` | One to six entries, each a `fact` of at most 400 characters and one to ten `files` |
+| `unconfirmed` | At most four entries, each a `fact`, where the assessor `looked`, and the `effect` on the grade, of at most 400 characters each |
+| `publicInterface`, `wideEffect` | The shape of a condition, `changeConditionOutputSchema` |
+
+`riskGrades` is `['low', 'medium', 'high']` in `src/review/vocabulary.ts`, in the order from the lowest.
+
+### The checks of the answer (R3, R5, TD10)
+
+`checkAssessment`, in a new file `src/review/assessment.ts`, throws `StructuralCheckError` for an answer that the requirements refuse, which makes the attempt a failed one, as for every role. It refuses a `worstCase` below the `grade`, a list of `unconfirmed` that is empty while the two differ, and one that is not empty while they are the same. It reads each file of each reason as the engine reads any path that a worker reports, and refuses a path that is a regular file neither at the head nor at the base of the scope. It reads both commits with git, as `gitLineCounts` does for the lines that the writer cites, so a resume in a worktree that moved checks the same files. It refuses an empty text.
+
+The two conditions are cut to what the ledger records by the function that cuts the triage's today, moved out of `normalizeTriageChange`. It refuses nothing, as today.
+
+### The events and the fold (R9, R12, R13, TD3, TD4, TD7)
+
+Three kinds are new, and three kinds get a version.
+
+| Event | Payload, or what the version says |
+|---|---|
+| `assessment.recorded@1` | The worker's id, the two grades, the sentence, the reasons, the facts not confirmed and the two conditions, as checked |
+| `assessment.failed@1` | The reason, as `angle.failed@1` gives one |
+| `risk.graded@1` | A grade and a note or null |
+| `review.configured@14`, `@15` | A run with the assessment (TD2) |
+| `candidates.recorded@3` | Version 2 with a `change` that holds no condition |
+| `explanation.recorded@5` | Version 4 whose dropped parts can name `risk`, with the writer's part of it |
+
+`reviewVocabularyV16` freezes `explanationParts` with `risk`, `changeConditions` as version 15 names them, and `riskGrades`.
+
+In `src/checkpoint/review-fold.ts`, `ReviewState` gains `assessment`: null until the unit settles, then the recorded answer, or the failure with its reason. The reducers of the two events require a run with `assessmentStep`, the `finders` phase running and the unit unanswered, and the first marks the unit answered. `candidates.recorded@3` goes through `recordCandidates` with an account that holds no condition. Version 2 of the triage's record is refused in a run with `assessmentStep`, and version 3 in a run without it, as the versions of the explanation are held to the configuration.
+
+`ReviewState.change` keeps the account, and the two conditions leave its type. A new function, `conditionsOf(review)`, gives the two conditions with who judged them: the assessor's when an assessment was recorded, the triage's in a run without the step whose triage gave an account, and null otherwise. Every reader of the conditions calls it.
+
+The reducer of `risk.graded@1`, in `src/checkpoint/answer-fold.ts`, requires a run with `assessmentStep` whose report is written. `ReviewState` keeps the last one, with the time of its event, as the person's grade. It is no entry of `review.answers`, so it owes no edit and opens no pass. The reducers are assembled in `src/checkpoint/fold.ts`, as the others are.
+
+### The triage without the conditions (R7, TD5)
+
+In a run with `assessmentStep`, `triageTask` leaves out the two entries that ask for the conditions, and the triage answers in a schema whose `change` holds the five other fields. `contributionEvent` records it as `candidates.recorded@3`. The fragment `roles/fragments/phase1-finders.md` loses the sentence that tells the triage to judge the two. A run configured before this change keeps the task, the schema and the roles it pinned.
+
+### The scope block (R7, TD6)
+
+`changeSection` writes the lines `Public interface` and `Wide effect` only for a run without `assessmentStep`. In a run with it, no worker's scope block holds a condition: the finders run while the assessor does, and one rule holds for every worker of the run. The writer gets the conditions in its task, as today.
+
+### The brief (R9, R10, R13, R14, TD8)
+
+`Brief` gains `risk` and `conditions`, and `BriefChange` loses its two conditions.
+
+| Part | States |
+|---|---|
+| `risk` | `assessed`, with the two grades, the sentence, the reasons, the facts not confirmed and the person's grade or null; `failed`, with the reason and the person's grade or null; `older`, for a run without the step |
+| `conditions` | `judged`, with who judged them and the two conditions; `unjudged`, with why: the assessment failed, the triage gave no account, or an engine before the account reviewed the run |
+
+A failed assessment adds a gap of a new kind, `assessment`, to `notExamined`, which says that the risk was not assessed and that the two conditions were not judged.
+
+`riskPart` gives the part of the report. For an assessed run it holds the line of the two grades, the assessor's sentence, one line for each fact not confirmed, one line for each reason with its files, the sentence of the conditions that `accountPart` writes today, the person's grade when one is recorded, and the line that a model chose the grade and that no verifier examined it. For a failed run it holds the line that the risk was not assessed, and for an older run the fixed line of R14. `briefMarkdown` puts it after `accountPart`, before the status line. `accountPart` writes the sentence of the conditions only when the triage judged them, so an older run reads as it does today.
+
+`briefChatForm` gains one line after the line of the change: the grade, and when the worst case differs, the worst case and the count of the facts not confirmed; or that the risk was not assessed. `chatLineLimit` becomes 53. `briefLineLimit` becomes 89: the part has at most 16 lines, one blank, the two grades, the sentence, four facts, six reasons, the conditions, the person's grade and the line of whose reading it is.
+
+### The JSON form, version 6 (R10, R12)
+
+`briefJsonV6` is a schema of its own, as version 5 is. It holds the fields of version 5 with a `change` that has no condition, and adds `conditions` and `risk` in the shapes of the brief. `risk` gives deep-review's grades and the person's grade apart, so a program tells them (R12). `briefJson` writes version 6.
+
+### The report and its statistics (R10)
+
+The report renders the brief with `briefMarkdown`, so it gains the part with no other change. `report --stats` gains one line under its angles in `src/review/stats-report.ts`: whether the assessor ran.
+
+### The writer's answer, version 5 (R11, TD9)
+
+`writerOutputSchemaV5` is version 4 with one more field, `risk`: null, or a `text` and a list `unconfirmed` of sentences. `explanationVersionOf` gives 5 for a run with `assessmentStep`. A new function in `src/review/writer-task.ts`, `riskAsks`, gives the writer the assessment, the two grades, the sentence, the reasons with their files and the facts not confirmed, and asks for `risk.text`, what is at stake and why, and for one sentence of `risk.unconfirmed` for each fact, in their order. For a run whose assessment failed it tells the writer to give `risk` as null. `coreAsks` and `heldConditions` take the conditions from `conditionsOf`, and the task names the assessor as their judge.
+
+`checkRisk` in `src/review/explanation-checks.ts` holds the part: it is null exactly when the run holds no recorded assessment, `unconfirmed` has one sentence for each fact, no text is empty, and no text names a finding or a candidate of the run or writes a verdict, by the checks that hold the core. A part that fails is refused while an attempt is left and dropped alone on the last, by the existing rule. `roles/fragments/writer-explanation.md` gains the part.
+
+### The form of the review on a pull request (R10, R11, R13, R14)
+
+A new function, `riskSection`, comes after `coreSection` in `renderBody`. For an assessed run it gives: the heading; one line of facts with the grade and, when it differs, the worst case; the fixed line that says what the three grades mean; the writer's `risk.text`, or the assessor's sentence under the label that names the worker when the part was dropped; one item for each fact not confirmed, in the writer's sentence, or in the assessor's words under that label; the person's grade as a labeled value, when one was recorded before the post; and, folded, the assessor's reasons as recorded, each file a link at the reviewed head or at the merge base. For a failed run it gives the heading and the fixed line that the risk was not assessed, and for an older run the fixed line of R14.
+
+`floorBody` gains one line of facts after its notice: the grade and, when it differs, the worst case, or the fixed label that the risk was not assessed. `heldConditionsOf` reads the conditions of the brief, and `reasonsToLook` labels the recorded words by who judged them. `missingParts` and `postsWriterText` count the new part. `trustSection` gains one fixed sentence when a grade is shown: that a model chose the grade from the code, and that no verifier examined it.
+
+`PullRequestWords` and both tables gain the words of the section: its heading, the labels of the grade and of the worst case, the three words of the grades, the line of their meaning, the labels of the facts not confirmed, of the reasons and of the person's grade, the two fixed lines for a run with no grade, the sentence of the trust section, the label of the new kind of gap, and the name of the assessor for recorded words.
+
+### The command (R12, TD7)
+
+`deep-review answer` takes `--risk <grade>` in `src/command.ts`. With it, `--finding`, `--option`, `--accept`, `--reject`, `--record-only`, `--budget-usd` and `--roles` are a usage error, and `--note`, `--run` and `--repo` hold. A function beside `answerRun` in `src/review/answer.ts` finds the run as `answer` does, refuses a run that is active, blocked or abandoned, one of another worktree, and one configured without the assessment, each with its reason, appends `risk.graded@1`, writes the copy of the report again, and prints the short form and the path. It does not ask `whyNotAnswerable`, since a run with no finding still has a grade.
+
+### The replay (R16, TD11)
+
+`npm run replay-assessor -- --run <id> --samples <n>` is a new script, `scripts/replay-assessor.ts`, over `src/replay/assessor.ts`. It reads the launch of the run's assessor from the ledger, takes its frozen prompt, rewrites it with `replayPrompt` for the tree and the store of the replay, and launches `n` workers with the role the run pinned. It holds each answer to `assessorOutputSchema` and to `checkAssessment`, and writes, for each sample, the two grades, the facts, the reasons, the failures, the time and the cost, and a summary of how many samples gave each grade and each worst case. It appends nothing to the ledger of the run.
+
+### An older run and an older engine (R14)
+
+A run configured at version 13 or before folds as today, with `assessmentStep` false. Its conditions are its triage's, and its brief gives `risk` as `older`. An older engine meets `review.configured@14` or `@15`, which it cannot read, and passes over the run, as today.
+
+### A stop while the assessor runs (R13)
+
+The assessor's unit is a unit of `finders`, so a stop while it runs is settled as a finder's is: the lost worker is recorded, the phase is entered again, and the unit launches again with fresh attempts. `test/helpers/fake-runtime.ts` answers the `assessor` role, and the fixed points of `npm run test:contract` gain the assessor while it runs and its end.
+
+### The golden fixture
+
+The three new kinds change the identity of the checkpoint, so the golden test fails until a new fixture exists. `scripts/golden-checkpoint.ts` gains a run at version 14 with a recorded assessment and a person's grade, a run at version 15 with the writer's part, and a run whose assessment failed. `npm run golden -- --output test/fixtures/checkpoints/schema-1-23` writes the fixture. The fixtures up to `schema-1-22` stay, and each still opens and folds.
+
+### The skills and the README (R15)
+
+The README changes where it describes what this design changes: the units of the finders' phase and the count of the roles, the triage's account without the conditions, the parts of the top of the brief and the lines of the short form, version 6 of the JSON form, `answer --risk`, the order of the body of a review and its floor, the writer's parts, and the replay script. Step 4 of both skills names the line of the risk among the lines of the top that it shows. The skills' text is a prompt, so that edit is a commit of its own, and `npm run build` rebuilds both artifacts.
+
+### The steps of the work
+
+The work follows the order of the design, and each step has its tests.
+
+1. The vocabulary, the events, the fold and the fixture `schema-1-23`.
+2. The role: its two fragments, the manifest and the policy. The edit of the triage's fragment is a commit of its own.
+3. The task, the schema and `checkAssessment`.
+4. The unit in the run: the planner, the phases, the two versions in the controller, and the fake runtime.
+5. The brief, the short form, version 6 of the JSON form, the report and its statistics.
+6. The writer's fifth form: its task, its check and its fragment.
+7. The form of the review on a pull request and its words.
+8. `answer --risk`.
+9. The replay of the assessor.
+10. The contract test, the README, the skills and the build.
+11. The self-review, an independent review, and the checks.
+12. The gate, and the record of the verification.
+
+## Technical Decisions
+
+### TD1: The assessor is a unit of the finders' phase
+
+R1 asks that the assessor run after the triage and beside the finders. The fold holds a run to one running phase, so two workers run at the same time only as units of one phase. As a unit of `finders` the assessor needs no new phase, so the frozen vocabulary of the phases and every event that names a phase keep their versions.
+
+The design rejects a phase of its own between `triage` and `finders`. It is the plainest change, one more case in each switch, but it adds the assessor's time, up to its timeout of ten minutes, to every run. It rejects letting two phases run at once: the order rule of `phase.started` and the contract of resumable runs both rest on one running phase, and a change of that rule for one worker costs more than this element. The cost of the choice is that a phase named for the finders holds a unit that is not one, and that three functions ask, in their `finders` case, whether the unit is the assessor's before they read its key as an angle. The design keeps that question in one predicate, and each function has one place that asks it.
+
+### TD2: Two versions of the configuration say that a run assesses
+
+What a run asks of its triage and of its writer, and whether it has the unit, must be fixed when the run is configured, so that a run resumed by a later engine keeps the answers it was configured for. Two versions are live, 9 and 13, so each gets a successor, with its payload unchanged. The design rejects one new version for both: the fold tells a run that explains its review from one that does not by the version, and a version that means both would move that rule into the payload. It rejects a setting that turns the assessment off, since a run without it would post a review with no grade for a reason that no reader of the pull request can see.
+
+### TD3: The assessment is a kind of event of its own
+
+`candidates.recorded` is held to the candidates of a unit, with a key that is an angle. An assessment has no candidate, so a new version of that kind would carry an empty list and a field that only one unit fills. A kind of its own has one reducer and one meaning.
+
+### TD4: A failed assessment is an event, as a failed angle is
+
+`angle.failed@1` records a finder that failed twice, and the fold reads the angle as not run from it. The assessor's failure is recorded the same way, so the brief reads "not assessed" from an event and not from the absence of one. An absent record would read the same for a run that is still in its phase.
+
+### TD5: The conditions leave the triage's record, and the fold says who judged them
+
+In a run with the assessment the triage is not asked for the conditions, so `candidates.recorded@3` holds none. The design rejects keeping the two fields in the triage's record as always false, which would be a record of a judgment that nobody made. One function, `conditionsOf`, gives the conditions of any run with their judge, so no reader decides for itself where to look.
+
+### TD6: No worker of such a run gets the conditions in its scope block
+
+Today every worker after the triage reads the two conditions with the triage's account. The finders run while the assessor does, so they cannot have them. The design gives them to no worker of the run through the scope block, so one rule holds for the whole run. It rejects giving them only to the workers that start after the finders' phase, which makes two forms of one block within a run. The writer keeps them in its task. Open question OQ4 asks what the finders lose.
+
+### TD7: A person's grade is a kind of event of its own
+
+`answer.recorded` is about a finding: its payload holds a candidate's id, its reducer requires a decision, and an answer that no fixer applied owes an edit. A grade is about the run and owes none. A new version of `answer.recorded` with an id that can be null would need an exception in each of those rules. `risk.graded@1` needs none, and `answer --risk` keeps the command that a person already knows.
+
+### TD8: The brief carries the risk and the conditions as two parts
+
+The conditions have two possible judges and are shown apart from the grade in the review on a pull request, among the reasons to look. So they are a part of their own, and not fields of the risk. Version 6 of the JSON form follows the brief. The design rejects leaving the conditions inside `change`: `change` is null when the triage gave no account, and the assessor can judge the conditions of a change whose triage gave none.
+
+### TD9: The writer's part is `risk`, and its failure drops it alone
+
+Each part of the writer's answer is kept or dropped alone, so a failed sentence on the risk costs no other part, and the review then shows the assessor's own sentence under its label. `explanation.recorded@5` is needed because `dropped` names its parts from a closed vocabulary, which version 4 cannot extend.
+
+### TD10: The engine checks the order of the grades and the files, and nothing of the judgment
+
+The engine can check, exactly and at no cost of a worker, that the worst case is not below the grade, that the list of the facts agrees with the two grades, and that each file exists. It cannot check that a file shows the fact that a reason states, or that a grade is right. The gate reads both (M1, M3 of the requirements). The design rejects a second model that checks the assessment, for the reason that earlier proposals gave for the core of the change: it costs a worker in every run before any run has shown a grade that goes beyond the code.
+
+### TD11: The replay sends the recorded prompt again
+
+M2 compares answers to one task, so the replay must send the same bytes that the run's assessor got, which the evidence store holds. The design rejects rebuilding the task from the ledger, as the replays of the decider and of the writer do: that measures the task as this engine builds it, and M2 asks about the answers to one fixed task.
+
+### TD12: The assessor launches first in its phase
+
+The planner launches the units of a phase in their order, up to the limit of workers at once. With four workers at once and ten units, a unit at the end of the order starts after six others have ended, and the run could wait for it alone. First in the order, it starts with the phase.
+
+## Open Questions
+
+### OQ1: Which public repository does the gate use?
+
+R16 asks for a public repository that is a service, with migrations and an API, small enough that four runs cost what the author accepts. The author chooses it before the gate, and the Verification section names it.
+
+### OQ2: How is a sample of the changes not graded high drawn outside a gate?
+
+PD14 of the requirements checks a sample of them apart. The engine could mark a share of its runs by their ids and ask in the short form for a grade, or the sample could stay a practice of the person, with nothing in the engine. This design builds the record of a person's grade and no mark. The gate grades every one of its changes, so it does not need the answer.
+
+### OQ3: Which words does a review in Korean use for the three grades?
+
+The values on the ledger are `low`, `medium` and `high`. The table of words gives each language its own, and the Korean ones are the author's to choose.
+
+### OQ4: What do the finders lose without the two conditions?
+
+TD6 takes the two sentences out of every scope block. No recorded run shows a finding that depended on them. The gate compares the findings of the pull request of this change with those of an earlier engine on the same commits, and the author reads the difference.
+
+### OQ5: Are ten minutes and the strong tier right for the assessor?
+
+The policy starts from the triage's values. M6 of the requirements records the assessor's time and cost, and the values change only with that measure.
+
+### OQ6: Does the assessor complete on Codex?
+
+The writer on Codex fails on a tool call that its worker is not given (#99). Whether the assessor meets the same is not known. R16 runs one change on Codex, and R13 says what a reader sees if it fails.
+
+## Test Strategy
+
+### R1 and R13: The unit, its failure and a stop
+
+Tests of `unitsOf` hold the assessor's unit first for a run with the step and the nine finders for a run without it. Tests of the planner hold that the phase finishes `degraded` after a second failure of the assessor and `completed` otherwise, that the run goes on to deduplication in both cases, and that the run budget blocks before the assessor. Tests of the fold hold `assessment.recorded@1` and `assessment.failed@1` to a run with the step, to the running phase and to an unanswered unit, and refuse each in a run without the step and a second one of either. The contract test stops a run while the assessor runs and at its end, and holds that the resumed run has one assessment.
+
+### R2 to R6: The answer and its checks
+
+Tests of `checkAssessment` hold each refusal: a worst case below the grade, facts with equal grades, no fact with different grades, a file that neither commit holds, a file that only the base holds, an empty text, and the bounds of the schema. A test of the role reads the table of the grades in `assessor-rubric.md` and holds its three rows to `riskGrades`, in their order, as the test of the severity's table does.
+
+### R7: The two conditions
+
+Tests of `triageTask` and of the triage's schema hold the task with and without the two entries by the run's step. Tests of the fold hold version 3 of the triage's record to a run with the step and version 2 to one without. Tests of `conditionsOf` hold each judge and each null. A test of `changeSection` holds the two lines for a run without the step and none for one with it.
+
+### R9 and R10: The brief and its forms
+
+Tests of `briefOf` hold each state of `risk` and of `conditions`, and the new gap. Tests of `riskPart` and of `briefChatForm` hold the lines of each state, the two limits with equality, and the sentence of the conditions in `accountPart` only for a run whose triage judged them. Tests of the JSON form pin the fields of version 6 and refuse an extra one. The snapshots of the report under `test/fixtures/reports/` gain a run of each state.
+
+### R10 and R11: The review on a pull request
+
+Tests of `riskSection` hold: the two grades as one line of facts, and the grade alone when they are the same; the writer's text, and the assessor's words under the label when the part was dropped; an item for each fact; the folded reasons with their links at the head and at the merge base; the person's grade; the two fixed lines; and each in Korean. A test of `floorBody` holds its line of the grades. Tests of `checkRisk` hold a part given for a run with no assessment, a missing one, a wrong count of sentences, a verdict word and an id of a finding. A test of the words holds the new keys in both tables.
+
+### R12: A person's grade
+
+Tests of the command hold the usage errors, each refusal with its reason, the appended event, the copy written again and no pass opened. Tests of the fold hold the last grade standing, and refuse the event before the report and in a run without the step.
+
+### R14: An older run
+
+The fixtures up to `schema-1-22` open and fold. A test of the brief holds `risk` as `older` and the conditions as the triage's for a run at version 13, and the forms as they are today but for the fixed line.
+
+### R16: The gate
+
+The gate is the runs that R16 of the requirements names, with the replay of each. The Verification section records them.
+
+## Verification
+
+No checks have run yet.
