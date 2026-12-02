@@ -42,7 +42,7 @@ A new run records `review.configured@13` when its scope names a pull request, an
 
 The triage answers in `triageOutputSchema`, whose `change` is `changeOutputSchema` in `src/review/schemas.ts`: a title, what, why, its sources, what it rests on, and `publicInterface` and `wideEffect`, each a `holds`, a sentence and files. `normalizeTriageChange` cuts it to what the ledger records and refuses nothing. `candidates.recorded@2` records it as `change`, and `ReviewState.change` holds it.
 
-These read the two conditions. `changeSection` in `src/review/prompts.ts` writes both into the scope block of every worker after the triage. `changeOf` in `src/review/brief.ts` copies them into `BriefChange`, and `accountPart` prints them as the sentences that close the account. `briefJson` writes them inside `change`. `heldConditionsOf` in `src/review/pull-request-form.ts` gives `reasonsToLook` and `floorBody` the ones that hold. `heldConditions` in `src/review/explanation-checks.ts` and `coreAsks` in `src/review/writer-task.ts` give them to the writer and hold its `conditions` to them.
+These read the two conditions. `changeSection` in `src/review/prompts.ts` writes both into the scope block of every worker after the triage. `changeOf` in `src/review/brief.ts` copies them into `BriefChange`, and `accountPart` prints them as the sentences that close the account. `briefJson` writes them inside `change`. `heldConditionsOf` in `src/review/pull-request-form.ts` gives `reasonsToLook` and `floorBody` the ones that hold. `heldConditions` in `src/review/explanation-checks.ts` and `coreAsks` in `src/review/writer-task.ts` give them to the writer and hold its `conditions` to them. `needsSection` and `floorBody` also read the state of `brief.change`, to tell a run in which no condition holds from one in which none was judged.
 
 ### An answer is about a finding
 
@@ -145,7 +145,7 @@ In a run with `assessmentStep`, `triageTask` leaves out the two entries that ask
 
 ### The scope block (R7, TD6)
 
-`changeSection` writes the lines `Public interface` and `Wide effect` only for a run without `assessmentStep`. In a run with it, no worker's scope block holds a condition: the finders run while the assessor does, and one rule holds for every worker of the run. The writer gets the conditions in its task, as today.
+`changeSection` writes the lines `Public interface` and `Wide effect` only for a run without `assessmentStep`. In a run with it, no worker's scope block holds a condition: the finders run while the assessor does, and one rule holds for every worker of the run. The writer gets the conditions in its task, as today. The replays of the decider and of the writer build the scope block again, and they build it by the step of the run that they replay.
 
 ### The brief (R9, R10, R13, R14, TD8)
 
@@ -180,11 +180,13 @@ Several branches read version 4 by equality, and the compiler flags none of them
 
 `checkRisk` in `src/review/explanation-checks.ts` holds the part in a run with a recorded assessment: it is not null, `unconfirmed` has one sentence for each fact, no text is empty, and no text names a finding or a candidate of the run or writes a verdict, by the checks that hold the core. A part that fails is refused while an attempt is left and dropped alone on the last, by the existing rule. `roles/fragments/writer-explanation.md` gains the part.
 
+Three texts say today that the triage judged the conditions: the failures that `checkConditions` names, `roles/fragments/writer-brief.md`, and the paragraph on the conditions in `roles/fragments/writer-explanation.md`. Each names the assessor for a run with the step.
+
 ### The form of the review on a pull request (R10, R11, R13, R14)
 
 A new function, `riskSection`, comes after `coreSection` in `renderBody`. For an assessed run it gives: the heading; one line of facts with the grade and, when it differs, the worst case; the fixed line that says what the three grades mean; the writer's `risk.text`, or the assessor's sentence under the label that names the worker when the part was dropped; one item for each fact not confirmed, in the writer's sentence, or in the assessor's words under that label; the person's grade as a labeled value, when one was recorded before the post; and, folded, the assessor's reasons as recorded, each file a link at the reviewed head or at the merge base. For a failed run it gives the heading and the fixed line that the risk was not assessed, and for an older run the fixed line of R14.
 
-`floorBody` gains one line of facts after its notice: the grade and, when it differs, the worst case, or the fixed label that the risk was not assessed. `heldConditionsOf` reads the conditions of the brief, and `reasonsToLook` labels the recorded words by who judged them. `missingParts` and `postsWriterText` count the new part. `trustSection` gains one fixed sentence when a grade is shown: that a model chose the grade from the code, and that no verifier examined it.
+`floorBody` gains one line of facts after its notice: the grade and, when it differs, the worst case, or the fixed label that the risk was not assessed. `heldConditionsOf` reads the conditions of the brief, and `reasonsToLook` labels the recorded words by who judged them. `needsSection` and `floorBody` read the same part to say that no condition holds or that none was judged, where they read the state of the account today, so a run whose assessment failed reads as not judged (R13). `missingParts` and `postsWriterText` count the new part. `trustSection` gains one fixed sentence when a grade is shown: that a model chose the grade from the code, and that no verifier examined it.
 
 `PullRequestWords` and both tables gain the words of the section: its heading, the labels of the grade and of the worst case, the three words of the grades, the line of their meaning, the labels of the facts not confirmed, of the reasons and of the person's grade, the two fixed lines for a run with no grade, the sentence of the trust section, the label of the new kind of gap, and the name of the assessor for recorded words.
 
