@@ -308,7 +308,7 @@ The five considerations are named extent, weight, undoing, compatibility and tes
 
 ## Against the vision note
 
-This proposal is read against the vision note of 2026-11-05. It departs from principles 5, 8 and 9 and from one earlier decision that rests on principle 10, and it names each.
+This proposal is read against the vision note of 2026-11-05. It departs from principles 5, 8 and 9, in part from principle 10, and from one earlier decision that rests on principle 10, and it names each.
 
 ### Principle 1, evidence, not trust
 
@@ -344,7 +344,11 @@ The proposal departs from this principle. A person's grade is used to measure th
 
 ### Principle 10, answers are labels
 
-The proposal serves the principle and departs from one decision that rests on it. A person's grade is a record on the ledger, so the definitions of the grades can be measured against what people decided (R12, M1). But the brief of a run decided otherwise: "It gives no single score. A score for the triage of many pull requests needs the answers of people as labels first" ([its non-goal](2026-10-20-run-brief.requirements.md#a-score-that-ranks-pull-requests)). This proposal shows a grade before any such label exists. On 2026-12-02 the author chose to show the grade from the start. The reason is that a grade nobody sees gets no correction, and the labels come from the people who read it.
+The proposal serves the principle in part, departs from it in part, and departs from one decision that rests on it. A person's grade is a record on the ledger, so the definitions of the grades can be measured against what people decided (R12, M1).
+
+The rest of the gate has no label on the ledger: the reasons (M3), the conditions under their new judge (M5), the reader with only the top (M7), and what the finders lose (OQ4 of the design). The gate measures them by the author's reading, which the principle calls an approximation. The samples of M2 are kept by the replay, outside the ledger of the run, which the principle does not permit for a measurement. The proposal accepts both for this gate, as the rubric of the severity did for its own.
+
+The decision that the proposal departs from is of the brief of a run: "It gives no single score. A score for the triage of many pull requests needs the answers of people as labels first" ([its non-goal](2026-10-20-run-brief.requirements.md#a-score-that-ranks-pull-requests)). This proposal shows a grade before any such label exists. On 2026-12-02 the author chose to show the grade from the start. The reason is that a grade nobody sees gets no correction, and the labels come from the people who read it.
 
 ### Principle 11, recovery without a person
 
