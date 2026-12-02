@@ -300,7 +300,7 @@ On 2026-12-03 the author chose to keep the vision note of 2026-11-05 and to name
 
 ### PD16: The writer explains, and the engine shows the grades as data
 
-In the review on a pull request the writer says what is at stake, and the engine shows the two grades as labeled values beside it, as [PD1 of the review in the writer's words](2026-11-12-review-in-the-writers-words.requirements.md#pd1-a-model-writes-the-sentences-and-code-states-the-facts) decided for every text and every fact. The assessor is not told the language of the review, as no worker but the writer is ([PD4 of the same proposal](2026-11-12-review-in-the-writers-words.requirements.md#pd4-rejected-tell-each-worker-the-language-of-the-review)), so its own sentences reach a reader of the pull request only when the writer's part is missing.
+In the review on a pull request the writer says what is at stake, and the engine shows the two grades as labeled values beside it, as [PD1 of the review in the writer's words](2026-11-12-review-in-the-writers-words.requirements.md#pd1-a-model-writes-the-sentences-and-code-states-the-facts) decided for every text and every fact. The assessor is not told the language of the review, as no worker but the writer is ([PD4 of the same proposal](2026-11-12-review-in-the-writers-words.requirements.md#pd4-rejected-tell-each-worker-the-language-of-the-review)), so its sentence of why and its facts not confirmed reach a reader of the pull request only when the writer's part is missing. Its reasons show in every review as it recorded them, folded, as the record of a decision does.
 
 ### PD17: The considerations have their own names
 
@@ -326,7 +326,7 @@ deep-review gives the grade and reports it, and asks nothing. Which risks a repo
 
 The proposal departs from principle 5. The principle gives the first part of a report and of a review an order: the core of the change, the questions, the departures, and what the run did not examine. The proposal puts the risk between the core and the questions (PD13). The vision note also counts against a proposal one that "increases what the person must read", and this one does, by a few lines at the top of every review. The reason is that a reader weighs each question and each finding by what is at stake, so the grade is part of knowing what the change is. The next note can say whether the risk joins the order.
 
-The proposal serves principle 6. The section is written for the reader with the least context: the grades are explained where they appear, each reason says what the code does in plain words, and the writer says what is at stake in the language of the review (R10, R11). In a run whose writer gave no part, a review in another language shows the assessor's sentences in English, which the same principle accepts today for the triage's account.
+The proposal serves principle 6. The section is written for the reader with the least context: the grades are explained where they appear, each reason says what the code does in plain words, and the writer says what is at stake in the language of the review (R10, R11). In a run whose writer gave no part, a review in another language shows the assessor's sentences in English, which the same principle accepts today for the triage's account. The assessor's reasons show in every review in the words it recorded, which are English, folded under the writer's text, as the record of a decision is shown today.
 
 ### Principle 7, nothing waits for a person
 
