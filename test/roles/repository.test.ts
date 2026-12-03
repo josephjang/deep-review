@@ -332,6 +332,7 @@ describe('the repository\'s roles/', () => {
     assert.ok(triage.includes('That worker has three jobs:'));
     assert.ok(triage.includes('3. **An account of the change** — what the change does, in plain words for a person who did not read it, and why, in the change\'s own words'));
     assert.ok(triage.includes('never supply a reason of your own'));
+    assert.ok(!triage.includes('judge whether the change alters a public interface'), 'the assessor judges the two conditions (R7 of the risk of a change)');
   });
 
   it('lets a fixer defer for a fact the decision did not see, and for a design call or a public interface only when its task gives no decision, as a repair\'s does not (R12 of the decision step)', () => {
