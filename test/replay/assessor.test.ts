@@ -124,8 +124,8 @@ describe('replayAssessor', { timeout: 600_000 }, () => {
     const refuses = async (change: Partial<AssessorReplayOptions> & Pick<AssessorReplayOptions, 'output'>, message: RegExp): Promise<void> => {
       await assert.rejects(replay({}, change), (error: unknown) => error instanceof ReplayRefusedError && message.test(error.message), message.source);
     };
-    await refuses({ output: join(box.repo, 'out') }, /is inside the tree/);
-    await refuses({ output: box.directory }, /is not empty/);
+    await refuses({ output: join(box.repo, 'out') }, /^The output directory .* is inside the tree .*, where the workers would read the samples; give the replay an output directory outside the tree$/);
+    await refuses({ output: box.directory }, /^The output directory .* is not empty; give each replay a directory of its own$/);
     await refuses({ output: newOutput(), samples: 0 }, /at least one sample/);
     await refuses({ output: newOutput(), run: 'ffffffff' }, /names no run/);
     await refuses({ output: newOutput(), tree: resolve(import.meta.dirname) }, /is not the tree run/);
