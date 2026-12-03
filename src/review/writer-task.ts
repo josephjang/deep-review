@@ -316,6 +316,15 @@ function riskAsks(review: ReviewState, clean: (text: string) => string): string[
  */
 export const hasCore = (version: ExplanationVersion): boolean => version === 3 || writesReview(version);
 
+/** The closing line of the writer's task for each version of the answer: the fields to return. */
+const returnLines: Readonly<Record<ExplanationVersion, string>> = {
+  1: 'Return `conclusion`, `account` and `findings`. Your role prompt defines the conclusion and the findings; `account` gives, for a reader who does not know the change, the `terms` a newcomer needs, each with its meaning, the `problem` before the change and the `change` the pull request makes, each with a diagram or null.',
+  2: 'Return `conclusion`, `areas`, `findings` and `refuted` as your role prompt defines them.',
+  3: 'Return `conclusion`, `areas`, `findings`, `refuted`, `core` and `conditions` as your role prompt defines them.',
+  4: 'Return `core`, `conditions`, `summary`, `areas`, `findings`, `left`, `refuted` and `notExamined` as your role prompt defines them.',
+  5: 'Return `core`, `risk`, `conditions`, `summary`, `areas`, `findings`, `left`, `refuted` and `notExamined` as your role prompt defines them.',
+};
+
 /**
  * The writer's task (R18, R20, TD8 of the review on the pull request; R4,
  * R10, R11, R13, TD2 of the review that reads as a report): the language
@@ -425,14 +434,6 @@ export function writerTask(state: RunState, input: WriterTaskInput): string {
       ...dropped.map((part) => `- ${droppedPartWords(part, version)}: ${part.failures.map((failure) => inlineText(failure)).join('; ')}`),
       '',
     ]),
-    version === 1
-      ? 'Return `conclusion`, `account` and `findings`. Your role prompt defines the conclusion and the findings; `account` gives, for a reader who does not know the change, the `terms` a newcomer needs, each with its meaning, the `problem` before the change and the `change` the pull request makes, each with a diagram or null.'
-      : version === 2
-        ? 'Return `conclusion`, `areas`, `findings` and `refuted` as your role prompt defines them.'
-        : version === 3
-          ? 'Return `conclusion`, `areas`, `findings`, `refuted`, `core` and `conditions` as your role prompt defines them.'
-          : version === 4
-            ? 'Return `core`, `conditions`, `summary`, `areas`, `findings`, `left`, `refuted` and `notExamined` as your role prompt defines them.'
-            : 'Return `core`, `risk`, `conditions`, `summary`, `areas`, `findings`, `left`, `refuted` and `notExamined` as your role prompt defines them.',
+    returnLines[version],
   ].join('\n');
 }
