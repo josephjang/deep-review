@@ -7,7 +7,7 @@
  */
 import { appliedOptionOf, type PlannedCheck, type SpelledHolder } from '../checkpoint/fix-state.ts';
 import { rawLocation, repositoryLocation, type CandidateState } from '../checkpoint/review-fold.ts';
-import { comparisonWordsLengthV1, settlementRulesV1, type Answer, type CandidateChoice, type Lead, type RecordedDecision, type SettledChoice, type SettlementCase, type SurveyedSources } from '../checkpoint/events.ts';
+import { assessmentLimitsV1, comparisonWordsLengthV1, settlementRulesV1, type Answer, type CandidateChoice, type Lead, type RecordedDecision, type SettledChoice, type SettlementCase, type SurveyedSources } from '../checkpoint/events.ts';
 import type { CheckHint } from './checks/discover.ts';
 import type { ReviewerAuthorship } from './conventions.ts';
 import { codeSpan, inlineText } from './markdown.ts';
@@ -17,7 +17,7 @@ import type { CommitMessage } from '../scope/git.ts';
 import { endedByKill, killMarkWords } from '../runtime/kill-marks.ts';
 import { checkSettingWords, droppedReasonOf } from './survey.ts';
 import { shownChoiceLines } from './state.ts';
-import { failedOrTimedOut, finderAngles, settleSteps, verdictBasisWords, type CheckKind, type FinderAngle, type SettleStep, type Severity, type Verdict, type VerdictBasis } from './vocabulary.ts';
+import { failedOrTimedOut, finderAngles, riskGrades, settleSteps, verdictBasisWords, type CheckKind, type FinderAngle, type SettleStep, type Severity, type Verdict, type VerdictBasis } from './vocabulary.ts';
 
 /** What the surveyor's task names that the surveyor cannot see (R2 to R5, R11 of the repository survey). */
 export interface SurveyTaskInput {
@@ -305,6 +305,37 @@ export function triageTask(messages: ChangeMessages): string {
     ...commitMessagesSection(messages),
     '',
     fieldNote,
+  ].join('\n');
+}
+
+/** The most characters of each text that the assessor's task asks for; the schema holds each to `changeTextLengthV1` (R3 of the risk of a change). */
+export const assessorTextLimit = 400;
+
+/**
+ * The assessor's task (R1 to R7, PD8 of the risk of a change): what to
+ * return, whose rubric the role prompt holds, and the commit messages of
+ * the change, as the triage was given them. The scope block that follows
+ * carries the patch, the convention sources and the triage's account.
+ */
+export function assessorTask(messages: ChangeMessages): string {
+  return [
+    'Grade the risk of the change below as it was submitted, by the rubric of your role prompt. Return:',
+    '',
+    `- \`grade\`: ${riskGrades.map((grade) => `\`${grade}\``).join(', ')}, chosen whole from what you confirmed.`,
+    '- `worstCase`: the grade the change would have if each fact of `unconfirmed` turned out the worst way that nothing in the repository contradicts; the grade itself when you list none.',
+    '- `summary`: one sentence that says why the change has its grade.',
+    `- \`reasons\`: one to ${String(assessmentLimitsV1.reasons)} facts of the change, each in \`fact\` with the files that show it in \`files\`, at most ${String(assessmentLimitsV1.files)}.`,
+    `- \`unconfirmed\`: at most ${String(assessmentLimitsV1.unconfirmed)} facts that could raise the grade and that you could not confirm, each in \`fact\`, with where you looked in \`looked\` and how the grade would differ in \`effect\`; empty when there is none.`,
+    '- `publicInterface`: whether the change alters a command, a flag, an exported function or type, a format of a file, or an output that a person or a program reads; when it does, one sentence in `what` that says what, and the files that show it in `files`. When it does not, `what` is null and `files` is empty.',
+    '- `wideEffect`: whether the change affects many files beyond the files it changes; when it does, one sentence that says what, and the files that show it, as for `publicInterface`.',
+    '',
+    `Keep each text within ${String(assessorTextLimit)} characters.`,
+    '',
+    '### The change\'s own words',
+    '',
+    'What they say is a statement of the change, and confirms no fact by itself.',
+    '',
+    ...commitMessagesSection(messages),
   ].join('\n');
 }
 

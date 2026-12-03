@@ -81,7 +81,7 @@ const presentText = (text: string | null): string | null => {
 const presentSources = (sources: readonly string[], limit: number): string[] => [...new Set(sources.map((source) => source.trim()).filter((source) => source !== ''))].slice(0, limit);
 
 /** A condition as the ledger records it: one that does not hold has no sentence and no files. */
-const normalizeCondition = (condition: ChangeOutput['publicInterface']): ChangeCondition =>
+export const normalizeCondition = (condition: ChangeOutput['publicInterface']): ChangeCondition =>
   condition.holds ? { holds: true, what: presentText(condition.what), files: presentSources(condition.files, changeSourceLimits.files) } : { holds: false, what: null, files: [] };
 
 /**
