@@ -38,7 +38,7 @@ import { flagLayerOf, parseSetFlag, requireBase, resolvedValue, withChangedPaths
 import { checkSettingNames, fileLayers, type FileLayer } from './config/settings.ts';
 import { configurationSource, type ConfigurationSource } from './config/source.ts';
 import { EngineError } from './errors.ts';
-import { answeredName, answerRun, recordedAnswerWords } from './review/answer.ts';
+import { answeredName, answerRun, gradeRun, recordedAnswerWords } from './review/answer.ts';
 import { findActiveRun, resolvePullRequestScope, runReview, type RequestedScope, type ReviewOutcome, type ScopeSource } from './review/controller.ts';
 import { gitContent } from './review/content.ts';
 import { ReviewRefusedError } from './review/errors.ts';
@@ -49,7 +49,7 @@ import { acquireRunLock, acquireStartLock, type ReleaseLock } from './review/loc
 import { assembleRoles } from './roles/assemble.ts';
 import { codexWindowsSandboxFlagProblem, invocationFlagProblem, maxConcurrency, readPolicy, rolesDigest, type PolicyFlags } from './review/policy.ts';
 import { findingIdOf, findingNumberPattern, noFindingPastTheLast, reviewStatus } from './review/state.ts';
-import { candidateIdSchema, checkKinds, checkKindSchema, type CheckKind } from './review/vocabulary.ts';
+import { candidateIdSchema, checkKinds, checkKindSchema, riskGrades, riskGradeSchema, type CheckKind } from './review/vocabulary.ts';
 import { removeBaseTrees } from './review/checks/base.ts';
 import { flagCheckSettings, noCheckSettings, type CheckSettings } from './review/checks/discover.ts';
 import { claimFile, readHeld } from './review/claims.ts';
@@ -95,6 +95,7 @@ export const usage = `usage:
   deep-review publish [--run <id>] [--dry-run] [--repo <dir>]   (posts the review of a finished run of --pr, with or without --fix, as one review of its pull request, a comment; --dry-run prints it and records nothing)
   deep-review answer  --finding <number> (--option <n> | --accept | --reject) [--note <text>]
                       [--record-only] [--run <id>] [--budget-usd <usd>] [--roles <dir>] [--repo <dir>]
+  deep-review answer  --risk ${riskGrades.join('|')} [--note <text>] [--run <id>] [--repo <dir>]   (your own grade of the risk of the change, beside deep-review's)
   deep-review snapshot --finding <index> --into <dir> [--repo <dir>]   (run by a fix worker after each finding, by its index in its batch from 0)
   deep-review claim   --path <path> --unit <key> --in <dir>   (run by a fix worker from the repository root before its first edit of a file outside its cluster)
   deep-review hook    session-start   (run by the Claude Code plugin when a session starts; prints a warning for the user, or nothing, and exits 0)
@@ -139,6 +140,7 @@ const options = {
   option: { type: 'string' },
   accept: { type: 'boolean' },
   reject: { type: 'boolean' },
+  risk: { type: 'string' },
   note: { type: 'string' },
   'record-only': { type: 'boolean' },
   'dry-run': { type: 'boolean' },
@@ -184,7 +186,7 @@ const allowed: Record<string, readonly (keyof Values)[]> = {
   abandon: ['reason', 'run', 'repo', 'help'],
   commit: ['run', 'change-message', 'repo', 'help'],
   publish: ['run', 'dry-run', 'repo', 'help'],
-  answer: ['finding', 'option', 'accept', 'reject', 'note', 'record-only', 'run', 'budget-usd', 'roles', 'repo', 'help'],
+  answer: ['finding', 'option', 'accept', 'reject', 'risk', 'note', 'record-only', 'run', 'budget-usd', 'roles', 'repo', 'help'],
   report: ['run', 'json', 'brief', 'fixes', 'stats', 'finding', 'repo', 'help'],
   snapshot: ['finding', 'into', 'repo', 'help'],
   claim: ['path', 'unit', 'in', 'help'],
@@ -615,6 +617,47 @@ function reviewEnded(outcome: ReviewOutcome, io: CommandIo): number {
   return 2;
 }
 
+/** The flags of `answer` that apply to a finding or to the pass that edits, and so never to a grade, which is about the run and owes no edit. */
+const answerOnlyFlags = ['finding', 'option', 'accept', 'reject', 'record-only', 'budget-usd', 'roles'] as const satisfies readonly (keyof Values)[];
+
+/**
+ * Record a person's own grade of the risk of the change on a complete run
+ * (R12, TD7 of the risk of a change): print the run and the grade it
+ * recorded, then the short form of the brief and the path of the copy,
+ * which is written again with the grade.
+ */
+function gradeRisk(values: Values, io: CommandIo, root: string, worktree: string): number {
+  const stray = answerOnlyFlags.filter((flag) => values[flag] !== undefined).map((flag) => `--${flag}`);
+  if (stray.length > 0) throw new UsageError(`--risk gives a grade of the change, which is about no finding and owes no edit, so it does not go with ${stray.join(', ')}`);
+  const grade = riskGradeSchema.safeParse(values.risk);
+  if (!grade.success) throw new UsageError(`--risk takes one of ${riskGrades.join(', ')}, not ${JSON.stringify(values.risk)}`);
+  const note = noteOf(values);
+  const checkpoint = openCheckpoint(root, false);
+  if (checkpoint === null) throw new UsageError('this repository has no checkpoint, so there is no run to grade');
+  try {
+    const log = (line: string): void => io.stderr(`${line}\n`);
+    let copy: string | null = null;
+    const state = gradeRun({
+      checkpoint,
+      worktree,
+      ...(values.run === undefined ? {} : { runId: values.run }),
+      grade: grade.data,
+      note,
+      log,
+      refreshCopy: (graded) => {
+        copy = refreshReportCopy(checkpoint, graded, copyContextOf(io, graded), log);
+      },
+    });
+    io.stdout(`${[`grade recorded: run ${state.id}, risk ${grade.data}`, ...briefChatForm(briefOf(state)), copy ?? checkpoint.evidence.pathOf(state.review!.report!.report)].join('\n')}\n`);
+    return 0;
+  } catch (error) {
+    if (error instanceof UnknownRunError) throw new UsageError(error.message);
+    throw error;
+  } finally {
+    checkpoint.close();
+  }
+}
+
 /**
  * Record a person's answer on a complete run (R1 to R6 of answers), and
  * on a run that fixed, unless `--record-only`, run the answer pass that
@@ -625,6 +668,7 @@ function reviewEnded(outcome: ReviewOutcome, io: CommandIo): number {
  * holds it already.
  */
 async function answer(values: Values, io: CommandIo, root: string, worktree: string): Promise<number> {
+  if (values.risk !== undefined) return gradeRisk(values, io, root, worktree);
   const finding = values.finding;
   if (finding === undefined || !findingGiven(finding)) throw new UsageError(`--finding takes a finding's number as the report prints it, such as 2, or its id, such as RIPPLE-2, not ${JSON.stringify(finding ?? '')}`);
   const given = answerOf(values);

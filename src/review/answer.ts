@@ -7,7 +7,9 @@
  * allow it and the resume that runs it would not refuse it. Running the
  * pass is the caller's: it resumes the run as `review` does. Shaped as
  * `commitRun` is: the run is chosen under the checkpoint's start lock,
- * folded again under its own lock, and appended to there.
+ * folded again under its own lock, and appended to there. `gradeRun` does
+ * so for `answer --risk`, a person's grade of the risk of the change (R12
+ * of the risk of a change).
  */
 import type { Checkpoint } from '../checkpoint/checkpoint.ts';
 import { answerWords, owedAnswers, sameAnswer, standingAnswer, type RecordedAnswer } from '../checkpoint/answer-state.ts';
@@ -27,6 +29,7 @@ import { latestFirst, readableRuns, runIdOf } from './runs.ts';
 import { budgetBlocker } from './steps.ts';
 import { findingIdOf, findingNumbers, noFindingPastTheLast, rankedFindings, reviewStatus } from './state.ts';
 import type { ExpectedMatch } from './tree.ts';
+import type { RiskGrade } from './vocabulary.ts';
 
 /** What `answer` needs; the roles, platform, environment and preflight limits are the ones the pass's resume holds the run with, checked before the pass opens. */
 export interface AnswerOptions extends Pick<PinnedOptions, 'rolesRoot' | 'platform' | 'environment' | 'preflightOptions'> {
@@ -66,12 +69,26 @@ export interface AnswerOutcome {
   readonly state: RunState;
 }
 
-/** Why a run cannot take an answer, or null when it can: complete, of this worktree, decided, with findings. */
-export function whyNotAnswerable(run: RunState, worktree: string): string | null {
+/** Why a run takes `given`, an answer or a grade, from nobody here, or null when it does: complete, and of this worktree. */
+function whyNotComplete(run: RunState, worktree: string, given: 'an answer' | 'a grade'): string | null {
   const status = reviewStatus(run);
-  if (status === 'active' || status === 'blocked') return `run ${run.id} is ${status}, and an answer is given to a run that wrote its report; resume or abandon it first`;
+  if (status === 'active' || status === 'blocked') return `run ${run.id} is ${status}, and ${given} is given to a run that wrote its report; resume or abandon it first`;
   if (status === 'abandoned') return `run ${run.id} is abandoned`;
   if (!sameDirectory(run.worktree, worktree)) return `run ${run.id} was reviewed in worktree ${run.worktree}, not ${worktree}; run the command there`;
+  return null;
+}
+
+/** Why a run cannot take a person's grade of the risk, or null when it can (R12, R14, TD7 of the risk of a change): complete, of this worktree, and configured with the assessment, whether or not it ranked a finding. */
+export function whyNotGradable(run: RunState, worktree: string): string | null {
+  const incomplete = whyNotComplete(run, worktree, 'a grade');
+  if (incomplete !== null) return incomplete;
+  return run.review?.assessmentStep === true ? null : `run ${run.id} was configured before deep-review assessed the risk of a change, so it has no risk to grade; review the change again for a run that has`;
+}
+
+/** Why a run cannot take an answer, or null when it can: complete, of this worktree, decided, with findings. */
+export function whyNotAnswerable(run: RunState, worktree: string): string | null {
+  const incomplete = whyNotComplete(run, worktree, 'an answer');
+  if (incomplete !== null) return incomplete;
   if (run.review === null || run.review.phases.decision.status === 'skipped') return `run ${run.id} was configured before the decision step, so it asked no question and departed from no rule`;
   if ((run.review.decisions ?? []).length === 0) return `run ${run.id} ranked no finding, so it has nothing to answer`;
   return null;
@@ -130,6 +147,54 @@ export function chooseAnswerRun(checkpoint: Checkpoint, runId: string | undefine
   const found = latestFirst(readableRuns(checkpoint, log)).find((run) => whyNotAnswerable(run, worktree) === null);
   if (found === undefined) throw new ReviewRefusedError('no complete run of this worktree has decisions to answer; name one with --run <id>');
   return found;
+}
+
+/** Write the copy of a run's report again from its fold as it is now. A copy never fails the command, nor hides the refusal that ends it (TD6 of the brief of a run). */
+function refreshedCopy(options: Pick<AnswerOptions, 'checkpoint' | 'refreshCopy' | 'log'>, runId: string): void {
+  try {
+    options.refreshCopy?.(options.checkpoint.fold(runId));
+  } catch (error) {
+    options.log(`run ${runId}: could not write the copy of the report: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+/** What `answer --risk` needs: as `AnswerOptions`, less what an answer to a finding and its pass need. */
+export interface GradeOptions extends Pick<AnswerOptions, 'checkpoint' | 'worktree' | 'runId' | 'log' | 'refreshCopy'> {
+  /** The person's own grade of the risk of the change. */
+  readonly grade: RiskGrade;
+  readonly note: string | null;
+}
+
+/**
+ * Record a person's grade of the risk of the change (R12, TD7 of the risk
+ * of a change) and give the run as it is then. The run is the one named,
+ * or the newest of this worktree that is complete and configured with the
+ * assessment: not the one `chooseAnswerRun` takes, which passes over a run
+ * that ranked no finding, so a grade would go to an older run. It is
+ * chosen under the start lock and folded again under its own, as
+ * `answerRun` does, and the copy of the report is written again there. A
+ * grade owes no edit, so it opens no pass.
+ */
+export function gradeRun(options: GradeOptions): RunState {
+  const { checkpoint, worktree } = options;
+  const releaseStart = acquireStartLock(checkpoint.root);
+  try {
+    const chosen = options.runId !== undefined ? checkpoint.fold(runIdOf(checkpoint, options.runId)) : latestFirst(readableRuns(checkpoint, options.log)).find((run) => whyNotGradable(run, worktree) === null);
+    if (chosen === undefined) throw new ReviewRefusedError('no complete run of this worktree assessed the risk of its change; name one with --run <id>, or review the change again');
+    const release = acquireRunLock(checkpoint.root, chosen.id);
+    try {
+      const run = checkpoint.fold(chosen.id);
+      const reason = whyNotGradable(run, worktree);
+      if (reason !== null) throw new ReviewRefusedError(reason);
+      const graded = checkpoint.append(run.id, run.lastSequence, [{ kind: 'risk.graded', version: 1, payload: { grade: options.grade, note: options.note } }]);
+      refreshedCopy(options, run.id);
+      return graded;
+    } finally {
+      release();
+    }
+  } finally {
+    releaseStart();
+  }
 }
 
 /**
@@ -267,12 +332,7 @@ export async function answerRun(options: AnswerOptions): Promise<AnswerOutcome> 
         return outcome('pass', checkpoint.append(run.id, run.lastSequence, [{ kind: 'answer.pass', version: 1, payload: { ids } }]));
       } finally {
         // The copy of the report shows the answer, also when the pass is then refused; an opened pass clears the report, so no copy is written until the pass writes its own (R14 of the brief of a run).
-        // A copy never fails the command, nor hides the refusal that ends it (TD6 of the brief of a run).
-        try {
-          options.refreshCopy?.(checkpoint.fold(run.id));
-        } catch (error) {
-          options.log(`run ${run.id}: could not write the copy of the report: ${error instanceof Error ? error.message : String(error)}`);
-        }
+        refreshedCopy(options, run.id);
       }
     } finally {
       release();
