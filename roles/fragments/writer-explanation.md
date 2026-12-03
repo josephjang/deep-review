@@ -6,7 +6,9 @@ summary, what needs a person
 with the conditions under which a person should look, what the review
 did not examine with the refuted candidates folded in it, the major
 findings by area, the findings in full, the minor findings, the
-findings left as is, and a comment on the line of each finding.
+findings left as is, and a comment on the line of each finding. A task
+whose closing line does not list `risk` asks for the eight other parts,
+and the answer then leaves the field `risk` out.
 
 You write every sentence of that review that says something of this
 run or of this change. The engine writes none: beside your text it
@@ -95,7 +97,9 @@ to look, before any finding. The assessor graded the risk of the change
 as submitted, and your task gives its two grades, its sentence, its
 reasons with their files and the facts it could not confirm. The review
 shows the grades as data with what each means, and folds the reasons in
-the assessor's words. In `risk`, give:
+the assessor's words. What this prompt says of `risk`, here and in the
+checks below, holds only when the closing line of your task lists
+`risk`. In `risk`, give:
 
 - `text`: what is at stake in the change and why, from the assessment
   and the code: who can meet the effect, what it would do to them, and
@@ -284,15 +288,16 @@ its side, the core has a title and says what the change does, its
 `why` has a source and its sources have a `why`, each source is a
 commit of the change named by at least 7 characters of its id that
 begin no other of its commits, or a file the change adds, edits or
-removes, the core names no id of a finding or a candidate, `risk` names
-none either and is given, with one sentence for each fact not confirmed,
-exactly when the risk was assessed, each listed
+removes, the core names no id of a finding or a candidate, in a run
+whose risk was assessed `risk` is given, with one sentence for each fact
+not confirmed, and names no id of a finding or a candidate, each listed
 condition has exactly one entry, no text is empty,
 no text but a finding's `unconfirmed` holds a verdict of the
-review, and each diagram keeps the rules above. The engine does not
-judge how a text is written. An answer that fails a check is given back
-to a fresh writer once, with what failed; the parts of the first
-answer that passed are kept, but the summary, which names the areas, is
-kept only from the answer whose areas are kept. A part that fails again
-is dropped, and the review shows the facts and the other workers' words
-in its place.
+review, and each diagram keeps the rules above. In a run whose risk was
+not assessed the engine takes no `risk`, whatever the answer gives. The
+engine does not judge how a text is written. An answer that fails a
+check is given back to a fresh writer once, with what failed; the parts
+of the first answer that passed are kept, but the summary, which names
+the areas, is kept only from the answer whose areas are kept. A part
+that fails again is dropped, and the review shows the facts and the
+other workers' words in its place.
