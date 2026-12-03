@@ -13,7 +13,7 @@ import { maxConcurrency, policyFileName } from '../src/review/policy.ts';
 import { caseInsensitiveFileSystem, claimsDirectoryFor, readClaims } from '../src/review/claims.ts';
 import { withoutVariables } from '../src/runtime/environment.ts';
 import { checkpointScratchKey } from '../src/runtime/scratch.ts';
-import { checkKinds, finderAngles } from '../src/review/vocabulary.ts';
+import { assessmentUnitKey, checkKinds, finderAngles } from '../src/review/vocabulary.ts';
 import { fixerAnswer } from './helpers/fake-runtime.ts';
 import { baseEnvironment, fakeClaude, fakeCodex, type Finished, node, until } from './helpers/launcher.ts';
 import { commitAll, git, write } from './helpers/repository.ts';
@@ -695,33 +695,31 @@ describe('the deep-review command', { timeout: 900_000, concurrency: sandboxConc
 
     const box = ReviewSandbox.forTest(t);
     const marker = join(box.directory, 'design-may-answer');
-    // DESIGN, the sixth finder, waits for the marker; with a concurrency of 2 at least three finders answer before it is reached.
+    // DESIGN waits for the marker. The assessor launches first and DESIGN is the sixth finder angle after it, so with a concurrency of 2 at least three angles answer before it is reached.
     box.script({ 'finder-DESIGN': { waitFor: marker } });
     const child = spawn(process.execPath, [cli, ...claudeFlags(box, '--last-commit', '--concurrency', '2')], { cwd: box.repo, env: environment(box), stdio: ['ignore', 'pipe', 'pipe'] });
-    let stderr = '';
-    child.stderr.on('data', (chunk: Buffer) => {
-      stderr += chunk.toString('utf8');
-    });
+    child.stderr.resume();
     const root = locateCheckpoint(box.repo).root;
     await until(() => existsSync(join(root, 'ledger.sqlite')), 'the checkpoint', 60_000);
     const answered = (): string[] => {
       const checkpoint = Checkpoint.open(root, { engine: 'test-observer' });
       try {
         const run = checkpoint.foldRuns()[0];
-        return run?.review === null || run?.review === undefined ? [] : Object.entries(run.review.units.finders).filter(([, unit]) => unit.answeredBy !== null).map(([angle]) => `finders:${angle}`);
+        return run?.review === null || run?.review === undefined ? [] : Object.entries(run.review.units.finders).filter(([key, unit]) => key !== assessmentUnitKey && unit.answeredBy !== null).map(([angle]) => `finders:${angle}`);
       } finally {
         checkpoint.close();
       }
     };
-    const runningOnLedger = (): number => {
+    // The engine logs that a worker started before it appends the launch, so only the ledger says that DESIGN runs, and it runs until the marker exists.
+    const designRuns = (): boolean => {
       const checkpoint = Checkpoint.open(root, { engine: 'test-observer' });
       try {
-        return Object.values(checkpoint.foldRuns()[0]?.workers ?? {}).filter((worker) => worker.status === 'running').length;
+        return Object.values(checkpoint.foldRuns()[0]?.workers ?? {}).some((worker) => worker.status === 'running' && worker.launch.label === 'finder-DESIGN finders:DESIGN');
       } finally {
         checkpoint.close();
       }
     };
-    await until(() => answered().length >= 3 && /worker finder-DESIGN finders:DESIGN: started/.test(stderr) && runningOnLedger() >= 1, 'three finders answered and a worker running on the ledger', 120_000);
+    await until(() => answered().length >= 3 && designRuns(), 'three finders answered and DESIGN running on the ledger', 120_000);
     const before = answered();
     child.kill();
     await new Promise<void>((done) => child.once('close', () => done()));
@@ -730,8 +728,8 @@ describe('the deep-review command', { timeout: 900_000, concurrency: sandboxConc
     writeFileSync(marker, '');
     const midway = box.run();
     const running = Object.values(midway.workers).filter((worker) => worker.status === 'running');
-    // This once found no running worker on the macOS runner, for a reason not yet known: https://github.com/josephjang/deep-review/issues/80
-    assert.ok(running.length >= 1, 'a worker was running when the engine died');
+    // This once found no running worker on the macOS runner: https://github.com/josephjang/deep-review/issues/80. The wait then held with any worker running, so the last one could finish before DESIGN's launch was recorded; whether that was the cause there is not known.
+    assert.ok(running.some((worker) => worker.launch.label === 'finder-DESIGN finders:DESIGN'), 'DESIGN was running when the engine died');
     assert.equal(midway.review!.phases.finders.status, 'running');
     const resumed = await run(box, ...claudeFlags(box));
     assert.equal(resumed.status, 0, resumed.stderr);
