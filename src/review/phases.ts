@@ -9,7 +9,7 @@
  */
 import { join } from 'node:path';
 import type { NewEvent } from '../checkpoint/checkpoint.ts';
-import { isDocumentItem, recordedDecisionSchemaV2, type CandidatesRecorded, type DecisionsRecorded, type DeduplicationRecorded, type Lead, type PinnedRole, type RankedFinding, type RankingRecorded, type RecordedCandidate, type RecordedDecision, type ReviewConfiguration, type SurveyRecorded, type TreeRevised, type VerdictsRecorded, type VerdictsRecordedV2, type VerdictsRecordedV3 } from '../checkpoint/events.ts';
+import { isDocumentItem, recordedDecisionSchemaV2, type AssessmentRecorded, type CandidatesRecorded, type CandidatesRecordedV2, type DecisionsRecorded, type DeduplicationRecorded, type Lead, type PinnedRole, type RankedFinding, type RankingRecorded, type RecordedCandidate, type RecordedDecision, type ReviewConfiguration, type SurveyRecorded, type TreeRevised, type VerdictsRecorded, type VerdictsRecordedV2, type VerdictsRecordedV3 } from '../checkpoint/events.ts';
 import { passOf, standingAnswer } from '../checkpoint/answer-state.ts';
 import { allBatches, clusterClaims, exactPath, failedAtBaseline, failingBaselineRun, fixPassRevisedPaths, heldByOthers, kindsTakenToBase, lastAnswerOf, lastClaimOf, lastFreshRun, ownedFiles, repairTargets, roundOf, unitRevisions, type CheckRunState, type SpelledHolder } from '../checkpoint/fix-state.ts';
 import type { RunState } from '../checkpoint/fold.ts';
@@ -19,6 +19,7 @@ import type { ArtifactReference, EvidenceStore } from '../evidence/store.ts';
 import type { AssembledRole } from '../roles/assemble.ts';
 import type { InvocationInput } from '../runtime/contract.ts';
 import type { WorkerReceipt } from '../runtime/launcher.ts';
+import { checkAssessment } from './assessment.ts';
 import { checkCitedVerdicts } from './cited-runs.ts';
 import { settleClaims, type ClaimsAccess } from './claim-events.ts';
 import { leftDocumentsOf } from './documents.ts';
@@ -37,14 +38,17 @@ import {
   checkDeduplication,
   checkMergeRank,
   checkTriageLeads,
+  normalizeTriageAccount,
   normalizeTriageChange,
   checkVerdicts,
   fixerOutputSchemaV2,
   outputSchemaOf,
   repairOutputSchema,
   repairOutputSchemaV2,
+  triageOutputSchemaV2,
   verifierOutputSchemaFor,
   writerOutputSchemaFor,
+  type AssessorOutput,
   type CandidateOutput,
   type DeciderOutput,
   type DeduplicationOutput,
@@ -53,6 +57,7 @@ import {
   type SurveyorOutput,
   type SweepOutput,
   type TriageOutput,
+  type TriageOutputV2,
   type VerifierOutput,
   type VerifierOutputV2,
   type VerifierOutputV3,
@@ -61,8 +66,8 @@ import { settledKinds, unsettledKinds } from './checks/discover.ts';
 import { checkSurveyAnswer, offeredUserFiles, type SurveyInputs } from './survey.ts';
 import { mergeRankInput, rankedFindings, refutedIn, resolutionOf, survivors, type ReportFinding, type Resolved } from './state.ts';
 import type { PlannedBatch } from './fixes.ts';
-import { fixPlanOf, truncated, type Unit } from './steps.ts';
-import { deciderTask, deduplicationTask, describeLocation, documentationTask, finderTask, fixerTask, mergeRankTask, repairTailBytes, repairTask, surveyTask, sweepTask, triageTask, verifierTask, type AnsweredFinding, type BaselineFailure, type ChangeMessages, type DeciderTaskFinding, type DocumentationTaskDecided, type DocumentationTaskFix, type FixerDecision, type FixerTaskEarlier, type FixerTaskFinding, type RepairTaskBase, type RepairTaskCheck, type TaskCandidate } from './tasks.ts';
+import { fixPlanOf, isAssessorUnit, truncated, type Unit } from './steps.ts';
+import { assessorTask, deciderTask, deduplicationTask, describeLocation, documentationTask, finderTask, fixerTask, mergeRankTask, repairTailBytes, repairTask, surveyTask, sweepTask, triageTask, verifierTask, type AnsweredFinding, type BaselineFailure, type ChangeMessages, type DeciderTaskFinding, type DocumentationTaskDecided, type DocumentationTaskFix, type FixerDecision, type FixerTaskEarlier, type FixerTaskFinding, type RepairTaskBase, type RepairTaskCheck, type TaskCandidate } from './tasks.ts';
 import { candidateIdPrefix, documentationUnitKey, finderAngles, isEditingPhase, maxRecordedTextLength, repairUnitKey, singleUnitKey, type Angle, type AttemptFault, type CandidatePhase, type EditingPhase, type FinderAngle, type VerificationPhase } from './vocabulary.ts';
 import { writerTask } from './writer-task.ts';
 
@@ -603,8 +608,12 @@ export function taskFor(unit: Unit, review: ReviewState, options: TaskOptions = 
       return surveyTaskOf(review, options.survey);
     case 'triage':
       if (options.commitMessages === undefined || options.commitMessages === null) throw new Error('The triage\'s task lists the commit messages of the change and needs them');
-      return triageTask(options.commitMessages);
+      return triageTask(options.commitMessages, !review.assessmentStep);
     case 'finders': {
+      if (isAssessorUnit(unit)) {
+        if (options.commitMessages === undefined || options.commitMessages === null) throw new Error('The assessor\'s task lists the commit messages of the change and needs them');
+        return assessorTask(options.commitMessages);
+      }
       const angle = unit.key as FinderAngle;
       return finderTask(angle, review.leads?.find((lead) => lead.angle === angle) ?? null);
     }
@@ -676,8 +685,8 @@ export function invocationFor(unit: Unit, context: PhaseContext): InvocationInpu
   const review = requireReview(live === null ? context.state : settleClaims(context.state, unit.key, live, context.worktree).state);
   const editing = scratch === null ? null : { snapshotCommand: context.snapshotCommand(join(scratch, snapshotsDirectoryName)), claimCommand: shared === null ? null : context.claims.command(unit.key, shared), unelevatedSandbox: context.unelevatedEditors };
   const survey = unit.phase === 'survey' ? context.survey() : null;
-  // The triage, and a writer that gives the core of the change, read the same commit messages (TD7 of the core of the change on the pull request).
-  const commitMessages = unit.phase === 'triage' || (unit.phase === 'explanation' && review.coreForm) ? context.commitMessages() : null;
+  // The triage, the assessor (PD8 of the risk of a change), and a writer that gives the core of the change, read the same commit messages (TD7 of the core of the change on the pull request).
+  const commitMessages = unit.phase === 'triage' || isAssessorUnit(unit) || (unit.phase === 'explanation' && review.coreForm) ? context.commitMessages() : null;
   const documentation = unit.phase === 'documentation' ? context.documentation() : null;
   const writer = unit.phase === 'explanation' ? writerLaunchOf(context) : null;
   const writerTaskInput = writer === null ? null : { state: context.state, worktree: context.worktree, machine: writer.machine };
@@ -714,13 +723,16 @@ function writerLaunchOf(context: PhaseContext): WriterLaunch {
  * runs, and an editing unit in one whose validation entries cite their
  * runs (TD5 of runs on the record); a verifier of a run whose review
  * reads as a report also gives each verdict's notes (TD1 of the review
- * that reads as a report). A run configured before any of them keeps the
+ * that reads as a report); and the triage of a run that assesses the risk
+ * of its change answers without the two conditions (TD5 of the risk of a
+ * change). A run configured before any of them keeps the
  * schema it was configured with, also when this engine resumes it.
  */
 function unitOutputSchema(unit: Unit, review: ReviewState): InvocationInput['outputSchema'] {
   const cited = review.citedRuns;
   if (comparesWithBase(review, unit.phase)) return cited ? repairOutputSchemaV2 : repairOutputSchema;
   if (!cited) return outputSchemaOf(unit.role);
+  if (unit.role === 'triage' && review.assessmentStep) return triageOutputSchemaV2;
   if (unit.role === 'verifier') return verifierOutputSchemaFor(review);
   if (unit.role === 'writer') return writerOutputSchemaFor(review);
   return isEditingPhase(unit.phase) ? fixerOutputSchemaV2 : outputSchemaOf(unit.role);
@@ -830,7 +842,9 @@ function failedWithEdits(unit: Unit, receipt: WorkerReceipt, reason: string, con
 /** The events a unit's contribution is recorded as, each kind with its own payload. */
 type ContributionEvent =
   | { readonly kind: 'survey.recorded'; readonly version: 1; readonly payload: SurveyRecorded }
-  | { readonly kind: 'candidates.recorded'; readonly version: 2; readonly payload: CandidatesRecorded }
+  | { readonly kind: 'candidates.recorded'; readonly version: 2; readonly payload: CandidatesRecordedV2 }
+  | { readonly kind: 'candidates.recorded'; readonly version: 3; readonly payload: CandidatesRecorded }
+  | { readonly kind: 'assessment.recorded'; readonly version: 1; readonly payload: AssessmentRecorded }
   | { readonly kind: 'deduplication.recorded'; readonly version: 1; readonly payload: DeduplicationRecorded }
   | { readonly kind: 'verdicts.recorded'; readonly version: 1; readonly payload: VerdictsRecorded }
   | { readonly kind: 'verdicts.recorded'; readonly version: 2; readonly payload: VerdictsRecordedV2 }
@@ -838,6 +852,10 @@ type ContributionEvent =
   | { readonly kind: 'ranking.recorded'; readonly version: 1; readonly payload: RankingRecorded }
   | { readonly kind: 'decisions.recorded'; readonly version: 2; readonly payload: DecisionsRecorded }
   | ExplanationEvent;
+
+/** The candidates of a finder or of the sweep, which give no account of the change, at the one version a run records its candidates at: 3 in a run that assesses the risk of its change, and 2 before (TD5 of the risk of a change). */
+const withoutAccount = (review: ReviewState, recorded: Omit<CandidatesRecorded, 'change'>): ContributionEvent =>
+  ({ kind: 'candidates.recorded', version: review.assessmentStep ? 3 : 2, payload: { ...recorded, change: null } });
 
 /**
  * The contribution event of a completed unit whose answer passes its
@@ -855,21 +873,28 @@ function contributionEvent(unit: Unit, receipt: WorkerReceipt, review: ReviewSta
       return { kind: 'survey.recorded', version: 1, payload: { workerId: receipt.workerId, ...checked } };
     }
     case 'triage': {
-      const output = receipt.output as TriageOutput;
+      // The launcher held the answer to the schema of the run's triage (`unitOutputSchema`).
+      const output = receipt.output as TriageOutput | TriageOutputV2;
       checkTriageLeads(output);
       const candidates = recordCandidates('triage', unit.key, output.candidates.map((candidate) => ({ ...candidate, angle: 'SCAN' as const })), state, worktree);
-      return { kind: 'candidates.recorded', version: 2, payload: { phase: 'triage', key: unit.key, workerId: receipt.workerId, candidates, leads: orderedLeads(output.leads), change: normalizeTriageChange(output.change) } };
+      const recorded = { phase: 'triage' as const, key: unit.key, workerId: receipt.workerId, candidates, leads: orderedLeads(output.leads) };
+      if (review.assessmentStep) return { kind: 'candidates.recorded', version: 3, payload: { ...recorded, change: normalizeTriageAccount(output.change) } };
+      return { kind: 'candidates.recorded', version: 2, payload: { ...recorded, change: normalizeTriageChange((output as TriageOutput).change) } };
     }
     case 'finders': {
+      if (isAssessorUnit(unit)) {
+        if (state.scope === null) throw new Error(`Run ${state.id} has no scope`);
+        return { kind: 'assessment.recorded', version: 1, payload: { workerId: receipt.workerId, ...checkAssessment(receipt.output as AssessorOutput, { scope: state.scope, worktree }) } };
+      }
       const output = receipt.output as FinderOutput;
       const angle = unit.key as FinderAngle;
       const candidates = recordCandidates('finders', unit.key, output.candidates.map((candidate) => ({ ...candidate, angle })), state, worktree);
-      return { kind: 'candidates.recorded', version: 2, payload: { phase: 'finders', key: unit.key, workerId: receipt.workerId, candidates, leads: null, change: null } };
+      return withoutAccount(review, { phase: 'finders', key: unit.key, workerId: receipt.workerId, candidates, leads: null });
     }
     case 'sweep': {
       const output = receipt.output as SweepOutput;
       const candidates = recordCandidates('sweep', unit.key, output.candidates, state, worktree);
-      return { kind: 'candidates.recorded', version: 2, payload: { phase: 'sweep', key: unit.key, workerId: receipt.workerId, candidates, leads: null, change: null } };
+      return withoutAccount(review, { phase: 'sweep', key: unit.key, workerId: receipt.workerId, candidates, leads: null });
     }
     case 'deduplication':
     case 'sweep-deduplication': {

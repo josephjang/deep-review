@@ -150,7 +150,7 @@ describe('the survey task', () => {
 
 describe('the task texts', () => {
   it('tell the triage to run SCAN and return one lead per other angle, never a skip', () => {
-    const task = triageTask({ kind: 'read', messages: [], withTree: false });
+    const task = triageTask({ kind: 'read', messages: [], withTree: false }, true);
     assert.match(task, /Run the `SCAN` angle/);
     assert.match(task, new RegExp(finderAngles.join(', ')));
     assert.match(task, /or null when the diff supports none/);
@@ -163,7 +163,7 @@ describe('the task texts', () => {
     const read = (messages: readonly CommitMessage[]): ChangeMessages => ({ kind: 'read', messages, withTree: false });
 
     it('asks for the account after the leads, for a person and the later workers, with the reason only from the change\'s own words', () => {
-      const task = triageTask({ kind: 'read', messages: [], withTree: false });
+      const task = triageTask({ kind: 'read', messages: [], withTree: false }, true);
       assert.ok(task.indexOf('return one lead') < task.indexOf('Then describe the change in `change`'), 'the account comes after the leads');
       assert.match(task, /for a person who did not read it and for the workers that review it after you/);
       for (const field of ['title', 'what', 'why', 'whyFrom', 'restsOn', 'publicInterface', 'wideEffect']) assert.match(task, new RegExp(`^- \`${field}\`: `, 'm'), field);
@@ -172,30 +172,38 @@ describe('the task texts', () => {
       assert.match(task, /in at most five sentences of plain words/);
     });
 
+    it('asks for the two conditions only of a run whose triage judges them, and for the five other fields of the account either way (R7 of the risk of a change)', () => {
+      const older = triageTask({ kind: 'working-tree' }, true);
+      const task = triageTask({ kind: 'working-tree' }, false);
+      for (const field of ['publicInterface', 'wideEffect']) assert.doesNotMatch(task, new RegExp(field), field);
+      for (const field of ['title', 'what', 'why', 'whyFrom', 'restsOn']) assert.match(task, new RegExp(`^- \`${field}\`: `, 'm'), field);
+      assert.equal(task, older.split('\n').filter((line) => !/^- `(publicInterface|wideEffect)`: /.test(line)).join('\n'), 'and nothing else differs');
+    });
+
     it('asks for the title and the reason within the lengths the brief cuts them at', () => {
-      const task = triageTask({ kind: 'read', messages: [], withTree: false });
+      const task = triageTask({ kind: 'read', messages: [], withTree: false }, true);
       assert.ok(task.includes(`- \`title\`: what the change is, in at most ${String(accountLimits.title)} characters.`), 'the title');
       assert.ok(task.includes(`Keep \`why\` within ${String(accountLimits.why)} characters.`), 'the reason');
     });
 
     it('asks for a first sentence of what that says alone what the change does, within the length the short form gives whole (R4 of the questions in the chat)', () => {
-      const task = triageTask({ kind: 'read', messages: [], withTree: false });
+      const task = triageTask({ kind: 'read', messages: [], withTree: false }, true);
       assert.equal(accountLimits.firstSentence, 160);
       assert.ok(task.includes(`- \`what\`: what the change does, in at most five sentences of plain words. Start with one sentence of at most ${String(accountLimits.firstSentence)} characters that says alone what the change does. Name no file`), 'the first sentence');
       assert.ok(accountLimits.firstSentence < changeLineLimit, 'a sentence the triage keeps to its length is never cut');
     });
 
     it('says when the engine could not read the commit messages, with git\'s reason on one line', () => {
-      const task = triageTask({ kind: 'unreadable', reason: 'git log failed:\nfatal: unknown date format' });
+      const task = triageTask({ kind: 'unreadable', reason: 'git log failed:\nfatal: unknown date format' }, true);
       assert.match(task, /^The engine could not read the commit messages of the change \(git log failed: fatal: unknown date format\)\. Take the reason only from the documents the change adds or edits\.$/m);
     });
 
     it('says a change of the working tree has no commits', () => {
-      assert.match(triageTask({ kind: 'working-tree' }), /^### The change's own words\n\nThe change has no commits: it is a change of the working tree\./m);
+      assert.match(triageTask({ kind: 'working-tree' }, true), /^### The change's own words\n\nThe change has no commits: it is a change of the working tree\./m);
     });
 
     it('says a change whose base is not its head, and with no commit from one to the other, has none, and not that it is of the working tree', () => {
-      const task = triageTask({ kind: 'read', messages: [], withTree: false });
+      const task = triageTask({ kind: 'read', messages: [], withTree: false }, true);
       assert.match(task, /^### The change's own words\n\nThe change has no commits from its base to its head\. It states a reason only in the documents it adds or edits\.$/m);
       assert.doesNotMatch(task, /change of the working tree/);
     });
@@ -213,7 +221,7 @@ describe('the task texts', () => {
       const task = triageTask(read([
         { commit: commit(1), message: 'feat: Add the parser\n\nThe body of the first.' },
         { commit: commit(2), message: 'fix: Guard the empty input' },
-      ]));
+      ]), true);
       const section = task.slice(task.indexOf('### The change\'s own words'));
       assert.match(section, /The subjects of the 2 commits of the change, oldest first:\n\n```text\n001a{9} feat: Add the parser\n002a{9} fix: Guard the empty input\n```$/m);
       const first = section.indexOf(`${commit(1).slice(0, 12)} feat: Add the parser`);

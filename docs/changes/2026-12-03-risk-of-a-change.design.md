@@ -350,3 +350,9 @@ The gate is the runs that R16 of the requirements names, with the replay of each
 ## Verification
 
 No checks have run yet.
+
+### Changes of the proposal during the work
+
+The controller records versions 14 and 15 after step 7 and not in step 4. A run at version 15 needs the writer's fifth form and the form of the review, which steps 6 and 7 build, so with the two versions in step 4 the tests of a run of a pull request would fail from that step to step 7. `AGENTS.md` asks that the check pass at every commit. Step 4 holds the unit, its task, its record and the fake runtime, and its tests build their runs from a history.
+
+The scope block leaves the two conditions out by the form of the triage's account and not by a flag of the run. An account recorded at `candidates.recorded@3` holds no condition, and the fold gives that version to the runs with the step and to no other, so the two rules are one. The replays of the decider and of the writer then need no change for it.

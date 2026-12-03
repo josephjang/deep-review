@@ -276,13 +276,23 @@ export function commitMessagesSection(words: ChangeMessages): string[] {
 /** The most characters of a title and of why that the triage's task asks for; the brief cuts neither (R3 of the brief of a run). */
 export const accountLimits = { title: 80, why: 400, firstSentence: 160 } as const;
 
+/** The two conditions of principle 8 as R4 of the brief of a run defines them, which the task of whoever judges them asks for in the same words: the assessor's, or the triage's of a run configured before it (R7 of the risk of a change). */
+const publicInterfaceWords = 'whether the change alters a command, a flag, an exported function or type, a format of a file, or an output that a person or a program reads; when it does, one sentence in `what` that says what, and the files that show it in `files`. When it does not, `what` is null and `files` is empty.';
+const wideEffectWords = 'whether the change affects many files beyond the files it changes; when it does, one sentence that says what, and the files that show it, as for `publicInterface`.';
+
 /**
  * The triage's task (R3, R4, R6 of the brief of a run): the `SCAN` review,
  * one lead per other angle, and an account of the change, from the patch
  * and the change's own words: the commit messages listed here and the
- * documents the change adds or edits.
+ * documents the change adds or edits. It asks for the two conditions of
+ * principle 8 only where the run's triage `judges` them, as in a run
+ * configured before the assessor did (R7, TD5 of the risk of a change).
  */
-export function triageTask(messages: ChangeMessages): string {
+export function triageTask(messages: ChangeMessages, judges: boolean): string {
+  const conditions = [
+    `- \`publicInterface\`: ${publicInterfaceWords}`,
+    `- \`wideEffect\`: ${wideEffectWords}`,
+  ];
   return [
     'Run the `SCAN` angle over every hunk of the patch below and the enclosing function of each. Return your candidates, up to 12.',
     '',
@@ -295,8 +305,7 @@ export function triageTask(messages: ChangeMessages): string {
     '- `why`: why the change does it, in the change\'s own words: quote or restate the commit messages below, or a document that the change adds or edits. Write null when they state no reason. Never give a reason of your own.',
     '- `whyFrom`: the commits or paths that `why` comes from; empty when `why` is null.',
     '- `restsOn`: the files and commits that `what` rests on, at least one.',
-    '- `publicInterface`: whether the change alters a command, a flag, an exported function or type, a format of a file, or an output that a person or a program reads; when it does, one sentence in `what` that says what, and the files that show it in `files`. When it does not, `what` is null and `files` is empty.',
-    '- `wideEffect`: whether the change affects many files beyond the files it changes; when it does, one sentence that says what, and the files that show it, as for `publicInterface`.',
+    ...(judges ? conditions : []),
     '',
     `Keep \`why\` within ${String(accountLimits.why)} characters. Return \`change\` as null only when you cannot describe the change at all.`,
     '',
@@ -326,8 +335,8 @@ export function assessorTask(messages: ChangeMessages): string {
     '- `summary`: one sentence that says why the change has its grade.',
     `- \`reasons\`: one to ${String(assessmentLimitsV1.reasons)} facts of the change, each in \`fact\` with the files that show it in \`files\`, at most ${String(assessmentLimitsV1.files)}.`,
     `- \`unconfirmed\`: at most ${String(assessmentLimitsV1.unconfirmed)} facts that could raise the grade and that you could not confirm, each in \`fact\`, with where you looked in \`looked\` and how the grade would differ in \`effect\`; empty when there is none.`,
-    '- `publicInterface`: whether the change alters a command, a flag, an exported function or type, a format of a file, or an output that a person or a program reads; when it does, one sentence in `what` that says what, and the files that show it in `files`. When it does not, `what` is null and `files` is empty.',
-    '- `wideEffect`: whether the change affects many files beyond the files it changes; when it does, one sentence that says what, and the files that show it, as for `publicInterface`.',
+    `- \`publicInterface\`: ${publicInterfaceWords}`,
+    `- \`wideEffect\`: ${wideEffectWords}`,
     '',
     `Keep each text within ${String(assessorTextLimit)} characters.`,
     '',

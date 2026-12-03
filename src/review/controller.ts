@@ -1081,6 +1081,9 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
               case 'angle.failed':
                 degraded(`angle ${degradation.angle} not run`, degradation.reason);
                 return { kind: 'angle.failed', version: 1, payload: { angle: degradation.angle, reason: degradation.reason } };
+              case 'assessment.failed':
+                degraded('the risk of the change not assessed', degradation.reason);
+                return { kind: 'assessment.failed', version: 1, payload: { reason: degradation.reason } };
               case 'group.unverified':
                 degraded(`group ${degradation.groupId} unverified`, degradation.reason);
                 return { kind: 'group.unverified', version: 1, payload: { phase: degradation.phase, groupId: degradation.groupId, reason: degradation.reason } };

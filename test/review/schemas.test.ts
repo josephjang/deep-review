@@ -18,11 +18,13 @@ import {
   fixerOutputSchemaV2,
   maxCandidates,
   mergeRankOutputSchema,
+  normalizeTriageAccount,
   normalizeTriageChange,
   outputSchemaOf,
   repairOutputSchema,
   sweepOutputSchema,
   triageOutputSchema,
+  triageOutputSchemaV2,
   verifierOutputSchema,
   verifierOutputSchemaV2,
   writerOutputSchema,
@@ -56,6 +58,18 @@ describe('the output schemas', () => {
     void (() => outputSchemaOf('test-assessment'));
     assert.equal(outputSchemaOf('fixer'), fixerOutputSchema);
     assert.equal(outputSchemaOf('documentation'), fixerOutputSchema);
+  });
+
+  it('gives the triage of a run that assesses the account without the two conditions, and normalizes it as the older one (R7 of the risk of a change)', () => {
+    const change = { title: ' t ', what: 'w', why: ' ', whyFrom: ['a'], restsOn: ['a', 'a', ''] };
+    const answer = { candidates: [], leads: finderAngles.map((angle) => ({ angle, lead: null })), change };
+    assert.equal(triageOutputSchemaV2.safeParse(answer).success, true);
+    assert.equal(triageOutputSchema.safeParse(answer).success, false, 'the older schema asks for the conditions');
+    const judged = { ...change, publicInterface: { holds: true, what: null, files: [] }, wideEffect: { holds: false, what: null, files: [] } };
+    assert.equal(triageOutputSchemaV2.safeParse({ ...answer, change: judged }).success, false, 'and the newer one refuses them');
+    assert.deepEqual(normalizeTriageAccount(change), { title: 't', what: 'w', why: null, whyFrom: [], restsOn: ['a'] });
+    assert.equal(normalizeTriageAccount({ ...change, what: ' ' }), null);
+    assert.deepEqual(normalizeTriageChange(judged), { ...normalizeTriageAccount(change), publicInterface: judged.publicInterface, wideEffect: judged.wideEffect });
   });
 
   it('gives the writer the schema of the version of explanation.recorded its run asks for, as the fold reads that version', () => {

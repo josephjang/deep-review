@@ -7,7 +7,7 @@
  * prompt (TD4), never by id; ids are assigned by the engine.
  */
 import { z } from 'zod';
-import { assessmentLimitsV1, changeConditionFilesCountV1, changeRestsOnCountV1, changeTextLengthV1, changeWhyFromCountV1, citedRunLimitsV1, comparisonWordsLengthV1, settlementFaultsV1, verifierNoteLengthV1, type CandidateChoice, type ChangeCondition, type ChangeReading } from '../checkpoint/events.ts';
+import { assessmentLimitsV1, changeConditionFilesCountV1, changeRestsOnCountV1, changeTextLengthV1, changeWhyFromCountV1, citedRunLimitsV1, comparisonWordsLengthV1, settlementFaultsV1, verifierNoteLengthV1, type CandidateChoice, type ChangeCondition, type ChangeReading, type ChangeReadingV2 } from '../checkpoint/events.ts';
 import { explanationVersionOf, type ExplanationVersion, type ReviewState } from '../checkpoint/review-fold.ts';
 import { isBlankCitedLine } from './cited-runs.ts';
 import { StructuralCheckError, structuralCheckPrefix } from './errors.ts';
@@ -68,6 +68,14 @@ export const triageOutputSchema = z.strictObject({
 });
 export type TriageOutput = z.infer<typeof triageOutputSchema>;
 
+/** The triage's account of the change in a run that assesses the risk of its change (R7, TD5 of the risk of a change): version 1's without the two conditions, which the assessor judges. */
+export const changeOutputSchemaV2 = changeOutputSchema.omit({ publicInterface: true, wideEffect: true });
+export type ChangeOutputV2 = z.infer<typeof changeOutputSchemaV2>;
+
+/** What the triage returns in a run that assesses the risk of its change: `triageOutputSchema` with an account that holds no condition. */
+export const triageOutputSchemaV2 = z.strictObject({ ...triageOutputSchema.shape, change: changeOutputSchemaV2.nullable() });
+export type TriageOutputV2 = z.infer<typeof triageOutputSchemaV2>;
+
 /** The most sources of `why`, of what the account rests on, and of a condition's files, that the ledger records. */
 export const changeSourceLimits = { whyFrom: changeWhyFromCountV1, restsOn: changeRestsOnCountV1, files: changeConditionFilesCountV1 } as const;
 
@@ -85,17 +93,17 @@ export const normalizeCondition = (condition: ChangeOutput['publicInterface']): 
   condition.holds ? { holds: true, what: presentText(condition.what), files: presentSources(condition.files, changeSourceLimits.files) } : { holds: false, what: null, files: [] };
 
 /**
- * The triage's account as `candidates.recorded@2` records it (R3 of the
- * brief of a run). It refuses nothing, since the triage has no degraded
+ * The triage's account as `candidates.recorded@3` records it, without the
+ * conditions, and the part of `normalizeTriageChange` that both versions
+ * share (R3 of the brief of a run, TD5 of the risk of a change). It refuses nothing, since the triage has no degraded
  * outcome and a refused answer would lose its candidates and its leads
  * too: each text is trimmed; an account with no title or no `what` left
  * is no account; a reason with nothing left is none, and loses its
- * sources; a condition that does not hold loses its sentence and its
- * files; each list loses its empty entries and repeats and keeps the
+ * sources; each list loses its empty entries and repeats and keeps the
  * first entries up to its limit. A reason with no source stays, and the
  * brief says it has none.
  */
-export function normalizeTriageChange(change: ChangeOutput | null): ChangeReading | null {
+export function normalizeTriageAccount(change: ChangeOutputV2 | null): ChangeReadingV2 | null {
   if (change === null) return null;
   const title = presentText(change.title);
   const what = presentText(change.what);
@@ -107,9 +115,13 @@ export function normalizeTriageChange(change: ChangeOutput | null): ChangeReadin
     why,
     whyFrom: why === null ? [] : presentSources(change.whyFrom, changeSourceLimits.whyFrom),
     restsOn: presentSources(change.restsOn, changeSourceLimits.restsOn),
-    publicInterface: normalizeCondition(change.publicInterface),
-    wideEffect: normalizeCondition(change.wideEffect),
   };
+}
+
+/** The triage's account as `candidates.recorded@2` records it (R3, R4 of the brief of a run): `normalizeTriageAccount`'s with the two conditions, of which one that does not hold loses its sentence and its files. */
+export function normalizeTriageChange(change: ChangeOutput | null): ChangeReading | null {
+  const account = normalizeTriageAccount(change);
+  return account === null || change === null ? null : { ...account, publicInterface: normalizeCondition(change.publicInterface), wideEffect: normalizeCondition(change.wideEffect) };
 }
 
 /** A text of the assessor's, at the wide limit the ledger records (R2 to R5 of the risk of a change): the task asks for less, since a bound in the schema fails the whole answer and the retry is not told which text ran long. `checkAssessment` refuses a blank one. */
@@ -684,7 +696,7 @@ export function outputSchemaOf(role: ReviewRole): z.ZodType {
 }
 
 /** Refuse a triage answer whose leads do not cover the nine finder angles once each. */
-export function checkTriageLeads(output: TriageOutput): void {
+export function checkTriageLeads(output: TriageOutput | TriageOutputV2): void {
   const seen = new Set<string>();
   for (const lead of output.leads) {
     if (seen.has(lead.angle)) throw new StructuralCheckError(`The triage returned two leads for angle ${lead.angle}`);
