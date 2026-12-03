@@ -7,12 +7,12 @@
  * records them, and `writer-task.ts` tells the next writer what failed.
  */
 import type { ScopeState } from '../checkpoint/events.ts';
-import { conditionsOf, type ExplanationVersion, type ReviewState } from '../checkpoint/review-fold.ts';
+import { conditionsOf, type ExplanationVersion, type JudgedConditions, type ReviewState } from '../checkpoint/review-fold.ts';
 import { blobsRaw, treeEntries, type TreeEntry } from '../scope/git.ts';
-import type { Account, AnyWriterOutput, Area, CitedLines, ConditionSentence, Conclusion, Core, FindingExplanation, FindingExplanationV4, LeftLine, RefutedLine, UnexplainedFinding, WriterAsk, WriterFix } from './explanation.ts';
+import type { Account, AnyWriterOutput, Area, CitedLines, ConditionSentence, Conclusion, Core, FindingExplanation, FindingExplanationV4, LeftLine, RefutedLine, RiskText, UnexplainedFinding, WriterAsk, WriterFix } from './explanation.ts';
 import { idsIn } from './finding-names.ts';
 import { counted } from './markdown.ts';
-import type { CitedSide, WriterOutputV4 } from './schemas.ts';
+import type { CitedSide, WriterOutputV4, WriterOutputV5 } from './schemas.ts';
 import { truncated } from './steps.ts';
 import { changeConditions, verdicts, type ChangeConditionName } from './vocabulary.ts';
 
@@ -82,13 +82,16 @@ export function heldConditions(review: Pick<ReviewState, 'assessment' | 'change'
  * of the change's commits, which a source of the core's reason names by a
  * prefix, or null when git could not read them; the paths of the change's files, which a source names whole; the
  * ids of the run's candidates, which the core names none of; and the
- * conditions the triage judged to hold, which the conditions explain.
+ * conditions judged to hold, which the conditions explain, with their
+ * judge: the assessor, or the triage of a run configured before it (R7 of
+ * the risk of a change), as which an absent judge reads.
  */
 export interface CoreCheckInput {
   readonly commits: readonly string[] | null;
   readonly files: readonly string[];
   readonly candidates: readonly string[];
   readonly held: readonly HeldCondition[];
+  readonly judge?: JudgedConditions['judge'];
 }
 
 /** What the checks read beyond the answer: the findings to explain, the count of lines of a path at a side, or null when its commit holds no such file, for an answer of version 2 or 3 what the run holds it to, and for one of version 3 what it holds the core and the conditions to. */
@@ -622,17 +625,17 @@ export function checkCore(core: Core, input: CoreCheckInput): string[] {
 
 /**
  * The conditions checked (R8 of the core of the change on the pull
- * request): one entry for each condition the triage judged to hold and
+ * request): one entry for each condition that `judge` judged to hold and
  * for no other, each with its explanation or the sentence of what the
  * writer found instead, not both and not neither, no empty text, and no
  * verdict of the review.
  */
-export function checkConditions(conditions: readonly ConditionSentence[], held: readonly HeldCondition[]): string[] {
+export function checkConditions(conditions: readonly ConditionSentence[], held: readonly HeldCondition[], judge: JudgedConditions['judge'] = 'triage'): string[] {
   const { missing, repeated, stray } = idCoverage(conditions.map((entry) => entry.condition), held.map((entry) => entry.condition));
   return [
-    ...stray.map((condition) => `the conditions give ${condition}, which the triage did not judge to hold`),
+    ...stray.map((condition) => `the conditions give ${condition}, which the ${judge} did not judge to hold`),
     ...repeated.map(([condition, count]) => `the conditions give ${condition} ${String(count)} times, and a condition has one entry`),
-    ...missing.map((condition) => `the conditions give no entry for ${condition}, which the triage judged to hold`),
+    ...missing.map((condition) => `the conditions give no entry for ${condition}, which the ${judge} judged to hold`),
     ...conditions.flatMap((entry) => {
       const { condition, explanation, unexplained } = entry;
       if (explanation === null && unexplained === null) return [`the entry for ${condition} has neither an explanation nor what the code shows instead`];
@@ -675,7 +678,7 @@ export function checkAnswer(output: AnyWriterOutput, input: AnswerCheckInput): C
     areas: { value: output.areas, failures: checkAreas(output.areas, input.ids, major) },
     refuted: { value: output.refuted, failures: checkRefuted(output.refuted, refutedIds) },
     core: cored === null ? null : { value: cored.core, failures: checkCore(cored.core, input.core!) },
-    conditions: cored === null ? null : { value: cored.conditions, failures: checkConditions(cored.conditions, input.core!.held) },
+    conditions: cored === null ? null : { value: cored.conditions, failures: checkConditions(cored.conditions, input.core!.held, input.core!.judge) },
     findings: new Map(input.ids.map((id) => [id, checkFinding(id, entries.get(id)!, input.lineCount, major.includes(id))])),
     strays,
   };
@@ -701,8 +704,11 @@ export interface DecisionFacts {
  * findings to explain, the count of lines of a path at a side, the
  * findings that go in the areas and the refuted candidates, what the core
  * and the conditions are held to, the decision of each finding to
- * explain, and the findings left as is, by id in rank order, which `left`
- * gives a title and a reason.
+ * explain, the findings left as is, by id in rank order, which `left`
+ * gives a title and a reason, and in a run with a recorded assessment
+ * whose writer answers at version 5 the count of the facts it did not
+ * confirm, which makes `risk` a part of the answer (R11, TD9 of the risk of
+ * a change); null or absent otherwise.
  */
 export interface AnswerCheckInputV4 {
   readonly ids: readonly string[];
@@ -711,14 +717,16 @@ export interface AnswerCheckInputV4 {
   readonly core: CoreCheckInput;
   readonly decided: ReadonlyMap<string, DecisionFacts>;
   readonly left: readonly string[];
+  readonly unconfirmed?: number | null;
 }
 
 /**
- * An answer of version 4 checked part by part (TD2, TD7 of the review in
+ * An answer of version 4 or 5 checked part by part (TD2, TD7 of the review in
  * the writer's words): the core, the conditions, the summary, which keeps
  * the part name `conclusion` as the text that names the areas, the areas,
  * each finding to explain by id, the findings left as is, the refuted
- * lines and what the review did not examine.
+ * lines and what the review did not examine; and what is at stake in the
+ * change, null where it is no part of the answer.
  */
 export interface CheckedAnswerV4 {
   readonly core: CheckedPart<Core>;
@@ -729,6 +737,7 @@ export interface CheckedAnswerV4 {
   readonly left: CheckedPart<LeftLine[]>;
   readonly refuted: CheckedPart<RefutedLine[]>;
   readonly notExamined: CheckedPart<string>;
+  readonly risk: CheckedPart<RiskText> | null;
   /** The ids of the entries of `findings` that name no finding to explain: refused, so never kept, and they cost no part. */
   readonly strays: readonly string[];
 }
@@ -736,6 +745,27 @@ export interface CheckedAnswerV4 {
 /** One text of the writer that stands alone, the summary or what the review did not examine, checked: said, with no verdict of the review and no escaped line break. */
 function checkText(what: string, text: string): string[] {
   return [...(blank(text) ? [`${what} is empty`] : []), ...verdictFailures(what, [text]), ...escapedBreakFailures(what, [text])];
+}
+
+/**
+ * What is at stake in the change checked, in a run with a recorded
+ * assessment (R11, TD9 of the risk of a change): given, with one sentence
+ * for each of the `facts` the assessor did not confirm, no empty text, no
+ * verdict of the review, no id of a candidate of the run and no escaped
+ * line break, as the core is held. Whether it says what the assessment
+ * says is left to the gate.
+ */
+export function checkRisk(risk: RiskText | null, facts: number, candidates: readonly string[]): string[] {
+  if (risk === null) return ['`risk` is null, and the run has a recorded assessment to explain'];
+  const texts = [risk.text, ...risk.unconfirmed];
+  return [
+    ...(blank(risk.text) ? ['`risk` says nothing of what is at stake in the change'] : []),
+    ...(risk.unconfirmed.length === facts ? [] : [`\`risk\` restates ${String(risk.unconfirmed.length)} facts in \`unconfirmed\`, and the assessor did not confirm ${String(facts)}; give one sentence for each, in their order, and no other`]),
+    ...risk.unconfirmed.flatMap((sentence, index) => (blank(sentence) ? [`sentence ${String(index + 1)} of \`risk.unconfirmed\` is empty`] : [])),
+    ...verdictFailures('`risk`', texts),
+    ...idsIn(texts.join('\n'), candidates).map((id) => `\`risk\` names ${id}, an id of this review; what is at stake is about the change as submitted, and names no finding or candidate`),
+    ...escapedBreakFailures('`risk`', texts),
+  ];
 }
 
 /**
@@ -860,15 +890,16 @@ function checkFindingV4(id: string, entries: readonly FindingEntryV4[], lineCoun
 }
 
 /**
- * An answer of version 4 checked part by part (R2, R3, PD11, TD2, TD7,
- * TD8 of the review in the writer's words): each part of version 3 that
+ * An answer of version 4 or 5 checked part by part (R2, R3, PD11, TD2, TD7,
+ * TD8 of the review in the writer's words; R11 of the risk of a change):
+ * each part of version 3 that
  * it keeps as version 3 checks it; the summary and what the review did
  * not examine said, with no verdict; each finding to explain against its
  * decision; and one entry of `left` for each finding left as is. Every
  * text but a diagram is held to no escaped line break, which version 3
  * is not. No check holds a text to a length (TD7) or to a form (TD8).
  */
-export function checkAnswerV4(output: WriterOutputV4, input: AnswerCheckInputV4): CheckedAnswerV4 {
+export function checkAnswerV4(output: WriterOutputV4 | WriterOutputV5, input: AnswerCheckInputV4): CheckedAnswerV4 {
   const entries = new Map(input.ids.map((id): [string, FindingEntryV4[]] => [id, []]));
   const strays: string[] = [];
   for (const entry of output.findings) {
@@ -883,15 +914,18 @@ export function checkAnswerV4(output: WriterOutputV4, input: AnswerCheckInputV4)
     return given;
   };
   const { core, conditions, areas, refuted } = output;
+  const unconfirmed = input.unconfirmed ?? null;
+  const risk = 'risk' in output ? output.risk : null;
   return {
     core: { value: core, failures: [...checkCore(core, input.core), ...escapedBreakFailures('the core', [core.title, core.what, core.why ?? ''])] },
-    conditions: { value: conditions, failures: [...checkConditions(conditions, input.core.held), ...conditions.flatMap((entry) => escapedBreakFailures(`the entry for ${entry.condition}`, [entry.explanation ?? '', entry.unexplained ?? '']))] },
+    conditions: { value: conditions, failures: [...checkConditions(conditions, input.core.held, input.core.judge), ...conditions.flatMap((entry) => escapedBreakFailures(`the entry for ${entry.condition}`, [entry.explanation ?? '', entry.unexplained ?? '']))] },
     conclusion: { value: output.summary, failures: checkText('the summary', output.summary) },
     areas: { value: areas, failures: [...checkAreas(areas, input.ids, major), ...areas.flatMap((area, index) => escapedBreakFailures(`area ${String(index + 1)}`, [area.title, area.intro]))] },
     findings: new Map(input.ids.map((id) => [id, checkFindingV4(id, entries.get(id)!, input.lineCount, major.includes(id), facts(id))])),
     left: { value: output.left, failures: checkLeft(output.left, input.left, input.ids) },
     refuted: { value: refuted, failures: [...checkRefuted(refuted, refutedIds), ...refuted.flatMap((line) => escapedBreakFailures(`the refuted line for ${line.id}`, [line.claim, line.why]))] },
     notExamined: { value: output.notExamined, failures: checkText('what the review did not examine', output.notExamined) },
+    risk: unconfirmed === null ? null : { value: risk, failures: checkRisk(risk, unconfirmed, input.core.candidates) },
     strays,
   };
 }

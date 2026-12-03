@@ -32,7 +32,7 @@ const writerCore = (change: Partial<Core> = {}): Core => ({
 /** The writer's answer of version 3, with the core given. */
 const answerWith = (core: Core | null): WriterAnswer => ({ ...writerAnswer(), areas: null, refuted: null, core, conditions: [] });
 /** An answer that kept no part. */
-const empty: WriterAnswer = { core: null, conditions: null, summary: null, areas: null, findings: [], left: null, refuted: null, notExamined: null };
+const empty: WriterAnswer = { core: null, conditions: null, summary: null, areas: null, findings: [], left: null, refuted: null, notExamined: null, risk: null };
 
 /** The state with `src/gone.ts` removed by the change, beside `src/a.ts`. */
 const withRemoved = (state: RunState): RunState => ({ ...state, scope: { ...state.scope!, files: [...state.scope!.files, { path: 'src/gone.ts', status: 'deleted', symlink: false, before: { blob: reference('g') }, after: null }] } });

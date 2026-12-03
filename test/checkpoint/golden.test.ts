@@ -563,6 +563,8 @@ describe('golden checkpoints', () => {
       const written = reviewOf('/fixture/assessed-pull-request');
       assert.deepEqual([written.review.assessmentStep, written.review.writtenForm, written.run.explanation?.version], [true, true, 5]);
       assert.deepEqual(written.run.explanation?.dropped, []);
+      const writtenRisk = recordedAnswerOf(written.run.explanation!, checkpoint.evidence, written.review)?.risk;
+      assert.deepEqual([writtenRisk?.text.startsWith('A program that reads'), writtenRisk?.unconfirmed.length], [true, 1], 'the frozen answer reads as version 5');
       const failed = reviewOf('/fixture/assessment-failed').review;
       assert.equal(failed.assessment?.kind, 'failed');
       assert.deepEqual([conditionsOf(failed), failed.phases.finders.status, failed.personGrade], [null, 'degraded', null]);

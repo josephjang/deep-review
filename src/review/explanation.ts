@@ -5,9 +5,11 @@
  * merge of an answer, checked part by part in `explanation-checks.ts`,
  * with the earlier one of its unit, and what `explanation.recorded`
  * records of them; `writer-task.ts` gives the writer's task. A run
- * configured at `review.configured@13` has its writer answer in the
- * fourth form, in which it writes every sentence of the review (TD1, TD2
- * of the review in the writer's words), recorded at version 4; a run
+ * configured at `review.configured@15` has its writer answer in the fifth
+ * form, which adds what is at stake in the change (R11, TD9 of the risk of
+ * a change), recorded at version 5; a run configured at version 13 keeps
+ * the fourth form, in which it writes every sentence of the review (TD1,
+ * TD2 of the review in the writer's words), recorded at version 4; a run
  * configured at version 12 keeps the third form, which
  * adds the core of the change and the sentences of the conditions (R2,
  * R3, R5, R8, TD2 of the core of the change on the pull request),
@@ -21,7 +23,7 @@
  */
 import { z } from 'zod';
 import type { NewEvent } from '../checkpoint/checkpoint.ts';
-import { recordedTextLengthV1, type DroppedPart, type DroppedPartV1, type DroppedPartV2, type DroppedPartV3, type DroppedPartV4, type ExplanationRecorded, type ExplanationRecordedV1, type ExplanationRecordedV2, type ExplanationRecordedV3, type ExplanationRecordedV4, type ScopeState } from '../checkpoint/events.ts';
+import { recordedTextLengthV1, type DroppedPart, type DroppedPartV1, type DroppedPartV2, type DroppedPartV3, type DroppedPartV4, type DroppedPartV5, type ExplanationRecorded, type ExplanationRecordedV1, type ExplanationRecordedV2, type ExplanationRecordedV3, type ExplanationRecordedV4, type ExplanationRecordedV5, type ScopeState } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { explanationVersionOf, type ExplanationVersion, type ReviewState, type UnitFailure, type UnitState } from '../checkpoint/review-fold.ts';
 import { defaultLanguage } from '../config/settings.ts';
@@ -29,7 +31,7 @@ import type { ArtifactReference, EvidenceStore } from '../evidence/store.ts';
 import { commitIdsOrNull } from '../scope/git.ts';
 import { StructuralCheckError } from './errors.ts';
 import { checkAnswer, checkAnswerV4, gitLineCounts, heldConditions, type AnswerCheckInput, type CheckedAnswer, type CheckedAnswerV4, type CheckedPart, type CoreCheckInput, type DecisionFacts, type ReportCheckInput } from './explanation-checks.ts';
-import { writerOutputSchema, writerOutputSchemaOf, writerOutputSchemaV2, writerOutputSchemaV3, writerOutputSchemaV4, type CitedSide, type WriterOutput, type WriterOutputV2, type WriterOutputV3, type WriterOutputV4 } from './schemas.ts';
+import { writerOutputSchema, writerOutputSchemaOf, writerOutputSchemaV2, writerOutputSchemaV3, writerOutputSchemaV4, writerOutputSchemaV5, type CitedSide, type WriterOutput, type WriterOutputV2, type WriterOutputV3, type WriterOutputV4, type WriterOutputV5 } from './schemas.ts';
 import { rankedFindings, refuted, type ReportFinding } from './state.ts';
 import { degradesOnNextFailure, truncated } from './steps.ts';
 import { asksToAct, singleUnitKey, type FindingKind } from './vocabulary.ts';
@@ -87,6 +89,8 @@ export type WriterFix = NonNullable<NonNullable<WriterOutputV4['findings'][numbe
 export type WriterAsk = NonNullable<NonNullable<WriterOutputV4['findings'][number]['explanation']>['ask']>;
 /** The title and the reason of a finding left as is, in an answer of version 4 (R2, PD10 of the review in the writer's words). */
 export type LeftLine = WriterOutputV4['left'][number];
+/** What is at stake in the change and why, in the writer's words, with a sentence for each fact the assessor did not confirm, in an answer of version 5 (R11 of the risk of a change). */
+export type RiskText = NonNullable<WriterOutputV5['risk']>;
 
 /**
  * A finding the writer explained in an answer of version 4 (R2, R3 of the
@@ -125,6 +129,11 @@ export interface AnswerV4 {
   readonly left: LeftLine[] | null;
   readonly refuted: RefutedLine[] | null;
   readonly notExamined: string | null;
+}
+
+/** The parts of an answer of version 5 that a merge keeps: those of version 4, and what is at stake in the change, null when no answer passed it, or in a run with no recorded assessment, which has no such part (TD9 of the risk of a change). */
+export interface AnswerV5 extends AnswerV4 {
+  readonly risk: RiskText | null;
 }
 
 /**
@@ -167,11 +176,18 @@ export const recordedAnswerSchemaV4 = z.strictObject({
   notExamined: writerOutputShapeV4.notExamined.nullable(),
 }) satisfies z.ZodType<AnswerV4>;
 
-/** The answer `explanation.recorded@4` froze, or null when no answer passed any part. */
-export function frozenAnswerV4Of(recorded: Pick<ExplanationRecorded, 'answer' | 'version'>, evidence: Pick<EvidenceStore, 'read'>): AnswerV4 | null {
-  if (recorded.version !== 4) throw new Error(`An explanation recorded at version ${String(recorded.version)} froze no answer of version 4`);
+/** The writer's answer as the evidence store freezes it at version 5, the reference `explanation.recorded@5` holds: `AnswerV5`. */
+export const recordedAnswerSchemaV5 = z.strictObject({
+  ...recordedAnswerSchemaV4.shape,
+  risk: writerOutputSchemaV5.shape.risk,
+}) satisfies z.ZodType<AnswerV5>;
+
+/** The answer `explanation.recorded@4` or `@5` froze, or null when no answer passed any part; one of version 4 says nothing of what is at stake. */
+export function frozenAnswerV4Of(recorded: Pick<ExplanationRecorded, 'answer' | 'version'>, evidence: Pick<EvidenceStore, 'read'>): AnswerV5 | null {
+  if (!writesReview(recorded.version)) throw new Error(`An explanation recorded at version ${String(recorded.version)} froze no answer of version 4 or 5`);
   if (recorded.answer === null) return null;
-  return recordedAnswerSchemaV4.parse(JSON.parse(evidence.read(recorded.answer).toString('utf8')));
+  const frozen: unknown = JSON.parse(evidence.read(recorded.answer).toString('utf8'));
+  return recorded.version === 5 ? recordedAnswerSchemaV5.parse(frozen) : { ...recordedAnswerSchemaV4.parse(frozen), risk: null };
 }
 
 /**
@@ -215,7 +231,7 @@ export interface RecordedFinding {
 
 /**
  * The writer's answer as the form reads it, whatever version froze it
- * (R10, TD5 of the review in the writer's words): the parts of version 4,
+ * (R10, TD5 of the review in the writer's words): the parts of version 5,
  * each null when the answer has none, because the checks dropped it or
  * its version does not have it. `recordedAnswerOf` reads an answer of
  * any version into it, so the form has no branch by version.
@@ -229,13 +245,14 @@ export interface WriterAnswer {
   readonly left: readonly LeftLine[] | null;
   readonly refuted: readonly RefutedLine[] | null;
   readonly notExamined: string | null;
+  readonly risk: RiskText | null;
 }
 
 /**
  * The recorded answer of an explanation, read by the version of its event
  * into the one shape the form reads (TD5 of the review in the writer's
- * words), or null when no answer passed any part. An answer of version 4
- * is that shape. From an older one it takes what the older version
+ * words), or null when no answer passed any part. An answer of version 5
+ * is that shape, and one of version 4 is but for what is at stake. From an older one it takes what the older version
  * holds: from version 3 the core and the conditions; from versions 2 and
  * 3 the areas, the refuted lines and each finding's `checked` and `kind`;
  * from every version the summary, as `conclusion.why`, and each finding's
@@ -247,7 +264,7 @@ export interface WriterAnswer {
  */
 export function recordedAnswerOf(recorded: Pick<ExplanationRecorded, 'answer' | 'version'>, evidence: Pick<EvidenceStore, 'read'>, review: Pick<ReviewState, 'decisions'>): WriterAnswer | null {
   if (recorded.answer === null) return null;
-  if (recorded.version === 4) return frozenAnswerV4Of(recorded, evidence);
+  if (writesReview(recorded.version)) return frozenAnswerV4Of(recorded, evidence);
   const frozen: unknown = JSON.parse(evidence.read(recorded.answer).toString('utf8'));
   const older: OlderAnswer = recorded.version === 3
     ? { ...recordedAnswerSchemaV3.parse(frozen), account: null }
@@ -278,6 +295,7 @@ export function recordedAnswerOf(recorded: Pick<ExplanationRecorded, 'answer' | 
     left: null,
     refuted: older.refuted,
     notExamined: null,
+    risk: null,
   };
 }
 
@@ -408,9 +426,9 @@ export function mergeAnswers(version: OlderVersion, answers: readonly CheckedAns
   return { answer: { conclusion, account, areas, refuted: lines, core, conditions, findings }, dropped };
 }
 
-/** What the merge of a unit's answers of version 4 keeps, and each part none of them passed. */
+/** What the merge of a unit's answers of version 4 or 5 keeps, and each part none of them passed. */
 export interface MergedAnswerV4 {
-  readonly answer: AnswerV4;
+  readonly answer: AnswerV5;
   readonly dropped: readonly DroppedPart[];
 }
 
@@ -425,9 +443,12 @@ export interface MergedAnswerV4 {
  * keeps the part name `conclusion` and, since it names the areas, is taken
  * with them from one answer when one passed both; when no answer passed the
  * areas, it is taken from the first answer that passed it, and the view
- * then withholds it.
+ * then withholds it. What is at stake in the change is picked only where
+ * the answer has the part (`riskFactsOf`), so a run whose assessment failed
+ * drops nothing for it and asks no second writer for it (TD9 of the risk
+ * of a change).
  */
-export function mergeAnswersV4(answers: readonly CheckedAnswerV4[], ids: readonly string[], extra: readonly string[] = []): MergedAnswerV4 {
+export function mergeAnswersV4(answers: readonly CheckedAnswerV4[], ids: readonly string[], extra: readonly string[] = [], hasRisk = false): MergedAnswerV4 {
   const { pick, dropped } = merger(extra);
   const pairedSource = summarySource(answers);
   const summary = pick(pairedSource.map((answer) => answer.conclusion), (failures) => ({ part: 'conclusion', failures }));
@@ -441,13 +462,14 @@ export function mergeAnswersV4(answers: readonly CheckedAnswerV4[], ids: readonl
   const left = pick(answers.map((answer) => answer.left), (failures) => ({ part: 'left', failures }));
   const lines = pick(answers.map((answer) => answer.refuted), (failures) => ({ part: 'refuted', failures }));
   const notExamined = pick(answers.map((answer) => answer.notExamined), (failures) => ({ part: 'not-examined', failures }));
-  return { answer: { core, conditions, summary, areas, findings, left, refuted: lines, notExamined }, dropped };
+  const risk = hasRisk ? pick(answers.map((answer) => answer.risk), (failures) => ({ part: 'risk', failures })) : null;
+  return { answer: { core, conditions, summary, areas, findings, left, refuted: lines, notExamined, risk }, dropped };
 }
 
 /** Whether the merge kept any part. */
 const keptAny = ({ answer }: MergedAnswer): boolean => answer.conclusion !== null || answer.account !== null || answer.areas !== null || answer.refuted !== null || answer.core !== null || answer.conditions !== null || answer.findings.length > 0;
 
-/** A dropped part by its name, as the reason of a refused answer and the next writer's task give it: `conclusion`, `account`, `areas`, `refuted`, `core`, `conditions`, `left`, `not-examined` or `finding <id>`. */
+/** A dropped part by its name, as the reason of a refused answer and the next writer's task give it: `conclusion`, `account`, `areas`, `refuted`, `core`, `conditions`, `left`, `not-examined`, `risk` or `finding <id>`. */
 export const partNameOf = (part: DroppedPart): PartName => (part.part === 'finding' ? `finding ${part.finding}` : part.part);
 
 /** The event that records a writer's explanation, at the version of its answer, typed as a pair. */
@@ -455,7 +477,8 @@ export type ExplanationEvent =
   | { readonly kind: 'explanation.recorded'; readonly version: 1; readonly payload: ExplanationRecordedV1 }
   | { readonly kind: 'explanation.recorded'; readonly version: 2; readonly payload: ExplanationRecordedV2 }
   | { readonly kind: 'explanation.recorded'; readonly version: 3; readonly payload: ExplanationRecordedV3 }
-  | { readonly kind: 'explanation.recorded'; readonly version: 4; readonly payload: ExplanationRecordedV4 };
+  | { readonly kind: 'explanation.recorded'; readonly version: 4; readonly payload: ExplanationRecordedV4 }
+  | { readonly kind: 'explanation.recorded'; readonly version: 5; readonly payload: ExplanationRecordedV5 };
 
 /** Whether a dropped part is one version 1 names. */
 const isPartV1 = (part: DroppedPart): part is DroppedPartV1 => part.part === 'conclusion' || part.part === 'account' || part.part === 'finding';
@@ -465,6 +488,8 @@ const isPartV2 = (part: DroppedPart): part is DroppedPartV2 => part.part === 'co
 const isPartV3 = (part: DroppedPart): part is DroppedPartV3 => part.part === 'conclusion' || part.part === 'areas' || part.part === 'refuted' || part.part === 'finding' || part.part === 'core' || part.part === 'conditions';
 /** Whether a dropped part is one version 4 names: any but the account and what is at stake in the change. */
 const isPartV4 = (part: DroppedPart): part is DroppedPartV4 => part.part !== 'account' && part.part !== 'risk';
+/** Whether a dropped part is one version 5 names: any but the account. */
+const isPartV5 = (part: DroppedPart): part is DroppedPartV5 => part.part !== 'account';
 
 /**
  * What `explanation.recorded` records of a merge, at `version`: the writer
@@ -482,20 +507,22 @@ export function explanationRecord(version: OlderVersion, workerId: string | null
   return { kind: 'explanation.recorded', version: 1, payload: { workerId, answer, dropped: merged.dropped.filter(isPartV1), unexplained } };
 }
 
-/** Whether the merge of answers of version 4 kept any part. */
-const keptAnyV4 = ({ answer }: MergedAnswerV4): boolean => answer.core !== null || answer.conditions !== null || answer.summary !== null || answer.areas !== null || answer.findings.length > 0 || answer.left !== null || answer.refuted !== null || answer.notExamined !== null;
+/** Whether the merge of answers of version 4 or 5 kept any part. */
+const keptAnyV4 = ({ answer }: MergedAnswerV4): boolean => answer.core !== null || answer.conditions !== null || answer.summary !== null || answer.areas !== null || answer.findings.length > 0 || answer.left !== null || answer.refuted !== null || answer.notExamined !== null || answer.risk !== null;
 
 /**
- * What `explanation.recorded@4` records of a merge of answers of version
- * 4 (TD2 of the review in the writer's words), as `explanationRecord`
- * records an older one: the writer whose answer completed the unit, or
- * null; the kept answer frozen as `AnswerV4`, each part null that no
- * answer passed; each part dropped with its failures; and the findings
- * marked unexplained.
+ * What `explanation.recorded@4` or `@5`, by `version`, records of a merge
+ * of such answers (TD2 of the review in the writer's words; TD9 of the
+ * risk of a change), as `explanationRecord` records an older one: the
+ * writer whose answer completed the unit, or null; the kept answer frozen
+ * as `AnswerV4` or `AnswerV5`, each part null that no answer passed; each
+ * part dropped with its failures; and the findings marked unexplained.
  */
-export function explanationRecordV4(workerId: string | null, merged: MergedAnswerV4, evidence: Pick<EvidenceStore, 'put'>): ExplanationEvent {
-  const answer: ArtifactReference | null = workerId !== null || keptAnyV4(merged) ? evidence.put(`${JSON.stringify(merged.answer)}\n`) : null;
+export function explanationRecordV4(version: 4 | 5, workerId: string | null, merged: MergedAnswerV4, evidence: Pick<EvidenceStore, 'put'>): ExplanationEvent {
+  const { risk, ...answerV4 } = merged.answer;
+  const answer: ArtifactReference | null = workerId !== null || keptAnyV4(merged) ? evidence.put(`${JSON.stringify(version === 5 ? { ...answerV4, risk } : answerV4)}\n`) : null;
   const unexplained = merged.answer.findings.filter((finding) => finding.unexplained).map((finding) => finding.id);
+  if (version === 5) return { kind: 'explanation.recorded', version: 5, payload: { workerId, answer, dropped: merged.dropped.filter(isPartV5), unexplained } };
   return { kind: 'explanation.recorded', version: 4, payload: { workerId, answer, dropped: merged.dropped.filter(isPartV4), unexplained } };
 }
 
@@ -547,7 +574,7 @@ function citedLineCounts(worktree: string, scope: ScopeState, answers: readonly 
 export function checkedAnswers(state: RunState, review: ReviewState, context: { readonly worktree: string; readonly evidence: Pick<EvidenceStore, 'read'> }, ids: readonly string[], latest: AnyWriterOutput | null): CheckedAnswer[] {
   if (state.scope === null) throw new Error(`Run ${state.id} has no scope`);
   const version = explanationVersionOf(review);
-  if (writesReview(version)) throw new Error(`Run ${state.id} has its writer answer in the fourth form, whose answers \`checkedAnswersV4\` reads`);
+  if (writesReview(version)) throw new Error(`Run ${state.id} has its writer answer in the fourth or the fifth form, whose answers \`checkedAnswersV4\` reads`);
   const answers = [...earlierAnswers<AnyWriterOutput>(state, review, context.evidence, writerOutputSchemaOf(version)), ...(latest === null ? [] : [latest])];
   const lineCount = citedLineCounts(context.worktree, state.scope, answers);
   const report = version === 1 ? {} : { report: reportCheckInputOf(review) };
@@ -586,17 +613,26 @@ export function decisionFactsOf(review: ReviewState): Map<string, DecisionFacts>
 }
 
 /**
- * Answers of version 4 checked against the run, in order, the lines of
- * every path their cases cite read at once: the answers of the unit's
- * earlier attempts that parse at version 4, then `latest`. The replay of
- * the writer gives a run whose unit has no earlier attempt, and the
- * answers its own writers gave.
+ * The count of the facts not confirmed that an answer of `version`
+ * restates, which makes `risk` a part of it (R11, TD9 of the risk of a
+ * change), or null where it is none: in an answer before version 5, and in
+ * a run with no recorded assessment.
  */
-export function checkedAnswersV4(state: RunState, review: ReviewState, context: { readonly worktree: string; readonly evidence: Pick<EvidenceStore, 'read'> }, ids: readonly string[], latest: readonly WriterOutputV4[]): CheckedAnswerV4[] {
+export const riskFactsOf = (review: Pick<ReviewState, 'assessment'>, version: ExplanationVersion): number | null =>
+  (version === 5 && review.assessment?.kind === 'recorded' ? review.assessment.assessment.unconfirmed.length : null);
+
+/**
+ * Answers of `version`, 4 or 5, checked against the run, in order, the
+ * lines of every path their cases cite read at once: the answers of the
+ * unit's earlier attempts that parse at the version, then `latest`. The
+ * replay of the writer gives a run whose unit has no earlier attempt, and
+ * the answers its own writers gave.
+ */
+export function checkedAnswersV4(state: RunState, review: ReviewState, context: { readonly worktree: string; readonly evidence: Pick<EvidenceStore, 'read'> }, ids: readonly string[], latest: readonly (WriterOutputV4 | WriterOutputV5)[], version: 4 | 5): CheckedAnswerV4[] {
   if (state.scope === null) throw new Error(`Run ${state.id} has no scope`);
-  const answers = [...earlierAnswers(state, review, context.evidence, writerOutputSchemaV4), ...latest];
+  const answers = [...earlierAnswers<WriterOutputV4 | WriterOutputV5>(state, review, context.evidence, writerOutputSchemaOf(version)), ...latest];
   if (answers.length === 0) return [];
-  const input = { ids, lineCount: citedLineCounts(context.worktree, state.scope, answers), report: reportCheckInputOf(review), core: coreCheckInputOf(review, state.scope, context.worktree), decided: decisionFactsOf(review), left: findingsLeftAsIs(review) };
+  const input = { ids, lineCount: citedLineCounts(context.worktree, state.scope, answers), report: reportCheckInputOf(review), core: coreCheckInputOf(review, state.scope, context.worktree), decided: decisionFactsOf(review), left: findingsLeftAsIs(review), unconfirmed: riskFactsOf(review, version) };
   return answers.map((answer) => checkAnswerV4(answer, input));
 }
 
@@ -607,13 +643,13 @@ export function checkedAnswersV4(state: RunState, review: ReviewState, context: 
  * resumed run sees the same ones (TD3 of the core of the change on the
  * pull request), or null when git cannot read them, which leaves the
  * writer to name the files; the paths of the files the scope captured;
- * the ids of the run's candidates; and the conditions the triage judged
- * to hold.
+ * the ids of the run's candidates; and the conditions judged to hold, with
+ * their judge.
  */
 function coreCheckInputOf(review: ReviewState, scope: ScopeState, worktree: string): CoreCheckInput {
   // A history git cannot read costs the writer its commits as sources, never the run: a source that names one fails its check, and the retry is told why.
   const commits = commitIdsOrNull(worktree, scope.base, scope.head);
-  return { commits, files: scope.files.map((file) => file.path), candidates: Object.keys(review.candidates), held: heldConditions(review) };
+  return { commits, files: scope.files.map((file) => file.path), candidates: Object.keys(review.candidates), held: heldConditions(review), judge: review.assessmentStep ? 'assessor' : 'triage' };
 }
 
 /** The failures of the parts a merge dropped, as one reason of an attempt that failed and as the task of the next names them. */
@@ -643,11 +679,11 @@ export function writerContribution(state: RunState, receipt: { readonly workerId
   };
   // The launcher held the answer to the schema of the run's version (`writerOutputSchemaFor`).
   if (writesReview(version)) {
-    const answers = checkedAnswersV4(state, review, context, ids, [receipt.output as WriterOutputV4]);
+    const answers = checkedAnswersV4(state, review, context, ids, [receipt.output as WriterOutputV4 | WriterOutputV5], version);
     logStrays(answers.at(-1)!.strays);
-    const merged = mergeAnswersV4(answers, ids);
+    const merged = mergeAnswersV4(answers, ids, [], riskFactsOf(review, version) !== null);
     refuseOnFailure(review, merged.dropped);
-    return explanationRecordV4(receipt.workerId, merged, context.evidence);
+    return explanationRecordV4(version, receipt.workerId, merged, context.evidence);
   }
   const answers = checkedAnswers(state, review, context, ids, receipt.output as AnyWriterOutput);
   logStrays(answers.at(-1)!.strays);
@@ -673,7 +709,7 @@ export function droppedExplanation(state: RunState, context: ExplanationContext,
   const review = requireReview(state);
   const ids = findingsToExplain(review);
   const version = explanationVersionOf(review);
-  if (writesReview(version)) return explanationRecordV4(null, mergeAnswersV4(checkedAnswersV4(state, review, context, ids, []), ids, [reason]), context.evidence);
+  if (writesReview(version)) return explanationRecordV4(version, null, mergeAnswersV4(checkedAnswersV4(state, review, context, ids, [], version), ids, [reason], riskFactsOf(review, version) !== null), context.evidence);
   return explanationRecord(version, null, mergeAnswers(version, checkedAnswers(state, review, context, ids, null), ids, [reason]), context.evidence);
 }
 
