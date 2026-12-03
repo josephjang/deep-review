@@ -7,12 +7,12 @@
  * prompt (TD4), never by id; ids are assigned by the engine.
  */
 import { z } from 'zod';
-import { changeConditionFilesCountV1, changeRestsOnCountV1, changeTextLengthV1, changeWhyFromCountV1, citedRunLimitsV1, comparisonWordsLengthV1, settlementFaultsV1, verifierNoteLengthV1, type CandidateChoice, type ChangeCondition, type ChangeReading } from '../checkpoint/events.ts';
+import { assessmentLimitsV1, changeConditionFilesCountV1, changeRestsOnCountV1, changeTextLengthV1, changeWhyFromCountV1, citedRunLimitsV1, comparisonWordsLengthV1, settlementFaultsV1, verifierNoteLengthV1, type CandidateChoice, type ChangeCondition, type ChangeReading } from '../checkpoint/events.ts';
 import { explanationVersionOf, type ExplanationVersion, type ReviewState } from '../checkpoint/review-fold.ts';
 import { isBlankCitedLine } from './cited-runs.ts';
 import { StructuralCheckError, structuralCheckPrefix } from './errors.ts';
 import { truncated } from './steps.ts';
-import { angleSchema, baseReadingSchema, changeConditions, checkBaseSchema, checkKinds, checkKindSchema, conventionLevelSchema, decisionKinds, decisionKindSchema, finderAngles, finderAngleSchema, findingKinds, fixStatusSchema, isFinderRole, leaveReasonSchema, maxRecordedTextLength, settleStepSchema, severitySchema, suiteResultSchema, unconfirmedKinds, validationMethodSchema, verdictBasisSchema, verdictSchema, type DecisionKind, type ReviewRole } from './vocabulary.ts';
+import { angleSchema, baseReadingSchema, changeConditions, checkBaseSchema, checkKinds, checkKindSchema, conventionLevelSchema, decisionKinds, decisionKindSchema, finderAngles, finderAngleSchema, findingKinds, fixStatusSchema, isFinderRole, leaveReasonSchema, maxRecordedTextLength, riskGradeSchema, settleStepSchema, severitySchema, suiteResultSchema, unconfirmedKinds, validationMethodSchema, verdictBasisSchema, verdictSchema, type DecisionKind, type ReviewRole } from './vocabulary.ts';
 
 /** Every field of a candidate is required, as the runtime contract demands; the fourth field is one name whatever the angle calls it. */
 const candidateFields = {
@@ -111,6 +111,29 @@ export function normalizeTriageChange(change: ChangeOutput | null): ChangeReadin
     wideEffect: normalizeCondition(change.wideEffect),
   };
 }
+
+/** A text of the assessor's, at the wide limit the ledger records (R2 to R5 of the risk of a change): the task asks for less, since a bound in the schema fails the whole answer and the retry is not told which text ran long. `checkAssessment` refuses a blank one. */
+const assessorText = z.string().min(1).max(changeTextLengthV1);
+
+/**
+ * What the assessor returns (R2 to R7 of the risk of a change): the grade
+ * of the change, chosen whole; the worst case; the sentence that says why
+ * the change has its grade; one to six reasons, each a fact with the files
+ * that show it; at most four facts it could not confirm, each with where
+ * it looked and how the grade would differ; and the two conditions of
+ * principle 8. `checkAssessment` holds the order of the two grades, the
+ * facts to them, and each file of a reason to the change and the head.
+ */
+export const assessorOutputSchema = z.strictObject({
+  grade: riskGradeSchema,
+  worstCase: riskGradeSchema,
+  summary: assessorText,
+  reasons: z.array(z.strictObject({ fact: assessorText, files: z.array(z.string().min(1).max(1000)).min(1).max(assessmentLimitsV1.files) })).min(1).max(assessmentLimitsV1.reasons),
+  unconfirmed: z.array(z.strictObject({ fact: assessorText, looked: assessorText, effect: assessorText })).max(assessmentLimitsV1.unconfirmed),
+  publicInterface: changeConditionOutputSchema,
+  wideEffect: changeConditionOutputSchema,
+});
+export type AssessorOutput = z.infer<typeof assessorOutputSchema>;
 
 export const finderOutputSchema = z.strictObject({ candidates: z.array(candidateSchema).max(maxCandidates) });
 export type FinderOutput = z.infer<typeof finderOutputSchema>;
@@ -640,6 +663,8 @@ export function outputSchemaOf(role: ReviewRole): z.ZodType {
       return surveyorOutputSchema;
     case 'triage':
       return triageOutputSchema;
+    case 'assessor':
+      return assessorOutputSchema;
     case 'deduplication':
       return deduplicationOutputSchema;
     case 'verifier':

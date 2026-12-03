@@ -5,15 +5,16 @@ import { tmpdir } from 'node:os';
 import { join, parse, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { fixerOutputSchema, surveyorCheckSchema, surveyorOutputSchema, verifierOutputSchema } from '../../src/review/schemas.ts';
-import { decisionKinds, fixStatuses, leaveReasons, settleSteps, severities, validationMethods, verdicts } from '../../src/review/vocabulary.ts';
+import { decisionKinds, fixStatuses, leaveReasons, riskGrades, settleSteps, severities, validationMethods, verdicts } from '../../src/review/vocabulary.ts';
 import { assembleRoles, fragmentsDirectoryName, manifestFileName, repositoryRolesRoot } from '../../src/roles/assemble.ts';
 
-/** Every role the engine knows, in manifest order: the surveyor, the ten finder angles and the phase roles around them. */
+/** Every role the engine knows, in manifest order: the surveyor, the ten finder angles, the assessor and the phase roles around them. */
 const expectedRoles = [
   'surveyor',
   'triage',
   'finder-SCAN', 'finder-REMOVALS', 'finder-RIPPLE', 'finder-FOOTGUNS', 'finder-WRAPPERS', 'finder-EFFICIENCY',
   'finder-DESIGN', 'finder-DUPLICATION', 'finder-ALTITUDE', 'finder-CONVENTIONS',
+  'assessor',
   'deduplication', 'verifier', 'sweep', 'merge-rank',
   'decider',
   'writer',
@@ -23,8 +24,8 @@ const expectedRoles = [
 /** The roles whose prompt opens with the lead reviewer's brief. */
 const leadRoles = ['triage', 'finder-SCAN', 'deduplication', 'verifier', 'sweep', 'merge-rank', 'test-assessment'];
 
-/** The roles the read-only review runs: the surveyor, the triage (which runs `SCAN`), the nine other finders, the four phase roles after them, the decider and the writer of a run of a pull request. */
-const reviewRoles = ['surveyor', 'triage', ...expectedRoles.filter((key) => key.startsWith('finder-') && key !== 'finder-SCAN'), 'deduplication', 'verifier', 'sweep', 'merge-rank', 'decider', 'writer'];
+/** The roles the read-only review runs: the surveyor, the triage (which runs `SCAN`), the nine other finders, the assessor, the four phase roles after them, the decider and the writer of a run of a pull request. */
+const reviewRoles = ['surveyor', 'triage', ...expectedRoles.filter((key) => key.startsWith('finder-') && key !== 'finder-SCAN'), 'assessor', 'deduplication', 'verifier', 'sweep', 'merge-rank', 'decider', 'writer'];
 
 /** The part of a fragment from `start` to the next heading, which must follow it. */
 function sectionOf(text: string, start: string): string {
@@ -385,6 +386,28 @@ describe('the repository\'s roles/', () => {
     assert.match(list, /whether the change\s+introduced\s+the\s+defect, made it worse or found it there/, 'R4: the reason names the defect\'s origin');
     assert.match(list, /for a finding with\s+members, name the root cause they share\./, 'R4: the reason of a finding with members names their shared root cause, which the task no longer restates');
     assert.ok(roles.find((role) => role.key === 'merge-rank')!.fragments.some((fragment) => fragment.name === 'phase4-list.md'), 'merge-rank is given the rubric');
+  });
+
+  it('gives the assessor its brief, the scope rule and its rubric, in that order, and tells it what it reads and what confirms nothing (R1, R4, R5, R8 of the risk of a change)', () => {
+    const assessor = roles.find((role) => role.key === 'assessor')!;
+    assert.deepEqual(assessor.fragments.map((named) => named.name), ['assessor-brief.md', 'worker-scope.md', 'assessor-rubric.md']);
+    const prompt = assessor.prompt.replace(/\s+/g, ' ');
+    for (const words of [
+      'You report no defect, and you raise or lower no grade for one',
+      'The triage\'s account is deep-review\'s earlier reading, and no one verified it',
+      'You are given neither the title nor the description of a pull request',
+      'You grade the change as submitted, before any fix',
+      'A name decides nothing',
+      'A statement is not a confirmation',
+      'The result of a check is never a fact that you could not confirm',
+      'give the higher one, and say in the reasons why the lower one fits too',
+    ]) assert.ok(prompt.includes(words), `the assessor is told: ${words}`);
+  });
+
+  it('grades the risk of a change by a table whose rows are exactly the grades the engine records, in their order, and weighs the five considerations by their own names (R2, PD17 of the risk of a change)', () => {
+    const rubric = fragment('assessor-rubric.md');
+    assert.deepEqual([...rubric.matchAll(/^\| `([a-z]+)` \|/gm)].map((match) => match[1]), [...riskGrades]);
+    assert.deepEqual([...rubric.matchAll(/^\| ([A-Z][a-z]+) \| .*\? \|$/gm)].map((match) => match[1]), ['Extent', 'Weight', 'Undoing', 'Compatibility', 'Tests']);
   });
 
   /**

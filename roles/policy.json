@@ -12,6 +12,7 @@
     "finder-DUPLICATION": { "tier": "fast", "effort": "high", "budgetUsd": 8, "timeoutMs": 600000 },
     "finder-ALTITUDE": { "tier": "strong", "effort": "high", "budgetUsd": 8, "timeoutMs": 600000 },
     "finder-CONVENTIONS": { "tier": "fast", "effort": "medium", "budgetUsd": 8, "timeoutMs": 600000 },
+    "assessor": { "tier": "strong", "effort": "high", "budgetUsd": 8, "timeoutMs": 600000 },
     "deduplication": { "tier": "strong", "effort": "high", "budgetUsd": 8, "timeoutMs": 600000 },
     "verifier": { "tier": "strong", "effort": "high", "budgetUsd": 8, "timeoutMs": 600000 },
     "sweep": { "tier": "strong", "effort": "high", "budgetUsd": 8, "timeoutMs": 600000 },
