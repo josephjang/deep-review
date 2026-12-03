@@ -698,15 +698,18 @@ describe('the repository\'s roles/', () => {
     assert.ok(!prompt.includes('You give no account of the pull request'), 'the writer is no longer told to leave out what the change does');
   });
 
-  it('tells the writer to say what is at stake from the assessment, to restate each fact not confirmed, and to decide nothing, and what the engine checks in it (R11 of the risk of a change)', () => {
+  it('tells the writer to say what is at stake from the assessment, to restate each fact not confirmed, and to decide nothing, when its task asks for that part, and what the engine checks in it (R11 of the risk of a change)', () => {
     const prompt = roles.find((role) => role.key === 'writer')!.prompt.replace(/\s+/g, ' ');
     for (const words of [
       'Your answer has nine parts.',
+      'A task whose closing line does not list `risk` asks for the eight other parts, and the answer then leaves the field `risk` out.',
+      'What this prompt says of `risk`, here and in the checks below, holds only when the closing line of your task lists `risk`.',
       'what is at stake in the change and why, from the assessment and the code',
       'one sentence for each fact your task lists as not confirmed, in the order it lists them and for no other',
       'change no grade, add no reason and no fact, and leave none of the facts out',
       'Give `risk` as null when your task says that the risk was not assessed',
-      '`risk` names none either and is given, with one sentence for each fact not confirmed, exactly when the risk was assessed',
+      'in a run whose risk was assessed `risk` is given, with one sentence for each fact not confirmed, and names no id of a finding or a candidate',
+      'In a run whose risk was not assessed the engine takes no `risk`, whatever the answer gives.',
     ]) assert.ok(prompt.includes(words), `the writer is told: ${words}`);
   });
 
