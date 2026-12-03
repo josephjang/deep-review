@@ -89,10 +89,11 @@ chained before or after it.
    engine prints its progress on stderr. If the command is interrupted,
    run the same command again: it continues from the last step its ledger
    holds and pays for no completed worker twice.
-4. Exit code 0: stdout ends with the top of the run's brief: its title
-   and the line of the change, the status line, What needs you and
-   Before you merge as the report has them, and a line that names
-   `report --fixes`; its last line is the report's path. Show the lines
+4. Exit code 0: stdout ends with the top of the run's brief: its title,
+   the line of the change and the line of the risk, the status line,
+   What needs you and Before you merge as the report has them, and a
+   line that names `report --fixes`; its last line is the report's path.
+   Show the lines
    before the path to the user in a code block, as printed, then show
    the path and say the report is theirs to read: it starts with the
    brief, and a block for each finding and the evidence follow. Put them
@@ -153,6 +154,18 @@ chained before or after it.
    was applied. Exit code 2: show stderr verbatim and stop; when it says
    the answer is recorded, the same command applies it once the cause
    it names is gone.
+   When the user gives their own grade of the risk of the change, `low`,
+   `medium` or `high`, run this from the repository and wait for it to
+   exit:
+
+   node "<this skill's directory>/engine/main.mjs" answer --run <run> --risk <grade>
+
+   with the run as the brief shows it, and `--note <text>` with what the
+   user said beyond the grade. Run it only for a grade that the user
+   states, and never choose one for them. Exit code 0: the first line of
+   stdout says that the grade is recorded, and the top of the brief and
+   the report's path follow: show them as in step 4. It edits nothing, so
+   offer nothing to commit. Exit code 2: show stderr verbatim and stop.
 7. Exit code 2: the run is blocked or was refused, and stderr ends with
    the blocker and the operator's action. Show both verbatim in a code
    block and stop, with no account of your own of what the run did,

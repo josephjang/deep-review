@@ -82,6 +82,11 @@
       "angles-conventions.md",
       "finder-output.md"
     ],
+    "assessor": [
+      "assessor-brief.md",
+      "worker-scope.md",
+      "assessor-rubric.md"
+    ],
     "deduplication": [
       "lead-brief.md",
       "worker-scope.md",
