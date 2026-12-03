@@ -7,7 +7,7 @@
  */
 import type { CandidateChoice, DroppedPart, RecordedDecision } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
-import { conditionsOf, explanationVersionOf, versionHasRisk, type CandidateState, type ExplanationVersion, type ReviewState } from '../checkpoint/review-fold.ts';
+import { conditionsJudgeOf, conditionsOf, explanationVersionOf, versionHasRisk, type CandidateState, type ExplanationVersion, type ReviewState } from '../checkpoint/review-fold.ts';
 import type { EvidenceStore } from '../evidence/store.ts';
 import { briefMarkdown, briefOf, passNames, type GapFacts } from './brief.ts';
 import { heldConditions, type ReportCheckInput } from './explanation-checks.ts';
@@ -253,7 +253,7 @@ const conditionWords: Readonly<Record<ChangeConditionName, string>> = { 'public-
  */
 function coreAsks(review: ReviewState, messages: ChangeMessages, clean: (text: string) => string): string[] {
   const held = heldConditions(review);
-  const judge = review.assessmentStep ? 'assessor' : 'triage';
+  const judge = conditionsJudgeOf(review);
   const unjudged = review.assessmentStep ? 'The assessment did not run, so nobody judged a condition: give `conditions` empty.' : 'The triage gave no account of the change, so it judged no condition: give `conditions` empty.';
   const conditions = held.length === 0
     ? [conditionsOf(review) !== null ? `The ${judge} judged that the change alters no public interface and does not affect many files beyond the ones it changes, so give \`conditions\` empty.` : unjudged]

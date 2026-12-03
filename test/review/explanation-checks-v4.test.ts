@@ -47,7 +47,7 @@ function input(facts: DecisionFacts = fixFacts): AnswerCheckInputV4 {
     ids: ['RIPPLE-1'],
     lineCount: (side, path) => (side === 'head' && path === 'src/a.ts' ? 12 : null),
     report: { major: ['RIPPLE-1'], asks: [], refuted: [] },
-    core: { commits: [], files: ['src/a.ts'], candidates: ['RIPPLE-1'], held: [] },
+    core: { commits: [], files: ['src/a.ts'], candidates: ['RIPPLE-1'], held: [], judge: 'triage' },
     decided: new Map([['RIPPLE-1', facts]]),
     left: [],
     unconfirmed: null,
