@@ -27,7 +27,7 @@ import { EvidenceStore } from '../evidence/store.ts';
 import { ghTokenVariables } from '../github/gh.ts';
 import { isInside } from '../paths.ts';
 import { changeShapeOf } from '../review/brief.ts';
-import { checkedAnswers, checkedAnswersV4, findingsLeftAsIs, findingsToExplain, mergeAnswers, mergeAnswersV4, partNameOf, reviewLanguage, riskFactsOf, writesReview, type AnyWriterOutput } from '../review/explanation.ts';
+import { checkedAnswers, checkedWrittenAnswers, findingsLeftAsIs, findingsToExplain, mergeAnswers, mergeWrittenAnswers, partNameOf, reviewLanguage, riskFactsOf, writesReview, type AnyWriterOutput } from '../review/explanation.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
 import { pinnedRole, readPolicy, resolvePolicy, type ResolvedPolicy } from '../review/policy.ts';
 import { composeWorkerPrompt, scopeBlock } from '../review/prompts.ts';
@@ -317,7 +317,7 @@ export async function replayWriter(options: WriterReplayOptions): Promise<Writer
     if (answered) {
       const context = { worktree: tree, evidence };
       dropped = writesReview(version)
-        ? mergeAnswersV4(checkedAnswersV4(state, review, context, ids, [receipt.output as WriterOutputV4 | WriterOutputV5], version), ids, [], riskFactsOf(review, version) !== null).dropped
+        ? mergeWrittenAnswers(checkedWrittenAnswers(state, review, context, ids, [receipt.output as WriterOutputV4 | WriterOutputV5], version), ids, [], riskFactsOf(review, version) !== null).dropped
         : mergeAnswers(version, checkedAnswers(state, review, context, ids, receipt.output as AnyWriterOutput), ids).dropped;
     }
     const settled = settledWorkers(replay.fold(run.id)).filter((worker) => worker.launch.workerId === receipt.workerId);

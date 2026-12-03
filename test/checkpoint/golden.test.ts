@@ -11,7 +11,7 @@ import { ledgerFileName } from '../../src/checkpoint/ledger.ts';
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import { conditionsOf } from '../../src/checkpoint/review-fold.ts';
 import type { ArtifactReference } from '../../src/evidence/store.ts';
-import { frozenAnswerV4Of, recordedAnswerOf } from '../../src/review/explanation.ts';
+import { frozenWrittenAnswerOf, recordedAnswerOf } from '../../src/review/explanation.ts';
 import { answerPhases, fixPhases } from '../../src/review/vocabulary.ts';
 
 const fixturesRoot = resolve(import.meta.dirname, '../fixtures/checkpoints');
@@ -532,7 +532,7 @@ describe('golden checkpoints', () => {
       assert.deepEqual([review.writtenForm, review.coreForm, review.reportForm, review.explanationStep], [true, true, true, true]);
       assert.deepEqual([run.explanation?.version, run.explanation?.dropped.map((part) => part.part)], [4, ['not-examined']]);
       const answer = recordedAnswerOf(run.explanation!, checkpoint.evidence, review);
-      assert.deepEqual(answer, frozenAnswerV4Of(run.explanation!, checkpoint.evidence), 'an answer of version 4 is the one shape');
+      assert.deepEqual(answer, frozenWrittenAnswerOf(run.explanation!, checkpoint.evidence), 'an answer of version 4 is the one shape');
       assert.deepEqual(answer?.findings.map((finding) => (finding.unexplained ? null : [finding.id, finding.fix === null ? null : 'fix', finding.ask?.options.length ?? null])), [['SCAN-1', 'fix', null], ['SCAN-3', null, 2]], 'the frozen answer reads as version 4');
       assert.deepEqual([answer?.left?.map((line) => line.id), answer?.notExamined, answer?.summary?.startsWith('The review found')], [['SCAN-2'], null, true]);
       assert.deepEqual(review.phases.explanation, { status: 'degraded', attempt: 1 });

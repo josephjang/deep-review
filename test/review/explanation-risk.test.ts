@@ -9,7 +9,7 @@ import { versionHasRisk } from '../../src/checkpoint/review-fold.ts';
 import { EvidenceStore } from '../../src/evidence/store.ts';
 import { StructuralCheckError } from '../../src/review/errors.ts';
 import { checkConditions, checkRisk, heldIn } from '../../src/review/explanation-checks.ts';
-import { droppedExplanation, frozenAnswerV4Of, recordedAnswerOf, riskFactsOf, writerContribution, type ExplanationEvent } from '../../src/review/explanation.ts';
+import { droppedExplanation, frozenWrittenAnswerOf, recordedAnswerOf, riskFactsOf, writerContribution, type ExplanationEvent } from '../../src/review/explanation.ts';
 import type { MachineContext } from '../../src/review/public-text.ts';
 import { writerOutputSchemaFor, writerOutputSchemaV5, type WriterOutputV5 } from '../../src/review/schemas.ts';
 import { hasCore, writerTask } from '../../src/review/writer-task.ts';
@@ -147,7 +147,7 @@ describe('the explanation of a run that assesses the risk of its change', () => 
     assert.ok(event.version === 5);
     const payload = explanationRecordedV5.parse(event.payload);
     assert.deepEqual(payload.dropped, []);
-    const frozen = frozenAnswerV4Of({ answer: payload.answer, version: 5 }, evidence);
+    const frozen = frozenWrittenAnswerOf({ answer: payload.answer, version: 5 }, evidence);
     assert.deepEqual(frozen?.risk, answer().risk);
     assert.deepEqual(recordedAnswerOf({ answer: payload.answer, version: 5 }, evidence, explaining().review()), frozen);
     assert.equal(explaining().worker(60, 'writer explanation:explanation').add(event.kind, event.payload, event.version).fold().explanation?.version, 5);
@@ -162,7 +162,7 @@ describe('the explanation of a run that assesses the risk of its change', () => 
     const event = recorded(retried, bad);
     assert.ok(event.version === 5);
     assert.deepEqual(event.payload.dropped.map((part) => part.part), ['risk']);
-    const frozen = frozenAnswerV4Of({ answer: event.payload.answer, version: 5 }, evidence);
+    const frozen = frozenWrittenAnswerOf({ answer: event.payload.answer, version: 5 }, evidence);
     assert.deepEqual([frozen?.risk, frozen?.summary], [null, bad.summary], 'every other part is kept');
   });
 

@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import type { ReviewState } from '../../src/checkpoint/review-fold.ts';
 import { EvidenceStore } from '../../src/evidence/store.ts';
-import { checkAnswerV4, type AnswerCheckInput, type AnswerCheckInputV4, type CheckedAnswerV4, type DecisionFacts } from '../../src/review/explanation-checks.ts';
-import { decisionFactsOf, findingsLeftAsIs, mergeAnswersV4 } from '../../src/review/explanation.ts';
+import { checkWrittenAnswer, type AnswerCheckInput, type CheckedWrittenAnswer, type DecisionFacts, type WrittenAnswerCheckInput } from '../../src/review/explanation-checks.ts';
+import { decisionFactsOf, findingsLeftAsIs, mergeWrittenAnswers } from '../../src/review/explanation.ts';
 import { decisionCountsOf } from '../../src/review/pull-request-view.ts';
 import type { WriterOutputV4 } from '../../src/review/schemas.ts';
 import type { ChangeMessages } from '../../src/review/tasks.ts';
@@ -65,7 +65,7 @@ function goodAnswer(): WriterOutputV4 {
 const fixFacts: DecisionFacts = { decision: 'fix', departs: false, options: 0, unconfirmed: false };
 const askFacts: DecisionFacts = { decision: 'ask', departs: false, options: 2, unconfirmed: false };
 
-function input(decided: Readonly<Record<string, DecisionFacts>> = {}): AnswerCheckInputV4 {
+function input(decided: Readonly<Record<string, DecisionFacts>> = {}): WrittenAnswerCheckInput {
   return {
     ids: ['RIPPLE-1', 'SWEEP-1'],
     lineCount: fakeLines,
@@ -78,7 +78,7 @@ function input(decided: Readonly<Record<string, DecisionFacts>> = {}): AnswerChe
 }
 
 /** The failures of every part of a checked answer, by part name. */
-function failuresOf(checked: CheckedAnswerV4): Record<string, readonly string[]> {
+function failuresOf(checked: CheckedWrittenAnswer): Record<string, readonly string[]> {
   return {
     core: checked.core.failures,
     conditions: checked.conditions.failures,
@@ -92,8 +92,8 @@ function failuresOf(checked: CheckedAnswerV4): Record<string, readonly string[]>
 }
 
 /** The parts of a checked answer that fail, with their failures. */
-function failing(answer: WriterOutputV4, given: AnswerCheckInputV4 = input()): Record<string, readonly string[]> {
-  return Object.fromEntries(Object.entries(failuresOf(checkAnswerV4(answer, given))).filter(([, failures]) => failures.length > 0));
+function failing(answer: WriterOutputV4, given: WrittenAnswerCheckInput = input()): Record<string, readonly string[]> {
+  return Object.fromEntries(Object.entries(failuresOf(checkWrittenAnswer(answer, given))).filter(([, failures]) => failures.length > 0));
 }
 
 /** The answer with the explanation of `id` changed. */
@@ -105,7 +105,7 @@ function withExplanation(id: string, change: (explained: Explanation) => void): 
 
 describe('the checks of the writer\'s answer of version 4', () => {
   it('passes an answer whose every part keeps the rules, and keeps each finding with its new parts', () => {
-    const checked = checkAnswerV4(goodAnswer(), input());
+    const checked = checkWrittenAnswer(goodAnswer(), input());
     assert.deepEqual(failing(goodAnswer()), {});
     const ask = checked.findings.get('SWEEP-1')!.value;
     assert.ok(ask !== null && !ask.unexplained);
@@ -299,7 +299,7 @@ describe('the merge of the answers of version 4 (TD2 of the review in the writer
       explained.action = '';
     });
     second.notExamined = '';
-    const merged = mergeAnswersV4([checkAnswerV4(first, input()), checkAnswerV4(second, input())], ids, [], false);
+    const merged = mergeWrittenAnswers([checkWrittenAnswer(first, input()), checkWrittenAnswer(second, input())], ids, [], false);
     const ripple = merged.answer.findings.find((finding) => finding.id === 'RIPPLE-1');
     assert.ok(ripple !== undefined && !ripple.unexplained);
     assert.equal(ripple.action, goodAnswer().findings[0]!.explanation!.action, 'from the first answer, which passed it');
@@ -314,7 +314,7 @@ describe('the merge of the answers of version 4 (TD2 of the review in the writer
     noAreas.summary = 'The first summary.';
     const both = goodAnswer();
     both.summary = 'The second summary.';
-    const merged = mergeAnswersV4([checkAnswerV4(noAreas, input()), checkAnswerV4(both, input())], ids, [], false);
+    const merged = mergeWrittenAnswers([checkWrittenAnswer(noAreas, input()), checkWrittenAnswer(both, input())], ids, [], false);
     assert.equal(merged.answer.summary, 'The second summary.');
     assert.deepEqual(merged.answer.areas, both.areas);
     assert.deepEqual(merged.dropped, []);
@@ -326,7 +326,7 @@ describe('the merge of the answers of version 4 (TD2 of the review in the writer
     noSummary.areas[0]!.intro = 'The first areas.';
     const both = goodAnswer();
     both.summary = 'The second summary.';
-    const merged = mergeAnswersV4([checkAnswerV4(noSummary, input()), checkAnswerV4(both, input())], ids, [], false);
+    const merged = mergeWrittenAnswers([checkWrittenAnswer(noSummary, input()), checkWrittenAnswer(both, input())], ids, [], false);
     assert.equal(merged.answer.summary, 'The second summary.');
     assert.deepEqual(merged.answer.areas, both.areas, 'from the answer that passed both, not the first that passed the areas');
     assert.deepEqual(merged.dropped, []);
@@ -336,7 +336,7 @@ describe('the merge of the answers of version 4 (TD2 of the review in the writer
     const bad = withExplanation('SWEEP-1', (explained) => {
       explained.ask = null;
     });
-    const merged = mergeAnswersV4([checkAnswerV4(bad, input())], ids, ['the writer ran out of time'], false);
+    const merged = mergeWrittenAnswers([checkWrittenAnswer(bad, input())], ids, ['the writer ran out of time'], false);
     assert.deepEqual(merged.answer.findings.map((finding) => finding.id), ['RIPPLE-1']);
     assert.deepEqual(merged.dropped, [{ part: 'finding', finding: 'SWEEP-1', failures: ['SWEEP-1 is decided ask and gives no question', 'the writer ran out of time'] }]);
   });

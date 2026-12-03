@@ -9,7 +9,7 @@ import type { RunState } from '../../src/checkpoint/fold.ts';
 import { EvidenceStore } from '../../src/evidence/store.ts';
 import { noCheckSettings } from '../../src/review/checks/discover.ts';
 import { checkAnswer, checkConditions, checkCore, diagramFailures, gitLineCounts, lineCountOf, resolveCommitSource, type AnswerCheckInput, type CoreCheckInput, type HeldCondition } from '../../src/review/explanation-checks.ts';
-import { droppedExplanation, findingsToExplain, frozenAnswerV4Of, mergeAnswers, recordedAnswerOf, type ConditionSentence, type Core } from '../../src/review/explanation.ts';
+import { droppedExplanation, findingsToExplain, frozenWrittenAnswerOf, mergeAnswers, recordedAnswerOf, type ConditionSentence, type Core } from '../../src/review/explanation.ts';
 import { writerTask, type WriterTaskInput } from '../../src/review/writer-task.ts';
 import { contributionOf, invocationFor, type PhaseContext } from '../../src/review/phases.ts';
 import { fenceFor } from '../../src/review/prompts.ts';
@@ -447,7 +447,7 @@ describe('the explanation phase of a run whose writer writes the review', () => 
     const [event] = contribution(writing(), fixture, receipt(answer));
     const explanation = recorded(event);
     assert.deepEqual([explanation.version, explanation.dropped, explanation.unexplained], [4, [], []]);
-    const frozen = frozenAnswerV4Of(explanation, fixture.evidence);
+    const frozen = frozenWrittenAnswerOf(explanation, fixture.evidence);
     assert.deepEqual([frozen?.summary, frozen?.left, frozen?.notExamined], [answer.summary, answer.left, answer.notExamined]);
     assert.deepEqual(frozen?.findings, [{ id: 'RIPPLE-1', unexplained: false, ...answer.findings[0]!.explanation! }]);
     assert.deepEqual(recordedAnswerOf(explanation, fixture.evidence, writing().review()), frozen, 'an answer of version 4 is the one shape the form reads');
@@ -462,7 +462,7 @@ describe('the explanation phase of a run whose writer writes the review', () => 
       .add('attempt.failed', { phase: 'explanation', key: 'explanation', workerId: worker(61), reason: 'structural check: the answer fails the engine\'s checks', fault: 'unit' }, 9);
     const explanation = recorded(contribution(retried, fixture, receipt(bad))[0]);
     assert.deepEqual([explanation.version, explanation.dropped.map((part) => part.part)], [4, ['left', 'not-examined']]);
-    assert.equal(frozenAnswerV4Of(explanation, fixture.evidence)?.summary, bad.summary, 'every other part is kept');
+    assert.equal(frozenWrittenAnswerOf(explanation, fixture.evidence)?.summary, bad.summary, 'every other part is kept');
   });
 
   it('drops every part but the findings when the phase degrades with no answer, at version 4', () => {
