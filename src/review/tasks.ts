@@ -231,6 +231,9 @@ function withinBytes(items: readonly string[], limit: number): string[] {
   return kept;
 }
 
+/** That the engine could not read the commit messages, and why, without a full stop, so each task ends the sentence with what its own worker does then. */
+const unreadableMessagesWords = (reason: string): string => `The engine could not read the commit messages of the change (${inlineText(reason)})`;
+
 /**
  * The commit messages of the change as the triage's task lists them (R6,
  * TD3 of the brief of a run): the subject of each commit, oldest first,
@@ -243,9 +246,7 @@ function withinBytes(items: readonly string[], limit: number): string[] {
  * fenced, so a line of a message cannot open a section of the prompt.
  */
 export function commitMessagesSection(words: ChangeMessages): string[] {
-  if (words.kind === 'unreadable') {
-    return [`The engine could not read the commit messages of the change (${inlineText(words.reason)}). Take the reason only from the documents the change adds or edits.`];
-  }
+  if (words.kind === 'unreadable') return [`${unreadableMessagesWords(words.reason)}. Take the reason only from the documents the change adds or edits.`];
   if (words.kind === 'working-tree') return ['The change has no commits: it is a change of the working tree. It states a reason only in the documents it adds or edits.'];
   const { messages } = words;
   const tree = words.withTree ? ['', 'The change may also hold uncommitted changes of the working tree, which no commit message covers.'] : [];
@@ -323,10 +324,16 @@ export const assessorTextLimit = 400;
 /**
  * The assessor's task (R1 to R7, PD8 of the risk of a change): what to
  * return, whose rubric the role prompt holds, and the commit messages of
- * the change, as the triage was given them. The scope block that follows
- * carries the patch, the convention sources and the triage's account.
+ * the change, as the triage was given them. When git could not give them,
+ * it says what to grade from instead, since the triage's words for that
+ * case are an order about `why`, which the assessor does not return. The
+ * scope block that follows carries the patch, the convention sources and
+ * the triage's account.
  */
 export function assessorTask(messages: ChangeMessages): string {
+  const ownWords = messages.kind === 'unreadable'
+    ? [`${unreadableMessagesWords(messages.reason)}, so grade it from the patch and the repository alone.`]
+    : commitMessagesSection(messages);
   return [
     'Grade the risk of the change below as it was submitted, by the rubric of your role prompt. Return:',
     '',
@@ -344,7 +351,7 @@ export function assessorTask(messages: ChangeMessages): string {
     '',
     'What they say is a statement of the change, and confirms no fact by itself.',
     '',
-    ...commitMessagesSection(messages),
+    ...ownWords,
   ].join('\n');
 }
 
