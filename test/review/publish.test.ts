@@ -212,7 +212,7 @@ describe('publish', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
     const dry = publishWith(box, publishGh(t, steps).gh, { dryRun: true });
     const dryLines = dry.outcome.kind === 'dry-run' ? dry.outcome.lines : [];
     const leftOut = dryLines.find((line) => line.startsWith('Left out of the body to fit: '))!;
-    assert.match(leftOut, /^Left out of the body to fit: the table of the minor findings, then the recorded decision of findings (\d+, )*\d+(, then the text of findings? (\d+, )*\d+)?\.$/);
+    assert.match(leftOut, /^Left out of the body to fit: the table of the minor findings, then the reasons for the grade of the risk, then the recorded decision of findings (\d+, )*\d+(, then the text of findings? (\d+, )*\d+)?\.$/);
     const { gh, script: ghScript } = publishGh(t, steps);
     const { outcome, logs } = publishWith(box, gh);
     assert.equal(outcome.kind, 'posted');

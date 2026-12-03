@@ -181,7 +181,7 @@ describe('the capture of a pull request (R2, R3, R5, R6, R15 of the review on th
     const { head, base } = commitsOf(box);
     const captured = box.checkpoint.ledger.events(state.id).find((event) => event.kind === 'scope.captured')!;
     assert.equal(captured.version, 3);
-    assert.equal(box.checkpoint.ledger.events(state.id).find((event) => event.kind === 'review.configured')!.version, 13, 'a read-only run of a pull request explains its review, which reads as a report, opens with the core of the change and is written by its writer');
+    assert.equal(box.checkpoint.ledger.events(state.id).find((event) => event.kind === 'review.configured')!.version, 15, 'a read-only run of a pull request explains its review, which reads as a report, opens with the core of the change and is written by its writer');
     const scopeState = state.scope!;
     assert.deepEqual([scopeState.mode, scopeState.base, scopeState.head, scopeState.request.range, scopeState.request.pullRequest], ['range', base, head, { from: base, to: 'HEAD', mergeBase: false }, { number: 42, repository: null }]);
     const { body, ...facts } = scopeState.pullRequest!;
@@ -212,13 +212,13 @@ describe('the capture of a pull request (R2, R3, R5, R6, R15 of the review on th
     assert.deepEqual(Object.keys(seen).filter((name) => name in tokens), []);
   });
 
-  it('records a --branch run at scope.captured@2 and review.configured@9, as before, and its workers keep the environment (R5)', async (t) => {
+  it('records a --branch run at scope.captured@2 and review.configured@14, and its workers keep the environment (R5)', async (t) => {
     const box = ReviewSandbox.forTest(t);
     const recordFile = join(box.directory, 'record.json');
     await box.review('claude', { scope: scopeSource(() => ({ range: { from: 'HEAD~1', to: 'HEAD', mergeBase: true }, paths: [] })) }, { GH_TOKEN: 'gh-token-1', FAKE_RECORD: recordFile });
     const events = box.checkpoint.ledger.events(box.run().id);
     assert.equal(events.find((event) => event.kind === 'scope.captured')!.version, 2);
-    assert.equal(events.find((event) => event.kind === 'review.configured')!.version, 9);
+    assert.equal(events.find((event) => event.kind === 'review.configured')!.version, 14);
     assert.equal(box.run().scope!.pullRequest, null);
     assert.equal((JSON.parse(readFileSync(recordFile, 'utf8')) as { environment: Record<string, string> }).environment.GH_TOKEN, 'gh-token-1');
   });
@@ -441,7 +441,7 @@ describe('the review of a fix run (R1 to R4 of the review of a fix run)', { time
     const [run, ...more] = box.checkpoint.foldRuns();
     assert.deepEqual(more, [], 'one run');
     const configured = box.checkpoint.ledger.events(run!.id).find((event) => event.kind === 'review.configured')!;
-    assert.deepEqual([configured.version, (JSON.parse(configured.payload) as { fix: boolean }).fix], [13, false], 'configured as a read-only run of a pull request');
+    assert.deepEqual([configured.version, (JSON.parse(configured.payload) as { fix: boolean }).fix], [15, false], 'configured as a read-only run of a pull request');
     // The writer explains the review before the read-only report, which comes before the pin and every phase of the fix pass.
     const explained = indexOf(box, run!.id, (kind) => kind === 'explanation.recorded');
     const readOnlyReport = indexOf(box, run!.id, (kind) => kind === 'report.written');

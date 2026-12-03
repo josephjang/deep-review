@@ -427,7 +427,7 @@ describe('the deep-review command', { timeout: 900_000, concurrency: sandboxConc
     // The chat form of the brief comes first: the title with the run, the line of the change, the status line, what needs you and before you merge, and the line of the fixes; the last line is the path of the copy beside the ledger (R12 of the report for the person).
     assert.match(lines[0]!, /^The commit [0-9a-f]{8} \(run [0-9a-f]{8}\)$/);
     assert.match(lines[1]!, /^The change: /);
-    assert.match(lines[2]!, /^Risk: low$|^This run was configured before deep-review assessed the risk of a change\.$/);
+    assert.equal(lines[2], 'Risk: low');
     assert.match(lines[4]!, /^deep-review's review run [0-9a-f]{8} has no finding\. It changed no file and ran no check\.$/);
     assert.deepEqual(lines.filter((line) => line.startsWith('## ')), ['## What needs you', '## Before you merge']);
     assert.match(lines.at(-2)!, /^What deep-review would fix: deep-review report --fixes --run [0-9a-f]{8}$/);
@@ -449,13 +449,13 @@ describe('the deep-review command', { timeout: 900_000, concurrency: sandboxConc
     assert.match(named.stdout, new RegExp(`^Run ${runId}: complete\\n`));
     assert.match(named.stdout, /^Runtime: claude 2\.1\.283; models opus and sonnet$/m);
     assert.match(named.stdout, /^Phase: none running$/m);
-    assert.match(named.stdout, /^Workers: 0 running, 12 finished, 0 lost$/m);
+    assert.match(named.stdout, /^Workers: 0 running, 13 finished, 0 lost$/m);
     assert.match(named.stdout, /^Spend: 0\.01 USD of 60\.00 USD; \d+ input, \d+ output tokens$/m);
     assert.match(named.stdout, /^Report: .+$/m);
     const json = JSON.parse((await run(box, 'status', '--run', runId, '--json')).stdout) as { runId: string; status: string; workers: { finished: number }; review: { report: unknown; blocker: null } };
     assert.equal(json.runId, runId);
     assert.equal(json.status, 'complete');
-    assert.equal(json.workers.finished, 12);
+    assert.equal(json.workers.finished, 13);
     assert.ok(json.review.report !== null);
     assert.equal(json.review.blocker, null);
     // A complete run is not abandoned after the fact: its report stands, and so does its status.

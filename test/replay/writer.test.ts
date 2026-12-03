@@ -6,17 +6,18 @@ import { ledgerFileName } from '../../src/checkpoint/ledger.ts';
 import { ReplayRefusedError } from '../../src/replay/errors.ts';
 import { replayCheckpointDirectoryName } from '../../src/replay/run.ts';
 import { replayWriter, textCharacters, writerAnswerFileName, writerFactsFileName, writerPromptFileName, type WriterFacts, type WriterReplayOptions, type WriterReplayOutcome } from '../../src/replay/writer.ts';
-import type { WriterOutputV4 } from '../../src/review/schemas.ts';
+import type { WriterOutputV5 } from '../../src/review/schemas.ts';
 import { reviewScript } from '../helpers/fix-pass-fixture.ts';
+import { assessorAnswer } from '../helpers/fake-runtime.ts';
 import { baseEnvironment, fakeClaude } from '../helpers/launcher.ts';
 import { pullRequestGh, pullRequestSource } from '../helpers/replay-pull-request.ts';
 import { reportText, ReviewSandbox } from '../helpers/review-sandbox.ts';
 
 // The replay of the writer (PD9, OQ1 of the review in the writer's words).
 
-/** A writer's answer of version 4 for the recorded run: the condition its triage judged to hold; SCAN-1 and SCAN-2, minor fixes whose PLAUSIBLE verdicts record why, explained; SWEEP-1 left as is; and no text of what the review did not examine, which the checks drop. */
-function answerV4(): WriterOutputV4 {
-  const fixed = (id: string): WriterOutputV4['findings'][number] => ({
+/** A writer's answer of version 5 for the recorded run: the condition its assessor judged to hold; what is at stake, with the one fact not confirmed; SCAN-1 and SCAN-2, minor fixes whose PLAUSIBLE verdicts record why, explained; SWEEP-1 left as is; and no text of what the review did not examine, which the checks drop. */
+function answerV5(): WriterOutputV5 {
+  const fixed = (id: string): WriterOutputV5['findings'][number] => ({
     id,
     explanation: { title: `${id} breaks on a null`, problem: 'A caller that passes null meets a crash.', cases: [], diagram: null, checked: 'Its verifier read the lines.', kind: 'code', action: 'deep-review would guard the null.', unconfirmed: 'No test reaches the null, so the verifier could not see the crash.', fix: { text: 'The fix returns early on a null.', departure: null }, ask: null },
     unexplained: null,
@@ -30,6 +31,7 @@ function answerV4(): WriterOutputV4 {
     left: [{ id: 'SWEEP-1', title: 'A helper sits apart from its caller', why: 'It is outside the change.' }],
     refuted: [],
     notExamined: '',
+    risk: { text: 'A caller of the parser can meet another result.', unconfirmed: ['Nobody could see who calls it from outside.'] },
   };
 }
 
@@ -40,7 +42,7 @@ describe('replayWriter', { timeout: 600_000 }, () => {
 
   before(async () => {
     box = new ReviewSandbox();
-    box.script(reviewScript);
+    box.script({ ...reviewScript, assessor: { output: assessorAnswer(['src/a.ts'], { worstCase: 'high', unconfirmed: [{ fact: 'Who calls it from outside.', looked: 'the repository', effect: 'It would be high.' }], publicInterface: { holds: true, what: 'parse() is exported.', files: ['src/a.ts'] } }) } });
     reportText(await box.review('claude', { scope: pullRequestSource(box, pullRequestGh(box)) }));
     runId = box.run().id;
   });
@@ -70,7 +72,7 @@ describe('replayWriter', { timeout: 600_000 }, () => {
       ...change,
     });
 
-  it('builds the task of version 4 from the run as its explanation phase started, and prints it without launching', async () => {
+  it('builds the task of version 5, the run\'s own and the default, from the run as its explanation phase started, and prints it without launching', async () => {
     const ledgerBefore = readFileSync(join(box.checkpoint.root, ledgerFileName));
     const output = newDirectory('print');
 
@@ -82,13 +84,17 @@ describe('replayWriter', { timeout: 600_000 }, () => {
     assert.match(prompt, /^Explain these 2 findings, each by its id, with an entry of `findings`: SCAN-1, SCAN-2\.$/m);
     assert.match(prompt, /^Give one entry of `left` for each of these 1 finding left as is, by its id, and for no other: SWEEP-1\.$/m);
     assert.match(prompt, /^Say in `unconfirmed` why each of these 2 findings is not CONFIRMED, as its verifier recorded, and give it null for every other: SCAN-1, SCAN-2\. /m);
-    assert.match(prompt, /Return `core`, `conditions`, `summary`, `areas`, `findings`, `left`, `refuted` and `notExamined` as your role prompt defines them\./);
+    assert.match(prompt, /Return `core`, `risk`, `conditions`, `summary`, `areas`, `findings`, `left`, `refuted` and `notExamined` as your role prompt defines them\./);
+    assert.match(prompt, /^- the worst case, the grade if each fact below turned out badly: high$/m);
+    const older = newDirectory('print-4');
+    await replay({ output: older, version: 4, printTask: true });
+    assert.match(read(older, writerPromptFileName), /Return `core`, `conditions`, `summary`, `areas`, `findings`, `left`, `refuted` and `notExamined` as your role prompt defines them\./, 'version 4 is the other one it takes');
     assert.ok(!existsSync(join(output, replayCheckpointDirectoryName)), 'nothing was launched');
     assert.deepEqual(readFileSync(join(box.checkpoint.root, ledgerFileName)), ledgerBefore, 'the recorded ledger is only read');
   });
 
-  it('launches one writer at version 4, checks its answer as the explanation phase would, and writes its size, time, cost and each part that fails', async () => {
-    const answer = answerV4();
+  it('launches one writer at version 5, checks its answer as the explanation phase would, and writes its size, time, cost and each part that fails', async () => {
+    const answer = answerV5();
     box.script({ writer: { output: answer } });
     const output = newDirectory('answered');
 
@@ -96,7 +102,7 @@ describe('replayWriter', { timeout: 600_000 }, () => {
 
     const facts = JSON.parse(read(output, writerFactsFileName)) as WriterFacts;
     assert.deepEqual(outcome.facts, facts);
-    assert.deepEqual([facts.version, facts.language, facts.outcome, facts.error, facts.findings], [4, 'en', 'completed', null, { explained: 2, left: 1, ranked: 3 }]);
+    assert.deepEqual([facts.version, facts.language, facts.outcome, facts.error, facts.findings], [5, 'en', 'completed', null, { explained: 2, left: 1, ranked: 3 }]);
     assert.equal(facts.answerBytes, Buffer.byteLength(JSON.stringify(answer), 'utf8'));
     assert.equal(facts.answerCharacters, textCharacters(answer));
     assert.deepEqual(facts.failed, [{ part: 'not-examined', failures: ['what the review did not examine is empty'] }]);
@@ -104,9 +110,9 @@ describe('replayWriter', { timeout: 600_000 }, () => {
     assert.deepEqual(JSON.parse(read(output, writerAnswerFileName)), answer);
   });
 
-  it('refuses a version that the run was neither configured for nor is version 4: a run configured at version 13 takes version 4 alone', async () => {
+  it('refuses a version that the run was neither configured for nor is version 4: a run configured at version 15 takes versions 4 and 5 alone', async () => {
     for (const version of [1, 2, 3] as const) {
-      await assert.rejects(replay({ output: newDirectory('older'), version }), (error: unknown) => error instanceof ReplayRefusedError && /configured for the writer's answer of version 4/.test(error.message), String(version));
+      await assert.rejects(replay({ output: newDirectory('older'), version }), (error: unknown) => error instanceof ReplayRefusedError && /configured for the writer's answer of version 5/.test(error.message), String(version));
     }
   });
 
