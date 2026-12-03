@@ -349,10 +349,52 @@ The gate is the runs that R16 of the requirements names, with the replay of each
 
 ## Verification
 
-No checks have run yet.
+Steps 1 to 10 of the work are implemented. The gate of R16 has not run yet. The independent review of step 11 has not run either.
+
+### What was implemented
+
+The commits of the series, by subject, with the step that each belongs to:
+
+- `feat(checkpoint): Record the assessment of the risk of a change`: the vocabulary, the events, the fold and the fixture `schema-1-23` (step 1).
+- `feat(roles): Add the assessor of the risk of a change`: the role with its two fragments, the manifest and the policy (step 2).
+- `feat(roles): Ask the triage for no condition in its role prompt`: the edit of the triage's fragment (step 2).
+- `feat(review): Add the assessor's task and the check of its answer`: the task, the schema's use and `checkAssessment` (step 3).
+- `feat(review): Run the assessor beside the finders`: the unit in the run, its record and the fake runtime (step 4).
+- `feat(review): Show the risk of a change in the brief and its forms`: the brief, the short form, version 6 of the JSON form, the report and its statistics (step 5).
+- `feat(review): Have the writer explain the risk of the change`: the writer's fifth form, its task and its check (step 6).
+- `feat(roles): Tell the writer how to write the risk of a change`: the edits of the writer's fragments (step 6).
+- `feat(review): Show the risk in the review on a pull request`: the form of the review and its words (step 7).
+- `feat(review): Configure each new run to assess the risk of its change`: the two versions in the controller (step 4, moved after step 7).
+- `feat(cli): Record a person's grade of the risk with answer --risk`: step 8.
+- `feat(replay): Replay the assessor of a recorded run in samples`: step 9.
+- `test(review): Stop a run while its assessor runs and at its end`: the contract test (step 10).
+- `docs: Describe the risk of a change in the README`: step 10.
+- `feat(skill): Show the line of the risk and record the user's grade`: both skills (step 10).
+- `docs(changes): Record the verification of the risk of a change`: this section.
+- `chore(dist): Rebuild for the risk of a change`: the built output (step 10).
+
+### The checks that ran
+
+Every commit but the last two of the series passed `npm run typecheck` and `npm run lint` in a rebase over the series. The last two change only this section and the built output. With the rebuilt output in the tree, `npm run check` gave 4005 tests, of which 3992 passed, none failed and 13 were skipped. `npm run test:contract` gave 117 tests, all of which passed. `npm run build` rebuilt `dist/`, and `npm run verify` found that both artifacts match. All of these use the fake runtime or none, on one Linux machine: no real model was called, and CI has not run on these commits.
 
 ### Changes of the proposal during the work
 
 The controller records versions 14 and 15 after step 7 and not in step 4. A run at version 15 needs the writer's fifth form and the form of the review, which steps 6 and 7 build, so with the two versions in step 4 the tests of a run of a pull request would fail from that step to step 7. `AGENTS.md` asks that the check pass at every commit. Step 4 holds the unit, its task, its record and the fake runtime, and its tests build their runs from a history.
 
 The scope block leaves the two conditions out by the form of the triage's account and not by a flag of the run. An account recorded at `candidates.recorded@3` holds no condition, and the fold gives that version to the runs with the step and to no other, so the two rules are one. The replays of the decider and of the writer then need no change for it.
+
+The fold, and not the schema of the event, holds `explanation.recorded@5` to the part `risk`. Whether the part must be there depends on whether the run recorded an assessment, which the event alone does not say. The fold refuses a dropped `risk` in a run with no recorded assessment, and requires it dropped when a run with one has no answer for it.
+
+Two schemas came earlier than their steps. The writer's fifth form came with step 1, since the version type of the fold needs it, and the assessor's schema came with step 2, since a role of the review needs a schema to compile.
+
+`checkAssessment` takes a path outside the change only when it is a regular file at the head commit, so a symbolic link and a submodule are refused. Paths are compared exactly.
+
+`briefOf` throws for a run that assesses and whose finders' phase has not settled the assessment. Every caller runs after that phase, so a brief with a missing assessment would be a defect of the engine and not a state to show.
+
+The report's part on what the review covered also gives the reason that an assessment failed, beside the gap that the design names.
+
+The floor of the review on a pull request, and the line of the risk in the short form, show deep-review's grades and not a person's. The design names only deep-review's grades in both places. The brief and the review that fits show both.
+
+An older run has its fixed line in the review on a pull request with no heading above it, as the design gives it.
+
+The replay of the assessor launches each sample once and does not run a failed one again, since a sample is a measurement and not a unit of a run. It also writes the prompt it sent. The replay of the writer now asks a run configured for version 5 for that version by default.
