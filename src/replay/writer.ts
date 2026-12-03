@@ -204,7 +204,7 @@ export interface WriterReplayOptions {
   readonly executableArgs?: readonly string[];
   /** The roles directory whose writer prompt the replay runs with. Its policy gives the launch settings only on another runtime than the run's writer ran on, or for a run that recorded no writer launch. */
   readonly rolesRoot: string;
-  /** The version of the answer to ask for: 4, or the version the run was configured for; 5 by default for a run configured for it, and 4 for any other. */
+  /** The version of the answer to ask for: 4, or the version the run was configured for; by default the run's own where its answer writes the whole review, and 4 for any other run. */
   readonly version?: ExplanationVersion;
   /** The language to ask the writer to write in, as a language tag: the run's by default. */
   readonly language?: string;
@@ -246,7 +246,7 @@ export async function replayWriter(options: WriterReplayOptions): Promise<Writer
   const scope = state.scope!;
   const evidence = new EvidenceStore(join(root, evidenceDirectoryName));
   const configured = explanationVersionOf(review);
-  const version = options.version ?? (configured === 5 ? 5 : 4);
+  const version = options.version ?? (writesReview(configured) ? configured : 4);
   if (version !== 4 && version !== configured) throw new ReplayRefusedError(`Run ${state.id} was configured for the writer's answer of version ${String(configured)}, so the replay asks it for that version or for version 4, not for version ${String(version)}`);
   if (scope.pullRequest === null) throw new ReplayRefusedError(`Run ${state.id} reviewed no pull request, so its writer wrote no review to replay`);
 
