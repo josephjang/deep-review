@@ -68,13 +68,20 @@ export interface HeldCondition {
   readonly files: readonly string[];
 }
 
-/** The conditions judged to hold, by the run's assessor or, in a run configured before it, its triage (`conditionsOf`), in the order public interface, wide effect; none for a run in which nobody judged them. */
-export function heldConditions(review: Pick<ReviewState, 'assessment' | 'change'>): HeldCondition[] {
-  const conditions = conditionsOf(review);
+/** For each condition, the judgment that holds it, so a condition added to the list has one or fails to type-check. */
+const conditionJudgment: Readonly<Record<ChangeConditionName, 'publicInterface' | 'wideEffect'>> = { 'public-interface': 'publicInterface', 'wide-effect': 'wideEffect' };
+
+/** Of the conditions as judged, those that hold, in the order of `changeConditions`; none where nobody judged them, which null says. The writer's task, the checks of its answer and the review on the pull request all take them from here. */
+export function heldIn(conditions: JudgedConditions | null): HeldCondition[] {
   if (conditions === null) return [];
-  const judged = { 'public-interface': conditions.publicInterface, 'wide-effect': conditions.wideEffect };
-  return changeConditions.flatMap((condition) => (judged[condition].holds ? [{ condition, what: judged[condition].what, files: judged[condition].files }] : []));
+  return changeConditions.flatMap((condition) => {
+    const { holds, what, files } = conditions[conditionJudgment[condition]];
+    return holds ? [{ condition, what, files }] : [];
+  });
 }
+
+/** The conditions judged to hold, by the run's assessor or, in a run configured before it, its triage (`conditionsOf`). */
+export const heldConditions = (review: Pick<ReviewState, 'assessment' | 'change'>): HeldCondition[] => heldIn(conditionsOf(review));
 
 /**
  * What an answer of version 3 is held to beyond version 2 (R3, R5, R8,

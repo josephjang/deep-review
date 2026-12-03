@@ -28,7 +28,7 @@ import { standingAnswers } from '../checkpoint/answer-state.ts';
 import type { PullRequestFacts } from '../checkpoint/events.ts';
 import { repositoryLocation } from '../checkpoint/review-fold.ts';
 import { firstSentence, type BriefRisk, type FindingStatus, type GapFacts } from './brief.ts';
-import { diagramFailures, resolveCommitSource } from './explanation-checks.ts';
+import { diagramFailures, heldIn, resolveCommitSource, type HeldCondition } from './explanation-checks.ts';
 import type { CitedLines, ConditionSentence } from './explanation.ts';
 import { namedFindings, namedInDiagram, type NamedId } from './finding-names.ts';
 import { capitalized, codeSpan, factsLine, factsTable, findingAnchor, inlineText, labeledValue, paragraphText, sentenceText, valueList } from './markdown.ts';
@@ -41,7 +41,7 @@ import type { DecisionValue, LeftOutKind, LineNote, PullRequestWords, RecordedSp
 import { acts, areaDiagramsShown, coreDiagramShown, findingDiagramShown, formViewOf, hasRecord, inFull, isMinor, leftAsIs, majorActing, minorActing, openDeparture, openQuestion, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type PullRequestFormInput } from './pull-request-view.ts';
 import { shortRunId } from './runs.ts';
 import { choicesShown } from './state.ts';
-import { changeConditions, type ChangeConditionName, type FindingPlace, type PlaceReason } from './vocabulary.ts';
+import type { ChangeConditionName, FindingPlace, PlaceReason } from './vocabulary.ts';
 
 /** The most characters of a body or a comment, a margin under the 65,536 people report GitHub takes (R12). */
 export const maxPostedLength = 60_000;
@@ -851,18 +851,8 @@ function fileLink(view: FormView, path: string, say: Speaker): string {
 /** The writer's sentences on a condition, or null when its answer kept none for it. */
 const writerConditionOf = (view: FormView, condition: ChangeConditionName): ConditionSentence | null => view.conditions?.find((entry) => entry.condition === condition) ?? null;
 
-/** For each condition, the judgment of the brief that holds it, so a condition added to the list has one or fails to type-check. */
-const conditionJudgment: Record<ChangeConditionName, 'publicInterface' | 'wideEffect'> = { 'public-interface': 'publicInterface', 'wide-effect': 'wideEffect' };
-
 /** The conditions judged to hold, by the assessor or, in an older run, the triage, in the order of `changeConditions`; none for a run in which nobody judged them. */
-function heldConditionsOf(view: FormView): { readonly condition: ChangeConditionName; readonly what: string | null; readonly files: readonly string[] }[] {
-  const { conditions } = view.brief;
-  if (conditions.state !== 'judged') return [];
-  return changeConditions.flatMap((condition) => {
-    const { holds, what, files } = conditions[conditionJudgment[condition]];
-    return holds ? [{ condition, what, files }] : [];
-  });
-}
+const heldConditionsOf = (view: FormView): HeldCondition[] => heldIn(view.brief.conditions.state === 'judged' ? view.brief.conditions : null);
 
 /**
  * The reasons to look (R6, R8 of the core of the change on the pull
