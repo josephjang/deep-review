@@ -970,3 +970,68 @@ export const publication = (serial: number, change: Record<string, unknown> = {}
   secrets: 0,
   ...change,
 });
+
+/** The account of `changeReading` as version 3 of `candidates.recorded` records it, with no condition (TD5 of the risk of a change). */
+export const changeReadingV2 = (({ publicInterface: _publicInterface, wideEffect: _wideEffect, ...reading }) => reading)(changeReading);
+
+/** An assessment as `assessment.recorded@1` records it: `medium`, at worst `high` by the one fact not confirmed, with two reasons and one condition that holds, with `change` over it. */
+export const assessment = (workerId: string, change: Record<string, unknown> = {}): Record<string, unknown> => ({
+  workerId,
+  grade: 'medium',
+  worstCase: 'high',
+  summary: 'A caller of parse() that reads its result meets a null it never met before.',
+  reasons: [
+    { fact: 'parse() returns null for an empty input, where it threw before.', files: ['src/a.ts'] },
+    { fact: 'The import of a file calls parse() and stores what it returns.', files: ['src/a.ts', 'src/import.ts'] },
+  ],
+  unconfirmed: [{ fact: 'Whether code outside the repository calls parse().', looked: 'every import of src/a.ts', effect: 'A caller that stores the result would lose what it stored, which is hard to undo.' }],
+  publicInterface: { holds: true, what: 'parse() can now return null.', files: ['src/a.ts'] },
+  wideEffect: { holds: false, what: null, files: [] },
+  ...change,
+});
+
+/** The assessor's unit answered at once, as the finders' phase records it. */
+export const assessorAnswers = (change: Record<string, unknown> = {}) => (history: History): History => history.worker(70, 'assessor finders:assessment').add('assessment.recorded', assessment(worker(70), change));
+
+/** The assessor's unit failed twice, so the run goes on with no assessment (R13 of the risk of a change). */
+export const assessorFails = (history: History): History => {
+  for (const n of [70, 71]) {
+    history.worker(n, 'assessor finders:assessment', { outcome: 'failed', output: null, error: 'The answer does not match the output schema' });
+    history.add('attempt.failed', { phase: 'finders', key: 'assessment', workerId: worker(n), reason: 'failed: The answer does not match the output schema' });
+  }
+  return history.add('assessment.failed', { reason: '2 attempts did not complete: failed: The answer does not match the output schema; failed: The answer does not match the output schema' });
+};
+
+/**
+ * The same history as a run that assesses the risk of its change (TD2 of
+ * the risk of a change): its configuration, recorded at version 9
+ * (`withCitedRuns`) or 13 (`withWrittenForm`), recorded at version 14 or
+ * 15 instead, whose payload is the same; every record of candidates at
+ * version 3, the triage's with `change`; its explanation at version 5; and
+ * the assessor's unit right after the start of the finders' phase, as
+ * `assess` records it.
+ */
+export function withAssessment(history: History, assess: (history: History) => History = assessorAnswers(), change: unknown = changeReadingV2): History {
+  const result = new History();
+  for (const event of history.events) {
+    if (event.kind === 'review.configured') {
+      assert.ok(event.version === 9 || event.version === 13, 'a run that assesses was configured at version 9 or 13 before');
+      result.add(event.kind, event.payload, event.version === 9 ? 14 : 15);
+      continue;
+    }
+    if (event.kind === 'candidates.recorded') {
+      const payload = event.payload as { readonly phase: string };
+      result.add(event.kind, { ...payload, change: payload.phase === 'triage' ? change : null }, 3);
+      continue;
+    }
+    result.add(event.kind, event.payload, event.kind === 'explanation.recorded' ? 5 : event.version);
+    if (event.kind === 'worktree.checked' && (event.payload as { readonly phase: string }).phase === 'finders') assess(result);
+  }
+  return result;
+}
+
+/** A read-only run of no pull request that assesses the risk of its change, at version 14, to its report. */
+export const assessedReported = (assess?: (history: History) => History, decided: readonly unknown[] = decisions): History => withAssessment(withCitedRuns(withBaseChecks(withDocumentationStep(readOnlyReported(decided), null))), assess);
+
+/** A read-only run of a pull request that assesses the risk of its change, at version 15, explained as `explain` records it, to its report. */
+export const assessedPullRequest = (assess?: (history: History) => History, explain?: (history: History) => History): History => withAssessment(withWrittenForm(pullRequestReported(explain)), assess);

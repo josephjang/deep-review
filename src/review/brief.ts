@@ -15,7 +15,7 @@ import { answerWords, owedAnswers, standingAnswer, type RecordedAnswer } from '.
 import type { ChangeCondition, RecordedDecision, ScopeMode, ScopeState, TreeRevised } from '../checkpoint/events.ts';
 import { budgetStoppedUnits, committedRevisions, type FixState, type PlannedCheck } from '../checkpoint/fix-state.ts';
 import type { RunState } from '../checkpoint/fold.ts';
-import { isAnswered, unverifiedGroupsOf, type ReviewState, type TriageAccount } from '../checkpoint/review-fold.ts';
+import { conditionsOf, isAnswered, unverifiedGroupsOf, type ReviewState } from '../checkpoint/review-fold.ts';
 import { endedByKill } from '../runtime/kill-marks.ts';
 import { baseNameOf } from '../scope/scope-line.ts';
 import { defaultInPlace, leaveWords } from './decision-report.ts';
@@ -728,10 +728,13 @@ function leftAsOf(context: BriefContext, findings: readonly BriefFinding[]): str
 }
 
 /** The core of the change from the triage's whole account, or why the run has none; `beforeEdits` says whether a fixer or an answer pass applied a fix since the account was written. */
-function changeOf(account: TriageAccount, beforeEdits: boolean): BriefChange {
+function changeOf(review: ReviewState, beforeEdits: boolean): BriefChange {
+  const account = review.change;
   if (account.kind !== 'given') return { state: account.kind };
   const { reading } = account;
-  return { state: 'given', what: reading.what, why: reading.why, whyFrom: reading.whyFrom, restsOn: reading.restsOn, publicInterface: reading.publicInterface, wideEffect: reading.wideEffect, beforeEdits };
+  const conditions = conditionsOf(review);
+  const unjudged: ChangeCondition = { holds: false, what: null, files: [] };
+  return { state: 'given', what: reading.what, why: reading.why, whyFrom: reading.whyFrom, restsOn: reading.restsOn, publicInterface: conditions?.publicInterface ?? unjudged, wideEffect: conditions?.wideEffect ?? unjudged, beforeEdits };
 }
 
 /** The brief of a run, from its fold alone (R1). The run must be configured for review and have its scope. */
@@ -774,7 +777,7 @@ export function briefOf(state: RunState): Brief {
     fixes: fixesOf(context, findings),
     notExamined: notExaminedOf(context),
     leftAs: leftAsOf(context, findings),
-    change: changeOf(review.change, edited),
+    change: changeOf(review, edited),
     questions,
     departures,
     documents: context.documents,

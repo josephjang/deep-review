@@ -4,11 +4,13 @@
  * refuses a history the engine could not have written: an answer before
  * the report, to a finding the run did not decide, that its decision does
  * not admit, or equal to the standing one; a pass on a run that does not
- * fix, before its report, or over a finding whose answer owes no edit.
+ * fix, before its report, or over a finding whose answer owes no edit. A
+ * person's grade of the risk of the change is folded here too (R12 of the
+ * risk of a change): it is about the run and no finding.
  */
 import { answerPhases, unitName, type Phase } from '../review/vocabulary.ts';
 import { sameAnswer, standingAnswer, answerWords, madeTheEdit, type AnswerPass, type RecordedAnswer } from './answer-state.ts';
-import type { Answer, AnswerPassed, AnswerRecorded, RecordedDecision } from './events.ts';
+import type { Answer, AnswerPassed, AnswerRecorded, RecordedDecision, RiskGraded } from './events.ts';
 import { appliedOptionOf, lastFixesAnswerOf, passLeftEdits, type FixState } from './fix-state.ts';
 import type { Reducer } from './fold.ts';
 import { invalid, requireReview, withReview, type ReviewState } from './review-fold.ts';
@@ -115,8 +117,22 @@ const answerPass: Reducer<AnswerPassed> = (state, payload, event) => {
   return withReview(current, { ...review, phases: phaseStates, report: null, reportSetAsideBy: 'answer-pass', answerPasses: [...review.answerPasses, pass] }, event);
 };
 
+/**
+ * A person's grade of the risk of the change (R12, TD7 of the risk of a
+ * change): on an active run that assesses and whose report is written. A
+ * later one takes the place of an earlier one, and nothing moves.
+ */
+const riskGraded: Reducer<RiskGraded> = (state, payload, event) => {
+  const { current, review } = requireReview(state, event);
+  if (current.status !== 'active') throw invalid(event, `grades the risk of a run that is ${current.status}`);
+  if (!review.assessmentStep) throw invalid(event, 'grades the risk of a run configured before deep-review assessed risk');
+  if (review.report === null) throw invalid(event, 'grades the risk while its report is not written');
+  return withReview(current, { ...review, personGrade: { ...payload, at: event.recordedAt } }, event);
+};
+
 /** The answers' reducers, registered by `fold.ts` beside the review's and the fix pass's. */
 export const answerReducers = {
   'answer.recorded@1': answerRecorded,
   'answer.pass@1': answerPass,
+  'risk.graded@1': riskGraded,
 } as const;

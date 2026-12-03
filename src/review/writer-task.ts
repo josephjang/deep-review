@@ -11,7 +11,7 @@ import { changeReadingOf, explanationVersionOf, type CandidateState, type Explan
 import type { EvidenceStore } from '../evidence/store.ts';
 import { briefMarkdown, briefOf, passNames, type GapFacts } from './brief.ts';
 import { heldConditions, type ReportCheckInput } from './explanation-checks.ts';
-import { checkedAnswers, checkedAnswersV4, decisionFactsOf, findingsLeftAsIs, findingsToExplain, isMajor, mergeAnswers, mergeAnswersV4, partNameOf, reportCheckInputOf, requireReview, reviewLanguage } from './explanation.ts';
+import { checkedAnswers, checkedAnswersV4, decisionFactsOf, findingsLeftAsIs, findingsToExplain, isMajor, mergeAnswers, mergeAnswersV4, partNameOf, reportCheckInputOf, requireReview, reviewLanguage, writesReview } from './explanation.ts';
 import { counted, findingWords, inlineText } from './markdown.ts';
 import { fenceFor } from './prompts.ts';
 import { publicCode, publicWords, type MachineContext } from './public-text.ts';
@@ -185,7 +185,7 @@ function gapLine(gap: GapFacts, clean: (text: string) => string): string {
 
 /** A dropped part as the task of a writer of `version` names it: by the field of the answer that holds it, `summary` and `notExamined` in an answer of version 4. */
 function droppedPartWords(part: DroppedPart, version: ExplanationVersion): string {
-  if (version === 4 && part.part === 'conclusion') return 'summary';
+  if (writesReview(version) && part.part === 'conclusion') return 'summary';
   if (part.part === 'not-examined') return 'notExamined';
   return partNameOf(part);
 }
@@ -280,7 +280,7 @@ function coreAsks(review: ReviewState, messages: ChangeMessages, clean: (text: s
  * 4. Each caller that supplies the messages asks this of the version it
  * passes, so the requirement and its supply are one reading.
  */
-export const hasCore = (version: ExplanationVersion): boolean => version === 3 || version === 4;
+export const hasCore = (version: ExplanationVersion): boolean => version === 3 || writesReview(version);
 
 /**
  * The writer's task (R18, R20, TD8 of the review on the pull request; R4,
@@ -310,7 +310,7 @@ export function writerTask(state: RunState, input: WriterTaskInput): string {
   const review = requireReview(state);
   const version: ExplanationVersion = input.version ?? explanationVersionOf(review);
   const ids = findingsToExplain(review);
-  const left = version === 4 ? findingsLeftAsIs(review) : [];
+  const left = writesReview(version) ? findingsLeftAsIs(review) : [];
   const clean = (text: string): string => inlineText(publicWords(text, input.machine).text);
   // Cleaned as code, so its places and secrets give way to their marks and nothing in it is escaped, then fenced longer than any run of backticks the cleaning left.
   const quote = (text: string, info = ''): string => fenced(publicCode(text, input.machine).text, info);
@@ -319,7 +319,7 @@ export function writerTask(state: RunState, input: WriterTaskInput): string {
   const ranked = rankedFindings(review);
   let dropped: readonly DroppedPart[];
   let unconfirmed: readonly string[] = [];
-  if (version === 4) {
+  if (writesReview(version)) {
     const answers = checkedAnswersV4(state, review, input, ids, []);
     dropped = answers.length === 0 ? [] : mergeAnswersV4(answers, ids).dropped;
     // The facts are built once: each build ranks every finding twice, and they do not depend on the finding asked about.
@@ -337,7 +337,7 @@ export function writerTask(state: RunState, input: WriterTaskInput): string {
   return [
     `Write every text of your answer in the language ${languageWords(input.language ?? reviewLanguage(review))}.`,
     '',
-    ...(version === 4 ? writtenAsks(ids, left, unconfirmed) : [
+    ...(writesReview(version) ? writtenAsks(ids, left, unconfirmed) : [
       ids.length === 0
         ? `No finding of this review asks a person to act, so you explain none: give the conclusion with no action, ${version === 1 ? 'the account' : 'no area'}, and no entry in \`findings\`.`
         : `Explain these ${counted(ids.length, 'finding', 'findings')}, each by its id, with an action of the conclusion and an entry of \`findings\`: ${ids.join(', ')}. Every other finding below is context, which you explain nowhere.`,
@@ -346,14 +346,14 @@ export function writerTask(state: RunState, input: WriterTaskInput): string {
     '',
     '### The brief of the run',
     '',
-    version === 4
+    writesReview(version)
       ? 'The engine\'s account of the run, as its report gives it for the person who ran it. The review on the pull request shows its facts as data beside your text, and none of its sentences.'
       : 'The engine\'s account of the run, as its report gives it. The review on the pull request carries its facts in the engine\'s own words.',
     '',
     quote(briefMarkdown(briefOf(state), 'report').join('\n'), 'markdown'),
     '',
     ...core,
-    ...(version === 4 ? [
+    ...(writesReview(version) ? [
       '### The counts of the run',
       '',
       'The engine\'s counts, which the review shows as data beside your text. Write a count only as it is given here, and count the findings by what deep-review decided, as here.',
@@ -383,7 +383,7 @@ export function writerTask(state: RunState, input: WriterTaskInput): string {
     ...(dropped.length === 0 ? [] : [
       '### What failed in the earlier answer',
       '',
-      `An earlier writer's answer failed the engine's checks in these parts, and the engine keeps every other part of it. Give your whole answer again: the engine takes from it only these parts, and drops each that fails again.${version !== 1 && dropped.some((part) => part.part === 'conclusion' || part.part === 'areas') ? (version === 4 ? ' The summary and the areas go together, since the summary names the areas: when either is listed here, the engine takes both from your answer if both pass, so give both so that they pass.' : ' The conclusion and the areas go together, since the conclusion\'s summary names the areas: when either is listed here, the engine takes both from your answer if both pass, so give both so that they pass.') : ''}`,
+      `An earlier writer's answer failed the engine's checks in these parts, and the engine keeps every other part of it. Give your whole answer again: the engine takes from it only these parts, and drops each that fails again.${version !== 1 && dropped.some((part) => part.part === 'conclusion' || part.part === 'areas') ? (writesReview(version) ? ' The summary and the areas go together, since the summary names the areas: when either is listed here, the engine takes both from your answer if both pass, so give both so that they pass.' : ' The conclusion and the areas go together, since the conclusion\'s summary names the areas: when either is listed here, the engine takes both from your answer if both pass, so give both so that they pass.') : ''}`,
       '',
       ...dropped.map((part) => `- ${droppedPartWords(part, version)}: ${part.failures.map((failure) => inlineText(failure)).join('; ')}`),
       '',

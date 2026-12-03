@@ -467,7 +467,39 @@ export const candidatesRecordedV2 = z.strictObject({
   checkCandidatesRecorded(recorded, context);
   if (recorded.phase !== 'triage' && recorded.change !== null) context.addIssue({ code: 'custom', message: 'the triage alone gives an account of the change', path: ['change'] });
 });
-export type CandidatesRecorded = z.infer<typeof candidatesRecordedV2>;
+export type CandidatesRecordedV2 = z.infer<typeof candidatesRecordedV2>;
+
+/**
+ * The triage's account of the change in a run that assesses the risk of
+ * its change (R7, TD5 of the risk of a change): version 2's without the
+ * two conditions, which the assessor judges.
+ */
+export const changeReadingSchemaV2 = z.strictObject({
+  title: changeTextSchema,
+  what: changeTextSchema,
+  why: changeTextSchema.nullable(),
+  whyFrom: z.array(changeSourceSchema).max(changeWhyFromCountV1),
+  restsOn: z.array(changeSourceSchema).max(changeRestsOnCountV1),
+}).refine((reading) => reading.why !== null || reading.whyFrom.length === 0, {
+  message: 'a reason the change does not state has no sources',
+  path: ['whyFrom'],
+});
+export type ChangeReadingV2 = z.infer<typeof changeReadingSchemaV2>;
+
+/**
+ * `candidates.recorded` in a run that assesses the risk of its change
+ * (TD5 of the risk of a change): version 2 with a `change` that holds no
+ * condition. The fold holds it to such a run, and version 2 to every
+ * other, so one run holds one version of the kind.
+ */
+export const candidatesRecordedV3 = z.strictObject({
+  ...candidatesRecordedFields,
+  change: changeReadingSchemaV2.nullable(),
+}).superRefine((recorded, context) => {
+  checkCandidatesRecorded(recorded, context);
+  if (recorded.phase !== 'triage' && recorded.change !== null) context.addIssue({ code: 'custom', message: 'the triage alone gives an account of the change', path: ['change'] });
+});
+export type CandidatesRecorded = z.infer<typeof candidatesRecordedV3>;
 
 /** A unit's worker did not contribute: it failed, timed out, hit its budget, or answered something the structural checks refused (R5). */
 export const attemptFailedV1 = z.strictObject({
@@ -2767,8 +2799,8 @@ const droppedPartSchemaV2 = z.discriminatedUnion('part', [
   z.strictObject({ part: z.literal(vocabularyV12.explanationParts[3]), finding: candidateIdSchema, failures: partFailuresSchemaV1 }),
 ]);
 export type DroppedPartV2 = z.infer<typeof droppedPartSchemaV2>;
-/** A dropped part as the fold holds it, of any version: version 1 can drop the account, version 2 the areas and the refuted lines, version 3 also the core of the change and the sentences of the conditions, and version 4 also the findings left as is and what the review did not examine. */
-export type DroppedPart = DroppedPartV1 | DroppedPartV2 | DroppedPartV3 | DroppedPartV4;
+/** A dropped part as the fold holds it, of any version: version 1 can drop the account, version 2 the areas and the refuted lines, version 3 also the core of the change and the sentences of the conditions, version 4 also the findings left as is and what the review did not examine, and version 5 also what is at stake in the change. */
+export type DroppedPart = DroppedPartV1 | DroppedPartV2 | DroppedPartV3 | DroppedPartV4 | DroppedPartV5;
 
 /**
  * The writer's explanation of a run configured at `review.configured@11`
@@ -2792,7 +2824,7 @@ export type ExplanationRecordedV2 = z.infer<typeof explanationRecordedV2>;
  * frozen answer (`recordedAnswerOf`).
  */
 export interface ExplanationRecorded extends Omit<ExplanationRecordedV2, 'dropped'> {
-  readonly version: 1 | 2 | 3 | 4;
+  readonly version: 1 | 2 | 3 | 4 | 5;
   readonly dropped: readonly DroppedPart[];
 }
 
@@ -3179,6 +3211,118 @@ export const explanationRecordedV4 = z.strictObject({
 }).superRefine(refineExplanation(['conclusion', 'areas', 'refuted', 'core', 'conditions', 'left', 'not-examined'], 'its summary, its areas, its refuted lines, its core, its conditions, its findings left as is and what the review did not examine'));
 export type ExplanationRecordedV4 = z.infer<typeof explanationRecordedV4>;
 
+/**
+ * The vocabulary version 16 of the review events records, and version 1
+ * of the assessment's events (R2, R9, R11, TD9 of the risk of a change):
+ * the parts of the writer's answer the engine can drop, which gain what
+ * is at stake in the change; the conditions of principle 8, as version 15
+ * names them; and the grades of risk, from the lowest. Frozen here for
+ * the reason `reviewVocabularyV1` is: a test holds it equal to today's
+ * vocabulary.
+ */
+export const reviewVocabularyV16 = {
+  explanationParts: ['conclusion', 'areas', 'refuted', 'finding', 'core', 'conditions', 'left', 'not-examined', 'risk'],
+  changeConditions: ['public-interface', 'wide-effect'],
+  riskGrades: ['low', 'medium', 'high'],
+} as const;
+
+const vocabularyV16 = reviewVocabularyV16;
+const riskGradeSchemaV1 = z.enum(vocabularyV16.riskGrades);
+
+/**
+ * `review.configured` of a run that assesses the risk of its change and
+ * does not explain its review (TD2 of the risk of a change): version 9
+ * unchanged, for a run that fixes or whose scope names no pull request.
+ * The version alone says that the run has an assessor among the units of
+ * its finders' phase, that its triage judges no condition
+ * (`candidates.recorded@3`), and that a person can grade the risk
+ * (`risk.graded@1`).
+ */
+export const reviewConfiguredV14 = reviewConfiguredV9;
+export type ReviewConfigurationV14 = ReviewConfigurationV9;
+
+/**
+ * `review.configured` of a read-only run of a pull request that assesses
+ * the risk of its change (TD2 of the risk of a change): version 13
+ * unchanged. The version alone says what version 14 says, and that the
+ * run's writer answers in the fifth form, with what is at stake in the
+ * change (`explanation.recorded@5`).
+ */
+export const reviewConfiguredV15 = reviewConfiguredV13;
+export type ReviewConfigurationV15 = ReviewConfigurationV13;
+
+/** The most reasons of an assessment, the most files of one, and the most facts it could not confirm, as the ledger records them (R3, R5 of the risk of a change). */
+export const assessmentLimitsV1 = { reasons: 6, files: 10, unconfirmed: 4 } as const;
+
+/**
+ * The assessor's answer as the engine checked it (R2 to R7, R9, TD3 of
+ * the risk of a change): the worker; the grade, chosen whole, and the
+ * worst case, the grade the change would have if each fact not confirmed
+ * turned out the worst way the repository allows; the sentence that says
+ * why; each reason, a fact of the change with the files that show it;
+ * each fact not confirmed, with where the assessor looked and how the
+ * grade would differ; and the two conditions of principle 8. The worst
+ * case is never below the grade, and the two differ exactly when a fact
+ * is not confirmed.
+ */
+export const assessmentRecordedV1 = z.strictObject({
+  workerId: z.uuid(),
+  grade: riskGradeSchemaV1,
+  worstCase: riskGradeSchemaV1,
+  summary: changeTextSchema,
+  reasons: z.array(z.strictObject({ fact: changeTextSchema, files: z.array(changeSourceSchema).min(1).max(assessmentLimitsV1.files) })).min(1).max(assessmentLimitsV1.reasons),
+  unconfirmed: z.array(z.strictObject({ fact: changeTextSchema, looked: changeTextSchema, effect: changeTextSchema })).max(assessmentLimitsV1.unconfirmed),
+  publicInterface: changeConditionSchema,
+  wideEffect: changeConditionSchema,
+}).superRefine((recorded, context) => {
+  const [grade, worstCase] = [recorded.grade, recorded.worstCase].map((value) => vocabularyV16.riskGrades.indexOf(value)) as [number, number];
+  if (worstCase < grade) context.addIssue({ code: 'custom', message: 'the worst case is not below the grade', path: ['worstCase'] });
+  if ((recorded.unconfirmed.length > 0) !== (worstCase !== grade)) context.addIssue({ code: 'custom', message: 'the two grades differ exactly when a fact is not confirmed', path: ['unconfirmed'] });
+});
+export type AssessmentRecorded = z.infer<typeof assessmentRecordedV1>;
+
+/** The assessor failed twice, so the run goes on with no assessment (R13, TD4 of the risk of a change): the reason, as `angle.failed@1` gives one. */
+export const assessmentFailedV1 = z.strictObject({ reason: recordedTextSchema });
+export type AssessmentFailed = z.infer<typeof assessmentFailedV1>;
+
+/**
+ * A person's grade of the risk of the change (R12, TD7 of the risk of a
+ * change), beside deep-review's own: the grade, and the person's note or
+ * null for none. It is about the run and no finding, so it owes no edit.
+ */
+export const riskGradedV1 = z.strictObject({
+  grade: riskGradeSchemaV1,
+  note: z.string().min(1).max(answerNoteLengthV1).nullable(),
+});
+export type RiskGraded = z.infer<typeof riskGradedV1>;
+
+/**
+ * A part of the writer's answer that no answer passed, as version 5 of
+ * the explanation names it (TD9 of the risk of a change): those of
+ * version 4, or what is at stake in the change.
+ */
+const droppedPartSchemaV5 = z.discriminatedUnion('part', [
+  ...droppedPartSchemaV4.options,
+  z.strictObject({ part: z.literal(vocabularyV16.explanationParts[8]), failures: partFailuresSchemaV1 }),
+]);
+export type DroppedPartV5 = z.infer<typeof droppedPartSchemaV5>;
+
+/**
+ * The writer's explanation of a run configured at `review.configured@15`
+ * (R11, TD9 of the risk of a change): version 4's fields, its answer
+ * frozen in the shape of the writer's fifth answer, and its dropped parts
+ * named by version 5. With no answer, the parts that version 4 asks for
+ * are dropped; `risk` is a part only in a run with a recorded assessment,
+ * which the fold knows and this schema does not.
+ */
+export const explanationRecordedV5 = z.strictObject({
+  workerId: z.uuid().nullable(),
+  answer: artifactReferenceSchema.nullable(),
+  dropped: z.array(droppedPartSchemaV5).max(2008),
+  unexplained: z.array(candidateIdSchema).max(2000),
+}).superRefine(refineExplanation(['conclusion', 'areas', 'refuted', 'core', 'conditions', 'left', 'not-examined'], 'its summary, its areas, its refuted lines, its core, its conditions, its findings left as is and what the review did not examine'));
+export type ExplanationRecordedV5 = z.infer<typeof explanationRecordedV5>;
+
 /** Every event kind this engine can write or read. Later elements add theirs here. */
 export const eventRegistry = defineRegistry({
   'run.created': { 1: { schema: runCreatedV1 } },
@@ -3187,14 +3331,16 @@ export const eventRegistry = defineRegistry({
   'worker.launched': { 1: { schema: workerLaunchedV1 } },
   'worker.finished': { 1: { schema: workerFinishedV1 } },
   'worker.lost': { 1: { schema: workerLostV1 }, 2: { schema: workerLostV2 }, 3: { schema: workerLostV3 }, 4: { schema: workerLostV4 }, 5: { schema: workerLostV5 }, 6: { schema: workerLostV6 }, 7: { schema: workerLostV7 } },
-  'review.configured': { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 } },
+  'review.configured': { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 } },
   'limits.changed': { 1: { schema: limitsChangedV1 } },
   'phase.started': { 1: { schema: phaseStartedV1 }, 2: { schema: phaseStartedV2 }, 3: { schema: phaseStartedV3 }, 4: { schema: phaseStartedV4 }, 5: { schema: phaseStartedV5 }, 6: { schema: phaseStartedV6 }, 7: { schema: phaseStartedV7 }, 8: { schema: phaseStartedV8 } },
   'phase.finished': { 1: { schema: phaseFinishedV1 }, 2: { schema: phaseFinishedV2 }, 3: { schema: phaseFinishedV3 }, 4: { schema: phaseFinishedV4 }, 5: { schema: phaseFinishedV5 }, 6: { schema: phaseFinishedV6 }, 7: { schema: phaseFinishedV7 }, 8: { schema: phaseFinishedV8 }, 9: { schema: phaseFinishedV9 } },
   'worktree.checked': { 1: { schema: worktreeCheckedV1 }, 2: { schema: worktreeCheckedV2 }, 3: { schema: worktreeCheckedV3 }, 4: { schema: worktreeCheckedV4 }, 5: { schema: worktreeCheckedV5 }, 6: { schema: worktreeCheckedV6 }, 7: { schema: worktreeCheckedV7 }, 8: { schema: worktreeCheckedV8 }, 9: { schema: worktreeCheckedV9 } },
-  'candidates.recorded': { 1: { schema: candidatesRecordedV1 }, 2: { schema: candidatesRecordedV2 } },
+  'candidates.recorded': { 1: { schema: candidatesRecordedV1 }, 2: { schema: candidatesRecordedV2 }, 3: { schema: candidatesRecordedV3 } },
   'attempt.failed': { 1: { schema: attemptFailedV1 }, 2: { schema: attemptFailedV2 }, 3: { schema: attemptFailedV3 }, 4: { schema: attemptFailedV4 }, 5: { schema: attemptFailedV5 }, 6: { schema: attemptFailedV6 }, 7: { schema: attemptFailedV7 }, 8: { schema: attemptFailedV8 }, 9: { schema: attemptFailedV9 } },
   'angle.failed': { 1: { schema: angleFailedV1 } },
+  'assessment.recorded': { 1: { schema: assessmentRecordedV1 } },
+  'assessment.failed': { 1: { schema: assessmentFailedV1 } },
   'deduplication.recorded': { 1: { schema: deduplicationRecordedV1 } },
   'verification.planned': { 1: { schema: verificationPlannedV1 } },
   'verdicts.recorded': { 1: { schema: verdictsRecordedV1 }, 2: { schema: verdictsRecordedV2 }, 3: { schema: verdictsRecordedV3 } },
@@ -3223,7 +3369,8 @@ export const eventRegistry = defineRegistry({
   'documentation.planned': { 1: { schema: documentationPlannedV1 } },
   'answer.recorded': { 1: { schema: answerRecordedV1 } },
   'answer.pass': { 1: { schema: answerPassV1 } },
-  'explanation.recorded': { 1: { schema: explanationRecordedV1 }, 2: { schema: explanationRecordedV2 }, 3: { schema: explanationRecordedV3 }, 4: { schema: explanationRecordedV4 } },
+  'risk.graded': { 1: { schema: riskGradedV1 } },
+  'explanation.recorded': { 1: { schema: explanationRecordedV1 }, 2: { schema: explanationRecordedV2 }, 3: { schema: explanationRecordedV3 }, 4: { schema: explanationRecordedV4 }, 5: { schema: explanationRecordedV5 } },
   'publish.prepared': { 1: { schema: publishPreparedV1 } },
   'publish.posted': { 1: { schema: publishPostedV1 } },
   'publish.dropped': { 1: { schema: publishDroppedV1 } },

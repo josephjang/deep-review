@@ -6,6 +6,8 @@ import {
   answerPassV1,
   answerRecordedV1,
   answerSchemaV1,
+  assessmentFailedV1,
+  assessmentRecordedV1,
   attemptFailedV1,
   attemptFailedV2,
   attemptFailedV3,
@@ -20,6 +22,8 @@ import {
   blockerSchemaV5,
   claimsLostV1,
   candidatesRecordedV1,
+  candidatesRecordedV3,
+  riskGradedV1,
   checkRanV1,
   checkRanV2,
   checkRanV3,
@@ -38,6 +42,7 @@ import {
   explanationRecordedV2,
   explanationRecordedV3,
   explanationRecordedV4,
+  explanationRecordedV5,
   filesClaimedV1,
   fixPinnedV1,
   fixRecordedV1,
@@ -87,6 +92,8 @@ import {
   reviewConfiguredV11,
   reviewConfiguredV12,
   reviewConfiguredV13,
+  reviewConfiguredV14,
+  reviewConfiguredV15,
   reviewIdentifiersV1,
   reviewIdentifiersV2,
   reviewVocabularyV1,
@@ -103,6 +110,7 @@ import {
   reviewVocabularyV12,
   reviewVocabularyV13,
   reviewVocabularyV14,
+  reviewVocabularyV16,
   reviewVocabularyV15,
   scopeCapturedV2,
   scopeCapturedV3,
@@ -154,6 +162,7 @@ import {
   deduplicationPhases,
   editingPhases,
   changeConditions,
+  riskGrades,
   explanationParts,
   finderAngles,
   findingPlaces,
@@ -1244,7 +1253,7 @@ describe('the review vocabulary frozen by the v15 events', () => {
   const parts = (...names: string[]) => names.map((part) => (part === 'finding' ? { part, finding: 'RIPPLE-1', failures: ['f'] } : { part, failures: ['f'] }));
 
   it('is today\'s vocabulary, word for word and in order', () => {
-    assert.deepEqual(reviewVocabularyV15, { explanationParts, changeConditions });
+    assert.deepEqual(reviewVocabularyV15, { explanationParts: ['conclusion', 'areas', 'refuted', 'finding', 'core', 'conditions', 'left', 'not-examined'], changeConditions });
   });
 
   it('records a review.configured@13 exactly as version 12 records it: the version alone says the writer writes the review', () => {
@@ -1252,10 +1261,80 @@ describe('the review vocabulary frozen by the v15 events', () => {
   });
 
   it('names the dropped parts of explanation.recorded@4 by those of version 3, the findings left as is and what the review did not examine, and holds it to the rules of version 3', () => {
-    assert.equal(accepts({ dropped: parts(...explanationParts) }), true);
+    assert.equal(accepts({ dropped: parts(...reviewVocabularyV15.explanationParts) }), true);
     assert.equal(accepts({ dropped: parts('account') }), false, 'version 4 has no account');
+    assert.equal(accepts({ dropped: parts('risk') }), false, 'nor what is at stake in the change');
     assert.equal(accepts({ workerId: null, answer: null, dropped: parts('conclusion', 'areas', 'refuted', 'core', 'conditions', 'left', 'not-examined') }), true, 'a phase that degraded with no answer that passed');
     assert.equal(accepts({ workerId: null, answer: null, dropped: parts('conclusion', 'areas', 'refuted', 'core', 'conditions') }), false, 'with no answer, every part but the findings is dropped');
     assert.equal(accepts({ dropped: parts('left', 'left') }), false, 'each part once');
+  });
+});
+
+// Version 16 of the review events records the words the risk of a change
+// added; the same rule holds them to today's.
+describe('the review vocabulary frozen by the v16 events', () => {
+  const workerId = '00000000-0000-4000-8000-000000000001';
+  const blob = { sha256: 'a'.repeat(64), bytes: 120 };
+  const parts = (...names: string[]) => names.map((part) => (part === 'finding' ? { part, finding: 'RIPPLE-1', failures: ['f'] } : { part, failures: ['f'] }));
+  const assessed = {
+    workerId, grade: 'low', worstCase: 'low', summary: 'It renames a local variable.',
+    reasons: [{ fact: 'One local variable has another name.', files: ['src/a.ts'] }],
+    unconfirmed: [],
+    publicInterface: { holds: false, what: null, files: [] },
+    wideEffect: { holds: false, what: null, files: [] },
+  };
+  const unconfirmed = [{ fact: 'who reads the file', looked: 'the repository', effect: 'it would be medium' }];
+  const accepts = (change: Record<string, unknown>): boolean => assessmentRecordedV1.safeParse({ ...assessed, ...change }).success;
+
+  it('is today\'s vocabulary, word for word and in order', () => {
+    assert.deepEqual(reviewVocabularyV16, { explanationParts, changeConditions, riskGrades });
+  });
+
+  it('records review.configured@14 exactly as version 9 and @15 exactly as version 13: the version alone says the run assesses the risk of its change', () => {
+    assert.equal(reviewConfiguredV14, reviewConfiguredV9);
+    assert.equal(reviewConfiguredV15, reviewConfiguredV13);
+  });
+
+  it('holds an assessment to grades that agree with its facts, one to six reasons with one to ten files each, and at most four facts', () => {
+    assert.equal(accepts({}), true);
+    assert.equal(accepts({ worstCase: 'high', unconfirmed }), true);
+    assert.equal(accepts({ grade: 'severe' }), false);
+    assert.equal(accepts({ grade: 'high', worstCase: 'low', unconfirmed }), false, 'a worst case below the grade');
+    assert.equal(accepts({ unconfirmed }), false, 'a fact with equal grades');
+    assert.equal(accepts({ worstCase: 'high' }), false, 'different grades with no fact');
+    const reason = assessed.reasons[0]!;
+    assert.equal(accepts({ reasons: [] }), false);
+    assert.equal(accepts({ reasons: Array.from({ length: 7 }, () => reason) }), false);
+    assert.equal(accepts({ reasons: [{ ...reason, files: [] }] }), false);
+    assert.equal(accepts({ reasons: [{ ...reason, files: Array.from({ length: 11 }, (_, index) => `src/${String(index)}.ts`) }] }), false);
+    assert.equal(accepts({ worstCase: 'high', unconfirmed: Array.from({ length: 5 }, () => unconfirmed[0]) }), false);
+    assert.equal(accepts({ summary: '' }), false);
+    assert.equal(assessmentFailedV1.safeParse({ reason: '' }).success, false);
+  });
+
+  it('holds a person\'s grade to a grade, with a note or null', () => {
+    for (const grade of riskGrades) assert.equal(riskGradedV1.safeParse({ grade, note: null }).success, true, grade);
+    assert.equal(riskGradedV1.safeParse({ grade: 'low', note: '' }).success, false);
+    assert.equal(riskGradedV1.safeParse({ grade: 'none', note: null }).success, false);
+  });
+
+  it('records candidates at version 3 with an account that holds no condition, the triage\'s alone', () => {
+    const recorded = { phase: 'finders', key: 'RIPPLE', workerId, candidates: [], leads: null, change: null };
+    assert.equal(candidatesRecordedV3.safeParse(recorded).success, true);
+    const change = { title: 't', what: 'w', why: null, whyFrom: [], restsOn: [] };
+    const leads = finderAngles.map((angle) => ({ angle, lead: null }));
+    assert.equal(candidatesRecordedV3.safeParse({ ...recorded, phase: 'triage', key: 'SCAN', leads, change }).success, true);
+    assert.equal(candidatesRecordedV3.safeParse({ ...recorded, phase: 'triage', key: 'SCAN', leads, change: { ...change, publicInterface: assessed.publicInterface, wideEffect: assessed.wideEffect } }).success, false, 'the triage of such a run judges no condition');
+    assert.equal(candidatesRecordedV3.safeParse({ ...recorded, change }).success, false, 'the triage alone gives an account');
+    assert.equal(candidatesRecordedV3.safeParse({ ...recorded, phase: 'triage', key: 'SCAN', leads, change: { ...change, whyFrom: ['a'] } }).success, false, 'a reason the change does not state has no sources');
+  });
+
+  it('names the dropped parts of explanation.recorded@5 by those of version 4 and what is at stake, which an explanation with no answer need not drop', () => {
+    const explained = (change: Record<string, unknown>): boolean => explanationRecordedV5.safeParse({ workerId, answer: blob, dropped: [], unexplained: [], ...change }).success;
+    assert.equal(explained({ dropped: parts(...explanationParts) }), true);
+    assert.equal(explained({ dropped: parts('account') }), false);
+    assert.equal(explained({ dropped: parts('risk', 'risk') }), false, 'each part once');
+    assert.equal(explained({ workerId: null, answer: null, dropped: parts('conclusion', 'areas', 'refuted', 'core', 'conditions', 'left', 'not-examined') }), true);
+    assert.equal(explained({ workerId: null, answer: null, dropped: parts('conclusion', 'areas', 'refuted', 'core', 'conditions', 'risk') }), false, 'the parts of version 4 are');
   });
 });
