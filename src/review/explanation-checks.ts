@@ -708,7 +708,7 @@ export interface DecisionFacts {
  * gives a title and a reason, and in a run with a recorded assessment
  * whose writer answers at version 5 the count of the facts it did not
  * confirm, which makes `risk` a part of the answer (R11, TD9 of the risk of
- * a change); null or absent otherwise.
+ * a change); null otherwise.
  */
 export interface AnswerCheckInputV4 {
   readonly ids: readonly string[];
@@ -717,7 +717,7 @@ export interface AnswerCheckInputV4 {
   readonly core: CoreCheckInput;
   readonly decided: ReadonlyMap<string, DecisionFacts>;
   readonly left: readonly string[];
-  readonly unconfirmed?: number | null;
+  readonly unconfirmed: number | null;
 }
 
 /**
@@ -914,7 +914,6 @@ export function checkAnswerV4(output: WriterOutputV4 | WriterOutputV5, input: An
     return given;
   };
   const { core, conditions, areas, refuted } = output;
-  const unconfirmed = input.unconfirmed ?? null;
   const risk = 'risk' in output ? output.risk : null;
   return {
     core: { value: core, failures: [...checkCore(core, input.core), ...escapedBreakFailures('the core', [core.title, core.what, core.why ?? ''])] },
@@ -925,7 +924,7 @@ export function checkAnswerV4(output: WriterOutputV4 | WriterOutputV5, input: An
     left: { value: output.left, failures: checkLeft(output.left, input.left, input.ids) },
     refuted: { value: refuted, failures: [...checkRefuted(refuted, refutedIds), ...refuted.flatMap((line) => escapedBreakFailures(`the refuted line for ${line.id}`, [line.claim, line.why]))] },
     notExamined: { value: output.notExamined, failures: checkText('what the review did not examine', output.notExamined) },
-    risk: unconfirmed === null ? null : { value: risk, failures: checkRisk(risk, unconfirmed, input.core.candidates) },
+    risk: input.unconfirmed === null ? null : { value: risk, failures: checkRisk(risk, input.unconfirmed, input.core.candidates) },
     strays,
   };
 }

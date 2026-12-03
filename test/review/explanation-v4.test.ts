@@ -73,6 +73,7 @@ function input(decided: Readonly<Record<string, DecisionFacts>> = {}): AnswerChe
     core: { commits: [], files: ['src/a.ts'], candidates: ['RIPPLE-1', 'SWEEP-1', 'MINOR-1', 'REF-1'], held: [] },
     decided: new Map(Object.entries({ 'RIPPLE-1': fixFacts, 'SWEEP-1': askFacts, ...decided })),
     left: ['MINOR-1'],
+    unconfirmed: null,
   };
 }
 
@@ -298,7 +299,7 @@ describe('the merge of the answers of version 4 (TD2 of the review in the writer
       explained.action = '';
     });
     second.notExamined = '';
-    const merged = mergeAnswersV4([checkAnswerV4(first, input()), checkAnswerV4(second, input())], ids);
+    const merged = mergeAnswersV4([checkAnswerV4(first, input()), checkAnswerV4(second, input())], ids, [], false);
     const ripple = merged.answer.findings.find((finding) => finding.id === 'RIPPLE-1');
     assert.ok(ripple !== undefined && !ripple.unexplained);
     assert.equal(ripple.action, goodAnswer().findings[0]!.explanation!.action, 'from the first answer, which passed it');
@@ -313,7 +314,7 @@ describe('the merge of the answers of version 4 (TD2 of the review in the writer
     noAreas.summary = 'The first summary.';
     const both = goodAnswer();
     both.summary = 'The second summary.';
-    const merged = mergeAnswersV4([checkAnswerV4(noAreas, input()), checkAnswerV4(both, input())], ids);
+    const merged = mergeAnswersV4([checkAnswerV4(noAreas, input()), checkAnswerV4(both, input())], ids, [], false);
     assert.equal(merged.answer.summary, 'The second summary.');
     assert.deepEqual(merged.answer.areas, both.areas);
     assert.deepEqual(merged.dropped, []);
@@ -325,7 +326,7 @@ describe('the merge of the answers of version 4 (TD2 of the review in the writer
     noSummary.areas[0]!.intro = 'The first areas.';
     const both = goodAnswer();
     both.summary = 'The second summary.';
-    const merged = mergeAnswersV4([checkAnswerV4(noSummary, input()), checkAnswerV4(both, input())], ids);
+    const merged = mergeAnswersV4([checkAnswerV4(noSummary, input()), checkAnswerV4(both, input())], ids, [], false);
     assert.equal(merged.answer.summary, 'The second summary.');
     assert.deepEqual(merged.answer.areas, both.areas, 'from the answer that passed both, not the first that passed the areas');
     assert.deepEqual(merged.dropped, []);
@@ -335,7 +336,7 @@ describe('the merge of the answers of version 4 (TD2 of the review in the writer
     const bad = withExplanation('SWEEP-1', (explained) => {
       explained.ask = null;
     });
-    const merged = mergeAnswersV4([checkAnswerV4(bad, input())], ids, ['the writer ran out of time']);
+    const merged = mergeAnswersV4([checkAnswerV4(bad, input())], ids, ['the writer ran out of time'], false);
     assert.deepEqual(merged.answer.findings.map((finding) => finding.id), ['RIPPLE-1']);
     assert.deepEqual(merged.dropped, [{ part: 'finding', finding: 'SWEEP-1', failures: ['SWEEP-1 is decided ask and gives no question', 'the writer ran out of time'] }]);
   });

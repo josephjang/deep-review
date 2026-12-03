@@ -448,7 +448,7 @@ export interface MergedAnswerV4 {
  * drops nothing for it and asks no second writer for it (TD9 of the risk
  * of a change).
  */
-export function mergeAnswersV4(answers: readonly CheckedAnswerV4[], ids: readonly string[], extra: readonly string[] = [], hasRisk = false): MergedAnswerV4 {
+export function mergeAnswersV4(answers: readonly CheckedAnswerV4[], ids: readonly string[], extra: readonly string[], hasRisk: boolean): MergedAnswerV4 {
   const { pick, dropped } = merger(extra);
   const pairedSource = summarySource(answers);
   const summary = pick(pairedSource.map((answer) => answer.conclusion), (failures) => ({ part: 'conclusion', failures }));
