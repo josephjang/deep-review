@@ -57,7 +57,10 @@ describe('a run that assesses the risk of its change (TD2 of the risk of a chang
     const configuredAt15 = settingsConfigured();
     const event = configuredAt15.events.at(-1)!;
     const pullRequest = withWrittenForm(pullRequestReported()).events.find((candidateEvent) => candidateEvent.kind === 'review.configured')!;
-    refuses(before(configuredAt15, (kind) => kind === event.kind).add('review.configured', pullRequest.payload, 15), /for a pull request, but its scope names none/);
+    const given = pullRequest.payload as { readonly settings: { readonly values: Readonly<Record<string, unknown>> } };
+    const unconfigured = before(configuredAt15, (kind) => kind === event.kind);
+    refuses(unconfigured.clone().add('review.configured', { ...given, fix: true, checks: { timeoutMs: 600_000 }, fixes: { batchSize: 4 }, settings: { ...given.settings, values: { ...given.settings.values, 'checks.build': null, 'checks.typecheck': null, 'checks.lint': null, 'checks.test': null } } }, 15), /is configured to explain its review in a run that fixes, which records version 14/);
+    refuses(unconfigured.add('review.configured', pullRequest.payload, 15), /for a pull request, but its scope names none/);
   });
 });
 
