@@ -462,19 +462,32 @@ export const verdictBasisWords: Readonly<Record<VerdictBasis, string>> = {
  * nor the conditions, which `reviewVocabularyV12` keeps; and one
  * configured before the review in the writer's words could drop neither
  * the findings left as is nor what the review did not examine, which
- * `reviewVocabularyV14` keeps.
+ * `reviewVocabularyV14` keeps; and one configured before the risk of a
+ * change could not drop what is at stake in the change, `risk`, which
+ * `reviewVocabularyV15` keeps.
  */
-export const explanationParts = ['conclusion', 'areas', 'refuted', 'finding', 'core', 'conditions', 'left', 'not-examined'] as const;
+export const explanationParts = ['conclusion', 'areas', 'refuted', 'finding', 'core', 'conditions', 'left', 'not-examined', 'risk'] as const;
 export type ExplanationPart = (typeof explanationParts)[number];
 
 /**
- * The conditions of principle 8 that the triage judges from the code and
+ * The conditions of principle 8 that a worker judges from the code and
  * the writer explains for a reader (R6, R8 of the core of the change on
  * the pull request): a change to a public interface, and a change that
- * affects many files beyond the ones it changes.
+ * affects many files beyond the ones it changes. The assessor judges them
+ * in a run that assesses the risk of its change (R7 of the risk of a
+ * change), and the triage in a run configured before it.
  */
 export const changeConditions = ['public-interface', 'wide-effect'] as const;
 export type ChangeConditionName = (typeof changeConditions)[number];
+
+/**
+ * The grades of the risk of a change, from the lowest (R2 of the risk of
+ * a change): the assessor chooses one whole for the change, and a second
+ * one for its worst case, and a person gives one of their own.
+ */
+export const riskGrades = ['low', 'medium', 'high'] as const;
+export const riskGradeSchema = z.enum(riskGrades);
+export type RiskGrade = z.infer<typeof riskGradeSchema>;
 
 /**
  * What keeps a PLAUSIBLE verdict from CONFIRMED, as its verifier names it
@@ -627,6 +640,9 @@ export function candidateIdPrefix(phase: CandidatePhase, key: string): string {
 
 /** The unit key of the one triage worker: the `SCAN` angle it runs. */
 export const triageUnitKey = 'SCAN';
+
+/** The unit key of the assessor, a unit of the finders' phase beside the nine finder angles (TD1 of the risk of a change). */
+export const assessmentUnitKey = 'assessment';
 
 /** The unit key of a phase with one worker: the phase's own name, except the triage's, which is the `SCAN` angle. */
 export function singleUnitKey(phase: Phase): string {

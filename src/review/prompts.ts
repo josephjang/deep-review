@@ -5,7 +5,8 @@
  * the scope block every worker of a run shares. The launcher appends its
  * scratch note after.
  */
-import type { ChangeCondition, ChangeReading, ConventionSource, FrozenFile, ScopeState } from '../checkpoint/events.ts';
+import type { ChangeCondition, ConventionSource, FrozenFile, ScopeState } from '../checkpoint/events.ts';
+import { judgesConditions, type TriageReading } from '../checkpoint/review-fold.ts';
 import type { ConventionsKnown } from '../checkpoint/survey-state.ts';
 import type { EvidenceStore } from '../evidence/store.ts';
 import { inlineText, tableCell } from './markdown.ts';
@@ -49,7 +50,7 @@ export interface ScopeBlockInput extends ScopeBlockBase {
    * triage's own block, and for a run whose triage gave none or recorded
    * none.
    */
-  readonly change?: ChangeReading | null;
+  readonly change?: TriageReading | null;
 }
 
 /**
@@ -69,9 +70,13 @@ export function conditionWords(condition: ChangeCondition): string {
  * PD4 of the brief of a run): that the account is the triage's and no
  * verifier examined it, that it is context and never removes or refutes a
  * candidate, and its fields, each folded onto its line, so no text of the
- * triage can open a line of its own where the replay tools anchor.
+ * triage can open a line of its own where the replay tools anchor. The
+ * two conditions are in it only as a run configured before the assessment
+ * recorded them: the account of a run that assesses the risk of its
+ * change holds none, so no worker of such a run gets them here (TD6 of
+ * the risk of a change).
  */
-export function changeSection(change: ChangeReading): string {
+export function changeSection(change: TriageReading): string {
   const why = change.why === null
     ? 'Why: the change states no reason.'
     : `Why, in the change's own words: ${inlineText(change.why)} (${change.whyFrom.length === 0 ? 'no source named' : `from ${change.whyFrom.map(inlineText).join(', ')}`})`;
@@ -83,8 +88,7 @@ export function changeSection(change: ChangeReading): string {
     `Title: ${inlineText(change.title)}`,
     `What it does: ${inlineText(change.what)}`,
     why,
-    `Public interface: ${conditionWords(change.publicInterface)}`,
-    `Wide effect: ${conditionWords(change.wideEffect)}`,
+    ...(judgesConditions(change) ? [`Public interface: ${conditionWords(change.publicInterface)}`, `Wide effect: ${conditionWords(change.wideEffect)}`] : []),
   ].join('\n');
 }
 

@@ -19,7 +19,7 @@ import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { Checkpoint, NewEvent } from '../checkpoint/checkpoint.ts';
-import type { Blocker, ChangeReading, CheckRan, CheckStarted, ClaimsLost, DecisionsRecorded, ExplanationRecorded, FilesClaimed, FixPinnedV2, FixReopened, PlannedCheckV3, PullRequestFacts, ReviewConfiguration, ReviewConfigurationV13, ReviewConfigurationV9, ReviewLimits, ScopeRequest, SurveyRecorded, TreeRestored, TreeRevised } from '../checkpoint/events.ts';
+import type { Blocker, CheckRan, CheckStarted, ClaimsLost, DecisionsRecorded, ExplanationRecorded, FilesClaimed, FixPinnedV2, FixReopened, PlannedCheckV3, PullRequestFacts, ReviewConfiguration, ReviewConfigurationV13, ReviewConfigurationV9, ReviewLimits, ScopeRequest, SurveyRecorded, TreeRestored, TreeRevised } from '../checkpoint/events.ts';
 import { isDocumentItem, reviewConfiguredV13, reviewConfiguredV9 } from '../checkpoint/events.ts';
 import { locateCheckpoint } from '../checkpoint/locate.ts';
 import { fixSettingsRecordOf, settingOf, settingsRecordOf, settingsRecordV2Of } from '../config/record.ts';
@@ -30,7 +30,7 @@ import { standingAnswer } from '../checkpoint/answer-state.ts';
 import { batchPosition, budgetStoppedUnits, documentationItemsOf, killedRun, revisionMessageOf, routeOf, secondCut, type CutShortCheck, type FixState } from '../checkpoint/fix-state.ts';
 import { UnreadableRunError } from '../checkpoint/errors.ts';
 import type { RunState } from '../checkpoint/fold.ts';
-import { changeReadingOf } from '../checkpoint/review-fold.ts';
+import { changeReadingOf, type TriageReading } from '../checkpoint/review-fold.ts';
 import { conventionsKnown, lastSurvey, type SurveyState } from '../checkpoint/survey-state.ts';
 import { assembleRoles, type AssembledRole } from '../roles/assemble.ts';
 import type { RuntimeAdapter } from '../runtime/adapter.ts';
@@ -875,7 +875,7 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
       if (phase === 'survey') return (blocks.survey ??= surveyScopeBlock({ worktree: options.worktree, scope, evidence: checkpoint.evidence }));
       const survey = state.review!.phases.survey.status;
       if (survey !== 'completed' && survey !== 'degraded' && survey !== 'skipped') throw new Error(`Run ${runId} renders the scope block of a ${phase} worker while its survey is ${survey}`);
-      const blockWith = (change: ChangeReading | null): string => {
+      const blockWith = (change: TriageReading | null): string => {
         const known = conventionsKnown(state.review!.survey);
         // A run that predates the survey gets the rules files the engine listed when it was configured, which its pinned role prompts expect.
         const conventions: ScopeConventions = known.status === 'predates-survey' ? { status: 'predates-survey', rulesFiles: presurveyRulesFiles(options.worktree, scope.files.map((file) => file.path), options.home) } : known;

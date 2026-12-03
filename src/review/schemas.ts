@@ -445,16 +445,29 @@ export const writerOutputSchemaV4 = z.strictObject({
 });
 export type WriterOutputV4 = z.infer<typeof writerOutputSchemaV4>;
 
+/**
+ * What the writer returns in a run that assesses the risk of its change
+ * (R11, TD9 of the risk of a change): version 4's answer with `risk`, what
+ * is at stake in the change and why, and a sentence for each fact the
+ * assessor did not confirm, in their order; null in a run with no recorded
+ * assessment, which has no such part.
+ */
+export const writerOutputSchemaV5 = z.strictObject({
+  ...writerOutputSchemaV4.shape,
+  risk: z.strictObject({ text: writerTextV4, unconfirmed: z.array(writerTextV4) }).nullable(),
+});
+export type WriterOutputV5 = z.infer<typeof writerOutputSchemaV5>;
+
 /** The schema of each version of the writer's answer, by the version of `explanation.recorded` that records it. */
-const writerOutputSchemas = { 1: writerOutputSchema, 2: writerOutputSchemaV2, 3: writerOutputSchemaV3, 4: writerOutputSchemaV4 } as const satisfies Record<ExplanationVersion, z.ZodType>;
+const writerOutputSchemas = { 1: writerOutputSchema, 2: writerOutputSchemaV2, 3: writerOutputSchemaV3, 4: writerOutputSchemaV4, 5: writerOutputSchemaV5 } as const satisfies Record<ExplanationVersion, z.ZodType>;
 
 /** The schema of the writer's answer at `version`, as the replay of the writer asks for one (PD9, OQ1 of the review in the writer's words). */
 export function writerOutputSchemaOf<V extends ExplanationVersion>(version: V): (typeof writerOutputSchemas)[V] {
   return writerOutputSchemas[version];
 }
 
-/** The schema the writer of a run answers in, the one the run was configured with, also when this engine resumes it: the schema of the version `explanationVersionOf` gives, 4 in a run whose writer writes every sentence of the review, 3 in one whose review opens with the core of the change, 2 in one whose review reads as a report, 1 before. */
-export function writerOutputSchemaFor(review: Pick<ReviewState, 'reportForm' | 'coreForm' | 'writtenForm'>): (typeof writerOutputSchemas)[ExplanationVersion] {
+/** The schema the writer of a run answers in, the one the run was configured with, also when this engine resumes it: the schema of the version `explanationVersionOf` gives, 5 in a run that assesses the risk of its change, 4 in one whose writer writes every sentence of the review, 3 in one whose review opens with the core of the change, 2 in one whose review reads as a report, 1 before. */
+export function writerOutputSchemaFor(review: Pick<ReviewState, 'reportForm' | 'coreForm' | 'writtenForm' | 'assessmentStep'>): (typeof writerOutputSchemas)[ExplanationVersion] {
   return writerOutputSchemas[explanationVersionOf(review)];
 }
 

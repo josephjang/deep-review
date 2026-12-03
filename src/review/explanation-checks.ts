@@ -7,7 +7,7 @@
  * records them, and `writer-task.ts` tells the next writer what failed.
  */
 import type { ScopeState } from '../checkpoint/events.ts';
-import { changeReadingOf, type ExplanationVersion, type ReviewState } from '../checkpoint/review-fold.ts';
+import { conditionsOf, type ExplanationVersion, type ReviewState } from '../checkpoint/review-fold.ts';
 import { blobsRaw, treeEntries, type TreeEntry } from '../scope/git.ts';
 import type { Account, AnyWriterOutput, Area, CitedLines, ConditionSentence, Conclusion, Core, FindingExplanation, FindingExplanationV4, LeftLine, RefutedLine, UnexplainedFinding, WriterAsk, WriterFix } from './explanation.ts';
 import { idsIn } from './finding-names.ts';
@@ -57,10 +57,10 @@ export interface CheckedAnswer {
 }
 
 /**
- * A condition of principle 8 that the triage judged to hold (R4 of the
- * brief of a run; R6, R8 of the core of the change on the pull request):
- * its name, the triage's sentence of what, or null when it gave none, and
- * the files that show it.
+ * A condition of principle 8 that its judge judged to hold (R4 of the
+ * brief of a run; R6, R8 of the core of the change on the pull request;
+ * R7 of the risk of a change): its name, the judge's sentence of what, or
+ * null when it gave none, and the files that show it.
  */
 export interface HeldCondition {
   readonly condition: ChangeConditionName;
@@ -68,11 +68,11 @@ export interface HeldCondition {
   readonly files: readonly string[];
 }
 
-/** The conditions the run's triage judged to hold, in the order public interface, wide effect; none for a run whose triage gave no account or recorded none. */
-export function heldConditions(review: Pick<ReviewState, 'change'>): HeldCondition[] {
-  const reading = changeReadingOf(review.change);
-  if (reading === null) return [];
-  const judged = { 'public-interface': reading.publicInterface, 'wide-effect': reading.wideEffect };
+/** The conditions judged to hold, by the run's assessor or, in a run configured before it, its triage (`conditionsOf`), in the order public interface, wide effect; none for a run in which nobody judged them. */
+export function heldConditions(review: Pick<ReviewState, 'assessment' | 'change'>): HeldCondition[] {
+  const conditions = conditionsOf(review);
+  if (conditions === null) return [];
+  const judged = { 'public-interface': conditions.publicInterface, 'wide-effect': conditions.wideEffect };
   return changeConditions.flatMap((condition) => (judged[condition].holds ? [{ condition, what: judged[condition].what, files: judged[condition].files }] : []));
 }
 

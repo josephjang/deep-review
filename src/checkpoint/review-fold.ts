@@ -8,6 +8,7 @@
  */
 import {
   answerPhases,
+  assessmentUnitKey,
   candidateIdPrefix,
   deduplicationPhases,
   finderAngles,
@@ -28,11 +29,16 @@ import {
 import { InvalidHistoryError } from './errors.ts';
 import type {
   AngleFailed,
+  AssessmentFailed,
+  AssessmentRecorded,
   AttemptFailed,
   Blocker,
   CandidatesRecorded,
   CandidatesRecordedV1,
+  CandidatesRecordedV2,
+  ChangeCondition,
   ChangeReading,
+  ChangeReadingV2,
   DecisionsRecorded,
   DecisionsRecordedV1,
   DeduplicationRecorded,
@@ -40,6 +46,7 @@ import type {
   ExplanationRecordedV2,
   ExplanationRecordedV3,
   ExplanationRecordedV4,
+  ExplanationRecordedV5,
   FrozenFile,
   GroupUnverified,
   Lead,
@@ -64,7 +71,10 @@ import type {
   ReviewConfigurationV11,
   ReviewConfigurationV12,
   ReviewConfigurationV13,
+  ReviewConfigurationV14,
+  ReviewConfigurationV15,
   ReviewLimits,
+  RiskGraded,
   Unconfirmed,
   VerdictRun,
   VerdictsRecorded,
@@ -151,11 +161,57 @@ export interface LimitBlock {
 export type TriageAccount =
   | { readonly kind: 'unrecorded' }
   | { readonly kind: 'none' }
-  | { readonly kind: 'given'; readonly reading: ChangeReading };
+  | { readonly kind: 'given'; readonly reading: TriageReading };
+
+/**
+ * The account as its version records it: with the two conditions of
+ * principle 8 at `candidates.recorded@2`, and without them at version 3,
+ * which a run that assesses the risk of its change records (TD5 of the
+ * risk of a change). `conditionsOf` gives the conditions of any run.
+ */
+export type TriageReading = ChangeReading | ChangeReadingV2;
+
+/** Whether the account holds the two conditions, as one of `candidates.recorded@2` does. */
+export const judgesConditions = (reading: TriageReading): reading is ChangeReading => 'publicInterface' in reading;
 
 /** The account the triage gave, or null when it gave none or none was recorded. */
-export function changeReadingOf(account: TriageAccount): ChangeReading | null {
+export function changeReadingOf(account: TriageAccount): TriageReading | null {
   return account.kind === 'given' ? account.reading : null;
+}
+
+/**
+ * The assessment of the risk of the change as the fold holds it once the
+ * assessor's unit settled (R9, R13 of the risk of a change): the answer
+ * as `assessment.recorded@1` records it, or the reason of a second
+ * failure, after which the run goes on without one.
+ */
+export type AssessmentState =
+  | { readonly kind: 'recorded'; readonly assessment: AssessmentRecorded }
+  | { readonly kind: 'failed'; readonly reason: string };
+
+/** A person's grade of the risk of the change, the last one recorded, with when (R12 of the risk of a change). */
+export type PersonGrade = RiskGraded & { readonly at: string };
+
+/** The two conditions of principle 8 as a worker judged them, with who judged them. */
+export interface JudgedConditions {
+  readonly judge: 'assessor' | 'triage';
+  readonly publicInterface: ChangeCondition;
+  readonly wideEffect: ChangeCondition;
+}
+
+/**
+ * The two conditions of a run with their judge (R7, TD5 of the risk of a
+ * change), which every reader takes from here: the assessor's when an
+ * assessment was recorded; the triage's when its account holds them, in a
+ * run configured before the assessment; and null when nobody judged them.
+ */
+export function conditionsOf(review: Pick<ReviewState, 'assessment' | 'change'>): JudgedConditions | null {
+  if (review.assessment?.kind === 'recorded') {
+    const { publicInterface, wideEffect } = review.assessment.assessment;
+    return { judge: 'assessor', publicInterface, wideEffect };
+  }
+  const reading = changeReadingOf(review.change);
+  return reading === null || !judgesConditions(reading) ? null : { judge: 'triage', publicInterface: reading.publicInterface, wideEffect: reading.wideEffect };
 }
 
 /**
@@ -240,6 +296,8 @@ export interface ReviewState extends AnswerState {
   readonly coreForm: boolean;
   /** Whether the run's writer writes every sentence of the review (TD1 of the review in the writer's words): configured at `review.configured@13`, which only a read-only run of a pull request records, and which keeps every rule of version 12, `reportForm` and `coreForm` among them; its writer answers in the fourth form, with the summary, the text of each finding's decision, the findings left as is and what the review did not examine. False for every other run, which keeps its answers as they were also when this engine resumes it. */
   readonly writtenForm: boolean;
+  /** Whether the run assesses the risk of its change (TD2 of the risk of a change): configured at `review.configured@14` or `@15`, so its finders' phase has the assessor's unit, its triage judges no condition and a person can grade the risk. False for every run configured before, which keeps its triage's conditions and has no assessment, also when this engine resumes it. */
+  readonly assessmentStep: boolean;
   /** Whether the run recorded its explanation (`explanation.recorded`) degraded: with no answer that completed the writer's unit, which this settles, or with a part dropped (R18 of the review on the pull request); false until then, for an explanation an answer passed whole, and for good in every run that does not explain its review. */
   readonly explanationDegraded: boolean;
   /** The concurrency and the run budget in force: the configuration's, until a `limits.changed` replaces them. */
@@ -254,6 +312,10 @@ export interface ReviewState extends AnswerState {
   readonly leads: readonly Lead[] | null;
   /** The triage's account of the change; `unrecorded` until the triage answers. */
   readonly change: TriageAccount;
+  /** The assessment of the risk of the change, or null until the assessor's unit settles, and for good in a run that does not assess (R9, R13 of the risk of a change). */
+  readonly assessment: AssessmentState | null;
+  /** A person's grade of the risk, the last one recorded, or null for none (R12 of the risk of a change). It is no entry of `answers`, so it owes no edit and opens no pass. */
+  readonly personGrade: PersonGrade | null;
   /** Every candidate by id, in the order recorded. */
   readonly candidates: Readonly<Record<string, CandidateState>>;
   /** Every unit that contributed or failed, by phase and then by unit key. */
@@ -394,7 +456,7 @@ export function withFailure(review: ReviewState, drafts: FoldDrafts, { phase, ke
   return { ...review, units };
 }
 
-/** What a version of the configuration says the run has beside its payload: the survey, the decision step, the documentation step, the checks on the base, the cited runs, the explanation and the review that reads as a report. */
+/** What a version of the configuration says the run has beside its payload: the survey, the decision step, the documentation step, the checks on the base, the cited runs, the explanation, the review that reads as a report and the assessment of the risk. */
 interface ConfiguredSteps {
   readonly surveyed: boolean;
   readonly decided: boolean;
@@ -405,6 +467,7 @@ interface ConfiguredSteps {
   readonly reportForm: boolean;
   readonly coreForm: boolean;
   readonly writtenForm: boolean;
+  readonly assessed: boolean;
 }
 
 /**
@@ -420,7 +483,7 @@ interface ConfiguredSteps {
  * review on the pull request); a run with the fix pass or the survey
  * starts its state of it empty, and every run starts with no answer.
  */
-function configure(state: RunState | undefined, payload: ReviewConfiguration, event: DecodedEvent, { surveyed, decided, documented, compared, cited, explained, reportForm, coreForm, writtenForm }: ConfiguredSteps): RunState {
+function configure(state: RunState | undefined, payload: ReviewConfiguration, event: DecodedEvent, { surveyed, decided, documented, compared, cited, explained, reportForm, coreForm, writtenForm, assessed }: ConfiguredSteps): RunState {
   const current = requireRun(state, event);
   if (current.scope === null) throw invalid(event, 'is configured for review before its scope is captured');
   if (current.review !== null) throw invalid(event, 'is configured for review twice');
@@ -434,6 +497,7 @@ function configure(state: RunState | undefined, payload: ReviewConfiguration, ev
     reportForm,
     coreForm,
     writtenForm,
+    assessmentStep: assessed,
     explanationDegraded: false,
     limits: { concurrency: payload.concurrency, runBudgetUsd: payload.runBudgetUsd },
     phases: Object.fromEntries(phases.map((phase) => [phase, { status: skipped.has(phase) ? 'skipped' : 'pending', attempt: 0 }])) as Record<Phase, PhaseState>,
@@ -442,6 +506,8 @@ function configure(state: RunState | undefined, payload: ReviewConfiguration, ev
     checks: [],
     leads: null,
     change: { kind: 'unrecorded' },
+    assessment: null,
+    personGrade: null,
     candidates: {},
     units: Object.fromEntries(phases.map((phase) => [phase, {}])) as Record<Phase, Record<string, UnitState>>,
     anglesNotRun: {},
@@ -484,12 +550,22 @@ const unsurveyed = { survey: { userRules: 'apply' as const } };
 const unpinnedCodex = (runtime: string, worktree: string): Pick<ReviewConfiguration, 'codex'> => ({ codex: runtime === 'codex' && !worktree.startsWith('/') ? { windowsSandbox: 'unelevated' } : null });
 
 /**
- * Version 13 of the configuration: version 12's payload, on a read-only
- * run of a pull request whose writer writes every sentence of the review
- * (TD1 of the review in the writer's words), held to the rules of
- * version 12.
+ * Version 15 of the configuration: version 13's payload, on a read-only
+ * run of a pull request that assesses the risk of its change (TD2 of the
+ * risk of a change), held to the rules of version 13.
  */
-const configured: Reducer<ReviewConfigurationV13> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true });
+const configured: Reducer<ReviewConfigurationV15> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true });
+
+/** Version 14 of the configuration: version 9's payload, on a run that assesses the risk of its change and does not explain its review (TD2 of the risk of a change). */
+const configuredV14: Reducer<ReviewConfigurationV14> = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: true });
+
+/**
+ * Version 13 of the configuration, recorded before the risk of a change:
+ * version 12's payload, on a read-only run of a pull request whose writer
+ * writes every sentence of the review (TD1 of the review in the writer's
+ * words), held to the rules of version 12.
+ */
+const configuredV13: Reducer<ReviewConfigurationV13> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: false });
 
 /**
  * Version 12 of the configuration: version 11's payload, on a read-only
@@ -497,14 +573,14 @@ const configured: Reducer<ReviewConfigurationV13> = (state, payload, event) => e
  * (TD1 of the core of the change on the pull request), held to the rules
  * of version 11.
  */
-const configuredV12: Reducer<ReviewConfigurationV12> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: false });
+const configuredV12: Reducer<ReviewConfigurationV12> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: false, assessed: false });
 
 /**
  * Version 11 of the configuration: version 10's payload, on a read-only
  * run of a pull request whose review reads as a report (TD1, TD2 of the
  * review that reads as a report), held to the rules of version 10.
  */
-const configuredV11: Reducer<ReviewConfigurationV11> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: false, writtenForm: false });
+const configuredV11: Reducer<ReviewConfigurationV11> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: false, writtenForm: false, assessed: false });
 
 /**
  * Version 10 of the configuration: version 9's payload with its settings
@@ -513,41 +589,41 @@ const configuredV11: Reducer<ReviewConfigurationV11> = (state, payload, event) =
  * fixes, or whose scope names no pull request, records version 9; one
  * continued into the fix pass later keeps its explanation.
  */
-const configuredV10: Reducer<ReviewConfigurationV10> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: false, coreForm: false, writtenForm: false });
+const configuredV10: Reducer<ReviewConfigurationV10> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: false, coreForm: false, writtenForm: false, assessed: false });
 
-/** A configuration that explains its review, at version 10, 11, 12 or 13, with the forms its version says: refused on a run that fixes, or whose scope names no pull request. */
-function explainedConfiguration(state: RunState | undefined, payload: ReviewConfigurationV10, event: DecodedEvent, { reportForm, coreForm, writtenForm }: Pick<ConfiguredSteps, 'reportForm' | 'coreForm' | 'writtenForm'>): RunState {
-  if (payload.fix) throw invalid(event, 'is configured to explain its review in a run that fixes, which records version 9');
+/** A configuration that explains its review, at version 10 to 13 or 15, with the forms its version says: refused on a run that fixes, or whose scope names no pull request. */
+function explainedConfiguration(state: RunState | undefined, payload: ReviewConfigurationV10, event: DecodedEvent, { reportForm, coreForm, writtenForm, assessed }: Pick<ConfiguredSteps, 'reportForm' | 'coreForm' | 'writtenForm' | 'assessed'>): RunState {
+  if (payload.fix) throw invalid(event, `is configured to explain its review in a run that fixes, which records version ${assessed ? '14' : '9'}`);
   if (state !== undefined && state.scope !== null && state.scope.pullRequest === null) throw invalid(event, 'is configured to explain its review for a pull request, but its scope names none');
-  return configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: true, reportForm, coreForm, writtenForm });
+  return configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: true, reportForm, coreForm, writtenForm, assessed });
 }
 
-/** Version 9 of the configuration: version 8's payload, on a run whose verdicts give their basis and cite their runs (TD6 of runs on the record). */
-const configuredV9: Reducer<ReviewConfigurationV9> = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false });
+/** Version 9 of the configuration, recorded before the risk of a change: version 8's payload, on a run whose verdicts give their basis and cite their runs (TD6 of runs on the record). */
+const configuredV9: Reducer<ReviewConfigurationV9> = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: false });
 
 /** Version 8 of the configuration, recorded before runs on the record: version 7's payload, on a run that has the checks on the base (TD8 of the facts before a merge), whose verdicts cite no run. */
-const configuredV8: Reducer<ReviewConfigurationV8> = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: false, explained: false, reportForm: false, coreForm: false, writtenForm: false });
+const configuredV8: Reducer<ReviewConfigurationV8> = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: false, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: false });
 
 /** Version 7 of the configuration, recorded before the checks on the base existed: version 6's payload, on a run that has the documentation step (TD4 of the documentation step), whose `base-checks` is skipped. */
-const configuredV7: Reducer<ReviewConfigurationV7> = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: false, cited: false, explained: false, reportForm: false, coreForm: false, writtenForm: false });
+const configuredV7: Reducer<ReviewConfigurationV7> = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: false, cited: false, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: false });
 
 /** Version 6 of the configuration, recorded before the documentation step existed: a run that records where each setting came from (R6 of the configuration), surveyed, pinning its Codex Windows sandbox and deciding its findings, whose documentation is skipped. */
-const configuredV6: Reducer<ReviewConfigurationV6> = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: false, compared: false, cited: false, explained: false, reportForm: false, coreForm: false, writtenForm: false });
+const configuredV6: Reducer<ReviewConfigurationV6> = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: false, compared: false, cited: false, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: false });
 
 /** Version 5 of the configuration, recorded before the settings existed: a run whose values came from the defaults and its flags, which the ledger does not tell apart (R17 of the configuration). */
-const configuredV5: Reducer<ReviewConfigurationV5> = (state, payload, event) => configure(state, { ...payload, ...unsettled }, event, { surveyed: true, decided: true, documented: false, compared: false, cited: false, explained: false, reportForm: false, coreForm: false, writtenForm: false });
+const configuredV5: Reducer<ReviewConfigurationV5> = (state, payload, event) => configure(state, { ...payload, ...unsettled }, event, { surveyed: true, decided: true, documented: false, compared: false, cited: false, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: false });
 
 /** Version 4 of the configuration, recorded before the decision step existed: a run that is surveyed and pins its Codex Windows sandbox, whose decision is skipped. */
-const configuredV4: Reducer<ReviewConfigurationV5> = (state, payload, event) => configure(state, { ...payload, ...unsettled }, event, { surveyed: true, decided: false, documented: false, compared: false, cited: false, explained: false, reportForm: false, coreForm: false, writtenForm: false });
+const configuredV4: Reducer<ReviewConfigurationV5> = (state, payload, event) => configure(state, { ...payload, ...unsettled }, event, { surveyed: true, decided: false, documented: false, compared: false, cited: false, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: false });
 
 /** Version 3 of the configuration, recorded before the Codex Windows sandbox was pinned: a run that is surveyed. */
-const configuredV3: Reducer<ReviewConfigurationV3> = (state, payload, event) => configure(state, { ...payload, ...unpinnedCodex(payload.runtime, state?.worktree ?? ''), ...unsettled }, event, { surveyed: true, decided: false, documented: false, compared: false, cited: false, explained: false, reportForm: false, coreForm: false, writtenForm: false });
+const configuredV3: Reducer<ReviewConfigurationV3> = (state, payload, event) => configure(state, { ...payload, ...unpinnedCodex(payload.runtime, state?.worktree ?? ''), ...unsettled }, event, { surveyed: true, decided: false, documented: false, compared: false, cited: false, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: false });
 
 /** Version 2 of the configuration, recorded before the survey existed: a run whose survey is skipped. */
-const configuredV2: Reducer<ReviewConfigurationV2> = (state, payload, event) => configure(state, { ...payload, ...unsurveyed, ...unpinnedCodex(payload.runtime, state?.worktree ?? ''), ...unsettled }, event, { surveyed: false, decided: false, documented: false, compared: false, cited: false, explained: false, reportForm: false, coreForm: false, writtenForm: false });
+const configuredV2: Reducer<ReviewConfigurationV2> = (state, payload, event) => configure(state, { ...payload, ...unsurveyed, ...unpinnedCodex(payload.runtime, state?.worktree ?? ''), ...unsettled }, event, { surveyed: false, decided: false, documented: false, compared: false, cited: false, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: false });
 
 /** Version 1 of the configuration, recorded before the fix pass existed: a run without it, and without the survey. */
-const configuredV1: Reducer<ReviewConfigurationV1> = (state, payload, event) => configure(state, { ...payload, fix: false, checks: null, fixes: null, ...unsurveyed, ...unpinnedCodex(payload.runtime, state?.worktree ?? ''), ...unsettled }, event, { surveyed: false, decided: false, documented: false, compared: false, cited: false, explained: false, reportForm: false, coreForm: false, writtenForm: false });
+const configuredV1: Reducer<ReviewConfigurationV1> = (state, payload, event) => configure(state, { ...payload, fix: false, checks: null, fixes: null, ...unsurveyed, ...unpinnedCodex(payload.runtime, state?.worktree ?? ''), ...unsettled }, event, { surveyed: false, decided: false, documented: false, compared: false, cited: false, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: false });
 
 /** The limits in force change; a run whose report is written runs nothing more, so it has no limits to change. */
 const limitsChanged: Reducer<ReviewLimits> = (state, payload, event) => {
@@ -637,7 +713,7 @@ const worktreeCheckedV1: Reducer<WorktreeCheckV1> = (state, payload, event, draf
   return worktreeChecked(state, { ...payload, moment: first ? 'start' : 'answer', head: null, strays: [] }, event, drafts);
 };
 
-/** The unit, which must be one its candidate phase has: the triage's or the sweep's one unit, or a finder angle. */
+/** The unit, which must be one its candidate phase has: the triage's or the sweep's one unit, or a finder angle. The assessor's unit of the finders' phase records no candidate. */
 function requireCandidateUnit(payload: CandidatesRecordedV1, event: DecodedEvent): void {
   if (payload.phase === 'finders') {
     if (!(finderAngles as readonly string[]).includes(payload.key)) throw invalid(event, `records finder candidates under ${payload.key}, which is not a finder angle`);
@@ -647,9 +723,18 @@ function requireCandidateUnit(payload: CandidatesRecordedV1, event: DecodedEvent
   if (payload.key !== key) throw invalid(event, `records ${payload.phase} candidates under unit ${payload.key}, not ${key}`);
 }
 
-/** A unit's candidates, and for the triage its leads and `account`, the account of the change that its version records. */
-function recordCandidates(state: RunState | undefined, payload: CandidatesRecordedV1, account: TriageAccount, event: DecodedEvent, drafts: FoldDrafts): RunState {
+/**
+ * A unit's candidates, and for the triage its leads and `account`, the
+ * account of the change that its version records. A run that assesses the
+ * risk of its change records every unit's at version 3 and no other run
+ * does, so one run holds one version of the kind (TD5 of the risk of a
+ * change).
+ */
+function recordCandidates(state: RunState | undefined, payload: CandidatesRecordedV1, account: TriageAccount, event: DecodedEvent, drafts: FoldDrafts, version: 1 | 2 | 3): RunState {
   const { current, review } = requireReview(state, event);
+  if ((version === 3) !== review.assessmentStep) {
+    throw invalid(event, review.assessmentStep ? `records candidates at version ${String(version)}, which a run that assesses the risk of its change records at version 3` : 'records candidates at version 3, which only a run that assesses the risk of its change does');
+  }
   requireRunning(review, event, payload.phase);
   requireCandidateUnit(payload, event);
   const prefix = candidateIdPrefix(payload.phase, payload.key);
@@ -674,12 +759,16 @@ function recordCandidates(state: RunState | undefined, payload: CandidatesRecord
   return withReview(current, { ...review, candidates, leads, change, units: answered(review, drafts, unit, payload.workerId) }, event);
 }
 
-/** Version 2: the triage's record holds its account of the change, or null when it gave none (R3 of the brief of a run). */
+/** Version 3, in a run that assesses the risk of its change: the triage's account holds no condition (TD5 of the risk of a change). */
 const candidatesRecorded: Reducer<CandidatesRecorded> = (state, { change, ...payload }, event, drafts) =>
-  recordCandidates(state, payload, change === null ? { kind: 'none' } : { kind: 'given', reading: change }, event, drafts);
+  recordCandidates(state, payload, change === null ? { kind: 'none' } : { kind: 'given', reading: change }, event, drafts, 3);
+
+/** Version 2: the triage's record holds its account of the change with the two conditions, or null when it gave none (R3 of the brief of a run). */
+const candidatesRecordedV2: Reducer<CandidatesRecordedV2> = (state, { change, ...payload }, event, drafts) =>
+  recordCandidates(state, payload, change === null ? { kind: 'none' } : { kind: 'given', reading: change }, event, drafts, 2);
 
 /** Version 1, recorded before the triage gave an account of the change, which stays unrecorded (R18 of the brief of a run). */
-const candidatesRecordedV1: Reducer<CandidatesRecordedV1> = (state, payload, event, drafts) => recordCandidates(state, payload, { kind: 'unrecorded' }, event, drafts);
+const candidatesRecordedV1: Reducer<CandidatesRecordedV1> = (state, payload, event, drafts) => recordCandidates(state, payload, { kind: 'unrecorded' }, event, drafts, 1);
 
 /** A failed attempt; versions 1 to 4 record no fault, and read as the unit's. Version 6 widens the phases of version 5, version 7 its faults, with `cut` and `limit` (R4, R14 of resumable runs), and version 8 its phases again, with `documentation`. */
 const attemptFailed: Reducer<Omit<AttemptFailed, 'fault'> & { readonly fault?: AttemptFailed['fault'] }> = (state, payload, event, drafts) => {
@@ -699,6 +788,29 @@ const angleFailed: Reducer<AngleFailed> = (state, payload, event) => {
   requireUnanswered(review, event, { phase: 'finders', key: payload.angle });
   if (Object.hasOwn(review.anglesNotRun, payload.angle)) throw invalid(event, `fails angle ${payload.angle} twice`);
   return withReview(current, { ...review, anglesNotRun: { ...review.anglesNotRun, [payload.angle]: payload.reason } }, event);
+};
+
+/** The run, which must assess the risk of its change, with its finders' phase running and the assessor's unit neither answered nor failed (R9, R13 of the risk of a change). */
+function requireOpenAssessment(state: RunState | undefined, event: DecodedEvent): { current: RunState; review: ReviewState } {
+  const { current, review } = requireReview(state, event);
+  if (!review.assessmentStep) throw invalid(event, `has ${event.kind}, which only a run configured at review.configured@14 or @15 has`);
+  requireRunning(review, event, 'finders');
+  requireUnanswered(review, event, { phase: 'finders', key: assessmentUnitKey });
+  if (review.assessment !== null) throw invalid(event, `has ${event.kind} after its assessment failed`);
+  return { current, review };
+}
+
+/** The assessor's answer, once (R9 of the risk of a change): it answers the assessor's unit of the finders' phase. */
+const assessmentRecorded: Reducer<AssessmentRecorded> = (state, payload, event, drafts) => {
+  const { current, review } = requireOpenAssessment(state, event);
+  const units = answered(review, drafts, { phase: 'finders', key: assessmentUnitKey }, payload.workerId);
+  return withReview(current, { ...review, assessment: { kind: 'recorded', assessment: payload }, units }, event);
+};
+
+/** The assessor failed twice (R13, TD4 of the risk of a change): the run has no assessment, and its unit is settled without an answer. */
+const assessmentFailed: Reducer<AssessmentFailed> = (state, payload, event) => {
+  const { current, review } = requireOpenAssessment(state, event);
+  return withReview(current, { ...review, assessment: { kind: 'failed', reason: payload.reason } }, event);
 };
 
 const deduplicationRecorded: Reducer<DeduplicationRecorded> = (state, payload, event, drafts) => {
@@ -897,28 +1009,32 @@ const decisionsRecordedV1: Reducer<DecisionsRecordedV1> = (state, payload, event
   recordDecisions(state, { ...payload, decisions: payload.decisions.map((decision) => ({ ...decision, settled: [] })) }, event, drafts, 1);
 
 /** A version of `explanation.recorded`, which is also the version of the writer's answer it records and of the schema the writer answers in. */
-export type ExplanationVersion = 1 | 2 | 3 | 4;
+export type ExplanationVersion = 1 | 2 | 3 | 4 | 5;
 
-/** The version of `explanation.recorded` a run's configuration asks for, also when this engine resumes it: 4 at `review.configured@13`, 3 at version 12, 2 at version 11, and 1 at version 10. The fold, the writer's schema and the explanation all read it here, so a later version is added in one place. */
-export const explanationVersionOf = (review: Pick<ReviewState, 'reportForm' | 'coreForm' | 'writtenForm'>): ExplanationVersion => (review.writtenForm ? 4 : review.coreForm ? 3 : review.reportForm ? 2 : 1);
+/** The version of `explanation.recorded` a run's configuration asks for, also when this engine resumes it: 5 at `review.configured@15`, 4 at version 13, 3 at version 12, 2 at version 11, and 1 at version 10. The fold, the writer's schema and the explanation all read it here, so a later version is added in one place. */
+export const explanationVersionOf = (review: Pick<ReviewState, 'reportForm' | 'coreForm' | 'writtenForm' | 'assessmentStep'>): ExplanationVersion => (review.writtenForm ? (review.assessmentStep ? 5 : 4) : review.coreForm ? 3 : review.reportForm ? 2 : 1);
 
 /** The configuration that asks for each version of `explanation.recorded`, named rather than worked out, so a later configuration that keeps a version or skips a number is named as it is. */
-const explanationConfiguredAt: Record<ExplanationVersion, string> = { 1: 'review.configured@10', 2: 'review.configured@11', 3: 'review.configured@12', 4: 'review.configured@13' };
+const explanationConfiguredAt: Record<ExplanationVersion, string> = { 1: 'review.configured@10', 2: 'review.configured@11', 3: 'review.configured@12', 4: 'review.configured@13', 5: 'review.configured@15' };
 
 /**
  * The writer's explanation (R18, R19 of the review on the pull request),
  * once, in a run that explains its review while its `explanation` runs,
  * naming only findings the run ranked, at the version its configuration
- * asks for: 4 in a run configured at `review.configured@13`, whose writer
- * writes every sentence of the review; 3 in one configured at version 12,
+ * asks for: 5 in a run configured at `review.configured@15`, whose writer
+ * also says what is at stake in the change; 4 in one configured at
+ * version 13, whose writer writes every sentence of the review; 3 in one configured at version 12,
  * whose writer also gives the core of the change and the sentences of the
  * conditions; 2 in one configured at version 11, whose writer answers in the form of
  * the review that reads as a report; and 1 in one configured at version
- * 10. The writer whose answer completed the unit answers it; an
- * explanation recorded as its phase degrades answers none. The fold holds
+ * 10. What is at stake is a part of the answer only in a run with a
+ * recorded assessment (TD9 of the risk of a change), so only such a run
+ * drops it, and one with no answer does. The writer whose answer completed
+ * the unit answers it; an explanation recorded as its phase degrades
+ * answers none. The fold holds
  * it with its version, which says the shape of its frozen answer.
  */
-function recordExplanation(state: RunState | undefined, payload: ExplanationRecordedV1 | ExplanationRecordedV2 | ExplanationRecordedV3 | ExplanationRecordedV4, event: DecodedEvent, drafts: FoldDrafts, version: ExplanationVersion): RunState {
+function recordExplanation(state: RunState | undefined, payload: ExplanationRecordedV1 | ExplanationRecordedV2 | ExplanationRecordedV3 | ExplanationRecordedV4 | ExplanationRecordedV5, event: DecodedEvent, drafts: FoldDrafts, version: ExplanationVersion): RunState {
   const { current, review } = requireReview(state, event);
   if (!review.explanationStep) throw invalid(event, 'records an explanation, which only a run configured at review.configured@10 or later has');
   const asked = explanationVersionOf(review);
@@ -929,12 +1045,21 @@ function recordExplanation(state: RunState | undefined, payload: ExplanationReco
   const named = [...payload.dropped.flatMap((part) => (part.part === 'finding' ? [part.finding] : [])), ...payload.unexplained];
   const stray = named.find((id) => !ranked.has(id));
   if (stray !== undefined) throw invalid(event, `explains ${stray}, which is not a finding of the run`);
+  if (version === 5) {
+    const assessed = review.assessment?.kind === 'recorded';
+    const dropsRisk = payload.dropped.some((part) => part.part === 'risk');
+    if (dropsRisk && !assessed) throw invalid(event, 'drops what is at stake in the change, which a run with no recorded assessment has no part for');
+    if (payload.answer === null && assessed && !dropsRisk) throw invalid(event, 'records an explanation with no answer that does not drop what is at stake in the change');
+  }
   const units = payload.workerId === null ? review.units : answered(review, drafts, { phase: 'explanation', key: singleUnitKey('explanation') }, payload.workerId);
   return { ...withReview(current, { ...review, units, explanationDegraded: payload.workerId === null || payload.dropped.length > 0 }, event), explanation: { ...payload, version } };
 }
 
+/** Version 5, in a run configured at `review.configured@15`: the answer in the fifth form, which may also drop what is at stake in the change (TD9 of the risk of a change). */
+const explanationRecorded: Reducer<ExplanationRecordedV5> = (state, payload, event, drafts) => recordExplanation(state, payload, event, drafts, 5);
+
 /** Version 4, in a run configured at `review.configured@13`: the answer in the fourth form, which may also drop the findings left as is and what the review did not examine (TD2 of the review in the writer's words). */
-const explanationRecorded: Reducer<ExplanationRecordedV4> = (state, payload, event, drafts) => recordExplanation(state, payload, event, drafts, 4);
+const explanationRecordedV4: Reducer<ExplanationRecordedV4> = (state, payload, event, drafts) => recordExplanation(state, payload, event, drafts, 4);
 
 /** Version 3, in a run configured at `review.configured@12`: the answer of version 2 with the core of the change and the sentences of the conditions (TD2 of the core of the change on the pull request). */
 const explanationRecordedV3: Reducer<ExplanationRecordedV3> = (state, payload, event, drafts) => recordExplanation(state, payload, event, drafts, 3);
@@ -972,7 +1097,9 @@ export const reviewReducers = {
   'review.configured@10': configuredV10,
   'review.configured@11': configuredV11,
   'review.configured@12': configuredV12,
-  'review.configured@13': configured,
+  'review.configured@13': configuredV13,
+  'review.configured@14': configuredV14,
+  'review.configured@15': configured,
   'limits.changed@1': limitsChanged,
   'phase.started@1': phaseStarted,
   'phase.started@2': phaseStarted,
@@ -1001,7 +1128,8 @@ export const reviewReducers = {
   'worktree.checked@8': worktreeChecked,
   'worktree.checked@9': worktreeChecked,
   'candidates.recorded@1': candidatesRecordedV1,
-  'candidates.recorded@2': candidatesRecorded,
+  'candidates.recorded@2': candidatesRecordedV2,
+  'candidates.recorded@3': candidatesRecorded,
   'attempt.failed@1': attemptFailed,
   'attempt.failed@2': attemptFailed,
   'attempt.failed@3': attemptFailed,
@@ -1012,6 +1140,8 @@ export const reviewReducers = {
   'attempt.failed@8': attemptFailed,
   'attempt.failed@9': attemptFailed,
   'angle.failed@1': angleFailed,
+  'assessment.recorded@1': assessmentRecorded,
+  'assessment.failed@1': assessmentFailed,
   'deduplication.recorded@1': deduplicationRecorded,
   'verification.planned@1': verificationPlanned,
   'verdicts.recorded@1': verdictsRecordedV1,
@@ -1032,7 +1162,8 @@ export const reviewReducers = {
   'explanation.recorded@1': explanationRecordedV1,
   'explanation.recorded@2': explanationRecordedV2,
   'explanation.recorded@3': explanationRecordedV3,
-  'explanation.recorded@4': explanationRecorded,
+  'explanation.recorded@4': explanationRecordedV4,
+  'explanation.recorded@5': explanationRecorded,
 } as const;
 
 /** Whether the unit `key` of `phase` has contributed: a worker's answer is recorded for it. */

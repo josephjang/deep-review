@@ -2962,6 +2962,169 @@ try {
       patches: [],
     }, 8);
   });
+  // Three runs that assess the risk of their change (R9, R12, R13, TD2 of
+  // the risk of a change), each with no candidate but the run of a pull
+  // request: a read-only run configured at version 14 whose assessor
+  // answered, with a person's grade after its report; a run of the pull
+  // request configured at version 15, whose writer answers in the fifth
+  // form at version 5 of the explanation; and a run at version 14 whose
+  // assessor failed twice.
+  const assessedChange = {
+    title: 'Accept an empty input in changed()',
+    what: 'changed() returns no value for an empty input, where it threw before.',
+    why: 'An empty file is a valid input, the commit message says.',
+    whyFrom: [fixScope.head],
+    restsOn: ['src/changed.ts'],
+  };
+  const assessedAnswer = {
+    grade: 'medium',
+    worstCase: 'high',
+    summary: 'A caller of changed() that reads its result meets a null it never met before.',
+    reasons: [
+      { fact: 'changed() returns null for an empty input, where it threw before.', files: ['src/changed.ts'] },
+      { fact: 'No test in the repository calls changed() with an empty input.', files: ['src/changed.ts', 'src/removed.ts'] },
+    ],
+    unconfirmed: [{ fact: 'Whether code outside the repository calls changed().', looked: 'every import of src/changed.ts in the repository', effect: 'A caller that stores the result would lose its stored value, which is hard to undo.' }],
+    publicInterface: { holds: true, what: 'changed() can now return null, which its callers read.', files: ['src/changed.ts'] },
+    wideEffect: { holds: false, what: null, files: [] },
+  };
+  const assessorRole = { role: 'assessor', model: 'opus', effort: 'high', budgetUsd: 8, timeoutMs: 600_000 };
+  const assessingConfiguration = { ...reportFormConfiguration, roles: [...reportFormConfiguration.roles, assessorRole] };
+  const unexplainedConfiguration = {
+    ...assessingConfiguration,
+    settings: {
+      ...assessingConfiguration.settings,
+      values: { 'review.base': null, 'scope.default': 'auto', 'scope.exclude': [], 'tools.path': [] },
+      layers: Object.fromEntries(Object.entries(assessingConfiguration.settings.layers).filter(([name]) => !['review.language', 'github.executable', 'github.args'].includes(name))),
+    },
+  };
+  /** The phases of such a run up to the sweep, each worker tagged from `prefix`: the survey, the triage with `candidates`, and the finders with the assessor first, whose end `assess` records. */
+  const assessedToFinders = (history: ReviewHistory, prefix: string, candidates: readonly RecordedCandidate[], assess: () => void, finders: 'completed' | 'degraded'): void => {
+    history.phaseV6('survey', () => {
+      history.launch(`${prefix}01`, 'surveyor survey:survey');
+      history.finishWorker(`${prefix}01`);
+      history.add('survey.recorded', { workerId: history.id(`${prefix}01`), conventions: [], userRules: [], checks: null, note: '' });
+    });
+    history.phaseV6('triage', () => {
+      history.launch(`${prefix}02`, 'triage triage:SCAN');
+      history.finishWorker(`${prefix}02`);
+      history.add('candidates.recorded', { phase: 'triage', key: 'SCAN', workerId: history.id(`${prefix}02`), candidates, leads: finderAngles.map((angle) => ({ angle, lead: null })), change: assessedChange }, 3);
+    });
+    history.phaseV6('finders', () => {
+      assess();
+      for (const angle of finderAngles) {
+        const tag = `${prefix}${String(10 + finderAngles.indexOf(angle))}`;
+        history.launch(tag, `finder-${angle} finders:${angle}`);
+        history.finishWorker(tag);
+        history.add('candidates.recorded', { phase: 'finders', key: angle, workerId: history.id(tag), candidates: [], leads: null, change: null }, 3);
+      }
+    }, finders);
+  };
+  /** The sweep, which finds nothing, with its deduplication and its verification. */
+  const assessedSweep = (history: ReviewHistory, prefix: string): void => {
+    history.phaseV6('sweep', () => {
+      history.launch(`${prefix}30`, 'sweep sweep:sweep');
+      history.finishWorker(`${prefix}30`);
+      history.add('candidates.recorded', { phase: 'sweep', key: 'sweep', workerId: history.id(`${prefix}30`), candidates: [], leads: null, change: null }, 3);
+    });
+    history.phaseV6('sweep-deduplication', () => {});
+    history.phaseV6('sweep-verification', () => history.add('verification.planned', { phase: 'sweep-verification', groups: [] }));
+  };
+  /** The assessor's unit answered at once by the worker `tag`. */
+  const assessorAnswers = (history: ReviewHistory, tag: string) => (): void => {
+    history.launch(tag, 'assessor finders:assessment');
+    history.finishWorker(tag);
+    history.add('assessment.recorded', { workerId: history.id(tag), ...assessedAnswer });
+  };
+  const unexplainedRun = (worktree: string): ReviewHistory => {
+    const run = checkpoint.createRun({ worktree });
+    const history = new ReviewHistory(checkpoint, run.id, checkpoint.append(run.id, run.lastSequence, [{ kind: 'scope.captured', version: 2, payload: { ...fixScope, request: { paths: [], exclude: [] }, excluded: { paths: [], count: 0 } } }]).lastSequence);
+    history.add('review.configured', unexplainedConfiguration, 14);
+    return history;
+  };
+  /** The rest of a run with no candidate, to its report: nothing to deduplicate, verify, rank or decide. */
+  const withNothingFound = (history: ReviewHistory, prefix: string, workers: Partial<Record<Phase, number>>, total: number): void => {
+    history.phaseV6('deduplication', () => {});
+    history.phaseV6('verification', () => history.add('verification.planned', { phase: 'verification', groups: [] }));
+    assessedSweep(history, prefix);
+    history.phaseV6('merge-rank', () => {});
+    history.phaseV6('decision', () => {});
+    history.phaseV6('report', () => {
+      history.add('report.written', {
+        report: checkpoint.evidence.put('# Deep review report\n\nfixture report of a run that assesses the risk of its change\n'),
+        statistics: { phases: [...reviewVocabularyV4.phases.slice(0, reviewVocabularyV4.phases.indexOf('decision') + 1), 'report' as const].map((phase) => ({ phase, ...documentedSpend(workers[phase] ?? 0) })), total: documentedSpend(total), budgetApplied: true },
+        patches: [],
+      }, 5);
+    });
+  };
+  const graded = unexplainedRun('/fixture/assessed');
+  assessedToFinders(graded, '1e', [], assessorAnswers(graded, '1e05'), 'completed');
+  withNothingFound(graded, '1e', { survey: 1, triage: 1, finders: 10, sweep: 1 }, 13);
+  graded.add('risk.graded', { grade: 'medium', note: null });
+  graded.add('risk.graded', { grade: 'high', note: 'the readers of changed() are in another repository' });
+
+  const unassessed = unexplainedRun('/fixture/assessment-failed');
+  assessedToFinders(unassessed, '20', [], () => {
+    for (const tag of ['2005', '2006']) {
+      unassessed.launch(tag, 'assessor finders:assessment');
+      unassessed.finishWorker(tag, 'timeout');
+      unassessed.add('attempt.failed', { phase: 'finders', key: 'assessment', workerId: unassessed.id(tag), reason: 'timeout: The worker ran past its timeout of 600000 ms and was killed with its process tree', fault: 'unit' }, 7);
+    }
+    unassessed.add('assessment.failed', { reason: '2 attempts did not complete: timeout: The worker ran past its timeout of 600000 ms and was killed with its process tree; timeout: The worker ran past its timeout of 600000 ms and was killed with its process tree' });
+  }, 'degraded');
+  withNothingFound(unassessed, '20', { survey: 1, triage: 1, finders: 11, sweep: 1 }, 14);
+
+  const assessedPull = checkpoint.createRun({ worktree: '/fixture/assessed-pull-request' });
+  const assessedWritten = new ReviewHistory(checkpoint, assessedPull.id, checkpoint.append(assessedPull.id, assessedPull.lastSequence, [{ kind: 'scope.captured', version: 3, payload: { ...pullRequestScope, pullRequest: { ...pullRequestScope.pullRequest, body: null } } }]).lastSequence);
+  assessedWritten.add('review.configured', assessingConfiguration, 15);
+  assessedToFinders(assessedWritten, '1f', [assessedWritten.candidate('SCAN-1', 'SCAN', 1)], assessorAnswers(assessedWritten, '1f05'), 'completed');
+  assessedWritten.phaseV6('deduplication', () => {
+    assessedWritten.launch('1f20', 'deduplication deduplication:deduplication');
+    assessedWritten.finishWorker('1f20');
+    assessedWritten.add('deduplication.recorded', { phase: 'deduplication', workerId: assessedWritten.id('1f20'), groups: [] });
+  });
+  assessedWritten.phaseV6('verification', () => {
+    assessedWritten.add('verification.planned', { phase: 'verification', groups: [{ id: 'g1', candidateIds: ['SCAN-1'] }] });
+    assessedWritten.launch('1f21', 'verifier verification:g1');
+    assessedWritten.finishWorker('1f21');
+    assessedWritten.add('verdicts.recorded', { phase: 'verification', groupId: 'g1', workerId: assessedWritten.id('1f21'), verdicts: [
+      { id: 'SCAN-1', verdict: 'CONFIRMED', evidence: 'line 1 dereferences the null an empty input gives', basis: 'traced', runs: [], unconfirmed: null, authorChoice: null },
+    ] }, 3);
+  });
+  assessedSweep(assessedWritten, '1f');
+  assessedWritten.phaseV6('merge-rank', () => {
+    assessedWritten.launch('1f31', 'merge-rank merge-rank:merge-rank');
+    assessedWritten.finishWorker('1f31');
+    assessedWritten.add('ranking.recorded', { workerId: assessedWritten.id('1f31'), findings: [{ id: 'SCAN-1', members: [], severity: 'major', summary: 'changed() dereferences a null', reason: 'a crash on reachable input' }] });
+  });
+  assessedWritten.phaseV6('decision', () => {
+    assessedWritten.launch('1f32', 'decider decision:decision');
+    assessedWritten.finishWorker('1f32');
+    assessedWritten.add('decisions.recorded', { workerId: assessedWritten.id('1f32'), decisions: [
+      { id: 'SCAN-1', decision: 'fix', grounds: 'an empty input reaches the dereference', fix: { approach: 'guard the null in changed() before it is read', rejected: [] }, leave: null, ask: null, departure: null, settled: [] },
+    ] }, 2);
+  });
+  assessedWritten.add('phase.started', { phase: 'explanation', attempt: 1 }, 8);
+  assessedWritten.add('worktree.checked', { phase: 'explanation', attempt: 1, moment: 'start', drifted: false, head: null, files: [], strays: [] }, 9);
+  assessedWritten.launch('1f40', 'writer explanation:explanation');
+  assessedWritten.finishWorker('1f40');
+  const assessedWriting = {
+    ...writtenAnswer,
+    summary: 'The review found a crash on an empty input, which deep-review would fix.',
+    findings: writtenAnswer.findings.filter((finding) => finding.id === 'SCAN-1'),
+    left: [],
+    notExamined: 'Every review pass ran, and a verifier examined each finding.',
+    risk: { text: 'A program that reads the result of changed() can meet an empty result where it met an error before.', unconfirmed: ['Nobody could see here whether a program outside this repository uses changed().'] },
+  };
+  assessedWritten.add('explanation.recorded', { workerId: assessedWritten.id('1f40'), answer: checkpoint.evidence.put(`${JSON.stringify(assessedWriting)}\n`), dropped: [], unexplained: [] }, 5);
+  assessedWritten.add('phase.finished', { phase: 'explanation', attempt: 1, outcome: 'completed', blocker: null }, 9);
+  assessedWritten.phaseV6('report', () => {
+    assessedWritten.add('report.written', {
+      report: checkpoint.evidence.put('# Deep review report\n\nfixture report of a run of a pull request that assesses the risk of its change\n'),
+      statistics: { phases: [...reviewVocabularyV11.phases.slice(0, reviewVocabularyV11.phases.indexOf('explanation') + 1), 'report' as const].map((phase) => ({ phase, ...documentedSpend(phase === 'explanation' ? 1 : phase === 'finders' ? 10 : pulledWorkers[phase] ?? 0) })), total: documentedSpend(18), budgetApplied: true },
+      patches: [],
+    }, 8);
+  });
   const evidence = checkpoint.evidence.put('fixture evidence\r\nwith two lines\n');
   const expected = { runs: checkpoint.listRuns(), evidence: [evidence, scope.patch, finish.stdout, finish.stderr] };
   writeFileSync(join(output, 'expected.json'), `${JSON.stringify(expected, null, 2)}\n`);

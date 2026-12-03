@@ -9,6 +9,7 @@ import { RunClosedError } from '../../src/checkpoint/errors.ts';
 import { checkpointIdentity, type CheckpointIdentity } from '../../src/checkpoint/identity.ts';
 import { ledgerFileName } from '../../src/checkpoint/ledger.ts';
 import type { RunState } from '../../src/checkpoint/fold.ts';
+import { conditionsOf } from '../../src/checkpoint/review-fold.ts';
 import type { ArtifactReference } from '../../src/evidence/store.ts';
 import { frozenAnswerV4Of, recordedAnswerOf } from '../../src/review/explanation.ts';
 import { answerPhases, fixPhases } from '../../src/review/vocabulary.ts';
@@ -326,7 +327,7 @@ describe('golden checkpoints', () => {
     });
   }
 
-  // The triage's account of the change, which the resumed run of every fixture from schema-1-14 on records (R3 of the brief of a run); the documented run of every fixture from schema-1-15 on, the compared run of every fixture from schema-1-16 on, the cited run of every fixture from schema-1-17 on, the run of a pull request of every fixture from schema-1-18 on, the run whose review reads as a report of every fixture from schema-1-19 on, and the run whose decisions settle choices of every fixture from schema-1-20 on, record that its triage gave none; the run whose review opens with the core of the change, of every fixture from schema-1-21 on, and the run whose writer writes the review, of every fixture from schema-1-22 on, record an account their own tests hold; every other run's triage recorded version 1.
+  // The triage's account of the change, which the resumed run of every fixture from schema-1-14 on records (R3 of the brief of a run); the documented run of every fixture from schema-1-15 on, the compared run of every fixture from schema-1-16 on, the cited run of every fixture from schema-1-17 on, the run of a pull request of every fixture from schema-1-18 on, the run whose review reads as a report of every fixture from schema-1-19 on, and the run whose decisions settle choices of every fixture from schema-1-20 on, record that its triage gave none; the run whose review opens with the core of the change, of every fixture from schema-1-21 on, the run whose writer writes the review, of every fixture from schema-1-22 on, and the runs that assess the risk of their change, of every fixture from schema-1-23 on, record an account their own tests hold; every other run's triage recorded version 1.
   for (const name of fixtures.filter((fixture) => Number(fixturePattern.exec(fixture)![2]) >= 14)) {
     it(`folds ${name}'s triage account of the change, and every older triage's as unrecorded`, () => {
       const copy = join(sandbox, name);
@@ -339,10 +340,10 @@ describe('golden checkpoints', () => {
       const { change } = resumed.review;
       assert.equal(change.kind, 'given');
       assert.equal(change.kind === 'given' ? change.reading.title : null, 'Accept an empty input');
-      assert.equal(change.kind === 'given' ? change.reading.publicInterface.holds : null, true);
+      assert.equal(conditionsOf(resumed.review)?.publicInterface.holds, true);
       const gaveNone = runs.filter((candidate) => ['/fixture/documented', '/fixture/compared', '/fixture/cited', '/fixture/pull-request', '/fixture/report-form', '/fixture/settled-choice'].includes(candidate.worktree));
       for (const run of gaveNone) assert.deepEqual(run.review?.change, { kind: 'none' }, run.worktree);
-      for (const run of runs.filter((candidate) => candidate !== resumed && candidate.worktree !== '/fixture/core-form' && candidate.worktree !== '/fixture/written-form' && !gaveNone.includes(candidate) && candidate.review !== null && candidate.review.leads !== null)) {
+      for (const run of runs.filter((candidate) => candidate !== resumed && candidate.worktree !== '/fixture/core-form' && candidate.worktree !== '/fixture/written-form' && !candidate.review?.assessmentStep && !gaveNone.includes(candidate) && candidate.review !== null && candidate.review.leads !== null)) {
         assert.deepEqual(run.review!.change, { kind: 'unrecorded' }, run.worktree);
       }
     });
@@ -505,8 +506,8 @@ describe('golden checkpoints', () => {
       assert.ok(run?.review !== null && run?.review !== undefined, 'the fixture holds the run whose review opens with the core of the change');
       const { review } = run;
       assert.deepEqual([review.coreForm, review.reportForm, review.explanationStep], [true, true, true]);
-      const reading = review.change.kind === 'given' ? review.change.reading : null;
-      assert.deepEqual([reading?.publicInterface.holds, reading?.wideEffect.holds], [true, true]);
+      const judged = conditionsOf(review);
+      assert.deepEqual([judged?.judge, judged?.publicInterface.holds, judged?.wideEffect.holds], ['triage', true, true]);
       assert.deepEqual([run.explanation?.version, run.explanation?.dropped.map((part) => part.part)], [3, ['conditions']]);
       const answer = recordedAnswerOf(run.explanation!, checkpoint.evidence, review);
       assert.deepEqual([answer?.core?.title, answer?.core?.whyFrom, answer?.conditions, answer?.notExamined], ['changed() accepts an empty input', ['222222222222', 'src/changed.ts'], null, null], 'the frozen answer of version 3 reads into the one shape');
@@ -536,6 +537,39 @@ describe('golden checkpoints', () => {
       assert.deepEqual([answer?.left?.map((line) => line.id), answer?.notExamined, answer?.summary?.startsWith('The review found')], [['SCAN-2'], null, true]);
       assert.deepEqual(review.phases.explanation, { status: 'degraded', attempt: 1 });
       for (const worktree of ['/fixture/core-form', '/fixture/report-form', '/fixture/pull-request']) assert.equal(runs.find((candidate) => candidate.worktree === worktree)?.review?.writtenForm, false, `${worktree}, configured before version 13, keeps its answers`);
+    });
+  }
+
+  // The runs that assess the risk of their change, which every fixture from schema-1-23 on holds (R9, R12, R13, TD2 of the risk of a change).
+  for (const name of fixtures.filter((fixture) => Number(fixturePattern.exec(fixture)![2]) >= 23)) {
+    it(`folds ${name}'s three runs that assess the risk of their change: a recorded assessment with a person's grade, one with the writer's part at version 5, and one whose assessment failed`, () => {
+      const copy = join(sandbox, name);
+      cpSync(join(fixturesRoot, name), copy, { recursive: true });
+      const checkpoint = Checkpoint.open(copy, { engine: 'golden-test' });
+      opened.push(checkpoint);
+      const runs = checkpoint.foldRuns();
+      const reviewOf = (worktree: string) => {
+        const run = runs.find((candidate) => candidate.worktree === worktree);
+        assert.ok(run?.review !== null && run?.review !== undefined, `the fixture holds ${worktree}`);
+        return { run, review: run.review };
+      };
+      const graded = reviewOf('/fixture/assessed').review;
+      assert.deepEqual([graded.assessmentStep, graded.explanationStep, graded.phases.finders.status], [true, false, 'completed']);
+      const assessment = graded.assessment?.kind === 'recorded' ? graded.assessment.assessment : null;
+      assert.deepEqual([assessment?.grade, assessment?.worstCase, assessment?.reasons.length, assessment?.unconfirmed.length], ['medium', 'high', 2, 1]);
+      assert.deepEqual([graded.personGrade?.grade, graded.personGrade?.note], ['high', 'the readers of changed() are in another repository']);
+      assert.deepEqual([conditionsOf(graded)?.judge, conditionsOf(graded)?.publicInterface.holds], ['assessor', true]);
+      assert.equal(graded.change.kind === 'given' && 'publicInterface' in graded.change.reading, false, 'the triage of such a run judges no condition');
+      const written = reviewOf('/fixture/assessed-pull-request');
+      assert.deepEqual([written.review.assessmentStep, written.review.writtenForm, written.run.explanation?.version], [true, true, 5]);
+      assert.deepEqual(written.run.explanation?.dropped, []);
+      const failed = reviewOf('/fixture/assessment-failed').review;
+      assert.equal(failed.assessment?.kind, 'failed');
+      assert.deepEqual([conditionsOf(failed), failed.phases.finders.status, failed.personGrade], [null, 'degraded', null]);
+      for (const worktree of ['/fixture/written-form', '/fixture/cited']) {
+        const older = reviewOf(worktree).review;
+        assert.deepEqual([older.assessmentStep, older.assessment, older.personGrade], [false, null, null], `${worktree}, configured before version 14, has no assessor`);
+      }
     });
   }
 
