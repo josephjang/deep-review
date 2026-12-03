@@ -999,7 +999,7 @@ function howSection(view: Page): Section {
   const labels = words.counts;
   const table = factsTable([labels.candidates, labels.groups, labels.refuted, labels.kept, labels.merged, labels.findings], [[counts.candidates, counts.groups, counts.refuted, counts.kept, counts.merged, counts.findings].map(String)]);
   const meanings = [words.verdictMeanings, ...(counts.unverified === 0 ? [] : [words.unverifiedMeaning]), words.severityMeanings, words.severityValues].join(' ');
-  return { lines: blocks([words.howHeading], [words.rolesNotice], table, [fenced(howDiagram(view))], [meanings]) };
+  return { lines: blocks([words.howHeading], [view.brief.risk.state === 'older' ? words.rolesNoticeOlder : words.rolesNotice], table, [fenced(howDiagram(view))], [meanings]) };
 }
 
 /** The fixed diagram of how the review worked, its node texts from the table of words, with the pull request's number in the command that names the review. */

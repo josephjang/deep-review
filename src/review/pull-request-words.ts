@@ -162,6 +162,8 @@ export interface PullRequestWords {
 
   readonly howHeading: string;
   readonly rolesNotice: string;
+  /** The notice of the roles for a run configured before the assessment, which names no assessor (R14 of the risk of a change). */
+  readonly rolesNoticeOlder: string;
   readonly diagram: DiagramNodes;
   readonly verdictMeanings: string;
   readonly unverifiedMeaning: string;
@@ -465,6 +467,7 @@ const english: PullRequestWords = {
   notListedLabel: 'Not listed here',
 
   howHeading: '### How the review worked',
+  rolesNoticeOlder: 'deep-review runs model sessions, called workers, each in one role. Finders propose candidate defects from several angles, a verifier checks each candidate by reading the code or running it, a decider chooses to fix, to ask the author, or to leave as is, and a writer writes this review from their records.',
   rolesNotice: 'deep-review runs model sessions, called workers, each in one role. An assessor grades the risk of the change apart from any defect in it, finders propose candidate defects from several angles, a verifier checks each candidate by reading the code or running it, a decider chooses to fix, to ask the author, or to leave as is, and a writer writes this review from their records.',
   diagram: {
     finders: 'Finders propose candidates',
@@ -765,6 +768,7 @@ const korean: PullRequestWords = {
   notListedLabel: '여기에 적지 않음',
 
   howHeading: '### 리뷰가 진행된 방식',
+  rolesNoticeOlder: 'deep-review는 작업자라고 부르는 모델 세션을 역할마다 따로 실행합니다. 찾는 작업자는 여러 관점에서 결함 후보를 내고, 검증자는 코드를 읽거나 실행해 각 후보를 확인하며, 결정 작업자는 고칠지, 작성자에게 물을지, 그대로 둘지 정하고, 설명 모델은 이들의 기록으로 이 리뷰를 씁니다.',
   rolesNotice: 'deep-review는 작업자라고 부르는 모델 세션을 역할마다 따로 실행합니다. 평가 작업자는 결함과 별개로 변경의 위험에 등급을 매기고, 찾는 작업자는 여러 관점에서 결함 후보를 내고, 검증자는 코드를 읽거나 실행해 각 후보를 확인하며, 결정 작업자는 고칠지, 작성자에게 물을지, 그대로 둘지 정하고, 설명 모델은 이들의 기록으로 이 리뷰를 씁니다.',
   diagram: {
     finders: '찾는 작업자가 후보를 냅니다',
