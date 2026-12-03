@@ -15,7 +15,7 @@
  * translated.
  */
 import type { Layer } from '../config/settings.ts';
-import type { FindingStatus, GapFacts } from './brief.ts';
+import { riskMeanings, riskNotAssessed, riskOlder, type FindingStatus, type GapFacts } from './brief.ts';
 import { koreanParticle, type FindingNaming, type IdName } from './finding-names.ts';
 import { capitalized } from './markdown.ts';
 import type { FixPass } from './pull-request-view.ts';
@@ -25,10 +25,10 @@ import { leaveReasonWords, settleStepWords, type ChangeConditionName, type Findi
 export type GapKind = GapFacts['kind'];
 
 /** Whose recorded words the review shows under a label where the writer's text is missing (R8 of the review in the writer's words). */
-export type RecordedSpeaker = 'triage' | 'finder' | 'ranking' | 'decider' | 'verifier';
+export type RecordedSpeaker = 'triage' | 'assessor' | 'finder' | 'ranking' | 'decider' | 'verifier';
 
 /** The parts of the writer's answer, as the review names one that is missing. */
-export type WriterPart = 'core' | 'conditions' | 'summary' | 'areas' | 'findings' | 'left' | 'refuted' | 'not-examined';
+export type WriterPart = 'core' | 'risk' | 'conditions' | 'summary' | 'areas' | 'findings' | 'left' | 'refuted' | 'not-examined';
 
 /** What the pull request does to a finding's line, as its facts line names it; nothing for an added line. */
 export type LineNote = 'line-not-changed' | 'file-not-changed' | 'no-patch' | 'no-place';
@@ -40,7 +40,7 @@ export type NextStep = FixPass | 'nothing';
 export type LeftOutKind = 'whole' | 'records' | 'left' | 'texts' | 'lines' | 'commentRecords' | 'commentTexts';
 
 /** The pieces of the body that leave whole, as the notice under the heading names them. */
-export type WholePiece = 'minor-table' | 'refuted' | 'diagrams';
+export type WholePiece = 'minor-table' | 'risk-reasons' | 'refuted' | 'diagrams';
 
 /** The decision on a finding as its facts name it, a fix against a written rule apart. */
 export type DecisionValue = 'fix' | 'fix-against-rule' | 'ask' | 'leave';
@@ -93,6 +93,21 @@ export interface PullRequestWords {
   readonly coreWhoseTriage: string;
   readonly coreNone: Readonly<Record<'none' | 'unrecorded', string>>;
   readonly recorded: Readonly<Record<RecordedSpeaker, string>>;
+
+  readonly riskHeading: string;
+  readonly riskGradeLabel: string;
+  readonly riskWorstCaseLabel: string;
+  readonly riskMeanings: string;
+  readonly riskNotAssessed: string;
+  readonly riskOlder: string;
+  readonly personGradeLabel: string;
+  readonly personNoteLabel: string;
+  readonly notConfirmedLabel: string;
+  readonly lookedLabel: string;
+  readonly effectLabel: string;
+  readonly riskReasonsSummary: string;
+  readonly riskReasonsCut: string;
+  readonly riskModelNotice: string;
 
   readonly summaryHeading: string;
   readonly counts: CountLabels;
@@ -345,11 +360,27 @@ const english: PullRequestWords = {
   },
   recorded: {
     triage: 'In the words of deep-review\'s triage',
+    assessor: 'In the words of deep-review\'s assessor, which graded the risk',
     finder: 'In the words of the finder',
     ranking: 'In the words of deep-review\'s ranking',
     decider: 'In the words of deep-review\'s decider',
     verifier: 'In the words of its verifier',
   },
+
+  riskHeading: '### How much is at stake in this change',
+  riskGradeLabel: 'Risk of the change',
+  riskWorstCaseLabel: 'Worst case',
+  riskMeanings,
+  riskNotAssessed,
+  riskOlder,
+  personGradeLabel: 'A person\'s grade of the risk',
+  personNoteLabel: 'Their note',
+  notConfirmedLabel: '**Not confirmed.**',
+  lookedLabel: 'Looked at',
+  effectLabel: 'What it would change',
+  riskReasonsSummary: 'The reasons for the grade, in the words of deep-review\'s assessor',
+  riskReasonsCut: 'To fit the length GitHub takes, the reasons for the grade are left out; the report of the run, on the machine of the person who ran the review, prints them.',
+  riskModelNotice: 'A model, deep-review\'s assessor, chose the grade of the risk from the code, and no verifier examined it.',
 
   summaryHeading: '### Summary',
   counts: {
@@ -434,7 +465,7 @@ const english: PullRequestWords = {
   notListedLabel: 'Not listed here',
 
   howHeading: '### How the review worked',
-  rolesNotice: 'deep-review runs model sessions, called workers, each in one role. Finders propose candidate defects from several angles, a verifier checks each candidate by reading the code or running it, a decider chooses to fix, to ask the author, or to leave as is, and a writer writes this review from their records.',
+  rolesNotice: 'deep-review runs model sessions, called workers, each in one role. An assessor grades the risk of the change apart from any defect in it, finders propose candidate defects from several angles, a verifier checks each candidate by reading the code or running it, a decider chooses to fix, to ask the author, or to leave as is, and a writer writes this review from their records.',
   diagram: {
     finders: 'Finders propose candidates',
     verifier: 'A verifier runs or traces each one',
@@ -557,7 +588,7 @@ const english: PullRequestWords = {
   modelNotice: 'A model wrote the sentences of this review from the verifiers\' evidence, which the report of the run holds, and from deep-review\'s decisions; only that evidence was verified. The tables and the labeled values are deep-review\'s own record, and where a sentence differs from them, the tables and values stand.',
   noExplanation: 'deep-review recorded no explanation by its writer for this run, so the review gives the record and the other workers\' own words.',
   missingLabel: 'Parts of the writer\'s answer this review lacks',
-  writerParts: { core: 'the core of the change', conditions: 'the reasons to look', summary: 'the summary', areas: 'the areas', findings: 'findings', left: 'the findings left as is', refuted: 'the refuted candidates', 'not-examined': 'what the review did not examine' },
+  writerParts: { core: 'the core of the change', risk: 'the risk of the change', conditions: 'the reasons to look', summary: 'the summary', areas: 'the areas', findings: 'findings', left: 'the findings left as is', refuted: 'the refuted candidates', 'not-examined': 'what the review did not examine' },
   answeredAfterLabel: 'Answered after the writer wrote',
 
   lastLabels: { engine: 'Reviewed by', runtime: 'Runtime', models: 'Models', run: 'Run', commits: 'Commits' },
@@ -572,7 +603,7 @@ const english: PullRequestWords = {
     commentRecords: 'Comments without their recorded decision',
     commentTexts: 'Comments with their facts alone',
   },
-  wholePieces: { 'minor-table': 'the table of the minor findings', refuted: 'the refuted candidates', diagrams: 'the diagrams' },
+  wholePieces: { 'minor-table': 'the table of the minor findings', 'risk-reasons': 'the reasons for the grade of the risk', refuted: 'the refuted candidates', diagrams: 'the diagrams' },
   reportCommandLabel: 'Command that prints a finding',
   recordLeftOut: 'The decision as deep-review recorded it is left out here to fit the length GitHub takes.',
   printCommandLabel: 'Command that prints it',
@@ -629,11 +660,27 @@ const korean: PullRequestWords = {
   },
   recorded: {
     triage: 'deep-review 분류 작업자(triage)의 원문',
+    assessor: '위험을 평가한 deep-review 평가 작업자(assessor)의 원문',
     finder: '찾는 작업자의 원문',
     ranking: 'deep-review 순위 작업자의 원문',
     decider: 'deep-review 결정 작업자의 원문',
     verifier: '검증자의 원문',
   },
+
+  riskHeading: '### 이 변경에 걸린 위험',
+  riskGradeLabel: '변경의 위험',
+  riskWorstCaseLabel: '최악의 경우',
+  riskMeanings: '`low`는 변경의 영향이 작고 되돌리기 쉽다는 뜻입니다. `medium`은 소프트웨어를 쓰는 사람이 겪는 동작이나 변경 밖의 코드가 기대는 것이 바뀔 수 있다는 뜻입니다. `high`는 장애나 데이터 손실, 또는 되돌리기 어려운 영향을 일으킬 수 있다는 뜻입니다. 최악의 경우가 따로 적혀 있으면, 확인하지 못한 사실이 나쁜 쪽으로 드러났을 때의 등급입니다.',
+  riskNotAssessed: '이 변경의 위험은 평가하지 않았습니다.',
+  riskOlder: '이 실행은 deep-review가 변경의 위험을 평가하기 전에 설정되었습니다.',
+  personGradeLabel: '사람이 매긴 위험 등급',
+  personNoteLabel: '그 사람의 메모',
+  notConfirmedLabel: '**확인하지 못함.**',
+  lookedLabel: '살펴본 곳',
+  effectLabel: '등급에 주는 차이',
+  riskReasonsSummary: '등급의 이유 (deep-review 평가 작업자의 원문)',
+  riskReasonsCut: 'GitHub가 받는 길이에 맞추느라 등급의 이유는 뺐습니다. 이 리뷰를 실행한 사람의 컴퓨터에 있는 실행 보고서가 보여 줍니다.',
+  riskModelNotice: '위험 등급은 deep-review의 평가 작업자인 모델이 코드를 읽고 골랐으며, 어떤 검증자도 검토하지 않았습니다.',
 
   summaryHeading: '### 요약',
   counts: {
@@ -718,7 +765,7 @@ const korean: PullRequestWords = {
   notListedLabel: '여기에 적지 않음',
 
   howHeading: '### 리뷰가 진행된 방식',
-  rolesNotice: 'deep-review는 작업자라고 부르는 모델 세션을 역할마다 따로 실행합니다. 찾는 작업자는 여러 관점에서 결함 후보를 내고, 검증자는 코드를 읽거나 실행해 각 후보를 확인하며, 결정 작업자는 고칠지, 작성자에게 물을지, 그대로 둘지 정하고, 설명 모델은 이들의 기록으로 이 리뷰를 씁니다.',
+  rolesNotice: 'deep-review는 작업자라고 부르는 모델 세션을 역할마다 따로 실행합니다. 평가 작업자는 결함과 별개로 변경의 위험에 등급을 매기고, 찾는 작업자는 여러 관점에서 결함 후보를 내고, 검증자는 코드를 읽거나 실행해 각 후보를 확인하며, 결정 작업자는 고칠지, 작성자에게 물을지, 그대로 둘지 정하고, 설명 모델은 이들의 기록으로 이 리뷰를 씁니다.',
   diagram: {
     finders: '찾는 작업자가 후보를 냅니다',
     verifier: '검증자가 각 후보를 실행하거나 따라가 봅니다',
@@ -859,7 +906,7 @@ const korean: PullRequestWords = {
   modelNotice: '이 리뷰의 문장은 모델이 검증자의 근거와 deep-review의 결정을 바탕으로 썼으며, 그 근거는 실행 보고서에 있습니다. 검증된 것은 그 근거뿐입니다. 표와 이름 붙은 값은 deep-review 자신의 기록이며, 문장이 그와 다를 때는 표와 값이 기준입니다.',
   noExplanation: '이 실행에는 설명 모델의 설명이 기록되지 않아, 리뷰는 기록과 다른 작업자의 원문으로 적었습니다.',
   missingLabel: '이 리뷰에 없는 설명 모델의 답',
-  writerParts: { core: '변경의 핵심', conditions: '살펴볼 이유', summary: '요약', areas: '영역', findings: '지적 사항', left: '그대로 둔 지적 사항', refuted: '반박된 후보', 'not-examined': '검토하지 않은 것' },
+  writerParts: { core: '변경의 핵심', risk: '변경의 위험', conditions: '살펴볼 이유', summary: '요약', areas: '영역', findings: '지적 사항', left: '그대로 둔 지적 사항', refuted: '반박된 후보', 'not-examined': '검토하지 않은 것' },
   answeredAfterLabel: '설명 모델이 쓴 뒤에 답한 것',
 
   lastLabels: { engine: '리뷰한 엔진', runtime: '런타임', models: '모델', run: '실행', commits: '커밋' },
@@ -874,7 +921,7 @@ const korean: PullRequestWords = {
     commentRecords: '기록된 결정을 뺀 댓글',
     commentTexts: '사실만 남은 댓글',
   },
-  wholePieces: { 'minor-table': 'minor 지적 사항의 표', refuted: '반박된 후보', diagrams: '다이어그램' },
+  wholePieces: { 'minor-table': 'minor 지적 사항의 표', 'risk-reasons': '위험 등급의 이유', refuted: '반박된 후보', diagrams: '다이어그램' },
   reportCommandLabel: '지적 사항을 보여 주는 명령',
   recordLeftOut: 'GitHub가 받는 길이에 맞추느라 deep-review가 기록한 결정은 여기서 뺐습니다.',
   printCommandLabel: '이를 보여 주는 명령',

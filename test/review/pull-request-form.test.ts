@@ -897,7 +897,7 @@ describe('the fit of the review (R2, R6 of the review that always posts)', () =>
 
   it('puts in each piece\'s place what R2 names, and keeps the core of the change, what needs a person and the areas', () => {
     const { forms } = samples(true);
-    for (const form of forms) includes(form.body, '### What this change does\n\ndeep-review has no account of this change, because an engine before the account reviewed it.\n\n### Summary');
+    for (const form of forms) includes(form.body, '### What this change does\n\ndeep-review has no account of this change, because an engine before the account reviewed it.\n\nThis run was configured before deep-review assessed the risk of a change.\n\n### Summary');
     includes(at(forms, 'minor-table'), 'Minor findings: 1. Reach what a user sees: 0. About the code alone: 0. Reach not given: 1. In a comment on their line: 1.\n\nTo fit the length GitHub takes, the table of the minor findings is left out; the report of the run holds them all.');
     const record = at(forms, 'record:RIPPLE-1');
     includes(record, '<details><summary>The fix in full, in the writer\'s words</summary>\n\n**The fix.** The fix guards the null once, so every caller is safe.\n\n</details>\n\nThe decision as deep-review recorded it is left out here to fit the length GitHub takes. Command that prints it: `deep-review report --run run-1 --finding 1`.');

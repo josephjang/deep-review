@@ -41,8 +41,9 @@ function finding(built: Built): FindingView {
 }
 
 /** A view of built findings, with refuted candidates, a diagram of an area and a minor table as given. */
-function viewOf(findings: readonly Built[], extra: { refuted?: number; areaDiagram?: boolean; coreDiagram?: boolean } = {}): FormView {
+function viewOf(findings: readonly Built[], extra: { assessed?: boolean; refuted?: number; areaDiagram?: boolean; coreDiagram?: boolean } = {}): FormView {
   return {
+    brief: { risk: { state: extra.assessed === true ? 'assessed' : 'older' } },
     findings: findings.map(finding),
     refuted: Array.from({ length: extra.refuted ?? 0 }, () => ({})),
     areas: extra.areaDiagram === true ? [{ title: 'a', intro: 'i', diagram: 'flowchart LR', findings: [] }] : null,
@@ -56,6 +57,14 @@ const orderOf = (findings: readonly Built[], extra: Parameters<typeof viewOf>[1]
 
 // R2, R3, R4, TD1, TD2 of the review that always posts.
 describe('the order of what leaves a body that does not fit', () => {
+  it('takes the reasons for the grade of the risk whole, before the record of any finding and after the table of the minor ones (R10 of the risk of a change)', () => {
+    const built: Built[] = [{ number: 1 }, { number: 2, severity: 'minor' }, { number: 3, decision: 'leave', leftText: true }];
+    assert.deepEqual(orderOf(built, { assessed: true }).slice(0, 5), ['minor-table', 'risk-reasons', 'record:3', 'record:2', 'record:1']);
+    assert.ok(!orderOf(built).includes('risk-reasons'), 'a run with no assessment has no such fold');
+    assert.equal(leftOutOf([{ piece: 'risk-reasons' }]).riskReasons, true);
+    assert.equal(leftOutOf([{ piece: 'minor-table' }]).riskReasons, false);
+  });
+
   it('lists the rows of R2 in order, each row\'s findings the last-ranked first, and the floor last', () => {
     const order = orderOf([
       { number: 1 },
