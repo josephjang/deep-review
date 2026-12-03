@@ -37,9 +37,9 @@ describe('checkAssessment (R3, R5, TD10 of the risk of a change)', () => {
 
   it('refuses a worst case below the grade, a fact with equal grades, and different grades with no fact', (t) => {
     const context = input(t);
-    refuses(answer({ grade: 'high', worstCase: 'low', unconfirmed: [fact] }), context, /the worst case, low, is below the grade, high/);
-    refuses(answer({ unconfirmed: [fact] }), context, /`unconfirmed` lists a fact while the grade and the worst case are both low/);
-    refuses(answer({ worstCase: 'medium' }), context, /the worst case, medium, is above the grade, low, and no fact is listed/);
+    refuses(answer({ grade: 'high', worstCase: 'low', unconfirmed: [fact] }), context, /the worst case is below the grade/);
+    refuses(answer({ unconfirmed: [fact] }), context, /`unconfirmed` lists a fact while the grade and the worst case are the same/);
+    refuses(answer({ worstCase: 'medium' }), context, /the worst case is above the grade, and no fact is listed/);
     for (const grade of riskGrades) checkAssessment(answer({ grade, worstCase: grade }), context);
   });
 

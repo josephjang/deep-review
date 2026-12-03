@@ -46,14 +46,16 @@ function unknownFiles(named: readonly string[], { scope, worktree }: AssessmentC
  * Refused: a worst case below the grade; no fact not confirmed while the
  * two grades differ, and one while they are the same (R5); a reason that
  * names a file of neither the change nor its head commit (R3); and a blank
- * text. Every fault is in the one refusal.
+ * text. Every fault is in the one refusal, and none gives the value of a
+ * grade: the refusal becomes why the assessment failed, which the forms of
+ * a run with no grade show (R13).
  */
 export function checkAssessment(output: AssessorOutput, input: AssessmentCheckInput): Omit<AssessmentRecorded, 'workerId'> {
   const { grade, worstCase, summary, reasons, unconfirmed } = output;
   const faults: string[] = [];
-  if (below(worstCase, grade)) faults.push(`the worst case, ${worstCase}, is below the grade, ${grade}`);
-  else if (worstCase !== grade && unconfirmed.length === 0) faults.push(`the worst case, ${worstCase}, is above the grade, ${grade}, and no fact is listed in \`unconfirmed\``);
-  else if (worstCase === grade && unconfirmed.length > 0) faults.push(`\`unconfirmed\` lists a fact while the grade and the worst case are both ${grade}; list a fact only when it could raise the grade`);
+  if (below(worstCase, grade)) faults.push('the worst case is below the grade');
+  else if (worstCase !== grade && unconfirmed.length === 0) faults.push('the worst case is above the grade, and no fact is listed in `unconfirmed`');
+  else if (worstCase === grade && unconfirmed.length > 0) faults.push('`unconfirmed` lists a fact while the grade and the worst case are the same; list a fact only when it could raise the grade');
   const texts: [string, string][] = [
     ['`summary`', summary],
     ...reasons.map((reason, index): [string, string] => [`the fact of reason ${String(index + 1)}`, reason.fact]),
