@@ -1014,6 +1014,9 @@ export type ExplanationVersion = 1 | 2 | 3 | 4 | 5;
 /** The version of `explanation.recorded` a run's configuration asks for, also when this engine resumes it: 5 at `review.configured@15`, 4 at version 13, 3 at version 12, 2 at version 11, and 1 at version 10. The fold, the writer's schema and the explanation all read it here, so a later version is added in one place. */
 export const explanationVersionOf = (review: Pick<ReviewState, 'reportForm' | 'coreForm' | 'writtenForm' | 'assessmentStep'>): ExplanationVersion => (review.writtenForm ? (review.assessmentStep ? 5 : 4) : review.coreForm ? 3 : review.reportForm ? 2 : 1);
 
+/** Whether an answer of each version has the part `risk`, what is at stake in the change (R11 of the risk of a change), stated for each, so a later version says it or fails to type-check. */
+export const versionHasRisk: Readonly<Record<ExplanationVersion, boolean>> = { 1: false, 2: false, 3: false, 4: false, 5: true };
+
 /** The configuration that asks for each version of `explanation.recorded`, named rather than worked out, so a later configuration that keeps a version or skips a number is named as it is. */
 const explanationConfiguredAt: Record<ExplanationVersion, string> = { 1: 'review.configured@10', 2: 'review.configured@11', 3: 'review.configured@12', 4: 'review.configured@13', 5: 'review.configured@15' };
 
@@ -1045,7 +1048,7 @@ function recordExplanation(state: RunState | undefined, payload: ExplanationReco
   const named = [...payload.dropped.flatMap((part) => (part.part === 'finding' ? [part.finding] : [])), ...payload.unexplained];
   const stray = named.find((id) => !ranked.has(id));
   if (stray !== undefined) throw invalid(event, `explains ${stray}, which is not a finding of the run`);
-  if (version === 5) {
+  if (versionHasRisk[version]) {
     const assessed = review.assessment?.kind === 'recorded';
     const dropsRisk = payload.dropped.some((part) => part.part === 'risk');
     if (dropsRisk && !assessed) throw invalid(event, 'drops what is at stake in the change, which a run with no recorded assessment has no part for');

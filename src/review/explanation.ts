@@ -25,7 +25,7 @@ import { z } from 'zod';
 import type { NewEvent } from '../checkpoint/checkpoint.ts';
 import { recordedTextLengthV1, type DroppedPart, type DroppedPartV1, type DroppedPartV2, type DroppedPartV3, type DroppedPartV4, type DroppedPartV5, type ExplanationRecorded, type ExplanationRecordedV1, type ExplanationRecordedV2, type ExplanationRecordedV3, type ExplanationRecordedV4, type ExplanationRecordedV5, type ScopeState } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
-import { explanationVersionOf, type ExplanationVersion, type ReviewState, type UnitFailure, type UnitState } from '../checkpoint/review-fold.ts';
+import { explanationVersionOf, versionHasRisk, type ExplanationVersion, type ReviewState, type UnitFailure, type UnitState } from '../checkpoint/review-fold.ts';
 import { defaultLanguage } from '../config/settings.ts';
 import type { ArtifactReference, EvidenceStore } from '../evidence/store.ts';
 import { commitIdsOrNull } from '../scope/git.ts';
@@ -615,11 +615,11 @@ export function decisionFactsOf(review: ReviewState): Map<string, DecisionFacts>
 /**
  * The count of the facts not confirmed that an answer of `version`
  * restates, which makes `risk` a part of it (R11, TD9 of the risk of a
- * change), or null where it is none: in an answer before version 5, and in
- * a run with no recorded assessment.
+ * change), or null where it is none: in an answer of a version without the
+ * part (`versionHasRisk`), and in a run with no recorded assessment.
  */
 export const riskFactsOf = (review: Pick<ReviewState, 'assessment'>, version: ExplanationVersion): number | null =>
-  (version === 5 && review.assessment?.kind === 'recorded' ? review.assessment.assessment.unconfirmed.length : null);
+  (versionHasRisk[version] && review.assessment?.kind === 'recorded' ? review.assessment.assessment.unconfirmed.length : null);
 
 /**
  * Answers of `version`, 4 or 5, checked against the run, in order, the

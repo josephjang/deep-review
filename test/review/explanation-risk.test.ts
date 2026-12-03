@@ -5,10 +5,11 @@ import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { explanationRecordedV5 } from '../../src/checkpoint/events.ts';
 import type { RunState } from '../../src/checkpoint/fold.ts';
+import { versionHasRisk } from '../../src/checkpoint/review-fold.ts';
 import { EvidenceStore } from '../../src/evidence/store.ts';
 import { StructuralCheckError } from '../../src/review/errors.ts';
 import { checkConditions, checkRisk, heldIn } from '../../src/review/explanation-checks.ts';
-import { droppedExplanation, frozenAnswerV4Of, recordedAnswerOf, writerContribution, type ExplanationEvent } from '../../src/review/explanation.ts';
+import { droppedExplanation, frozenAnswerV4Of, recordedAnswerOf, riskFactsOf, writerContribution, type ExplanationEvent } from '../../src/review/explanation.ts';
 import type { MachineContext } from '../../src/review/public-text.ts';
 import { writerOutputSchemaFor, writerOutputSchemaV5, type WriterOutputV5 } from '../../src/review/schemas.ts';
 import { hasCore, writerTask } from '../../src/review/writer-task.ts';
@@ -125,6 +126,13 @@ describe('the explanation of a run that assesses the risk of its change', () => 
     assert.match(section, /^Restate in `risk\.unconfirmed` the one fact not confirmed/m);
     assert.match(task, /^The assessor judged this condition to hold\. Give one entry of `conditions`/m, 'the task names the assessor as the judge');
     assert.ok(task.includes('### The commit messages of the change') && task.includes('### The counts of the run'), 'and keeps what version 4 gives');
+  });
+
+  it('is a part of version 5 alone, whose facts an answer of an earlier version of the same run does not restate', () => {
+    const review = explaining().review();
+    assert.deepEqual(versionHasRisk, { 1: false, 2: false, 3: false, 4: false, 5: true });
+    assert.deepEqual(([1, 2, 3, 4, 5] as const).map((version) => riskFactsOf(review, version)), [null, null, null, null, 1]);
+    assert.equal(riskFactsOf(explaining(assessorFails).review(), 5), null, 'a failed assessment has no fact to restate');
   });
 
   it('tells the writer of a run whose assessment failed to give the part as null, and that nobody judged a condition', () => {
