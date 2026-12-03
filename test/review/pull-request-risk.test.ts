@@ -99,6 +99,17 @@ describe('the risk in the review on a pull request (R10 to R14 of the risk of a 
     excludes(body, 'chose the grade of the risk');
   });
 
+  it('names the assessor among the roles only for a run that has one, in every language (R14)', () => {
+    for (const language of pullRequestLanguages) {
+      const words = pullRequestWordTables[language];
+      const older = bodyOf(withWrittenForm(withSettings(pullRequestRun(), { 'review.language': language }, { 'review.language': 'repository' })).fold(), null);
+      includes(section(older, words.howHeading), words.rolesNoticeOlder);
+      excludes(older, words.rolesNotice);
+      for (const assess of [assessorAnswers(), assessorFails]) includes(section(bodyOf(assessed(assess, undefined, language).fold(), assess === assessorFails ? null : written), words.howHeading), words.rolesNotice);
+    }
+    excludes(bodyOf(withWrittenForm(pullRequestRun()).fold(), null), 'ssessor');
+  });
+
   it('labels the recorded words of a condition by the assessor, its judge', () => {
     includes(section(bodyOf(assessed().fold()), '### What needs a person'), '**It changes a public interface.** In the words of deep-review\'s assessor, which graded the risk: parse() can now return null.');
   });
