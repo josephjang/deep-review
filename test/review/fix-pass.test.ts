@@ -12,8 +12,8 @@ import { fixedA, fixedB, found, noLeads, reviewScript } from '../helpers/fix-pas
 import { until } from '../helpers/launcher.ts';
 import { documentationStepEntries } from '../helpers/model.ts';
 import { git, write } from '../helpers/repository.ts';
-import { renderStats } from '../../src/review/stats-report.ts';
 import { reportText, ReviewSandbox, sandboxConcurrency } from '../helpers/review-sandbox.ts';
+import { statsText } from '../helpers/stats.ts';
 
 /** The test c1's fixer adds beside its fix of src/a.ts. */
 const testA = 'import { parse } from \'../src/a.ts\';\nif (parse(null) !== 0) throw new Error(\'null\');\n';
@@ -104,14 +104,14 @@ describe('the fix pass', { timeout: 900_000, concurrency: sandboxConcurrency }, 
     assert.match(text, /^Fix pass: 2 applied, 0 already applied, 0 deferred, 0 blocked, 0 not attempted, 1 left by decision, 0 asked, kept as is; 2 patches; the edits are in the working tree, uncommitted$/m);
     assert.match(text, /^- Fix: applied; fake applied \[0\]( \(finding 1\))?\n- Commit message: fix\(a\): Return 0 for a null text\n- Patch: \d$/m);
     // The cluster, the batch and who held each path are in `report --stats` (R9 of the report for the person).
-    assert.match(renderStats(state, state.review!.report!.statistics).join('\n'), /^- 1\. SCAN-1: cluster c1, batch c1-1 \(src\/a\.ts\)$/m);
+    assert.match(statsText(state, state.review!.report!.statistics), /^- 1\. SCAN-1: cluster c1, batch c1-1 \(src\/a\.ts\)$/m);
     assert.match(text, /^- Decision: left, outside the change, and not a regression: /m);
     // The flags named every check, so each source is --check, where a check the survey chose names its file.
     assert.match(text, /^### build\n\n- Command: `".*fake-check\.ts" build`\n- Source: --check\n- As submitted: passed, [\d.]+ s\n- After the fixes: passed, [\d.]+ s$/m);
     assert.match(text, /^### Conventions\n\nThe survey found no file that states conventions/m);
     // c1's fixer wrote the test without claiming it first, so its answer claimed it late (R6 of commit series integrity).
     assert.match(text, /^\d\. [^\n]* \(finding \d, c1-1\), [^\n]*test\/a\.test\.ts created/m);
-    assert.match(renderStats(state, state.review!.report!.statistics).join('\n'), /^\| test\/a\.test\.ts \| c1 \(claimed late\) \|$/m);
+    assert.match(statsText(state, state.review!.report!.statistics), /^\| test\/a\.test\.ts \| c1 \(claimed late\) \|$/m);
     for (const patch of review.report!.patches) assert.ok(text.includes(`artifacts/${patch.sha256}`), 'the report names each patch by its name in the store');
     assert.match(text, /^- After the fixes for the checks: not run, since no check failed after the fixes\.$/m);
     // The two clusters' fixers ran at once: both launched before either finished.
@@ -337,7 +337,7 @@ describe('the fix pass', { timeout: 900_000, concurrency: sandboxConcurrency }, 
       ['c3-1', ['SCAN-1'], ['src/a.ts', 'src/b.ts']],
     ]);
     assert.match(text, /^- Fix: applied; fake applied \[0\]( \(finding 1\))?\n- Commit message: fix\(a\): Return 0 for a null text\n- Patch: \d$/m);
-    assert.match(renderStats(state, state.review!.report!.statistics).join('\n'), /^- 1\. SCAN-1: cluster c1, batch c1-1 \(src\/a\.ts\); then cluster c3, batch c3-1 \(src\/a\.ts, src\/b\.ts\); first blocked on src\/b\.ts, which the second round gave it$/m);
+    assert.match(statsText(state, state.review!.report!.statistics), /^- 1\. SCAN-1: cluster c1, batch c1-1 \(src\/a\.ts\); then cluster c3, batch c3-1 \(src\/a\.ts, src\/b\.ts\); first blocked on src\/b\.ts, which the second round gave it$/m);
     assert.ok(state.review!.checks.every((check) => !check.drifted));
     assert.ok(box.logs.includes('phase fixes: second round for SCAN-1, in 1 cluster and 1 batch'), box.logs.join('\n'));
     // The second round counts its own batches from 1 again (R7 of the skill surface corrections).
@@ -434,7 +434,7 @@ describe('the fix pass', { timeout: 900_000, concurrency: sandboxConcurrency }, 
     assert.match(text, /^- Claimed late: src\/gone\.ts by c1-1, edited before it was claimed \(R6 of commit series integrity\)\.$/m);
     assert.match(text, /^1\. [^\n]* \(finding 1, c1-1\), src\/gone\.ts created: /m);
     const state = box.run();
-    assert.match(renderStats(state, state.review!.report!.statistics).join('\n'), /^\| src\/gone\.ts \| c1 \(claimed late\) \|$/m);
+    assert.match(statsText(state, state.review!.report!.statistics), /^\| src\/gone\.ts \| c1 \(claimed late\) \|$/m);
     assert.deepEqual(state.review!.fix!.revisions.map((revision) => revision.files.map((file) => `${file.path} ${file.status}`)), [['src/gone.ts created']]);
     assert.ok(state.review!.checks.every((check) => !check.drifted));
     assert.deepEqual(state.review!.fix!.answers.fixes['c1-1']!.violations, []);

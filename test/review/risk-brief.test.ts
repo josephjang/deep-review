@@ -11,6 +11,7 @@ import { riskGrades } from '../../src/review/vocabulary.ts';
 import { fragmentsDirectoryName, repositoryRolesRoot } from '../../src/roles/assemble.ts';
 import { claudeAdapter } from '../../src/runtime/claude.ts';
 import { assessedReported, assessment, assessorAnswers, assessorFails, changeReading, readOnlyReported, reportInput, statistics, withAssessment, withBaseChecks, withCitedRuns, withDocumentationStep } from '../helpers/review-history.ts';
+import { statsText } from '../helpers/stats.ts';
 
 const older = (): RunState => {
   const state = readOnlyReported().fold();
@@ -133,11 +134,10 @@ describe('the report and its statistics (R10, M6 of the risk of a change)', () =
   });
 
   it('says in the statistics whether the assessor ran, with its wall seconds and its cost, and nothing of it for an older run', () => {
-    const statsOf = (state: RunState): string => renderStats(state, statistics, assessorSpendOf(state, claudeAdapter)).join('\n');
-    assert.match(statsOf(assessedReported().fold()), /^The assessor of the risk: run; 1 worker, [0-9.]+ wall seconds, cost 0\.50 USD\.$/m);
-    assert.match(statsOf(assessedReported(assessorFails).fold()), /^The assessor of the risk: not run \(2 attempts did not complete: .*\); 2 workers, [0-9.]+ wall seconds, cost [0-9.]+ USD.*\.$/m);
-    assert.doesNotMatch(statsOf(older()), /assessor/);
+    assert.match(statsText(assessedReported().fold(), statistics), /^The assessor of the risk: run; 1 worker, [0-9.]+ wall seconds, cost 0\.50 USD\.$/m);
+    assert.match(statsText(assessedReported(assessorFails).fold(), statistics), /^The assessor of the risk: not run \(2 attempts did not complete: .*\); 2 workers, [0-9.]+ wall seconds, cost [0-9.]+ USD.*\.$/m);
+    assert.doesNotMatch(statsText(older(), statistics), /assessor/);
     const spend = assessorSpendOf(assessedReported().fold(), claudeAdapter);
-    assert.match(renderStats(assessedReported().fold(), statistics, { ...spend!, costUsd: null, costUnreported: null }).join('\n'), /^The assessor of the risk: run; 1 worker, [0-9.]+ wall seconds, no cost reported\.$/m, 'a runtime that reports no cost');
+    assert.match(renderStats(assessedReported().fold(), statistics, { ...spend, costUsd: null, costUnreported: null }).join('\n'), /^The assessor of the risk: run; 1 worker, [0-9.]+ wall seconds, no cost reported\.$/m, 'a runtime that reports no cost');
   });
 });

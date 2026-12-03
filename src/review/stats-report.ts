@@ -50,10 +50,10 @@ function angleRow(review: ReviewState, angle: Angle): string {
  * not, with its wall seconds and its cost, which the row of the finders'
  * phase counts together with the finders'; none for an older run.
  */
-function assessorLine(review: ReviewState, spend: Spend | null): string[] {
+function assessorLine(review: ReviewState, spend: Spend): string[] {
   if (!review.assessmentStep) return [];
   const status = review.assessment === null ? 'not run' : review.assessment.kind === 'recorded' ? 'run' : `not run (${inlineText(review.assessment.reason)})`;
-  return ['', `The assessor of the risk: ${status}${spend === null ? '' : `; ${counted(spend.workers, 'worker', 'workers')}, ${spend.seconds.toFixed(1)} wall seconds, ${spend.costUsd === null ? 'no cost reported' : `cost ${costCell(spend)} USD`}`}.`];
+  return ['', `The assessor of the risk: ${status}; ${counted(spend.workers, 'worker', 'workers')}, ${spend.seconds.toFixed(1)} wall seconds, ${spend.costUsd === null ? 'no cost reported' : `cost ${costCell(spend)} USD`}.`];
 }
 
 /**
@@ -136,7 +136,7 @@ function citedRunsPart(review: ReviewState): string[] {
 }
 
 /** The Markdown of `report --stats`: the statistics, the angles and the assessor with what it spent (`assessorSpendOf`), the digest of the roles, for a run with runs on the record its runs, and for a fix run its fix pass. The run must be configured for review. */
-export function renderStats(state: RunState, statistics: ReportInput['statistics'], assessor: Spend | null = null): string[] {
+export function renderStats(state: RunState, statistics: ReportInput['statistics'], assessor: Spend): string[] {
   const review = state.review;
   if (review === null) throw new Error(`Run ${state.id} has no review to report on`);
   const parts = [

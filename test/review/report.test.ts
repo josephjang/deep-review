@@ -8,9 +8,9 @@ import type { RunState } from '../../src/checkpoint/fold.ts';
 import { briefJson } from '../../src/review/brief-json.ts';
 import { briefMarkdown, briefOf } from '../../src/review/brief.ts';
 import { renderReport, type ReportInput } from '../../src/review/report.ts';
-import { renderStats } from '../../src/review/stats-report.ts';
 import { answer, askDecision, configurationV3, decidedFixRun, passToReport, configured, continuedToReport, decidedOf, decisions, fixRun, History, ranked, readOnlyReported, reference, reported, scope, statistics, triaged, verdictRun, withCitedRuns, worker, reportInput, launch, finish } from '../helpers/review-history.ts';
 import { checkedRun } from '../helpers/base-checks-history.ts';
+import { statsText } from '../helpers/stats.ts';
 import { finderAngles } from '../../src/review/vocabulary.ts';
 
 const snapshotPath = resolve(import.meta.dirname, '../fixtures/reports/synthetic.md');
@@ -93,7 +93,7 @@ describe('renderReport', () => {
     assert.match(report, /## Findings\n\nNo finding survived verification\.\n/);
     assert.match(report, /## Refuted at verification\n\n- SCAN-1 \(SCAN\)  src\/a\.ts:3  SCAN-1 summary\n  Evidence: line 3 is a comment\n/);
     assert.match(report, /- The run budget did not apply: runtime claude reports no cost in USD/);
-    assert.match(renderStats(history.fold(), noCost).join('\n'), /^\| Total \| 9 \| 22\.5 \| - \| 900 \| 180 \| 90 \|$/m);
+    assert.match(statsText(history.fold(), noCost), /^\| Total \| 9 \| 22\.5 \| - \| 900 \| 180 \| 90 \|$/m);
     assert.doesNotMatch(report, /no reported cost/, 'a runtime that reports no cost has no unreported count to name');
     assert.match(report, /Findings: 0 \(0 CONFIRMED, 0 PLAUSIBLE\); 1 refuted at verification/);
   });
@@ -101,7 +101,7 @@ describe('renderReport', () => {
   it('counts one worker and several alike in the totals line and the cost cells of the statistics', () => {
     const one = { ...statistics, total: { ...statistics.total, workers: 1, costUnreported: 2 } };
     assert.match(renderReport(reported().fold(), { ...reportInput, statistics: one }), /^Totals: 1 worker, 22\.5 wall seconds, 4\.50 USD;/m);
-    const stats = renderStats(reported().fold(), one).join('\n');
+    const stats = statsText(reported().fold(), one);
     assert.match(stats, /^\| finders \| 1 \| 2\.5 \| 0\.50 \(1 worker unreported\) \|/m);
     assert.match(stats, /^\| Total \| 1 \| 22\.5 \| 4\.50 \(2 workers unreported\) \|/m);
   });
@@ -153,7 +153,7 @@ describe('renderReport', () => {
     for (const run of [state, skipped]) {
       const named = /^The review passes that ran: (.*)\.$/m.exec(renderReport(run, reportInput))![1]!;
       const inReport = [...named.matchAll(/\(([A-Z]+)\)/g)].map((match) => match[1]);
-      const inStats = renderStats(run, statistics).flatMap((line) => /^\| ([A-Z]+) \| run\b/.exec(line)?.[1] ?? []);
+      const inStats = [...statsText(run, statistics).matchAll(/^\| ([A-Z]+) \| run\b/gm)].map((match) => match[1]);
       assert.deepEqual(inReport, inStats);
       assert.ok(inReport.includes('SCAN'), 'the first pass runs as the triage');
     }
@@ -661,9 +661,9 @@ describe('the runs on the record in the report', () => {
   });
 
   it('counts in report --stats the verdicts of each grade by basis and the runs the validations cite by whether the record holds them, and nothing of either for an older run', () => {
-    const stats = renderStats(validated(cited(ran), [found(4), missing]), statistics).join('\n');
+    const stats = statsText(validated(cited(ran), [found(4), missing]), statistics);
     assert.match(stats, /^## Runs on the record\n\nThe verdicts of each grade, by how the verifier established each:\n\n\| Verdict \| ran \| traced \| read \|\n\|---\|---\|---\|---\|\n\| CONFIRMED \| 1 \| 0 \| 0 \|\n\| PLAUSIBLE \| 0 \| 0 \| 0 \|\n\| REFUTED \| 0 \| 0 \| 0 \|\n\nThe runs the validations of the editing workers cite, by whether the worker's record holds each:\n\n\| Phase \| Found \| Not found \|\n\|---\|---\|---\|\n\| fixes \| 1 \| 1 \|\n\| documentation \| 0 \| 0 \|\n\| repair \| 0 \| 0 \|$/m);
-    assert.doesNotMatch(renderStats(checkedRun().fold(), statistics).join('\n'), /Runs on the record/);
+    assert.doesNotMatch(statsText(checkedRun().fold(), statistics), /Runs on the record/);
   });
 
   it('leaves the brief, its short form and its JSON form as they are for the same run without its runs (PD7)', () => {
