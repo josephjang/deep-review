@@ -57,7 +57,7 @@ export type Area = WriterOutputV2['areas'][number];
 export type RefutedLine = WriterOutputV2['refuted'][number];
 /** The core of the change as the writer gives it (R2, R3 of the core of the change on the pull request): a title, what the change does, why in its own words or null, the commits and files the reason comes from, and a diagram or none. */
 export type Core = WriterOutputV3['core'];
-/** The writer's sentences on a condition of principle 8 the triage judged to hold (R8 of the core of the change on the pull request): its explanation from the code, or what the writer found instead. */
+/** The writer's sentences on a condition of principle 8 that its judge, the assessor or in an older run the triage, judged to hold (R8 of the core of the change on the pull request): its explanation from the code, or what the writer found instead. */
 export type ConditionSentence = WriterOutputV3['conditions'][number];
 /** One case in which a finding breaks: a sentence and the lines that show it. */
 export type CitedCase = z.infer<typeof explanationShape.cases.element>;
