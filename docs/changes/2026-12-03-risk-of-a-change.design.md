@@ -349,7 +349,7 @@ The gate is the runs that R16 of the requirements names, with the replay of each
 
 ## Verification
 
-Steps 1 to 10 of the work are implemented. The gate of R16 has not run yet. The independent review of step 11 has not run either.
+Steps 1 to 11 of the work are done. The gate of R16 has not run yet.
 
 ### What was implemented
 
@@ -370,12 +370,13 @@ The commits of the series, by subject, with the step that each belongs to:
 - `test(review): Stop a run while its assessor runs and at its end`: the contract test (step 10).
 - `docs: Describe the risk of a change in the README`: step 10.
 - `feat(skill): Show the line of the risk and record the user's grade`: both skills (step 10).
-- `docs(changes): Record the verification of the risk of a change`: this section.
+- `docs(changes): Record the verification of the risk of a change`: this section, as it stood before the independent review.
 - `chore(dist): Rebuild for the risk of a change`: the built output (step 10).
+- The commits that settled the independent review, which its own part below names (step 11).
 
 ### The checks that ran
 
-Every commit but the last two of the series passed `npm run typecheck` and `npm run lint` in a rebase over the series. The last two change only this section and the built output. With the rebuilt output in the tree, `npm run check` gave 4005 tests, of which 3992 passed, none failed and 13 were skipped. `npm run test:contract` gave 117 tests, all of which passed. `npm run build` rebuilt `dist/`, and `npm run verify` found that both artifacts match. All of these use the fake runtime or none, on one Linux machine: no real model was called, and CI has not run on these commits.
+Each commit passed `npm run typecheck` and `npm run lint`. Before the independent review, `npm run check` gave 4005 tests, of which 3992 passed, none failed and 13 were skipped, and CI passed at the head of the pull request on all three systems. After the fixes of the review, with the rebuilt output in the tree, `npm run check` gave 4011 tests, of which 3998 passed, none failed and 13 were skipped. `npm run test:contract` gave 117 tests, all of which passed. `npm run build` rebuilt `dist/`, and `npm run verify` found that both artifacts match. All of these use the fake runtime or none, and the runs after the fixes were on one Linux machine: no real model was called, and CI has not run on the fixes.
 
 ### Changes of the proposal during the work
 
@@ -398,3 +399,23 @@ The floor of the review on a pull request, and the line of the risk in the short
 An older run has its fixed line in the review on a pull request with no heading above it, as the design gives it.
 
 The replay of the assessor launches each sample once and does not run a failed one again, since a sample is a measurement and not a unit of a run. It also writes the prompt it sent. The replay of the writer now asks a run configured for version 5 for that version by default.
+
+### The independent review
+
+A reviewer who did not write the series read it. They found no finding of high severity, three of medium severity and seven of low severity. All ten are fixed, each in the commit that its entry names.
+
+Medium:
+
+- The test that kills the engine failed at random, since the kill could land before the launch of the DESIGN finder was recorded. `test(cli): Kill the engine only while the DESIGN finder runs` makes the test wait until the ledger has that finder as running, and leaves the assessor's unit out of the count of the finders that answered. The test alone then passed 50 times of 50, 25 of them at the state after every fix, and 30 times of 30 with three copies at once.
+- A run whose assessment failed could still name a grade, since the reason that it failed quoted the refused grades. `fix(review): Name no grade in why an assessment failed` words the three refusals without them. It also words the fault of a grade that the schema does not know, which listed the three grades and which the review did not name. A test runs an assessor that is refused twice in each of the four ways, and holds that the report, the statistics and the JSON form name no grade.
+- A test named for two refusals held one. `test(checkpoint): Refuse a fixing run configured at version 15` holds the other.
+
+Low:
+
+- The review of an older run named an assessor that the run never had. `fix(review): Name no assessor in the review of an older run` gives it the notice it had before, in both languages.
+- The rubric did not say which forms of a path the engine refuses. `fix(roles): Tell the assessor which forms of a path are refused` says it.
+- The short form and the floor did not show a person's grade. `feat(review): Show a person's grade in the short form and the floor` adds it, and the part above on the changes of the proposal records it.
+- The writer's fragment let any `unconfirmed` hold a verdict. `fix(roles): Say whose unconfirmed may hold a verdict` names the finding's.
+- Four comments were no longer true. `docs(review): Name the current versions in three comments` corrects three, and the commit of the kill test the fourth.
+- A test of the Claude Code skill asserted fewer commands than its message named. `test(skills): Count every command of the Claude Code skill` holds the exact count.
+- The line of the assessor in the statistics read "cost - USD" on a runtime that reports no cost. `fix(review): Say that no cost was reported for the assessor` says so instead.
