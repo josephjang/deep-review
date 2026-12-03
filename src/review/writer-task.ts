@@ -7,7 +7,7 @@
  */
 import type { CandidateChoice, DroppedPart, RecordedDecision } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
-import { conditionsOf, explanationVersionOf, type CandidateState, type ExplanationVersion, type ReviewState } from '../checkpoint/review-fold.ts';
+import { conditionsOf, explanationVersionOf, versionHasRisk, type CandidateState, type ExplanationVersion, type ReviewState } from '../checkpoint/review-fold.ts';
 import type { EvidenceStore } from '../evidence/store.ts';
 import { briefMarkdown, briefOf, passNames, type GapFacts } from './brief.ts';
 import { heldConditions, type ReportCheckInput } from './explanation-checks.ts';
@@ -398,7 +398,7 @@ export function writerTask(state: RunState, input: WriterTaskInput): string {
     quote(briefMarkdown(briefOf(state), 'report').join('\n'), 'markdown'),
     '',
     ...core,
-    ...(version === 5 ? riskAsks(review, clean) : []),
+    ...(versionHasRisk[version] ? riskAsks(review, clean) : []),
     ...(writesReview(version) ? [
       '### The counts of the run',
       '',
