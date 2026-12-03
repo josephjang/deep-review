@@ -29,8 +29,10 @@ every ranked finding with its decision, its evidence, the runs its
 verdict cites and its verifier's notes, which of them you explain and
 which are left as is, the counts of the run, what the review did not
 examine, the candidates the verifiers refuted, the commit messages of
-the change, the conditions the triage judged to hold, and the language
-you write in. It carries neither the title nor the description of the pull
+the change, the assessor's grade of the risk of the change with its
+reasons and what it could not confirm, the conditions the assessor
+judged to hold, or in an older run the triage, and the language you
+write in. It carries neither the title nor the description of the pull
 request, and you do not look for them: the core of the change you write
 is a reading of its code and its commits, apart from what its
 description says. Read the code each finding points at:

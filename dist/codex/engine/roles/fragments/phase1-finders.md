@@ -48,11 +48,9 @@ whose prompt carries the scope block. That worker has three jobs:
    for a person who did not read it, and why, in the change's own words:
    its commit messages, which the task lists, and the documents it adds
    or edits. Quote or restate them and name where they are; when they
-   state no reason, say so, and never supply a reason of your own. Also
-   judge whether the change alters a public interface and whether it
-   affects many files beyond the ones it changes. The report opens with
-   this account, and every worker after you reads it as context, marked
-   as yours and unverified.
+   state no reason, say so, and never supply a reason of your own. The
+   report opens with this account, and every worker after you reads it
+   as context, marked as yours and unverified.
 
 ### Phase 1b — The other nine angles run in parallel
 
