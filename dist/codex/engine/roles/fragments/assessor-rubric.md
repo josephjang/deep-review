@@ -54,10 +54,14 @@ could not confirm.
 give your `reasons`, at least one and at most six. Each states one fact
 of the change, in plain words, with the files that show it, at most ten.
 A reason says what the code does, not how sure you are. Name each file
-by its path from the root of the repository, with forward slashes. The
-engine holds each file to the changed files of the scope, deleted ones
-among them, and to the files of the repository at the head commit: an
-answer that names any other path is refused whole.
+by its exact path from the root of the repository, with forward slashes
+and nothing around it: no line number, no `./` before it, no doubled
+slash and no blank at either end. Write a name that has accented or
+other composed characters as git lists it. The engine holds each file to
+the changed files of the scope, deleted ones among them, and to the
+regular files of the repository at the head commit. It takes neither a
+directory nor a symbolic link that the change does not touch. An answer
+that names any other path is refused whole.
 
 ### What you could not confirm, and the worst case
 

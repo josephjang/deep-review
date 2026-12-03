@@ -288,7 +288,7 @@ removes, the core names no id of a finding or a candidate, `risk` names
 none either and is given, with one sentence for each fact not confirmed,
 exactly when the risk was assessed, each listed
 condition has exactly one entry, no text is empty,
-no text but `unconfirmed` holds a verdict of the
+no text but a finding's `unconfirmed` holds a verdict of the
 review, and each diagram keeps the rules above. The engine does not
 judge how a text is written. An answer that fails a check is given back
 to a fresh writer once, with what failed; the parts of the first
