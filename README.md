@@ -627,9 +627,7 @@ answer owes an edit the next answer given without it applies that
 answer with every other recorded answer that owes one; of an answer
 that owes nothing, it says so, as an answer without it does.
 
-`deep-review answer --risk <grade>` is about no finding: it records the
-person's own grade of the risk of the change, and runs no pass. See The
-risk of a change.
+`deep-review answer --risk <grade>` is about no finding: it records the person's own grade of the risk of the change, and runs no pass. See The risk of a change.
 
 An answer is applied to its run and recorded there. Nothing yet carries
 it to the next review, which may ask the same question again. See
