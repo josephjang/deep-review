@@ -155,7 +155,7 @@ In a run with `assessmentStep`, `triageTask` leaves out the two entries that ask
 
 | Part | States |
 |---|---|
-| `risk` | `assessed`, with the two grades, the sentence, the reasons, the facts not confirmed and the person's grade or null; `failed`, with the reason and the person's grade or null; `older`, for a run without the step |
+| `risk` | `assessed`, with the two grades, the sentence, the reasons, the facts not confirmed and the person's grade or null; `failed`, with the reason, each grade it names left out, and the person's grade or null; `older`, for a run without the step |
 | `conditions` | `judged`, with who judged them and the two conditions; `unjudged`, with why: the assessment failed, the triage gave no account, or an engine before the account reviewed the run |
 
 A failed assessment adds a gap of a new kind, `assessment`, to `notExamined`, which says that the risk was not assessed and that the two conditions were not judged. The gap is a new kind of `GapFacts`. `gapKinds` in `src/review/brief-json.ts` gains it, and versions 2 to 4 of the JSON form, which hold that list, keep a frozen list without it, as version 1 keeps `gapKindsV1`.
@@ -392,7 +392,7 @@ Two schemas came earlier than their steps. The writer's fifth form came with ste
 
 `briefOf` throws for a run that assesses and whose finders' phase has not settled the assessment. Every caller runs after that phase, so a brief with a missing assessment would be a defect of the engine and not a state to show.
 
-The report's part on what the review covered also gives the reason that an assessment failed, beside the gap that the design names.
+The report's part on what the review covered also gives the reason that an assessment failed, beside the gap that the design names. The reason can quote the model, as when a runtime puts the worker's last words in its failure, so the report, its statistics and the JSON form give it through `shownFailure` in `src/review/assessment.ts`, which puts `[grade left out]` in the place of each grade. The ledger keeps the reason whole.
 
 The floor of the review on a pull request, and the line of the risk in the short form, also show a person's grade when one is recorded, marked as a person's and without its note. The design names only deep-review's grades in both places, but R12 says that the brief gives both from then on, and `answer --risk` prints the short form right after it says that it recorded the grade. The note has its place in the brief of the report and in the review that fits.
 
@@ -407,7 +407,7 @@ A reviewer who did not write the series read it. They found no finding of high s
 Medium:
 
 - The test that kills the engine failed at random, since the kill could land before the launch of the DESIGN finder was recorded. `test(cli): Kill the engine only while the DESIGN finder runs` makes the test wait until the ledger has that finder as running, and leaves the assessor's unit out of the count of the finders that answered. The test alone then passed 50 times of 50, 25 of them at the state after every fix, and 30 times of 30 with three copies at once.
-- A run whose assessment failed could still name a grade, since the reason that it failed quoted the refused grades. `fix(review): Name no grade in why an assessment failed` words the three refusals without them. It also words the fault of a grade that the schema does not know, which listed the three grades and which the review did not name. A test runs an assessor that is refused twice in each of the four ways, and holds that the report, the statistics and the JSON form name no grade.
+- A run whose assessment failed could still name a grade, since the reason that it failed quoted the refused grades. `fix(review): Name no grade in why an assessment failed` words the three refusals without them. It also words the fault of a grade that the schema does not know, which listed the three grades and which the review did not name. A test runs an assessor that is refused twice in each of the four ways, and holds that the report, the statistics and the JSON form name no grade. The wording alone did not hold the rule, since a failure of the runtime can quote a grade too: `fix(review): Leave every grade out of a failed assessment's reason` holds it where the reason is shown, with `shownFailure`, and the same test now also runs an assessor that fails twice in its runtime, in two ways, with words that name a grade.
 - A test named for two refusals held one. `test(checkpoint): Refuse a fixing run configured at version 15` holds the other.
 
 Low:
