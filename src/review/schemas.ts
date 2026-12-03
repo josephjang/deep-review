@@ -127,7 +127,7 @@ export function normalizeTriageChange(change: ChangeOutput | null): ChangeReadin
 /** A text of the assessor's, at the wide limit the ledger records (R2 to R5 of the risk of a change): the task asks for less, since a bound in the schema fails the whole answer and the retry is not told which text ran long. `checkAssessment` refuses a blank one. */
 const assessorText = z.string().min(1).max(changeTextLengthV1);
 
-/** A grade as the assessor gives it. Its fault names no grade, unlike zod's own, which lists every value: the fault becomes why the assessment failed, and the forms that show it name no grade (R13 of the risk of a change). */
+/** A grade as the assessor gives it. Its fault names no grade, unlike zod's own, which lists every value: the fault can become why the assessment failed, and a form shows this one whole, where `shownFailure` leaves each grade out (R13 of the risk of a change). */
 const assessorGrade = z.enum(riskGrades, { error: 'the value is not a grade of the risk' });
 
 /**

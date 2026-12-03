@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it, type TestContext } from 'node:test';
 import { assessmentRecordedV1, changeTextLengthV1, type ScopeFile } from '../../src/checkpoint/events.ts';
-import { checkAssessment, type AssessmentCheckInput } from '../../src/review/assessment.ts';
+import { checkAssessment, shownFailure, type AssessmentCheckInput } from '../../src/review/assessment.ts';
 import { StructuralCheckError } from '../../src/review/errors.ts';
 import { assessorOutputSchema, type AssessorOutput } from '../../src/review/schemas.ts';
 import { assessorTask, assessorTextLimit } from '../../src/review/tasks.ts';
@@ -102,6 +102,22 @@ describe('checkAssessment (R3, R5, TD10 of the risk of a change)', () => {
     refuses(answer({ reasons: [{ ...reason, fact: '\n' }] }), context, /the fact of reason 1 is empty/);
     refuses(answer({ worstCase: 'high', unconfirmed: [{ ...fact, looked: ' ' }] }), context, /the `looked` of fact 1 not confirmed is empty/);
     refuses(answer({ summary: ' ', worstCase: 'high', reasons: [{ ...reason, files: ['nowhere.ts'] }] }), context, /is above the grade.*`summary` is empty.*"nowhere\.ts"/);
+  });
+});
+
+describe('shownFailure (R13 of the risk of a change)', () => {
+  it('leaves out each grade that is a whole word, in any case and between any marks, and keeps the rest', () => {
+    for (const grade of riskGrades) {
+      for (const word of [grade, grade.toUpperCase(), `${grade.charAt(0).toUpperCase()}${grade.slice(1)}`]) {
+        assert.equal(shownFailure(word), '[grade left out]', word);
+        assert.equal(shownFailure(`failed: {"grade":"${word}"}, _${word}_, ${word}-risk;\n${word}: it`), 'failed: {"grade":"[grade left out]"}, _[grade left out]_, [grade left out]-risk;\n[grade left out]: it', word);
+      }
+    }
+    assert.equal(shownFailure('low, medium or high'), '[grade left out], [grade left out] or [grade left out]');
+  });
+
+  it('keeps a text that names no grade, and a word that only holds one', () => {
+    for (const text of ['', 'timeout: The worker ran past its timeout of 600000 ms', 'below the highest, slower, mediums, highlight, low2']) assert.equal(shownFailure(text), text);
   });
 });
 
