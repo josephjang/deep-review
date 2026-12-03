@@ -396,6 +396,12 @@ function checkCandidatesRecorded(recorded: z.infer<z.ZodObject<typeof candidates
   if (new Set(recorded.candidates.map((candidate) => candidate.id)).size !== recorded.candidates.length) context.addIssue({ code: 'custom', message: 'candidate ids are unique', path: ['candidates'] });
 }
 
+/** The rules of every version that records the triage's account of the change: version 1's, and that the triage alone gives the account. */
+function checkCandidatesWithChange(recorded: z.infer<z.ZodObject<typeof candidatesRecordedFields>> & { change: unknown }, context: z.RefinementCtx): void {
+  checkCandidatesRecorded(recorded, context);
+  if (recorded.phase !== 'triage' && recorded.change !== null) context.addIssue({ code: 'custom', message: 'the triage alone gives an account of the change', path: ['change'] });
+}
+
 export const candidatesRecordedV1 = z.strictObject(candidatesRecordedFields).superRefine(checkCandidatesRecorded);
 export type CandidatesRecordedV1 = z.infer<typeof candidatesRecordedV1>;
 
@@ -463,10 +469,7 @@ export type ChangeReading = z.infer<typeof changeReadingSchema>;
 export const candidatesRecordedV2 = z.strictObject({
   ...candidatesRecordedFields,
   change: changeReadingSchema.nullable(),
-}).superRefine((recorded, context) => {
-  checkCandidatesRecorded(recorded, context);
-  if (recorded.phase !== 'triage' && recorded.change !== null) context.addIssue({ code: 'custom', message: 'the triage alone gives an account of the change', path: ['change'] });
-});
+}).superRefine(checkCandidatesWithChange);
 export type CandidatesRecordedV2 = z.infer<typeof candidatesRecordedV2>;
 
 /**
@@ -495,10 +498,7 @@ export type ChangeReadingV2 = z.infer<typeof changeReadingSchemaV2>;
 export const candidatesRecordedV3 = z.strictObject({
   ...candidatesRecordedFields,
   change: changeReadingSchemaV2.nullable(),
-}).superRefine((recorded, context) => {
-  checkCandidatesRecorded(recorded, context);
-  if (recorded.phase !== 'triage' && recorded.change !== null) context.addIssue({ code: 'custom', message: 'the triage alone gives an account of the change', path: ['change'] });
-});
+}).superRefine(checkCandidatesWithChange);
 export type CandidatesRecorded = z.infer<typeof candidatesRecordedV3>;
 
 /** A unit's worker did not contribute: it failed, timed out, hit its budget, or answered something the structural checks refused (R5). */
