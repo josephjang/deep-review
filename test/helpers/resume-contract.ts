@@ -255,6 +255,8 @@ export interface Outcome {
   readonly cited: readonly string[];
   /** The worktrees of the base the run left: each entry git lists locked with the run's reason, and each directory of one under the scratch directory. */
   readonly baseTrees: readonly string[];
+  /** Each assessment of the risk the run recorded, as its two grades (R13 of the risk of a change): one, whatever stopped the run. */
+  readonly assessments: readonly string[];
   /** The explanation the run recorded (R18 of the review on the pull request): who recorded it, the writer or the engine, and each part it dropped and each finding it marks unexplained; none for a run that does not explain its review. */
   readonly explanation: readonly string[];
   /** The reviews of the run the stand-in for `gh` holds, by the marker on the last line of each body, and the reviews the ledger records as posted, each by its id (R13 of the review on the pull request). */
@@ -369,7 +371,7 @@ export class ContractSandbox {
       return last === undefined ? [] : [`${phase} ${kind} ${last.outcome}`];
     }));
     const events = this.box.events(state.id);
-    const degraded = events.flatMap(([kind, payload]) => (kind === 'angle.failed' || kind === 'group.unverified' || kind === 'unit.unattempted' ? [`${kind} ${String(payload.angle ?? payload.groupId ?? payload.key)}`] : []));
+    const degraded = events.flatMap(([kind, payload]) => (kind === 'angle.failed' || kind === 'assessment.failed' || kind === 'group.unverified' || kind === 'unit.unattempted' ? [`${kind} ${String(payload.angle ?? payload.groupId ?? payload.key ?? '')}`.trimEnd()] : []));
     const files = Object.fromEntries(['src/a.ts', 'src/b.ts', personFile, 'src/gone.ts', documentFile].map((path) => {
       const file = join(this.box.repo, ...path.split('/'));
       return [path, existsSync(file) ? readFileSync(file, 'utf8') : null];
@@ -378,11 +380,12 @@ export class ContractSandbox {
     const verdictRuns = Object.values(review.candidates).flatMap((candidate) => (candidate.verdict?.runs ?? []).map((run) => [candidate.id, candidate.verdict!.basis, run.at, run.exitCode, run.printed.join(' / '), run.probe?.name ?? 'no probe', run.probe?.blob.sha256 ?? ''].map(String).join(' ')));
     const validationRuns = Object.values(fix?.answers ?? {}).flatMap((answers) => Object.values(answers).flatMap((answer) => answer.findings.flatMap((finding) => finding.validation.flatMap((entry) => entry.runs.map((run) => [`${answer.phase}:${answer.key}`, finding.id, entry.method, run.command, run.found?.at ?? 'not found', run.found?.exitCode ?? null].map(String).join(' '))))));
     const cited = [...verdictRuns, ...validationRuns];
+    const assessments = events.flatMap(([kind, payload]) => (kind === 'assessment.recorded' ? [`${String(payload.grade)} ${String(payload.worstCase)}`] : []));
     const recorded = state.explanation;
     const explanation = recorded === null ? [] : [recorded.workerId === null ? 'recorded by the engine' : 'recorded from the writer', ...recorded.dropped.map((part) => `dropped ${part.part === 'finding' ? `finding ${part.finding}` : part.part}`), ...recorded.unexplained.map((id) => `unexplained ${id}`)];
     const held = this.ghScript === null ? [] : fakeGhHeld(this.ghScript).filter((review) => lastLineMarker(review.body)?.startsWith(`deep-review publication ${state.id} `) === true).map((review) => review.id);
     const posted = state.publications.flatMap((publication) => (publication.status === 'posted' ? [publication.posted.review.id] : []));
-    return { ran, state, events, report, revised, checks, degraded, comparisons, cited, baseTrees: this.baseTrees(state.id), explanation, reviews: { held, posted }, files };
+    return { ran, state, events, report, revised, checks, degraded, comparisons, cited, baseTrees: this.baseTrees(state.id), assessments, explanation, reviews: { held, posted }, files };
   }
 
   /** The worktrees of the base the run `runId` left: the entries of `git worktree list` locked with its reason, and the directories of its worktrees of the base under the engine's scratch directory. */
@@ -693,6 +696,8 @@ export function brokenParts(stopped: Stopped, expected: Reference): Map<Contract
   if (degraded.length > 0) falsehoods.push(`degraded ${degraded.join(', ')}`);
   const comparisons = outcome.comparisons.filter((comparison) => !expected.outcome.comparisons.includes(comparison));
   if (comparisons.length > 0) falsehoods.push(`comparisons with the base ${comparisons.join(', ')}`);
+  // A stop never leaves a run without its assessment, nor gives it a second one (R13 of the risk of a change).
+  if (JSON.stringify(outcome.assessments) !== JSON.stringify(expected.outcome.assessments)) falsehoods.push(`the assessments ${outcome.assessments.join(', ')} where the run with no stop has ${expected.outcome.assessments.join(', ')}`);
   // A stop never drops a part of the explanation nor marks a finding unexplained that the run with no stop explains (R18 of the review on the pull request).
   if (JSON.stringify(outcome.explanation) !== JSON.stringify(expected.outcome.explanation)) falsehoods.push(`the explanation ${outcome.explanation.join(', ')} where the run with no stop has ${expected.outcome.explanation.join(', ')}`);
   const cited = outcome.cited.filter((run) => !expected.outcome.cited.includes(run));
