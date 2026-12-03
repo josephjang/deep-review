@@ -167,6 +167,11 @@ describe('a review whose text of the risk does not fit (R10 of the risk of a cha
     const failed = floorOf(assessed(assessorFails).fold());
     includes(failed, '\n\nThe risk of this change was not assessed.\n\n### Summary');
     includes(section(failed, '### What needs a person'), 'Reasons to look: not judged for this run.');
+    // A person's grade stands beside deep-review's, without its note, or after the line that none was given (R12).
+    const graded = (assess: (history: History) => History): string => floorOf(assessed(assess).add('risk.graded', { grade: 'low', note: 'readers elsewhere' }).fold());
+    includes(graded(assessorAnswers()), `\n\nRisk of the change: medium. Worst case: high. A person's grade of the risk: low.\n\n${pullRequestWordTables.en.riskMeanings}\n\n### Summary`);
+    includes(graded(assessorFails), '\n\nThe risk of this change was not assessed. A person\'s grade of the risk: low.\n\n### Summary');
+    excludes(graded(assessorAnswers()), 'readers elsewhere');
     excludes(failed, pullRequestWordTables.en.riskModelNotice);
     includes(floorOf(withWrittenForm(pullRequestRun()).fold()), '\n\nThis run was configured before deep-review assessed the risk of a change.\n\n### Summary');
   });

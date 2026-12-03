@@ -1119,11 +1119,11 @@ export function firstSentence(text: string): string {
   return inline;
 }
 
-/** The line of the risk in the chat form (R10 of the risk of a change): the values alone, the worst case and the count of the facts not confirmed only when the worst case differs; or the fixed line of a run with no grade. */
+/** The line of the risk in the chat form (R10 of the risk of a change): the values alone, the worst case and the count of the facts not confirmed only when the worst case differs; or the fixed line of a run with no grade; with a person's grade at its end when one is recorded, without its note (R12). */
 function riskLine(risk: BriefRisk): string {
   if (risk.state === 'older') return riskOlder;
-  if (risk.state === 'failed') return riskNotAssessed;
-  return `${gradesText(risk)}${risk.worstCase === risk.grade ? '' : `; facts not confirmed: ${String(risk.unconfirmed.length)}`}`;
+  if (risk.state === 'failed') return `${riskNotAssessed}${risk.person === null ? '' : ` A person's grade: ${risk.person.grade}.`}`;
+  return `${gradesText(risk)}${risk.worstCase === risk.grade ? '' : `; facts not confirmed: ${String(risk.unconfirmed.length)}`}${risk.person === null ? '' : `; a person's grade: ${risk.person.grade}`}`;
 }
 
 /**

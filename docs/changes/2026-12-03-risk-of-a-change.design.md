@@ -393,7 +393,7 @@ Two schemas came earlier than their steps. The writer's fifth form came with ste
 
 The report's part on what the review covered also gives the reason that an assessment failed, beside the gap that the design names.
 
-The floor of the review on a pull request, and the line of the risk in the short form, show deep-review's grades and not a person's. The design names only deep-review's grades in both places. The brief and the review that fits show both.
+The floor of the review on a pull request, and the line of the risk in the short form, also show a person's grade when one is recorded, marked as a person's and without its note. The design names only deep-review's grades in both places, but R12 says that the brief gives both from then on, and `answer --risk` prints the short form right after it says that it recorded the grade. The note has its place in the brief of the report and in the review that fits.
 
 An older run has its fixed line in the review on a pull request with no heading above it, as the design gives it.
 
