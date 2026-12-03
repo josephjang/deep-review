@@ -7,11 +7,11 @@
  */
 import type { CandidateChoice, DroppedPart, RecordedDecision } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
-import { changeReadingOf, explanationVersionOf, type CandidateState, type ExplanationVersion, type ReviewState } from '../checkpoint/review-fold.ts';
+import { conditionsOf, explanationVersionOf, type CandidateState, type ExplanationVersion, type ReviewState } from '../checkpoint/review-fold.ts';
 import type { EvidenceStore } from '../evidence/store.ts';
 import { briefMarkdown, briefOf, passNames, type GapFacts } from './brief.ts';
 import { heldConditions, type ReportCheckInput } from './explanation-checks.ts';
-import { checkedAnswers, checkedAnswersV4, decisionFactsOf, findingsLeftAsIs, findingsToExplain, isMajor, mergeAnswers, mergeAnswersV4, partNameOf, reportCheckInputOf, requireReview, reviewLanguage, writesReview } from './explanation.ts';
+import { checkedAnswers, checkedAnswersV4, decisionFactsOf, findingsLeftAsIs, findingsToExplain, isMajor, mergeAnswers, mergeAnswersV4, partNameOf, reportCheckInputOf, requireReview, reviewLanguage, riskFactsOf, writesReview } from './explanation.ts';
 import { counted, findingWords, inlineText } from './markdown.ts';
 import { fenceFor } from './prompts.ts';
 import { publicCode, publicWords, type MachineContext } from './public-text.ts';
@@ -36,7 +36,7 @@ export interface WriterTaskInput {
   readonly evidence: Pick<EvidenceStore, 'read'>;
   readonly machine: MachineContext;
   readonly commitMessages?: ChangeMessages | null;
-  /** The version of the answer to ask for: the one the run was configured with when absent; the replay of the writer may give 4 for a run configured before it (PD9, OQ1 of the review in the writer's words). */
+  /** The version of the answer to ask for: the one the run was configured with when absent; the replay of the writer may give 4 for a run configured for another (PD9, OQ1 of the review in the writer's words). */
   readonly version?: ExplanationVersion;
   /** The language the writer writes in: the run's when absent; the replay of the writer may give another, to measure the answer in that language (OQ1 of the review in the writer's words). */
   readonly language?: string;
@@ -246,18 +246,21 @@ const conditionWords: Readonly<Record<ChangeConditionName, string>> = { 'public-
  * What an answer of version 3 is asked beyond version 2 (R2, R3, R8, PD4,
  * TD7 of the core of the change on the pull request): the commit messages
  * of the change, the triage's account read as an unverified start, and
- * each condition the triage judged to hold, with its sentence and files,
- * to explain in `conditions`, or that `conditions` is empty.
+ * each condition judged to hold, with its judge, the assessor or in a run
+ * configured before it the triage (R7 of the risk of a change), and its
+ * sentence and files, to explain in `conditions`, or that `conditions` is
+ * empty.
  */
 function coreAsks(review: ReviewState, messages: ChangeMessages, clean: (text: string) => string): string[] {
   const held = heldConditions(review);
-  const given = changeReadingOf(review.change) !== null;
+  const judge = review.assessmentStep ? 'assessor' : 'triage';
+  const unjudged = review.assessmentStep ? 'The assessment did not run, so nobody judged a condition: give `conditions` empty.' : 'The triage gave no account of the change, so it judged no condition: give `conditions` empty.';
   const conditions = held.length === 0
-    ? [given ? 'The triage judged that the change alters no public interface and does not affect many files beyond the ones it changes, so give `conditions` empty.' : 'The triage gave no account of the change, so it judged no condition: give `conditions` empty.']
+    ? [conditionsOf(review) !== null ? `The ${judge} judged that the change alters no public interface and does not affect many files beyond the ones it changes, so give \`conditions\` empty.` : unjudged]
     : [
-      `The triage judged ${held.length === 1 ? 'this condition' : 'these conditions'} to hold. Give one entry of \`conditions\` for each, by its name, and for no other:`,
+      `The ${judge} judged ${held.length === 1 ? 'this condition' : 'these conditions'} to hold. Give one entry of \`conditions\` for each, by its name, and for no other:`,
       '',
-      ...held.map((entry) => `- \`${entry.condition}\`, ${conditionWords[entry.condition]}: ${entry.what === null ? 'the triage gave no sentence' : clean(entry.what)}${entry.files.length === 0 ? '' : ` (files: ${entry.files.map((file) => clean(file)).join(', ')})`}`),
+      ...held.map((entry) => `- \`${entry.condition}\`, ${conditionWords[entry.condition]}: ${entry.what === null ? `the ${judge} gave no sentence` : clean(entry.what)}${entry.files.length === 0 ? '' : ` (files: ${entry.files.map((file) => clean(file)).join(', ')})`}`),
     ];
   return [
     '### The commit messages of the change',
@@ -271,6 +274,35 @@ function coreAsks(review: ReviewState, messages: ChangeMessages, clean: (text: s
     'The brief above opens with the triage\'s account of the change: deep-review\'s earlier reading, written before the review for its other workers, and not verified. Start from it, check each statement against the patch and the code, and never copy it: where the code says otherwise, follow the code.',
     '',
     ...conditions,
+    '',
+  ];
+}
+
+/**
+ * What an answer of version 5 is asked of the risk (R11, TD9 of the risk
+ * of a change): the assessor's two grades, its sentence, its reasons with
+ * their files and the facts it did not confirm, each cleaned, for the text
+ * of what is at stake and one sentence for each fact, in their order; or
+ * that `risk` is null, in a run with no recorded assessment.
+ */
+function riskAsks(review: ReviewState, clean: (text: string) => string): string[] {
+  const heading = ['### The risk of the change', ''];
+  if (review.assessment?.kind !== 'recorded') return [...heading, 'The risk of this change was not assessed, so give `risk` as null.', ''];
+  const { grade, worstCase, summary, reasons, unconfirmed } = review.assessment.assessment;
+  return [
+    ...heading,
+    'The assessor graded the risk of the change as submitted, from the code, and no verifier examined its answer. The review shows the two grades as data beside your text, with what each grade means, and the assessor\'s reasons folded in its own words. You change no grade, and you add and remove no reason and no fact.',
+    '',
+    `- the grade: ${grade}`,
+    `- the worst case, the grade if each fact below turned out badly: ${worstCase}`,
+    `- why: ${clean(summary)}`,
+    ...reasons.map((reason) => `- a reason: ${clean(reason.fact)} (files: ${reason.files.map((file) => clean(file)).join(', ')})`),
+    ...unconfirmed.map((entry, index) => `- fact ${String(index + 1)} not confirmed: ${clean(entry.fact)} Looked at: ${clean(entry.looked)} What it would change: ${clean(entry.effect)}`),
+    '',
+    'Say in `risk.text` what is at stake in the change and why, from these and the code.',
+    unconfirmed.length === 0
+      ? 'The assessor lists no fact that it could not confirm, so give `risk.unconfirmed` empty.'
+      : `Restate in \`risk.unconfirmed\` ${unconfirmed.length === 1 ? 'the one fact' : `each of the ${String(unconfirmed.length)} facts`} not confirmed in plain words, one sentence for each, in the order above, and no other.`,
     '',
   ];
 }
@@ -299,7 +331,9 @@ export const hasCore = (version: ExplanationVersion): boolean => version === 3 |
  * R6, TD6 of the review in the writer's words), as in version 3, and also
  * the findings left as is, each to give a title and a reason, the counts
  * of the run as data, counted by what deep-review decided, and each gap
- * of what the review did not examine as its kind and facts. The task is
+ * of what the review did not examine as its kind and facts. In an answer
+ * of version 5, as in version 4, and the risk of the change (`riskAsks`).
+ * The task is
  * built from the run's state while the explanation runs, which holds no
  * answer and no continuation, and it gives no place of a finding in the
  * diff, so it holds none of the facts that can change after the writer
@@ -322,8 +356,8 @@ export function writerTask(state: RunState, input: WriterTaskInput): string {
   let dropped: readonly DroppedPart[];
   let unconfirmed: readonly string[] = [];
   if (writesReview(version)) {
-    const answers = checkedAnswersV4(state, review, input, ids, []);
-    dropped = answers.length === 0 ? [] : mergeAnswersV4(answers, ids).dropped;
+    const answers = checkedAnswersV4(state, review, input, ids, [], version);
+    dropped = answers.length === 0 ? [] : mergeAnswersV4(answers, ids, [], riskFactsOf(review, version) !== null).dropped;
     // The facts are built once: each build ranks every finding twice, and they do not depend on the finding asked about.
     const facts = decisionFactsOf(review);
     unconfirmed = ids.filter((id) => facts.get(id)?.unconfirmed === true);
@@ -355,6 +389,7 @@ export function writerTask(state: RunState, input: WriterTaskInput): string {
     quote(briefMarkdown(briefOf(state), 'report').join('\n'), 'markdown'),
     '',
     ...core,
+    ...(version === 5 ? riskAsks(review, clean) : []),
     ...(writesReview(version) ? [
       '### The counts of the run',
       '',
@@ -396,6 +431,8 @@ export function writerTask(state: RunState, input: WriterTaskInput): string {
         ? 'Return `conclusion`, `areas`, `findings` and `refuted` as your role prompt defines them.'
         : version === 3
           ? 'Return `conclusion`, `areas`, `findings`, `refuted`, `core` and `conditions` as your role prompt defines them.'
-          : 'Return `core`, `conditions`, `summary`, `areas`, `findings`, `left`, `refuted` and `notExamined` as your role prompt defines them.',
+          : version === 4
+            ? 'Return `core`, `conditions`, `summary`, `areas`, `findings`, `left`, `refuted` and `notExamined` as your role prompt defines them.'
+            : 'Return `core`, `risk`, `conditions`, `summary`, `areas`, `findings`, `left`, `refuted` and `notExamined` as your role prompt defines them.',
   ].join('\n');
 }

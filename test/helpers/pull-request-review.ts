@@ -77,6 +77,7 @@ export interface WholeAnswer {
   left: WriterAnswer['left'];
   refuted: WriterAnswer['refuted'];
   notExamined: string | null;
+  risk: WriterAnswer['risk'];
 }
 
 /** The writer's answer for a run whose fix against a written rule is RIPPLE-1 and whose question is SWEEP-1: every part passed, and SWEEP-1 marked unexplained. */
@@ -105,6 +106,7 @@ export const writerAnswer = (): WholeAnswer => ({
   left: null,
   refuted: null,
   notExamined: null,
+  risk: null,
 });
 
 /** The writer's answer with one area for RIPPLE-1, the major fix, drawn by `diagram`. */

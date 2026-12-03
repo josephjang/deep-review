@@ -123,6 +123,9 @@ const coreFormWords = 'Return `conclusion`, `areas`, `findings`, `refuted`, `cor
 /** The words a writer's task ends with when it answers in the fourth form, in which it writes every sentence of the review (TD2 of the review in the writer's words). */
 const writtenFormWords = 'Return `core`, `conditions`, `summary`, `areas`, `findings`, `left`, `refuted` and `notExamined`';
 
+/** The words a writer's task ends with when it answers in the fifth form, which adds what is at stake in the change (TD9 of the risk of a change). */
+const riskFormWords = 'Return `core`, `risk`, `conditions`, `summary`, `areas`, `findings`, `left`, `refuted` and `notExamined`';
+
 /** The conditions a writer's task asks it to explain, by name, none when it asks for none. */
 const conditionsOf = (prompt: string): string[] => [...prompt.matchAll(/^- `(public-interface|wide-effect)`, /gm)].map((match) => match[1]!);
 
@@ -188,6 +191,13 @@ function writtenFormAnswer(output: Record<string, unknown>, prompt: string): Rec
     left: output.left ?? left.map((id) => ({ id, title: `fake: what ${id} is.`, why: `fake: why deep-review leaves ${id}.` })),
     notExamined: output.notExamined ?? 'fake: what the review did not examine, and where to look.',
   };
+}
+
+/** A writer's answer in the fifth form, from one scripted in an earlier form (`writtenFormAnswer`): what is at stake, with a sentence for each fact the task lists as not confirmed, or null where the task asks for null; unless the script gives it. */
+function riskFormAnswer(output: Record<string, unknown>, prompt: string): Record<string, unknown> {
+  const facts = [...prompt.matchAll(/^- fact (\d+) not confirmed: /gm)].map((match) => `fake: fact ${match[1]!} in plain words.`);
+  const risk = prompt.includes('so give `risk` as null') ? null : { text: 'fake: what is at stake in the change, and why.', unconfirmed: facts };
+  return { ...writtenFormAnswer(output, prompt), risk: Object.hasOwn(output, 'risk') ? output.risk : risk };
 }
 
 /**
@@ -503,7 +513,8 @@ export async function applyEdits(host: FakeHost, edits: readonly ScriptEdit[], p
  * (`reportFormAnswer`), one of a run whose review opens with the core
  * of the change also gives the core and the conditions
  * (`coreFormAnswer`), and one of a run whose writer writes the review
- * answers in the fourth form (`writtenFormAnswer`). The triage of a run
+ * answers in the fourth form (`writtenFormAnswer`), or in a run that
+ * assesses the risk in the fifth (`riskFormAnswer`). The triage of a run
  * that assesses the risk of its change gives an account with no condition,
  * so a scripted account loses the ones it names.
  */
@@ -514,6 +525,7 @@ function answerFor(output: unknown, prompt: string): unknown {
     const noted = (verdict: Record<string, unknown>): object => (!prompt.includes(notesWords) || 'unconfirmed' in verdict ? verdict : { ...verdict, unconfirmed: verdict.verdict === 'PLAUSIBLE' ? { kind: 'fact', text: 'fake: one condition is not settled here.' } : null, authorChoice: null });
     return { ...output, verdicts: (output as { readonly verdicts: readonly Record<string, unknown>[] }).verdicts.map((verdict) => noted('basis' in verdict ? verdict : { ...verdict, basis: 'traced', runs: [] })) };
   }
+  if (prompt.includes(riskFormWords) && Object.hasOwn(output, 'findings') && Object.hasOwn(output, 'conclusion')) return riskFormAnswer(output as Record<string, unknown>, prompt);
   if (prompt.includes(writtenFormWords) && Object.hasOwn(output, 'findings') && Object.hasOwn(output, 'conclusion')) return writtenFormAnswer(output as Record<string, unknown>, prompt);
   if (prompt.includes(coreFormWords) && Object.hasOwn(output, 'findings') && Object.hasOwn(output, 'conclusion')) return coreFormAnswer(output as Record<string, unknown>, prompt);
   if (prompt.includes(reportFormWords) && Object.hasOwn(output, 'findings') && Object.hasOwn(output, 'conclusion')) return reportFormAnswer(output as Record<string, unknown>, prompt);

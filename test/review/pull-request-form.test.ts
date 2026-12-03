@@ -42,7 +42,7 @@ const reranked = (history: History, ranked: (finding: Record<string, unknown>) =
 });
 
 /** An answer that kept no part. */
-const empty: WriterAnswer = { core: null, conditions: null, summary: null, areas: null, findings: [], left: null, refuted: null, notExamined: null };
+const empty: WriterAnswer = { core: null, conditions: null, summary: null, areas: null, findings: [], left: null, refuted: null, notExamined: null, risk: null };
 
 describe('the place of a finding (R10, TD4)', () => {
   const placesOf = (decided: readonly unknown[], files: PullRequestFile[]) => placeFindings(run(decided).review(), files);

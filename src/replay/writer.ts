@@ -27,12 +27,12 @@ import { EvidenceStore } from '../evidence/store.ts';
 import { ghTokenVariables } from '../github/gh.ts';
 import { isInside } from '../paths.ts';
 import { changeShapeOf } from '../review/brief.ts';
-import { checkedAnswers, checkedAnswersV4, findingsLeftAsIs, findingsToExplain, mergeAnswers, mergeAnswersV4, partNameOf, reviewLanguage, writesReview, type AnyWriterOutput } from '../review/explanation.ts';
+import { checkedAnswers, checkedAnswersV4, findingsLeftAsIs, findingsToExplain, mergeAnswers, mergeAnswersV4, partNameOf, reviewLanguage, riskFactsOf, writesReview, type AnyWriterOutput } from '../review/explanation.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
 import { pinnedRole, readPolicy, resolvePolicy, type ResolvedPolicy } from '../review/policy.ts';
 import { composeWorkerPrompt, scopeBlock } from '../review/prompts.ts';
 import { machineContextOf } from '../review/public-text.ts';
-import { writerOutputSchemaOf, type WriterOutputV4 } from '../review/schemas.ts';
+import { writerOutputSchemaOf, type WriterOutputV4, type WriterOutputV5 } from '../review/schemas.ts';
 import { settledWorkers, spendOf } from '../review/spend.ts';
 import type { ChangeMessages } from '../review/tasks.ts';
 import { singleUnitKey } from '../review/vocabulary.ts';
@@ -204,7 +204,7 @@ export interface WriterReplayOptions {
   readonly executableArgs?: readonly string[];
   /** The roles directory whose writer prompt the replay runs with. Its policy gives the launch settings only on another runtime than the run's writer ran on, or for a run that recorded no writer launch. */
   readonly rolesRoot: string;
-  /** The version of the answer to ask for: 4 by default, or the version the run was configured for. */
+  /** The version of the answer to ask for: 4, or the version the run was configured for; 5 by default for a run configured for it, and 4 for any other. */
   readonly version?: ExplanationVersion;
   /** The language to ask the writer to write in, as a language tag: the run's by default. */
   readonly language?: string;
@@ -245,8 +245,8 @@ export async function replayWriter(options: WriterReplayOptions): Promise<Writer
   const review = state.review!;
   const scope = state.scope!;
   const evidence = new EvidenceStore(join(root, evidenceDirectoryName));
-  const version = options.version ?? 4;
   const configured = explanationVersionOf(review);
+  const version = options.version ?? (configured === 5 ? 5 : 4);
   if (version !== 4 && version !== configured) throw new ReplayRefusedError(`Run ${state.id} was configured for the writer's answer of version ${String(configured)}, so the replay asks it for that version or for version 4, not for version ${String(version)}`);
   if (scope.pullRequest === null) throw new ReplayRefusedError(`Run ${state.id} reviewed no pull request, so its writer wrote no review to replay`);
 
@@ -317,7 +317,7 @@ export async function replayWriter(options: WriterReplayOptions): Promise<Writer
     if (answered) {
       const context = { worktree: tree, evidence };
       dropped = writesReview(version)
-        ? mergeAnswersV4(checkedAnswersV4(state, review, context, ids, [receipt.output as WriterOutputV4]), ids).dropped
+        ? mergeAnswersV4(checkedAnswersV4(state, review, context, ids, [receipt.output as WriterOutputV4 | WriterOutputV5], version), ids, [], riskFactsOf(review, version) !== null).dropped
         : mergeAnswers(version, checkedAnswers(state, review, context, ids, receipt.output as AnyWriterOutput), ids).dropped;
     }
     const settled = settledWorkers(replay.fold(run.id)).filter((worker) => worker.launch.workerId === receipt.workerId);
