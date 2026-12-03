@@ -29,7 +29,7 @@ describe('the skill texts', () => {
       assert.ok(text.includes(`review --runtime ${runtime}`), 'the runtime flag');
       for (const flag of ['--worktree', '--last-commit', '--branch', '--base <rev>', '--ref <ref>', '--from <rev> --to HEAD', '--merge-base', '--path <path>']) assert.ok(text.includes(flag), flag);
       // The short form of the brief as printed, then the path (R13, R17 of the brief of a run).
-      assert.match(text, /Exit code 0: stdout ends with the top of the run's brief: its title\s+and the line of the change, the status line, What needs you and\s+Before you merge as the report has them, and a line that names\s+`report --fixes`; its last line is the report's path\. Show the lines\s+before the path to the user in a code block, as printed, then show\s+the path and say the report is theirs to read: it starts with the\s+brief, and a block for each finding and the evidence follow\./);
+      assert.match(text, /Exit code 0: stdout ends with the top of the run's brief: its title,\s+the line of the change and the line of the risk, the status line,\s+What needs you and Before you merge as the report has them, and a\s+line that names `report --fixes`; its last line is the report's path\.\s+Show the lines\s+before the path to the user in a code block, as printed, then show\s+the path and say the report is theirs to read: it starts with the\s+brief, and a block for each finding and the evidence follow\./);
       assert.match(text, /When the user asks what a finished run found, run the `main\.mjs` of\s+step 3 with only `report`, adding `--run <id>` when they name a run,\s+and show what it prints as step 4 says\./);
       assert.match(text, /Exit code 2: the run is blocked or was refused/);
       // The blocker as printed and nothing more: the interactive smoke showed a model that retold a budget block wrongly.
@@ -95,6 +95,16 @@ describe('the skill texts', () => {
       assert.match(text, /Exit code 2: show stderr verbatim and stop; when it says\s+the answer is recorded, the same command applies it once the cause\s+it names is gone/);
       assert.ok(text.indexOf(' commit\n') < text.indexOf(' answer --run') && text.indexOf(' answer --run') < text.indexOf('Exit code 2: the run is blocked'), 'after the commit step, before the blocked run');
       assert.doesNotMatch(text, /write the rule|record the rule/, 'nothing about writing a rule (PD3 of answers)');
+    });
+
+    it(`${name}: records the user's own grade of the risk with answer --risk, and chooses none (R15 of the risk of a change)`, () => {
+      const text = read(path);
+      assert.ok(text.includes(`${engineDirectoryName}/${engineBundleName}" answer --run <run> --risk <grade>`), 'the answer subcommand of the same bundle');
+      assert.match(text, /When the user gives their own grade of the risk of the change, `low`,\s+`medium` or `high`, run this from the repository/);
+      assert.match(text, /Run it only for a grade that the user\s+states, and never choose one for them\./);
+      assert.match(text, /the first line of\s+stdout says that the grade is recorded, and the top of the brief and\s+the report's path follow: show them as in step 4\. It edits nothing, so\s+offer nothing to commit\./);
+      assert.ok(text.indexOf('answer --run <run> --finding') < text.indexOf('answer --run <run> --risk') && text.indexOf('answer --run <run> --risk') < text.indexOf('Exit code 2: the run is blocked'), 'in the step of the answers');
+      assert.ok(read('src/command.ts').includes("'risk'"), 'a flag of answer');
     });
 
     // R9, R15 of the configuration: the engine applies the default scope, and the skill names a scope only when the user does.
@@ -285,7 +295,7 @@ describe('the skill texts', () => {
     // A rule matches the command text as Claude writes it, quotes included, so every command of the skill starts with the rules' text before its `*`.
     const prefix = engine.slice(0, -1);
     const commands = text.split('\n').filter((line) => line.trimStart().startsWith('node '));
-    assert.ok(commands.length >= 4, 'config show, review, commit and answer');
+    assert.ok(commands.length >= 4, 'config show, review, commit, answer and answer --risk');
     for (const command of commands) assert.ok(command.trimStart().startsWith(prefix), `${command.trim()} is a command the rules approve`);
     assert.ok(text.includes(`${engineDirectoryName}/${engineBundleName}`));
     // The host picks the shell tool, and both are approved; the skill names one only for the fault of the Store PowerShell, where the PowerShell tool cannot check a command (R12).
