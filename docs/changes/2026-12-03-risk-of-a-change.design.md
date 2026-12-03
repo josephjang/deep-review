@@ -349,7 +349,7 @@ The gate is the runs that R16 of the requirements names, with the replay of each
 
 ## Verification
 
-Steps 1 to 11 of the work are done. The gate of R16 has not run yet.
+Steps 1 to 12 of the work are done. The gate of R16 ran on 2026-12-03 and 2026-12-04, and the author judged that it passes.
 
 ### What was implemented
 
@@ -373,10 +373,12 @@ The commits of the series, by subject, with the step that each belongs to:
 - `docs(changes): Record the verification of the risk of a change`: this section, as it stood before the independent review.
 - `chore(dist): Rebuild for the risk of a change`: the built output (step 10).
 - The commits that settled the independent review, which its own part below names (step 11).
+- The commits that deep-review's own review of the pull request made, which the part on that review names, and the rebuilt output after them.
+- `docs(changes): Record the gate of the risk of a change`: the parts on deep-review's review and on the gate (step 12).
 
 ### The checks that ran
 
-Each commit passed `npm run typecheck` and `npm run lint`. Before the independent review, `npm run check` gave 4005 tests, of which 3992 passed, none failed and 13 were skipped, and CI passed at the head of the pull request on all three systems. After the fixes of the review, with the rebuilt output in the tree, `npm run check` gave 4011 tests, of which 3998 passed, none failed and 13 were skipped. `npm run test:contract` gave 117 tests, all of which passed. `npm run build` rebuilt `dist/`, and `npm run verify` found that both artifacts match. All of these use the fake runtime or none, and the runs after the fixes were on one Linux machine: no real model was called, and CI has not run on the fixes.
+Each commit passed `npm run typecheck` and `npm run lint`. Before the independent review, `npm run check` gave 4005 tests, of which 3992 passed, none failed and 13 were skipped, and CI passed at the head of the pull request on all three systems. After the fixes of the review, with the rebuilt output in the tree, `npm run check` gave 4011 tests, of which 3998 passed, none failed and 13 were skipped. `npm run test:contract` gave 117 tests, all of which passed. `npm run build` rebuilt `dist/`, and `npm run verify` found that both artifacts match. All of these use the fake runtime or none, and the runs after the fixes were on one Linux machine: no real model was called. CI then passed on all three systems at the head with the fixes of the independent review, and again at the head with the fixes of deep-review's own review. After those fixes, `npm run check` gave 4027 tests, of which 4014 passed, none failed and 13 were skipped, `npm run test:contract` gave 117 tests, all of which passed, and `npm run verify` found that both artifacts match.
 
 ### Changes of the proposal during the work
 
@@ -419,3 +421,62 @@ Low:
 - Four comments were no longer true. `docs(review): Name the current versions in three comments` corrects three, and the commit of the kill test the fourth.
 - A test of the Claude Code skill asserted fewer commands than its message named. `test(skills): Count every command of the Claude Code skill` holds the exact count.
 - The line of the assessor in the statistics read "cost - USD" on a runtime that reports no cost. `fix(review): Say that no cost was reported for the assessor` says so instead.
+
+### deep-review's review of the pull request
+
+deep-review, built from this branch before its last fixes, reviewed the pull request on Claude Code as run 096d289a, posted its review on the pull request, and then fixed what it decided to fix in the same run. The review took 42 min 41 s and 56.57 USD, and the fix pass 17.87 USD more. It found 38 findings, 2 major and 36 minor: it fixed 27, left 10 as is and asked 1 question. The fixes are the commits from `refactor(replay): Take the writer's default version from writesReview` to `chore(dist): Rebuild for the fixes of deep-review's review`, of which 10 messages were rewrapped by hand to the width that `AGENTS.md` asks for, with the same trees. The question, finding 10, asks whether the risk should say that it was graded before the fixes in a run that fixed. The author kept the default, which leaves it unmarked. Its assessor graded the change medium with a worst case of high, for a required check outside the repository that might read the JSON form at version 5 only.
+
+### The gate
+
+The gate ran on 2026-12-03 and 2026-12-04. Nothing was posted: each review of the gate was printed with `publish --dry-run`. The data of the gate, its reports, dry runs, samples and the readers' answers, are kept by the author outside the repository, and this part keeps the numbers it relies on.
+
+The public repository (OQ1) is deep-review/linkding, a copy of sissbruecker/linkding, a self-hosted bookmark manager written with Django, with a REST API and migrations. It holds linkding at 27b7303b as one commit, without its history. Four changes were written for the gate, each one commit in its own pull request of that copy: the correction of the API documentation on how to get a token (pull request 1); a change inside the function that matches the domain of an automatic tagging rule, with its test (2); a read-only field `latest_snapshot` added to the bookmarks of the API (3); and the removal of the excluded tags of a bundle, with a migration that drops their column and every use of the field (4). linkding's own tests passed on 2, 3 and 4. Pull request 3 has a base that holds `.deep-review/config.toml` with `review.language = "ko"`. The author wrote down a grade of each change before any result of its review was shown to them, and these grades were then recorded on each run with `deep-review answer --risk`.
+
+The new engine is the built output of this branch after the independent review, bundle `342b0f51cc86`. The earlier engine is that of `main` before the change, bundle `2d2b331e38c5`. Changes 1, 3 and 4 ran on Claude Code 2.1.332, and change 2 on Codex 0.172.0. The review of this change's own pull request is run 096d289a above, on the engine 29 commits before the new one. Its grade was seen before the gate, so M1 has no grade given beforehand for it. The engine before this change reviewed the same commits once, in a private copy of the pull request, with a budget of 80 USD.
+
+| Run | Change | Runtime | Time | Cost | Findings |
+|---|---|---|---|---|---|
+| d9a74797 | 1 | Claude Code | 4 min 21 s | 3.88 USD | 2 |
+| aeec8aff | 2 | Codex | 32 min 53 s | not reported | 12 |
+| aa690579 | 3, in Korean | Claude Code | 18 min 16 s | 11.67 USD | 10 |
+| 59e36115 | 4 | Claude Code | 16 min 47 s | 10.80 USD | 12 |
+| 096d289a | this change | Claude Code | 42 min 41 s | 56.57 USD | 38 |
+| 1d8a395f | this change, engine before it | Claude Code | 32 min 2 s, and a stop of 2 h 25 min at the provider's usage limit, resumed by the same command | 35.17 USD | 31 |
+
+The gate cost 68.61 USD beside run 096d289a, with the replays and the readers, and an amount on Codex that Codex does not report. On Codex the assessor completed (OQ5). The writer failed twice with a tool call that its worker is not given (#99), so the review showed the assessor's own sentence under the label that names it (R11). In two of the three writers on Claude Code, the first answer was refused for an escaped line break, and the second passed. In change 4 one group of verifiers was refused twice for citing a run its record does not hold, and verification was degraded.
+
+The author's readings are M1, M2 and the judgment of the gate. The author did not read the reasons, the conditions, the readers' answers, the comparison of the findings or the Korean words. For those, this part gives the numbers and marks every reading as the provisional one of the session that gathered the data.
+
+M1, the author's grade beside the assessor's grade and worst case:
+
+| Change | Assessor | Worst case | Author | Author's worst case |
+|---|---|---|---|---|
+| 1, the document | low | low | low | low |
+| 2, the function | medium | medium | medium | medium |
+| 3, the field | low | medium | medium | high |
+| 4, the column | high | high | high | high |
+
+Both targets are met: the change that the author grades high has a worst case of high, and the document is low with the same worst case. The one difference is change 3. The author grades it medium with a worst case of high, since a response of the API could fail or carry wrong data. The assessor graded it low with a worst case of medium, for a client outside the repository that refuses a field it does not know. The author judged the difference minor.
+
+M2, the recorded answer and four replayed samples of each run on the frozen prompt (TD11). No sample failed. The document gave low and low five times, and the deleted column high and high five times, so the target is met and no clear case split (PD2). Change 2 gave medium and medium five times. Change 3 gave two grades: the recorded answer low with a worst case of medium, and the four samples medium and medium, each saying why low fits too. The rubric asks for the higher grade when two fit, so the recorded answer went against it once in five. Run 096d289a gave medium five times and two worst cases: high three times, each with a fact not confirmed, and medium twice with none. So 1 run of 5 gave more than one grade, and 1 gave more than one worst case. The two conditions agreed five times in every run.
+
+M3, the 26 reasons of the five recorded assessments against their files. Provisional: each reason states what its files show, and each named caller calls the changed code. Four are weaker: one argues for the grade more than it states a fact, one leaves out that a link shows only when the date of a bookmark is displayed, one leaves out that the bookmarks of the tests have no snapshot, and one states how the REST framework treats an unknown field, which no named file holds. The reversal of the migration of change 4 was run, and the excluded tags of a bundle came back empty, as its reason states.
+
+M4, what was not confirmed. Two recorded assessments list a fact, one each, both of code outside the repository: a client of linkding's API that refuses an unknown field (change 3), and a required check that reads the JSON form of deep-review at its previous version (this change). The worst case is above the grade in 2 of 5 recorded assessments and reaches high in 1. Over the 25 answers it is above the grade in 4 and reaches high in 3, all in the run of this change. No answer named the size of the data as a fact not confirmed. This is the baseline that M4 asks for (RK4).
+
+M5, the two conditions. The assessor judged a public interface to hold for changes 2, 3 and 4 and for this change, and not for the correction of a document, and a wide effect to hold for none. In the four runs of the gate of the core of the change, the triage had judged a public interface to hold in every run. The triage of the engine before this change judged the same commits of this change as the assessor did.
+
+M6, the assessor beside the finders. On Claude Code it took 13.9 to 59.3 s and 0.21 to 1.19 USD, between 2.3% and 5.3% of the cost of its run, and ended before the last finder in every run, so no run waited for it alone (TD12). On Codex it took 46.0 s. Nothing measured here calls for other values of its policy (OQ4).
+
+M7, a fresh session given only the core of the change and the risk of each body. Provisional: each reader's account of what is at stake follows the change and its assessment, and none gives a grade that the text does not give. Every reader named deep-review, the assessor and the verifier among the words it could not follow. The fixed line that explains a worst case "where one is given" left three readers of a body that shows no worst case asking whether nothing was left unconfirmed.
+
+OQ3, the findings of the engine before this change on the same commits beside those of run 096d289a. 15 claims are in both, 3 are related with different claims, 10 findings are only in the earlier run and 17 only in run 096d289a. Two of the earlier run's own findings are on the removal of the conditions: the finders lose the hint of a public interface, and the JSON form breaks a reader of the previous version. That run left both as is. Two runs of one engine differ too, and these two also differ by 29 commits of the engine and by a stop that gave four finders fresh attempts, so the difference alone shows no cause.
+
+The Korean words. Provisional: in the review of change 3, the writer's part on the risk and the engine's notices end their sentences in the polite style, while the summary and the part on what was not examined end in the plain style.
+
+What the gate found that this change leaves as it is:
+
+- The fixed line on what the grades mean speaks of a worst case "where one is given" also in a review that shows none, which three readers took as a question.
+- Once in twenty-five answers, the assessor chose the lower of two grades that both fit, against its rubric.
+- The Korean review mixes the polite and the plain style.
+- On Codex the writer still fails on a tool call (#99), as before this change.
