@@ -107,6 +107,13 @@ const citingWords = 'Give each verdict a `basis`';
 /** The words a verifier's task holds when its answer gives each verdict its two notes (R7, R9 of the review that reads as a report). */
 const notesWords = 'Give each verdict `unconfirmed` and `authorChoice`';
 
+/** The words a triage's task holds when its account judges the two conditions, as in a run configured before the assessor did (R7 of the risk of a change). */
+const judgingWords = '- `publicInterface`: ';
+
+/** A triage's scripted answer without the conditions of its account. */
+const withoutConditions = (output: { readonly change: Record<string, unknown> | null }): object =>
+  ({ ...output, change: output.change === null ? null : Object.fromEntries(Object.entries(output.change).filter(([field]) => field !== 'publicInterface' && field !== 'wideEffect')) });
+
 /** The words a writer's task ends with when it answers in the form of the review that reads as a report (TD2). */
 const reportFormWords = 'Return `conclusion`, `areas`, `findings` and `refuted`';
 
@@ -268,10 +275,24 @@ export function surveyorAnswer(prompt: string): unknown {
   return { conventions: [], userRules: offered.map((path) => ({ path, applied: false, reason: 'fake: no grounds' })), checks, note: '' };
 }
 
+/** The path of the first changed file that the prompt's scope block lists. */
+function changedFileOf(prompt: string): string {
+  const path = /^### Changed files\n\n\| Path .*\n\|---.*\n\| ([^|]+?) \|/m.exec(prompt)?.[1];
+  if (path === undefined) throw new Error('The prompt lists no changed file');
+  return path.replaceAll('`', '');
+}
+
+/** An assessor's answer that passes the engine's checks: `low` with the same worst case, one reason that names `files`, no fact not confirmed and no condition that holds, with `change` over it. */
+export function assessorAnswer(files: readonly string[], change: Readonly<Record<string, unknown>> = {}): unknown {
+  const none = { holds: false, what: null, files: [] };
+  return { grade: 'low', worstCase: 'low', summary: 'fake: the effect of the change is limited.', reasons: [{ fact: 'fake: what the change alters.', files: [...files] }], unconfirmed: [], publicInterface: none, wideEffect: none, ...change };
+}
+
 /** The empty, valid answer of a review role: what a worker that found nothing returns. */
 export function defaultOutput(role: string, prompt: string): unknown {
   if (role === 'surveyor') return surveyorAnswer(prompt);
   if (role === 'triage') return { candidates: [], leads: finderAngles.map((angle) => ({ angle, lead: null })), change: null };
+  if (role === 'assessor') return assessorAnswer([changedFileOf(prompt)]);
   if (role.startsWith('finder-') || role === 'sweep') return { candidates: [] };
   if (role === 'deduplication') return { groups: [] };
   if (role === 'verifier') return { verdicts: Array.from({ length: numberedCount(prompt) }, (_, index) => ({ index, verdict: 'PLAUSIBLE', evidence: `fake evidence for [${String(index)}]` })) };
@@ -482,10 +503,13 @@ export async function applyEdits(host: FakeHost, edits: readonly ScriptEdit[], p
  * (`reportFormAnswer`), one of a run whose review opens with the core
  * of the change also gives the core and the conditions
  * (`coreFormAnswer`), and one of a run whose writer writes the review
- * answers in the fourth form (`writtenFormAnswer`).
+ * answers in the fourth form (`writtenFormAnswer`). The triage of a run
+ * that assesses the risk of its change gives an account with no condition,
+ * so a scripted account loses the ones it names.
  */
 function answerFor(output: unknown, prompt: string): unknown {
   if (typeof output !== 'object' || output === null) return output;
+  if (Object.hasOwn(output, 'leads') && !prompt.includes(judgingWords)) return withoutConditions(output as { readonly change: Record<string, unknown> | null });
   if (prompt.includes(citingWords) && Object.hasOwn(output, 'verdicts')) {
     const noted = (verdict: Record<string, unknown>): object => (!prompt.includes(notesWords) || 'unconfirmed' in verdict ? verdict : { ...verdict, unconfirmed: verdict.verdict === 'PLAUSIBLE' ? { kind: 'fact', text: 'fake: one condition is not settled here.' } : null, authorChoice: null });
     return { ...output, verdicts: (output as { readonly verdicts: readonly Record<string, unknown>[] }).verdicts.map((verdict) => noted('basis' in verdict ? verdict : { ...verdict, basis: 'traced', runs: [] })) };

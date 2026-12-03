@@ -19,6 +19,7 @@ import { planGroups, type PlannedGroup } from './grouping.ts';
 import { budgetSpendNote, type BudgetSpend } from './spend.ts';
 import { currentPhase, mergeRankInput, nextPendingPhase, rankedFindings, workingList } from './state.ts';
 import {
+  assessmentUnitKey,
   baseSkipReasons,
   blockerActions,
   continuedCheckUnavailableAction,
@@ -56,6 +57,9 @@ export interface Unit {
   readonly role: ReviewRole;
 }
 
+/** Whether a unit is the assessor's, the one unit of the finders' phase whose key is no angle (TD1 of the risk of a change). Every reader of a `finders` unit's key asks this first. */
+export const isAssessorUnit = (unit: Pick<Unit, 'role'>): boolean => unit.role === 'assessor';
+
 /** What the controller knows that the ledger does not. */
 export interface Live {
   /** The unit names (`phase:key`) whose worker this engine has in flight, launched or about to be. */
@@ -70,10 +74,11 @@ export interface Live {
   readonly claimsLost: string | null;
 }
 
-/** What a degrading role records for a unit that failed twice: its angle not run, its group unverified, its batch's findings not attempted, the run going on without its survey, or the explanation with each part no answer passed dropped. */
+/** What a degrading role records for a unit that failed twice: its angle not run, the run's assessment failed, its group unverified, its batch's findings not attempted, the run going on without its survey, or the explanation with each part no answer passed dropped. */
 type DegradationTarget =
   | { readonly kind: 'survey.failed' }
   | { readonly kind: 'angle.failed'; readonly angle: string }
+  | { readonly kind: 'assessment.failed' }
   | { readonly kind: 'group.unverified'; readonly phase: VerificationPhase; readonly groupId: string }
   | { readonly kind: 'unit.unattempted'; readonly phase: EditingPhase; readonly key: string; readonly cause: 'failures' | 'budget' }
   | { readonly kind: 'explanation.dropped' };
@@ -153,7 +158,7 @@ export function secondRoundOf(review: ReviewState): SecondRoundPlan {
   return planSecondRound(fix.plan, (id) => lastAnswerOf(fix, id)?.finding ?? null, batchSize, claimsOfRound(fix, 1));
 }
 
-/** The units of a phase (R2; R1, R11, R18, R21 of the fix pass; R5 of answers; R1 of the documentation step; R18 of the review on the pull request): what its workers are asked, in the order they are launched. */
+/** The units of a phase (R2; R1, R11, R18, R21 of the fix pass; R5 of answers; R1 of the documentation step; R18 of the review on the pull request; R1 of the risk of a change): what its workers are asked, in the order they are launched. */
 export function unitsOf(review: ReviewState, phase: Phase): Unit[] {
   const single = (role: ReviewRole): Unit[] => [{ phase, key: singleUnitKey(phase), role }];
   switch (phase) {
@@ -162,7 +167,8 @@ export function unitsOf(review: ReviewState, phase: Phase): Unit[] {
     case 'triage':
       return single('triage');
     case 'finders':
-      return finderAngles.map((angle) => ({ phase, key: angle, role: roleOfAngle(angle) }));
+      // The assessor comes first, so it starts with the first finders and the run does not wait for it alone (TD12 of the risk of a change).
+      return [...(review.assessmentStep ? [{ phase, key: assessmentUnitKey, role: 'assessor' as const }] : []), ...finderAngles.map((angle) => ({ phase, key: angle, role: roleOfAngle(angle) }))];
     case 'deduplication':
     case 'sweep-deduplication':
       return poolCandidates(review, phase).length >= 2 ? single('deduplication') : [];
@@ -259,8 +265,8 @@ function listWithin(items: readonly string[], limit: number): string {
 /**
  * What a unit's role records once the unit has failed twice (R5, PD6; R12
  * of the fix pass; R9, PD6 of the repository survey; R18 of the review on
- * the pull request): a finder's angle is not run, a verifier's group is
- * unverified, a fixer's batch is not attempted, a read-only review goes on
+ * the pull request; R13 of the risk of a change): a finder's angle is not
+ * run, the run has no assessment, a verifier's group is unverified, a fixer's batch is not attempted, a read-only review goes on
  * without its survey, and the explanation is recorded with each part no
  * answer of its writer passed dropped. Null for
  * every other role, the decider among them, since no fixer may act on a
@@ -280,7 +286,7 @@ function degradationOf(review: ReviewState, unit: Unit): DegradationTarget | nul
     case 'survey':
       return review.fix === null ? { kind: 'survey.failed' } : null;
     case 'finders':
-      return { kind: 'angle.failed', angle: unit.key };
+      return isAssessorUnit(unit) ? { kind: 'assessment.failed' } : { kind: 'angle.failed', angle: unit.key };
     case 'verification':
     case 'sweep-verification':
       return { kind: 'group.unverified', phase: unit.phase, groupId: unit.key };
@@ -309,7 +315,8 @@ function degradationOf(review: ReviewState, unit: Unit): DegradationTarget | nul
 
 /**
  * Whether a unit's degradation is already on the ledger: an angle recorded
- * as not run, a group marked unverified, a fixer batch not attempted. A
+ * as not run, an assessment recorded as failed, a group marked
+ * unverified, a fixer batch not attempted. A
  * degraded unit is settled for the rest of the run; the fold refuses any
  * later contribution from it, so it is never launched again, even when a
  * re-entered phase gives its units fresh attempts.
@@ -322,6 +329,8 @@ function degraded(review: ReviewState, unit: Unit): boolean {
       return (review.survey?.failure ?? null) !== null;
     case 'angle.failed':
       return Object.hasOwn(review.anglesNotRun, target.angle);
+    case 'assessment.failed':
+      return review.assessment?.kind === 'failed';
     case 'group.unverified':
       return isUnverified(review, target.phase, target.groupId);
     case 'unit.unattempted':
