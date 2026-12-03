@@ -644,7 +644,7 @@ function headingFacts(view: FormView): string[][] {
 function leftOutNotice(view: Page): string[] {
   const { words, leftOut } = view;
   const wholeLeftOut: Readonly<Record<WholePiece, boolean>> = { 'minor-table': leftOut.minorTable, 'risk-reasons': leftOut.riskReasons, refuted: leftOut.refuted, diagrams: leftOut.diagrams };
-  const whole = (['minor-table', 'risk-reasons', 'refuted', 'diagrams'] as const satisfies readonly WholePiece[]).filter((piece) => wholeLeftOut[piece]);
+  const whole = (Object.keys(wholeLeftOut) as WholePiece[]).filter((piece) => wholeLeftOut[piece]);
   const states = [...leftOut.findings.values()];
   const counts: Readonly<Record<Exclude<LeftOutKind, 'whole' | 'commentRecords' | 'commentTexts'>, number>> = {
     records: states.filter((state) => state === 'record').length,
