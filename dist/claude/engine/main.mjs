@@ -31905,7 +31905,7 @@ function checkDecisions(output2, findings) {
   if (missing.length > 0) faults.push(`The answer leaves out finding ${missing.map((position) => `[${String(position)}]`).join(", ")} of the ${String(count3)} the task gave`);
   if (faults.length > 0) throw new StructuralCheckError(faultsMessage(faults));
 }
-var candidateFields, candidateSchema, sweepCandidateSchema, maxCandidates, leadOutputSchema, changeOutputText, changeOutputSources, changeConditionOutputSchema, changeOutputSchema, triageOutputSchema, changeOutputSchemaV2, triageOutputSchemaV2, changeSourceLimits, presentText, presentSources, normalizeCondition, assessorText, assessorOutputSchema, finderOutputSchema, sweepOutputSchema, index, deduplicationOutputSchema, verifierOutputSchema, citedRunSchema, verifierOutputSchemaV2, verifierNote, verifierOutputSchemaV3, mergeRankOutputSchema, decisionText2, deciderOutputSchema, citedSides, writerText, writerDiagram, writerOutputSchema, writerOutputSchemaV2, writerCoreSchema, writerConditionSchema, writerOutputSchemaV3, writerTextV4, writerDiagramV4, writerFixSchemaV4, writerAskSchemaV4, writerOutputSchemaV4, writerOutputSchemaV5, writerOutputSchemas, reportedPath, surveyorCheckSchema, surveyorOutputSchema, fixerOutputSchema, repairOutputSchema, fixerFinding, fixerOutputSchemaV2, repairOutputSchemaV2, outOfRange, missingIndexes;
+var candidateFields, candidateSchema, sweepCandidateSchema, maxCandidates, leadOutputSchema, changeOutputText, changeOutputSources, changeConditionOutputSchema, changeOutputSchema, triageOutputSchema, changeOutputSchemaV2, triageOutputSchemaV2, changeSourceLimits, presentText, presentSources, normalizeCondition, assessorText, assessorGrade, assessorOutputSchema, finderOutputSchema, sweepOutputSchema, index, deduplicationOutputSchema, verifierOutputSchema, citedRunSchema, verifierOutputSchemaV2, verifierNote, verifierOutputSchemaV3, mergeRankOutputSchema, decisionText2, deciderOutputSchema, citedSides, writerText, writerDiagram, writerOutputSchema, writerOutputSchemaV2, writerCoreSchema, writerConditionSchema, writerOutputSchemaV3, writerTextV4, writerDiagramV4, writerFixSchemaV4, writerAskSchemaV4, writerOutputSchemaV4, writerOutputSchemaV5, writerOutputSchemas, reportedPath, surveyorCheckSchema, surveyorOutputSchema, fixerOutputSchema, repairOutputSchema, fixerFinding, fixerOutputSchemaV2, repairOutputSchemaV2, outOfRange, missingIndexes;
 var init_schemas3 = __esm({
   "src/review/schemas.ts"() {
     "use strict";
@@ -31956,9 +31956,10 @@ var init_schemas3 = __esm({
     presentSources = (sources, limit) => [...new Set(sources.map((source) => source.trim()).filter((source) => source !== ""))].slice(0, limit);
     normalizeCondition = (condition2) => condition2.holds ? { holds: true, what: presentText(condition2.what), files: presentSources(condition2.files, changeSourceLimits.files) } : { holds: false, what: null, files: [] };
     assessorText = external_exports.string().min(1).max(changeTextLengthV1);
+    assessorGrade = external_exports.enum(riskGrades, { error: "the value is not a grade of the risk" });
     assessorOutputSchema = external_exports.strictObject({
-      grade: riskGradeSchema,
-      worstCase: riskGradeSchema,
+      grade: assessorGrade,
+      worstCase: assessorGrade,
       summary: assessorText,
       reasons: external_exports.array(external_exports.strictObject({ fact: assessorText, files: external_exports.array(external_exports.string().min(1).max(1e3)).min(1).max(assessmentLimitsV1.files) })).min(1).max(assessmentLimitsV1.reasons),
       unconfirmed: external_exports.array(external_exports.strictObject({ fact: assessorText, looked: assessorText, effect: assessorText })).max(assessmentLimitsV1.unconfirmed),
@@ -36090,9 +36091,9 @@ function unknownFiles(named, { scope, worktree }) {
 function checkAssessment(output2, input2) {
   const { grade: grade2, worstCase, summary, reasons, unconfirmed } = output2;
   const faults = [];
-  if (below(worstCase, grade2)) faults.push(`the worst case, ${worstCase}, is below the grade, ${grade2}`);
-  else if (worstCase !== grade2 && unconfirmed.length === 0) faults.push(`the worst case, ${worstCase}, is above the grade, ${grade2}, and no fact is listed in \`unconfirmed\``);
-  else if (worstCase === grade2 && unconfirmed.length > 0) faults.push(`\`unconfirmed\` lists a fact while the grade and the worst case are both ${grade2}; list a fact only when it could raise the grade`);
+  if (below(worstCase, grade2)) faults.push("the worst case is below the grade");
+  else if (worstCase !== grade2 && unconfirmed.length === 0) faults.push("the worst case is above the grade, and no fact is listed in `unconfirmed`");
+  else if (worstCase === grade2 && unconfirmed.length > 0) faults.push("`unconfirmed` lists a fact while the grade and the worst case are the same; list a fact only when it could raise the grade");
   const texts = [
     ["`summary`", summary],
     ...reasons.map((reason, index2) => [`the fact of reason ${String(index2 + 1)}`, reason.fact]),
@@ -38327,8 +38328,8 @@ function firstSentence(text3) {
 }
 function riskLine(risk) {
   if (risk.state === "older") return riskOlder;
-  if (risk.state === "failed") return riskNotAssessed;
-  return `${gradesText(risk)}${risk.worstCase === risk.grade ? "" : `; facts not confirmed: ${String(risk.unconfirmed.length)}`}`;
+  if (risk.state === "failed") return `${riskNotAssessed}${risk.person === null ? "" : ` A person's grade: ${risk.person.grade}.`}`;
+  return `${gradesText(risk)}${risk.worstCase === risk.grade ? "" : `; facts not confirmed: ${String(risk.unconfirmed.length)}`}${risk.person === null ? "" : `; a person's grade: ${risk.person.grade}`}`;
 }
 function briefChatForm(brief) {
   const change = brief.change.state === "given" ? firstSentence(brief.change.what) : brief.change.state === "none" ? "deep-review gave no account of it" : "not recorded; an engine before the account reviewed this run";
@@ -38816,6 +38817,7 @@ var init_pull_request_words = __esm({
       refutedCut: "To fit the length GitHub takes, the refuted candidates are not listed here; the report of the run holds each with its evidence.",
       notListedLabel: "Not listed here",
       howHeading: "### How the review worked",
+      rolesNoticeOlder: "deep-review runs model sessions, called workers, each in one role. Finders propose candidate defects from several angles, a verifier checks each candidate by reading the code or running it, a decider chooses to fix, to ask the author, or to leave as is, and a writer writes this review from their records.",
       rolesNotice: "deep-review runs model sessions, called workers, each in one role. An assessor grades the risk of the change apart from any defect in it, finders propose candidate defects from several angles, a verifier checks each candidate by reading the code or running it, a decider chooses to fix, to ask the author, or to leave as is, and a writer writes this review from their records.",
       diagram: {
         finders: "Finders propose candidates",
@@ -39084,6 +39086,7 @@ var init_pull_request_words = __esm({
       refutedCut: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C \uBC18\uBC15\uB41C \uD6C4\uBCF4\uB294 \uC5EC\uAE30\uC5D0 \uC801\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uAC01 \uD6C4\uBCF4\uC640 \uADF8 \uADFC\uAC70\uB294 \uC2E4\uD589 \uBCF4\uACE0\uC11C\uC5D0 \uC788\uC2B5\uB2C8\uB2E4.",
       notListedLabel: "\uC5EC\uAE30\uC5D0 \uC801\uC9C0 \uC54A\uC74C",
       howHeading: "### \uB9AC\uBDF0\uAC00 \uC9C4\uD589\uB41C \uBC29\uC2DD",
+      rolesNoticeOlder: "deep-review\uB294 \uC791\uC5C5\uC790\uB77C\uACE0 \uBD80\uB974\uB294 \uBAA8\uB378 \uC138\uC158\uC744 \uC5ED\uD560\uB9C8\uB2E4 \uB530\uB85C \uC2E4\uD589\uD569\uB2C8\uB2E4. \uCC3E\uB294 \uC791\uC5C5\uC790\uB294 \uC5EC\uB7EC \uAD00\uC810\uC5D0\uC11C \uACB0\uD568 \uD6C4\uBCF4\uB97C \uB0B4\uACE0, \uAC80\uC99D\uC790\uB294 \uCF54\uB4DC\uB97C \uC77D\uAC70\uB098 \uC2E4\uD589\uD574 \uAC01 \uD6C4\uBCF4\uB97C \uD655\uC778\uD558\uBA70, \uACB0\uC815 \uC791\uC5C5\uC790\uB294 \uACE0\uCE60\uC9C0, \uC791\uC131\uC790\uC5D0\uAC8C \uBB3C\uC744\uC9C0, \uADF8\uB300\uB85C \uB458\uC9C0 \uC815\uD558\uACE0, \uC124\uBA85 \uBAA8\uB378\uC740 \uC774\uB4E4\uC758 \uAE30\uB85D\uC73C\uB85C \uC774 \uB9AC\uBDF0\uB97C \uC501\uB2C8\uB2E4.",
       rolesNotice: "deep-review\uB294 \uC791\uC5C5\uC790\uB77C\uACE0 \uBD80\uB974\uB294 \uBAA8\uB378 \uC138\uC158\uC744 \uC5ED\uD560\uB9C8\uB2E4 \uB530\uB85C \uC2E4\uD589\uD569\uB2C8\uB2E4. \uD3C9\uAC00 \uC791\uC5C5\uC790\uB294 \uACB0\uD568\uACFC \uBCC4\uAC1C\uB85C \uBCC0\uACBD\uC758 \uC704\uD5D8\uC5D0 \uB4F1\uAE09\uC744 \uB9E4\uAE30\uACE0, \uCC3E\uB294 \uC791\uC5C5\uC790\uB294 \uC5EC\uB7EC \uAD00\uC810\uC5D0\uC11C \uACB0\uD568 \uD6C4\uBCF4\uB97C \uB0B4\uACE0, \uAC80\uC99D\uC790\uB294 \uCF54\uB4DC\uB97C \uC77D\uAC70\uB098 \uC2E4\uD589\uD574 \uAC01 \uD6C4\uBCF4\uB97C \uD655\uC778\uD558\uBA70, \uACB0\uC815 \uC791\uC5C5\uC790\uB294 \uACE0\uCE60\uC9C0, \uC791\uC131\uC790\uC5D0\uAC8C \uBB3C\uC744\uC9C0, \uADF8\uB300\uB85C \uB458\uC9C0 \uC815\uD558\uACE0, \uC124\uBA85 \uBAA8\uB378\uC740 \uC774\uB4E4\uC758 \uAE30\uB85D\uC73C\uB85C \uC774 \uB9AC\uBDF0\uB97C \uC501\uB2C8\uB2E4.",
       diagram: {
         finders: "\uCC3E\uB294 \uC791\uC5C5\uC790\uAC00 \uD6C4\uBCF4\uB97C \uB0C5\uB2C8\uB2E4",
@@ -42610,8 +42613,9 @@ function floorRisk(view) {
   const { words } = view;
   const { risk } = view.brief;
   if (risk.state === "older") return [[words.riskOlder]];
-  if (risk.state === "failed") return [[words.riskNotAssessed]];
-  return [[gradeFacts(view, risk)], [words.riskMeanings]];
+  const person = risk.person === null ? "" : ` ${factsLine([[words.personGradeLabel, risk.person.grade]])}`;
+  if (risk.state === "failed") return [[`${words.riskNotAssessed}${person}`]];
+  return [[`${gradeFacts(view, risk)}${person}`], [words.riskMeanings]];
 }
 function summarySection(view, say) {
   const written = view.summary === null ? [] : say.paragraphs(view.summary).map((paragraph) => [paragraph]);
@@ -42736,7 +42740,7 @@ function howSection(view) {
   const labels = words.counts;
   const table = factsTable([labels.candidates, labels.groups, labels.refuted, labels.kept, labels.merged, labels.findings], [[counts.candidates, counts.groups, counts.refuted, counts.kept, counts.merged, counts.findings].map(String)]);
   const meanings = [words.verdictMeanings, ...counts.unverified === 0 ? [] : [words.unverifiedMeaning], words.severityMeanings, words.severityValues].join(" ");
-  return { lines: blocks([words.howHeading], [words.rolesNotice], table, [fenced2(howDiagram(view))], [meanings]) };
+  return { lines: blocks([words.howHeading], [view.brief.risk.state === "older" ? words.rolesNoticeOlder : words.rolesNotice], table, [fenced2(howDiagram(view))], [meanings]) };
 }
 function howDiagram(view) {
   const nodes = view.words.diagram;
@@ -43704,7 +43708,7 @@ function angleRow(review2, angle) {
 function assessorLine(review2, spend) {
   if (!review2.assessmentStep) return [];
   const status3 = review2.assessment === null ? "not run" : review2.assessment.kind === "recorded" ? "run" : `not run (${inlineText(review2.assessment.reason)})`;
-  return ["", `The assessor of the risk: ${status3}${spend === null ? "" : `; ${counted(spend.workers, "worker", "workers")}, ${spend.seconds.toFixed(1)} wall seconds, cost ${costCell(spend)} USD`}.`];
+  return ["", `The assessor of the risk: ${status3}${spend === null ? "" : `; ${counted(spend.workers, "worker", "workers")}, ${spend.seconds.toFixed(1)} wall seconds, ${spend.costUsd === null ? "no cost reported" : `cost ${costCell(spend)} USD`}`}.`];
 }
 function heldBy(fix) {
   const rounds = [1, 2].flatMap((round) => planOfRound(fix, round) === null ? [] : [{ round, held: holdersKeyedBy(fix, round, exactPath) }]);
