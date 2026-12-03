@@ -10,16 +10,14 @@
  * A measurement tool, not part of a review: it calls real models when
  * given a real runtime.
  */
-import { existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Checkpoint, evidenceDirectoryName } from '../checkpoint/checkpoint.ts';
 import type { AssessmentRecorded, WorkerLaunch } from '../checkpoint/events.ts';
 import { firstUnknownEvent, foldRun, type RunState } from '../checkpoint/fold.ts';
-import { locateCheckpoint } from '../checkpoint/locate.ts';
 import { collectArtifactReferences } from '../evidence/references.ts';
 import { EvidenceStore } from '../evidence/store.ts';
 import { ghTokenVariables } from '../github/gh.ts';
-import { isInside } from '../paths.ts';
 import { checkAssessment } from '../review/assessment.ts';
 import { StructuralCheckError, structuralCheckPrefix } from '../review/errors.ts';
 import { unitLabel } from '../review/labels.ts';
@@ -35,6 +33,7 @@ import type { RuntimeRegistry } from '../runtime/registry.ts';
 import { defaultRuntimes, type PinnedRuntimeOptions } from '../runtime/runtimes.ts';
 import { readRecordedRun } from './decider.ts';
 import { ReplayRefusedError } from './errors.ts';
+import { replayPlaces } from './places.ts';
 import { replayPrompt } from './prompt.ts';
 import { replayCheckpointDirectoryName, treeDifferences, writeWhole } from './run.ts';
 
@@ -191,12 +190,7 @@ export async function replayAssessor(options: AssessorReplayOptions): Promise<As
   const launch = recordedLaunch(state);
   const scope = state.scope!;
 
-  const tree = locateCheckpoint(options.tree).worktree;
-  const differences = treeDifferences(state, tree);
-  if (differences.length > 0) throw new ReplayRefusedError(`${tree} is not the tree run ${state.id} reviewed: ${differences.join('; ')}`);
-  const output = resolve(options.output);
-  if (isInside(tree, output)) throw new ReplayRefusedError(`The output directory ${output} is inside the tree ${tree}, where the workers would read the samples; give the replay an output directory outside the tree`);
-  if (existsSync(output) && readdirSync(output).length > 0) throw new ReplayRefusedError(`The output directory ${output} is not empty; give each replay a directory of its own`);
+  const { tree, output } = replayPlaces(state, options, 'where the workers would read the samples; give the replay an output directory outside the tree');
 
   const runtimes = options.runtimes ?? defaultRuntimes();
   const adapter = runtimes.get(options.runtime);

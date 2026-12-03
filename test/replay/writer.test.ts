@@ -116,6 +116,19 @@ describe('replayWriter', { timeout: 600_000 }, () => {
     }
   });
 
+  it('refuses a tree that differs, and an output directory inside the tree or that holds anything, before it writes anything', async () => {
+    const refuses = async (change: Partial<WriterReplayOptions> & Pick<WriterReplayOptions, 'output'>, message: RegExp): Promise<void> => {
+      await assert.rejects(replay({ printTask: true, ...change }), (error: unknown) => error instanceof ReplayRefusedError && message.test(error.message), message.source);
+    };
+    const inside = join(box.repo, 'out');
+    await refuses({ output: inside }, /^The output directory .* is inside the tree .*, where the writer would read the replay's files and they would read as changes to the tree; give it an output directory outside the tree$/);
+    assert.ok(!existsSync(inside));
+    await refuses({ output: box.directory }, /^The output directory .* is not empty; give each replay a directory of its own$/);
+    const output = newDirectory('tree');
+    await refuses({ output, tree: import.meta.dirname }, /^.* is not the tree run .* reviewed: HEAD is /);
+    assert.ok(!existsSync(output));
+  });
+
   it('asks the writer for the language given rather than the run\'s', async () => {
     const output = newDirectory('language');
     await replay({ output, language: 'ko', printTask: true });

@@ -15,7 +15,7 @@
  * own worker in a checkpoint of its own under the output directory, and
  * calls a real model when given a real runtime.
  */
-import { existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Checkpoint, evidenceDirectoryName } from '../checkpoint/checkpoint.ts';
 import { workerLaunchedV1, type DroppedPart, type ScopeState, type WorkerLaunch } from '../checkpoint/events.ts';
@@ -25,7 +25,6 @@ import { changeReadingOf, explanationVersionOf, type ExplanationVersion } from '
 import { conventionsKnown } from '../checkpoint/survey-state.ts';
 import { EvidenceStore } from '../evidence/store.ts';
 import { ghTokenVariables } from '../github/gh.ts';
-import { isInside } from '../paths.ts';
 import { changeShapeOf } from '../review/brief.ts';
 import { checkedAnswers, checkedWrittenAnswers, findingsLeftAsIs, findingsToExplain, mergeAnswers, mergeWrittenAnswers, partNameOf, reviewLanguage, riskFactsOf, writesReview, type AnyWriterOutput } from '../review/explanation.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
@@ -47,7 +46,8 @@ import { defaultRuntimes } from '../runtime/runtimes.ts';
 import { commitMessages } from '../scope/git.ts';
 import { readRecordedRun, type RecordedRun } from './decider.ts';
 import { ReplayRefusedError } from './errors.ts';
-import { replayCheckpointDirectoryName, treeDifferences, writeWhole } from './run.ts';
+import { replayPlaces } from './places.ts';
+import { replayCheckpointDirectoryName, writeWhole } from './run.ts';
 
 /** The file of the output directory that holds what the measure reads. */
 export const writerFactsFileName = 'facts.json';
@@ -250,12 +250,7 @@ export async function replayWriter(options: WriterReplayOptions): Promise<Writer
   if (version !== 4 && version !== configured) throw new ReplayRefusedError(`Run ${state.id} was configured for the writer's answer of version ${String(configured)}, so the replay asks it for that version or for version 4, not for version ${String(version)}`);
   if (scope.pullRequest === null) throw new ReplayRefusedError(`Run ${state.id} reviewed no pull request, so its writer wrote no review to replay`);
 
-  const tree = locateCheckpoint(options.tree).worktree;
-  const differences = treeDifferences(state, tree);
-  if (differences.length > 0) throw new ReplayRefusedError(`${tree} is not the tree run ${state.id} reviewed: ${differences.join('; ')}`);
-  const output = resolve(options.output);
-  if (isInside(tree, output)) throw new ReplayRefusedError(`The output directory ${output} is inside the tree ${tree}, where the writer would read the replay's files and they would read as changes to the tree; give it an output directory outside the tree`);
-  if (existsSync(output) && readdirSync(output).length > 0) throw new ReplayRefusedError(`The output directory ${output} is not empty; give each replay a directory of its own`);
+  const { tree, output } = replayPlaces(state, options, 'where the writer would read the replay\'s files and they would read as changes to the tree; give it an output directory outside the tree');
 
   const runtimes = options.runtimes ?? defaultRuntimes();
   const adapter = runtimes.get(options.runtime);
