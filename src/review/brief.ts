@@ -54,9 +54,6 @@ export type BriefChange =
   /** An engine before the account reviewed the run, so its triage recorded none. */
   | { readonly state: 'unrecorded' };
 
-/** A person's grade of the risk as the brief says it: the grade, the note or null, and when it was recorded (R12 of the risk of a change). */
-export type BriefPersonGrade = PersonGrade;
-
 /**
  * The risk of the change (R9, R10, R13, R14, TD8 of the risk of a
  * change): as the assessor assessed it; failed, with why, so no form shows
@@ -65,8 +62,8 @@ export type BriefPersonGrade = PersonGrade;
  * deep-review's own.
  */
 export type BriefRisk =
-  | ({ readonly state: 'assessed'; readonly person: BriefPersonGrade | null } & Pick<AssessmentRecorded, 'grade' | 'worstCase' | 'summary' | 'reasons' | 'unconfirmed'>)
-  | { readonly state: 'failed'; readonly reason: string; readonly person: BriefPersonGrade | null }
+  | ({ readonly state: 'assessed'; readonly person: PersonGrade | null } & Pick<AssessmentRecorded, 'grade' | 'worstCase' | 'summary' | 'reasons' | 'unconfirmed'>)
+  | { readonly state: 'failed'; readonly reason: string; readonly person: PersonGrade | null }
   | { readonly state: 'older' };
 
 /** Why nobody judged the two conditions of a run: its assessment failed, its triage gave no account, or an engine before the account reviewed it. */
