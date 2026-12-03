@@ -3,7 +3,8 @@
  * a change): the order of the two grades, the facts not confirmed against
  * them, and each file that a reason names. It checks nothing of the
  * judgment: no check shows that a file bears out the fact, or that a grade
- * is right.
+ * is right. And why an assessment failed, as the forms of its run show it
+ * (R13).
  */
 import type { AssessmentRecorded, ScopeState } from '../checkpoint/events.ts';
 import { treeEntries } from '../scope/git.ts';
@@ -19,6 +20,21 @@ export interface AssessmentCheckInput {
 
 /** Whether `grade` is below `other`, in the order of `riskGrades`. */
 const below = (grade: RiskGrade, other: RiskGrade): boolean => riskGrades.indexOf(grade) < riskGrades.indexOf(other);
+
+/** A grade as a whole word, in any case. An underscore ends a word, since Markdown writes emphasis with it. */
+const gradeWord = new RegExp(`(?<![\\p{L}\\p{N}])(?:${riskGrades.join('|')})(?![\\p{L}\\p{N}])`, 'giu');
+
+/** What stands in a shown failure for each grade it named. */
+const gradeLeftOut = '[grade left out]';
+
+/**
+ * Why an assessment failed, as every form of its run shows it: the recorded
+ * reason with each grade left out, since a run with no assessment shows no
+ * grade (R13). A reason can quote the model, as when a runtime puts the
+ * worker's last words in its failure, so the rule is held here, where the
+ * reason is shown, whatever its source. The ledger keeps the reason whole.
+ */
+export const shownFailure = (reason: string): string => reason.replaceAll(gradeWord, gradeLeftOut);
 
 /** The modes of a regular file in a git tree: plain and executable, so neither a symlink nor a submodule. */
 const regularModes: ReadonlySet<string> = new Set(['100644', '100755']);
@@ -49,8 +65,9 @@ function unknownFiles(named: readonly string[], { scope, worktree }: AssessmentC
  * two grades differ, and one while they are the same (R5); a reason that
  * names a file of neither the change nor its head commit (R3); and a blank
  * text. Every fault is in the one refusal, and none gives the value of a
- * grade: the refusal becomes why the assessment failed, which the forms of
- * a run with no grade show (R13).
+ * grade, so it reads well when it becomes why the assessment failed. A
+ * path that it quotes can still hold the word: `shownFailure`, and not
+ * this wording, keeps a grade out of the forms (R13).
  */
 export function checkAssessment(output: AssessorOutput, input: AssessmentCheckInput): Omit<AssessmentRecorded, 'workerId'> {
   const { grade, worstCase, summary, reasons, unconfirmed } = output;

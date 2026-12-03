@@ -13,6 +13,7 @@ import type { Spend } from '../checkpoint/events.ts';
 import { allBatches, clusterOf, exactPath, holdersKeyedBy, lastClaimOf, planOfRound, type FixState } from '../checkpoint/fix-state.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import type { ReviewState } from '../checkpoint/review-fold.ts';
+import { shownFailure } from './assessment.ts';
 import { angleRan } from './brief.ts';
 import { counted, inlineText, tableCell } from './markdown.ts';
 import { usd, type ReportInput } from './report.ts';
@@ -47,12 +48,13 @@ function angleRow(review: ReviewState, angle: Angle): string {
 /**
  * The line under the angles of a run that assesses the risk of its change
  * (R10, M6 of the risk of a change): whether the assessor answered, or why
- * not, with its wall seconds and its cost, which the row of the finders'
- * phase counts together with the finders'; none for an older run.
+ * not, as `shownFailure` gives it, with its wall seconds and its cost, which
+ * the row of the finders' phase counts together with the finders'; none for
+ * an older run.
  */
 function assessorLine(review: ReviewState, spend: Spend): string[] {
   if (!review.assessmentStep) return [];
-  const status = review.assessment === null ? 'not run' : review.assessment.kind === 'recorded' ? 'run' : `not run (${inlineText(review.assessment.reason)})`;
+  const status = review.assessment === null ? 'not run' : review.assessment.kind === 'recorded' ? 'run' : `not run (${inlineText(shownFailure(review.assessment.reason))})`;
   return ['', `The assessor of the risk: ${status}; ${counted(spend.workers, 'worker', 'workers')}, ${spend.seconds.toFixed(1)} wall seconds, ${spend.costUsd === null ? 'no cost reported' : `cost ${costCell(spend)} USD`}.`];
 }
 

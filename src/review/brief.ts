@@ -18,6 +18,7 @@ import type { RunState } from '../checkpoint/fold.ts';
 import { conditionsOf, isAnswered, unverifiedGroupsOf, type JudgedConditions, type PersonGrade, type ReviewState } from '../checkpoint/review-fold.ts';
 import { endedByKill } from '../runtime/kill-marks.ts';
 import { baseNameOf } from '../scope/scope-line.ts';
+import { shownFailure } from './assessment.ts';
 import { defaultInPlace, leaveWords } from './decision-report.ts';
 import { leftDocumentsOf, stepNotRunCause, stepNotRunSentence, type LeftDocument, type StepNotRunCause } from './documents.ts';
 import { baseWords, briefChecksOf, meaningRowOf, validationKindsOf, validationWords, type BriefCheck, type ComparedBy } from './brief-checks.ts';
@@ -762,11 +763,11 @@ function changeOf(review: ReviewState, beforeEdits: boolean): BriefChange {
   return { state: 'given', what: reading.what, why: reading.why, whyFrom: reading.whyFrom, restsOn: reading.restsOn, beforeEdits };
 }
 
-/** The risk of the change, from the fold (TD8 of the risk of a change). A run is briefed once its finders' phase ended, so the assessment of one that assesses is settled. */
+/** The risk of the change, from the fold (TD8 of the risk of a change), with why an assessment failed as `shownFailure` gives it. A run is briefed once its finders' phase ended, so the assessment of one that assesses is settled. */
 function riskOf(runId: string, review: ReviewState): BriefRisk {
   if (!review.assessmentStep) return { state: 'older' };
   if (review.assessment === null) throw new Error(`Run ${runId} assesses the risk of its change and has not settled its assessment`);
-  if (review.assessment.kind === 'failed') return { state: 'failed', reason: review.assessment.reason, person: review.personGrade };
+  if (review.assessment.kind === 'failed') return { state: 'failed', reason: shownFailure(review.assessment.reason), person: review.personGrade };
   const { grade, worstCase, summary, reasons, unconfirmed } = review.assessment.assessment;
   return { state: 'assessed', grade, worstCase, summary, reasons, unconfirmed, person: review.personGrade };
 }
