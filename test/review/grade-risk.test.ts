@@ -58,7 +58,7 @@ describe('deep-review answer --risk', { timeout: 600_000, concurrency: sandboxCo
     assert.equal(lines.at(-1), reportCopyPath(box.checkpoint.root, newest));
     const graded = box.checkpoint.fold(newest.id);
     assert.deepEqual([graded.review!.personGrade?.grade, graded.review!.personGrade?.note, graded.review!.answers, graded.review!.answerPasses], ['high', 'the readers are in another repository', [], []]);
-    assert.match(readFileSync(lines.at(-1)!, 'utf8'), /^A person's grade: high, given on [0-9-]{10}, with the note: the readers are in another repository$/m, 'the copy is written again');
+    assert.match(readFileSync(lines.at(-1)!, 'utf8'), /^A person's grade: high, given on [0-9-]{10} \(UTC\), with the note: the readers are in another repository$/m, 'the copy is written again');
     assert.equal(Object.keys(graded.workers).length, Object.keys(newest.workers).length, 'no fixer starts');
 
     // A later grade takes the place of an earlier one, and a run named by the start of its id takes one too.

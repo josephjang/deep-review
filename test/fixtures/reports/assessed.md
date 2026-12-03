@@ -10,7 +10,7 @@ Risk: medium; worst case: high
 
 `low`: the effect of the change is limited, and undoing it is easy. `medium`: the change can alter how the software behaves for those who use it, or what code outside the change relies on. `high`: the change can cause an outage, a loss of data, or an effect that is hard to undo. The worst case, where one is given, is the grade if what was not confirmed turned out badly.
 
-A person's grade: high, given on 2026-09-27, with the note: readers elsewhere
+A person's grade: high, given on 2026-09-27 (UTC), with the note: readers elsewhere
 
 A caller of parse() that reads its result meets a null it never met before.
 

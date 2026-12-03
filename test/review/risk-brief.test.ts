@@ -65,7 +65,7 @@ describe('the risk in the brief (R9, R10, R12 to R14, TD8 of the risk of a chang
 
   it('gives a person\'s grade with its note right under what the grades mean, marked as the person\'s', () => {
     const state = assessedReported().add('risk.graded', { grade: 'high', note: 'readers elsewhere\nand more' }).fold();
-    assert.deepEqual(riskPartOf(state).slice(2, 5), [riskMeanings, '', `A person's grade: high, given on ${state.review!.personGrade!.at.slice(0, 10)}, with the note: readers elsewhere and more`]);
+    assert.deepEqual(riskPartOf(state).slice(2, 5), [riskMeanings, '', `A person's grade: high, given on ${state.review!.personGrade!.at.slice(0, 10)} (UTC), with the note: readers elsewhere and more`]);
   });
 
   it('says that a run whose assessment failed was not assessed, with no grade of deep-review\'s, and a person\'s grade under it (R13)', () => {
@@ -73,7 +73,7 @@ describe('the risk in the brief (R9, R10, R12 to R14, TD8 of the risk of a chang
     assert.deepEqual(riskPartOf(failed.fold()), [riskNotAssessed]);
     const graded = riskPartOf(failed.add('risk.graded', { grade: 'low', note: null }).fold());
     assert.equal(graded[0], riskNotAssessed);
-    assert.match(graded[2]!, /^A person's grade: low, given on 2026-09-27$/);
+    assert.match(graded[2]!, /^A person's grade: low, given on 2026-09-27 \(UTC\)$/);
     assert.equal(graded.length, 3);
   });
 
