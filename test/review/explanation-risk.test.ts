@@ -7,7 +7,7 @@ import { explanationRecordedV5 } from '../../src/checkpoint/events.ts';
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import { EvidenceStore } from '../../src/evidence/store.ts';
 import { StructuralCheckError } from '../../src/review/errors.ts';
-import { checkConditions, checkRisk } from '../../src/review/explanation-checks.ts';
+import { checkConditions, checkRisk, heldIn } from '../../src/review/explanation-checks.ts';
 import { droppedExplanation, frozenAnswerV4Of, recordedAnswerOf, writerContribution, type ExplanationEvent } from '../../src/review/explanation.ts';
 import type { MachineContext } from '../../src/review/public-text.ts';
 import { writerOutputSchemaFor, writerOutputSchemaV5, type WriterOutputV5 } from '../../src/review/schemas.ts';
@@ -47,6 +47,25 @@ describe('the judge of the conditions in the checks (R7)', () => {
     assert.deepEqual(checkConditions([], held, 'assessor'), ['the conditions give no entry for wide-effect, which the assessor judged to hold']);
     assert.deepEqual(checkConditions([{ condition: 'wide-effect', explanation: 'e', unexplained: null }], [], 'assessor'), ['the conditions give wide-effect, which the assessor did not judge to hold']);
     assert.deepEqual(checkConditions([], held), ['the conditions give no entry for wide-effect, which the triage judged to hold']);
+  });
+});
+
+describe('heldIn (R7)', () => {
+  const publicInterface = { holds: true, what: 'parse() is exported.', files: ['src/a.ts'] };
+  const wideEffect = { holds: true, what: 'Every caller reads it.', files: ['src/b.ts'] };
+  const not = { holds: false, what: null, files: [] };
+
+  it('gives each condition that holds with its own judgment, in the order public interface, wide effect, whoever judged', () => {
+    assert.deepEqual(heldIn({ judge: 'assessor', wideEffect, publicInterface }), [
+      { condition: 'public-interface', what: 'parse() is exported.', files: ['src/a.ts'] },
+      { condition: 'wide-effect', what: 'Every caller reads it.', files: ['src/b.ts'] },
+    ]);
+    assert.deepEqual(heldIn({ judge: 'triage', publicInterface: not, wideEffect }), [{ condition: 'wide-effect', what: 'Every caller reads it.', files: ['src/b.ts'] }]);
+  });
+
+  it('gives none where none holds and where nobody judged them', () => {
+    assert.deepEqual(heldIn({ judge: 'assessor', publicInterface: not, wideEffect: not }), []);
+    assert.deepEqual(heldIn(null), []);
   });
 });
 
