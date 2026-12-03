@@ -93,7 +93,7 @@ export interface PhaseContext {
   readonly scopeBlock: (phase: Unit['phase']) => string;
   /** What this invocation knows for the survey, for the surveyor's task. */
   readonly survey: () => SurveyInputs;
-  /** The commit messages of the change, for the triage's task and the task of a writer that gives the core of the change, read when first asked for (R6 of the brief of a run; TD7 of the core of the change on the pull request). */
+  /** The commit messages of the change, for the tasks of the triage, of the assessor and of a writer that gives the core of the change, read when first asked for (R6 of the brief of a run; PD8 of the risk of a change; TD7 of the core of the change on the pull request). */
   readonly commitMessages: () => ChangeMessages;
   /** The evidence store, for the frozen logs a repair task quotes. */
   readonly evidence: Pick<EvidenceStore, 'read' | 'pathOf'>;
@@ -538,7 +538,7 @@ export interface DocumentationPatch {
   readonly subject: string;
 }
 
-/** What a unit's task may need beyond the fold: an editing unit's snapshot command, the evidence store a fixer or repair task names frozen output from, the survey's inputs, the commit messages of the change the triage's task lists and the task of a writer that gives the core of the change, and the documentation step's patches and patterns. */
+/** What a unit's task may need beyond the fold: an editing unit's snapshot command, the evidence store a fixer or repair task names frozen output from, the survey's inputs, the commit messages of the change, which the tasks of the triage, of the assessor and of a writer that gives the core of the change list, and the documentation step's patches and patterns. */
 export interface TaskOptions {
   readonly editing?: EditingTaskInput | null;
   /** Whether a read-only worker is given a scratch directory, which a verifier's task of a run with runs on the record names (`PhaseContext.readerScratch`). */

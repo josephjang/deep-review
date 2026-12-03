@@ -449,7 +449,25 @@ describe('runReview', { timeout: 600_000, concurrency: sandboxConcurrency }, () 
     assert.ok(!box.logs.some((line) => line.includes('its survey was asked with')), box.logs.join('\n'));
     // The commit messages are read with `git log` too: a history git cannot read costs the triage their words, never the run (R6 of the brief of a run).
     assert.match(box.promptOf(state, 'triage triage:SCAN'), /^The engine could not read the commit messages of the change \(git log [^\n]*unknown date format[^\n]*\)\. Take the reason only from the documents the change adds or edits\.$/m);
-    assert.equal(box.logs.filter((line) => line.startsWith(`run ${state.id}: could not read the commit messages of the change, so the triage and the writer read none: git log `)).length, 1, box.logs.join('\n'));
+    assert.equal(box.logs.filter((line) => line.startsWith(`run ${state.id}: could not read the commit messages of the change, so the workers whose tasks list them, the triage, the assessor and the writer, read none from here on: git log `)).length, 1, box.logs.join('\n'));
+  });
+
+  it('names the assessor in the log when a run resumed after its triage cannot read the commit messages (PD8 of the risk of a change)', async (t) => {
+    const box = ReviewSandbox.forTest(t);
+    box.script({ surveyor: { costUsd: 0 }, triage: { costUsd: 10 } });
+    const blocked = await box.review('claude', { flags: { budgetUsd: 8 } });
+    assert.ok(blocked.kind === 'blocked' && blocked.blocker.code === 'budget', JSON.stringify(blocked));
+    const unreadable = (): string[] => box.logs.filter((line) => line.includes('could not read the commit messages'));
+    assert.deepEqual(unreadable(), [], 'the triage read them');
+    git(box.repo, 'config', 'log.date', 'not-a-date-format');
+    box.script({});
+    reportText(await box.review('claude', { flags: { budgetUsd: 1000 } }));
+    const state = box.run();
+    const told = 'The engine could not read the commit messages of the change (git log ';
+    assert.ok(!box.promptOf(state, 'triage triage:SCAN').includes(told), 'the triage had the messages');
+    assert.ok(box.promptOf(state, 'assessor finders:assessment').includes(told), 'the assessor had none');
+    assert.equal(unreadable().length, 1, box.logs.join('\n'));
+    assert.ok(unreadable()[0]!.startsWith(`run ${state.id}: could not read the commit messages of the change, so the workers whose tasks list them, the triage, the assessor and the writer, read none from here on: git log `), box.logs.join('\n'));
   });
 
   /** A surveyed check of the fake package.json, its tool missing when one is named. */

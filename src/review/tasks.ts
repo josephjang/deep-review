@@ -191,13 +191,15 @@ const fieldNote =
   'In your JSON, each candidate has `file`, `line`, `summary` and `detail`; `detail` is the fourth field of the finder output contract, the `failure_scenario` or the `value_statement` your angle asks for. Do not invent an id: the engine assigns one to each candidate you return.';
 
 /**
- * The commit messages of the change as the triage's task gets them (R6 of
- * the brief of a run): those git gave from the base to the head, which
- * can be none, as for a ref the head descends from, with whether the
- * change also holds what the working tree holds uncommitted, as a ref or
- * range scope does; none for a change of the working tree alone, whose
- * base is its head; or why git could not give them, which costs the
- * triage the words of the commits and never the run.
+ * The commit messages of the change as the tasks of the triage, of the
+ * assessor and of a writer that gives the core of the change get them (R6
+ * of the brief of a run; PD8 of the risk of a change): those git gave from
+ * the base to the head, which can be none, as for a ref the head descends
+ * from, with whether the change also holds what the working tree holds
+ * uncommitted, as a ref or range scope does; none for a change of the
+ * working tree alone, whose base is its head; or why git could not give
+ * them, which costs these workers the words of the commits and never the
+ * run.
  */
 export type ChangeMessages =
   | { readonly kind: 'read'; readonly messages: readonly CommitMessage[]; readonly withTree: boolean }
@@ -235,15 +237,18 @@ function withinBytes(items: readonly string[], limit: number): string[] {
 const unreadableMessagesWords = (reason: string): string => `The engine could not read the commit messages of the change (${inlineText(reason)})`;
 
 /**
- * The commit messages of the change as the triage's task lists them (R6,
- * TD3 of the brief of a run): the subject of each commit, oldest first,
- * that fits within `commitSubjectsLimitBytes`; then each whole message,
- * oldest first, that fits while the two lists together stay within
- * `commitMessagesLimitBytes`; how many of each the limits left out; and,
- * for a change that also holds the working tree, that no commit message
- * covers its uncommitted part. A subject ends at the first line break,
- * CRLF or LF. Each list is
- * fenced, so a line of a message cannot open a section of the prompt.
+ * The commit messages of the change as the tasks of the triage, of the
+ * assessor and of a writer that gives the core of the change list them
+ * (R6, TD3 of the brief of a run; PD8 of the risk of a change): the
+ * subject of each commit, oldest first, that fits within
+ * `commitSubjectsLimitBytes`; then each whole message, oldest first, that
+ * fits while the two lists together stay within `commitMessagesLimitBytes`;
+ * how many of each the limits left out; and, for a change that also holds
+ * the working tree, that no commit message covers its uncommitted part. A
+ * subject ends at the first line break, CRLF or LF. Each list is fenced, so
+ * a line of a message cannot open a section of the prompt. The words for a
+ * history git could not read are the triage's and the writer's alone: the
+ * assessor's task has its own (`assessorTask`).
  */
 export function commitMessagesSection(words: ChangeMessages): string[] {
   if (words.kind === 'unreadable') return [`${unreadableMessagesWords(words.reason)}. Take the reason only from the documents the change adds or edits.`];
