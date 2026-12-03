@@ -93,6 +93,13 @@ describe('the risk in the brief (R9, R10, R12 to R14, TD8 of the risk of a chang
     assert.equal(line(older()), riskOlder);
   });
 
+  it('ends the line of the chat form with a person\'s grade, marked as a person\'s and without its note, also when the assessment failed (R12)', () => {
+    const line = (assess: Parameters<typeof assessedReported>[0]): string => briefChatForm(briefOf(assessedReported(assess).add('risk.graded', { grade: 'high', note: 'readers elsewhere' }).fold()))[2]!;
+    assert.equal(line(assessorAnswers()), 'Risk: medium; worst case: high; facts not confirmed: 1; a person\'s grade: high');
+    assert.equal(line(assessorAnswers({ worstCase: 'medium', unconfirmed: [] })), 'Risk: medium; a person\'s grade: high');
+    assert.equal(line(assessorFails), `${riskNotAssessed} A person's grade: high.`);
+  });
+
   it('adds at most 21 lines to the brief, at six reasons and four facts with a person\'s grade, and one to the chat form', () => {
     const reason = { fact: 'a\n- b', files: ['src/a.ts'] };
     const fact = { fact: 'f\nf', looked: 'l\nl', effect: 'e\ne' };

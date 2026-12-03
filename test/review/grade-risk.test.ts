@@ -54,7 +54,7 @@ describe('deep-review answer --risk', { timeout: 600_000, concurrency: sandboxCo
     const lines = first.stdout.trimEnd().split('\n');
     assert.equal(lines[0], `grade recorded: run ${newest.id}, risk high`);
     assert.match(lines[1]!, /\(run [0-9a-f]{8}\)$/);
-    assert.equal(lines[3], 'Risk: low', 'the short form gives deep-review\'s own grade');
+    assert.equal(lines[3], 'Risk: low; a person\'s grade: high', 'the short form gives both grades, without the note');
     assert.equal(lines.at(-1), reportCopyPath(box.checkpoint.root, newest));
     const graded = box.checkpoint.fold(newest.id);
     assert.deepEqual([graded.review!.personGrade?.grade, graded.review!.personGrade?.note, graded.review!.answers, graded.review!.answerPasses], ['high', 'the readers are in another repository', [], []]);

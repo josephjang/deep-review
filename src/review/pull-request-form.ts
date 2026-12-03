@@ -809,13 +809,14 @@ function riskSection(view: Page, say: Speaker): Section {
   return { lines: blocks([words.riskHeading], [gradeFacts(view, risk)], [words.riskMeanings], personGradeLine(view, risk, say), ...text, facts, fold) };
 }
 
-/** The lines of the risk that the floor gives after its notice (R10, R13, R14 of the risk of a change): the two grades as facts and what the grades mean, or the fixed line of a run with no grade of deep-review's. */
+/** The lines of the risk that the floor gives after its notice (R10, R12 to R14 of the risk of a change): the two grades as facts, a person's grade among them without its note, and what the grades mean, or the fixed line of a run with no grade of deep-review's, with a person's grade after it. */
 function floorRisk(view: FormView): string[][] {
   const { words } = view;
   const { risk } = view.brief;
   if (risk.state === 'older') return [[words.riskOlder]];
-  if (risk.state === 'failed') return [[words.riskNotAssessed]];
-  return [[gradeFacts(view, risk)], [words.riskMeanings]];
+  const person = risk.person === null ? '' : ` ${factsLine([[words.personGradeLabel, risk.person.grade]])}`;
+  if (risk.state === 'failed') return [[`${words.riskNotAssessed}${person}`]];
+  return [[`${gradeFacts(view, risk)}${person}`], [words.riskMeanings]];
 }
 
 /** The fixed sentence that a model chose the grade and no verifier examined it, where the review says how far to trust it, only for a review that shows a grade of deep-review's (R10 of the risk of a change). */
