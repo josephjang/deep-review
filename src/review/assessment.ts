@@ -5,7 +5,7 @@
  * judgment: no check shows that a file bears out the fact, or that a grade
  * is right.
  */
-import { isClaimablePath, type AssessmentRecorded, type ScopeState } from '../checkpoint/events.ts';
+import type { AssessmentRecorded, ScopeState } from '../checkpoint/events.ts';
 import { treeEntries } from '../scope/git.ts';
 import { StructuralCheckError } from './errors.ts';
 import { normalizeCondition, type AssessorOutput } from './schemas.ts';
@@ -28,14 +28,16 @@ const regularModes: ReadonlySet<string> = new Set(['100644', '100755']);
  * removed one among them, nor a regular file at its head commit. The
  * changed paths are the ledger's and the commit is git's, so a resume in a
  * worktree that moved checks the same files; a file that a change of the
- * working tree adds, which no commit holds, is a changed path.
+ * working tree adds, which no commit holds, is a changed path. Git lists
+ * the whole commit, and each other path is looked up in that list exactly:
+ * no named path reaches a command line, so a list of any length is
+ * checked, and a path of any shape is known only when the commit holds it.
  */
 function unknownFiles(named: readonly string[], { scope, worktree }: AssessmentCheckInput): string[] {
   const changed = new Set(scope.files.map((file) => file.path));
   const others = [...new Set(named)].filter((path) => !changed.has(path));
-  // A path outside the tree, such as an absolute one, names no file of the commit, and git refuses to look it up.
-  const asked = others.filter(isClaimablePath);
-  const entries = asked.length === 0 ? new Map<string, never>() : treeEntries(worktree, scope.head, asked);
+  if (others.length === 0) return [];
+  const entries = treeEntries(worktree, scope.head, []);
   return others.filter((path) => !regularModes.has(entries.get(path)?.mode ?? ''));
 }
 
