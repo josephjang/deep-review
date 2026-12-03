@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { after, before, describe, it } from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { ledgerFileName } from '../../src/checkpoint/ledger.ts';
 import { assessorPromptFileName, assessorSamplesFileName, assessorSummaryFileName, gradeCounts, replayAssessor, type AssessorReplayOptions, type AssessorReplayResults } from '../../src/replay/assessor.ts';
 import { ReplayRefusedError } from '../../src/replay/errors.ts';
+import { PreflightError } from '../../src/runtime/errors.ts';
 import { assessorAnswer, type Script } from '../helpers/fake-runtime.ts';
-import { baseEnvironment, fakeClaude, fakeCodex } from '../helpers/launcher.ts';
+import { baseEnvironment, fakeClaude, fakeCodex, sleep, until } from '../helpers/launcher.ts';
 import { reportText, ReviewSandbox } from '../helpers/review-sandbox.ts';
 
 // The replay of the assessor (R16, M2, TD11 of the risk of a change).
@@ -73,6 +75,44 @@ describe('replayAssessor', { timeout: 600_000 }, () => {
     const failed = await replay({ assessor: { exit: 1 } }, { output: newOutput() });
     assert.match(failed.samples[0]!.failure!, /^failed: /);
     assert.deepEqual(gradeCounts([]).worstCase, { low: 0, medium: 0, high: 0 });
+  });
+
+  it('ends with the error of a sample whose preflight fails, only once the samples in flight are written, and launches no other', async () => {
+    const directory = join(box.directory, 'preflight');
+    mkdirSync(directory);
+    const [refused, release] = [join(directory, 'refused'), join(directory, 'release')];
+    // The first version probe fails, as when the CLI is replaced meanwhile, once the workers of the three other samples run; those wait for `release`.
+    const cli = join(directory, 'cli.mjs');
+    writeFileSync(cli, `
+      import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+      import { claudeFake } from ${JSON.stringify(pathToFileURL(fakeClaude).href)};
+      import { processHost } from ${JSON.stringify(pathToFileURL(resolve(import.meta.dirname, '../helpers/fake-host.ts')).href)};
+      const directory = ${JSON.stringify(directory)};
+      const started = () => readdirSync(directory).filter((name) => name.startsWith('worker-')).length;
+      const first = () => { try { mkdirSync(directory + '/probed'); return true; } catch { return false; } };
+      if (process.argv[2] === '--version' && first()) {
+        while (started() < 3) await new Promise((done) => setTimeout(done, 20));
+        writeFileSync(directory + '/refused', '');
+        process.exit(1);
+      }
+      if (!['--version', '--help'].includes(process.argv[2])) writeFileSync(directory + '/worker-' + process.pid, '');
+      process.exitCode = await claudeFake(processHost());
+    `);
+    const output = newOutput();
+    const replayed = replay({ assessor: { waitFor: release } }, { output, samples: 6, executableArgs: [cli] }).then(() => null, (error: unknown) => error);
+    try {
+      await until(() => existsSync(refused), 'the probe that fails');
+      // Time for the replay to meet the failure while the three workers still run.
+      await sleep(1000);
+    } finally {
+      writeFileSync(release, '');
+    }
+    const error = await replayed;
+    assert.ok(error instanceof PreflightError, String(error));
+    const samplesFile = join(output, assessorSamplesFileName);
+    const written = existsSync(samplesFile) ? (JSON.parse(readFileSync(samplesFile, 'utf8')) as AssessorReplayResults).samples : [];
+    assert.deepEqual(written.map((sample) => sample.answer?.grade), ['low', 'low', 'low'], 'every worker that was launched has its answer in the samples');
+    assert.ok(written.every((sample) => sample.sample <= 4), 'no sample was taken after the failure');
   });
 
   it('runs on another runtime with the policy\'s settings for it, and the recorded prompt', async () => {
