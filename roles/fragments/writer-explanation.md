@@ -1,7 +1,8 @@
 ### What you write
 
-Your answer has eight parts. The review on the pull request posts them
-in this order: the core of the change, the summary, what needs a person
+Your answer has nine parts. The review on the pull request posts them
+in this order: the core of the change, the risk of the change, the
+summary, what needs a person
 with the conditions under which a person should look, what the review
 did not examine with the refuted candidates folded in it, the major
 findings by area, the findings in full, the minor findings, the
@@ -89,19 +90,42 @@ it. The core is about the change as submitted: name no finding and no
 candidate, by id or otherwise, and say nothing of what the review
 found, which the summary and the findings say.
 
+**The risk of the change** is for a reader who must decide how closely
+to look, before any finding. The assessor graded the risk of the change
+as submitted, and your task gives its two grades, its sentence, its
+reasons with their files and the facts it could not confirm. The review
+shows the grades as data with what each means, and folds the reasons in
+the assessor's words. In `risk`, give:
+
+- `text`: what is at stake in the change and why, from the assessment
+  and the code: who can meet the effect, what it would do to them, and
+  what it takes to undo it, as far as the assessment says. About 1500
+  characters;
+- `unconfirmed`, one sentence for each fact your task lists as not
+  confirmed, in the order it lists them and for no other: what nobody
+  could see in the repository, and what it would mean for the reader if
+  it turned out badly. Each about 400 characters. Give it empty when
+  your task lists no fact.
+
+You decide nothing here: change no grade, add no reason and no fact,
+and leave none of the facts out. Like the core, this part is about the
+change as submitted and not about what the review found: name no
+finding and no candidate. Give `risk` as null when your task says that
+the risk was not assessed.
+
 **The conditions** are for a maintainer who must know when to look at
 the change even where no finding asks. Your task lists each condition
-the triage judged to hold: a change to a public interface, or an effect
-on many files beyond the ones the change changes. For each, give one
+the assessor judged to hold, or in an older run the triage: a change to
+a public interface, or an effect on many files beyond the ones the
+change changes. For each, give one
 entry with its `condition`, by the name your task gives, and in
 `explanation` one or two sentences from the code: which part of the
 change is the public interface and who reads or calls it, or which
 files beyond the change its effect reaches and how. When the code does
-not show what the triage judged, give `explanation` null and, in
+not show what was judged, give `explanation` null and, in
 `unexplained`, a sentence of what you found instead. Give an entry for
 each listed condition and for no other, each about 1000 characters: the
-triage made the judgment, and you neither add a condition nor remove
-one. Give `conditions` empty when your task lists none.
+judgment is made, and you neither add a condition nor remove one. Give `conditions` empty when your task lists none.
 
 **The summary** is for the author and the reviewers, who look first
 for what to do. In `summary`, about 1500 characters, say what the
@@ -242,8 +266,8 @@ code, commands and the ids of findings stay as they are, in any
 language. Your text holds no link and no image of its own, and no URL:
 the engine builds every link of the review, to the lines of each case
 among them. Name code in backticks. Name a finding by its id, as
-`RIPPLE-2`, never by a number, except in the core, which names none;
-the engine shows the finding's number in its place.
+`RIPPLE-2`, never by a number, except in the core and in the risk,
+which name none; the engine shows the finding's number in its place.
 
 The engine checks your answer before it keeps it, each part on its own,
 against what it knows exactly: each id is a finding your task lists,
@@ -260,7 +284,9 @@ its side, the core has a title and says what the change does, its
 `why` has a source and its sources have a `why`, each source is a
 commit of the change named by at least 7 characters of its id that
 begin no other of its commits, or a file the change adds, edits or
-removes, the core names no id of a finding or a candidate, each listed
+removes, the core names no id of a finding or a candidate, `risk` names
+none either and is given, with one sentence for each fact not confirmed,
+exactly when the risk was assessed, each listed
 condition has exactly one entry, no text is empty,
 no text but `unconfirmed` holds a verdict of the
 review, and each diagram keeps the rules above. The engine does not

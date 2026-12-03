@@ -677,10 +677,11 @@ describe('the repository\'s roles/', () => {
     ]) assert.ok(prompt.includes(words), `the writer is told: ${words}`);
   });
 
-  it('tells the writer to write the core of the change for the reader with the least context and to explain each condition the triage judged, and what the engine checks in both (R2, R3, R5, R8 of the core of the change on the pull request)', () => {
+  it('tells the writer to write the core of the change for the reader with the least context and to explain each condition judged to hold, and what the engine checks in both (R2, R3, R5, R8 of the core of the change on the pull request)', () => {
     const prompt = roles.find((role) => role.key === 'writer')!.prompt.replace(/\s+/g, ' ');
     for (const words of [
-      'the candidates the verifiers refuted, the commit messages of the change, the conditions the triage judged to hold',
+      'the candidates the verifiers refuted, the commit messages of the change, the assessor\'s grade of the risk of the change',
+      'the conditions the assessor judged to hold, or in an older run the triage',
       'the core of the change you write is a reading of its code and its commits, apart from what its description says',
       'an engineer who knows the craft and neither this repository nor the change',
       'say nothing of the change that the code at the head does not show',
@@ -695,6 +696,18 @@ describe('the repository\'s roles/', () => {
       'each source is a commit of the change named by at least 7 characters of its id that begin no other of its commits, or a file the change adds, edits or removes',
     ]) assert.ok(prompt.includes(words), `the writer is told: ${words}`);
     assert.ok(!prompt.includes('You give no account of the pull request'), 'the writer is no longer told to leave out what the change does');
+  });
+
+  it('tells the writer to say what is at stake from the assessment, to restate each fact not confirmed, and to decide nothing, and what the engine checks in it (R11 of the risk of a change)', () => {
+    const prompt = roles.find((role) => role.key === 'writer')!.prompt.replace(/\s+/g, ' ');
+    for (const words of [
+      'Your answer has nine parts.',
+      'what is at stake in the change and why, from the assessment and the code',
+      'one sentence for each fact your task lists as not confirmed, in the order it lists them and for no other',
+      'change no grade, add no reason and no fact, and leave none of the facts out',
+      'Give `risk` as null when your task says that the risk was not assessed',
+      '`risk` names none either and is given, with one sentence for each fact not confirmed, exactly when the risk was assessed',
+    ]) assert.ok(prompt.includes(words), `the writer is told: ${words}`);
   });
 
   it('tells the writer that it writes every sentence of the review, that being understood comes first, and what it leaves to the engine (R2, R3, R6, R7, R14 of the review in the writer\'s words)', () => {
