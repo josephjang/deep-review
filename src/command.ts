@@ -61,6 +61,7 @@ import { findingBlockOf } from './review/report.ts';
 import { briefJson } from './review/brief-json.ts';
 import { rolesPlaceholder } from './review/continue-command.ts';
 import { refreshReportCopy, reportCopyPath, reportInputOf, stoppedContinueCommand, type CopyContext } from './review/report-copy.ts';
+import { assessorSpendOf } from './review/spend.ts';
 import { renderStats } from './review/stats-report.ts';
 import { readableRuns, runIdOf } from './review/runs.ts';
 import { fixLines } from './review/fix-lines.ts';
@@ -1093,7 +1094,7 @@ function report(values: Values, io: CommandIo, root: string, worktree: string): 
       }
       let body: readonly string[];
       if (form === 'fixes') body = fixLines(state);
-      else if (form === 'stats') body = renderStats(state, reportInputOf(checkpoint, state, context).statistics);
+      else if (form === 'stats') body = renderStats(state, reportInputOf(checkpoint, state, context).statistics, assessorSpendOf(state, context.adapter));
       else if (form === 'brief') body = briefMarkdown(brief, 'chat');
       else if (form === 'finding') {
         const id = findingIdOf(review, values.finding!);

@@ -6,7 +6,7 @@ import { delimiter, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { Checkpoint, isUnreadable } from '../src/checkpoint/checkpoint.ts';
 import { locateCheckpoint } from '../src/checkpoint/locate.ts';
-import { briefJsonV5 } from '../src/review/brief-json.ts';
+import { briefJsonV6 } from '../src/review/brief-json.ts';
 import { acquireRunLock, acquireStartLock } from '../src/review/lock.ts';
 import { shortRunId } from '../src/review/runs.ts';
 import { maxConcurrency, policyFileName } from '../src/review/policy.ts';
@@ -290,12 +290,12 @@ describe('the deep-review command', { timeout: 900_000, concurrency: sandboxConc
       release();
     }
 
-    // --run names an older run, by the first 8 characters of its id (R11 of the questions in the chat); --json gives version 5 of the JSON form, the one it writes since the report for the person, with the local facts.
+    // --run names an older run, by the first 8 characters of its id (R11 of the questions in the chat); --json gives version 6 of the JSON form, the one it writes since the risk of a change, with the local facts.
     const named = await run(box, 'report', '--run', shortRunId(firstId), '--json');
     assert.equal(named.status, 0, named.stderr);
-    const json = briefJsonV5.parse(JSON.parse(named.stdout));
+    const json = briefJsonV6.parse(JSON.parse(named.stdout));
     assert.equal(json.run, firstId);
-    assert.equal(json.version, 5);
+    assert.equal(json.version, 6);
     assert.deepEqual(json.notShown, [], 'a run --run names passes no run over');
 
     // --brief prints the brief as a chat shows it, from its title, and then the path of the copy (R7 of the questions in the chat).
@@ -354,7 +354,7 @@ describe('the deep-review command', { timeout: 900_000, concurrency: sandboxConc
       // With --json, stdout holds the JSON form alone, which names the later run in notShown.
       const pastJson = await run(box, 'report', '--json');
       assert.equal(pastJson.status, 0, pastJson.stderr);
-      const parsed = briefJsonV5.parse(JSON.parse(pastJson.stdout));
+      const parsed = briefJsonV6.parse(JSON.parse(pastJson.stdout));
       assert.equal(parsed.run, secondId);
       assert.deepEqual(parsed.notShown, [{ run: active.id, state: 'never started its review' }]);
 
@@ -397,7 +397,7 @@ describe('the deep-review command', { timeout: 900_000, concurrency: sandboxConc
     assert.equal(fallback.status, 0, fallback.stderr);
     assert.match(fallback.stdout.trim().split('\n').at(-1)!, /[\\/]artifacts[\\/][0-9a-f]{64}$/);
     assert.match(fallback.stderr, new RegExp(`run ${firstId}: could not write the copy of the report to `));
-    const fallbackJson = briefJsonV5.parse(JSON.parse((await run(box, 'report', '--run', firstId, '--json')).stdout));
+    const fallbackJson = briefJsonV6.parse(JSON.parse((await run(box, 'report', '--run', firstId, '--json')).stdout));
     assert.equal(fallbackJson.local.copy, null);
   });
 
@@ -427,7 +427,8 @@ describe('the deep-review command', { timeout: 900_000, concurrency: sandboxConc
     // The chat form of the brief comes first: the title with the run, the line of the change, the status line, what needs you and before you merge, and the line of the fixes; the last line is the path of the copy beside the ledger (R12 of the report for the person).
     assert.match(lines[0]!, /^The commit [0-9a-f]{8} \(run [0-9a-f]{8}\)$/);
     assert.match(lines[1]!, /^The change: /);
-    assert.match(lines[3]!, /^deep-review's review run [0-9a-f]{8} has no finding\. It changed no file and ran no check\.$/);
+    assert.match(lines[2]!, /^Risk: low$|^This run was configured before deep-review assessed the risk of a change\.$/);
+    assert.match(lines[4]!, /^deep-review's review run [0-9a-f]{8} has no finding\. It changed no file and ran no check\.$/);
     assert.deepEqual(lines.filter((line) => line.startsWith('## ')), ['## What needs you', '## Before you merge']);
     assert.match(lines.at(-2)!, /^What deep-review would fix: deep-review report --fixes --run [0-9a-f]{8}$/);
     assert.match(reportPath, /[\\/]deep-review-checkpoint[\\/]reports[\\/]\d{4}-\d{2}-\d{2}-[0-9a-f]{8}\.md$/);

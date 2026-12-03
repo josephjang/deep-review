@@ -4,19 +4,19 @@
  * agent, or a check a pull request must pass. Its shape is a contract, so
  * `briefJsonV1` states it as a schema with a version, and a change of the
  * shape is a new version, as for an event of the ledger, and the engine
- * writes the newest alone, version 5 since the report for the person.
+ * writes the newest alone, version 6 since the risk of a change.
  * Beside the brief it carries the local facts of the run, which the brief
  * itself never names: the paths of the copy and of the record, the
  * repository, the evidence store, and the command that continues a
  * stopped fix pass; and the later runs `report` passed over.
  */
 import { z } from 'zod';
-import { briefFates, findingStatuses, type Brief, type BriefAnswer } from './brief.ts';
+import { briefFates, findingStatuses, unjudgedReasons, type Brief, type BriefAnswer } from './brief.ts';
 import { checkFaults, lastMoments, notComparedReasons, validationStrengths, type ValidationStrength } from './brief-checks.ts';
 import { leftReasonKinds } from './documents.ts';
 import type { PassedOver } from './report-choice.ts';
 import { needConditions } from './needs.ts';
-import { baseReadings, checkKinds, severities, validationMethods } from './vocabulary.ts';
+import { baseReadings, checkKinds, riskGrades, severities, validationMethods } from './vocabulary.ts';
 
 const text = z.string();
 const ids = z.array(z.string());
@@ -31,8 +31,17 @@ const answer = z.strictObject({ kind: z.enum(['option', 'accept', 'reject']), op
  */
 export const gapKindsV1 = ['angle', 'unverified', 'excluded', 'oversized', 'check', 'fix', 'budget', 'stop'] as const;
 
-/** The kinds of gap versions 2 to 4 hold (R10 of the brief of a run): what the run did not examine, and what it did not finish, the documentation step among it (R7 of the documentation step). The brief types its gaps by them, and version 5 carries their words alone. */
-export const gapKinds = ['angle', 'unverified', 'excluded', 'oversized', 'check', 'fix', 'budget', 'stop', 'documentation'] as const;
+/**
+ * The kinds of gap versions 2 to 4 hold (R10 of the brief of a run): what
+ * the run did not examine, and what it did not finish, the documentation
+ * step among it (R7 of the documentation step). Frozen as `gapKindsV1` is:
+ * the kind `assessment` widened the brief's, and no version since 5 holds
+ * a kind.
+ */
+export const gapKindsV2 = [...gapKindsV1, 'documentation'] as const;
+
+/** The kinds of gap that the brief types its gaps by, an assessment that failed among them (R13 of the risk of a change). Versions 5 and 6 carry their words alone. */
+export const gapKinds = [...gapKindsV2, 'assessment'] as const;
 export type GapKind = (typeof gapKinds)[number];
 
 /** The conditions of principle 8 that versions 1 to 4 name where to look (R11 of the brief of a run). */
@@ -109,7 +118,7 @@ export const briefJsonV2 = z.strictObject({
     facts: z.array(z.strictObject({ what: text, by: text })),
     reasons: z.array(z.strictObject({ kind: z.enum(leftReasonKinds), text })),
   })),
-  notCovered: z.array(z.strictObject({ kind: z.enum(gapKinds), text })),
+  notCovered: z.array(z.strictObject({ kind: z.enum(gapKindsV2), text })),
 });
 export type BriefJsonV2 = z.infer<typeof briefJsonV2>;
 
@@ -233,20 +242,96 @@ export const briefJsonV5 = z.strictObject({
 });
 export type BriefJsonV5 = z.infer<typeof briefJsonV5>;
 
+const grade = z.enum(riskGrades);
+const personGrade = z.strictObject({ grade, note: text.nullable(), at: text }).nullable();
+
+/**
+ * Version 6 of the JSON form of the brief (R10, R12, TD8 of the risk of a
+ * change), a schema of its own: the fields of version 5 with a `change`
+ * that holds no condition; `risk`, as the brief has it, which gives
+ * deep-review's grades and the person's grade apart; and `conditions`, the
+ * two conditions with who judged them, or why nobody did.
+ */
+export const briefJsonV6 = z.strictObject({
+  version: z.literal(6),
+  run: text,
+  title: text,
+  changeState: briefJsonV5.shape.changeState,
+  change: z.strictObject({ what: text, why: text.nullable(), whyFrom: z.array(text), restsOn: z.array(text), beforeEdits: z.boolean() }).nullable(),
+  risk: z.discriminatedUnion('state', [
+    z.strictObject({
+      state: z.literal('assessed'),
+      grade,
+      worstCase: grade,
+      summary: text,
+      reasons: z.array(z.strictObject({ fact: text, files: z.array(text) })),
+      unconfirmed: z.array(z.strictObject({ fact: text, looked: text, effect: text })),
+      person: personGrade,
+    }),
+    z.strictObject({ state: z.literal('failed'), reason: text, person: personGrade }),
+    z.strictObject({ state: z.literal('older') }),
+  ]),
+  conditions: z.discriminatedUnion('state', [
+    z.strictObject({ state: z.literal('judged'), judge: z.enum(['assessor', 'triage']), publicInterface: condition, wideEffect: condition }),
+    z.strictObject({ state: z.literal('unjudged'), why: z.enum(unjudgedReasons) }),
+  ]),
+  status: briefJsonV5.shape.status,
+  findings: briefJsonV5.shape.findings,
+  needs: briefJsonV5.shape.needs,
+  needsLine: text,
+  checks: briefJsonV5.shape.checks,
+  baseChecks: z.boolean(),
+  base: text,
+  fixes: briefJsonV5.shape.fixes,
+  notExamined: z.array(text),
+  leftAs: text.nullable(),
+  questions: briefJsonV5.shape.questions,
+  departures: briefJsonV5.shape.departures,
+  documents: briefJsonV5.shape.documents,
+  local: briefJsonV5.shape.local,
+  notShown: briefJsonV5.shape.notShown,
+});
+export type BriefJsonV6 = z.infer<typeof briefJsonV6>;
+
 /** The local facts the JSON form carries beside the brief: the copy's path, or null when it could not be written, the record's, the repository, the store and the continue command or null. */
-export type BriefLocal = BriefJsonV5['local'];
+export type BriefLocal = BriefJsonV6['local'];
 
-const answerJson = (given: BriefAnswer | null): BriefJsonV5['questions'][number]['answer'] => (given === null ? null : { kind: given.kind, option: given.option, words: given.words, at: given.at, applied: given.applied });
+/** The risk of the brief as version 6 holds it, every list copied. */
+function riskJson(risk: Brief['risk']): BriefJsonV6['risk'] {
+  if (risk.state === 'older') return { state: 'older' };
+  const person = risk.person === null ? null : { grade: risk.person.grade, note: risk.person.note, at: risk.person.at };
+  if (risk.state === 'failed') return { state: 'failed', reason: risk.reason, person };
+  return {
+    state: 'assessed',
+    grade: risk.grade,
+    worstCase: risk.worstCase,
+    summary: risk.summary,
+    reasons: risk.reasons.map((reason) => ({ fact: reason.fact, files: [...reason.files] })),
+    unconfirmed: risk.unconfirmed.map((entry) => ({ ...entry })),
+    person,
+  };
+}
 
-/** The brief as version 5 of its JSON form, with the run's local facts and the later runs `report` passed over (R13 of the report for the person). */
-export function briefJson(brief: Brief, local: BriefLocal, notShown: readonly PassedOver[]): BriefJsonV5 {
+/** The conditions of the brief as version 6 holds them. */
+function conditionsJson(conditions: Brief['conditions']): BriefJsonV6['conditions'] {
+  if (conditions.state === 'unjudged') return { state: 'unjudged', why: conditions.why };
+  const copy = ({ holds, what, files }: typeof conditions.publicInterface): typeof conditions.publicInterface => ({ holds, what, files: [...files] });
+  return { state: 'judged', judge: conditions.judge, publicInterface: copy(conditions.publicInterface), wideEffect: copy(conditions.wideEffect) };
+}
+
+const answerJson = (given: BriefAnswer | null): BriefJsonV6['questions'][number]['answer'] => (given === null ? null : { kind: given.kind, option: given.option, words: given.words, at: given.at, applied: given.applied });
+
+/** The brief as version 6 of its JSON form, with the run's local facts and the later runs `report` passed over (R13 of the report for the person). */
+export function briefJson(brief: Brief, local: BriefLocal, notShown: readonly PassedOver[]): BriefJsonV6 {
   const { change } = brief;
   return {
-    version: 5,
+    version: 6,
     run: brief.run,
     title: brief.title,
     changeState: change.state,
-    change: change.state !== 'given' ? null : { what: change.what, why: change.why, whyFrom: [...change.whyFrom], restsOn: [...change.restsOn], publicInterface: { ...change.publicInterface, files: [...change.publicInterface.files] }, wideEffect: { ...change.wideEffect, files: [...change.wideEffect.files] }, beforeEdits: change.beforeEdits },
+    change: change.state !== 'given' ? null : { what: change.what, why: change.why, whyFrom: [...change.whyFrom], restsOn: [...change.restsOn], beforeEdits: change.beforeEdits },
+    risk: riskJson(brief.risk),
+    conditions: conditionsJson(brief.conditions),
     status: { ...brief.status, answered: [...brief.status.answered] },
     findings: brief.findings.map((finding) => ({ ...finding, merged: [...finding.merged] })),
     needs: brief.needs.map((need) => ({ ...need, lines: [...need.lines] })),

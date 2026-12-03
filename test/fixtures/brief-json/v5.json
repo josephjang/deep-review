@@ -1,0 +1,590 @@
+{
+  "read-only": {
+    "version": 5,
+    "run": "run-1",
+    "title": "Parse an empty input",
+    "changeState": "given",
+    "change": {
+      "what": "The parser returns no value for an empty input, where it threw before. Its callers check for that.",
+      "why": "An empty file is a valid input, as the commit says.",
+      "whyFrom": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "restsOn": [
+        "src/a.ts",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "publicInterface": {
+        "holds": true,
+        "what": "parse() can now return null.",
+        "files": [
+          "src/a.ts"
+        ]
+      },
+      "wideEffect": {
+        "holds": false,
+        "what": null,
+        "files": []
+      },
+      "beforeEdits": false
+    },
+    "status": {
+      "kind": "review",
+      "findings": 2,
+      "fixed": 0,
+      "againstRule": 1,
+      "alreadyInTree": 0,
+      "notFixed": 0,
+      "questions": 1,
+      "answered": [],
+      "left": 0,
+      "toFix": 1,
+      "committed": "none",
+      "text": "deep-review's review run run-1 has 2 findings. It changed no file and ran no check. It would fix 1, against a written rule. It asks you 1 question."
+    },
+    "findings": [
+      {
+        "number": 1,
+        "id": "RIPPLE-1",
+        "merged": [
+          "SWEEP-2"
+        ],
+        "severity": "major",
+        "verdict": "CONFIRMED",
+        "status": "planned-against-rule",
+        "summary": "null dereference"
+      },
+      {
+        "number": 2,
+        "id": "SWEEP-1",
+        "merged": [],
+        "severity": "minor",
+        "verdict": "PLAUSIBLE",
+        "status": "question",
+        "summary": "extract the helper"
+      }
+    ],
+    "needs": [
+      {
+        "rank": 5,
+        "condition": "departure",
+        "finding": 1,
+        "check": null,
+        "document": null,
+        "patch": null,
+        "lines": [
+          "**Finding 1 would be fixed against a written rule.** This run only reviewed, so the fix pass applies it.",
+          "The rule: parse throws on a null input",
+          "Where it is written: docs/parse.md",
+          "Why deep-review went against it: every caller passes the null on an empty input",
+          "If you do nothing, the fix pass applies the fix, and the rule stays as it is written. To keep the fix and change the rule: `deep-review answer --run run-1 --finding 1 --accept`. To follow the rule: `deep-review answer --run run-1 --finding 1 --reject`."
+        ]
+      },
+      {
+        "rank": 6,
+        "condition": "question-other",
+        "finding": 2,
+        "check": null,
+        "document": null,
+        "patch": null,
+        "lines": [
+          "**Finding 2 asks you a question, and deep-review's choice is not its default.** Should parse accept an empty input?",
+          "Option 1, the default, in place now: keep accepting it. Cost: callers that pass one now see the change. Rule: parse rejects an empty input.",
+          "Option 2, deep-review's choice: accept it and return an empty result. Cost: an empty input passes silently. Rule: parse accepts an empty input.",
+          "If you do nothing, option 1 stays, and deep-review's choice is option 2. To take it: `deep-review answer --run run-1 --finding 2 --option 2`."
+        ]
+      },
+      {
+        "rank": 8,
+        "condition": "uncommitted",
+        "finding": null,
+        "check": null,
+        "document": null,
+        "patch": null,
+        "lines": [
+          "**Apply the 1 fix that deep-review decided.** This run only reviewed. If you do nothing, the change stays as it is. To fix, ask your agent to continue this review with fixes, or run `deep-review review --fix` on the same change with the same runtime."
+        ]
+      }
+    ],
+    "needsLine": "Before a merge: 1 fix against a written rule to review, 1 question whose default is not deep-review's choice and 1 fix to apply.",
+    "checks": [],
+    "baseChecks": false,
+    "base": "HEAD (11111111)",
+    "fixes": [
+      {
+        "finding": 1,
+        "severity": "major",
+        "plausible": false,
+        "againstRule": true,
+        "subject": "guard the null once, before parse reads it",
+        "kinds": [],
+        "patches": []
+      }
+    ],
+    "notExamined": [
+      "The footguns review pass did not run, and a later pass looked for what it would have found.",
+      "No verifier examined finding 2 and a candidate merged into finding 1; it counts as plausible."
+    ],
+    "leftAs": null,
+    "questions": [
+      {
+        "id": "SWEEP-1",
+        "finding": 2,
+        "question": "Should parse accept an empty input?",
+        "default": 1,
+        "defaultApplied": true,
+        "choice": 2,
+        "options": [
+          {
+            "option": "keep accepting it",
+            "cost": "callers that pass one now see the change",
+            "rule": "parse rejects an empty input",
+            "edits": false
+          },
+          {
+            "option": "accept it and return an empty result",
+            "cost": "an empty input passes silently",
+            "rule": "parse accepts an empty input",
+            "edits": true
+          }
+        ],
+        "lookedIn": [
+          "the change's commit message",
+          "README.md",
+          "test/a.test.ts"
+        ],
+        "grounds": "nothing in the repository states which behavior is meant",
+        "answer": null,
+        "command": "deep-review answer --run run-1 --finding 2 --option 2"
+      }
+    ],
+    "departures": [
+      {
+        "id": "RIPPLE-1",
+        "rule": "parse throws on a null input",
+        "source": "docs/parse.md",
+        "fact": "every caller passes the null on an empty input",
+        "fix": "guard the null once, before parse reads it",
+        "fate": "not-fixed",
+        "review": null,
+        "accept": "deep-review answer --run run-1 --finding 1 --accept",
+        "reject": "deep-review answer --run run-1 --finding 1 --reject",
+        "finding": 1
+      }
+    ],
+    "documents": [],
+    "local": {
+      "copy": "/repo/.git/deep-review-checkpoint/reports/2026-09-27-run-1.md",
+      "record": "/repo/.git/deep-review-checkpoint/artifacts/abc",
+      "repository": "/repo",
+      "store": "/repo/.git/deep-review-checkpoint/artifacts",
+      "continueCommand": null
+    },
+    "notShown": []
+  },
+  "fixed": {
+    "version": 5,
+    "run": "run-1",
+    "title": "The uncommitted change on 22222222",
+    "changeState": "unrecorded",
+    "change": null,
+    "status": {
+      "kind": "fix",
+      "findings": 2,
+      "fixed": 1,
+      "againstRule": 1,
+      "alreadyInTree": 0,
+      "notFixed": 0,
+      "questions": 1,
+      "answered": [],
+      "left": 0,
+      "toFix": 0,
+      "committed": "none",
+      "text": "deep-review's fix run run-1 has 2 findings. It fixed 1 in your working tree, against a written rule. It asks you 1 question."
+    },
+    "findings": [
+      {
+        "number": 1,
+        "id": "RIPPLE-1",
+        "merged": [
+          "SWEEP-2"
+        ],
+        "severity": "major",
+        "verdict": "CONFIRMED",
+        "status": "fixed-against-rule",
+        "summary": "null dereference"
+      },
+      {
+        "number": 2,
+        "id": "SWEEP-1",
+        "merged": [],
+        "severity": "minor",
+        "verdict": "PLAUSIBLE",
+        "status": "question",
+        "summary": "extract the helper"
+      }
+    ],
+    "needs": [
+      {
+        "rank": 5,
+        "condition": "departure",
+        "finding": 1,
+        "check": null,
+        "document": null,
+        "patch": null,
+        "lines": [
+          "**Finding 1 is fixed against a written rule.** The fix is in your working tree.",
+          "The rule: parse throws on a null input",
+          "Where it is written: docs/parse.md",
+          "Why deep-review went against it: every caller passes the null on an empty input",
+          "If you do nothing, the fix stays, and the rule stays as it is written. To keep the fix and change the rule: `deep-review answer --run run-1 --finding 1 --accept`. To follow the rule: `deep-review answer --run run-1 --finding 1 --reject`."
+        ]
+      },
+      {
+        "rank": 6,
+        "condition": "question-other",
+        "finding": 2,
+        "check": null,
+        "document": null,
+        "patch": null,
+        "lines": [
+          "**Finding 2 asks you a question, and deep-review's choice is not its default.** Should parse accept an empty input?",
+          "Option 1, the default, in place now: keep accepting it. Cost: callers that pass one now see the change. Rule: parse rejects an empty input.",
+          "Option 2, deep-review's choice: accept it and return an empty result. Cost: an empty input passes silently. Rule: parse accepts an empty input.",
+          "If you do nothing, option 1 stays, and deep-review's choice is option 2. To take it: `deep-review answer --run run-1 --finding 2 --option 2`."
+        ]
+      },
+      {
+        "rank": 8,
+        "condition": "uncommitted",
+        "finding": null,
+        "check": null,
+        "document": null,
+        "patch": null,
+        "lines": [
+          "**Review the 1 uncommitted patch, then commit it.** If you do nothing, the fixes stay uncommitted in your working tree. To commit them: `deep-review commit --run run-1`."
+        ]
+      }
+    ],
+    "needsLine": "Before a merge: 1 fix against a written rule to review, 1 question whose default is not deep-review's choice and 1 patch to commit. The edits of this run made no check fail, and the run left no work unfinished and no document out of date.",
+    "checks": [
+      {
+        "kind": "build",
+        "before": "passed",
+        "last": {
+          "outcome": "passed",
+          "when": "fixes"
+        },
+        "base": null,
+        "fault": null,
+        "meaning": "passes",
+        "comparedBy": null
+      },
+      {
+        "kind": "lint",
+        "before": "passed",
+        "last": {
+          "outcome": "passed",
+          "when": "fixes"
+        },
+        "base": null,
+        "fault": null,
+        "meaning": "passes",
+        "comparedBy": null
+      },
+      {
+        "kind": "test",
+        "before": "passed",
+        "last": {
+          "outcome": "passed",
+          "when": "fixes"
+        },
+        "base": null,
+        "fault": null,
+        "meaning": "passes",
+        "comparedBy": null
+      }
+    ],
+    "baseChecks": false,
+    "base": "HEAD (11111111)",
+    "fixes": [
+      {
+        "finding": 1,
+        "severity": "major",
+        "plausible": false,
+        "againstRule": true,
+        "subject": "fix: Guard the null",
+        "kinds": [],
+        "patches": [
+          1
+        ]
+      }
+    ],
+    "notExamined": [
+      "The footguns review pass did not run, and a later pass looked for what it would have found.",
+      "No verifier examined finding 2 and a candidate merged into finding 1; it counts as plausible.",
+      "No typecheck check ran: no typecheck step."
+    ],
+    "leftAs": null,
+    "questions": [
+      {
+        "id": "SWEEP-1",
+        "finding": 2,
+        "question": "Should parse accept an empty input?",
+        "default": 1,
+        "defaultApplied": true,
+        "choice": 2,
+        "options": [
+          {
+            "option": "keep accepting it",
+            "cost": "callers that pass one now see the change",
+            "rule": "parse rejects an empty input",
+            "edits": false
+          },
+          {
+            "option": "accept it and return an empty result",
+            "cost": "an empty input passes silently",
+            "rule": "parse accepts an empty input",
+            "edits": true
+          }
+        ],
+        "lookedIn": [
+          "the change's commit message",
+          "README.md",
+          "test/a.test.ts"
+        ],
+        "grounds": "nothing in the repository states which behavior is meant",
+        "answer": null,
+        "command": "deep-review answer --run run-1 --finding 2 --option 2"
+      }
+    ],
+    "departures": [
+      {
+        "id": "RIPPLE-1",
+        "rule": "parse throws on a null input",
+        "source": "docs/parse.md",
+        "fact": "every caller passes the null on an empty input",
+        "fix": "guard the null once, before parse reads it",
+        "fate": "applied",
+        "review": null,
+        "accept": "deep-review answer --run run-1 --finding 1 --accept",
+        "reject": "deep-review answer --run run-1 --finding 1 --reject",
+        "finding": 1
+      }
+    ],
+    "documents": [],
+    "local": {
+      "copy": "/repo/.git/deep-review-checkpoint/reports/2026-09-27-run-1.md",
+      "record": "/repo/.git/deep-review-checkpoint/artifacts/abc",
+      "repository": "/repo",
+      "store": "/repo/.git/deep-review-checkpoint/artifacts",
+      "continueCommand": null
+    },
+    "notShown": []
+  },
+  "on-the-base": {
+    "version": 5,
+    "run": "run-1",
+    "title": "The change from 2247b35e to 22222222, with the working tree",
+    "changeState": "unrecorded",
+    "change": null,
+    "status": {
+      "kind": "fix",
+      "findings": 2,
+      "fixed": 2,
+      "againstRule": 0,
+      "alreadyInTree": 0,
+      "notFixed": 0,
+      "questions": 0,
+      "answered": [
+        2
+      ],
+      "left": 0,
+      "toFix": 0,
+      "committed": "none",
+      "text": "deep-review's fix run run-1 has 2 findings. It fixed 2 in your working tree. It follows your answers to finding 2."
+    },
+    "findings": [
+      {
+        "number": 1,
+        "id": "RIPPLE-1",
+        "merged": [
+          "SWEEP-2"
+        ],
+        "severity": "major",
+        "verdict": "CONFIRMED",
+        "status": "fixed",
+        "summary": "null dereference"
+      },
+      {
+        "number": 2,
+        "id": "SWEEP-1",
+        "merged": [],
+        "severity": "minor",
+        "verdict": "PLAUSIBLE",
+        "status": "fixed",
+        "summary": "extract the helper"
+      }
+    ],
+    "needs": [
+      {
+        "rank": 1,
+        "condition": "edits",
+        "finding": null,
+        "check": "test",
+        "document": null,
+        "patch": null,
+        "lines": [
+          "**The test check fails after your answers, and passed after the fixes.** The edits of this run made it fail. If you do nothing, `deep-review commit` commits a tree in which it fails."
+        ]
+      },
+      {
+        "rank": 2,
+        "condition": "change-breaks",
+        "finding": null,
+        "check": "lint",
+        "document": null,
+        "patch": null,
+        "lines": [
+          "**The lint check fails because of the change.** It passes on the base, the merge base with origin/main (2247b35e). If you do nothing, the check keeps failing, since no step of the run fixes a failure that the change brings."
+        ]
+      },
+      {
+        "rank": 8,
+        "condition": "uncommitted",
+        "finding": null,
+        "check": null,
+        "document": null,
+        "patch": null,
+        "lines": [
+          "**Review the 2 uncommitted patches, then commit them.** Read first patch 2, the fix of finding 2, which the verifier did not confirm. If you do nothing, the fixes stay uncommitted in your working tree. To commit them: `deep-review commit --run run-1`."
+        ]
+      }
+    ],
+    "needsLine": "Before a merge: 1 check that the edits of this run made fail, 1 check fails because of the change and 2 patches to commit. The run left no work unfinished and no document out of date.",
+    "checks": [
+      {
+        "kind": "build",
+        "before": "passed",
+        "last": {
+          "outcome": "passed",
+          "when": "answers"
+        },
+        "base": null,
+        "fault": null,
+        "meaning": "passes",
+        "comparedBy": null
+      },
+      {
+        "kind": "lint",
+        "before": "failed",
+        "last": {
+          "outcome": "failed",
+          "when": "answers"
+        },
+        "base": {
+          "commit": "2247b35e00000000000000000000000000000000",
+          "name": "the merge base with origin/main",
+          "outcome": "passed",
+          "reading": null,
+          "reason": null
+        },
+        "fault": "change-breaks",
+        "meaning": "fails because of the change",
+        "comparedBy": "engine"
+      },
+      {
+        "kind": "test",
+        "before": "passed",
+        "last": {
+          "outcome": "failed",
+          "when": "answers"
+        },
+        "base": null,
+        "fault": "edits",
+        "meaning": "the edits of this run made it fail",
+        "comparedBy": null
+      }
+    ],
+    "baseChecks": true,
+    "base": "the merge base with origin/main (2247b35e)",
+    "fixes": [
+      {
+        "finding": 1,
+        "severity": "major",
+        "plausible": false,
+        "againstRule": false,
+        "subject": "fix: Guard the null",
+        "kinds": [],
+        "patches": [
+          1
+        ]
+      },
+      {
+        "finding": 2,
+        "severity": "minor",
+        "plausible": true,
+        "againstRule": false,
+        "subject": "fix: Answer SWEEP-1",
+        "kinds": [],
+        "patches": [
+          2
+        ]
+      }
+    ],
+    "notExamined": [
+      "The footguns review pass did not run, and a later pass looked for what it would have found.",
+      "No verifier examined finding 2 and a candidate merged into finding 1; it counts as plausible.",
+      "No typecheck check ran: no typecheck step."
+    ],
+    "leftAs": null,
+    "questions": [
+      {
+        "id": "SWEEP-1",
+        "finding": 2,
+        "question": "Should parse accept an empty input?",
+        "default": 1,
+        "defaultApplied": false,
+        "choice": 2,
+        "options": [
+          {
+            "option": "keep accepting it",
+            "cost": "callers that pass one now see the change",
+            "rule": "parse rejects an empty input",
+            "edits": false
+          },
+          {
+            "option": "accept it and return an empty result",
+            "cost": "an empty input passes silently",
+            "rule": "parse accepts an empty input",
+            "edits": true
+          }
+        ],
+        "lookedIn": [
+          "the change's commit message",
+          "README.md",
+          "test/a.test.ts"
+        ],
+        "grounds": "nothing in the repository states which behavior is meant",
+        "answer": {
+          "kind": "option",
+          "option": 2,
+          "words": "option 2",
+          "at": "2026-09-27T00:00:28.000Z",
+          "applied": true
+        },
+        "command": "deep-review answer --run run-1 --finding 2 --option 2"
+      }
+    ],
+    "departures": [],
+    "documents": [],
+    "local": {
+      "copy": "/repo/.git/deep-review-checkpoint/reports/2026-09-27-run-1.md",
+      "record": "/repo/.git/deep-review-checkpoint/artifacts/abc",
+      "repository": "/repo",
+      "store": "/repo/.git/deep-review-checkpoint/artifacts",
+      "continueCommand": null
+    },
+    "notShown": []
+  }
+}

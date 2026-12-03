@@ -194,6 +194,11 @@ function checkSeconds(state: RunState, phase: CheckPhase): number {
   return Math.round(total / 100) / 10;
 }
 
+/** What the assessor of a run spent, its failed attempts included, which the row of the finders' phase counts with the finders (M6 of the risk of a change). */
+export function assessorSpendOf(state: RunState, adapter: Pick<RuntimeAdapter, 'summarizeUsage' | 'capabilities'>): Spend {
+  return spendOf(settledWorkers(state).filter((worker) => parseUnitLabel(worker.launch.label)?.role === 'assessor'), adapter);
+}
+
 /**
  * The statistics the report prints: one row per phase the run did not
  * skip, from the workers whose label names it (a checks phase has none,

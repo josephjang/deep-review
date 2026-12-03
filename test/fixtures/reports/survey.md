@@ -2,6 +2,8 @@
 
 deep-review recorded no account of this change, because an engine before this change reviewed it.
 
+This run was configured before deep-review assessed the risk of a change.
+
 deep-review's fix run run-1 has 2 findings. It fixed 1 in your working tree. It left 1 finding as is.
 
 ## What needs you

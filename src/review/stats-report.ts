@@ -45,6 +45,18 @@ function angleRow(review: ReviewState, angle: Angle): string {
 }
 
 /**
+ * The line under the angles of a run that assesses the risk of its change
+ * (R10, M6 of the risk of a change): whether the assessor answered, or why
+ * not, with its wall seconds and its cost, which the row of the finders'
+ * phase counts together with the finders'; none for an older run.
+ */
+function assessorLine(review: ReviewState, spend: Spend | null): string[] {
+  if (!review.assessmentStep) return [];
+  const status = review.assessment === null ? 'not run' : review.assessment.kind === 'recorded' ? 'run' : `not run (${inlineText(review.assessment.reason)})`;
+  return ['', `The assessor of the risk: ${status}${spend === null ? '' : `; ${counted(spend.workers, 'worker', 'workers')}, ${spend.seconds.toFixed(1)} wall seconds, cost ${costCell(spend)} USD`}.`];
+}
+
+/**
  * Which clusters held a path in the fixes phase, round by round (R1, R3 of
  * commit series integrity), from each planned round's holders as
  * `holdersKeyedBy` gives them, built once for every path: its owner by the
@@ -123,14 +135,14 @@ function citedRunsPart(review: ReviewState): string[] {
   return [...lines, '', 'The runs the validations of the editing workers cite, by whether the worker\'s record holds each:', '', '| Phase | Found | Not found |', '|---|---|---|', ...rows];
 }
 
-/** The Markdown of `report --stats`: the statistics, the angles, the digest of the roles, for a run with runs on the record its runs, and for a fix run its fix pass. The run must be configured for review. */
-export function renderStats(state: RunState, statistics: ReportInput['statistics']): string[] {
+/** The Markdown of `report --stats`: the statistics, the angles and the assessor with what it spent (`assessorSpendOf`), the digest of the roles, for a run with runs on the record its runs, and for a fix run its fix pass. The run must be configured for review. */
+export function renderStats(state: RunState, statistics: ReportInput['statistics'], assessor: Spend | null = null): string[] {
   const review = state.review;
   if (review === null) throw new Error(`Run ${state.id} has no review to report on`);
   const parts = [
     [`# Statistics of run ${state.id}`],
     ['## Statistics', '', ...statisticsTable(review, statistics)],
-    ['## Angles', '', '| Angle | Ran | Lead from SCAN |', '|---|---|---|', ...angles.map((angle) => angleRow(review, angle))],
+    ['## Angles', '', '| Angle | Ran | Lead from SCAN |', '|---|---|---|', ...angles.map((angle) => angleRow(review, angle)), ...assessorLine(review, assessor)],
     ['## Roles', '', `Roles digest: ${review.configuration.rolesDigest}`],
     // A run configured before runs on the record says nothing of runs (R9 of runs on the record).
     ...(review.citedRuns ? [citedRunsPart(review)] : []),

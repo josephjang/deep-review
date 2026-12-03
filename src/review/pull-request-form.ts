@@ -702,7 +702,7 @@ function floorBody(view: Page): string {
   const plausible = view.findings.filter((finding) => finding.decision?.decision === 'fix' && finding.finding.verdict === 'PLAUSIBLE').length;
   const held = heldConditionsOf(view);
   // With no condition listed, the fixed label says that none holds or that none was judged, as the full body says it, so a run whose conditions were never judged does not read as one where none hold.
-  const conditions = held.length > 0 ? [] : [factsLine([[words.conditionsLabel, view.brief.change.state === 'given' ? words.none : words.notJudged]])];
+  const conditions = held.length > 0 ? [] : [factsLine([[words.conditionsLabel, view.brief.conditions.state === 'judged' ? words.none : words.notJudged]])];
   const looks = [...held.map(({ condition }) => words.conditionLabels[condition]), ...(plausible === 0 ? [] : [factsLine([[words.plausibleFixesLabel, String(plausible)]])])].map((item) => `- ${item}`);
   const kinds = [...new Set(view.brief.notExamined.map((gap) => gap.facts.kind))];
   // The fixed line that no check ran, or that the fix pass runs them, first, as the full body gives it, so the floor claims no coverage the run did not have.
@@ -790,15 +790,15 @@ function fileLink(view: FormView, path: string, say: Speaker): string {
 /** The writer's sentences on a condition, or null when its answer kept none for it. */
 const writerConditionOf = (view: FormView, condition: ChangeConditionName): ConditionSentence | null => view.conditions?.find((entry) => entry.condition === condition) ?? null;
 
-/** For each condition, the judgment of the triage's account that holds it, so a condition added to the list has one or fails to type-check. */
+/** For each condition, the judgment of the brief that holds it, so a condition added to the list has one or fails to type-check. */
 const conditionJudgment: Record<ChangeConditionName, 'publicInterface' | 'wideEffect'> = { 'public-interface': 'publicInterface', 'wide-effect': 'wideEffect' };
 
-/** The conditions the triage judged to hold, in the order of `changeConditions`; none for a run with no account. */
+/** The conditions judged to hold, by the assessor or, in an older run, the triage, in the order of `changeConditions`; none for a run in which nobody judged them. */
 function heldConditionsOf(view: FormView): { readonly condition: ChangeConditionName; readonly what: string | null; readonly files: readonly string[] }[] {
-  const { change } = view.brief;
-  if (change.state !== 'given') return [];
+  const { conditions } = view.brief;
+  if (conditions.state !== 'judged') return [];
   return changeConditions.flatMap((condition) => {
-    const { holds, what, files } = change[conditionJudgment[condition]];
+    const { holds, what, files } = conditions[conditionJudgment[condition]];
     return holds ? [{ condition, what, files }] : [];
   });
 }
@@ -858,7 +858,7 @@ function needsSection(view: Page, say: Speaker): Section {
   const looks = reasonsToLook(view, say);
   const open = view.findings.some((finding) => openQuestion(finding) || openDeparture(finding));
   const answer = items.length === 0 || !open ? [] : [answerLine(view, questions.length > 0, departures.length > 0)];
-  const none = items.length === 0 ? [[factsLine([[words.questionsLabel, words.none], [words.departuresLabel, words.none], ...(looks.length > 0 ? [] : [[words.conditionsLabel, view.brief.change.state === 'given' ? words.none : words.notJudged] as const])])]] : [];
+  const none = items.length === 0 ? [[factsLine([[words.questionsLabel, words.none], [words.departuresLabel, words.none], ...(looks.length > 0 ? [] : [[words.conditionsLabel, view.brief.conditions.state === 'judged' ? words.none : words.notJudged] as const])])]] : [];
   return { lines: blocks([words.needsHeading], ...none, items, ...answer, ...(looks.length === 0 ? [] : [[words.looksNotice], looks])) };
 }
 
@@ -898,6 +898,8 @@ function gapFacts(view: Page, gap: GapFacts, say: Speaker): string {
       return factsLine([[labels.documentation, codeSpan(gap.cause)]]);
     case 'workers':
       return factsLine([[labels.workers, String(gap.count)]]);
+    case 'assessment':
+      return factsLine([[labels.assessment, words.yesNo.yes]]);
   }
 }
 

@@ -180,6 +180,8 @@ function gapLine(gap: GapFacts, clean: (text: string) => string): string {
       return `- the documentation step did not run: ${gap.cause}`;
     case 'workers':
       return `- workers a stop ended whose work did not run again: ${String(gap.count)}`;
+    case 'assessment':
+      return '- the assessment did not run: the risk of the change was not assessed, and nobody judged whether it changes a public interface or affects many files beyond its own';
   }
 }
 
