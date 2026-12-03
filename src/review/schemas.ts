@@ -12,7 +12,7 @@ import { explanationVersionOf, type ExplanationVersion, type ReviewState } from 
 import { isBlankCitedLine } from './cited-runs.ts';
 import { StructuralCheckError, structuralCheckPrefix } from './errors.ts';
 import { truncated } from './steps.ts';
-import { angleSchema, baseReadingSchema, changeConditions, checkBaseSchema, checkKinds, checkKindSchema, conventionLevelSchema, decisionKinds, decisionKindSchema, finderAngles, finderAngleSchema, findingKinds, fixStatusSchema, isFinderRole, leaveReasonSchema, maxRecordedTextLength, riskGradeSchema, settleStepSchema, severitySchema, suiteResultSchema, unconfirmedKinds, validationMethodSchema, verdictBasisSchema, verdictSchema, type DecisionKind, type ReviewRole } from './vocabulary.ts';
+import { angleSchema, baseReadingSchema, changeConditions, checkBaseSchema, checkKinds, checkKindSchema, conventionLevelSchema, decisionKinds, decisionKindSchema, finderAngles, finderAngleSchema, findingKinds, fixStatusSchema, isFinderRole, leaveReasonSchema, maxRecordedTextLength, riskGrades, settleStepSchema, severitySchema, suiteResultSchema, unconfirmedKinds, validationMethodSchema, verdictBasisSchema, verdictSchema, type DecisionKind, type ReviewRole } from './vocabulary.ts';
 
 /** Every field of a candidate is required, as the runtime contract demands; the fourth field is one name whatever the angle calls it. */
 const candidateFields = {
@@ -127,6 +127,9 @@ export function normalizeTriageChange(change: ChangeOutput | null): ChangeReadin
 /** A text of the assessor's, at the wide limit the ledger records (R2 to R5 of the risk of a change): the task asks for less, since a bound in the schema fails the whole answer and the retry is not told which text ran long. `checkAssessment` refuses a blank one. */
 const assessorText = z.string().min(1).max(changeTextLengthV1);
 
+/** A grade as the assessor gives it. Its fault names no grade, unlike zod's own, which lists every value: the fault becomes why the assessment failed, and the forms that show it name no grade (R13 of the risk of a change). */
+const assessorGrade = z.enum(riskGrades, { error: 'the value is not a grade of the risk' });
+
 /**
  * What the assessor returns (R2 to R7 of the risk of a change): the grade
  * of the change, chosen whole; the worst case; the sentence that says why
@@ -137,8 +140,8 @@ const assessorText = z.string().min(1).max(changeTextLengthV1);
  * facts to them, and each file of a reason to the change and the head.
  */
 export const assessorOutputSchema = z.strictObject({
-  grade: riskGradeSchema,
-  worstCase: riskGradeSchema,
+  grade: assessorGrade,
+  worstCase: assessorGrade,
   summary: assessorText,
   reasons: z.array(z.strictObject({ fact: assessorText, files: z.array(z.string().min(1).max(1000)).min(1).max(assessmentLimitsV1.files) })).min(1).max(assessmentLimitsV1.reasons),
   unconfirmed: z.array(z.strictObject({ fact: assessorText, looked: assessorText, effect: assessorText })).max(assessmentLimitsV1.unconfirmed),
