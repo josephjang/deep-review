@@ -53,7 +53,7 @@ function angleRow(review: ReviewState, angle: Angle): string {
 function assessorLine(review: ReviewState, spend: Spend | null): string[] {
   if (!review.assessmentStep) return [];
   const status = review.assessment === null ? 'not run' : review.assessment.kind === 'recorded' ? 'run' : `not run (${inlineText(review.assessment.reason)})`;
-  return ['', `The assessor of the risk: ${status}${spend === null ? '' : `; ${counted(spend.workers, 'worker', 'workers')}, ${spend.seconds.toFixed(1)} wall seconds, cost ${costCell(spend)} USD`}.`];
+  return ['', `The assessor of the risk: ${status}${spend === null ? '' : `; ${counted(spend.workers, 'worker', 'workers')}, ${spend.seconds.toFixed(1)} wall seconds, ${spend.costUsd === null ? 'no cost reported' : `cost ${costCell(spend)} USD`}`}.`];
 }
 
 /**
