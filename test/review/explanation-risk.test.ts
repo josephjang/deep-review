@@ -47,7 +47,7 @@ describe('the judge of the conditions in the checks (R7)', () => {
     const held = [{ condition: 'wide-effect' as const, what: null, files: [] }];
     assert.deepEqual(checkConditions([], held, 'assessor'), ['the conditions give no entry for wide-effect, which the assessor judged to hold']);
     assert.deepEqual(checkConditions([{ condition: 'wide-effect', explanation: 'e', unexplained: null }], [], 'assessor'), ['the conditions give wide-effect, which the assessor did not judge to hold']);
-    assert.deepEqual(checkConditions([], held), ['the conditions give no entry for wide-effect, which the triage judged to hold']);
+    assert.deepEqual(checkConditions([], held, 'triage'), ['the conditions give no entry for wide-effect, which the triage judged to hold']);
   });
 });
 
@@ -174,6 +174,10 @@ describe('the explanation of a run that assesses the risk of its change', () => 
     const dropped = droppedExplanation(stateOf(history), context(), 'the budget');
     assert.deepEqual((dropped.payload as { dropped: { part: string }[] }).dropped.map((part) => part.part), ['conclusion', 'areas', 'core', 'conditions', 'finding', 'left', 'refuted', 'not-examined']);
     assert.equal(history.add(dropped.kind, dropped.payload, dropped.version).fold().explanation?.answer, null, 'the fold takes it with no part for the risk');
+  });
+
+  it('names the assessor as the judge of a condition the answer gives in a run whose assessment failed (R7)', () => {
+    assert.throws(() => recorded(explaining(assessorFails), answer({ risk: null })), (error: unknown) => error instanceof StructuralCheckError && /the conditions give public-interface, which the assessor did not judge to hold/.test(error.message));
   });
 
   it('drops the part with every other when a run with a recorded assessment degrades with no answer', () => {

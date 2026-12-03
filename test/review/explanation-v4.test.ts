@@ -70,7 +70,7 @@ function input(decided: Readonly<Record<string, DecisionFacts>> = {}): AnswerChe
     ids: ['RIPPLE-1', 'SWEEP-1'],
     lineCount: fakeLines,
     report: { major: ['RIPPLE-1', 'SWEEP-1'], asks: ['SWEEP-1'], refuted: ['REF-1'] },
-    core: { commits: [], files: ['src/a.ts'], candidates: ['RIPPLE-1', 'SWEEP-1', 'MINOR-1', 'REF-1'], held: [] },
+    core: { commits: [], files: ['src/a.ts'], candidates: ['RIPPLE-1', 'SWEEP-1', 'MINOR-1', 'REF-1'], held: [], judge: 'triage' },
     decided: new Map(Object.entries({ 'RIPPLE-1': fixFacts, 'SWEEP-1': askFacts, ...decided })),
     left: ['MINOR-1'],
     unconfirmed: null,

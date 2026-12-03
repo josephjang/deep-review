@@ -1025,6 +1025,7 @@ const coreInput: CoreCheckInput = {
   files: ['src/a.ts', 'docs/why.md'],
   candidates: ['RIPPLE-1', 'SCAN-1'],
   held: [{ condition: 'public-interface', what: 'parse() can now return null.', files: ['src/a.ts'] }],
+  judge: 'triage',
 };
 /** A core that passes every check against `coreInput`, with `change` over it. */
 const goodCore = (change: Partial<Core> = {}): Core => ({
@@ -1094,16 +1095,16 @@ describe('the checks of the core of the change and of the conditions', () => {
   it('holds the conditions to one entry for each the triage judged to hold, with one sentence each, and no verdict', () => {
     const held = coreInput.held;
     const both: HeldCondition[] = [...held, { condition: 'wide-effect', what: null, files: [] }];
-    assert.deepEqual(checkConditions([explained('public-interface')], held), []);
-    assert.deepEqual(checkConditions([explained('public-interface', { explanation: null, unexplained: 'The code shows no caller outside the module.' })], held), [], 'what the code shows instead');
-    assert.deepEqual(checkConditions([], []), [], 'no condition held, none given');
-    assert.deepEqual(checkConditions([explained('public-interface'), explained('wide-effect')], held), ['the conditions give wide-effect, which the triage did not judge to hold']);
-    assert.deepEqual(checkConditions([explained('public-interface')], both), ['the conditions give no entry for wide-effect, which the triage judged to hold']);
-    assert.deepEqual(checkConditions([explained('public-interface'), explained('public-interface')], held), ['the conditions give public-interface 2 times, and a condition has one entry']);
-    assert.deepEqual(checkConditions([explained('public-interface', { unexplained: 'both' })], held), ['the entry for public-interface has both an explanation and what the code shows instead']);
-    assert.deepEqual(checkConditions([explained('public-interface', { explanation: null })], held), ['the entry for public-interface has neither an explanation nor what the code shows instead']);
-    assert.deepEqual(checkConditions([explained('public-interface', { explanation: ' ' })], held), ['the entry for public-interface is empty']);
-    assert.deepEqual(checkConditions([explained('public-interface', { explanation: 'It is REFUTED.' })], held), ['the entry for public-interface holds the verdict REFUTED, which the engine writes beside the finding']);
+    assert.deepEqual(checkConditions([explained('public-interface')], held, 'triage'), []);
+    assert.deepEqual(checkConditions([explained('public-interface', { explanation: null, unexplained: 'The code shows no caller outside the module.' })], held, 'triage'), [], 'what the code shows instead');
+    assert.deepEqual(checkConditions([], [], 'triage'), [], 'no condition held, none given');
+    assert.deepEqual(checkConditions([explained('public-interface'), explained('wide-effect')], held, 'triage'), ['the conditions give wide-effect, which the triage did not judge to hold']);
+    assert.deepEqual(checkConditions([explained('public-interface')], both, 'triage'), ['the conditions give no entry for wide-effect, which the triage judged to hold']);
+    assert.deepEqual(checkConditions([explained('public-interface'), explained('public-interface')], held, 'triage'), ['the conditions give public-interface 2 times, and a condition has one entry']);
+    assert.deepEqual(checkConditions([explained('public-interface', { unexplained: 'both' })], held, 'triage'), ['the entry for public-interface has both an explanation and what the code shows instead']);
+    assert.deepEqual(checkConditions([explained('public-interface', { explanation: null })], held, 'triage'), ['the entry for public-interface has neither an explanation nor what the code shows instead']);
+    assert.deepEqual(checkConditions([explained('public-interface', { explanation: ' ' })], held, 'triage'), ['the entry for public-interface is empty']);
+    assert.deepEqual(checkConditions([explained('public-interface', { explanation: 'It is REFUTED.' })], held, 'triage'), ['the entry for public-interface holds the verdict REFUTED, which the engine writes beside the finding']);
   });
 });
 

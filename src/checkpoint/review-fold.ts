@@ -214,6 +214,9 @@ export function conditionsOf(review: Pick<ReviewState, 'assessment' | 'change'>)
   return reading === null || !judgesConditions(reading) ? null : { judge: 'triage', publicInterface: reading.publicInterface, wideEffect: reading.wideEffect };
 }
 
+/** Who judges the two conditions of a run, whether or not anyone did (R7 of the risk of a change): the assessor, or the triage in a run configured before the assessment. */
+export const conditionsJudgeOf = (review: Pick<ReviewState, 'assessmentStep'>): JudgedConditions['judge'] => (review.assessmentStep ? 'assessor' : 'triage');
+
 /**
  * A verdict as the fold holds it: the verdict, its evidence line, how the
  * verifier established it and the runs it cites, each found in the

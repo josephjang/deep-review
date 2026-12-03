@@ -91,14 +91,14 @@ export const heldConditions = (review: Pick<ReviewState, 'assessment' | 'change'
  * ids of the run's candidates, which the core names none of; and the
  * conditions judged to hold, which the conditions explain, with their
  * judge: the assessor, or the triage of a run configured before it (R7 of
- * the risk of a change), as which an absent judge reads.
+ * the risk of a change).
  */
 export interface CoreCheckInput {
   readonly commits: readonly string[] | null;
   readonly files: readonly string[];
   readonly candidates: readonly string[];
   readonly held: readonly HeldCondition[];
-  readonly judge?: JudgedConditions['judge'];
+  readonly judge: JudgedConditions['judge'];
 }
 
 /** What the checks read beyond the answer: the findings to explain, the count of lines of a path at a side, or null when its commit holds no such file, for an answer of version 2 or 3 what the run holds it to, and for one of version 3 what it holds the core and the conditions to. */
@@ -637,7 +637,7 @@ export function checkCore(core: Core, input: CoreCheckInput): string[] {
  * writer found instead, not both and not neither, no empty text, and no
  * verdict of the review.
  */
-export function checkConditions(conditions: readonly ConditionSentence[], held: readonly HeldCondition[], judge: JudgedConditions['judge'] = 'triage'): string[] {
+export function checkConditions(conditions: readonly ConditionSentence[], held: readonly HeldCondition[], judge: JudgedConditions['judge']): string[] {
   const { missing, repeated, stray } = idCoverage(conditions.map((entry) => entry.condition), held.map((entry) => entry.condition));
   return [
     ...stray.map((condition) => `the conditions give ${condition}, which the ${judge} did not judge to hold`),

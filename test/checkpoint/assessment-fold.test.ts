@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { InvalidHistoryError } from '../../src/checkpoint/errors.ts';
-import { conditionsOf } from '../../src/checkpoint/review-fold.ts';
+import { conditionsJudgeOf, conditionsOf } from '../../src/checkpoint/review-fold.ts';
 import type { History } from '../helpers/review-history.ts';
 import {
   assessedPullRequest,
@@ -113,6 +113,14 @@ describe('the candidates of a run, at one version (TD5 of the risk of a change)'
 
   it('are never recorded under the assessor\'s unit', () => {
     refuses(open().add('candidates.recorded', { phase: 'finders', key: 'assessment', workerId: worker(2), candidates: [], leads: null, change: null }, 3), /under assessment, which is not a finder angle/);
+  });
+});
+
+describe('conditionsJudgeOf (R7 of the risk of a change)', () => {
+  it('is the assessor in a run with the step, also when its assessment failed, and the triage in one without it', () => {
+    assert.equal(conditionsJudgeOf(assessedReported(assessorFails).review()), 'assessor');
+    assert.equal(conditionsJudgeOf({ assessmentStep: true }), 'assessor');
+    assert.equal(conditionsJudgeOf({ assessmentStep: false }), 'triage');
   });
 });
 

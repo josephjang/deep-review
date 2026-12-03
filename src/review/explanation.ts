@@ -25,7 +25,7 @@ import { z } from 'zod';
 import type { NewEvent } from '../checkpoint/checkpoint.ts';
 import { recordedTextLengthV1, type DroppedPart, type DroppedPartV1, type DroppedPartV2, type DroppedPartV3, type DroppedPartV4, type DroppedPartV5, type ExplanationRecorded, type ExplanationRecordedV1, type ExplanationRecordedV2, type ExplanationRecordedV3, type ExplanationRecordedV4, type ExplanationRecordedV5, type ScopeState } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
-import { explanationVersionOf, versionHasRisk, type ExplanationVersion, type ReviewState, type UnitFailure, type UnitState } from '../checkpoint/review-fold.ts';
+import { conditionsJudgeOf, explanationVersionOf, versionHasRisk, type ExplanationVersion, type ReviewState, type UnitFailure, type UnitState } from '../checkpoint/review-fold.ts';
 import { defaultLanguage } from '../config/settings.ts';
 import type { ArtifactReference, EvidenceStore } from '../evidence/store.ts';
 import { commitIdsOrNull } from '../scope/git.ts';
@@ -649,7 +649,7 @@ export function checkedAnswersV4(state: RunState, review: ReviewState, context: 
 function coreCheckInputOf(review: ReviewState, scope: ScopeState, worktree: string): CoreCheckInput {
   // A history git cannot read costs the writer its commits as sources, never the run: a source that names one fails its check, and the retry is told why.
   const commits = commitIdsOrNull(worktree, scope.base, scope.head);
-  return { commits, files: scope.files.map((file) => file.path), candidates: Object.keys(review.candidates), held: heldConditions(review), judge: review.assessmentStep ? 'assessor' : 'triage' };
+  return { commits, files: scope.files.map((file) => file.path), candidates: Object.keys(review.candidates), held: heldConditions(review), judge: conditionsJudgeOf(review) };
 }
 
 /** The failures of the parts a merge dropped, as one reason of an attempt that failed and as the task of the next names them. */
