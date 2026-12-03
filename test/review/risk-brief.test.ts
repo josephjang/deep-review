@@ -137,5 +137,7 @@ describe('the report and its statistics (R10, M6 of the risk of a change)', () =
     assert.match(statsOf(assessedReported().fold()), /^The assessor of the risk: run; 1 worker, [0-9.]+ wall seconds, cost 0\.50 USD\.$/m);
     assert.match(statsOf(assessedReported(assessorFails).fold()), /^The assessor of the risk: not run \(2 attempts did not complete: .*\); 2 workers, [0-9.]+ wall seconds, cost [0-9.]+ USD.*\.$/m);
     assert.doesNotMatch(statsOf(older()), /assessor/);
+    const spend = assessorSpendOf(assessedReported().fold(), claudeAdapter);
+    assert.match(renderStats(assessedReported().fold(), statistics, { ...spend!, costUsd: null, costUnreported: null }).join('\n'), /^The assessor of the risk: run; 1 worker, [0-9.]+ wall seconds, no cost reported\.$/m, 'a runtime that reports no cost');
   });
 });
