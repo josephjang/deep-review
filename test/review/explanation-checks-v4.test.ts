@@ -50,6 +50,7 @@ function input(facts: DecisionFacts = fixFacts): AnswerCheckInputV4 {
     core: { commits: [], files: ['src/a.ts'], candidates: ['RIPPLE-1'], held: [] },
     decided: new Map([['RIPPLE-1', facts]]),
     left: [],
+    unconfirmed: null,
   };
 }
 
