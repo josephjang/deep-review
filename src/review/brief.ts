@@ -8,7 +8,7 @@
  * each command computes it again, so it is current after an answer or a
  * commit, and the same engine computes the same brief from the same
  * ledger. The report, the chat form of a command and the JSON form each
- * render this one value, as version 5 of the JSON form; the shapes of the
+ * render this one value, as version 6 of the JSON form; the shapes of the
  * versions before it are frozen in brief-json.ts.
  */
 import { answerWords, owedAnswers, standingAnswer, type RecordedAnswer } from '../checkpoint/answer-state.ts';
