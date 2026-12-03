@@ -175,7 +175,9 @@ export function renderAssessorSummary(results: AssessorReplayResults): string {
  * reviewed commit, unchanged, and an output directory inside it or holding
  * anything; rewrite the recorded prompt; then launch `samples` workers,
  * each once, and write every sample as it ends, so nothing a worker was
- * paid for is lost to a later failure.
+ * paid for is lost to a later failure. After an error that is no failure
+ * of a sample, such as a preflight that fails, no other sample is taken,
+ * those in flight end and are written, and the replay rejects with it.
  */
 export async function replayAssessor(options: AssessorReplayOptions): Promise<AssessorReplayResults> {
   const { log } = options;
@@ -259,10 +261,19 @@ export async function replayAssessor(options: AssessorReplayOptions): Promise<As
       log(`sample ${String(sample)}: ${answered.answer === null ? `no answer (${answered.failure ?? ''})` : `grade ${answered.answer.grade}, worst case ${answered.answer.worstCase}`}`);
     };
     const queue = Array.from({ length: options.samples }, (_, index) => index + 1);
+    /** What a sample threw other than a refusal of its answer: the first ends the replay, once the samples in flight are written. */
+    const refusals: unknown[] = [];
     const worker = async (): Promise<void> => {
-      for (let sample = queue.shift(); sample !== undefined; sample = queue.shift()) await take(sample);
+      for (let sample = queue.shift(); sample !== undefined && refusals.length === 0; sample = queue.shift()) {
+        try {
+          await take(sample);
+        } catch (error) {
+          refusals.push(error);
+        }
+      }
     };
     await Promise.all(Array.from({ length: Math.min(settings.concurrency, options.samples) }, worker));
+    if (refusals.length > 0) throw refusals[0];
   } finally {
     replay.close();
   }
