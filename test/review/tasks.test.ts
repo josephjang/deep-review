@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import type { CandidateState } from '../../src/checkpoint/review-fold.ts';
 import type { RecordedDecision } from '../../src/checkpoint/events.ts';
 import { changeLineLimit } from '../../src/review/brief.ts';
-import { accountLimits, claimPathPlaceholder, commitMessagesLimitBytes, commitMessagesSection, commitSubjectsLimitBytes, deciderTask, deduplicationTask, describeLocation, documentationTask, finderTask, fixerTask, mergeRankTask, repairTask, snapshotIndexPlaceholder, surveyTask, sweepTask, triageTask, unelevatedSandboxRule, verifierTask, type AnsweredFinding, type AnswerPassTaskInput, type ChangeMessages, type DocumentationTaskDecided, type DocumentationTaskInput, type FixerBatchTaskInput, type FixerDecision, type FixerTaskFinding, type RepairTaskBase, type RepairTaskCheck, type SurveyTaskInput } from '../../src/review/tasks.ts';
+import { accountLimits, assessorTask, claimPathPlaceholder, commitMessagesLimitBytes, commitMessagesSection, commitSubjectsLimitBytes, deciderTask, deduplicationTask, describeLocation, documentationTask, finderTask, fixerTask, mergeRankTask, repairTask, snapshotIndexPlaceholder, surveyTask, sweepTask, triageTask, unelevatedSandboxRule, verifierTask, type AnsweredFinding, type AnswerPassTaskInput, type ChangeMessages, type DocumentationTaskDecided, type DocumentationTaskInput, type FixerBatchTaskInput, type FixerDecision, type FixerTaskFinding, type RepairTaskBase, type RepairTaskCheck, type SurveyTaskInput } from '../../src/review/tasks.ts';
 import type { CommitMessage } from '../../src/scope/git.ts';
 import { finderAngles } from '../../src/review/vocabulary.ts';
 
@@ -196,6 +196,14 @@ describe('the task texts', () => {
     it('says when the engine could not read the commit messages, with git\'s reason on one line', () => {
       const task = triageTask({ kind: 'unreadable', reason: 'git log failed:\nfatal: unknown date format' }, true);
       assert.match(task, /^The engine could not read the commit messages of the change \(git log failed: fatal: unknown date format\)\. Take the reason only from the documents the change adds or edits\.$/m);
+    });
+
+    it('gives the assessor, which returns no reason for the change, its own words when the commit messages could not be read, and the triage\'s section in every other case', () => {
+      const task = assessorTask({ kind: 'unreadable', reason: 'git log failed:\nfatal: unknown date format' });
+      assert.doesNotMatch(task, /Take the reason/);
+      assert.ok(task.endsWith('\n\nThe engine could not read the commit messages of the change (git log failed: fatal: unknown date format), so grade it from the patch and the repository alone.'), task);
+      const others: readonly ChangeMessages[] = [{ kind: 'working-tree' }, read([]), read([{ commit: commit(1), message: 'fix: Guard the empty input' }])];
+      for (const messages of others) assert.ok(assessorTask(messages).endsWith(`\n\n${commitMessagesSection(messages).join('\n')}`), JSON.stringify(messages));
     });
 
     it('says a change of the working tree has no commits', () => {

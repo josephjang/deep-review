@@ -97,7 +97,7 @@ The controller turns the target into `assessment.failed@1`, where it turns an an
 
 ### The task and the answer (R1 to R7)
 
-`assessorTask(messages)` in `src/review/tasks.ts` says what to return and lists the commit messages with `commitMessagesSection`. The scope block gives the patch, the convention sources and the triage's account, as for every worker after the triage. The role prompt holds the rubric, and the task points to it, as the decider's does.
+`assessorTask(messages)` in `src/review/tasks.ts` says what to return and lists the commit messages with `commitMessagesSection`. When git could not give them, it says so in words of its own and has the assessor grade from the patch and the repository alone, since the section then tells the triage and the writer where to take the reason of the change from, which the assessor does not return. The scope block gives the patch, the convention sources and the triage's account, as for every worker after the triage. The role prompt holds the rubric, and the task points to it, as the decider's does.
 
 `assessorOutputSchema` in `src/review/schemas.ts` is a strict object. A field that can be absent is nullable, since the launcher refuses an optional one.
 
