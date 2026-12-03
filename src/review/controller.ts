@@ -839,13 +839,14 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
 
     const scope = state.scope!;
     /**
-     * The commit messages of the change, which the triage's task lists, as
-     * does the task of a writer that gives the core of the change, read
-     * from git when the first of them launches (R6 of the brief of a run);
-     * a run resumed after its triage reads them at its writer's launch. A
-     * commit does not change, so a relaunch lists the same ones. A history
-     * git cannot read costs the triage and the writer those words, never
-     * the run: each task says so, as the log does.
+     * The commit messages of the change, which the tasks of the triage, of
+     * the assessor and of a writer that gives the core of the change list,
+     * read from git when the first of these launches (R6 of the brief of a
+     * run; PD8 of the risk of a change); a run resumed after its triage
+     * reads them at the launch of its assessor or its writer. A commit does
+     * not change, so a relaunch lists the same ones. A history git cannot
+     * read costs the workers launched from then on those words, never the
+     * run: each task says so, as the log does.
      */
     const changeMessages = once((): ChangeMessages => {
       try {
@@ -855,7 +856,7 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
         return { kind: 'read', messages: commitMessages(options.worktree, scope.base, scope.head), withTree: shape === 'commits-and-tree' };
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
-        log(`run ${runId}: could not read the commit messages of the change, so the triage and the writer read none: ${reason}`);
+        log(`run ${runId}: could not read the commit messages of the change, so the workers whose tasks list them, the triage, the assessor and the writer, read none from here on: ${reason}`);
         return { kind: 'unreadable', reason };
       }
     });
