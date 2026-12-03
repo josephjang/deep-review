@@ -24,12 +24,12 @@ import { finish, launch, worker } from '../helpers/review-history.ts';
 import { acquireRunLock, acquireStartLock, type ReleaseLock } from '../../src/review/lock.ts';
 import { shortRunId } from '../../src/review/runs.ts';
 import { describeRun } from '../../src/review/status.ts';
-import { renderStats } from '../../src/review/stats-report.ts';
 import { policyWords } from '../../src/review/survey.ts';
 import { answerPhases, fixPhases, phases, type FinderRole } from '../../src/review/vocabulary.ts';
 import { paddedVersionBytes } from '../helpers/fake-probe.ts';
 import { assessorAnswer, deciderAnswer, type Script } from '../helpers/fake-runtime.ts';
 import { afterFind, cliEntry, fakeCheckCommand, loadedRunnerTimeoutMs, otherEngine, appending, reportText, ReviewSandbox, sandboxConcurrency, scopeSource } from '../helpers/review-sandbox.ts';
+import { statsText } from '../helpers/stats.ts';
 import { commitAll, git, write } from '../helpers/repository.ts';
 
 /** How a configured run's `runtime-unqualified` refusal ends: an action that works on a resume, which ignores --executable. */
@@ -158,7 +158,7 @@ describe('runReview', { timeout: 600_000, concurrency: sandboxConcurrency }, () 
     assert.match(text, /^Before a merge: 1 question whose default is (not )?deep-review's choice and 1 fix to apply\.$/m);
     assert.match(text, /^\d\. \*\*Finding 2 asks you a question, and deep-review's choice is not its default\.\*\* fake question for \[1\]\?$/m);
     // The angles and the statistics are in `report --stats` (R9 of the report for the person).
-    const stats = renderStats(state, state.review!.report!.statistics).join('\n');
+    const stats = statsText(state, state.review!.report!.statistics);
     assert.match(stats, /^\| RIPPLE \| run \| callers of parse\(\) \|$/m);
     // Each finding has one block, with what the decision step decided for it (R6 of the report for the person; R8 of the decision step).
     assert.match(text, /^- Where: src\/a\.ts:2 \(RIPPLE-1; merged into it: RIPPLE-2 at [^\n]+\)$/m);
@@ -278,7 +278,7 @@ describe('runReview', { timeout: 600_000, concurrency: sandboxConcurrency }, () 
     assert.equal(Object.values(state.workers).length, 13);
     assert.match(text, /No finding survived verification\./);
     assert.match(text, /- The run budget did not apply: runtime codex reports no cost in USD/);
-    assert.match(renderStats(state, state.review!.report!.statistics).join('\n'), /^\| Total \| 13 \| [0-9.]+ \| - \| \d+ \| 0 \| \d+ \|$/m);
+    assert.match(statsText(state, state.review!.report!.statistics), /^\| Total \| 13 \| [0-9.]+ \| - \| \d+ \| 0 \| \d+ \|$/m);
     // Each phase line says how long the run has been in progress, and that Codex reports no cost (R7 of the skill surface corrections).
     const phaseLines = box.logs.filter((line) => /^phase [a-z-]+: started /.test(line));
     assert.ok(phaseLines.length >= 5, box.logs.join('\n'));
@@ -323,7 +323,7 @@ describe('runReview', { timeout: 600_000, concurrency: sandboxConcurrency }, () 
     assert.match(state.review!.anglesNotRun.FOOTGUNS!, /^2 attempts did not complete: failed: The worker exited with code 3; failed: The worker exited with code 3$/);
     assert.match(state.review!.anglesNotRun.DESIGN!, /failed: The answer does not match the output schema.*; timeout: The worker ran past its timeout/);
     assert.equal(state.review!.phases.finders.status, 'degraded');
-    assert.match(renderStats(state, state.review!.report!.statistics).join('\n'), /^\| FOOTGUNS \| not run \(2 attempts did not complete: .*\) \| none \|$/m);
+    assert.match(statsText(state, state.review!.report!.statistics), /^\| FOOTGUNS \| not run \(2 attempts did not complete: .*\) \| none \|$/m);
     assert.match(text, /^- The design review pass \(DESIGN\) did not run: /m, 'the evidence says why');
     assert.match(text, /The design review pass did not run, and a later pass looked for what it would have found\./);
     assert.match(box.promptOf(state, 'sweep sweep:sweep'), /These angles did not run, so their territory is yours to cover: FOOTGUNS \(.*\); DESIGN \(.*\)\./);

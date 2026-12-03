@@ -4,12 +4,12 @@ import { resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import type { SurveyedCheck } from '../../src/checkpoint/events.ts';
 import type { RunState } from '../../src/checkpoint/fold.ts';
-import { renderStats } from '../../src/review/stats-report.ts';
 import { renderReport } from '../../src/review/report.ts';
 import { checkUnavailableBlocker } from '../../src/review/steps.ts';
 import { checkSourceCell, conventionsReportSection, droppedByOperator, surveyLimitations, unavailableCell } from '../../src/review/survey-report.ts';
 import { emptyFixState } from '../../src/checkpoint/fix-state.ts';
 import { History, continuedRun, continuedToReport, fixRun, fixStatistics, quietSurveyedChecks, reference, reported, surveyAnswer, surveyedCheck, withSurvey, worker, reportInput } from '../helpers/review-history.ts';
+import { statsText } from '../helpers/stats.ts';
 
 const snapshotPath = resolve(import.meta.dirname, '../fixtures/reports/survey.md');
 const patches = [reference('1'), reference('2'), reference('3')];
@@ -83,7 +83,7 @@ describe('the report of a surveyed run', () => {
     const order = ['## Findings', '## Checks', '## What the review covered', '### Conventions', '## Refuted at verification'].map((heading) => report.indexOf(`\n${heading}\n`));
     assert.ok(order.every((position) => position > 0), JSON.stringify(order));
     assert.deepEqual([...order].sort((a, b) => a - b), order);
-    assert.match(renderStats(surveyedFixRun().fold(), surveyStatistics).join('\n'), /^\| survey \| 1 \| 20\.0 \| 0\.30 \| 500 \| 100 \| 50 \|$/m);
+    assert.match(statsText(surveyedFixRun().fold(), surveyStatistics), /^\| survey \| 1 \| 20\.0 \| 0\.30 \| 500 \| 100 \| 50 \|$/m);
   });
 
   it('lists each source with its level, what it governs and what it applies to, each user-level decision with its reason, and the surveyor\'s note (R10)', () => {

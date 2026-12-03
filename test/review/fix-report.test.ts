@@ -7,12 +7,12 @@ import type { RunState } from '../../src/checkpoint/fold.ts';
 import { fixBlockLines, fixLimitations, scratchSpellings, stopLimitations } from '../../src/review/fix-report.ts';
 import { withoutScratch } from '../../src/review/markdown.ts';
 import { cutWorkerLines, limitBlockLines, lostWorkerLines, renderReport } from '../../src/review/report.ts';
-import { renderStats } from '../../src/review/stats-report.ts';
 import { describeRun } from '../../src/review/status.ts';
 import { documentationUnitKey, repairUnitKey } from '../../src/review/vocabulary.ts';
 import { claudeAdapter } from '../../src/runtime/claude.ts';
 import { checkedRun, onBranch, rewordedOnBase, type ChecksOfRun } from '../helpers/base-checks-history.ts';
 import { answer, askDecision, checkRun, decidedFixRun, decidedOf, decisions, documentationAnswer, documentationItems, documentedFixRun, endCheck, fixPlan, fixRun, fixStatistics, mergeRanked, passToReport, reference, reported, statistics, withFixPass, worker, reportInput, type History } from '../helpers/review-history.ts';
+import { statsText } from '../helpers/stats.ts';
 
 const snapshotPath = resolve(import.meta.dirname, '../fixtures/reports/fix.md');
 const evidencePath = (blob: { sha256: string; bytes: number }): string => `/evidence/${blob.sha256.slice(0, 8)}`;
@@ -48,7 +48,7 @@ describe('the report of a fix run', () => {
 
   it('gives every ranked finding in its block its fate, the fixer\'s note and correction, its patch and validations, and a held finding\'s reason, and leaves its cluster to the statistics', () => {
     const report = render();
-    assert.match(renderStats(fixRun().fold(), fixStatistics).join('\n'), /^- 1\. RIPPLE-1: cluster c1, batch c1-1 \(src\/a\.ts\)$/m);
+    assert.match(statsText(fixRun().fold(), fixStatistics), /^- 1\. RIPPLE-1: cluster c1, batch c1-1 \(src\/a\.ts\)$/m);
     assert.match(report, /^- Fix: applied; guarded the null before its use\n- Commit message: fix: Guard the null in parse\n- Patch: 2\n- Correction: src\/a\.ts parse: parse is at line 4 -> it moved to line 6 \(git blame\)\n- Validation, as its fixer reports it: old-code, test\/a\.test\.ts: failed on the old code for the null, passed on the fix$/m);
     assert.match(report, /^- Fix: held for the author; a run configured before the decision step held a PLAUSIBLE finding of a design angle, and no fixer saw it\.$/m);
     assert.match(report, /^- Its fix: applied, formatted the guard; patch 3$/m);
@@ -103,7 +103,7 @@ describe('the report of a fix run', () => {
 
   it('lists the patch series in order, each with who made it and the files it changes, and leaves who held each path to the statistics', () => {
     const report = render();
-    const stats = renderStats(fixRun().fold(), fixStatistics).join('\n');
+    const stats = statsText(fixRun().fold(), fixStatistics);
     assert.match(stats, /^\| src\/a\.ts \| c1 \|$/m);
     assert.match(stats, /^\| test\/a\.test\.ts \| nobody \|$/m, 'a file no cluster owned, edited before claims existed');
     assert.match(report, /applies in order to a tree at the scope with `git am --keep-cr`:\n\n1\. chore: apply the lint check's rewrite \(the lint check\), src\/a\.ts modified: artifacts\/1{64}\n2\. fix: Guard the null in parse \(finding 1, c1-1\), src\/a\.ts modified, test\/a\.test\.ts created: artifacts\/2{64}\n3\. style: Format the guard \(repair\), src\/a\.ts modified: artifacts\/3{64}$/m);
@@ -164,7 +164,7 @@ describe('the report of a fix run', () => {
     const review = fixRun().review();
     const fix = review.fix!;
     const claimed = { ...fix, claims: [{ path: 'test/a.test.ts', cluster: 'c1', key: 'c1-1', round: 1 as const, claimedAt: '2026-10-09T01:00:00.000Z' }] };
-    const stats = (state: RunState): string => renderStats(state, fixStatistics).join('\n');
+    const stats = (state: RunState): string => statsText(state, fixStatistics);
     assert.match(stats({ ...fixRun().fold(), review: { ...review, fix: claimed } }), /^\| test\/a\.test\.ts \| c1 \(claimed\) \|$/m);
     const late = { ...fix, claims: [{ ...claimed.claims[0]!, claimedAt: null }] };
     assert.match(stats({ ...fixRun().fold(), review: { ...review, fix: late } }), /^\| test\/a\.test\.ts \| c1 \(claimed late\) \|$/m);
@@ -175,7 +175,7 @@ describe('the report of a fix run', () => {
     const fix = review.fix!;
     const plan = { ...fix.plan!, clusters: [...fix.plan!.clusters, { id: 'c2', findingIds: [], files: [] }] };
     const claimed = { ...fix, plan, claims: [{ path: 'src/a.ts', cluster: 'c2', key: 'c2-1', round: 1 as const, claimedAt: '2026-10-09T01:00:00.000Z' }] };
-    assert.match(renderStats({ ...fixRun().fold(), review: { ...review, fix: claimed } }, fixStatistics).join('\n'), /^\| src\/a\.ts \| c1 \|$/m);
+    assert.match(statsText({ ...fixRun().fold(), review: { ...review, fix: claimed } }, fixStatistics), /^\| src\/a\.ts \| c1 \|$/m);
   });
 
   it('names a later check\'s rewrite of a file an unfinished attempt\'s revision holds, as for a fixer\'s answer, since a stop can leave a fixer\'s edits there (R10 of resumable runs)', () => {
