@@ -55,6 +55,32 @@ describe('checkAssessment (R3, R5, TD10 of the risk of a change)', () => {
     }
   });
 
+  it('takes an unchanged file of the head commit whose name has a backslash or begins like a drive', { skip: process.platform === 'win32' && 'Windows has no such file names' }, (t) => {
+    const context = input(t);
+    const names = ['scripts\\run.sh', 'c:notes.txt'];
+    for (const name of names) {
+      write(context.worktree, name, 'named\n');
+      git(context.worktree, 'add', '--', `:(literal)${name}`);
+    }
+    git(context.worktree, 'commit', '-q', '-m', 'names');
+    const scope = { ...context.scope, head: git(context.worktree, 'rev-parse', 'HEAD') };
+    for (const name of names) checkAssessment(answer({ reasons: [{ ...reason, files: [name] }] }), { ...context, scope });
+  });
+
+  it('refuses the longest list of paths an answer can hold with a refusal, giving git none of them', (t) => {
+    const context = input(t);
+    const path = (index: number): string => `${String(index).padStart(2, '0')}/`.padEnd(1000, 'x');
+    const reasons = Array.from({ length: 6 }, (_, at) => ({ ...reason, files: Array.from({ length: 10 }, (_, index) => path(at * 10 + index)) }));
+    assert.equal(assessorOutputSchema.safeParse(answer({ reasons })).success, true);
+    refuses(answer({ reasons }), context, /which are neither changed files nor files of the repository at its head commit/);
+    // A NUL byte fails the start of any command that carries it, on every platform, as a command line over the limit does on Windows.
+    refuses(answer({ reasons: [{ ...reason, files: ['src/\0.ts'] }] }), context, /which is neither a changed file nor a file of the repository at its head commit/);
+  });
+
+  it('asks git nothing when every path is a changed one', (t) => {
+    checkAssessment(answer(), { ...input(t), worktree: temporaryDirectory(t, 'deep-review-no-repository-') });
+  });
+
   it('refuses a symlink that the change does not hold, which is no regular file', (t) => {
     const context = input(t);
     if (!link(context.worktree, 'src/link.ts', 'caller.ts')) return;
