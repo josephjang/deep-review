@@ -717,7 +717,7 @@ export interface DecisionFacts {
  * confirm, which makes `risk` a part of the answer (R11, TD9 of the risk of
  * a change); null otherwise.
  */
-export interface AnswerCheckInputV4 {
+export interface WrittenAnswerCheckInput {
   readonly ids: readonly string[];
   readonly lineCount: AnswerCheckInput['lineCount'];
   readonly report: ReportCheckInput;
@@ -735,7 +735,7 @@ export interface AnswerCheckInputV4 {
  * lines and what the review did not examine; and what is at stake in the
  * change, null where it is no part of the answer.
  */
-export interface CheckedAnswerV4 {
+export interface CheckedWrittenAnswer {
   readonly core: CheckedPart<Core>;
   readonly conditions: CheckedPart<ConditionSentence[]>;
   readonly conclusion: CheckedPart<string>;
@@ -906,7 +906,7 @@ function checkFindingV4(id: string, entries: readonly FindingEntryV4[], lineCoun
  * text but a diagram is held to no escaped line break, which version 3
  * is not. No check holds a text to a length (TD7) or to a form (TD8).
  */
-export function checkAnswerV4(output: WriterOutputV4 | WriterOutputV5, input: AnswerCheckInputV4): CheckedAnswerV4 {
+export function checkWrittenAnswer(output: WriterOutputV4 | WriterOutputV5, input: WrittenAnswerCheckInput): CheckedWrittenAnswer {
   const entries = new Map(input.ids.map((id): [string, FindingEntryV4[]] => [id, []]));
   const strays: string[] = [];
   for (const entry of output.findings) {

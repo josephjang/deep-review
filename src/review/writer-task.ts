@@ -11,7 +11,7 @@ import { conditionsJudgeOf, conditionsOf, explanationVersionOf, versionHasRisk, 
 import type { EvidenceStore } from '../evidence/store.ts';
 import { briefMarkdown, briefOf, passNames, type GapFacts } from './brief.ts';
 import { heldConditions, type ReportCheckInput } from './explanation-checks.ts';
-import { checkedAnswers, checkedAnswersV4, decisionFactsOf, findingsLeftAsIs, findingsToExplain, isMajor, mergeAnswers, mergeAnswersV4, partNameOf, reportCheckInputOf, requireReview, reviewLanguage, riskFactsOf, writesReview } from './explanation.ts';
+import { checkedAnswers, checkedWrittenAnswers, decisionFactsOf, findingsLeftAsIs, findingsToExplain, isMajor, mergeAnswers, mergeWrittenAnswers, partNameOf, reportCheckInputOf, requireReview, reviewLanguage, riskFactsOf, writesReview } from './explanation.ts';
 import { counted, findingWords, inlineText } from './markdown.ts';
 import { fenceFor } from './prompts.ts';
 import { publicCode, publicWords, type MachineContext } from './public-text.ts';
@@ -365,8 +365,8 @@ export function writerTask(state: RunState, input: WriterTaskInput): string {
   let dropped: readonly DroppedPart[];
   let unconfirmed: readonly string[] = [];
   if (writesReview(version)) {
-    const answers = checkedAnswersV4(state, review, input, ids, [], version);
-    dropped = answers.length === 0 ? [] : mergeAnswersV4(answers, ids, [], riskFactsOf(review, version) !== null).dropped;
+    const answers = checkedWrittenAnswers(state, review, input, ids, [], version);
+    dropped = answers.length === 0 ? [] : mergeWrittenAnswers(answers, ids, [], riskFactsOf(review, version) !== null).dropped;
     // The facts are built once: each build ranks every finding twice, and they do not depend on the finding asked about.
     const facts = decisionFactsOf(review);
     unconfirmed = ids.filter((id) => facts.get(id)?.unconfirmed === true);

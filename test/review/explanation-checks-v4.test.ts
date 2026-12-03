@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { checkAnswerV4, type AnswerCheckInputV4, type DecisionFacts } from '../../src/review/explanation-checks.ts';
+import { checkWrittenAnswer, type DecisionFacts, type WrittenAnswerCheckInput } from '../../src/review/explanation-checks.ts';
 import type { WriterOutputV4 } from '../../src/review/schemas.ts';
 
 // The checks of one finding of the writer's answer of version 4, read from its own part alone (R2, R3, TD2 of the review in the writer's words).
@@ -42,7 +42,7 @@ function answer(findings: readonly Entry[]): WriterOutputV4 {
 
 const fixFacts: DecisionFacts = { decision: 'fix', departs: false, options: 0, unconfirmed: false };
 
-function input(facts: DecisionFacts = fixFacts): AnswerCheckInputV4 {
+function input(facts: DecisionFacts = fixFacts): WrittenAnswerCheckInput {
   return {
     ids: ['RIPPLE-1'],
     lineCount: (side, path) => (side === 'head' && path === 'src/a.ts' ? 12 : null),
@@ -56,7 +56,7 @@ function input(facts: DecisionFacts = fixFacts): AnswerCheckInputV4 {
 
 /** The failures of RIPPLE-1's part when the answer gives `findings`. */
 function failures(findings: readonly Entry[], facts?: DecisionFacts): readonly string[] {
-  return checkAnswerV4(answer(findings), input(facts)).findings.get('RIPPLE-1')!.failures;
+  return checkWrittenAnswer(answer(findings), input(facts)).findings.get('RIPPLE-1')!.failures;
 }
 
 describe('the checks of one finding of an answer of version 4', () => {
@@ -70,7 +70,7 @@ describe('the checks of one finding of an answer of version 4', () => {
     assert.deepEqual(failures([{ ...explained, explanation: null }]), ['RIPPLE-1 has neither an explanation nor the reason it is unexplained']);
     assert.deepEqual(failures([{ ...explained, unexplained: 'Its evidence names no line.' }]), ['RIPPLE-1 has both an explanation and the reason it is unexplained']);
     assert.deepEqual(failures([{ ...explained, explanation: null, unexplained: ' ' }]), ['the reason RIPPLE-1 is unexplained is empty']);
-    const unexplained = checkAnswerV4(answer([{ ...explained, explanation: null, unexplained: 'Its evidence names no line.' }]), input()).findings.get('RIPPLE-1')!;
+    const unexplained = checkWrittenAnswer(answer([{ ...explained, explanation: null, unexplained: 'Its evidence names no line.' }]), input()).findings.get('RIPPLE-1')!;
     assert.deepEqual(unexplained, { value: { id: 'RIPPLE-1', unexplained: true, reason: 'Its evidence names no line.' }, failures: [] });
   });
 
