@@ -28,7 +28,7 @@ import { renderStats } from '../../src/review/stats-report.ts';
 import { policyWords } from '../../src/review/survey.ts';
 import { answerPhases, fixPhases, phases, type FinderRole } from '../../src/review/vocabulary.ts';
 import { paddedVersionBytes } from '../helpers/fake-probe.ts';
-import { deciderAnswer, type Script } from '../helpers/fake-runtime.ts';
+import { assessorAnswer, deciderAnswer, type Script } from '../helpers/fake-runtime.ts';
 import { afterFind, cliEntry, fakeCheckCommand, loadedRunnerTimeoutMs, otherEngine, appending, reportText, ReviewSandbox, sandboxConcurrency, scopeSource } from '../helpers/review-sandbox.ts';
 import { commitAll, git, write } from '../helpers/repository.ts';
 
@@ -51,8 +51,6 @@ const changeAccount = {
   why: 'The commit says the parser needs a caller.',
   whyFrom: ['HEAD'],
   restsOn: ['src/a.ts'],
-  publicInterface: { holds: true, what: 'parse() is exported.', files: ['src/a.ts'] },
-  wideEffect: { holds: false, what: null, files: [] },
 };
 
 /** The surveyor's answer of a read-only run that names the sandbox's AGENTS.md as its one convention source. */
@@ -115,9 +113,9 @@ describe('runReview', { timeout: 600_000, concurrency: sandboxConcurrency }, () 
     assert.deepEqual(Object.values(state.review!.phases).map((phase) => phase.status), ['completed', 'completed', 'completed', 'completed', 'completed', 'completed', 'completed', 'completed', 'completed', 'completed', 'skipped', 'skipped', 'skipped', 'skipped', 'skipped', 'skipped', 'skipped', 'skipped', 'skipped', 'skipped', 'completed']);
     assert.equal(state.review!.fix, null);
     assert.equal(state.review!.configuration.fix, false);
-    // Workers: survey 1, triage 1, finders 9 + 1 retry, deduplication 1, verification 2 groups, sweep 1, no sweep deduplication (one candidate), sweep verification 1, merge-rank 1, decider 1.
+    // Workers: survey 1, triage 1, the assessor 1, finders 9 + 1 retry, deduplication 1, verification 2 groups, sweep 1, no sweep deduplication (one candidate), sweep verification 1, merge-rank 1, decider 1.
     const workers = Object.values(state.workers);
-    assert.equal(workers.length, 19);
+    assert.equal(workers.length, 20);
     assert.ok(workers.every((worker) => worker.status === 'finished'));
     const labels = workers.map((worker) => worker.launch.label);
     assert.equal(labels.filter((label) => label === 'finder-WRAPPERS finders:WRAPPERS').length, 2, 'the malformed WRAPPERS answer was retried once');
@@ -131,7 +129,7 @@ describe('runReview', { timeout: 600_000, concurrency: sandboxConcurrency }, () 
     assert.ok(!events.some(([kind, payload]) => kind === 'phase.started' && [...fixPhases, ...answerPhases].includes(payload.phase as never)), 'no phase of the fix pass or of an answer pass started');
     assert.equal(kinds.filter((kind) => kind === 'worktree.checked').length, 11);
     // The engine writes the version of each kind that carries a phase that can name the answer pass's phases, since none of its events names the documentation phase (TD5 of the documentation step), the ninth of the configuration, which says the run has the documentation step, the checks on the base and runs on the record, the second of the verdicts, which give their basis, and the second of the scope.
-    const written: Record<string, number> = { 'review.configured': 9, 'scope.captured': 2, 'phase.started': 5, 'phase.finished': 6, 'worktree.checked': 5, 'attempt.failed': 6, 'report.written': 5, 'candidates.recorded': 2, 'verdicts.recorded': 2 };
+    const written: Record<string, number> = { 'review.configured': 14, 'scope.captured': 2, 'phase.started': 5, 'phase.finished': 6, 'worktree.checked': 5, 'attempt.failed': 6, 'report.written': 5, 'candidates.recorded': 3, 'verdicts.recorded': 2 };
     assert.deepEqual(box.checkpoint.ledger.events(state.id).filter((event) => event.kind in written && event.version !== written[event.kind]).map((event) => `${event.kind}@${String(event.version)}`), []);
     assert.ok(kinds.includes('review.configured'));
     // The survey is recorded once, and a read-only run plans no check.
@@ -173,7 +171,7 @@ describe('runReview', { timeout: 600_000, concurrency: sandboxConcurrency }, () 
     assert.match(text, /^- Decision: ask you; why it asks: fake grounds for \[1\]$/m);
     assert.doesNotMatch(text, /^## Patches$/m, 'a read-only run has no fix pass to report');
     assert.match(text, /## Refuted at verification\n\n- SCAN-2 \(SCAN\)  src\/a\.ts:6  other\(\) passes null\n  Evidence: other\(\) is never called/);
-    assert.match(stats, /^\| Total \| 19 \| /m);
+    assert.match(stats, /^\| Total \| 20 \| /m);
     assert.match(stats, /^\| decision \| 1 \| /m);
     assert.match(stats, /^\| survey \| 1 \| /m);
     assert.match(text, /- Run budget: 60\.00 USD/);
@@ -189,14 +187,23 @@ describe('runReview', { timeout: 600_000, concurrency: sandboxConcurrency }, () 
     assert.match(triage, new RegExp(`^${state.scope!.head.slice(0, 12)} the change under review$`, 'm'));
     assert.match(triage, /^Then describe the change in `change`/m);
     assert.deepEqual(state.review!.change, { kind: 'given', reading: changeAccount });
+    // The assessor ran beside the finders, launched first among them, and its answer is on the ledger before the report shows it (R1, R9, R10 of the risk of a change).
+    assert.equal(labels.filter((label) => label?.endsWith(' finders:assessment')).length, 1);
+    assert.equal(events.filter(([kind]) => kind === 'worker.launched').map(([, payload]) => payload.label as string).find((label) => label.includes(' finders:')), 'assessor finders:assessment');
+    assert.ok(workers.some((worker) => worker.launch.label === 'assessor finders:assessment' && worker.launch.access === 'read-only' && worker.launch.shell));
+    const assessor = box.promptOf(state, 'assessor finders:assessment');
+    assert.match(assessor, new RegExp(`^${state.scope!.head.slice(0, 12)} the change under review$`, 'm'));
+    assert.deepEqual([state.review!.assessment?.kind, state.review!.assessment?.kind === 'recorded' ? state.review!.assessment.assessment.grade : null], ['recorded', 'low']);
+    assert.match(text, /^Risk: low$/m);
     // Every worker after the triage reads the account in its scope block; the triage and the surveyor do not (R5 of the brief of a run).
     const section = '### The change, as the triage read it\n';
     assert.ok(!triage.includes(section), 'the triage gets the block without its own account');
     assert.ok(!box.promptOf(state, 'surveyor survey:survey').includes(section));
-    for (const label of ['finder-RIPPLE finders:RIPPLE', 'deduplication deduplication:deduplication', 'verifier verification:g1', 'sweep sweep:sweep', 'merge-rank merge-rank:merge-rank', 'decider decision:decision']) {
+    for (const label of ['finder-RIPPLE finders:RIPPLE', 'assessor finders:assessment', 'deduplication deduplication:deduplication', 'verifier verification:g1', 'sweep sweep:sweep', 'merge-rank merge-rank:merge-rank', 'decider decision:decision']) {
       const prompt = box.promptOf(state, label);
       assert.ok(prompt.includes(`${section}\nThis is the triage's account of the change, which no verifier examined.`), label);
       assert.match(prompt, /^Title: Parse with a guard$/m, label);
+      assert.doesNotMatch(prompt, /^(Public interface|Wide effect): /m, `${label} gets no condition in its scope block (TD6 of the risk of a change)`);
       assert.ok(prompt.indexOf(section) < prompt.indexOf('### Patch'), `${label}: before the patch`);
     }
     // The surveyor's own block has no such section, and a read-only run asks it for no check.
@@ -219,6 +226,18 @@ describe('runReview', { timeout: 600_000, concurrency: sandboxConcurrency }, () 
     assert.ok(box.logs.some((line) => /^phase triage: started \(attempt 1\); \d+ min \d+ s since the run started; spent \d+\.\d\d USD of the 60\.00 USD run budget$/.test(line)), box.logs.join('\n'));
     assert.ok(box.logs.some((line) => /^worker finder-WRAPPERS finders:WRAPPERS: attempt failed: failed: The answer does not match the output schema/.test(line)));
     assert.equal(lockFree(() => acquireRunLock(box.checkpoint.root, state.id)), true, 'the lock is released');
+  });
+
+  it('reaches its report when the assessor fails twice, and shows no grade (R13 of the risk of a change)', async (t) => {
+    const box = ReviewSandbox.forTest(t);
+    box.script({ assessor: [{ output: assessorAnswer(['src/nowhere.ts']) }, { exit: 1 }] });
+    const text = reportText(await box.review('claude'));
+    const review = box.run().review!;
+    assert.equal(review.phases.finders.status, 'degraded');
+    assert.match(review.assessment?.kind === 'failed' ? review.assessment.reason : '', /^2 attempts did not complete: structural check: The assessment is refused: the reasons name "src\/nowhere\.ts".*; failed: /);
+    assert.match(text, /^The risk of this change was not assessed\.$/m);
+    assert.doesNotMatch(text, /^Risk: /m);
+    assert.ok(box.logs.some((line) => line.startsWith('phase finders: the risk of the change not assessed: 2 attempts did not complete: ')), box.logs.join('\n'));
   });
 
   it('lists no commit to the triage of a change of the working tree, and keeps a triage that gave no account as none (R6, R18 of the brief of a run)', async (t) => {
@@ -255,11 +274,11 @@ describe('runReview', { timeout: 600_000, concurrency: sandboxConcurrency }, () 
     assert.equal(state.review?.configuration.runtime, 'codex');
     assert.equal(state.review?.configuration.runBudgetUsd, null);
     assert.ok(state.review!.configuration.roles.every((role) => role.budgetUsd === null));
-    // Nothing found: 1 survey + 1 triage + 9 finders, no deduplication, verification with no group, sweep, no merge-rank.
-    assert.equal(Object.values(state.workers).length, 12);
+    // Nothing found: 1 survey + 1 triage + 1 assessor + 9 finders, no deduplication, verification with no group, sweep, no merge-rank.
+    assert.equal(Object.values(state.workers).length, 13);
     assert.match(text, /No finding survived verification\./);
     assert.match(text, /- The run budget did not apply: runtime codex reports no cost in USD/);
-    assert.match(renderStats(state, state.review!.report!.statistics).join('\n'), /^\| Total \| 12 \| [0-9.]+ \| - \| \d+ \| 0 \| \d+ \|$/m);
+    assert.match(renderStats(state, state.review!.report!.statistics).join('\n'), /^\| Total \| 13 \| [0-9.]+ \| - \| \d+ \| 0 \| \d+ \|$/m);
     // Each phase line says how long the run has been in progress, and that Codex reports no cost (R7 of the skill surface corrections).
     const phaseLines = box.logs.filter((line) => /^phase [a-z-]+: started /.test(line));
     assert.ok(phaseLines.length >= 5, box.logs.join('\n'));
@@ -614,14 +633,14 @@ describe('runReview', { timeout: 600_000, concurrency: sandboxConcurrency }, () 
     box.shortenTimeout('finder-REMOVALS');
     const blocked = await box.review('claude', { flags: { budgetUsd: 8, concurrency: 1 } });
     assert.ok(blocked.kind === 'blocked' && blocked.blocker.code === 'budget', JSON.stringify(blocked));
-    // The triage reported 0.50 USD and the timeout counts its 8 USD cap, so REMOVALS is not tried again.
-    assert.equal(blocked.blocker.detail, 'spent 8.50 USD of the 8.00 USD run budget, counting 1 worker that reported no cost at its per-worker cap');
+    // The triage and the assessor reported 0.50 USD each and the timeout counts its 8 USD cap, so REMOVALS is not tried again.
+    assert.equal(blocked.blocker.detail, 'spent 9.00 USD of the 8.00 USD run budget, counting 1 worker that reported no cost at its per-worker cap');
     const state = box.run();
-    assert.equal(Object.values(state.workers).length, 3, 'the surveyor, the triage and the one REMOVALS worker');
+    assert.equal(Object.values(state.workers).length, 4, 'the surveyor, the triage, the assessor and the one REMOVALS worker');
     assert.equal(state.review!.anglesNotRun.REMOVALS, undefined, 'the angle is blocked on the budget, not given up');
     const lines = describeRun(state, claudeAdapter, () => '').lines;
-    assert.ok(lines.includes('Budget check: 8.50 USD of 8.00 USD, counting 1 worker that reported no cost at its per-worker cap'), lines.join('\n'));
-    assert.ok(lines.some((line) => /^Spend: 0\.50 USD; /.test(line)), lines.join('\n'));
+    assert.ok(lines.includes('Budget check: 9.00 USD of 8.00 USD, counting 1 worker that reported no cost at its per-worker cap'), lines.join('\n'));
+    assert.ok(lines.some((line) => /^Spend: 1\.00 USD; /.test(line)), lines.join('\n'));
   });
 
   it('blocks with drift when a scope file changes while the triage runs, sets its answer aside, and completes once the tree is restored', async (t) => {
