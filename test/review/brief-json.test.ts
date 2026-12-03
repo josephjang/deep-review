@@ -4,9 +4,9 @@ import type { RunState } from '../../src/checkpoint/fold.ts';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { briefOf } from '../../src/review/brief.ts';
-import { briefJson, briefJsonV1, briefJsonV2, briefJsonV3, briefJsonV4, briefJsonV5, gapKinds, gapKindsV1, type BriefJsonV4 } from '../../src/review/brief-json.ts';
+import { briefJson, briefJsonV1, briefJsonV2, briefJsonV3, briefJsonV4, briefJsonV5, briefJsonV6, gapKinds, gapKindsV1, gapKindsV2, type BriefJsonV4, type BriefJsonV5 } from '../../src/review/brief-json.ts';
 import { answeredRun, checkedRun, onBranch } from '../helpers/base-checks-history.ts';
-import { answer, answerableDecisions, changeReading, decidedFixRun, readOnlyReported } from '../helpers/review-history.ts';
+import { answer, answerableDecisions, assessedReported, assessment, assessorFails, changeReading, decidedFixRun, readOnlyReported } from '../helpers/review-history.ts';
 
 const local = { copy: '/repo/.git/deep-review-checkpoint/reports/2026-09-27-run-1.md', record: '/repo/.git/deep-review-checkpoint/artifacts/abc', repository: '/repo', store: '/repo/.git/deep-review-checkpoint/artifacts', continueCommand: null };
 
@@ -38,6 +38,9 @@ const runs = (): [string, RunState][] => {
 /** Version 4 of the JSON form as the engine before version 5 wrote it, for a run that only reviewed, a run that fixed, and a run with a check on the base: the outputs the versions before it are held to. */
 const v4Samples = JSON.parse(readFileSync(resolve(import.meta.dirname, '../fixtures/brief-json/v4.json'), 'utf8')) as Record<string, BriefJsonV4>;
 
+/** Version 5 as the engine before version 6 wrote it, for a run that only reviewed and whose triage judged the two conditions, a run that fixed, and a run with a check on the base. */
+const v5Samples = JSON.parse(readFileSync(resolve(import.meta.dirname, '../fixtures/brief-json/v5.json'), 'utf8')) as Record<string, BriefJsonV5>;
+
 /** Version 3 of the JSON form as an engine before version 4 wrote it, from a version 4 output: the headline less its checks, each check with `after` in place of what version 4 says of it, and no validation. */
 const asV3 = (json: BriefJsonV4): Record<string, unknown> => {
   const without = (record: object, key: string): Record<string, unknown> => Object.fromEntries(Object.entries(record).filter(([name]) => name !== key));
@@ -53,9 +56,9 @@ const asV2 = (json: Record<string, unknown>): Record<string, unknown> => {
 
 describe('briefJson (R13, TD8 of the report for the person; R16, TD8 of the brief of a run)', () => {
   for (const [name, state] of runs()) {
-    it(`matches version 5 of its schema for ${name}`, () => {
+    it(`matches version 6 of its schema for ${name}`, () => {
       const json = briefJson(briefOf(state), local, []);
-      const parsed = briefJsonV5.safeParse(json);
+      const parsed = briefJsonV6.safeParse(json);
       assert.ok(parsed.success, JSON.stringify(parsed.error?.issues));
       assert.deepEqual(JSON.parse(JSON.stringify(json)), json, 'it is plain JSON, with nothing lost in a round trip');
     });
@@ -63,9 +66,9 @@ describe('briefJson (R13, TD8 of the report for the person; R16, TD8 of the brie
 
   it('keeps the names of its fields, which a program reads, and those that version 4 kept', () => {
     const json = briefJson(briefOf(runs()[4]![1]), local, []);
-    assert.deepEqual(Object.keys(json), ['version', 'run', 'title', 'changeState', 'change', 'status', 'findings', 'needs', 'needsLine', 'checks', 'baseChecks', 'base', 'fixes', 'notExamined', 'leftAs', 'questions', 'departures', 'documents', 'local', 'notShown']);
-    assert.equal(json.version, 5);
-    assert.deepEqual(Object.keys(json.change!), ['what', 'why', 'whyFrom', 'restsOn', 'publicInterface', 'wideEffect', 'beforeEdits']);
+    assert.deepEqual(Object.keys(json), ['version', 'run', 'title', 'changeState', 'change', 'risk', 'conditions', 'status', 'findings', 'needs', 'needsLine', 'checks', 'baseChecks', 'base', 'fixes', 'notExamined', 'leftAs', 'questions', 'departures', 'documents', 'local', 'notShown']);
+    assert.equal(json.version, 6);
+    assert.deepEqual(Object.keys(json.change!), ['what', 'why', 'whyFrom', 'restsOn', 'beforeEdits'], 'the change holds no condition');
     assert.deepEqual(Object.keys(json.questions[0]!), ['id', 'finding', 'question', 'default', 'defaultApplied', 'choice', 'options', 'lookedIn', 'grounds', 'answer', 'command']);
     assert.deepEqual(Object.keys(json.departures[0]!), ['id', 'rule', 'source', 'fact', 'fix', 'fate', 'review', 'accept', 'reject', 'finding']);
     assert.deepEqual(Object.keys(json.findings[0]!), ['number', 'id', 'merged', 'severity', 'verdict', 'status', 'summary']);
@@ -110,7 +113,7 @@ describe('briefJson (R13, TD8 of the report for the person; R16, TD8 of the brie
     const marked = briefJson(briefOf({ ...fixed, review: { ...fixed.review!, change: account } }), local, []);
     assert.equal(marked.change?.beforeEdits, true, 'a fix run with an applied fix');
     assert.equal(briefJson(briefOf(runs()[4]![1]), local, []).change?.beforeEdits, false, 'a run that only reviewed');
-    assert.equal(briefJsonV5.safeParse({ ...marked, change: { ...marked.change, beforeEdits: undefined } }).success, false, 'version 5 holds the mark');
+    assert.equal(briefJsonV6.safeParse({ ...marked, change: { ...marked.change, beforeEdits: undefined } }).success, false, 'version 6 holds the mark');
   });
 
   it('gives no change, and says why, for a run whose triage recorded none', () => {
@@ -125,15 +128,42 @@ describe('briefJson (R13, TD8 of the report for the person; R16, TD8 of the brie
     assert.deepEqual(json.notShown, notShown);
     assert.notEqual(json.notShown[0], notShown[0], 'a copy, not the caller\'s object');
     assert.deepEqual(briefJson(briefOf(runs()[0]![1]), local, []).notShown, [], 'none when report passed over no run');
-    assert.equal(briefJsonV5.safeParse({ ...json, notShown: [{ run: 'r' }] }).success, false, 'each run has its state');
+    assert.equal(briefJsonV6.safeParse({ ...json, notShown: [{ run: 'r' }] }).success, false, 'each run has its state');
   });
 
   it('refuses a field the version does not hold, so a change of the shape is a new version', () => {
     const json = briefJson(briefOf(runs()[0]![1]), local, []);
-    assert.equal(briefJsonV5.safeParse({ ...json, extra: true }).success, false);
-    assert.equal(briefJsonV5.safeParse({ ...json, headline: v4Samples['read-only']!.headline }).success, false, 'version 5 holds no headline');
-    assert.equal(briefJsonV5.safeParse({ ...json, version: 4 }).success, false);
-    assert.equal(briefJsonV4.safeParse(json).success, false, 'version 4 refuses version 5');
+    assert.equal(briefJsonV6.safeParse({ ...json, extra: true }).success, false);
+    assert.equal(briefJsonV6.safeParse({ ...json, headline: v4Samples['read-only']!.headline }).success, false, 'version 6 holds no headline');
+    assert.equal(briefJsonV6.safeParse({ ...json, version: 5 }).success, false);
+    assert.equal(briefJsonV6.safeParse({ ...json, risk: { ...json.risk, extra: true } }).success, false, 'nor a field the risk does not hold');
+    assert.equal(briefJsonV5.safeParse(json).success, false, 'version 5 refuses version 6');
+  });
+
+  it('keeps version 5 as it was, for the outputs an engine before version 6 wrote, its change with the two conditions', () => {
+    for (const [name, json] of Object.entries(v5Samples)) {
+      assert.equal(briefJsonV5.safeParse(json).success, true, name);
+      assert.equal(briefJsonV6.safeParse(json).success, false, `${name}: version 6 refuses version 5`);
+      assert.equal(briefJsonV5.safeParse({ ...json, risk: { state: 'older' } }).success, false, `${name}: version 5 holds no risk`);
+    }
+    assert.equal(v5Samples['read-only']!.change?.publicInterface.holds, true);
+    assert.equal(briefJsonV4.safeParse(v5Samples['read-only']).success, false, 'version 4 refuses version 5');
+  });
+
+  it('gives the risk and the conditions of each state apart from the change, with deep-review\'s grades and the person\'s grade apart (R12, TD8 of the risk of a change)', () => {
+    const graded = assessedReported().add('risk.graded', { grade: 'high', note: 'readers elsewhere' });
+    const json = briefJson(briefOf(graded.fold()), local, []);
+    assert.deepEqual(json.risk, {
+      state: 'assessed', grade: 'medium', worstCase: 'high', summary: assessment('').summary, reasons: assessment('').reasons, unconfirmed: assessment('').unconfirmed,
+      person: { grade: 'high', note: 'readers elsewhere', at: graded.events.at(-1)!.recordedAt },
+    });
+    assert.deepEqual(json.conditions, { state: 'judged', judge: 'assessor', publicInterface: assessment('').publicInterface, wideEffect: assessment('').wideEffect });
+    const failed = briefJson(briefOf(assessedReported(assessorFails).add('risk.graded', { grade: 'low', note: null }).fold()), local, []);
+    assert.deepEqual([failed.risk.state, failed.risk.state === 'failed' ? failed.risk.person?.grade : null, failed.conditions], ['failed', 'low', { state: 'unjudged', why: 'assessment-failed' }]);
+    const older = briefJson(briefOf(runs()[4]![1]), local, []);
+    assert.deepEqual([older.risk, older.conditions.state === 'judged' ? older.conditions.judge : null], [{ state: 'older' }, 'triage']);
+    assert.deepEqual(briefJson(briefOf(runs()[0]![1]), local, []).conditions, { state: 'unjudged', why: 'unrecorded' });
+    for (const one of [json, failed, older]) assert.equal(briefJsonV6.safeParse(one).success, true);
   });
 
   it('keeps version 4 as it was, for the outputs an engine before version 5 wrote', () => {
@@ -161,7 +191,8 @@ describe('briefJson (R13, TD8 of the report for the person; R16, TD8 of the brie
   });
 
   it('keeps version 1 as it was: its headline, no documents, and its frozen kinds of gaps, which leave out the documentation step\'s', () => {
-    assert.deepEqual([...gapKindsV1], gapKinds.filter((kind) => kind !== 'documentation'));
+    assert.deepEqual([...gapKindsV1], gapKinds.filter((kind) => kind !== 'documentation' && kind !== 'assessment'));
+    assert.deepEqual([...gapKindsV2], gapKinds.filter((kind) => kind !== 'assessment'), 'versions 2 to 4 know no assessment that failed');
     const json = asV2(asV3(v4Samples['read-only']!)) as { headline: { questions: number; departures: number; text: string } };
     const withoutDocuments = Object.fromEntries(Object.entries(json).filter(([key]) => key !== 'documents'));
     const v1 = { ...withoutDocuments, version: 1, headline: { questions: json.headline.questions, departures: json.headline.departures, text: json.headline.text } };

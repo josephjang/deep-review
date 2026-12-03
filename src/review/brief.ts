@@ -12,10 +12,10 @@
  * versions before it are frozen in brief-json.ts.
  */
 import { answerWords, owedAnswers, standingAnswer, type RecordedAnswer } from '../checkpoint/answer-state.ts';
-import type { ChangeCondition, RecordedDecision, ScopeMode, ScopeState, TreeRevised } from '../checkpoint/events.ts';
+import type { AssessmentRecorded, ChangeCondition, RecordedDecision, ScopeMode, ScopeState, TreeRevised } from '../checkpoint/events.ts';
 import { budgetStoppedUnits, committedRevisions, type FixState, type PlannedCheck } from '../checkpoint/fix-state.ts';
 import type { RunState } from '../checkpoint/fold.ts';
-import { conditionsOf, isAnswered, unverifiedGroupsOf, type ReviewState } from '../checkpoint/review-fold.ts';
+import { conditionsOf, isAnswered, unverifiedGroupsOf, type JudgedConditions, type PersonGrade, type ReviewState } from '../checkpoint/review-fold.ts';
 import { endedByKill } from '../runtime/kill-marks.ts';
 import { baseNameOf } from '../scope/scope-line.ts';
 import { defaultInPlace, leaveWords } from './decision-report.ts';
@@ -23,7 +23,7 @@ import { leftDocumentsOf, stepNotRunCause, stepNotRunSentence, type LeftDocument
 import { baseWords, briefChecksOf, meaningRowOf, validationKindsOf, validationWords, type BriefCheck, type ComparedBy } from './brief-checks.ts';
 import type { GapKind } from './brief-json.ts';
 import { findingOutcomes, lastFixAnswer, scratchSpellings, type FindingOutcome, type FindingOutcomes } from './fix-report.ts';
-import { capitalized, checkAnchor, codeSpan, counted, findingAnchor, findingWords, inlineText, listed, paragraphText, quoted, tableCell } from './markdown.ts';
+import { capitalized, checkAnchor, codeSpan, counted, findingAnchor, findingWords, inlineText, listed, paragraphText, quoted, sentenceText, tableCell } from './markdown.ts';
 import { answerCommand, lastMomentWords, needsCountLine, needsOf, shownDecisions, shownUnfinished, type BriefNeed, type NeedDeparture, type NeedQuestion, type NeedsFacts } from './needs.ts';
 import { shortRunId } from './runs.ts';
 import { findingNumbers, ranAgain, rankedFindings, type ReportFinding } from './state.ts';
@@ -40,9 +40,6 @@ export type BriefChange =
       readonly why: string | null;
       readonly whyFrom: readonly string[];
       readonly restsOn: readonly string[];
-      /** The triage's two judgments of principle 8, which `look` names when they hold. */
-      readonly publicInterface: ChangeCondition;
-      readonly wideEffect: ChangeCondition;
       /**
        * Whether a fixer or an answer pass applied a fix, so the account,
        * written before any fix, describes the change before the fixes
@@ -56,6 +53,30 @@ export type BriefChange =
   | { readonly state: 'none' }
   /** An engine before the account reviewed the run, so its triage recorded none. */
   | { readonly state: 'unrecorded' };
+
+/** A person's grade of the risk as the brief says it: the grade, the note or null, and when it was recorded (R12 of the risk of a change). */
+export type BriefPersonGrade = PersonGrade;
+
+/**
+ * The risk of the change (R9, R10, R13, R14, TD8 of the risk of a
+ * change): as the assessor assessed it; failed, with why, so no form shows
+ * a grade of deep-review's; or of a run configured before deep-review
+ * assessed risk. A person's grade stands beside the first two, apart from
+ * deep-review's own.
+ */
+export type BriefRisk =
+  | ({ readonly state: 'assessed'; readonly person: BriefPersonGrade | null } & Pick<AssessmentRecorded, 'grade' | 'worstCase' | 'summary' | 'reasons' | 'unconfirmed'>)
+  | { readonly state: 'failed'; readonly reason: string; readonly person: BriefPersonGrade | null }
+  | { readonly state: 'older' };
+
+/** Why nobody judged the two conditions of a run: its assessment failed, its triage gave no account, or an engine before the account reviewed it. */
+export const unjudgedReasons = ['assessment-failed', 'no-account', 'unrecorded'] as const;
+export type UnjudgedReason = (typeof unjudgedReasons)[number];
+
+/** The two conditions of principle 8 with who judged them, or why nobody did (R7, TD8 of the risk of a change). */
+export type BriefConditions =
+  | ({ readonly state: 'judged' } & JudgedConditions)
+  | { readonly state: 'unjudged'; readonly why: UnjudgedReason };
 
 /** One option of a question, numbered from 1 as the answer command takes it. */
 export interface BriefOption {
@@ -193,8 +214,10 @@ export interface BriefFix {
  * settings that left changed paths out, with their count; the files too
  * large to freeze, by path; a check with no command, with why; the steps
  * of the fix pass the run budget stopped; a stop that cut `deep-review
- * commit` short; the cause of a documentation step that did not run; and
- * the count of workers a stop ended whose work did not run again. The
+ * commit` short; the cause of a documentation step that did not run; the
+ * count of workers a stop ended whose work did not run again; and an
+ * assessment that failed, so the risk was not assessed and nobody judged
+ * the two conditions (R13 of the risk of a change). The
  * brief words each (`gapText`); the form of the pull request shows each
  * as data.
  */
@@ -207,7 +230,8 @@ export type GapFacts =
   | { readonly kind: 'budget'; readonly steps: readonly ('documentation' | 'repair')[] }
   | { readonly kind: 'series' }
   | { readonly kind: 'documentation'; readonly cause: StepNotRunCause }
-  | { readonly kind: 'workers'; readonly count: number };
+  | { readonly kind: 'workers'; readonly count: number }
+  | { readonly kind: 'assessment' };
 
 /** A gap of what the run did not examine (R10 of the brief of a run), with its kind, so a reader of the brief tells gaps apart without reading their words, its words, and its facts. */
 export interface BriefGap {
@@ -241,6 +265,9 @@ export interface Brief {
   /** The findings left as is, by their reason, as one sentence, or null for none. */
   readonly leftAs: string | null;
   readonly change: BriefChange;
+  /** The risk of the change, which every form shows right below the account of the change (R10 of the risk of a change). */
+  readonly risk: BriefRisk;
+  readonly conditions: BriefConditions;
   readonly questions: readonly BriefQuestion[];
   readonly departures: readonly BriefDeparture[];
   /** The documents the edits of a fix run left out of date, none in a run that only reviewed (R7 of the documentation step). */
@@ -642,6 +669,7 @@ function gapFactsOf(context: BriefContext): GapFacts[] {
   const scope = state.scope!;
   const gaps: GapFacts[] = [];
   for (const angle of Object.keys(review.anglesNotRun) as Angle[]) gaps.push({ kind: 'angle', pass: angle });
+  if (review.assessment?.kind === 'failed') gaps.push({ kind: 'assessment' });
   // A candidate of a group no verifier examined is a finding of its own, or merged into one whose verdict another candidate may give.
   const primaries = new Set(context.findings.map(({ entry }) => entry.finding.id));
   for (const group of unverifiedGroupsOf(review)) {
@@ -671,7 +699,7 @@ function gapFactsOf(context: BriefContext): GapFacts[] {
 }
 
 /** The kind of the brief that each gap's facts have: a stop of the commits and the workers a stop ended are both a stop. */
-const gapKindOf: Readonly<Record<GapFacts['kind'], GapKind>> = { angle: 'angle', unverified: 'unverified', excluded: 'excluded', oversized: 'oversized', check: 'check', budget: 'budget', series: 'stop', documentation: 'documentation', workers: 'stop' };
+const gapKindOf: Readonly<Record<GapFacts['kind'], GapKind>> = { angle: 'angle', unverified: 'unverified', excluded: 'excluded', oversized: 'oversized', check: 'check', budget: 'budget', series: 'stop', documentation: 'documentation', workers: 'stop', assessment: 'assessment' };
 
 /** A gap in the plain words of the brief and the report. */
 function gapText(facts: GapFacts): string {
@@ -701,6 +729,8 @@ function gapText(facts: GapFacts): string {
       return stepNotRunSentence(facts.cause);
     case 'workers':
       return `A stop ended ${counted(facts.count, 'worker', 'workers')} whose work did not run again; the end of the report names ${facts.count === 1 ? 'it' : 'them'}.`;
+    case 'assessment':
+      return 'The assessment of the change did not run, so its risk was not assessed, and nobody judged whether it changes a public interface or affects many files beyond its own.';
   }
 }
 
@@ -732,9 +762,23 @@ function changeOf(review: ReviewState, beforeEdits: boolean): BriefChange {
   const account = review.change;
   if (account.kind !== 'given') return { state: account.kind };
   const { reading } = account;
-  const conditions = conditionsOf(review);
-  const unjudged: ChangeCondition = { holds: false, what: null, files: [] };
-  return { state: 'given', what: reading.what, why: reading.why, whyFrom: reading.whyFrom, restsOn: reading.restsOn, publicInterface: conditions?.publicInterface ?? unjudged, wideEffect: conditions?.wideEffect ?? unjudged, beforeEdits };
+  return { state: 'given', what: reading.what, why: reading.why, whyFrom: reading.whyFrom, restsOn: reading.restsOn, beforeEdits };
+}
+
+/** The risk of the change, from the fold (TD8 of the risk of a change). A run is briefed once its finders' phase ended, so the assessment of one that assesses is settled. */
+function riskOf(runId: string, review: ReviewState): BriefRisk {
+  if (!review.assessmentStep) return { state: 'older' };
+  if (review.assessment === null) throw new Error(`Run ${runId} assesses the risk of its change and has not settled its assessment`);
+  if (review.assessment.kind === 'failed') return { state: 'failed', reason: review.assessment.reason, person: review.personGrade };
+  const { grade, worstCase, summary, reasons, unconfirmed } = review.assessment.assessment;
+  return { state: 'assessed', grade, worstCase, summary, reasons, unconfirmed, person: review.personGrade };
+}
+
+/** The two conditions with their judge, or why nobody judged them (R7, TD8 of the risk of a change). */
+function briefConditionsOf(review: ReviewState): BriefConditions {
+  const judged = conditionsOf(review);
+  if (judged !== null) return { state: 'judged', ...judged };
+  return { state: 'unjudged', why: review.assessmentStep ? 'assessment-failed' : review.change.kind === 'unrecorded' ? 'unrecorded' : 'no-account' };
 }
 
 /** The brief of a run, from its fold alone (R1). The run must be configured for review and have its scope. */
@@ -778,6 +822,8 @@ export function briefOf(state: RunState): Brief {
     notExamined: notExaminedOf(context),
     leftAs: leftAsOf(context, findings),
     change: changeOf(review, edited),
+    risk: riskOf(state.id, review),
+    conditions: briefConditionsOf(review),
     questions,
     departures,
     documents: context.documents,
@@ -823,11 +869,21 @@ export const missingAccountWords: Readonly<Record<'unrecorded' | 'none', string>
   none: 'deep-review gave no account of this change.',
 };
 
+/** The sentences of the two conditions as judged: each that holds with what and where, or that neither does. */
+function conditionSentences(conditions: JudgedConditions): string[] {
+  const judged = [
+    ...(conditions.publicInterface.holds ? [`It changes a public interface, in deep-review's judgment${judgedWords(conditions.publicInterface)}.`] : []),
+    ...(conditions.wideEffect.holds ? [`It affects many files beyond those it changes, in deep-review's judgment${judgedWords(conditions.wideEffect)}.`] : []),
+  ];
+  return judged.length === 0 ? ['In deep-review\'s judgment, it changes no public interface and affects no file beyond its own.'] : judged;
+}
+
 /**
  * The account of the change as submitted (R1 of the report for the
  * person; R3 of the brief of a run): what it does, why in its own words,
- * then deep-review's judgments of it, whose account it is and what it
- * rests on, each a paragraph of one line; or why the run has none.
+ * then the triage's two judgments of it, in a run configured before the
+ * assessor judged them, whose account it is and what it rests on, each a
+ * paragraph of one line; or why the run has none.
  */
 function accountPart(brief: Brief): string[] {
   const { change } = brief;
@@ -835,13 +891,55 @@ function accountPart(brief: Brief): string[] {
   const said = (text: string): string => inlineText(quoted(text, { numbers: brief.numbers, scratch: brief.scratch }));
   const sources = (list: readonly string[]): string => list.map(inlineText).join(', ');
   const why = change.why === null ? 'The change states no reason.' : `Why, in the change's own words: ${said(change.why)} (${change.whyFrom.length === 0 ? 'it names no source' : `from ${sources(change.whyFrom)}`}).`;
-  const judged = [
-    ...(change.publicInterface.holds ? [`It changes a public interface, in deep-review's judgment${judgedWords(change.publicInterface)}.`] : []),
-    ...(change.wideEffect.holds ? [`It affects many files beyond those it changes, in deep-review's judgment${judgedWords(change.wideEffect)}.`] : []),
-  ];
-  const judgments = judged.length === 0 ? ['In deep-review\'s judgment, it changes no public interface and affects no file beyond its own.'] : judged;
+  const { conditions } = brief;
+  const judgments = conditions.state === 'judged' && conditions.judge === 'triage' ? conditionSentences(conditions) : [];
   const whose = `deep-review wrote this account of the change as submitted${change.beforeEdits ? ', before its fixes' : ''}, and no verifier examined it.${change.restsOn.length === 0 ? '' : ` It rests on ${sources(change.restsOn)}.`}`;
   return [paragraphText(said(change.what)), '', paragraphText(why), '', [...judgments, whose].join(' ')];
+}
+
+/** What the three grades of risk mean, the one fixed line under the grade (R2, R10 of the risk of a change). */
+export const riskMeanings = '`low`: the effect of the change is limited, and undoing it is easy. `medium`: the change can alter how the software behaves for those who use it, or what code outside the change relies on. `high`: the change can cause an outage, a loss of data, or an effect that is hard to undo. The worst case, where one is given, is the grade if what was not confirmed turned out badly.';
+
+/** The fixed line of a run whose assessment failed, in the place of the risk (R13 of the risk of a change). */
+export const riskNotAssessed = 'The risk of this change was not assessed.';
+
+/** The fixed line of a run configured before deep-review assessed risk (R14 of the risk of a change). */
+export const riskOlder = 'This run was configured before deep-review assessed the risk of a change.';
+
+/** deep-review's two grades as labeled values, the worst case when it differs from the grade. */
+const gradesText = (risk: Extract<BriefRisk, { readonly state: 'assessed' }>): string => `Risk: ${risk.grade}${risk.worstCase === risk.grade ? '' : `; worst case: ${risk.worstCase}`}`;
+
+/**
+ * The risk of the change (R10, R12 to R14 of the risk of a change): for an
+ * assessed run the two grades, what the grades mean, a person's grade when
+ * one is recorded, the assessor's sentence, each fact not confirmed and
+ * each reason with its files, and a paragraph with the two conditions and
+ * whose reading it is; for one whose assessment failed, that the risk was
+ * not assessed, and a person's grade under it; and for an older run the
+ * fixed line of one. The facts and the reasons are one list.
+ */
+function riskPart(brief: Brief): string[] {
+  const { risk, conditions } = brief;
+  if (risk.state === 'older') return [riskOlder];
+  const said = (text: string): string => inlineText(quoted(text, { numbers: brief.numbers, scratch: brief.scratch }));
+  const person = risk.person === null ? [] : ['', paragraphText(`A person's grade: ${risk.person.grade}, given on ${risk.person.at.slice(0, 10)}${risk.person.note === null ? '' : `, with the note: ${said(risk.person.note)}`}`)];
+  if (risk.state === 'failed') return [riskNotAssessed, ...person];
+  const facts = risk.unconfirmed.map((entry) => `- Not confirmed: ${sentenceText(said(entry.fact))} Looked at: ${sentenceText(said(entry.looked))} What it would change: ${sentenceText(said(entry.effect))}`);
+  const reasons = risk.reasons.map((reason) => `- Reason: ${sentenceText(said(reason.fact))} (${reason.files.map(inlineText).join(', ')})`);
+  const judged = conditions.state === 'judged' ? conditionSentences(conditions) : [];
+  return [
+    gradesText(risk),
+    '',
+    riskMeanings,
+    ...person,
+    '',
+    paragraphText(said(risk.summary)),
+    '',
+    ...facts,
+    ...reasons,
+    '',
+    inlineText([...judged, 'A model chose the grade and judged the two conditions from the code, and no verifier examined either.'].join(' ')),
+  ];
 }
 
 /** An item as a list item of its number: its lead, then each line after it as a line of a list under it, indented by the width of the item's marker, so it stays inside item 10 and later. */
@@ -974,13 +1072,14 @@ function fixesPart(brief: Brief, form: BriefForm): string[] {
 
 /**
  * The Markdown form of the brief (R1 to R5 of the report for the person):
- * the title and the account of the change as submitted, the status line,
+ * the title and the account of the change as submitted, the risk of the
+ * change (R10 of the risk of a change), the status line,
  * "What needs you", "Before you merge" and "What deep-review fixed". It
  * names no local path. In the chat form, which `report --brief` prints, a
  * finding of the table of the fixes is plain text.
  */
 export function briefMarkdown(brief: Brief, form: BriefForm = 'report'): string[] {
-  return [`# ${inlineText(brief.title)}`, '', ...accountPart(brief), '', brief.status.text, '', ...needsPart(brief), '', ...mergePart(brief, form), '', ...fixesPart(brief, form)];
+  return [`# ${inlineText(brief.title)}`, '', ...accountPart(brief), '', ...riskPart(brief), '', brief.status.text, '', ...needsPart(brief), '', ...mergePart(brief, form), '', ...fixesPart(brief, form)];
 }
 
 /**
@@ -1020,11 +1119,19 @@ export function firstSentence(text: string): string {
   return inline;
 }
 
+/** The line of the risk in the chat form (R10 of the risk of a change): the values alone, the worst case and the count of the facts not confirmed only when the worst case differs; or the fixed line of a run with no grade. */
+function riskLine(risk: BriefRisk): string {
+  if (risk.state === 'older') return riskOlder;
+  if (risk.state === 'failed') return riskNotAssessed;
+  return `${gradesText(risk)}${risk.worstCase === risk.grade ? '' : `; facts not confirmed: ${String(risk.unconfirmed.length)}`}`;
+}
+
 /**
  * The chat form of the brief (R12, TD1 of the report for the person),
  * which `review` and `answer` print after a run and `report` prints with
  * no flag: the title with the run, the line of the change with its mark
- * (R4, R5 of the questions in the chat), then the status line, "What needs
+ * (R4, R5 of the questions in the chat), the line of the risk (R10 of the
+ * risk of a change), then the status line, "What needs
  * you" and "Before you merge" as the brief has them, made by the same
  * functions, and one line that names `report --fixes`. A finding is plain
  * text. The caller prints the path of the report after them, the last
@@ -1037,6 +1144,7 @@ export function briefChatForm(brief: Brief): string[] {
     cutAtWord(`${inlineText(brief.title)} (run ${run})`, shortLineLimit),
     // The title line stays as it is, and the line of the change carries the mark (R5 of the questions in the chat); the limit counts the sentence, not the mark (R4).
     `${brief.change.state === 'given' && brief.change.beforeEdits ? 'The change before the fixes' : 'The change'}: ${cutAtWord(change, changeLineLimit)}`,
+    riskLine(brief.risk),
     '',
     brief.status.text,
     '',
@@ -1054,5 +1162,5 @@ export function briefChatForm(brief: Brief): string[] {
  * caps of the lists, the shapes of the items and the four kinds of check
  * set them, and the report puts a blank line after the brief.
  */
-export const chatLineLimit = 52;
-export const briefLineLimit = 73;
+export const chatLineLimit = 53;
+export const briefLineLimit = 94;

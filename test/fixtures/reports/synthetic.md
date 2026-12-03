@@ -2,6 +2,8 @@
 
 deep-review recorded no account of this change, because an engine before this change reviewed it.
 
+This run was configured before deep-review assessed the risk of a change.
+
 deep-review's review run run-1 has 2 findings. It changed no file and ran no check. It left 2 findings as is.
 
 ## What needs you

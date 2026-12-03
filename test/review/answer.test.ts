@@ -244,7 +244,7 @@ describe('deep-review answer', { timeout: 900_000, concurrency: sandboxConcurren
     // The pass ends as review does: the chat form of the brief, then the path of the copy of the new report (R12 of the report for the person).
     assert.equal(lines.at(-1), reportCopyPath(box.checkpoint.root, finished), 'the copy\'s path is the last line');
     assert.match(lines[1]!, /\(run [0-9a-f]{8}\)$/);
-    assert.match(lines[4]!, /It follows your answers to finding \d/, 'the status line says which answers the report follows (R14 of the report for the person)');
+    assert.match(lines[5]!, /It follows your answers to finding \d/, 'the status line says which answers the report follows (R14 of the report for the person)');
     assert.ok(lines.some((line) => /^\d\. \*\*Finding \d is fixed against a written rule\.\*\*/.test(line)), 'the open departure is an item');
     assert.ok(!lines.some((line) => line.includes('asks you a question')), 'the pass applied the answer the person gave');
     assert.ok(lines.includes('## Before you merge'));

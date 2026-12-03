@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import type { ChangeReading, ScopeMode } from '../../src/checkpoint/events.ts';
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import type { TriageAccount } from '../../src/checkpoint/review-fold.ts';
-import { briefChatForm, briefFates, briefLineLimit, briefMarkdown, briefOf, changeLineLimit, changeShapeOf, chatLineLimit, cutAtWord, shortLineLimit, type Brief } from '../../src/review/brief.ts';
+import { briefChatForm, briefFates, briefLineLimit, briefMarkdown, briefOf, riskOlder, changeLineLimit, changeShapeOf, chatLineLimit, cutAtWord, shortLineLimit, type Brief } from '../../src/review/brief.ts';
 import { findingWords } from '../../src/review/markdown.ts';
 import { shortRunId } from '../../src/review/runs.ts';
 import { accountLimits } from '../../src/review/tasks.ts';
@@ -38,7 +38,7 @@ describe('briefOf (R1, R2 of the brief of a run)', () => {
   describe('the core of the change (R3, R18)', () => {
     it('shows what the change does and why with their sources, whole', () => {
       const brief = briefOf(withAccount(answerable(), given()));
-      assert.deepEqual(brief.change, { state: 'given', what: changeReading.what, why: changeReading.why, whyFrom: changeReading.whyFrom, restsOn: changeReading.restsOn, publicInterface: changeReading.publicInterface, wideEffect: changeReading.wideEffect, beforeEdits: false });
+      assert.deepEqual(brief.change, { state: 'given', what: changeReading.what, why: changeReading.why, whyFrom: changeReading.whyFrom, restsOn: changeReading.restsOn, beforeEdits: false });
     });
 
     describe('the mark of the change before the fixes (R5 of the questions in the chat)', () => {
@@ -59,7 +59,7 @@ describe('briefOf (R1, R2 of the brief of a run)', () => {
         assert.equal(briefChatForm(briefOf(state))[0], `Parse an empty input (run ${state.id.slice(0, 8)})`);
         const markdown = briefMarkdown(briefOf(state));
         assert.ok(markdown[6]!.includes('deep-review wrote this account of the change as submitted, before its fixes, and no verifier examined it.'), 'the third paragraph of the account, before the status line (R1 of the report for the person)');
-        assert.ok(markdown[8]!.startsWith('deep-review\'s fix run '), String(markdown[8]));
+        assert.ok(markdown[10]!.startsWith('deep-review\'s fix run '), String(markdown[10]));
       });
 
       it('leaves the account of a run that only reviewed, and of a fix run with no patch, as it was', () => {
@@ -352,14 +352,15 @@ describe('the brief for the person', () => {
   const items = (brief: Brief): string[][] => brief.needs.map((need) => [...need.lines]);
   const run = (state: RunState): string => shortRunId(state.id);
 
-  it('puts the account, the status line and what needs you first, with what needs you at line 11 (R1)', () => {
+  it('puts the account, the status line and what needs you first, the line of the risk between them, with what needs you at line 13 (R1; R14 of the risk of a change)', () => {
     const state = withAccount(decidedFixRun().fold(), given());
     const lines = briefMarkdown(briefOf(state));
     assert.equal(lines[0], '# Parse an empty input');
-    assert.equal(lines[10], '## What needs you');
+    assert.equal(lines[8], riskOlder);
+    assert.equal(lines[12], '## What needs you');
     const parts = ['## What needs you', '## Before you merge', '## What deep-review fixed'].map((heading) => lines.indexOf(heading));
     assert.ok(parts.every((position, index) => position > 0 && (index === 0 || parts[index - 1]! < position)), JSON.stringify(parts));
-    assert.equal(lines[8], `deep-review's fix run ${run(state)} has 2 findings. It fixed 1 in your working tree, against a written rule. It asks you 1 question.`);
+    assert.equal(lines[10], `deep-review's fix run ${run(state)} has 2 findings. It fixed 1 in your working tree, against a written rule. It asks you 1 question.`);
   });
 
   it('counts the findings of a run by what became of them, in a run that only reviewed, after an answer, and once the fixes are committed (R14)', () => {
@@ -502,7 +503,7 @@ describe('the brief for the person', () => {
     assert.ok(lines.includes(`8. **2 more decisions:** findings 6 and 7. \`deep-review report --run ${shortRunId(brief.run)} --finding <number>\` prints each with its options and commands.`), lines.join('\n'));
   });
 
-  it('holds the brief to 72 lines and the chat form to 52 for any number of findings, with every list at its cap (R1, R12)', () => {
+  it('holds the brief to 94 lines and the chat form to 53 for any number of findings, with every list at its cap (R1, R12)', () => {
     const brief = briefOf(withAccount(decidedFixRun().fold(), given()));
     const long = (word: string): string => `${word} `.repeat(80).trim();
     const question = { ...brief.needs.find((need) => need.finding === 2)!, lines: [long('lead'), ...Array.from({ length: 4 }, () => long('option')), long('nothing')] };
@@ -515,9 +516,11 @@ describe('the brief for the person', () => {
     ];
     const checks = (['build', 'typecheck', 'lint', 'test'] as const).map((kind) => ({ ...brief.checks[0]!, kind }));
     const fixes = Array.from({ length: 20 }, (_, index) => ({ finding: index + 1, severity: 'minor' as const, plausible: true, againstRule: false, subject: long('subject'), kinds: [], patches: [index + 1] }));
-    const full: Brief = { ...brief, title: long('title'), needs, checks, fixes, notExamined: Array.from({ length: 30 }, () => ({ kind: 'excluded' as const, text: long('gap'), facts: { kind: 'excluded' as const, patterns: ['gap/**'], count: 1 } })) };
+    const none = { holds: false, what: null, files: [] };
+    const risk: Brief['risk'] = { state: 'assessed', grade: 'low', worstCase: 'high', summary: long('summary'), reasons: Array.from({ length: 6 }, () => ({ fact: long('reason'), files: ['src/a.ts'] })), unconfirmed: Array.from({ length: 4 }, () => ({ fact: long('fact'), looked: long('looked'), effect: long('effect') })), person: { grade: 'high', note: long('note'), at: '2026-12-03T00:00:00.000Z' } };
+    const full: Brief = { ...brief, risk, conditions: { state: 'judged', judge: 'assessor', publicInterface: none, wideEffect: none }, title: long('title'), needs, checks, fixes, notExamined: Array.from({ length: 30 }, () => ({ kind: 'excluded' as const, text: long('gap'), facts: { kind: 'excluded' as const, patterns: ['gap/**'], count: 1 } })) };
     assert.equal(briefMarkdown(full).length, briefLineLimit, 'every list at its cap reaches the maximum');
-    assert.ok(briefChatForm(full).length <= chatLineLimit, String(briefChatForm(full).length));
+    assert.equal(briefChatForm(full).length, chatLineLimit, 'and of the chat form');
     assert.ok(briefChatForm(briefOf(answerable())).length < chatLineLimit);
   });
 
@@ -528,9 +531,10 @@ describe('the brief for the person', () => {
     const markdown = briefMarkdown(brief, 'chat');
     assert.equal(chat[0], `Parse an empty input (run ${run(state)})`);
     assert.equal(chat[1], 'The change before the fixes: The parser returns no value for an empty input, where it threw before.');
-    assert.equal(chat[3], brief.status.text);
+    assert.equal(chat[2], riskOlder);
+    assert.equal(chat[4], brief.status.text);
     const parts = markdown.slice(markdown.indexOf('## What needs you'), markdown.indexOf('## What deep-review fixed'));
-    assert.deepEqual(chat.slice(5, 5 + parts.length), parts, 'What needs you and Before you merge as the brief has them');
+    assert.deepEqual(chat.slice(6, 6 + parts.length), parts, 'What needs you and Before you merge as the brief has them');
     assert.equal(chat.at(-1), `What deep-review fixed: deep-review report --fixes --run ${run(state)}`);
     assert.doesNotMatch(chat.join('\n'), /\]\(#|RIPPLE-|SWEEP-/);
   });
