@@ -916,13 +916,15 @@ const gradesText = (risk: Extract<BriefRisk, { readonly state: 'assessed' }>): s
  * each reason with its files, and a paragraph with the two conditions and
  * whose reading it is; for one whose assessment failed, that the risk was
  * not assessed, and a person's grade under it; and for an older run the
- * fixed line of one. The facts and the reasons are one list.
+ * fixed line of one. The facts and the reasons are one list. The day of a
+ * person's grade is the one in UTC, as the ledger records the time, and
+ * the line says so.
  */
 function riskPart(brief: Brief): string[] {
   const { risk, conditions } = brief;
   if (risk.state === 'older') return [riskOlder];
   const said = (text: string): string => inlineText(quoted(text, { numbers: brief.numbers, scratch: brief.scratch }));
-  const person = risk.person === null ? [] : ['', paragraphText(`A person's grade: ${risk.person.grade}, given on ${risk.person.at.slice(0, 10)}${risk.person.note === null ? '' : `, with the note: ${said(risk.person.note)}`}`)];
+  const person = risk.person === null ? [] : ['', paragraphText(`A person's grade: ${risk.person.grade}, given on ${risk.person.at.slice(0, 10)} (UTC)${risk.person.note === null ? '' : `, with the note: ${said(risk.person.note)}`}`)];
   if (risk.state === 'failed') return [riskNotAssessed, ...person];
   const facts = risk.unconfirmed.map((entry) => `- Not confirmed: ${sentenceText(said(entry.fact))} Looked at: ${sentenceText(said(entry.looked))} What it would change: ${sentenceText(said(entry.effect))}`);
   const reasons = risk.reasons.map((reason) => `- Reason: ${sentenceText(said(reason.fact))} (${reason.files.map(inlineText).join(', ')})`);
