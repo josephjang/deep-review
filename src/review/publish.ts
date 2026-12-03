@@ -243,6 +243,7 @@ function requireUnmoved(gh: Gh, run: RunState, unrecorded: string): number {
 /** A piece of the body that leaves whole, as a dry run and the log name it (R9 of the review that always posts). */
 const wholeWords: Readonly<Record<WholeStepPiece, string>> = {
   'minor-table': 'the table of the minor findings',
+  'risk-reasons': 'the reasons for the grade of the risk',
   refuted: 'the refuted candidates',
   diagrams: 'the diagrams',
   floor: 'everything but the floor',

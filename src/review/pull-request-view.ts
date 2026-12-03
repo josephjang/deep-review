@@ -14,7 +14,7 @@ import { repositoryLocation, type CandidateState, type ReviewState } from '../ch
 import type { NewLineKind, PullRequestFile } from '../github/pull-request.ts';
 import { newLinesOf } from '../github/pull-request.ts';
 import { briefOf, type Brief, type BriefChange, type BriefDeparture, type BriefFinding, type BriefQuestion } from './brief.ts';
-import { reviewLanguage, type ConditionSentence, type Core, type LeftLine, type WriterAnswer, type RecordedFinding } from './explanation.ts';
+import { reviewLanguage, type ConditionSentence, type Core, type LeftLine, type RiskText, type WriterAnswer, type RecordedFinding } from './explanation.ts';
 import type { NamedId } from './finding-names.ts';
 import type { MachineContext } from './public-text.ts';
 import { pullRequestWords, type PullRequestWords } from './pull-request-words.ts';
@@ -192,8 +192,10 @@ export interface FormView {
   readonly brief: Brief;
   readonly words: PullRequestWords;
   readonly core: CoreView;
-  /** The writer's sentences on the conditions the triage judged to hold, from an answer that kept them; null otherwise, and each condition is then given in the triage's words (R8, R10 of the core of the change on the pull request). */
+  /** The writer's sentences on the conditions judged to hold, from an answer that kept them; null otherwise, and each condition is then given in the words of its judge, the assessor or in an older run the triage (R8, R10 of the core of the change on the pull request). */
   readonly conditions: readonly ConditionSentence[] | null;
+  /** What is at stake in the change in the writer's words, with a sentence for each fact not confirmed, from an answer that kept it; null otherwise, and the risk is then given in the assessor's words (R11 of the risk of a change). */
+  readonly risk: RiskText | null;
   /** Whether the run went on into its fix pass, which chooses the fixed notices of what follows the review. */
   readonly fixPass: FixPass;
   readonly findings: readonly FindingView[];
@@ -329,6 +331,7 @@ export function formViewOf(input: PullRequestFormInput): FormView {
     words,
     core,
     conditions: answer?.conditions ?? null,
+    risk: answer?.risk ?? null,
     fixPass: input.fixPass,
     findings,
     areas: answer?.areas ?? null,
@@ -373,6 +376,9 @@ export const areaDiagramsShown = (view: FormView): boolean => majorActing(view).
 
 /** Whether the core of the change shows a diagram: the writer's core, with one drawn. */
 export const coreDiagramShown = (view: FormView): boolean => view.core.kind === 'writer' && view.core.core.diagram !== null;
+
+/** Whether the body folds the assessor's reasons for the grade, which an assessed run alone has (R10 of the risk of a change). */
+export const riskReasonsShown = (view: FormView): boolean => view.brief.risk.state === 'assessed';
 
 /** Whether a finding's block shows the writer's diagram of it: a major finding, with one drawn. */
 export const findingDiagramShown = (finding: FindingView): boolean => !isMinor(finding) && (finding.written?.diagram ?? null) !== null;

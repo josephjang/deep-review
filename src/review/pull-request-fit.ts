@@ -7,19 +7,20 @@
  * prefix into what each section of the body reads. Pure: it renders
  * nothing.
  */
-import { diagramsShown, hasRecord, inFull, isMinor, leftAsIs, minorActing, openDeparture, openQuestion, type FindingView, type FormView } from './pull-request-view.ts';
+import { diagramsShown, hasRecord, inFull, isMinor, leftAsIs, minorActing, openDeparture, openQuestion, riskReasonsShown, type FindingView, type FormView } from './pull-request-view.ts';
 import { choicesShown } from './state.ts';
 
 /**
  * One piece of the body to leave out (R2): the table of the minor
- * findings; the record of the decision of a finding; the refuted
- * candidates; a finding left as is; every diagram of the body, those of
+ * findings; the fold of the reasons for the grade of the risk; the record
+ * of the decision of a finding; the refuted candidates; a finding left as is; every diagram of the body, those of
  * the areas, of the core of the change and of each finding in full; the
  * text of a finding in full; the line of a minor finding in full; or
  * everything but the floor.
  */
 export type FitStep =
   | { readonly piece: 'minor-table' }
+  | { readonly piece: 'risk-reasons' }
   | { readonly piece: 'record'; readonly finding: string }
   | { readonly piece: 'refuted' }
   | { readonly piece: 'left'; readonly finding: string }
@@ -64,7 +65,10 @@ const lastRankedFirst = (findings: readonly FindingView[]): FindingView[] => [..
  * The order of R2 for a run, as its steps (TD1): only the steps that name
  * a piece the run has, each row's findings the last-ranked first, a
  * finding that waits on a person skipped by rows 2, 4, 6 and 7 and taken
- * by rows 8 and 9, and the floor last.
+ * by rows 8 and 9, and the floor last. The fold of the reasons for the
+ * grade is the first piece of row 2, whole, before the record of any
+ * finding: like a record, it is a text that a reader opens to check a
+ * statement that stays (R10 of the risk of a change).
  */
 export function fitOrder(view: FormView): FitStep[] {
   const left = lastRankedFirst(leftAsIs(view));
@@ -74,6 +78,7 @@ export function fitOrder(view: FormView): FitStep[] {
   const freeFull = full.filter(free);
   return [
     ...(minorActing(view).length > 0 ? [{ piece: 'minor-table' } as const] : []),
+    ...(riskReasonsShown(view) ? [{ piece: 'risk-reasons' } as const] : []),
     ...left.filter((finding) => free(finding) && hasRecord(finding)).map(record),
     ...freeFull.filter(hasRecord).map(record),
     ...(view.refuted.length > 0 ? [{ piece: 'refuted' } as const] : []),
@@ -90,6 +95,7 @@ export function fitOrder(view: FormView): FitStep[] {
 /** What a prefix of the order leaves out, as the sections of the body read it. */
 export interface LeftOut {
   readonly minorTable: boolean;
+  readonly riskReasons: boolean;
   readonly refuted: boolean;
   readonly diagrams: boolean;
   readonly floor: boolean;
@@ -98,12 +104,13 @@ export interface LeftOut {
 }
 
 /** Nothing left out, as a body that fits renders. */
-export const nothingLeftOut: LeftOut = { minorTable: false, refuted: false, diagrams: false, floor: false, findings: new Map() };
+export const nothingLeftOut: LeftOut = { minorTable: false, riskReasons: false, refuted: false, diagrams: false, floor: false, findings: new Map() };
 
 /** A prefix of the order folded into what the sections read ("The body with pieces left out" of the design). */
 export function leftOutOf(steps: readonly FitStep[]): LeftOut {
   const findings = new Map<string, FindingPiece>();
   let minorTable = false;
+  let riskReasons = false;
   let refuted = false;
   let diagrams = false;
   let floor = false;
@@ -111,6 +118,9 @@ export function leftOutOf(steps: readonly FitStep[]): LeftOut {
     switch (step.piece) {
       case 'minor-table':
         minorTable = true;
+        break;
+      case 'risk-reasons':
+        riskReasons = true;
         break;
       case 'refuted':
         refuted = true;
@@ -127,7 +137,7 @@ export function leftOutOf(steps: readonly FitStep[]): LeftOut {
       }
     }
   }
-  return { minorTable, refuted, diagrams, floor, findings };
+  return { minorTable, riskReasons, refuted, diagrams, floor, findings };
 }
 
 /** Whether what is left out takes `piece` from a finding: the piece itself, or one that takes more. */

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { RunState } from '../../src/checkpoint/fold.ts';
+import { riskOlder } from '../../src/review/brief.ts';
 import type { Core, WriterAnswer } from '../../src/review/explanation.ts';
 import { formOf, pullRequestRun as run, withAccount, withSettings, writerAnswer } from '../helpers/pull-request-review.ts';
 import { changeReading, decisions, departure, explanation, reference, withCoreForm, withReportForm, worker } from '../helpers/review-history.ts';
@@ -63,6 +64,8 @@ describe('the core of the change in the body', () => {
       '',
       'This is deep-review\'s reading of the change, which a model wrote from its code and its commit messages; no verifier examined it.',
       '',
+      riskOlder,
+      '',
     ].join('\n'));
   });
 
@@ -105,6 +108,8 @@ describe('the core of the change in the body', () => {
       '',
       'This is the account of deep-review\'s triage, the first worker to read the change, written before the review in its own words; no verifier examined it.',
       '',
+      riskOlder,
+      '',
     ].join('\n'));
     includes(section(body, '### How far to trust this review'), 'Parts of the writer\'s answer this review lacks: the core of the change');
   });
@@ -122,8 +127,8 @@ describe('the core of the change in the body', () => {
       const state = withCoreForm(run(undefined, explanation(worker(60), { dropped: [{ part: 'core', failures: ['the core has no title'] }] }))).fold();
       return section(bodyOf({ ...state, review: { ...state.review!, change: { kind } } }, answerWith(null)), '### What this change does');
     };
-    assert.equal(noAccount('none'), '### What this change does\n\ndeep-review has no account of this change: its triage, the first worker to read the change, gave none.\n');
-    assert.equal(noAccount('unrecorded'), '### What this change does\n\ndeep-review has no account of this change, because an engine before the account reviewed it.\n');
+    assert.equal(noAccount('none'), '### What this change does\n\ndeep-review has no account of this change: its triage, the first worker to read the change, gave none.\n\nThis run was configured before deep-review assessed the risk of a change.\n');
+    assert.equal(noAccount('unrecorded'), '### What this change does\n\ndeep-review has no account of this change, because an engine before the account reviewed it.\n\nThis run was configured before deep-review assessed the risk of a change.\n');
   });
 
   it('gives the notice that a model wrote the review when it posts the writer\'s core alone', () => {

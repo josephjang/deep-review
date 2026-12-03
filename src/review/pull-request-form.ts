@@ -27,7 +27,7 @@
 import { standingAnswers } from '../checkpoint/answer-state.ts';
 import type { PullRequestFacts } from '../checkpoint/events.ts';
 import { repositoryLocation } from '../checkpoint/review-fold.ts';
-import { firstSentence, type FindingStatus, type GapFacts } from './brief.ts';
+import { firstSentence, type BriefRisk, type FindingStatus, type GapFacts } from './brief.ts';
 import { diagramFailures, resolveCommitSource } from './explanation-checks.ts';
 import type { CitedLines, ConditionSentence } from './explanation.ts';
 import { namedFindings, namedInDiagram, type NamedId } from './finding-names.ts';
@@ -643,8 +643,8 @@ function headingFacts(view: FormView): string[][] {
  */
 function leftOutNotice(view: Page): string[] {
   const { words, leftOut } = view;
-  const wholeLeftOut: Readonly<Record<WholePiece, boolean>> = { 'minor-table': leftOut.minorTable, refuted: leftOut.refuted, diagrams: leftOut.diagrams };
-  const whole = (['minor-table', 'refuted', 'diagrams'] as const satisfies readonly WholePiece[]).filter((piece) => wholeLeftOut[piece]);
+  const wholeLeftOut: Readonly<Record<WholePiece, boolean>> = { 'minor-table': leftOut.minorTable, 'risk-reasons': leftOut.riskReasons, refuted: leftOut.refuted, diagrams: leftOut.diagrams };
+  const whole = (['minor-table', 'risk-reasons', 'refuted', 'diagrams'] as const satisfies readonly WholePiece[]).filter((piece) => wholeLeftOut[piece]);
   const states = [...leftOut.findings.values()];
   const counts: Readonly<Record<Exclude<LeftOutKind, 'whole' | 'commentRecords' | 'commentTexts'>, number>> = {
     records: states.filter((state) => state === 'record').length,
@@ -675,7 +675,8 @@ function commentCounts(view: Page): (readonly [string, string])[] {
  * text whose length a run decides. In this order: the heading with what
  * the run reviewed; the notice in its form for the floor, with the count
  * of the comments that lost a piece and the command that prints a
- * finding; the table of the findings by severity and by decision with the
+ * finding; the risk, as the two grades with what they mean or the fixed
+ * line of a run with no grade (R10 of the risk of a change); the table of the findings by severity and by decision with the
  * notice of what happens next; how many questions, fixes against a
  * written rule and choices that no one settled wait on a person, with the
  * command that answers a question or a fix; each condition that holds, as
@@ -714,6 +715,7 @@ function floorBody(view: Page): string {
   return blocks(
     ...headingFacts(view),
     [notice],
+    ...floorRisk(view),
     [words.summaryHeading],
     ...summaryFacts(view),
     [words.needsHeading],
@@ -726,6 +728,7 @@ function floorBody(view: Page): string {
     gaps,
     [words.trustHeading],
     ...trustTables(view),
+    riskTrust(view),
     postsWriterText(view) ? [words.modelNotice] : [],
     [last],
     [markerLine(publicationMarker(view.state.id, view.input.serial))],
@@ -760,6 +763,63 @@ function coreSection(view: Page, say: Speaker): Section {
   const reason = change.why === null ? noReason : [[`${words.whyLabel} ${sentenceText(say.words(change.why))}`], ...sources(change.whyFrom)];
   return { lines: blocks([words.coreHeading], [`${words.recorded.triage}: **${say.words(title)}**`], [paragraphText(say.words(change.what))], ...reason, [words.coreWhoseTriage]) };
 }
+
+/** deep-review's two grades as one line of facts, the worst case when it differs from the grade (R10 of the risk of a change). */
+const gradeFacts = (view: FormView, risk: Extract<BriefRisk, { readonly state: 'assessed' }>): string =>
+  factsLine([[view.words.riskGradeLabel, risk.grade], ...(risk.worstCase === risk.grade ? [] : [[view.words.riskWorstCaseLabel, risk.worstCase] as const])]);
+
+/** A person's grade as a labeled value with its note, a person's text that is cleaned as a worker's is, or none (R12 of the risk of a change). */
+function personGradeLine(view: FormView, risk: Exclude<BriefRisk, { readonly state: 'older' }>, say: Speaker): string[] {
+  const { words } = view;
+  if (risk.person === null) return [];
+  return [[factsLine([[words.personGradeLabel, risk.person.grade]]), ...(risk.person.note === null ? [] : [`${words.personNoteLabel}: ${sentenceText(say.words(risk.person.note))}`])].join(' ')];
+}
+
+/** The command that prints the brief of the run, with the risk and its reasons. */
+const briefCommand = (view: FormView): string => codeSpan(`deep-review report --run ${shortRunId(view.state.id)} --brief`);
+
+/**
+ * The risk of the change (R10 to R14 of the risk of a change), right after
+ * its core: for an assessed run, the two grades as facts, what the grades
+ * mean, a person's grade when one was recorded before the review is made,
+ * the writer's text of what is at stake or, when its part is missing, the
+ * assessor's sentence as its recorded words, an item for each fact not
+ * confirmed in the writer's sentence or the assessor's words, and folded
+ * the assessor's reasons as recorded, each file a link at the reviewed
+ * head or at the merge base; or, when the order took the fold, the
+ * notice and the command that prints them. For a run whose assessment
+ * failed, the fixed line that the risk was not assessed and a person's
+ * grade under it; for an older run, its fixed line alone.
+ */
+function riskSection(view: Page, say: Speaker): Section {
+  const { words } = view;
+  const { risk } = view.brief;
+  if (risk.state === 'older') return { lines: [words.riskOlder] };
+  if (risk.state === 'failed') return { lines: blocks([words.riskHeading], [words.riskNotAssessed], personGradeLine(view, risk, say)) };
+  const written = view.risk;
+  const text = written === null ? [[recordedWords(view, 'assessor', sentenceText(say.words(risk.summary)))]] : say.paragraphs(written.text).map((paragraph) => [paragraph]);
+  const facts = risk.unconfirmed.map((entry, index) => {
+    const said = written?.unconfirmed[index];
+    if (said !== undefined) return `- ${words.notConfirmedLabel} ${sentenceText(say.prose(said))}`;
+    const recorded = recordedWords(view, 'assessor', sentenceText(say.words(entry.fact)));
+    return `- ${words.notConfirmedLabel} ${recorded} ${words.lookedLabel}: ${sentenceText(say.words(entry.looked))} ${words.effectLabel}: ${sentenceText(say.words(entry.effect))}`;
+  });
+  const reasons = risk.reasons.map((reason) => `- ${sentenceText(say.words(reason.fact))} ${factsLine([[words.filesShowLabel, valueList(reason.files.map((file) => fileLink(view, file, say)))]])}`);
+  const fold = view.leftOut.riskReasons ? [`${words.riskReasonsCut} ${factsLine([[words.printCommandLabel, briefCommand(view)]])}`] : details(words.riskReasonsSummary, reasons);
+  return { lines: blocks([words.riskHeading], [gradeFacts(view, risk)], [words.riskMeanings], personGradeLine(view, risk, say), ...text, facts, fold) };
+}
+
+/** The lines of the risk that the floor gives after its notice (R10, R13, R14 of the risk of a change): the two grades as facts and what the grades mean, or the fixed line of a run with no grade of deep-review's. */
+function floorRisk(view: FormView): string[][] {
+  const { words } = view;
+  const { risk } = view.brief;
+  if (risk.state === 'older') return [[words.riskOlder]];
+  if (risk.state === 'failed') return [[words.riskNotAssessed]];
+  return [[gradeFacts(view, risk)], [words.riskMeanings]];
+}
+
+/** The fixed sentence that a model chose the grade and no verifier examined it, where the review says how far to trust it, only for a review that shows a grade of deep-review's (R10 of the risk of a change). */
+const riskTrust = (view: FormView): string[] => (view.brief.risk.state === 'assessed' ? [view.words.riskModelNotice] : []);
 
 /** The summary (R1): the writer's summary, the table of the findings by severity and by decision, and the notice of what happens next with the command that applies the fixes. */
 function summarySection(view: Page, say: Speaker): Section {
@@ -806,22 +866,24 @@ function heldConditionsOf(view: FormView): { readonly condition: ChangeCondition
 /**
  * The reasons to look (R6, R8 of the core of the change on the pull
  * request), each a list item that nothing waits on: each condition the
- * triage judged to hold, under its label, with the writer's sentence on
- * it; or, when the writer could not explain it from the code, the
- * writer's sentence under its label and the triage's recorded words; or
- * the triage's recorded words alone; then the files that show it. Then
+ * assessor judged to hold, or in an older run the triage (R7 of the risk
+ * of a change), under its label, with the writer's sentence on it; or,
+ * when the writer could not explain it from the code, the writer's
+ * sentence under its label and the judge's recorded words; or the judge's
+ * recorded words alone; then the files that show it. Then
  * the fixes whose verdict is PLAUSIBLE, as one labeled value.
  */
 function reasonsToLook(view: Page, say: Speaker): string[] {
   const { words } = view;
+  const judge = view.brief.conditions.state === 'judged' ? view.brief.conditions.judge : 'triage';
   const conditions = heldConditionsOf(view).map(({ condition, what, files }) => {
-    const triage = what === null ? [] : [recordedWords(view, 'triage', sentenceText(say.words(what)))];
+    const judged = what === null ? [] : [recordedWords(view, judge, sentenceText(say.words(what)))];
     const given = writerConditionOf(view, condition);
     const text = given?.explanation !== null && given?.explanation !== undefined
       ? [sentenceText(say.prose(given.explanation))]
       : given?.unexplained !== null && given?.unexplained !== undefined
-        ? [`${words.writerUnexplainedLabel}: ${sentenceText(say.prose(given.unexplained))}`, ...triage]
-        : triage;
+        ? [`${words.writerUnexplainedLabel}: ${sentenceText(say.prose(given.unexplained))}`, ...judged]
+        : judged;
     return [words.conditionLabels[condition], ...text, ...(files.length === 0 ? [] : [factsLine([[words.filesShowLabel, valueList(files.map((file) => fileLink(view, file, say)))]])])].join(' ');
   });
   const plausible = view.findings.filter((finding) => finding.decision?.decision === 'fix' && finding.finding.verdict === 'PLAUSIBLE');
@@ -1113,6 +1175,7 @@ function missingParts(view: Page): string[] {
   if (recorded === null) return [];
   const parts: WriterPart[] = [];
   if (view.core.kind !== 'writer') parts.push('core');
+  if (view.brief.risk.state === 'assessed' && view.risk === null) parts.push('risk');
   if (heldConditionsOf(view).length > 0 && view.conditions === null) parts.push('conditions');
   if (view.summary === null) parts.push('summary');
   if (view.areas === null && majorActing(view).length > 0) parts.push('areas');
@@ -1125,7 +1188,7 @@ function missingParts(view: Page): string[] {
 
 /**
  * Whether the body with what is left out, or a comment, posts any text of
- * the writer (R7 of the review in the writer's words): the core, a
+ * the writer (R7 of the review in the writer's words): the core, the risk, a
  * sentence on a condition, the summary, the areas when a major finding
  * acts, what the review did not examine, a refuted line or a finding left
  * as is still listed, or a finding's text. A frozen answer can post
@@ -1135,6 +1198,7 @@ function missingParts(view: Page): string[] {
 function postsWriterText(view: Page): boolean {
   if (view.leftOut.floor) return view.findings.some((finding) => finding.placement.place === 'line' && postsFindingText(view, finding));
   return view.core.kind === 'writer'
+    || (view.brief.risk.state === 'assessed' && view.risk !== null)
     || heldConditionsOf(view).some((entry) => writerConditionOf(view, entry.condition) !== null)
     || view.summary !== null
     || view.notExamined !== null
@@ -1175,7 +1239,8 @@ function postsFindingText(view: Page, finding: FindingView): boolean {
  * How far to trust the review (R12; R7 of the review in the writer's
  * words): the verdicts, with how many of the major CONFIRMED ones were
  * reproduced by running them, and how the findings were checked, as
- * tables; the candidates and the refuted ones; the notice that a model
+ * tables; the candidates and the refuted ones; that a model chose the
+ * grade of the risk, when one is shown; the notice that a model
  * wrote the sentences and the data is the ledger's, when the review posts
  * any text of the writer; the notice of a run with no explanation; the
  * parts of the writer's answer the review lacks; and the findings
@@ -1184,7 +1249,7 @@ function postsFindingText(view: Page, finding: FindingView): boolean {
 function trustSection(view: Page): Section {
   const { words, counts } = view;
   const candidates = factsLine([[words.counts.candidates, String(counts.candidates)], [words.counts.refuted, String(counts.refuted)]]);
-  const notes: string[][] = [];
+  const notes: string[][] = [riskTrust(view)];
   if (postsWriterText(view)) notes.push([words.modelNotice]);
   if (view.recorded === null) notes.push([words.noExplanation]);
   const missing = missingParts(view);
@@ -1232,7 +1297,7 @@ function lastSection(view: Page, say: Speaker): Section {
 
 /**
  * The body with what `leftOut` names left out, and the secrets its cleaning replaced: the
- * heading, the core of the change, the summary, what needs a person, what
+ * heading, the core of the change, its risk, the summary, what needs a person, what
  * the review did not examine, how the review worked, the major findings by
  * area, the findings in full, the minor findings, the findings left as is,
  * how far to trust the review and the last line.
@@ -1244,6 +1309,7 @@ function renderBody(view: FormView, leftOut: LeftOut, commentsLeftOut: readonly 
   const sections = [
     headingSection(page),
     coreSection(page, say),
+    riskSection(page, say),
     summarySection(page, say),
     needsSection(page, say),
     notExaminedSection(page, say),
