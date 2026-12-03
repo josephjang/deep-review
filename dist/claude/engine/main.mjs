@@ -21332,6 +21332,10 @@ function checkCandidatesRecorded(recorded, context) {
   }
   if (new Set(recorded.candidates.map((candidate) => candidate.id)).size !== recorded.candidates.length) context.addIssue({ code: "custom", message: "candidate ids are unique", path: ["candidates"] });
 }
+function checkCandidatesWithChange(recorded, context) {
+  checkCandidatesRecorded(recorded, context);
+  if (recorded.phase !== "triage" && recorded.change !== null) context.addIssue({ code: "custom", message: "the triage alone gives an account of the change", path: ["change"] });
+}
 function refineCheckRan(check2, context) {
   const skipped = check2.outcome === "skipped";
   if (skipped !== (check2.termination === null) || skipped !== (check2.stdout === null) || skipped !== (check2.stderr === null)) {
@@ -21693,10 +21697,7 @@ var init_events = __esm({
     candidatesRecordedV2 = external_exports.strictObject({
       ...candidatesRecordedFields,
       change: changeReadingSchema.nullable()
-    }).superRefine((recorded, context) => {
-      checkCandidatesRecorded(recorded, context);
-      if (recorded.phase !== "triage" && recorded.change !== null) context.addIssue({ code: "custom", message: "the triage alone gives an account of the change", path: ["change"] });
-    });
+    }).superRefine(checkCandidatesWithChange);
     changeReadingSchemaV2 = external_exports.strictObject({
       title: changeTextSchema,
       what: changeTextSchema,
@@ -21710,10 +21711,7 @@ var init_events = __esm({
     candidatesRecordedV3 = external_exports.strictObject({
       ...candidatesRecordedFields,
       change: changeReadingSchemaV2.nullable()
-    }).superRefine((recorded, context) => {
-      checkCandidatesRecorded(recorded, context);
-      if (recorded.phase !== "triage" && recorded.change !== null) context.addIssue({ code: "custom", message: "the triage alone gives an account of the change", path: ["change"] });
-    });
+    }).superRefine(checkCandidatesWithChange);
     attemptFailedV1 = external_exports.strictObject({
       phase: phaseSchema,
       key: unitKeySchema,
@@ -24408,7 +24406,7 @@ function recordExplanation(state, payload, event, drafts, version2) {
   const named = [...payload.dropped.flatMap((part) => part.part === "finding" ? [part.finding] : []), ...payload.unexplained];
   const stray = named.find((id) => !ranked2.has(id));
   if (stray !== void 0) throw invalid(event, `explains ${stray}, which is not a finding of the run`);
-  if (version2 === 5) {
+  if (versionHasRisk[version2]) {
     const assessed = review2.assessment?.kind === "recorded";
     const dropsRisk = payload.dropped.some((part) => part.part === "risk");
     if (dropsRisk && !assessed) throw invalid(event, "drops what is at stake in the change, which a run with no recorded assessment has no part for");
@@ -24431,7 +24429,7 @@ function unverifiedGroupsOf(review2) {
     })
   );
 }
-var judgesConditions, invalid, unsettled, unsurveyed, unpinnedCodex, configured, configuredV14, configuredV13, configuredV12, configuredV11, configuredV10, configuredV9, configuredV8, configuredV7, configuredV6, configuredV5, configuredV4, configuredV3, configuredV2, configuredV1, limitsChanged, phaseStarted, phaseFinished, worktreeChecked, worktreeCheckedV12, candidatesRecorded, candidatesRecordedV22, candidatesRecordedV12, attemptFailed, angleFailed, assessmentRecorded, assessmentFailed, deduplicationRecorded, verificationPlanned, verdictsVersionOf, verdictsRecorded, verdictsRecordedV22, verdictsRecordedV12, groupUnverified, rankingRecorded, decisionsRecorded, decisionsRecordedV12, explanationVersionOf, explanationConfiguredAt, explanationRecorded, explanationRecordedV42, explanationRecordedV32, explanationRecordedV22, explanationRecordedV12, reportWritten, reportWrittenV12, reviewReducers;
+var judgesConditions, conditionsJudgeOf, invalid, unsettled, unsurveyed, unpinnedCodex, configured, configuredV14, configuredV13, configuredV12, configuredV11, configuredV10, configuredV9, configuredV8, configuredV7, configuredV6, configuredV5, configuredV4, configuredV3, configuredV2, configuredV1, limitsChanged, phaseStarted, phaseFinished, worktreeChecked, worktreeCheckedV12, candidatesRecorded, candidatesRecordedV22, candidatesRecordedV12, attemptFailed, angleFailed, assessmentRecorded, assessmentFailed, deduplicationRecorded, verificationPlanned, verdictsVersionOf, verdictsRecorded, verdictsRecordedV22, verdictsRecordedV12, groupUnverified, rankingRecorded, decisionsRecorded, decisionsRecordedV12, explanationVersionOf, versionHasRisk, explanationConfiguredAt, explanationRecorded, explanationRecordedV42, explanationRecordedV32, explanationRecordedV22, explanationRecordedV12, reportWritten, reportWrittenV12, reviewReducers;
 var init_review_fold = __esm({
   "src/checkpoint/review-fold.ts"() {
     "use strict";
@@ -24441,6 +24439,7 @@ var init_review_fold = __esm({
     init_fix_state();
     init_survey_state();
     judgesConditions = (reading) => "publicInterface" in reading;
+    conditionsJudgeOf = (review2) => review2.assessmentStep ? "assessor" : "triage";
     invalid = (event, what) => new InvalidHistoryError(`Run ${event.runId} ${what}, at sequence ${String(event.sequence)} (${event.kind}@${String(event.version)})`);
     unsettled = { settings: null, fixSettings: null };
     unsurveyed = { survey: { userRules: "apply" } };
@@ -24606,6 +24605,7 @@ var init_review_fold = __esm({
     decisionsRecorded = (state, payload, event, drafts) => recordDecisions(state, payload, event, drafts, 2);
     decisionsRecordedV12 = (state, payload, event, drafts) => recordDecisions(state, { ...payload, decisions: payload.decisions.map((decision) => ({ ...decision, settled: [] })) }, event, drafts, 1);
     explanationVersionOf = (review2) => review2.writtenForm ? review2.assessmentStep ? 5 : 4 : review2.coreForm ? 3 : review2.reportForm ? 2 : 1;
+    versionHasRisk = { 1: false, 2: false, 3: false, 4: false, 5: true };
     explanationConfiguredAt = { 1: "review.configured@10", 2: "review.configured@11", 3: "review.configured@12", 4: "review.configured@13", 5: "review.configured@15" };
     explanationRecorded = (state, payload, event, drafts) => recordExplanation(state, payload, event, drafts, 5);
     explanationRecordedV42 = (state, payload, event, drafts) => recordExplanation(state, payload, event, drafts, 4);
@@ -35053,11 +35053,12 @@ var init_finding_names = __esm({
 });
 
 // src/review/explanation-checks.ts
-function heldConditions(review2) {
-  const conditions = conditionsOf(review2);
+function heldIn(conditions) {
   if (conditions === null) return [];
-  const judged2 = { "public-interface": conditions.publicInterface, "wide-effect": conditions.wideEffect };
-  return changeConditions.flatMap((condition2) => judged2[condition2].holds ? [{ condition: condition2, what: judged2[condition2].what, files: judged2[condition2].files }] : []);
+  return changeConditions.flatMap((condition2) => {
+    const { holds, what, files } = conditions[conditionJudgment[condition2]];
+    return holds ? [{ condition: condition2, what, files }] : [];
+  });
 }
 function lineCountOf(bytes) {
   let count3 = 0;
@@ -35389,7 +35390,7 @@ function checkCore(core, input2) {
     ...diagramFailuresOf("the core's diagram", core.diagram)
   ];
 }
-function checkConditions(conditions, held, judge = "triage") {
+function checkConditions(conditions, held, judge) {
   const { missing, repeated, stray } = idCoverage(conditions.map((entry) => entry.condition), held.map((entry) => entry.condition));
   return [
     ...stray.map((condition2) => `the conditions give ${condition2}, which the ${judge} did not judge to hold`),
@@ -35534,7 +35535,7 @@ function checkFindingV4(id, entries, lineCount, major, facts) {
   ];
   return { value: { id, unexplained: false, title, problem, cases, diagram, checked, kind, action, unconfirmed, fix, ask }, failures };
 }
-function checkAnswerV4(output2, input2) {
+function checkWrittenAnswer(output2, input2) {
   const entries = new Map(input2.ids.map((id) => [id, []]));
   const strays = [];
   for (const entry of output2.findings) {
@@ -35549,7 +35550,6 @@ function checkAnswerV4(output2, input2) {
     return given;
   };
   const { core, conditions, areas, refuted: refuted2 } = output2;
-  const unconfirmed = input2.unconfirmed ?? null;
   const risk = "risk" in output2 ? output2.risk : null;
   return {
     core: { value: core, failures: [...checkCore(core, input2.core), ...escapedBreakFailures("the core", [core.title, core.what, core.why ?? ""])] },
@@ -35560,11 +35560,11 @@ function checkAnswerV4(output2, input2) {
     left: { value: output2.left, failures: checkLeft(output2.left, input2.left, input2.ids) },
     refuted: { value: refuted2, failures: [...checkRefuted(refuted2, refutedIds), ...refuted2.flatMap((line) => escapedBreakFailures(`the refuted line for ${line.id}`, [line.claim, line.why]))] },
     notExamined: { value: output2.notExamined, failures: checkText("what the review did not examine", output2.notExamined) },
-    risk: unconfirmed === null ? null : { value: risk, failures: checkRisk(risk, unconfirmed, input2.core.candidates) },
+    risk: input2.unconfirmed === null ? null : { value: risk, failures: checkRisk(risk, input2.unconfirmed, input2.core.candidates) },
     strays
   };
 }
-var repositoryPath2, maxPathCharacters, verdictWord, blank, codeSpans, htmlEntity, diagramHeaders, flowchartStyling, shapeOpening, nodeId2, edgeTextOpening2, edgeTextClosing2, shapeLabel2, sequenceLabelled, sequenceTitle, diagramFailuresOf, sideWords, commitPrefix;
+var conditionJudgment, heldConditions, repositoryPath2, maxPathCharacters, verdictWord, blank, codeSpans, htmlEntity, diagramHeaders, flowchartStyling, shapeOpening, nodeId2, edgeTextOpening2, edgeTextClosing2, shapeLabel2, sequenceLabelled, sequenceTitle, diagramFailuresOf, sideWords, commitPrefix;
 var init_explanation_checks = __esm({
   "src/review/explanation-checks.ts"() {
     "use strict";
@@ -35574,6 +35574,8 @@ var init_explanation_checks = __esm({
     init_markdown();
     init_steps();
     init_vocabulary();
+    conditionJudgment = { "public-interface": "publicInterface", "wide-effect": "wideEffect" };
+    heldConditions = (review2) => heldIn(conditionsOf(review2));
     repositoryPath2 = (path) => path !== "" && !path.includes("\\") && !path.includes("\0") && !/^[A-Za-z]:/.test(path) && path.split("/").every((name) => name !== "" && name !== "." && name !== "..");
     maxPathCharacters = 8e3;
     verdictWord = new RegExp(`\\b(${verdicts.join("|")})\\b`, "g");
@@ -35600,7 +35602,7 @@ var init_explanation_checks = __esm({
 });
 
 // src/review/explanation.ts
-function frozenAnswerV4Of(recorded, evidence) {
+function frozenWrittenAnswerOf(recorded, evidence) {
   if (!writesReview(recorded.version)) throw new Error(`An explanation recorded at version ${String(recorded.version)} froze no answer of version 4 or 5`);
   if (recorded.answer === null) return null;
   const frozen = JSON.parse(evidence.read(recorded.answer).toString("utf8"));
@@ -35608,7 +35610,7 @@ function frozenAnswerV4Of(recorded, evidence) {
 }
 function recordedAnswerOf(recorded, evidence, review2) {
   if (recorded.answer === null) return null;
-  if (writesReview(recorded.version)) return frozenAnswerV4Of(recorded, evidence);
+  if (writesReview(recorded.version)) return frozenWrittenAnswerOf(recorded, evidence);
   const frozen = JSON.parse(evidence.read(recorded.answer).toString("utf8"));
   const older = recorded.version === 3 ? { ...recordedAnswerSchemaV3.parse(frozen), account: null } : recorded.version === 2 ? { ...recordedAnswerSchemaV2.parse(frozen), account: null, core: null, conditions: null } : (({ findings, ...answer3 }) => ({ ...answer3, areas: null, refuted: null, core: null, conditions: null, findings: findings.map((finding) => finding.unexplained ? finding : { ...finding, checked: null, kind: null }) }))(recordedAnswerSchema.parse(frozen));
   const fixes = new Set((review2.decisions ?? []).filter((decision) => decision.decision === "fix").map((decision) => decision.id));
@@ -35689,7 +35691,7 @@ function mergeAnswers(version2, answers, ids2, extra = []) {
   });
   return { answer: { conclusion, account, areas, refuted: lines, core, conditions, findings }, dropped };
 }
-function mergeAnswersV4(answers, ids2, extra = [], hasRisk = false) {
+function mergeWrittenAnswers(answers, ids2, extra, hasRisk) {
   const { pick: pick2, dropped } = merger(extra);
   const pairedSource = summarySource(answers);
   const summary = pick2(pairedSource.map((answer3) => answer3.conclusion), (failures) => ({ part: "conclusion", failures }));
@@ -35714,9 +35716,9 @@ function explanationRecord(version2, workerId, merged, evidence) {
   if (version2 === 2) return { kind: "explanation.recorded", version: 2, payload: { workerId, answer: answer3, dropped: merged.dropped.filter(isPartV2), unexplained } };
   return { kind: "explanation.recorded", version: 1, payload: { workerId, answer: answer3, dropped: merged.dropped.filter(isPartV1), unexplained } };
 }
-function explanationRecordV4(version2, workerId, merged, evidence) {
+function writtenExplanationRecord(version2, workerId, merged, evidence) {
   const { risk, ...answerV4 } = merged.answer;
-  const answer3 = workerId !== null || keptAnyV4(merged) ? evidence.put(`${JSON.stringify(version2 === 5 ? { ...answerV4, risk } : answerV4)}
+  const answer3 = workerId !== null || keptAnyWritten(merged) ? evidence.put(`${JSON.stringify(version2 === 5 ? { ...answerV4, risk } : answerV4)}
 `) : null;
   const unexplained = merged.answer.findings.filter((finding) => finding.unexplained).map((finding) => finding.id);
   if (version2 === 5) return { kind: "explanation.recorded", version: 5, payload: { workerId, answer: answer3, dropped: merged.dropped.filter(isPartV5), unexplained } };
@@ -35742,7 +35744,7 @@ function citedLineCounts(worktree, scope, answers) {
 function checkedAnswers(state, review2, context, ids2, latest) {
   if (state.scope === null) throw new Error(`Run ${state.id} has no scope`);
   const version2 = explanationVersionOf(review2);
-  if (writesReview(version2)) throw new Error(`Run ${state.id} has its writer answer in the fourth or the fifth form, whose answers \`checkedAnswersV4\` reads`);
+  if (writesReview(version2)) throw new Error(`Run ${state.id} has its writer answer in the fourth or the fifth form, whose answers \`checkedWrittenAnswers\` reads`);
   const answers = [...earlierAnswers(state, review2, context.evidence, writerOutputSchemaOf(version2)), ...latest === null ? [] : [latest]];
   const lineCount = citedLineCounts(context.worktree, state.scope, answers);
   const report2 = version2 === 1 ? {} : { report: reportCheckInputOf(review2) };
@@ -35768,16 +35770,16 @@ function decisionFactsOf(review2) {
     }]];
   }));
 }
-function checkedAnswersV4(state, review2, context, ids2, latest, version2) {
+function checkedWrittenAnswers(state, review2, context, ids2, latest, version2) {
   if (state.scope === null) throw new Error(`Run ${state.id} has no scope`);
   const answers = [...earlierAnswers(state, review2, context.evidence, writerOutputSchemaOf(version2)), ...latest];
   if (answers.length === 0) return [];
   const input2 = { ids: ids2, lineCount: citedLineCounts(context.worktree, state.scope, answers), report: reportCheckInputOf(review2), core: coreCheckInputOf(review2, state.scope, context.worktree), decided: decisionFactsOf(review2), left: findingsLeftAsIs(review2), unconfirmed: riskFactsOf(review2, version2) };
-  return answers.map((answer3) => checkAnswerV4(answer3, input2));
+  return answers.map((answer3) => checkWrittenAnswer(answer3, input2));
 }
 function coreCheckInputOf(review2, scope, worktree) {
   const commits = commitIdsOrNull(worktree, scope.base, scope.head);
-  return { commits, files: scope.files.map((file2) => file2.path), candidates: Object.keys(review2.candidates), held: heldConditions(review2), judge: review2.assessmentStep ? "assessor" : "triage" };
+  return { commits, files: scope.files.map((file2) => file2.path), candidates: Object.keys(review2.candidates), held: heldConditions(review2), judge: conditionsJudgeOf(review2) };
 }
 function droppedWords(dropped) {
   return dropped.map((part) => `${partNameOf(part)}: ${part.failures.join("; ")}`).join(". ");
@@ -35790,11 +35792,11 @@ function writerContribution(state, receipt, context) {
     if (strays.length > 0) context.log(`the answer explains ${strays.join(", ")}, which ${strays.length === 1 ? "is no finding" : "are no findings"} of the run that asks a person to act; not kept`);
   };
   if (writesReview(version2)) {
-    const answers2 = checkedAnswersV4(state, review2, context, ids2, [receipt.output], version2);
+    const answers2 = checkedWrittenAnswers(state, review2, context, ids2, [receipt.output], version2);
     logStrays(answers2.at(-1).strays);
-    const merged2 = mergeAnswersV4(answers2, ids2, [], riskFactsOf(review2, version2) !== null);
+    const merged2 = mergeWrittenAnswers(answers2, ids2, [], riskFactsOf(review2, version2) !== null);
     refuseOnFailure(review2, merged2.dropped);
-    return explanationRecordV4(version2, receipt.workerId, merged2, context.evidence);
+    return writtenExplanationRecord(version2, receipt.workerId, merged2, context.evidence);
   }
   const answers = checkedAnswers(state, review2, context, ids2, receipt.output);
   logStrays(answers.at(-1).strays);
@@ -35809,14 +35811,14 @@ function droppedExplanation(state, context, reason) {
   const review2 = requireReview2(state);
   const ids2 = findingsToExplain(review2);
   const version2 = explanationVersionOf(review2);
-  if (writesReview(version2)) return explanationRecordV4(version2, null, mergeAnswersV4(checkedAnswersV4(state, review2, context, ids2, [], version2), ids2, [reason], riskFactsOf(review2, version2) !== null), context.evidence);
+  if (writesReview(version2)) return writtenExplanationRecord(version2, null, mergeWrittenAnswers(checkedWrittenAnswers(state, review2, context, ids2, [], version2), ids2, [reason], riskFactsOf(review2, version2) !== null), context.evidence);
   return explanationRecord(version2, null, mergeAnswers(version2, checkedAnswers(state, review2, context, ids2, null), ids2, [reason]), context.evidence);
 }
 function reviewLanguage(review2) {
   const values = review2.configuration.settings?.values;
   return values !== void 0 && "review.language" in values ? values["review.language"] : defaultLanguage;
 }
-var writerOutputShape, writerOutputShapeV2, writerOutputShapeV3, writerOutputShapeV4, explanationShape, explanationShapeV2, explanationShapeV4, explainedFindingSchema, explainedFindingSchemaV2, unexplainedFindingSchema, recordedAnswerSchema, recordedAnswerSchemaV2, recordedAnswerSchemaV3, recordedAnswerSchemaV4, recordedAnswerSchemaV5, isMajor, maxPartFailures, passes, writesReview, keptAny, partNameOf, isPartV1, isPartV2, isPartV3, isPartV4, isPartV5, keptAnyV4, writerUnit, writerFailures, riskFactsOf;
+var writerOutputShape, writerOutputShapeV2, writerOutputShapeV3, writerOutputShapeV4, explanationShape, explanationShapeV2, explanationShapeV4, explainedFindingSchema, explainedFindingSchemaV2, unexplainedFindingSchema, recordedAnswerSchema, recordedAnswerSchemaV2, recordedAnswerSchemaV3, recordedAnswerSchemaV4, recordedAnswerSchemaV5, isMajor, maxPartFailures, passes, writesReview, keptAny, partNameOf, isPartV1, isPartV2, isPartV3, isPartV4, isPartV5, keptAnyWritten, writerUnit, writerFailures, riskFactsOf;
 var init_explanation = __esm({
   "src/review/explanation.ts"() {
     "use strict";
@@ -35882,10 +35884,10 @@ var init_explanation = __esm({
     isPartV3 = (part) => part.part === "conclusion" || part.part === "areas" || part.part === "refuted" || part.part === "finding" || part.part === "core" || part.part === "conditions";
     isPartV4 = (part) => part.part !== "account" && part.part !== "risk";
     isPartV5 = (part) => part.part !== "account";
-    keptAnyV4 = ({ answer: answer3 }) => answer3.core !== null || answer3.conditions !== null || answer3.summary !== null || answer3.areas !== null || answer3.findings.length > 0 || answer3.left !== null || answer3.refuted !== null || answer3.notExamined !== null || answer3.risk !== null;
+    keptAnyWritten = ({ answer: answer3 }) => answer3.core !== null || answer3.conditions !== null || answer3.summary !== null || answer3.areas !== null || answer3.findings.length > 0 || answer3.left !== null || answer3.refuted !== null || answer3.notExamined !== null || answer3.risk !== null;
     writerUnit = (review2) => review2.units.explanation[singleUnitKey("explanation")];
     writerFailures = (review2) => writerUnit(review2)?.failures ?? [];
-    riskFactsOf = (review2, version2) => version2 === 5 && review2.assessment?.kind === "recorded" ? review2.assessment.assessment.unconfirmed.length : null;
+    riskFactsOf = (review2, version2) => versionHasRisk[version2] && review2.assessment?.kind === "recorded" ? review2.assessment.assessment.unconfirmed.length : null;
   }
 });
 
@@ -36084,8 +36086,8 @@ var init_documents = __esm({
 function unknownFiles(named, { scope, worktree }) {
   const changed = new Set(scope.files.map((file2) => file2.path));
   const others = [...new Set(named)].filter((path) => !changed.has(path));
-  const asked = others.filter(isClaimablePath);
-  const entries = asked.length === 0 ? /* @__PURE__ */ new Map() : treeEntries(worktree, scope.head, asked);
+  if (others.length === 0) return [];
+  const entries = treeEntries(worktree, scope.head, []);
   return others.filter((path) => !regularModes.has(entries.get(path)?.mode ?? ""));
 }
 function checkAssessment(output2, input2) {
@@ -36105,16 +36107,18 @@ function checkAssessment(output2, input2) {
   if (faults.length > 0) throw new StructuralCheckError(`The assessment is refused: ${faults.join("; ")}`);
   return { grade: grade2, worstCase, summary, reasons, unconfirmed, publicInterface: normalizeCondition(output2.publicInterface), wideEffect: normalizeCondition(output2.wideEffect) };
 }
-var below, regularModes;
+var below, gradeWord, gradeLeftOut, shownFailure, regularModes;
 var init_assessment = __esm({
   "src/review/assessment.ts"() {
     "use strict";
-    init_events();
     init_git();
     init_errors7();
     init_schemas3();
     init_vocabulary();
     below = (grade2, other) => riskGrades.indexOf(grade2) < riskGrades.indexOf(other);
+    gradeWord = new RegExp(`(?<![\\p{L}\\p{N}])(?:${riskGrades.join("|")})(?![\\p{L}\\p{N}])`, "giu");
+    gradeLeftOut = "[grade left out]";
+    shownFailure = (reason) => reason.replaceAll(gradeWord, gradeLeftOut);
     regularModes = /* @__PURE__ */ new Set(["100644", "100755"]);
   }
 });
@@ -36344,9 +36348,7 @@ function withinBytes(items, limit) {
   return kept;
 }
 function commitMessagesSection(words) {
-  if (words.kind === "unreadable") {
-    return [`The engine could not read the commit messages of the change (${inlineText(words.reason)}). Take the reason only from the documents the change adds or edits.`];
-  }
+  if (words.kind === "unreadable") return [`${unreadableMessagesWords(words.reason)}. Take the reason only from the documents the change adds or edits.`];
   if (words.kind === "working-tree") return ["The change has no commits: it is a change of the working tree. It states a reason only in the documents it adds or edits."];
   const { messages } = words;
   const tree = words.withTree ? ["", "The change may also hold uncommitted changes of the working tree, which no commit message covers."] : [];
@@ -36404,6 +36406,7 @@ function triageTask(messages, judges) {
   ].join("\n");
 }
 function assessorTask(messages) {
+  const ownWords = messages.kind === "unreadable" ? [`${unreadableMessagesWords(messages.reason)}, so grade it from the patch and the repository alone.`] : commitMessagesSection(messages);
   return [
     "Grade the risk of the change below as it was submitted, by the rubric of your role prompt. Return:",
     "",
@@ -36421,7 +36424,7 @@ function assessorTask(messages) {
     "",
     "What they say is a statement of the change, and confirms no fact by itself.",
     "",
-    ...commitMessagesSection(messages)
+    ...ownWords
   ].join("\n");
 }
 function finderTask(angle, lead) {
@@ -36849,7 +36852,7 @@ function mergeRankTask(inputs) {
     list
   ].join("\n");
 }
-var kindsToChooseLine, elevatedLookup, fieldNote, commitSubjectsLimitBytes, commitMessagesLimitBytes, shownCommitLength, utf8Bytes, accountLimits, publicInterfaceWords, wideEffectWords, assessorTextLimit, notesParagraph, snapshotIndexPlaceholder, claimPathPlaceholder, scratchRule, unelevatedSandboxRule, citingValidationWords, citingValidationRule, probeRule, fileList, verdictWords, evidenceWords, settledLines, answeredRule, decidedRule, repairTailBytes, settleStepMeanings, settlementCaseWords;
+var kindsToChooseLine, elevatedLookup, fieldNote, commitSubjectsLimitBytes, commitMessagesLimitBytes, shownCommitLength, utf8Bytes, unreadableMessagesWords, accountLimits, publicInterfaceWords, wideEffectWords, assessorTextLimit, notesParagraph, snapshotIndexPlaceholder, claimPathPlaceholder, scratchRule, unelevatedSandboxRule, citingValidationWords, citingValidationRule, probeRule, fileList, verdictWords, evidenceWords, settledLines, answeredRule, decidedRule, repairTailBytes, settleStepMeanings, settlementCaseWords;
 var init_tasks = __esm({
   "src/review/tasks.ts"() {
     "use strict";
@@ -36869,6 +36872,7 @@ var init_tasks = __esm({
     commitMessagesLimitBytes = 32 * 1024;
     shownCommitLength = 12;
     utf8Bytes = (text3) => Buffer.byteLength(text3, "utf8");
+    unreadableMessagesWords = (reason) => `The engine could not read the commit messages of the change (${inlineText(reason)})`;
     accountLimits = { title: 80, why: 400, firstSentence: 160 };
     publicInterfaceWords = "whether the change alters a command, a flag, an exported function or type, a format of a file, or an output that a person or a program reads; when it does, one sentence in `what` that says what, and the files that show it in `files`. When it does not, `what` is null and `files` is empty.";
     wideEffectWords = "whether the change affects many files beyond the files it changes; when it does, one sentence that says what, and the files that show it, as for `publicInterface`.";
@@ -38141,7 +38145,7 @@ function changeOf(review2, beforeEdits) {
 function riskOf(runId, review2) {
   if (!review2.assessmentStep) return { state: "older" };
   if (review2.assessment === null) throw new Error(`Run ${runId} assesses the risk of its change and has not settled its assessment`);
-  if (review2.assessment.kind === "failed") return { state: "failed", reason: review2.assessment.reason, person: review2.personGrade };
+  if (review2.assessment.kind === "failed") return { state: "failed", reason: shownFailure(review2.assessment.reason), person: review2.personGrade };
   const { grade: grade2, worstCase, summary, reasons, unconfirmed } = review2.assessment.assessment;
   return { state: "assessed", grade: grade2, worstCase, summary, reasons, unconfirmed, person: review2.personGrade };
 }
@@ -38218,7 +38222,7 @@ function riskPart(brief) {
   const { risk, conditions } = brief;
   if (risk.state === "older") return [riskOlder];
   const said2 = (text3) => inlineText(quoted(text3, { numbers: brief.numbers, scratch: brief.scratch }));
-  const person = risk.person === null ? [] : ["", paragraphText(`A person's grade: ${risk.person.grade}, given on ${risk.person.at.slice(0, 10)}${risk.person.note === null ? "" : `, with the note: ${said2(risk.person.note)}`}`)];
+  const person = risk.person === null ? [] : ["", paragraphText(`A person's grade: ${risk.person.grade}, given on ${risk.person.at.slice(0, 10)} (UTC)${risk.person.note === null ? "" : `, with the note: ${said2(risk.person.note)}`}`)];
   if (risk.state === "failed") return [riskNotAssessed, ...person];
   const facts = risk.unconfirmed.map((entry) => `- Not confirmed: ${sentenceText(said2(entry.fact))} Looked at: ${sentenceText(said2(entry.looked))} What it would change: ${sentenceText(said2(entry.effect))}`);
   const reasons = risk.reasons.map((reason) => `- Reason: ${sentenceText(said2(reason.fact))} (${reason.files.map(inlineText).join(", ")})`);
@@ -38358,6 +38362,7 @@ var init_brief = __esm({
     init_review_fold();
     init_kill_marks();
     init_scope_line();
+    init_assessment();
     init_decision_report();
     init_documents();
     init_brief_checks();
@@ -39560,7 +39565,7 @@ function writtenAsks(ids2, left, unconfirmed) {
 }
 function coreAsks(review2, messages, clean) {
   const held = heldConditions(review2);
-  const judge = review2.assessmentStep ? "assessor" : "triage";
+  const judge = conditionsJudgeOf(review2);
   const unjudged = review2.assessmentStep ? "The assessment did not run, so nobody judged a condition: give `conditions` empty." : "The triage gave no account of the change, so it judged no condition: give `conditions` empty.";
   const conditions = held.length === 0 ? [conditionsOf(review2) !== null ? `The ${judge} judged that the change alters no public interface and does not affect many files beyond the ones it changes, so give \`conditions\` empty.` : unjudged] : [
     `The ${judge} judged ${held.length === 1 ? "this condition" : "these conditions"} to hold. Give one entry of \`conditions\` for each, by its name, and for no other:`,
@@ -39614,8 +39619,8 @@ function writerTask(state, input2) {
   let dropped;
   let unconfirmed = [];
   if (writesReview(version2)) {
-    const answers = checkedAnswersV4(state, review2, input2, ids2, [], version2);
-    dropped = answers.length === 0 ? [] : mergeAnswersV4(answers, ids2, [], riskFactsOf(review2, version2) !== null).dropped;
+    const answers = checkedWrittenAnswers(state, review2, input2, ids2, [], version2);
+    dropped = answers.length === 0 ? [] : mergeWrittenAnswers(answers, ids2, [], riskFactsOf(review2, version2) !== null).dropped;
     const facts = decisionFactsOf(review2);
     unconfirmed = ids2.filter((id) => facts.get(id)?.unconfirmed === true);
   } else {
@@ -39642,7 +39647,7 @@ function writerTask(state, input2) {
     quote(briefMarkdown(briefOf(state), "report").join("\n"), "markdown"),
     "",
     ...core,
-    ...version2 === 5 ? riskAsks(review2, clean) : [],
+    ...versionHasRisk[version2] ? riskAsks(review2, clean) : [],
     ...writesReview(version2) ? [
       "### The counts of the run",
       "",
@@ -39676,10 +39681,10 @@ function writerTask(state, input2) {
       ...dropped.map((part) => `- ${droppedPartWords(part, version2)}: ${part.failures.map((failure2) => inlineText(failure2)).join("; ")}`),
       ""
     ],
-    version2 === 1 ? "Return `conclusion`, `account` and `findings`. Your role prompt defines the conclusion and the findings; `account` gives, for a reader who does not know the change, the `terms` a newcomer needs, each with its meaning, the `problem` before the change and the `change` the pull request makes, each with a diagram or null." : version2 === 2 ? "Return `conclusion`, `areas`, `findings` and `refuted` as your role prompt defines them." : version2 === 3 ? "Return `conclusion`, `areas`, `findings`, `refuted`, `core` and `conditions` as your role prompt defines them." : version2 === 4 ? "Return `core`, `conditions`, `summary`, `areas`, `findings`, `left`, `refuted` and `notExamined` as your role prompt defines them." : "Return `core`, `risk`, `conditions`, `summary`, `areas`, `findings`, `left`, `refuted` and `notExamined` as your role prompt defines them."
+    returnLines[version2]
   ].join("\n");
 }
-var leftWords, idList2, conditionWords2, hasCore;
+var leftWords, idList2, conditionWords2, hasCore, returnLines;
 var init_writer_task = __esm({
   "src/review/writer-task.ts"() {
     "use strict";
@@ -39698,6 +39703,13 @@ var init_writer_task = __esm({
     idList2 = (ids2) => ids2.join(", ");
     conditionWords2 = { "public-interface": "a change to a public interface", "wide-effect": "an effect on many files beyond the ones the change changes" };
     hasCore = (version2) => version2 === 3 || writesReview(version2);
+    returnLines = {
+      1: "Return `conclusion`, `account` and `findings`. Your role prompt defines the conclusion and the findings; `account` gives, for a reader who does not know the change, the `terms` a newcomer needs, each with its meaning, the `problem` before the change and the `change` the pull request makes, each with a diagram or null.",
+      2: "Return `conclusion`, `areas`, `findings` and `refuted` as your role prompt defines them.",
+      3: "Return `conclusion`, `areas`, `findings`, `refuted`, `core` and `conditions` as your role prompt defines them.",
+      4: "Return `core`, `conditions`, `summary`, `areas`, `findings`, `left`, `refuted` and `notExamined` as your role prompt defines them.",
+      5: "Return `core`, `risk`, `conditions`, `summary`, `areas`, `findings`, `left`, `refuted` and `notExamined` as your role prompt defines them."
+    };
   }
 });
 
@@ -41070,7 +41082,7 @@ async function runPass(options2, log, continuing) {
         return { kind: "read", messages: commitMessages(options2.worktree, scope.base, scope.head), withTree: shape === "commits-and-tree" };
       } catch (error62) {
         const reason = error62 instanceof Error ? error62.message : String(error62);
-        log(`run ${runId}: could not read the commit messages of the change, so the triage and the writer read none: ${reason}`);
+        log(`run ${runId}: could not read the commit messages of the change, so the workers whose tasks list them, the triage, the assessor and the writer, read none from here on: ${reason}`);
         return { kind: "unreadable", reason };
       }
     });
@@ -42511,7 +42523,7 @@ function headingFacts(view) {
 function leftOutNotice(view) {
   const { words, leftOut } = view;
   const wholeLeftOut = { "minor-table": leftOut.minorTable, "risk-reasons": leftOut.riskReasons, refuted: leftOut.refuted, diagrams: leftOut.diagrams };
-  const whole = ["minor-table", "risk-reasons", "refuted", "diagrams"].filter((piece) => wholeLeftOut[piece]);
+  const whole = Object.keys(wholeLeftOut).filter((piece) => wholeLeftOut[piece]);
   const states = [...leftOut.findings.values()];
   const counts = {
     records: states.filter((state) => state === "record").length,
@@ -42633,14 +42645,6 @@ function fileLink(view, path, say) {
   const shown = say.code(path);
   if (!repositoryPathLike(path) || shown !== codeSpan(inlineText(path))) return shown;
   return `[${shown}](${fileSideUrl(view, path)})`;
-}
-function heldConditionsOf(view) {
-  const { conditions } = view.brief;
-  if (conditions.state !== "judged") return [];
-  return changeConditions.flatMap((condition2) => {
-    const { holds, what, files } = conditions[conditionJudgment[condition2]];
-    return holds ? [{ condition: condition2, what, files }] : [];
-  });
 }
 function reasonsToLook(view, say) {
   const { words } = view;
@@ -42991,7 +42995,7 @@ function pullRequestForm(input2) {
     leftOut: { body: order.slice(0, made), comments: commentsLeftOut }
   };
 }
-var maxPostedLength, shortCommit, blocks, details, urlPath, repositoryUrl, fileUrl, commitUrl, headUrl, locationLink, hrefOf, verdictMarks, verdictText, recordedWords, findingRef, writtenTitle, findingHeading, reportCommand, joinedParts, traceLine, fixCommand, gradeFacts, briefCommand, riskTrust, repositoryPathLike, writerConditionOf, conditionJudgment, postsNeedsText, stepElsewhere;
+var maxPostedLength, shortCommit, blocks, details, urlPath, repositoryUrl, fileUrl, commitUrl, headUrl, locationLink, hrefOf, verdictMarks, verdictText, recordedWords, findingRef, writtenTitle, findingHeading, reportCommand, joinedParts, traceLine, fixCommand, gradeFacts, briefCommand, riskTrust, repositoryPathLike, writerConditionOf, heldConditionsOf, postsNeedsText, stepElsewhere;
 var init_pull_request_form = __esm({
   "src/review/pull-request-form.ts"() {
     "use strict";
@@ -43009,7 +43013,6 @@ var init_pull_request_form = __esm({
     init_pull_request_view();
     init_runs();
     init_state();
-    init_vocabulary();
     maxPostedLength = 6e4;
     shortCommit = (commit2) => commit2.slice(0, 8);
     blocks = (...parts) => parts.filter((part) => part.length > 0).flatMap((part, index2) => index2 === 0 ? [...part] : ["", ...part]);
@@ -43044,7 +43047,7 @@ var init_pull_request_form = __esm({
     riskTrust = (view) => view.brief.risk.state === "assessed" ? [view.words.riskModelNotice] : [];
     repositoryPathLike = (path) => path !== "" && !path.includes("\\") && !/^[A-Za-z]:/.test(path) && path.split("/").every((name) => name !== "" && name !== "." && name !== "..");
     writerConditionOf = (view, condition2) => view.conditions?.find((entry) => entry.condition === condition2) ?? null;
-    conditionJudgment = { "public-interface": "publicInterface", "wide-effect": "wideEffect" };
+    heldConditionsOf = (view) => heldIn(view.brief.conditions.state === "judged" ? view.brief.conditions : null);
     postsNeedsText = (finding) => finding.decision?.decision === "ask" && finding.question !== null && (finding.written?.action ?? null) !== null || finding.departure !== null && (finding.written?.fix?.departure ?? null) !== null;
     stepElsewhere = 4e3;
   }
@@ -43707,8 +43710,8 @@ function angleRow(review2, angle) {
 }
 function assessorLine(review2, spend) {
   if (!review2.assessmentStep) return [];
-  const status3 = review2.assessment === null ? "not run" : review2.assessment.kind === "recorded" ? "run" : `not run (${inlineText(review2.assessment.reason)})`;
-  return ["", `The assessor of the risk: ${status3}${spend === null ? "" : `; ${counted(spend.workers, "worker", "workers")}, ${spend.seconds.toFixed(1)} wall seconds, ${spend.costUsd === null ? "no cost reported" : `cost ${costCell(spend)} USD`}`}.`];
+  const status3 = review2.assessment === null ? "not run" : review2.assessment.kind === "recorded" ? "run" : `not run (${inlineText(shownFailure(review2.assessment.reason))})`;
+  return ["", `The assessor of the risk: ${status3}; ${counted(spend.workers, "worker", "workers")}, ${spend.seconds.toFixed(1)} wall seconds, ${spend.costUsd === null ? "no cost reported" : `cost ${costCell(spend)} USD`}.`];
 }
 function heldBy(fix) {
   const rounds = [1, 2].flatMap((round) => planOfRound(fix, round) === null ? [] : [{ round, held: holdersKeyedBy(fix, round, exactPath) }]);
@@ -43764,7 +43767,7 @@ function citedRunsPart(review2) {
   });
   return [...lines, "", "The runs the validations of the editing workers cite, by whether the worker's record holds each:", "", "| Phase | Found | Not found |", "|---|---|---|", ...rows];
 }
-function renderStats(state, statistics, assessor = null) {
+function renderStats(state, statistics, assessor) {
   const review2 = state.review;
   if (review2 === null) throw new Error(`Run ${state.id} has no review to report on`);
   const parts = [
@@ -43783,6 +43786,7 @@ var init_stats_report = __esm({
   "src/review/stats-report.ts"() {
     "use strict";
     init_fix_state();
+    init_assessment();
     init_brief();
     init_markdown();
     init_report();
