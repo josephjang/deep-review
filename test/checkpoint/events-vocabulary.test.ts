@@ -1413,7 +1413,7 @@ describe('version 1 of the approval decision', () => {
     assert.equal(prepared('COMMENT', decision({ reasons: ['findings', 'grade'] }, { findings, grade, ...unread })), true);
     assert.equal(prepared('COMMENT', decision({ reasons: ['grade', 'findings'] }, { findings, grade, ...unread })), false, 'in the order of the conditions');
     assert.equal(prepared('COMMENT', decision({ reasons: ['findings'] }, { findings, grade, ...unread })), false, 'each one');
-    assert.equal(prepared('COMMENT', decision({ reasons: ['own-pull-request'] }, { author: { holds: false } })), true);
+    assert.equal(prepared('COMMENT', decision({ reasons: ['own-pull-request'], author: 'Acme-Review-Bot' }, { author: { holds: false } })), true);
     assert.equal(prepared('COMMENT', decision({ reasons: ['account-unknown'] }, { account: { holds: false, login: null }, author: null })), true);
   });
 
@@ -1423,6 +1423,24 @@ describe('version 1 of the approval decision', () => {
     assert.equal(prepared('COMMENT', decision({ reasons: ['not-graded'] }, { graded: { holds: false, source: null }, ...{ account: null, author: null } })), false, 'no grade is evaluated without a grade');
     assert.equal(prepared('COMMENT', decision({ reasons: ['not-graded'] }, { graded: { holds: false, source: null }, grade: null, 'worst-case': null, account: null, author: null })), true);
     assert.equal(prepared('COMMENT', decision({ reasons: ['findings'] }, { findings: { holds: false, findings: ['RIPPLE-1'], answers: [] }, refusal: null, account: null, author: null })), false, 'each condition before the account is evaluated');
+  });
+
+  it('holds each condition to its own data: the findings, the grade and the worst case against the frozen limit of the policy, and the author against the login, ignoring the case of the letters (TD3)', () => {
+    // The probe: an approval whose record says each condition is true, with a finding that prevents it, a high grade under the limit low, and the posting account that opened the pull request.
+    const probe = decision({ author: 'Octo' }, { findings: { holds: true, findings: ['C-1'], answers: [] }, grade: { holds: true, grade: 'high', limit: 'low' }, account: { holds: true, login: 'octo' }, author: { holds: true } });
+    assert.equal(prepared('APPROVE', probe), false);
+    assert.equal(prepared('APPROVE', decision({}, { findings: { holds: true, findings: ['C-1'], answers: [] } })), false, 'a finding that prevents the approval');
+    assert.equal(prepared('COMMENT', decision({ reasons: ['findings'] }, { findings: { holds: false, findings: [], answers: [] }, account: null, author: null })), false, 'findings not true with none named');
+    assert.equal(prepared('APPROVE', decision({}, { grade: { holds: true, grade: 'high', limit: 'low' } })), false, 'a high grade');
+    assert.equal(prepared('APPROVE', decision({ policy: 'minor-ok' }, { grade: { holds: true, grade: 'high', limit: 'medium' }, 'worst-case': { holds: true, worstCase: 'medium', limit: 'medium' } })), false, 'a high grade under minor-ok too');
+    assert.equal(prepared('APPROVE', decision({}, { grade: { holds: true, grade: 'medium', limit: 'low' } })), false, 'a grade above the limit');
+    assert.equal(prepared('APPROVE', decision({}, { 'worst-case': { holds: true, worstCase: 'medium', limit: 'low' } })), false, 'a worst case above the limit');
+    assert.equal(prepared('COMMENT', decision({ reasons: ['worst-case'] }, { 'worst-case': { holds: false, worstCase: 'low', limit: 'low' }, account: null, author: null })), false, 'a worst case within the limit is true');
+    assert.equal(prepared('APPROVE', decision({}, { grade: { holds: true, grade: 'medium', limit: 'medium' }, 'worst-case': { holds: true, worstCase: 'medium', limit: 'medium' } })), false, 'the limit of clean is low');
+    assert.equal(prepared('APPROVE', decision({ policy: 'minor-ok' }, { grade: { holds: true, grade: 'medium', limit: 'medium' }, 'worst-case': { holds: true, worstCase: 'medium', limit: 'medium' } })), true);
+    assert.equal(prepared('APPROVE', decision({ author: 'Octo' }, { account: { holds: true, login: 'octo' } })), false, 'the posting account opened the pull request');
+    assert.equal(prepared('COMMENT', decision({ reasons: ['own-pull-request'], author: 'octo-author' }, { author: { holds: false } })), false, 'an author that is not the posting account');
+    assert.equal(prepared('APPROVE', decision({ author: null })), true, 'GitHub names no author');
   });
 
   it('records the assessor\'s own grade beside a grade of a person, and only there', () => {
