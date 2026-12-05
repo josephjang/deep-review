@@ -212,7 +212,11 @@ The command of R10 uses a local repository. The acceptance runs use GitHub and a
 - A session in a checkout of deep-review. The checkout is at another commit of the branch, so its `dist/codex` differs from the installed copy. Its path sorts before the snapshot, such as `~/.cache/deep-review` when the Codex home is `~/.codex`. The user opens `/plugins` in `codex` in that checkout. The design records the output of `codex plugin list` and the digest of the installed engine. Then the user does the recovery of [RK11](#rk11-a-list-of-the-plugins-in-a-checkout-of-deep-review-can-replace-the-installed-copy), and the design records which way recovers the installed copy.
 - A review during which the author moves the branch to a commit whose `dist/codex` differs. The author then starts a second `codex` session, and runs the next step of the first conversation. The design records what that step prints. Then the author names `$deep-review:deep-review` again, and the design records that the run continues.
 - A review with `codex exec --json` from the installed plugin, after the split of [R12](#r12-the-model-gets-the-whole-skill-text). Its events contain no warning that the skill was truncated. The model reads `references/review.md` before the first command of the engine. The model also does a step that only a reference file states, such as the message with the `Scope:` line before the review starts.
+- A later turn in the same conversation as that review, with `codex exec resume --last "<request>" --json`. The request answers a question of the run or commits its fixes. The model reads `references/answers.md` before the command of the engine.
+- A new conversation that continues the run of that review, with a request of `references/answers.md`. The model reads `references/review.md` and then `references/answers.md` before the command of the engine.
 - At the end, `codex plugin marketplace remove deep-review` removes the marketplace that `--ref` pinned to the branch, because the branch does not exist after the merge.
+
+In the 3 runs after the split, the model reads each reference file whole. It does not read only the first lines of a file, such as with `sed -n 1,Np`. These runs use `-c approval_policy="never"` and `-s danger-full-access`. The first run of `codex exec` on 2026-12-06 used other settings and started no review, for a cause that is not known ([C18 of the design](2026-12-05-codex-plugin.design.md#c18-codex-cuts-skillmd-of-the-plugin-at-8000-bytes)). The design records the model and its settings for each run.
 
 After the merge, one more check runs. It installs the plugin with the exact commands of the README, from the default branch and with no ref. The design records its result and the first measure of [M1](#m1-the-engine-of-a-codex-run-after-a-merge) in its section "Verification".
 
@@ -445,7 +449,7 @@ Before a review, the risk is small. `SKILL.md` contains no command of the engine
 
 For a later request, the risk is larger. The brief of a run prints each `deep-review answer` command in full. A model that did not read `answers.md` can run that command, and the engine records the answer correctly. But the rules of step 6 for its result then do not apply, such as the rule to show the brief as printed.
 
-The acceptance runs show that the model reads `references/review.md` before the first command of the engine ([R11](#r11-the-acceptance-runs-use-the-real-repository-and-a-real-review)). The author chose this split on 2026-12-06 with the acceptance runs as the proof that the model reads a file ([TD9 of the design](2026-12-05-codex-plugin.design.md#td9-the-skill-is-a-router-to-4-reference-files)).
+The acceptance runs show that the model reads `references/review.md` before the first command of the engine. They also show that it reads `references/answers.md` before an answer or a commit, in a later turn and in a new conversation ([R11](#r11-the-acceptance-runs-use-the-real-repository-and-a-real-review)). The author chose this split on 2026-12-06 with the acceptance runs as the proof that the model reads a file ([TD9 of the design](2026-12-05-codex-plugin.design.md#td9-the-skill-is-a-router-to-4-reference-files)).
 
 ## Open Questions
 
@@ -480,3 +484,4 @@ This document and the design use the terms below. They also use the terms of the
 - **Copied skill**: the directory `~/.agents/skills/deep-review` that a user made by hand from `dist/codex`, which is the install before this change.
 - **Version**: the value of `version` in the manifest of the Codex plugin, which the build computes from the files of the plugin.
 - **Acceptance runs**: the real installs and reviews of R11, which accept this change.
+- **Turn**: one message of the user and the work of the model on it, up to the answer of the model. A conversation has one or more turns.
