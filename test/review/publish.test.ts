@@ -732,19 +732,22 @@ describe('publish with a policy that approves', { timeout: 900_000, concurrency:
     }
     assert.equal(reviewPosts(script), 1);
     // A publication a stop left open after GitHub made the review settles with the state the listed review has.
-    const states: [string, PublishPostedV2['state'], string][] = [
-      ['APPROVE', 'APPROVED', approvedLine],
-      ['COMMENT', 'COMMENTED', 'The review asked for an approval, and GitHub gave it the state COMMENTED.'],
-      ['SOMETHING_NEW', null, 'The review asked for an approval, and GitHub gave it a state that is none of the five states of a review.'],
+    // The log says when the state differs from the approval asked for, as it says after a post (R15).
+    const states: [string, PublishPostedV2['state'], string, string | null][] = [
+      ['APPROVE', 'APPROVED', approvedLine, null],
+      ['COMMENT', 'COMMENTED', 'The review asked for an approval, and GitHub gave it the state COMMENTED.', 'the review asked for APPROVE and GitHub gave it the state COMMENTED'],
+      ['DISMISSED', 'DISMISSED', 'The review asked for an approval, and GitHub gave it the state DISMISSED.', 'the review asked for APPROVE and GitHub gave it the state DISMISSED'],
+      ['SOMETHING_NEW', null, 'The review asked for an approval, and GitHub gave it a state that is none of the five states of a review.', 'the review asked for APPROVE and GitHub gave it the state SOMETHING_NEW, which is none of the five states of a review'],
     ];
-    for (const [event, state, line] of states) {
+    for (const [event, state, line, logged] of states) {
       const { box: open, runId: openId } = await approvingRun(t);
       const failed = publishGh(t, [...publishSteps(open, { post: { account: 'review-bot', pages: [{ status: 502, body: { message: 'Server Error' } }] } }), viewerStep('review-bot')]);
       assert.throws(() => publishWith(open, failed.gh, { runId: openId }), (error: unknown) => error instanceof PublicationOpenError);
       writeFileSync(`${failed.script}.held`, JSON.stringify(fakeGhHeld(failed.script).map((held) => ({ ...held, event }))));
       const next = publishGh(t, publishSteps(open), failed);
-      const { outcome } = publishWith(open, next.gh, { runId: openId });
+      const { outcome, logs } = publishWith(open, next.gh, { runId: openId });
       assert.deepEqual(outcome, { kind: 'posted', runId: openId, url: reviewUrl, how: 'settled', comments: 0, approvalLine: line });
+      assert.deepEqual(logs.slice(1), logged === null ? [] : [`run ${openId}: ${logged}`]);
       const posted = versionedPublications(open, openId).at(-1)!;
       assert.deepEqual([posted[0], posted[1], (posted[2] as PublishPostedV2).state, (posted[2] as PublishPostedV2).account], ['publish.posted', 2, state, 'review-bot']);
       assert.equal(reviewPosts(next.script), 0);
