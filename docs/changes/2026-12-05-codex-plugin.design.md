@@ -10,7 +10,7 @@ The sources of the Codex artifact take the layout of a plugin. `skill/codex` get
 
 The build also compares the engine directories of the 2 artifacts and fails when they differ. A new command, `npm run smoke:codex-plugin`, repeats the measurements of the install with the `codex` program of the machine.
 
-Codex gives the model only the first 8,000 bytes of the `SKILL.md` of this plugin ([C18](#c18-codex-cuts-skillmd-of-the-plugin-at-8000-bytes)). Thus most of the skill text moves to 4 reference files in `skills/deep-review/references/`. `SKILL.md` keeps the rules for each request and a pointer to each file ([TD9](#td9-the-skill-is-a-router-to-4-reference-files)).
+Codex gives the model only the first 8,000 bytes of the `SKILL.md` of this plugin ([C18](#c18-codex-cuts-skillmd-of-the-plugin-at-8000-bytes)). Thus most of the skill text moves to 4 reference files in `skills/deep-review/references/`. `SKILL.md` keeps the rules for each request and a pointer to each file ([TD9](#td9-the-skill-is-a-router-to-4-reference-files)). The skill of the plugin for Claude Code gets the same split ([TD11](#td11-the-claude-skill-gets-the-same-split-and-its-pointers-name-the-plugin-with-claude_plugin_root)).
 
 No file under `src/` changes except files of `src/build/`. The bundle of the engine keeps its bytes.
 
@@ -22,7 +22,7 @@ The command, the checkpoint, the roles and the adapters do not change. No event 
 
 ### NG2: No change of the Claude Code target
 
-The target `claude` of the build keeps its source, its destination and the place of its engine. `dist/claude` has the same bytes after this change.
+The target `claude` of the build keeps its source, its destination and the place of its engine. In `dist/claude`, only the skill text changes, with the same split as the Codex skill ([TD11](#td11-the-claude-skill-gets-the-same-split-and-its-pointers-name-the-plugin-with-claude_plugin_root)).
 
 ### NG3: No use of the app server of Codex in a committed script
 
@@ -170,6 +170,16 @@ The instructions of Codex for skills tell the model where a relative path points
 
 Codex puts these instructions in the prompt only together with its list of skills (`codex-rs/ext/skills/src/render.rs:567`). The skill of this plugin is not in that list ([C7](#c7-codex-shows-the-skill-to-the-model-only-when-the-skill-permits-it)). Thus a session can have none of these instructions, and the skill text must not depend on them.
 
+### C20: Claude Code replaces `${CLAUDE_PLUGIN_ROOT}` in the text of a skill, and asks before a read outside the working directories
+
+This item comes from the documentation of Claude Code. No measurement of this change shows it.
+
+The page "Plugin manifest reference" (<https://code.claude.com/docs/en/plugins-reference>) says where Claude Code replaces the variable. For "Skill, command, and agent content", it replaces the variable "Anywhere in the Markdown body". The page also says: "The variables aren't present in the environment of commands Claude runs through the Bash tool, in the main session or in a subagent." Claude Code "substitutes the path inline when it loads the content". The page names no other file in which Claude Code replaces the variable.
+
+The page on skills (<https://code.claude.com/docs/en/skills>) says that Claude Code replaces `${CLAUDE_SKILL_DIR}` in "the skill's markdown content, and Bash rules in the `allowed-tools` frontmatter". It names no rule for the Read tool. It recommends "Keep `SKILL.md` under 500 lines", and it gives no limit for the text that the model gets. After a compaction, Claude Code attaches each invoked skill again and keeps the first 5,000 tokens of each.
+
+The page "Configure permissions" (<https://code.claude.com/docs/en/permissions>) says that a file read needs no approval "within the working directory and additional directories". Claude Code keeps an installed plugin under the home directory of the user, outside the working directories of a usual session.
+
 ## Design
 
 ### The layout of the sources and of the artifact (R2)
@@ -199,6 +209,18 @@ dist/codex/skills/deep-review/engine/roles/
 ```
 
 The directory `dist/codex/skills/deep-review` has the files that `dist/codex` has before this change, and the reference files of [the split of the skill text](#the-split-of-the-skill-text-r12). The skill text finds the engine with the words "this skill's directory", which stay true. The build copies `references/` with the other sources of the target and needs no new code for it.
+
+The Claude skill gets the same 4 reference files ([TD11](#td11-the-claude-skill-gets-the-same-split-and-its-pointers-name-the-plugin-with-claude_plugin_root)):
+
+```
+skill/claude/skills/deep-review/SKILL.md
+skill/claude/skills/deep-review/references/review.md
+skill/claude/skills/deep-review/references/answers.md
+skill/claude/skills/deep-review/references/check-unavailable.md
+skill/claude/skills/deep-review/references/other-requests.md
+```
+
+The build copies them to `dist/claude/skills/deep-review/references/`. The engine of `dist/claude` stays at the root of the plugin.
 
 ### The manifest (R2, R4)
 
@@ -294,6 +316,8 @@ The work makes 2 commits ([The steps of the work](#the-steps-of-the-work)). The 
 
 The text of `answers.md` and of `other-requests.md` names step 3 and step 4, which are in `review.md`. Thus the pointers of these 2 files tell the model to read `review.md` first, if the conversation did not read it. The second commit also changes one sentence of `check-unavailable.md`. Its words "as the configuration paragraph below says" name a paragraph that is now in `other-requests.md`. The new words name that file, and the pointer of `check-unavailable.md` names both files.
 
+The Claude skill gets the same split, in the same 2 commits ([TD11](#td11-the-claude-skill-gets-the-same-split-and-its-pointers-name-the-plugin-with-claude_plugin_root)). Its blocks have 6,623, 2,739, 940 and 2,746 bytes. Its `SKILL.md` keeps 1,760 bytes of the same parts, with the lines about the PowerShell tool in its first paragraph. With the pointers and the sentence of TD11, it has about 2,900 bytes (an estimate). The changed sentence of `check-unavailable.md` is the same in both skills, so it stays shared text.
+
 ### The command of the measurements (R10, TD7)
 
 `scripts/smoke-codex-plugin.ts` is the entry point of `npm run smoke:codex-plugin`. It takes `--codex <path>`, and `codex` of `PATH` by default. It does these steps:
@@ -349,9 +373,9 @@ Each step except step 2 is one commit or a short series, and `npm run check` pas
 8. The 2 lines of the skill text, with the built `dist/codex`.
 9. The command `npm run smoke:codex-plugin`, and its job of CI.
 10. The README, `AGENTS.md` and `package.json`.
-11. The move of the skill text to the reference files of R12, with a label in the place of each block. The step includes the tests of [TD10](#td10-a-test-puts-the-reference-files-back-in-the-place-of-their-pointers) and the built `dist/codex`. This commit changes where the text is, and no byte of the moved text.
-12. The pointers as instructions, and the sentence of `check-unavailable.md` that names the file of the configuration paragraph, with the built `dist/codex`. This commit changes what the text says.
-13. The acceptance runs, and the section "Verification" of this document.
+11. The move of the skill text to the reference files of R12, with a label in the place of each block. The step includes both skills, the tests of [TD10](#td10-a-test-puts-the-reference-files-back-in-the-place-of-their-pointers), and the built `dist/codex` and `dist/claude`. This commit changes where the text is, and no byte of the moved text.
+12. The pointers as instructions, the sentence of `check-unavailable.md` that names the file of the configuration paragraph, and the sentence of TD11 in the Claude `SKILL.md`. The step includes the built `dist/codex` and `dist/claude`. This commit changes what the text says.
+13. The acceptance runs, with the run in Claude Code, and the section "Verification" of this document.
 14. After the merge, the check of R11 with the exact commands of the README. A later change of documents records it in "Verification".
 
 Between step 5 and step 7, the head of the branch has a `dist/codex` that is not a complete plugin and no catalog for Codex. The pull request merges all steps together, so the main branch never has that state at its head.
@@ -433,6 +457,18 @@ Each reference file has a limit of 8,000 bytes. For a model that has no limit of
 
 3 more tests read the files of the skill directory. Each reference file that a pointer names exists in `skill/` and in `dist/`. Each file of `references/` has a pointer. No reference file names another reference file. The instructions of Codex say: "Avoid deep reference-chasing: prefer opening only files directly linked from `SKILL.md` unless you're blocked." (source: `catalog_prompt.rs:21` and `:38`). The specification of Agent Skills also says: "Keep file references one level deep from SKILL.md." (<https://agentskills.io/specification>).
 
+### TD11: The Claude skill gets the same split, and its pointers name the plugin with `${CLAUDE_PLUGIN_ROOT}`
+
+The Claude skill moves the same blocks to the same 4 reference files, under `skill/claude/skills/deep-review/references/`. The author decided this on 2026-12-06 ([R7 of the requirements](2026-12-05-codex-plugin.requirements.md#r7-the-plugin-for-claude-code-changes-only-in-its-skill-text)). Claude Code has no limit of this kind ([C20](#c20-claude-code-replaces-claude_plugin_root-in-the-text-of-a-skill-and-asks-before-a-read-outside-the-working-directories)). But with the same split, the 2 skills keep the same files and the same shared text.
+
+The Claude skill names its engine as `${CLAUDE_PLUGIN_ROOT}/engine/main.mjs`. Its pointers use the same variable, such as `${CLAUDE_PLUGIN_ROOT}/skills/deep-review/references/review.md`. Claude Code puts the path in the place of the variable when it loads `SKILL.md`. Thus the model gets the full path of each reference file. This design rejects `${CLAUDE_SKILL_DIR}`. It is a second way to name the files of the plugin, and the open point of C20 applies to it too.
+
+The moved commands keep `${CLAUDE_PLUGIN_ROOT}`. Claude Code can leave the variable as it is in a file that the Read tool reads ([RK13 of the requirements](2026-12-05-codex-plugin.requirements.md#rk13-the-commands-of-the-claude-skill-name-the-plugin-with-a-variable)). Thus the second commit of the split gives the Claude `SKILL.md` one more sentence, which only the Claude skill has. If a command of a reference file shows the variable, the sentence tells the model to write the path of the plugin in its place. The sentence names the variable once without `${` and `}`, so that Claude Code does not replace that name. It gives the path as `${CLAUDE_PLUGIN_ROOT}`, which Claude Code replaces. This is an assumption, and the acceptance run in Claude Code shows it ([OQ5](#oq5-what-does-the-model-of-claude-code-get-from-a-reference-file-and-does-the-read-ask-for-a-permission)). The sentence names no tool, because a test permits the words "Bash tool" and "PowerShell tool" only in the 2 lines about the PowerShell tool. The test of the shared text lists this sentence with the lines that only the Claude skill has.
+
+The list `allowed-tools` of the Claude skill does not change, and the test that fixes it stays. The documentation does not say if a read of a reference file asks for a permission ([C20](#c20-claude-code-replaces-claude_plugin_root-in-the-text-of-a-skill-and-asks-before-a-read-outside-the-working-directories)). If the acceptance run shows a request for a permission, the work adds a rule for the Read tool to the list. It then changes the test of the list and runs the acceptance run again.
+
+The limits of TD10 apply to the Claude skill too: 7,000 bytes for `SKILL.md` and 8,000 bytes for each reference file. One limit keeps the 2 skills under one rule. After a compaction, Claude Code keeps the first 5,000 tokens of each invoked skill. A `SKILL.md` of 7,000 bytes has about 1,750 tokens, with an estimate of 4 bytes for each token.
+
 ## Open Questions
 
 ### OQ1: Does the session that starts an update load the new copy?
@@ -456,6 +492,12 @@ A fixer runs `node "<engine>" claim` and `node "<engine>" snapshot`. The engine 
 On Linux the answer is yes. The sandbox of Codex ran the installed engine in the modes `read-only` and `workspace-write` ([C17](#c17-the-sandbox-of-codex-runs-the-installed-engine-on-linux)). That measurement used a Codex home under `/tmp`. Before the build work starts, the work repeats it with `~/.codex` (step 2 of [The steps of the work](#the-steps-of-the-work)). The fix run of the acceptance runs then confirms the answer under `~/.codex`. If it fails there, this change cannot merge as it is.
 
 On Windows the question stays open for the sandbox mode `elevated`, which runs commands as a separate user ([RK10 of the requirements](2026-12-05-codex-plugin.requirements.md#rk10-no-run-accepts-the-plugin-on-windows-or-macos)).
+
+### OQ5: What does the model of Claude Code get from a reference file, and does the read ask for a permission?
+
+The documentation of Claude Code leaves 3 points open ([C20](#c20-claude-code-replaces-claude_plugin_root-in-the-text-of-a-skill-and-asks-before-a-read-outside-the-working-directories)). First, does Claude Code replace `${CLAUDE_PLUGIN_ROOT}` in a file that the Read tool reads? Second, does a read of a reference file of the plugin ask the user for a permission, when the plugin is outside the working directories? Third, if it asks, does a rule for the Read tool in `allowed-tools` prevent the request?
+
+The acceptance run in Claude Code answers the first 2 points ([R11 of the requirements](2026-12-05-codex-plugin.requirements.md#r11-the-acceptance-runs-use-the-real-repository-and-a-real-review)). If a read asks for a permission, the work adds a rule and runs the acceptance run again, which answers the third point ([TD11](#td11-the-claude-skill-gets-the-same-split-and-its-pointers-name-the-plugin-with-claude_plugin_root)). "Verification" records the answers.
 
 ## Test Strategy
 
@@ -486,7 +528,7 @@ A test of the build makes sure that a source manifest with a `version` fails. An
 
 ### R7: The plugin for Claude Code
 
-No test compares a tree with the main branch. The section "Verification" records that `git diff` between the main branch and the head shows no file under `dist/claude` and `.claude-plugin`. It also records that `claude plugin validate` passes for the marketplace and for the plugin.
+No test compares a tree with the main branch. The section "Verification" records what `git diff` between the main branch and the head shows. Under `dist/claude`, it shows only `skills/deep-review/SKILL.md` and the new files of `skills/deep-review/references/`, and it shows no file under `.claude-plugin`. It also records that `claude plugin validate` passes for the marketplace and for the plugin.
 
 ### R8 and R9: The README
 
@@ -510,7 +552,7 @@ For the review after the split, "Verification" records 3 more data from the even
 
 ### R12: The split of the skill text
 
-The tests of [TD10](#td10-a-test-puts-the-reference-files-back-in-the-place-of-their-pointers) run in `npm run check`. The size test fails above 7,000 bytes for `SKILL.md` and above 8,000 bytes for each reference file. The test of the pointers puts each reference file in the place of its pointer. Each test of the skill text then runs on the result. 3 more tests check the reference files. Each named file exists in `skill/` and in `dist/codex`, each file of `references/` has a pointer, and no reference file names another.
+The tests of [TD10](#td10-a-test-puts-the-reference-files-back-in-the-place-of-their-pointers) run in `npm run check`. The size test fails above 7,000 bytes for `SKILL.md` and above 8,000 bytes for each reference file. The test of the pointers puts each reference file in the place of its pointer. Each test of the skill text then runs on the result. 3 more tests check the reference files. Each named file exists in `skill/` and in `dist/`, each file of `references/` has a pointer, and no reference file names another. Each of these tests runs for both skills.
 
 The command of R10 needs no change. Its check of the install compares each file of the installed copy with `dist/codex`, also the reference files. No test proves that the model reads a file. Only the acceptance run of R11 proves it ([R11 of the requirements](2026-12-05-codex-plugin.requirements.md#r11-the-acceptance-runs-use-the-real-repository-and-a-real-review)).
 
