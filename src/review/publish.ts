@@ -276,8 +276,12 @@ export function approvalDecisionLines(outcome: ApprovalOutcome | null): string[]
   return [head, ...conditions];
 }
 
-/** What to wait for a rate limit of GitHub, as a refusal says it. */
-const waitWords = (limit: RateLimit): string => (limit.kind === 'pace' ? `GitHub limits how fast an account makes requests; wait ${limit.wait}` : `GitHub limits how many requests an account makes an hour; wait ${limit.wait}`);
+/**
+ * What to wait for a rate limit of GitHub, as a refusal says it, with
+ * `paced`, what the account does that GitHub limits the pace of: `posts`
+ * for a refused post, `makes requests` for a read.
+ */
+const waitWords = (limit: RateLimit, paced: 'posts' | 'makes requests'): string => (limit.kind === 'pace' ? `GitHub limits how fast an account ${paced}; wait ${limit.wait}` : `GitHub limits how many requests an account makes an hour; wait ${limit.wait}`);
 
 /**
  * The error of a settle whose read of GitHub failed: a refusal when `gh`
@@ -472,8 +476,7 @@ const recordedMessage = (failure: GhAnswer): string => cutAtWord(failure.message
  */
 function refusedAction(failure: GhAnswer, target: PullRequestTarget): string {
   const limit = failure.status === 403 || failure.status === 429 ? rateLimitOf(failure.headers) : null;
-  if (limit?.kind === 'pace') return `GitHub limits how fast an account posts; wait ${limit.wait} and run deep-review publish again`;
-  if (limit?.kind === 'hour') return `GitHub limits how many requests an account makes an hour; wait ${limit.wait} and run deep-review publish again`;
+  if (limit !== null) return `${waitWords(limit, 'posts')} and run deep-review publish again`;
   if (failure.status === 401 || failure.status === 404) return `${accountAction(target.host)} with an account that can write to ${pullRequestLabel(target)}, and run deep-review publish again`;
   if (failure.status === 403) return `the account or the token that gh uses cannot write to ${pullRequestLabel(target)}, as the token of a workflow on a pull request from a fork cannot; post with an account or a token that can write to its pull requests`;
   return 'answer what GitHub says, and run deep-review publish again';
@@ -551,7 +554,7 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
   const readAccount = (): string | null => {
     const read = refusingGitHub(() => readViewer(ghOf(), target.host), readRefusal(target, unrecorded));
     if (read.kind === 'named') return read.login;
-    if (read.kind === 'rate-limited') throw new ReviewRefusedError(`reading the account that posts: ${read.detail}; ${waitWords(read.limit)} and run deep-review publish again; ${unrecorded}`);
+    if (read.kind === 'rate-limited') throw new ReviewRefusedError(`reading the account that posts: ${read.detail}; ${waitWords(read.limit, 'makes requests')} and run deep-review publish again; ${unrecorded}`);
     log(`run ${run.id}: deep-review cannot name the account that posts, so the review is a comment: ${read.detail}`);
     return null;
   };
