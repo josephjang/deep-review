@@ -42,6 +42,8 @@ The measurements read 3 things: the output of the commands `codex plugin`, the f
 
 Where a statement below comes from the source of Codex, it names the file at the tag `rust-v0.174.0` of <https://github.com/openai/codex>. The documentation is "Package your plugin", <https://developers.openai.com/plugins/build/plugins>.
 
+The review of this proposal added measurements and reads of the source to some items. 2 reviewers and one more agent ran Codex CLI 0.174.0 on Linux, each in a temporary Codex home. They also read the source at the same tag. Each of these statements says if a measurement or the source gives it. The review gave some files of the source by name and lines only, such as `store.rs:31`. A search of the repository of Codex at the tag finds each.
+
 ### C1: Codex reads the first catalog that it finds, in a fixed order
 
 The order is `.agents/plugins/marketplace.json`, `.agents/plugins/api_marketplace.json`, `.claude-plugin/marketplace.json`, `.cursor-plugin/marketplace.json` (source: `codex-rs/core-plugins/src/marketplace.rs`). With the 2 catalogs of this design in one repository, Codex listed only the plugin of the catalog for Codex (measured). The documentation names `.claude-plugin/marketplace.json` a legacy-compatible marketplace.
@@ -56,7 +58,9 @@ In a copy of the repository as it is before this change, `codex plugin marketpla
 
 ### C4: An install is a copy in a directory that the version names
 
-`codex plugin add deep-review@deep-review` copied the directory of the plugin to `<Codex home>/plugins/cache/deep-review/deep-review/<version>/`. It wrote `[plugins."deep-review@deep-review"]` with `enabled = true` to `config.toml`. A manifest with no version gave the directory `local`. The documentation gives the same path and the same name `local`. The page of OpenAI on a submission names `version` as required in the format of Codex ("Upload and submit your plugin", <https://developers.openai.com/plugins/deploy/submission>).
+`codex plugin add deep-review@deep-review` copied the directory of the plugin to `<Codex home>/plugins/cache/deep-review/deep-review/<version>/`. It wrote `[plugins."deep-review@deep-review"]` with `enabled = true` to `config.toml`.
+
+A manifest of an older format with no version, such as the manifest of the plugin for Claude Code in [C2](#c2-with-only-the-catalog-of-claude-code-codex-installs-the-plugin-for-claude-code), gave the directory `local`. The documentation gives the same path and the same name `local`. A portable `plugin.json` at the root with `$schema` and no version gave the directory `1.0.0` (measured in the review, and source: `store.rs:31` and `store.rs:425-436`). The version `local` (`installed.rs:10`) applies only to a manifest of the older format. The page of OpenAI on a submission names `version` as required in the format of Codex ("Upload and submit your plugin", <https://developers.openai.com/plugins/deploy/submission>).
 
 ### C5: The portable manifest at the root is sufficient
 
@@ -94,7 +98,7 @@ After a new commit, a `thread/start` of the app server updated the snapshot and 
 
 Codex accepts letters, digits, `.`, `+`, `_` and `-` in a version (source: `codex-rs/core-plugin-common/src/installed.rs`). The version `0.0.0+eea3288333ed` installed and updated (measured). When more than one version directory exists, the active one is `local` if it exists. If not, it is the one that sorts last, by the rules of semantic versions when both parse, and as text if not. An install fails with an error when it cannot remove an older directory that sorts after the new one.
 
-A second mode of the source installs again only when the version string changed (`IfVersionChanged`). Codex uses it when it lists the plugins of a marketplace that is not a Git marketplace.
+A second mode of the source installs again only when the version string changed (`IfVersionChanged`). Codex uses it when the request `plugin/list` of the app server lists the plugins. The mode applies to each marketplace except the curated marketplace of OpenAI, also to a Git marketplace (source: `loader.rs:552-555`). [C16](#c16-a-list-of-the-plugins-in-a-checkout-of-deep-review-can-replace-the-installed-copy) gives what this mode does in a checkout of deep-review.
 
 ### C12: A marketplace that is a local path does not follow the checkout
 
@@ -111,6 +115,29 @@ A plugin with `SKILL.md` at its root and `"skills": "./"` in `.codex-plugin/plug
 ### C15: A remove deletes the copy and the entry
 
 `codex plugin remove deep-review@deep-review` removed the installed copy and the table of the plugin in `config.toml`. `codex plugin marketplace remove deep-review` removed the snapshot and the table of the marketplace.
+
+### C16: A list of the plugins in a checkout of deep-review can replace the installed copy
+
+With the catalog at the root of the repository, each checkout of deep-review is also a marketplace with the name `deep-review`. Its plugin has the same plugin ID as the installed plugin, `deep-review@deep-review`. The request `plugin/list` of the app server has a field `cwds`, a list of current directories. Codex reads the catalog of the repository of each of these directories (source: `codex-rs/core-plugins/src/marketplace.rs:467-505` and `codex-rs/app-server-protocol/src/protocol/v2/plugin.rs:132-137`). It sorts the roots of the marketplaces by their paths. For each plugin ID, it uses the marketplace whose root sorts first (`manager.rs:3915-3951`).
+
+Then `plugin/list` compares the version of each configured plugin with the version of its installed copy. When the 2 differ, it installs the plugin again. This is the mode `IfVersionChanged` (`manager.rs:3359-3372` and `loader.rs:667-672`). Thus the plugin of a checkout replaces the installed copy when 2 conditions are true. The root of the checkout sorts before the snapshot, and the 2 versions differ. A list can also install a plugin that has no installed copy, but only if `config.toml` has its table, such as `[plugins."deep-review@deep-review"]` (`marketplace_context.rs:90-114` and `loader.rs:675-683`).
+
+The review measured the replacement 3 times. Codex installed the version `0.0.0+aaaa` from a Git marketplace. Then a `plugin/list` with `cwds` in a checkout replaced the installed copy in less than 0.1 seconds. The new copy had the files of the checkout and its version, `0.0.0+bbbb`. The path of the checkout sorted before `<Codex home>/.tmp/marketplaces/deep-review`. A later `plugin/list` from a directory whose path sorts after the snapshot installed the version of the Git marketplace again.
+
+The interactive `codex` sends `plugin/list` in these cases, each time with the current directory of the session:
+
+- the command `/plugins`
+- after an add, an upgrade or a remove of a marketplace
+- after an install or a remove of a plugin
+- after an import of a configuration.
+
+The source of these cases is `chatwidget/plugins.rs:74,202-209`, `event_dispatch.rs:1979-2079,3230` and `background_requests.rs:1137-1150` of the interactive `codex`. At the start of a session, the interactive `codex` sends `plugin/installed`, which installs nothing (`chatwidget/plugins.rs:842-900`). `codex exec` sends no `plugin/list`. The plugin views of the IDE extension and of the app send it, but no measurement and no read of their source shows it.
+
+A constant version does not prevent the replacement (measured in the review). With the version `0.0.0` on both sides, separate processes changed nothing. But one process of the app server listed the plugins from the Codex home, then from the checkout, then from the Codex home again. The second list replaced the installed copy, and the third list installed the copy of the Git marketplace again.
+
+The source gives the reason. An earlier list in the same process can find the same plugin and version at another path of a marketplace. Then Codex uses `ForceReinstall`, which does not compare versions, in place of `IfVersionChanged` (`manager.rs:3539-3566`).
+
+A constant version also adds a case in which the installed copy does not update (measured in the review). An upgrade moved the snapshot but did not write the cache, because the directory of the cache was read-only. The next upgrade printed "already up to date". With the version `0.0.0`, the installed copy stayed old until the next commit. With a computed version, the next `plugin/list` installed the new version.
 
 ## Design
 
@@ -231,6 +258,8 @@ The tests of the build get the 2 new properties of a target, the version and the
 
 The change writes the part "Codex" of the section "Installing" again, with the content of R8 and R9. The first paragraph of the README, the lines `skill/codex/` and `dist/codex/` of its layout, and the description in `package.json` say "Codex plugin". The layout gets a line for `.agents/plugins/`. The paragraph "Never edit dist/" of `AGENTS.md` names `dist/codex` the Codex plugin. The part of the README about `npm run smoke` gets a paragraph about the new command.
 
+The section "Developing" of the README gets a paragraph about [RK11 of the requirements](2026-12-05-codex-plugin.requirements.md#rk11-a-list-of-the-plugins-in-a-checkout-of-deep-review-can-replace-the-installed-copy), a checkout of deep-review that replaces the installed copy. The paragraph gives the condition and the recovery. `AGENTS.md` gets the same text, because a contributor works in a checkout of deep-review.
+
 The texts about an update wait for the acceptance runs, because they name what the runs showed ([PD6 of the requirements](2026-12-05-codex-plugin.requirements.md#pd6-the-readme-states-only-what-a-measurement-showed)).
 
 ### The steps of the work
@@ -264,10 +293,14 @@ The documentation names the root `plugin.json` the portable entry point and tell
 
 The requirements give the product reasons ([PD4](2026-12-05-codex-plugin.requirements.md#pd4-the-build-computes-the-version-and-no-person-changes-a-number)). This design rejects 4 other forms:
 
-- A constant, such as `0.0.0`. The 2 ways of an update of Codex 0.174.0 do not compare versions ([C9](#c9-an-upgrade-installs-the-plugin-again-when-the-commit-is-new)), so a constant works there. But the mode `IfVersionChanged` of the same source never updates a plugin whose version is constant ([C11](#c11-a-version-is-a-name-of-a-directory-and-codex-orders-versions-only-when-2-directories-exist)).
+- A constant, such as `0.0.0`. The 2 ways of an update of Codex 0.174.0 do not compare versions ([C9](#c9-an-upgrade-installs-the-plugin-again-when-the-commit-is-new)), so a constant works there. But the mode `IfVersionChanged` of the same source never installs a plugin again if its version is constant ([C11](#c11-a-version-is-a-name-of-a-directory-and-codex-orders-versions-only-when-2-directories-exist)). The paragraph after this list gives 2 more reasons.
 - A number that a person raises. The repository skeleton rejected it, and a gate for it must read the history of git.
 - The number of commits, or the date of the commit. The build cannot compute them from the files alone. `verify` then gives different results for the same tree in a shallow clone and after a rebase.
 - The digest of the engine. It does not change when only the skill text or a role changes.
+
+The measurements of the review give 2 more reasons against a constant ([C16](#c16-a-list-of-the-plugins-in-a-checkout-of-deep-review-can-replace-the-installed-copy)). First, a constant does not prevent [RK11 of the requirements](2026-12-05-codex-plugin.requirements.md#rk11-a-list-of-the-plugins-in-a-checkout-of-deep-review-can-replace-the-installed-copy), a checkout of deep-review that replaces the installed copy. In one process of the app server, Codex replaced the installed copy with the version `0.0.0` on both sides.
+
+Second, a constant adds a case in which the installed copy stays old. After an upgrade that did not write the cache, the installed copy with a constant version stayed old until the next commit. With a computed version, the next list of the plugins installed the new version. Thus the version stays computed.
 
 A `+` starts the build metadata of a semantic version. The rules of semantic versions say that build metadata has no effect on the order of 2 versions. But Codex compares the 2 strings where it looks for a change. This design rejects a version with a pre-release part, such as `0.0.0-3f9c2a71d0be`. A part that has only digits and starts with `0` is not a valid semantic version, and 12 hexadecimal characters can be such a part.
 
