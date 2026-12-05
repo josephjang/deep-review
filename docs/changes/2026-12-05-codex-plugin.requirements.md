@@ -224,7 +224,7 @@ After the merge, one more check runs. It installs the plugin with the exact comm
 
 The file `SKILL.md` of the Codex skill has 7,000 bytes or less, with its front matter. Codex gives the model the first 8,000 bytes of this file, so the model gets all of it ([C18 of the design](2026-12-05-codex-plugin.design.md#c18-codex-cuts-skillmd-of-the-plugin-at-8000-bytes)). A test fails when the file has more than 7,000 bytes. The Claude skill stays one file ([R7](#r7-the-plugin-for-claude-code-does-not-change)).
 
-`SKILL.md` keeps the text that applies to each request. This text is the front matter, the first paragraph, the first paragraph of step 7 (exit code 2), step 8 and the last paragraph. The last paragraph is the rule that the model never reviews, fixes or commits the change another way. `SKILL.md` also gets one pointer for each reference file, and a paragraph with a list of the requests.
+`SKILL.md` keeps the text that applies to each request. This text is the front matter, the first paragraph, the first paragraph of step 7 (exit code 2), step 8 and the last paragraph. The last paragraph is the rule that the model never reviews, fixes or commits the change another way. This rule also forbids a post to the pull request another way ([RK12](#rk12-the-model-does-not-read-a-reference-file)). `SKILL.md` also gets one pointer for each reference file, and a paragraph with a list of the requests.
 
 The other text moves to 4 reference files in the directory `references/` of the skill. Each file has 8,000 bytes or less:
 
@@ -246,9 +246,9 @@ Some kept words refer to text that is in another file after the split. These wor
 - "The same `main.mjs` with `status` in place of `review`", in the last paragraph. The command of the review is in `review.md`, and the model reads that file before each command of the engine.
 - "the `main.mjs` of step 3" and "as step 4 says", in `answers.md` and `other-requests.md`. Steps 3 and 4 are in `review.md`, which the model reads first.
 
-The words that change are the pointers, the paragraph of the requests and the sentence of `check-unavailable.md`. Each reference file that `SKILL.md` names exists in the skill directory. Each file of `references/` has a pointer. No reference file names another reference file.
+The words that change are the pointers, the paragraph of the requests, the sentence of `check-unavailable.md` and the last rule. Each reference file that `SKILL.md` names exists in the skill directory. Each file of `references/` has a pointer. No reference file names another reference file.
 
-The 2 skills are still one text. A test puts the text of each reference file of the Codex skill in the place of its pointer. The result is the text before the split, with the paragraph of the requests and the changed sentence. The tests of the skill text run on it. The test of the shared text compares this result with the Claude `SKILL.md`. The Claude skill has no paragraph of the requests, and it keeps the old sentence. Thus the test lists this text with the lines that each skill words in its own way.
+The 2 skills are still one text. A test puts the text of each reference file of the Codex skill in the place of its pointer. The result is the text before the split, with the paragraph of the requests, the changed sentence and the changed last rule. The tests of the skill text run on it. The test of the shared text compares this result with the Claude `SKILL.md`. The Claude skill has no paragraph of the requests, and it keeps the old sentence and the old last rule. Thus the test lists this text with the lines that each skill words in its own way.
 
 ## Metrics
 
@@ -459,6 +459,8 @@ A pointer only tells the model to read a file. The model can skip the read, and 
 Before a review, the risk is small. `SKILL.md` contains no command of the engine, so without `references/review.md` the model cannot start a review. It must read the file, or it must say that it cannot use the skill. If a session has the skill instructions of Codex, they tell the model to read each file that a skill names ([C19 of the design](2026-12-05-codex-plugin.design.md#c19-the-model-gets-the-path-of-skillmd-and-a-rule-for-the-files-that-a-skill-names)).
 
 For a later request, the risk is larger. The brief of a run prints each `deep-review answer` command in full. A model that did not read `answers.md` can run that command, and the engine records the answer correctly. But the rules of step 6 for its result then do not apply, such as the rule to show the brief as printed.
+
+The publish step has the largest risk of a later request. Its rule "post nothing to the pull request another way" is in `other-requests.md`. A model that skips that file can post its own summary of the review with `gh`. That post is public, and it is hard to undo. Thus the last rule of `SKILL.md` also forbids a post to the pull request another way, and the model has that rule without a read.
 
 The acceptance runs show that the model reads `references/review.md` before the first command of the engine. They also show that it reads `references/answers.md` before an answer or a commit, in a later turn and in a new conversation ([R11](#r11-the-acceptance-runs-use-the-real-repository-and-a-real-review)). The author chose this split on 2026-12-06 with the acceptance runs as the proof that the model reads a file ([TD9 of the design](2026-12-05-codex-plugin.design.md#td9-the-skill-is-a-router-to-4-reference-files)).
 
