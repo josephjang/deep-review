@@ -18,7 +18,7 @@ function temporaryDirectory(t: TestContext): string {
 }
 
 let invocation = 0;
-async function smoke(temporary: string, upgrade = 'complete', fixtureRoot = temporary, executable = 'codex', beforeCommand?: (args: string[], options: Parameters<typeof fakeSpawn>[2]) => void) {
+async function smoke(temporary: string, upgrade = 'complete', fixtureRoot = temporary, executable = 'codex', beforeCommand?: (args: string[], options: Parameters<typeof fakeSpawn>[2]) => void, invocationDirectory = process.cwd()) {
   const originalSpawn = childProcess.spawnSync;
   const originalExec = childProcess.execFileSync;
   const originalExists = fs.existsSync;
@@ -31,7 +31,7 @@ async function smoke(temporary: string, upgrade = 'complete', fixtureRoot = temp
   const executables: string[] = [];
   const gitCalls: { args: string[]; options: Parameters<typeof fakeSpawn>[2] }[] = [];
   try {
-    Object.assign(process.env, { TMPDIR: temporary, TMP: temporary, TEMP: temporary, SMOKE_TEST_UPGRADE: upgrade });
+    Object.assign(process.env, { TMPDIR: temporary, TMP: temporary, TEMP: temporary, SMOKE_TEST_UPGRADE: upgrade, INIT_CWD: invocationDirectory });
     process.argv = [process.execPath, script, '--codex', executable];
     const dispatch: typeof fakeSpawn = (file, args, options) => {
       beforeCommand?.(args, options);
@@ -174,11 +174,13 @@ it('preserves a literal backslash in a POSIX Git replacement path', { skip: proc
 });
 
 for (const executable of ['codex', 'custom-codex', './tools/codex', 'tools/codex', '../tools/codex', resolve('tools/codex'), String.raw`tools\codex`]) {
-  it(`resolves the executable ${executable} before changing the child cwd`, async (t) => {
+  it(`resolves the executable ${executable} from the directory where npm run started, before changing the child cwd`, async (t) => {
     const root = temporaryDirectory(t);
-    const result = await smoke(root, 'complete', root, executable);
+    // npm runs the script from the package root and gives the directory of the user's shell in INIT_CWD.
+    const invocation = join(root, 'invocation');
+    const result = await smoke(root, 'complete', root, executable, undefined, invocation);
     const expected = ['codex', 'custom-codex'].includes(executable) || (process.platform !== 'win32' && executable === String.raw`tools\codex`)
-      ? executable : resolve(executable);
+      ? executable : resolve(invocation, executable);
     assert.equal(result.status, 0, result.stdout);
     assert.ok(result.executables.length > 0);
     assert.deepEqual([...new Set(result.executables)], [expected], 'every Codex command must use the invocation-relative executable');

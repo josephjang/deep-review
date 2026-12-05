@@ -1,7 +1,8 @@
 // Install the Codex plugin from this checkout with the codex program of the
 // machine, and check what Codex does with it (R10 of the Codex plugin):
 //   npm run smoke:codex-plugin [-- --codex <path>]
-// `codex` on PATH by default. It needs no account, no network and no model:
+// `codex` on PATH by default. A relative path is read from the directory in
+// which npm run started, which npm gives in INIT_CWD. It needs no account, no network and no model:
 // Codex runs in a new, empty Codex home, and the marketplace is a local Git
 // repository of 2 commits made from the files of this checkout. Codex is
 // given an HTTPS address, which the script's own Git configuration replaces
@@ -37,7 +38,9 @@ import { runGitSync } from '../src/runtime/git-sync.ts';
 
 const { values } = parseArgs({ options: { codex: { type: 'string', default: 'codex' } }, strict: true });
 const codexPath = values.codex.includes('/') || (process.platform === 'win32' && (values.codex.includes('\\') || /^[A-Za-z]:/.test(values.codex)));
-const codexExecutable = !isAbsolute(values.codex) && codexPath ? resolve(values.codex) : values.codex;
+// Each process runs in an empty directory, so a relative path becomes absolute first; a bare name stays a name on PATH.
+const invocationDirectory = process.env['INIT_CWD'] ?? process.cwd();
+const codexExecutable = !isAbsolute(values.codex) && codexPath ? resolve(invocationDirectory, values.codex) : values.codex;
 
 const checkout = resolve(import.meta.dirname, '..');
 /** The address Codex is given; the Git configuration of the script replaces it with the local repository. */
