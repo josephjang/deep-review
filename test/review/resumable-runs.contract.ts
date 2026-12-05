@@ -22,11 +22,12 @@
 // and before its record (R13). The fixed set of a fix run of a pull request
 // holds the step between the read-only report of `review --pr --fix` and
 // the continuation of its run into the fix pass (R4 of the review of a fix
-// run).
+// run). The fixed set of a run whose review approves holds the two points
+// of its `publish` (R8 of the review that approves).
 // `npm run resume-test` runs every point of the first three.
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
-import { baseScenario, brokenParts, fixScenario, hasPoint, pointOf, pullRequestFixScenario, pullRequestScenario, reference, stopAndResume, waysAt, type Reference, type Scenario } from '../helpers/resume-contract.ts';
+import { approvingScenario, baseScenario, brokenParts, fixScenario, hasPoint, pointOf, postingAccount, pullRequestFixScenario, pullRequestScenario, reference, stopAndResume, waysAt, type Reference, type Scenario } from '../helpers/resume-contract.ts';
 import { marksOf, unexpected } from '../helpers/resume-marks.ts';
 import { sandboxConcurrency } from '../helpers/review-sandbox.ts';
 
@@ -93,6 +94,9 @@ const pullRequestPoints = [
   'post before',
   'post after',
 ] as const;
+
+/** The points the suite stops the engine at in `publish` of a run whose review approves: after the record of the approval decision and before the post, and after the post and before its record (R8 of the review that approves). */
+const approvingPoints = ['post before', 'post after'] as const;
 
 /** The point the suite stops the engine at in a fix run of a pull request: after the read-only report and before the continuation is pinned, after which the same command continues the run (R4 of the review of a fix run). */
 const pullRequestFixPoints = ['before fix.pinned'] as const;
@@ -175,5 +179,15 @@ describe('the contract of resumable runs, in a fix run of a pull request', { tim
     assert.notEqual(review.continuedFrom, null, 'the run was continued');
     assert.equal(outcome.events.filter(([kind]) => kind === 'report.written').length, 2, 'the read-only report, then the fix report');
     assert.equal(outcome.ran.status, 0);
+  });
+});
+
+describe('the contract of resumable runs, in a pull request whose review approves', { timeout: 1_800_000, concurrency: sandboxConcurrency }, () => {
+  const expected = contractOf(approvingScenario, approvingPoints);
+
+  it('posts the run with no stop as one approval, recorded with its state and account, and prints the line of the approval before the URL (R8, R15 of the review that approves)', () => {
+    const reference = expected();
+    assert.equal(reference.published, 'https://github.com/acme/widgets/pull/42#pullrequestreview-1');
+    assert.equal(reference.approvalLine, `The review is an approval. Policy: review.approval = clean, set by a flag. Account: ${postingAccount}.`);
   });
 });

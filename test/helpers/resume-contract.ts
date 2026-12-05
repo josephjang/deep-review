@@ -133,13 +133,14 @@ export const contractScript: Script = {
 /** The rules of the stand-in checks: lint removes the line c1's fixer leaves, and every check passes. */
 export const contractChecks = { lint: { replace: { 'src/a.ts': { from: unformatted, to: '' } } } };
 
-/** A run of the contract: the script of the fakes and the rules of the stand-in checks, whether it is a run of a pull request rather than a fix run of the last commit, and for a run of a pull request whether the command gives `--fix`. */
+/** A run of the contract: the script of the fakes and the rules of the stand-in checks, whether it is a run of a pull request rather than a fix run of the last commit, and for a run of a pull request whether the command gives `--fix` and the policy of its review it sets with `--set review.approval`, when it sets one. */
 export interface Scenario {
   readonly name: string;
   readonly script: Script;
   readonly checks: Readonly<Record<string, unknown>>;
   readonly pullRequest?: boolean;
   readonly fix?: boolean;
+  readonly approval?: 'clean';
 }
 
 /** The scenario of the fix pass: every check passes before the fixes, so no check runs on the base. */
@@ -178,6 +179,19 @@ export const pullRequestScenario: Scenario = { name: 'pull-request', script: rev
  */
 export const pullRequestFixScenario: Scenario = { name: 'pull-request-fix', script: contractScript, checks: contractChecks, pullRequest: true, fix: true };
 
+/**
+ * The scenario of a pull request whose review approves (R8 of the review
+ * that approves): `review --pr 42 --set review.approval=clean`, read-only,
+ * of the change, in which the finders find nothing and the assessor grades
+ * the risk low, so `publish` posts an approval by the account the
+ * stand-in for `gh` names. `npm run resume-test` does not run it, since its
+ * points are the two of `publish`, which the contract stops.
+ */
+export const approvingScenario: Scenario = { name: 'pull-request-approving', script: {}, checks: {}, pullRequest: true, approval: 'clean' };
+
+/** The account the stand-in for `gh` posts with and names for the query `viewer`. */
+export const postingAccount = 'fake-gh-account';
+
 /** The scenarios the contract runs, each with its own run with no stop. */
 export const scenarios: readonly Scenario[] = [fixScenario, baseScenario, pullRequestScenario];
 
@@ -192,11 +206,14 @@ const pullRequestNumber = 42;
  * `review --pr --fix`, which reads it again to continue a run a stop left
  * with its read-only report; then for two runs of
  * `publish` the pull request by its URL, the same reads and a post, the
- * first post stopping the engine as `stop` says, and what GitHub holds.
+ * first post stopping the engine as `stop` says, and what GitHub holds;
+ * for a scenario that `approves`, also the posting account for each of the
+ * two runs of `publish` and for one more, which a stop before the post
+ * makes read it again.
  * The patches give src/a.ts:2 and src/b.ts:1, where the two findings the
  * run fixes point, a comment each.
  */
-function pullRequestSteps(repo: string, stop: 'before' | 'after' | null = null): FakeGhStep[] {
+function pullRequestSteps(repo: string, stop: 'before' | 'after' | null = null, approves = false): FakeGhStep[] {
   const head = git(repo, 'rev-parse', 'HEAD');
   const baseHead = 'd'.repeat(40);
   const files = [
@@ -224,6 +241,7 @@ function pullRequestSteps(repo: string, stop: 'before' | 'after' | null = null):
     { method: 'POST', endpoint: `${pull}/reviews`, held: true },
     ...held,
     ...held,
+    ...(approves ? [1, 2, 3].map((): FakeGhStep => ({ method: 'POST', endpoint: 'graphql', pages: [{ body: { data: { viewer: { login: postingAccount } } } }] })) : []),
   ];
 }
 
@@ -259,8 +277,8 @@ export interface Outcome {
   readonly assessments: readonly string[];
   /** The explanation the run recorded (R18 of the review on the pull request): who recorded it, the writer or the engine, and each part it dropped and each finding it marks unexplained; none for a run that does not explain its review. */
   readonly explanation: readonly string[];
-  /** The reviews of the run the stand-in for `gh` holds, by the marker on the last line of each body, and the reviews the ledger records as posted, each by its id (R13 of the review on the pull request). */
-  readonly reviews: { readonly held: readonly number[]; readonly posted: readonly number[] };
+  /** The reviews of the run the stand-in for `gh` holds, by the marker on the last line of each body, and the reviews the ledger records as posted, each by its id (R13 of the review on the pull request); and of each, the approvals: the reviews held with the event `APPROVE`, and the reviews posted whose publication asked for an approval or whose record holds the state `APPROVED` (R8 of the review that approves). */
+  readonly reviews: { readonly held: readonly number[]; readonly posted: readonly number[]; readonly heldApprovals: readonly number[]; readonly postedApprovals: readonly number[] };
   /** The bytes of each file of the change and of each file a fixer writes. */
   readonly files: Readonly<Record<string, string | null>>;
 }
@@ -293,7 +311,7 @@ export class ContractSandbox {
     for (const directory of [this.stopDirectory, this.startDirectory, this.temporary]) mkdirSync(directory);
     this.ghScript = scenario.pullRequest === true ? join(this.box.directory, 'gh.json') : null;
     if (this.ghScript !== null) {
-      writeFakeGhScript(this.ghScript, pullRequestSteps(this.box.repo));
+      writeFakeGhScript(this.ghScript, pullRequestSteps(this.box.repo, null, scenario.approval !== undefined));
       // In the operator's file, since publish runs gh as the files name it now, not as the run recorded it.
       const operator = operatorConfigPath(this.environment(), process.platform, this.box.home)!;
       mkdirSync(dirname(operator), { recursive: true });
@@ -307,7 +325,7 @@ export class ContractSandbox {
 
   /** Make the first post of `publish` stop the engine `when` (R13 of the review on the pull request), before any command of the run. */
   stopPost(when: 'before' | 'after'): void {
-    writeFakeGhScript(this.ghScript!, pullRequestSteps(this.box.repo, when));
+    writeFakeGhScript(this.ghScript!, pullRequestSteps(this.box.repo, when, this.scenario.approval !== undefined));
   }
 
   /** The environment of every command: the hermetic one, the sandbox's home and configuration, the fakes' files, and the temporary directory. */
@@ -334,7 +352,8 @@ export class ContractSandbox {
   reviewArgs(): string[] {
     const checks = checkKinds.flatMap((kind) => ['--check', `${kind}=${fakeCheckCommand(kind)}`]);
     const fix = ['--fix', ...checks];
-    const scope = this.scenario.pullRequest === true ? ['--pr', String(pullRequestNumber), ...(this.scenario.fix === true ? fix : [])] : ['--last-commit', ...fix];
+    const approval = this.scenario.approval === undefined ? [] : ['--set', `review.approval=${this.scenario.approval}`];
+    const scope = this.scenario.pullRequest === true ? ['--pr', String(pullRequestNumber), ...(this.scenario.fix === true ? fix : []), ...approval] : ['--last-commit', ...fix];
     // One worker at a time, so a stop meets the same workers in flight in every run, and they end in the same order.
     return ['review', '--runtime', 'claude', '--executable', process.execPath, '--executable-arg', fakeClaude, '--roles', this.box.rolesRoot, '--concurrency', '1', ...scope];
   }
@@ -383,9 +402,13 @@ export class ContractSandbox {
     const assessments = events.flatMap(([kind, payload]) => (kind === 'assessment.recorded' ? [`${String(payload.grade)} ${String(payload.worstCase)}`] : []));
     const recorded = state.explanation;
     const explanation = recorded === null ? [] : [recorded.workerId === null ? 'recorded by the engine' : 'recorded from the writer', ...recorded.dropped.map((part) => `dropped ${part.part === 'finding' ? `finding ${part.finding}` : part.part}`), ...recorded.unexplained.map((id) => `unexplained ${id}`)];
-    const held = this.ghScript === null ? [] : fakeGhHeld(this.ghScript).filter((review) => lastLineMarker(review.body)?.startsWith(`deep-review publication ${state.id} `) === true).map((review) => review.id);
-    const posted = state.publications.flatMap((publication) => (publication.status === 'posted' ? [publication.posted.review.id] : []));
-    return { ran, state, events, report, revised, checks, degraded, comparisons, cited, baseTrees: this.baseTrees(state.id), assessments, explanation, reviews: { held, posted }, files };
+    const heldReviews = this.ghScript === null ? [] : fakeGhHeld(this.ghScript).filter((review) => lastLineMarker(review.body)?.startsWith(`deep-review publication ${state.id} `) === true);
+    const held = heldReviews.map((review) => review.id);
+    const heldApprovals = heldReviews.filter((review) => review.event === 'APPROVE').map((review) => review.id);
+    const postedPublications = state.publications.flatMap((publication) => (publication.status === 'posted' ? [publication] : []));
+    const posted = postedPublications.map((publication) => publication.posted.review.id);
+    const postedApprovals = postedPublications.filter((publication) => ('event' in publication.prepared && publication.prepared.event === 'APPROVE') || ('state' in publication.posted && publication.posted.state === 'APPROVED')).map((publication) => publication.posted.review.id);
+    return { ran, state, events, report, revised, checks, degraded, comparisons, cited, baseTrees: this.baseTrees(state.id), assessments, explanation, reviews: { held, posted, heldApprovals, postedApprovals }, files };
   }
 
   /** The worktrees of the base the run `runId` left: the entries of `git worktree list` locked with its reason, and the directories of its worktrees of the base under the engine's scratch directory. */
@@ -620,6 +643,8 @@ export interface Reference {
   readonly commits: readonly string[];
   /** The last line `publish` printed after a read-only run of a pull request, the URL of its review; null for a run that has nothing to post. */
   readonly published: string | null;
+  /** The line `publish` printed before the URL, the line of the approval decision of a run with a policy (R15 of the review that approves); null when it printed none. */
+  readonly approvalLine: string | null;
 }
 
 /** Run the reference of a scenario in a new sandbox: the run with no stop, recording its steps, then `commit`. */
@@ -642,10 +667,10 @@ export async function reference(scenario: Scenario = fixScenario): Promise<Refer
     // A read-only run has nothing to commit; one of a pull request is posted.
     const fix = outcome.state.review!.fix;
     if (fix === null) {
-      if (scenario.pullRequest !== true) return { outcome, steps: [...new Set(steps)], children, commits: [], published: null };
+      if (scenario.pullRequest !== true) return { outcome, steps: [...new Set(steps)], children, commits: [], published: null, approvalLine: null };
       const posted = await sandbox.run(['publish']);
       assert.equal(posted.status, 0, posted.stderr);
-      return { outcome, steps: [...new Set(steps)], children, commits: [], published: lastLine(posted.stdout) };
+      return { outcome, steps: [...new Set(steps)], children, commits: [], published: lastLine(posted.stdout), approvalLine: lineBeforeLast(posted.stdout) };
     }
     const committed = await sandbox.run(['commit']);
     assert.equal(committed.status, 0, committed.stderr);
@@ -653,7 +678,7 @@ export async function reference(scenario: Scenario = fixScenario): Promise<Refer
     const revisions = fix.revisions.length;
     const commits = git(sandbox.box.repo, 'log', '--format=%s', `-${String(revisions)}`).split('\n');
     assert.equal(commits.length, revisions, 'commit made a commit per revision');
-    return { outcome, steps: [...new Set(steps)], children, commits, published: null };
+    return { outcome, steps: [...new Set(steps)], children, commits, published: null, approvalLine: null };
   } finally {
     sandbox.close();
   }
@@ -736,6 +761,9 @@ function brokenAtCommit(stopped: Stopped, expected: Reference): Map<ContractPart
 /** The last line a command printed. */
 const lastLine = (text: string): string => text.trimEnd().split('\n').at(-1) ?? '';
 
+/** The line printed before the last line of `text`, or null when it has one line at most. */
+const lineBeforeLast = (text: string): string | null => text.trimEnd().split('\n').at(-2) ?? null;
+
 /**
  * The parts a stop of `publish` broke (R13, "A stop" of the design of the
  * review on the pull request): the command after it exits 0 and prints
@@ -747,11 +775,14 @@ function brokenAtPublish(stopped: Stopped, expected: Reference): Map<ContractPar
   const broken = new Map<ContractPart, string>();
   const ran = stopped.after.at(-1)!;
   if (ran.status !== 0 || lastLine(ran.stdout) !== expected.published) broken.set('exit', `exit ${String(ran.status)}, last line ${JSON.stringify(lastLine(ran.stdout))} where the run with no stop prints ${JSON.stringify(expected.published)}: ${ran.stderr.trim().split('\n').slice(-2).join(' / ')}`);
-  const { held, posted } = stopped.outcome!.reviews;
+  else if (lineBeforeLast(ran.stdout) !== expected.approvalLine) broken.set('exit', `the line before the URL is ${JSON.stringify(lineBeforeLast(ran.stdout))} where the run with no stop prints ${JSON.stringify(expected.approvalLine)}`);
+  const { held, posted, heldApprovals, postedApprovals } = stopped.outcome!.reviews;
   const falsehoods = [
     ...(posted.length === 1 ? [] : [`the ledger records ${String(posted.length)} reviews posted`]),
     ...posted.filter((id) => !held.includes(id)).map((id) => `the ledger records review ${String(id)}, which GitHub does not hold`),
     ...(held.length <= 1 ? [] : [`GitHub holds ${String(held.length)} reviews of the run`]),
+    // The ledger never records an approval as posted that GitHub does not hold as an approval (R8 of the review that approves).
+    ...postedApprovals.filter((id) => !heldApprovals.includes(id)).map((id) => `the ledger records review ${String(id)} as an approval, which GitHub does not hold as one`),
   ];
   if (falsehoods.length > 0) broken.set('nothing false', falsehoods.join('; '));
   return broken;
