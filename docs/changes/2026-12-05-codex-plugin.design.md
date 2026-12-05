@@ -316,6 +316,9 @@ the same condition:
 - a finished run, a post of the review on the pull request, or the
   configuration: `references/other-requests.md`
 
+If a file that this skill names does not exist, tell the user to start
+the skill again by its name, and stop.
+
 1. to 4. Read `references/review.md`, as the list above says.
 5. and 6. Read `references/answers.md`, as the list above says.
 ```
