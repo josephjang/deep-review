@@ -30,7 +30,7 @@ import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { compareTrees, digestTree } from '../src/build/artifacts.ts';
 import { pinVariables } from '../src/runtime/environment.ts';
-import { runGitSync, withoutRepositoryVariables } from '../src/runtime/git-sync.ts';
+import { runGitSync } from '../src/runtime/git-sync.ts';
 
 const { values } = parseArgs({ options: { codex: { type: 'string', default: 'codex' } }, strict: true });
 const codexPath = values.codex.includes('/') || (process.platform === 'win32' && (values.codex.includes('\\') || /^[A-Za-z]:/.test(values.codex)));
@@ -90,7 +90,7 @@ try {
   writeFileSync(gitConfig, '');
 
   // No variable of the user's Git or Codex reaches a process: the script's own homes and Git configuration replace them.
-  const inherited = Object.fromEntries(Object.entries(withoutRepositoryVariables(process.env)).filter(([name]) => !/^(GIT_|CODEX_)/i.test(name)));
+  const inherited = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(GIT_|CODEX_)/i.test(name)));
   const environment = pinVariables(inherited, {
     HOME: home,
     USERPROFILE: home,
