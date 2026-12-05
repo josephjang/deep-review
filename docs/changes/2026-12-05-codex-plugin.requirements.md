@@ -174,7 +174,7 @@ The README also names the 2 paths that change for a program that reads them. In 
 
 ### R10: One command of the repository repeats the measurements of the install
 
-`npm run smoke:codex-plugin` runs with the `codex` program of the machine, in a new and empty Codex home. It needs no account and no network. It makes a Git marketplace of 2 commits from the files of the checkout, and it makes sure of these things:
+`npm run smoke:codex-plugin` runs with the `codex` program of the machine, in a new and empty Codex home. It needs no account and no network. It runs with its own Git configuration and its own Codex home, in an empty directory. Thus no configuration of the user and no `AGENTS.md` of the checkout changes its result. It makes a Git marketplace of 2 commits from the files of the checkout, and it makes sure of these things:
 
 - Codex installs the plugin at the first commit, with the version of its manifest and with the files of `dist/codex`.
 - After the upgrade to the second commit, the installed copy has the files and the version of that commit. The first copy does not exist.
