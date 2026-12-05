@@ -126,6 +126,8 @@ Codex updates an installed copy in 2 ways:
 
 In each way, Codex replaces the installed copy when the commit of the marketplace is new. It does not compare versions for that. The user runs no other command, and `codex plugin add` is necessary only one time.
 
+Codex 0.174.0 also has a third way that replaces the installed copy, and it is not an update from the main branch. A list of the plugins in a checkout of deep-review can install the plugin of that checkout ([RK11](#rk11-a-list-of-the-plugins-in-a-checkout-of-deep-review-can-replace-the-installed-copy)). The installed copy then has the files of the checkout until a later list or command installs the plugin of the main branch again.
+
 The README states this behavior with the version of Codex that the acceptance runs used. It states only behavior that a measurement of this change showed ([PD6](#pd6-the-readme-states-only-what-a-measurement-showed)).
 
 ### R6: The build produces the plugin, and `verify` proves it
@@ -152,6 +154,8 @@ The section "Installing" of the README, under Codex, gives:
 - how to install from a local checkout, and how to install again after `npm run build`
 - how to remove the plugin and the marketplace
 - that the measurements used the Codex CLI on Linux, and not Windows, macOS or the ChatGPT desktop app.
+
+The section "Developing" of the README gives contributors the condition and the recovery of [RK11](#rk11-a-list-of-the-plugins-in-a-checkout-of-deep-review-can-replace-the-installed-copy). A session of Codex in a checkout of deep-review can replace the installed copy with the plugin of the checkout.
 
 The line "Copy the built skill directory" leaves the README. The first paragraph of the README, its layout and `AGENTS.md` name `dist/codex` a Codex plugin.
 
@@ -188,6 +192,7 @@ The command of R10 uses a local repository. The acceptance runs use GitHub and a
 - A fix run from the installed plugin. Its fixers run the commands `claim` and `snapshot` of the installed engine from the sandbox of Codex.
 - The 3 steps of R9 on a machine that has the copied skill. After them, Codex lists one skill of deep-review.
 - A session in which the user types the old name, `$deep-review`, with only the plugin installed. The README says what the user sees.
+- A session in a checkout of deep-review. The checkout is at another commit of the branch, so its `dist/codex` differs from the installed copy. Its path sorts before the snapshot, such as `~/.cache/deep-review` when the Codex home is `~/.codex`. The user opens `/plugins` in `codex` in that checkout. The design records the output of `codex plugin list` and the digest of the installed engine. Then the user does the recovery of [RK11](#rk11-a-list-of-the-plugins-in-a-checkout-of-deep-review-can-replace-the-installed-copy), and the design records which way recovers the installed copy.
 
 ## Metrics
 
@@ -225,7 +230,7 @@ The repository gets a second catalog, `.agents/plugins/marketplace.json`, beside
 
 This proposal rejects a version that a person raises, for the reason that the repository skeleton gives ([its D5](2026-09-26-repository-skeleton.md#decisions)). In the proof of concept, a change of the engine shipped with no new version, and each install stayed on the old copy. A computed version changes exactly when a byte of the plugin changes, and `verify` fails on an old one.
 
-This proposal also rejects a manifest with no version. Codex 0.174.0 installs such a plugin with the version `local`, and the 2 ways of R5 still update it. But the plugin documentation of OpenAI names the version as a required field for Codex, and it names the installed directory by the version. A host that updates only when the version changes then never updates a plugin whose version is always `local`.
+This proposal also rejects a manifest with no version. Codex 0.174.0 installs such a plugin with the version `1.0.0` if its manifest is the portable `plugin.json` at the root. It uses the version `local` only for a manifest of an older format ([C4 of the design](2026-12-05-codex-plugin.design.md#c4-an-install-is-a-copy-in-a-directory-that-the-version-names)). The 2 ways of R5 still update the plugin. But the plugin documentation of OpenAI names the version as a required field for Codex, and it names the installed directory by the version. A host that updates only when the version changes then never updates a plugin whose version is always `1.0.0`.
 
 ### PD5: A user follows the main branch
 
@@ -276,6 +281,8 @@ The principle says that deep-review builds recovery when a run shows the need, a
 - no program that finds the copied skill ([NG6](#ng6-a-program-that-finds-or-removes-the-copied-skill)).
 
 RK2, RK3 and RK6 say what this proposal knows about each failure.
+
+A measurement of the review showed one more failure: a list of the plugins in a checkout of deep-review can replace the installed copy ([RK11](#rk11-a-list-of-the-plugins-in-a-checkout-of-deep-review-can-replace-the-installed-copy)). The author decided on 2026-12-05 to accept it. The proposal builds nothing for it, and the README gives its condition and its recovery.
 
 ### Principle 12, a real run is the gate
 
@@ -359,6 +366,16 @@ The measurements and the acceptance runs use Linux ([PD9](#pd9-the-acceptance-ru
 
 A user on Windows or macOS can find a failure that no run of this change showed. The README names the system of the measurements. The command of R10 runs on each system that has Codex, so a person on that system can repeat the measurements with one command. The author accepted the risk on 2026-12-05.
 
+### RK11: A list of the plugins in a checkout of deep-review can replace the installed copy
+
+After this change, each checkout of deep-review is also a marketplace with the name `deep-review`, and its plugin has the plugin ID `deep-review@deep-review`. Codex 0.174.0 can list the plugins for a session in a checkout. It can then install the plugin of the checkout in place of the installed copy ([C16 of the design](2026-12-05-codex-plugin.design.md#c16-a-list-of-the-plugins-in-a-checkout-of-deep-review-can-replace-the-installed-copy)). A review then runs the engine of the checkout, and `codex plugin list` shows the version of the checkout.
+
+2 conditions must be true. A person runs Codex with a current directory in a checkout of deep-review. The path of that checkout sorts before `<Codex home>/.tmp/marketplaces/deep-review`, the snapshot. Examples are a checkout at `/code/deep-review` or at `C:\Projects\deep-review`, or a Codex home at a path that sorts after the checkout. A checkout under the home directory, such as `~/projects/deep-review`, sorts after `~/.codex`, because `.` sorts before letters. The replacement has an effect only when the `dist/codex` of the checkout differs from the installed copy.
+
+The interactive `codex` lists the plugins only for `/plugins` and after a command that changes a plugin or a marketplace. `codex exec` does not list them. The plugin views of the IDE extension and of the app can list them too.
+
+The recovery is `/plugins` in a session of `codex` outside each checkout of deep-review, or `codex plugin add deep-review@deep-review` again. The acceptance runs show which of the 2 recovers the installed copy ([R11](#r11-the-acceptance-runs-use-the-real-repository-and-a-real-review)). A constant version does not prevent the risk ([TD3 of the design](2026-12-05-codex-plugin.design.md#td3-the-version-is-the-version-of-the-package-and-a-digest-of-the-files)). The README tells contributors the condition and the recovery ([R8](#r8-the-readme-says-how-to-install-start-update-and-remove-the-plugin)). The author accepted the risk on 2026-12-05.
+
 ## Open Questions
 
 No open question stays in these requirements. On 2026-12-05 the author answered each of the 3 open questions that these requirements had. Each answer is now a product decision. The list gives the decision for each question:
@@ -378,6 +395,7 @@ This document and the design use the terms below. They also use the terms of the
 - **Host**: the program in which a user starts deep-review, which is Claude Code or Codex.
 - **Skill**: a directory with a file `SKILL.md`, the text that tells the model of a host how to run the engine.
 - **Plugin**: a directory that a host installs as one unit, with a manifest and one or more skills.
+- **Plugin ID**: the name of a plugin and the name of its marketplace, as `<plugin>@<marketplace>`, such as `deep-review@deep-review`.
 - **Manifest**: the file `plugin.json` of a plugin, which gives its name, its version and its description.
 - **Marketplace**: a source from which a host installs plugins. Here it is this Git repository.
 - **Catalog**: the file of a marketplace that lists its plugins: `.agents/plugins/marketplace.json` for Codex, and `.claude-plugin/marketplace.json` for Claude Code.
