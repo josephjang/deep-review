@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { accountAction, ghTokenVariables, runGhApi, type Gh, type GhResult } from '../../src/github/gh.ts';
+import { accountAction, ghFailureOf, ghTokenVariables, rateLimitOf, runGhApi, unreadableResult, type Gh, type GhResult } from '../../src/github/gh.ts';
 import { fakeGh, fakeGhCalls, fakeGhWith } from '../helpers/fake-gh.ts';
 
 /** `result` as an answer, failing the test otherwise. */
@@ -101,6 +101,28 @@ describe('runGhApi', () => {
     const result = runGhApi(gh, { endpoint: 'unscripted' });
     assert.equal(result.kind, 'unreadable');
     assert.match((result as { detail: string }).detail, /exited 1 with no answer: fake-gh: no step answers GET unscripted/);
+  });
+
+  it('gives the status, the headers and the body of an answer of success after which gh exited with an error, as for GraphQL errors, apart from no answer', (t) => {
+    const errors = { data: null, errors: [{ type: 'RATE_LIMITED', message: 'API rate limit exceeded' }] };
+    const { gh } = fakeGhWith(t, [{ method: 'POST', endpoint: 'graphql', pages: [{ headers: { 'X-RateLimit-Remaining': '0' }, body: errors }] }, { method: 'POST', endpoint: 'graphql', noAnswer: true }]);
+    const result = runGhApi(gh, { endpoint: 'graphql', method: 'POST', input: { query: 'query { viewer { login } }' } });
+    assert.ok(result.kind === 'error-after-answer', JSON.stringify(result));
+    assert.deepEqual([result.status, result.headers.get('x-ratelimit-remaining'), result.bodies], [200, '0', [errors]]);
+    assert.match(result.detail, /^gh exited 1 after an answer of 200: gh: API rate limit exceeded/);
+    assert.match(ghFailureOf(result), /^gh gave nothing the engine can read as an answer: gh exited 1 after an answer of 200/);
+    const none = runGhApi(gh, { endpoint: 'graphql', method: 'POST', input: {} });
+    assert.equal(none.kind, 'unreadable');
+    assert.ok(unreadableResult(result) && unreadableResult(none));
+  });
+
+  it('reads a rate limit from retry-after, in seconds or as a date, else from x-ratelimit-remaining of 0, and none from neither', () => {
+    assert.deepEqual(rateLimitOf(new Map([['retry-after', '30']])), { kind: 'pace', wait: '30 seconds' });
+    assert.deepEqual(rateLimitOf(new Map([['retry-after', '1']])), { kind: 'pace', wait: '1 second' });
+    assert.deepEqual(rateLimitOf(new Map([['retry-after', 'Wed, 21 Oct 2026 07:28:00 GMT']])), { kind: 'pace', wait: 'until Wed, 21 Oct 2026 07:28:00 GMT' });
+    assert.deepEqual(rateLimitOf(new Map([['x-ratelimit-remaining', '0'], ['x-ratelimit-reset', '1800000000']])), { kind: 'hour', wait: `until ${new Date(1_800_000_000_000).toISOString()}` });
+    assert.deepEqual(rateLimitOf(new Map([['x-ratelimit-remaining', '0']])), { kind: 'hour', wait: 'until GitHub resets its limit' });
+    assert.equal(rateLimitOf(new Map([['x-ratelimit-remaining', '12']])), null);
   });
 
   it('names the four variables that hold a token for gh', () => {

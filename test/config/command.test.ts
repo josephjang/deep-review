@@ -207,7 +207,7 @@ describe('deep-review config', () => {
       const base = git(repo, 'rev-parse', 'HEAD~1');
       const head = git(repo, 'rev-parse', 'HEAD');
       const gh = withGh(t, [
-        { endpoint: 'repos/{owner}/{repo}/pulls/42', pages: [{ body: { html_url: 'https://github.com/acme/widgets/pull/42', number: 42, state: 'open', merged: false, head: { sha: head }, base: { ref: 'main' }, changed_files: 1, title: 'A change', body: null } }] },
+        { endpoint: 'repos/{owner}/{repo}/pulls/42', pages: [{ body: { html_url: 'https://github.com/acme/widgets/pull/42', number: 42, state: 'open', merged: false, head: { sha: head }, base: { ref: 'main' }, changed_files: 1, title: 'A change', body: null, user: { login: 'octo-author' } } }] },
         { endpoint: 'repos/acme/widgets/git/ref/heads/main', pages: [{ body: { object: { sha: 'd'.repeat(40) } } }] },
         { endpoint: `repos/acme/widgets/compare/${'d'.repeat(40)}...${head}`, pages: [{ body: { merge_base_commit: { sha: base } } }] },
         { endpoint: 'repos/acme/widgets/pulls/42/files?per_page=100', pages: [{ body: [{ filename: 'src/a.ts', status: 'modified' }] }] },
@@ -221,7 +221,7 @@ describe('deep-review config', () => {
     it('refuses what review --pr refuses, a missing gh among them, with its action and exit 2', async (t) => {
       const gh = withGh(t, [
         { endpoint: 'repos/acme/widgets/pulls/42', pages: [{ status: 404, body: { message: 'Not Found' } }] },
-        { endpoint: 'repos/{owner}/{repo}/pulls/42', pages: [{ body: { html_url: 'https://github.com/acme/widgets/pull/42', number: 42, state: 'closed', merged: true, head: { sha: 'e'.repeat(40) }, base: { ref: 'main' }, changed_files: 1, title: 'A change', body: null } }] },
+        { endpoint: 'repos/{owner}/{repo}/pulls/42', pages: [{ body: { html_url: 'https://github.com/acme/widgets/pull/42', number: 42, state: 'closed', merged: true, head: { sha: 'e'.repeat(40) }, base: { ref: 'main' }, changed_files: 1, title: 'A change', body: null, user: { login: 'octo-author' } } }] },
       ]);
       assert.equal(await config('show', '--runtime', 'claude', '--pr', 'https://github.com/acme/widgets/pull/42', ...gh), 2, err.join(''));
       assert.match(err.join(''), /^refused: reading pull request #42: GitHub answered 404: Not Found; run `gh auth login --hostname github\.com`, or set GH_TOKEN with an account that can read pull request #42 of github\.com\/acme\/widgets$/m);

@@ -66,6 +66,8 @@ describe('refusingGitHub (R8 and the publication in the design of the review on 
     assert.equal(thrownBy(timeout, acme), timeout);
     const unreadable = new GitHubCallError('reading', { kind: 'unreadable', detail: 'no status line' });
     assert.equal(thrownBy(unreadable, acme), unreadable);
+    const afterAnswer = new GitHubCallError('reading', { kind: 'error-after-answer', status: 200, headers: new Map(), bodies: [null], detail: 'gh exited 1 after an answer of 200' });
+    assert.equal(thrownBy(afterAnswer, acme), afterAnswer, 'an error after an answer is handled as an unreadable answer');
     const other = new Error('another');
     assert.equal(thrownBy(other, acme), other);
   });
@@ -73,5 +75,7 @@ describe('refusingGitHub (R8 and the publication in the design of the review on 
   it('refuses an unreadable answer with the action that answers it, when the refusal names one', () => {
     const unreadable = new GitHubCallError('reading', { kind: 'unreadable', detail: 'no status line' });
     assert.equal(refusalOf(thrownBy(unreadable, { ...acme, unreadable: 'give --pr the URL' })), 'reading: gh gave nothing the engine can read as an answer: no status line; give --pr the URL');
+    const afterAnswer = new GitHubCallError('reading', { kind: 'error-after-answer', status: 200, headers: new Map(), bodies: [null], detail: 'gh exited 1 after an answer of 200' });
+    assert.equal(refusalOf(thrownBy(afterAnswer, { ...acme, unreadable: 'give --pr the URL' })), 'reading: gh gave nothing the engine can read as an answer: gh exited 1 after an answer of 200; give --pr the URL');
   });
 });

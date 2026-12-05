@@ -24,7 +24,7 @@ function pullRequestSteps(box: ReviewSandbox): FakeGhStep[] {
   const base = git(box.repo, 'rev-parse', 'HEAD~1');
   const baseHead = 'd'.repeat(40);
   return [
-    { endpoint: 'repos/{owner}/{repo}/pulls/42', pages: [{ body: { html_url: 'https://github.com/acme/widgets/pull/42', number: 42, state: 'open', merged: false, head: { sha: head }, base: { ref: 'main' }, changed_files: 3, title: 'Parse with a guard', body: null } }] },
+    { endpoint: 'repos/{owner}/{repo}/pulls/42', pages: [{ body: { html_url: 'https://github.com/acme/widgets/pull/42', number: 42, state: 'open', merged: false, head: { sha: head }, base: { ref: 'main' }, changed_files: 3, title: 'Parse with a guard', body: null, user: { login: 'octo-author' } } }] },
     { endpoint: 'repos/acme/widgets/git/ref/heads/main', pages: [{ body: { object: { sha: baseHead } } }] },
     { endpoint: `repos/acme/widgets/compare/${baseHead}...${head}`, pages: [{ body: { merge_base_commit: { sha: base } } }] },
     { endpoint: 'repos/acme/widgets/pulls/42/files?per_page=100', pages: [{ body: [{ filename: 'src/a.ts', status: 'modified', patch: '@@ -1,3 +1,7 @@' }, { filename: 'src/b.ts', status: 'added', patch: '@@ -0,0 +1 @@' }, { filename: 'src/gone.ts', status: 'removed', patch: '@@ -1 +0,0 @@' }] }] },

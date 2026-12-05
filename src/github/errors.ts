@@ -1,6 +1,6 @@
 import { EngineError } from '../errors.ts';
 import { ReviewRefusedError } from '../review/errors.ts';
-import { accountAction, ghFailureOf, type GhResult } from './gh.ts';
+import { accountAction, ghFailureOf, unreadableResult, type GhResult } from './gh.ts';
 
 /**
  * A call of `gh api` that gave no answer the engine can use: `gh` missing,
@@ -69,7 +69,7 @@ export function refusingGitHub<T>(read: () => T, refusal: GitHubRefusal): T {
       throw refused(`${error.message}; ${missing}${accountAction(refusal.host)} with an account that can read ${refusal.pullRequest}`);
     }
     if ((failure.kind === 'answer' && failure.status < 500) || failure.kind === 'missing' || failure.kind === 'no-account') throw refused(error.message);
-    if (failure.kind === 'unreadable' && refusal.unreadable !== undefined) throw refused(`${error.message}; ${refusal.unreadable}`);
+    if (unreadableResult(failure) && refusal.unreadable !== undefined) throw refused(`${error.message}; ${refusal.unreadable}`);
     throw refusal.recorded === undefined ? error : new GitHubCallError(error.what, failure, refusal.recorded);
   }
 }

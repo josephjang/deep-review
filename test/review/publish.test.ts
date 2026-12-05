@@ -51,6 +51,7 @@ const pullRequestBody = (head: string, overrides: Record<string, unknown> = {}):
   changed_files: patchedFiles.length,
   title: 'Parse with a guard',
   body: 'Why the parser needs a guard.',
+  user: { login: 'octo-author' },
   ...overrides,
 });
 

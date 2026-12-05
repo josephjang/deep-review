@@ -18,7 +18,7 @@ import type { Checkpoint } from '../checkpoint/checkpoint.ts';
 import { recordedTextLengthV1, type PublishPosted, type PublishPrepared } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { GitHubCallError, refusingGitHub, type GitHubRefusal } from '../github/errors.ts';
-import { accountAction, type Gh, type GhAnswer } from '../github/gh.ts';
+import { accountAction, rateLimitOf, type Gh, type GhAnswer } from '../github/gh.ts';
 import { closedState, listPullRequestFiles, listReviewComments, listReviews, postReview, pullRequestLabel, readCurrentMergeBase, readPullRequest, reviewInput, type NewReview, type PullRequestTarget } from '../github/pull-request.ts';
 import { commitIdsOrNull } from '../scope/git.ts';
 import { briefOf, cutAtWord } from './brief.ts';
@@ -351,16 +351,9 @@ const recordedMessage = (failure: GhAnswer): string => cutAtWord(failure.message
  * GitHub's message.
  */
 function refusedAction(failure: GhAnswer, target: PullRequestTarget): string {
-  const limited = failure.status === 403 || failure.status === 429;
-  const retry = failure.headers.get('retry-after');
-  if (limited && retry !== undefined) {
-    return `GitHub limits how fast an account posts; wait ${/^\d+$/.test(retry) ? counted(Number(retry), 'second', 'seconds') : `until ${retry}`} and run deep-review publish again`;
-  }
-  if (limited && failure.headers.get('x-ratelimit-remaining') === '0') {
-    const reset = failure.headers.get('x-ratelimit-reset');
-    const until = reset !== undefined && /^\d+$/.test(reset) ? `until ${new Date(Number(reset) * 1000).toISOString()}` : 'until GitHub resets its limit';
-    return `GitHub limits how many requests an account makes an hour; wait ${until} and run deep-review publish again`;
-  }
+  const limit = failure.status === 403 || failure.status === 429 ? rateLimitOf(failure.headers) : null;
+  if (limit?.kind === 'pace') return `GitHub limits how fast an account posts; wait ${limit.wait} and run deep-review publish again`;
+  if (limit?.kind === 'hour') return `GitHub limits how many requests an account makes an hour; wait ${limit.wait} and run deep-review publish again`;
   if (failure.status === 401 || failure.status === 404) return `${accountAction(target.host)} with an account that can write to ${pullRequestLabel(target)}, and run deep-review publish again`;
   if (failure.status === 403) return `the account or the token that gh uses cannot write to ${pullRequestLabel(target)}, as the token of a workflow on a pull request from a fork cannot; post with an account or a token that can write to its pull requests`;
   return 'answer what GitHub says, and run deep-review publish again';
@@ -448,7 +441,7 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
   if (form.leftOut.body.length > 0 || form.leftOut.comments.length > 0) log(`run ${run.id}: the review leaves out pieces to fit the length GitHub takes, as the notice under its heading says. ${leftOutLines(reviewed, form).join(' ')}`);
 
   // 6. The publication is on the ledger, with what is posted frozen, before the post (R13, principle 2).
-  const review: NewReview = { commit: scope.head, body: form.body, comments: form.comments.map(({ path, line, body }) => ({ path, line, body })) };
+  const review: NewReview = { commit: scope.head, event: 'COMMENT', body: form.body, comments: form.comments.map(({ path, line, body }) => ({ path, line, body })) };
   const prepared: PublishPrepared = {
     marker: publicationMarker(run.id, serial),
     target,
