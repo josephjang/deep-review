@@ -482,26 +482,36 @@ describe('publish', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
 /** A step that answers the GraphQL query `viewer` with `login`, the account that posts. */
 const viewerStep = (login: string): FakeGhStep => ({ method: 'POST', endpoint: 'graphql', pages: [{ body: { data: { viewer: { login } } } }] });
 
-/**
- * A sandbox whose read-only run of pull request #42 reviewed `script`, by
- * default one that finds nothing, and the id of a second run whose ledger
- * is a copy of it with `review.configured` at version 16 and
- * `review.approval` set to `policy` by a flag: the run the controller
- * records once it records version 16, built from a history because no
- * command configures one yet (step 5 of the review that approves).
- */
+/** A sandbox whose read-only run of pull request #42 reviewed `script`, by default one that finds nothing, configured with `--set review.approval=<policy>`, and the id of its run. */
 async function approvingRun(t: TestContext, policy: 'never' | 'clean' | 'minor-ok' = 'clean', script: Script = {}): Promise<{ box: ReviewSandbox; runId: string }> {
-  const box = await reviewed(t, [], script);
-  const original = box.run();
-  const events: NewEvent[] = box.checkpoint.ledger.events(original.id).slice(1).map((row) => {
+  const box = ReviewSandbox.forTest(t, script);
+  const flags = flagLayerOf([...dedicatedFlagValues({ runtime: 'claude', policy: {}, checks: null, executableArgs: [fakeClaude] }), parseSetFlag(`review.approval=${JSON.stringify(policy)}`)]);
+  const configuration = configurationSource({ worktree: box.repo, locations: null, repositoryConfig: true, flags });
+  const { gh } = fakeGhWith(t, [...reviewSteps(box), ...reviewSteps(box)]);
+  reportText(await box.review('claude', { scope: pullRequestSource(box, gh), configuration }));
+  return { box, runId: box.run().id };
+}
+
+/**
+ * The id of a second run of `box` whose ledger is a copy of run `runId`
+ * with `review.configured` at version 15 and its settings at version 2 of
+ * their record: the run an engine before the review that approves
+ * configured, with no policy on its record, built from a history.
+ */
+function copiedAt15(box: ReviewSandbox, runId: string): string {
+  const events: NewEvent[] = box.checkpoint.ledger.events(runId).slice(1).map((row) => {
     const payload = JSON.parse(row.payload) as Record<string, unknown>;
     if (row.kind !== 'review.configured') return { kind: row.kind, version: row.version, payload };
-    assert.equal(row.version, 15);
+    assert.equal(row.version, 16);
     const settings = payload.settings as { values: Record<string, unknown>; layers: Record<string, unknown> };
-    return { kind: row.kind, version: 16, payload: { ...payload, settings: { ...settings, values: { ...settings.values, 'review.approval': policy }, layers: { ...settings.layers, 'review.approval': 'flag' } } } };
+    const values = { ...settings.values };
+    const layers = { ...settings.layers };
+    delete values['review.approval'];
+    delete layers['review.approval'];
+    return { kind: row.kind, version: 15, payload: { ...payload, settings: { ...settings, values, layers } } };
   });
   const created = box.checkpoint.createRun({ worktree: box.repo });
-  return { box, runId: box.checkpoint.append(created.id, created.lastSequence, events).id };
+  return box.checkpoint.append(created.id, created.lastSequence, events).id;
 }
 
 /** The events of the publications of run `runId`, as kind, version and payload. */
@@ -674,7 +684,7 @@ describe('publish with a policy that approves', { timeout: 900_000, concurrency:
 
   it('posts for the policy never the review of a run with no policy, at version 2 with the reason policy-never, reading no account and printing no line of the decision (R2)', async (t) => {
     const { box, runId } = await approvingRun(t, 'never');
-    const original = box.checkpoint.foldRuns()[0]!.id;
+    const original = copiedAt15(box, runId);
     const { gh, script } = publishGh(t, publishSteps(box));
     const { outcome, logs } = publishWith(box, gh, { runId });
     assert.deepEqual(outcome, { kind: 'posted', runId, url: reviewUrl, how: 'posted', comments: 0, approvalLine: null });
@@ -684,7 +694,7 @@ describe('publish with a policy that approves', { timeout: 900_000, concurrency:
     const prepared = events[0]![2] as PublishPreparedV2;
     assert.deepEqual([events[0]![1], prepared.event, prepared.approval.reasons, Object.values(prepared.approval.conditions).every((entry) => entry === null)], [2, 'COMMENT', ['policy-never'], true]);
     assert.deepEqual([events[1]![1], (events[1]![2] as PublishPostedV2).state], [2, 'COMMENTED']);
-    // The body is the body of the same run with no policy, posted by an engine before the review that approves.
+    // The body is the body of the same run with no policy on its record, as an engine before the review that approves configured it.
     const before = publishGh(t, publishSteps(box));
     const unchanged = publishWith(box, before.gh, { runId: original });
     assert.equal(unchanged.outcome.kind === 'posted' ? unchanged.outcome.approvalLine : 'not posted', null);
