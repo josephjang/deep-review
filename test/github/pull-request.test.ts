@@ -72,8 +72,18 @@ describe('readPullRequest', () => {
       changedFiles: 2,
       title: 'Add a widget',
       body: null,
+      author: 'someone',
     });
     assert.ok(!argsOf(script).includes('--hostname'), 'a number lets gh choose the host');
+  });
+
+  it('reads the account that opened the pull request, null when GitHub gives none, and refuses an answer without the key', (t) => {
+    const { gh } = fakeGhWith(t, [
+      { endpoint: 'repos/{owner}/{repo}/pulls/42', pages: [{ body: pullRequestBody({ user: null }) }] },
+      { endpoint: 'repos/{owner}/{repo}/pulls/42', pages: [{ body: pullRequestBody({ user: undefined }) }] },
+    ]);
+    assert.equal(readPullRequest(gh, { number: 42, repository: null }).author, null);
+    assert.equal(thrown(() => readPullRequest(gh, { number: 42, repository: null }), GitHubCallError).failure.kind, 'unreadable');
   });
 
   it('reads a URL on its host, and keeps a merged pull request as GitHub says', (t) => {
@@ -206,16 +216,17 @@ describe('listPullRequestFiles', () => {
 });
 
 describe('the reviews', () => {
-  it('lists every page of the reviews of a pull request, an empty body as empty text', (t) => {
+  it('lists every page of the reviews of a pull request, an empty body as empty text, each with its state and its account, a review without one included', (t) => {
     const { gh } = fakeGhWith(t, [
       {
         endpoint: 'repos/acme/widgets/pulls/42/reviews?per_page=100',
-        pages: [{ body: [{ id: 1, html_url: 'https://github.com/r/1', body: 'first', state: 'COMMENTED' }] }, { body: [{ id: 2, html_url: 'https://github.com/r/2', body: null }] }],
+        pages: [{ body: [{ id: 1, html_url: 'https://github.com/r/1', body: 'first', state: 'COMMENTED', user: { login: 'octo' } }] }, { body: [{ id: 2, html_url: 'https://github.com/r/2', body: null, state: 'APPROVED', user: null }, { id: 3, html_url: 'https://github.com/r/3', body: 'x', state: 'DISMISSED' }] }],
       },
     ]);
     assert.deepEqual(listReviews(gh, target), [
-      { id: 1, url: 'https://github.com/r/1', body: 'first' },
-      { id: 2, url: 'https://github.com/r/2', body: '' },
+      { id: 1, url: 'https://github.com/r/1', body: 'first', state: 'COMMENTED', login: 'octo' },
+      { id: 2, url: 'https://github.com/r/2', body: '', state: 'APPROVED', login: null },
+      { id: 3, url: 'https://github.com/r/3', body: 'x', state: 'DISMISSED', login: null },
     ]);
   });
 
@@ -224,18 +235,37 @@ describe('the reviews', () => {
     assert.deepEqual(listReviewComments(gh, target, 9), [{ id: 5, url: 'https://github.com/c/5', body: 'on a line' }]);
   });
 
-  it('posts one review whose event is COMMENT, each comment on the right side of its line', (t) => {
-    const { gh, script } = fakeGhWith(t, [{ method: 'POST', endpoint: 'repos/acme/widgets/pulls/42/reviews', pages: [{ body: { id: 77, html_url: 'https://github.com/acme/widgets/pull/42#pullrequestreview-77', body: 'the body' } }] }]);
-    const posted = postReview(gh, target, { commit: head, body: 'the body', comments: [{ path: 'src/a.ts', line: 3, body: 'a comment' }] });
-    assert.deepEqual(posted, { id: 77, url: 'https://github.com/acme/widgets/pull/42#pullrequestreview-77' });
+  it('posts one review with its event, each comment on the right side of its line, and gives the state and the account GitHub gave it', (t) => {
+    const { gh, script } = fakeGhWith(t, [
+      { method: 'POST', endpoint: 'repos/acme/widgets/pulls/42/reviews', pages: [{ body: { id: 77, html_url: 'https://github.com/acme/widgets/pull/42#pullrequestreview-77', body: 'the body', state: 'COMMENTED', user: { login: 'octo' } } }] },
+      { method: 'POST', endpoint: 'repos/acme/widgets/pulls/42/reviews', held: true, account: 'review-bot[bot]' },
+    ]);
+    const posted = postReview(gh, target, { commit: head, event: 'COMMENT', body: 'the body', comments: [{ path: 'src/a.ts', line: 3, body: 'a comment' }] });
+    assert.deepEqual(posted, { id: 77, url: 'https://github.com/acme/widgets/pull/42#pullrequestreview-77', state: 'COMMENTED', login: 'octo' });
     const [call] = fakeGhCalls(script);
     assert.deepEqual(call?.args, ['api', '--include', '-X', 'POST', '--hostname', 'github.com', '--input', '-', 'repos/acme/widgets/pulls/42/reviews']);
     assert.deepEqual(JSON.parse(call.stdin), { commit_id: head, body: 'the body', event: 'COMMENT', comments: [{ path: 'src/a.ts', line: 3, side: 'RIGHT', body: 'a comment' }] });
+    const approved = postReview(gh, target, { commit: head, event: 'APPROVE', body: 'approved', comments: [] });
+    assert.deepEqual([approved.state, approved.login], ['APPROVED', 'review-bot[bot]']);
+    assert.equal((JSON.parse(fakeGhCalls(script)[1]!.stdin) as { event: string }).event, 'APPROVE');
+  });
+
+  it("gives GitHub's refusal of an approval, which the stand-in does not hold, and holds the comment after it", (t) => {
+    const { gh, script } = fakeGhWith(t, [
+      { method: 'POST', endpoint: 'repos/acme/widgets/pulls/42/reviews', held: true, refuseApproval: { status: 422, message: 'Unprocessable Entity: Can not approve your own pull request' } },
+      { method: 'POST', endpoint: 'repos/acme/widgets/pulls/42/reviews', held: true, refuseApproval: { status: 422, message: 'Unprocessable Entity' } },
+      { endpoint: 'repos/acme/widgets/pulls/42/reviews?per_page=100', held: true },
+    ]);
+    const error = thrown(() => postReview(gh, target, { commit: head, event: 'APPROVE', body: 'b', comments: [] }), GitHubCallError);
+    assert.ok(error.failure.kind === 'answer' && error.failure.status === 422);
+    assert.equal(postReview(gh, target, { commit: head, event: 'COMMENT', body: 'c', comments: [] }).state, 'COMMENTED');
+    assert.deepEqual(listReviews(gh, target).map((review) => [review.id, review.state, review.login]), [[1, 'COMMENTED', 'fake-gh-account']]);
+    assert.equal(fakeGhCalls(script).length, 3);
   });
 
   it("gives GitHub's refusal of a post with its status and message", (t) => {
     const { gh } = fakeGhWith(t, [{ method: 'POST', endpoint: 'repos/acme/widgets/pulls/42/reviews', pages: [{ status: 422, body: { message: 'Unprocessable Entity', errors: ['Line must be part of the diff'] } }] }]);
-    const error = thrown(() => postReview(gh, target, { commit: head, body: 'b', comments: [] }), GitHubCallError);
+    const error = thrown(() => postReview(gh, target, { commit: head, event: 'COMMENT', body: 'b', comments: [] }), GitHubCallError);
     assert.deepEqual(error.failure, { kind: 'answer', status: 422, headers: (error.failure as { headers: unknown }).headers, message: 'Unprocessable Entity: Line must be part of the diff', bodies: [{ message: 'Unprocessable Entity', errors: ['Line must be part of the diff'] }] });
   });
 });

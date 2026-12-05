@@ -206,7 +206,7 @@ function pullRequestSteps(repo: string, stop: 'before' | 'after' | null = null):
     { filename: 'src/gone.ts', status: 'removed', patch: '@@ -1 +0,0 @@\n-export const gone = 1;' },
   ];
   const pull = `repos/acme/widgets/pulls/${String(pullRequestNumber)}`;
-  const pullRequest = { body: { html_url: `https://github.com/acme/widgets/pull/${String(pullRequestNumber)}`, number: pullRequestNumber, state: 'open', merged: false, head: { sha: head }, base: { ref: 'main' }, changed_files: files.length, title: 'Parse with a guard', body: 'Why the parser needs a guard.' } };
+  const pullRequest = { body: { html_url: `https://github.com/acme/widgets/pull/${String(pullRequestNumber)}`, number: pullRequestNumber, state: 'open', merged: false, head: { sha: head }, base: { ref: 'main' }, changed_files: files.length, title: 'Parse with a guard', body: 'Why the parser needs a guard.', user: { login: 'octo-author' } } };
   const reads = (endpoint: string): FakeGhStep[] => [
     { endpoint, pages: [pullRequest] },
     { endpoint: 'repos/acme/widgets/git/ref/heads/main', pages: [{ body: { object: { sha: baseHead } } }] },

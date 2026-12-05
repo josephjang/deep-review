@@ -73,14 +73,28 @@ export interface GhAnswer {
  * `gh` that could not be started; a run of `gh` ended at its timeout; `gh`
  * with no account for the host, with the action that gives it one; or what
  * the engine cannot read as an answer, such as a run of `gh` that failed
- * before GitHub answered, with `gh`'s own words.
+ * before GitHub answered, with `gh`'s own words; or a run of `gh` that
+ * exited with an error after an answer of success, as it does for a GraphQL
+ * answer that holds `errors`, with that answer's status, headers and bodies
+ * (the two accounts in the design of the review that approves). A caller
+ * that reads no GraphQL handles the last as it handles `unreadable`.
  */
 export type GhResult =
   | GhAnswer
   | { readonly kind: 'missing'; readonly executable: string; readonly detail: string }
   | { readonly kind: 'timeout'; readonly timeoutMs: number }
   | { readonly kind: 'no-account'; readonly host: string | null; readonly action: string }
-  | { readonly kind: 'unreadable'; readonly detail: string };
+  | { readonly kind: 'unreadable'; readonly detail: string }
+  | GhErrorAfterAnswer;
+
+/** A run of `gh` that exited with an error after GitHub's answer: the answer's status and headers of its last page, its bodies, and what the engine says of it. */
+export interface GhErrorAfterAnswer {
+  readonly kind: 'error-after-answer';
+  readonly status: number;
+  readonly headers: ReadonlyMap<string, string>;
+  readonly bodies: readonly unknown[];
+  readonly detail: string;
+}
 
 /** Whether `result` is an answer whose status is a success. */
 export function succeeded(result: GhResult): result is GhAnswer {
@@ -148,7 +162,7 @@ export function runGhApi(gh: Gh, call: GhCall): GhResult {
   const last = read.at(-1)!;
   const success = last.status >= 200 && last.status < 300;
   // gh exits 0 exactly when the last page is a success; anything else means it failed after GitHub answered.
-  if (success !== (run.status === 0)) return { kind: 'unreadable', detail: `gh exited ${String(run.status)} after an answer of ${String(last.status)}${stderr === '' ? '' : `: ${stderr}`}` };
+  if (success !== (run.status === 0)) return { kind: 'error-after-answer', status: last.status, headers: last.headers, bodies: read.map((page) => page.body), detail: `gh exited ${String(run.status)} after an answer of ${String(last.status)}${stderr === '' ? '' : `: ${stderr}`}` };
   return { kind: 'answer', status: last.status, headers: last.headers, message: success ? null : messageOf(last.body), bodies: read.map((page) => page.body) };
 }
 
@@ -239,6 +253,35 @@ export function ghFailureOf(result: GhResult): string {
     case 'no-account':
       return `gh has no account for ${result.host ?? 'the host of the clone'}; ${result.action}`;
     case 'unreadable':
+    case 'error-after-answer':
       return `gh gave nothing the engine can read as an answer: ${result.detail}`;
   }
+}
+
+/** Whether `result` is one the engine cannot read as an answer: `unreadable`, or `gh` that exited with an error after GitHub's answer, which every caller that reads no GraphQL takes as the same. */
+export function unreadableResult(result: GhResult): boolean {
+  return result.kind === 'unreadable' || result.kind === 'error-after-answer';
+}
+
+/**
+ * A rate limit of GitHub that `headers` carry, or null for none: by
+ * `retry-after`, in seconds or as a date, a limit of how fast an account
+ * makes requests; else by `x-ratelimit-remaining` of 0, the limit of the
+ * hour, until `x-ratelimit-reset`. `wait` says how long to wait. A
+ * secondary rate limit can carry neither header, and is then none (the two
+ * accounts in the design of the review that approves).
+ */
+export interface RateLimit {
+  readonly kind: 'pace' | 'hour';
+  readonly wait: string;
+}
+
+export function rateLimitOf(headers: ReadonlyMap<string, string>): RateLimit | null {
+  const retry = headers.get('retry-after');
+  if (retry !== undefined) return { kind: 'pace', wait: /^\d+$/.test(retry) ? `${retry} ${retry === '1' ? 'second' : 'seconds'}` : `until ${retry}` };
+  if (headers.get('x-ratelimit-remaining') === '0') {
+    const reset = headers.get('x-ratelimit-reset');
+    return { kind: 'hour', wait: reset !== undefined && /^\d+$/.test(reset) ? `until ${new Date(Number(reset) * 1000).toISOString()}` : 'until GitHub resets its limit' };
+  }
+  return null;
 }

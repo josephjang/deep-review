@@ -67,8 +67,11 @@ export function pullRequestPathOf(url: URL): PullRequestPath | null {
 /**
  * What the engine keeps of a pull request: where it is, read from its URL;
  * whether it is open and whether it was merged; the commit of its head;
- * the name of its base branch; how many files it changes; and its title
- * and body, the body null when GitHub gives none or an empty one.
+ * the name of its base branch; how many files it changes; its title and
+ * body, the body null when GitHub gives none or an empty one; and the login
+ * of the account that opened it, null when GitHub gives none, as for a
+ * deleted account (the two accounts in the design of the review that
+ * approves).
  */
 export interface PullRequest extends PullRequestTarget {
   readonly url: string;
@@ -79,6 +82,7 @@ export interface PullRequest extends PullRequestTarget {
   readonly changedFiles: number;
   readonly title: string;
   readonly body: string | null;
+  readonly author: string | null;
 }
 
 /** The statuses GitHub gives a file of a pull request. */
@@ -100,6 +104,12 @@ export interface PostedText {
   readonly body: string;
 }
 
+/** A listed review of a pull request: its id, URL and body, the state GitHub gives it, and the login of the account that posted it, null when GitHub gives none. */
+export interface PostedReview extends PostedText {
+  readonly state: string;
+  readonly login: string | null;
+}
+
 /** A comment of a review to post, on a line of the new side of the diff of `path`. */
 export interface NewReviewComment {
   readonly path: string;
@@ -107,9 +117,13 @@ export interface NewReviewComment {
   readonly body: string;
 }
 
-/** A review to post: the commit it is made on, its body, and its comments on lines. */
+/** The events of a review that the engine posts: a comment, or an approval (R2 of the review that approves). */
+export type NewReviewEvent = 'COMMENT' | 'APPROVE';
+
+/** A review to post: the commit it is made on, its event, its body, and its comments on lines. */
 export interface NewReview {
   readonly commit: string;
+  readonly event: NewReviewEvent;
   readonly body: string;
   readonly comments: readonly NewReviewComment[];
 }
@@ -132,6 +146,7 @@ const pullRequestSchema = z.object({
   changed_files: z.number().int().nonnegative(),
   title: z.string(),
   body: z.string().nullable(),
+  user: z.object({ login: z.string() }).nullable(),
 });
 
 const refSchema = z.object({ object: z.object({ sha: commitSha }) });
@@ -148,6 +163,9 @@ const filesSchema = z.array(
 );
 
 const postedTextSchema = z.object({ id: z.number().int().positive(), html_url: z.string(), body: z.string().nullable() });
+
+/** A review as GitHub lists or posts it: a review without a `user`, as of a deleted account, is still read. */
+const postedReviewSchema = postedTextSchema.extend({ state: z.string(), user: z.object({ login: z.string() }).nullable().optional() });
 
 /** The bodies of a call that succeeded, or the error of one that did not. */
 function bodiesOf(gh: Gh, what: string, call: GhCall): readonly unknown[] {
@@ -237,6 +255,7 @@ export function readPullRequest(gh: Gh, name: PullRequestName | PullRequestTarge
     changedFiles: answer.changed_files,
     title: answer.title,
     body: answer.body === null || answer.body === '' ? null : answer.body,
+    author: answer.user === null || answer.user.login === '' ? null : answer.user.login,
   };
 }
 
@@ -276,9 +295,9 @@ export function listPullRequestFiles(gh: Gh, pullRequest: PullRequestTarget & Pi
   return files.map((file) => ({ path: file.filename, status: file.status, previousPath: file.previous_filename ?? null, patch: file.patch ?? null }));
 }
 
-/** Every review of the pull request, every page. */
-export function listReviews(gh: Gh, target: PullRequestTarget): PostedText[] {
-  return readAll(gh, `listing the reviews of pull request #${String(target.number)}`, { endpoint: `${pullPath(target)}/reviews?per_page=100`, hostname: target.host }, z.array(postedTextSchema)).map(postedText);
+/** Every review of the pull request, every page, each with its state and the login of the account that posted it. */
+export function listReviews(gh: Gh, target: PullRequestTarget): PostedReview[] {
+  return readAll(gh, `listing the reviews of pull request #${String(target.number)}`, { endpoint: `${pullPath(target)}/reviews?per_page=100`, hostname: target.host }, z.array(postedReviewSchema)).map(postedReview);
 }
 
 /** Every comment of the review `review` of the pull request, every page. */
@@ -287,33 +306,40 @@ export function listReviewComments(gh: Gh, target: PullRequestTarget, review: nu
 }
 
 /**
- * The JSON body of the post of `review`: one review whose event is
- * `COMMENT`, each comment on its line of the new side. `publish` freezes
- * it before it posts it, so the record holds what was sent.
+ * The JSON body of the post of `review`: one review with its event,
+ * `COMMENT` or `APPROVE`, each comment on its line of the new side.
+ * `publish` freezes it before it posts it, so the record holds what was
+ * sent.
  */
 export function reviewInput(review: NewReview): unknown {
   return {
     commit_id: review.commit,
     body: review.body,
-    event: 'COMMENT',
+    event: review.event,
     comments: review.comments.map((comment) => ({ path: comment.path, line: comment.line, side: 'RIGHT', body: comment.body })),
   };
 }
 
 /**
- * Post `review` to the pull request as one review whose event is
- * `COMMENT` (`reviewInput`). Gives the review's id and URL; throws
- * `GitHubCallError` with what the call gave otherwise, whose `failure`
- * tells a refusal of GitHub from a post whose outcome is unknown.
+ * Post `review` to the pull request as one review with its event
+ * (`reviewInput`). Gives the review's id and URL, the state GitHub gave it
+ * and the login of the account that posted it; throws `GitHubCallError`
+ * with what the call gave otherwise, whose `failure` tells a refusal of
+ * GitHub from a post whose outcome is unknown.
  */
-export function postReview(gh: Gh, target: PullRequestTarget, review: NewReview): { readonly id: number; readonly url: string } {
+export function postReview(gh: Gh, target: PullRequestTarget, review: NewReview): { readonly id: number; readonly url: string; readonly state: string; readonly login: string | null } {
   const input = reviewInput(review);
-  const posted = readOne(gh, `posting the review of pull request #${String(target.number)}`, { endpoint: `${pullPath(target)}/reviews`, method: 'POST', hostname: target.host, input }, postedTextSchema);
-  return { id: posted.id, url: posted.html_url };
+  const posted = postedReview(readOne(gh, `posting the review of pull request #${String(target.number)}`, { endpoint: `${pullPath(target)}/reviews`, method: 'POST', hostname: target.host, input }, postedReviewSchema));
+  return { id: posted.id, url: posted.url, state: posted.state, login: posted.login };
 }
 
 function postedText(text: z.infer<typeof postedTextSchema>): PostedText {
   return { id: text.id, url: text.html_url, body: text.body ?? '' };
+}
+
+function postedReview(review: z.infer<typeof postedReviewSchema>): PostedReview {
+  const login = review.user?.login ?? '';
+  return { ...postedText(review), state: review.state, login: login === '' ? null : login };
 }
 
 /**
