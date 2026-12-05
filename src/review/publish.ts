@@ -17,7 +17,7 @@ import { dirname } from 'node:path';
 import type { Checkpoint } from '../checkpoint/checkpoint.ts';
 import { recordedTextLengthV1, type ApprovalDecisionRecord, type PublishPosted, type PublishPostedV2, type PublishPrepared, type PublishPreparedV2 } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
-import { recordedPolicyOf } from '../checkpoint/publish-fold.ts';
+import { publicationVersion, recordedPolicyOf } from '../checkpoint/publish-fold.ts';
 import { layerWords } from '../config/settings.ts';
 import { GitHubCallError, refusingGitHub, type GitHubRefusal } from '../github/errors.ts';
 import { accountAction, rateLimitOf, type Gh, type GhAnswer, type RateLimit } from '../github/gh.ts';
@@ -150,9 +150,6 @@ function matchedComments(run: RunState, prepared: PublishPrepared, comments: rea
   }
   return [...matched.values()];
 }
-
-/** The version of the events of a publication, which the version of its `publish.prepared` gives (TD7 of the review that approves). */
-const publicationVersion = (prepared: PublishPrepared): 1 | 2 => ('approval' in prepared ? 2 : 1);
 
 /** One of the five states of a review GitHub names, or null for a string that is none of them (R8 of the review that approves). */
 const recordedState = (state: string): GitHubReviewState | null => ((reviewStates as readonly string[]).includes(state) ? (state as GitHubReviewState) : null);
