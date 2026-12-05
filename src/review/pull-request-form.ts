@@ -26,6 +26,7 @@
  */
 import { standingAnswers } from '../checkpoint/answer-state.ts';
 import type { ApprovalDecisionRecord, PullRequestFacts } from '../checkpoint/events.ts';
+import { repositoryConfigPath } from '../config/files.ts';
 import type { ApprovalOutcome } from './approval.ts';
 import { repositoryLocation } from '../checkpoint/review-fold.ts';
 import { firstSentence, type BriefRisk, type FindingStatus, type GapFacts } from './brief.ts';
@@ -754,8 +755,7 @@ function noApprovalLine(view: FormView): string[] {
       const label = words.findingsReasonLabels[approval.policy];
       return [conditions.findings === null ? label : `${label}: ${String(conditions.findings.findings.length)} (${words.requiresNone})`];
     }
-    // The edit of the repository's file is one of two cases: the change edits it, or the run does not name each path it excluded, among which it can be.
-    if (reason === 'policy-file') return [words.policyFileReasonLabels[view.scope.excluded.count !== view.scope.excluded.paths.length ? 'unnamed' : 'edits']];
+    if (reason === 'policy-file') return [words.policyFileReasonLabels[policyFileCase(view.scope)]];
     const label = words.approvalReasonLabels[reason];
     if (reason === 'grade' && conditions.grade !== null) return [`${label}: ${gradeValue(view, conditions.grade.grade, person)} (${words.requiresLimit} ${codeSpan(conditions.grade.limit)})`];
     const worstCase = conditions['worst-case'];
@@ -763,6 +763,18 @@ function noApprovalLine(view: FormView): string[] {
     return [label];
   });
   return [factsLine([[words.approvalLabel, words.approvalValues['not-given']], [words.policyLabel, codeSpan(approval.policy)], [words.notMetLabel, items.join('; ')]])];
+}
+
+/**
+ * Which case of the repository's file the line of no approval gives for
+ * the reason `policy-file` (PD22 of the review that approves): the change
+ * edits it when its files or the paths it excluded name it, even if the
+ * run also leaves paths it excluded unnamed; else, when it leaves some
+ * unnamed, the file can be among them, which the run cannot tell.
+ */
+function policyFileCase(scope: FormView['scope']): 'edits' | 'unnamed' {
+  const named = scope.files.some((file) => file.path === repositoryConfigPath) || scope.excluded.paths.includes(repositoryConfigPath);
+  return named || scope.excluded.count === scope.excluded.paths.length ? 'edits' : 'unnamed';
 }
 
 /** The fixed sentence on trust of an approving review (R10 of the review that approves), none for any other. */
