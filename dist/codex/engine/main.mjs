@@ -25424,11 +25424,14 @@ function postedReviewUrl(run2) {
   for (const publication of run2.publications) if (publication.status === "posted") return publication.posted.review.url;
   return null;
 }
-function postedReviewOf(run2) {
-  for (const publication of run2.publications) {
-    if (publication.status === "posted") return { url: publication.posted.review.url, state: "state" in publication.posted ? publication.posted.state : null };
-  }
+function postedPublicationOf(run2) {
+  for (const publication of run2.publications) if (publication.status === "posted") return publication;
   return null;
+}
+function postedReviewOf(run2) {
+  const posted = postedPublicationOf(run2)?.posted;
+  if (posted === void 0) return null;
+  return { url: posted.review.url, state: "state" in posted ? posted.state : null };
 }
 function recordedPolicyOf(review2) {
   const settings2 = review2.configuration.settings;
@@ -25457,13 +25460,15 @@ function requireOpen(current, marker, event, verb) {
   if (last?.status !== "prepared" || last.prepared.marker !== marker) throw invalid(event, `${verb} the publication ${marker}, which no open publication of the run is`);
   return last.prepared;
 }
-var policyFileV1, publishPrepared, settled, publishPosted, publishDropped, publishReducers;
+var publicationVersion, postedVersion, policyFileV1, publishPrepared, settled, publishPosted, publishDropped, publishReducers;
 var init_publish_fold = __esm({
   "src/checkpoint/publish-fold.ts"() {
     "use strict";
     init_markers();
     init_events();
     init_review_fold();
+    publicationVersion = (prepared) => "approval" in prepared ? 2 : 1;
+    postedVersion = (posted) => "state" in posted ? 2 : 1;
     policyFileV1 = ".deep-review/config.toml";
     publishPrepared = (state, payload, event) => {
       const current = requireRun(state, event);
@@ -25485,7 +25490,7 @@ var init_publish_fold = __esm({
       const stray = payload.places.find((place) => !ranked2.has(place.finding));
       if (stray !== void 0) throw invalid(event, `places ${stray.finding}, which is not a finding of the run`);
       const policy = current.review === null ? null : recordedPolicyOf(current.review);
-      const version2 = "approval" in payload ? 2 : 1;
+      const version2 = publicationVersion(payload);
       if (policy !== null && version2 === 1) throw invalid(event, "prepares a publication at version 1 in a run that records the policy of its review, which prepares them at version 2");
       if (policy === null && version2 === 2) throw invalid(event, "prepares a publication at version 2 in a run that records no policy of its review, which prepares them at version 1");
       if ("approval" in payload && policy !== null) {
@@ -25504,9 +25509,9 @@ var init_publish_fold = __esm({
     publishPosted = (state, payload, event) => {
       const current = requireRun(state, event);
       const prepared = requireOpen(current, payload.marker, event, "posts");
-      const preparedVersion = "approval" in prepared ? 2 : 1;
-      const postedVersion = "state" in payload ? 2 : 1;
-      if (preparedVersion !== postedVersion) throw invalid(event, `posts at version ${String(postedVersion)} the publication ${payload.marker}, which was prepared at version ${String(preparedVersion)}`);
+      const preparedAt = publicationVersion(prepared);
+      const postedAt = postedVersion(payload);
+      if (preparedAt !== postedAt) throw invalid(event, `posts at version ${String(postedAt)} the publication ${payload.marker}, which was prepared at version ${String(preparedAt)}`);
       const onLine = new Set(prepared.places.filter((place) => place.place === "line").map((place) => place.finding));
       const stray = payload.comments.find((comment) => !onLine.has(comment.finding));
       if (stray !== void 0) throw invalid(event, `matches a comment to ${stray.finding}, which the publication did not put on a line`);
@@ -42539,7 +42544,7 @@ function findingsCondition(inputs) {
 }
 function leavesPolicyFile2(scope) {
   if (scope.excluded.paths.length !== scope.excluded.count) return false;
-  return scope.files.every((file2) => file2.path !== policyFile) && scope.excluded.paths.every((path) => path !== policyFile);
+  return scope.files.every((file2) => file2.path !== repositoryConfigPath) && scope.excluded.paths.every((path) => path !== repositoryConfigPath);
 }
 function noRefusedApproval(publications) {
   return !publications.some((publication, index2) => approving(publication) && refused422(publication) && !refused422(publications[index2 + 1]));
@@ -42559,7 +42564,19 @@ function ledgerConditions(inputs) {
   };
 }
 function reasonsOf(conditions) {
-  return Object.keys(reasonOf2).flatMap((name) => conditions[name] !== null && conditions[name].holds === false ? [reasonOf2[name]] : []);
+  return Object.keys(reasonOf2).flatMap((name) => conditions[name]?.holds === false ? [reasonOf2[name]] : []);
+}
+function ledgerInputsOf(reviewed, run2, policy, grades) {
+  return {
+    policy,
+    ranking: reviewed.review.ranking ?? [],
+    decisions: reviewed.review.decisions,
+    answers: reviewed.review,
+    grades,
+    scope: reviewed.scope,
+    publications: run2.publications,
+    continued: run2.review?.continuedFrom != null
+  };
 }
 function approvalOf(inputs) {
   const { policy, layer } = inputs.policy;
@@ -42567,16 +42584,7 @@ function approvalOf(inputs) {
   const review2 = inputs.reviewed.review;
   const scope = inputs.reviewed.scope;
   if (review2 === null || scope === null) throw new Error("the approval decision needs a reviewed run with its scope");
-  const ledger = ledgerConditions({
-    policy,
-    ranking: review2.ranking ?? [],
-    decisions: review2.decisions,
-    answers: review2,
-    grades: usedGradesOf(review2),
-    scope,
-    publications: inputs.run.publications,
-    continued: inputs.run.review?.continuedFrom != null
-  });
+  const ledger = ledgerConditions(ledgerInputsOf({ review: review2, scope }, inputs.run, policy, usedGradesOf(review2)));
   const before = Object.values(ledger).every((entry) => entry === null || entry.holds);
   const login = before ? inputs.readAccount() : void 0;
   const account = login === void 0 ? null : { holds: login !== null, login };
@@ -42585,17 +42593,17 @@ function approvalOf(inputs) {
   const approves = Object.values(conditions).every((entry) => entry !== null && entry.holds);
   return { event: approves ? "APPROVE" : "COMMENT", approval: { policy, layer, author: inputs.author, conditions, reasons: reasonsOf(conditions) } };
 }
-var approvingPolicies, policyFile, approving, refused422, within, reasonOf2, neverDecision;
+var approvingPolicies, approving, refused422, within, reasonOf2, neverDecision;
 var init_approval = __esm({
   "src/review/approval.ts"() {
     "use strict";
     init_answer_state();
+    init_files();
     init_vocabulary();
     approvingPolicies = {
       clean: { severities: ["critical", "major", "minor"], limit: "low" },
       "minor-ok": { severities: ["critical", "major"], limit: "medium" }
     };
-    policyFile = ".deep-review/config.toml";
     approving = (publication) => "event" in publication.prepared && publication.prepared.event === "APPROVE";
     refused422 = (publication) => publication?.status === "dropped" && publication.dropped.reason === "refused" && publication.dropped.status === 422;
     within = (grade2, limit) => riskGrades.indexOf(grade2) <= riskGrades.indexOf(limit);
@@ -42988,20 +42996,25 @@ function commentOf(view, finding, cache) {
 function headingSection(view, say) {
   return { lines: blocks(...headingFacts(view), ...approvalBlock(view, say), noApprovalLine(view), leftOutNotice(view)) };
 }
-function approvalBlock(view, say) {
+function approvedOf(view) {
   const decided = decidedApproval(view);
-  if (decided?.event !== "APPROVE") return [];
-  const { words } = view;
+  if (decided?.event !== "APPROVE") return null;
   const { approval } = decided;
-  const { conditions } = approval;
-  const policy = approval.policy;
-  const person = conditions.graded?.source === "person";
-  const grade2 = conditions.grade;
-  const worstCase = conditions["worst-case"];
-  const used = conditions.findings.answers;
-  const head2 = factsLine([[words.approvalLabel, words.approvalValues.given], [words.policyLabel, codeSpan(policy)], [words.setByLabel, words.layers[approval.layer]], [words.accountLabel, codeSpan(conditions.account.login)]]);
+  const { policy, conditions: { findings, grade: grade2, account } } = approval;
+  const worstCase = approval.conditions["worst-case"];
+  if (findings === null || grade2 === null || worstCase === null || account?.login == null) return null;
+  return { approval, policy, findings, grade: grade2, worstCase, login: account.login };
+}
+function approvalBlock(view, say) {
+  const approved = approvedOf(view);
+  if (approved === null) return [];
+  const { words } = view;
+  const { approval, policy, findings, grade: grade2, worstCase, login } = approved;
+  const person = approval.conditions.graded?.source === "person";
+  const used = findings.answers;
+  const head2 = factsLine([[words.approvalLabel, words.approvalValues.given], [words.policyLabel, codeSpan(policy)], [words.setByLabel, words.layers[approval.layer]], [words.accountLabel, codeSpan(login)]]);
   const table = factsTable([words.approvalColumns.condition, words.approvalColumns.requires, words.approvalColumns.review], [
-    [words.approvalFindingsRows[policy], words.none, String(conditions.findings.findings.length)],
+    [words.approvalFindingsRows[policy], words.none, String(findings.findings.length)],
     [words.riskGradeLabel, codeSpan(grade2.limit), gradeValue(view, grade2.grade, person)],
     [words.riskWorstCaseLabel, codeSpan(worstCase.limit), gradeValue(view, worstCase.worstCase, person)],
     [words.policyFileRow, words.none, words.none]
@@ -43065,12 +43078,12 @@ function noApprovalLine(view) {
   const { conditions } = approval;
   const person = conditions.graded?.source === "person";
   const items = approval.reasons.flatMap((reason) => {
-    if (reason === "policy-never" || approval.policy === "never") return [];
+    if (reason === "policy-never") return [];
     if (reason === "findings") {
       const label2 = words.findingsReasonLabels[approval.policy];
       return [conditions.findings === null ? label2 : `${label2}: ${String(conditions.findings.findings.length)} (${words.requiresNone})`];
     }
-    if (reason === "policy-file") return [words.policyFileReasonLabels[view.scope.excluded.count !== view.scope.excluded.paths.length ? "unnamed" : "edits"]];
+    if (reason === "policy-file") return [words.policyFileReasonLabels[policyFileCase(view.scope)]];
     const label = words.approvalReasonLabels[reason];
     if (reason === "grade" && conditions.grade !== null) return [`${label}: ${gradeValue(view, conditions.grade.grade, person)} (${words.requiresLimit} ${codeSpan(conditions.grade.limit)})`];
     const worstCase = conditions["worst-case"];
@@ -43079,9 +43092,13 @@ function noApprovalLine(view) {
   });
   return [factsLine([[words.approvalLabel, words.approvalValues["not-given"]], [words.policyLabel, codeSpan(approval.policy)], [words.notMetLabel, items.join("; ")]])];
 }
+function policyFileCase(scope) {
+  const named = scope.files.some((file2) => file2.path === repositoryConfigPath) || scope.excluded.paths.includes(repositoryConfigPath);
+  return named || scope.excluded.count === scope.excluded.paths.length ? "edits" : "unnamed";
+}
 function approvalTrust(view) {
-  const decided = decidedApproval(view);
-  return decided?.event === "APPROVE" ? [view.words.approvalTrust[approvalSourceOf(decided.approval)]] : [];
+  const approved = approvedOf(view);
+  return approved === null ? [] : [view.words.approvalTrust[approvalSourceOf(approved.approval)]];
 }
 function headingFacts(view) {
   const { words, scope } = view;
@@ -43566,11 +43583,12 @@ function pullRequestForm(input2) {
     leftOut: { body: order.slice(0, made), comments: commentsLeftOut }
   };
 }
-var maxPostedLength, shortCommit, blocks, details, urlPath, repositoryUrl, fileUrl, commitUrl, headUrl, locationLink, hrefOf, verdictMarks, verdictText, recordedWords, findingRef, writtenTitle, findingHeading, reportCommand, joinedParts, traceLine, fixCommand, decidedApproval, approvalSourceOf, maxNamedAnswers, gradeValue, gradeFacts, briefCommand, riskTrust, repositoryPathLike, writerConditionOf, heldConditionsOf, postsNeedsText, stepElsewhere;
+var maxPostedLength, shortCommit, blocks, details, urlPath, repositoryUrl, fileUrl, commitUrl, headUrl, locationLink, hrefOf, verdictMarks, verdictText, recordedWords, findingRef, writtenTitle, findingHeading, reportCommand, joinedParts, traceLine, fixCommand, decides, decidedApproval, approvalSourceOf, maxNamedAnswers, gradeValue, gradeFacts, briefCommand, riskTrust, repositoryPathLike, writerConditionOf, heldConditionsOf, postsNeedsText, stepElsewhere;
 var init_pull_request_form = __esm({
   "src/review/pull-request-form.ts"() {
     "use strict";
     init_answer_state();
+    init_files();
     init_review_fold();
     init_brief();
     init_explanation_checks();
@@ -43614,7 +43632,8 @@ var init_pull_request_form = __esm({
     joinedParts = (parts) => blocks(parts.explanation, parts.decision, parts.checked, parts.code);
     traceLine = (view, finding) => `<sub>${factsLine([[view.words.findingLabel, codeSpan(inlineText(finding.finding.id))], [view.words.runLabel, codeSpan(shortRunId(view.state.id))]])}</sub>`;
     fixCommand = (view) => codeSpan(`deep-review review --pr ${String(view.pullRequest.number)} --fix`);
-    decidedApproval = (view) => view.input.approval === null || view.input.approval.approval.policy === "never" ? null : view.input.approval;
+    decides = (outcome) => outcome.approval.policy !== "never";
+    decidedApproval = (view) => view.input.approval !== null && decides(view.input.approval) ? view.input.approval : null;
     approvalSourceOf = (approval) => (approval.conditions.findings?.answers.length ?? 0) > 0 || approval.conditions.graded?.source === "person" ? "person" : "code";
     maxNamedAnswers = 5;
     gradeValue = (view, grade2, person) => person ? `${codeSpan(grade2)} (${view.words.personGradeValue})` : codeSpan(grade2);
@@ -43748,8 +43767,8 @@ function stateDiffersLine(runId, prepared, posted, given) {
   return posted.state === asked ? [] : [`run ${runId}: the review asked for ${prepared.event} and GitHub gave it the state ${posted.state ?? `${given}, which is none of the five states of a review`}`];
 }
 function approvalLineOf(run2) {
-  const posted = run2.publications.find((publication) => publication.status === "posted");
-  if (posted?.status !== "posted" || !("approval" in posted.prepared) || posted.prepared.approval.policy === "never") return null;
+  const posted = postedPublicationOf(run2);
+  if (posted === null || !("approval" in posted.prepared)) return null;
   const { event, approval } = posted.prepared;
   const policy = approval.policy;
   if (policy === "never") return null;
@@ -43759,43 +43778,22 @@ function approvalLineOf(run2) {
   const account = ("account" in posted.posted ? posted.posted.account : null) ?? approval.conditions.account?.login ?? "an account GitHub did not name";
   return `The review is an approval. Policy: review.approval = ${approval.policy}, set by ${layerWords[approval.layer]}. Account: ${account}.`;
 }
-function conditionData(name, entry, author) {
-  switch (name) {
-    case "findings": {
-      const { findings, answers } = entry;
-      const used = answers.map((given) => `${given.finding} option ${String(given.option + 1)}, which ${given.edits ? "edits" : "keeps"} the code`);
-      return `findings that prevent an approval: ${findings.length === 0 ? "none" : findings.join(", ")}${used.length === 0 ? "" : `; answers used: ${used.join("; ")}`}`;
-    }
-    case "graded": {
-      const source = entry.source;
-      return `grade from ${source === "person" ? "a person" : source === "assessor" ? "the assessment" : "nobody"}`;
-    }
-    case "grade":
-    case "worst-case": {
-      const value = name === "grade" ? entry.grade : entry.worstCase;
-      const assessor = "assessor" in entry ? `; the assessment's ${entry.assessor ?? "none"}, not used` : "";
-      return `${String(value)}, limit ${String(entry.limit)}${assessor}`;
-    }
-    case "account": {
-      const login = entry.login;
-      return login === null ? "no name" : `login ${login}`;
-    }
-    case "author":
-      return `the pull request was opened by ${author ?? "an account GitHub does not name"}`;
-    default:
-      return "";
-  }
+function limitData(value, entry) {
+  const assessor = "assessor" in entry ? `; the assessment's ${entry.assessor ?? "none"}, not used` : "";
+  return `${value}, limit ${entry.limit}${assessor}`;
+}
+function conditionLine(approval, name) {
+  const entry = approval.conditions[name];
+  if (entry === null) return [];
+  const data = conditionData[name](entry, approval.author);
+  return [`- ${name}: ${entry.holds ? "true" : "not true"}${data === "" ? "" : `; ${data}`}.`];
 }
 function approvalDecisionLines(outcome) {
   if (outcome === null || outcome.approval.policy === "never") return [];
   const { approval, event } = outcome;
   const account = approval.conditions.account?.login ?? null;
   const head2 = `Approval decision: ${event === "APPROVE" ? "an approval" : "a comment"}. Policy: review.approval = ${approval.policy}, set by ${layerWords[approval.layer]}.${account === null ? "" : ` Account: ${account}.`}`;
-  const conditions = Object.entries(approval.conditions).flatMap(([name, entry]) => {
-    if (entry === null) return [];
-    const data = conditionData(name, entry, approval.author);
-    return [`- ${name}: ${entry.holds ? "true" : "not true"}${data === "" ? "" : `; ${data}`}.`];
-  });
+  const conditions = Object.keys(conditionData).flatMap((name) => conditionLine(approval, name));
   return [head2, ...conditions];
 }
 function settleFailure(error62, run2, prepared) {
@@ -43912,8 +43910,7 @@ function dryRunLines(run2, placements, form, notes, approval = null) {
 }
 function refusedAction(failure2, target) {
   const limit = failure2.status === 403 || failure2.status === 429 ? rateLimitOf(failure2.headers) : null;
-  if (limit?.kind === "pace") return `GitHub limits how fast an account posts; wait ${limit.wait} and run deep-review publish again`;
-  if (limit?.kind === "hour") return `GitHub limits how many requests an account makes an hour; wait ${limit.wait} and run deep-review publish again`;
+  if (limit !== null) return `${waitWords(limit, "posts")} and run deep-review publish again`;
   if (failure2.status === 401 || failure2.status === 404) return `${accountAction(target.host)} with an account that can write to ${pullRequestLabel(target)}, and run deep-review publish again`;
   if (failure2.status === 403) return `the account or the token that gh uses cannot write to ${pullRequestLabel(target)}, as the token of a workflow on a pull request from a fork cannot; post with an account or a token that can write to its pull requests`;
   return "answer what GitHub says, and run deep-review publish again";
@@ -43970,30 +43967,30 @@ function publishLocked(options2, runId, log) {
   const readAccount = () => {
     const read = refusingGitHub(() => readViewer(ghOf(), target.host), readRefusal(target, unrecorded2));
     if (read.kind === "named") return read.login;
-    if (read.kind === "rate-limited") throw new ReviewRefusedError(`reading the account that posts: ${read.detail}; ${waitWords(read.limit)} and run deep-review publish again; ${unrecorded2}`);
+    if (read.kind === "rate-limited") throw new ReviewRefusedError(`reading the account that posts: ${read.detail}; ${waitWords(read.limit, "makes requests")} and run deep-review publish again; ${unrecorded2}`);
     log(`run ${run2.id}: deep-review cannot name the account that posts, so the review is a comment: ${read.detail}`);
     return null;
   };
-  const decide = () => policy === null ? null : approvalOf({ reviewed: reviewedOf(checkpoint, run2), run: run2, policy, author, readAccount });
-  const formOf = (serial2, approval) => pullRequestForm({
+  const decide = () => policy === null ? null : approvalOf({ reviewed, run: run2, policy, author, readAccount });
+  const formOf = (serial, approval) => pullRequestForm({
     state: reviewed,
     fixPass: run2.review.continuedFrom === null ? "to-come" : "continued",
     answer: reviewed.explanation === null ? null : recordedAnswerOf(reviewed.explanation, checkpoint.evidence, reviewed.review),
     places: placements,
     machine: machineContextOf({ worktree: run2.worktree, checkpoint: checkpoint.root, gitCommon: options2.gitCommon, engine: dirname7(options2.engineEntry), workers: run2.workers, environment: options2.environment, platform: options2.platform ?? process.platform }),
     engine: checkpoint.engine,
-    serial: serial2,
+    serial,
     commits,
     approval
   });
-  let decided = decide();
-  let serial = run2.publications.length + 1;
-  let form = formOf(serial, decided);
-  if (dryRun) return { kind: "dry-run", runId: run2.id, lines: dryRunLines(reviewed, placements, form, notes, decided) };
-  const prepareAndPost = () => {
-    for (const line of approvalDecisionLines(decided)) log(`run ${run2.id}: ${line}`);
+  const decided = decide();
+  if (dryRun) return { kind: "dry-run", runId: run2.id, lines: dryRunLines(reviewed, placements, formOf(run2.publications.length + 1, decided), notes, decided) };
+  const prepareAndPost = (decision) => {
+    const serial = run2.publications.length + 1;
+    const form = formOf(serial, decision);
+    for (const line of approvalDecisionLines(decision)) log(`run ${run2.id}: ${line}`);
     if (form.leftOut.body.length > 0 || form.leftOut.comments.length > 0) log(`run ${run2.id}: the review leaves out pieces to fit the length GitHub takes, as the notice under its heading says. ${leftOutLines(reviewed, form).join(" ")}`);
-    const event = decided?.event ?? "COMMENT";
+    const event = decision?.event ?? "COMMENT";
     const review2 = { commit: scope.head, event, body: form.body, comments: form.comments.map(({ path, line, body }) => ({ path, line, body })) };
     const base = {
       marker: publicationMarker(run2.id, serial),
@@ -44003,7 +44000,7 @@ function publishLocked(options2, runId, log) {
       places: form.places.map(({ finding, place, reason }) => ({ finding, place, reason })),
       secrets: form.secrets
     };
-    const prepared = decided === null ? base : { ...base, event, approval: decided.approval };
+    const prepared = decision === null ? base : { ...base, event, approval: decision.approval };
     run2 = checkpoint.append(run2.id, run2.lastSequence, [{ kind: "publish.prepared", version: publicationVersion(prepared), payload: prepared }]);
     options2.beforePost?.();
     let made;
@@ -44031,13 +44028,10 @@ function publishLocked(options2, runId, log) {
     for (const differs of stateDiffersLine(run2.id, prepared, posted, made.state)) log(differs);
     return { kind: "posted", url: made.url, comments: posted.comments.length };
   };
-  let attempt = prepareAndPost();
+  let attempt = prepareAndPost(decided);
   if (attempt.kind === "refused" && decided?.event === "APPROVE" && attempt.failure.status === 422) {
-    log(`run ${run2.id}: GitHub refused the approval of ${pullRequestLabel(target)} with 422${attempt.failure.message === null ? "" : `: ${attempt.failure.message}`}; the publication ${attempt.prepared.marker} is recorded as not posted, and the review is posted as a comment`);
-    decided = decide();
-    serial = run2.publications.length + 1;
-    form = formOf(serial, decided);
-    attempt = prepareAndPost();
+    log(`run ${run2.id}: GitHub refused the approval of ${pullRequestLabel(target)} with 422${attempt.failure.message === null ? "" : `: ${attempt.failure.message}`}; the publication ${attempt.prepared.marker} is recorded as not posted, and the review is decided again and tried as a comment`);
+    attempt = prepareAndPost(decide());
   }
   if (attempt.kind === "refused") {
     const { failure: failure2, prepared } = attempt;
@@ -44045,7 +44039,7 @@ function publishLocked(options2, runId, log) {
   }
   return { kind: "posted", runId: run2.id, url: attempt.url, how: "posted", comments: attempt.comments, approvalLine: approvalLineOf(run2) };
 }
-var targetOf, hasFinishedReview, publicationVersion, recordedState, reasonWords, waitWords, unrecordedWords, readRefusal, wholeWords, recordedMessage;
+var targetOf, hasFinishedReview, recordedState, reasonWords, conditionData, waitWords, unrecordedWords, readRefusal, wholeWords, recordedMessage;
 var init_publish = __esm({
   "src/review/publish.ts"() {
     "use strict";
@@ -44076,7 +44070,6 @@ var init_publish = __esm({
       return { host, owner, repository, number: number5 };
     };
     hasFinishedReview = (run2) => hasCurrentReport(run2) || (run2.review?.continuedFrom ?? null) !== null;
-    publicationVersion = (prepared) => "approval" in prepared ? 2 : 1;
     recordedState = (state) => reviewStates.includes(state) ? state : null;
     reasonWords = {
       "policy-never": "the policy is never",
@@ -44090,7 +44083,21 @@ var init_publish = __esm({
       "account-unknown": "deep-review cannot name the account that posts",
       "own-pull-request": "the account that posts opened the pull request"
     };
-    waitWords = (limit) => limit.kind === "pace" ? `GitHub limits how fast an account makes requests; wait ${limit.wait}` : `GitHub limits how many requests an account makes an hour; wait ${limit.wait}`;
+    conditionData = {
+      findings: ({ findings, answers }) => {
+        const used = answers.map((given) => `${given.finding} option ${String(given.option + 1)}, which ${given.edits ? "edits" : "keeps"} the code`);
+        return `findings that prevent an approval: ${findings.length === 0 ? "none" : findings.join(", ")}${used.length === 0 ? "" : `; answers used: ${used.join("; ")}`}`;
+      },
+      graded: ({ source }) => `grade from ${source === "person" ? "a person" : source === "assessor" ? "the assessment" : "nobody"}`,
+      grade: (entry) => limitData(entry.grade, entry),
+      "worst-case": (entry) => limitData(entry.worstCase, entry),
+      "policy-file": () => "",
+      continuation: () => "",
+      refusal: () => "",
+      account: ({ login }) => login === null ? "no name" : `login ${login}`,
+      author: (_entry, author) => `the pull request was opened by ${author ?? "an account GitHub does not name"}`
+    };
+    waitWords = (limit, paced) => limit.kind === "pace" ? `GitHub limits how fast an account ${paced}; wait ${limit.wait}` : `GitHub limits how many requests an account makes an hour; wait ${limit.wait}`;
     unrecordedWords = (settled4) => settled4 === null ? "nothing was posted or recorded" : `nothing was posted, and only that no review carries the publication ${settled4}, which a stop left open, was recorded`;
     readRefusal = (target, unrecorded2) => ({ host: target.host, pullRequest: pullRequestLabel(target), recorded: unrecorded2 });
     wholeWords = {
