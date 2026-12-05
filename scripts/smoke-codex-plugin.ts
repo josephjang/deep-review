@@ -145,8 +145,9 @@ try {
   writeFileSync(policy, yaml.replace('allow_implicit_invocation: false', 'allow_implicit_invocation: true'));
   const secondVersion = `${firstVersion}-second`;
   const manifestPath = join(plugin, 'plugin.json');
-  writeFileSync(manifestPath, readFileSync(manifestPath, 'utf8').replace(`"version": "${firstVersion}"`, `"version": "${secondVersion}"`));
-  if (manifestVersion(plugin) !== secondVersion) throw new Error(`${manifestPath} did not take the second version`);
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as Record<string, unknown>;
+  manifest['version'] = secondVersion;
+  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
   git('commit', '--quiet', '--all', '--message', 'The second revision');
 
   codex('plugin', 'marketplace', 'upgrade', marketplace);

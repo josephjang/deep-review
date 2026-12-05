@@ -18,7 +18,7 @@ function temporaryDirectory(t: TestContext): string {
 }
 
 let invocation = 0;
-async function smoke(temporary: string, upgrade = 'complete', fixtureRoot = temporary, executable = 'codex') {
+async function smoke(temporary: string, upgrade = 'complete', fixtureRoot = temporary, executable = 'codex', beforeCommand?: (args: string[], options: Parameters<typeof fakeSpawn>[2]) => void) {
   const originalSpawn = childProcess.spawnSync;
   const originalExists = fs.existsSync;
   const canonicalRoot = realpathSync(fixtureRoot);
@@ -32,6 +32,7 @@ async function smoke(temporary: string, upgrade = 'complete', fixtureRoot = temp
     Object.assign(process.env, { TMPDIR: temporary, TMP: temporary, TEMP: temporary, SMOKE_TEST_UPGRADE: upgrade });
     process.argv = [process.execPath, script, '--codex', executable];
     const dispatch: typeof fakeSpawn = (file, args, options) => {
+      beforeCommand?.(args, options);
       if (file !== 'git') executables.push(file);
       return fakeSpawn(file, args, options);
     };
@@ -64,6 +65,29 @@ it('accepts an upgrade that replaces the installed tree', async (t) => {
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.match(result.stdout, /ok {3}control/);
 });
+
+for (const indentation of ['', '\t']) {
+  it(`upgrades a manifest with ${indentation === '' ? 'compact' : 'tab-indented'} JSON while preserving its properties`, async (t) => {
+    const root = temporaryDirectory(t);
+    let original: Record<string, unknown> | undefined;
+    let upgraded: string | undefined;
+    const result = await smoke(root, 'complete', root, 'codex', (args, options) => {
+      const path = join(dirname(String(options.cwd)), 'marketplace', 'dist', 'codex', 'plugin.json');
+      if (args[0] === 'debug' && original === undefined) {
+        original = JSON.parse(fs.readFileSync(path, 'utf8')) as Record<string, unknown>;
+        original['extra'] = { nested: ['preserve me', 42, null] };
+        writeFileSync(path, JSON.stringify(original, null, indentation));
+      }
+      if (args[1] === 'marketplace' && args[2] === 'upgrade') upgraded = fs.readFileSync(path, 'utf8');
+    });
+    assert.equal(result.status, 0, result.stdout);
+    assert.ok(original);
+    assert.ok(upgraded);
+    const expected = { ...original, version: `${String(original['version'])}-second` };
+    assert.deepEqual(JSON.parse(upgraded), expected);
+    assert.equal(upgraded, `${JSON.stringify(expected, null, 2)}\n`);
+  });
+}
 
 it('rejects a snapshot-only upgrade before listing can repair the cache', async (t) => {
   const result = await smoke(temporaryDirectory(t), 'snapshot-only');
