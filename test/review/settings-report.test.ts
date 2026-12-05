@@ -60,6 +60,9 @@ describe('the settings in the report and status (R7 of the configuration)', () =
     // A recorded value of null reads as none, as the line on stderr names it.
     const none = configuredWith({ notFollowed: [{ name: 'checks.test', repository: 'npm test', value: null, layer: 'clone' }] });
     assert.deepEqual(settingsLimitations(none, scopeWith()), ['Not followed: checks.test: the repository\'s "npm test", this run\'s none from the clone\'s file.']);
+    // The policy of the review that publish posts, which a flag replaced (R15 of the review that approves).
+    const policy = configuredWith({ notFollowed: [{ name: 'review.approval', repository: 'clean', value: 'never', layer: 'flag' }] });
+    assert.deepEqual(settingsLimitations(policy, scopeWith()), ['Not followed: review.approval: the repository\'s "clean", this run\'s "never" from a flag.']);
   });
 
   it('says a run configured before the settings is older than them, and names no other line but its exclusions, which it had none of', () => {
