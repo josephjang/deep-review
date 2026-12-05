@@ -181,7 +181,7 @@ The README also names the 2 paths that change for a program that reads them. In 
 - At the first commit, the list of skills that Codex shows to the model does not contain the skill.
 - The second commit permits Codex to start the skill by itself, as a control. Codex then shows the skill to the model with the name `deep-review:deep-review`.
 
-The command prints the version of Codex. It is not part of `npm run check`, because it needs Codex on the machine. CI does not run it ([PD10](#pd10-ci-does-not-run-the-command-of-r10)). A person runs it before the README names a new version of Codex.
+The command prints the version of Codex. It is not part of `npm run check`, because it needs Codex on the machine. CI runs it in one job on Linux, with Codex 0.174.0 from npm ([PD10](#pd10-ci-runs-the-command-of-r10-with-a-pinned-codex)). A person runs it before the README names a new version of Codex, and then raises the version of the job.
 
 ### R11: The acceptance runs use the real repository and a real review
 
@@ -212,7 +212,7 @@ The measure is the number of steps in the README from a machine with Codex to a 
 
 ### M3: The command of R10 on each version of Codex that the README names
 
-The command passes on the version of Codex that the README names. When it fails on a later version, the behavior of Codex changed, and the README and this proposal need a look.
+The command passes in the job of CI, with the version of Codex that the README names ([PD10](#pd10-ci-runs-the-command-of-r10-with-a-pinned-codex)). When it fails on a later version, the behavior of Codex changed. Then a person reads the README and this proposal again.
 
 ## Product Decisions
 
@@ -260,11 +260,13 @@ The acceptance runs of R11 and the command of R10 run on Linux. The author decid
 
 No run of this change uses Windows or macOS. The README says that the measurements of the install used Linux. [RK10](#rk10-no-run-accepts-the-plugin-on-windows-or-macos) gives what is not known for the other 2 systems.
 
-### PD10: CI does not run the command of R10
+### PD10: CI runs the command of R10 with a pinned Codex
 
-CI does not run `npm run smoke:codex-plugin`. The author decided this on 2026-12-05, as this proposal recommended. The command needs the `codex` program. CI can install it from npm at a pinned version. But that adds a download to each run, and a dependency whose behavior changes with each release.
+CI runs `npm run smoke:codex-plugin` in one job on Linux, `ubuntu-latest`. The job installs Codex from npm at a pinned version, `@openai/codex@0.174.0`, whose program is `codex`. The author decided this on 2026-12-05, after an explanation of the command. This decision replaces an earlier answer of the same day, which was that CI does not run the command, as this proposal recommended.
 
-A person runs the command before the README names a new version of Codex. This proposal rejects a run in the weekly workflow of CI for the same reason. A release of Codex that breaks an install is a reason to look at this decision again.
+The reason is that the job checks the layout of the plugin, the catalog and the version against a real Codex at each push. Thus a change of the repository that breaks the install fails CI.
+
+The version of Codex in the job is pinned, so CI does not see a new release of Codex. A person raises the version of the job, runs the command, and the README then names the new version. This keeps the rule that the README states only what a measurement showed ([PD6](#pd6-the-readme-states-only-what-a-measurement-showed)). The cost is one download of Codex in each run of the job.
 
 ## Against the vision note
 
@@ -404,9 +406,9 @@ No open question stays in these requirements. On 2026-12-05 the author answered 
 
 - the name of the skill in Codex: [PD2](#pd2-the-marketplace-the-plugin-and-the-skill-keep-the-name-deep-review)
 - the operating systems of the acceptance runs: [PD9](#pd9-the-acceptance-runs-use-linux-only)
-- the command of R10 in CI: [PD10](#pd10-ci-does-not-run-the-command-of-r10).
+- the command of R10 in CI: [PD10](#pd10-ci-runs-the-command-of-r10-with-a-pinned-codex).
 
-The author decided against the recommendation of this proposal in PD9. The design has open questions that only the acceptance runs can answer ([its section "Open Questions"](2026-12-05-codex-plugin.design.md#open-questions)).
+The author decided against the recommendation of this proposal in PD9 and in PD10. The design has open questions that only the acceptance runs can answer ([its section "Open Questions"](2026-12-05-codex-plugin.design.md#open-questions)).
 
 ## Terms
 
