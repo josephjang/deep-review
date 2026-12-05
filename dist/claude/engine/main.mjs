@@ -21443,6 +21443,13 @@ function approvalProblem(event, decision) {
   const { findings, graded, grade: grade2, account, author } = decision.conditions;
   const worstCase = decision.conditions["worst-case"];
   if (findings === null || graded === null || decision.conditions["policy-file"] === null || decision.conditions.continuation === null || decision.conditions.refusal === null) return "every condition before the account is evaluated";
+  if (findings.holds !== (findings.findings.length === 0)) return "the findings hold exactly when no finding prevents the approval";
+  const limit = approvalLimitsV1[decision.policy];
+  const rank = (value) => vocabularyV16.riskGrades.indexOf(value);
+  if (grade2 !== null && grade2.limit !== limit || worstCase !== null && worstCase.limit !== limit) return `the limit of the grade and of the worst case is that of ${decision.policy}, ${limit}`;
+  if (grade2 !== null && grade2.holds !== (grade2.grade !== "high" && rank(grade2.grade) <= rank(grade2.limit))) return "the grade holds exactly when it is not high and not above the limit";
+  if (worstCase !== null && worstCase.holds !== rank(worstCase.worstCase) <= rank(worstCase.limit)) return "the worst case holds exactly when it is not above the limit";
+  if (author !== null && account?.login != null && author.holds !== (decision.author === null || decision.author.toLowerCase() !== account.login.toLowerCase())) return "the author holds exactly when the account that opened the pull request is not the posting account, ignoring the case of the letters";
   if (graded.source !== null !== graded.holds) return "a run is graded exactly when the grade has a source";
   if (grade2 !== null !== graded.holds || worstCase !== null !== graded.holds) return "the grade and the worst case are evaluated exactly when the run is graded";
   for (const entry of [grade2, worstCase]) {
@@ -39226,20 +39233,20 @@ var init_pull_request_words = __esm({
       excludeDiffersLabel: "Other patterns of `scope.exclude` in the repository's file",
       approvalTrust: {
         code: "This approval uses the grade and the decisions of a model, and no person checked them.",
-        person: "This approval uses the grade and the decisions of a model, and data that the command `deep-review answer` recorded; deep-review does not know who ran that command."
+        person: "This approval uses judgments of a model and values that the command `deep-review answer` recorded. No person checked the judgments of the model, and deep-review does not know who ran that command."
       },
       notMetLabel: "Not met",
       requiresNone: "the policy requires none",
       requiresLimit: "the policy requires",
+      findingsReasonLabels: { clean: "findings to fix or to ask", "minor-ok": "critical or major findings to fix or to ask" },
+      policyFileReasonLabels: { edits: "the change edits the repository's file", unnamed: "the run does not name each path it excluded, so the change can edit the repository's file" },
       approvalReasonLabels: {
-        findings: "findings to fix or to ask",
         "not-graded": "no grade of the risk",
         grade: "risk of the change",
         "worst-case": "worst case",
-        "policy-file": "the change edits the repository's file, or does not name each path it excluded",
         continued: "the run went on into its fix pass",
         "github-refused": "GitHub refused the approval",
-        "account-unknown": "the posting account has no name",
+        "account-unknown": "deep-review cannot name the posting account",
         "own-pull-request": "the posting account opened this pull request"
       }
     };
@@ -39558,17 +39565,17 @@ var init_pull_request_words = __esm({
       excludeDiffersLabel: "\uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C\uC758 \uB2E4\uB978 `scope.exclude` \uD328\uD134",
       approvalTrust: {
         code: "\uC774 \uC2B9\uC778\uC740 \uBAA8\uB378\uC774 \uB9E4\uAE34 \uB4F1\uAE09\uACFC \uBAA8\uB378\uC774 \uB0B4\uB9B0 \uACB0\uC815\uC744 \uC4F0\uBA70, \uC5B4\uB5A4 \uC0AC\uB78C\uB3C4 \uADF8\uAC83\uC744 \uD655\uC778\uD558\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.",
-        person: "\uC774 \uC2B9\uC778\uC740 \uBAA8\uB378\uC774 \uB9E4\uAE34 \uB4F1\uAE09\uACFC \uBAA8\uB378\uC774 \uB0B4\uB9B0 \uACB0\uC815, \uADF8\uB9AC\uACE0 `deep-review answer` \uBA85\uB839\uC774 \uAE30\uB85D\uD55C \uB370\uC774\uD130\uB97C \uC501\uB2C8\uB2E4. deep-review\uB294 \uB204\uAC00 \uADF8 \uBA85\uB839\uC744 \uC2E4\uD589\uD588\uB294\uC9C0 \uC54C\uC9C0 \uBABB\uD569\uB2C8\uB2E4."
+        person: "\uC774 \uC2B9\uC778\uC740 \uBAA8\uB378\uC758 \uD310\uB2E8\uACFC `deep-review answer` \uBA85\uB839\uC774 \uAE30\uB85D\uD55C \uAC12\uC744 \uC501\uB2C8\uB2E4. \uC5B4\uB5A4 \uC0AC\uB78C\uB3C4 \uBAA8\uB378\uC758 \uD310\uB2E8\uC744 \uD655\uC778\uD558\uC9C0 \uC54A\uC558\uC73C\uBA70, deep-review\uB294 \uB204\uAC00 \uADF8 \uBA85\uB839\uC744 \uC2E4\uD589\uD588\uB294\uC9C0 \uC54C\uC9C0 \uBABB\uD569\uB2C8\uB2E4."
       },
       notMetLabel: "\uCDA9\uC871\uD558\uC9C0 \uBABB\uD55C \uC870\uAC74",
       requiresNone: "\uC815\uCC45\uC758 \uC694\uAD6C: \uC5C6\uC74C",
       requiresLimit: "\uC815\uCC45\uC758 \uC694\uAD6C",
+      findingsReasonLabels: { clean: "\uACE0\uCE58\uAC70\uB098 \uBB3C\uC744 \uC9C0\uC801 \uC0AC\uD56D", "minor-ok": "\uACE0\uCE58\uAC70\uB098 \uBB3C\uC744 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D" },
+      policyFileReasonLabels: { edits: "\uBCC0\uACBD\uC774 \uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C\uC744 \uACE0\uCE68", unnamed: "\uC2E4\uD589\uC774 \uC81C\uC678\uD55C \uACBD\uB85C\uB97C \uBAA8\uB450 \uBC1D\uD788\uC9C0 \uC54A\uC544, \uBCC0\uACBD\uC774 \uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C\uC744 \uACE0\uCE60 \uC218 \uC788\uC74C" },
       approvalReasonLabels: {
-        findings: "\uACE0\uCE58\uAC70\uB098 \uBB3C\uC744 \uC9C0\uC801 \uC0AC\uD56D",
         "not-graded": "\uC704\uD5D8 \uB4F1\uAE09 \uC5C6\uC74C",
         grade: "\uBCC0\uACBD\uC758 \uC704\uD5D8",
         "worst-case": "\uCD5C\uC545\uC758 \uACBD\uC6B0",
-        "policy-file": "\uBCC0\uACBD\uC774 \uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C\uC744 \uACE0\uCE58\uAC70\uB098, \uC81C\uC678\uD55C \uACBD\uB85C\uB97C \uBAA8\uB450 \uBC1D\uD788\uC9C0 \uC54A\uC74C",
         continued: "\uC2E4\uD589\uC774 \uC218\uC815 \uB2E8\uACC4\uB85C \uB118\uC5B4\uAC10",
         "github-refused": "GitHub\uAC00 \uC2B9\uC778\uC744 \uAC70\uBD80\uD568",
         "account-unknown": "\uAC8C\uC2DC\uD558\uB294 \uACC4\uC815\uC758 \uC774\uB984\uC744 \uC54C \uC218 \uC5C6\uC74C",
@@ -43058,9 +43065,13 @@ function noApprovalLine(view) {
   const { conditions } = approval;
   const person = conditions.graded?.source === "person";
   const items = approval.reasons.flatMap((reason) => {
-    if (reason === "policy-never") return [];
+    if (reason === "policy-never" || approval.policy === "never") return [];
+    if (reason === "findings") {
+      const label2 = words.findingsReasonLabels[approval.policy];
+      return [conditions.findings === null ? label2 : `${label2}: ${String(conditions.findings.findings.length)} (${words.requiresNone})`];
+    }
+    if (reason === "policy-file") return [words.policyFileReasonLabels[view.scope.excluded.count !== view.scope.excluded.paths.length ? "unnamed" : "edits"]];
     const label = words.approvalReasonLabels[reason];
-    if (reason === "findings" && conditions.findings !== null) return [`${label}: ${String(conditions.findings.findings.length)} (${words.requiresNone})`];
     if (reason === "grade" && conditions.grade !== null) return [`${label}: ${gradeValue(view, conditions.grade.grade, person)} (${words.requiresLimit} ${codeSpan(conditions.grade.limit)})`];
     const worstCase = conditions["worst-case"];
     if (reason === "worst-case" && worstCase !== null) return [`${label}: ${gradeValue(view, worstCase.worstCase, person)} (${words.requiresLimit} ${codeSpan(worstCase.limit)})`];
@@ -43729,13 +43740,20 @@ function postedOf(gh, run2, prepared, review2) {
 }
 function settleOf2(gh, run2, prepared) {
   const review2 = listReviews(gh, prepared.target).find((listed2) => lastLineMarker(listed2.body) === prepared.marker);
-  return review2 === void 0 ? { kind: "not-found" } : { kind: "posted", posted: postedOf(gh, run2, prepared, review2) };
+  return review2 === void 0 ? { kind: "not-found" } : { kind: "posted", posted: postedOf(gh, run2, prepared, review2), state: review2.state };
+}
+function stateDiffersLine(runId, prepared, posted, given) {
+  if (!("event" in prepared) || !("state" in posted)) return [];
+  const asked = prepared.event === "APPROVE" ? "APPROVED" : "COMMENTED";
+  return posted.state === asked ? [] : [`run ${runId}: the review asked for ${prepared.event} and GitHub gave it the state ${posted.state ?? `${given}, which is none of the five states of a review`}`];
 }
 function approvalLineOf(run2) {
   const posted = run2.publications.find((publication) => publication.status === "posted");
   if (posted?.status !== "posted" || !("approval" in posted.prepared) || posted.prepared.approval.policy === "never") return null;
   const { event, approval } = posted.prepared;
-  if (event === "COMMENT") return `The review is a comment. Reasons: ${approval.reasons.map((reason) => reasonWords[reason]).join("; ")}.`;
+  const policy = approval.policy;
+  if (policy === "never") return null;
+  if (event === "COMMENT") return `The review is a comment. Reasons: ${approval.reasons.map((reason) => reason === "findings" ? reasonWords.findings[policy] : reasonWords[reason]).join("; ")}.`;
   const state = "state" in posted.posted ? posted.posted.state : null;
   if (state !== "APPROVED") return `The review asked for an approval, and GitHub gave it ${state === null ? "a state that is none of the five states of a review" : `the state ${state}`}.`;
   const account = ("account" in posted.posted ? posted.posted.account : null) ?? approval.conditions.account?.login ?? "an account GitHub did not name";
@@ -43923,6 +43941,7 @@ function publishLocked(options2, runId, log) {
       if (dryRun) return { kind: "dry-run", runId: run2.id, lines: [`${line2}; the next deep-review publish records it as posted, with ${counted(settle4.posted.comments.length, "comment", "comments")}, and posts nothing.`, url2] };
       run2 = checkpoint.append(run2.id, run2.lastSequence, [{ kind: "publish.posted", version: publicationVersion(prepared), payload: settle4.posted }]);
       log(`${line2}; it is recorded as posted`);
+      for (const differs of stateDiffersLine(run2.id, prepared, settle4.posted, settle4.state)) log(differs);
       return { kind: "posted", runId: run2.id, url: url2, how: "settled", comments: settle4.posted.comments.length, approvalLine: approvalLineOf(run2) };
     }
     const line = `run ${run2.id}: no review of the pull request carries the marker of the publication ${prepared.marker}, which a stop left open`;
@@ -44009,8 +44028,7 @@ function publishLocked(options2, runId, log) {
     }
     run2 = checkpoint.append(run2.id, run2.lastSequence, [{ kind: "publish.posted", version: publicationVersion(prepared), payload: posted }]);
     if (posted.comments.length !== form.comments.length) log(`run ${run2.id}: the review has ${counted(posted.comments.length, "comment", "comments")} that carry the marker of a finding, of the ${String(form.comments.length)} posted`);
-    const asked = event === "APPROVE" ? "APPROVED" : "COMMENTED";
-    if ("state" in posted && posted.state !== asked) log(`run ${run2.id}: the review asked for ${event} and GitHub gave it the state ${posted.state ?? `${made.state}, which is none of the five states of a review`}`);
+    for (const differs of stateDiffersLine(run2.id, prepared, posted, made.state)) log(differs);
     return { kind: "posted", url: made.url, comments: posted.comments.length };
   };
   let attempt = prepareAndPost();
@@ -44062,7 +44080,7 @@ var init_publish = __esm({
     recordedState = (state) => reviewStates.includes(state) ? state : null;
     reasonWords = {
       "policy-never": "the policy is never",
-      findings: "a finding is left to fix or to ask",
+      findings: { clean: "a finding is left to fix or to ask", "minor-ok": "a critical or major finding is left to fix or to ask" },
       "not-graded": "the run has no grade of the risk",
       grade: "the grade of the risk is above the limit of the policy",
       "worst-case": "the worst case is above the limit of the policy",
