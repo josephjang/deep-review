@@ -253,12 +253,12 @@ After a response with a rate limit, the command exits with 2, and it names the t
 
 The same document says that a secondary rate limit can come with neither header. `publish` handles such a response as an error that is no rate limit. Then it posts the run as a comment for the reason `account-unknown`. This is the only temporary failure that `publish` handles as a permanent failure. The response does not show which of the 2 it is.
 
-To identify the other cases, `runGhApi` returns 2 kinds of result in place of the one kind `unreadable`:
+To identify the other cases, `runGhApi` returns one more kind of result, `error-after-answer`, beside the kind `unreadable`, which stays:
 
-- `gh` stopped with no response.
-- `gh` exited with an error after a response with status 200. For this kind, `runGhApi` returns the headers and the body.
+- `unreadable`: `gh` stopped with no response, or gave a response that the engine cannot read, as before this change.
+- `error-after-answer`: `gh` gave a response that the engine can read, and the status of that response and the exit code of `gh` disagree. An example is a response with status 200 whose GraphQL body contains `errors`, after which `gh` exits with 1. For this kind, `runGhApi` returns the status, the headers and the body.
 
-Each other caller handles both kinds as it handles `unreadable` before this change.
+Each other caller handles `error-after-answer` as it handles `unreadable`, with the same words.
 
 `listReviews` returns 2 more fields for each review: the `state` as a string, and the `login` of the `user` or null. Thus one review without a `user` does not make the list unreadable. This is important for more than this change. The step that settles a publication reads this list for each run, also for a run of version 1.
 
@@ -573,7 +573,7 @@ In both skills, the paragraph on the post says that `publish` posts a comment or
 Each step is one commit or a small number of commits. `npm run check` must pass at each commit.
 
 1. Add the setting and its record: `approvalPolicies`, the entry of the registry, `recordedSettingsV3`, `settingsRecordedV3`, and `review.configured@16` with its reducer. Add the 2 new versions of the events of a publication, with their reducers. Add the frozen vocabulary and the fixture `schema-1-24`. In this step, the engine writes none of the 3 versions.
-2. Add the calls that read from GitHub. They are the 2 kinds of result of `runGhApi`, the account that opened a pull request, and `readViewer`. Add the state and the account of a listed review. Add the event of `reviewInput` and the new values that `postReview` returns. Change the fake `gh` for these calls. Keep `COMMENT` as the event that `publish` gives.
+2. Add the calls that read from GitHub. They are the new kind of result of `runGhApi`, the account that opened a pull request, and `readViewer`. Add the state and the account of a listed review. Add the event of `reviewInput` and the new values that `postReview` returns. Change the fake `gh` for these calls. Keep `COMMENT` as the event that `publish` gives.
 3. Add `approvalOf` with its tests, and the script `approval-of`.
 4. Add to the form the approval block, the line of no approval and the sentence on trust. Add the words to both tables. In this step, no caller gives an approval decision, so the form renders each review as before.
 5. Change `publish`. Add the approval decision and the calls that read from GitHub. Add the 2 records at version 2, and the steps for a refused approval. Add the lines of the dry run, of the log and of stdout. Add the line of the review in `status` and in "About this run". Build the runs of the tests from a history at version 16.
@@ -785,7 +785,7 @@ The tests make sure of each result of the call that reads the posting account:
 - After a 403 with a `retry-after`, the command exits with 2. A response with status 200, an error and an `x-ratelimit-remaining` of 0 does the same. The command names the time to wait and records nothing.
 - After a run of `gh` with no response, a timeout, or a 502, the command exits with 1, and it records nothing. The next `publish` then reads the account again and approves.
 
-A test of `runGhApi` makes sure of its 2 new kinds of result. It also makes sure that each other caller handles both kinds as it handles `unreadable` before this change. A test makes sure that the engine sends no query when a different condition is not true, and none for a run with `never`.
+A test of `runGhApi` makes sure of its new kind of result, and that `unreadable` stays for no response and for a response that the engine cannot read. It also makes sure that each other caller handles `error-after-answer` as it handles `unreadable`. A test makes sure that the engine sends no query when a different condition is not true, and none for a run with `never`.
 
 A test makes sure that the approval decision records the login of the account that opened the pull request in 2 more cases. In the first case, `publish` was not able to name the posting account. In the second case, `publish` did not read that account.
 
