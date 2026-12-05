@@ -17,7 +17,7 @@ codex plugin add deep-review@deep-review
 
 The plugin contains the skill and the engine that the copied directory contains before this change. The user starts the skill with `$deep-review:deep-review`, because Codex puts the name of a plugin before the name of each of its skills. Codex starts the skill only when the user names it, as before this change.
 
-Codex 0.174.0 gives the model only the first 8,000 bytes of the `SKILL.md` of such a plugin, and the skill text has 14,414 bytes. Thus `SKILL.md` keeps only the rules for each request and a pointer to each reference file. The other parts of the text move to 4 reference files. The model reads a reference file when a pointer tells it to ([R12](#r12-the-model-gets-the-whole-skill-text)).
+Codex 0.174.0 gives the model only the first 8,000 bytes of the `SKILL.md` of such a plugin, and the skill text has 14,414 bytes. Thus `SKILL.md` keeps only the rules for each request and a pointer to each reference file. The other parts of the text move to 4 reference files. The model reads a reference file when a pointer tells it to ([R12](#r12-the-model-gets-all-of-skillmd-and-the-other-text-is-in-reference-files)).
 
 Codex updates the installed copy from the repository when a session starts. The user can also update it with `codex plugin marketplace upgrade deep-review`. No person copies a directory.
 
@@ -65,7 +65,7 @@ The repository proves, with its own build, that the committed plugin is what the
 
 ### NG1: A change of the engine or of the review
 
-The engine, the roles, the commands of the skill and the checkpoint do not change. The bundle of the engine has the same bytes before and after this change. The text of the Codex skill changes in 2 ways only. First, the 2 places that name the skill change ([R3](#r3-the-user-starts-the-skill-as-deep-reviewdeep-review-and-only-the-user-starts-it)). Second, most of the text moves to reference files, and `SKILL.md` gets a pointer to each file and a list of the requests ([R12](#r12-the-model-gets-the-whole-skill-text)). The moved text keeps its bytes, except one sentence that refers to a paragraph in another file.
+The engine, the roles, the commands of the skill and the checkpoint do not change. The bundle of the engine has the same bytes before and after this change. The text of the Codex skill changes in 2 ways only. First, the 2 places that name the skill change ([R3](#r3-the-user-starts-the-skill-as-deep-reviewdeep-review-and-only-the-user-starts-it)). Second, most of the text moves to reference files, and `SKILL.md` gets a pointer to each file and a list of the requests ([R12](#r12-the-model-gets-all-of-skillmd-and-the-other-text-is-in-reference-files)). The moved text keeps its bytes, except one sentence that refers to a paragraph in another file.
 
 ### NG2: A change of the plugin for Claude Code
 
@@ -105,7 +105,7 @@ After `codex plugin marketplace add josephjang/deep-review` and `codex plugin ad
 
 ### R2: The plugin contains the skill and the engine of the copied directory
 
-The directory `dist/codex` is a plugin: a manifest `plugin.json` at its root, and the skill in `skills/deep-review/`. The skill directory contains what `dist/codex` contains before this change: `SKILL.md`, `agents/openai.yaml` and `engine/`, with the bundle, its sidecar and the roles. It also contains the directory `references/` with the 4 reference files of [R12](#r12-the-model-gets-the-whole-skill-text). The skill finds the engine in its own directory, as before this change.
+The directory `dist/codex` is a plugin: a manifest `plugin.json` at its root, and the skill in `skills/deep-review/`. The skill directory contains what `dist/codex` contains before this change: `SKILL.md`, `agents/openai.yaml` and `engine/`, with the bundle, its sidecar and the roles. It also contains the directory `references/` with the 4 reference files of [R12](#r12-the-model-gets-all-of-skillmd-and-the-other-text-is-in-reference-files). The skill finds the engine in its own directory, as before this change.
 
 The engine in `dist/codex` and the engine in `dist/claude` have the same bytes. The build fails when they differ ([R6](#r6-the-build-produces-the-plugin-and-verify-proves-it)).
 
@@ -113,7 +113,7 @@ The engine in `dist/codex` and the engine in `dist/claude` have the same bytes. 
 
 Codex names a skill of a plugin `<plugin>:<skill>`. The skill of this plugin is `deep-review:deep-review`, and the user starts it with `$deep-review:deep-review`. This is the same pair of names that Claude Code uses, `/deep-review:deep-review`.
 
-A typed `$deep-review` does not select the skill of the plugin. Thus the 2 places of the skill that give its name change: the last sentence of the description in `SKILL.md`, and the `default_prompt` in `agents/openai.yaml`. Each names `$deep-review:deep-review` after this change. Other text of the skill changes only as [R12](#r12-the-model-gets-the-whole-skill-text) says: it moves to reference files, and `SKILL.md` gets the pointers.
+A typed `$deep-review` does not select the skill of the plugin. Thus the 2 places of the skill that give its name change: the last sentence of the description in `SKILL.md`, and the `default_prompt` in `agents/openai.yaml`. Each names `$deep-review:deep-review` after this change. Other text of the skill changes only as [R12](#r12-the-model-gets-all-of-skillmd-and-the-other-text-is-in-reference-files) says: it moves to reference files, and `SKILL.md` gets the pointers.
 
 The skill keeps `allow_implicit_invocation: false`. Codex does not show the skill to the model, so a session starts it only when the user names it.
 
@@ -150,7 +150,7 @@ The rule of the repository stays: nobody edits `dist/`.
 
 After this change, `dist/claude` and `.claude-plugin/marketplace.json` have the bytes that they have before it. `claude plugin validate .` and `claude plugin validate dist/claude` pass. A user of Claude Code sees no difference.
 
-The Claude skill stays one file, and it does not get the split of [R12](#r12-the-model-gets-the-whole-skill-text). The author decided this on 2026-12-06, after 2 reviews of the split and a survey of 116 skills ([TD11 of the design](2026-12-05-codex-plugin.design.md#td11-the-claude-skill-stays-one-file)). This decision reverses an earlier decision of the same day, which gave the Claude skill the same split as the Codex skill.
+The Claude skill stays one file, and it does not get the split of [R12](#r12-the-model-gets-all-of-skillmd-and-the-other-text-is-in-reference-files). The author decided this on 2026-12-06, after 2 reviews of the split and a survey of 116 skills ([TD11 of the design](2026-12-05-codex-plugin.design.md#td11-the-claude-skill-stays-one-file)). This decision reverses an earlier decision of the same day, which gave the Claude skill the same split as the Codex skill.
 
 The design gives the reasons. Claude Code gives the model the whole skill, and the skill has about 3,700 tokens. After a compaction, Claude Code attaches the skill again, but not the files that the model read. Thus a split loses the moved rules after a compaction. Each read of a reference file can also ask the user for a permission. The test of the shared text needs no split of the Claude skill. It first puts the reference files of the Codex skill back in their places.
 
@@ -211,7 +211,7 @@ The command of R10 uses a local repository. The acceptance runs use GitHub and a
 - A session with 2 skills of the name `deep-review`, after a copy of the new `dist/codex` on top of an older copied skill. The user types `$deep-review`, and the design records which skill Codex uses, or that it uses none.
 - A session in a checkout of deep-review. The checkout is at another commit of the branch, so its `dist/codex` differs from the installed copy. Its path sorts before the snapshot, such as `~/.cache/deep-review` when the Codex home is `~/.codex`. The user opens `/plugins` in `codex` in that checkout. The design records the output of `codex plugin list` and the digest of the installed engine. Then the user does the recovery of [RK11](#rk11-a-list-of-the-plugins-in-a-checkout-of-deep-review-can-replace-the-installed-copy), and the design records which way recovers the installed copy.
 - A review during which the author moves the branch to a commit whose `dist/codex` differs. The author then starts a second `codex` session, and runs the next step of the first conversation. The design records what that step prints. The design also records if that step reads a reference file at the old path, and what the model then tells the user. Then the author names `$deep-review:deep-review` again, and the design records that the run continues.
-- A review with `codex exec --json` from the installed plugin, after the split of [R12](#r12-the-model-gets-the-whole-skill-text). Its events contain no warning that the skill was truncated. The model reads `references/review.md` before the first command of the engine. The model also does a step that only a reference file states, such as the message with the `Scope:` line before the review starts.
+- A review with `codex exec --json` from the installed plugin, after the split of [R12](#r12-the-model-gets-all-of-skillmd-and-the-other-text-is-in-reference-files). Its events contain no warning that the skill was truncated. The model reads `references/review.md` before the first command of the engine. The model also does a step that only a reference file states, such as the message with the `Scope:` line before the review starts.
 - A later turn in the same conversation as that review, with `codex exec resume --last "<request>" --json`. The request answers a question of the run or commits its fixes. The model reads `references/answers.md` before the command of the engine.
 - A new conversation that continues the run of that review, with a request of `references/answers.md`. The model reads `references/review.md` and then `references/answers.md` before the command of the engine.
 - At the end, `codex plugin marketplace remove deep-review` removes the marketplace that `--ref` pinned to the branch, because the branch does not exist after the merge.
@@ -220,7 +220,7 @@ In the 3 runs after the split, the model reads each reference file whole. It doe
 
 After the merge, one more check runs. It installs the plugin with the exact commands of the README, from the default branch and with no ref. The design records its result and the first measure of [M1](#m1-the-engine-of-a-codex-run-after-a-merge) in its section "Verification".
 
-### R12: The model gets the whole skill text
+### R12: The model gets all of `SKILL.md`, and the other text is in reference files
 
 The file `SKILL.md` of the Codex skill has 7,000 bytes or less, with its front matter. Codex gives the model the first 8,000 bytes of this file, so the model gets all of it ([C18 of the design](2026-12-05-codex-plugin.design.md#c18-codex-cuts-skillmd-of-the-plugin-at-8000-bytes)). A test fails when the file has more than 7,000 bytes. The Claude skill stays one file ([R7](#r7-the-plugin-for-claude-code-does-not-change)).
 
@@ -237,7 +237,7 @@ The moved text keeps its bytes and its step numbers. Thus a reference such as "t
 
 The paragraph of the requests comes after the first paragraph. Its list gives the file of each request of the skill text. These requests are the start, the resume, the fix and the stop of a review, and its result. The list also names the commands `report`, `status` and `abandon`, a commit, an answer, a blocker, a finished run, a publish and the configuration.
 
-The paragraph names `references/` with the words that the skill already uses for its engine: "this skill's directory, the one that holds this SKILL.md". Before the first command of the engine, for any request, the model reads `references/review.md` to its end. The other files use its step 3, so this rule applies also to a commit or an answer. Then the model reads the other file of the request to its end. Each read has the condition "unless its text is in front of you now". Thus the model reads a file again in a new conversation, and in a long conversation that no longer holds its text. The paragraph also gives the action for a file that does not exist: the model tells the user to start the skill again by its name. An update of the installed copy can remove the files of a conversation ([RK3](#rk3-an-update-removes-the-engine-of-a-run-that-is-in-progress)).
+The paragraph names `references/` with the words that the skill already uses for its engine: "this skill's directory, the one that holds this SKILL.md". Before the first command of the engine, for any request, the model reads `references/review.md` to its end. The other files use its step 3, so this rule applies also to a commit or an answer. Then the model reads the other file of the request to its end. Each read has the condition "unless its text is in front of you now". Thus the model reads a file again in a new conversation, and in a long conversation that no longer holds its text. If a file is not there, the paragraph tells the model to ask the user to start the skill again by its name. An update of the installed copy can remove the files of a conversation ([RK3](#rk3-an-update-removes-the-engine-of-a-run-that-is-in-progress)).
 
 Some kept words refer to text that is in another file after the split. These words stay, and the paragraph of the requests keeps them true:
 
@@ -398,10 +398,10 @@ After Codex deletes the old directory, these steps of the run fail:
 
 - each process that the run starts later, because the engine starts each process through its own file `main.mjs` (`guardEntry` in `src/runtime/process.ts`)
 - the commands `claim` and `snapshot` of the fixers, which name the path of the engine that started the run (`src/review/controller.ts`)
-- the steps `commit`, `answer` and the continuation with `--fix` later in the same conversation, because they run the engine at the old path. After [R12](#r12-the-model-gets-the-whole-skill-text), steps 2 to 6 of the skill text give these commands, in `skill/codex/skills/deep-review/references/review.md` and `answers.md`.
+- the steps `commit`, `answer` and the continuation with `--fix` later in the same conversation, because they run the engine at the old path. After [R12](#r12-the-model-gets-all-of-skillmd-and-the-other-text-is-in-reference-files), steps 2 to 6 of the skill text give these commands, in `skill/codex/skills/deep-review/references/review.md` and `answers.md`.
 - the read of a reference file later in the same conversation, such as `answers.md` or `other-requests.md`, because the model reads it at the old path. This read fails before any command of the engine.
 
-The run does not lose its record, because the ledger is in the repository under review and not in the installed copy. The action is to name `$deep-review:deep-review` again and to ask for the same step. If a file that the skill names does not exist, `SKILL.md` tells the model to give the user this action ([R12](#r12-the-model-gets-the-whole-skill-text)). The skill then runs the engine of the new installed copy, and that engine continues the run from its ledger. The acceptance runs show what the run prints when its engine is gone, and that the action continues the run ([R11](#r11-the-acceptance-runs-use-the-real-repository-and-a-real-review)).
+The run does not lose its record, because the ledger is in the repository under review and not in the installed copy. The action is to name `$deep-review:deep-review` again and to ask for the same step. If a file that the skill names does not exist, `SKILL.md` tells the model to give the user this action ([R12](#r12-the-model-gets-all-of-skillmd-and-the-other-text-is-in-reference-files)). The skill then runs the engine of the new installed copy, and that engine continues the run from its ledger. The acceptance runs show what the run prints when its engine is gone, and that the action continues the run ([R11](#r11-the-acceptance-runs-use-the-real-repository-and-a-real-review)).
 
 A run does not pin its engine, but it pins the digest of its roles (`resumePinned` in `src/review/controller.ts`). If the update changed no role, the new engine continues the run. If the update changed a role, the new engine refuses the run. Its message names 2 actions: run it with the roles of its start (`--roles <dir>`), or abandon it. The roles of the start are the directory `roles/` of deep-review at the commit of the start.
 
