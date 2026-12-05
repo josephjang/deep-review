@@ -193,6 +193,7 @@ The command of R10 uses a local repository. The acceptance runs use GitHub and a
 - A fix run from the installed plugin. Its fixers run the commands `claim` and `snapshot` of the installed engine from the sandbox of Codex.
 - The 3 steps of R9 on a machine that has the copied skill. After them, Codex lists one skill of deep-review.
 - A session in which the user types the old name, `$deep-review`, with only the plugin installed. The README says what the user sees.
+- A session with 2 skills of the name `deep-review`, after a copy of the new `dist/codex` on top of an older copied skill. The user types `$deep-review`, and the design records which skill Codex uses, or that it uses none.
 - A session in a checkout of deep-review. The checkout is at another commit of the branch, so its `dist/codex` differs from the installed copy. Its path sorts before the snapshot, such as `~/.cache/deep-review` when the Codex home is `~/.codex`. The user opens `/plugins` in `codex` in that checkout. The design records the output of `codex plugin list` and the digest of the installed engine. Then the user does the recovery of [RK11](#rk11-a-list-of-the-plugins-in-a-checkout-of-deep-review-can-replace-the-installed-copy), and the design records which way recovers the installed copy.
 - A review during which the author moves the branch to a commit whose `dist/codex` differs. The author then starts a second `codex` session, and runs the next step of the first conversation. The design records what that step prints. Then the author names `$deep-review:deep-review` again, and the design records that the run continues.
 - At the end, `codex plugin marketplace remove deep-review` removes the marketplace that `--ref` pinned to the branch, because the branch does not exist after the merge.
@@ -355,7 +356,9 @@ The same is true for Claude Code, whose installed directory has the name of a co
 
 ### RK5: A program that reads the old paths breaks
 
-After this change, `dist/codex/SKILL.md` and `dist/codex/engine/main.mjs` do not exist. A script that copies `dist/codex/**` to `~/.agents/skills/deep-review/` then makes a skill at a deeper path. If an older copy is there, Codex has 2 skills with the name `deep-review`, and a typed `$deep-review` selects neither.
+After this change, `dist/codex/SKILL.md` and `dist/codex/engine/main.mjs` do not exist. A script that copies `dist/codex/**` to `~/.agents/skills/deep-review/` then makes a skill at a deeper path.
+
+If an older copy is there, Codex has 2 skills with the name `deep-review`. The result of a typed `$deep-review` is then not known. One part of the source of Codex selects neither skill. Another part can use the first of them with no message, and that skill can be the old one ([C8 of the design](2026-12-05-codex-plugin.design.md#c8-a-typed-name-selects-only-a-skill-with-that-full-name)). An acceptance run records what occurs ([R11](#r11-the-acceptance-runs-use-the-real-repository-and-a-real-review)).
 
 A program that calls the engine at `~/.agents/skills/deep-review/engine/main.mjs` calls an old engine, and after R9 it finds no file. The author keeps one such program outside the repository. The change is a breaking change for these programs. The pull request says so first, and R9 names the new paths.
 

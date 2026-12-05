@@ -74,11 +74,14 @@ The request `skills/list` gave the skill the name `deep-review:deep-review`, wit
 
 With `allow_implicit_invocation: false`, `codex debug prompt-input` did not list the skill. With `true`, as a control, it listed `deep-review:deep-review`. Thus Codex reads the policy of `agents/openai.yaml` for a skill of a plugin.
 
-### C8: A typed name selects a skill only when it is the full name of exactly one skill
+### C8: A typed name selects only a skill with that full name
 
-Codex reads each `$name` of a message. The characters of a name include `:`. It selects a skill when the name is equal to the name of the skill, and when exactly one enabled skill has that name (source: `codex-rs/skills/src/mentions.rs` and `selection.rs`). 
+Codex reads each `$name` of a message. The characters of a name include `:`. 2 parts of the source read the name, and no measurement shows them in a session:
 
-Thus `$deep-review` does not select `deep-review:deep-review`, and it selects nothing when 2 skills have the name `deep-review`. No measurement showed this in a session. An acceptance run does ([OQ2](#oq2-what-does-a-user-see-who-types-deep-review-with-only-the-plugin-installed)).
+- `codex-rs/skills/src/mentions.rs` and `selection.rs` select a skill only if its name is equal to the typed name, and exactly one enabled skill has that name.
+- `codex-rs/ext/skills/src/selection.rs` puts the text of a skill in the prompt. It takes the first enabled skill with that name (`find(|entry| entry.enabled && entry.name == name)`, and `codex-rs/ext/skills/src/extension.rs:352`).
+
+Thus `$deep-review` does not select `deep-review:deep-review`. With 2 skills of the name `deep-review`, the result is not known. The first part selects neither skill. The second part can put the text of one of them in the prompt with no message, and that skill can be the old one. The acceptance runs record what occurs ([OQ2](#oq2-what-does-a-user-see-who-types-deep-review)).
 
 ### C9: An upgrade installs the plugin again when the commit is new
 
@@ -348,9 +351,11 @@ This design rejects a second target, such as `dist/codex-plugin`, beside the old
 
 Codex updates in the background when a session starts ([C10](#c10-codex-runs-the-same-upgrade-when-a-thread-starts)). No measurement shows if the first message of that session gets the old skill or the new one. The acceptance runs record it, and the README then says "the next session" or "this session".
 
-### OQ2: What does a user see who types `$deep-review` with only the plugin installed?
+### OQ2: What does a user see who types `$deep-review`?
 
-From the source, Codex selects no skill ([C8](#c8-a-typed-name-selects-a-skill-only-when-it-is-the-full-name-of-exactly-one-skill)). The model can then look for a skill of that name, find none in its list, and answer in its own words. An acceptance run records what occurs, and the README gives it in the steps from the copied skill.
+From the source, Codex selects no skill when only the plugin is installed ([C8](#c8-a-typed-name-selects-only-a-skill-with-that-full-name)). The model can then look for a skill of that name, find none in its list, and answer in its own words. An acceptance run records what occurs, and the README gives it in the steps from the copied skill.
+
+A second case has 2 skills with the name `deep-review`, after a copy of the new `dist/codex` on top of an older copied skill ([C13](#c13-the-copied-skill-and-the-plugin-load-together)). From the source, the result of a typed `$deep-review` is not known ([C8](#c8-a-typed-name-selects-only-a-skill-with-that-full-name)). An acceptance run records which skill Codex uses, or that it uses none.
 
 ### OQ3: Which is the first version of Codex that has the plugin commands?
 
