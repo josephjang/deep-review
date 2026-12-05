@@ -65,7 +65,7 @@ The repository proves, with its own build, that the committed plugin is what the
 
 ### NG1: A change of the engine or of the review
 
-The engine, the roles, the commands of the skill and the checkpoint do not change. The bundle of the engine has the same bytes before and after this change. The text of the Codex skill changes in 2 ways only. First, the 2 places that name the skill change ([R3](#r3-the-user-starts-the-skill-as-deep-reviewdeep-review-and-only-the-user-starts-it)). Second, most of the text moves to reference files, and `SKILL.md` gets a pointer to each file ([R12](#r12-the-model-gets-the-whole-skill-text)). The moved text keeps its bytes, except one sentence that names the new file of the text that it refers to.
+The engine, the roles, the commands of the skill and the checkpoint do not change. The bundle of the engine has the same bytes before and after this change. The text of the Codex skill changes in 2 ways only. First, the 2 places that name the skill change ([R3](#r3-the-user-starts-the-skill-as-deep-reviewdeep-review-and-only-the-user-starts-it)). Second, most of the text moves to reference files, and `SKILL.md` gets a pointer to each file ([R12](#r12-the-model-gets-the-whole-skill-text)). The moved text keeps its bytes, except one sentence that refers to a paragraph in another file.
 
 ### NG2: A change of the plugin for Claude Code
 
@@ -229,7 +229,7 @@ The other text moves to 4 reference files in the directory `references/` of the 
 - `check-unavailable.md`: the second paragraph of step 7, the answer to a `check-unavailable` blocker
 - `other-requests.md`: the 3 paragraphs after step 8, about a finished run, the publish step and the configuration.
 
-The moved text keeps its bytes and its step numbers. Thus a reference such as "the `main.mjs` of step 3" stays true in each file. One sentence of `check-unavailable.md` changes, because the configuration paragraph that it names is now in another file.
+The moved text keeps its bytes and its step numbers. Thus a reference such as "the `main.mjs` of step 3" stays true in each file. One sentence of `check-unavailable.md` changes, because the configuration paragraph that it names is now in `other-requests.md`. Its words "the configuration paragraph below" become "the configuration paragraph of this skill". The new words name no file. The pointer of `check-unavailable.md` names both files.
 
 A pointer names its file with the words that the skill already uses for its engine: "this skill's directory, the one that holds this SKILL.md". It also says when the model reads the file. The model reads the file to its end before it acts on the request. Each reference file that `SKILL.md` names exists in the skill directory. Each file of `references/` has a pointer. No reference file names another reference file.
 

@@ -302,7 +302,7 @@ The work makes 2 commits ([The steps of the work](#the-steps-of-the-work)). The 
    this SKILL.md, to its end, and do what its steps 1 to 4 say.
 ```
 
-The text of `answers.md` and of `other-requests.md` names step 3 and step 4, which are in `review.md`. Thus the pointers of these 2 files tell the model to read `review.md` first, if the conversation did not read it. The second commit also changes one sentence of `check-unavailable.md`. Its words "as the configuration paragraph below says" name a paragraph that is now in `other-requests.md`. The new words name that file, and the pointer of `check-unavailable.md` names both files.
+The text of `answers.md` and of `other-requests.md` names step 3 and step 4, which are in `review.md`. Thus the pointers of these 2 files tell the model to read `review.md` first, if the conversation did not read it. The second commit also changes one sentence of `check-unavailable.md`. Its words "as the configuration paragraph below says" name a paragraph that is now in `other-requests.md`. The new words are "as the configuration paragraph of this skill says", and they name no file. The pointer of `check-unavailable.md` names both files, so the model reads that paragraph. Thus no reference file names another ([TD10](#td10-a-test-puts-the-reference-files-back-in-the-place-of-their-pointers)).
 
 The Claude skill stays one file ([TD11](#td11-the-claude-skill-stays-one-file)). It keeps the old sentence. Thus the test of the shared text lists both forms with the lines that each skill words in its own way ([TD10](#td10-a-test-puts-the-reference-files-back-in-the-place-of-their-pointers)).
 
@@ -362,7 +362,7 @@ Each step except step 2 is one commit or a short series, and `npm run check` pas
 9. The command `npm run smoke:codex-plugin`, and its job of CI.
 10. The README, `AGENTS.md` and `package.json`.
 11. The move of the Codex skill text to the reference files of R12, with a label in the place of each block. The step includes the tests of [TD10](#td10-a-test-puts-the-reference-files-back-in-the-place-of-their-pointers) and the built `dist/codex`. This commit changes where the text is, and no byte of the moved text.
-12. The pointers as instructions, and the sentence of `check-unavailable.md` that names the file of the configuration paragraph. The step includes the built `dist/codex`. This commit changes what the text says.
+12. The pointers as instructions, and the new words of the sentence of `check-unavailable.md` about the configuration paragraph. The step includes the built `dist/codex`. This commit changes what the text says.
 13. The acceptance runs and the section "Verification" of this document.
 14. After the merge, the check of R11 with the exact commands of the README. A later change of documents records it in "Verification".
 
