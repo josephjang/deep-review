@@ -61,6 +61,23 @@ jobs:
           TMP: ${{ runner.temp }}
       - run: npm run verify
 
+  # Install the Codex plugin of the checkout with a real Codex, in a new
+  # Codex home with no account, and check the install, the upgrade and the
+  # list of skills the model sees (R10 and PD10 of the Codex plugin,
+  # docs/changes/2026-12-05-codex-plugin.requirements.md). Codex is pinned:
+  # the README names the version that this job runs, and a person raises
+  # both together. The script uses only Node's built-in modules, so the
+  # job needs no npm ci. It runs for every change, documents only included.
+  codex-plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      - run: npm install --global @openai/codex@0.174.0
+      - run: npm run smoke:codex-plugin
+
   # The contract test of resumable runs stops a fix run as a real process
   # at each of its points and runs it again, which makes it the costliest
   # file of the tests by far. It runs here, beside the check job, rather
