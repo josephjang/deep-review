@@ -1,7 +1,7 @@
 # deep-review
 
 Deep review of a change, driven by a Node engine, delivered as a Claude Code
-plugin and as a Codex skill.
+plugin and as a Codex plugin.
 
 This repository is being built one element at a time from what the
 `deep-review-node` proof of concept in `agent-skills` showed. Each element
@@ -34,11 +34,13 @@ installed skill runs it.
 
 ```
 skill/claude/            sources of the Claude Code plugin
-skill/codex/             sources of the Codex skill
+skill/codex/             sources of the Codex plugin: its manifest, and the skill in skills/deep-review/
 roles/                   the role prompts: one manifest, the fragments it joins them from, and the role policy
 dist/claude/             the plugin, built from skill/claude with the engine bundled under engine/, committed
-dist/codex/              the Codex skill, built from skill/codex with the same engine, committed
-.claude-plugin/          marketplace.json: this repository as a marketplace
+dist/codex/              the Codex plugin, built from skill/codex with the same engine under skills/deep-review/engine/
+                         and a computed version in plugin.json, committed
+.claude-plugin/          marketplace.json: this repository as a marketplace for Claude Code
+.agents/plugins/         marketplace.json: this repository as a marketplace for Codex
 src/build/               assembling and verifying dist/, and bundling the engine into it
 src/checkpoint/          the run ledger: location, SQLite, event registry, fold
 src/evidence/            content-addressed evidence store
@@ -1010,6 +1012,7 @@ npm run build     # refresh dist/ from skill/
 npm run verify    # prove dist/ matches skill/ byte for byte
 npm run golden -- --output test/fixtures/checkpoints/schema-<schema>-<serial>   # after a ledger schema or registry change
 npm run smoke -- --claude <path> --codex <path> --codex-model <model> [--codex-windows-sandbox unelevated|elevated|none]   # real runtimes, by hand
+npm run smoke:codex-plugin [-- --codex <path>]   # install the Codex plugin with the codex of the machine and check it; no account, no network, no model
 npm run roles -- --output <dir>   # write every assembled role prompt to <dir> for reading
 npm run resume-test   # stop a fix run on the fakes at every point, in each way, and check that the same command resumes it
 npm run review -- review --runtime claude --last-commit [--fix]   # run the engine from the sources; also status, abandon and commit
@@ -1023,7 +1026,7 @@ npm run approval-of -- --checkpoint <dir> --run <id> --policy <clean|minor-ok> [
 
 `npm run check` runs ESLint with type-aware rules, the no-output TypeScript check, and the `node:test` suites against the TypeScript sources directly; nothing is transpiled. `npm run typecheck` reuses TypeScript's incremental state in the ignored `.cache/typecheck.tsbuildinfo` file. Delete that file to force a cold check; it contains no runtime output, and a fresh CI runner starts without it. Keep the cache local to one worktree and avoid concurrent typechecks writing it. Typed ESLint remains uncached. See the [incremental-typecheck proposal](docs/changes/2026-11-08-incremental-typecheck.md) for invalidation verification and measurement limits.
 
-`npm run build` bundles `src/cli.ts` with esbuild into each artifact's `engine/main.mjs`, writes the sidecar and copies `roles/` beside it, then copies the skill sources. It replaces each `dist/<runtime>` tree wholesale, so a renamed or removed source never leaves a stale file behind. `npm run verify` assembles both artifacts into a temporary tree and compares them with the committed `dist/`, bundle included, so a commit that claims to change only where text lives can be checked rather than trusted. Continuous integration runs both on Windows, macOS and Linux.
+`npm run build` copies the skill sources of each artifact, bundles `src/cli.ts` with esbuild into its `engine/main.mjs`, writes the sidecar and copies `roles/` beside it. The engine of `dist/claude` is at its root, and the engine of `dist/codex` is in its skill directory, `skills/deep-review/`. The build fails when the engines of the 2 artifacts differ by one byte. It then gives the Codex plugin a version that it computes from the files of the plugin: the version of `package.json`, a `+`, and 12 hexadecimal characters of a SHA-256 of their digest, such as `0.0.0+6c687aadf50c`. It writes the version into `dist/codex/plugin.json`; the source manifest has none, and the build fails if it has one. It replaces each `dist/<runtime>` tree wholesale, so a renamed or removed source never leaves a stale file behind. `npm run verify` assembles both artifacts into a temporary tree and compares them with the committed `dist/`, bundle included, so a commit that claims to change only where text lives can be checked rather than trusted. Continuous integration runs both on Windows, macOS and Linux.
 
 `npm run test:contract` stops a fix run on the fakes at a fixed set of points and runs the same command again (the contract of resumable runs). It starts the engine as a real process for each case, which makes it the costliest file of the tests, so `npm run check` leaves it out. CI runs it on all three systems for main pushes and for pull requests except changes containing only regular, non-executable Markdown under `docs/` or the exact root `README.md` and `AGENTS.md` paths. The classifier inspects the complete PR change, including renames, deletions and the tested merge; unknown paths or incomplete history run the full tier. Every PR still gets the ordinary checks and verify, and each existing contract job reports either its execution or a validated exemption. The `contract-status` job summarizes the matrix and rejects failed, canceled or invalid prerequisites. An exemption is not a passing contract result.
 
@@ -1056,6 +1059,10 @@ an effort level the runtime lacks, fails its runtime without stopping
 the other. It calls real models and costs real money (each Claude worker
 is capped at $0.50), and it keeps its temporary repository and checkpoint
 so every receipt can be read afterwards.
+
+`npm run smoke:codex-plugin` repeats the measurements of the install of the Codex plugin with the `codex` program of the machine, or the one that `--codex` names. It makes a local Git repository of 2 commits from `.agents/plugins/marketplace.json` and `dist/codex` of the checkout, and gives Codex an HTTPS address that its own Git configuration replaces with that repository, so that Codex treats it as a Git marketplace. It checks that Codex installs the plugin with the version of `dist/codex/plugin.json` and its files, that the model does not see the skill, that `codex plugin marketplace upgrade` installs the second commit and removes the first copy, and, as a control, that the model sees `deep-review:deep-review` once the second commit permits it. Each process runs with a new Codex home, its own home directory and Git configuration, in an empty directory, so it needs no account, no network and no model, and no setting of the user or `AGENTS.md` of the checkout changes its result. It prints the version of Codex and one line for each check, removes its temporary directory, and exits 1 when a check fails. The commands that it runs are commands of Codex CLI 0.174.0, and a later version can change them. The job `codex-plugin` of CI runs it on Linux with Codex 0.174.0 from npm. Before the section "Installing" names a new version of Codex, a person runs the command with that version and raises the version of the job.
+
+A session of Codex in a checkout of deep-review can replace the installed Codex plugin with the plugin of the checkout. Each checkout is also a marketplace named `deep-review`, and its plugin has the same plugin ID, `deep-review@deep-review`. With Codex CLI 0.174.0, when Codex lists the plugins for a session whose current directory is in a checkout, it reads the catalog of that checkout too. If the path of the checkout sorts before the snapshot of the marketplace, `~/.codex/.tmp/marketplaces/deep-review`, and the `dist/codex` of the checkout differs from the installed copy, Codex installs the plugin of the checkout. A checkout such as `/code/deep-review` or `C:\Projects\deep-review` sorts before it. A checkout under the home directory, such as `~/projects/deep-review`, sorts after `~/.codex`, because `.` sorts before letters. The interactive `codex` lists the plugins for `/plugins`, after it adds, upgrades or removes a marketplace, after it installs or removes a plugin, and after it imports a configuration; `codex exec` does not list them. The plugin views of the IDE extension and of the app can list them too. A review then runs the engine of the checkout, and `codex plugin list` shows the version of the checkout. To install the plugin of the main branch again, open `/plugins` in a session of `codex` outside each checkout of deep-review, or run `codex plugin add deep-review@deep-review` there.
 
 `npm run replay` measures the verifier on what a real run recorded. It
 reads one run from a checkpoint, takes every verification group the run
@@ -1177,8 +1184,7 @@ and `--executable <path>`, which run what they name; the skill passes
 turn, such as one that commits or answers, prompts again. Node 26 or
 newer must be on the machine. The plugin carries no
 version field on purpose, so `/plugin marketplace update deep-review`
-follows the latest commit. The repository is private; adding it uses the
-git credentials already on the machine.
+follows the latest commit.
 
 On Windows, when PowerShell 7 comes from the Microsoft Store, Claude Code
 cannot check any command of its PowerShell tool ("malformed syntax ...
@@ -1201,16 +1207,41 @@ show up at the next session start or `/reload-plugins`.
 
 ### Codex
 
-There is no installer. Copy the built skill directory:
+The repository is also a plugin marketplace for Codex. With Codex CLI 0.174.0, 2 commands at a terminal install the plugin:
 
-```
-dist/codex/**   ->   ~/.agents/skills/deep-review/
+```sh
+codex plugin marketplace add josephjang/deep-review
+codex plugin add deep-review@deep-review
 ```
 
-The skill is then `$deep-review`. It runs the bundled engine beside its
-`SKILL.md` with `--runtime codex`, after the same `status` and
-`config show`, but it writes its message with the scope before the
-review, in the foreground of the turn, since Codex shows a message the
-model writes before a command;
-Codex reports no cost, so a Codex run has no budget and its report says
-so. Codex has no counterpart of the argument hint or of `allowed-tools`.
+Node 26 or newer and git must be on the machine: Codex clones the repository with git, and the skill runs the engine with Node. A version of Codex without the command `codex plugin` cannot install the plugin; update Codex. Codex clones the whole repository, with its sources, its tests and each committed bundle. When that clone is slow, `codex plugin marketplace add josephjang/deep-review --sparse .agents/plugins --sparse dist/codex` checks out only the 2 directories that the plugin needs.
+
+The skill is then `$deep-review:deep-review`: Codex puts the name of a plugin before the name of each of its skills. Codex does not show the skill to the model, so it starts only when the user names it. It runs the bundled engine in the skill's directory with `--runtime codex`, after the same `status` and `config show` as in Claude Code, but it writes its message with the scope before the review, in the foreground of the turn, since Codex shows a message the model writes before a command. Codex reports no cost, so a Codex run has no budget and its report says so. Codex has no counterpart of the argument hint or of `allowed-tools`.
+
+The installed copy follows the main branch. With Codex CLI 0.174.0, Codex updates it in 2 ways. When a session starts, Codex reads the last commit of the repository, and if that commit is new, it installs the plugin of that commit in the background; the next session loads the new copy. `codex plugin marketplace upgrade deep-review` does the same when the user asks. In each way, Codex replaces the installed copy when the commit is new, and no other command is necessary. When the update at the start of a session fails, Codex prints a warning that starts with `Codex could not update marketplace` and keeps the old installed copy.
+
+`codex plugin list` shows the version of the installed copy. The build computes it from the files of the plugin: the version of the package, a `+`, and 12 characters of a digest, such as `0.0.0+6c687aadf50c`. 2 copies with the same files have the same version, and a copy that differs by one byte has another. The version has no order in time. The line `Engine:` of a report has the same form, but another value: it is the digest of the engine alone, and the version of the plugin also covers the skill text, the roles and the manifest.
+
+The installed engine is `~/.codex/plugins/cache/deep-review/deep-review/<version>/skills/deep-review/engine/main.mjs`, under the Codex home that `CODEX_HOME` names when it is set. A command of a report that a person types at a terminal, such as the `answer` command in the section "About this run", runs that file, and its path names the version, so it tells which installed copy ran. An update removes the directory of the older version, so a command in an older report can name a directory that is gone. `deep-review report` writes the report again with the path of the engine that runs it.
+
+A review takes many minutes, and an update can remove the engine of a run in progress. The run keeps its record, because its ledger is in the repository under review. A later step of the run that needs the old engine then fails. Name `$deep-review:deep-review` again and ask for the same step: the skill then runs the engine of the new installed copy, which continues the run from its ledger. If the update changed a role, the new engine refuses the run and names 2 actions: run it with the roles of its start, with `--roles <dir>` and the directory `roles/` of deep-review at the commit of the start, or abandon it.
+
+From a local checkout, `codex plugin marketplace add <path of the checkout>` and `codex plugin add deep-review@deep-review` install the plugin of the checkout. The installed copy is still a copy: a change of the checkout does not reach it, and `codex plugin marketplace upgrade` refuses a marketplace that is a local path. After `npm run build`, run `codex plugin add deep-review@deep-review` again to replace the installed copy.
+
+`codex plugin remove deep-review@deep-review` removes the installed copy, and `codex plugin marketplace remove deep-review` removes the marketplace.
+
+The measurements of this install used Codex CLI 0.174.0 on Linux. No run used Windows, macOS or the ChatGPT desktop app. `npm run smoke:codex-plugin` repeats the measurements of the install on a machine with Codex (see the section "Developing").
+
+#### From the copied skill
+
+Before the plugin, the install for Codex was a copy of `dist/codex` to `~/.agents/skills/deep-review`. A user who has that directory does 3 steps:
+
+1. Install the plugin with the 2 commands above.
+2. Delete the directory `~/.agents/skills/deep-review`.
+3. Start a new session, and start the skill with `$deep-review:deep-review`.
+
+Step 2 is necessary because Codex loads the copied skill and the skill of the plugin together. The copied skill keeps the name `$deep-review`, and it runs its old engine until it is deleted. After step 2, `$deep-review` names no skill: Codex selects a skill of a plugin only by its full name, `$deep-review:deep-review`.
+
+Do not copy the new `dist/codex` to `~/.agents/skills/deep-review`. It is a plugin now, so the copy gives a skill at a deeper path, and on top of an older copy it gives 2 skills with the name `deep-review`.
+
+2 paths change for a program that reads them. In the repository, the skill moves from `dist/codex/` to `dist/codex/skills/deep-review/`. On the machine of a user, the engine moves from `~/.agents/skills/deep-review/engine/main.mjs` to the installed copy, `~/.codex/plugins/cache/deep-review/deep-review/<version>/skills/deep-review/engine/main.mjs`.
