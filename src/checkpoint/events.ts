@@ -3489,6 +3489,14 @@ function approvalProblem(event: z.infer<typeof reviewEventSchemaV1>, decision: A
   const { findings, graded, grade, account, author } = decision.conditions;
   const worstCase = decision.conditions['worst-case'];
   if (findings === null || graded === null || decision.conditions['policy-file'] === null || decision.conditions.continuation === null || decision.conditions.refusal === null) return 'every condition before the account is evaluated';
+  // Each condition holds exactly as its own data says, against the frozen limits and grades of this version, with code of its own (TD3).
+  if (findings.holds !== (findings.findings.length === 0)) return 'the findings hold exactly when no finding prevents the approval';
+  const limit = approvalLimitsV1[decision.policy];
+  const rank = (value: z.infer<typeof riskGradeSchemaV1>): number => vocabularyV16.riskGrades.indexOf(value);
+  if ((grade !== null && grade.limit !== limit) || (worstCase !== null && worstCase.limit !== limit)) return `the limit of the grade and of the worst case is that of ${decision.policy}, ${limit}`;
+  if (grade !== null && grade.holds !== (grade.grade !== 'high' && rank(grade.grade) <= rank(grade.limit))) return 'the grade holds exactly when it is not high and not above the limit';
+  if (worstCase !== null && worstCase.holds !== (rank(worstCase.worstCase) <= rank(worstCase.limit))) return 'the worst case holds exactly when it is not above the limit';
+  if (author !== null && account?.login != null && author.holds !== (decision.author === null || decision.author.toLowerCase() !== account.login.toLowerCase())) return 'the author holds exactly when the account that opened the pull request is not the posting account, ignoring the case of the letters';
   if ((graded.source !== null) !== graded.holds) return 'a run is graded exactly when the grade has a source';
   if ((grade !== null) !== graded.holds || (worstCase !== null) !== graded.holds) return 'the grade and the worst case are evaluated exactly when the run is graded';
   for (const entry of [grade, worstCase]) {
