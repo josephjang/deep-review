@@ -12,6 +12,7 @@
  * file's patch, which take a comment (TD4).
  */
 import { z } from 'zod';
+import type { ReviewEvent } from '../review/vocabulary.ts';
 import { GitHubCallError, PullRequestRefusedError } from './errors.ts';
 import { runGhApi, succeeded, type Gh, type GhCall } from './gh.ts';
 
@@ -110,6 +111,9 @@ export interface PostedReview extends PostedText {
   readonly login: string | null;
 }
 
+/** A review GitHub made, as `postReview` gives it or the list of the reviews holds it: its id and URL, its state and the login of the account that posted it. */
+export type MadeReview = Pick<PostedReview, 'id' | 'url' | 'state' | 'login'>;
+
 /** A comment of a review to post, on a line of the new side of the diff of `path`. */
 export interface NewReviewComment {
   readonly path: string;
@@ -117,13 +121,10 @@ export interface NewReviewComment {
   readonly body: string;
 }
 
-/** The events of a review that the engine posts: a comment, or an approval (R2 of the review that approves). */
-export type NewReviewEvent = 'COMMENT' | 'APPROVE';
-
-/** A review to post: the commit it is made on, its event, its body, and its comments on lines. */
+/** A review to post: the commit it is made on, its event, a comment or an approval, its body, and its comments on lines. */
 export interface NewReview {
   readonly commit: string;
-  readonly event: NewReviewEvent;
+  readonly event: ReviewEvent;
   readonly body: string;
   readonly comments: readonly NewReviewComment[];
 }
@@ -327,7 +328,7 @@ export function reviewInput(review: NewReview): unknown {
  * with what the call gave otherwise, whose `failure` tells a refusal of
  * GitHub from a post whose outcome is unknown.
  */
-export function postReview(gh: Gh, target: PullRequestTarget, review: NewReview): { readonly id: number; readonly url: string; readonly state: string; readonly login: string | null } {
+export function postReview(gh: Gh, target: PullRequestTarget, review: NewReview): MadeReview {
   const input = reviewInput(review);
   const posted = postedReview(readOne(gh, `posting the review of pull request #${String(target.number)}`, { endpoint: `${pullPath(target)}/reviews`, method: 'POST', hostname: target.host, input }, postedReviewSchema));
   return { id: posted.id, url: posted.url, state: posted.state, login: posted.login };

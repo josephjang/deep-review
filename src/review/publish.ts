@@ -21,7 +21,7 @@ import { recordedPolicyOf } from '../checkpoint/publish-fold.ts';
 import { layerWords } from '../config/settings.ts';
 import { GitHubCallError, refusingGitHub, type GitHubRefusal } from '../github/errors.ts';
 import { accountAction, rateLimitOf, type Gh, type GhAnswer, type RateLimit } from '../github/gh.ts';
-import { closedState, listPullRequestFiles, listReviewComments, listReviews, postReview, pullRequestLabel, readCurrentMergeBase, readPullRequest, reviewInput, type NewReview, type PullRequestTarget } from '../github/pull-request.ts';
+import { closedState, listPullRequestFiles, listReviewComments, listReviews, postReview, pullRequestLabel, readCurrentMergeBase, readPullRequest, reviewInput, type MadeReview, type NewReview, type PullRequestTarget } from '../github/pull-request.ts';
 import { readViewer } from '../github/viewer.ts';
 import { approvalOf, type ApprovalOutcome } from './approval.ts';
 import { commitIdsOrNull } from '../scope/git.ts';
@@ -149,14 +149,6 @@ function matchedComments(run: RunState, prepared: PublishPrepared, comments: rea
     if (finding !== undefined && !matched.has(finding)) matched.set(finding, { finding, comment: { id: comment.id, url: comment.url } });
   }
   return [...matched.values()];
-}
-
-/** A review GitHub made, as `postReview` gives it or the list of the reviews holds it: its id and URL, its state and the login of the account that posted it. */
-interface MadeReview {
-  readonly id: number;
-  readonly url: string;
-  readonly state: string;
-  readonly login: string | null;
 }
 
 /** The version of the events of a publication, which the version of its `publish.prepared` gives (TD7 of the review that approves). */
