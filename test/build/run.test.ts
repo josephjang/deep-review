@@ -26,6 +26,7 @@ const stubEngine = (repository: string, text = 'engine'): EngineBundleOptions =>
   return { entry: join(repository, 'engine-src/cli.ts'), rolesRoot: join(repository, 'roles'), version: '9.9.9', workingDirectory: repository };
 };
 
+/** The sources of the repository targets: each SKILL.md, the source manifest of the Codex plugin, and the package.json whose version the manifest and the default engine read. */
 const seedArtifactSources = (repository: string): void => {
   for (const target of artifactTargets) write(repository, `${target.source}/SKILL.md`, target.name);
   write(repository, 'skill/codex/plugin.json', '{ "name": "deep-review" }\n');
