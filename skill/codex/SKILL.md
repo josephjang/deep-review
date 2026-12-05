@@ -197,10 +197,15 @@ chooses. On exit code 2, show stderr verbatim.
 When the user asks to post the review on the pull request, run the
 `main.mjs` of step 3 with only `publish`, adding `--run <id>` when they
 name a run, and wait for it to exit. It posts the review of a finished
-run of `--pr`, with or without `--fix`, as a comment on the pull request, and the
-last line it prints is the URL of the review. Exit code 0: show the
-user that line, as printed, with no summary of the review. On any other
-exit code, show stderr verbatim and stop. Run `publish` only when the
+run of `--pr`, with or without `--fix`, on the pull request: as a
+comment, or as an approval when the policy of the repository,
+`review.approval`, and the review permit it. An approval is the
+approval of the account that `gh` uses. The last line it prints is the
+URL of the review, and a line before it, when the run has a policy,
+says whether the review is an approval or a comment. Exit code 0: show
+the user each line it printed on stdout, one or two, as printed, with
+no summary of the review. On any other exit code, show stderr verbatim
+and stop. Run `publish` only when the
 user asks to post the review, since `review --pr` posts nothing, and
 post nothing to the pull request another way.
 
