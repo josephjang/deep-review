@@ -41,6 +41,15 @@ const skillText = (path: string): string => {
   }, text);
 };
 
+const skillStep = (text: string, number: number): string => {
+  const start = text.search(new RegExp(`^${String(number)}\\. `, 'm'));
+  const end = text.search(new RegExp(`^${String(number + 1)}\\. `, 'm'));
+  assert.ok(start >= 0, `skill step ${String(number)} exists`);
+  assert.ok(end >= 0, `skill step ${String(number + 1)} exists`);
+  assert.ok(end > start, `skill step ${String(number + 1)} follows step ${String(number)}`);
+  return text.slice(start, end);
+};
+
 /**
  * The skill texts are prompts and product bytes; this test pins only what
  * the engine's contract needs them to say (R11 of the read-only review):
@@ -143,7 +152,7 @@ describe('the skill texts', () => {
     // R9, R15 of the configuration: the engine applies the default scope, and the skill names a scope only when the user does.
     it(`${name}: gives a scope flag only for a scope the user names, and leaves the rest to the engine's configuration`, () => {
       const text = skillText(path);
-      const step1 = text.slice(text.indexOf('1. Decide the scope'), text.indexOf('2. Decide whether to fix'));
+      const step1 = skillStep(text, 1);
       assert.match(step1, /- the user's branch: `--branch`, adding `--base <rev>` when the user\s+names what the branch starts from/);
       assert.match(step1, /With no instruction, pass no scope flag: the engine chooses the scope\s+its configuration names\./);
       assert.doesNotMatch(text, /git status/, 'the engine applies the rule the skill held in prose');
@@ -179,12 +188,12 @@ describe('the skill texts', () => {
     // R10, R11, R14 of the questions in the chat: the engine prints what a person asks about a run, and the skill relays the result last.
     it(`${name}: names the commands that give one finding, the brief and the fixes, runs report after commit, and finds a run by its start or from the list`, () => {
       const text = skillText(path);
-      const step4 = text.slice(text.indexOf('4. Exit code 0'), text.indexOf('5. '));
+      const step4 = skillStep(text, 4);
       assert.match(step4, /Put them\s+in the last message of the turn, after any other command you run\./);
       assert.match(step4, /When the user asks for more on one finding, run the `main\.mjs` of\s+step 3 with only `report --finding <number>`, with the number that\s+the brief shows\./);
       assert.match(step4, /When the user asks for the whole result, run it with\s+only `report --brief`; when the user asks what the run changed, with\s+only `report --fixes`; when the user asks for the statistics of the\s+run, with only `report --stats`\./);
       assert.match(step4, /Show the lines before the path as\s+printed, the Markdown of `--brief`, `--finding` and `--stats` as\s+Markdown, and then the path\./);
-      const step5 = text.slice(text.indexOf('5. When the user accepts'), text.indexOf('6. '));
+      const step5 = skillStep(text, 5);
       assert.match(step5, /On exit code 2, show stderr\s+verbatim and stop\. On exit code 0, run the `main\.mjs` of step 3 with\s+only `report`, and in the last message of the turn show the lines that\s+`commit` printed, one per commit, and then what `report` printed, as\s+step 4 says: the brief that the review printed still says that the\s+fixes are not committed\./);
       assert.match(text, /`--run` takes the eight\s+characters of a run id that the brief shows\. When the user asks for a\s+run and does not know which, run it with only `status --all`, show what\s+it prints, and then run `report --run <id>` with the run the user\s+chooses\./);
       // The flags the skill names are flags of report and status, and the short form that report prints after a commit names the commits.
@@ -198,7 +207,7 @@ describe('the skill texts', () => {
     // R2 and PD1 of the skill surface corrections: the user sees the scope, the budget and the fix choice before the run, and nothing waits for the user.
     it(`${name}: shows the scope, the budget and the fix choice with config show before the review, and does not wait`, () => {
       const text = skillText(path);
-      const step3 = text.slice(text.indexOf('3. '), text.indexOf('4. Exit code 0'));
+      const step3 = skillStep(text, 3);
       const show = step3.match(/^ {3}node "[^"\n]+" config show (.*)$/m);
       const review = step3.match(/^ {3}node "[^"\n]+" review (.*)$/m);
       assert.ok(show !== null && review !== null, 'step 3 holds both commands');
@@ -276,11 +285,11 @@ describe('the skill texts', () => {
     // R16 of the review on the pull request: posting is a public act the user chooses, and its result is the URL alone. R8 of the review of a fix run: publish posts the review of a run of --pr with or without --fix, so no order of posting and fixing is asked for, only posting before the fixes are pushed.
     it(`${name}: reviews a pull request with --pr, posts it with publish only when asked, and offers to post after a run of --pr with or without --fix, before the fixes are pushed`, () => {
       const text = skillText(path);
-      const step1 = text.slice(text.indexOf('1. Decide the scope'), text.indexOf('2. Decide whether to fix'));
+      const step1 = skillStep(text, 1);
       assert.match(step1, /- a pull request on GitHub: `--pr <number>`, or `--pr <URL>` when the\s+user gives the pull request's URL/);
-      const step2 = text.slice(text.indexOf('2. Decide whether to fix'), text.indexOf('3. '));
+      const step2 = skillStep(text, 2);
       assert.ok(!step2.includes('publish'), 'deciding whether to fix asks for no order of posting');
-      const step4 = text.slice(text.indexOf('4. Exit code 0'), text.indexOf('5. '));
+      const step4 = skillStep(text, 4);
       assert.match(step4, /After a run of `--pr`, with or without `--fix`, also offer to post its review\s+on the pull request\./);
       // R8 of the review of a fix run: a push of the fixes moves the head of the pull request, which publish then refuses, so after --pr --fix the skill offers to post before the push and says why.
       assert.match(step4, /After a run of `--pr` with `--fix`, offer to post\s+it before the fixes are pushed to the branch of the pull request, and\s+say why: a push moves the head of the pull request, and `publish`\s+refuses a head that is not the one the run reviewed\./);
@@ -379,8 +388,8 @@ describe('the skill texts', () => {
   // R17 of resumable runs: the Claude skill says how a run the budget stopped or a usage limit blocked goes on, and the Codex skill, which has neither, says nothing of it.
   it('tells the Claude skill that the same command continues a fix run the budget stopped and one a usage limit blocked, and to show and offer the engine\'s line', () => {
     const claude = read('skill/claude/skills/deep-review/SKILL.md');
-    const step3 = claude.slice(claude.indexOf('3. '), claude.indexOf('4. Exit code 0'));
-    const step4 = claude.slice(claude.indexOf('4. Exit code 0'), claude.indexOf('5. '));
+    const step3 = skillStep(claude, 3);
+    const step4 = skillStep(claude, 4);
     assert.match(step3, /A fix run that the run budget stopped continues the same way: run the\s+same command with `--budget-usd` above the spend that the engine names,\s+and it reviews nothing again\./);
     assert.match(step3, /A run that a usage limit blocked resumes\s+with the same command after the reset that its blocker names\./);
     assert.match(step4, /When stderr has a line that says the run budget stopped the fix pass,\s+show that line to the user as printed and offer to run the command it\s+names\./);
