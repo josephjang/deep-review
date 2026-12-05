@@ -30,7 +30,7 @@ describe('approval-of', () => {
   after(() => {
     rmSync(directory, { recursive: true, force: true });
   });
-  const of = (worktree: string, policy: string, grades: string | null = null) => approvalOfRecorded({ checkpoint: join(directory, 'checkpoint'), run: ids.get(worktree)!, policy, grades });
+  const of = (worktree: string, policy: string, grades: string | null = null, personGrade = false) => approvalOfRecorded({ checkpoint: join(directory, 'checkpoint'), run: ids.get(worktree)!, policy, grades, personGrade });
 
   it('prints the seven conditions of a run that approves, and of the run whose approval GitHub refused', () => {
     const approved = of('/fixture/approved', 'clean');
@@ -38,9 +38,12 @@ describe('approval-of', () => {
     assert.deepEqual(of('/fixture/approval-refused', 'clean').reasons, ['github-refused']);
   });
 
-  it("uses the policy of its flag on a run that records none, a person's grade over the assessor's, and the grades of --grades over both", () => {
-    const graded = of('/fixture/assessed', 'minor-ok');
+  it("uses the policy of its flag on a run that records none, the assessor's grades, which M2 and M5 measure, a person's grade only with --person-grade, and the grades of --grades in their place", () => {
+    const assessed = of('/fixture/assessed', 'minor-ok');
+    assert.deepEqual(assessed.grades, { source: 'assessor', grade: 'medium', worstCase: 'high', assessor: null }, 'the assessor\'s grades by default, though a person graded the run high');
+    const graded = of('/fixture/assessed', 'minor-ok', null, true);
     assert.deepEqual([graded.grades?.source, graded.grades?.grade, graded.reasons.includes('grade')], ['person', 'high', true]);
+    assert.throws(() => of('/fixture/assessed', 'minor-ok', 'low,low', true), (error: unknown) => error instanceof ReplayRefusedError && /takes no --person-grade/.test(error.message));
     const replayed = of('/fixture/assessed', 'minor-ok', 'low,medium');
     assert.deepEqual([replayed.grades, replayed.conditions.grade?.holds, replayed.conditions['worst-case']?.holds], [{ source: 'assessor', grade: 'low', worstCase: 'medium', assessor: null }, true, true]);
     assert.deepEqual(of('/fixture/assessment-failed', 'clean').conditions.graded, { holds: false, source: null });
