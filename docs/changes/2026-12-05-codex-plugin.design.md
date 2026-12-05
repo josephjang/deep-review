@@ -349,7 +349,7 @@ Each step except step 2 is one commit or a short series, and `npm run check` pas
 8. The 2 lines of the skill text, with the built `dist/codex`.
 9. The command `npm run smoke:codex-plugin`, and its job of CI.
 10. The README, `AGENTS.md` and `package.json`.
-11. The move of the skill text to the reference files of R12, with a label in the place of each block. The step includes the tests of R12 and the built `dist/codex`. This commit changes where the text is, and no byte of the moved text.
+11. The move of the skill text to the reference files of R12, with a label in the place of each block. The step includes the tests of [TD10](#td10-a-test-puts-the-reference-files-back-in-the-place-of-their-pointers) and the built `dist/codex`. This commit changes where the text is, and no byte of the moved text.
 12. The pointers as instructions, and the sentence of `check-unavailable.md` that names the file of the configuration paragraph, with the built `dist/codex`. This commit changes what the text says.
 13. The acceptance runs, and the section "Verification" of this document.
 14. After the merge, the check of R11 with the exact commands of the README. A later change of documents records it in "Verification".
@@ -420,6 +420,18 @@ This design rejects 3 other options:
 - The older manifest `.codex-plugin/plugin.json` in place of the portable `plugin.json`. The limit of `host_prompt.rs` does not apply to the skills of that format ([C18](#c18-codex-cuts-skillmd-of-the-plugin-at-8000-bytes)). But the documentation names that file a compatibility fallback, which is the reason of [TD1](#td1-the-manifest-is-the-portable-pluginjson-at-the-root). The author rejected this option on 2026-12-06 for the same reason.
 
 The design uses 4 reference files and not one. A later request then reads only its part. Each file is one block of the text, in its order, so a test can put the text back together ([R12 of the requirements](2026-12-05-codex-plugin.requirements.md#r12-the-model-gets-the-whole-skill-text)).
+
+### TD10: A test puts the reference files back in the place of their pointers
+
+The tests of the skill text read each skill as one text. A table in the test holds the exact text of each pointer and the name of its file. The test finds each pointer in `SKILL.md` and puts the text of the file in its place. The tests of `test/skills.test.ts` then run on the result. This includes the test that compares the shared text of the 2 skills.
+
+This design rejects tests that read each file alone. After the split, many assertions of `test/skills.test.ts` cross 2 files, such as the order of the commands of step 3 and step 5. Each of these assertions then needs a new form. The table also fixes the bytes of each pointer. The list of the lines that each runtime words in its own way does the same for those lines.
+
+The size test reads the raw bytes of `SKILL.md`, with its front matter. It fails when the file has more than 7,000 bytes, and its message names the limit of Codex in `render.rs:25`. The limit of Codex is exactly 8,000 bytes of the file, so the test needs no margin for an estimate. The other 1,000 bytes give time to act. The test fails before Codex cuts the text, also if a later Codex counts more text. The repository turns off each conversion of line ends (`* -text` in `.gitattributes`), so the bytes are the same on each system.
+
+Each reference file has a limit of 8,000 bytes. For a model that has no limit of its own, Codex gives the model the output of a command up to 10,000 bytes (source: `codex-rs/models-manager/src/model_info.rs:128`). Thus the model gets each file in one read.
+
+3 more tests read the files of the skill directory. Each reference file that a pointer names exists in `skill/` and in `dist/`. Each file of `references/` has a pointer. No reference file names another reference file. The instructions of Codex say: "Avoid deep reference-chasing: prefer opening only files directly linked from `SKILL.md` unless you're blocked." (source: `catalog_prompt.rs:21` and `:38`). The specification of Agent Skills also says: "Keep file references one level deep from SKILL.md." (<https://agentskills.io/specification>).
 
 ## Open Questions
 
@@ -493,6 +505,14 @@ The command is its own test. "Verification" records its output with the version 
 - the digest of the engine that the installed copy had after each step.
 
 It also records the answer to each open question of this design.
+
+For the review after the split, "Verification" records 3 more data from the events of `codex exec --json`. These are the warning of [C18](#c18-codex-cuts-skillmd-of-the-plugin-at-8000-bytes) or its absence, the command that read `references/review.md`, and the step that only a reference file states.
+
+### R12: The split of the skill text
+
+The tests of [TD10](#td10-a-test-puts-the-reference-files-back-in-the-place-of-their-pointers) run in `npm run check`. The size test fails above 7,000 bytes for `SKILL.md` and above 8,000 bytes for each reference file. The test of the pointers puts each reference file in the place of its pointer. Each test of the skill text then runs on the result. 3 more tests check the reference files. Each named file exists in `skill/` and in `dist/codex`, each file of `references/` has a pointer, and no reference file names another.
+
+The command of R10 needs no change. Its check of the install compares each file of the installed copy with `dist/codex`, also the reference files. No test proves that the model reads a file. Only the acceptance run of R11 proves it ([R11 of the requirements](2026-12-05-codex-plugin.requirements.md#r11-the-acceptance-runs-use-the-real-repository-and-a-real-review)).
 
 ### NG1: The engine does not change
 
