@@ -1,0 +1,20 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "deep-review",
+  "description": "Deep review of one change by the deep-review engine, a Node program installed with this plugin: a Markdown report with the evidence and the engine's own decision on every finding, only the questions a person must answer, the fixes that depart from a rule, and what the run did not examine, and on request the fixes applied by its workers with the project's checks run, committing nothing.",
+  "author": {
+    "name": "Jeongho Jang",
+    "email": "josephjang@gmail.com"
+  },
+  "repository": "https://github.com/josephjang/deep-review",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Deep Review",
+        "shortDescription": "Deep review of one change: a decision on each finding with evidence, only the questions a person must answer, the fixes that depart from a rule, what the run did not examine, and the fixes on request, committing nothing",
+        "developerName": "Jeongho Jang",
+        "category": "Developer Tools"
+      }
+    }
+  }
+}

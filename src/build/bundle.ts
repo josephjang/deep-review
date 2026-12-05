@@ -60,9 +60,14 @@ export async function bundleEngine(destination: string, options: EngineBundleOpt
   return sidecar;
 }
 
-/** The engine bundle options of this repository: its command, its roles and its version. */
-export function repositoryEngine(repositoryRoot: string): EngineBundleOptions {
+/** The version of the package of this repository, from its `package.json`. */
+export function packageVersion(repositoryRoot: string): string {
   const manifest = JSON.parse(readFileSync(join(repositoryRoot, 'package.json'), 'utf8')) as { version?: unknown };
   if (typeof manifest.version !== 'string' || manifest.version.length === 0) throw new Error(`${join(repositoryRoot, 'package.json')} has no version`);
-  return { entry: join(repositoryRoot, 'src', 'cli.ts'), rolesRoot: join(repositoryRoot, 'roles'), version: manifest.version, workingDirectory: repositoryRoot };
+  return manifest.version;
+}
+
+/** The engine bundle options of this repository: its command, its roles and its version. */
+export function repositoryEngine(repositoryRoot: string): EngineBundleOptions {
+  return { entry: join(repositoryRoot, 'src', 'cli.ts'), rolesRoot: join(repositoryRoot, 'roles'), version: packageVersion(repositoryRoot), workingDirectory: repositoryRoot };
 }
