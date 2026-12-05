@@ -63,7 +63,8 @@ export async function runBuild(options: BuildOptions): Promise<BuildOutcome> {
       const staged = assembleArtifact(repositoryRoot, target, staging);
       if (engine !== null) await bundleEngine(join(staged, target.engine), engine);
       // The version hashes the tree with the manifest in its source form, so it does not depend on itself (TD4 of the Codex plugin).
-      // Only a target with a manifest reads package.json, so a build of artifacts without one needs none.
+      // Manifest versioning reads package.json only for targets with a manifest.
+      // Default engine resolution above independently reads package.json when options.engine is omitted.
       if (target.manifest !== undefined) writeManifestVersion(staged, target, pluginVersion(packageVersion(repositoryRoot), digestTree(staged)));
       const digest = digestTree(staged);
       const destination = join(repositoryRoot, target.destination);
