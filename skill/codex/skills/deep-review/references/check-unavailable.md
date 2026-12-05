@@ -5,7 +5,7 @@
    that runs, and nothing if they installed the tool. When the action
    names the clone's file and they choose to settle it there instead,
    write that file with `config init --clone` when it does not exist,
-   as the configuration paragraph below says, set its `checks.<kind>`
+   as the configuration paragraph of this skill says, set its `checks.<kind>`
    line as they ask, then close the blocked run with
    `abandon --reason <text>` and run the same command again, which
    starts a new run: the blocked run keeps the settings it recorded. The

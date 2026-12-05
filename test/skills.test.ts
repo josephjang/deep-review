@@ -21,10 +21,10 @@ const codexSkillPath = `${codexSkillDirectory}/SKILL.md`;
  * request is in a file of references/ that the model reads.
  */
 const codexPointers: readonly (readonly [pointer: string, file: string])[] = [
-  ['Steps 1 to 4: `references/review.md`.\n', 'references/review.md'],
-  ['Steps 5 and 6: `references/answers.md`.\n', 'references/answers.md'],
-  ['   The `check-unavailable` blocker: `references/check-unavailable.md`.\n', 'references/check-unavailable.md'],
-  ['A finished run, a post and the configuration: `references/other-requests.md`.\n', 'references/other-requests.md'],
+  ['1. to 4. Read `references/review.md`, as the list above says.\n', 'references/review.md'],
+  ['5. and 6. Read `references/answers.md`, as the list above says.\n', 'references/answers.md'],
+  ['   For a `check-unavailable` blocker, read\n   `references/check-unavailable.md` and `references/other-requests.md`,\n   as the list above says.\n', 'references/check-unavailable.md'],
+  ['For a finished run, a post of the review on the pull request or the\nconfiguration, read `references/other-requests.md`, as the list above\nsays.\n', 'references/other-requests.md'],
 ];
 
 /**
@@ -72,7 +72,9 @@ describe('the skill texts', () => {
       assert.match(text, /Do\s+not summarize, quote or interpret the findings/);
       // The host answers in the person's language and quotes what the engine prints as it prints it (R12 of the report for the person).
       assert.match(text, /Answer the user in the language that the user writes, and quote ids,\s+paths and commands as printed\./);
-      assert.match(text, /Never review, fix, revert or commit the change another way under this\s+skill's name, and never edit the code yourself: no `git commit`, no\s+amend, no push/);
+      // The Codex skill also forbids a post another way in this rule, since a model that skips the file of the publish step still has it (RK12 of the Codex plugin).
+      if (runtime === 'codex') assert.match(text, /Never review, fix, revert or commit the change another way under this\s+skill's name, never post to the pull request another way, and never\s+edit the code yourself: no `git commit`, no amend, no push/);
+      else assert.match(text, /Never review, fix, revert or commit the change another way under this\s+skill's name, and never edit the code yourself: no `git commit`, no\s+amend, no push/);
       assert.match(text, /Node 26 or newer/);
       assert.doesNotMatch(text, /not shipped|skeleton|editing nothing/);
     });
@@ -261,7 +263,9 @@ describe('the skill texts', () => {
       assert.match(text, /A `check-unavailable` blocker names a check the project defines whose\s+tool this machine lacks/);
       assert.match(text, /run the same\s+command again, adding `--no-check <kind>` if they choose to go\s+without that check or `--check <kind>=<command>` if they name one\s+that runs, and nothing if they installed the tool/);
       // R8 and PD7 of the skill surface corrections: the clone's file settles the kind for a new run, so the skill closes the blocked one first.
-      assert.match(text, /When the action\s+names the clone's file and they choose to settle it there instead,\s+write that file with `config init --clone` when it does not exist,\s+as the configuration paragraph below says, set its `checks\.<kind>`\s+line as they ask, then close the blocked run with\s+`abandon --reason <text>` and run the same command again, which\s+starts a new run: the blocked run keeps the settings it recorded\./);
+      // The configuration paragraph is below in the Claude skill, and in another reference file of the Codex skill, so its words name no place (R12 of the Codex plugin).
+      const configurationParagraph = runtime === 'codex' ? 'of this skill' : 'below';
+      assert.match(text, new RegExp(String.raw`When the action\s+names the clone's file and they choose to settle it there instead,\s+write that file with \`config init --clone\` when it does not exist,\s+as the configuration paragraph ${configurationParagraph} says, set its \`checks\.<kind>\`\s+line as they ask, then close the blocked run with\s+\`abandon --reason <text>\` and run the same command again, which\s+starts a new run: the blocked run keeps the settings it recorded\.`));
       // A continued run's abandon would lose its read-only review, so its action leaves the clone's file out, and the skill offers it only when the action names it.
       assert.match(text, /The\s+action of a run that `--fix` continued from a read-only review does\s+not name that file, since an abandoned run cannot be continued and its\s+review would be lost; do not offer it then\./);
       // The way out the skill offers is one the engine's action names, and only the action of a run not continued names it.
@@ -408,8 +412,11 @@ describe('the skill texts', () => {
    * the approval of the engine's command and the argument hint that only
    * Claude Code has (R6 of the skill surface corrections), the run budget,
    * the Codex Windows sandbox, how to run the commands of step 3 and wait
-   * for them, and the path of the engine. Every other line is the same
-   * in both skills, so a change to one that forgets the other fails here.
+   * for them, and the path of the engine; and, since the Codex skill keeps
+   * its text in reference files (R12 of the Codex plugin), its paragraph
+   * of the requests, the sentence that names the configuration paragraph
+   * and the last rule. Every other line is the same in both skills, so a
+   * change to one that forgets the other fails here.
    */
   const ownWords: Readonly<Record<string, readonly string[]>> = {
     'skill/claude/skills/deep-review/SKILL.md': [
@@ -429,6 +436,9 @@ describe('the skill texts', () => {
       // Codex reports no cost, so it has no run budget, and this engine knows no limit of Codex (R17 of resumable runs).
       '   A fix run that the run budget stopped continues the same way: run the\n   same command with `--budget-usd` above the spend that the engine names,\n   and it reviews nothing again. A run that a usage limit blocked resumes\n   with the same command after the reset that its blocker names.\n',
       '   When stderr has a line that says the run budget stopped the fix pass,\n   show that line to the user as printed and offer to run the command it\n   names.\n',
+      // The Claude skill is one file, so the configuration paragraph is below, and the last rule needs no word on a post (TD11 and R12 of the Codex plugin).
+      '   as the configuration paragraph below says, set its `checks.<kind>`\n',
+      'Never review, fix, revert or commit the change another way under this\nskill\'s name, and never edit the code yourself: no `git commit`, no\namend, no push. The same `main.mjs` with `status` in place of `review`\nprints the state of the active run, and with `abandon --reason <text>`\ncloses it.\n',
     ],
     'skill/codex/skills/deep-review/SKILL.md': [
       'description: Deep review of one change by the deep-review engine, a Node program installed with this skill. It writes a Markdown report with the evidence for each finding and the engine\'s own decision on it, asks only the questions a person must answer, names the fixes that depart from a rule, and says what the run did not examine; when the user asks, its own workers also apply the fixes and it runs the project\'s checks, committing nothing. Use only when the user asks for $deep-review:deep-review by name.\n',
@@ -437,6 +447,10 @@ describe('the skill texts', () => {
       '   the survey. Before you run it, tell the\n   user that the engine\'s workers will edit the working tree, that it\n   runs the check commands it chose from the repository, and that the\n   run commits nothing. Without such a request, do not pass `--fix`: the\n   review then edits nothing and runs no check. With `--fix` on Windows,\n   also tell the user that the workers that edit run with no sandbox and\n   with network access unless the user names\n   `--codex-windows-sandbox unelevated`, under which they cannot run most\n   build and test commands, or `--codex-windows-sandbox elevated`, which\n   needs Codex\'s elevated setup; pass that flag only when the user names\n   it.\n',
       '   repository and wait for it to exit. `engine/main.mjs` is in this\n   skill\'s directory, the one that holds this SKILL.md:\n',
       '   When it exits 0, write the user a message before your next tool call,\n   in this same reply: copy its `Scope:` line and the `budget.usd` line\n   under its `Settings:` into a code block, character for character, and\n   below it say whether the run fixes.\n   When `status` prints a `Run ` line instead, that run is active and the\n   review below resumes it: run no `config show`, and in that message\n   copy the `Run `, `Scope:` and `Settings:` lines of `status` into a\n   code block, character for character, and say that the review\n   continues that run with the scope and the settings it recorded and\n   ignores the scope flags.\n   The user does not see the command\'s output, so this message is where\n   they see the scope. Then, in the same reply, start the review at once;\n   the message does not end your turn: do not ask the user to confirm,\n   and do not wait for an answer. A user who sees a wrong scope stops the\n   review before it has spent much; until its fixes phase the run has\n   edited nothing. When the user stops it because its scope is wrong,\n   close it with `abandon --reason <text>` before you run the corrected\n   request, so that the next review starts a new run rather than resume\n   this one. When `config show` exits with code 2, show stderr verbatim\n   and stop, as step 7 says for a refusal.\n\n   Run the review from the repository, with the longest timeout you can,\n   and wait for it to exit:\n\n   node "<this skill\'s directory>/engine/main.mjs" review --runtime codex <scope flags> [--fix]\n\n   When the command returns to you before it exits, poll it until it\n   exits, and do not end your turn while it runs: `codex exec` stops a\n   command that still runs when the turn ends.\n\n',
+      // Codex gives the model only the first 8,000 bytes of SKILL.md, so the Codex skill names the reference file of each request, and its last rule also forbids a post another way (R12 and RK12 of the Codex plugin).
+      'Most of this skill is in 4 reference files in `references/`, in this\nskill\'s directory, the one that holds this SKILL.md. In a reference\nfile, "this skill\'s directory" is that directory and "this SKILL.md" is\nthis file, and each rule of this file applies to its commands. Before\nthe first command of the engine, for any request, read\n`references/review.md` to its end, unless its text is in front of you\nnow. Then read each other file of the request below to its end, with\nthe same condition:\n\n- to start, resume, fix or stop a review, to show its result, one\n  finding, the brief, the fixes or the statistics with `report`, or to\n  run `status` or `abandon`: only `references/review.md`\n- to commit the fixes, or to record an answer or the user\'s grade of\n  the risk: `references/answers.md`\n- a `check-unavailable` blocker: `references/check-unavailable.md` and\n  `references/other-requests.md`\n- a finished run, a post of the review on the pull request, or the\n  configuration: `references/other-requests.md`\n\nIf a file that this skill names does not exist, tell the user to start\nthe skill again with `$deep-review:deep-review`, and stop.\n\n',
+      '   as the configuration paragraph of this skill says, set its `checks.<kind>`\n',
+      'Never review, fix, revert or commit the change another way under this\nskill\'s name, never post to the pull request another way, and never\nedit the code yourself: no `git commit`, no amend, no push. The same\n`main.mjs` with `status` in place of `review` prints the state of the\nactive run, and with `abandon --reason <text>` closes it.\n',
     ],
   };
 
@@ -513,6 +527,19 @@ describe('the split of the Codex skill', () => {
   it('names each reference file in SKILL.md, and has a pointer for each', () => {
     assert.deepEqual([...new Set(namedPaths)].sort(), referenceFiles.map((file) => `references/${file}`));
     assert.deepEqual(codexPointers.map(([, file]) => file).sort(), referenceFiles.map((file) => `references/${file}`));
+  });
+
+  it('tells the model in SKILL.md itself to read review.md before the first command, the file of each request, what to do when a file is gone, and never to post another way', () => {
+    const text = read(codexSkillPath);
+    assert.match(text, /Before\s+the first command of the engine, for any request, read\s+`references\/review\.md` to its end, unless its text is in front of you\s+now\./);
+    assert.match(text, /In a reference\s+file, "this skill's directory" is that directory and "this SKILL\.md" is\s+this file, and each rule of this file applies to its commands\./);
+    assert.match(text, /If a file that this skill names does not exist, tell the user to start\s+the skill again with `\$deep-review:deep-review`, and stop\./);
+    // The rule of the publish step is in a reference file; a model that skips it still has this one (RK12 of the Codex plugin).
+    assert.match(text, /never post to the pull request another way/);
+    // The step 7 rule for exit code 2 and step 8 stay in SKILL.md, since every request needs them.
+    assert.match(text, /^7\. Exit code 2: the run is blocked or was refused/m);
+    assert.match(text, /^8\. Any other exit code: show stderr verbatim and stop\.$/m);
+    assert.doesNotMatch(text, /node "/, 'SKILL.md has no command of the engine, so the model reads review.md or runs nothing');
   });
 
   it('names no reference file in another reference file, so each is one read from SKILL.md', () => {
