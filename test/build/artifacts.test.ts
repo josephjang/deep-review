@@ -336,7 +336,7 @@ describe('artifactTargets', () => {
     }
   });
 
-  it('puts the engine at the root of each artifact', () => {
-    assert.deepEqual(artifactTargets.map((target) => [target.name, target.engine]), [['claude', '.'], ['codex', '.']]);
+  it('puts the engine at the root of the Claude plugin and in the skill directory of the Codex plugin', () => {
+    assert.deepEqual(artifactTargets.map((target) => [target.name, target.engine]), [['claude', '.'], ['codex', 'skills/deep-review']]);
   });
 });

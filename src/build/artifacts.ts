@@ -25,7 +25,7 @@ export const distRoot = 'dist';
 /** Every runtime this repository ships an artifact for. */
 export const artifactTargets: readonly ArtifactTarget[] = [
   { name: 'claude', source: 'skill/claude', destination: 'dist/claude', engine: '.' },
-  { name: 'codex', source: 'skill/codex', destination: 'dist/codex', engine: '.' },
+  { name: 'codex', source: 'skill/codex', destination: 'dist/codex', engine: 'skills/deep-review' },
 ];
 
 /** Every file below a directory: forward-slash relative path to SHA-256 hex, sorted by path. */
