@@ -748,9 +748,13 @@ function noApprovalLine(view: FormView): string[] {
   const { conditions } = approval;
   const person = conditions.graded?.source === 'person';
   const items = approval.reasons.flatMap((reason) => {
-    if (reason === 'policy-never') return [];
+    if (reason === 'policy-never' || approval.policy === 'never') return [];
+    // The findings are labeled by the policy: under `minor-ok` only a critical or major finding prevents the approval, and the count is of those.
+    if (reason === 'findings') {
+      const label = words.findingsReasonLabels[approval.policy];
+      return [conditions.findings === null ? label : `${label}: ${String(conditions.findings.findings.length)} (${words.requiresNone})`];
+    }
     const label = words.approvalReasonLabels[reason];
-    if (reason === 'findings' && conditions.findings !== null) return [`${label}: ${String(conditions.findings.findings.length)} (${words.requiresNone})`];
     if (reason === 'grade' && conditions.grade !== null) return [`${label}: ${gradeValue(view, conditions.grade.grade, person)} (${words.requiresLimit} ${codeSpan(conditions.grade.limit)})`];
     const worstCase = conditions['worst-case'];
     if (reason === 'worst-case' && worstCase !== null) return [`${label}: ${gradeValue(view, worstCase.worstCase, person)} (${words.requiresLimit} ${codeSpan(worstCase.limit)})`];

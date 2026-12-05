@@ -38,7 +38,7 @@ import { placeFindings, type FindingPlacement } from './pull-request-view.ts';
 import { chooseReportRun, noReportWords } from './report-choice.ts';
 import { runIdOf } from './runs.ts';
 import { hasCurrentReport } from './state.ts';
-import { reviewStates, type ApprovalReason, type GitHubReviewState } from './vocabulary.ts';
+import { reviewStates, type ApprovalReason, type ApprovingPolicy, type GitHubReviewState } from './vocabulary.ts';
 
 export interface PublishOptions {
   readonly checkpoint: Checkpoint;
@@ -181,9 +181,9 @@ function settleOf(gh: Gh, run: RunState, prepared: PublishPrepared): Settle {
 }
 
 /** The simple words of each reason of a comment, as the line `publish` prints before the URL gives them (R15 of the review that approves). */
-const reasonWords: Readonly<Record<ApprovalReason, string>> = {
+const reasonWords: { readonly findings: Readonly<Record<ApprovingPolicy, string>> } & Readonly<Record<Exclude<ApprovalReason, 'findings'>, string>> = {
   'policy-never': 'the policy is never',
-  findings: 'a finding is left to fix or to ask',
+  findings: { clean: 'a finding is left to fix or to ask', 'minor-ok': 'a critical or major finding is left to fix or to ask' },
   'not-graded': 'the run has no grade of the risk',
   grade: 'the grade of the risk is above the limit of the policy',
   'worst-case': 'the worst case is above the limit of the policy',
@@ -206,7 +206,9 @@ export function approvalLineOf(run: Pick<RunState, 'publications'>): string | nu
   const posted = run.publications.find((publication) => publication.status === 'posted');
   if (posted?.status !== 'posted' || !('approval' in posted.prepared) || posted.prepared.approval.policy === 'never') return null;
   const { event, approval } = posted.prepared;
-  if (event === 'COMMENT') return `The review is a comment. Reasons: ${approval.reasons.map((reason) => reasonWords[reason]).join('; ')}.`;
+  const policy = approval.policy;
+  if (policy === 'never') return null;
+  if (event === 'COMMENT') return `The review is a comment. Reasons: ${approval.reasons.map((reason) => (reason === 'findings' ? reasonWords.findings[policy] : reasonWords[reason])).join('; ')}.`;
   const state = 'state' in posted.posted ? posted.posted.state : null;
   if (state !== 'APPROVED') return `The review asked for an approval, and GitHub gave it ${state === null ? 'a state that is none of the five states of a review' : `the state ${state}`}.`;
   const account = ('account' in posted.posted ? posted.posted.account : null) ?? approval.conditions.account?.login ?? 'an account GitHub did not name';
