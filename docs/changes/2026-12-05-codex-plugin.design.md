@@ -10,6 +10,8 @@ The sources of the Codex artifact take the layout of a plugin. `skill/codex` get
 
 The build also compares the engine directories of the 2 artifacts and fails when they differ. A new command, `npm run smoke:codex-plugin`, repeats the measurements of the install with the `codex` program of the machine.
 
+Codex gives the model only the first 8,000 bytes of the `SKILL.md` of this plugin ([C18](#c18-codex-cuts-skillmd-of-the-plugin-at-8000-bytes)). Thus most of the skill text moves to 4 reference files in `skills/deep-review/references/`. `SKILL.md` keeps the rules for each request and a pointer to each file ([TD9](#td9-the-skill-is-a-router-to-4-reference-files)).
+
 No file under `src/` changes except files of `src/build/`. The bundle of the engine keeps its bytes.
 
 ## Non-Goals
@@ -148,6 +150,26 @@ Both reviewers of this proposal ran the engine of an installed copy in the sandb
 
 The Codex home of these measurements was under `/tmp`, not `~/.codex`. On Windows, the sandbox mode `elevated` of Codex runs commands as a separate user. No measurement shows if that user can read `%USERPROFILE%\.codex`.
 
+### C18: Codex cuts `SKILL.md` of the plugin at 8,000 bytes
+
+When the user names a skill, Codex puts the text of its `SKILL.md` in the prompt. The text comes between `<skill>` and `</skill>`, after the name of the skill and the path of the file (source: `codex-rs/ext/skills/src/fragments.rs:124-126`). For a skill of a plugin with the portable manifest, Codex first cuts this text to 8,000 bytes, at the boundary of a character. The limit is `MAX_SKILL_PROMPT_BYTES` (`codex-rs/ext/skills/src/render.rs:25` and `:1206-1207`). `codex-rs/ext/skills/src/host_prompt.rs:84-93` applies it only to the skills of such a plugin. `codex-rs/ext/skills/src/extension.rs:399-412` applies the same limit to each skill that the skills extension of Codex puts in the prompt.
+
+The limit counts the whole file, with its front matter, because Codex reads the whole file (`codex-rs/ext/skills/src/host_outcome.rs:151-177`). Codex finds the format of a plugin from the path of its manifest. A root `plugin.json` gives the format of Agent Plugins, and the skills of that format get the limit (`codex-rs/core-plugins/src/manifest/manifest_cache.rs:62-63`, `codex-rs/core-plugins/src/loader.rs:886-889` and `codex-rs/ext/skills/src/loader/host.rs:132`). A plugin with only `.codex-plugin/plugin.json` has the older format, and `host_prompt.rs` does not apply the limit to its skills (source).
+
+When Codex cuts the text, it sends the user a warning: "Skill `deep-review:deep-review` exceeded the main prompt context limit and was truncated." The model does not get the warning. The text that the model gets has no mark at the cut.
+
+The first review of the acceptance runs measured this on 2026-12-06, with `codex exec` and Codex CLI 0.174.0 on Linux (measured). The plugin was the installed copy of the head of the branch. The stderr of the run had the warning. In the record of the session, the text of the skill had 8,174 characters. These were `<skill>`, the name, the path, the first 8,000 bytes of `SKILL.md` and `</skill>`. `SKILL.md` had 14,414 bytes. The text stopped in the last sentence of step 5. Thus the model did not get steps 6 to 8, the 3 paragraphs after step 8 and the last rule. The model also started no review in that run, and this design does not say that the cut caused it.
+
+In earlier sessions with Codex 0.164.0 and 0.167.0, the model got the whole text of the copied skill (measured). The documentation of the skills of Codex does not state the limit. It says: "When Codex selects a skill, it still reads the full SKILL.md instructions for that skill." ("Build skills", <https://learn.chatgpt.com/docs/build-skills>).
+
+### C19: The model gets the path of `SKILL.md` and a rule for the files that a skill names
+
+In the prompt, the text of a skill starts with the path of its `SKILL.md` in the installed copy. The source gives this (`fragments.rs:124-126`), and the session of [C18](#c18-codex-cuts-skillmd-of-the-plugin-at-8000-bytes) showed it (measured). The skill text already uses this path for its engine. It says that the engine is in "this skill's directory, the one that holds this SKILL.md".
+
+The instructions of Codex for skills tell the model where a relative path points: "When `SKILL.md` references relative paths (e.g., `scripts/foo.py`), resolve them relative to the directory containing that expanded `SKILL.md` first" (source: `codex-rs/ext/skills/src/catalog_prompt.rs:29`). They also tell the model to read the files that a skill names: "The main agent must read each required instruction or reference file itself before acting on it." (`catalog_prompt.rs:13` and `:30`).
+
+Codex puts these instructions in the prompt only together with its list of skills (`codex-rs/ext/skills/src/render.rs:567`). The skill of this plugin is not in that list ([C7](#c7-codex-shows-the-skill-to-the-model-only-when-the-skill-permits-it)). Thus a session can have none of these instructions, and the skill text must not depend on them.
+
 ## Design
 
 ### The layout of the sources and of the artifact (R2)
@@ -157,6 +179,10 @@ The sources of the Codex artifact are these files after this change:
 ```
 skill/codex/plugin.json
 skill/codex/skills/deep-review/SKILL.md
+skill/codex/skills/deep-review/references/review.md
+skill/codex/skills/deep-review/references/answers.md
+skill/codex/skills/deep-review/references/check-unavailable.md
+skill/codex/skills/deep-review/references/other-requests.md
 skill/codex/skills/deep-review/agents/openai.yaml
 ```
 
@@ -165,13 +191,14 @@ The build writes this artifact:
 ```
 dist/codex/plugin.json                              the source manifest, with the version
 dist/codex/skills/deep-review/SKILL.md
+dist/codex/skills/deep-review/references/           the 4 reference files
 dist/codex/skills/deep-review/agents/openai.yaml
 dist/codex/skills/deep-review/engine/main.mjs
 dist/codex/skills/deep-review/engine/engine.json
 dist/codex/skills/deep-review/engine/roles/
 ```
 
-The directory `dist/codex/skills/deep-review` has the files that `dist/codex` has before this change. The skill text finds the engine with the words "this skill's directory", which stay true.
+The directory `dist/codex/skills/deep-review` has the files that `dist/codex` has before this change, and the reference files of [the split of the skill text](#the-split-of-the-skill-text-r12). The skill text finds the engine with the words "this skill's directory", which stay true. The build copies `references/` with the other sources of the target and needs no new code for it.
 
 ### The manifest (R2, R4)
 
@@ -244,7 +271,28 @@ The 2 engines come from 2 runs of esbuild with the same input, and the build is 
 
 2 lines of the skill change. The last sentence of the description in `SKILL.md` becomes "Use only when the user asks for $deep-review:deep-review by name." The `default_prompt` of `agents/openai.yaml` becomes "Use $deep-review:deep-review to review my changes." The field `name` of the skill stays `deep-review`.
 
-These 2 lines are a change of what the skill says. The move of the 2 files is a change of where the text is. They are different commits ([The steps of the work](#the-steps-of-the-work)).
+These 2 lines are a change of what the skill says. The move of the 2 files is a change of where the text is. They are different commits ([The steps of the work](#the-steps-of-the-work)). The split of the next part is a third change of the skill text.
+
+### The split of the skill text (R12)
+
+The split moves 4 blocks of the Codex `SKILL.md` to 4 reference files. Each block is a run of whole lines, and it moves byte for byte, in its order:
+
+- steps 1 to 4 to `references/review.md`, 6,623 bytes
+- steps 5 and 6 to `references/answers.md`, 2,748 bytes
+- the second paragraph of step 7, which starts "A `check-unavailable` blocker", to `references/check-unavailable.md`, 940 bytes
+- the 3 paragraphs after step 8 to `references/other-requests.md`, 2,746 bytes.
+
+A pointer takes the place of each block. `SKILL.md` keeps the front matter, the first paragraph, the first paragraph of step 7, step 8 and the last paragraph, which have 1,357 bytes. With the 4 pointers, `SKILL.md` has about 2,200 bytes (an estimate with drafts of the pointers). The sizes come from the skill text at the head of the branch on 2026-12-06.
+
+The work makes 2 commits ([The steps of the work](#the-steps-of-the-work)). The first commit moves the blocks and puts a label in the place of each block, such as "Steps 1 to 4: `references/review.md`." It changes no other byte, so it is a change of where the text is. The second commit changes each label to an instruction that says when the model reads the file. This is a change of what the text says. An example of an instruction, for `review.md`:
+
+```
+1. to 4. To start or resume a review, first read
+   `references/review.md` in this skill's directory, the one that holds
+   this SKILL.md, to its end, and do what its steps 1 to 4 say.
+```
+
+The text of `answers.md` and of `other-requests.md` names step 3 and step 4, which are in `review.md`. Thus the pointers of these 2 files tell the model to read `review.md` first, if the conversation did not read it. The second commit also changes one sentence of `check-unavailable.md`. Its words "as the configuration paragraph below says" name a paragraph that is now in `other-requests.md`. The new words name that file, and the pointer of `check-unavailable.md` names both files.
 
 ### The command of the measurements (R10, TD7)
 
@@ -292,7 +340,7 @@ The texts about an update wait for the acceptance runs, because they name what t
 Each step except step 2 is one commit or a short series, and `npm run check` passes at each.
 
 1. This proposal.
-2. The measurement of C17 again, with the real Codex home `~/.codex`. A copy of `dist/codex/engine` goes to a path of the same form under `~/.codex/plugins/cache`, and `codex sandbox` runs it in the 2 modes of C17. The step changes no file of the repository, and step 11 records its result in "Verification". If the sandbox cannot run the file, the work stops ([OQ4](#oq4-do-the-fixers-of-a-fix-run-reach-the-installed-engine-from-the-sandbox-of-codex)).
+2. The measurement of C17 again, with the real Codex home `~/.codex`. A copy of `dist/codex/engine` goes to a path of the same form under `~/.codex/plugins/cache`, and `codex sandbox` runs it in the 2 modes of C17. The step changes no file of the repository, and step 13 records its result in "Verification". If the sandbox cannot run the file, the work stops ([OQ4](#oq4-do-the-fixers-of-a-fix-run-reach-the-installed-engine-from-the-sandbox-of-codex)).
 3. The build: a target names the directory of its engine. `dist/` does not change.
 4. The build: the check of the 2 engines.
 5. The move of the 2 source files of the Codex skill to `skill/codex/skills/deep-review/`, with the tests that read them and the built `dist/codex`. No byte of a text changes.
@@ -301,8 +349,10 @@ Each step except step 2 is one commit or a short series, and `npm run check` pas
 8. The 2 lines of the skill text, with the built `dist/codex`.
 9. The command `npm run smoke:codex-plugin`, and its job of CI.
 10. The README, `AGENTS.md` and `package.json`.
-11. The acceptance runs, and the section "Verification" of this document.
-12. After the merge, the check of R11 with the exact commands of the README. A later change of documents records it in "Verification".
+11. The move of the skill text to the reference files of R12, with a label in the place of each block. The step includes the tests of R12 and the built `dist/codex`. This commit changes where the text is, and no byte of the moved text.
+12. The pointers as instructions, and the sentence of `check-unavailable.md` that names the file of the configuration paragraph, with the built `dist/codex`. This commit changes what the text says.
+13. The acceptance runs, and the section "Verification" of this document.
+14. After the merge, the check of R11 with the exact commands of the README. A later change of documents records it in "Verification".
 
 Between step 5 and step 7, the head of the branch has a `dist/codex` that is not a complete plugin and no catalog for Codex. The pull request merges all steps together, so the main branch never has that state at its head.
 
@@ -354,6 +404,22 @@ The request `skills/list` of the app server gives the list of skills directly, b
 ### TD8: `dist/codex` stays the directory of the Codex artifact
 
 This design rejects a second target, such as `dist/codex-plugin`, beside the old `dist/codex`. It puts a third copy of the bundle, 2.2 MB, in each commit that changes the engine. It also keeps the copy by hand as an install. The old layout with one more file cannot be a plugin ([C14](#c14-a-plugin-whose-root-is-the-skill-directory-gives-no-skill)).
+
+### TD9: The skill is a router to 4 reference files
+
+`SKILL.md` keeps only the text that each request needs and a pointer to each reference file ([the split of the skill text](#the-split-of-the-skill-text-r12)). Before it acts on a request, the model reads the file of that request. The author chose this design on 2026-12-06, after an analysis of 3 options.
+
+The reason is the time of the read. A review needs `references/review.md` before its first command, and `SKILL.md` has no command of the engine. Thus the model reads the file at the start of the request, or it cannot act. A skipped read is then visible at once ([RK12 of the requirements](2026-12-05-codex-plugin.requirements.md#rk12-the-model-does-not-read-a-reference-file)). `SKILL.md` also keeps about 4,800 bytes free under the limit of the test. Thus a later change of the text does not need a new split.
+
+No split keeps all the text of a first review in `SKILL.md`. That text has 7,456 bytes with the front matter (measured). It is steps 1 to 4, the first paragraph of step 7, step 8 and the last paragraph. With the pointers to the other parts, it has about 8,100 bytes, more than the limit of Codex. Thus the model must read a file before the review or after it.
+
+This design rejects 3 other options:
+
+- A `SKILL.md` with steps 1 to 3, and step 4 and the later text in files. `SKILL.md` then has about 6,700 bytes, and only about 270 bytes stay free under the limit of the test. The model reads the rules that show the result only after a review of many minutes. If it skips that read, it can still write a summary of the findings in its own words. 2 references to other steps also point to text in another file.
+- A `SKILL.md` with steps 1 to 3, and one file for all text after step 3. `SKILL.md` then has about 5,700 bytes. But the rule for exit code 2, step 8 and the last rule leave `SKILL.md`. Step 3 also names step 7 for a refusal of `config show`, and step 7 is then in a file.
+- The older manifest `.codex-plugin/plugin.json` in place of the portable `plugin.json`. The limit of `host_prompt.rs` does not apply to the skills of that format ([C18](#c18-codex-cuts-skillmd-of-the-plugin-at-8000-bytes)). But the documentation names that file a compatibility fallback, which is the reason of [TD1](#td1-the-manifest-is-the-portable-pluginjson-at-the-root). The author rejected this option on 2026-12-06 for the same reason.
+
+The design uses 4 reference files and not one. A later request then reads only its part. Each file is one block of the text, in its order, so a test can put the text back together ([R12 of the requirements](2026-12-05-codex-plugin.requirements.md#r12-the-model-gets-the-whole-skill-text)).
 
 ## Open Questions
 
