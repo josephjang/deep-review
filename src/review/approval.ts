@@ -17,6 +17,7 @@ import type { ApprovalDecisionRecord, RankedFinding, RecordedDecision, ScopeStat
 import type { RunState } from '../checkpoint/fold.ts';
 import type { Publication } from '../checkpoint/publish-fold.ts';
 import type { ReviewState } from '../checkpoint/review-fold.ts';
+import { repositoryConfigPath } from '../config/files.ts';
 import { riskGrades, type ApprovingPolicy, type GradeSource, type ReviewEvent, type RiskGrade, type Severity } from './vocabulary.ts';
 
 /**
@@ -28,9 +29,6 @@ export const approvingPolicies: Readonly<Record<ApprovingPolicy, { readonly seve
   clean: { severities: ['critical', 'major', 'minor'], limit: 'low' },
   'minor-ok': { severities: ['critical', 'major'], limit: 'medium' },
 };
-
-/** The repository's file of settings, whose edit no policy approves (R5, PD22 of the requirements). */
-const policyFile = '.deep-review/config.toml';
 
 /**
  * The grade and the worst case the conditions use, with whose they are; for
@@ -109,10 +107,10 @@ function findingsCondition(inputs: LedgerInputs): NonNullable<Conditions['findin
   return { holds: preventing.length === 0, findings: preventing, answers };
 }
 
-/** Whether a change of `scope` leaves the repository's file alone, among its files and the paths it excluded, which it must name every one of (the condition `policy-file`, PD22 of the requirements). */
+/** Whether a change of `scope` leaves the repository's file of settings alone, whose edit no policy approves (R5), among its files and the paths it excluded, which it must name every one of (the condition `policy-file`, PD22 of the requirements). */
 function leavesPolicyFile(scope: LedgerInputs['scope']): boolean {
   if (scope.excluded.paths.length !== scope.excluded.count) return false;
-  return scope.files.every((file) => file.path !== policyFile) && scope.excluded.paths.every((path) => path !== policyFile);
+  return scope.files.every((file) => file.path !== repositoryConfigPath) && scope.excluded.paths.every((path) => path !== repositoryConfigPath);
 }
 
 /** Whether a publication asked for an approval. */
