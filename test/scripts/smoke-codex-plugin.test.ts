@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import childProcess from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
-import { mkdtempSync, rmSync } from 'node:fs';
+import fs, { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { it, type TestContext } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { fakeSpawn } from '../fixtures/smoke-codex-preload.ts';
@@ -18,8 +18,10 @@ function temporaryDirectory(t: TestContext): string {
 }
 
 let invocation = 0;
-async function smoke(temporary: string, upgrade = 'complete') {
+async function smoke(temporary: string, upgrade = 'complete', fixtureRoot = temporary) {
   const originalSpawn = childProcess.spawnSync;
+  const originalExists = fs.existsSync;
+  const canonicalRoot = realpathSync(fixtureRoot);
   const originalLog = console.log;
   const environment = { ...process.env };
   const argv = process.argv;
@@ -29,12 +31,20 @@ async function smoke(temporary: string, upgrade = 'complete') {
     Object.assign(process.env, { TMPDIR: temporary, TMP: temporary, TEMP: temporary, SMOKE_TEST_UPGRADE: upgrade });
     process.argv = [process.execPath, script];
     childProcess.spawnSync = fakeSpawn as typeof childProcess.spawnSync;
+    // Treat the fixture root as the host boundary, regardless of the test runner's TMPDIR.
+    fs.existsSync = (path) => {
+      const within = relative(canonicalRoot, String(path));
+      const outside = within === '..' || within.startsWith(`..${process.platform === 'win32' ? '\\' : '/'}`) || isAbsolute(within);
+      const marker = /(?:^|[\\/])(?:\.git|marketplace\.json|api_marketplace\.json)$/.test(String(path));
+      return !(outside && marker) && originalExists(path);
+    };
     syncBuiltinESMExports();
     console.log = (...values: unknown[]) => { lines.push(values.map(String).join(' ')); };
     await import(`${pathToFileURL(script).href}?test=${invocation++}`);
     return { status: process.exitCode, stdout: lines.join('\n'), stderr: '' };
   } finally {
     childProcess.spawnSync = originalSpawn;
+    fs.existsSync = originalExists;
     syncBuiltinESMExports();
     console.log = originalLog;
     for (const key of Object.keys(process.env)) if (!(key in environment)) delete process.env[key];
@@ -54,4 +64,43 @@ it('rejects a snapshot-only upgrade before listing can repair the cache', async 
   const result = await smoke(temporaryDirectory(t), 'snapshot-only');
   assert.equal(result.status, 1, 'snapshot-only upgrade must fail even when listing repairs it');
   assert.match(result.stdout, /FAIL upgrade.*cache holds only/);
+});
+
+for (const marker of ['.git', '.agents/plugins/marketplace.json', '.agents/plugins/api_marketplace.json', '.claude-plugin/marketplace.json', '.cursor-plugin/marketplace.json']) {
+  it(`rejects a temporary directory beneath ${marker} before launching Codex`, async (t) => {
+    const root = temporaryDirectory(t);
+    const markerPath = join(root, marker);
+    mkdirSync(dirname(markerPath), { recursive: true });
+    writeFileSync(markerPath, marker === '.git' ? 'gitdir: elsewhere' : '{}');
+    const nested = join(root, 'nested');
+    mkdirSync(nested);
+    const result = await smoke(nested, 'complete', root);
+    assert.equal(result.status, 1, 'enclosing checkout or marketplace must be rejected');
+    assert.match(result.stdout, /Choose.*TMPDIR.*outside/i);
+    assert.doesNotMatch(result.stdout, /Codex:/);
+    assert.deepEqual(readdirSync(nested), [], 'the refused temporary tree is removed');
+  });
+}
+
+it('rejects a symlink to a temporary directory inside a checkout', async (t) => {
+  const root = temporaryDirectory(t);
+  const repository = join(root, 'repository');
+  const nested = join(repository, 'nested');
+  mkdirSync(join(repository, '.git'), { recursive: true });
+  mkdirSync(nested);
+  const link = join(root, 'alias');
+  symlinkSync(nested, link, process.platform === 'win32' ? 'junction' : 'dir');
+  const result = await smoke(link, 'complete', root);
+  assert.equal(result.status, 1, 'a symlink must not hide the enclosing checkout');
+  assert.match(result.stdout, /Choose.*TMPDIR.*outside/i);
+  assert.doesNotMatch(result.stdout, /Codex:/);
+});
+
+it('accepts a temporary directory beside a checkout', async (t) => {
+  const root = temporaryDirectory(t);
+  mkdirSync(join(root, 'repository', '.git'), { recursive: true });
+  const external = join(root, 'external');
+  mkdirSync(external);
+  const result = await smoke(external, 'complete', root);
+  assert.equal(result.status, 0, result.stdout);
 });

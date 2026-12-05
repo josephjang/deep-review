@@ -24,9 +24,9 @@
 // fails. On Windows, pass the path of codex.exe: a .cmd shim cannot be
 // started without a shell.
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { compareTrees, digestTree } from '../src/build/artifacts.ts';
 import { pinVariables } from '../src/runtime/environment.ts';
@@ -73,6 +73,13 @@ const sameTree = (expected: string, actual: string): string => {
 
 const temporary = mkdtempSync(join(tmpdir(), 'deep-review-smoke-codex-'));
 try {
+  // Resolve symlinks before walking ancestors: TMPDIR can point into a checkout.
+  const discoveryMarkers = ['.git', '.agents/plugins/marketplace.json', '.agents/plugins/api_marketplace.json', '.claude-plugin/marketplace.json', '.cursor-plugin/marketplace.json'];
+  for (let directory = realpathSync(temporary); ; directory = dirname(directory)) {
+    const marker = discoveryMarkers.find((candidate) => existsSync(join(directory, candidate)));
+    if (marker !== undefined) throw new Error(`Temporary directory is inside a checkout or marketplace: ${join(directory, marker)}. Choose TMPDIR (or TEMP/TMP on Windows) outside every checkout and marketplace.`);
+    if (dirname(directory) === directory) break;
+  }
   const codexHome = join(temporary, 'codex-home');
   const home = join(temporary, 'home');
   const empty = join(temporary, 'cwd');

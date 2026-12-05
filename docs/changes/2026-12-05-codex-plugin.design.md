@@ -333,7 +333,7 @@ The Claude skill stays one file ([TD11](#td11-the-claude-skill-stays-one-file)).
 
 `scripts/smoke-codex-plugin.ts` is the entry point of `npm run smoke:codex-plugin`. It takes `--codex <path>`, and `codex` of `PATH` by default. It does these steps:
 
-1. Make a temporary directory with a Codex home, a home directory, an empty current directory and a directory for the Git repository.
+1. Make a temporary directory and resolve its canonical path, including symlinks. Before launching any process, reject it if it or an ancestor contains `.git` or any of the 4 marketplace catalogs of C1, with an instruction to choose an external `TMPDIR` (`TEMP` or `TMP` on Windows). Then make a Codex home, a home directory, an empty current directory and a directory for the Git repository inside it.
 2. Write a global Git configuration in the temporary directory. It gives a user name and an email. It replaces the address `https://deep-review.invalid/marketplace.git` with the path of the Git repository.
 3. Make the Git repository with `git init --template=`, which uses an empty template, so no hook of the user runs. Copy `.agents/plugins/marketplace.json` and `dist/codex` of the checkout to it, and commit them.
 4. Run `codex plugin marketplace add` with that address, and `codex plugin add deep-review@deep-review --json`.
