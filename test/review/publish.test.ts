@@ -7,7 +7,8 @@ import { cloneConfigPath, operatorConfigPath } from '../../src/config/files.ts';
 import { dedicatedFlagValues } from '../../src/config/flags.ts';
 import { flagLayerOf, parseSetFlag } from '../../src/config/resolve.ts';
 import { configurationSource } from '../../src/config/source.ts';
-import type { PublishPosted, PublishPrepared } from '../../src/checkpoint/events.ts';
+import type { NewEvent } from '../../src/checkpoint/checkpoint.ts';
+import type { PublishPosted, PublishPostedV2, PublishPrepared, PublishPreparedV2 } from '../../src/checkpoint/events.ts';
 import { GitHubCallError } from '../../src/github/errors.ts';
 import type { Gh } from '../../src/github/gh.ts';
 import { resolvePullRequestScope, type ReviewOptions, type ReviewOutcome, type ScopeSource } from '../../src/review/controller.ts';
@@ -130,6 +131,9 @@ const publications = (box: ReviewSandbox): [string, Record<string, unknown>][] =
 /** The calls of a script that write to GitHub. */
 const writes = (script: string): number => fakeGhCalls(script).filter((call) => call.args.includes('POST')).length;
 
+/** The posts of a review of a script, with no other write call, as the read of the account that posts. */
+const reviewPosts = (script: string): number => fakeGhCalls(script).filter((call) => call.args.includes('POST') && call.args.includes('repos/acme/widgets/pulls/42/reviews')).length;
+
 const reviewUrl = 'https://github.com/acme/widgets/pull/42#pullrequestreview-1';
 
 // R7, R8, R13, R14 of the review on the pull request, and "Publish" of its design.
@@ -152,7 +156,7 @@ describe('publish', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
       },
     });
     assert.deepEqual(locks, ['start lock free', 'run lock held']);
-    assert.deepEqual(outcome, { kind: 'posted', runId, url: reviewUrl, how: 'posted', comments: 2 });
+    assert.deepEqual(outcome, { kind: 'posted', runId, url: reviewUrl, how: 'posted', comments: 2, approvalLine: null });
     assert.deepEqual(logs, []);
     // GitHub holds one review, a comment on the head, with a comment on the line of each fix, each marked on its last line.
     const { head } = commitsOf(box);
@@ -182,7 +186,7 @@ describe('publish', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
     // A run posted is posted once: the second publish prints its URL and calls GitHub not at all.
     const calls = fakeGhCalls(script).length;
     const again = publishWith(box, () => assert.fail('a posted run calls no gh'));
-    assert.deepEqual(again.outcome, { kind: 'posted', runId, url: reviewUrl, how: 'earlier', comments: 2 });
+    assert.deepEqual(again.outcome, { kind: 'posted', runId, url: reviewUrl, how: 'earlier', comments: 2, approvalLine: null });
     assert.equal(fakeGhCalls(script).length, calls);
     assert.equal(publications(box).length, 2);
   });
@@ -233,7 +237,7 @@ describe('publish', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
     const unreadable = join(box.directory, 'not-a-repository');
     mkdirSync(unreadable);
     const { outcome, logs } = publishWith(box, gh, { runId, worktree: unreadable });
-    assert.deepEqual(outcome, { kind: 'posted', runId, url: reviewUrl, how: 'posted', comments: 2 });
+    assert.deepEqual(outcome, { kind: 'posted', runId, url: reviewUrl, how: 'posted', comments: 2, approvalLine: null });
     assert.equal(writes(script), 1);
     assert.equal(logs.length, 1, logs.join('\n'));
     assert.ok(logs[0]!.startsWith(`run ${runId}: could not read the commits of the change, so the review names each commit of the core's reason as code with no link: git rev-list `), logs.join('\n'));
@@ -256,7 +260,7 @@ describe('publish', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
     // The next publish records it as not found and posts once.
     const next = publishGh(t, publishSteps(box), hung);
     const posted = publishWith(box, next.gh);
-    assert.deepEqual(posted.outcome, { kind: 'posted', runId, url: reviewUrl, how: 'posted', comments: 2 });
+    assert.deepEqual(posted.outcome, { kind: 'posted', runId, url: reviewUrl, how: 'posted', comments: 2, approvalLine: null });
     assert.ok(posted.logs.includes(`run ${runId}: no review of the pull request carries the marker of the publication ${publicationMarker(runId, 1)}, which a stop left open; it is recorded as not found, and the review is posted now`), posted.logs.join('\n'));
     assert.deepEqual(publications(box).map(([kind, payload]) => [kind, payload.marker, payload.reason]), [['publish.prepared', publicationMarker(runId, 1), undefined], ['publish.dropped', publicationMarker(runId, 1), 'not-found'], ['publish.prepared', publicationMarker(runId, 2), undefined], ['publish.posted', publicationMarker(runId, 2), undefined]]);
     assert.equal(fakeGhHeld(next.script).length, 1, 'GitHub holds one review of the run');
@@ -275,7 +279,7 @@ describe('publish', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
     assert.deepEqual(publications(box).map(([kind]) => kind), ['publish.prepared']);
     const next = publishGh(t, publishSteps(box), failed);
     const settled = publishWith(box, next.gh);
-    assert.deepEqual(settled.outcome, { kind: 'posted', runId, url: reviewUrl, how: 'settled', comments: 2 });
+    assert.deepEqual(settled.outcome, { kind: 'posted', runId, url: reviewUrl, how: 'settled', comments: 2, approvalLine: null });
     assert.equal(writes(next.script) + writes(dry.script), 0, 'posted nothing');
     const posted = publications(box).at(-1)!;
     assert.equal(posted[0], 'publish.posted');
@@ -402,7 +406,7 @@ describe('publish', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
     for (const gone of ['no file changed', '--fix', 'Status: fixed']) assert.ok(!text.includes(gone), `no ${gone}`);
     assert.equal(writes(dry.script), 0);
     const { gh, script } = publishGh(t, publishSteps(box));
-    assert.deepEqual(publishWith(box, gh).outcome, { kind: 'posted', runId, url: reviewUrl, how: 'posted', comments: 2 });
+    assert.deepEqual(publishWith(box, gh).outcome, { kind: 'posted', runId, url: reviewUrl, how: 'posted', comments: 2, approvalLine: null });
     const [held] = fakeGhHeld(script);
     assert.ok(held!.body.includes('After the review: the run went on into its fix pass.') && !held!.body.includes('--fix'), held!.body);
     // The publication is recorded on the whole run, after its fix report.
@@ -410,7 +414,7 @@ describe('publish', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
     assert.ok(kinds.lastIndexOf('report.written') < kinds.indexOf('publish.prepared'), kinds.join(', '));
     assert.deepEqual(publications(box).map(([kind]) => kind), ['publish.prepared', 'publish.posted']);
     const again = publishWith(box, () => assert.fail('a posted run calls no gh'));
-    assert.deepEqual(again.outcome, { kind: 'posted', runId, url: reviewUrl, how: 'earlier', comments: 2 });
+    assert.deepEqual(again.outcome, { kind: 'posted', runId, url: reviewUrl, how: 'earlier', comments: 2, approvalLine: null });
   });
 
   it('chooses with no --run a run whose fix pass blocked, since its review is finished, and refuses it once it is abandoned in its fix pass (R5 of the review of a fix run)', async (t) => {
@@ -474,3 +478,255 @@ describe('publish', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
     assert.equal(writes(script), 0);
   });
 });
+
+/** A step that answers the GraphQL query `viewer` with `login`, the account that posts. */
+const viewerStep = (login: string): FakeGhStep => ({ method: 'POST', endpoint: 'graphql', pages: [{ body: { data: { viewer: { login } } } }] });
+
+/**
+ * A sandbox whose read-only run of pull request #42 reviewed `script`, by
+ * default one that finds nothing, and the id of a second run whose ledger
+ * is a copy of it with `review.configured` at version 16 and
+ * `review.approval` set to `policy` by a flag: the run the controller
+ * records once it records version 16, built from a history because no
+ * command configures one yet (step 5 of the review that approves).
+ */
+async function approvingRun(t: TestContext, policy: 'never' | 'clean' | 'minor-ok' = 'clean', script: Script = {}): Promise<{ box: ReviewSandbox; runId: string }> {
+  const box = await reviewed(t, [], script);
+  const original = box.run();
+  const events: NewEvent[] = box.checkpoint.ledger.events(original.id).slice(1).map((row) => {
+    const payload = JSON.parse(row.payload) as Record<string, unknown>;
+    if (row.kind !== 'review.configured') return { kind: row.kind, version: row.version, payload };
+    assert.equal(row.version, 15);
+    const settings = payload.settings as { values: Record<string, unknown>; layers: Record<string, unknown> };
+    return { kind: row.kind, version: 16, payload: { ...payload, settings: { ...settings, values: { ...settings.values, 'review.approval': policy }, layers: { ...settings.layers, 'review.approval': 'flag' } } } };
+  });
+  const created = box.checkpoint.createRun({ worktree: box.repo });
+  return { box, runId: box.checkpoint.append(created.id, created.lastSequence, events).id };
+}
+
+/** The events of the publications of run `runId`, as kind, version and payload. */
+const versionedPublications = (box: ReviewSandbox, runId: string): [string, number, Record<string, unknown>][] => box.checkpoint.ledger.events(runId).filter((row) => row.kind.startsWith('publish.')).map((row) => [row.kind, row.version, JSON.parse(row.payload) as Record<string, unknown>]);
+
+/** The line `publish` prints before the URL of an approval of the policy `clean`, set by a flag, posted by `review-bot`. */
+const approvedLine = 'The review is an approval. Policy: review.approval = clean, set by a flag. Account: review-bot.';
+
+// R3 to R15 of the review that approves, and "Publish" of its design.
+describe('publish with a policy that approves', { timeout: 900_000, concurrency: sandboxConcurrency }, () => {
+  it('records the approval decision before the post, posts an approval read from the account that posts, records its state and account, and names it in the log, stdout, status and the report', async (t) => {
+    const { box, runId } = await approvingRun(t);
+    const { gh, script } = publishGh(t, [...publishSteps(box, { post: { account: 'review-bot' } }), viewerStep('review-bot')]);
+    let before: unknown = null;
+    let copy = '';
+    const { outcome, logs } = publishWith(box, gh, {
+      runId,
+      beforePost: () => {
+        before = box.checkpoint.fold(runId).publications.map((publication) => [publication.status, 'event' in publication.prepared ? publication.prepared.event : null]);
+      },
+      refreshCopy: (run) => {
+        copy = readFileSync(refreshReportCopy(box.checkpoint, run, { engineEntry: cliEntry, adapter: claudeAdapter, continueRoles: () => null }, () => {})!, 'utf8');
+      },
+    });
+    assert.deepEqual(outcome, { kind: 'posted', runId, url: reviewUrl, how: 'posted', comments: 0, approvalLine: approvedLine });
+    // The decision is on the ledger before the post (TD2).
+    assert.deepEqual(before, [['prepared', 'APPROVE']]);
+    // The account was read once, with the query viewer, on the host of the run.
+    const viewerCalls = fakeGhCalls(script).filter((call) => call.args.includes('graphql'));
+    assert.equal(viewerCalls.length, 1);
+    assert.ok(viewerCalls[0]!.args.includes('--hostname') && viewerCalls[0]!.args.includes('github.com'), viewerCalls[0]!.args.join(' '));
+    // GitHub holds one review, an approval, whose body carries the approval block.
+    const [held, ...more] = fakeGhHeld(script);
+    assert.deepEqual(more, []);
+    assert.equal(held!.event, 'APPROVE');
+    assert.match(held!.body, /Approval/);
+    assert.ok(held!.body.includes('No person read the diff to give this approval.'), held!.body);
+    // publish.prepared@2 holds the event and the decision; publish.posted@2 the state and the account.
+    const events = versionedPublications(box, runId);
+    assert.deepEqual(events.map(([kind, version]) => [kind, version]), [['publish.prepared', 2], ['publish.posted', 2]]);
+    const prepared = events[0]![2] as PublishPreparedV2;
+    assert.equal(prepared.event, 'APPROVE');
+    assert.deepEqual([prepared.approval.policy, prepared.approval.layer, prepared.approval.author, prepared.approval.reasons], ['clean', 'flag', 'octo-author', []]);
+    assert.deepEqual(prepared.approval.conditions.account, { holds: true, login: 'review-bot' });
+    assert.deepEqual(prepared.approval.conditions.findings, { holds: true, findings: [], answers: [] });
+    const posted = events[1]![2] as PublishPostedV2;
+    assert.deepEqual([posted.state, posted.account], ['APPROVED', 'review-bot']);
+    // The log gives the decision with each condition and its data.
+    assert.deepEqual(logs, [
+      `run ${runId}: Approval decision: an approval. Policy: review.approval = clean, set by a flag. Account: review-bot.`,
+      `run ${runId}: - findings: true; findings that prevent an approval: none.`,
+      `run ${runId}: - graded: true; grade from the assessment.`,
+      `run ${runId}: - grade: true; low, limit low.`,
+      `run ${runId}: - worst-case: true; low, limit low.`,
+      `run ${runId}: - policy-file: true.`,
+      `run ${runId}: - continuation: true.`,
+      `run ${runId}: - refusal: true.`,
+      `run ${runId}: - account: true; login review-bot.`,
+      `run ${runId}: - author: true; the pull request was opened by octo-author.`,
+    ]);
+    // status and "About this run" say the review is an approval.
+    assert.match(copy, /^Review: https:\/\/github\.com\/acme\/widgets\/pull\/42#pullrequestreview-1, an approval$/m);
+    const described = describeRun(box.checkpoint.fold(runId), claudeAdapter, (reference) => box.checkpoint.evidence.pathOf(reference));
+    assert.ok(described.lines.includes(`Review: ${reviewUrl}, an approval`), described.lines.join('\n'));
+    assert.deepEqual([described.json.postedReview, described.json.postedReviewState], [reviewUrl, 'APPROVED']);
+    // The second publish posts nothing and gives the same line.
+    const again = publishWith(box, () => assert.fail('a posted run calls no gh'), { runId });
+    assert.deepEqual(again.outcome, { kind: 'posted', runId, url: reviewUrl, how: 'earlier', comments: 0, approvalLine: approvedLine });
+  });
+
+  it('posts a comment for the reason github-refused after GitHub refuses the approval with 422, with the next serial, reading the account once', async (t) => {
+    const { box, runId } = await approvingRun(t);
+    const steps = [...publishSteps(box, { post: { account: 'review-bot', refuseApproval: { status: 422, message: 'Unprocessable Entity' } } }), { method: 'POST', endpoint: 'repos/acme/widgets/pulls/42/reviews', held: true, account: 'review-bot' }, viewerStep('review-bot')];
+    const { gh, script } = publishGh(t, steps);
+    const { outcome, logs } = publishWith(box, gh, { runId });
+    assert.deepEqual(outcome, { kind: 'posted', runId, url: reviewUrl, how: 'posted', comments: 0, approvalLine: 'The review is a comment. Reasons: GitHub refused the approval.' });
+    assert.equal(fakeGhCalls(script).filter((call) => call.args.includes('graphql')).length, 1, 'the account is read once');
+    assert.equal(reviewPosts(script), 2);
+    const [held, ...more] = fakeGhHeld(script);
+    assert.deepEqual(more, []);
+    assert.equal(held!.event, 'COMMENT');
+    assert.equal(lastLineMarker(held!.body), publicationMarker(runId, 2));
+    assert.ok(!held!.body.includes('No person read the diff'), held!.body);
+    assert.match(held!.body, /Not met/);
+    const events = versionedPublications(box, runId);
+    assert.deepEqual(events.map(([kind, version, payload]) => [kind, version, payload.marker, payload.event ?? payload.status ?? payload.state]), [
+      ['publish.prepared', 2, publicationMarker(runId, 1), 'APPROVE'],
+      ['publish.dropped', 1, publicationMarker(runId, 1), 422],
+      ['publish.prepared', 2, publicationMarker(runId, 2), 'COMMENT'],
+      ['publish.posted', 2, publicationMarker(runId, 2), 'COMMENTED'],
+    ]);
+    const comment = events[2]![2] as PublishPreparedV2;
+    assert.deepEqual(comment.approval.reasons, ['github-refused']);
+    assert.deepEqual([comment.approval.conditions.refusal, comment.approval.conditions.account, comment.approval.conditions.author], [{ holds: false }, null, null]);
+    assert.ok(logs.includes(`run ${runId}: GitHub refused the approval of pull request #42 of acme/widgets with 422: Unprocessable Entity; the publication ${publicationMarker(runId, 1)} is recorded as not posted, and the review is posted as a comment`), logs.join('\n'));
+    assert.ok(logs.includes(`run ${runId}: Approval decision: a comment. Policy: review.approval = clean, set by a flag.`), logs.join('\n'));
+    assert.ok(logs.includes(`run ${runId}: - refusal: not true.`), logs.join('\n'));
+  });
+
+  it('refuses with exit 2 a 403 of the approval with a time to wait, posting nothing more; refuses a second 422 after the 422 of the approval; and the next publish approves (TD4)', async (t) => {
+    const { box, runId } = await approvingRun(t);
+    const limited = publishGh(t, [...publishSteps(box, { post: { held: false, pages: [{ status: 403, headers: { 'Retry-After': '60' }, body: { message: 'You have exceeded a secondary rate limit' } }] } }), viewerStep('review-bot')]);
+    refused(() => publishWith(box, limited.gh, { runId }), /with 403: You have exceeded a secondary rate limit; .*wait 60 seconds and run deep-review publish again$/);
+    assert.equal(reviewPosts(limited.script), 1, 'no second post after a 403');
+    const unprocessable = { status: 422, body: { message: 'Unprocessable Entity', errors: ['Line must be part of the diff'] } };
+    const twice = publishGh(t, [...publishSteps(box, { post: { held: false, pages: [unprocessable] } }), { method: 'POST', endpoint: 'repos/acme/widgets/pulls/42/reviews', pages: [unprocessable] }, viewerStep('review-bot')]);
+    refused(() => publishWith(box, twice.gh, { runId }), new RegExp(`with 422: Unprocessable Entity: Line must be part of the diff; nothing was posted, and the publication ${publicationMarker(runId, 3).replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')} is recorded as not posted; answer what GitHub says`));
+    assert.equal(reviewPosts(twice.script), 2);
+    assert.deepEqual(versionedPublications(box, runId).map(([kind, , payload]) => [kind, payload.event ?? payload.status]), [
+      ['publish.prepared', 'APPROVE'], ['publish.dropped', 403],
+      ['publish.prepared', 'APPROVE'], ['publish.dropped', 422],
+      ['publish.prepared', 'COMMENT'], ['publish.dropped', 422],
+    ]);
+    // A 422 of the comment that came next says GitHub refused for another cause than the approval, so the next publish approves.
+    const next = publishGh(t, [...publishSteps(box, { post: { account: 'review-bot' } }), viewerStep('review-bot')]);
+    const { outcome } = publishWith(box, next.gh, { runId });
+    assert.deepEqual(outcome, { kind: 'posted', runId, url: reviewUrl, how: 'posted', comments: 0, approvalLine: approvedLine });
+    assert.equal(fakeGhHeld(next.script)[0]!.event, 'APPROVE');
+  });
+
+  it('posts a comment for the reason account-unknown when GitHub names no account, and ends with exit 2 on a rate limit and with exit 1 on no answer, a 502 and a timeout of the read of the account, recording nothing (TD5)', async (t) => {
+    const { box, runId } = await approvingRun(t);
+    const failing: [FakeGhStep, (error: unknown) => boolean][] = [
+      [{ method: 'POST', endpoint: 'graphql', pages: [{ status: 403, headers: { 'Retry-After': '60' }, body: { message: 'You have exceeded a secondary rate limit' } }] }, (error) => error instanceof ReviewRefusedError && /^reading the account that posts: GitHub answered 403: You have exceeded a secondary rate limit; GitHub limits how fast an account makes requests; wait 60 seconds and run deep-review publish again; /.test(error.message)],
+      [{ method: 'POST', endpoint: 'graphql', pages: [{ status: 403, headers: { 'X-RateLimit-Remaining': '0', 'X-RateLimit-Reset': '1793620800' }, body: { message: 'API rate limit exceeded' } }] }, (error) => error instanceof ReviewRefusedError && /GitHub limits how many requests an account makes an hour; wait until 2026-11-02T12:00:00\.000Z and run deep-review publish again/.test(error.message)],
+      [{ method: 'POST', endpoint: 'graphql', noAnswer: true }, (error) => error instanceof GitHubCallError],
+      [{ method: 'POST', endpoint: 'graphql', pages: [{ status: 502, body: { message: 'Server Error' } }] }, (error) => error instanceof GitHubCallError && /502/.test(error.message)],
+      [{ method: 'POST', endpoint: 'graphql', hang: true }, (error) => error instanceof GitHubCallError && /did not finish within 5 s/.test(error.message)],
+    ];
+    for (const [viewer, check] of failing) {
+      const { gh, script } = publishGh(t, [...publishSteps(box), viewer], undefined, 5_000);
+      assert.throws(() => publishWith(box, gh, { runId }), check);
+      assert.equal(reviewPosts(script), 0);
+      assert.deepEqual(versionedPublications(box, runId), []);
+    }
+    const { gh, script } = publishGh(t, [...publishSteps(box), { method: 'POST', endpoint: 'graphql', pages: [{ body: { data: { viewer: null } } }] }]);
+    const { outcome, logs } = publishWith(box, gh, { runId });
+    assert.deepEqual(outcome, { kind: 'posted', runId, url: reviewUrl, how: 'posted', comments: 0, approvalLine: 'The review is a comment. Reasons: deep-review cannot name the account that posts.' });
+    assert.equal(fakeGhHeld(script)[0]!.event, 'COMMENT');
+    assert.ok(logs.includes(`run ${runId}: deep-review cannot name the account that posts, so the review is a comment: GitHub gave no login for the account of the token`), logs.join('\n'));
+    assert.ok(logs.includes(`run ${runId}: - account: not true; no name.`), logs.join('\n'));
+    const prepared = versionedPublications(box, runId)[0]![2] as PublishPreparedV2;
+    assert.deepEqual([prepared.event, prepared.approval.reasons, prepared.approval.conditions.account, prepared.approval.conditions.author], ['COMMENT', ['account-unknown'], { holds: false, login: null }, null]);
+  });
+
+  it('prints in a dry run the approval decision after its first line, reading the account and recording nothing', async (t) => {
+    const { box, runId } = await approvingRun(t);
+    const { gh, script } = publishGh(t, [...publishSteps(box), viewerStep('review-bot')]);
+    const { outcome } = publishWith(box, gh, { runId, dryRun: true });
+    assert.equal(outcome.kind, 'dry-run');
+    const lines = outcome.kind === 'dry-run' ? outcome.lines : [];
+    assert.match(lines[0]!, /^Dry run: run \S+ would post one review/);
+    assert.deepEqual(lines.slice(1, 12), [
+      'Approval decision: an approval. Policy: review.approval = clean, set by a flag. Account: review-bot.',
+      '- findings: true; findings that prevent an approval: none.',
+      '- graded: true; grade from the assessment.',
+      '- grade: true; low, limit low.',
+      '- worst-case: true; low, limit low.',
+      '- policy-file: true.',
+      '- continuation: true.',
+      '- refusal: true.',
+      '- account: true; login review-bot.',
+      '- author: true; the pull request was opened by octo-author.',
+      'Where each finding goes:',
+    ]);
+    assert.equal(fakeGhCalls(script).filter((call) => call.args.includes('graphql')).length, 1);
+    assert.equal(reviewPosts(script), 0);
+    assert.deepEqual(versionedPublications(box, runId), []);
+  });
+
+  it('posts for the policy never the review of a run with no policy, at version 2 with the reason policy-never, reading no account and printing no line of the decision (R2)', async (t) => {
+    const { box, runId } = await approvingRun(t, 'never');
+    const original = box.checkpoint.foldRuns()[0]!.id;
+    const { gh, script } = publishGh(t, publishSteps(box));
+    const { outcome, logs } = publishWith(box, gh, { runId });
+    assert.deepEqual(outcome, { kind: 'posted', runId, url: reviewUrl, how: 'posted', comments: 0, approvalLine: null });
+    assert.deepEqual(logs, []);
+    assert.equal(fakeGhCalls(script).filter((call) => call.args.includes('graphql')).length, 0);
+    const events = versionedPublications(box, runId);
+    const prepared = events[0]![2] as PublishPreparedV2;
+    assert.deepEqual([events[0]![1], prepared.event, prepared.approval.reasons, Object.values(prepared.approval.conditions).every((entry) => entry === null)], [2, 'COMMENT', ['policy-never'], true]);
+    assert.deepEqual([events[1]![1], (events[1]![2] as PublishPostedV2).state], [2, 'COMMENTED']);
+    // The body is the body of the same run with no policy, posted by an engine before the review that approves.
+    const before = publishGh(t, publishSteps(box));
+    const unchanged = publishWith(box, before.gh, { runId: original });
+    assert.equal(unchanged.outcome.kind === 'posted' ? unchanged.outcome.approvalLine : 'not posted', null);
+    assert.deepEqual(versionedPublications(box, original).map(([kind, version]) => [kind, version]), [['publish.prepared', 1], ['publish.posted', 1]]);
+    const body = (held: string, id: string): string => held.replaceAll(id, '<run>').replaceAll(id.slice(0, 8), '<run>');
+    assert.equal(body(fakeGhHeld(script)[0]!.body, runId), body(fakeGhHeld(before.script)[0]!.body, original));
+  });
+
+  it('prints the line of the decision before the URL on stdout for a post and an earlier one, and records the state a settled publication was given, or none for a state that is none of the five', async (t) => {
+    const { box, runId } = await approvingRun(t);
+    const environment: NodeJS.ProcessEnv = { ...process.env, XDG_CONFIG_HOME: join(box.directory, 'xdg'), APPDATA: join(box.directory, 'appdata') };
+    const operator = operatorConfigPath(environment, process.platform)!;
+    mkdirSync(dirname(operator), { recursive: true });
+    writeFileSync(operator, `schema = 1\ngithub.executable = ${JSON.stringify(process.execPath)}\ngithub.args = [${JSON.stringify(fakeGh)}]\n`);
+    const { script } = fakeGhWith(t, [...publishSteps(box, { post: { account: 'review-bot' } }), viewerStep('review-bot')]);
+    // The first publish posts, and the second finds it posted earlier.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const out: string[] = [];
+      const err: string[] = [];
+      const code = await main(['publish', '--run', runId, '--repo', box.repo], { stdout: (text) => out.push(text), stderr: (text) => err.push(text), environment: { ...environment, FAKE_GH_SCRIPT: script }, cwd: box.repo, engineEntry: cliEntry });
+      assert.equal(code, 0, err.join(''));
+      assert.equal(out.join(''), `${approvedLine}\n${reviewUrl}\n`);
+    }
+    assert.equal(reviewPosts(script), 1);
+    // A publication a stop left open after GitHub made the review settles with the state the listed review has.
+    const states: [string, PublishPostedV2['state'], string][] = [
+      ['APPROVE', 'APPROVED', approvedLine],
+      ['COMMENT', 'COMMENTED', 'The review asked for an approval, and GitHub gave it the state COMMENTED.'],
+      ['SOMETHING_NEW', null, 'The review asked for an approval, and GitHub gave it a state that is none of the five states of a review.'],
+    ];
+    for (const [event, state, line] of states) {
+      const { box: open, runId: openId } = await approvingRun(t);
+      const failed = publishGh(t, [...publishSteps(open, { post: { account: 'review-bot', pages: [{ status: 502, body: { message: 'Server Error' } }] } }), viewerStep('review-bot')]);
+      assert.throws(() => publishWith(open, failed.gh, { runId: openId }), (error: unknown) => error instanceof PublicationOpenError);
+      writeFileSync(`${failed.script}.held`, JSON.stringify(fakeGhHeld(failed.script).map((held) => ({ ...held, event }))));
+      const next = publishGh(t, publishSteps(open), failed);
+      const { outcome } = publishWith(open, next.gh, { runId: openId });
+      assert.deepEqual(outcome, { kind: 'posted', runId: openId, url: reviewUrl, how: 'settled', comments: 0, approvalLine: line });
+      const posted = versionedPublications(open, openId).at(-1)!;
+      assert.deepEqual([posted[0], posted[1], (posted[2] as PublishPostedV2).state, (posted[2] as PublishPostedV2).account], ['publish.posted', 2, state, 'review-bot']);
+      assert.equal(reviewPosts(next.script), 0);
+    }
+  });
+});
+

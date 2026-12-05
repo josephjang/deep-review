@@ -549,7 +549,8 @@ function publish(values: Values, io: CommandIo, root: string, worktree: string, 
     const comments = `with ${String(outcome.comments)} comment${outcome.comments === 1 ? '' : 's'} on lines`;
     if (outcome.how === 'posted') log(`run ${outcome.runId}: posted its review, ${comments}`);
     if (outcome.how === 'earlier') log(`run ${outcome.runId} is posted already, so nothing was posted again`);
-    io.stdout(`${outcome.url}\n`);
+    // The line of the approval decision comes before the URL, which stays the last line (R15 of the review that approves).
+    io.stdout(`${outcome.approvalLine === null ? '' : `${outcome.approvalLine}\n`}${outcome.url}\n`);
     return 0;
   } catch (error) {
     if (error instanceof UnknownRunError) throw new UsageError(error.message);

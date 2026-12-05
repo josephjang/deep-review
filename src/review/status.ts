@@ -19,7 +19,7 @@ import { answerWords, standingAnswers } from '../checkpoint/answer-state.ts';
 import { allBatches, allClusters, earlierTreeEdit, isNotAttempted, lastRecordedRun } from '../checkpoint/fix-state.ts';
 import type { ScopeState } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
-import { postedReviewUrl } from '../checkpoint/publish-fold.ts';
+import { postedReviewOf, postedReviewUrl } from '../checkpoint/publish-fold.ts';
 import { isAnswered, type ReviewState } from '../checkpoint/review-fold.ts';
 import { sameDirectory } from '../paths.ts';
 import type { RuntimeAdapter } from '../runtime/adapter.ts';
@@ -150,7 +150,7 @@ export function describeRun(state: RunState, adapter: Pick<RuntimeAdapter, 'summ
     ...(review?.fix?.commits ?? []).map((series) => `Commits: ${String(series.commits.length)} created, ${series.from} to ${series.to}`),
   ];
   const scopeJson = shown === null || state.scope === null ? null : { ...shown, files: state.scope.files.map((file) => file.path), excluded: [...state.scope.excluded.paths] };
-  const json = { runId: state.id, status, worktree: state.worktree, scope: scopeJson, postedReview: postedReviewUrl(state), phase, workers: counts, statistics, budgetCheck: budgetSpend, blocker: review?.blocker ?? null, report: reportPath, reportCopy: copy, continuedFrom, decisions, answers: review?.answers ?? [], answerPasses: review?.answerPasses.map(({ reportBefore, ...pass }) => ({ ...pass, reportBefore: evidencePath(reportBefore.report) })) ?? [], fix: fix?.json ?? null, patches, commits: review?.fix?.commits ?? [], continueCommand: continuing?.command ?? null, review };
+  const json = { runId: state.id, status, worktree: state.worktree, scope: scopeJson, postedReview: postedReviewUrl(state), postedReviewState: postedReviewOf(state)?.state ?? null, phase, workers: counts, statistics, budgetCheck: budgetSpend, blocker: review?.blocker ?? null, report: reportPath, reportCopy: copy, continuedFrom, decisions, answers: review?.answers ?? [], answerPasses: review?.answerPasses.map(({ reportBefore, ...pass }) => ({ ...pass, reportBefore: evidencePath(reportBefore.report) })) ?? [], fix: fix?.json ?? null, patches, commits: review?.fix?.commits ?? [], continueCommand: continuing?.command ?? null, review };
   return { lines, json };
 }
 

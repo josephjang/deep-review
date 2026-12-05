@@ -15,11 +15,15 @@
  */
 import { dirname } from 'node:path';
 import type { Checkpoint } from '../checkpoint/checkpoint.ts';
-import { recordedTextLengthV1, type PublishPosted, type PublishPrepared } from '../checkpoint/events.ts';
+import { recordedTextLengthV1, type PublishPosted, type PublishPostedV2, type PublishPrepared, type PublishPreparedV2 } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
+import { recordedPolicyOf } from '../checkpoint/publish-fold.ts';
+import { layerWords } from '../config/settings.ts';
 import { GitHubCallError, refusingGitHub, type GitHubRefusal } from '../github/errors.ts';
-import { accountAction, rateLimitOf, type Gh, type GhAnswer } from '../github/gh.ts';
+import { accountAction, rateLimitOf, type Gh, type GhAnswer, type RateLimit } from '../github/gh.ts';
 import { closedState, listPullRequestFiles, listReviewComments, listReviews, postReview, pullRequestLabel, readCurrentMergeBase, readPullRequest, reviewInput, type NewReview, type PullRequestTarget } from '../github/pull-request.ts';
+import { readViewer } from '../github/viewer.ts';
+import { approvalOf, type ApprovalOutcome } from './approval.ts';
 import { commitIdsOrNull } from '../scope/git.ts';
 import { briefOf, cutAtWord } from './brief.ts';
 import { PublicationOpenError, ReviewRefusedError } from './errors.ts';
@@ -34,6 +38,7 @@ import { placeFindings, type FindingPlacement } from './pull-request-view.ts';
 import { chooseReportRun, noReportWords } from './report-choice.ts';
 import { runIdOf } from './runs.ts';
 import { hasCurrentReport } from './state.ts';
+import { reviewStates, type ApprovalReason, type GitHubReviewState } from './vocabulary.ts';
 
 export interface PublishOptions {
   readonly checkpoint: Checkpoint;
@@ -68,7 +73,7 @@ export interface PublishOptions {
  * of them the URL of a review a settle would record.
  */
 export type PublishOutcome =
-  | { readonly kind: 'posted'; readonly runId: string; readonly url: string; readonly how: 'posted' | 'settled' | 'earlier'; readonly comments: number }
+  | { readonly kind: 'posted'; readonly runId: string; readonly url: string; readonly how: 'posted' | 'settled' | 'earlier'; readonly comments: number; readonly approvalLine: string | null }
   | { readonly kind: 'dry-run'; readonly runId: string; readonly lines: readonly string[] };
 
 /** The pull request a run reviewed, as the calls of GitHub name it. */
@@ -146,9 +151,24 @@ function matchedComments(run: RunState, prepared: PublishPrepared, comments: rea
   return [...matched.values()];
 }
 
-/** What GitHub made of a publication: the review, and the comment of each finding, read from GitHub. */
-function postedOf(gh: Gh, run: RunState, prepared: PublishPrepared, review: { readonly id: number; readonly url: string }): PublishPosted {
-  return { marker: prepared.marker, review: { id: review.id, url: review.url }, comments: matchedComments(run, prepared, listReviewComments(gh, prepared.target, review.id)) };
+/** A review GitHub made, as `postReview` gives it or the list of the reviews holds it: its id and URL, its state and the login of the account that posted it. */
+interface MadeReview {
+  readonly id: number;
+  readonly url: string;
+  readonly state: string;
+  readonly login: string | null;
+}
+
+/** The version of the events of a publication, which the version of its `publish.prepared` gives (TD7 of the review that approves). */
+const publicationVersion = (prepared: PublishPrepared): 1 | 2 => ('approval' in prepared ? 2 : 1);
+
+/** One of the five states of a review GitHub names, or null for a string that is none of them (R8 of the review that approves). */
+const recordedState = (state: string): GitHubReviewState | null => ((reviewStates as readonly string[]).includes(state) ? (state as GitHubReviewState) : null);
+
+/** What GitHub made of a publication: the review, and the comment of each finding, read from GitHub; for a publication of version 2, also the state of the review and the account that posted it. */
+function postedOf(gh: Gh, run: RunState, prepared: PublishPrepared, review: MadeReview): PublishPosted {
+  const posted = { marker: prepared.marker, review: { id: review.id, url: review.url }, comments: matchedComments(run, prepared, listReviewComments(gh, prepared.target, review.id)) };
+  return publicationVersion(prepared) === 1 ? posted : ({ ...posted, state: recordedState(review.state), account: review.login } satisfies PublishPostedV2);
 }
 
 /** How a publication a stop left open settles: posted, as the review that carries its marker, or not found. */
@@ -159,6 +179,92 @@ function settleOf(gh: Gh, run: RunState, prepared: PublishPrepared): Settle {
   const review = listReviews(gh, prepared.target).find((listed) => lastLineMarker(listed.body) === prepared.marker);
   return review === undefined ? { kind: 'not-found' } : { kind: 'posted', posted: postedOf(gh, run, prepared, review) };
 }
+
+/** The simple words of each reason of a comment, as the line `publish` prints before the URL gives them (R15 of the review that approves). */
+const reasonWords: Readonly<Record<ApprovalReason, string>> = {
+  'policy-never': 'the policy is never',
+  findings: 'a finding is left to fix or to ask',
+  'not-graded': 'the run has no grade of the risk',
+  grade: 'the grade of the risk is above the limit of the policy',
+  'worst-case': 'the worst case is above the limit of the policy',
+  'policy-file': 'the change edits the repository\'s file, or does not name each path it excluded',
+  continued: 'the run went on into its fix pass',
+  'github-refused': 'GitHub refused the approval',
+  'account-unknown': 'deep-review cannot name the account that posts',
+  'own-pull-request': 'the account that posts opened the pull request',
+};
+
+/**
+ * The line `publish` prints before the URL for a run with a policy other
+ * than `never` (R15 of the review that approves), read from the record of
+ * its posted publication, or null for any other run: an approval only when
+ * GitHub recorded the state `APPROVED`; a publication that asked for an
+ * approval and got another state, or none of the five, says so; a comment
+ * gives its reasons.
+ */
+export function approvalLineOf(run: Pick<RunState, 'publications'>): string | null {
+  const posted = run.publications.find((publication) => publication.status === 'posted');
+  if (posted?.status !== 'posted' || !('approval' in posted.prepared) || posted.prepared.approval.policy === 'never') return null;
+  const { event, approval } = posted.prepared;
+  if (event === 'COMMENT') return `The review is a comment. Reasons: ${approval.reasons.map((reason) => reasonWords[reason]).join('; ')}.`;
+  const state = 'state' in posted.posted ? posted.posted.state : null;
+  if (state !== 'APPROVED') return `The review asked for an approval, and GitHub gave it ${state === null ? 'a state that is none of the five states of a review' : `the state ${state}`}.`;
+  const account = ('account' in posted.posted ? posted.posted.account : null) ?? approval.conditions.account?.login ?? 'an account GitHub did not name';
+  return `The review is an approval. Policy: review.approval = ${approval.policy}, set by ${layerWords[approval.layer]}. Account: ${account}.`;
+}
+
+/** The data of a condition the approval decision evaluated, as the dry run and the log give it. */
+function conditionData(name: string, entry: Record<string, unknown>, author: string | null): string {
+  switch (name) {
+    case 'findings': {
+      const { findings, answers } = entry as { findings: string[]; answers: { finding: string; option: number; edits: boolean }[] };
+      const used = answers.map((given) => `${given.finding} option ${String(given.option + 1)}, which ${given.edits ? 'edits' : 'keeps'} the code`);
+      return `findings that prevent an approval: ${findings.length === 0 ? 'none' : findings.join(', ')}${used.length === 0 ? '' : `; answers used: ${used.join('; ')}`}`;
+    }
+    case 'graded': {
+      const source = (entry as { source: string | null }).source;
+      return `grade from ${source === 'person' ? 'a person' : source === 'assessor' ? 'the assessment' : 'nobody'}`;
+    }
+    case 'grade':
+    case 'worst-case': {
+      const value = (name === 'grade' ? entry.grade : entry.worstCase) as string;
+      const assessor = 'assessor' in entry ? `; the assessment's ${(entry.assessor as string | null) ?? 'none'}, not used` : '';
+      return `${String(value)}, limit ${String(entry.limit)}${assessor}`;
+    }
+    case 'account': {
+      const login = (entry as { login: string | null }).login;
+      return login === null ? 'no name' : `login ${login}`;
+    }
+    case 'author':
+      return `the pull request was opened by ${author ?? 'an account GitHub does not name'}`;
+    default:
+      return '';
+  }
+}
+
+/**
+ * The lines of an approval decision for a run with a policy other than
+ * `never` (R15 of the review that approves), none for any other: what the
+ * review is, with the policy, its layer and the account, then a line for
+ * each condition the decision evaluated, whether it is true and the data
+ * it used. A dry run prints them after its first line, and `publish`
+ * writes them to the log when it posts.
+ */
+export function approvalDecisionLines(outcome: ApprovalOutcome | null): string[] {
+  if (outcome === null || outcome.approval.policy === 'never') return [];
+  const { approval, event } = outcome;
+  const account = approval.conditions.account?.login ?? null;
+  const head = `Approval decision: ${event === 'APPROVE' ? 'an approval' : 'a comment'}. Policy: review.approval = ${approval.policy}, set by ${layerWords[approval.layer]}.${account === null ? '' : ` Account: ${account}.`}`;
+  const conditions = Object.entries(approval.conditions).flatMap(([name, entry]) => {
+    if (entry === null) return [];
+    const data = conditionData(name, entry as Record<string, unknown>, approval.author);
+    return [`- ${name}: ${entry.holds ? 'true' : 'not true'}${data === '' ? '' : `; ${data}`}.`];
+  });
+  return [head, ...conditions];
+}
+
+/** What to wait for a rate limit of GitHub, as a refusal says it. */
+const waitWords = (limit: RateLimit): string => (limit.kind === 'pace' ? `GitHub limits how fast an account makes requests; wait ${limit.wait}` : `GitHub limits how many requests an account makes an hour; wait ${limit.wait}`);
 
 /**
  * The error of a settle whose read of GitHub failed: a refusal when `gh`
@@ -222,7 +328,7 @@ function whyNotPostable(run: RunState, reviewed: RunState): string | null {
  * run's base (PD2): a run is posted only on the change it reviewed. A
  * refusal says what was recorded, `unrecorded`.
  */
-function requireUnmoved(gh: Gh, run: RunState, unrecorded: string): number {
+function requireUnmoved(gh: Gh, run: RunState, unrecorded: string): { readonly changedFiles: number; readonly author: string | null } {
   const scope = run.scope!;
   const target = targetOf(run);
   const words = pullRequestLabel(target);
@@ -237,7 +343,7 @@ function requireUnmoved(gh: Gh, run: RunState, unrecorded: string): number {
   if (mergeBase !== scope.base) {
     throw new ReviewRefusedError(`the merge base of ${words} with its base branch ${facts.baseRef} is ${mergeBase} now, not ${scope.base}, the base run ${run.id} reviewed from, and a run is posted only on the change it reviewed; review the pull request again with deep-review review --pr ${String(target.number)}`);
   }
-  return facts.changedFiles;
+  return { changedFiles: facts.changedFiles, author: facts.author };
 }
 
 /** A piece of the body that leaves whole, as a dry run and the log name it (R9 of the review that always posts). */
@@ -314,12 +420,13 @@ function placeWords(placement: FindingPlacement): string {
 }
 
 /** What a dry run prints (R14): what it would post, where each finding goes and why, what was left out to fit, and the body and each comment in full. */
-export function dryRunLines(run: RunState, placements: readonly FindingPlacement[], form: PullRequestForm, notes: readonly string[]): string[] {
+export function dryRunLines(run: RunState, placements: readonly FindingPlacement[], form: PullRequestForm, notes: readonly string[], approval: ApprovalOutcome | null = null): string[] {
   const scope = run.scope!;
   const numbers = briefOf(run).numbers;
   const numbered = (finding: string): string => `${String(numbers.get(finding) ?? '?')} (${finding})`;
   return [
     `Dry run: run ${run.id} would post one review to ${scope.pullRequest!.url}, on its head ${scope.head}; nothing is posted or recorded.`,
+    ...approvalDecisionLines(approval),
     ...notes,
     'Where each finding goes:',
     ...(placements.length === 0 ? ['- no finding'] : placements.map((placement) => `- ${numbered(placement.finding)}: ${placeWords(placement)}`)),
@@ -391,9 +498,9 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
       const { url } = settle.posted.review;
       const line = `run ${run.id}: the publication ${prepared.marker}, which a stop left open, is on the pull request as ${url}`;
       if (dryRun) return { kind: 'dry-run', runId: run.id, lines: [`${line}; the next deep-review publish records it as posted, with ${counted(settle.posted.comments.length, 'comment', 'comments')}, and posts nothing.`, url] };
-      run = checkpoint.append(run.id, run.lastSequence, [{ kind: 'publish.posted', version: 1, payload: settle.posted }]);
+      run = checkpoint.append(run.id, run.lastSequence, [{ kind: 'publish.posted', version: publicationVersion(prepared), payload: settle.posted }]);
       log(`${line}; it is recorded as posted`);
-      return { kind: 'posted', runId: run.id, url, how: 'settled', comments: settle.posted.comments.length };
+      return { kind: 'posted', runId: run.id, url, how: 'settled', comments: settle.posted.comments.length, approvalLine: approvalLineOf(run) };
     }
     const line = `run ${run.id}: no review of the pull request carries the marker of the publication ${prepared.marker}, which a stop left open`;
     if (dryRun) notes.push(`${line}; the next deep-review publish records it as not found and posts the review below.`);
@@ -406,7 +513,7 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
 
   // 2. A run is posted at most once (R7).
   const earlier = run.publications.find((publication) => publication.status === 'posted');
-  if (earlier?.status === 'posted') return { kind: 'posted', runId: run.id, url: earlier.posted.review.url, how: 'earlier', comments: earlier.posted.comments.length };
+  if (earlier?.status === 'posted') return { kind: 'posted', runId: run.id, url: earlier.posted.review.url, how: 'earlier', comments: earlier.posted.comments.length, approvalLine: approvalLineOf(run) };
 
   // 3. What cannot be posted truthfully is refused, first without GitHub, then against the pull request as it is now (R8, PD2), all read from the run as its review stands: a run continued into the fix pass as it stood before the continuation (R5 of the review of a fix run).
   const reviewed = reviewedOf(checkpoint, run);
@@ -414,18 +521,28 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
   if (why !== null) throw new ReviewRefusedError(why);
   const target = targetOf(reviewed);
   const unrecorded = unrecordedWords(settled);
-  const changedFiles = requireUnmoved(ghOf(), reviewed, unrecorded);
+  const { changedFiles, author } = requireUnmoved(ghOf(), reviewed, unrecorded);
 
   // 4. Place, render, clean and fit (R9 to R12; R1 of the review that always posts): a review that does not fit leaves out what the order of what it is worth takes, and is posted. The publication is the whole run's, whose events come after the fix pass.
   const scope = reviewed.scope!;
   const files = refusingGitHub(() => listPullRequestFiles(ghOf(), { ...target, changedFiles }), readRefusal(target, unrecorded));
   const placements = placeFindings(reviewed.review!, files);
-  const serial = run.publications.length + 1;
   // The commits a source of the core's reason names, which the body links by their full ids (TD4 of the core of the change on the pull request); a history git cannot read names them as code, and posts all the same, as the log says.
   const commits = commitIdsOrNull(options.worktree, scope.base, scope.head, (reason) => {
     log(`run ${run.id}: could not read the commits of the change, so the review names each commit of the core's reason as code with no link: ${reason}`);
   });
-  const form = pullRequestForm({
+
+  // The approval decision of a run that records a policy (R3 to R8 of the review that approves), which reads the posting account only once each other condition is true; a dry run reads it too (TD9).
+  const policy = recordedPolicyOf(run.review!);
+  const readAccount = (): string | null => {
+    const read = refusingGitHub(() => readViewer(ghOf(), target.host), readRefusal(target, unrecorded));
+    if (read.kind === 'named') return read.login;
+    if (read.kind === 'rate-limited') throw new ReviewRefusedError(`reading the account that posts: ${read.detail}; ${waitWords(read.limit)} and run deep-review publish again; ${unrecorded}`);
+    log(`run ${run.id}: deep-review cannot name the account that posts, so the review is a comment: ${read.detail}`);
+    return null;
+  };
+  const decide = (): ApprovalOutcome | null => (policy === null ? null : approvalOf({ reviewed: reviewedOf(checkpoint, run), run, policy, author, readAccount }));
+  const formOf = (serial: number, approval: ApprovalOutcome | null): PullRequestForm => pullRequestForm({
     state: reviewed,
     fixPass: run.review!.continuedFrom === null ? 'to-come' : 'continued',
     answer: reviewed.explanation === null ? null : recordedAnswerOf(reviewed.explanation, checkpoint.evidence, reviewed.review!),
@@ -434,52 +551,83 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
     engine: checkpoint.engine,
     serial,
     commits,
-    approval: null,
+    approval,
   });
+  let decided = decide();
+  let serial = run.publications.length + 1;
+  let form = formOf(serial, decided);
 
   // 5. A dry run ends with what it would post (R14).
-  if (dryRun) return { kind: 'dry-run', runId: run.id, lines: dryRunLines(reviewed, placements, form, notes) };
-  if (form.leftOut.body.length > 0 || form.leftOut.comments.length > 0) log(`run ${run.id}: the review leaves out pieces to fit the length GitHub takes, as the notice under its heading says. ${leftOutLines(reviewed, form).join(' ')}`);
+  if (dryRun) return { kind: 'dry-run', runId: run.id, lines: dryRunLines(reviewed, placements, form, notes, decided) };
 
-  // 6. The publication is on the ledger, with what is posted frozen, before the post (R13, principle 2).
-  const review: NewReview = { commit: scope.head, event: 'COMMENT', body: form.body, comments: form.comments.map(({ path, line, body }) => ({ path, line, body })) };
-  const prepared: PublishPrepared = {
-    marker: publicationMarker(run.id, serial),
-    target,
-    commit: scope.head,
-    payload: checkpoint.evidence.put(JSON.stringify(reviewInput(review))),
-    places: form.places.map(({ finding, place, reason }) => ({ finding, place, reason })),
-    secrets: form.secrets,
-  };
-  run = checkpoint.append(run.id, run.lastSequence, [{ kind: 'publish.prepared', version: 1, payload: prepared }]);
-  options.beforePost?.();
+  /**
+   * 6 to 8: record the publication of `form` with what is posted frozen,
+   * before the post (R13, principle 2), at version 2 with its event and
+   * its approval decision in a run that records a policy; post it with its
+   * event; and record what GitHub made, or that GitHub refused it, which
+   * the caller answers.
+   */
+  const prepareAndPost = (): { readonly kind: 'posted'; readonly url: string; readonly comments: number } | { readonly kind: 'refused'; readonly failure: GhAnswer; readonly prepared: PublishPrepared } => {
+    for (const line of approvalDecisionLines(decided)) log(`run ${run.id}: ${line}`);
+    if (form.leftOut.body.length > 0 || form.leftOut.comments.length > 0) log(`run ${run.id}: the review leaves out pieces to fit the length GitHub takes, as the notice under its heading says. ${leftOutLines(reviewed, form).join(' ')}`);
+    const event = decided?.event ?? 'COMMENT';
+    const review: NewReview = { commit: scope.head, event, body: form.body, comments: form.comments.map(({ path, line, body }) => ({ path, line, body })) };
+    const base = {
+      marker: publicationMarker(run.id, serial),
+      target,
+      commit: scope.head,
+      payload: checkpoint.evidence.put(JSON.stringify(reviewInput(review))),
+      places: form.places.map(({ finding, place, reason }) => ({ finding, place, reason })),
+      secrets: form.secrets,
+    };
+    const prepared: PublishPrepared = decided === null ? base : ({ ...base, event, approval: decided.approval } satisfies PublishPreparedV2);
+    run = checkpoint.append(run.id, run.lastSequence, [{ kind: 'publish.prepared', version: publicationVersion(prepared), payload: prepared }]);
+    options.beforePost?.();
 
-  // 7. One post, a comment (PD4).
-  let made: { readonly id: number; readonly url: string };
-  try {
-    made = postReview(ghOf(), target, review);
-  } catch (error) {
-    if (!(error instanceof GitHubCallError)) throw error;
-    const { failure } = error;
-    // 8. GitHub refused it, so nothing was posted, and the run can prepare another.
-    if (failure.kind === 'answer' && failure.status >= 400 && failure.status < 500) {
-      checkpoint.append(run.id, run.lastSequence, [{ kind: 'publish.dropped', version: 1, payload: { marker: prepared.marker, reason: 'refused', status: failure.status, message: recordedMessage(failure) } }]);
-      throw new ReviewRefusedError(`GitHub refused the review of ${pullRequestLabel(target)} with ${String(failure.status)}${failure.message === null ? '' : `: ${failure.message}`}; nothing was posted, and the publication ${prepared.marker} is recorded as not posted; ${refusedAction(failure, target)}`);
+    // 7. One post, with the event the decision gave: a comment, or an approval.
+    let made: MadeReview;
+    try {
+      made = postReview(ghOf(), target, review);
+    } catch (error) {
+      if (!(error instanceof GitHubCallError)) throw error;
+      const { failure } = error;
+      // 8. GitHub refused it, so nothing was posted, and the run can prepare another.
+      if (failure.kind === 'answer' && failure.status >= 400 && failure.status < 500) {
+        run = checkpoint.append(run.id, run.lastSequence, [{ kind: 'publish.dropped', version: 1, payload: { marker: prepared.marker, reason: 'refused', status: failure.status, message: recordedMessage(failure) } }]);
+        return { kind: 'refused', failure, prepared };
+      }
+      // gh made no request, so nothing was posted; the next publish finds no review with the marker and posts.
+      if (failure.kind === 'missing' || failure.kind === 'no-account') throw new ReviewRefusedError(`${error.message}; the publication ${prepared.marker} stays open, and deep-review publish looks for its review before it posts again`);
+      throw new PublicationOpenError(`${error.message}; GitHub may have made the review or not, so the publication ${prepared.marker} stays open, and deep-review publish looks for the review by its marker before it posts again`);
     }
-    // gh made no request, so nothing was posted; the next publish finds no review with the marker and posts.
-    if (failure.kind === 'missing' || failure.kind === 'no-account') throw new ReviewRefusedError(`${error.message}; the publication ${prepared.marker} stays open, and deep-review publish looks for its review before it posts again`);
-    throw new PublicationOpenError(`${error.message}; GitHub may have made the review or not, so the publication ${prepared.marker} stays open, and deep-review publish looks for the review by its marker before it posts again`);
-  }
 
-  // 8. What GitHub made: the review, and each comment matched to its finding by its marker.
-  let posted: PublishPosted;
-  try {
-    posted = postedOf(ghOf(), run, prepared, made);
-  } catch (error) {
-    if (!(error instanceof GitHubCallError)) throw error;
-    throw new PublicationOpenError(`run ${run.id}: the review is posted as ${made.url}, but ${error.message}; the publication ${prepared.marker} stays open, and deep-review publish records it from its marker`);
+    // 8. What GitHub made: the review, and each comment matched to its finding by its marker.
+    let posted: PublishPosted;
+    try {
+      posted = postedOf(ghOf(), run, prepared, made);
+    } catch (error) {
+      if (!(error instanceof GitHubCallError)) throw error;
+      throw new PublicationOpenError(`run ${run.id}: the review is posted as ${made.url}, but ${error.message}; the publication ${prepared.marker} stays open, and deep-review publish records it from its marker`);
+    }
+    run = checkpoint.append(run.id, run.lastSequence, [{ kind: 'publish.posted', version: publicationVersion(prepared), payload: posted }]);
+    if (posted.comments.length !== form.comments.length) log(`run ${run.id}: the review has ${counted(posted.comments.length, 'comment', 'comments')} that carry the marker of a finding, of the ${String(form.comments.length)} posted`);
+    const asked = event === 'APPROVE' ? 'APPROVED' : 'COMMENTED';
+    if ('state' in posted && posted.state !== asked) log(`run ${run.id}: the review asked for ${event} and GitHub gave it the state ${posted.state ?? `${made.state}, which is none of the five states of a review`}`);
+    return { kind: 'posted', url: made.url, comments: posted.comments.length };
+  };
+
+  let attempt = prepareAndPost();
+  // A refused approval (R12, TD4 of the review that approves): with 422, the review is decided again from the record, which now holds the refusal, and posted as a comment with the next serial.
+  if (attempt.kind === 'refused' && decided?.event === 'APPROVE' && attempt.failure.status === 422) {
+    log(`run ${run.id}: GitHub refused the approval of ${pullRequestLabel(target)} with 422${attempt.failure.message === null ? '' : `: ${attempt.failure.message}`}; the publication ${attempt.prepared.marker} is recorded as not posted, and the review is posted as a comment`);
+    decided = decide();
+    serial = run.publications.length + 1;
+    form = formOf(serial, decided);
+    attempt = prepareAndPost();
   }
-  checkpoint.append(run.id, run.lastSequence, [{ kind: 'publish.posted', version: 1, payload: posted }]);
-  if (posted.comments.length !== form.comments.length) log(`run ${run.id}: the review has ${counted(posted.comments.length, 'comment', 'comments')} that carry the marker of a finding, of the ${String(form.comments.length)} posted`);
-  return { kind: 'posted', runId: run.id, url: made.url, how: 'posted', comments: posted.comments.length };
+  if (attempt.kind === 'refused') {
+    const { failure, prepared } = attempt;
+    throw new ReviewRefusedError(`GitHub refused the review of ${pullRequestLabel(target)} with ${String(failure.status)}${failure.message === null ? '' : `: ${failure.message}`}; nothing was posted, and the publication ${prepared.marker} is recorded as not posted; ${refusedAction(failure, target)}`);
+  }
+  return { kind: 'posted', runId: run.id, url: attempt.url, how: 'posted', comments: attempt.comments, approvalLine: approvalLineOf(run) };
 }
