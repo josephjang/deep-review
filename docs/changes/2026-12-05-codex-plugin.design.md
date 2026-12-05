@@ -331,7 +331,7 @@ The Claude skill stays one file ([TD11](#td11-the-claude-skill-stays-one-file)).
 
 ### The command of the measurements (R10, TD7)
 
-`scripts/smoke-codex-plugin.ts` is the entry point of `npm run smoke:codex-plugin`. It takes `--codex <path>`, and `codex` of `PATH` by default. It does these steps:
+`scripts/smoke-codex-plugin.ts` is the entry point of `npm run smoke:codex-plugin`. It takes `--codex <path>`, and `codex` of `PATH` by default. Relative executable paths resolve against the invocation directory before the child working directory changes; absolute paths and bare executable names keep their meaning. It does these steps:
 
 1. Make a temporary directory and resolve its canonical path, including symlinks. Before launching any process, reject it if it or an ancestor contains `.git` or any of the 4 marketplace catalogs of C1, with an instruction to choose an external `TMPDIR` (`TEMP` or `TMP` on Windows). Then make a Codex home, a home directory, an empty current directory and a directory for the Git repository inside it.
 2. Write a global Git configuration in the temporary directory. It gives a user name and an email. It replaces the address `https://deep-review.invalid/marketplace.git` with the path of the Git repository.
