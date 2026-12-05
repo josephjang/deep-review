@@ -158,7 +158,7 @@ The limit counts the whole file, with its front matter, because Codex reads the 
 
 When Codex cuts the text, it sends the user a warning: "Skill `deep-review:deep-review` exceeded the main prompt context limit and was truncated." The model does not get the warning. The text that the model gets has no mark at the cut.
 
-The first review of the acceptance runs measured this on 2026-12-06, with `codex exec` and Codex CLI 0.174.0 on Linux (measured). The plugin was the installed copy of the head of the branch. The stderr of the run had the warning. In the record of the session, the text of the skill had 8,174 characters. These were `<skill>`, the name, the path, the first 8,000 bytes of `SKILL.md` and `</skill>`. `SKILL.md` had 14,414 bytes. The text stopped in the last sentence of step 5. Thus the model did not get steps 6 to 8, the 3 paragraphs after step 8 and the last rule. The model also started no review in that run, and this design does not say that the cut caused it.
+The first review of the acceptance runs measured this on 2026-12-06, with `codex exec` and Codex CLI 0.174.0 on Linux (measured). The plugin was the installed copy of the head of the branch. The stderr of the run had the warning. In the record of the session, the text of the skill had 8,174 characters. These were `<skill>`, the name, the path, the first 8,000 bytes of `SKILL.md` and `</skill>`. `SKILL.md` had 14,414 bytes. The text stopped in the last sentence of step 5. Thus the model did not get steps 6 to 8, the 3 paragraphs after step 8 and the last rule. The model also started no review in that run. The run used the model gpt-6.2-sol with the reasoning effort none, and the approval policy on-request of `codex exec`. The cause is not known, and this design does not say that the cut caused it.
 
 In earlier sessions with Codex 0.164.0 and 0.167.0, the model got the whole text of the copied skill (measured). The documentation of the skills of Codex does not state the limit. It says: "When Codex selects a skill, it still reads the full SKILL.md instructions for that skill." ("Build skills", <https://learn.chatgpt.com/docs/build-skills>).
 
@@ -535,6 +535,12 @@ The command is its own test. "Verification" records its output with the version 
 It also records the answer to each open question of this design.
 
 For the review after the split, "Verification" records 3 more data from the events of `codex exec --json`. These are the warning of [C18](#c18-codex-cuts-skillmd-of-the-plugin-at-8000-bytes) or its absence, the command that read `references/review.md`, and the step that only a reference file states.
+
+2 more runs of R11 check a later request, because [RK12 of the requirements](2026-12-05-codex-plugin.requirements.md#rk12-the-model-does-not-read-a-reference-file) gives it the larger risk. The first is a later turn in the same conversation, with `codex exec resume --last "<request>" --json` (source: `codex-rs/exec/src/cli.rs:199-200`). Its request answers a question of the run or commits the fixes. The second is a new conversation that continues the same run. For each, "Verification" records the commands of the model before the command of the engine. They must read `references/answers.md`, and in the new conversation `references/review.md` first.
+
+"Verification" takes these data from 2 kinds of events (source: `codex-rs/exec/src/event_processor_with_jsonl_output.rs:413-423` and `:446-450`). The warning of C18 arrives as an event `item.completed` with an item of the type `error`. Each command of the model is an item of the type `command_execution`, with the fields `command` and `aggregated_output`. For each read of a reference file, "Verification" records the command and the size of its output. A read of the whole file has the bytes of the whole file. A read of the first lines, such as with `sed -n 1,Np`, does not.
+
+These runs use `codex exec` with `-c approval_policy="never"` and `-s danger-full-access`. "Verification" records these settings, the model and its reasoning effort for each run. The first run of `codex exec` on 2026-12-06 started no review, with the approval policy on-request, and its cause is not known ([C18](#c18-codex-cuts-skillmd-of-the-plugin-at-8000-bytes)).
 
 ### R12: The split of the skill text
 
