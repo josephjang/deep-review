@@ -17,7 +17,7 @@ import type { RecordedDecision, ReviewConfiguration, ScopeState, Spend, TreeRevi
 import { standingAnswers } from '../checkpoint/answer-state.ts';
 import { budgetStoppedUnits, lastRestorationAt } from '../checkpoint/fix-state.ts';
 import type { RunState } from '../checkpoint/fold.ts';
-import { postedReviewUrl } from '../checkpoint/publish-fold.ts';
+import { postedReviewOf } from '../checkpoint/publish-fold.ts';
 import { rawLocation, repositoryLocation, unverifiedGroupsOf, type CandidateState, type ReviewState } from '../checkpoint/review-fold.ts';
 import type { ArtifactReference } from '../evidence/store.ts';
 import { angleRan, briefMarkdown, briefOf, firstSentence, passNames, type Brief, type BriefFinding, type FindingStatus } from './brief.ts';
@@ -411,10 +411,10 @@ function numbersLine(findings: readonly ReportFinding[]): string[] {
   return [`Findings by number: ${findings.map((entry, index) => `${String(index + 1)} ${entry.finding.id}${entry.members.length === 0 ? '' : ` (also ${entry.members.map((member) => member.id).join(', ')})`}`).join('; ')}`];
 }
 
-/** The line that names the review `publish` posted on the run's pull request, which "About this run" and `status` give once it is posted (R6 of the review on the pull request). */
+/** The line that names the review `publish` posted on the run's pull request, which "About this run" and `status` give once it is posted (R6 of the review on the pull request), with `, an approval` when GitHub recorded the state `APPROVED` (R15 of the review that approves). */
 export function reviewLine(state: RunState): string[] {
-  const url = postedReviewUrl(state);
-  return url === null ? [] : [`Review: ${url}`];
+  const posted = postedReviewOf(state);
+  return posted === null ? [] : [`Review: ${posted.url}${posted.state === 'APPROVED' ? ', an approval' : ''}`];
 }
 
 /**
