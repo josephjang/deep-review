@@ -8,8 +8,9 @@ import {
   assessedPullRequest,
   assessorAnswers,
   assessorFails,
-  decisions,
   History,
+  leftAlone,
+  lowRisk,
   pin,
   publication,
   pullRequestScope,
@@ -17,12 +18,6 @@ import {
   settingsBlockV2,
   settingsBlockV3,
 } from '../helpers/review-history.ts';
-
-/** The decisions of a run that leaves each of its two findings as outside the change. */
-const leftAlone = decisions.map((decision) => ({ ...decision, decision: 'leave', grounds: 'the line is outside the change, which neither caused nor worsened it', fix: null, leave: { reason: 'outside-change-not-regression', supersededBy: null }, ask: null, departure: null }));
-
-/** An assessment of `low`, at worst `low`, with no fact it could not confirm. */
-const lowRisk = assessorAnswers({ grade: 'low', worstCase: 'low', unconfirmed: [] });
 
 /** The approval decision of a run with `clean` that approves, as `publish.prepared@2` records it, with `change` over it. */
 const approving = (change: Record<string, unknown> = {}): Record<string, unknown> => ({

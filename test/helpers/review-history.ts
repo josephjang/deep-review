@@ -1065,5 +1065,11 @@ export function withApprovalPolicy(history: History, policy = 'clean', layer = '
   return result;
 }
 
+/** The decisions of a run that leaves each of its two findings, RIPPLE-1 and SWEEP-1, as outside the change: a run an approving policy can approve. */
+export const leftAlone = decisions.map((decision) => ({ ...decision, decision: 'leave', grounds: 'the line is outside the change, which neither caused nor worsened it', fix: null, leave: { reason: 'outside-change-not-regression', supersededBy: null }, ask: null, departure: null }));
+
+/** An assessment of `low`, at worst `low`, with no fact it could not confirm. */
+export const lowRisk = assessorAnswers({ grade: 'low', worstCase: 'low', unconfirmed: [] });
+
 /** A read-only run of a pull request at version 16 that records `policy`, assessed as `assess` records it and decided as `decided` says, to its report. */
 export const approvingPullRequest = (policy = 'clean', assess?: (history: History) => History, decided: readonly unknown[] = decisions): History => withApprovalPolicy(assessedPullRequest(assess, undefined, decided), policy);
