@@ -64,7 +64,7 @@ A manifest of an older format with no version, such as the manifest of the plugi
 
 ### C5: The portable manifest at the root is sufficient
 
-Codex installed a plugin whose only manifest was `plugin.json` at its root, with `$schema`, `name`, `version` and `description`. It found the skill under `skills/` with no `skills` field. It read the display name, the short description, the developer name and the category from `extensions.com.openai.interface`. The documentation says that the root `plugin.json` is the portable entry point and that `.codex-plugin/plugin.json` is a compatibility fallback.
+Codex installed a plugin whose only manifest was `plugin.json` at its root, with `$schema`, `name`, `version` and `description`. It found the skill under `skills/` with no `skills` field. It read the display name, the short description, the developer name and the category from `extensions.com.openai.interface`. The documentation says that the root `plugin.json` is the portable entry point and that `.codex-plugin/plugin.json` is a compatibility fallback. Codex ignored a `plugin.json` at the root without the exact `$schema` `https://agent-plugins.org/schemas/1.0.0/plugin.schema.json`, and it gave no error (measured in the review). The plugin then installed with the version `local`.
 
 ### C6: A skill of a plugin has the name `<plugin>:<skill>`
 
@@ -95,7 +95,7 @@ The source gives the reason. After an upgrade that moved a snapshot, Codex insta
 
 ### C10: Codex runs the same upgrade when a thread starts
 
-After a new commit, a `thread/start` of the app server updated the snapshot and the installed copy in less than 12 seconds. No command asked for the update. The source starts a background thread, `plugins-marketplace-auto-upgrade`, for each configured Git marketplace (`maybe_start_plugin_startup_tasks_for_config` in `manager.rs`). No measurement used the interactive `codex` or `codex exec`. The acceptance runs do.
+After a new commit, a `thread/start` of the app server updated the snapshot and the installed copy in less than 12 seconds. No command asked for the update. The source starts a background thread, `plugins-marketplace-auto-upgrade`, for each configured Git marketplace (`maybe_start_plugin_startup_tasks_for_config` in `manager.rs`). When that update fails, Codex prints a warning that starts with `Codex could not update marketplace`, and it keeps the old installed copy (source: `manager.rs`). No measurement used the interactive `codex` or `codex exec`. The acceptance runs do.
 
 ### C11: A version is a name of a directory, and Codex orders versions only when 2 directories exist
 
@@ -220,9 +220,13 @@ For each target, `runBuild` does these steps in the temporary directory:
 
 After `runBuild` assembles all targets, it compares the engine directories ([the next part](#the-check-of-the-2-engines-r2-r6)). Then it replaces `dist/`, or with `--verify` it reports the differences. `verify` needs no new code for the version: the manifest is one file of the tree, and an old version is a changed file.
 
+Step 3 fails when the manifest that a target names does not exist. Its message names the target and the path of the manifest.
+
 ### The version (R4, TD3, TD4)
 
 A new function of `src/build/artifacts.ts` computes the version. Its input is the digest of the temporary tree after step 2, which is a sorted list of each file with its SHA-256. At that moment the manifest is in its source form, with no version. The function makes one SHA-256 of that list: for each file, its path, a line feed, its digest and a line feed. The version is the version of `package.json`, a `+`, and the first 12 hexadecimal characters of that SHA-256.
+
+The build reads `package.json` itself for this version. Before this change, only `repositoryEngine` in `src/build/bundle.ts` reads that file. A build with the engine `null`, as in many tests, reads nothing (`src/build/run.ts:55`).
 
 The digest of the engine has the same form, `<version>+<12 characters>`, in each event and in each report. The 2 values are different, because the version of the plugin also covers the skill text, the roles and the manifest.
 
@@ -231,6 +235,8 @@ Step 3 reads the manifest as JSON. It fails if the manifest has a `version`, so 
 ### The check of the 2 engines (R2, R6)
 
 After `runBuild` assembles the targets, it computes the digest of the engine directory of each target. It compares each with the first. A difference throws an error that names the 2 targets and the first path that differs. The check runs for a build and for `verify`. It uses `digestTree` and `compareTrees`, which exist.
+
+The check runs only when the build bundles an engine. Many tests run `runBuild` with the engine `null`, and `digestTree` throws an error when its root does not exist (`src/build/artifacts.ts:44`).
 
 The 2 engines come from 2 runs of esbuild with the same input, and the build is deterministic for one version of esbuild. Thus the check fails only when that property breaks, or when a later change gives a target its own engine.
 
@@ -274,6 +280,8 @@ The tests of the build get the 2 new properties of a target, the version and the
 ### The README and `AGENTS.md` (R8, R9)
 
 The change writes the part "Codex" of the section "Installing" again, with the content of R8 and R9. The first paragraph of the README, the lines `skill/codex/` and `dist/codex/` of its layout, and the description in `package.json` say "Codex plugin". The layout gets a line for `.agents/plugins/`. The paragraph "Never edit dist/" of `AGENTS.md` names `dist/codex` the Codex plugin. The part of the README about `npm run smoke` gets a paragraph about the new command.
+
+The part "Claude Code" of the section "Installing" says that the repository is private and that the install uses the git credentials of the machine. The repository is public, so that text is out of date, and the change removes it. The rule of `AGENTS.md` for a rebase conflict in `dist/*/engine/engine.json` also names `dist/codex/plugin.json`. The version in that file changes with each build that changes the plugin, so 2 branches can conflict there in the same way. `npm run build` resolves that conflict too.
 
 The section "Developing" of the README gets a paragraph about [RK11 of the requirements](2026-12-05-codex-plugin.requirements.md#rk11-a-list-of-the-plugins-in-a-checkout-of-deep-review-can-replace-the-installed-copy), a checkout of deep-review that replaces the installed copy. The paragraph gives the condition and the recovery. `AGENTS.md` gets the same text, because a contributor works in a checkout of deep-review.
 
@@ -339,7 +347,7 @@ A test that compares the committed `dist/claude/engine` with `dist/codex/skills/
 
 Codex accepts a local path as a marketplace, but such a marketplace has no upgrade ([C12](#c12-a-marketplace-that-is-a-local-path-does-not-follow-the-checkout)). Codex refuses a `file:` address. Thus the script gives Codex an HTTPS address, and git replaces it with a local path. For that, the script sets `url.<path>.insteadOf` in a global Git configuration of its own. Codex then runs its code for a Git marketplace, and the script needs no network and no account.
 
-This design rejects a script that uses the real repository on GitHub. It needs credentials, and it needs 2 commits on a branch for each run. The acceptance runs do that one time, by hand.
+This design rejects a script that uses the real repository on GitHub. It needs the network and 2 commits on a branch for each run, and a push of these commits needs credentials. The acceptance runs do that one time, by hand.
 
 The request `skills/list` of the app server gives the list of skills directly, but Codex marks the app server as experimental. `codex debug prompt-input` is a command for debugging, and it can change too. The script fails with the message of Codex when a command is absent. The README says that the script is for the version that it names.
 
@@ -375,11 +383,13 @@ On Windows the question stays open for the sandbox mode `elevated`, which runs c
 
 ### R1 and RK9: The catalog
 
-A test of `test/skills.test.ts` reads `.agents/plugins/marketplace.json`. It makes sure that the marketplace has the name `deep-review` and lists exactly one plugin with that name. It makes sure that the path of the plugin is `./dist/codex`. It makes sure that `dist/codex/plugin.json` exists and has the same plugin name. A second test makes sure that the catalog of Claude Code still names `./dist/claude`.
+A test of `test/skills.test.ts` reads `.agents/plugins/marketplace.json`. It makes sure that the marketplace has the name `deep-review` and lists exactly one plugin with that name. It makes sure that the path of the plugin is `./dist/codex`. It makes sure that `dist/codex/plugin.json` exists and has the same plugin name. It makes sure that its `$schema` is exactly `https://agent-plugins.org/schemas/1.0.0/plugin.schema.json`, because Codex ignores a manifest with another value ([C5](#c5-the-portable-manifest-at-the-root-is-sufficient)). A second test makes sure that the catalog of Claude Code still names `./dist/claude`.
 
 ### R2 and R6: The layout and the 2 engines
 
-A test of `test/build/artifacts.test.ts` makes sure that the target `codex` names `skills/deep-review` for its engine and `plugin.json` for its manifest. It makes sure that the target `claude` names the root and no manifest. A test of `test/build/run.test.ts` builds 2 targets with 2 different engines and expects the error with the 2 names and the first path. A second test builds 2 targets with one engine and expects no error, for a build and for `verify`.
+A test of `test/build/artifacts.test.ts` makes sure that the target `codex` names `skills/deep-review` for its engine and `plugin.json` for its manifest. It makes sure that the target `claude` names the root and no manifest. A test of `test/build/run.test.ts` builds 2 targets with 2 different engines and expects the error with the 2 names and the first path. A second test builds 2 targets with one engine and expects no error, for a build and for `verify`. A third test builds with the engine `null` and expects no check of the engines.
+
+2 tests of `test/build/run.test.ts` build the targets of `artifactTargets` from a stub that has only `SKILL.md`. They are the test of the default targets and the test of `scripts/build.ts`. They need a manifest in the stub, and the first also needs a `package.json`. The test of `scripts/build.ts` expects the engine at `dist/codex/skills/deep-review/engine/` in place of `dist/codex/engine/`.
 
 ### R3: The 2 lines of the skill
 
@@ -394,7 +404,7 @@ Unit tests of the function make sure of these things:
 - A tree with one more file gives another version.
 - The form is the version of the package, a `+` and 12 hexadecimal characters.
 
-A test of the build makes sure that a source manifest with a `version` fails. A test of `verify` changes one byte of a committed skill file and expects 2 differences: the file and the manifest.
+A test of the build makes sure that a source manifest with a `version` fails. Another test makes sure that a target whose manifest does not exist fails with a message that names the path. A test of `verify` changes one byte of a committed skill file and expects 2 differences: the file and the manifest.
 
 ### R7: The plugin for Claude Code
 

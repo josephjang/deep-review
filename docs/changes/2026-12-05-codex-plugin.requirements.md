@@ -65,7 +65,7 @@ The artifact `dist/claude` and the catalog `.claude-plugin/marketplace.json` kee
 
 ### NG3: The public plugin directory of OpenAI
 
-This change does not submit the plugin to the public directory. The repository is private, and its users add it as a marketplace by its name. A submission is a separate process of OpenAI, and it is a later change.
+This change does not submit the plugin to the public directory. The repository is public, and a user adds it as a marketplace by its name, with no credentials. A submission is a separate process of OpenAI, and it is a later change.
 
 ### NG4: The ChatGPT desktop app
 
@@ -149,7 +149,10 @@ The section "Installing" of the README, under Codex, gives:
 - the 2 commands of the install, and that Node 26 or newer and git are necessary
 - the name `$deep-review:deep-review`
 - the 2 ways of an update of R5, and the version of Codex that showed them
+- that Codex prints a warning and keeps the old installed copy when an update at the start of a session fails
 - how to see the installed version, with `codex plugin list`
+- that the version of the plugin and the digest of the engine in a report have the same form, but different values
+- that the path of the engine in the section "About this run" of a report tells which installed copy ran
 - where the installed engine is, for a person who types a command of a report at a terminal
 - how to install from a local checkout, and how to install again after `npm run build`
 - how to remove the plugin and the marketplace
@@ -370,9 +373,9 @@ Codex keeps one version of a plugin. When it cannot remove the directory of the 
 
 The failure needs a directory that the system refuses to remove, such as a file that a program holds open on Windows. A version with an order in time needs a number that a person raises, or the history of git. The build cannot read that history from the files alone. The design rejects both ([TD3 of the design](2026-12-05-codex-plugin.design.md#td3-the-version-is-the-version-of-the-package-and-a-digest-of-the-files)). This proposal accepts the risk until a run shows it.
 
-### RK7: The install clones the repository, and the repository is private
+### RK7: The install clones the whole repository
 
-Codex clones the whole repository for a marketplace, and it clones again for each update. The repository holds the sources, the tests and each committed bundle, about 11 MiB today. A user also needs git credentials for the private repository, as a user of Claude Code does.
+Codex clones the whole repository for a marketplace, and it clones again for each update. The repository holds the sources, the tests and each committed bundle, about 11 MiB today. The repository is public, so the install needs no credentials.
 
 Codex can clone only the 2 directories that the plugin needs, with `--sparse .agents/plugins --sparse dist/codex`. The README gives that form in one sentence, for a user for whom the clone is slow.
 
