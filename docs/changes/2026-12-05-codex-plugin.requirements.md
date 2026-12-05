@@ -378,7 +378,7 @@ If `.agents/plugins/marketplace.json` is absent or Codex cannot read it, Codex r
 
 ### RK10: No run accepts the plugin on Windows or macOS
 
-The measurements and the acceptance runs use Linux ([PD9](#pd9-the-acceptance-runs-use-linux-only)). 2 behaviors can be different on Windows. The path of an installed copy contains a `+`. Codex also removes a directory at each update, and Windows refuses that when a program holds a file open.
+The measurements and the acceptance runs use Linux ([PD9](#pd9-the-acceptance-runs-use-linux-only)). 3 behaviors can be different on Windows. The path of an installed copy contains a `+`. Codex also removes a directory at each update, and Windows refuses that when a program holds a file open. Last, the sandbox mode `elevated` of Codex runs commands as a separate user, and no run shows if that user can read `%USERPROFILE%\.codex`. If it cannot, the fixers of a fix run in that mode cannot run the installed engine ([C17 of the design](2026-12-05-codex-plugin.design.md#c17-the-sandbox-of-codex-runs-the-installed-engine-on-linux)).
 
 A user on Windows or macOS can find a failure that no run of this change showed. The README names the system of the measurements. The command of R10 runs on each system that has Codex, so a person on that system can repeat the measurements with one command. The author accepted the risk on 2026-12-05.
 

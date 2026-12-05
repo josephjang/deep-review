@@ -139,6 +139,12 @@ The source gives the reason. An earlier list in the same process can find the sa
 
 A constant version also adds a case in which the installed copy does not update (measured in the review). An upgrade moved the snapshot but did not write the cache, because the directory of the cache was read-only. The next upgrade printed "already up to date". With the version `0.0.0`, the installed copy stayed old until the next commit. With a computed version, the next `plugin/list` installed the new version.
 
+### C17: The sandbox of Codex runs the installed engine on Linux
+
+Both reviewers of this proposal ran the engine of an installed copy in the sandbox of Codex (measured in the review). The command was `codex sandbox -c sandbox_mode="read-only" node <Codex home>/plugins/cache/deep-review/deep-review/<version>/skills/deep-review/engine/main.mjs`, with arguments of the engine. The sandbox ran `node`, and `node` read and ran the file. The same command with `sandbox_mode="workspace-write"` gave the same result.
+
+The Codex home of these measurements was under `/tmp`, not `~/.codex`. On Windows, the sandbox mode `elevated` of Codex runs commands as a separate user. No measurement shows if that user can read `%USERPROFILE%\.codex`.
+
 ## Design
 
 ### The layout of the sources and of the artifact (R2)
@@ -264,20 +270,21 @@ The texts about an update wait for the acceptance runs, because they name what t
 
 ### The steps of the work
 
-Each step is one commit or a short series, and `npm run check` passes at each.
+Each step except step 2 is one commit or a short series, and `npm run check` passes at each.
 
 1. This proposal.
-2. The build: a target names the directory of its engine. `dist/` does not change.
-3. The build: the check of the 2 engines.
-4. The move of the 2 source files of the Codex skill to `skill/codex/skills/deep-review/`, with the tests that read them and the built `dist/codex`. No byte of a text changes.
-5. The manifest and the computed version, with the built `dist/codex`.
-6. The catalog, with its tests.
-7. The 2 lines of the skill text, with the built `dist/codex`.
-8. The command `npm run smoke:codex-plugin`.
-9. The README, `AGENTS.md` and `package.json`.
-10. The acceptance runs, and the section "Verification" of this document.
+2. The measurement of C17 again, with the real Codex home `~/.codex`. A copy of `dist/codex/engine` goes to a path of the same form under `~/.codex/plugins/cache`, and `codex sandbox` runs it in the 2 modes of C17. The step changes no file of the repository, and step 11 records its result in "Verification". If the sandbox cannot run the file, the work stops ([OQ4](#oq4-do-the-fixers-of-a-fix-run-reach-the-installed-engine-from-the-sandbox-of-codex)).
+3. The build: a target names the directory of its engine. `dist/` does not change.
+4. The build: the check of the 2 engines.
+5. The move of the 2 source files of the Codex skill to `skill/codex/skills/deep-review/`, with the tests that read them and the built `dist/codex`. No byte of a text changes.
+6. The manifest and the computed version, with the built `dist/codex`.
+7. The catalog, with its tests.
+8. The 2 lines of the skill text, with the built `dist/codex`.
+9. The command `npm run smoke:codex-plugin`.
+10. The README, `AGENTS.md` and `package.json`.
+11. The acceptance runs, and the section "Verification" of this document.
 
-Between step 4 and step 6, the head of the branch has a `dist/codex` that is not a complete plugin and no catalog for Codex. The pull request merges all steps together, so the main branch never has that state at its head.
+Between step 5 and step 7, the head of the branch has a `dist/codex` that is not a complete plugin and no catalog for Codex. The pull request merges all steps together, so the main branch never has that state at its head.
 
 ## Technical Decisions
 
@@ -344,7 +351,11 @@ This design knows only that 0.174.0 has them. The README names 0.174.0 or the ve
 
 ### OQ4: Do the fixers of a fix run reach the installed engine from the sandbox of Codex?
 
-A fixer runs `node "<engine>" claim` and `node "<engine>" snapshot`. The engine is now under the Codex home, and before this change it was under `~/.agents/skills`. Both are in the home directory of the user. The fix run of the acceptance runs shows if the sandbox of Codex reads and runs a file under its own home. If it does not, this change cannot merge as it is.
+A fixer runs `node "<engine>" claim` and `node "<engine>" snapshot`. The engine is now under the Codex home, and before this change it was under `~/.agents/skills`. Both are in the home directory of the user.
+
+On Linux the answer is yes. The sandbox of Codex ran the installed engine in the modes `read-only` and `workspace-write` ([C17](#c17-the-sandbox-of-codex-runs-the-installed-engine-on-linux)). That measurement used a Codex home under `/tmp`. Before the build work starts, the work repeats it with `~/.codex` (step 2 of [The steps of the work](#the-steps-of-the-work)). The fix run of the acceptance runs then confirms the answer under `~/.codex`. If it fails there, this change cannot merge as it is.
+
+On Windows the question stays open for the sandbox mode `elevated`, which runs commands as a separate user ([RK10 of the requirements](2026-12-05-codex-plugin.requirements.md#rk10-no-run-accepts-the-plugin-on-windows-or-macos)).
 
 ## Test Strategy
 
