@@ -17,7 +17,7 @@ import { dirname } from 'node:path';
 import type { Checkpoint } from '../checkpoint/checkpoint.ts';
 import { recordedTextLengthV1, type ApprovalDecisionRecord, type PublishPosted, type PublishPostedV2, type PublishPrepared, type PublishPreparedV2 } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
-import { publicationVersion, recordedPolicyOf } from '../checkpoint/publish-fold.ts';
+import { postedPublicationOf, publicationVersion, recordedPolicyOf } from '../checkpoint/publish-fold.ts';
 import { layerWords } from '../config/settings.ts';
 import { GitHubCallError, refusingGitHub, type GitHubRefusal } from '../github/errors.ts';
 import { accountAction, rateLimitOf, type Gh, type GhAnswer, type RateLimit } from '../github/gh.ts';
@@ -206,8 +206,8 @@ const reasonWords: { readonly findings: Readonly<Record<ApprovingPolicy, string>
  * gives its reasons.
  */
 export function approvalLineOf(run: Pick<RunState, 'publications'>): string | null {
-  const posted = run.publications.find((publication) => publication.status === 'posted');
-  if (posted?.status !== 'posted' || !('approval' in posted.prepared)) return null;
+  const posted = postedPublicationOf(run);
+  if (posted === null || !('approval' in posted.prepared)) return null;
   const { event, approval } = posted.prepared;
   const policy = approval.policy;
   if (policy === 'never') return null;
