@@ -2,14 +2,15 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { z } from 'zod';
-import { fixSettingsRecordedV1, languageTagSchemaV1, recordedSettingsV1, recordedSettingsV2, reviewConfiguredV6, reviewConfiguredV9, settingsRecordedV1, type ReviewConfiguration } from '../../src/checkpoint/events.ts';
+import { fixSettingsRecordedV1, languageTagSchemaV1, recordedSettingsV1, recordedSettingsV2, recordedSettingsV3, reviewConfiguredV6, reviewConfiguredV9, reviewConfiguredV15, reviewConfiguredV16, settingsRecordedV1, type ReviewConfiguration } from '../../src/checkpoint/events.ts';
 import { recordedSetting } from '../../src/checkpoint/settings-state.ts';
 import { repositoryConfigPath, type ConfigFile } from '../../src/config/files.ts';
-import { fixSettingsRecordOf, recordedNames, settingOf, settingsRecordOf } from '../../src/config/record.ts';
+import { fixSettingsRecordOf, recordedNames, settingOf, settingsRecordOf, settingsRecordV2Of, settingsRecordV3Of, settingsRecordVersion } from '../../src/config/record.ts';
 import { flagLayerOf, noFlags, resolveSettings, type FlagLayer } from '../../src/config/resolve.ts';
 import { checkSettingNames, languageTagSchema, layers, fileLayers, scopeDefaults, settingNames, type SettingName } from '../../src/config/settings.ts';
 import { repositoryRolesRoot } from '../../src/roles/assemble.ts';
 import { readPolicy } from '../../src/review/policy.ts';
+import { approvalPolicies } from '../../src/review/vocabulary.ts';
 import { configuration, pin, readOnlyReported, settingsBlock, settingsConfigured } from '../helpers/review-history.ts';
 
 const policy = readPolicy(repositoryRolesRoot());
@@ -47,8 +48,10 @@ const v5 = (fix: boolean, runtime = 'claude') => ({
 
 describe('the record of the settings', () => {
   it('freezes in the events the registry\'s names, layers and values of scope.default', () => {
-    assert.deepEqual([...recordedSettingsV2.names], settingNames);
-    assert.deepEqual([...recordedSettingsV1.names], settingNames.filter((name) => !['review.language', 'github.executable', 'github.args'].includes(name)), 'version 2 of the record added the language and the executable of gh with its arguments, and nothing else');
+    assert.deepEqual([...recordedSettingsV3.names], settingNames);
+    assert.deepEqual([...recordedSettingsV2.names], settingNames.filter((name) => name !== 'review.approval'), 'version 3 of the record added the policy of the review, and nothing else');
+    assert.deepEqual([...recordedSettingsV1.names], settingNames.filter((name) => !['review.language', 'review.approval', 'github.executable', 'github.args'].includes(name)), 'version 2 of the record added the language and the executable of gh with its arguments, and nothing else');
+    assert.deepEqual([...recordedSettingsV3.approvalPolicies], [...approvalPolicies], 'the record takes the values of the policy the setting takes');
     assert.deepEqual([...recordedSettingsV1.layers], [...layers]);
     assert.deepEqual([...recordedSettingsV1.fileLayers], [...fileLayers]);
     assert.deepEqual([...recordedSettingsV1.scopeDefaults], [...scopeDefaults]);
@@ -100,6 +103,26 @@ describe('the record of the settings', () => {
     const side = fixSettingsRecordOf(settings);
     assert.ok(fixSettingsRecordedV1.safeParse(side).success, 'the fix side keeps version 1');
     assert.deepEqual(side.notFollowed, []);
+  });
+
+  it('records the policy of the review and its layer at version 3 of the record, which review.configured@16 holds, with the value of the repository\'s file it did not follow (R1, TD1 of the review that approves)', () => {
+    const repository = resolved([file('repository', { 'review.approval': 'clean' })]);
+    const block = settingsRecordV3Of(repository, v5(false));
+    assert.equal(block.values['review.approval'], 'clean');
+    assert.equal(block.layers['review.approval'], 'repository');
+    assert.ok(reviewConfiguredV16.safeParse({ ...v5(false), settings: block }).success, 'version 16 of the configuration holds it');
+    assert.ok(!reviewConfiguredV15.safeParse({ ...v5(false), settings: block }).success, 'and version 15 does not');
+    assert.equal(settingsRecordVersion({ settings: block }), 3);
+    assert.deepEqual(recordedNames(v5(false), 3).filter((name) => !recordedNames(v5(false), 2).includes(name)), ['review.approval']);
+    const flagged = resolved([file('repository', { 'review.approval': 'never' }), file('operator', { 'review.approval': 'clean' })], flagLayerOf([{ name: 'review.approval', value: 'minor-ok', flag: '--set' }]));
+    const replaced = settingsRecordV3Of(flagged, v5(false));
+    assert.deepEqual([replaced.values['review.approval'], replaced.layers['review.approval']], ['minor-ok', 'flag']);
+    assert.deepEqual(replaced.notFollowed, [{ name: 'review.approval', repository: 'never', value: 'minor-ok', layer: 'flag' }]);
+    const operator = settingsRecordV3Of(resolved([file('operator', { 'review.approval': 'minor-ok' })]), v5(false));
+    assert.deepEqual([operator.values['review.approval'], operator.layers['review.approval'], operator.notFollowed], ['minor-ok', 'operator', []], 'the operator\'s file sets the policy when the repository\'s file sets none (PD24)');
+    const nothing = settingsRecordV3Of(resolved(), v5(false));
+    assert.deepEqual([nothing.values['review.approval'], nothing.layers['review.approval']], ['never', 'default']);
+    assert.deepEqual(settingsRecordV2Of(repository, v5(false)).notFollowed, [], 'version 2 records no policy');
   });
 
   it('builds the fix side a version 2 pin records', () => {

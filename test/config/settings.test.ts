@@ -12,10 +12,11 @@ import { InvalidScopeRequestError } from '../../src/scope/errors.ts';
 
 const policy = readPolicy(repositoryRolesRoot());
 
-/** The table of R12, and the settings of R15 and R20 of the review on the pull request, one row per setting name the registry declares, with its owner and dedicated flag. */
+/** The table of R12, the settings of R15 and R20 of the review on the pull request, and the setting of R1 of the review that approves, one row per setting name the registry declares, with its owner and dedicated flag. */
 const expected: Readonly<Record<string, { owner: Owner; flag: string | null }>> = {
   'review.base': { owner: 'operator-only', flag: '--base' },
   'review.language': { owner: 'repository-first', flag: null },
+  'review.approval': { owner: 'repository-first', flag: null },
   'scope.default': { owner: 'operator-only', flag: null },
   'scope.exclude': { owner: 'repository-first', flag: null },
   'checks.build': { owner: 'repository-first', flag: '--check, --no-check' },
@@ -92,6 +93,13 @@ describe('the settings registry', () => {
     assert.equal(defaultOf('review.language', 'claude'), 'en', 'a review is in English unless a layer says otherwise (R20 of the review on the pull request)');
     assert.equal(defaultOf('github.executable', 'codex'), 'gh', 'found on PATH by its name (R15 of the review on the pull request)');
     assert.deepEqual(defaultOf('github.args', 'claude'), []);
+    assert.equal(defaultOf('review.approval', 'claude'), 'never', 'a review is a comment unless a layer says otherwise (R1, R2 of the review that approves)');
+  });
+
+  it('takes never, clean and minor-ok as review.approval, and nothing else (R1 of the review that approves)', () => {
+    const approval = settings['review.approval'].value;
+    for (const value of ['never', 'clean', 'minor-ok']) assert.ok(approval.safeParse(value).success, value);
+    for (const value of ['comment', 'always', 'Clean', '', true, null]) assert.ok(!approval.safeParse(value).success, JSON.stringify(value));
   });
 
   it('takes a language tag as review.language, and nothing else (R20 of the review on the pull request)', () => {

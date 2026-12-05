@@ -82,7 +82,7 @@ describe('the assessment on the ledger (R9, R13, TD3, TD4 of the risk of a chang
 
   it('is refused in a run without the step, outside the finders phase, and a second time, each way round', () => {
     const older = before(atVersion9(), (kind, payload) => kind === 'phase.finished' && payload.phase === 'finders');
-    refuses(assessorAnswers()(older.clone()), /has assessment\.recorded, which only a run configured at review\.configured@14 or @15 has/);
+    refuses(assessorAnswers()(older.clone()), /has assessment\.recorded, which only a run configured at review\.configured@14, @15 or @16 has/);
     refuses(older.add('assessment.failed', { reason: 'r' }), /has assessment\.failed, which only a run configured/);
     refuses(before(withAssessment(atVersion9()), (kind, payload) => kind === 'phase.started' && payload.phase === 'finders').add('assessment.recorded', assessment(worker(70))), /for phase finders while it is pending/);
     refuses(assessorAnswers()(open()).add('assessment.recorded', assessment(worker(71))), /finders:assessment, which worker .* already answered/);
@@ -171,7 +171,7 @@ describe('the explanation of a run that assesses (TD9 of the risk of a change)',
     const at4 = withWriter({});
     const index = at4.events.findIndex((event) => event.kind === 'explanation.recorded');
     at4.events[index] = { ...at4.events[index]!, version: 4 };
-    refuses(at4, /records an explanation at version 4, which a run configured at review\.configured@15 records at version 5/);
+    refuses(at4, /records an explanation at version 4, which a run configured at review\.configured@15 or @16 records at version 5/);
   });
 
   it('drops what is at stake only where an assessment was recorded, and with no answer does', () => {

@@ -11,7 +11,7 @@
 import { delimiter, resolve } from 'node:path';
 import { z } from 'zod';
 import { maxConcurrency, type PolicyFile } from '../review/policy.ts';
-import { checkKinds, userRulesSettingSchema, type CheckKind } from '../review/vocabulary.ts';
+import { approvalPolicySchema, checkKinds, userRulesSettingSchema, type ApprovalPolicy, type CheckKind } from '../review/vocabulary.ts';
 import { windowsSandboxes } from '../runtime/codex.ts';
 import { maxTimeoutMs } from '../runtime/contract.ts';
 import { hasParentSegment, isAbsolutePattern, isMagicPattern, maxExcludePatterns } from '../scope/capture.ts';
@@ -201,6 +201,9 @@ export const languageTagSchema = z.string().max(35).regex(/^[A-Za-z]{2,8}(-[A-Za
 /** The language of a review that no layer sets a language for. */
 export const defaultLanguage = 'en';
 
+/** The policy of a run that no layer sets one for: `never`, so the review is a comment as before the review that approves (R2 of it). */
+export const defaultApprovalPolicy: ApprovalPolicy = 'never';
+
 /** The executable that runs GitHub's command line when no layer names one: `gh`, looked up on PATH. */
 export const defaultGithubExecutable = 'gh';
 
@@ -236,6 +239,15 @@ export const settings = {
     example: 'ko',
     flag: null,
     describe: 'The language of the review that deep-review publish posts on a pull request, as a language tag such as en or ko; the words deep-review writes itself stay in English for a language it has no table of.',
+  }),
+  'review.approval': declare({
+    owner: 'repository-first',
+    value: approvalPolicySchema,
+    defaultOf: () => defaultApprovalPolicy,
+    defaultWords: defaultApprovalPolicy,
+    example: 'clean',
+    flag: null,
+    describe: 'When the review that deep-review publish posts on a pull request is an approval and not a comment. never makes the review a comment in each case. clean approves when deep-review decides to fix nothing and to ask nothing, and the grade of the risk and its worst case are low. minor-ok approves when deep-review decides no fix and no question for a critical or major finding, and the grade and the worst case are low or medium. The conditions use each answer and each grade that a person records with deep-review answer.',
   }),
   'scope.default': declare({
     owner: 'operator-only',

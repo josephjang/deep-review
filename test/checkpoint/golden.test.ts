@@ -9,6 +9,7 @@ import { RunClosedError } from '../../src/checkpoint/errors.ts';
 import { checkpointIdentity, type CheckpointIdentity } from '../../src/checkpoint/identity.ts';
 import { ledgerFileName } from '../../src/checkpoint/ledger.ts';
 import type { RunState } from '../../src/checkpoint/fold.ts';
+import { postedReviewOf, recordedPolicyOf } from '../../src/checkpoint/publish-fold.ts';
 import { conditionsOf } from '../../src/checkpoint/review-fold.ts';
 import type { ArtifactReference } from '../../src/evidence/store.ts';
 import { frozenWrittenAnswerOf, recordedAnswerOf } from '../../src/review/explanation.ts';
@@ -572,6 +573,33 @@ describe('golden checkpoints', () => {
         const older = reviewOf(worktree).review;
         assert.deepEqual([older.assessmentStep, older.assessment, older.personGrade], [false, null, null], `${worktree}, configured before version 14, has no assessor`);
       }
+    });
+  }
+
+  // The runs that record the policy of their review, which every fixture from schema-1-24 on holds (R1, R8, R12, TD1, TD2 of the review that approves).
+  for (const name of fixtures.filter((fixture) => Number(fixturePattern.exec(fixture)![2]) >= 24)) {
+    it(`folds ${name}'s two runs that record the policy of their review: an approval posted, and an approval refused then a comment that names it`, () => {
+      const copy = join(sandbox, name);
+      cpSync(join(fixturesRoot, name), copy, { recursive: true });
+      const checkpoint = Checkpoint.open(copy, { engine: 'golden-test' });
+      opened.push(checkpoint);
+      const runs = checkpoint.foldRuns();
+      const runOf = (worktree: string) => {
+        const run = runs.find((candidate) => candidate.worktree === worktree);
+        assert.ok(run?.review !== null && run?.review !== undefined, `the fixture holds ${worktree}`);
+        return { run, review: run.review };
+      };
+      const approved = runOf('/fixture/approved');
+      assert.deepEqual(recordedPolicyOf(approved.review), { policy: 'clean', layer: 'repository' });
+      assert.deepEqual([approved.review.assessmentStep, approved.run.explanation?.version], [true, 5]);
+      assert.deepEqual(approved.run.publications.map((publication) => [publication.status, 'event' in publication.prepared ? publication.prepared.event : null]), [['posted', 'APPROVE']]);
+      assert.deepEqual(postedReviewOf(approved.run)?.state, 'APPROVED');
+      const refused = runOf('/fixture/approval-refused');
+      assert.deepEqual(refused.run.publications.map((publication) => [publication.status, 'event' in publication.prepared ? publication.prepared.event : null]), [['dropped', 'APPROVE'], ['posted', 'COMMENT']]);
+      const comment = refused.run.publications[1]!.prepared;
+      assert.deepEqual('approval' in comment ? comment.approval.reasons : null, ['github-refused']);
+      assert.equal(postedReviewOf(refused.run)?.state, 'COMMENTED');
+      assert.equal(recordedPolicyOf(runOf('/fixture/assessed-pull-request').review), null, 'a run configured at version 15 records no policy');
     });
   }
 
