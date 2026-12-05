@@ -240,7 +240,8 @@ describe('scripts/build.ts', () => {
     const verified = run('--verify');
     assert.equal(verified.status, 0, verified.stderr);
     assert.match(verified.stdout, /codex: 5 files, matches dist\/codex/);
-    assert.equal(readFileSync(join(repository, 'dist', 'codex', 'engine', 'roles', 'fragments', 'a.md'), 'utf8'), 'alpha\n');
+    assert.equal(readFileSync(join(repository, 'dist', 'codex', 'skills', 'deep-review', 'engine', 'roles', 'fragments', 'a.md'), 'utf8'), 'alpha\n');
+    assert.equal(existsSync(join(repository, 'dist', 'codex', 'engine')), false);
     assert.equal((JSON.parse(readFileSync(join(repository, 'dist', 'claude', 'engine', 'engine.json'), 'utf8')) as { version: string }).version, '9.9.9');
     assert.match(readFileSync(join(repository, 'dist', 'claude', 'engine', 'main.mjs'), 'utf8'), /console\.log\("engine"\)/);
   });

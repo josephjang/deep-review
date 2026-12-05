@@ -19,7 +19,7 @@ const read = (path: string): string => readFileSync(resolve(root, path), 'utf8')
 describe('the skill texts', () => {
   const skills: [name: string, path: string, runtime: string][] = [
     ['Claude Code', 'skill/claude/skills/deep-review/SKILL.md', 'claude'],
-    ['Codex', 'skill/codex/SKILL.md', 'codex'],
+    ['Codex', 'skill/codex/skills/deep-review/SKILL.md', 'codex'],
   ];
 
   for (const [name, path, runtime] of skills) {
@@ -268,8 +268,8 @@ describe('the skill texts', () => {
   it('keeps the Claude skill out of automatic invocation and the Codex skill out of implicit invocation', () => {
     assert.match(read('skill/claude/skills/deep-review/SKILL.md'), /^disable-model-invocation: true$/m);
     assert.match(read('skill/claude/skills/deep-review/SKILL.md'), /\$\{CLAUDE_PLUGIN_ROOT\}\/engine\/main\.mjs/);
-    assert.match(read('skill/codex/agents/openai.yaml'), /allow_implicit_invocation: false/);
-    assert.doesNotMatch(read('skill/codex/agents/openai.yaml'), /not shipped/);
+    assert.match(read('skill/codex/skills/deep-review/agents/openai.yaml'), /allow_implicit_invocation: false/);
+    assert.doesNotMatch(read('skill/codex/skills/deep-review/agents/openai.yaml'), /not shipped/);
   });
 
   /** The front matter of a skill: the lines between its two `---` lines. */
@@ -305,7 +305,7 @@ describe('the skill texts', () => {
     assert.deepEqual(text.split('\n').filter((line) => /Bash tool|PowerShell tool/.test(line)), ['If the PowerShell tool cannot check a command of this skill ("malformed', 'Bash tool from then on.']);
     assert.match(text, /If the PowerShell tool cannot check a command of this skill \("malformed\s+syntax that cannot be parsed"\), run the commands of this skill with the\s+Bash tool from then on\./);
     // Codex has no such setting, so its skill has no such line.
-    assert.ok(!frontMatter('skill/codex/SKILL.md').some((line) => line.startsWith('allowed-tools:')));
+    assert.ok(!frontMatter('skill/codex/skills/deep-review/SKILL.md').some((line) => line.startsWith('allowed-tools:')));
   });
 
   // R5 of the skill surface corrections: the autocomplete of Claude Code shows what the user can type after the command.
@@ -331,11 +331,11 @@ describe('the skill texts', () => {
     const lines = frontMatter('skill/claude/skills/deep-review/SKILL.md').filter((line) => line.startsWith('argument-hint:'));
     // Unquoted, a value that starts with `[` is a YAML flow sequence, and the text after its `]` makes the front matter invalid.
     assert.deepEqual(lines, ['argument-hint: "[worktree | last commit | branch | from <rev>] [fix] [path ...]"']);
-    assert.ok(!frontMatter('skill/codex/SKILL.md').some((line) => line.startsWith('argument-hint:')));
+    assert.ok(!frontMatter('skill/codex/skills/deep-review/SKILL.md').some((line) => line.startsWith('argument-hint:')));
   });
 
   it('tells the Codex skill that the run budget does not apply, and the Claude skill its default', () => {
-    assert.match(read('skill/codex/SKILL.md'), /--budget-usd` does not apply to Codex/);
+    assert.match(read('skill/codex/skills/deep-review/SKILL.md'), /--budget-usd` does not apply to Codex/);
     // The default the skill names is the policy's, so a changed default cannot leave the skill behind.
     const { runBudgetUsd } = (JSON.parse(read('roles/policy.json')) as { runtimes: { claude: { runBudgetUsd: number } } }).runtimes.claude;
     assert.match(read('skill/claude/skills/deep-review/SKILL.md'), new RegExp(`--budget-usd <usd>\` only when the\\s+user names a run budget; the default is ${String(runBudgetUsd)} USD\\.`));
@@ -349,14 +349,14 @@ describe('the skill texts', () => {
     assert.match(step3, /A fix run that the run budget stopped continues the same way: run the\s+same command with `--budget-usd` above the spend that the engine names,\s+and it reviews nothing again\./);
     assert.match(step3, /A run that a usage limit blocked resumes\s+with the same command after the reset that its blocker names\./);
     assert.match(step4, /When stderr has a line that says the run budget stopped the fix pass,\s+show that line to the user as printed and offer to run the command it\s+names\./);
-    assert.doesNotMatch(read('skill/codex/SKILL.md'), /run budget stopped|usage limit/);
+    assert.doesNotMatch(read('skill/codex/skills/deep-review/SKILL.md'), /run budget stopped|usage limit/);
     // The line the skill names is one the engine logs, and the limit's block names its reset.
     assert.ok(read('src/review/controller.ts').includes('the run budget stopped its fix pass; ${continuing} continues it'));
     assert.ok(read('src/review/steps.ts').includes('stopped at the provider\'s usage limit: '));
   });
 
   it('tells a Codex fix run on Windows that its editors are unsandboxed, and offers the sandbox only when the user names it', () => {
-    const codex = read('skill/codex/SKILL.md');
+    const codex = read('skill/codex/skills/deep-review/SKILL.md');
     // The shipped windowsSandbox is none: the editing workers run with no sandbox and network access.
     assert.match(codex, /With `--fix` on Windows,\s+also tell the user that the workers that edit run with no sandbox and\s+with network access/);
     // Each offered value carries its cost, so the user chooses knowing it.
@@ -368,7 +368,7 @@ describe('the skill texts', () => {
   });
 
   it('tells the Codex skill to poll the command until it exits and not to end the turn, since codex exec stops it (R15 of the configuration)', () => {
-    assert.match(read('skill/codex/SKILL.md'), /When the command returns to you before it exits, poll it until it\s+exits, and do not end your turn while it runs: `codex exec` stops a\s+command that still runs when the turn ends\./);
+    assert.match(read('skill/codex/skills/deep-review/SKILL.md'), /When the command returns to you before it exits, poll it until it\s+exits, and do not end your turn while it runs: `codex exec` stops a\s+command that still runs when the turn ends\./);
   });
 
   /**
@@ -399,7 +399,7 @@ describe('the skill texts', () => {
       '   A fix run that the run budget stopped continues the same way: run the\n   same command with `--budget-usd` above the spend that the engine names,\n   and it reviews nothing again. A run that a usage limit blocked resumes\n   with the same command after the reset that its blocker names.\n',
       '   When stderr has a line that says the run budget stopped the fix pass,\n   show that line to the user as printed and offer to run the command it\n   names.\n',
     ],
-    'skill/codex/SKILL.md': [
+    'skill/codex/skills/deep-review/SKILL.md': [
       'description: Deep review of one change by the deep-review engine, a Node program installed with this skill. It writes a Markdown report with the evidence for each finding and the engine\'s own decision on it, asks only the questions a person must answer, names the fixes that depart from a rule, and says what the run did not examine; when the user asks, its own workers also apply the fixes and it runs the project\'s checks, committing nothing. Use only when the user asks for $deep-review by name.\n',
       '   user limited the review to. `--budget-usd` does not apply to Codex,\n   which reports no cost; do not pass it.\n',
       // Codex shows a message the model writes before a command, so it tells the user before the review starts (R13 of the questions in the chat).
@@ -421,13 +421,13 @@ describe('the skill texts', () => {
 
   it('keeps the two skills one text, except for the lines each runtime words its own way (TD11 of the configuration)', () => {
     const claude = sharedText('skill/claude/skills/deep-review/SKILL.md').split('\n');
-    const codex = sharedText('skill/codex/SKILL.md').split('\n');
+    const codex = sharedText('skill/codex/skills/deep-review/SKILL.md').split('\n');
     assert.deepEqual(codex, claude);
   });
 
   // R1 of the skill surface corrections: a user who reads the description in a plugin or skill list learns what a run gives, not how the engine is built.
   it('describes the plugin as carrying the engine and by what a run gives, in the plugin and the marketplace alike, and no longer as editing nothing', () => {
-    for (const path of ['skill/claude/.claude-plugin/plugin.json', '.claude-plugin/marketplace.json', 'skill/claude/skills/deep-review/SKILL.md', 'skill/codex/SKILL.md', 'skill/codex/agents/openai.yaml']) {
+    for (const path of ['skill/claude/.claude-plugin/plugin.json', '.claude-plugin/marketplace.json', 'skill/claude/skills/deep-review/SKILL.md', 'skill/codex/skills/deep-review/SKILL.md', 'skill/codex/skills/deep-review/agents/openai.yaml']) {
       const text = read(path);
       if (!path.endsWith('.yaml')) assert.match(text, /a Node program installed with this (plugin|skill)/, path);
       assert.doesNotMatch(text, /skeleton|no engine|editing nothing/, path);
@@ -444,6 +444,6 @@ describe('the skill texts', () => {
     assert.equal(listed?.description, plugin);
     // The trigger sentence stays, so neither host starts the skill but on the user's word.
     assert.match(read('skill/claude/skills/deep-review/SKILL.md'), /^description: .* Use only when the user asks for deep-review by name\.$/m);
-    assert.match(read('skill/codex/SKILL.md'), /^description: .* Use only when the user asks for \$deep-review by name\.$/m);
+    assert.match(read('skill/codex/skills/deep-review/SKILL.md'), /^description: .* Use only when the user asks for \$deep-review by name\.$/m);
   });
 });
