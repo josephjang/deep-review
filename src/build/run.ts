@@ -58,7 +58,7 @@ export async function runBuild(options: BuildOptions): Promise<BuildOutcome> {
     const assembled = [];
     for (const target of targets) {
       const staged = assembleArtifact(repositoryRoot, target, staging);
-      if (engine !== null) await bundleEngine(staged, engine);
+      if (engine !== null) await bundleEngine(join(staged, target.engine), engine);
       const digest = digestTree(staged);
       const destination = join(repositoryRoot, target.destination);
       const committed = existsSync(destination) ? digestTree(destination) : new Map<string, string>();

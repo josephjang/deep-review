@@ -94,7 +94,7 @@ describe('compareTrees', () => {
 describe('assembleArtifact and publishArtifact', () => {
   let repository: string;
   let staging: string;
-  const target: ArtifactTarget = { name: 'sample', source: 'skill/sample', destination: 'dist/sample' };
+  const target: ArtifactTarget = { name: 'sample', source: 'skill/sample', destination: 'dist/sample', engine: '.' };
 
   beforeEach(() => {
     repository = mkdtempSync(join(tmpdir(), 'deep-review-repo-'));
@@ -332,6 +332,11 @@ describe('artifactTargets', () => {
       assert.match(target.source, /^skill\/[a-z]+$/, target.name);
       assert.match(target.destination, /^dist\/[a-z]+$/, target.name);
       assert.doesNotThrow(() => assertUnderDist('/repo', join('/repo', target.destination)));
+      assert.ok(target.engine === '.' || /^[a-z-]+(\/[a-z-]+)*$/.test(target.engine), `${target.name} names a directory inside its artifact for the engine`);
     }
+  });
+
+  it('puts the engine at the root of each artifact', () => {
+    assert.deepEqual(artifactTargets.map((target) => [target.name, target.engine]), [['claude', '.'], ['codex', '.']]);
   });
 });

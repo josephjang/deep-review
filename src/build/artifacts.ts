@@ -4,8 +4,9 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 /**
  * One runtime's installed artifact: a source directory that the build copies
- * byte for byte to a destination under `dist/`. Both paths are relative to
- * the repository root and use forward slashes.
+ * byte for byte to a destination under `dist/`, with the engine bundled into
+ * one of its directories. `source` and `destination` are relative to the
+ * repository root, `engine` to the artifact; all use forward slashes.
  */
 export interface ArtifactTarget {
   /** Short runtime name, also the staging directory name. */
@@ -14,6 +15,8 @@ export interface ArtifactTarget {
   readonly source: string;
   /** Directory the built artifact is committed to. */
   readonly destination: string;
+  /** Directory of the artifact that receives `engine/`: `.` for its root. */
+  readonly engine: string;
 }
 
 /** The directory every artifact destination must sit under. */
@@ -21,8 +24,8 @@ export const distRoot = 'dist';
 
 /** Every runtime this repository ships an artifact for. */
 export const artifactTargets: readonly ArtifactTarget[] = [
-  { name: 'claude', source: 'skill/claude', destination: 'dist/claude' },
-  { name: 'codex', source: 'skill/codex', destination: 'dist/codex' },
+  { name: 'claude', source: 'skill/claude', destination: 'dist/claude', engine: '.' },
+  { name: 'codex', source: 'skill/codex', destination: 'dist/codex', engine: '.' },
 ];
 
 /** Every file below a directory: forward-slash relative path to SHA-256 hex, sorted by path. */
