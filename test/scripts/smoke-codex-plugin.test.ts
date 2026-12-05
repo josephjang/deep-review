@@ -20,6 +20,7 @@ function temporaryDirectory(t: TestContext): string {
 let invocation = 0;
 async function smoke(temporary: string, upgrade = 'complete', fixtureRoot = temporary, executable = 'codex', beforeCommand?: (args: string[], options: Parameters<typeof fakeSpawn>[2]) => void) {
   const originalSpawn = childProcess.spawnSync;
+  const originalExec = childProcess.execFileSync;
   const originalExists = fs.existsSync;
   const canonicalRoot = realpathSync(fixtureRoot);
   const originalLog = console.log;
@@ -28,6 +29,7 @@ async function smoke(temporary: string, upgrade = 'complete', fixtureRoot = temp
   const exitCode = process.exitCode;
   const lines: string[] = [];
   const executables: string[] = [];
+  const gitCalls: { args: string[]; options: Parameters<typeof fakeSpawn>[2] }[] = [];
   try {
     Object.assign(process.env, { TMPDIR: temporary, TMP: temporary, TEMP: temporary, SMOKE_TEST_UPGRADE: upgrade });
     process.argv = [process.execPath, script, '--codex', executable];
@@ -37,6 +39,13 @@ async function smoke(temporary: string, upgrade = 'complete', fixtureRoot = temp
       return fakeSpawn(file, args, options);
     };
     childProcess.spawnSync = dispatch as typeof childProcess.spawnSync;
+    const dispatchGit = (_file: string, args: string[], options: Parameters<typeof fakeSpawn>[2]) => {
+      // The shared runner may first locate the Windows Git binary.
+      if (args[0] === '--exec-path') return '';
+      gitCalls.push({ args, options });
+      return dispatch('git', args[0] === '-C' ? args.slice(2) : args, options).stdout;
+    };
+    childProcess.execFileSync = dispatchGit as typeof childProcess.execFileSync;
     // Treat the fixture root as the host boundary, regardless of the test runner's TMPDIR.
     fs.existsSync = (path) => {
       const within = relative(canonicalRoot, String(path));
@@ -47,9 +56,10 @@ async function smoke(temporary: string, upgrade = 'complete', fixtureRoot = temp
     syncBuiltinESMExports();
     console.log = (...values: unknown[]) => { lines.push(values.map(String).join(' ')); };
     await import(`${pathToFileURL(script).href}?test=${invocation++}`);
-    return { status: process.exitCode, stdout: lines.join('\n'), stderr: '', executables };
+    return { status: process.exitCode, stdout: lines.join('\n'), stderr: '', executables, gitCalls };
   } finally {
     childProcess.spawnSync = originalSpawn;
+    childProcess.execFileSync = originalExec;
     fs.existsSync = originalExists;
     syncBuiltinESMExports();
     console.log = originalLog;
@@ -64,6 +74,26 @@ it('accepts an upgrade that replaces the installed tree', async (t) => {
   const result = await smoke(temporaryDirectory(t));
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.match(result.stdout, /ok {3}control/);
+});
+
+it('uses the shared Git runner with the same isolated environment as Codex', async (t) => {
+  const root = temporaryDirectory(t);
+  let codexEnvironment: NodeJS.ProcessEnv | undefined;
+  const result = await smoke(root, 'complete', root, 'codex', (args, options) => {
+    if (args[0] === '--version') codexEnvironment = options.env;
+  });
+  assert.equal(result.status, 0, result.stdout);
+  assert.equal(result.gitCalls.length, 7, 'configuration and repository commands all use execFileSync');
+  assert.ok(codexEnvironment);
+  for (const { args, options } of result.gitCalls) {
+    assert.equal(args[0], '-C');
+    assert.equal(args[1], join(dirname(String(options.cwd)), 'marketplace'));
+    assert.equal(options.env, codexEnvironment);
+    assert.equal(options.encoding, 'utf8');
+    assert.equal(options.maxBuffer, 64 * 1024 * 1024);
+    assert.equal(options.windowsHide, true);
+    assert.ok(Object.hasOwn(options, 'detached'), 'the shared runner supplies platform process settings');
+  }
 });
 
 for (const indentation of ['', '\t']) {

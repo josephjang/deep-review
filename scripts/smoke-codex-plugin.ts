@@ -30,7 +30,7 @@ import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { compareTrees, digestTree } from '../src/build/artifacts.ts';
 import { pinVariables } from '../src/runtime/environment.ts';
-import { withoutRepositoryVariables } from '../src/runtime/git-sync.ts';
+import { runGitSync, withoutRepositoryVariables } from '../src/runtime/git-sync.ts';
 
 const { values } = parseArgs({ options: { codex: { type: 'string', default: 'codex' } }, strict: true });
 const codexPath = values.codex.includes('/') || (process.platform === 'win32' && (values.codex.includes('\\') || /^[A-Za-z]:/.test(values.codex)));
@@ -110,15 +110,15 @@ try {
     if (result.status !== 0) throw new Error(`${command} exited with ${result.status ?? result.signal}:\n${result.stderr}${result.stdout}`);
     return result.stdout;
   };
-  const git = (...args: string[]): string => run('git', ['-C', repository, ...args]);
+  const git = (...args: string[]): string => runGitSync(['-C', repository, ...args], { cwd: empty, env: environment, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const codex = (...args: string[]): string => run(codexExecutable, args);
 
   console.log(`Codex: ${codex('--version').trim()}`);
 
-  run('git', ['config', '--file', gitConfig, 'user.name', 'deep-review smoke']);
-  run('git', ['config', '--file', gitConfig, 'user.email', 'smoke@deep-review.invalid']);
+  git('config', '--file', gitConfig, 'user.name', 'deep-review smoke');
+  git('config', '--file', gitConfig, 'user.email', 'smoke@deep-review.invalid');
   const gitRepository = process.platform === 'win32' ? repository.replaceAll('\\', '/') : repository;
-  run('git', ['config', '--file', gitConfig, `url.${gitRepository}.insteadOf`, address]);
+  git('config', '--file', gitConfig, `url.${gitRepository}.insteadOf`, address);
 
   // An empty template, so that no hook of the user runs.
   git('init', '--quiet', '--template=', '--initial-branch=main');
