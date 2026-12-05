@@ -1,0 +1,369 @@
+# Technical Design: The Codex plugin
+
+Product part: [2026-12-05-codex-plugin.requirements.md](2026-12-05-codex-plugin.requirements.md).
+
+## Summary
+
+This document is the technical design of the Codex plugin. It uses the terms that the requirements define ([Terms](2026-12-05-codex-plugin.requirements.md#terms)).
+
+The sources of the Codex artifact take the layout of a plugin. `skill/codex` gets a manifest, `plugin.json`, and the skill moves to `skill/codex/skills/deep-review/`. The build copies the sources to `dist/codex` as before this change. It puts the engine in the skill directory, computes the version from the files, and writes the version into the manifest. A new source file at the root, `.agents/plugins/marketplace.json`, is the catalog for Codex.
+
+The build also compares the engine directories of the 2 artifacts and fails when they differ. A new command, `npm run smoke:codex-plugin`, repeats the measurements of the install with the `codex` program of the machine.
+
+No file under `src/` changes except files of `src/build/`. The bundle of the engine keeps its bytes.
+
+## Non-Goals
+
+### NG1: No change of the engine, the roles or the ledger
+
+The command, the checkpoint, the roles and the adapters do not change. No event kind changes, so no golden fixture is necessary.
+
+### NG2: No change of the Claude Code target
+
+The target `claude` of the build keeps its source, its destination and the place of its engine. `dist/claude` has the same bytes after this change.
+
+### NG3: No use of the app server of Codex in a committed script
+
+The measurements of this document used the app server protocol of Codex to list skills. Codex marks that protocol as experimental. The command of the repository uses only the commands `codex plugin` and `codex debug prompt-input` ([TD7](#td7-the-command-of-the-measurements-uses-a-local-repository-behind-a-git-address)).
+
+## Context
+
+### The build before this change
+
+`src/build/artifacts.ts` lists 2 targets. Each target copies a source directory to a destination under `dist/`, byte for byte: `skill/claude` to `dist/claude`, and `skill/codex` to `dist/codex`. `src/build/bundle.ts` then puts the engine in `<destination>/engine/`: the bundle `main.mjs`, the sidecar `engine.json` and a copy of `roles/`. `src/build/run.ts` assembles each target in a temporary directory. Then it replaces `dist/`, or with `--verify` it compares the temporary tree with the committed one.
+
+The Codex artifact has 2 source files, `SKILL.md` and `agents/openai.yaml`. Its skill text says that the engine is in the directory of the skill.
+
+### How the measurements ran
+
+The measurements ran on 2026-12-05 on Linux, with Codex CLI 0.174.0. Each ran in a new Codex home, set with the variable `CODEX_HOME`, and with a temporary home directory. The Codex home had no account, and no model ran. The marketplace was a local Git repository with the 2 catalogs and the artifacts of this repository. A global Git configuration of the test replaced a placeholder HTTPS address with the path of that repository. Thus Codex treated the repository as a Git marketplace.
+
+The measurements read 3 things: the output of the commands `codex plugin`, the files of the Codex home, and the lists of skills. The lists came from `codex debug prompt-input`, which prints what the model sees, and from the request `skills/list` of the app server. The temporary directories are not kept. The command of [TD7](#td7-the-command-of-the-measurements-uses-a-local-repository-behind-a-git-address) repeats the measurements that the requirements use.
+
+Where a statement below comes from the source of Codex, it names the file at the tag `rust-v0.174.0` of <https://github.com/openai/codex>. The documentation is "Package your plugin", <https://developers.openai.com/plugins/build/plugins>.
+
+### C1: Codex reads the first catalog that it finds, in a fixed order
+
+The order is `.agents/plugins/marketplace.json`, `.agents/plugins/api_marketplace.json`, `.claude-plugin/marketplace.json`, `.cursor-plugin/marketplace.json` (source: `codex-rs/core-plugins/src/marketplace.rs`). With the 2 catalogs of this design in one repository, Codex listed only the plugin of the catalog for Codex (measured). The documentation names `.claude-plugin/marketplace.json` a legacy-compatible marketplace.
+
+### C2: With only the catalog of Claude Code, Codex installs the plugin for Claude Code
+
+In a copy of the repository as it is before this change, `codex plugin marketplace add` and `codex plugin add deep-review@deep-review` succeeded. Codex installed `dist/claude` with the version `local`. Its skill had the name `deep-review:deep-review` and the text for Claude Code. `codex debug prompt-input` listed that skill for the model, so Codex does not read `disable-model-invocation`. The request `hooks/list` of the app server showed the `SessionStart` hook of the plugin, with the trust status `untrusted`.
+
+### C3: A Git marketplace is a full clone in the Codex home
+
+`codex plugin marketplace add <git source>` cloned the repository to `<Codex home>/.tmp/marketplaces/deep-review`. The clone was not shallow. Codex wrote the source to `config.toml`, as the table `[marketplaces.deep-review]`. With `--sparse .agents/plugins --sparse dist/codex`, the clone was a partial clone that checked out only those 2 directories, and a later upgrade kept that form. `--ref` records a Git ref in the same table.
+
+### C4: An install is a copy in a directory that the version names
+
+`codex plugin add deep-review@deep-review` copied the directory of the plugin to `<Codex home>/plugins/cache/deep-review/deep-review/<version>/`. It wrote `[plugins."deep-review@deep-review"]` with `enabled = true` to `config.toml`. A manifest with no version gave the directory `local`. The documentation gives the same path and the same name `local`. The page of OpenAI on a submission names `version` as required in the format of Codex ("Upload and submit your plugin", <https://developers.openai.com/plugins/deploy/submission>).
+
+### C5: The portable manifest at the root is sufficient
+
+Codex installed a plugin whose only manifest was `plugin.json` at its root, with `$schema`, `name`, `version` and `description`. It found the skill under `skills/` with no `skills` field. It read the display name, the short description, the developer name and the category from `extensions.com.openai.interface`. The documentation says that the root `plugin.json` is the portable entry point and that `.codex-plugin/plugin.json` is a compatibility fallback.
+
+### C6: A skill of a plugin has the name `<plugin>:<skill>`
+
+The request `skills/list` gave the skill the name `deep-review:deep-review`, with the path of `SKILL.md` in the installed copy and the plugin `deep-review@deep-review`. It gave the display name, the short description and the default prompt of `agents/openai.yaml` in the skill directory. The text that Codex gives the model says that skills of plugins have the prefix `plugin_name:`.
+
+### C7: Codex shows the skill to the model only when the skill permits it
+
+With `allow_implicit_invocation: false`, `codex debug prompt-input` did not list the skill. With `true`, as a control, it listed `deep-review:deep-review`. Thus Codex reads the policy of `agents/openai.yaml` for a skill of a plugin.
+
+### C8: A typed name selects a skill only when it is the full name of exactly one skill
+
+Codex reads each `$name` of a message. The characters of a name include `:`. It selects a skill when the name is equal to the name of the skill, and when exactly one enabled skill has that name (source: `codex-rs/skills/src/mentions.rs` and `selection.rs`). 
+
+Thus `$deep-review` does not select `deep-review:deep-review`, and it selects nothing when 2 skills have the name `deep-review`. No measurement showed this in a session. An acceptance run does ([OQ2](#oq2-what-does-a-user-see-who-types-deep-review-with-only-the-plugin-installed)).
+
+### C9: An upgrade installs the plugin again when the commit is new
+
+`codex plugin marketplace upgrade deep-review` read the commit of the remote. With no new commit, it changed nothing. With a new commit, it cloned again and installed the plugin again. The measurements had 3 cases:
+
+- A new version in the manifest: the new directory replaced the old one.
+- The same version with changed files: the files in the directory were the new ones.
+- A version that sorts lower: the new directory replaced the old one.
+
+The source gives the reason. After an upgrade that moved a snapshot, Codex installs the configured plugins of that marketplace again. It does so in a mode that does not compare versions (`ForceReinstall` in `codex-rs/core-plugins/src/manager.rs`).
+
+### C10: Codex runs the same upgrade when a thread starts
+
+After a new commit, a `thread/start` of the app server updated the snapshot and the installed copy in less than 12 seconds. No command asked for the update. The source starts a background thread, `plugins-marketplace-auto-upgrade`, for each configured Git marketplace (`maybe_start_plugin_startup_tasks_for_config` in `manager.rs`). No measurement used the interactive `codex` or `codex exec`. The acceptance runs do.
+
+### C11: A version is a name of a directory, and Codex orders versions only when 2 directories exist
+
+Codex accepts letters, digits, `.`, `+`, `_` and `-` in a version (source: `codex-rs/core-plugin-common/src/installed.rs`). The version `0.0.0+eea3288333ed` installed and updated (measured). When more than one version directory exists, the active one is `local` if it exists. If not, it is the one that sorts last, by the rules of semantic versions when both parse, and as text if not. An install fails with an error when it cannot remove an older directory that sorts after the new one.
+
+A second mode of the source installs again only when the version string changed (`IfVersionChanged`). Codex uses it when it lists the plugins of a marketplace that is not a Git marketplace.
+
+### C12: A marketplace that is a local path does not follow the checkout
+
+With `codex plugin marketplace add <path of a checkout>`, the installed copy is still a copy in the cache. A change of the checkout did not reach it, with the same version or with a new one. A second `codex plugin add deep-review@deep-review` replaced the copy in both cases. `codex plugin marketplace upgrade` refused the marketplace, because it is not a Git marketplace.
+
+### C13: The copied skill and the plugin load together
+
+With `~/.agents/skills/deep-review` and the installed plugin, `skills/list` gave 2 skills: `deep-review` and `deep-review:deep-review`. Codex looks for `SKILL.md` in each directory under `~/.agents/skills`. Thus a copy of the new `dist/codex` to `~/.agents/skills/deep-review` gave a skill `deep-review` at `skills/deep-review/SKILL.md` under it. The same copy on top of an older copy gave 2 skills with the name `deep-review`.
+
+### C14: A plugin whose root is the skill directory gives no skill
+
+A plugin with `SKILL.md` at its root and `"skills": "./"` in `.codex-plugin/plugin.json` installed, but Codex listed no skill of it. Thus the old layout of `dist/codex` cannot be a plugin with one more file.
+
+### C15: A remove deletes the copy and the entry
+
+`codex plugin remove deep-review@deep-review` removed the installed copy and the table of the plugin in `config.toml`. `codex plugin marketplace remove deep-review` removed the snapshot and the table of the marketplace.
+
+## Design
+
+### The layout of the sources and of the artifact (R2)
+
+The sources of the Codex artifact are these files after this change:
+
+```
+skill/codex/plugin.json
+skill/codex/skills/deep-review/SKILL.md
+skill/codex/skills/deep-review/agents/openai.yaml
+```
+
+The build writes this artifact:
+
+```
+dist/codex/plugin.json                              the source manifest, with the version
+dist/codex/skills/deep-review/SKILL.md
+dist/codex/skills/deep-review/agents/openai.yaml
+dist/codex/skills/deep-review/engine/main.mjs
+dist/codex/skills/deep-review/engine/engine.json
+dist/codex/skills/deep-review/engine/roles/
+```
+
+The directory `dist/codex/skills/deep-review` has the files that `dist/codex` has before this change. The skill text finds the engine with the words "this skill's directory", which stay true.
+
+### The manifest (R2, R4)
+
+`skill/codex/plugin.json` is the portable manifest. It has these fields:
+
+- `$schema`, the schema of Agent Plugins, `https://agent-plugins.org/schemas/1.0.0/plugin.schema.json`
+- `name`, which is `deep-review`
+- `description`, `author` and `repository`, with the values of the manifest of the plugin for Claude Code
+- `extensions.com.openai.interface`, with `displayName`, `shortDescription`, `developerName` and `category`.
+
+The display name and the short description are the texts of `agents/openai.yaml`. The category is `Developer Tools`, the category that the curated plugins of Codex use for tools of this kind. The source manifest has no `version`. The build adds it after `name`.
+
+The page of OpenAI on a submission requires more fields in the format of Codex, such as icons. This plugin is not submitted ([NG3 of the requirements](2026-12-05-codex-plugin.requirements.md#ng3-the-public-plugin-directory-of-openai)), and Codex installed a manifest without them ([C5](#c5-the-portable-manifest-at-the-root-is-sufficient)).
+
+### The catalog (R1)
+
+`.agents/plugins/marketplace.json` is a source file at the root of the repository, as `.claude-plugin/marketplace.json` is. It has this content:
+
+```json
+{
+  "name": "deep-review",
+  "interface": { "displayName": "deep-review" },
+  "plugins": [
+    {
+      "name": "deep-review",
+      "source": { "source": "local", "path": "./dist/codex" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Developer Tools"
+    }
+  ]
+}
+```
+
+The documentation requires `policy.installation`, `policy.authentication` and `category` in each entry. The path is relative to the root of the marketplace, which is the root of the repository.
+
+### The build (R4, R6)
+
+An `ArtifactTarget` gets 2 more properties. `engine` is the directory of the artifact that receives `engine/`: the root for `claude`, and `skills/deep-review` for `codex`. `manifest` is the path of a manifest that gets a version: none for `claude`, and `plugin.json` for `codex`.
+
+For each target, `runBuild` does these steps in the temporary directory:
+
+1. Copy the sources of the target.
+2. Put the engine in the directory that `engine` names.
+3. If the target has a `manifest`, compute the version from the tree and write it into the manifest.
+4. Compute the digest of the tree, and compare it with the committed artifact.
+
+After `runBuild` assembles all targets, it compares the engine directories ([the next part](#the-check-of-the-2-engines-r2-r6)). Then it replaces `dist/`, or with `--verify` it reports the differences. `verify` needs no new code for the version: the manifest is one file of the tree, and an old version is a changed file.
+
+### The version (R4, TD3, TD4)
+
+A new function of `src/build/artifacts.ts` computes the version. Its input is the digest of the temporary tree after step 2, which is a sorted list of each file with its SHA-256. At that moment the manifest is in its source form, with no version. The function makes one SHA-256 of that list: for each file, its path, a line feed, its digest and a line feed. The version is the version of `package.json`, a `+`, and the first 12 hexadecimal characters of that SHA-256.
+
+The digest of the engine has the same form, `<version>+<12 characters>`, in each event and in each report. The 2 values are different, because the version of the plugin also covers the skill text, the roles and the manifest.
+
+Step 3 reads the manifest as JSON. It fails if the manifest has a `version`, so that only the build states one. It writes the manifest again with `version` after `name`, with 2 spaces of indentation and a final line feed.
+
+### The check of the 2 engines (R2, R6)
+
+After `runBuild` assembles the targets, it computes the digest of the engine directory of each target. It compares each with the first. A difference throws an error that names the 2 targets and the first path that differs. The check runs for a build and for `verify`. It uses `digestTree` and `compareTrees`, which exist.
+
+The 2 engines come from 2 runs of esbuild with the same input, and the build is deterministic for one version of esbuild. Thus the check fails only when that property breaks, or when a later change gives a target its own engine.
+
+### The skill text (R3)
+
+2 lines of the skill change. The last sentence of the description in `SKILL.md` becomes "Use only when the user asks for $deep-review:deep-review by name." The `default_prompt` of `agents/openai.yaml` becomes "Use $deep-review:deep-review to review my changes." The field `name` of the skill stays `deep-review`.
+
+These 2 lines are a change of what the skill says. The move of the 2 files is a change of where the text is. They are different commits ([The steps of the work](#the-steps-of-the-work)).
+
+### The command of the measurements (R10, TD7)
+
+`scripts/smoke-codex-plugin.ts` is the entry point of `npm run smoke:codex-plugin`. It takes `--codex <path>`, and `codex` of `PATH` by default. It does these steps:
+
+1. Make a temporary directory with a Codex home, a home directory and a Git repository.
+2. Copy `.agents/plugins/marketplace.json` and `dist/codex` of the checkout to the Git repository, and commit them.
+3. Write a global Git configuration in the temporary directory. It replaces the address `https://deep-review.invalid/marketplace.git` with the path of the Git repository.
+4. Run `codex plugin marketplace add` with that address, and `codex plugin add deep-review@deep-review --json`.
+5. Make sure that the version of the output is the version of `dist/codex/plugin.json`. Make sure that the tree at `installedPath` is equal to `dist/codex`.
+6. Make sure that the output of `codex debug prompt-input` does not contain `deep-review:deep-review`.
+7. Commit a second revision: `allow_implicit_invocation: true` in `agents/openai.yaml`, and another version in the manifest.
+8. Run `codex plugin marketplace upgrade deep-review`.
+9. Make sure that `codex plugin list --json` gives the second version. Make sure that the cache has only the directory of that version, with the tree of the second revision.
+10. Make sure that the output of `codex debug prompt-input` now contains `deep-review:deep-review`.
+
+Each `codex` process runs with `CODEX_HOME`, `HOME` and `GIT_CONFIG_GLOBAL` set to the temporary directory. The script prints the version of Codex and one line for each check. It removes the temporary directory at its end, also after a failure. It exits 1 when a check fails.
+
+Step 10 is the control of step 6. Without it, step 6 also passes when Codex finds no skill at all. Step 10 also shows the name of the skill and that the upgrade brought the second revision.
+
+### The tests in `npm run check`
+
+The tests of the build get the 2 new properties of a target, the version and the check of the engines. The tests of the skills read the sources at their new paths. They get assertions for the manifest and the catalog. The section [Test Strategy](#test-strategy) gives each test.
+
+### The README and `AGENTS.md` (R8, R9)
+
+The change writes the part "Codex" of the section "Installing" again, with the content of R8 and R9. The first paragraph of the README, the lines `skill/codex/` and `dist/codex/` of its layout, and the description in `package.json` say "Codex plugin". The layout gets a line for `.agents/plugins/`. The paragraph "Never edit dist/" of `AGENTS.md` names `dist/codex` the Codex plugin. The part of the README about `npm run smoke` gets a paragraph about the new command.
+
+The texts about an update wait for the acceptance runs, because they name what the runs showed ([PD6 of the requirements](2026-12-05-codex-plugin.requirements.md#pd6-the-readme-states-only-what-a-measurement-showed)).
+
+### The steps of the work
+
+Each step is one commit or a short series, and `npm run check` passes at each.
+
+1. This proposal.
+2. The build: a target names the directory of its engine. `dist/` does not change.
+3. The build: the check of the 2 engines.
+4. The move of the 2 source files of the Codex skill to `skill/codex/skills/deep-review/`, with the tests that read them and the built `dist/codex`. No byte of a text changes.
+5. The manifest and the computed version, with the built `dist/codex`.
+6. The catalog, with its tests.
+7. The 2 lines of the skill text, with the built `dist/codex`.
+8. The command `npm run smoke:codex-plugin`.
+9. The README, `AGENTS.md` and `package.json`.
+10. The acceptance runs, and the section "Verification" of this document.
+
+Between step 4 and step 6, the head of the branch has a `dist/codex` that is not a complete plugin and no catalog for Codex. The pull request merges all steps together, so the main branch never has that state at its head.
+
+## Technical Decisions
+
+### TD1: The manifest is the portable `plugin.json` at the root
+
+The documentation names the root `plugin.json` the portable entry point and tells new packages to use it. Codex 0.174.0 installs a plugin with only that file ([C5](#c5-the-portable-manifest-at-the-root-is-sufficient)). This design rejects `.codex-plugin/plugin.json` alone, because the documentation names it a compatibility fallback. It rejects the 2 files together, because 2 manifests can disagree and the build must then keep them equal. A version of Codex that reads only the fallback is a reason to add it later.
+
+### TD2: The sources have the layout of the plugin
+
+`skill/codex` gets the directories of the plugin, and the build still copies it byte for byte. This design rejects a table in the build that moves `SKILL.md` to another place. With such a table, a reader of `skill/codex` does not see the product. The rule that `dist/` is a copy of `skill/` with the engine also gets an exception.
+
+### TD3: The version is the version of the package and a digest of the files
+
+The requirements give the product reasons ([PD4](2026-12-05-codex-plugin.requirements.md#pd4-the-build-computes-the-version-and-no-person-changes-a-number)). This design rejects 4 other forms:
+
+- A constant, such as `0.0.0`. The 2 ways of an update of Codex 0.174.0 do not compare versions ([C9](#c9-an-upgrade-installs-the-plugin-again-when-the-commit-is-new)), so a constant works there. But the mode `IfVersionChanged` of the same source never updates a plugin whose version is constant ([C11](#c11-a-version-is-a-name-of-a-directory-and-codex-orders-versions-only-when-2-directories-exist)).
+- A number that a person raises. The repository skeleton rejected it, and a gate for it must read the history of git.
+- The number of commits, or the date of the commit. The build cannot compute them from the files alone. `verify` then gives different results for the same tree in a shallow clone and after a rebase.
+- The digest of the engine. It does not change when only the skill text or a role changes.
+
+A `+` starts the build metadata of a semantic version. The rules of semantic versions say that build metadata has no effect on the order of 2 versions. But Codex compares the 2 strings where it looks for a change. This design rejects a version with a pre-release part, such as `0.0.0-3f9c2a71d0be`. A part that has only digits and starts with `0` is not a valid semantic version, and 12 hexadecimal characters can be such a part.
+
+### TD4: The build writes the version, and the digest covers the manifest without it
+
+The digest uses the tree before the build writes the version. Thus the version does not depend on itself, and a change of another field of the manifest changes the version. A source manifest with a `version` fails the build, because 2 places then state it.
+
+### TD5: The catalog is a source file at the root
+
+Codex looks for the catalog at a fixed path under the root of the marketplace ([C1](#c1-codex-reads-the-first-catalog-that-it-finds-in-a-fixed-order)), so the file cannot be under `dist/`. A person writes it, as the catalog of Claude Code. This design rejects a catalog that the build writes. The catalog has no part that the build knows and a person does not, and the build writes only under `dist/`.
+
+### TD6: The check of the 2 engines is part of the build
+
+A test that compares the committed `dist/claude/engine` with `dist/codex/skills/deep-review/engine` was the other option. It passes or fails with the committed files only. The check in `runBuild` also runs on what a build is about to write, so `npm run build` cannot write 2 different engines. The cost is 2 more digests of a tree of 42 files.
+
+### TD7: The command of the measurements uses a local repository behind a Git address
+
+Codex accepts a local path as a marketplace, but such a marketplace has no upgrade ([C12](#c12-a-marketplace-that-is-a-local-path-does-not-follow-the-checkout)). Codex refuses a `file:` address. Thus the script gives Codex an HTTPS address, and git replaces it with a local path. For that, the script sets `url.<path>.insteadOf` in a global Git configuration of its own. Codex then runs its code for a Git marketplace, and the script needs no network and no account.
+
+This design rejects a script that uses the real repository on GitHub. It needs credentials, and it needs 2 commits on a branch for each run. The acceptance runs do that one time, by hand.
+
+The request `skills/list` of the app server gives the list of skills directly, but Codex marks the app server as experimental. `codex debug prompt-input` is a command for debugging, and it can change too. The script fails with the message of Codex when a command is absent. The README says that the script is for the version that it names.
+
+### TD8: `dist/codex` stays the directory of the Codex artifact
+
+This design rejects a second target, such as `dist/codex-plugin`, beside the old `dist/codex`. It puts a third copy of the bundle, 2.2 MB, in each commit that changes the engine. It also keeps the copy by hand as an install. The old layout with one more file cannot be a plugin ([C14](#c14-a-plugin-whose-root-is-the-skill-directory-gives-no-skill)).
+
+## Open Questions
+
+### OQ1: Does the session that starts an update load the new copy?
+
+Codex updates in the background when a session starts ([C10](#c10-codex-runs-the-same-upgrade-when-a-thread-starts)). No measurement shows if the first message of that session gets the old skill or the new one. The acceptance runs record it, and the README then says "the next session" or "this session".
+
+### OQ2: What does a user see who types `$deep-review` with only the plugin installed?
+
+From the source, Codex selects no skill ([C8](#c8-a-typed-name-selects-a-skill-only-when-it-is-the-full-name-of-exactly-one-skill)). The model can then look for a skill of that name, find none in its list, and answer in its own words. An acceptance run records what occurs, and the README gives it in the steps from the copied skill.
+
+### OQ3: Which is the first version of Codex that has the plugin commands?
+
+This design knows only that 0.174.0 has them. The README names 0.174.0 or the version of the acceptance runs as the version that works. A search of the releases of Codex can give the first version, and it is not necessary for this change.
+
+### OQ4: Do the fixers of a fix run reach the installed engine from the sandbox of Codex?
+
+A fixer runs `node "<engine>" claim` and `node "<engine>" snapshot`. The engine is now under the Codex home, and before this change it was under `~/.agents/skills`. Both are in the home directory of the user. The fix run of the acceptance runs shows if the sandbox of Codex reads and runs a file under its own home. If it does not, this change cannot merge as it is.
+
+## Test Strategy
+
+### R1 and RK9: The catalog
+
+A test of `test/skills.test.ts` reads `.agents/plugins/marketplace.json`. It makes sure that the marketplace has the name `deep-review` and lists exactly one plugin with that name. It makes sure that the path of the plugin is `./dist/codex`. It makes sure that `dist/codex/plugin.json` exists and has the same plugin name. A second test makes sure that the catalog of Claude Code still names `./dist/claude`.
+
+### R2 and R6: The layout and the 2 engines
+
+A test of `test/build/artifacts.test.ts` makes sure that the target `codex` names `skills/deep-review` for its engine and `plugin.json` for its manifest. It makes sure that the target `claude` names the root and no manifest. A test of `test/build/run.test.ts` builds 2 targets with 2 different engines and expects the error with the 2 names and the first path. A second test builds 2 targets with one engine and expects no error, for a build and for `verify`.
+
+### R3: The 2 lines of the skill
+
+The test that expects the last sentence of the description expects `$deep-review:deep-review`. A new assertion expects the `default_prompt`. The test that compares the shared text of the 2 skills reads the Codex skill at its new path. That test holds the description of the Codex skill as a line of its own, and this fixed line gets the new name. The test that expects `allow_implicit_invocation: false` stays.
+
+### R4: The version
+
+Unit tests of the function make sure of these things:
+
+- The same tree gives the same version.
+- A tree with one different byte gives another version.
+- A tree with one more file gives another version.
+- The form is the version of the package, a `+` and 12 hexadecimal characters.
+
+A test of the build makes sure that a source manifest with a `version` fails. A test of `verify` changes one byte of a committed skill file and expects 2 differences: the file and the manifest.
+
+### R7: The plugin for Claude Code
+
+No test compares a tree with the main branch. The section "Verification" records that `git diff` between the main branch and the head shows no file under `dist/claude` and `.claude-plugin`. It also records that `claude plugin validate` passes for the marketplace and for the plugin.
+
+### R8 and R9: The README
+
+A person reads the new part of the README against the results of the acceptance runs. Each command of the README runs one time in the acceptance runs, as the README gives it.
+
+### R10: The command of the measurements
+
+The command is its own test. "Verification" records its output with the version of Codex, on Linux ([PD9 of the requirements](2026-12-05-codex-plugin.requirements.md#pd9-the-acceptance-runs-use-linux-only)). No test of `npm run check` and no job of CI runs the command ([PD10 of the requirements](2026-12-05-codex-plugin.requirements.md#pd10-ci-does-not-run-the-command-of-r10)).
+
+### R11: The acceptance runs
+
+"Verification" records each run of R11 with these data:
+
+- its date and the version of Codex
+- the 2 commits
+- the digest of the engine that the installed copy had after each step.
+
+It also records the answer to each open question of this design.
+
+### NG1: The engine does not change
+
+"Verification" records that `sha256` in `engine.json` is the same at the main branch and at the head of the work.
+
+## Verification
+
+No checks have run yet. The measurements of the section "Context" ran before the work started. They are the basis of the design and not a check of the change.

@@ -1,0 +1,389 @@
+# Product Requirements: The Codex plugin
+
+Technical part: [2026-12-05-codex-plugin.design.md](2026-12-05-codex-plugin.design.md).
+
+## Summary
+
+deep-review reviews one change to a repository. Its engine is a Node program. The build puts the same engine in 2 artifacts under `dist/`: a plugin for Claude Code and a skill for Codex. This document defines its terms at the end, in the section [Terms](#terms).
+
+A user of Claude Code installs the plugin with 2 commands, and the installed copy follows the last commit of the repository. A user of Codex copies the directory `dist/codex` by hand. Nothing tells that user that a newer engine exists. Thus the 2 installed engines can be different, also when each user follows the README. Issue [#145](https://github.com/josephjang/deep-review/issues/145) asks for an install of the same kind for Codex.
+
+Codex now installs plugins from a Git repository. After this change, the repository is also a marketplace for Codex, and `dist/codex` is a Codex plugin. A user of Codex installs deep-review with these 2 commands:
+
+```sh
+codex plugin marketplace add josephjang/deep-review
+codex plugin add deep-review@deep-review
+```
+
+The plugin contains the skill and the engine that the copied directory contains before this change. The user starts the skill with `$deep-review:deep-review`, because Codex puts the name of a plugin before the name of each of its skills. Codex starts the skill only when the user names it, as before this change.
+
+Codex updates the installed copy from the repository when a session starts. The user can also update it with `codex plugin marketplace upgrade deep-review`. No person copies a directory.
+
+The build gives each plugin a version. The version is the version of the package and 12 characters of a digest of the files of the plugin, such as `0.0.0+3f9c2a71d0be`. No person changes a number.
+
+The engine, the review and the plugin for Claude Code do not change. The measurements in this document ran with Codex CLI 0.174.0 on Linux, on 2026-12-05. The design gives each measurement and how it ran ([its section "Context"](2026-12-05-codex-plugin.design.md#context)).
+
+## Problem
+
+### The install for Codex is a copy by hand, and it has no update
+
+The README gives one line for Codex: copy `dist/codex/**` to `~/.agents/skills/deep-review/`. The report on the skill surface recorded this as its first finding ([F1](../reports/2026-10-18-skill-surface.md#f1-the-codex-install-is-a-copy-by-hand-with-no-update-path)). It says that the user has no way to know which engine the copy holds, or that a newer engine exists. It also says that the author copied the directory by hand after each merge.
+
+A copy that a person forgets stays old. Then a review in Codex runs an older engine than a review in Claude Code, and no message says so. The 2 reviews can give different results for the same change.
+
+### The 2 commands of the issue install the wrong plugin today
+
+Codex reads the catalog of Claude Code when a repository has no catalog for Codex. Before this change, the repository has only `.claude-plugin/marketplace.json`. Thus the 2 commands of the summary run without an error today, and they install the plugin for Claude Code in Codex.
+
+That install is wrong in 3 ways. The text of its skill is the text for Claude Code, so it runs the engine with `--runtime claude`. Codex does not read the line `disable-model-invocation` of that skill. Thus Codex shows the skill to the model, and the model can start a review that the user did not ask for. Codex also registers the hook of the plugin for Claude Code, which reports a fault of Claude Code on Windows.
+
+### The remedy of the report was a script, and Codex now has an install command
+
+The report offered 2 remedies. The first is a paragraph in the README that tells the user how to compare the 2 engines. The second is an install script that the build writes. The repository built neither. Codex CLI now has the commands `codex plugin marketplace` and `codex plugin add`, which install a plugin from a Git repository and update it. An install path of Codex itself needs no script of deep-review.
+
+## Goals
+
+A user of Codex installs deep-review with 2 commands and never copies a directory.
+
+After a commit reaches the main branch, the next session of Codex gets the engine of that commit with no command of the user. The engine that Codex runs is then the engine that Claude Code runs.
+
+The user starts the skill by its name, and Codex never starts it without that request.
+
+A user who has the copied skill finds each step of the change to the plugin in the README.
+
+The repository proves, with its own build, that the committed plugin is what the sources produce and that the 2 artifacts hold the same engine.
+
+## Non-Goals
+
+### NG1: A change of the engine or of the review
+
+The engine, the roles, the commands of the skill and the checkpoint do not change. The bundle of the engine has the same bytes before and after this change. The text of the Codex skill changes in 2 places only, which name the skill ([R3](#r3-the-user-starts-the-skill-as-deep-reviewdeep-review-and-only-the-user-starts-it)).
+
+### NG2: A change of the plugin for Claude Code
+
+The artifact `dist/claude` and the catalog `.claude-plugin/marketplace.json` keep their bytes. The plugin for Claude Code gets no version. Claude Code follows the last commit when a plugin has no version, and that decision stays ([D5 of the repository skeleton](2026-09-26-repository-skeleton.md#decisions)).
+
+### NG3: The public plugin directory of OpenAI
+
+This change does not submit the plugin to the public directory. The repository is private, and its users add it as a marketplace by its name. A submission is a separate process of OpenAI, and it is a later change.
+
+### NG4: The ChatGPT desktop app
+
+The plugin documentation of OpenAI describes the install mostly for the ChatGPT desktop app ("Package your plugin", <https://developers.openai.com/plugins/build/plugins>). This change supports and measures the Codex CLI only. The README says so. The app can work with the same files, but no acceptance run shows it.
+
+### NG5: Releases, tags and a pinned install
+
+A user follows the main branch, as a user of Claude Code does. This change makes no release and no tag. Codex can pin a marketplace to a Git ref with `--ref`. A user is free to do so, but the README does not recommend a ref.
+
+### NG6: A program that finds or removes the copied skill
+
+The README tells the user to delete the copied skill. No command of deep-review looks for it, and the engine prints no warning about it. The engine cannot know which skills Codex loaded.
+
+### NG7: Hooks, MCP servers and apps in the Codex plugin
+
+The Codex plugin contains one skill and nothing else. The hook of the plugin for Claude Code reports a fault of the PowerShell tool of Claude Code, and it has no use in Codex.
+
+### NG8: An install script of deep-review
+
+The repository gets no script that copies the artifact to the machine of a user. The install command of Codex does that work.
+
+## Requirements
+
+### R1: The repository is a marketplace for Codex, and it lists one plugin
+
+The repository has a catalog for Codex at `.agents/plugins/marketplace.json`. The catalog names the marketplace `deep-review`. It lists one plugin, `deep-review`, whose files are the directory `dist/codex`.
+
+After `codex plugin marketplace add josephjang/deep-review` and `codex plugin add deep-review@deep-review`, `codex plugin list` shows `deep-review@deep-review` as installed and enabled. Codex reads the catalog for Codex and not the catalog of Claude Code. Thus the 2 commands no longer install the plugin for Claude Code.
+
+### R2: The plugin contains the skill and the engine of the copied directory
+
+The directory `dist/codex` is a plugin: a manifest `plugin.json` at its root, and the skill in `skills/deep-review/`. The skill directory contains what `dist/codex` contains before this change: `SKILL.md`, `agents/openai.yaml` and `engine/`, with the bundle, its sidecar and the roles. The skill finds the engine in its own directory, as before this change.
+
+The engine in `dist/codex` and the engine in `dist/claude` have the same bytes. The build fails when they differ ([R6](#r6-the-build-produces-the-plugin-and-verify-proves-it)).
+
+### R3: The user starts the skill as `$deep-review:deep-review`, and only the user starts it
+
+Codex names a skill of a plugin `<plugin>:<skill>`. The skill of this plugin is `deep-review:deep-review`, and the user starts it with `$deep-review:deep-review`. This is the same pair of names that Claude Code uses, `/deep-review:deep-review`.
+
+A typed `$deep-review` does not select the skill of the plugin. Thus the 2 places of the skill that give its name change: the last sentence of the description in `SKILL.md`, and the `default_prompt` in `agents/openai.yaml`. Each names `$deep-review:deep-review` after this change. No other text of the skill changes.
+
+The skill keeps `allow_implicit_invocation: false`. Codex does not show the skill to the model, so a session starts it only when the user names it.
+
+### R4: Each plugin has a version that the build computes
+
+The manifest of the Codex plugin has a `version`. Its form is `<version of the package>+<12 characters>`, such as `0.0.0+3f9c2a71d0be`. The 12 characters are the start of a SHA-256 digest of the files of the plugin. The build computes the version. A source file never states it.
+
+Two artifacts with the same files have the same version. Two artifacts that differ in one byte have different versions. Thus the version of an installed copy tells which artifact it is. `codex plugin list` shows it.
+
+The version has no order in time. A later artifact can have a version that sorts before an earlier one ([RK6](#rk6-the-versions-have-no-order-in-time)).
+
+### R5: An installed copy follows the main branch
+
+Codex updates an installed copy in 2 ways:
+
+- When a session starts, Codex reads the last commit of the marketplace. If the commit is new, Codex installs the plugin of that commit in the background.
+- `codex plugin marketplace upgrade deep-review` does the same when the user asks.
+
+In each way, Codex replaces the installed copy when the commit of the marketplace is new. It does not compare versions for that. The user runs no other command, and `codex plugin add` is necessary only one time.
+
+The README states this behavior with the version of Codex that the acceptance runs used. It states only behavior that a measurement of this change showed ([PD6](#pd6-the-readme-states-only-what-a-measurement-showed)).
+
+### R6: The build produces the plugin, and `verify` proves it
+
+`npm run build` writes the Codex plugin to `dist/codex` from the sources under `skill/codex`, with the engine and the computed version. `npm run verify` fails when the committed `dist/codex` differs by one byte from what the build produces. A manifest with an old version is such a difference.
+
+The build and `verify` also fail when the engine directories of the 2 artifacts differ. The message names the first file that differs.
+
+The rule of the repository stays: nobody edits `dist/`.
+
+### R7: The plugin for Claude Code does not change
+
+After this change, `dist/claude` and `.claude-plugin/marketplace.json` have the bytes that they have before it. `claude plugin validate .` and `claude plugin validate dist/claude` pass. A user of Claude Code sees no difference.
+
+### R8: The README says how to install, start, update and remove the plugin
+
+The section "Installing" of the README, under Codex, gives:
+
+- the 2 commands of the install, and that Node 26 or newer and git are necessary
+- the name `$deep-review:deep-review`
+- the 2 ways of an update of R5, and the version of Codex that showed them
+- how to see the installed version, with `codex plugin list`
+- where the installed engine is, for a person who types a command of a report at a terminal
+- how to install from a local checkout, and how to install again after `npm run build`
+- how to remove the plugin and the marketplace
+- that the measurements used the Codex CLI on Linux, and not Windows, macOS or the ChatGPT desktop app.
+
+The line "Copy the built skill directory" leaves the README. The first paragraph of the README, its layout and `AGENTS.md` name `dist/codex` a Codex plugin.
+
+### R9: The README gives the steps from the copied skill to the plugin
+
+A user who has `~/.agents/skills/deep-review` does 3 steps:
+
+1. Install the plugin with the 2 commands.
+2. Delete the directory `~/.agents/skills/deep-review`.
+3. Start a new session, and start the skill with `$deep-review:deep-review`.
+
+The README says why step 2 is necessary. Codex loads the copied skill and the skill of the plugin together. The copied skill keeps the name `$deep-review`, and it runs its old engine until the user deletes it.
+
+The README also names the 2 paths that change for a program that reads them. In the repository, the skill moves from `dist/codex/` to `dist/codex/skills/deep-review/`. On the machine of a user, the engine moves from `~/.agents/skills/deep-review/engine/main.mjs` to the installed copy, under `~/.codex/plugins/cache/deep-review/deep-review/<version>/skills/deep-review/engine/main.mjs`.
+
+### R10: One command of the repository repeats the measurements of the install
+
+`npm run smoke:codex-plugin` runs with the `codex` program of the machine, in a new and empty Codex home. It needs no account and no network. It makes a Git marketplace of 2 commits from the files of the checkout, and it makes sure of these things:
+
+- Codex installs the plugin at the first commit, with the version of its manifest and with the files of `dist/codex`.
+- After the upgrade to the second commit, the installed copy has the files and the version of that commit. The first copy does not exist.
+- At the first commit, the list of skills that Codex shows to the model does not contain the skill.
+- The second commit permits Codex to start the skill by itself, as a control. Codex then shows the skill to the model with the name `deep-review:deep-review`.
+
+The command prints the version of Codex. It is not part of `npm run check`, because it needs Codex on the machine. CI does not run it ([PD10](#pd10-ci-does-not-run-the-command-of-r10)). A person runs it before the README names a new version of Codex.
+
+### R11: The acceptance runs use the real repository and a real review
+
+The command of R10 uses a local repository. The acceptance runs use GitHub and a real review, because a real run is the gate ([principle 12](../2026-11-05-vision.md#12-a-real-run-is-the-gate)). They run on Linux ([PD9](#pd9-the-acceptance-runs-use-linux-only)). They run before the merge, from the branch of the pull request, and the design records their results:
+
+- An install from `josephjang/deep-review` at one commit of the branch, in a Codex home that has no deep-review. The engine of the installed copy has the digest of `dist/codex` at that commit.
+- An update to a later commit of the branch in each of the 2 ways of R5, with `codex` and with `codex exec`. The engine of the installed copy then has the digest of the later commit.
+- A review of a real pull request of this repository, which the user starts with `$deep-review:deep-review` from the installed plugin. The run reaches its report, and the report names the engine of the installed copy.
+- A fix run from the installed plugin. Its fixers run the commands `claim` and `snapshot` of the installed engine from the sandbox of Codex.
+- The 3 steps of R9 on a machine that has the copied skill. After them, Codex lists one skill of deep-review.
+- A session in which the user types the old name, `$deep-review`, with only the plugin installed. The README says what the user sees.
+
+## Metrics
+
+### M1: The engine of a Codex run after a merge
+
+After a commit reaches the main branch, the next review in Codex names its engine in the section "About this run" of the report. The measure is that this engine is the engine of `dist/` at the main branch. The user runs no command between the merge and the review. Before this change, the measure fails each time the author forgets the copy.
+
+### M2: The steps of an install
+
+The measure is the number of steps in the README from a machine with Codex to a first review: 2 commands and the name of the skill. No step names a path of the file system.
+
+### M3: The command of R10 on each version of Codex that the README names
+
+The command passes on the version of Codex that the README names. When it fails on a later version, the behavior of Codex changed, and the README and this proposal need a look.
+
+## Product Decisions
+
+### PD1: The plugin replaces the copied skill, and the repository offers one install
+
+The README gives the plugin as the only install for Codex. This proposal rejects a second, documented install by copy. Two installs on one machine give 2 skills and 2 engines, which is the problem of this proposal.
+
+The skill directory inside the plugin is still a complete skill. A person can copy `dist/codex/skills/deep-review` to a host that has no plugins. The README does not say so, and no test protects that use.
+
+### PD2: The marketplace, the plugin and the skill keep the name `deep-review`
+
+The name of the skill in Codex becomes `deep-review:deep-review`. This proposal rejects a shorter skill name, such as `review`. It gives `$deep-review:review` in Codex and leaves `/deep-review:deep-review` in Claude Code, so one product has 2 names. The repository skeleton chose the 3 equal names for Claude Code ([its D7](2026-09-26-repository-skeleton.md#decisions)), and this decision extends it to Codex.
+
+The cost is that the name of the skill in Codex changes for each user who has the copied skill. The author decided to keep the name on 2026-12-05.
+
+### PD3: Codex gets its own catalog
+
+The repository gets a second catalog, `.agents/plugins/marketplace.json`, beside the catalog of Claude Code. Codex prefers it. This proposal rejects one catalog for the 2 hosts. Codex installs each plugin that the catalog of Claude Code lists, and that plugin is the one for Claude Code. The 2 hosts need different skill texts, so they need different plugins.
+
+### PD4: The build computes the version, and no person changes a number
+
+This proposal rejects a version that a person raises, for the reason that the repository skeleton gives ([its D5](2026-09-26-repository-skeleton.md#decisions)). In the proof of concept, a change of the engine shipped with no new version, and each install stayed on the old copy. A computed version changes exactly when a byte of the plugin changes, and `verify` fails on an old one.
+
+This proposal also rejects a manifest with no version. Codex 0.174.0 installs such a plugin with the version `local`, and the 2 ways of R5 still update it. But the plugin documentation of OpenAI names the version as a required field for Codex, and it names the installed directory by the version. A host that updates only when the version changes then never updates a plugin whose version is always `local`.
+
+### PD5: A user follows the main branch
+
+The install of the README follows the default branch, with no ref. This is how the plugin for Claude Code works. A user who wants a fixed revision uses `--ref` of Codex. deep-review makes no promise about a ref, because it makes no release ([NG5](#ng5-releases-tags-and-a-pinned-install)).
+
+### PD6: The README states only what a measurement showed
+
+The documents of OpenAI do not say what `codex plugin marketplace upgrade` does to an installed plugin, or when Codex updates a marketplace by itself. The behavior of R5 comes from measurements with Codex 0.174.0 and from the source of that version. Thus the README names the version of Codex with each statement about an update. It states nothing about a later version.
+
+### PD7: The skill stays in the plugin as one directory with its engine
+
+The engine stays inside the skill directory, and the skill text keeps the sentence that says so. This proposal rejects an engine at the root of the plugin, which is its place in the plugin for Claude Code. Codex gives a skill no variable for the root of its plugin, so the skill text cannot name that place.
+
+### PD8: The user deletes the copied skill by hand
+
+No program removes `~/.agents/skills/deep-review`. deep-review did not put the directory there, and a user can keep other files in it. The README gives the step and the reason ([R9](#r9-the-readme-gives-the-steps-from-the-copied-skill-to-the-plugin)).
+
+### PD9: The acceptance runs use Linux only
+
+The acceptance runs of R11 and the command of R10 run on Linux. The author decided this on 2026-12-05. This proposal recommended Linux and Windows, because earlier acceptance runs of Codex ran on Windows, and the author decided against that.
+
+No run of this change uses Windows or macOS. The README says that the measurements of the install used Linux. [RK10](#rk10-no-run-accepts-the-plugin-on-windows-or-macos) gives what is not known for the other 2 systems.
+
+### PD10: CI does not run the command of R10
+
+CI does not run `npm run smoke:codex-plugin`. The author decided this on 2026-12-05, as this proposal recommended. The command needs the `codex` program. CI can install it from npm at a pinned version. But that adds a download to each run, and a dependency whose behavior changes with each release.
+
+A person runs the command before the README names a new version of Codex. This proposal rejects a run in the weekly workflow of CI for the same reason. A release of Codex that breaks an install is a reason to look at this decision again.
+
+## Against the vision note
+
+This section compares this proposal with the vision note of 2026-11-05. The proposal departs from no principle. It replaces 1 requirement and extends 2 decisions of the repository skeleton, and it names each.
+
+### The vision, a change does not wait for a person
+
+The vision says that the development moves at the speed of agents. Before this change, a merged change of the engine reaches Codex only after a person copies a directory. That copy is a wait for a person between a merge and its use. After this change, the next session of Codex has the merged engine.
+
+### Principles 1 to 10, the record and what reaches the person
+
+This proposal changes no verdict, no decision, no question, no report and no review on a pull request. It changes where the files of the skill are and how they reach a machine. Thus principles 1 to 10 do not apply to it.
+
+### Principle 11, recovery without a person
+
+The principle says that deep-review builds recovery when a run shows the need, and not before. No run showed one of the 3 failures below. Thus the proposal builds nothing for them:
+
+- no version with an order in time ([RK6](#rk6-the-versions-have-no-order-in-time))
+- no protection of a run against an update ([RK3](#rk3-an-update-removes-the-engine-of-a-run-that-is-in-progress))
+- no program that finds the copied skill ([NG6](#ng6-a-program-that-finds-or-removes-the-copied-skill)).
+
+RK2, RK3 and RK6 say what this proposal knows about each failure.
+
+### Principle 12, a real run is the gate
+
+The command of R10 is an offline check, and it does not accept this change alone. R11 requires an install from GitHub, a real review and a real fix run from the installed plugin. The fix run is necessary because its fixers call the installed engine from the sandbox of Codex, at a path that no earlier run used.
+
+The acceptance runs use Linux only ([PD9](#pd9-the-acceptance-runs-use-linux-only)). Thus no real run accepts the plugin on Windows or macOS, and RK10 names that limit.
+
+### R4 of the repository skeleton, a copy gives Codex the skill
+
+The repository skeleton requires that a copy of `dist/codex` to `~/.agents/skills/deep-review` gives Codex the skill ([its R4](2026-09-26-repository-skeleton.md#requirements)). This proposal replaces that requirement with R1 and R2. After this change, such a copy gives a skill at a deeper path, and the README does not offer it.
+
+### D5 of the repository skeleton, no version and users track commits
+
+D5 gives the plugin manifest no version, so that users track commits. The manifest of the Codex plugin gets a version. But the build computes it, and users still track commits. The reason of D5 stays true: no engine ships under an old number.
+
+### D7 of the repository skeleton, the names
+
+D7 says that the copied skill replaces the skill of the proof of concept in Codex. It also says that the decision needs a new look if the two must exist together. After this change, the skill of the plugin has the name `deep-review:deep-review`, and a copied skill has the name `deep-review`. They can exist together, and R9 tells the user to delete the copied one.
+
+## Risks
+
+### RK1: Codex changes a behavior that its documents do not state
+
+This proposal uses 3 behaviors that the documents of OpenAI do not state in full:
+
+- the update of R5
+- the order in which Codex looks for a catalog
+- the name of a skill of a plugin.
+
+They come from measurements and from the source of Codex 0.174.0. A later version can change each of them. Then an install can stop its updates, or it can read the catalog of Claude Code again.
+
+The command of R10 shows such a change in one run. The README names the version that the measurements used. The risk stays for the time between a release of Codex and the next run of that command.
+
+### RK2: A user keeps the copied skill and runs the old engine
+
+A user who installs the plugin and does not delete the copied skill has 2 skills. A typed `$deep-review` starts the copied skill with its old engine, and no message says so. This is the problem of this proposal, on one machine.
+
+The README gives the step and the reason. The new `default_prompt` names the skill of the plugin. The section "About this run" of each report names the path of the engine that ran, so a user who looks sees the old directory. This proposal accepts the risk, because the engine cannot know which skills Codex loaded.
+
+### RK3: An update removes the engine of a run that is in progress
+
+Codex removes the directory of the old version when it installs a new one. A review takes many minutes. A fix run tells each fixer to run `claim` and `snapshot` with the path of the engine that started the run. If a commit reaches the main branch during a run, and a second session of Codex starts, Codex replaces the installed copy. The commands of the fixers then fail, or they run another engine.
+
+This proposal did not measure what a run does then. The run does not lose its record, because the ledger is in the repository under review and not in the installed copy. A run that stops continues with the same command, with the engine of the installed copy at that time. The copied skill had the same risk when a person copied during a run. This proposal accepts the risk until a run shows it.
+
+### RK4: A command in an older report names a directory that is gone
+
+The section "About this run" of a report gives the path of the engine, for a person who types a command at a terminal. The path contains the version. After an update, a report of an earlier run names a directory that does not exist.
+
+The same is true for Claude Code, whose installed directory has the name of a commit. `deep-review report` writes the copy of a report again with the path of the engine that runs it. The README says where the installed engine is ([R8](#r8-the-readme-says-how-to-install-start-update-and-remove-the-plugin)). This proposal accepts the risk.
+
+### RK5: A program that reads the old paths breaks
+
+After this change, `dist/codex/SKILL.md` and `dist/codex/engine/main.mjs` do not exist. A script that copies `dist/codex/**` to `~/.agents/skills/deep-review/` then makes a skill at a deeper path. If an older copy is there, Codex has 2 skills with the name `deep-review`, and a typed `$deep-review` selects neither.
+
+A program that calls the engine at `~/.agents/skills/deep-review/engine/main.mjs` calls an old engine, and after R9 it finds no file. The author keeps one such program outside the repository. The change is a breaking change for these programs. The pull request says so first, and R9 names the new paths.
+
+### RK6: The versions have no order in time
+
+Codex keeps one version of a plugin. When it cannot remove the directory of the old version, 2 directories exist, and Codex uses the one whose version sorts last. A computed version sorts by its digest. Thus, in that failure, Codex can keep the old copy, and it reports an error.
+
+The failure needs a directory that the system refuses to remove, such as a file that a program holds open on Windows. A version with an order in time needs a number that a person raises, or the history of git. The build cannot read that history from the files alone. The design rejects both ([TD3 of the design](2026-12-05-codex-plugin.design.md#td3-the-version-is-the-version-of-the-package-and-a-digest-of-the-files)). This proposal accepts the risk until a run shows it.
+
+### RK7: The install clones the repository, and the repository is private
+
+Codex clones the whole repository for a marketplace, and it clones again for each update. The repository holds the sources, the tests and each committed bundle, about 11 MiB today. A user also needs git credentials for the private repository, as a user of Claude Code does.
+
+Codex can clone only the 2 directories that the plugin needs, with `--sparse .agents/plugins --sparse dist/codex`. The README gives that form in one sentence, for a user for whom the clone is slow.
+
+### RK8: An older Codex has no plugin commands
+
+A version of Codex without `codex plugin` cannot install the plugin. This proposal does not know the first version that has the commands. The README names the version that the acceptance runs used, and it tells the user to update Codex.
+
+### RK9: The catalog for Codex is removed or invalid
+
+If `.agents/plugins/marketplace.json` is absent or Codex cannot read it, Codex reads the catalog of Claude Code and installs the wrong plugin, as before this change. A test makes sure that the file exists, that it lists one plugin, and that the directory of that plugin is `dist/codex`.
+
+### RK10: No run accepts the plugin on Windows or macOS
+
+The measurements and the acceptance runs use Linux ([PD9](#pd9-the-acceptance-runs-use-linux-only)). 2 behaviors can be different on Windows. The path of an installed copy contains a `+`. Codex also removes a directory at each update, and Windows refuses that when a program holds a file open.
+
+A user on Windows or macOS can find a failure that no run of this change showed. The README names the system of the measurements. The command of R10 runs on each system that has Codex, so a person on that system can repeat the measurements with one command. The author accepted the risk on 2026-12-05.
+
+## Open Questions
+
+No open question stays in these requirements. On 2026-12-05 the author answered each of the 3 open questions that these requirements had. Each answer is now a product decision. The list gives the decision for each question:
+
+- the name of the skill in Codex: [PD2](#pd2-the-marketplace-the-plugin-and-the-skill-keep-the-name-deep-review)
+- the operating systems of the acceptance runs: [PD9](#pd9-the-acceptance-runs-use-linux-only)
+- the command of R10 in CI: [PD10](#pd10-ci-does-not-run-the-command-of-r10).
+
+The author decided against the recommendation of this proposal in PD9. The design has open questions that only the acceptance runs can answer ([its section "Open Questions"](2026-12-05-codex-plugin.design.md#open-questions)).
+
+## Terms
+
+This document and the design use the terms below. They also use the terms of the vision note ([its section "Terms"](../2026-11-05-vision.md#terms)). The 2 documents use rules of language from Simplified Technical English (ASD-STE100). The rules are common words with one meaning, short sentences, simple verb forms and the active voice.
+
+- **Engine**: the Node program of deep-review, one bundled file `engine/main.mjs` with its sidecar `engine.json` and a copy of the roles.
+- **Artifact**: one directory under `dist/` that the build writes for one host, `dist/claude` or `dist/codex`.
+- **Host**: the program in which a user starts deep-review, which is Claude Code or Codex.
+- **Skill**: a directory with a file `SKILL.md`, the text that tells the model of a host how to run the engine.
+- **Plugin**: a directory that a host installs as one unit, with a manifest and one or more skills.
+- **Manifest**: the file `plugin.json` of a plugin, which gives its name, its version and its description.
+- **Marketplace**: a source from which a host installs plugins. Here it is this Git repository.
+- **Catalog**: the file of a marketplace that lists its plugins: `.agents/plugins/marketplace.json` for Codex, and `.claude-plugin/marketplace.json` for Claude Code.
+- **Codex home**: the directory in which Codex keeps its own files, `~/.codex` unless the variable `CODEX_HOME` names another.
+- **Snapshot**: the clone of a Git marketplace that Codex keeps in the Codex home.
+- **Installed copy**: the files of a plugin that Codex copied from the snapshot to its cache, and that a session loads.
+- **Copied skill**: the directory `~/.agents/skills/deep-review` that a user made by hand from `dist/codex`, which is the install before this change.
+- **Version**: the value of `version` in the manifest of the Codex plugin, which the build computes from the files of the plugin.
+- **Acceptance runs**: the real installs and reviews of R11, which accept this change.
