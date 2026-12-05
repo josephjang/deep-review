@@ -172,12 +172,26 @@ function postedOf(gh: Gh, run: RunState, prepared: PublishPrepared, review: Made
 }
 
 /** How a publication a stop left open settles: posted, as the review that carries its marker, or not found. */
-type Settle = { readonly kind: 'posted'; readonly posted: PublishPosted } | { readonly kind: 'not-found' };
+type Settle = { readonly kind: 'posted'; readonly posted: PublishPosted; readonly state: string } | { readonly kind: 'not-found' };
 
 /** Look for the review that carries the marker of the open publication `prepared` among the reviews of its pull request (TD5). */
 function settleOf(gh: Gh, run: RunState, prepared: PublishPrepared): Settle {
   const review = listReviews(gh, prepared.target).find((listed) => lastLineMarker(listed.body) === prepared.marker);
-  return review === undefined ? { kind: 'not-found' } : { kind: 'posted', posted: postedOf(gh, run, prepared, review) };
+  return review === undefined ? { kind: 'not-found' } : { kind: 'posted', posted: postedOf(gh, run, prepared, review), state: review.state };
+}
+
+/**
+ * The line of the log when GitHub gave a review of a publication of
+ * version 2 another state than its event asked for (R15 of the review
+ * that approves), with the state GitHub gave as it gave it when it is
+ * none of the five; none for a publication of version 1 or a state that
+ * agrees. The post and the settle of a publication a stop left open both
+ * log it.
+ */
+function stateDiffersLine(runId: string, prepared: PublishPrepared, posted: PublishPosted, given: string): string[] {
+  if (!('event' in prepared) || !('state' in posted)) return [];
+  const asked = prepared.event === 'APPROVE' ? 'APPROVED' : 'COMMENTED';
+  return posted.state === asked ? [] : [`run ${runId}: the review asked for ${prepared.event} and GitHub gave it the state ${posted.state ?? `${given}, which is none of the five states of a review`}`];
 }
 
 /** The simple words of each reason of a comment, as the line `publish` prints before the URL gives them (R15 of the review that approves). */
@@ -502,6 +516,7 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
       if (dryRun) return { kind: 'dry-run', runId: run.id, lines: [`${line}; the next deep-review publish records it as posted, with ${counted(settle.posted.comments.length, 'comment', 'comments')}, and posts nothing.`, url] };
       run = checkpoint.append(run.id, run.lastSequence, [{ kind: 'publish.posted', version: publicationVersion(prepared), payload: settle.posted }]);
       log(`${line}; it is recorded as posted`);
+      for (const differs of stateDiffersLine(run.id, prepared, settle.posted, settle.state)) log(differs);
       return { kind: 'posted', runId: run.id, url, how: 'settled', comments: settle.posted.comments.length, approvalLine: approvalLineOf(run) };
     }
     const line = `run ${run.id}: no review of the pull request carries the marker of the publication ${prepared.marker}, which a stop left open`;
@@ -613,8 +628,7 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
     }
     run = checkpoint.append(run.id, run.lastSequence, [{ kind: 'publish.posted', version: publicationVersion(prepared), payload: posted }]);
     if (posted.comments.length !== form.comments.length) log(`run ${run.id}: the review has ${counted(posted.comments.length, 'comment', 'comments')} that carry the marker of a finding, of the ${String(form.comments.length)} posted`);
-    const asked = event === 'APPROVE' ? 'APPROVED' : 'COMMENTED';
-    if ('state' in posted && posted.state !== asked) log(`run ${run.id}: the review asked for ${event} and GitHub gave it the state ${posted.state ?? `${made.state}, which is none of the five states of a review`}`);
+    for (const differs of stateDiffersLine(run.id, prepared, posted, made.state)) log(differs);
     return { kind: 'posted', url: made.url, comments: posted.comments.length };
   };
 
