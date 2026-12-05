@@ -18,12 +18,14 @@
 // Each git and codex process runs with HOME, CODEX_HOME and the Git
 // configuration of the temporary directory, in an empty directory outside
 // each repository, so no setting of the user and no AGENTS.md of the
-// checkout changes the result. The commands it runs are debugging and plugin
-// commands of the Codex version that the README names, and a later version
-// can change them. It prints the version of Codex and one line per check,
-// removes its temporary directory whatever happens, and exits 1 when a check
-// fails. On Windows, pass the path of codex.exe: a .cmd shim cannot be
-// started without a shell.
+// checkout changes the result. It refuses a temporary directory that is in a
+// checkout or a marketplace, also through a symbolic link, before it starts
+// a process, and asks for another TMPDIR. The commands it runs are debugging
+// and plugin commands of the Codex version that the README names, and a
+// later version can change them. It prints the version of Codex and one line
+// per check, removes its temporary directory whatever happens, and exits 1
+// when a check fails. On Windows, pass the path of codex.exe: a .cmd shim
+// cannot be started without a shell.
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
