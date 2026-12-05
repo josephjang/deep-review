@@ -116,7 +116,8 @@ try {
 
   run('git', ['config', '--file', gitConfig, 'user.name', 'deep-review smoke']);
   run('git', ['config', '--file', gitConfig, 'user.email', 'smoke@deep-review.invalid']);
-  run('git', ['config', '--file', gitConfig, `url.${repository.replaceAll('\\', '/')}.insteadOf`, address]);
+  const gitRepository = process.platform === 'win32' ? repository.replaceAll('\\', '/') : repository;
+  run('git', ['config', '--file', gitConfig, `url.${gitRepository}.insteadOf`, address]);
 
   // An empty template, so that no hook of the user runs.
   git('init', '--quiet', '--template=', '--initial-branch=main');
