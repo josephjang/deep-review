@@ -17,6 +17,8 @@ codex plugin add deep-review@deep-review
 
 The plugin contains the skill and the engine that the copied directory contains before this change. The user starts the skill with `$deep-review:deep-review`, because Codex puts the name of a plugin before the name of each of its skills. Codex starts the skill only when the user names it, as before this change.
 
+Codex 0.174.0 gives the model only the first 8,000 bytes of the `SKILL.md` of such a plugin, and the skill text has 14,414 bytes. Thus `SKILL.md` keeps only the rules for each request and a pointer to each reference file. The other parts of the text move to 4 reference files. The model reads a reference file when a pointer tells it to ([R12](#r12-the-model-gets-the-whole-skill-text)).
+
 Codex updates the installed copy from the repository when a session starts. The user can also update it with `codex plugin marketplace upgrade deep-review`. No person copies a directory.
 
 The build gives each plugin a version. The version is the version of the package and 12 characters of a digest of the files of the plugin, such as `0.0.0+3f9c2a71d0be`. No person changes a number.
@@ -41,6 +43,12 @@ That install is wrong in 3 ways. The text of its skill is the text for Claude Co
 
 The report offered 2 remedies. The first is a paragraph in the README that tells the user how to compare the 2 engines. The second is an install script that the build writes. The repository built neither. Codex CLI now has the commands `codex plugin marketplace` and `codex plugin add`, which install a plugin from a Git repository and update it. An install path of Codex itself needs no script of deep-review.
 
+### Codex cuts the skill text of the plugin at 8,000 bytes
+
+The first review of the acceptance runs, on 2026-12-06, found a new problem. Codex printed a warning that the skill "exceeded the main prompt context limit and was truncated". The model got the first 8,000 bytes of `SKILL.md` and not its last 6,414 bytes. Codex put no mark at the cut, so the model did not know that text was absent. The lost text holds the answers, the exit codes, the publish step, the configuration and the rule that the model never edits the code itself.
+
+In earlier sessions with Codex 0.164.0 and 0.167.0, the model got the whole text of the copied skill. Thus the limit is a failure that the plugin brings. The command of R10 and the tests did not show it, because no model runs in them. The design gives the measurement and the source ([C18 of the design](2026-12-05-codex-plugin.design.md#c18-codex-cuts-skillmd-of-the-plugin-at-8000-bytes)).
+
 ## Goals
 
 A user of Codex installs deep-review with 2 commands and never copies a directory.
@@ -57,7 +65,7 @@ The repository proves, with its own build, that the committed plugin is what the
 
 ### NG1: A change of the engine or of the review
 
-The engine, the roles, the commands of the skill and the checkpoint do not change. The bundle of the engine has the same bytes before and after this change. The text of the Codex skill changes in 2 places only, which name the skill ([R3](#r3-the-user-starts-the-skill-as-deep-reviewdeep-review-and-only-the-user-starts-it)).
+The engine, the roles, the commands of the skill and the checkpoint do not change. The bundle of the engine has the same bytes before and after this change. The text of the Codex skill changes in 2 ways only. First, the 2 places that name the skill change ([R3](#r3-the-user-starts-the-skill-as-deep-reviewdeep-review-and-only-the-user-starts-it)). Second, most of the text moves to reference files, and `SKILL.md` gets a pointer to each file ([R12](#r12-the-model-gets-the-whole-skill-text)). The moved text keeps its bytes, except one sentence that names the new file of the text that it refers to.
 
 ### NG2: A change of the plugin for Claude Code
 
@@ -97,7 +105,7 @@ After `codex plugin marketplace add josephjang/deep-review` and `codex plugin ad
 
 ### R2: The plugin contains the skill and the engine of the copied directory
 
-The directory `dist/codex` is a plugin: a manifest `plugin.json` at its root, and the skill in `skills/deep-review/`. The skill directory contains what `dist/codex` contains before this change: `SKILL.md`, `agents/openai.yaml` and `engine/`, with the bundle, its sidecar and the roles. The skill finds the engine in its own directory, as before this change.
+The directory `dist/codex` is a plugin: a manifest `plugin.json` at its root, and the skill in `skills/deep-review/`. The skill directory contains what `dist/codex` contains before this change: `SKILL.md`, `agents/openai.yaml` and `engine/`, with the bundle, its sidecar and the roles. It also contains the directory `references/` with the 4 reference files of [R12](#r12-the-model-gets-the-whole-skill-text). The skill finds the engine in its own directory, as before this change.
 
 The engine in `dist/codex` and the engine in `dist/claude` have the same bytes. The build fails when they differ ([R6](#r6-the-build-produces-the-plugin-and-verify-proves-it)).
 
@@ -105,7 +113,7 @@ The engine in `dist/codex` and the engine in `dist/claude` have the same bytes. 
 
 Codex names a skill of a plugin `<plugin>:<skill>`. The skill of this plugin is `deep-review:deep-review`, and the user starts it with `$deep-review:deep-review`. This is the same pair of names that Claude Code uses, `/deep-review:deep-review`.
 
-A typed `$deep-review` does not select the skill of the plugin. Thus the 2 places of the skill that give its name change: the last sentence of the description in `SKILL.md`, and the `default_prompt` in `agents/openai.yaml`. Each names `$deep-review:deep-review` after this change. No other text of the skill changes.
+A typed `$deep-review` does not select the skill of the plugin. Thus the 2 places of the skill that give its name change: the last sentence of the description in `SKILL.md`, and the `default_prompt` in `agents/openai.yaml`. Each names `$deep-review:deep-review` after this change. Other text of the skill changes only as [R12](#r12-the-model-gets-the-whole-skill-text) says: it moves to reference files, and `SKILL.md` gets the pointers.
 
 The skill keeps `allow_implicit_invocation: false`. Codex does not show the skill to the model, so a session starts it only when the user names it.
 
@@ -199,9 +207,29 @@ The command of R10 uses a local repository. The acceptance runs use GitHub and a
 - A session with 2 skills of the name `deep-review`, after a copy of the new `dist/codex` on top of an older copied skill. The user types `$deep-review`, and the design records which skill Codex uses, or that it uses none.
 - A session in a checkout of deep-review. The checkout is at another commit of the branch, so its `dist/codex` differs from the installed copy. Its path sorts before the snapshot, such as `~/.cache/deep-review` when the Codex home is `~/.codex`. The user opens `/plugins` in `codex` in that checkout. The design records the output of `codex plugin list` and the digest of the installed engine. Then the user does the recovery of [RK11](#rk11-a-list-of-the-plugins-in-a-checkout-of-deep-review-can-replace-the-installed-copy), and the design records which way recovers the installed copy.
 - A review during which the author moves the branch to a commit whose `dist/codex` differs. The author then starts a second `codex` session, and runs the next step of the first conversation. The design records what that step prints. Then the author names `$deep-review:deep-review` again, and the design records that the run continues.
+- A review with `codex exec --json` from the installed plugin, after the split of [R12](#r12-the-model-gets-the-whole-skill-text). Its events contain no warning that the skill was truncated. The model reads `references/review.md` before the first command of the engine. The model also does a step that only a reference file states, such as the message with the `Scope:` line before the review starts.
 - At the end, `codex plugin marketplace remove deep-review` removes the marketplace that `--ref` pinned to the branch, because the branch does not exist after the merge.
 
 After the merge, one more check runs. It installs the plugin with the exact commands of the README, from the default branch and with no ref. The design records its result and the first measure of [M1](#m1-the-engine-of-a-codex-run-after-a-merge) in its section "Verification".
+
+### R12: The model gets the whole skill text
+
+The file `SKILL.md` of the Codex skill has 7,000 bytes or less, with its front matter. Codex gives the model the first 8,000 bytes of this file, so the model gets all of it ([C18 of the design](2026-12-05-codex-plugin.design.md#c18-codex-cuts-skillmd-of-the-plugin-at-8000-bytes)). A test fails when the file has more than 7,000 bytes.
+
+`SKILL.md` keeps the text that applies to each request. This text is the front matter, the first paragraph, the first paragraph of step 7 (exit code 2), step 8 and the last paragraph. The last paragraph is the rule that the model never reviews, fixes or commits the change another way. `SKILL.md` also gets one pointer for each reference file.
+
+The other text moves to 4 reference files in the directory `references/` of the skill. Each file has 8,000 bytes or less:
+
+- `review.md`: steps 1 to 4, which start a review, resume it and show its result
+- `answers.md`: steps 5 and 6, the commit of the fixes and the answers
+- `check-unavailable.md`: the second paragraph of step 7, the answer to a `check-unavailable` blocker
+- `other-requests.md`: the 3 paragraphs after step 8, about a finished run, the publish step and the configuration.
+
+The moved text keeps its bytes and its step numbers. Thus a reference such as "the `main.mjs` of step 3" stays true in each file. One sentence of `check-unavailable.md` changes, because the configuration paragraph that it names is now in another file.
+
+A pointer names its file with the words that the skill already uses for its engine: "this skill's directory, the one that holds this SKILL.md". It also says when the model reads the file. The model reads the file to its end before it acts on the request. Each reference file that `SKILL.md` names exists in the skill directory. Each file of `references/` has a pointer. No reference file names another reference file.
+
+The 2 skills are still one text. A test puts the text of each reference file in the place of its pointer. The result is the text before the split, except the one changed sentence, and the tests of the skill text run on it.
 
 ## Metrics
 
@@ -303,6 +331,8 @@ The command of R10 is an offline check, and it does not accept this change alone
 
 The acceptance runs use Linux only ([PD9](#pd9-the-acceptance-runs-use-linux-only)). Thus no real run accepts the plugin on Windows or macOS, and RK10 names that limit.
 
+The first review of the acceptance runs showed the reason for this principle. The command of R10 and `npm run check` passed. But in the real review, the model got only the first 8,000 bytes of the skill text ([C18 of the design](2026-12-05-codex-plugin.design.md#c18-codex-cuts-skillmd-of-the-plugin-at-8000-bytes)). No offline check runs a model. R12 adds a test of the size, but only a real run shows that the model reads a reference file. Thus R11 adds a review after the split.
+
 ### R4 of the repository skeleton, a copy gives Codex the skill
 
 The repository skeleton requires that a copy of `dist/codex` to `~/.agents/skills/deep-review` gives Codex the skill ([its R4](2026-09-26-repository-skeleton.md#requirements)). This proposal replaces that requirement with R1 and R2. After this change, such a copy gives a skill at a deeper path, and the README does not offer it.
@@ -403,6 +433,16 @@ The interactive `codex` lists the plugins only for `/plugins` and after a comman
 
 The recovery is `/plugins` in a session of `codex` outside each checkout of deep-review, or `codex plugin add deep-review@deep-review` again. The acceptance runs show which of the 2 recovers the installed copy ([R11](#r11-the-acceptance-runs-use-the-real-repository-and-a-real-review)). A constant version does not prevent the risk ([TD3 of the design](2026-12-05-codex-plugin.design.md#td3-the-version-is-the-version-of-the-package-and-a-digest-of-the-files)). The README tells contributors the condition and the recovery ([R8](#r8-the-readme-says-how-to-install-start-update-and-remove-the-plugin)). The author accepted the risk on 2026-12-05.
 
+### RK12: The model does not read a reference file
+
+A pointer only tells the model to read a file. The model can skip the read, and then it does not know the steps of that file. It can then do the step in its own way, or show a result in its own words.
+
+Before a review, the risk is small. `SKILL.md` contains no command of the engine, so without `references/review.md` the model cannot start a review. It must read the file, or it must say that it cannot use the skill. If a session has the skill instructions of Codex, they tell the model to read each file that a skill names ([C19 of the design](2026-12-05-codex-plugin.design.md#c19-the-model-gets-the-path-of-skillmd-and-a-rule-for-the-files-that-a-skill-names)).
+
+For a later request, the risk is larger. The brief of a run prints each `deep-review answer` command in full. A model that did not read `answers.md` can run that command, and the engine records the answer correctly. But the rules of step 6 for its result then do not apply, such as the rule to show the brief as printed.
+
+The acceptance runs show that the model reads `references/review.md` before the first command of the engine ([R11](#r11-the-acceptance-runs-use-the-real-repository-and-a-real-review)). The author chose this split on 2026-12-06 with the acceptance runs as the proof that the model reads a file ([TD9 of the design](2026-12-05-codex-plugin.design.md#td9-the-skill-is-a-router-to-4-reference-files)).
+
 ## Open Questions
 
 No open question stays in these requirements. On 2026-12-05 the author answered each of the 3 open questions that these requirements had. Each answer is now a product decision. The list gives the decision for each question:
@@ -420,7 +460,10 @@ This document and the design use the terms below. They also use the terms of the
 - **Engine**: the Node program of deep-review, one bundled file `engine/main.mjs` with its sidecar `engine.json` and a copy of the roles.
 - **Artifact**: one directory under `dist/` that the build writes for one host, `dist/claude` or `dist/codex`.
 - **Host**: the program in which a user starts deep-review, which is Claude Code or Codex.
-- **Skill**: a directory with a file `SKILL.md`, the text that tells the model of a host how to run the engine.
+- **Skill**: a directory with a file `SKILL.md` and its reference files, the text that tells the model of a host how to run the engine.
+- **Skill text**: the text of `SKILL.md` and of its reference files.
+- **Reference file**: a file in the directory `references/` of a skill. It holds a part of the skill text, and the model reads it when a pointer tells it to.
+- **Pointer**: a sentence of `SKILL.md` that names a reference file and says when the model reads it.
 - **Plugin**: a directory that a host installs as one unit, with a manifest and one or more skills.
 - **Plugin ID**: the name of a plugin and the name of its marketplace, as `<plugin>@<marketplace>`, such as `deep-review@deep-review`.
 - **Manifest**: the file `plugin.json` of a plugin, which gives its name, its version and its description.
