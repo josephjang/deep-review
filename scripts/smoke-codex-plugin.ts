@@ -10,8 +10,9 @@
 //   install   the version of dist/codex/plugin.json, and the files of dist/codex
 //   hidden    at the first commit, the skill is not in the list of skills the
 //             model sees, because of allow_implicit_invocation: false
-//   upgrade   after the second commit, the version and the files of that
-//             commit, and no directory of the first version
+//   upgrade   after the second commit, and before any other codex command,
+//             the files of that commit and no directory of the first version;
+//             then the version that codex plugin list gives
 //   control   the second commit permits implicit invocation, so the list now
 //             has the skill, by the name deep-review:deep-review
 // Each git and codex process runs with HOME, CODEX_HOME and the Git
@@ -151,6 +152,7 @@ try {
   git('commit', '--quiet', '--all', '--message', 'The second revision');
 
   codex('plugin', 'marketplace', 'upgrade', marketplace);
+  // Read the cache before any other codex command: a list of the plugins can install the plugin again and so hide an upgrade that did not replace the installed copy (C16 of the design).
   const cache = join(codexHome, 'plugins', 'cache', marketplace, 'deep-review');
   const versions = readdirSync(cache);
   check(versions.length === 1 && versions[0] === secondVersion, 'upgrade', `the cache holds only the directory of the second version: ${versions.join(', ')}`);

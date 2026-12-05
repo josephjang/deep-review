@@ -349,7 +349,7 @@ The Claude skill stays one file ([TD11](#td11-the-claude-skill-stays-one-file)).
 6. Make sure that the list of skills in the output of `codex debug prompt-input` has no entry `- deep-review:deep-review:`. The check matches the entry of the list, and not the name in other text of the output.
 7. Commit a second revision: `allow_implicit_invocation: true` in `agents/openai.yaml`, and another version in the manifest.
 8. Run `codex plugin marketplace upgrade deep-review`.
-9. Before running another Codex command, make sure that the cache has only the directory of the second version, with the tree of the second revision. Then make sure that `codex plugin list --json` gives that version, installed and enabled. A listing that repairs a stale cache must not conceal an incomplete upgrade.
+9. Make sure that the cache has only the directory of the second version, with the tree of the second revision. Do this before the script runs another command of Codex. Then make sure that `codex plugin list --json` gives that version, installed and enabled. A list of the plugins can install the plugin again ([C16](#c16-a-list-of-the-plugins-in-a-checkout-of-deep-review-can-replace-the-installed-copy)). Thus a list before the check of the cache can hide an upgrade that did not replace the installed copy.
 10. Make sure that the list of skills in the output of `codex debug prompt-input` now has the entry `- deep-review:deep-review:`, with the check of step 6.
 
 Each `git` and `codex` process of the script runs with the environment of step 1 and step 2. `HOME` and `CODEX_HOME` name the directories of step 1. `GIT_CONFIG_GLOBAL` names the Git configuration of step 2, and `GIT_CONFIG_NOSYSTEM=1` turns off the Git configuration of the system. The current directory of each process is the empty directory of step 1, which is outside each repository. Each `git` command names the Git repository with `-C`.
@@ -553,7 +553,7 @@ A person reads the new part of the README against the results of the acceptance 
 
 ### R10: The command of the measurements
 
-The command is its own test. "Verification" records its output with the version of Codex, on Linux ([PD9 of the requirements](2026-12-05-codex-plugin.requirements.md#pd9-the-acceptance-runs-use-linux-only)). No test of `npm run check` runs the command. A job of CI runs it on Linux with Codex 0.174.0, at each push and each pull request ([PD10 of the requirements](2026-12-05-codex-plugin.requirements.md#pd10-ci-runs-the-command-of-r10-with-a-pinned-codex)).
+The command is its own test. "Verification" records its output with the version of Codex, on Linux ([PD9 of the requirements](2026-12-05-codex-plugin.requirements.md#pd9-the-acceptance-runs-use-linux-only)). No test of `npm run check` runs the command with Codex. The test `test/scripts/smoke-codex-plugin.test.ts` runs the script, and functions of the test take the place of `git` and `codex`. The function for `codex` copies the plugin to the cache for an install and an upgrade. It also copies it for `codex plugin list`, so the test fails when step 9 reads the cache after the list. The test also checks the refusal of step 1, the paths that the script gives to `git` and `codex`, and the manifest of step 7. A job of CI runs it on Linux with Codex 0.174.0, at each push and each pull request ([PD10 of the requirements](2026-12-05-codex-plugin.requirements.md#pd10-ci-runs-the-command-of-r10-with-a-pinned-codex)).
 
 ### R11: The acceptance runs
 
