@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { artifactTargets, type ArtifactTarget } from '../../src/build/artifacts.ts';
+import type { EngineBundleOptions } from '../../src/build/bundle.ts';
 import { formatOutcome, runBuild } from '../../src/build/run.ts';
 
 const write = (root: string, path: string, content: string): void => {
@@ -14,9 +15,16 @@ const write = (root: string, path: string, content: string): void => {
 };
 
 const targets: readonly ArtifactTarget[] = [
-  { name: 'alpha', source: 'skill/alpha', destination: 'dist/alpha' },
-  { name: 'beta', source: 'skill/beta', destination: 'dist/beta' },
+  { name: 'alpha', source: 'skill/alpha', destination: 'dist/alpha', engine: '.' },
+  { name: 'beta', source: 'skill/beta', destination: 'dist/beta', engine: '.' },
 ];
+
+/** A small stand-in engine of `repository`: an entry module, roles and a version, which esbuild bundles in a moment. */
+const stubEngine = (repository: string, text = 'engine'): EngineBundleOptions => {
+  write(repository, 'engine-src/cli.ts', `console.log(${JSON.stringify(text)});\n`);
+  write(repository, 'roles/fragments/a.md', 'alpha\n');
+  return { entry: join(repository, 'engine-src/cli.ts'), rolesRoot: join(repository, 'roles'), version: '9.9.9', workingDirectory: repository };
+};
 
 /** A repository whose sources and dist/ agree, as after a committed build. */
 const seedMatchingRepository = (repository: string): void => {
@@ -124,6 +132,17 @@ describe('runBuild', () => {
     }
     assert.equal(readFileSync(join(repository, 'dist/alpha/SKILL.md'), 'utf8'), 'alpha changed\n');
     assert.deepEqual(readdirSync(join(repository, 'dist')), ['alpha', 'beta'], 'nothing of the publish is left beside the artifacts');
+  });
+
+  it('bundles the engine into the directory of the artifact that each target names', async () => {
+    seedMatchingRepository(repository);
+    const nested: readonly ArtifactTarget[] = [targets[0]!, { ...targets[1]!, engine: 'skills/beta' }];
+    const outcome = await runBuild({ repositoryRoot: repository, verify: false, targets: nested, stagingParent, engine: stubEngine(repository) });
+    assert.equal(outcome.ok, true);
+    assert.equal(existsSync(join(repository, 'dist/alpha/engine/main.mjs')), true);
+    assert.equal(existsSync(join(repository, 'dist/beta/skills/beta/engine/main.mjs')), true);
+    assert.equal(existsSync(join(repository, 'dist/beta/engine')), false);
+    assert.equal(readFileSync(join(repository, 'dist/beta/skills/beta/engine/roles/fragments/a.md'), 'utf8'), 'alpha\n');
   });
 
   it('defaults to the repository targets', async () => {
