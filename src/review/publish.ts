@@ -207,7 +207,7 @@ const reasonWords: { readonly findings: Readonly<Record<ApprovingPolicy, string>
  */
 export function approvalLineOf(run: Pick<RunState, 'publications'>): string | null {
   const posted = run.publications.find((publication) => publication.status === 'posted');
-  if (posted?.status !== 'posted' || !('approval' in posted.prepared) || posted.prepared.approval.policy === 'never') return null;
+  if (posted?.status !== 'posted' || !('approval' in posted.prepared)) return null;
   const { event, approval } = posted.prepared;
   const policy = approval.policy;
   if (policy === 'never') return null;
