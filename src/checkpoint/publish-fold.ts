@@ -21,6 +21,12 @@ export type Publication =
   | { readonly status: 'posted'; readonly prepared: PublishPrepared; readonly posted: PublishPosted }
   | { readonly status: 'dropped'; readonly prepared: PublishPrepared; readonly dropped: PublishDropped };
 
+/** The version of the events of a publication, which the version of its `publish.prepared` gives: version 2 records the decision of the approval (TD7 of the review that approves). */
+export const publicationVersion = (prepared: PublishPrepared): 1 | 2 => ('approval' in prepared ? 2 : 1);
+
+/** The version of a `publish.posted`: version 2 records the state GitHub gave the review and the account that posted it (R8 of the review that approves). */
+export const postedVersion = (posted: PublishPosted): 1 | 2 => ('state' in posted ? 2 : 1);
+
 /** The URL of the review of the run's posted publication, or null while none is posted; a run is posted at most once. */
 export function postedReviewUrl(run: Pick<RunState, 'publications'>): string | null {
   for (const publication of run.publications) if (publication.status === 'posted') return publication.posted.review.url;
@@ -101,7 +107,7 @@ const publishPrepared: Reducer<PublishPrepared> = (state, payload, event) => {
   const stray = payload.places.find((place) => !ranked.has(place.finding));
   if (stray !== undefined) throw invalid(event, `places ${stray.finding}, which is not a finding of the run`);
   const policy = current.review === null ? null : recordedPolicyOf(current.review);
-  const version = 'approval' in payload ? 2 : 1;
+  const version = publicationVersion(payload);
   if (policy !== null && version === 1) throw invalid(event, 'prepares a publication at version 1 in a run that records the policy of its review, which prepares them at version 2');
   if (policy === null && version === 2) throw invalid(event, 'prepares a publication at version 2 in a run that records no policy of its review, which prepares them at version 1');
   if ('approval' in payload && policy !== null) {
@@ -131,9 +137,9 @@ const settled = (current: RunState, publication: Publication, event: DecodedEven
 const publishPosted: Reducer<PublishPosted> = (state, payload, event) => {
   const current = requireRun(state, event);
   const prepared = requireOpen(current, payload.marker, event, 'posts');
-  const preparedVersion = 'approval' in prepared ? 2 : 1;
-  const postedVersion = 'state' in payload ? 2 : 1;
-  if (preparedVersion !== postedVersion) throw invalid(event, `posts at version ${String(postedVersion)} the publication ${payload.marker}, which was prepared at version ${String(preparedVersion)}`);
+  const preparedAt = publicationVersion(prepared);
+  const postedAt = postedVersion(payload);
+  if (preparedAt !== postedAt) throw invalid(event, `posts at version ${String(postedAt)} the publication ${payload.marker}, which was prepared at version ${String(preparedAt)}`);
   const onLine = new Set(prepared.places.filter((place) => place.place === 'line').map((place) => place.finding));
   const stray = payload.comments.find((comment) => !onLine.has(comment.finding));
   if (stray !== undefined) throw invalid(event, `matches a comment to ${stray.finding}, which the publication did not put on a line`);
