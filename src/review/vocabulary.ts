@@ -549,17 +549,10 @@ export const reviewEvents = ['APPROVE', 'COMMENT'] as const;
 export type ReviewEvent = (typeof reviewEvents)[number];
 
 /**
- * The conditions of the approval decision, in the order the function that
- * decides evaluates them (the table of "The approval decision" in the
- * design of the review that approves).
- */
-export const approvalConditions = ['findings', 'graded', 'grade', 'worst-case', 'policy-file', 'continuation', 'refusal', 'account', 'author'] as const;
-export type ApprovalCondition = (typeof approvalConditions)[number];
-
-/**
  * Why a review is a comment (R11 of the review that approves): the policy
  * `never`, or the reason of each condition that is not true, in the order
- * of the conditions; the nine after `policy-never` are the reasons of a
+ * of the conditions, which is the key order of the map of their reasons in
+ * `approval.ts`; the nine after `policy-never` are the reasons of a
  * comment of a run with an approving policy.
  */
 export const approvalReasons = ['policy-never', 'findings', 'not-graded', 'grade', 'worst-case', 'policy-file', 'continued', 'github-refused', 'account-unknown', 'own-pull-request'] as const;
