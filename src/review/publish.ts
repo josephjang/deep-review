@@ -563,7 +563,8 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
     log(`run ${run.id}: deep-review cannot name the account that posts, so the review is a comment: ${read.detail}`);
     return null;
   };
-  const decide = (): ApprovalOutcome | null => (policy === null ? null : approvalOf({ reviewed: reviewedOf(checkpoint, run), run, policy, author, readAccount }));
+  // `reviewed` gives the review and the scope, which no event of a publication changes; `run`, as it is at each decision, gives the publications and the continuation.
+  const decide = (): ApprovalOutcome | null => (policy === null ? null : approvalOf({ reviewed, run, policy, author, readAccount }));
   const formOf = (serial: number, approval: ApprovalOutcome | null): PullRequestForm => pullRequestForm({
     state: reviewed,
     fixPass: run.review!.continuedFrom === null ? 'to-come' : 'continued',
