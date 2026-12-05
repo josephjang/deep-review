@@ -321,8 +321,11 @@ the same condition:
 - a finished run, a post of the review on the pull request, or the
   configuration: `references/other-requests.md`
 
-If a file that this skill names does not exist, tell the user to start
-the skill again by its name, and stop.
+If a required installed skill resource, such as a reference file or
+`engine/main.mjs`, does not exist, tell the user to start the skill
+again with `$deep-review:deep-review`, and stop. This rule does not apply
+to configuration files that the requested operation creates: follow
+the `config init` instructions even when those files do not exist.
 
 1. to 4. Read `references/review.md`, as the list above says.
 5. and 6. Read `references/answers.md`, as the list above says.
