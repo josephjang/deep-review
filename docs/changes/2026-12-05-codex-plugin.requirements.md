@@ -153,6 +153,7 @@ The section "Installing" of the README, under Codex, gives:
 - where the installed engine is, for a person who types a command of a report at a terminal
 - how to install from a local checkout, and how to install again after `npm run build`
 - how to remove the plugin and the marketplace
+- what to do when an update removes the engine of a run in progress: name `$deep-review:deep-review` again ([RK3](#rk3-an-update-removes-the-engine-of-a-run-that-is-in-progress))
 - that the measurements used the Codex CLI on Linux, and not Windows, macOS or the ChatGPT desktop app.
 
 The section "Developing" of the README gives contributors the condition and the recovery of [RK11](#rk11-a-list-of-the-plugins-in-a-checkout-of-deep-review-can-replace-the-installed-copy). A session of Codex in a checkout of deep-review can replace the installed copy with the plugin of the checkout.
@@ -193,6 +194,7 @@ The command of R10 uses a local repository. The acceptance runs use GitHub and a
 - The 3 steps of R9 on a machine that has the copied skill. After them, Codex lists one skill of deep-review.
 - A session in which the user types the old name, `$deep-review`, with only the plugin installed. The README says what the user sees.
 - A session in a checkout of deep-review. The checkout is at another commit of the branch, so its `dist/codex` differs from the installed copy. Its path sorts before the snapshot, such as `~/.cache/deep-review` when the Codex home is `~/.codex`. The user opens `/plugins` in `codex` in that checkout. The design records the output of `codex plugin list` and the digest of the installed engine. Then the user does the recovery of [RK11](#rk11-a-list-of-the-plugins-in-a-checkout-of-deep-review-can-replace-the-installed-copy), and the design records which way recovers the installed copy.
+- A review during which the author moves the branch to a commit whose `dist/codex` differs. The author then starts a second `codex` session, and runs the next step of the first conversation. The design records what that step prints. Then the author names `$deep-review:deep-review` again, and the design records that the run continues.
 
 ## Metrics
 
@@ -282,6 +284,8 @@ The principle says that deep-review builds recovery when a run shows the need, a
 
 RK2, RK3 and RK6 say what this proposal knows about each failure.
 
+The principle also does not permit a blocker without a documented action. An update during a run is such a blocker. RK3 documents the action: the user names the skill again, and the engine of the new installed copy continues the run.
+
 A measurement of the review showed one more failure: a list of the plugins in a checkout of deep-review can replace the installed copy ([RK11](#rk11-a-list-of-the-plugins-in-a-checkout-of-deep-review-can-replace-the-installed-copy)). The author decided on 2026-12-05 to accept it. The proposal builds nothing for it, and the README gives its condition and its recovery.
 
 ### Principle 12, a real run is the gate
@@ -324,9 +328,21 @@ The README gives the step and the reason. The new `default_prompt` names the ski
 
 ### RK3: An update removes the engine of a run that is in progress
 
-Codex removes the directory of the old version when it installs a new one. A review takes many minutes. A fix run tells each fixer to run `claim` and `snapshot` with the path of the engine that started the run. If a commit reaches the main branch during a run, and a second session of Codex starts, Codex replaces the installed copy. The commands of the fixers then fail, or they run another engine.
+Each change of `dist/codex` gives a new version, and Codex installs a new version to a new directory. Codex then deletes the directories of the older versions (source: `store.rs:648-655` and `remove_old_plugin_versions` at `store.rs:693`, and measured in the review). A review takes many minutes. A commit that changes `dist/codex` can reach the main branch during a run. Then the next start of a program of Codex updates the installed copy ([R5](#r5-an-installed-copy-follows-the-main-branch)).
 
-This proposal did not measure what a run does then. The run does not lose its record, because the ledger is in the repository under review and not in the installed copy. A run that stops continues with the same command, with the engine of the installed copy at that time. The copied skill had the same risk when a person copied during a run. This proposal accepts the risk until a run shows it.
+The update starts when an app server of Codex starts. The interactive `codex`, `codex exec` and the IDE extension each start one. `codex exec` runs its app server in its own process (source: `exec/src/lib.rs:27-28,233`, `in_process.rs:634` and `message_processor.rs:602-619`). The workers of deep-review do not start the update. They run with `--ignore-user-config` and `features.plugins=false` (`src/runtime/codex.ts`), and the update needs plugins (`manager.rs:3180`).
+
+After Codex deletes the old directory, these steps of the run fail:
+
+- each process that the run starts later, because the engine starts each process through its own file `main.mjs` (`guardEntry` in `src/runtime/process.ts`)
+- the commands `claim` and `snapshot` of the fixers, which name the path of the engine that started the run (`src/review/controller.ts`)
+- the steps `commit`, `answer` and the continuation with `--fix` later in the same conversation, because they run the engine at the old path (`skill/codex/SKILL.md`).
+
+The run does not lose its record, because the ledger is in the repository under review and not in the installed copy. The action is to name `$deep-review:deep-review` again and to ask for the same step. The skill then runs the engine of the new installed copy, and that engine continues the run from its ledger. The acceptance runs show what the run prints when its engine is gone, and that the action continues the run ([R11](#r11-the-acceptance-runs-use-the-real-repository-and-a-real-review)).
+
+A run does not pin its engine, but it pins the digest of its roles (`resumePinned` in `src/review/controller.ts`). If the update changed no role, the new engine continues the run. If the update changed a role, the new engine refuses the run. Its message names 2 actions: run it with the roles of its start (`--roles <dir>`), or abandon it. The roles of the start are the directory `roles/` of deep-review at the commit of the start.
+
+The author accepted the risk on 2026-12-05 with this action, and the engine does not change ([NG1](#ng1-a-change-of-the-engine-or-of-the-review)). The README gives the action ([R8](#r8-the-readme-says-how-to-install-start-update-and-remove-the-plugin)).
 
 ### RK4: A command in an older report names a directory that is gone
 
