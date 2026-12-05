@@ -185,9 +185,9 @@ The command prints the version of Codex. It is not part of `npm run check`, beca
 
 ### R11: The acceptance runs use the real repository and a real review
 
-The command of R10 uses a local repository. The acceptance runs use GitHub and a real review, because a real run is the gate ([principle 12](../2026-11-05-vision.md#12-a-real-run-is-the-gate)). They run on Linux ([PD9](#pd9-the-acceptance-runs-use-linux-only)). They run before the merge, from the branch of the pull request, and the design records their results:
+The command of R10 uses a local repository. The acceptance runs use GitHub and a real review, because a real run is the gate ([principle 12](../2026-11-05-vision.md#12-a-real-run-is-the-gate)). They run on Linux ([PD9](#pd9-the-acceptance-runs-use-linux-only)). They run before the merge, from the branch of the pull request. The default branch has only the catalog of Claude Code until the merge, so the install adds `--ref feat/codex-plugin` to the command of the README. The design records the results of these runs:
 
-- An install from `josephjang/deep-review` at one commit of the branch, in a Codex home that has no deep-review. The engine of the installed copy has the digest of `dist/codex` at that commit.
+- An install with `codex plugin marketplace add josephjang/deep-review --ref feat/codex-plugin` at one commit of the branch, in a Codex home that has no deep-review. The engine of the installed copy has the digest of `dist/codex` at that commit.
 - An update to a later commit of the branch in each of the 2 ways of R5, with `codex` and with `codex exec`. The engine of the installed copy then has the digest of the later commit.
 - A review of a real pull request of this repository, which the user starts with `$deep-review:deep-review` from the installed plugin. The run reaches its report, and the report names the engine of the installed copy.
 - A fix run from the installed plugin. Its fixers run the commands `claim` and `snapshot` of the installed engine from the sandbox of Codex.
@@ -195,12 +195,15 @@ The command of R10 uses a local repository. The acceptance runs use GitHub and a
 - A session in which the user types the old name, `$deep-review`, with only the plugin installed. The README says what the user sees.
 - A session in a checkout of deep-review. The checkout is at another commit of the branch, so its `dist/codex` differs from the installed copy. Its path sorts before the snapshot, such as `~/.cache/deep-review` when the Codex home is `~/.codex`. The user opens `/plugins` in `codex` in that checkout. The design records the output of `codex plugin list` and the digest of the installed engine. Then the user does the recovery of [RK11](#rk11-a-list-of-the-plugins-in-a-checkout-of-deep-review-can-replace-the-installed-copy), and the design records which way recovers the installed copy.
 - A review during which the author moves the branch to a commit whose `dist/codex` differs. The author then starts a second `codex` session, and runs the next step of the first conversation. The design records what that step prints. Then the author names `$deep-review:deep-review` again, and the design records that the run continues.
+- At the end, `codex plugin marketplace remove deep-review` removes the marketplace that `--ref` pinned to the branch, because the branch does not exist after the merge.
+
+After the merge, one more check runs. It installs the plugin with the exact commands of the README, from the default branch and with no ref. The design records its result and the first measure of [M1](#m1-the-engine-of-a-codex-run-after-a-merge) in its section "Verification".
 
 ## Metrics
 
 ### M1: The engine of a Codex run after a merge
 
-After a commit reaches the main branch, the next review in Codex names its engine in the section "About this run" of the report. The measure is that this engine is the engine of `dist/` at the main branch. The user runs no command between the merge and the review. Before this change, the measure fails each time the author forgets the copy.
+After a commit reaches the main branch, the next review in Codex names its engine in the section "About this run" of the report. The measure is that this engine is the engine of `dist/` at the main branch. The user runs no command between the merge and the review. Before this change, the measure fails each time the author forgets the copy. The first measure is possible only after the merge, and the check after the merge of [R11](#r11-the-acceptance-runs-use-the-real-repository-and-a-real-review) records it.
 
 ### M2: The steps of an install
 
