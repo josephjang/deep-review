@@ -15,7 +15,7 @@
  */
 import { dirname } from 'node:path';
 import type { Checkpoint } from '../checkpoint/checkpoint.ts';
-import { recordedTextLengthV1, type PublishPosted, type PublishPostedV2, type PublishPrepared, type PublishPreparedV2 } from '../checkpoint/events.ts';
+import { recordedTextLengthV1, type ApprovalDecisionRecord, type PublishPosted, type PublishPostedV2, type PublishPrepared, type PublishPreparedV2 } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { recordedPolicyOf } from '../checkpoint/publish-fold.ts';
 import { layerWords } from '../config/settings.ts';
@@ -229,33 +229,42 @@ export function approvalLineOf(run: Pick<RunState, 'publications'>): string | nu
   return `The review is an approval. Policy: review.approval = ${approval.policy}, set by ${layerWords[approval.layer]}. Account: ${account}.`;
 }
 
-/** The data of a condition the approval decision evaluated, as the dry run and the log give it. */
-function conditionData(name: string, entry: Record<string, unknown>, author: string | null): string {
-  switch (name) {
-    case 'findings': {
-      const { findings, answers } = entry as { findings: string[]; answers: { finding: string; option: number; edits: boolean }[] };
-      const used = answers.map((given) => `${given.finding} option ${String(given.option + 1)}, which ${given.edits ? 'edits' : 'keeps'} the code`);
-      return `findings that prevent an approval: ${findings.length === 0 ? 'none' : findings.join(', ')}${used.length === 0 ? '' : `; answers used: ${used.join('; ')}`}`;
-    }
-    case 'graded': {
-      const source = (entry as { source: string | null }).source;
-      return `grade from ${source === 'person' ? 'a person' : source === 'assessor' ? 'the assessment' : 'nobody'}`;
-    }
-    case 'grade':
-    case 'worst-case': {
-      const value = (name === 'grade' ? entry.grade : entry.worstCase) as string;
-      const assessor = 'assessor' in entry ? `; the assessment's ${(entry.assessor as string | null) ?? 'none'}, not used` : '';
-      return `${String(value)}, limit ${String(entry.limit)}${assessor}`;
-    }
-    case 'account': {
-      const login = (entry as { login: string | null }).login;
-      return login === null ? 'no name' : `login ${login}`;
-    }
-    case 'author':
-      return `the pull request was opened by ${author ?? 'an account GitHub does not name'}`;
-    default:
-      return '';
-  }
+type ApprovalConditions = ApprovalDecisionRecord['conditions'];
+
+/** A grade or a worst case the approval decision used, with the limit of the policy and the assessor's own when the grade is a person's. */
+function limitData(value: string, entry: { readonly limit: string; readonly assessor?: string | null | undefined }): string {
+  const assessor = 'assessor' in entry ? `; the assessment's ${entry.assessor ?? 'none'}, not used` : '';
+  return `${value}, limit ${entry.limit}${assessor}`;
+}
+
+/**
+ * The data of each condition the approval decision evaluated, as the dry
+ * run and the log give it, by the condition, in the order of the
+ * conditions: '' for one that records only whether it is true. Each takes
+ * the entry of its own condition, so the compiler checks it against the
+ * record, and a new condition must have its own.
+ */
+const conditionData: { readonly [K in keyof ApprovalConditions]: (entry: NonNullable<ApprovalConditions[K]>, author: string | null) => string } = {
+  findings: ({ findings, answers }) => {
+    const used = answers.map((given) => `${given.finding} option ${String(given.option + 1)}, which ${given.edits ? 'edits' : 'keeps'} the code`);
+    return `findings that prevent an approval: ${findings.length === 0 ? 'none' : findings.join(', ')}${used.length === 0 ? '' : `; answers used: ${used.join('; ')}`}`;
+  },
+  graded: ({ source }) => `grade from ${source === 'person' ? 'a person' : source === 'assessor' ? 'the assessment' : 'nobody'}`,
+  grade: (entry) => limitData(entry.grade, entry),
+  'worst-case': (entry) => limitData(entry.worstCase, entry),
+  'policy-file': () => '',
+  continuation: () => '',
+  refusal: () => '',
+  account: ({ login }) => (login === null ? 'no name' : `login ${login}`),
+  author: (_entry, author) => `the pull request was opened by ${author ?? 'an account GitHub does not name'}`,
+};
+
+/** The line of a condition of `approval`, none when the decision did not evaluate it. */
+function conditionLine<K extends keyof ApprovalConditions>(approval: ApprovalDecisionRecord, name: K): string[] {
+  const entry = approval.conditions[name];
+  if (entry === null) return [];
+  const data = conditionData[name](entry, approval.author);
+  return [`- ${name}: ${entry.holds ? 'true' : 'not true'}${data === '' ? '' : `; ${data}`}.`];
 }
 
 /**
@@ -271,11 +280,7 @@ export function approvalDecisionLines(outcome: ApprovalOutcome | null): string[]
   const { approval, event } = outcome;
   const account = approval.conditions.account?.login ?? null;
   const head = `Approval decision: ${event === 'APPROVE' ? 'an approval' : 'a comment'}. Policy: review.approval = ${approval.policy}, set by ${layerWords[approval.layer]}.${account === null ? '' : ` Account: ${account}.`}`;
-  const conditions = Object.entries(approval.conditions).flatMap(([name, entry]) => {
-    if (entry === null) return [];
-    const data = conditionData(name, entry as Record<string, unknown>, approval.author);
-    return [`- ${name}: ${entry.holds ? 'true' : 'not true'}${data === '' ? '' : `; ${data}`}.`];
-  });
+  const conditions = (Object.keys(conditionData) as (keyof ApprovalConditions)[]).flatMap((name) => conditionLine(approval, name));
   return [head, ...conditions];
 }
 
