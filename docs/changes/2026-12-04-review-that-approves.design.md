@@ -882,4 +882,10 @@ The acceptance runs are the runs and the posts that R18 of the requirements name
 
 ## Verification
 
-No checks have run yet.
+The checks below ran on Linux with Node 26, at the commit "test(review): Cover the lines of the approval decision", the head of the steps 1 to 8 of the work. The acceptance runs of R18 have not run yet. This section records them when they run, and the text of the recommendation in the README waits for their results.
+
+`npm run check` passed: lint, typecheck and 4126 tests, of which 4113 passed, 13 were skipped and none failed. The tests include the golden fixture `schema-1-24`, committed with "feat(checkpoint): Record the policy and the approval decision", which holds a run that approves and a run whose approval GitHub refused. Each older fixture still opens and folds.
+
+`npm run test:contract` passed with 121 tests and no failure. Among them, the run of a pull request whose review approves keeps the contract after a stop of `publish` before its post and after its post, and its part "nothing false" checks that the ledger records no approval that the fake `gh` does not hold as one. The contract test also passed before the commit "feat(review): Publish the approval decision with its event", with 117 tests, and before the commit "feat(review): Record the policy of the review in each run of a PR", with 121 tests.
+
+`npm run verify` passed: both artifacts match `dist/`. `npm run typecheck` and `npm run lint` passed at each commit of the series, from "feat(checkpoint): Record the policy and the approval decision" to the head.
