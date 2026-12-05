@@ -17,9 +17,14 @@ the first command of the engine, for any request, read
 now. Then read each other file of the request below to its end, with
 the same condition:
 
-- to start, resume, fix or stop a review, to show its result, one
-  finding, the brief, the fixes or the statistics with `report`, or to
-  run `status` or `abandon`: only `references/review.md`
+- to start, resume, fix or stop a review, or to run `status` or
+  `abandon`: only `references/review.md`
+- to show the active run's result, one
+  finding, the brief, the fixes or the statistics with `report`
+  without selecting a run: only `references/review.md`
+- a report request that names a run or asks about a finished run:
+  `references/other-requests.md` in addition to `references/review.md`,
+  including its `--run` selection and `status --all` discovery rules
 - to commit the fixes, or to record an answer or the user's grade of
   the risk: `references/answers.md`
 - a `check-unavailable` blocker: `references/check-unavailable.md` and
@@ -27,8 +32,11 @@ the same condition:
 - a finished run, a post of the review on the pull request, or the
   configuration: `references/other-requests.md`
 
-If a file that this skill names does not exist, tell the user to start
-the skill again with `$deep-review:deep-review`, and stop.
+If a required installed skill resource, such as a reference file or
+`engine/main.mjs`, does not exist, tell the user to start the skill
+again with `$deep-review:deep-review`, and stop. This rule does not apply
+to configuration files that the requested operation creates: follow
+the `config init` instructions even when those files do not exist.
 
 1. to 4. Read `references/review.md`, as the list above says.
 5. and 6. Read `references/answers.md`, as the list above says.
