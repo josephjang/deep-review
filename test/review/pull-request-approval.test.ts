@@ -92,6 +92,22 @@ describe('the approval block', () => {
     includes(bodyOf(failed), `${en.notUsedLabels.assessor}: ${en.noAssessorGrade}.`);
   });
 
+  it("makes no claim about a model's grade in the sentence on trust when a person's grade replaced the assessor's, and says no person checked the model's judgments (R10)", () => {
+    // The assessor graded high and high, and `deep-review answer --risk low` recorded the grade the conditions used.
+    const replaced = stateOf(approvable('clean', assessorAnswers({ grade: 'high', worstCase: 'high', unconfirmed: [] })).add('risk.graded', { grade: 'low', note: null }));
+    const decided = decisionOf(replaced);
+    assert.equal(decided.event, 'APPROVE');
+    for (const [words, language] of [[en, 'en'], [ko, 'ko']] as const) {
+      const trust = words.approvalTrust.person;
+      includes(bodyOf(stateOf(approvable('clean', assessorAnswers({ grade: 'high', worstCase: 'high', unconfirmed: [] })).add('risk.graded', { grade: 'low', note: null }), language), decided), trust);
+      for (const claim of language === 'en' ? ['grade of a model', 'the grade and the decisions'] : ['모델이 매긴 등급']) excludes(trust, claim);
+    }
+    for (const part of ['judgments of a model', 'No person checked the judgments of the model', 'deep-review does not know who ran that command']) includes(en.approvalTrust.person, part);
+    includes(ko.approvalTrust.person, '어떤 사람도 모델의 판단을 확인하지 않았으며');
+    // The first form does not change.
+    assert.equal(en.approvalTrust.code, 'This approval uses the grade and the decisions of a model, and no person checked them.');
+  });
+
   it('names each answer the conditions used, five at most, and counts the others', () => {
     const state = stateOf(approvable());
     const answers = (count: number) => withConditions(decisionOf(state), { findings: { holds: true, findings: [], answers: Array.from({ length: count }, (_, index) => ({ finding: index % 2 === 0 ? 'RIPPLE-1' : 'SWEEP-1', option: index % 2, edits: false })) } });

@@ -683,7 +683,7 @@ const english: PullRequestWords = {
   excludeDiffersLabel: 'Other patterns of `scope.exclude` in the repository\'s file',
   approvalTrust: {
     code: 'This approval uses the grade and the decisions of a model, and no person checked them.',
-    person: 'This approval uses the grade and the decisions of a model, and data that the command `deep-review answer` recorded; deep-review does not know who ran that command.',
+    person: 'This approval uses judgments of a model and values that the command `deep-review answer` recorded. No person checked the judgments of the model, and deep-review does not know who ran that command.',
   },
   notMetLabel: 'Not met',
   requiresNone: 'the policy requires none',
@@ -1048,7 +1048,7 @@ const korean: PullRequestWords = {
   excludeDiffersLabel: '저장소 설정 파일의 다른 `scope.exclude` 패턴',
   approvalTrust: {
     code: '이 승인은 모델이 매긴 등급과 모델이 내린 결정을 쓰며, 어떤 사람도 그것을 확인하지 않았습니다.',
-    person: '이 승인은 모델이 매긴 등급과 모델이 내린 결정, 그리고 `deep-review answer` 명령이 기록한 데이터를 씁니다. deep-review는 누가 그 명령을 실행했는지 알지 못합니다.',
+    person: '이 승인은 모델의 판단과 `deep-review answer` 명령이 기록한 값을 씁니다. 어떤 사람도 모델의 판단을 확인하지 않았으며, deep-review는 누가 그 명령을 실행했는지 알지 못합니다.',
   },
   notMetLabel: '충족하지 못한 조건',
   requiresNone: '정책의 요구: 없음',
