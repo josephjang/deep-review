@@ -289,6 +289,7 @@ Each step except step 2 is one commit or a short series, and `npm run check` pas
 9. The command `npm run smoke:codex-plugin`.
 10. The README, `AGENTS.md` and `package.json`.
 11. The acceptance runs, and the section "Verification" of this document.
+12. After the merge, the check of R11 with the exact commands of the README. A later change of documents records it in "Verification".
 
 Between step 5 and step 7, the head of the branch has a `dist/codex` that is not a complete plugin and no catalog for Codex. The pull request merges all steps together, so the main branch never has that state at its head.
 
@@ -394,7 +395,7 @@ No test compares a tree with the main branch. The section "Verification" records
 
 ### R8 and R9: The README
 
-A person reads the new part of the README against the results of the acceptance runs. Each command of the README runs one time in the acceptance runs, as the README gives it.
+A person reads the new part of the README against the results of the acceptance runs. Each command of the README runs one time in the acceptance runs. Before the merge, the command that adds the marketplace also has `--ref feat/codex-plugin`. The check after the merge runs the commands of the install as the README gives them, from the default branch.
 
 ### R10: The command of the measurements
 
