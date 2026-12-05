@@ -104,3 +104,12 @@ it('accepts a temporary directory beside a checkout', async (t) => {
   const result = await smoke(external, 'complete', root);
   assert.equal(result.status, 0, result.stdout);
 });
+
+it('preserves a literal backslash in a POSIX Git replacement path', { skip: process.platform === 'win32' }, async (t) => {
+  const root = temporaryDirectory(t);
+  const temporary = join(root, 'parent\\with space');
+  mkdirSync(temporary);
+  const result = await smoke(temporary);
+  assert.equal(result.status, 0, result.stdout);
+  assert.match(result.stdout, /ok {3}control/);
+});
