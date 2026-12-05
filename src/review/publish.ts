@@ -434,6 +434,7 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
     engine: checkpoint.engine,
     serial,
     commits,
+    approval: null,
   });
 
   // 5. A dry run ends with what it would post (R14).

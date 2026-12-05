@@ -10,6 +10,7 @@
  */
 import type { CandidateChoice, ExplanationRecorded, PullRequestFacts, RecordedDecision, ScopeState, Unconfirmed } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
+import type { ApprovalOutcome } from './approval.ts';
 import { repositoryLocation, type CandidateState, type ReviewState } from '../checkpoint/review-fold.ts';
 import type { NewLineKind, PullRequestFile } from '../github/pull-request.ts';
 import { newLinesOf } from '../github/pull-request.ts';
@@ -101,6 +102,8 @@ export interface PullRequestFormInput {
   readonly serial: number;
   /** The full ids of the change's commits, read by the caller with git from the run's base to its head, which a source of the core's reason names by a prefix (TD3, TD4 of the core of the change on the pull request); null or absent when git could not read them, and the body then names such a source as code with no link. */
   readonly commits?: readonly string[] | null;
+  /** The approval decision of the review with its event (`approvalOf`), or null for a run with no policy on its record, and for a caller that reads no GitHub, such as the replay of the decider; with `never`, it renders as null (R2 of the review that approves). */
+  readonly approval: ApprovalOutcome | null;
 }
 
 /** The counts of the run that the review shows as data (R3, R12, TD3): the candidates through each step, and the verdicts and bases of the ranked findings. */
