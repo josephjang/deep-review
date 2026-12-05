@@ -322,7 +322,9 @@ the same condition:
 
 The text of `answers.md` and of `other-requests.md` names step 3 and step 4, which are in `review.md`. Thus the paragraph tells the model to read `review.md` before each command of the engine, unless its text is in front of the model. The condition covers a new conversation, and a long conversation that no longer holds the text. The requirements list the kept words that refer to another file, and how the paragraph keeps each true ([R12 of the requirements](2026-12-05-codex-plugin.requirements.md#r12-the-model-gets-the-whole-skill-text)). The second commit also changes one sentence of `check-unavailable.md`. Its words "as the configuration paragraph below says" name a paragraph that is now in `other-requests.md`. The new words are "as the configuration paragraph of this skill says", and they name no file. The pointer of `check-unavailable.md` names both files, so the model reads that paragraph. Thus no reference file names another ([TD10](#td10-a-test-puts-the-reference-files-back-in-the-place-of-their-pointers)).
 
-The Claude skill stays one file ([TD11](#td11-the-claude-skill-stays-one-file)). It keeps the old sentence. Thus the test of the shared text lists both forms with the lines that each skill words in its own way ([TD10](#td10-a-test-puts-the-reference-files-back-in-the-place-of-their-pointers)).
+The second commit also adds a post to the pull request to the last rule of `SKILL.md`. The rule then starts "Never review, fix, revert or commit the change another way under this skill's name, never post to the pull request another way". The rule of the publish step is in `other-requests.md`, and a model that skips that file still has this rule ([RK12 of the requirements](2026-12-05-codex-plugin.requirements.md#rk12-the-model-does-not-read-a-reference-file)).
+
+The Claude skill stays one file ([TD11](#td11-the-claude-skill-stays-one-file)). It keeps the old sentence and the old last rule. Thus the test of the shared text lists both forms of each with the lines that each skill words in its own way ([TD10](#td10-a-test-puts-the-reference-files-back-in-the-place-of-their-pointers)).
 
 ### The command of the measurements (R10, TD7)
 
@@ -380,7 +382,7 @@ Each step except step 2 is one commit or a short series, and `npm run check` pas
 9. The command `npm run smoke:codex-plugin`, and its job of CI.
 10. The README, `AGENTS.md` and `package.json`.
 11. The move of the Codex skill text to the reference files of R12, with a label in the place of each block. The step includes the tests of [TD10](#td10-a-test-puts-the-reference-files-back-in-the-place-of-their-pointers) and the built `dist/codex`. This commit changes where the text is, and no byte of the moved text.
-12. The paragraph of the requests, the pointers as instructions, and the new words of the sentence of `check-unavailable.md` about the configuration paragraph. The step includes the built `dist/codex`. This commit changes what the text says.
+12. The paragraph of the requests and the pointers as instructions. The step also changes the sentence of `check-unavailable.md` about the configuration paragraph, and it adds the post to the pull request to the last rule. The step includes the built `dist/codex`. This commit changes what the text says.
 13. The acceptance runs and the section "Verification" of this document.
 14. After the merge, the check of R11 with the exact commands of the README. A later change of documents records it in "Verification".
 
@@ -453,7 +455,7 @@ The design uses 4 reference files and not one. A later request then reads only i
 
 ### TD10: A test puts the reference files back in the place of their pointers
 
-The tests of the skill text read the Codex skill as one text. A table in the test holds the exact text of each pointer and the name of its file. The test finds each pointer in `SKILL.md` and puts the text of the file in its place. The tests of `test/skills.test.ts` then run on the result. This includes the test of the shared text. It compares the result with the Claude `SKILL.md`, less the lines that each skill words in its own way. The paragraph of the requests stays in the result, and the test lists it with the lines that only the Codex skill has. The Claude skill is one file, so this test needs no split of it ([TD11](#td11-the-claude-skill-stays-one-file)).
+The tests of the skill text read the Codex skill as one text. A table in the test holds the exact text of each pointer and the name of its file. The test finds each pointer in `SKILL.md` and puts the text of the file in its place. The tests of `test/skills.test.ts` then run on the result. This includes the test of the shared text. It compares the result with the Claude `SKILL.md`, less the lines that each skill words in its own way. The paragraph of the requests and the changed last rule stay in the result. The test lists them with the lines that only the Codex skill has. The Claude skill is one file, so this test needs no split of it ([TD11](#td11-the-claude-skill-stays-one-file)).
 
 This design rejects tests that read each file alone. After the split, many assertions of `test/skills.test.ts` cross 2 files, such as the order of the commands of step 3 and step 5. Each of these assertions then needs a new form. The table also fixes the bytes of each pointer. The list of the lines that each runtime words in its own way does the same for those lines.
 
