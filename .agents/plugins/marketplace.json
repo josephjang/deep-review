@@ -1,0 +1,12 @@
+{
+  "name": "deep-review",
+  "interface": { "displayName": "deep-review" },
+  "plugins": [
+    {
+      "name": "deep-review",
+      "source": { "source": "local", "path": "./dist/codex" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Developer Tools"
+    }
+  ]
+}

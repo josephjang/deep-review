@@ -487,3 +487,32 @@ describe('the manifest of the Codex plugin', () => {
     assert.deepEqual({ ...built, version: undefined }, { ...source, version: undefined });
   });
 });
+
+// R1 and RK9 of the Codex plugin: Codex reads the first catalog it finds, and without this one it reads the catalog of Claude Code and installs the Claude plugin.
+describe('the catalogs of the 2 hosts', () => {
+  interface Catalog {
+    readonly name?: unknown;
+    readonly plugins?: readonly { readonly name?: unknown; readonly source?: unknown; readonly policy?: unknown; readonly category?: unknown }[];
+  }
+
+  it('lists one plugin, deep-review, for Codex, whose files are dist/codex, a plugin of the same name with the schema Codex reads', () => {
+    const catalog = JSON.parse(read('.agents/plugins/marketplace.json')) as Catalog;
+    assert.equal(catalog.name, 'deep-review');
+    assert.equal(catalog.plugins?.length, 1);
+    const [plugin] = catalog.plugins ?? [];
+    assert.equal(plugin?.name, 'deep-review');
+    assert.deepEqual(plugin?.source, { source: 'local', path: './dist/codex' });
+    // The documentation of Codex requires these 3 fields in each entry.
+    assert.deepEqual(plugin?.policy, { installation: 'AVAILABLE', authentication: 'ON_INSTALL' });
+    assert.equal(plugin?.category, 'Developer Tools');
+    assert.equal(existsSync(resolve(root, 'dist/codex/plugin.json')), true);
+    const manifest = JSON.parse(read('dist/codex/plugin.json')) as { $schema?: unknown; name?: unknown };
+    assert.equal(manifest.name, plugin?.name);
+    assert.equal(manifest.$schema, 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json');
+  });
+
+  it('still lists dist/claude in the catalog of Claude Code', () => {
+    const catalog = JSON.parse(read('.claude-plugin/marketplace.json')) as Catalog;
+    assert.deepEqual(catalog.plugins?.map((plugin) => [plugin.name, plugin.source]), [['deep-review', './dist/claude']]);
+  });
+});
