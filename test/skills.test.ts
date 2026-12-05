@@ -447,3 +447,43 @@ describe('the skill texts', () => {
     assert.match(read('skill/codex/skills/deep-review/SKILL.md'), /^description: .* Use only when the user asks for \$deep-review by name\.$/m);
   });
 });
+
+// R2 and R4 of the Codex plugin: the portable manifest at the root of the plugin, whose version only the build writes.
+describe('the manifest of the Codex plugin', () => {
+  interface CodexManifest {
+    readonly $schema?: unknown;
+    readonly name?: unknown;
+    readonly version?: unknown;
+    readonly description?: unknown;
+    readonly author?: unknown;
+    readonly repository?: unknown;
+    readonly extensions?: { readonly 'com.openai'?: { readonly interface?: Record<string, unknown> } };
+  }
+  const source = JSON.parse(read('skill/codex/plugin.json')) as CodexManifest;
+
+  it('is the portable manifest, whose schema Codex requires to read it, with no version in its source', () => {
+    // Codex ignores a plugin.json at the root without this exact $schema, and gives no error (C5 of the design).
+    assert.equal(source.$schema, 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json');
+    assert.equal(source.name, 'deep-review');
+    assert.equal(Object.hasOwn(source, 'version'), false);
+  });
+
+  it('describes the plugin as the Claude plugin does, and shows the names of the skill\'s agents/openai.yaml', () => {
+    const claude = JSON.parse(read('skill/claude/.claude-plugin/plugin.json')) as CodexManifest;
+    assert.deepEqual([source.description, source.author, source.repository], [claude.description, claude.author, claude.repository]);
+    const yaml = read('skill/codex/skills/deep-review/agents/openai.yaml');
+    const shown = (key: string): string | undefined => new RegExp(`^  ${key}: "(.*)"$`, 'm').exec(yaml)?.[1];
+    const ui = source.extensions?.['com.openai']?.interface;
+    assert.equal(ui?.['displayName'], shown('display_name'));
+    assert.equal(ui?.['shortDescription'], shown('short_description'));
+    assert.equal(ui?.['developerName'], (claude.author as { name: string }).name);
+    assert.equal(ui?.['category'], 'Developer Tools');
+  });
+
+  it('is built into dist/codex with the version that the build computes, after the name', () => {
+    const built = JSON.parse(read('dist/codex/plugin.json')) as CodexManifest;
+    assert.deepEqual(Object.keys(built).slice(0, 3), ['$schema', 'name', 'version']);
+    assert.match(String(built.version), /^\d+\.\d+\.\d+\+[0-9a-f]{12}$/);
+    assert.deepEqual({ ...built, version: undefined }, { ...source, version: undefined });
+  });
+});

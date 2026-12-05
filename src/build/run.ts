@@ -6,11 +6,13 @@ import {
   assembleArtifact,
   compareTrees,
   digestTree,
+  pluginVersion,
   publishArtifact,
+  writeManifestVersion,
   type ArtifactTarget,
   type TreeDifference,
 } from './artifacts.ts';
-import { bundleEngine, engineDirectoryName, repositoryEngine, type EngineBundleOptions } from './bundle.ts';
+import { bundleEngine, engineDirectoryName, packageVersion, repositoryEngine, type EngineBundleOptions } from './bundle.ts';
 
 export interface BuildOptions {
   /** Absolute path of the repository checkout. */
@@ -43,8 +45,9 @@ export interface BuildOutcome {
 
 /**
  * Assemble every target into a temporary staging directory, with the engine
- * bundled into each, then either compare each with its committed dist/ tree
- * (verify) or replace those trees with the staged ones (build). Every target
+ * bundled into each and the computed version written into each manifest,
+ * then either compare each with its committed dist/ tree (verify) or
+ * replace those trees with the staged ones (build). Every target
  * is assembled before any is published, so a source that cannot be assembled
  * leaves dist/ untouched. Staging is removed whatever happens, so a failed
  * run leaves nothing behind but the unchanged repository.
@@ -59,6 +62,9 @@ export async function runBuild(options: BuildOptions): Promise<BuildOutcome> {
     for (const target of targets) {
       const staged = assembleArtifact(repositoryRoot, target, staging);
       if (engine !== null) await bundleEngine(join(staged, target.engine), engine);
+      // The version hashes the tree with the manifest in its source form, so it does not depend on itself (TD4 of the Codex plugin).
+      // Only a target with a manifest reads package.json, so a build of artifacts without one needs none.
+      if (target.manifest !== undefined) writeManifestVersion(staged, target, pluginVersion(packageVersion(repositoryRoot), digestTree(staged)));
       const digest = digestTree(staged);
       const destination = join(repositoryRoot, target.destination);
       const committed = existsSync(destination) ? digestTree(destination) : new Map<string, string>();

@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { artifactTargets, type ArtifactTarget } from '../../src/build/artifacts.ts';
+import { artifactTargets, digestTree, pluginVersion, type ArtifactTarget } from '../../src/build/artifacts.ts';
 import type { EngineBundleOptions } from '../../src/build/bundle.ts';
 import { formatOutcome, runBuild } from '../../src/build/run.ts';
 
@@ -174,8 +174,54 @@ describe('runBuild', () => {
     assert.equal(outcome.ok, true);
   });
 
+  describe('with a manifest', () => {
+    const manifested: readonly ArtifactTarget[] = [targets[0]!, { ...targets[1]!, manifest: 'plugin.json' }];
+    const source = '{\n  "$schema": "https://example.invalid/schema.json",\n  "name": "beta",\n  "description": "Beta"\n}\n';
+    beforeEach(() => {
+      seedMatchingRepository(repository);
+      write(repository, 'skill/beta/plugin.json', source);
+      write(repository, 'package.json', '{ "version": "9.9.9" }\n');
+    });
+
+    it('writes the version computed from the tree with the source manifest, after the name, with 2 spaces and a final line feed', async () => {
+      await runBuild({ repositoryRoot: repository, verify: false, targets: manifested, stagingParent, engine: null });
+      const version = pluginVersion('9.9.9', digestTree(join(repository, 'skill/beta')));
+      assert.equal(
+        readFileSync(join(repository, 'dist/beta/plugin.json'), 'utf8'),
+        `{\n  "$schema": "https://example.invalid/schema.json",\n  "name": "beta",\n  "version": "${version}",\n  "description": "Beta"\n}\n`,
+      );
+      assert.equal(readFileSync(join(repository, 'skill/beta/plugin.json'), 'utf8'), source, 'the source keeps no version');
+      assert.equal((await runBuild({ repositoryRoot: repository, verify: true, targets: manifested, stagingParent, engine: null })).ok, true);
+    });
+
+    it('fails verify on one changed byte of the plugin with 2 differences: the file and the manifest', async () => {
+      await runBuild({ repositoryRoot: repository, verify: false, targets: manifested, stagingParent, engine: null });
+      write(repository, 'skill/beta/SKILL.md', 'beta!\n');
+      const outcome = await runBuild({ repositoryRoot: repository, verify: true, targets: manifested, stagingParent, engine: null });
+      assert.equal(outcome.ok, false);
+      assert.deepEqual(outcome.outcomes[1]?.differences, [{ path: 'SKILL.md', kind: 'changed' }, { path: 'plugin.json', kind: 'changed' }]);
+    });
+
+    it('refuses a source manifest that states a version', async () => {
+      write(repository, 'skill/beta/plugin.json', '{ "name": "beta", "version": "1.0.0" }\n');
+      await assert.rejects(runBuild({ repositoryRoot: repository, verify: false, targets: manifested, stagingParent, engine: null }), /skill\/beta\/plugin\.json states a version/);
+      assert.equal(existsSync(join(repository, 'dist/beta/plugin.json')), false);
+    });
+
+    it('refuses a target whose manifest does not exist, naming the target and the path', async () => {
+      rmSync(join(repository, 'skill/beta/plugin.json'));
+      await assert.rejects(
+        runBuild({ repositoryRoot: repository, verify: true, targets: manifested, stagingParent, engine: null }),
+        { message: 'The manifest of target beta does not exist: skill/beta/plugin.json' },
+      );
+      assert.deepEqual(readdirSync(stagingParent), []);
+    });
+  });
+
   it('defaults to the repository targets', async () => {
     for (const target of artifactTargets) write(repository, `${target.source}/SKILL.md`, target.name);
+    write(repository, 'skill/codex/plugin.json', '{ "name": "deep-review" }\n');
+    write(repository, 'package.json', '{ "version": "9.9.9" }\n');
     const outcome = await runBuild({ repositoryRoot: repository, verify: false, stagingParent, engine: null });
     assert.deepEqual(outcome.outcomes.map((o) => o.target), artifactTargets);
     for (const target of artifactTargets) assert.equal(readFileSync(join(repository, target.destination, 'SKILL.md'), 'utf8'), target.name);
@@ -218,6 +264,7 @@ describe('scripts/build.ts', () => {
   beforeEach(() => {
     repository = mkdtempSync(join(tmpdir(), 'deep-review-cli-'));
     for (const target of artifactTargets) write(repository, `${target.source}/SKILL.md`, target.name);
+    write(repository, 'skill/codex/plugin.json', '{ "name": "deep-review" }\n');
     // The script bundles the repository's engine into every artifact: a small stand-in entry, roles and version here.
     write(repository, 'package.json', '{ "version": "9.9.9" }\n');
     write(repository, 'src/cli.ts', 'console.log("engine");\n');
@@ -239,7 +286,8 @@ describe('scripts/build.ts', () => {
     assert.match(built.stdout, /wrote dist\/claude/);
     const verified = run('--verify');
     assert.equal(verified.status, 0, verified.stderr);
-    assert.match(verified.stdout, /codex: 5 files, matches dist\/codex/);
+    assert.match(verified.stdout, /codex: 6 files, matches dist\/codex/);
+    assert.match((JSON.parse(readFileSync(join(repository, 'dist', 'codex', 'plugin.json'), 'utf8')) as { version: string }).version, /^9\.9\.9\+[0-9a-f]{12}$/);
     assert.equal(readFileSync(join(repository, 'dist', 'codex', 'skills', 'deep-review', 'engine', 'roles', 'fragments', 'a.md'), 'utf8'), 'alpha\n');
     assert.equal(existsSync(join(repository, 'dist', 'codex', 'engine')), false);
     assert.equal((JSON.parse(readFileSync(join(repository, 'dist', 'claude', 'engine', 'engine.json'), 'utf8')) as { version: string }).version, '9.9.9');

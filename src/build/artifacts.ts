@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 /**
@@ -17,6 +17,8 @@ export interface ArtifactTarget {
   readonly destination: string;
   /** Directory of the artifact that receives `engine/`: `.` for its root. */
   readonly engine: string;
+  /** Path in the artifact of a JSON manifest that the build gives a computed `version`; absent for an artifact without one. */
+  readonly manifest?: string;
 }
 
 /** The directory every artifact destination must sit under. */
@@ -25,7 +27,7 @@ export const distRoot = 'dist';
 /** Every runtime this repository ships an artifact for. */
 export const artifactTargets: readonly ArtifactTarget[] = [
   { name: 'claude', source: 'skill/claude', destination: 'dist/claude', engine: '.' },
-  { name: 'codex', source: 'skill/codex', destination: 'dist/codex', engine: 'skills/deep-review' },
+  { name: 'codex', source: 'skill/codex', destination: 'dist/codex', engine: 'skills/deep-review', manifest: 'plugin.json' },
 ];
 
 /** Every file below a directory: forward-slash relative path to SHA-256 hex, sorted by path. */
@@ -69,6 +71,43 @@ export function compareTrees(expected: TreeDigest, actual: TreeDigest): TreeDiff
   }
   for (const path of actual.keys()) if (!expected.has(path)) differences.push({ path, kind: 'extra' });
   return differences.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+}
+
+/**
+ * The version of a plugin (R4 of the Codex plugin): the version of the
+ * package, a `+`, and the first 12 hexadecimal characters of one SHA-256 of
+ * the artifact's digest, which hashes each file's path and digest in order,
+ * each followed by a line feed. The same files give the same version, and one
+ * byte more or less gives another. The `+` starts build metadata, so a
+ * digest that begins with `0` still makes a valid semantic version.
+ */
+export function pluginVersion(packageVersion: string, digest: TreeDigest): string {
+  const hash = createHash('sha256');
+  for (const [path, fileHash] of digest) hash.update(`${path}\n${fileHash}\n`);
+  return `${packageVersion}+${hash.digest('hex').slice(0, 12)}`;
+}
+
+/**
+ * Write `version` into the manifest of a staged artifact, right after its
+ * `name`, with 2 spaces of indentation and a final line feed. The source
+ * manifest must state no version, so that only the build states one (TD4 of
+ * the Codex plugin), and a missing manifest fails with its source path.
+ */
+export function writeManifestVersion(staged: string, target: ArtifactTarget, version: string): void {
+  if (target.manifest === undefined) throw new Error(`Target ${target.name} has no manifest`);
+  const sourcePath = `${target.source}/${target.manifest}`;
+  const path = join(staged, target.manifest);
+  if (!existsSync(path)) throw new Error(`The manifest of target ${target.name} does not exist: ${sourcePath}`);
+  const manifest: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  if (typeof manifest !== 'object' || manifest === null || Array.isArray(manifest)) throw new Error(`The manifest ${sourcePath} is not a JSON object`);
+  if (Object.hasOwn(manifest, 'version')) throw new Error(`The manifest ${sourcePath} states a version; the build computes it, so remove it`);
+  if (typeof (manifest as { name?: unknown }).name !== 'string') throw new Error(`The manifest ${sourcePath} has no name`);
+  const versioned: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(manifest)) {
+    versioned[key] = value;
+    if (key === 'name') versioned['version'] = version;
+  }
+  writeFileSync(path, `${JSON.stringify(versioned, null, 2)}\n`);
 }
 
 /**

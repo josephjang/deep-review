@@ -9,6 +9,7 @@ import {
   assertUnderDist,
   compareTrees,
   digestTree,
+  pluginVersion,
   publishArtifact,
   type ArtifactTarget,
 } from '../../src/build/artifacts.ts';
@@ -88,6 +89,48 @@ describe('compareTrees', () => {
 
   it('treats an empty expected tree as making every actual file extra', () => {
     assert.deepEqual(compareTrees(digest({}), digest({ 'x': '1' })), [{ path: 'x', kind: 'extra' }]);
+  });
+});
+
+describe('pluginVersion', () => {
+  let root: string;
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'deep-review-version-'));
+    write(root, 'plugin.json', '{ "name": "sample" }\n');
+    write(root, 'skills/sample/SKILL.md', awkwardBytes);
+  });
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  it('is the version of the package, a + and 12 hexadecimal characters of a digest of the files', () => {
+    // Pinned, so that a change of the computation is a deliberate change of every version.
+    assert.equal(pluginVersion('9.9.9', new Map([['a', '1'], ['b/c', '2']])), '9.9.9+491361a98182');
+    assert.match(pluginVersion('0.0.0', digestTree(root)), /^0\.0\.0\+[0-9a-f]{12}$/);
+  });
+
+  it('gives the same tree the same version', () => {
+    const copy = mkdtempSync(join(tmpdir(), 'deep-review-version-'));
+    try {
+      write(copy, 'skills/sample/SKILL.md', awkwardBytes);
+      write(copy, 'plugin.json', '{ "name": "sample" }\n');
+      assert.equal(pluginVersion('0.0.0', digestTree(copy)), pluginVersion('0.0.0', digestTree(root)));
+    } finally {
+      rmSync(copy, { recursive: true, force: true });
+    }
+  });
+
+  it('gives a tree with one different byte, one more file or a moved file another version', () => {
+    const before = pluginVersion('0.0.0', digestTree(root));
+    write(root, 'skills/sample/SKILL.md', Buffer.concat([awkwardBytes.subarray(0, -1), Buffer.from('!')]));
+    const changed = pluginVersion('0.0.0', digestTree(root));
+    assert.notEqual(changed, before);
+    write(root, 'skills/sample/extra.md', '');
+    const added = pluginVersion('0.0.0', digestTree(root));
+    assert.notEqual(added, changed);
+    assert.notEqual(pluginVersion('0.0.0', new Map([['b', '1']])), pluginVersion('0.0.0', new Map([['a', '1']])));
+  });
+
+  it('gives another package version another version', () => {
+    assert.notEqual(pluginVersion('0.0.1', digestTree(root)), pluginVersion('0.0.0', digestTree(root)));
   });
 });
 
@@ -338,5 +381,9 @@ describe('artifactTargets', () => {
 
   it('puts the engine at the root of the Claude plugin and in the skill directory of the Codex plugin', () => {
     assert.deepEqual(artifactTargets.map((target) => [target.name, target.engine]), [['claude', '.'], ['codex', 'skills/deep-review']]);
+  });
+
+  it('gives a version to the manifest of the Codex plugin only', () => {
+    assert.deepEqual(artifactTargets.map((target) => [target.name, target.manifest]), [['claude', undefined], ['codex', 'plugin.json']]);
   });
 });
