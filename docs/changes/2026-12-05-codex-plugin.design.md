@@ -241,18 +241,24 @@ These 2 lines are a change of what the skill says. The move of the 2 files is a 
 
 `scripts/smoke-codex-plugin.ts` is the entry point of `npm run smoke:codex-plugin`. It takes `--codex <path>`, and `codex` of `PATH` by default. It does these steps:
 
-1. Make a temporary directory with a Codex home, a home directory and a Git repository.
-2. Copy `.agents/plugins/marketplace.json` and `dist/codex` of the checkout to the Git repository, and commit them.
-3. Write a global Git configuration in the temporary directory. It replaces the address `https://deep-review.invalid/marketplace.git` with the path of the Git repository.
+1. Make a temporary directory with a Codex home, a home directory, an empty current directory and a directory for the Git repository.
+2. Write a global Git configuration in the temporary directory. It gives a user name and an email. It replaces the address `https://deep-review.invalid/marketplace.git` with the path of the Git repository.
+3. Make the Git repository with `git init --template=`, which uses an empty template, so no hook of the user runs. Copy `.agents/plugins/marketplace.json` and `dist/codex` of the checkout to it, and commit them.
 4. Run `codex plugin marketplace add` with that address, and `codex plugin add deep-review@deep-review --json`.
 5. Make sure that the version of the output is the version of `dist/codex/plugin.json`. Make sure that the tree at `installedPath` is equal to `dist/codex`.
-6. Make sure that the output of `codex debug prompt-input` does not contain `deep-review:deep-review`.
+6. Make sure that the list of skills in the output of `codex debug prompt-input` has no entry `- deep-review:deep-review:`. The check matches the entry of the list, and not the name in other text of the output.
 7. Commit a second revision: `allow_implicit_invocation: true` in `agents/openai.yaml`, and another version in the manifest.
 8. Run `codex plugin marketplace upgrade deep-review`.
 9. Make sure that `codex plugin list --json` gives the second version. Make sure that the cache has only the directory of that version, with the tree of the second revision.
-10. Make sure that the output of `codex debug prompt-input` now contains `deep-review:deep-review`.
+10. Make sure that the list of skills in the output of `codex debug prompt-input` now has the entry `- deep-review:deep-review:`, with the check of step 6.
 
-Each `codex` process runs with `CODEX_HOME`, `HOME` and `GIT_CONFIG_GLOBAL` set to the temporary directory. The script prints the version of Codex and one line for each check. It removes the temporary directory at its end, also after a failure. It exits 1 when a check fails.
+Each `git` and `codex` process of the script runs with the environment of step 1 and step 2. `HOME` and `CODEX_HOME` name the directories of step 1. `GIT_CONFIG_GLOBAL` names the Git configuration of step 2, and `GIT_CONFIG_NOSYSTEM=1` turns off the Git configuration of the system. The current directory of each process is the empty directory of step 1, which is outside each repository. Each `git` command names the Git repository with `-C`.
+
+The review found 2 reasons for this isolation (measured). First, the Git configuration of a user can refuse a commit. On one machine, `user.useConfigOnly` and a pre-commit hook of `init.templateDir` refused a commit in a new repository. Second, `codex debug prompt-input` includes the `AGENTS.md` of its current directory. `npm run` starts the script in the checkout, so text of the project can make step 6 fail or step 10 pass by mistake. The checkout is also a marketplace of deep-review ([C16](#c16-a-list-of-the-plugins-in-a-checkout-of-deep-review-can-replace-the-installed-copy)).
+
+The script runs only the commands `codex plugin` and `codex debug prompt-input` ([NG3](#ng3-no-use-of-the-app-server-of-codex-in-a-committed-script)). In a measurement of the review, an app server with network access cloned about 75 MB of the curated marketplace of OpenAI.
+
+The script prints the version of Codex and one line for each check. It removes the temporary directory at its end, also after a failure. It exits 1 when a check fails.
 
 Step 10 is the control of step 6. Without it, step 6 also passes when Codex finds no skill at all. Step 10 also shows the name of the skill and that the upgrade brought the second revision.
 
