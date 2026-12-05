@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { engineBundleName, engineDirectoryName } from '../src/build/bundle.ts';
@@ -9,6 +9,37 @@ import { blockerActions, continuedCheckUnavailableAction } from '../src/review/v
 
 const root = resolve(import.meta.dirname, '..');
 const read = (path: string): string => readFileSync(resolve(root, path), 'utf8');
+
+/** The directory of the Codex skill: its SKILL.md and its reference files (R12 of the Codex plugin). */
+const codexSkillDirectory = 'skill/codex/skills/deep-review';
+const codexSkillPath = `${codexSkillDirectory}/SKILL.md`;
+
+/**
+ * The exact text of each pointer of the Codex SKILL.md, and the reference
+ * file whose text stands in its place (TD10 of the Codex plugin). Codex gives
+ * the model only the first 8,000 bytes of that SKILL.md, so the text of each
+ * request is in a file of references/ that the model reads.
+ */
+const codexPointers: readonly (readonly [pointer: string, file: string])[] = [
+  ['Steps 1 to 4: `references/review.md`.\n', 'references/review.md'],
+  ['Steps 5 and 6: `references/answers.md`.\n', 'references/answers.md'],
+  ['   The `check-unavailable` blocker: `references/check-unavailable.md`.\n', 'references/check-unavailable.md'],
+  ['A finished run, a post and the configuration: `references/other-requests.md`.\n', 'references/other-requests.md'],
+];
+
+/**
+ * A skill's text as one text: the Claude SKILL.md as it is, and the Codex
+ * SKILL.md with the text of each reference file in the place of its pointer,
+ * so that every test of the skill texts reads both skills whole.
+ */
+const skillText = (path: string): string => {
+  const text = read(path);
+  if (path !== codexSkillPath) return text;
+  return codexPointers.reduce((whole, [pointer, file]) => {
+    assert.equal(whole.split(pointer).length, 2, `${codexSkillPath} has this pointer once: ${JSON.stringify(pointer)}`);
+    return whole.replace(pointer, () => read(`${codexSkillDirectory}/${file}`));
+  }, text);
+};
 
 /**
  * The skill texts are prompts and product bytes; this test pins only what
@@ -24,7 +55,7 @@ describe('the skill texts', () => {
 
   for (const [name, path, runtime] of skills) {
     it(`${name}: names the bundle, the runtime, the scope flags, the exit codes and the waiting rule`, () => {
-      const text = read(path);
+      const text = skillText(path);
       assert.ok(text.includes(`${engineDirectoryName}/${engineBundleName}`), 'the bundle path');
       assert.ok(text.includes(`review --runtime ${runtime}`), 'the runtime flag');
       for (const flag of ['--worktree', '--last-commit', '--branch', '--base <rev>', '--ref <ref>', '--from <rev> --to HEAD', '--merge-base', '--path <path>']) assert.ok(text.includes(flag), flag);
@@ -47,7 +78,7 @@ describe('the skill texts', () => {
     });
 
     it(`${name}: passes --fix only when asked, warns that the workers edit the tree, and commits only through the engine (R14 of the fix pass)`, () => {
-      const text = read(path);
+      const text = skillText(path);
       assert.match(text, /When the user asks for the findings to be\s+fixed or applied, add `--fix`/);
       // The survey chooses the checks; a flag settles only a kind the user names (R5 of the repository survey). The words matter, not where the text wraps.
       assert.match(text, /The engine surveys\s+the\s+repository\s+for\s+its\s+checks\s+itself/);
@@ -81,7 +112,7 @@ describe('the skill texts', () => {
     });
 
     it(`${name}: runs deep-review answer when the user answers a question or a departure, and says what each outcome means (R12 of answers)`, () => {
-      const text = read(path);
+      const text = skillText(path);
       assert.match(text, /The brief at the top of the report lists, under What needs you, the\s+questions the run asked and the fixes that go against a written rule,\s+each with the `deep-review answer` command that answers it\./);
       // A number names a finding only within its run, so the template names the run as the brief's command does (R7 of the report for the person).
       assert.ok(text.includes(`${engineDirectoryName}/${engineBundleName}" answer --run <run> --finding <number> --option <n>`), 'the answer subcommand of the same bundle');
@@ -98,7 +129,7 @@ describe('the skill texts', () => {
     });
 
     it(`${name}: records the user's own grade of the risk with answer --risk, and chooses none (R15 of the risk of a change)`, () => {
-      const text = read(path);
+      const text = skillText(path);
       assert.ok(text.includes(`${engineDirectoryName}/${engineBundleName}" answer --run <run> --risk <grade>`), 'the answer subcommand of the same bundle');
       assert.match(text, /When the user gives their own grade of the risk of the change, `low`,\s+`medium` or `high`, run this from the repository/);
       assert.match(text, /Run it only for a grade that the user\s+states, and never choose one for them\./);
@@ -109,7 +140,7 @@ describe('the skill texts', () => {
 
     // R9, R15 of the configuration: the engine applies the default scope, and the skill names a scope only when the user does.
     it(`${name}: gives a scope flag only for a scope the user names, and leaves the rest to the engine's configuration`, () => {
-      const text = read(path);
+      const text = skillText(path);
       const step1 = text.slice(text.indexOf('1. Decide the scope'), text.indexOf('2. Decide whether to fix'));
       assert.match(step1, /- the user's branch: `--branch`, adding `--base <rev>` when the user\s+names what the branch starts from/);
       assert.match(step1, /With no instruction, pass no scope flag: the engine chooses the scope\s+its configuration names\./);
@@ -120,7 +151,7 @@ describe('the skill texts', () => {
     });
 
     it(`${name}: shows the configuration with config show when asked about it, and writes the repository's file only as an edit the user asks for`, () => {
-      const text = read(path);
+      const text = skillText(path);
       assert.match(text, /When the user asks how deep-review is configured, or what a run would\s+take now, run the `config show` command of step 3 with the same scope\s+flags and no `--fix`, and show all that it prints\./);
       // A question about a run is answered from that run's record: config show reads today's files and flags, which may differ from those the run recorded or a resume ignored.
       assert.match(text, /When the user asks\s+why a run reviewed what it did, answer from that run's own record, not\s+from `config show`, which reads today's files and flags: for the active\s+run, run the `status` command of step 3 and show all that it prints;\s+for a finished run, show the `Settings:` line of the facts of the run,\s+the part `## About this run` at the end of its report, and the paragraph\s+under Before you merge in its brief that says what the run did not\s+examine, exactly as the report prints them\./);
@@ -145,7 +176,7 @@ describe('the skill texts', () => {
 
     // R10, R11, R14 of the questions in the chat: the engine prints what a person asks about a run, and the skill relays the result last.
     it(`${name}: names the commands that give one finding, the brief and the fixes, runs report after commit, and finds a run by its start or from the list`, () => {
-      const text = read(path);
+      const text = skillText(path);
       const step4 = text.slice(text.indexOf('4. Exit code 0'), text.indexOf('5. '));
       assert.match(step4, /Put them\s+in the last message of the turn, after any other command you run\./);
       assert.match(step4, /When the user asks for more on one finding, run the `main\.mjs` of\s+step 3 with only `report --finding <number>`, with the number that\s+the brief shows\./);
@@ -164,7 +195,7 @@ describe('the skill texts', () => {
 
     // R2 and PD1 of the skill surface corrections: the user sees the scope, the budget and the fix choice before the run, and nothing waits for the user.
     it(`${name}: shows the scope, the budget and the fix choice with config show before the review, and does not wait`, () => {
-      const text = read(path);
+      const text = skillText(path);
       const step3 = text.slice(text.indexOf('3. '), text.indexOf('4. Exit code 0'));
       const show = step3.match(/^ {3}node "[^"\n]+" config show (.*)$/m);
       const review = step3.match(/^ {3}node "[^"\n]+" review (.*)$/m);
@@ -226,7 +257,7 @@ describe('the skill texts', () => {
     });
 
     it(`${name}: answers a check-unavailable blocker with the flag the user chooses, after showing it (R15 of the repository survey)`, () => {
-      const text = read(path);
+      const text = skillText(path);
       assert.match(text, /A `check-unavailable` blocker names a check the project defines whose\s+tool this machine lacks/);
       assert.match(text, /run the same\s+command again, adding `--no-check <kind>` if they choose to go\s+without that check or `--check <kind>=<command>` if they name one\s+that runs, and nothing if they installed the tool/);
       // R8 and PD7 of the skill surface corrections: the clone's file settles the kind for a new run, so the skill closes the blocked one first.
@@ -240,7 +271,7 @@ describe('the skill texts', () => {
 
     // R16 of the review on the pull request: posting is a public act the user chooses, and its result is the URL alone. R8 of the review of a fix run: publish posts the review of a run of --pr with or without --fix, so no order of posting and fixing is asked for, only posting before the fixes are pushed.
     it(`${name}: reviews a pull request with --pr, posts it with publish only when asked, and offers to post after a run of --pr with or without --fix, before the fixes are pushed`, () => {
-      const text = read(path);
+      const text = skillText(path);
       const step1 = text.slice(text.indexOf('1. Decide the scope'), text.indexOf('2. Decide whether to fix'));
       assert.match(step1, /- a pull request on GitHub: `--pr <number>`, or `--pr <URL>` when the\s+user gives the pull request's URL/);
       const step2 = text.slice(text.indexOf('2. Decide whether to fix'), text.indexOf('3. '));
@@ -335,7 +366,7 @@ describe('the skill texts', () => {
   });
 
   it('tells the Codex skill that the run budget does not apply, and the Claude skill its default', () => {
-    assert.match(read('skill/codex/skills/deep-review/SKILL.md'), /--budget-usd` does not apply to Codex/);
+    assert.match(skillText(codexSkillPath), /--budget-usd` does not apply to Codex/);
     // The default the skill names is the policy's, so a changed default cannot leave the skill behind.
     const { runBudgetUsd } = (JSON.parse(read('roles/policy.json')) as { runtimes: { claude: { runBudgetUsd: number } } }).runtimes.claude;
     assert.match(read('skill/claude/skills/deep-review/SKILL.md'), new RegExp(`--budget-usd <usd>\` only when the\\s+user names a run budget; the default is ${String(runBudgetUsd)} USD\\.`));
@@ -349,14 +380,14 @@ describe('the skill texts', () => {
     assert.match(step3, /A fix run that the run budget stopped continues the same way: run the\s+same command with `--budget-usd` above the spend that the engine names,\s+and it reviews nothing again\./);
     assert.match(step3, /A run that a usage limit blocked resumes\s+with the same command after the reset that its blocker names\./);
     assert.match(step4, /When stderr has a line that says the run budget stopped the fix pass,\s+show that line to the user as printed and offer to run the command it\s+names\./);
-    assert.doesNotMatch(read('skill/codex/skills/deep-review/SKILL.md'), /run budget stopped|usage limit/);
+    assert.doesNotMatch(skillText(codexSkillPath), /run budget stopped|usage limit/);
     // The line the skill names is one the engine logs, and the limit's block names its reset.
     assert.ok(read('src/review/controller.ts').includes('the run budget stopped its fix pass; ${continuing} continues it'));
     assert.ok(read('src/review/steps.ts').includes('stopped at the provider\'s usage limit: '));
   });
 
   it('tells a Codex fix run on Windows that its editors are unsandboxed, and offers the sandbox only when the user names it', () => {
-    const codex = read('skill/codex/skills/deep-review/SKILL.md');
+    const codex = skillText(codexSkillPath);
     // The shipped windowsSandbox is none: the editing workers run with no sandbox and network access.
     assert.match(codex, /With `--fix` on Windows,\s+also tell the user that the workers that edit run with no sandbox and\s+with network access/);
     // Each offered value carries its cost, so the user chooses knowing it.
@@ -368,7 +399,7 @@ describe('the skill texts', () => {
   });
 
   it('tells the Codex skill to poll the command until it exits and not to end the turn, since codex exec stops it (R15 of the configuration)', () => {
-    assert.match(read('skill/codex/skills/deep-review/SKILL.md'), /When the command returns to you before it exits, poll it until it\s+exits, and do not end your turn while it runs: `codex exec` stops a\s+command that still runs when the turn ends\./);
+    assert.match(skillText(codexSkillPath), /When the command returns to you before it exits, poll it until it\s+exits, and do not end your turn while it runs: `codex exec` stops a\s+command that still runs when the turn ends\./);
   });
 
   /**
@@ -411,7 +442,7 @@ describe('the skill texts', () => {
 
   /** A skill's text less the lines its runtime words its own way, each of which must be there, with the engine's path and runtime named alike. */
   const sharedText = (path: string): string => {
-    let text = read(path).replaceAll('\r\n', '\n');
+    let text = skillText(path).replaceAll('\r\n', '\n');
     for (const own of ownWords[path]!) {
       assert.ok(text.includes(own), `${path} still words this its own way: ${JSON.stringify(own.slice(0, 60))}`);
       text = text.replace(own, '');
@@ -428,7 +459,7 @@ describe('the skill texts', () => {
   // R1 of the skill surface corrections: a user who reads the description in a plugin or skill list learns what a run gives, not how the engine is built.
   it('describes the plugin as carrying the engine and by what a run gives, in the plugin and the marketplace alike, and no longer as editing nothing', () => {
     for (const path of ['skill/claude/.claude-plugin/plugin.json', '.claude-plugin/marketplace.json', 'skill/claude/skills/deep-review/SKILL.md', 'skill/codex/skills/deep-review/SKILL.md', 'skill/codex/skills/deep-review/agents/openai.yaml']) {
-      const text = read(path);
+      const text = skillText(path);
       if (!path.endsWith('.yaml')) assert.match(text, /a Node program installed with this (plugin|skill)/, path);
       assert.doesNotMatch(text, /skeleton|no engine|editing nothing/, path);
       assert.match(text, /fixes/, `${path} says the engine can apply the fixes`);
@@ -445,8 +476,51 @@ describe('the skill texts', () => {
     // The trigger sentence stays, so neither host starts the skill but on the user's word.
     assert.match(read('skill/claude/skills/deep-review/SKILL.md'), /^description: .* Use only when the user asks for deep-review by name\.$/m);
     // Codex names a skill of a plugin <plugin>:<skill>, and a typed $deep-review does not select it (R3 of the Codex plugin).
-    assert.match(read('skill/codex/skills/deep-review/SKILL.md'), /^description: .* Use only when the user asks for \$deep-review:deep-review by name\.$/m);
+    assert.match(skillText(codexSkillPath), /^description: .* Use only when the user asks for \$deep-review:deep-review by name\.$/m);
     assert.match(read('skill/codex/skills/deep-review/agents/openai.yaml'), /^  default_prompt: "Use \$deep-review:deep-review to review my changes\."$/m);
+  });
+});
+
+// R12 and TD10 of the Codex plugin: Codex 0.174.0 cuts the SKILL.md of a plugin at 8,000 bytes, so the Codex skill keeps the text of each request in a reference file.
+describe('the split of the Codex skill', () => {
+  const referencesDirectory = `${codexSkillDirectory}/references`;
+  const referenceFiles = readdirSync(resolve(root, referencesDirectory)).sort();
+  /** Each path of a reference file that the text of SKILL.md names, as the model takes it from the text. */
+  const namedPaths = [...read(codexSkillPath).matchAll(/`(references\/[^`\s]+)`/g)].map((match) => match[1]!);
+
+  it('keeps SKILL.md at 7,000 bytes or less, front matter included, under the 8,000 bytes that Codex gives the model', () => {
+    const bytes = readFileSync(resolve(root, codexSkillPath)).length;
+    assert.ok(bytes <= 7_000, `${codexSkillPath} has ${String(bytes)} bytes; Codex gives the model only its first 8,000 (MAX_SKILL_PROMPT_BYTES, codex-rs/ext/skills/src/render.rs:25), so keep it at 7,000 or less and move text to a reference file`);
+  });
+
+  it('keeps each reference file at 8,000 bytes or less, so the model gets it in one read', () => {
+    assert.ok(referenceFiles.length > 0);
+    for (const file of referenceFiles) {
+      const bytes = readFileSync(resolve(root, referencesDirectory, file)).length;
+      assert.ok(bytes <= 8_000, `${referencesDirectory}/${file} has ${String(bytes)} bytes`);
+    }
+  });
+
+  it('names in SKILL.md only paths that lead to a file, from the directory of SKILL.md, in skill/ and in dist/codex', () => {
+    assert.ok(namedPaths.length >= codexPointers.length);
+    for (const path of namedPaths) {
+      assert.equal(existsSync(resolve(root, codexSkillDirectory, path)), true, `skill/: ${path}`);
+      assert.equal(existsSync(resolve(root, 'dist/codex/skills/deep-review', path)), true, `dist/codex: ${path}`);
+    }
+    for (const [pointer, file] of codexPointers) assert.ok(pointer.includes(`\`${file}\``), `the pointer names its own file: ${pointer}`);
+  });
+
+  it('names each reference file in SKILL.md, and has a pointer for each', () => {
+    assert.deepEqual([...new Set(namedPaths)].sort(), referenceFiles.map((file) => `references/${file}`));
+    assert.deepEqual(codexPointers.map(([, file]) => file).sort(), referenceFiles.map((file) => `references/${file}`));
+  });
+
+  it('names no reference file in another reference file, so each is one read from SKILL.md', () => {
+    for (const file of referenceFiles) {
+      const text = read(`${referencesDirectory}/${file}`);
+      assert.doesNotMatch(text, /references\//, file);
+      for (const other of referenceFiles) assert.ok(!text.includes(other), `${file} names ${other}`);
+    }
   });
 });
 
