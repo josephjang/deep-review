@@ -6,7 +6,7 @@ import type { Publication } from '../../src/checkpoint/publish-fold.ts';
 import { approvalOf, approvingPolicies, ledgerConditions, usedGradesOf, type ApprovalInputs, type LedgerInputs } from '../../src/review/approval.ts';
 import { riskGrades, severities, type RiskGrade } from '../../src/review/vocabulary.ts';
 import type { History} from '../helpers/review-history.ts';
-import { approvingPullRequest, askDecision, assessorAnswers, assessorFails, pin, publication } from '../helpers/review-history.ts';
+import { approvingPullRequest, askDecision, assessorAnswers, assessorFails, leftAlone, lowRisk, pin, publication } from '../helpers/review-history.ts';
 
 type Ranked = LedgerInputs['ranking'][number];
 type Decided = NonNullable<LedgerInputs['decisions']>[number];
@@ -135,9 +135,6 @@ describe('the conditions that use the ledger', () => {
 const v1 = ({ settled: _settled, ...decision }: Decided): Record<string, unknown> => decision;
 
 describe('approvalOf', () => {
-  /** The decisions of a run that leaves each of its two findings as outside the change. */
-  const leftAlone = [v1(leave('RIPPLE-1', 'outside-change-not-regression')), v1(leave('SWEEP-1', 'outside-change-not-regression'))];
-  const lowRisk = assessorAnswers({ grade: 'low', worstCase: 'low', unconfirmed: [] });
   const approvable = (assess = lowRisk, decided: readonly unknown[] = leftAlone): History => approvingPullRequest('clean', assess, decided);
 
   /** The approval decision of `history`'s run, the posting account `login`, and how many times it was read. */

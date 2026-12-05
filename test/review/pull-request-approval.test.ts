@@ -5,7 +5,7 @@ import { approvalOf, type ApprovalOutcome } from '../../src/review/approval.ts';
 import { pullRequestWordTables, type PullRequestWords } from '../../src/review/pull-request-words.ts';
 import { approvalReasons } from '../../src/review/vocabulary.ts';
 import { renderedOf, stepsOf } from '../helpers/pull-request-review.ts';
-import { approvingPullRequest, assessorAnswers, assessorFails, type History } from '../helpers/review-history.ts';
+import { approvingPullRequest, assessorAnswers, assessorFails, leftAlone, lowRisk, type History } from '../helpers/review-history.ts';
 
 // The form of a review that approves and of a comment of a run with an approving policy (R9, R10, R11, R13, TD6 of the review that approves).
 
@@ -13,10 +13,6 @@ const includes = (text: string, part: string): void => assert.ok(text.includes(p
 const excludes = (text: string, part: string): void => assert.ok(!text.includes(part), `no ${JSON.stringify(part)} in:\n${text}`);
 const en = pullRequestWordTables.en;
 const ko = pullRequestWordTables.ko;
-
-/** The decisions that leave each of the two findings, as outside the change. */
-const leftAlone = ['RIPPLE-1', 'SWEEP-1'].map((id) => ({ id, decision: 'leave', grounds: 'the line is outside the change', fix: null, leave: { reason: 'outside-change-not-regression', supersededBy: null }, ask: null, departure: null }));
-const lowRisk = assessorAnswers({ grade: 'low', worstCase: 'low', unconfirmed: [] });
 
 /** A run with `clean` that approves, in `language`. */
 const approvable = (policy = 'clean', assess: (history: History) => History = lowRisk): History => approvingPullRequest(policy, assess, leftAlone);
