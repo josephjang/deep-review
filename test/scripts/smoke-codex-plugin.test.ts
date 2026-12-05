@@ -18,7 +18,7 @@ function temporaryDirectory(t: TestContext): string {
 }
 
 let invocation = 0;
-async function smoke(temporary: string, upgrade = 'complete', fixtureRoot = temporary) {
+async function smoke(temporary: string, upgrade = 'complete', fixtureRoot = temporary, executable = 'codex') {
   const originalSpawn = childProcess.spawnSync;
   const originalExists = fs.existsSync;
   const canonicalRoot = realpathSync(fixtureRoot);
@@ -27,10 +27,15 @@ async function smoke(temporary: string, upgrade = 'complete', fixtureRoot = temp
   const argv = process.argv;
   const exitCode = process.exitCode;
   const lines: string[] = [];
+  const executables: string[] = [];
   try {
     Object.assign(process.env, { TMPDIR: temporary, TMP: temporary, TEMP: temporary, SMOKE_TEST_UPGRADE: upgrade });
-    process.argv = [process.execPath, script];
-    childProcess.spawnSync = fakeSpawn as typeof childProcess.spawnSync;
+    process.argv = [process.execPath, script, '--codex', executable];
+    const dispatch: typeof fakeSpawn = (file, args, options) => {
+      if (file !== 'git') executables.push(file);
+      return fakeSpawn(file, args, options);
+    };
+    childProcess.spawnSync = dispatch as typeof childProcess.spawnSync;
     // Treat the fixture root as the host boundary, regardless of the test runner's TMPDIR.
     fs.existsSync = (path) => {
       const within = relative(canonicalRoot, String(path));
@@ -41,7 +46,7 @@ async function smoke(temporary: string, upgrade = 'complete', fixtureRoot = temp
     syncBuiltinESMExports();
     console.log = (...values: unknown[]) => { lines.push(values.map(String).join(' ')); };
     await import(`${pathToFileURL(script).href}?test=${invocation++}`);
-    return { status: process.exitCode, stdout: lines.join('\n'), stderr: '' };
+    return { status: process.exitCode, stdout: lines.join('\n'), stderr: '', executables };
   } finally {
     childProcess.spawnSync = originalSpawn;
     fs.existsSync = originalExists;
@@ -113,3 +118,15 @@ it('preserves a literal backslash in a POSIX Git replacement path', { skip: proc
   assert.equal(result.status, 0, result.stdout);
   assert.match(result.stdout, /ok {3}control/);
 });
+
+for (const executable of ['codex', 'custom-codex', './tools/codex', 'tools/codex', '../tools/codex', resolve('tools/codex'), String.raw`tools\codex`]) {
+  it(`resolves the executable ${executable} before changing the child cwd`, async (t) => {
+    const root = temporaryDirectory(t);
+    const result = await smoke(root, 'complete', root, executable);
+    const expected = ['codex', 'custom-codex'].includes(executable) || (process.platform !== 'win32' && executable === String.raw`tools\codex`)
+      ? executable : resolve(executable);
+    assert.equal(result.status, 0, result.stdout);
+    assert.ok(result.executables.length > 0);
+    assert.deepEqual([...new Set(result.executables)], [expected], 'every Codex command must use the invocation-relative executable');
+  });
+}

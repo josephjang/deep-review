@@ -26,14 +26,15 @@
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { compareTrees, digestTree } from '../src/build/artifacts.ts';
 import { pinVariables } from '../src/runtime/environment.ts';
 import { withoutRepositoryVariables } from '../src/runtime/git-sync.ts';
 
 const { values } = parseArgs({ options: { codex: { type: 'string', default: 'codex' } }, strict: true });
-const codexExecutable = values.codex;
+const codexPath = values.codex.includes('/') || (process.platform === 'win32' && (values.codex.includes('\\') || /^[A-Za-z]:/.test(values.codex)));
+const codexExecutable = !isAbsolute(values.codex) && codexPath ? resolve(values.codex) : values.codex;
 
 const checkout = resolve(import.meta.dirname, '..');
 /** The address Codex is given; the Git configuration of the script replaces it with the local repository. */
