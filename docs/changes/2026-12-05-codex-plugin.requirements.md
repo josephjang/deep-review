@@ -23,7 +23,7 @@ Codex updates the installed copy from the repository when a session starts. The 
 
 The build gives each plugin a version. The version is the version of the package and 12 characters of a digest of the files of the plugin, such as `0.0.0+3f9c2a71d0be`. No person changes a number.
 
-The engine, the review and the plugin for Claude Code do not change. The measurements in this document ran with Codex CLI 0.174.0 on Linux, on 2026-12-05. The design gives each measurement and how it ran ([its section "Context"](2026-12-05-codex-plugin.design.md#context)).
+The engine and the review do not change. The plugin for Claude Code changes only in its skill text, which gets the same split as the Codex skill ([R7](#r7-the-plugin-for-claude-code-changes-only-in-its-skill-text)). The measurements in this document ran with Codex CLI 0.174.0 on Linux, on 2026-12-05. The design gives each measurement and how it ran ([its section "Context"](2026-12-05-codex-plugin.design.md#context)).
 
 ## Problem
 
@@ -67,9 +67,9 @@ The repository proves, with its own build, that the committed plugin is what the
 
 The engine, the roles, the commands of the skill and the checkpoint do not change. The bundle of the engine has the same bytes before and after this change. The text of the Codex skill changes in 2 ways only. First, the 2 places that name the skill change ([R3](#r3-the-user-starts-the-skill-as-deep-reviewdeep-review-and-only-the-user-starts-it)). Second, most of the text moves to reference files, and `SKILL.md` gets a pointer to each file ([R12](#r12-the-model-gets-the-whole-skill-text)). The moved text keeps its bytes, except one sentence that names the new file of the text that it refers to.
 
-### NG2: A change of the plugin for Claude Code
+### NG2: A change of the plugin for Claude Code beyond its skill text
 
-The artifact `dist/claude` and the catalog `.claude-plugin/marketplace.json` keep their bytes. The plugin for Claude Code gets no version. Claude Code follows the last commit when a plugin has no version, and that decision stays ([D5 of the repository skeleton](2026-09-26-repository-skeleton.md#decisions)).
+The catalog `.claude-plugin/marketplace.json` keeps its bytes. In `dist/claude`, only the skill text changes ([R7](#r7-the-plugin-for-claude-code-changes-only-in-its-skill-text)). The engine, the hook and the manifest of the plugin for Claude Code keep their bytes. The plugin for Claude Code gets no version. Claude Code follows the last commit when a plugin has no version, and that decision stays ([D5 of the repository skeleton](2026-09-26-repository-skeleton.md#decisions)).
 
 ### NG3: The public plugin directory of OpenAI
 
@@ -146,9 +146,13 @@ The build and `verify` also fail when the engine directories of the 2 artifacts 
 
 The rule of the repository stays: nobody edits `dist/`.
 
-### R7: The plugin for Claude Code does not change
+### R7: The plugin for Claude Code changes only in its skill text
 
-After this change, `dist/claude` and `.claude-plugin/marketplace.json` have the bytes that they have before it. `claude plugin validate .` and `claude plugin validate dist/claude` pass. A user of Claude Code sees no difference.
+After this change, `.claude-plugin/marketplace.json` has the bytes that it has before it. In `dist/claude`, only `skills/deep-review/SKILL.md` changes, and the directory `skills/deep-review/references/` is new. The engine, the hook and the manifest keep their bytes. `claude plugin validate .` and `claude plugin validate dist/claude` pass.
+
+The Claude skill gets the split of [R12](#r12-the-model-gets-the-whole-skill-text). It has the same 4 reference files, the same blocks of text and the same limits of 7,000 and 8,000 bytes. The analysis of the split recommended one file for the Claude skill, because Claude Code documents no limit of this kind. The author decided against that recommendation on 2026-12-06. With the same split, the 2 skills keep the same files, and the test of the shared text compares the same parts.
+
+A user of Claude Code starts the skill as before, with `/deep-review:deep-review`. The model now reads a reference file before it acts on a request. Claude Code can ask the user for a permission for that read. The commands of a reference file also name the plugin with a variable ([RK13](#rk13-the-commands-of-the-claude-skill-name-the-plugin-with-a-variable)). An acceptance run in Claude Code shows what occurs ([R11](#r11-the-acceptance-runs-use-the-real-repository-and-a-real-review)).
 
 ### R8: The README says how to install, start, update and remove the plugin
 
@@ -208,13 +212,14 @@ The command of R10 uses a local repository. The acceptance runs use GitHub and a
 - A session in a checkout of deep-review. The checkout is at another commit of the branch, so its `dist/codex` differs from the installed copy. Its path sorts before the snapshot, such as `~/.cache/deep-review` when the Codex home is `~/.codex`. The user opens `/plugins` in `codex` in that checkout. The design records the output of `codex plugin list` and the digest of the installed engine. Then the user does the recovery of [RK11](#rk11-a-list-of-the-plugins-in-a-checkout-of-deep-review-can-replace-the-installed-copy), and the design records which way recovers the installed copy.
 - A review during which the author moves the branch to a commit whose `dist/codex` differs. The author then starts a second `codex` session, and runs the next step of the first conversation. The design records what that step prints. Then the author names `$deep-review:deep-review` again, and the design records that the run continues.
 - A review with `codex exec --json` from the installed plugin, after the split of [R12](#r12-the-model-gets-the-whole-skill-text). Its events contain no warning that the skill was truncated. The model reads `references/review.md` before the first command of the engine. The model also does a step that only a reference file states, such as the message with the `Scope:` line before the review starts.
+- A review in Claude Code, which the user starts with `/deep-review:deep-review`, from the plugin that the branch builds. Claude Code loads `dist/claude` of a checkout of the branch with `--plugin-dir`. The session runs in another clone, so the plugin is outside the working directories of the session, as an installed copy is. The record shows that the model reads `references/review.md` before the first command of the engine, and that the review reaches its report. It also records each request for a permission and the exact text of each command that the model runs ([OQ5 of the design](2026-12-05-codex-plugin.design.md#oq5-what-does-the-model-of-claude-code-get-from-a-reference-file-and-does-the-read-ask-for-a-permission)).
 - At the end, `codex plugin marketplace remove deep-review` removes the marketplace that `--ref` pinned to the branch, because the branch does not exist after the merge.
 
 After the merge, one more check runs. It installs the plugin with the exact commands of the README, from the default branch and with no ref. The design records its result and the first measure of [M1](#m1-the-engine-of-a-codex-run-after-a-merge) in its section "Verification".
 
 ### R12: The model gets the whole skill text
 
-The file `SKILL.md` of the Codex skill has 7,000 bytes or less, with its front matter. Codex gives the model the first 8,000 bytes of this file, so the model gets all of it ([C18 of the design](2026-12-05-codex-plugin.design.md#c18-codex-cuts-skillmd-of-the-plugin-at-8000-bytes)). A test fails when the file has more than 7,000 bytes.
+The file `SKILL.md` of the Codex skill has 7,000 bytes or less, with its front matter. Codex gives the model the first 8,000 bytes of this file, so the model gets all of it ([C18 of the design](2026-12-05-codex-plugin.design.md#c18-codex-cuts-skillmd-of-the-plugin-at-8000-bytes)). A test fails when the file has more than 7,000 bytes. The Claude skill gets the same split and the same limits ([R7](#r7-the-plugin-for-claude-code-changes-only-in-its-skill-text)).
 
 `SKILL.md` keeps the text that applies to each request. This text is the front matter, the first paragraph, the first paragraph of step 7 (exit code 2), step 8 and the last paragraph. The last paragraph is the rule that the model never reviews, fixes or commits the change another way. `SKILL.md` also gets one pointer for each reference file.
 
@@ -227,9 +232,9 @@ The other text moves to 4 reference files in the directory `references/` of the 
 
 The moved text keeps its bytes and its step numbers. Thus a reference such as "the `main.mjs` of step 3" stays true in each file. One sentence of `check-unavailable.md` changes, because the configuration paragraph that it names is now in another file.
 
-A pointer names its file with the words that the skill already uses for its engine: "this skill's directory, the one that holds this SKILL.md". It also says when the model reads the file. The model reads the file to its end before it acts on the request. Each reference file that `SKILL.md` names exists in the skill directory. Each file of `references/` has a pointer. No reference file names another reference file.
+A pointer names its file with the words that the skill already uses for its engine: "this skill's directory, the one that holds this SKILL.md". It also says when the model reads the file. The pointers of the Claude skill name the plugin with `${CLAUDE_PLUGIN_ROOT}`, as that skill names its engine ([RK13](#rk13-the-commands-of-the-claude-skill-name-the-plugin-with-a-variable)). The model reads the file to its end before it acts on the request. Each reference file that `SKILL.md` names exists in the skill directory. Each file of `references/` has a pointer. No reference file names another reference file.
 
-The 2 skills are still one text. A test puts the text of each reference file in the place of its pointer. The result is the text before the split, except the one changed sentence, and the tests of the skill text run on it.
+The 2 skills are still one text. In each skill, a test puts the text of each reference file in the place of its pointer. The result is the text before the split, except the one changed sentence, and the tests of the skill text run on it. That sentence changes in the same way in both skills.
 
 ## Metrics
 
@@ -331,7 +336,7 @@ The command of R10 is an offline check, and it does not accept this change alone
 
 The acceptance runs use Linux only ([PD9](#pd9-the-acceptance-runs-use-linux-only)). Thus no real run accepts the plugin on Windows or macOS, and RK10 names that limit.
 
-The first review of the acceptance runs showed the reason for this principle. The command of R10 and `npm run check` passed. But in the real review, the model got only the first 8,000 bytes of the skill text ([C18 of the design](2026-12-05-codex-plugin.design.md#c18-codex-cuts-skillmd-of-the-plugin-at-8000-bytes)). No offline check runs a model. R12 adds a test of the size, but only a real run shows that the model reads a reference file. Thus R11 adds a review after the split.
+The first review of the acceptance runs showed the reason for this principle. The command of R10 and `npm run check` passed. But in the real review, the model got only the first 8,000 bytes of the skill text ([C18 of the design](2026-12-05-codex-plugin.design.md#c18-codex-cuts-skillmd-of-the-plugin-at-8000-bytes)). No offline check runs a model. R12 adds a test of the size, but only a real run shows that the model reads a reference file. Thus R11 adds a review after the split. The split of the Claude skill also gets a real run in Claude Code, because no test shows what the model of Claude Code reads.
 
 ### R4 of the repository skeleton, a copy gives Codex the skill
 
@@ -443,6 +448,14 @@ For a later request, the risk is larger. The brief of a run prints each `deep-re
 
 The acceptance runs show that the model reads `references/review.md` before the first command of the engine ([R11](#r11-the-acceptance-runs-use-the-real-repository-and-a-real-review)). The author chose this split on 2026-12-06 with the acceptance runs as the proof that the model reads a file ([TD9 of the design](2026-12-05-codex-plugin.design.md#td9-the-skill-is-a-router-to-4-reference-files)).
 
+### RK13: The commands of the Claude skill name the plugin with a variable
+
+The Claude skill names its engine with `${CLAUDE_PLUGIN_ROOT}`. Claude Code puts the path of the plugin in the place of this variable when it loads the text of a skill. The environment of a command of the Bash tool does not have the variable ([C20 of the design](2026-12-05-codex-plugin.design.md#c20-claude-code-replaces-claude_plugin_root-in-the-text-of-a-skill-and-asks-before-a-read-outside-the-working-directories)).
+
+The moved commands of the reference files keep the variable, because the move keeps their bytes. The documentation does not say if Claude Code replaces the variable in a file that the model reads with its Read tool. If it does not, the model gets each command with the variable. That command then fails in the Bash tool. It also does not match the rule of `allowed-tools`, which has the path. Thus the Claude `SKILL.md` gets one sentence that gives the path of the plugin for this case ([TD11 of the design](2026-12-05-codex-plugin.design.md#td11-the-claude-skill-gets-the-same-split-and-its-pointers-name-the-plugin-with-claude_plugin_root)).
+
+The read of a reference file can also ask the user for a permission. Claude Code reads a file with no permission only in the working directories of the session, and the installed plugin is outside them. The rules of `allowed-tools` approve only the command of the engine. The acceptance run in Claude Code shows what occurs. If a read asks for a permission, the work adds a rule for the read ([OQ5 of the design](2026-12-05-codex-plugin.design.md#oq5-what-does-the-model-of-claude-code-get-from-a-reference-file-and-does-the-read-ask-for-a-permission)).
+
 ## Open Questions
 
 No open question stays in these requirements. On 2026-12-05 the author answered each of the 3 open questions that these requirements had. Each answer is now a product decision. The list gives the decision for each question:
@@ -464,6 +477,7 @@ This document and the design use the terms below. They also use the terms of the
 - **Skill text**: the text of `SKILL.md` and of its reference files.
 - **Reference file**: a file in the directory `references/` of a skill. It holds a part of the skill text, and the model reads it when a pointer tells it to.
 - **Pointer**: a sentence of `SKILL.md` that names a reference file and says when the model reads it.
+- **Working directories**: the directories in which Claude Code reads a file with no permission. They are the directory in which the session starts and the directories that the user adds.
 - **Plugin**: a directory that a host installs as one unit, with a manifest and one or more skills.
 - **Plugin ID**: the name of a plugin and the name of its marketplace, as `<plugin>@<marketplace>`, such as `deep-review@deep-review`.
 - **Manifest**: the file `plugin.json` of a plugin, which gives its name, its version and its description.
