@@ -21388,6 +21388,13 @@ function refineDocumentationPlan(plan, context) {
 function isDocumentItem(item) {
   return item.file !== null;
 }
+function refinePlaces(prepared, context) {
+  const findings = prepared.places.map((place) => place.finding);
+  if (new Set(findings).size !== findings.length) context.addIssue({ code: "custom", message: "each finding has one place", path: ["places"] });
+  prepared.places.forEach((place, index2) => {
+    if (place.place === "line" !== (place.reason === "on-the-diff")) context.addIssue({ code: "custom", message: "a finding goes on its line exactly when its line is on the diff", path: ["places", index2] });
+  });
+}
 function settlementCaseOf(decision) {
   if (decision.decision === "fix") return decision.departure === null ? "fix" : "fix-departing";
   if (decision.decision === "ask") return "ask";
@@ -21424,7 +21431,33 @@ function settlementFaultsV1(decision, candidates) {
   if (open2.length > 0) faults.push(`is ${rule.what} and settles no choice for ${open2.join(", ")}, whose verifier named one for the author; name each such candidate in the \`for\` of one entry`);
   return faults;
 }
-var reviewVocabularyV1, vocabulary, angleSchema, finderAngleSchema, phaseSchema, candidatePhaseSchema, deduplicationPhaseSchema, verificationPhaseSchema, phaseOutcomeSchema, recordedBlockerCodeSchema, verdictSchema, severitySchema, reviewIdentifiersV1, candidateIdSchema, groupIdSchema, unitKeySchema, recordedTextLengthV1, recordedTextSchema, runCreatedV1, runAbandonedV1, commitId, frozenFileSchema, scopeFileSchema, scopeRequestSchema, scopeModeSchema, scopeCapturedV1, effortSchema, accessSchema, deniedToolSchema, sessionIdSchema, workerLaunchedV1, workerOutcomeSchema, workerFinishedV1, workerLostV1, pinnedRoleSchema, reviewConfiguredV1, limitsChangedV1, phaseStartedV1, blockerSchema, phaseFinishedV1, worktreeCheckedV1, recordedCandidateSchema, leadSchema, candidatesRecordedFields, candidatesRecordedV1, changeTextLengthV1, changeTextSchema, changeSourceSchema, changeWhyFromCountV1, changeRestsOnCountV1, changeConditionFilesCountV1, changeConditionSchema, changeReadingSchema, candidatesRecordedV2, changeReadingSchemaV2, candidatesRecordedV3, attemptFailedV1, angleFailedV1, deduplicationRecordedV1, verificationPlannedV1, verdictsRecordedV1, groupUnverifiedV1, rankedFindingSchema, rankingRecordedV1, spendSchema, reportWrittenV1, reviewVocabularyV2, reviewIdentifiersV2, vocabularyV2, phaseSchemaV2, checkPhaseSchemaV2, editingPhaseSchemaV2, checkKindSchemaV2, clusterIdSchemaV2, batchKeySchemaV2, blockerSchemaV2, reviewConfiguredV2, phaseStartedV2, phaseFinishedV2, maxStraysPerCheck, worktreeCheckedV2, attemptFailedV2, workerLostV2, reportWrittenV2, fixesPlannedV1, fixesReplannedV1, plannedCheckSchema, checksPlannedV1, checkRanV1, commitMessageSchema, fixedFindingSchema, fixRecordedV1, revisedFileSchema, treeRevisedV1, unitUnattemptedV1, commitsCreatedV1, reviewVocabularyV3, vocabularyV3, phaseSchemaV3, checkKindSchemaV3, checkBaseSchemaV3, blockerSchemaV3, reviewConfiguredV3, codexWindowsSandboxesV4, reviewConfiguredV4, phaseStartedV3, phaseFinishedV3, worktreeCheckedV3, attemptFailedV3, workerLostV3, reportWrittenV3, surveyPathSchema, conventionSourceSchema, userRuleDecisionSchema, surveyedCheckSchema, surveyRecordedV1, surveyFailedV1, plannedCheckSchemaV2, checksPlannedV2, reviewVocabularyV4, vocabularyV4, phaseSchemaV4, reviewConfiguredV5, phaseStartedV4, phaseFinishedV4, worktreeCheckedV4, attemptFailedV4, workerLostV4, reportWrittenV4, decisionText, decidedFix, decidedLeave, decidedAsk, decidedDeparture, recordedDecisionSchema, decisionsRecordedV1, reviewVocabularyV5, vocabularyV5, blockerSchemaV5, phaseFinishedV5, attemptFailedV5, claimedPathSchema, maxClaimFilesPerEvent, pathsOnce, filesClaimedV1, claimsLostV1, fixPinnedV1, reviewVocabularyV6, vocabularyV6, phaseSchemaV6, editingPhaseSchemaV6, checkPhaseSchemaV6, phaseStartedV5, phaseFinishedV6, worktreeCheckedV5, attemptFailedV6, workerLostV5, reportWrittenV5, treeRevisedV2, fixRecordedV2, checkRanV2, answerSchemaV1, answerNoteLengthV1, answerRecordedV1, answerPassV1, recordedSettingsV1, settingLayerSchemaV1, fileLayerSchemaV1, settingNameSchemaV1, settingTextSchemaV1, recordedCheckSettingV1, settingLayersSchemaV1, runtimeLayersMatch, settingsSourcesShapeV1, sourcesProblem, refineSources, settingsRecordedV1, reviewConfiguredV6, scopeRequestSchemaV2, scopeCapturedV2, plannedCheckSchemaV3, checksPlannedV3, fixSettingsRecordedV1, fixPinnedV2, reviewVocabularyV7, vocabularyV7, attemptNumber, checkStartedV1, checkRanV3, restoredFileSchemaV1, treeRestoredV1, worktreeCheckedV6, attemptFailedV7, fixReopenedV1, commitsPreparedV1, commitsDroppedV1, reviewVocabularyV8, vocabularyV8, phaseSchemaV8, editingPhaseSchemaV8, reviewConfiguredV7, phaseStartedV6, phaseFinishedV7, worktreeCheckedV7, attemptFailedV8, workerLostV6, reportWrittenV6, treeRevisedV3, fixRecordedV3, unitUnattemptedV2, fixReopenedV2, documentationItemIdSchema, documentationSearchId, documentationItemSchemaV1, documentationPlannedV1, reviewVocabularyV9, vocabularyV9, phaseSchemaV9, checkPhaseSchemaV9, reviewConfiguredV8, phaseStartedV7, phaseFinishedV8, worktreeCheckedV8, checkStartedV2, checkRanV4, comparisonWordsLengthV1, fixRecordedV4, reportWrittenV7, reviewVocabularyV10, verdictBasisSchemaV10, reviewConfiguredV9, citedRunLimitsV1, frozenProbeSchemaV1, citedRunFieldsV1, foundRunFieldsV1, verdictsRecordedV2, validationRunSchemaV1, fixedFindingSchemaV2, fixRecordedV5, reviewVocabularyV11, vocabularyV11, phaseSchemaV11, phaseStartedV8, phaseFinishedV9, worktreeCheckedV9, attemptFailedV9, workerLostV7, reportWrittenV8, githubHostSchemaV1, githubNameSchemaV1, pullRequestTargetSchemaV1, githubUrlSchemaV1, scopeRequestSchemaV3, pullRequestFactsSchemaV1, scopeCapturedV3, recordedSettingsV2, settingNameSchemaV2, languageTagSchemaV1, settingsRecordedV2, reviewConfiguredV10, partFailuresSchemaV1, droppedPartSchemaV1, partName, refineExplanation, explanationRecordedV1, reviewVocabularyV12, vocabularyV12, reviewConfiguredV11, verifierNoteLengthV1, verifierNoteSchemaV1, unconfirmedSchemaV1, verdictsRecordedV3, droppedPartSchemaV2, explanationRecordedV2, publicationMarkerSchemaV1, publishPreparedV1, githubItemSchemaV1, publishPostedV1, publishDroppedV1, reviewVocabularyV13, vocabularyV13, settledChoiceSchemaV1, settlementRulesV1, blankText, recordedFixV1, recordedLeaveV1, recordedAskV1, decidedLeaveV2, recordedDecisionSchemaV2, decisionsRecordedV2, reviewVocabularyV14, vocabularyV14, reviewConfiguredV12, droppedPartSchemaV3, explanationRecordedV3, reviewVocabularyV15, vocabularyV15, reviewConfiguredV13, droppedPartSchemaV4, explanationRecordedV4, reviewVocabularyV16, vocabularyV16, riskGradeSchemaV1, reviewConfiguredV14, reviewConfiguredV15, assessmentLimitsV1, assessmentRecordedV1, assessmentFailedV1, riskGradedV1, droppedPartSchemaV5, explanationRecordedV5, eventRegistry;
+function approvalProblem(event, decision) {
+  const entries = Object.entries(decision.conditions);
+  if (decision.policy === "never") {
+    if (entries.some(([, entry]) => entry !== null) || decision.author !== null) return "the policy never evaluates no condition and names no account";
+    if (decision.reasons.length !== 1 || decision.reasons[0] !== "policy-never" || event !== "COMMENT") return "the policy never gives a comment for the one reason policy-never";
+    return null;
+  }
+  const expected = entries.flatMap(([name, entry]) => entry !== null && !entry.holds ? [conditionReasonsV1[name]] : []);
+  if (decision.reasons.length !== expected.length || decision.reasons.some((reason, index2) => reason !== expected[index2])) return "the reasons are those of the conditions evaluated and not true, in their order";
+  const { findings, graded, grade: grade2, account, author } = decision.conditions;
+  const worstCase = decision.conditions["worst-case"];
+  if (findings === null || graded === null || decision.conditions["policy-file"] === null || decision.conditions.continuation === null || decision.conditions.refusal === null) return "every condition before the account is evaluated";
+  if (graded.source !== null !== graded.holds) return "a run is graded exactly when the grade has a source";
+  if (grade2 !== null !== graded.holds || worstCase !== null !== graded.holds) return "the grade and the worst case are evaluated exactly when the run is graded";
+  for (const entry of [grade2, worstCase]) {
+    if (entry !== null && entry.assessor !== void 0 !== (graded.source === "person")) return "the assessor's grade is recorded beside a grade of a person, and only there";
+  }
+  const before = entries.slice(0, entries.findIndex(([name]) => name === "account"));
+  if (account !== null !== before.every(([, entry]) => entry === null || entry.holds)) return "the account is read exactly when every condition before it is true";
+  if (account !== null && account.login !== null !== account.holds) return "the account is named exactly when it is known";
+  if (author !== null !== (account?.holds === true)) return "the author is compared exactly when the account is known";
+  const approves = entries.every(([, entry]) => entry !== null && entry.holds);
+  if (event === "APPROVE" !== approves) return "the review approves exactly when every condition is present and true";
+  if (event === "COMMENT" && decision.reasons.length === 0) return "a comment names one reason or more";
+  return null;
+}
+var reviewVocabularyV1, vocabulary, angleSchema, finderAngleSchema, phaseSchema, candidatePhaseSchema, deduplicationPhaseSchema, verificationPhaseSchema, phaseOutcomeSchema, recordedBlockerCodeSchema, verdictSchema, severitySchema, reviewIdentifiersV1, candidateIdSchema, groupIdSchema, unitKeySchema, recordedTextLengthV1, recordedTextSchema, runCreatedV1, runAbandonedV1, commitId, frozenFileSchema, scopeFileSchema, scopeRequestSchema, scopeModeSchema, scopeCapturedV1, effortSchema, accessSchema, deniedToolSchema, sessionIdSchema, workerLaunchedV1, workerOutcomeSchema, workerFinishedV1, workerLostV1, pinnedRoleSchema, reviewConfiguredV1, limitsChangedV1, phaseStartedV1, blockerSchema, phaseFinishedV1, worktreeCheckedV1, recordedCandidateSchema, leadSchema, candidatesRecordedFields, candidatesRecordedV1, changeTextLengthV1, changeTextSchema, changeSourceSchema, changeWhyFromCountV1, changeRestsOnCountV1, changeConditionFilesCountV1, changeConditionSchema, changeReadingSchema, candidatesRecordedV2, changeReadingSchemaV2, candidatesRecordedV3, attemptFailedV1, angleFailedV1, deduplicationRecordedV1, verificationPlannedV1, verdictsRecordedV1, groupUnverifiedV1, rankedFindingSchema, rankingRecordedV1, spendSchema, reportWrittenV1, reviewVocabularyV2, reviewIdentifiersV2, vocabularyV2, phaseSchemaV2, checkPhaseSchemaV2, editingPhaseSchemaV2, checkKindSchemaV2, clusterIdSchemaV2, batchKeySchemaV2, blockerSchemaV2, reviewConfiguredV2, phaseStartedV2, phaseFinishedV2, maxStraysPerCheck, worktreeCheckedV2, attemptFailedV2, workerLostV2, reportWrittenV2, fixesPlannedV1, fixesReplannedV1, plannedCheckSchema, checksPlannedV1, checkRanV1, commitMessageSchema, fixedFindingSchema, fixRecordedV1, revisedFileSchema, treeRevisedV1, unitUnattemptedV1, commitsCreatedV1, reviewVocabularyV3, vocabularyV3, phaseSchemaV3, checkKindSchemaV3, checkBaseSchemaV3, blockerSchemaV3, reviewConfiguredV3, codexWindowsSandboxesV4, reviewConfiguredV4, phaseStartedV3, phaseFinishedV3, worktreeCheckedV3, attemptFailedV3, workerLostV3, reportWrittenV3, surveyPathSchema, conventionSourceSchema, userRuleDecisionSchema, surveyedCheckSchema, surveyRecordedV1, surveyFailedV1, plannedCheckSchemaV2, checksPlannedV2, reviewVocabularyV4, vocabularyV4, phaseSchemaV4, reviewConfiguredV5, phaseStartedV4, phaseFinishedV4, worktreeCheckedV4, attemptFailedV4, workerLostV4, reportWrittenV4, decisionText, decidedFix, decidedLeave, decidedAsk, decidedDeparture, recordedDecisionSchema, decisionsRecordedV1, reviewVocabularyV5, vocabularyV5, blockerSchemaV5, phaseFinishedV5, attemptFailedV5, claimedPathSchema, maxClaimFilesPerEvent, pathsOnce, filesClaimedV1, claimsLostV1, fixPinnedV1, reviewVocabularyV6, vocabularyV6, phaseSchemaV6, editingPhaseSchemaV6, checkPhaseSchemaV6, phaseStartedV5, phaseFinishedV6, worktreeCheckedV5, attemptFailedV6, workerLostV5, reportWrittenV5, treeRevisedV2, fixRecordedV2, checkRanV2, answerSchemaV1, answerNoteLengthV1, answerRecordedV1, answerPassV1, recordedSettingsV1, settingLayerSchemaV1, fileLayerSchemaV1, settingNameSchemaV1, settingTextSchemaV1, recordedCheckSettingV1, settingLayersSchemaV1, runtimeLayersMatch, settingsSourcesShapeV1, sourcesProblem, refineSources, settingsRecordedV1, reviewConfiguredV6, scopeRequestSchemaV2, scopeCapturedV2, plannedCheckSchemaV3, checksPlannedV3, fixSettingsRecordedV1, fixPinnedV2, reviewVocabularyV7, vocabularyV7, attemptNumber, checkStartedV1, checkRanV3, restoredFileSchemaV1, treeRestoredV1, worktreeCheckedV6, attemptFailedV7, fixReopenedV1, commitsPreparedV1, commitsDroppedV1, reviewVocabularyV8, vocabularyV8, phaseSchemaV8, editingPhaseSchemaV8, reviewConfiguredV7, phaseStartedV6, phaseFinishedV7, worktreeCheckedV7, attemptFailedV8, workerLostV6, reportWrittenV6, treeRevisedV3, fixRecordedV3, unitUnattemptedV2, fixReopenedV2, documentationItemIdSchema, documentationSearchId, documentationItemSchemaV1, documentationPlannedV1, reviewVocabularyV9, vocabularyV9, phaseSchemaV9, checkPhaseSchemaV9, reviewConfiguredV8, phaseStartedV7, phaseFinishedV8, worktreeCheckedV8, checkStartedV2, checkRanV4, comparisonWordsLengthV1, fixRecordedV4, reportWrittenV7, reviewVocabularyV10, verdictBasisSchemaV10, reviewConfiguredV9, citedRunLimitsV1, frozenProbeSchemaV1, citedRunFieldsV1, foundRunFieldsV1, verdictsRecordedV2, validationRunSchemaV1, fixedFindingSchemaV2, fixRecordedV5, reviewVocabularyV11, vocabularyV11, phaseSchemaV11, phaseStartedV8, phaseFinishedV9, worktreeCheckedV9, attemptFailedV9, workerLostV7, reportWrittenV8, githubHostSchemaV1, githubNameSchemaV1, pullRequestTargetSchemaV1, githubUrlSchemaV1, scopeRequestSchemaV3, pullRequestFactsSchemaV1, scopeCapturedV3, recordedSettingsV2, settingNameSchemaV2, languageTagSchemaV1, settingsRecordedV2, reviewConfiguredV10, partFailuresSchemaV1, droppedPartSchemaV1, partName, refineExplanation, explanationRecordedV1, reviewVocabularyV12, vocabularyV12, reviewConfiguredV11, verifierNoteLengthV1, verifierNoteSchemaV1, unconfirmedSchemaV1, verdictsRecordedV3, droppedPartSchemaV2, explanationRecordedV2, publicationMarkerSchemaV1, publishPreparedShapeV1, publishPreparedV1, githubItemSchemaV1, publishPostedShapeV1, eachFindingOneComment, publishPostedV1, publishDroppedV1, reviewVocabularyV13, vocabularyV13, settledChoiceSchemaV1, settlementRulesV1, blankText, recordedFixV1, recordedLeaveV1, recordedAskV1, decidedLeaveV2, recordedDecisionSchemaV2, decisionsRecordedV2, reviewVocabularyV14, vocabularyV14, reviewConfiguredV12, droppedPartSchemaV3, explanationRecordedV3, reviewVocabularyV15, vocabularyV15, reviewConfiguredV13, droppedPartSchemaV4, explanationRecordedV4, reviewVocabularyV16, vocabularyV16, riskGradeSchemaV1, reviewConfiguredV14, reviewConfiguredV15, assessmentLimitsV1, assessmentRecordedV1, assessmentFailedV1, riskGradedV1, droppedPartSchemaV5, explanationRecordedV5, recordedSettingsV3, settingNameSchemaV3, approvalPolicySchemaV1, settingsRecordedV3, reviewConfiguredV16, approvalVocabularyV1, reviewEventSchemaV1, approvalReasonSchemaV1, approvalLimitsV1, githubLoginSchemaV1, approvalFindingsLimitV1, conditionHolds, approvalConditionsSchemaV1, conditionReasonsV1, approvalDecisionSchemaV1, publishPreparedV2, publishPostedV2, eventRegistry;
 var init_events = __esm({
   "src/checkpoint/events.ts"() {
     "use strict";
@@ -23063,7 +23096,7 @@ var init_events = __esm({
       unexplained: external_exports.array(candidateIdSchema).max(2e3)
     }).superRefine(refineExplanation(["conclusion", "areas", "refuted"], "its conclusion, its areas and its refuted lines"));
     publicationMarkerSchemaV1 = external_exports.string().max(200).regex(/^deep-review publication \S+ [1-9][0-9]*$/, "a marker is deep-review publication, the run id and a serial from 1");
-    publishPreparedV1 = external_exports.strictObject({
+    publishPreparedShapeV1 = {
       marker: publicationMarkerSchemaV1,
       target: pullRequestTargetSchemaV1,
       commit: commitId,
@@ -23074,19 +23107,16 @@ var init_events = __esm({
         reason: external_exports.enum(vocabularyV11.placeReasons)
       })).max(2e3),
       secrets: external_exports.number().int().nonnegative()
-    }).superRefine((prepared, context) => {
-      const findings = prepared.places.map((place) => place.finding);
-      if (new Set(findings).size !== findings.length) context.addIssue({ code: "custom", message: "each finding has one place", path: ["places"] });
-      prepared.places.forEach((place, index2) => {
-        if (place.place === "line" !== (place.reason === "on-the-diff")) context.addIssue({ code: "custom", message: "a finding goes on its line exactly when its line is on the diff", path: ["places", index2] });
-      });
-    });
+    };
+    publishPreparedV1 = external_exports.strictObject(publishPreparedShapeV1).superRefine(refinePlaces);
     githubItemSchemaV1 = external_exports.strictObject({ id: external_exports.number().int().min(1), url: githubUrlSchemaV1 });
-    publishPostedV1 = external_exports.strictObject({
+    publishPostedShapeV1 = {
       marker: publicationMarkerSchemaV1,
       review: githubItemSchemaV1,
       comments: external_exports.array(external_exports.strictObject({ finding: candidateIdSchema, comment: githubItemSchemaV1 })).max(2e3)
-    }).refine((posted) => new Set(posted.comments.map((comment) => comment.finding)).size === posted.comments.length, {
+    };
+    eachFindingOneComment = (posted) => new Set(posted.comments.map((comment) => comment.finding)).size === posted.comments.length;
+    publishPostedV1 = external_exports.strictObject(publishPostedShapeV1).refine(eachFindingOneComment, {
       message: "each finding has one comment",
       path: ["comments"]
     });
@@ -23208,6 +23238,105 @@ var init_events = __esm({
       dropped: external_exports.array(droppedPartSchemaV5).max(2008),
       unexplained: external_exports.array(candidateIdSchema).max(2e3)
     }).superRefine(refineExplanation(["conclusion", "areas", "refuted", "core", "conditions", "left", "not-examined"], "its summary, its areas, its refuted lines, its core, its conditions, its findings left as is and what the review did not examine"));
+    recordedSettingsV3 = {
+      names: [
+        "review.base",
+        "review.language",
+        "review.approval",
+        "scope.default",
+        "scope.exclude",
+        "checks.build",
+        "checks.typecheck",
+        "checks.lint",
+        "checks.test",
+        "checks.timeout_minutes",
+        "tools.path",
+        "conventions.user_rules",
+        "budget.usd",
+        "run.concurrency",
+        "runtimes.claude.strong",
+        "runtimes.claude.fast",
+        "runtimes.claude.executable",
+        "runtimes.claude.args",
+        "runtimes.codex.strong",
+        "runtimes.codex.fast",
+        "runtimes.codex.executable",
+        "runtimes.codex.args",
+        "runtimes.codex.windows_sandbox",
+        "github.executable",
+        "github.args"
+      ],
+      approvalPolicies: ["never", "clean", "minor-ok"]
+    };
+    settingNameSchemaV3 = external_exports.enum(recordedSettingsV3.names);
+    approvalPolicySchemaV1 = external_exports.enum(recordedSettingsV3.approvalPolicies);
+    settingsRecordedV3 = external_exports.strictObject({
+      files: settingsSourcesShapeV1.files,
+      repository: settingsSourcesShapeV1.repository,
+      values: external_exports.strictObject({
+        ...settingsRecordedV2.shape.values.shape,
+        "review.approval": approvalPolicySchemaV1
+      }),
+      layers: external_exports.partialRecord(settingNameSchemaV3, settingLayerSchemaV1),
+      notFollowed: external_exports.array(external_exports.strictObject({ name: settingNameSchemaV3, repository: external_exports.json(), value: external_exports.json(), layer: settingLayerSchemaV1 })).max(recordedSettingsV3.names.length),
+      ignored: settingsSourcesShapeV1.ignored
+    }).superRefine(refineSources);
+    reviewConfiguredV16 = external_exports.strictObject({
+      ...reviewConfiguredV4.shape,
+      settings: settingsRecordedV3
+    }).superRefine(refineRecordedConfiguration);
+    approvalVocabularyV1 = {
+      reviewEvents: ["APPROVE", "COMMENT"],
+      approvalReasons: ["policy-never", "findings", "not-graded", "grade", "worst-case", "policy-file", "continued", "github-refused", "account-unknown", "own-pull-request"],
+      gradeSources: ["person", "assessor"],
+      reviewStates: ["APPROVED", "CHANGES_REQUESTED", "COMMENTED", "DISMISSED", "PENDING"]
+    };
+    reviewEventSchemaV1 = external_exports.enum(approvalVocabularyV1.reviewEvents);
+    approvalReasonSchemaV1 = external_exports.enum(approvalVocabularyV1.approvalReasons);
+    approvalLimitsV1 = { clean: "low", "minor-ok": "medium" };
+    githubLoginSchemaV1 = external_exports.string().min(1).max(100);
+    approvalFindingsLimitV1 = 2e3;
+    conditionHolds = { holds: external_exports.boolean() };
+    approvalConditionsSchemaV1 = external_exports.strictObject({
+      findings: external_exports.strictObject({
+        ...conditionHolds,
+        findings: external_exports.array(candidateIdSchema).max(approvalFindingsLimitV1),
+        answers: external_exports.array(external_exports.strictObject({ finding: candidateIdSchema, option: external_exports.number().int().min(0), edits: external_exports.boolean() })).max(approvalFindingsLimitV1)
+      }).nullable(),
+      graded: external_exports.strictObject({ ...conditionHolds, source: external_exports.enum(approvalVocabularyV1.gradeSources).nullable() }).nullable(),
+      grade: external_exports.strictObject({ ...conditionHolds, grade: riskGradeSchemaV1, limit: riskGradeSchemaV1, assessor: riskGradeSchemaV1.nullable().optional() }).nullable(),
+      "worst-case": external_exports.strictObject({ ...conditionHolds, worstCase: riskGradeSchemaV1, limit: riskGradeSchemaV1, assessor: riskGradeSchemaV1.nullable().optional() }).nullable(),
+      "policy-file": external_exports.strictObject(conditionHolds).nullable(),
+      continuation: external_exports.strictObject(conditionHolds).nullable(),
+      refusal: external_exports.strictObject(conditionHolds).nullable(),
+      account: external_exports.strictObject({ ...conditionHolds, login: githubLoginSchemaV1.nullable() }).nullable(),
+      author: external_exports.strictObject(conditionHolds).nullable()
+    });
+    conditionReasonsV1 = { findings: "findings", graded: "not-graded", grade: "grade", "worst-case": "worst-case", "policy-file": "policy-file", continuation: "continued", refusal: "github-refused", account: "account-unknown", author: "own-pull-request" };
+    approvalDecisionSchemaV1 = external_exports.strictObject({
+      policy: approvalPolicySchemaV1,
+      layer: settingLayerSchemaV1,
+      author: githubLoginSchemaV1.nullable(),
+      conditions: approvalConditionsSchemaV1,
+      reasons: external_exports.array(approvalReasonSchemaV1).max(approvalVocabularyV1.approvalReasons.length)
+    });
+    publishPreparedV2 = external_exports.strictObject({
+      ...publishPreparedShapeV1,
+      event: reviewEventSchemaV1,
+      approval: approvalDecisionSchemaV1
+    }).superRefine((prepared, context) => {
+      refinePlaces(prepared, context);
+      const problem = approvalProblem(prepared.event, prepared.approval);
+      if (problem !== null) context.addIssue({ code: "custom", message: problem, path: ["approval"] });
+    });
+    publishPostedV2 = external_exports.strictObject({
+      ...publishPostedShapeV1,
+      state: external_exports.enum(approvalVocabularyV1.reviewStates).nullable(),
+      account: githubLoginSchemaV1.nullable()
+    }).refine(eachFindingOneComment, {
+      message: "each finding has one comment",
+      path: ["comments"]
+    });
     eventRegistry = defineRegistry({
       "run.created": { 1: { schema: runCreatedV1 } },
       "run.abandoned": { 1: { schema: runAbandonedV1 } },
@@ -23215,7 +23344,7 @@ var init_events = __esm({
       "worker.launched": { 1: { schema: workerLaunchedV1 } },
       "worker.finished": { 1: { schema: workerFinishedV1 } },
       "worker.lost": { 1: { schema: workerLostV1 }, 2: { schema: workerLostV2 }, 3: { schema: workerLostV3 }, 4: { schema: workerLostV4 }, 5: { schema: workerLostV5 }, 6: { schema: workerLostV6 }, 7: { schema: workerLostV7 } },
-      "review.configured": { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 } },
+      "review.configured": { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 }, 16: { schema: reviewConfiguredV16 } },
       "limits.changed": { 1: { schema: limitsChangedV1 } },
       "phase.started": { 1: { schema: phaseStartedV1 }, 2: { schema: phaseStartedV2 }, 3: { schema: phaseStartedV3 }, 4: { schema: phaseStartedV4 }, 5: { schema: phaseStartedV5 }, 6: { schema: phaseStartedV6 }, 7: { schema: phaseStartedV7 }, 8: { schema: phaseStartedV8 } },
       "phase.finished": { 1: { schema: phaseFinishedV1 }, 2: { schema: phaseFinishedV2 }, 3: { schema: phaseFinishedV3 }, 4: { schema: phaseFinishedV4 }, 5: { schema: phaseFinishedV5 }, 6: { schema: phaseFinishedV6 }, 7: { schema: phaseFinishedV7 }, 8: { schema: phaseFinishedV8 }, 9: { schema: phaseFinishedV9 } },
@@ -23255,8 +23384,8 @@ var init_events = __esm({
       "answer.pass": { 1: { schema: answerPassV1 } },
       "risk.graded": { 1: { schema: riskGradedV1 } },
       "explanation.recorded": { 1: { schema: explanationRecordedV1 }, 2: { schema: explanationRecordedV2 }, 3: { schema: explanationRecordedV3 }, 4: { schema: explanationRecordedV4 }, 5: { schema: explanationRecordedV5 } },
-      "publish.prepared": { 1: { schema: publishPreparedV1 } },
-      "publish.posted": { 1: { schema: publishPostedV1 } },
+      "publish.prepared": { 1: { schema: publishPreparedV1 }, 2: { schema: publishPreparedV2 } },
+      "publish.posted": { 1: { schema: publishPostedV1 }, 2: { schema: publishPostedV2 } },
       "publish.dropped": { 1: { schema: publishDroppedV1 } }
     });
   }
@@ -23289,7 +23418,7 @@ function candidateIdPrefix(phase, key) {
 function singleUnitKey(phase) {
   return phase === "triage" ? triageUnitKey : phase;
 }
-var finderAngles, finderAngleSchema2, angles, angleSchema2, angleClasses, reviewRoles, isFinderRole, phases, phaseSchema2, fixPhases, answerPhases, checkPhases, checkPhaseSchema, editingPhases, editingPhaseSchema, treeCheckPhases, isCheckPhase, isTreeCheckPhase, isEditingPhase, fixPassEditingPhases, answeredUnits, answersFindings, repairUnitKey, documentationUnitKey, budgetDegradingPhases, isBudgetDegradingPhase, claimingPhases, isClaimingPhase, clusterIdSchema, batchKeySchema, checkOutcomes, checkOutcomeSchema, failedOrTimedOut, candidatePhases, candidatePhaseSchema2, deduplicationPhases, deduplicationPhaseSchema2, verificationPhases, verificationPhaseSchema2, phaseOutcomes, phaseOutcomeSchema2, recordedBlockerCodes, recordedBlockerCodeSchema2, lostClaimWords, blockerActions, continuedCheckUnavailableAction, surveyWorkerFailedAction, surveyWorkerFailedActions, checkKinds, checkKindSchema, checkOrigins, checkOriginSchema, checkBases, checkBaseSchema, conventionLevels, conventionLevelSchema, userRulesSettings, userRulesSettingSchema, fixStatuses, fixStatusSchema, baseReadings, baseReadingSchema, baseSkipReasons, baseSkipReasonKeys, validationMethods, validationMethodSchema, suiteResults, suiteResultSchema, verdicts, verdictSchema2, verdictBases, verdictBasisSchema, verdictBasisWords, changeConditions, riskGrades, riskGradeSchema, unconfirmedKinds, findingKinds, decisionKinds, decisionKindSchema, asksToAct, decisionCountWords, leaveReasons, leaveReasonSchema, leaveReasonWords, settleSteps, settleStepSchema, settleStepWords, settledChoiceWords, severities, severitySchema2, candidateIdSchema2, groupIdSchema2, sweepIdPrefix, triageUnitKey, assessmentUnitKey, unitKeySchema2, maxRecordedTextLength, unitName;
+var finderAngles, finderAngleSchema2, angles, angleSchema2, angleClasses, reviewRoles, isFinderRole, phases, phaseSchema2, fixPhases, answerPhases, checkPhases, checkPhaseSchema, editingPhases, editingPhaseSchema, treeCheckPhases, isCheckPhase, isTreeCheckPhase, isEditingPhase, fixPassEditingPhases, answeredUnits, answersFindings, repairUnitKey, documentationUnitKey, budgetDegradingPhases, isBudgetDegradingPhase, claimingPhases, isClaimingPhase, clusterIdSchema, batchKeySchema, checkOutcomes, checkOutcomeSchema, failedOrTimedOut, candidatePhases, candidatePhaseSchema2, deduplicationPhases, deduplicationPhaseSchema2, verificationPhases, verificationPhaseSchema2, phaseOutcomes, phaseOutcomeSchema2, recordedBlockerCodes, recordedBlockerCodeSchema2, lostClaimWords, blockerActions, continuedCheckUnavailableAction, surveyWorkerFailedAction, surveyWorkerFailedActions, checkKinds, checkKindSchema, checkOrigins, checkOriginSchema, checkBases, checkBaseSchema, conventionLevels, conventionLevelSchema, userRulesSettings, userRulesSettingSchema, fixStatuses, fixStatusSchema, baseReadings, baseReadingSchema, baseSkipReasons, baseSkipReasonKeys, validationMethods, validationMethodSchema, suiteResults, suiteResultSchema, verdicts, verdictSchema2, verdictBases, verdictBasisSchema, verdictBasisWords, changeConditions, riskGrades, riskGradeSchema, unconfirmedKinds, findingKinds, approvalPolicies, approvalPolicySchema, reviewStates, decisionKinds, decisionKindSchema, asksToAct, decisionCountWords, leaveReasons, leaveReasonSchema, leaveReasonWords, settleSteps, settleStepSchema, settleStepWords, settledChoiceWords, severities, severitySchema2, candidateIdSchema2, groupIdSchema2, sweepIdPrefix, triageUnitKey, assessmentUnitKey, unitKeySchema2, maxRecordedTextLength, unitName;
 var init_vocabulary = __esm({
   "src/review/vocabulary.ts"() {
     "use strict";
@@ -23425,6 +23554,9 @@ var init_vocabulary = __esm({
     riskGradeSchema = external_exports.enum(riskGrades);
     unconfirmedKinds = ["fact", "choice"];
     findingKinds = ["user", "code"];
+    approvalPolicies = ["never", "clean", "minor-ok"];
+    approvalPolicySchema = external_exports.enum(approvalPolicies);
+    reviewStates = ["APPROVED", "CHANGES_REQUESTED", "COMMENTED", "DISMISSED", "PENDING"];
     decisionKinds = ["fix", "leave", "ask"];
     decisionKindSchema = external_exports.enum(decisionKinds);
     asksToAct = (decision) => decision === "fix" || decision === "ask";
@@ -24330,7 +24462,7 @@ function recordCandidates(state, payload, account, event, drafts, version2) {
 }
 function requireOpenAssessment(state, event) {
   const { current, review: review2 } = requireReview(state, event);
-  if (!review2.assessmentStep) throw invalid(event, `has ${event.kind}, which only a run configured at review.configured@14 or @15 has`);
+  if (!review2.assessmentStep) throw invalid(event, `has ${event.kind}, which only a run configured at review.configured@14, @15 or @16 has`);
   requireRunning(review2, event, "finders");
   requireUnanswered(review2, event, { phase: "finders", key: assessmentUnitKey });
   if (review2.assessment !== null) throw invalid(event, `has ${event.kind} after its assessment failed`);
@@ -24429,7 +24561,7 @@ function unverifiedGroupsOf(review2) {
     })
   );
 }
-var judgesConditions, conditionsJudgeOf, invalid, unsettled, unsurveyed, unpinnedCodex, configured, configuredV14, configuredV13, configuredV12, configuredV11, configuredV10, configuredV9, configuredV8, configuredV7, configuredV6, configuredV5, configuredV4, configuredV3, configuredV2, configuredV1, limitsChanged, phaseStarted, phaseFinished, worktreeChecked, worktreeCheckedV12, candidatesRecorded, candidatesRecordedV22, candidatesRecordedV12, attemptFailed, angleFailed, assessmentRecorded, assessmentFailed, deduplicationRecorded, verificationPlanned, verdictsVersionOf, verdictsRecorded, verdictsRecordedV22, verdictsRecordedV12, groupUnverified, rankingRecorded, decisionsRecorded, decisionsRecordedV12, explanationVersionOf, versionHasRisk, explanationConfiguredAt, explanationRecorded, explanationRecordedV42, explanationRecordedV32, explanationRecordedV22, explanationRecordedV12, reportWritten, reportWrittenV12, reviewReducers;
+var judgesConditions, conditionsJudgeOf, invalid, unsettled, unsurveyed, unpinnedCodex, configuredV16, configured, configuredV14, configuredV13, configuredV12, configuredV11, configuredV10, configuredV9, configuredV8, configuredV7, configuredV6, configuredV5, configuredV4, configuredV3, configuredV2, configuredV1, limitsChanged, phaseStarted, phaseFinished, worktreeChecked, worktreeCheckedV12, candidatesRecorded, candidatesRecordedV22, candidatesRecordedV12, attemptFailed, angleFailed, assessmentRecorded, assessmentFailed, deduplicationRecorded, verificationPlanned, verdictsVersionOf, verdictsRecorded, verdictsRecordedV22, verdictsRecordedV12, groupUnverified, rankingRecorded, decisionsRecorded, decisionsRecordedV12, explanationVersionOf, versionHasRisk, explanationConfiguredAt, explanationRecorded, explanationRecordedV42, explanationRecordedV32, explanationRecordedV22, explanationRecordedV12, reportWritten, reportWrittenV12, reviewReducers;
 var init_review_fold = __esm({
   "src/checkpoint/review-fold.ts"() {
     "use strict";
@@ -24444,6 +24576,7 @@ var init_review_fold = __esm({
     unsettled = { settings: null, fixSettings: null };
     unsurveyed = { survey: { userRules: "apply" } };
     unpinnedCodex = (runtime, worktree) => ({ codex: runtime === "codex" && !worktree.startsWith("/") ? { windowsSandbox: "unelevated" } : null });
+    configuredV16 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true });
     configured = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true });
     configuredV14 = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: true });
     configuredV13 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: false });
@@ -24606,7 +24739,7 @@ var init_review_fold = __esm({
     decisionsRecordedV12 = (state, payload, event, drafts) => recordDecisions(state, { ...payload, decisions: payload.decisions.map((decision) => ({ ...decision, settled: [] })) }, event, drafts, 1);
     explanationVersionOf = (review2) => review2.writtenForm ? review2.assessmentStep ? 5 : 4 : review2.coreForm ? 3 : review2.reportForm ? 2 : 1;
     versionHasRisk = { 1: false, 2: false, 3: false, 4: false, 5: true };
-    explanationConfiguredAt = { 1: "review.configured@10", 2: "review.configured@11", 3: "review.configured@12", 4: "review.configured@13", 5: "review.configured@15" };
+    explanationConfiguredAt = { 1: "review.configured@10", 2: "review.configured@11", 3: "review.configured@12", 4: "review.configured@13", 5: "review.configured@15 or @16" };
     explanationRecorded = (state, payload, event, drafts) => recordExplanation(state, payload, event, drafts, 5);
     explanationRecordedV42 = (state, payload, event, drafts) => recordExplanation(state, payload, event, drafts, 4);
     explanationRecordedV32 = (state, payload, event, drafts) => recordExplanation(state, payload, event, drafts, 3);
@@ -24637,6 +24770,7 @@ var init_review_fold = __esm({
       "review.configured@13": configuredV13,
       "review.configured@14": configuredV14,
       "review.configured@15": configured,
+      "review.configured@16": configuredV16,
       "limits.changed@1": limitsChanged,
       "phase.started@1": phaseStarted,
       "phase.started@2": phaseStarted,
@@ -25283,17 +25417,47 @@ function postedReviewUrl(run2) {
   for (const publication of run2.publications) if (publication.status === "posted") return publication.posted.review.url;
   return null;
 }
+function postedReviewOf(run2) {
+  for (const publication of run2.publications) {
+    if (publication.status === "posted") return { url: publication.posted.review.url, state: "state" in publication.posted ? publication.posted.state : null };
+  }
+  return null;
+}
+function recordedPolicyOf(review2) {
+  const settings2 = review2.configuration.settings;
+  if (settings2 === null || !("review.approval" in settings2.values)) return null;
+  const layer = settings2.layers["review.approval"];
+  return layer === void 0 ? null : { policy: settings2.values["review.approval"], layer };
+}
+function leavesPolicyFile(scope) {
+  if (scope.excluded.count !== scope.excluded.paths.length) return false;
+  return !scope.files.some((file2) => file2.path === policyFileV1) && !scope.excluded.paths.includes(policyFileV1);
+}
+function minimumProblem(review2, scope, policy) {
+  const grades = reviewVocabularyV16.riskGrades;
+  const assessed = review2.assessment?.kind === "recorded" ? review2.assessment.assessment : null;
+  const grade2 = review2.personGrade?.grade ?? assessed?.grade ?? null;
+  const worstCase = review2.personGrade?.grade ?? assessed?.worstCase ?? null;
+  if (grade2 === null || worstCase === null) return "approves a change that has no grade of the risk";
+  if (grade2 === "high") return "approves a change whose grade of the risk is high";
+  const limit = approvalLimitsV1[policy];
+  if (grades.indexOf(worstCase) > grades.indexOf(limit)) return `approves a change whose worst case, ${worstCase}, is above the limit of ${policy}, ${limit}`;
+  if (!leavesPolicyFile(scope)) return "approves a change that edits the repository's file, or one that does not name every path it excluded";
+  return null;
+}
 function requireOpen(current, marker, event, verb) {
   const last = current.publications.at(-1);
   if (last?.status !== "prepared" || last.prepared.marker !== marker) throw invalid(event, `${verb} the publication ${marker}, which no open publication of the run is`);
   return last.prepared;
 }
-var publishPrepared, settled, publishPosted, publishDropped, publishReducers;
+var policyFileV1, publishPrepared, settled, publishPosted, publishDropped, publishReducers;
 var init_publish_fold = __esm({
   "src/checkpoint/publish-fold.ts"() {
     "use strict";
     init_markers();
+    init_events();
     init_review_fold();
+    policyFileV1 = ".deep-review/config.toml";
     publishPrepared = (state, payload, event) => {
       const current = requireRun(state, event);
       const scope = current.scope;
@@ -25313,12 +25477,29 @@ var init_publish_fold = __esm({
       const ranked2 = new Set((current.review?.ranking ?? []).map((finding) => finding.id));
       const stray = payload.places.find((place) => !ranked2.has(place.finding));
       if (stray !== void 0) throw invalid(event, `places ${stray.finding}, which is not a finding of the run`);
+      const policy = current.review === null ? null : recordedPolicyOf(current.review);
+      const version2 = "approval" in payload ? 2 : 1;
+      if (policy !== null && version2 === 1) throw invalid(event, "prepares a publication at version 1 in a run that records the policy of its review, which prepares them at version 2");
+      if (policy === null && version2 === 2) throw invalid(event, "prepares a publication at version 2 in a run that records no policy of its review, which prepares them at version 1");
+      if ("approval" in payload && policy !== null) {
+        const { approval } = payload;
+        if (approval.policy !== policy.policy || approval.layer !== policy.layer) throw invalid(event, `decides with the policy ${approval.policy} set by ${approval.layer}, not the run's, ${policy.policy} set by ${policy.layer}`);
+        if (payload.event === "APPROVE") {
+          const review2 = current.review;
+          if (review2.continuedFrom !== null) throw invalid(event, "approves a run that was continued into its fix pass, which never approves");
+          const problem = approval.policy === "never" ? "approves with the policy never" : minimumProblem(review2, scope, approval.policy);
+          if (problem !== null) throw invalid(event, problem);
+        }
+      }
       return { ...current, publications: [...current.publications, { status: "prepared", prepared: payload }], lastSequence: event.sequence };
     };
     settled = (current, publication, event) => ({ ...current, publications: [...current.publications.slice(0, -1), publication], lastSequence: event.sequence });
     publishPosted = (state, payload, event) => {
       const current = requireRun(state, event);
       const prepared = requireOpen(current, payload.marker, event, "posts");
+      const preparedVersion = "approval" in prepared ? 2 : 1;
+      const postedVersion = "state" in payload ? 2 : 1;
+      if (preparedVersion !== postedVersion) throw invalid(event, `posts at version ${String(postedVersion)} the publication ${payload.marker}, which was prepared at version ${String(preparedVersion)}`);
       const onLine = new Set(prepared.places.filter((place) => place.place === "line").map((place) => place.finding));
       const stray = payload.comments.find((comment) => !onLine.has(comment.finding));
       if (stray !== void 0) throw invalid(event, `matches a comment to ${stray.finding}, which the publication did not put on a line`);
@@ -25331,7 +25512,9 @@ var init_publish_fold = __esm({
     };
     publishReducers = {
       "publish.prepared@1": publishPrepared,
+      "publish.prepared@2": publishPrepared,
       "publish.posted@1": publishPosted,
+      "publish.posted@2": publishPosted,
       "publish.dropped@1": publishDropped
     };
   }
@@ -28263,7 +28446,7 @@ function runGhApi(gh, call) {
   if (typeof read === "string") return { kind: "unreadable", detail: read };
   const last = read.at(-1);
   const success2 = last.status >= 200 && last.status < 300;
-  if (success2 !== (run2.status === 0)) return { kind: "unreadable", detail: `gh exited ${String(run2.status)} after an answer of ${String(last.status)}${stderr === "" ? "" : `: ${stderr}`}` };
+  if (success2 !== (run2.status === 0)) return { kind: "error-after-answer", status: last.status, headers: last.headers, bodies: read.map((page) => page.body), detail: `gh exited ${String(run2.status)} after an answer of ${String(last.status)}${stderr === "" ? "" : `: ${stderr}`}` };
   return { kind: "answer", status: last.status, headers: last.headers, message: success2 ? null : messageOf(last.body), bodies: read.map((page) => page.body) };
 }
 function readPages(output2) {
@@ -28324,8 +28507,21 @@ function ghFailureOf(result) {
     case "no-account":
       return `gh has no account for ${result.host ?? "the host of the clone"}; ${result.action}`;
     case "unreadable":
+    case "error-after-answer":
       return `gh gave nothing the engine can read as an answer: ${result.detail}`;
   }
+}
+function unreadableResult(result) {
+  return result.kind === "unreadable" || result.kind === "error-after-answer";
+}
+function rateLimitOf(headers) {
+  const retry = headers.get("retry-after");
+  if (retry !== void 0) return { kind: "pace", wait: /^\d+$/.test(retry) ? `${retry} ${retry === "1" ? "second" : "seconds"}` : `until ${retry}` };
+  if (headers.get("x-ratelimit-remaining") === "0") {
+    const reset = headers.get("x-ratelimit-reset");
+    return { kind: "hour", wait: reset !== void 0 && /^\d+$/.test(reset) ? `until ${new Date(Number(reset) * 1e3).toISOString()}` : "until GitHub resets its limit" };
+  }
+  return null;
 }
 var ghTokenVariables, ghTimeoutMs, maxOutputBytes2, exitAuthRequired, statusLine, nextPage;
 var init_gh = __esm({
@@ -28355,7 +28551,7 @@ function refusingGitHub(read, refusal) {
       throw refused(`${error62.message}; ${missing}${accountAction(refusal.host)} with an account that can read ${refusal.pullRequest}`);
     }
     if (failure2.kind === "answer" && failure2.status < 500 || failure2.kind === "missing" || failure2.kind === "no-account") throw refused(error62.message);
-    if (failure2.kind === "unreadable" && refusal.unreadable !== void 0) throw refused(`${error62.message}; ${refusal.unreadable}`);
+    if (unreadableResult(failure2) && refusal.unreadable !== void 0) throw refused(`${error62.message}; ${refusal.unreadable}`);
     throw refusal.recorded === void 0 ? error62 : new GitHubCallError(error62.what, failure2, refusal.recorded);
   }
 }
@@ -28449,7 +28645,8 @@ function readPullRequest(gh, name) {
     baseRef: answer3.base.ref,
     changedFiles: answer3.changed_files,
     title: answer3.title,
-    body: answer3.body === null || answer3.body === "" ? null : answer3.body
+    body: answer3.body === null || answer3.body === "" ? null : answer3.body,
+    author: answer3.user === null || answer3.user.login === "" ? null : answer3.user.login
   };
 }
 function readBranchHead(gh, repository, ref) {
@@ -28470,7 +28667,7 @@ function listPullRequestFiles(gh, pullRequest) {
   return files.map((file2) => ({ path: file2.filename, status: file2.status, previousPath: file2.previous_filename ?? null, patch: file2.patch ?? null }));
 }
 function listReviews(gh, target) {
-  return readAll(gh, `listing the reviews of pull request #${String(target.number)}`, { endpoint: `${pullPath(target)}/reviews?per_page=100`, hostname: target.host }, external_exports.array(postedTextSchema)).map(postedText);
+  return readAll(gh, `listing the reviews of pull request #${String(target.number)}`, { endpoint: `${pullPath(target)}/reviews?per_page=100`, hostname: target.host }, external_exports.array(postedReviewSchema)).map(postedReview);
 }
 function listReviewComments(gh, target, review2) {
   return readAll(gh, `listing the comments of review ${String(review2)}`, { endpoint: `${pullPath(target)}/reviews/${String(review2)}/comments?per_page=100`, hostname: target.host }, external_exports.array(postedTextSchema)).map(postedText);
@@ -28479,17 +28676,21 @@ function reviewInput(review2) {
   return {
     commit_id: review2.commit,
     body: review2.body,
-    event: "COMMENT",
+    event: review2.event,
     comments: review2.comments.map((comment) => ({ path: comment.path, line: comment.line, side: "RIGHT", body: comment.body }))
   };
 }
 function postReview(gh, target, review2) {
   const input2 = reviewInput(review2);
-  const posted = readOne(gh, `posting the review of pull request #${String(target.number)}`, { endpoint: `${pullPath(target)}/reviews`, method: "POST", hostname: target.host, input: input2 }, postedTextSchema);
-  return { id: posted.id, url: posted.html_url };
+  const posted = postedReview(readOne(gh, `posting the review of pull request #${String(target.number)}`, { endpoint: `${pullPath(target)}/reviews`, method: "POST", hostname: target.host, input: input2 }, postedReviewSchema));
+  return { id: posted.id, url: posted.url, state: posted.state, login: posted.login };
 }
 function postedText(text3) {
   return { id: text3.id, url: text3.html_url, body: text3.body ?? "" };
+}
+function postedReview(review2) {
+  const login = review2.user?.login ?? "";
+  return { ...postedText(review2), state: review2.state, login: login === "" ? null : login };
 }
 function impliedPaths(files) {
   const paths = /* @__PURE__ */ new Set();
@@ -28540,7 +28741,7 @@ function newLinesOf(patch) {
   }
   return lines;
 }
-var pullRequestLabel, pullRequestFileStatuses, maxListedFiles, maxNamedPaths, commitSha, pullRequestSchema, refSchema, comparisonSchema, filesSchema, postedTextSchema, closedState, hunkHeader;
+var pullRequestLabel, pullRequestFileStatuses, maxListedFiles, maxNamedPaths, commitSha, pullRequestSchema, refSchema, comparisonSchema, filesSchema, postedTextSchema, postedReviewSchema, closedState, hunkHeader;
 var init_pull_request = __esm({
   "src/github/pull-request.ts"() {
     "use strict";
@@ -28561,7 +28762,8 @@ var init_pull_request = __esm({
       base: external_exports.object({ ref: external_exports.string().min(1) }),
       changed_files: external_exports.number().int().nonnegative(),
       title: external_exports.string(),
-      body: external_exports.string().nullable()
+      body: external_exports.string().nullable(),
+      user: external_exports.object({ login: external_exports.string() }).nullable()
     });
     refSchema = external_exports.object({ object: external_exports.object({ sha: commitSha }) });
     comparisonSchema = external_exports.object({ merge_base_commit: external_exports.object({ sha: commitSha }) });
@@ -28574,6 +28776,7 @@ var init_pull_request = __esm({
       })
     );
     postedTextSchema = external_exports.object({ id: external_exports.number().int().positive(), html_url: external_exports.string(), body: external_exports.string().nullable() });
+    postedReviewSchema = postedTextSchema.extend({ state: external_exports.string(), user: external_exports.object({ login: external_exports.string() }).nullable().optional() });
     closedState = (facts) => facts.merged ? "merged" : "closed";
     hunkHeader = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
   }
@@ -28879,7 +29082,7 @@ function checkTimeoutMinutes(ms) {
 function runtimeSettingNames(runtime) {
   return { strong: `runtimes.${runtime}.strong`, fast: `runtimes.${runtime}.fast`, executable: `runtimes.${runtime}.executable`, args: `runtimes.${runtime}.args` };
 }
-var layers, layerSchema, fileLayers, layerOrder, layerWords, valueWords, fileWords, configuredRuntimes, scopeDefaults, defaultScope, maxToolDirectories, textSchema, toolDirectorySchema, revisionSchema, modelSchema, excludePatternSchema, maxCheckCommandLength, checkCommandSchema, maxCheckMinutes, declare, checkSetting, modelSetting, executableSetting, argumentSchema, languageTagSchema, defaultLanguage, defaultGithubExecutable, argsSetting, settings, settingNames, isSettingName, checkSettingName, checkSettingNames, isConfiguredRuntime, isSettingPrefix, settableBy, layerSettings;
+var layers, layerSchema, fileLayers, layerOrder, layerWords, valueWords, fileWords, configuredRuntimes, scopeDefaults, defaultScope, maxToolDirectories, textSchema, toolDirectorySchema, revisionSchema, modelSchema, excludePatternSchema, maxCheckCommandLength, checkCommandSchema, maxCheckMinutes, declare, checkSetting, modelSetting, executableSetting, argumentSchema, languageTagSchema, defaultLanguage, defaultApprovalPolicy, defaultGithubExecutable, argsSetting, settings, settingNames, isSettingName, checkSettingName, checkSettingNames, isConfiguredRuntime, isSettingPrefix, settableBy, layerSettings;
 var init_settings = __esm({
   "src/config/settings.ts"() {
     "use strict";
@@ -28950,6 +29153,7 @@ var init_settings = __esm({
     argumentSchema = external_exports.string().max(1e3).refine((argument) => !argument.includes("\0"), "must not hold a NUL");
     languageTagSchema = external_exports.string().max(35).regex(/^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$/, "must be a language tag, such as en, ko or pt-BR");
     defaultLanguage = "en";
+    defaultApprovalPolicy = "never";
     defaultGithubExecutable = "gh";
     argsSetting = (runtime) => declare({
       owner: "operator-only",
@@ -28979,6 +29183,15 @@ var init_settings = __esm({
         example: "ko",
         flag: null,
         describe: "The language of the review that deep-review publish posts on a pull request, as a language tag such as en or ko; the words deep-review writes itself stay in English for a language it has no table of."
+      }),
+      "review.approval": declare({
+        owner: "repository-first",
+        value: approvalPolicySchema,
+        defaultOf: () => defaultApprovalPolicy,
+        defaultWords: defaultApprovalPolicy,
+        example: "clean",
+        flag: null,
+        describe: "When the review that deep-review publish posts on a pull request is an approval and not a comment. never makes the review a comment in each case. clean approves when deep-review decides to fix nothing and to ask nothing, and the grade of the risk and its worst case are low. minor-ok approves when deep-review decides no fix and no question for a critical or major finding, and the grade and the worst case are low or medium. The conditions use each answer and each grade that a person records with deep-review answer."
       }),
       "scope.default": declare({
         owner: "operator-only",
@@ -30131,8 +30344,8 @@ function unlocatedSpellings(candidates) {
   const relative6 = [...spellings2].filter((spelling) => !isAbsolute6(spelling));
   const joined = /* @__PURE__ */ new Map();
   for (const spelling of spellings2) {
-    const within = isAbsolute6(spelling) ? relative6.filter((name) => spelling.endsWith(`/${name}`)) : [];
-    joined.set(spelling, within.reduce((longest, name) => name.length > longest.length ? name : longest, within[0] ?? spelling));
+    const within2 = isAbsolute6(spelling) ? relative6.filter((name) => spelling.endsWith(`/${name}`)) : [];
+    joined.set(spelling, within2.reduce((longest, name) => name.length > longest.length ? name : longest, within2[0] ?? spelling));
   }
   return joined;
 }
@@ -33335,7 +33548,8 @@ function recordedNames(configuration, record2 = 1) {
     ...configuration.fix ? [...checkSettingNames, "checks.timeout_minutes"] : [],
     ...runtime,
     ...configuration.codex === null ? [] : ["runtimes.codex.windows_sandbox"],
-    ...record2 === 2 ? recordV2Names : []
+    ...record2 >= 2 ? recordV2Names : [],
+    ...record2 >= 3 ? recordV3Names : []
   ];
 }
 function ignoredRecordOf(ignored) {
@@ -33380,6 +33594,16 @@ function settingsRecordV2Of(resolved, configuration) {
     },
     layers: Object.fromEntries(names2.map((name) => [name, resolved.values[name].layer])),
     notFollowed: notFollowedOf(resolved, names2, namedByRecordV2)
+  };
+}
+function settingsRecordV3Of(resolved, configuration) {
+  const names2 = recordedNames(configuration, 3);
+  const recorded = settingsRecordV2Of(resolved, configuration);
+  return {
+    ...recorded,
+    values: { ...recorded.values, "review.approval": resolvedValue(resolved, "review.approval") ?? defaultApprovalPolicy },
+    layers: Object.fromEntries(names2.map((name) => [name, resolved.values[name].layer])),
+    notFollowed: notFollowedOf(resolved, names2, namedByRecordV3)
   };
 }
 function fixSettingsRecordOf(resolved) {
@@ -33430,7 +33654,7 @@ function settingOf(configuration, name) {
   if (field !== void 0) return { value: field, layer };
   return { value: recorded?.value === void 0 ? unrecorded(name) : recorded.value, layer };
 }
-var namedByRecordV1, namedByRecordV2, recordV2Names, settingsRecordVersion, fixSideNames, maxRecordedIgnored, maxIgnoredNameLength, unrecorded;
+var namedByRecordV1, namedByRecordV2, namedByRecordV3, recordV2Names, recordV3Names, settingsRecordVersion, fixSideNames, maxRecordedIgnored, maxIgnoredNameLength, unrecorded;
 var init_record = __esm({
   "src/config/record.ts"() {
     "use strict";
@@ -33440,8 +33664,14 @@ var init_record = __esm({
     init_settings();
     namedByRecordV1 = (name) => recordedSettingsV1.names.includes(name);
     namedByRecordV2 = (name) => recordedSettingsV2.names.includes(name);
+    namedByRecordV3 = (name) => recordedSettingsV3.names.includes(name);
     recordV2Names = ["review.language", "github.executable", "github.args"];
-    settingsRecordVersion = (configuration) => configuration.settings !== null && "review.language" in configuration.settings.values ? 2 : 1;
+    recordV3Names = ["review.approval"];
+    settingsRecordVersion = (configuration) => {
+      if (configuration.settings === null) return 1;
+      if ("review.approval" in configuration.settings.values) return 3;
+      return "review.language" in configuration.settings.values ? 2 : 1;
+    };
     fixSideNames = [...checkSettingNames, "checks.timeout_minutes", "tools.path"];
     maxRecordedIgnored = 256;
     maxIgnoredNameLength = 1e3;
@@ -38966,7 +39196,52 @@ var init_pull_request_words = __esm({
       findingDiagramCut: "To fit the length GitHub takes, the diagram of this finding is left out; the writer's answer on the machine that holds the run keeps it.",
       floorNotice: "The text of this review does not fit the length GitHub takes, so it gives only the counts of the run, what waits on a person, and where to read the rest. The report of the run, on the machine of the person who ran the review, prints each finding with its evidence and its decision in the words of the workers that recorded them, with the command below; the texts of deep-review's writer are kept in its answer on that machine, and no command prints them.",
       waitingLabels: { questions: "Questions not answered", departures: "Fixes against a written rule not accepted or rejected", choices: "Choices its verifiers left to the author that deep-review did not settle" },
-      commentFactsNotice: "The text of this finding does not fit the length GitHub takes for a comment; the report of the run prints the finding, in the words of the workers that recorded it, and deep-review's writer's text of it is kept in its answer on the machine of the person who ran the review."
+      commentFactsNotice: "The text of this finding does not fit the length GitHub takes for a comment; the report of the run prints the finding, in the words of the workers that recorded it, and deep-review's writer's text of it is kept in its answer on the machine of the person who ran the review.",
+      approvalLabel: "Approval",
+      approvalValues: { given: "given", "not-given": "not given" },
+      policyLabel: "Policy",
+      accountLabel: "Account",
+      policyMeanings: {
+        clean: "`clean`: deep-review approves when no finding is left to fix or to ask, when the grade and the worst case of the risk are `low`, and when the change does not edit the repository's file.",
+        "minor-ok": "`minor-ok`: deep-review approves when no critical or major finding is left to fix or to ask, when the grade and the worst case of the risk are `medium` at most, and when the change does not edit the repository's file."
+      },
+      approvalNotices: {
+        code: "Code of deep-review gave this approval. It used the record of this review and the policy above. No person read the diff to give this approval. On GitHub, this is the approval of the account above.",
+        person: "Code of deep-review gave this approval. It used the record of this review and the policy above. The command `deep-review answer` recorded data that this approval used, and deep-review does not know who ran that command. On GitHub, this is the approval of the account above."
+      },
+      approvalColumns: { condition: "Condition", requires: "The policy requires", review: "This review" },
+      approvalFindingsRows: { clean: "Findings to fix or to ask", "minor-ok": "Critical or major findings to fix or to ask" },
+      policyFileRow: "Edit of the repository's file",
+      personGradeValue: "graded by a person",
+      answersUsedLabel: "Answers the conditions used",
+      optionValues: { keeps: "keeps the code", edits: "edits the code" },
+      otherAnswersLabel: "Other answers",
+      notUsedLabels: { left: "Findings left as is", minor: "Minor findings the policy does not weigh", assessor: "deep-review's grade and worst case" },
+      notUsedValue: "not used by the conditions",
+      noAssessorGrade: "none, since the assessment failed",
+      policyReadAtLabel: "Policy read at",
+      baseBranchLabel: "Base branch",
+      repositoryFileValues: { absent: "no such file at the base", skipped: "the file skipped by --no-repository-config" },
+      repositoryValueLabel: "Value in the repository's file",
+      excludeDiffersLabel: "Other patterns of `scope.exclude` in the repository's file",
+      approvalTrust: {
+        code: "This approval uses the grade and the decisions of a model, and no person checked them.",
+        person: "This approval uses the grade and the decisions of a model, and data that the command `deep-review answer` recorded; deep-review does not know who ran that command."
+      },
+      notMetLabel: "Not met",
+      requiresNone: "the policy requires none",
+      requiresLimit: "the policy requires",
+      approvalReasonLabels: {
+        findings: "findings to fix or to ask",
+        "not-graded": "no grade of the risk",
+        grade: "risk of the change",
+        "worst-case": "worst case",
+        "policy-file": "the change edits the repository's file, or does not name each path it excluded",
+        continued: "the run went on into its fix pass",
+        "github-refused": "GitHub refused the approval",
+        "account-unknown": "the posting account has no name",
+        "own-pull-request": "the posting account opened this pull request"
+      }
     };
     koreanFindingSaid = /지적\s*사항\s*(?:\d+(?:(?:[과와]\s*|\s*,\s*)\d+)*(?:[과와]\s*|\s*,\s*))?$/;
     koreanFindingNoun = new RegExp("^\\s*\uC9C0\uC801(?:\\s*\uC0AC\uD56D)?(?!\\s*\uC0AC\uD56D)(?=(?:\uC73C\uB85C|\uB85C|\uC740|\uB294|\uC774|\uAC00|\uC744|\uB97C|\uACFC|\uC640|\uC758|\uC5D0\uC11C|\uC5D0|\uB3C4|\uB9CC)?(?!\\p{Script=Hangul}))", "u");
@@ -39253,7 +39528,52 @@ var init_pull_request_words = __esm({
       findingDiagramCut: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C \uC774 \uC9C0\uC801 \uC0AC\uD56D\uC758 \uB2E4\uC774\uC5B4\uADF8\uB7A8\uC740 \uBE90\uC2B5\uB2C8\uB2E4. \uC124\uBA85 \uBAA8\uB378\uC758 \uC6D0\uB798 \uB2F5\uC740 \uC2E4\uD589 \uAE30\uB85D\uC774 \uC788\uB294 \uCEF4\uD4E8\uD130\uC5D0 \uB0A8\uC544 \uC788\uC2B5\uB2C8\uB2E4.",
       floorNotice: "\uC774 \uB9AC\uBDF0\uC758 \uAE00\uC740 GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB4E4\uC5B4\uAC00\uC9C0 \uC54A\uC544, \uC2E4\uD589\uC758 \uC218, \uC0AC\uB78C\uC744 \uAE30\uB2E4\uB9AC\uB294 \uAC83, \uB098\uBA38\uC9C0\uB97C \uC77D\uC744 \uACF3\uB9CC \uC801\uC5C8\uC2B5\uB2C8\uB2E4. \uC774 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC758 \uCEF4\uD4E8\uD130\uC5D0 \uC788\uB294 \uC2E4\uD589 \uBCF4\uACE0\uC11C\uB294 \uC544\uB798 \uBA85\uB839\uC73C\uB85C \uAC01 \uC9C0\uC801 \uC0AC\uD56D\uC744 \uADFC\uAC70\uC640 \uD568\uAED8, \uACB0\uC815\uC740 \uADF8\uAC83\uC744 \uAE30\uB85D\uD55C \uC791\uC5C5\uC790\uC758 \uC6D0\uBB38\uC73C\uB85C \uBCF4\uC5EC \uC90D\uB2C8\uB2E4. deep-review \uC124\uBA85 \uBAA8\uB378\uC774 \uC4F4 \uAE00\uC740 \uADF8 \uCEF4\uD4E8\uD130\uC5D0 \uC788\uB294 \uC124\uBA85 \uBAA8\uB378\uC758 \uB2F5\uC5D0 \uB0A8\uC544 \uC788\uC73C\uBA70, \uC774\uB97C \uBCF4\uC5EC \uC8FC\uB294 \uBA85\uB839\uC740 \uC5C6\uC2B5\uB2C8\uB2E4.",
       waitingLabels: { questions: "\uB2F5\uD558\uC9C0 \uC54A\uC740 \uC9C8\uBB38", departures: "\uBC1B\uC544\uB4E4\uC774\uAC70\uB098 \uAC70\uBD80\uD558\uC9C0 \uC54A\uC740 \uBA85\uBB38\uD654\uB41C \uADDC\uCE59\uACFC \uB2E4\uB978 \uC218\uC815", choices: "\uAC80\uC99D\uC790\uAC00 \uC791\uC131\uC790\uC5D0\uAC8C \uB0A8\uACBC\uACE0 deep-review\uAC00 \uC815\uD558\uC9C0 \uC54A\uC740 \uC120\uD0DD" },
-      commentFactsNotice: "\uC774 \uC9C0\uC801 \uC0AC\uD56D\uC758 \uBCF8\uBB38\uC740 GitHub\uAC00 \uB313\uAE00\uB85C \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB4E4\uC5B4\uAC00\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uC2E4\uD589 \uBCF4\uACE0\uC11C\uAC00 \uC774 \uC9C0\uC801 \uC0AC\uD56D\uC744 \uAE30\uB85D\uD55C \uC791\uC5C5\uC790\uC758 \uC6D0\uBB38\uC73C\uB85C \uBCF4\uC5EC \uC8FC\uBA70, deep-review \uC124\uBA85 \uBAA8\uB378\uC774 \uC4F4 \uBCF8\uBB38\uC740 \uC774 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC758 \uCEF4\uD4E8\uD130\uC5D0 \uC788\uB294 \uC124\uBA85 \uBAA8\uB378\uC758 \uB2F5\uC5D0 \uB0A8\uC544 \uC788\uC2B5\uB2C8\uB2E4."
+      commentFactsNotice: "\uC774 \uC9C0\uC801 \uC0AC\uD56D\uC758 \uBCF8\uBB38\uC740 GitHub\uAC00 \uB313\uAE00\uB85C \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB4E4\uC5B4\uAC00\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uC2E4\uD589 \uBCF4\uACE0\uC11C\uAC00 \uC774 \uC9C0\uC801 \uC0AC\uD56D\uC744 \uAE30\uB85D\uD55C \uC791\uC5C5\uC790\uC758 \uC6D0\uBB38\uC73C\uB85C \uBCF4\uC5EC \uC8FC\uBA70, deep-review \uC124\uBA85 \uBAA8\uB378\uC774 \uC4F4 \uBCF8\uBB38\uC740 \uC774 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC758 \uCEF4\uD4E8\uD130\uC5D0 \uC788\uB294 \uC124\uBA85 \uBAA8\uB378\uC758 \uB2F5\uC5D0 \uB0A8\uC544 \uC788\uC2B5\uB2C8\uB2E4.",
+      approvalLabel: "\uC2B9\uC778",
+      approvalValues: { given: "\uD568", "not-given": "\uD558\uC9C0 \uC54A\uC74C" },
+      policyLabel: "\uC815\uCC45",
+      accountLabel: "\uACC4\uC815",
+      policyMeanings: {
+        clean: "`clean`: \uACE0\uCE58\uAC70\uB098 \uBB3C\uC744 \uC9C0\uC801 \uC0AC\uD56D\uC774 \uC5C6\uACE0, \uC704\uD5D8 \uB4F1\uAE09\uACFC \uCD5C\uC545\uC758 \uACBD\uC6B0\uAC00 \uBAA8\uB450 `low`\uC774\uBA70, \uBCC0\uACBD\uC774 \uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C\uC744 \uACE0\uCE58\uC9C0 \uC54A\uC744 \uB54C deep-review\uAC00 \uC2B9\uC778\uD569\uB2C8\uB2E4.",
+        "minor-ok": "`minor-ok`: \uACE0\uCE58\uAC70\uB098 \uBB3C\uC744 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D\uC774 \uC5C6\uACE0, \uC704\uD5D8 \uB4F1\uAE09\uACFC \uCD5C\uC545\uC758 \uACBD\uC6B0\uAC00 \uBAA8\uB450 `medium` \uC774\uD558\uC774\uBA70, \uBCC0\uACBD\uC774 \uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C\uC744 \uACE0\uCE58\uC9C0 \uC54A\uC744 \uB54C deep-review\uAC00 \uC2B9\uC778\uD569\uB2C8\uB2E4."
+      },
+      approvalNotices: {
+        code: "deep-review\uC758 \uCF54\uB4DC\uAC00 \uC774 \uB9AC\uBDF0\uC758 \uAE30\uB85D\uACFC \uC704\uC758 \uC815\uCC45\uC73C\uB85C \uC774 \uC2B9\uC778\uC744 \uD588\uC2B5\uB2C8\uB2E4. \uC774 \uC2B9\uC778\uC744 \uC704\uD574 diff\uB97C \uC77D\uC740 \uC0AC\uB78C\uC740 \uC5C6\uC2B5\uB2C8\uB2E4. GitHub\uC5D0\uC11C \uC774 \uC2B9\uC778\uC740 \uC704 \uACC4\uC815\uC758 \uC2B9\uC778\uC785\uB2C8\uB2E4.",
+        person: "deep-review\uC758 \uCF54\uB4DC\uAC00 \uC774 \uB9AC\uBDF0\uC758 \uAE30\uB85D\uACFC \uC704\uC758 \uC815\uCC45\uC73C\uB85C \uC774 \uC2B9\uC778\uC744 \uD588\uC2B5\uB2C8\uB2E4. \uC774 \uC2B9\uC778\uC740 `deep-review answer` \uBA85\uB839\uC774 \uAE30\uB85D\uD55C \uB370\uC774\uD130\uB97C \uC37C\uC73C\uBA70, deep-review\uB294 \uB204\uAC00 \uADF8 \uBA85\uB839\uC744 \uC2E4\uD589\uD588\uB294\uC9C0 \uC54C\uC9C0 \uBABB\uD569\uB2C8\uB2E4. GitHub\uC5D0\uC11C \uC774 \uC2B9\uC778\uC740 \uC704 \uACC4\uC815\uC758 \uC2B9\uC778\uC785\uB2C8\uB2E4."
+      },
+      approvalColumns: { condition: "\uC870\uAC74", requires: "\uC815\uCC45\uC758 \uC694\uAD6C", review: "\uC774 \uB9AC\uBDF0" },
+      approvalFindingsRows: { clean: "\uACE0\uCE58\uAC70\uB098 \uBB3C\uC744 \uC9C0\uC801 \uC0AC\uD56D", "minor-ok": "\uACE0\uCE58\uAC70\uB098 \uBB3C\uC744 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D" },
+      policyFileRow: "\uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C\uC758 \uC218\uC815",
+      personGradeValue: "\uC0AC\uB78C\uC774 \uB9E4\uAE34 \uB4F1\uAE09",
+      answersUsedLabel: "\uC870\uAC74\uC774 \uC4F4 \uB2F5",
+      optionValues: { keeps: "\uCF54\uB4DC\uB97C \uADF8\uB300\uB85C \uB460", edits: "\uCF54\uB4DC\uB97C \uACE0\uCE68" },
+      otherAnswersLabel: "\uADF8 \uBC16\uC758 \uB2F5",
+      notUsedLabels: { left: "\uADF8\uB300\uB85C \uB454 \uC9C0\uC801 \uC0AC\uD56D", minor: "\uC815\uCC45\uC774 \uB530\uC9C0\uC9C0 \uC54A\uB294 minor \uC9C0\uC801 \uC0AC\uD56D", assessor: "deep-review\uC758 \uB4F1\uAE09\uACFC \uCD5C\uC545\uC758 \uACBD\uC6B0" },
+      notUsedValue: "\uC870\uAC74\uC5D0 \uC4F0\uC9C0 \uC54A\uC74C",
+      noAssessorGrade: "\uC5C6\uC74C, \uD3C9\uAC00\uAC00 \uC2E4\uD328\uD568",
+      policyReadAtLabel: "\uC815\uCC45\uC744 \uC77D\uC740 \uCEE4\uBC0B",
+      baseBranchLabel: "\uAE30\uC900 \uBE0C\uB79C\uCE58",
+      repositoryFileValues: { absent: "\uAE30\uC900\uC5D0 \uADF8\uB7F0 \uD30C\uC77C\uC774 \uC5C6\uC74C", skipped: "--no-repository-config\uB85C \uAC74\uB108\uB6F4 \uD30C\uC77C" },
+      repositoryValueLabel: "\uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C\uC758 \uAC12",
+      excludeDiffersLabel: "\uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C\uC758 \uB2E4\uB978 `scope.exclude` \uD328\uD134",
+      approvalTrust: {
+        code: "\uC774 \uC2B9\uC778\uC740 \uBAA8\uB378\uC774 \uB9E4\uAE34 \uB4F1\uAE09\uACFC \uBAA8\uB378\uC774 \uB0B4\uB9B0 \uACB0\uC815\uC744 \uC4F0\uBA70, \uC5B4\uB5A4 \uC0AC\uB78C\uB3C4 \uADF8\uAC83\uC744 \uD655\uC778\uD558\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.",
+        person: "\uC774 \uC2B9\uC778\uC740 \uBAA8\uB378\uC774 \uB9E4\uAE34 \uB4F1\uAE09\uACFC \uBAA8\uB378\uC774 \uB0B4\uB9B0 \uACB0\uC815, \uADF8\uB9AC\uACE0 `deep-review answer` \uBA85\uB839\uC774 \uAE30\uB85D\uD55C \uB370\uC774\uD130\uB97C \uC501\uB2C8\uB2E4. deep-review\uB294 \uB204\uAC00 \uADF8 \uBA85\uB839\uC744 \uC2E4\uD589\uD588\uB294\uC9C0 \uC54C\uC9C0 \uBABB\uD569\uB2C8\uB2E4."
+      },
+      notMetLabel: "\uCDA9\uC871\uD558\uC9C0 \uBABB\uD55C \uC870\uAC74",
+      requiresNone: "\uC815\uCC45\uC758 \uC694\uAD6C: \uC5C6\uC74C",
+      requiresLimit: "\uC815\uCC45\uC758 \uC694\uAD6C",
+      approvalReasonLabels: {
+        findings: "\uACE0\uCE58\uAC70\uB098 \uBB3C\uC744 \uC9C0\uC801 \uC0AC\uD56D",
+        "not-graded": "\uC704\uD5D8 \uB4F1\uAE09 \uC5C6\uC74C",
+        grade: "\uBCC0\uACBD\uC758 \uC704\uD5D8",
+        "worst-case": "\uCD5C\uC545\uC758 \uACBD\uC6B0",
+        "policy-file": "\uBCC0\uACBD\uC774 \uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C\uC744 \uACE0\uCE58\uAC70\uB098, \uC81C\uC678\uD55C \uACBD\uB85C\uB97C \uBAA8\uB450 \uBC1D\uD788\uC9C0 \uC54A\uC74C",
+        continued: "\uC2E4\uD589\uC774 \uC218\uC815 \uB2E8\uACC4\uB85C \uB118\uC5B4\uAC10",
+        "github-refused": "GitHub\uAC00 \uC2B9\uC778\uC744 \uAC70\uBD80\uD568",
+        "account-unknown": "\uAC8C\uC2DC\uD558\uB294 \uACC4\uC815\uC758 \uC774\uB984\uC744 \uC54C \uC218 \uC5C6\uC74C",
+        "own-pull-request": "\uAC8C\uC2DC\uD558\uB294 \uACC4\uC815\uC774 \uC774 \uD480 \uB9AC\uD018\uC2A4\uD2B8\uB97C \uC5F4\uC5C8\uC74C"
+      }
     };
     pullRequestLanguages = ["en", "ko"];
     pullRequestWordTables = { en: english, ko: korean };
@@ -40541,8 +40861,8 @@ function numbersLine(findings) {
   return [`Findings by number: ${findings.map((entry, index2) => `${String(index2 + 1)} ${entry.finding.id}${entry.members.length === 0 ? "" : ` (also ${entry.members.map((member) => member.id).join(", ")})`}`).join("; ")}`];
 }
 function reviewLine(state) {
-  const url2 = postedReviewUrl(state);
-  return url2 === null ? [] : [`Review: ${url2}`];
+  const posted = postedReviewOf(state);
+  return posted === null ? [] : [`Review: ${posted.url}${posted.state === "APPROVED" ? ", an approval" : ""}`];
 }
 function aboutSection(state, scope, review2, input2) {
   const { configuration } = review2;
@@ -41056,7 +41376,7 @@ async function runPass(options2, log, continuing) {
     if (configure2 !== null) {
       state = append(checkpoint, state, [{ kind: "review.configured", version: configure2.version, payload: configure2.payload }]);
       const pinnedNow = configure2.payload;
-      const language = configure2.version === 15 ? `; it explains its review in ${configure2.payload.settings.values["review.language"]}, its writer answering at version 5` : "";
+      const language = configure2.version === 16 ? `; it explains its review in ${configure2.payload.settings.values["review.language"]}, its writer answering at version 5` : "";
       const continues = (options2.fix ?? null) !== null && continuesAfterReport(state, options2.scope) ? `; ${continuedAfterReportWords}` : "";
       log(`run ${runId}: configured for ${pinnedNow.runtime} ${pinnedNow.version}, models ${pinnedNow.models.strong} and ${pinnedNow.models.fast}${pinnedNow.fix ? ", with the fix pass" : ""}${pinnedNow.codex === null ? "" : `, Codex Windows sandbox ${pinnedNow.codex.windowsSandbox}`}; the reviewer's own rules: ${pinnedNow.survey.userRules}${language}${continues}`);
       for (const line of configuredLines(runId, configure2.resolved)) log(line);
@@ -41506,8 +41826,8 @@ async function openRun(context) {
       const version2 = await qualify2(context.adapter, executable, executableArgs, toolsPath, context, null);
       const { checks, fixes, survey, ...rest2 } = policyResolved;
       const payload = { ...rest2, roles: [...policyResolved.roles], executable, executableArgs, version: version2, fix: fix !== null, checks: fix === null ? null : checks, fixes: fix === null ? null : fixes, survey };
-      configure2 = explains ? { version: 15, payload: { ...payload, settings: settingsRecordV2Of(resolved, payload) }, resolved } : { version: 14, payload: { ...payload, settings: settingsRecordOf(resolved, payload) }, resolved };
-      const recordable = (configure2.version === 15 ? reviewConfiguredV15 : reviewConfiguredV14).safeParse(configure2.payload);
+      configure2 = explains ? { version: 16, payload: { ...payload, settings: settingsRecordV3Of(resolved, payload) }, resolved } : { version: 14, payload: { ...payload, settings: settingsRecordOf(resolved, payload) }, resolved };
+      const recordable = (configure2.version === 16 ? reviewConfiguredV16 : reviewConfiguredV14).safeParse(configure2.payload);
       if (!recordable.success) throw new Error(`The engine built a configuration its ledger refuses, so no run is created: ${recordable.error.message}`);
     }
     const state = found ?? checkpoint.createRun({ worktree: context.worktree });
@@ -42134,6 +42454,152 @@ var init_executable = __esm({
   }
 });
 
+// src/github/viewer.ts
+function errorsOf(body) {
+  const read = viewerSchema.safeParse(body);
+  const errors = read.success ? read.data.errors : void 0;
+  if (errors === void 0 || errors.length === 0) return null;
+  return errors.map((error62) => typeof error62 === "object" && error62 !== null && typeof error62.message === "string" ? error62.message : JSON.stringify(error62)).join("; ");
+}
+function loginOf(body) {
+  const read = viewerSchema.safeParse(body);
+  const login = read.success ? read.data.data?.viewer?.login ?? null : null;
+  return login === null || login === "" || login.length > maxLoginLength ? null : login;
+}
+function readViewer(gh, host) {
+  const what = "reading the account that posts";
+  const result = runGhApi(gh, { endpoint: "graphql", method: "POST", hostname: host, input: { query: viewerQuery } });
+  if (result.kind !== "answer" && result.kind !== "error-after-answer" || result.status >= 500) throw new GitHubCallError(what, result);
+  const answered2 = result;
+  const body = answered2.bodies[0];
+  const errors = errorsOf(body);
+  if (answered2.status >= 200 && answered2.status < 300 && answered2.kind === "answer" && errors === null) {
+    const login = loginOf(body);
+    return login === null ? { kind: "unnamed", detail: "GitHub gave no login for the account of the token" } : { kind: "named", login };
+  }
+  const said2 = answered2.kind === "answer" ? answered2.message ?? errors : errors ?? answered2.detail;
+  const detail = `GitHub answered ${String(answered2.status)}${said2 === null ? "" : `: ${said2}`}`;
+  const limit = rateLimitOf(answered2.headers);
+  if (limit !== null) return { kind: "rate-limited", limit, detail };
+  if (answered2.status >= 300 && answered2.status < 400) throw new GitHubCallError(what, result);
+  return { kind: "unnamed", detail };
+}
+var viewerQuery, maxLoginLength, viewerSchema;
+var init_viewer = __esm({
+  "src/github/viewer.ts"() {
+    "use strict";
+    init_zod();
+    init_errors8();
+    init_gh();
+    viewerQuery = "query { viewer { login } }";
+    maxLoginLength = 100;
+    viewerSchema = external_exports.object({ data: external_exports.object({ viewer: external_exports.object({ login: external_exports.string() }).nullable() }).nullable().optional(), errors: external_exports.array(external_exports.unknown()).optional() });
+  }
+});
+
+// src/review/approval.ts
+function usedGradesOf(review2) {
+  const assessed = review2.assessment?.kind === "recorded" ? { grade: review2.assessment.assessment.grade, worstCase: review2.assessment.assessment.worstCase } : null;
+  if (review2.personGrade !== null) return { source: "person", grade: review2.personGrade.grade, worstCase: review2.personGrade.grade, assessor: assessed };
+  return assessed === null ? null : { source: "assessor", ...assessed, assessor: null };
+}
+function findingsCondition(inputs) {
+  const severities2 = new Set(approvingPolicies[inputs.policy].severities);
+  const decided = new Map((inputs.decisions ?? []).map((decision) => [decision.id, decision]));
+  const preventing = [];
+  const answers = [];
+  for (const finding of inputs.ranking) {
+    if (!severities2.has(finding.severity)) continue;
+    const decision = decided.get(finding.id);
+    if (decision === void 0 || decision.decision === "fix") {
+      preventing.push(finding.id);
+      continue;
+    }
+    if (decision.decision === "leave") {
+      if (decision.leave.reason === "superseded") preventing.push(finding.id);
+      continue;
+    }
+    const standing = standingAnswer(inputs.answers, finding.id);
+    if (standing === null || standing.answer.kind !== "option") {
+      preventing.push(finding.id);
+      continue;
+    }
+    const edits = decision.ask.options[standing.answer.option]?.edits ?? true;
+    answers.push({ finding: finding.id, option: standing.answer.option, edits });
+    if (edits) preventing.push(finding.id);
+  }
+  return { holds: preventing.length === 0, findings: preventing, answers };
+}
+function leavesPolicyFile2(scope) {
+  if (scope.excluded.paths.length !== scope.excluded.count) return false;
+  return scope.files.every((file2) => file2.path !== policyFile) && scope.excluded.paths.every((path) => path !== policyFile);
+}
+function noRefusedApproval(publications) {
+  return !publications.some((publication, index2) => approving(publication) && refused422(publication) && !refused422(publications[index2 + 1]));
+}
+function ledgerConditions(inputs) {
+  const { limit } = approvingPolicies[inputs.policy];
+  const grades = inputs.grades;
+  const assessor = (part) => grades?.source === "person" ? { assessor: grades.assessor?.[part] ?? null } : {};
+  return {
+    findings: findingsCondition(inputs),
+    graded: { holds: grades !== null, source: grades?.source ?? null },
+    grade: grades === null ? null : { holds: within(grades.grade, limit) && grades.grade !== "high", grade: grades.grade, limit, ...assessor("grade") },
+    "worst-case": grades === null ? null : { holds: within(grades.worstCase, limit), worstCase: grades.worstCase, limit, ...assessor("worstCase") },
+    "policy-file": { holds: leavesPolicyFile2(inputs.scope) },
+    continuation: { holds: !inputs.continued },
+    refusal: { holds: noRefusedApproval(inputs.publications) }
+  };
+}
+function reasonsOf(conditions) {
+  return Object.keys(reasonOf2).flatMap((name) => conditions[name] !== null && conditions[name].holds === false ? [reasonOf2[name]] : []);
+}
+function approvalOf(inputs) {
+  const { policy, layer } = inputs.policy;
+  if (policy === "never") return neverDecision(layer);
+  const review2 = inputs.reviewed.review;
+  const scope = inputs.reviewed.scope;
+  if (review2 === null || scope === null) throw new Error("the approval decision needs a reviewed run with its scope");
+  const ledger = ledgerConditions({
+    policy,
+    ranking: review2.ranking ?? [],
+    decisions: review2.decisions,
+    answers: review2,
+    grades: usedGradesOf(review2),
+    scope,
+    publications: inputs.run.publications,
+    continued: inputs.run.review?.continuedFrom != null
+  });
+  const before = Object.values(ledger).every((entry) => entry === null || entry.holds);
+  const login = before ? inputs.readAccount() : void 0;
+  const account = login === void 0 ? null : { holds: login !== null, login };
+  const author = login === void 0 || login === null ? null : { holds: inputs.author === null || inputs.author.toLowerCase() !== login.toLowerCase() };
+  const conditions = { ...ledger, account, author };
+  const approves = Object.values(conditions).every((entry) => entry !== null && entry.holds);
+  return { event: approves ? "APPROVE" : "COMMENT", approval: { policy, layer, author: inputs.author, conditions, reasons: reasonsOf(conditions) } };
+}
+var approvingPolicies, policyFile, approving, refused422, within, reasonOf2, neverDecision;
+var init_approval = __esm({
+  "src/review/approval.ts"() {
+    "use strict";
+    init_answer_state();
+    init_vocabulary();
+    approvingPolicies = {
+      clean: { severities: ["critical", "major", "minor"], limit: "low" },
+      "minor-ok": { severities: ["critical", "major"], limit: "medium" }
+    };
+    policyFile = ".deep-review/config.toml";
+    approving = (publication) => "event" in publication.prepared && publication.prepared.event === "APPROVE";
+    refused422 = (publication) => publication?.status === "dropped" && publication.dropped.reason === "refused" && publication.dropped.status === 422;
+    within = (grade2, limit) => riskGrades.indexOf(grade2) <= riskGrades.indexOf(limit);
+    reasonOf2 = { findings: "findings", graded: "not-graded", grade: "grade", "worst-case": "worst-case", "policy-file": "policy-file", continuation: "continued", refusal: "github-refused", account: "account-unknown", author: "own-pull-request" };
+    neverDecision = (layer) => ({
+      event: "COMMENT",
+      approval: { policy: "never", layer, author: null, conditions: { findings: null, graded: null, grade: null, "worst-case": null, "policy-file": null, continuation: null, refusal: null, account: null, author: null }, reasons: ["policy-never"] }
+    });
+  }
+});
+
 // src/review/pull-request-fit.ts
 function waitsOnPerson(finding) {
   return openQuestion(finding) || openDeparture(finding) || unsettledChoices(finding) > 0;
@@ -42512,8 +42978,99 @@ function commentOf(view, finding, cache) {
   if (open2.length <= maxPostedLength) return { comment: placed(open2), secrets: say.secrets(), leftOut: "text" };
   return { comment: placed(factsForm([])), secrets: 0, leftOut: "text" };
 }
-function headingSection(view) {
-  return { lines: blocks(...headingFacts(view), leftOutNotice(view)) };
+function headingSection(view, say) {
+  return { lines: blocks(...headingFacts(view), ...approvalBlock(view, say), noApprovalLine(view), leftOutNotice(view)) };
+}
+function approvalBlock(view, say) {
+  const decided = decidedApproval(view);
+  if (decided?.event !== "APPROVE") return [];
+  const { words } = view;
+  const { approval } = decided;
+  const { conditions } = approval;
+  const policy = approval.policy;
+  const person = conditions.graded?.source === "person";
+  const grade2 = conditions.grade;
+  const worstCase = conditions["worst-case"];
+  const used = conditions.findings.answers;
+  const head2 = factsLine([[words.approvalLabel, words.approvalValues.given], [words.policyLabel, codeSpan(policy)], [words.setByLabel, words.layers[approval.layer]], [words.accountLabel, codeSpan(conditions.account.login)]]);
+  const table = factsTable([words.approvalColumns.condition, words.approvalColumns.requires, words.approvalColumns.review], [
+    [words.approvalFindingsRows[policy], words.none, String(conditions.findings.findings.length)],
+    [words.riskGradeLabel, codeSpan(grade2.limit), gradeValue(view, grade2.grade, person)],
+    [words.riskWorstCaseLabel, codeSpan(worstCase.limit), gradeValue(view, worstCase.worstCase, person)],
+    [words.policyFileRow, words.none, words.none]
+  ]);
+  const number5 = (id) => String(view.brief.numbers.get(id) ?? "?");
+  const answers = used.length === 0 ? [] : [factsLine([
+    [words.answersUsedLabel, valueList(used.slice(0, maxNamedAnswers).map((given) => `${words.findingLabel} ${number5(given.finding)}: ${words.optionLabel} ${String(given.option + 1)}, ${words.optionValues[given.edits ? "edits" : "keeps"]}`))],
+    ...used.length > maxNamedAnswers ? [[words.otherAnswersLabel, String(used.length - maxNamedAnswers)]] : []
+  ])];
+  return [[head2], [words.policyMeanings[policy]], [words.approvalNotices[approvalSourceOf(approval)]], table, answers, [notUsedLine(view, policy, approval)], [looksLine(view)], repositoryLine(view, say)];
+}
+function notUsedLine(view, policy, approval) {
+  const { words } = view;
+  const bySeverity = (findings) => {
+    const counts = severities.map((severity) => [severity, findings.filter((finding) => finding.finding.severity === severity).length]).filter(([, count3]) => count3 > 0);
+    return counts.length === 0 ? "0" : `${String(findings.length)} (${valueList(counts.map(([severity, count3]) => `${severity} ${String(count3)}`))})`;
+  };
+  const left = view.findings.filter((finding) => finding.decision?.decision === "leave");
+  const minor = view.findings.filter((finding) => finding.finding.severity === "minor" && finding.decision !== null && finding.decision.decision !== "leave");
+  const minorFacts = policy !== "minor-ok" ? [] : [[words.notUsedLabels.minor, valueList(["fix", "ask", "fix-against-rule"].map((value) => `${words.decisionValues[value]} ${String(minor.filter((finding) => decisionValue(finding) === value).length)}`))]];
+  const { grade: grade2, graded } = approval.conditions;
+  const worstCase = approval.conditions["worst-case"];
+  const assessor = graded?.source !== "person" ? [] : [[words.notUsedLabels.assessor, grade2?.assessor == null || worstCase?.assessor == null ? words.noAssessorGrade : `${codeSpan(grade2.assessor)}, ${codeSpan(worstCase.assessor)} (${words.notUsedValue})`]];
+  return factsLine([[words.notUsedLabels.left, bySeverity(left)], ...minorFacts, ...assessor]);
+}
+function looksLine(view) {
+  const { words } = view;
+  const held = heldConditionsOf(view).map(({ condition: condition2 }) => words.conditionLabels[condition2]);
+  const plausible = view.findings.filter((finding) => finding.decision?.decision === "fix" && finding.finding.verdict === "PLAUSIBLE").length;
+  const kinds = [...new Set(view.brief.notExamined.map((gap) => gap.facts.kind))];
+  const excluded2 = view.scope.excluded.count;
+  const layer = view.review.configuration.settings?.layers["scope.exclude"] ?? null;
+  const looks = held.length > 0 ? labeledValue(words.conditionsLabel, held.join(" ")) : factsLine([[words.conditionsLabel, view.brief.conditions.state === "judged" ? words.none : words.notJudged]]);
+  return `${looks} ${factsLine([
+    ...plausible === 0 ? [] : [[words.plausibleFixesLabel, String(plausible)]],
+    [words.checksRunLabel, words.none],
+    [words.gapsLabel, kinds.length === 0 ? words.none : valueList(kinds.map((kind) => words.gapLabels[kind]))],
+    ...excluded2 === 0 ? [] : [[words.gapLabels.excluded, String(excluded2)], ...layer === null ? [] : [[words.setByLabel, words.layers[layer]]]]
+  ])}`;
+}
+function repositoryLine(view, say) {
+  const { words } = view;
+  const settings2 = view.review.configuration.settings;
+  if (settings2 === null) return [];
+  const { repository } = settings2;
+  const read = repository.state === "read" && repository.commit !== null ? [[words.policyReadAtLabel, codeSpan(shortCommit(repository.commit))], ...say === null ? [] : [[words.baseBranchLabel, say.code(view.pullRequest.baseRef)]]] : [[words.policyReadAtLabel, words.repositoryFileValues[repository.state === "skipped" ? "skipped" : "absent"]]];
+  const notFollowed = settings2.notFollowed;
+  const value = notFollowed.find((entry) => entry.name === "review.approval")?.repository;
+  const policies = approvalPolicies;
+  return [factsLine([
+    ...read,
+    ...policies.includes(value) ? [[words.repositoryValueLabel, codeSpan(value)]] : [],
+    ...notFollowed.some((entry) => entry.name === "scope.exclude") ? [[words.excludeDiffersLabel, words.yesNo.yes]] : []
+  ])];
+}
+function noApprovalLine(view) {
+  const decided = decidedApproval(view);
+  if (decided?.event !== "COMMENT") return [];
+  const { words } = view;
+  const { approval } = decided;
+  const { conditions } = approval;
+  const person = conditions.graded?.source === "person";
+  const items = approval.reasons.flatMap((reason) => {
+    if (reason === "policy-never") return [];
+    const label = words.approvalReasonLabels[reason];
+    if (reason === "findings" && conditions.findings !== null) return [`${label}: ${String(conditions.findings.findings.length)} (${words.requiresNone})`];
+    if (reason === "grade" && conditions.grade !== null) return [`${label}: ${gradeValue(view, conditions.grade.grade, person)} (${words.requiresLimit} ${codeSpan(conditions.grade.limit)})`];
+    const worstCase = conditions["worst-case"];
+    if (reason === "worst-case" && worstCase !== null) return [`${label}: ${gradeValue(view, worstCase.worstCase, person)} (${words.requiresLimit} ${codeSpan(worstCase.limit)})`];
+    return [label];
+  });
+  return [factsLine([[words.approvalLabel, words.approvalValues["not-given"]], [words.policyLabel, codeSpan(approval.policy)], [words.notMetLabel, items.join("; ")]])];
+}
+function approvalTrust(view) {
+  const decided = decidedApproval(view);
+  return decided?.event === "APPROVE" ? [view.words.approvalTrust[approvalSourceOf(decided.approval)]] : [];
 }
 function headingFacts(view) {
   const { words, scope } = view;
@@ -42564,6 +43121,8 @@ function floorBody(view) {
   const last = factsLine([[labels.engine, `deep-review ${inlineText(view.input.engine)}`], [labels.runtime, configuration.runtime], [labels.run, codeSpan(shortRunId(view.state.id))], [labels.commits, `${shortCommit(view.scope.base)}..${shortCommit(view.scope.head)}`]]);
   return blocks(
     ...headingFacts(view),
+    ...approvalBlock(view, null),
+    noApprovalLine(view),
     [notice],
     ...floorRisk(view),
     [words.summaryHeading],
@@ -42578,6 +43137,7 @@ function floorBody(view) {
     [words.trustHeading],
     ...trustTables(view),
     riskTrust(view),
+    approvalTrust(view),
     postsWriterText(view) ? [words.modelNotice] : [],
     [last],
     [markerLine(publicationMarker(view.state.id, view.input.serial))]
@@ -42888,7 +43448,7 @@ function postsFindingText(view, finding) {
 function trustSection(view) {
   const { words, counts } = view;
   const candidates = factsLine([[words.counts.candidates, String(counts.candidates)], [words.counts.refuted, String(counts.refuted)]]);
-  const notes = [riskTrust(view)];
+  const notes = [riskTrust(view), approvalTrust(view)];
   if (postsWriterText(view)) notes.push([words.modelNotice]);
   if (view.recorded === null) notes.push([words.noExplanation]);
   const missing = missingParts(view);
@@ -42933,7 +43493,7 @@ function renderBody(view, leftOut, commentsLeftOut, cache) {
   const page = { ...view, leftOut, commentsLeftOut };
   if (leftOut.floor) return { text: floorBody(page), secrets: 0 };
   const sections = [
-    headingSection(page),
+    headingSection(page, say),
     coreSection(page, say),
     riskSection(page, say),
     summarySection(page, say),
@@ -42995,7 +43555,7 @@ function pullRequestForm(input2) {
     leftOut: { body: order.slice(0, made), comments: commentsLeftOut }
   };
 }
-var maxPostedLength, shortCommit, blocks, details, urlPath, repositoryUrl, fileUrl, commitUrl, headUrl, locationLink, hrefOf, verdictMarks, verdictText, recordedWords, findingRef, writtenTitle, findingHeading, reportCommand, joinedParts, traceLine, fixCommand, gradeFacts, briefCommand, riskTrust, repositoryPathLike, writerConditionOf, heldConditionsOf, postsNeedsText, stepElsewhere;
+var maxPostedLength, shortCommit, blocks, details, urlPath, repositoryUrl, fileUrl, commitUrl, headUrl, locationLink, hrefOf, verdictMarks, verdictText, recordedWords, findingRef, writtenTitle, findingHeading, reportCommand, joinedParts, traceLine, fixCommand, decidedApproval, approvalSourceOf, maxNamedAnswers, gradeValue, gradeFacts, briefCommand, riskTrust, repositoryPathLike, writerConditionOf, heldConditionsOf, postsNeedsText, stepElsewhere;
 var init_pull_request_form = __esm({
   "src/review/pull-request-form.ts"() {
     "use strict";
@@ -43013,6 +43573,7 @@ var init_pull_request_form = __esm({
     init_pull_request_view();
     init_runs();
     init_state();
+    init_vocabulary();
     maxPostedLength = 6e4;
     shortCommit = (commit2) => commit2.slice(0, 8);
     blocks = (...parts) => parts.filter((part) => part.length > 0).flatMap((part, index2) => index2 === 0 ? [...part] : ["", ...part]);
@@ -43042,6 +43603,10 @@ var init_pull_request_form = __esm({
     joinedParts = (parts) => blocks(parts.explanation, parts.decision, parts.checked, parts.code);
     traceLine = (view, finding) => `<sub>${factsLine([[view.words.findingLabel, codeSpan(inlineText(finding.finding.id))], [view.words.runLabel, codeSpan(shortRunId(view.state.id))]])}</sub>`;
     fixCommand = (view) => codeSpan(`deep-review review --pr ${String(view.pullRequest.number)} --fix`);
+    decidedApproval = (view) => view.input.approval === null || view.input.approval.approval.policy === "never" ? null : view.input.approval;
+    approvalSourceOf = (approval) => (approval.conditions.findings?.answers.length ?? 0) > 0 || approval.conditions.graded?.source === "person" ? "person" : "code";
+    maxNamedAnswers = 5;
+    gradeValue = (view, grade2, person) => person ? `${codeSpan(grade2)} (${view.words.personGradeValue})` : codeSpan(grade2);
     gradeFacts = (view, risk) => factsLine([[view.words.riskGradeLabel, risk.grade], ...risk.worstCase === risk.grade ? [] : [[view.words.riskWorstCaseLabel, risk.worstCase]]]);
     briefCommand = (view) => codeSpan(`deep-review report --run ${shortRunId(view.state.id)} --brief`);
     riskTrust = (view) => view.brief.risk.state === "assessed" ? [view.words.riskModelNotice] : [];
@@ -43159,11 +43724,61 @@ function matchedComments(run2, prepared, comments) {
   return [...matched.values()];
 }
 function postedOf(gh, run2, prepared, review2) {
-  return { marker: prepared.marker, review: { id: review2.id, url: review2.url }, comments: matchedComments(run2, prepared, listReviewComments(gh, prepared.target, review2.id)) };
+  const posted = { marker: prepared.marker, review: { id: review2.id, url: review2.url }, comments: matchedComments(run2, prepared, listReviewComments(gh, prepared.target, review2.id)) };
+  return publicationVersion(prepared) === 1 ? posted : { ...posted, state: recordedState(review2.state), account: review2.login };
 }
 function settleOf2(gh, run2, prepared) {
   const review2 = listReviews(gh, prepared.target).find((listed2) => lastLineMarker(listed2.body) === prepared.marker);
   return review2 === void 0 ? { kind: "not-found" } : { kind: "posted", posted: postedOf(gh, run2, prepared, review2) };
+}
+function approvalLineOf(run2) {
+  const posted = run2.publications.find((publication) => publication.status === "posted");
+  if (posted?.status !== "posted" || !("approval" in posted.prepared) || posted.prepared.approval.policy === "never") return null;
+  const { event, approval } = posted.prepared;
+  if (event === "COMMENT") return `The review is a comment. Reasons: ${approval.reasons.map((reason) => reasonWords[reason]).join("; ")}.`;
+  const state = "state" in posted.posted ? posted.posted.state : null;
+  if (state !== "APPROVED") return `The review asked for an approval, and GitHub gave it ${state === null ? "a state that is none of the five states of a review" : `the state ${state}`}.`;
+  const account = ("account" in posted.posted ? posted.posted.account : null) ?? approval.conditions.account?.login ?? "an account GitHub did not name";
+  return `The review is an approval. Policy: review.approval = ${approval.policy}, set by ${layerWords[approval.layer]}. Account: ${account}.`;
+}
+function conditionData(name, entry, author) {
+  switch (name) {
+    case "findings": {
+      const { findings, answers } = entry;
+      const used = answers.map((given) => `${given.finding} option ${String(given.option + 1)}, which ${given.edits ? "edits" : "keeps"} the code`);
+      return `findings that prevent an approval: ${findings.length === 0 ? "none" : findings.join(", ")}${used.length === 0 ? "" : `; answers used: ${used.join("; ")}`}`;
+    }
+    case "graded": {
+      const source = entry.source;
+      return `grade from ${source === "person" ? "a person" : source === "assessor" ? "the assessment" : "nobody"}`;
+    }
+    case "grade":
+    case "worst-case": {
+      const value = name === "grade" ? entry.grade : entry.worstCase;
+      const assessor = "assessor" in entry ? `; the assessment's ${entry.assessor ?? "none"}, not used` : "";
+      return `${String(value)}, limit ${String(entry.limit)}${assessor}`;
+    }
+    case "account": {
+      const login = entry.login;
+      return login === null ? "no name" : `login ${login}`;
+    }
+    case "author":
+      return `the pull request was opened by ${author ?? "an account GitHub does not name"}`;
+    default:
+      return "";
+  }
+}
+function approvalDecisionLines(outcome) {
+  if (outcome === null || outcome.approval.policy === "never") return [];
+  const { approval, event } = outcome;
+  const account = approval.conditions.account?.login ?? null;
+  const head2 = `Approval decision: ${event === "APPROVE" ? "an approval" : "a comment"}. Policy: review.approval = ${approval.policy}, set by ${layerWords[approval.layer]}.${account === null ? "" : ` Account: ${account}.`}`;
+  const conditions = Object.entries(approval.conditions).flatMap(([name, entry]) => {
+    if (entry === null) return [];
+    const data = conditionData(name, entry, approval.author);
+    return [`- ${name}: ${entry.holds ? "true" : "not true"}${data === "" ? "" : `; ${data}`}.`];
+  });
+  return [head2, ...conditions];
 }
 function settleFailure(error62, run2, prepared) {
   if (!(error62 instanceof GitHubCallError)) return error62;
@@ -43200,7 +43815,7 @@ function requireUnmoved(gh, run2, unrecorded2) {
   if (mergeBase2 !== scope.base) {
     throw new ReviewRefusedError(`the merge base of ${words} with its base branch ${facts.baseRef} is ${mergeBase2} now, not ${scope.base}, the base run ${run2.id} reviewed from, and a run is posted only on the change it reviewed; review the pull request again with deep-review review --pr ${String(target.number)}`);
   }
-  return facts.changedFiles;
+  return { changedFiles: facts.changedFiles, author: facts.author };
 }
 function findingPieceWords(piece, numbers) {
   const findings = `${numbers.length === 1 ? "finding" : "findings"} ${numbers.join(", ")}`;
@@ -43253,12 +43868,13 @@ function placeWords(placement) {
       return "in the body, since it has no place in the repository";
   }
 }
-function dryRunLines(run2, placements, form, notes) {
+function dryRunLines(run2, placements, form, notes, approval = null) {
   const scope = run2.scope;
   const numbers = briefOf(run2).numbers;
   const numbered = (finding) => `${String(numbers.get(finding) ?? "?")} (${finding})`;
   return [
     `Dry run: run ${run2.id} would post one review to ${scope.pullRequest.url}, on its head ${scope.head}; nothing is posted or recorded.`,
+    ...approvalDecisionLines(approval),
     ...notes,
     "Where each finding goes:",
     ...placements.length === 0 ? ["- no finding"] : placements.map((placement) => `- ${numbered(placement.finding)}: ${placeWords(placement)}`),
@@ -43277,16 +43893,9 @@ function dryRunLines(run2, placements, form, notes) {
   ];
 }
 function refusedAction(failure2, target) {
-  const limited = failure2.status === 403 || failure2.status === 429;
-  const retry = failure2.headers.get("retry-after");
-  if (limited && retry !== void 0) {
-    return `GitHub limits how fast an account posts; wait ${/^\d+$/.test(retry) ? counted(Number(retry), "second", "seconds") : `until ${retry}`} and run deep-review publish again`;
-  }
-  if (limited && failure2.headers.get("x-ratelimit-remaining") === "0") {
-    const reset = failure2.headers.get("x-ratelimit-reset");
-    const until = reset !== void 0 && /^\d+$/.test(reset) ? `until ${new Date(Number(reset) * 1e3).toISOString()}` : "until GitHub resets its limit";
-    return `GitHub limits how many requests an account makes an hour; wait ${until} and run deep-review publish again`;
-  }
+  const limit = failure2.status === 403 || failure2.status === 429 ? rateLimitOf(failure2.headers) : null;
+  if (limit?.kind === "pace") return `GitHub limits how fast an account posts; wait ${limit.wait} and run deep-review publish again`;
+  if (limit?.kind === "hour") return `GitHub limits how many requests an account makes an hour; wait ${limit.wait} and run deep-review publish again`;
   if (failure2.status === 401 || failure2.status === 404) return `${accountAction(target.host)} with an account that can write to ${pullRequestLabel(target)}, and run deep-review publish again`;
   if (failure2.status === 403) return `the account or the token that gh uses cannot write to ${pullRequestLabel(target)}, as the token of a workflow on a pull request from a fork cannot; post with an account or a token that can write to its pull requests`;
   return "answer what GitHub says, and run deep-review publish again";
@@ -43301,99 +43910,135 @@ function publishLocked(options2, runId, log) {
   let settled4 = null;
   const open2 = run2.publications.at(-1);
   if (open2?.status === "prepared") {
-    const { prepared: prepared2 } = open2;
+    const { prepared } = open2;
     let settle4;
     try {
-      settle4 = settleOf2(ghOf(), run2, prepared2);
+      settle4 = settleOf2(ghOf(), run2, prepared);
     } catch (error62) {
-      throw settleFailure(error62, run2, prepared2);
+      throw settleFailure(error62, run2, prepared);
     }
     if (settle4.kind === "posted") {
       const { url: url2 } = settle4.posted.review;
-      const line2 = `run ${run2.id}: the publication ${prepared2.marker}, which a stop left open, is on the pull request as ${url2}`;
+      const line2 = `run ${run2.id}: the publication ${prepared.marker}, which a stop left open, is on the pull request as ${url2}`;
       if (dryRun) return { kind: "dry-run", runId: run2.id, lines: [`${line2}; the next deep-review publish records it as posted, with ${counted(settle4.posted.comments.length, "comment", "comments")}, and posts nothing.`, url2] };
-      run2 = checkpoint.append(run2.id, run2.lastSequence, [{ kind: "publish.posted", version: 1, payload: settle4.posted }]);
+      run2 = checkpoint.append(run2.id, run2.lastSequence, [{ kind: "publish.posted", version: publicationVersion(prepared), payload: settle4.posted }]);
       log(`${line2}; it is recorded as posted`);
-      return { kind: "posted", runId: run2.id, url: url2, how: "settled", comments: settle4.posted.comments.length };
+      return { kind: "posted", runId: run2.id, url: url2, how: "settled", comments: settle4.posted.comments.length, approvalLine: approvalLineOf(run2) };
     }
-    const line = `run ${run2.id}: no review of the pull request carries the marker of the publication ${prepared2.marker}, which a stop left open`;
+    const line = `run ${run2.id}: no review of the pull request carries the marker of the publication ${prepared.marker}, which a stop left open`;
     if (dryRun) notes.push(`${line}; the next deep-review publish records it as not found and posts the review below.`);
     else {
-      run2 = checkpoint.append(run2.id, run2.lastSequence, [{ kind: "publish.dropped", version: 1, payload: { marker: prepared2.marker, reason: "not-found" } }]);
-      settled4 = prepared2.marker;
+      run2 = checkpoint.append(run2.id, run2.lastSequence, [{ kind: "publish.dropped", version: 1, payload: { marker: prepared.marker, reason: "not-found" } }]);
+      settled4 = prepared.marker;
       log(`${line}; it is recorded as not found, and the review is posted now`);
     }
   }
   const earlier = run2.publications.find((publication) => publication.status === "posted");
-  if (earlier?.status === "posted") return { kind: "posted", runId: run2.id, url: earlier.posted.review.url, how: "earlier", comments: earlier.posted.comments.length };
+  if (earlier?.status === "posted") return { kind: "posted", runId: run2.id, url: earlier.posted.review.url, how: "earlier", comments: earlier.posted.comments.length, approvalLine: approvalLineOf(run2) };
   const reviewed = reviewedOf(checkpoint, run2);
   const why = whyNotPostable(run2, reviewed);
   if (why !== null) throw new ReviewRefusedError(why);
   const target = targetOf(reviewed);
   const unrecorded2 = unrecordedWords(settled4);
-  const changedFiles = requireUnmoved(ghOf(), reviewed, unrecorded2);
+  const { changedFiles, author } = requireUnmoved(ghOf(), reviewed, unrecorded2);
   const scope = reviewed.scope;
   const files = refusingGitHub(() => listPullRequestFiles(ghOf(), { ...target, changedFiles }), readRefusal(target, unrecorded2));
   const placements = placeFindings(reviewed.review, files);
-  const serial = run2.publications.length + 1;
   const commits = commitIdsOrNull(options2.worktree, scope.base, scope.head, (reason) => {
     log(`run ${run2.id}: could not read the commits of the change, so the review names each commit of the core's reason as code with no link: ${reason}`);
   });
-  const form = pullRequestForm({
+  const policy = recordedPolicyOf(run2.review);
+  const readAccount = () => {
+    const read = refusingGitHub(() => readViewer(ghOf(), target.host), readRefusal(target, unrecorded2));
+    if (read.kind === "named") return read.login;
+    if (read.kind === "rate-limited") throw new ReviewRefusedError(`reading the account that posts: ${read.detail}; ${waitWords(read.limit)} and run deep-review publish again; ${unrecorded2}`);
+    log(`run ${run2.id}: deep-review cannot name the account that posts, so the review is a comment: ${read.detail}`);
+    return null;
+  };
+  const decide = () => policy === null ? null : approvalOf({ reviewed: reviewedOf(checkpoint, run2), run: run2, policy, author, readAccount });
+  const formOf = (serial2, approval) => pullRequestForm({
     state: reviewed,
     fixPass: run2.review.continuedFrom === null ? "to-come" : "continued",
     answer: reviewed.explanation === null ? null : recordedAnswerOf(reviewed.explanation, checkpoint.evidence, reviewed.review),
     places: placements,
     machine: machineContextOf({ worktree: run2.worktree, checkpoint: checkpoint.root, gitCommon: options2.gitCommon, engine: dirname7(options2.engineEntry), workers: run2.workers, environment: options2.environment, platform: options2.platform ?? process.platform }),
     engine: checkpoint.engine,
-    serial,
-    commits
+    serial: serial2,
+    commits,
+    approval
   });
-  if (dryRun) return { kind: "dry-run", runId: run2.id, lines: dryRunLines(reviewed, placements, form, notes) };
-  if (form.leftOut.body.length > 0 || form.leftOut.comments.length > 0) log(`run ${run2.id}: the review leaves out pieces to fit the length GitHub takes, as the notice under its heading says. ${leftOutLines(reviewed, form).join(" ")}`);
-  const review2 = { commit: scope.head, body: form.body, comments: form.comments.map(({ path, line, body }) => ({ path, line, body })) };
-  const prepared = {
-    marker: publicationMarker(run2.id, serial),
-    target,
-    commit: scope.head,
-    payload: checkpoint.evidence.put(JSON.stringify(reviewInput(review2))),
-    places: form.places.map(({ finding, place, reason }) => ({ finding, place, reason })),
-    secrets: form.secrets
-  };
-  run2 = checkpoint.append(run2.id, run2.lastSequence, [{ kind: "publish.prepared", version: 1, payload: prepared }]);
-  options2.beforePost?.();
-  let made;
-  try {
-    made = postReview(ghOf(), target, review2);
-  } catch (error62) {
-    if (!(error62 instanceof GitHubCallError)) throw error62;
-    const { failure: failure2 } = error62;
-    if (failure2.kind === "answer" && failure2.status >= 400 && failure2.status < 500) {
-      checkpoint.append(run2.id, run2.lastSequence, [{ kind: "publish.dropped", version: 1, payload: { marker: prepared.marker, reason: "refused", status: failure2.status, message: recordedMessage(failure2) } }]);
-      throw new ReviewRefusedError(`GitHub refused the review of ${pullRequestLabel(target)} with ${String(failure2.status)}${failure2.message === null ? "" : `: ${failure2.message}`}; nothing was posted, and the publication ${prepared.marker} is recorded as not posted; ${refusedAction(failure2, target)}`);
+  let decided = decide();
+  let serial = run2.publications.length + 1;
+  let form = formOf(serial, decided);
+  if (dryRun) return { kind: "dry-run", runId: run2.id, lines: dryRunLines(reviewed, placements, form, notes, decided) };
+  const prepareAndPost = () => {
+    for (const line of approvalDecisionLines(decided)) log(`run ${run2.id}: ${line}`);
+    if (form.leftOut.body.length > 0 || form.leftOut.comments.length > 0) log(`run ${run2.id}: the review leaves out pieces to fit the length GitHub takes, as the notice under its heading says. ${leftOutLines(reviewed, form).join(" ")}`);
+    const event = decided?.event ?? "COMMENT";
+    const review2 = { commit: scope.head, event, body: form.body, comments: form.comments.map(({ path, line, body }) => ({ path, line, body })) };
+    const base = {
+      marker: publicationMarker(run2.id, serial),
+      target,
+      commit: scope.head,
+      payload: checkpoint.evidence.put(JSON.stringify(reviewInput(review2))),
+      places: form.places.map(({ finding, place, reason }) => ({ finding, place, reason })),
+      secrets: form.secrets
+    };
+    const prepared = decided === null ? base : { ...base, event, approval: decided.approval };
+    run2 = checkpoint.append(run2.id, run2.lastSequence, [{ kind: "publish.prepared", version: publicationVersion(prepared), payload: prepared }]);
+    options2.beforePost?.();
+    let made;
+    try {
+      made = postReview(ghOf(), target, review2);
+    } catch (error62) {
+      if (!(error62 instanceof GitHubCallError)) throw error62;
+      const { failure: failure2 } = error62;
+      if (failure2.kind === "answer" && failure2.status >= 400 && failure2.status < 500) {
+        run2 = checkpoint.append(run2.id, run2.lastSequence, [{ kind: "publish.dropped", version: 1, payload: { marker: prepared.marker, reason: "refused", status: failure2.status, message: recordedMessage(failure2) } }]);
+        return { kind: "refused", failure: failure2, prepared };
+      }
+      if (failure2.kind === "missing" || failure2.kind === "no-account") throw new ReviewRefusedError(`${error62.message}; the publication ${prepared.marker} stays open, and deep-review publish looks for its review before it posts again`);
+      throw new PublicationOpenError(`${error62.message}; GitHub may have made the review or not, so the publication ${prepared.marker} stays open, and deep-review publish looks for the review by its marker before it posts again`);
     }
-    if (failure2.kind === "missing" || failure2.kind === "no-account") throw new ReviewRefusedError(`${error62.message}; the publication ${prepared.marker} stays open, and deep-review publish looks for its review before it posts again`);
-    throw new PublicationOpenError(`${error62.message}; GitHub may have made the review or not, so the publication ${prepared.marker} stays open, and deep-review publish looks for the review by its marker before it posts again`);
+    let posted;
+    try {
+      posted = postedOf(ghOf(), run2, prepared, made);
+    } catch (error62) {
+      if (!(error62 instanceof GitHubCallError)) throw error62;
+      throw new PublicationOpenError(`run ${run2.id}: the review is posted as ${made.url}, but ${error62.message}; the publication ${prepared.marker} stays open, and deep-review publish records it from its marker`);
+    }
+    run2 = checkpoint.append(run2.id, run2.lastSequence, [{ kind: "publish.posted", version: publicationVersion(prepared), payload: posted }]);
+    if (posted.comments.length !== form.comments.length) log(`run ${run2.id}: the review has ${counted(posted.comments.length, "comment", "comments")} that carry the marker of a finding, of the ${String(form.comments.length)} posted`);
+    const asked = event === "APPROVE" ? "APPROVED" : "COMMENTED";
+    if ("state" in posted && posted.state !== asked) log(`run ${run2.id}: the review asked for ${event} and GitHub gave it the state ${posted.state ?? `${made.state}, which is none of the five states of a review`}`);
+    return { kind: "posted", url: made.url, comments: posted.comments.length };
+  };
+  let attempt = prepareAndPost();
+  if (attempt.kind === "refused" && decided?.event === "APPROVE" && attempt.failure.status === 422) {
+    log(`run ${run2.id}: GitHub refused the approval of ${pullRequestLabel(target)} with 422${attempt.failure.message === null ? "" : `: ${attempt.failure.message}`}; the publication ${attempt.prepared.marker} is recorded as not posted, and the review is posted as a comment`);
+    decided = decide();
+    serial = run2.publications.length + 1;
+    form = formOf(serial, decided);
+    attempt = prepareAndPost();
   }
-  let posted;
-  try {
-    posted = postedOf(ghOf(), run2, prepared, made);
-  } catch (error62) {
-    if (!(error62 instanceof GitHubCallError)) throw error62;
-    throw new PublicationOpenError(`run ${run2.id}: the review is posted as ${made.url}, but ${error62.message}; the publication ${prepared.marker} stays open, and deep-review publish records it from its marker`);
+  if (attempt.kind === "refused") {
+    const { failure: failure2, prepared } = attempt;
+    throw new ReviewRefusedError(`GitHub refused the review of ${pullRequestLabel(target)} with ${String(failure2.status)}${failure2.message === null ? "" : `: ${failure2.message}`}; nothing was posted, and the publication ${prepared.marker} is recorded as not posted; ${refusedAction(failure2, target)}`);
   }
-  checkpoint.append(run2.id, run2.lastSequence, [{ kind: "publish.posted", version: 1, payload: posted }]);
-  if (posted.comments.length !== form.comments.length) log(`run ${run2.id}: the review has ${counted(posted.comments.length, "comment", "comments")} that carry the marker of a finding, of the ${String(form.comments.length)} posted`);
-  return { kind: "posted", runId: run2.id, url: made.url, how: "posted", comments: posted.comments.length };
+  return { kind: "posted", runId: run2.id, url: attempt.url, how: "posted", comments: attempt.comments, approvalLine: approvalLineOf(run2) };
 }
-var targetOf, hasFinishedReview, unrecordedWords, readRefusal, wholeWords, recordedMessage;
+var targetOf, hasFinishedReview, publicationVersion, recordedState, reasonWords, waitWords, unrecordedWords, readRefusal, wholeWords, recordedMessage;
 var init_publish = __esm({
   "src/review/publish.ts"() {
     "use strict";
     init_events();
+    init_publish_fold();
+    init_settings();
     init_errors8();
     init_gh();
     init_pull_request();
+    init_viewer();
+    init_approval();
     init_git();
     init_brief();
     init_errors7();
@@ -43407,11 +44052,27 @@ var init_publish = __esm({
     init_report_choice();
     init_runs();
     init_state();
+    init_vocabulary();
     targetOf = (run2) => {
       const { host, owner, repository, number: number5 } = run2.scope.pullRequest;
       return { host, owner, repository, number: number5 };
     };
     hasFinishedReview = (run2) => hasCurrentReport(run2) || (run2.review?.continuedFrom ?? null) !== null;
+    publicationVersion = (prepared) => "approval" in prepared ? 2 : 1;
+    recordedState = (state) => reviewStates.includes(state) ? state : null;
+    reasonWords = {
+      "policy-never": "the policy is never",
+      findings: "a finding is left to fix or to ask",
+      "not-graded": "the run has no grade of the risk",
+      grade: "the grade of the risk is above the limit of the policy",
+      "worst-case": "the worst case is above the limit of the policy",
+      "policy-file": "the change edits the repository's file, or does not name each path it excluded",
+      continued: "the run went on into its fix pass",
+      "github-refused": "GitHub refused the approval",
+      "account-unknown": "deep-review cannot name the account that posts",
+      "own-pull-request": "the account that posts opened the pull request"
+    };
+    waitWords = (limit) => limit.kind === "pace" ? `GitHub limits how fast an account makes requests; wait ${limit.wait}` : `GitHub limits how many requests an account makes an hour; wait ${limit.wait}`;
     unrecordedWords = (settled4) => settled4 === null ? "nothing was posted or recorded" : `nothing was posted, and only that no review carries the publication ${settled4}, which a stop left open, was recorded`;
     readRefusal = (target, unrecorded2) => ({ host: target.host, pullRequest: pullRequestLabel(target), recorded: unrecorded2 });
     wholeWords = {
@@ -43898,7 +44559,7 @@ function describeRun(state, adapter, evidencePath, facts = {}) {
     ...(review2?.fix?.commits ?? []).map((series) => `Commits: ${String(series.commits.length)} created, ${series.from} to ${series.to}`)
   ];
   const scopeJson = shown === null || state.scope === null ? null : { ...shown, files: state.scope.files.map((file2) => file2.path), excluded: [...state.scope.excluded.paths] };
-  const json2 = { runId: state.id, status: status3, worktree: state.worktree, scope: scopeJson, postedReview: postedReviewUrl(state), phase, workers: counts, statistics, budgetCheck: budgetSpend, blocker: review2?.blocker ?? null, report: reportPath, reportCopy: copy, continuedFrom, decisions, answers: review2?.answers ?? [], answerPasses: review2?.answerPasses.map(({ reportBefore, ...pass }) => ({ ...pass, reportBefore: evidencePath(reportBefore.report) })) ?? [], fix: fix?.json ?? null, patches, commits: review2?.fix?.commits ?? [], continueCommand: continuing?.command ?? null, review: review2 };
+  const json2 = { runId: state.id, status: status3, worktree: state.worktree, scope: scopeJson, postedReview: postedReviewUrl(state), postedReviewState: postedReviewOf(state)?.state ?? null, phase, workers: counts, statistics, budgetCheck: budgetSpend, blocker: review2?.blocker ?? null, report: reportPath, reportCopy: copy, continuedFrom, decisions, answers: review2?.answers ?? [], answerPasses: review2?.answerPasses.map(({ reportBefore, ...pass }) => ({ ...pass, reportBefore: evidencePath(reportBefore.report) })) ?? [], fix: fix?.json ?? null, patches, commits: review2?.fix?.commits ?? [], continueCommand: continuing?.command ?? null, review: review2 };
   return { lines, json: json2 };
 }
 function answersLine(review2) {
@@ -44271,7 +44932,8 @@ function publish(values, io, root, worktree, commonDir) {
     const comments = `with ${String(outcome.comments)} comment${outcome.comments === 1 ? "" : "s"} on lines`;
     if (outcome.how === "posted") log(`run ${outcome.runId}: posted its review, ${comments}`);
     if (outcome.how === "earlier") log(`run ${outcome.runId} is posted already, so nothing was posted again`);
-    io.stdout(`${outcome.url}
+    io.stdout(`${outcome.approvalLine === null ? "" : `${outcome.approvalLine}
+`}${outcome.url}
 `);
     return 0;
   } catch (error62) {
@@ -44848,7 +45510,7 @@ var init_command2 = __esm({
   deep-review report  [--run <id>] [--json | --brief | --fixes | --stats | --finding <number>] [--repo <dir>]   (the brief of a finished run, its block of one finding, a line for each fix, or its statistics; writes its copy again)
   deep-review abandon --reason <text> [--run <id>] [--repo <dir>]
   deep-review commit  [--run <id>] [--change-message <text>] [--repo <dir>]
-  deep-review publish [--run <id>] [--dry-run] [--repo <dir>]   (posts the review of a finished run of --pr, with or without --fix, as one review of its pull request, a comment; --dry-run prints it and records nothing)
+  deep-review publish [--run <id>] [--dry-run] [--repo <dir>]   (posts the review of a finished run of --pr, with or without --fix, as one review of its pull request, a comment or, when review.approval and the review permit it, an approval; --dry-run prints it and records nothing)
   deep-review answer  --finding <number> (--option <n> | --accept | --reject) [--note <text>]
                       [--record-only] [--run <id>] [--budget-usd <usd>] [--roles <dir>] [--repo <dir>]
   deep-review answer  --risk ${riskGrades.join("|")} [--note <text>] [--run <id>] [--repo <dir>]   (your own grade of the risk of the change, beside deep-review's)
