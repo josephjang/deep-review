@@ -19,7 +19,7 @@ import { riskMeanings, riskNotAssessed, riskOlder, type FindingStatus, type GapF
 import { koreanParticle, type FindingNaming, type IdName } from './finding-names.ts';
 import { capitalized } from './markdown.ts';
 import type { FixPass } from './pull-request-view.ts';
-import { leaveReasonWords, settleStepWords, type ChangeConditionName, type FindingKind, type LeaveReason, type SettleStep, type VerdictBasis } from './vocabulary.ts';
+import { leaveReasonWords, settleStepWords, type ApprovalReason, type ApprovingPolicy, type ChangeConditionName, type FindingKind, type LeaveReason, type SettleStep, type VerdictBasis } from './vocabulary.ts';
 
 /** The kinds of a gap of what the review did not examine, as the form labels each. */
 export type GapKind = GapFacts['kind'];
@@ -271,7 +271,38 @@ export interface PullRequestWords {
   readonly floorNotice: string;
   readonly commentFactsNotice: string;
   readonly waitingLabels: Readonly<Record<'questions' | 'departures' | 'choices', string>>;
+
+  /** The words of the approval block and of the line of no approval (R9, R10, R11 of the review that approves). */
+  readonly approvalLabel: string;
+  readonly approvalValues: Readonly<Record<'given' | 'not-given', string>>;
+  readonly policyLabel: string;
+  readonly accountLabel: string;
+  readonly policyMeanings: Readonly<Record<ApprovingPolicy, string>>;
+  readonly approvalNotices: Readonly<Record<ApprovalSource, string>>;
+  readonly approvalColumns: Readonly<Record<'condition' | 'requires' | 'review', string>>;
+  readonly approvalFindingsRows: Readonly<Record<ApprovingPolicy, string>>;
+  readonly policyFileRow: string;
+  readonly personGradeValue: string;
+  readonly answersUsedLabel: string;
+  readonly optionValues: Readonly<Record<'keeps' | 'edits', string>>;
+  readonly otherAnswersLabel: string;
+  readonly notUsedLabels: Readonly<Record<'left' | 'minor' | 'assessor', string>>;
+  readonly notUsedValue: string;
+  readonly noAssessorGrade: string;
+  readonly policyReadAtLabel: string;
+  readonly baseBranchLabel: string;
+  readonly repositoryFileValues: Readonly<Record<'absent' | 'skipped', string>>;
+  readonly repositoryValueLabel: string;
+  readonly excludeDiffersLabel: string;
+  readonly approvalTrust: Readonly<Record<ApprovalSource, string>>;
+  readonly notMetLabel: string;
+  readonly requiresNone: string;
+  readonly requiresLimit: string;
+  readonly approvalReasonLabels: Readonly<Record<Exclude<ApprovalReason, 'policy-never'>, string>>;
 }
+
+/** Whose data an approval used: only the record of the run, or also an answer or a grade that a person recorded with `deep-review answer` (R9, R10 of the review that approves). */
+export type ApprovalSource = 'code' | 'person';
 
 /** The end of a text before an id that already says finding: `finding` or `findings`, or a list of numbers after `findings` that goes on, as `findings 1 and `, so each number of the list is said alone. */
 const englishFindingSaid = /\b(?:findings?\s+|findings\s+\d+(?:(?:\s*,\s*|\s+(?:and|or)\s+|,\s+(?:and|or)\s+)\d+)*(?:\s*,\s*|\s+(?:and|or)\s+|,\s+(?:and|or)\s+))$/i;
@@ -619,6 +650,52 @@ const english: PullRequestWords = {
   floorNotice: 'The text of this review does not fit the length GitHub takes, so it gives only the counts of the run, what waits on a person, and where to read the rest. The report of the run, on the machine of the person who ran the review, prints each finding with its evidence and its decision in the words of the workers that recorded them, with the command below; the texts of deep-review\'s writer are kept in its answer on that machine, and no command prints them.',
   waitingLabels: { questions: 'Questions not answered', departures: 'Fixes against a written rule not accepted or rejected', choices: 'Choices its verifiers left to the author that deep-review did not settle' },
   commentFactsNotice: 'The text of this finding does not fit the length GitHub takes for a comment; the report of the run prints the finding, in the words of the workers that recorded it, and deep-review\'s writer\'s text of it is kept in its answer on the machine of the person who ran the review.',
+
+  approvalLabel: 'Approval',
+  approvalValues: { given: 'given', 'not-given': 'not given' },
+  policyLabel: 'Policy',
+  accountLabel: 'Account',
+  policyMeanings: {
+    clean: '`clean`: deep-review approves when no finding is left to fix or to ask, when the grade and the worst case of the risk are `low`, and when the change does not edit the repository\'s file.',
+    'minor-ok': '`minor-ok`: deep-review approves when no critical or major finding is left to fix or to ask, when the grade and the worst case of the risk are `medium` at most, and when the change does not edit the repository\'s file.',
+  },
+  approvalNotices: {
+    code: 'Code of deep-review gave this approval. It used the record of this review and the policy above. No person read the diff to give this approval. On GitHub, this is the approval of the account above.',
+    person: 'Code of deep-review gave this approval. It used the record of this review and the policy above. The command `deep-review answer` recorded data that this approval used, and deep-review does not know who ran that command. On GitHub, this is the approval of the account above.',
+  },
+  approvalColumns: { condition: 'Condition', requires: 'The policy requires', review: 'This review' },
+  approvalFindingsRows: { clean: 'Findings to fix or to ask', 'minor-ok': 'Critical or major findings to fix or to ask' },
+  policyFileRow: 'Edit of the repository\'s file',
+  personGradeValue: 'graded by a person',
+  answersUsedLabel: 'Answers the conditions used',
+  optionValues: { keeps: 'keeps the code', edits: 'edits the code' },
+  otherAnswersLabel: 'Other answers',
+  notUsedLabels: { left: 'Findings left as is', minor: 'Minor findings the policy does not weigh', assessor: 'deep-review\'s grade and worst case' },
+  notUsedValue: 'not used by the conditions',
+  noAssessorGrade: 'none, since the assessment failed',
+  policyReadAtLabel: 'Policy read at',
+  baseBranchLabel: 'Base branch',
+  repositoryFileValues: { absent: 'no such file at the base', skipped: 'the file skipped by --no-repository-config' },
+  repositoryValueLabel: 'Value in the repository\'s file',
+  excludeDiffersLabel: 'Other patterns of `scope.exclude` in the repository\'s file',
+  approvalTrust: {
+    code: 'This approval uses the grade and the decisions of a model, and no person checked them.',
+    person: 'This approval uses the grade and the decisions of a model, and data that the command `deep-review answer` recorded; deep-review does not know who ran that command.',
+  },
+  notMetLabel: 'Not met',
+  requiresNone: 'the policy requires none',
+  requiresLimit: 'the policy requires',
+  approvalReasonLabels: {
+    findings: 'findings to fix or to ask',
+    'not-graded': 'no grade of the risk',
+    grade: 'risk of the change',
+    'worst-case': 'worst case',
+    'policy-file': 'the change edits the repository\'s file, or does not name each path it excluded',
+    continued: 'the run went on into its fix pass',
+    'github-refused': 'GitHub refused the approval',
+    'account-unknown': 'the posting account has no name',
+    'own-pull-request': 'the posting account opened this pull request',
+  },
 };
 
 /** The end of a text before an id that already says finding: 지적 사항, or a list of numbers after it that goes on, joined by 과, 와 or a comma, as `지적 사항 1과 `, so each number of the list is said alone. */
@@ -938,6 +1015,52 @@ const korean: PullRequestWords = {
   floorNotice: '이 리뷰의 글은 GitHub가 받는 길이에 들어가지 않아, 실행의 수, 사람을 기다리는 것, 나머지를 읽을 곳만 적었습니다. 이 리뷰를 실행한 사람의 컴퓨터에 있는 실행 보고서는 아래 명령으로 각 지적 사항을 근거와 함께, 결정은 그것을 기록한 작업자의 원문으로 보여 줍니다. deep-review 설명 모델이 쓴 글은 그 컴퓨터에 있는 설명 모델의 답에 남아 있으며, 이를 보여 주는 명령은 없습니다.',
   waitingLabels: { questions: '답하지 않은 질문', departures: '받아들이거나 거부하지 않은 명문화된 규칙과 다른 수정', choices: '검증자가 작성자에게 남겼고 deep-review가 정하지 않은 선택' },
   commentFactsNotice: '이 지적 사항의 본문은 GitHub가 댓글로 받는 길이에 들어가지 않습니다. 실행 보고서가 이 지적 사항을 기록한 작업자의 원문으로 보여 주며, deep-review 설명 모델이 쓴 본문은 이 리뷰를 실행한 사람의 컴퓨터에 있는 설명 모델의 답에 남아 있습니다.',
+
+  approvalLabel: '승인',
+  approvalValues: { given: '함', 'not-given': '하지 않음' },
+  policyLabel: '정책',
+  accountLabel: '계정',
+  policyMeanings: {
+    clean: '`clean`: 고치거나 물을 지적 사항이 없고, 위험 등급과 최악의 경우가 모두 `low`이며, 변경이 저장소 설정 파일을 고치지 않을 때 deep-review가 승인합니다.',
+    'minor-ok': '`minor-ok`: 고치거나 물을 critical 또는 major 지적 사항이 없고, 위험 등급과 최악의 경우가 모두 `medium` 이하이며, 변경이 저장소 설정 파일을 고치지 않을 때 deep-review가 승인합니다.',
+  },
+  approvalNotices: {
+    code: 'deep-review의 코드가 이 리뷰의 기록과 위의 정책으로 이 승인을 했습니다. 이 승인을 위해 diff를 읽은 사람은 없습니다. GitHub에서 이 승인은 위 계정의 승인입니다.',
+    person: 'deep-review의 코드가 이 리뷰의 기록과 위의 정책으로 이 승인을 했습니다. 이 승인은 `deep-review answer` 명령이 기록한 데이터를 썼으며, deep-review는 누가 그 명령을 실행했는지 알지 못합니다. GitHub에서 이 승인은 위 계정의 승인입니다.',
+  },
+  approvalColumns: { condition: '조건', requires: '정책의 요구', review: '이 리뷰' },
+  approvalFindingsRows: { clean: '고치거나 물을 지적 사항', 'minor-ok': '고치거나 물을 critical 또는 major 지적 사항' },
+  policyFileRow: '저장소 설정 파일의 수정',
+  personGradeValue: '사람이 매긴 등급',
+  answersUsedLabel: '조건이 쓴 답',
+  optionValues: { keeps: '코드를 그대로 둠', edits: '코드를 고침' },
+  otherAnswersLabel: '그 밖의 답',
+  notUsedLabels: { left: '그대로 둔 지적 사항', minor: '정책이 따지지 않는 minor 지적 사항', assessor: 'deep-review의 등급과 최악의 경우' },
+  notUsedValue: '조건에 쓰지 않음',
+  noAssessorGrade: '없음, 평가가 실패함',
+  policyReadAtLabel: '정책을 읽은 커밋',
+  baseBranchLabel: '기준 브랜치',
+  repositoryFileValues: { absent: '기준에 그런 파일이 없음', skipped: '--no-repository-config로 건너뛴 파일' },
+  repositoryValueLabel: '저장소 설정 파일의 값',
+  excludeDiffersLabel: '저장소 설정 파일의 다른 `scope.exclude` 패턴',
+  approvalTrust: {
+    code: '이 승인은 모델이 매긴 등급과 모델이 내린 결정을 쓰며, 어떤 사람도 그것을 확인하지 않았습니다.',
+    person: '이 승인은 모델이 매긴 등급과 모델이 내린 결정, 그리고 `deep-review answer` 명령이 기록한 데이터를 씁니다. deep-review는 누가 그 명령을 실행했는지 알지 못합니다.',
+  },
+  notMetLabel: '충족하지 못한 조건',
+  requiresNone: '정책의 요구: 없음',
+  requiresLimit: '정책의 요구',
+  approvalReasonLabels: {
+    findings: '고치거나 물을 지적 사항',
+    'not-graded': '위험 등급 없음',
+    grade: '변경의 위험',
+    'worst-case': '최악의 경우',
+    'policy-file': '변경이 저장소 설정 파일을 고치거나, 제외한 경로를 모두 밝히지 않음',
+    continued: '실행이 수정 단계로 넘어감',
+    'github-refused': 'GitHub가 승인을 거부함',
+    'account-unknown': '게시하는 계정의 이름을 알 수 없음',
+    'own-pull-request': '게시하는 계정이 이 풀 리퀘스트를 열었음',
+  },
 };
 
 /** The languages that have a table of the engine's words. */

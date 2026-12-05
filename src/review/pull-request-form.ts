@@ -25,7 +25,8 @@
  * posts).
  */
 import { standingAnswers } from '../checkpoint/answer-state.ts';
-import type { PullRequestFacts } from '../checkpoint/events.ts';
+import type { ApprovalDecisionRecord, PullRequestFacts } from '../checkpoint/events.ts';
+import type { ApprovalOutcome } from './approval.ts';
 import { repositoryLocation } from '../checkpoint/review-fold.ts';
 import { firstSentence, type BriefRisk, type FindingStatus, type GapFacts } from './brief.ts';
 import { diagramFailures, heldIn, resolveCommitSource, type HeldCondition } from './explanation-checks.ts';
@@ -37,11 +38,11 @@ import { answerArguments, answerCommand } from './needs.ts';
 import { fenceFor } from './prompts.ts';
 import { publicCode, publicProse, publicWords, withoutSecrets, type MachineContext } from './public-text.ts';
 import { firstFit, fitOrder, leftOutOf, nothingLeftOut, takes, unsettledChoices, type FitStep, type LeftOut } from './pull-request-fit.ts';
-import type { DecisionValue, LeftOutKind, LineNote, PullRequestWords, RecordedSpeaker, WholePiece, WriterPart } from './pull-request-words.ts';
+import type { ApprovalSource, DecisionValue, LeftOutKind, LineNote, PullRequestWords, RecordedSpeaker, WholePiece, WriterPart } from './pull-request-words.ts';
 import { acts, areaDiagramsShown, coreDiagramShown, findingDiagramShown, formViewOf, hasRecord, inFull, isMinor, leftAsIs, majorActing, minorActing, openDeparture, openQuestion, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type PullRequestFormInput } from './pull-request-view.ts';
 import { shortRunId } from './runs.ts';
 import { choicesShown } from './state.ts';
-import type { ChangeConditionName, FindingPlace, PlaceReason } from './vocabulary.ts';
+import { approvalPolicies, severities, type ApprovingPolicy, type ChangeConditionName, type FindingPlace, type PlaceReason, type RiskGrade } from './vocabulary.ts';
 
 /** The most characters of a body or a comment, a margin under the 65,536 people report GitHub takes (R12). */
 export const maxPostedLength = 60_000;
@@ -622,9 +623,146 @@ interface Section {
 /** The command that continues the run into its fix pass. */
 const fixCommand = (view: FormView): string => codeSpan(`deep-review review --pr ${String(view.pullRequest.number)} --fix`);
 
-/** The heading and the facts of what the run reviewed and what followed it (R1; R6 of the review of a fix run), with the notice of a run that went on into its fix pass, then the notice of what was left out to fit (R6, PD10 of the review that always posts). */
-function headingSection(view: Page): Section {
-  return { lines: blocks(...headingFacts(view), leftOutNotice(view)) };
+/** The heading and the facts of what the run reviewed and what followed it (R1; R6 of the review of a fix run), with the notice of a run that went on into its fix pass, then the approval block or the line of no approval (TD6 of the review that approves), then the notice of what was left out to fit (R6, PD10 of the review that always posts). */
+function headingSection(view: Page, say: Speaker): Section {
+  return { lines: blocks(...headingFacts(view), ...approvalBlock(view, say), noApprovalLine(view), leftOutNotice(view)) };
+}
+
+/** The approval decision of the review when the run records a policy that is not `never`, else null: the review is then rendered as before the review that approves (R2 of it). */
+const decidedApproval = (view: FormView): ApprovalOutcome | null => (view.input.approval === null || view.input.approval.approval.policy === 'never' ? null : view.input.approval);
+
+/** Whether an approval used data that `deep-review answer` recorded: an answer of a person, or a grade of one (R9, R10 of the review that approves). */
+const approvalSourceOf = (approval: ApprovalDecisionRecord): ApprovalSource => ((approval.conditions.findings?.answers.length ?? 0) > 0 || approval.conditions.graded?.source === 'person' ? 'person' : 'code');
+
+/** The most answers the approval block names one by one; it counts the others. */
+const maxNamedAnswers = 5;
+
+/** A grade as the approval block and the line of no approval give it, with the fixed value of a grade that a person recorded. */
+const gradeValue = (view: FormView, grade: RiskGrade, person: boolean): string => (person ? `${codeSpan(grade)} (${view.words.personGradeValue})` : codeSpan(grade));
+
+/**
+ * The approval block of an approving review (R9, R10, TD6 of the review
+ * that approves), none for any other: the approval with its policy, the
+ * layer that set it and the posting account; what the policy approves;
+ * the fixed notice of who approves; the table of the conditions; the
+ * answers the conditions used; what the policy did not use; the reasons to
+ * look and the gaps; and where the engine read the repository's file.
+ * Each value is of a closed list, a number, a commit or a login, but for
+ * the base branch, a text of GitHub, which passes the cleaning and which
+ * the floor leaves out (`say` null), so the block has a length no run
+ * decides.
+ */
+function approvalBlock(view: FormView, say: Speaker | null): string[][] {
+  const decided = decidedApproval(view);
+  if (decided?.event !== 'APPROVE') return [];
+  const { words } = view;
+  const { approval } = decided;
+  const { conditions } = approval;
+  const policy = approval.policy as ApprovingPolicy;
+  const person = conditions.graded?.source === 'person';
+  const grade = conditions.grade!;
+  const worstCase = conditions['worst-case']!;
+  const used = conditions.findings!.answers;
+  const head = factsLine([[words.approvalLabel, words.approvalValues.given], [words.policyLabel, codeSpan(policy)], [words.setByLabel, words.layers[approval.layer]], [words.accountLabel, codeSpan(conditions.account!.login!)]]);
+  const table = factsTable([words.approvalColumns.condition, words.approvalColumns.requires, words.approvalColumns.review], [
+    [words.approvalFindingsRows[policy], words.none, String(conditions.findings!.findings.length)],
+    [words.riskGradeLabel, codeSpan(grade.limit), gradeValue(view, grade.grade, person)],
+    [words.riskWorstCaseLabel, codeSpan(worstCase.limit), gradeValue(view, worstCase.worstCase, person)],
+    [words.policyFileRow, words.none, words.none],
+  ]);
+  const number = (id: string): string => String(view.brief.numbers.get(id) ?? '?');
+  const answers = used.length === 0 ? [] : [factsLine([
+    [words.answersUsedLabel, valueList(used.slice(0, maxNamedAnswers).map((given) => `${words.findingLabel} ${number(given.finding)}: ${words.optionLabel} ${String(given.option + 1)}, ${words.optionValues[given.edits ? 'edits' : 'keeps']}`))],
+    ...(used.length > maxNamedAnswers ? [[words.otherAnswersLabel, String(used.length - maxNamedAnswers)] as const] : []),
+  ])];
+  return [[head], [words.policyMeanings[policy]], [words.approvalNotices[approvalSourceOf(approval)]], table, answers, [notUsedLine(view, policy, approval)], [looksLine(view)], repositoryLine(view, say)];
+}
+
+/** What the policy did not use (R9 of the review that approves): the findings left as is, by severity; with `minor-ok`, the minor findings it does not weigh, by decision; and beside a person's grade, deep-review's own grade and worst case, or that it has none. */
+function notUsedLine(view: FormView, policy: ApprovingPolicy, approval: ApprovalDecisionRecord): string {
+  const { words } = view;
+  const bySeverity = (findings: readonly FindingView[]): string => {
+    const counts = severities.map((severity) => [severity, findings.filter((finding) => finding.finding.severity === severity).length] as const).filter(([, count]) => count > 0);
+    return counts.length === 0 ? '0' : `${String(findings.length)} (${valueList(counts.map(([severity, count]) => `${severity} ${String(count)}`))})`;
+  };
+  const left = view.findings.filter((finding) => finding.decision?.decision === 'leave');
+  const minor = view.findings.filter((finding) => finding.finding.severity === 'minor' && finding.decision !== null && finding.decision.decision !== 'leave');
+  const minorFacts = policy !== 'minor-ok' ? [] : [[words.notUsedLabels.minor, valueList((['fix', 'ask', 'fix-against-rule'] as const).map((value) => `${words.decisionValues[value]} ${String(minor.filter((finding) => decisionValue(finding) === value).length)}`))] as const];
+  const { grade, graded } = approval.conditions;
+  const worstCase = approval.conditions['worst-case'];
+  const assessor = graded?.source !== 'person' ? [] : [[words.notUsedLabels.assessor, grade?.assessor == null || worstCase?.assessor == null ? words.noAssessorGrade : `${codeSpan(grade.assessor)}, ${codeSpan(worstCase.assessor)} (${words.notUsedValue})`] as const];
+  return factsLine([[words.notUsedLabels.left, bySeverity(left)], ...minorFacts, ...assessor]);
+}
+
+/** The reasons to look and what the review did not examine, as the approval block gives them (R9 of the review that approves): each condition that holds by its label, with the fixes on a PLAUSIBLE verdict, or that none holds or none was judged; that no check ran; each kind of gap by its label, or none; and the changed paths `scope.exclude` excluded, with the layer that set it. */
+function looksLine(view: FormView): string {
+  const { words } = view;
+  const held = heldConditionsOf(view).map(({ condition }) => words.conditionLabels[condition]);
+  const plausible = view.findings.filter((finding) => finding.decision?.decision === 'fix' && finding.finding.verdict === 'PLAUSIBLE').length;
+  const kinds = [...new Set(view.brief.notExamined.map((gap) => gap.facts.kind))];
+  const excluded = view.scope.excluded.count;
+  const layer = view.review.configuration.settings?.layers['scope.exclude'] ?? null;
+  // A label of a condition is a sentence in bold, which ends the fact, so it takes no period of its own.
+  const looks = held.length > 0 ? labeledValue(words.conditionsLabel, held.join(' ')) : factsLine([[words.conditionsLabel, view.brief.conditions.state === 'judged' ? words.none : words.notJudged]]);
+  return `${looks} ${factsLine([
+    ...(plausible === 0 ? [] : [[words.plausibleFixesLabel, String(plausible)] as const]),
+    [words.checksRunLabel, words.none],
+    [words.gapsLabel, kinds.length === 0 ? words.none : valueList(kinds.map((kind) => words.gapLabels[kind]))],
+    ...(excluded === 0 ? [] : [[words.gapLabels.excluded, String(excluded)] as const, ...(layer === null ? [] : [[words.setByLabel, words.layers[layer]] as const])]),
+  ])}`;
+}
+
+/** Where the engine read the repository's file (R9 of the review that approves): the commit, and the base branch through the cleaning but in the floor; or that the base holds no such file, or that the run skipped it; then the value of `review.approval` in the file that the run did not follow, and whether the file gives other patterns for `scope.exclude`. */
+function repositoryLine(view: FormView, say: Speaker | null): string[] {
+  const { words } = view;
+  const settings = view.review.configuration.settings;
+  if (settings === null) return [];
+  const { repository } = settings;
+  const read = repository.state === 'read' && repository.commit !== null
+    ? [[words.policyReadAtLabel, codeSpan(shortCommit(repository.commit))] as const, ...(say === null ? [] : [[words.baseBranchLabel, say.code(view.pullRequest.baseRef)] as const])]
+    : [[words.policyReadAtLabel, words.repositoryFileValues[repository.state === 'skipped' ? 'skipped' : 'absent']] as const];
+  const notFollowed = settings.notFollowed as readonly { readonly name: string; readonly repository: unknown }[];
+  const value = notFollowed.find((entry) => entry.name === 'review.approval')?.repository;
+  const policies: readonly unknown[] = approvalPolicies;
+  return [factsLine([
+    ...read,
+    ...(policies.includes(value) ? [[words.repositoryValueLabel, codeSpan(value as string)] as const] : []),
+    ...(notFollowed.some((entry) => entry.name === 'scope.exclude') ? [[words.excludeDiffersLabel, words.yesNo.yes] as const] : []),
+  ])];
+}
+
+/**
+ * The line of no approval of a comment of a run with an approving policy
+ * (R11, PD21 of the review that approves), none for any other review:
+ * that it gives no approval, the policy, and the label of each condition
+ * that is not true, in the order of the decision; the findings with their
+ * count and what the policy requires, and the grade and the worst case
+ * with the limit. It names no finding, no login and no path, so it has a
+ * length no run decides and the floor holds it whole.
+ */
+function noApprovalLine(view: FormView): string[] {
+  const decided = decidedApproval(view);
+  if (decided?.event !== 'COMMENT') return [];
+  const { words } = view;
+  const { approval } = decided;
+  const { conditions } = approval;
+  const person = conditions.graded?.source === 'person';
+  const items = approval.reasons.flatMap((reason) => {
+    if (reason === 'policy-never') return [];
+    const label = words.approvalReasonLabels[reason];
+    if (reason === 'findings' && conditions.findings !== null) return [`${label}: ${String(conditions.findings.findings.length)} (${words.requiresNone})`];
+    if (reason === 'grade' && conditions.grade !== null) return [`${label}: ${gradeValue(view, conditions.grade.grade, person)} (${words.requiresLimit} ${codeSpan(conditions.grade.limit)})`];
+    const worstCase = conditions['worst-case'];
+    if (reason === 'worst-case' && worstCase !== null) return [`${label}: ${gradeValue(view, worstCase.worstCase, person)} (${words.requiresLimit} ${codeSpan(worstCase.limit)})`];
+    return [label];
+  });
+  return [factsLine([[words.approvalLabel, words.approvalValues['not-given']], [words.policyLabel, codeSpan(approval.policy)], [words.notMetLabel, items.join('; ')]])];
+}
+
+/** The fixed sentence on trust of an approving review (R10 of the review that approves), none for any other. */
+function approvalTrust(view: FormView): string[] {
+  const decided = decidedApproval(view);
+  return decided?.event === 'APPROVE' ? [view.words.approvalTrust[approvalSourceOf(decided.approval)]] : [];
 }
 
 /** The heading, the facts of what the run reviewed and what followed it, and the notice of a run that went on into its fix pass, as the body and the floor open. */
@@ -714,6 +852,8 @@ function floorBody(view: Page): string {
   const last = factsLine([[labels.engine, `deep-review ${inlineText(view.input.engine)}`], [labels.runtime, configuration.runtime], [labels.run, codeSpan(shortRunId(view.state.id))], [labels.commits, `${shortCommit(view.scope.base)}..${shortCommit(view.scope.head)}`]]);
   return blocks(
     ...headingFacts(view),
+    ...approvalBlock(view, null),
+    noApprovalLine(view),
     [notice],
     ...floorRisk(view),
     [words.summaryHeading],
@@ -729,6 +869,7 @@ function floorBody(view: Page): string {
     [words.trustHeading],
     ...trustTables(view),
     riskTrust(view),
+    approvalTrust(view),
     postsWriterText(view) ? [words.modelNotice] : [],
     [last],
     [markerLine(publicationMarker(view.state.id, view.input.serial))],
@@ -1240,7 +1381,7 @@ function postsFindingText(view: Page, finding: FindingView): boolean {
 function trustSection(view: Page): Section {
   const { words, counts } = view;
   const candidates = factsLine([[words.counts.candidates, String(counts.candidates)], [words.counts.refuted, String(counts.refuted)]]);
-  const notes: string[][] = [riskTrust(view)];
+  const notes: string[][] = [riskTrust(view), approvalTrust(view)];
   if (postsWriterText(view)) notes.push([words.modelNotice]);
   if (view.recorded === null) notes.push([words.noExplanation]);
   const missing = missingParts(view);
@@ -1298,7 +1439,7 @@ function renderBody(view: FormView, leftOut: LeftOut, commentsLeftOut: readonly 
   const page: Page = { ...view, leftOut, commentsLeftOut };
   if (leftOut.floor) return { text: floorBody(page), secrets: 0 };
   const sections = [
-    headingSection(page),
+    headingSection(page, say),
     coreSection(page, say),
     riskSection(page, say),
     summarySection(page, say),

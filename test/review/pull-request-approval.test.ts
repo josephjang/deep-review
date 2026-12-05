@@ -1,0 +1,186 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import type { RunState } from '../../src/checkpoint/fold.ts';
+import { approvalOf, type ApprovalOutcome } from '../../src/review/approval.ts';
+import { pullRequestWordTables, type PullRequestWords } from '../../src/review/pull-request-words.ts';
+import { approvalReasons } from '../../src/review/vocabulary.ts';
+import { renderedOf, stepsOf } from '../helpers/pull-request-review.ts';
+import { approvingPullRequest, assessorAnswers, assessorFails, type History } from '../helpers/review-history.ts';
+
+// The form of a review that approves and of a comment of a run with an approving policy (R9, R10, R11, R13, TD6 of the review that approves).
+
+const includes = (text: string, part: string): void => assert.ok(text.includes(part), `${JSON.stringify(part)} in:\n${text}`);
+const excludes = (text: string, part: string): void => assert.ok(!text.includes(part), `no ${JSON.stringify(part)} in:\n${text}`);
+const en = pullRequestWordTables.en;
+const ko = pullRequestWordTables.ko;
+
+/** The decisions that leave each of the two findings, as outside the change. */
+const leftAlone = ['RIPPLE-1', 'SWEEP-1'].map((id) => ({ id, decision: 'leave', grounds: 'the line is outside the change', fix: null, leave: { reason: 'outside-change-not-regression', supersededBy: null }, ask: null, departure: null }));
+const lowRisk = assessorAnswers({ grade: 'low', worstCase: 'low', unconfirmed: [] });
+
+/** A run with `clean` that approves, in `language`. */
+const approvable = (policy = 'clean', assess: (history: History) => History = lowRisk): History => approvingPullRequest(policy, assess, leftAlone);
+
+/** The state of `history` in `language`, with `settings` over its record of the settings. */
+const stateOf = (history: History, language: 'en' | 'ko' = 'en', settings: Record<string, unknown> = {}): RunState => {
+  const state = history.fold();
+  const recorded = state.review!.configuration.settings!;
+  const values = { ...recorded.values, 'review.language': language };
+  return { ...state, review: { ...state.review!, configuration: { ...state.review!.configuration, settings: { ...recorded, values, ...settings } as never } } };
+};
+
+/** The approval decision of `state` under its own policy, or `policy`, the posting account `login`. */
+const decisionOf = (state: RunState, login: string | null = 'acme-review-bot', policy?: Parameters<typeof approvalOf>[0]['policy']): ApprovalOutcome => {
+  const recorded = state.review!.configuration.settings!;
+  return approvalOf({ reviewed: state, run: state, policy: policy ?? { policy: (recorded.values as { 'review.approval': 'clean' })['review.approval'], layer: recorded.layers['review.approval' as never] ?? 'repository' }, author: 'octo-author', readAccount: () => login });
+};
+
+const bodyOf = (state: RunState, approval: ApprovalOutcome | null = decisionOf(state)): string => renderedOf(state, null, undefined, { approval }).body;
+
+/** The lines of the body from the facts of what the run reviewed to the core of the change. */
+const headOf = (body: string, words: PullRequestWords = en): string => body.slice(body.indexOf('\n\n', body.indexOf(words.headLabel)) + 2, body.indexOf(words.coreHeading));
+
+/** An approval decision of `outcome` with `change` over its conditions. */
+const withConditions = (outcome: ApprovalOutcome, change: Record<string, unknown>): ApprovalOutcome => ({ ...outcome, approval: { ...outcome.approval, conditions: { ...outcome.approval.conditions, ...change } } });
+
+describe('the approval block', () => {
+  it('opens the body after the facts of what the run reviewed: the approval, what the policy approves, the notice, the table, what the policy did not use, the reasons to look and the gaps, and where the policy was read', () => {
+    const state = stateOf(approvable());
+    assert.equal(headOf(bodyOf(state)), [
+      'Approval: given. Policy: `clean`. Set by: the repository\'s file. Account: `acme-review-bot`.',
+      '',
+      en.policyMeanings.clean,
+      '',
+      en.approvalNotices.code,
+      '',
+      '| Condition | The policy requires | This review |',
+      '|---|---|---|',
+      '| Findings to fix or to ask | none | 0 |',
+      '| Risk of the change | `low` | `low` |',
+      '| Worst case | `low` | `low` |',
+      '| Edit of the repository\'s file | none | none |',
+      '',
+      'Findings left as is: 2 (major 1, minor 1).',
+      '',
+      'Reasons to look: **It changes a public interface.** Checks run in this review: none. Gaps: A review pass that did not run, Findings no verifier examined.',
+      '',
+      'Policy read at: no such file at the base.',
+      '',
+      '',
+    ].join('\n'));
+  });
+
+  it('takes each label and fixed text from the Korean table', () => {
+    const head = headOf(bodyOf(stateOf(approvable(), 'ko')), ko);
+    for (const part of [`${ko.approvalLabel}: ${ko.approvalValues.given}.`, `${ko.policyLabel}: \`clean\`.`, `${ko.setByLabel}: ${ko.layers.repository}.`, `${ko.accountLabel}: \`acme-review-bot\`.`, ko.policyMeanings.clean, ko.approvalNotices.code, `| ${ko.approvalColumns.condition} | ${ko.approvalColumns.requires} | ${ko.approvalColumns.review} |`, `| ${ko.policyFileRow} | ${ko.none} | ${ko.none} |`, `${ko.notUsedLabels.left}: 2 (major 1, minor 1).`, `${ko.policyReadAtLabel}: ${ko.repositoryFileValues.absent}.`]) includes(head, part);
+    excludes(head, en.approvalNotices.code);
+  });
+
+  it('gives each policy its meaning and its row of the findings, each layer in its words, and with minor-ok the minor findings it does not weigh', () => {
+    const minorOk = stateOf(approvable('minor-ok'));
+    const head = headOf(bodyOf(minorOk, decisionOf(minorOk, 'acme-review-bot', { policy: 'minor-ok', layer: 'operator' })));
+    for (const part of [en.policyMeanings['minor-ok'], `| ${en.approvalFindingsRows['minor-ok']} | none | 0 |`, '| Risk of the change | `medium` | `low` |', 'Set by: the operator\'s file.', `${en.notUsedLabels.minor}: fix 0, ask the author 0, fix against a written rule 0.`]) includes(head, part);
+    excludes(headOf(bodyOf(stateOf(approvable()))), en.notUsedLabels.minor);
+  });
+
+  it("gives a person's grade with its fixed value, the notice and the sentence on trust in their second form, and deep-review's grades as not used, or that it has none", () => {
+    const graded = stateOf(approvable('clean', assessorAnswers()).add('risk.graded', { grade: 'low', note: null }));
+    const body = bodyOf(graded);
+    for (const part of ['| Risk of the change | `low` | `low` (graded by a person) |', '| Worst case | `low` | `low` (graded by a person) |', en.approvalNotices.person, `${en.notUsedLabels.assessor}: \`medium\`, \`high\` (not used by the conditions).`, en.approvalTrust.person]) includes(body, part);
+    for (const part of [en.approvalNotices.code, en.approvalTrust.code]) excludes(body, part);
+    const failed = stateOf(approvable('clean', assessorFails).add('risk.graded', { grade: 'low', note: null }));
+    includes(bodyOf(failed), `${en.notUsedLabels.assessor}: ${en.noAssessorGrade}.`);
+  });
+
+  it('names each answer the conditions used, five at most, and counts the others', () => {
+    const state = stateOf(approvable());
+    const answers = (count: number) => withConditions(decisionOf(state), { findings: { holds: true, findings: [], answers: Array.from({ length: count }, (_, index) => ({ finding: index % 2 === 0 ? 'RIPPLE-1' : 'SWEEP-1', option: index % 2, edits: false })) } });
+    includes(bodyOf(state, answers(1)), 'Answers the conditions used: Finding 1: Option 1, keeps the code.');
+    const five = bodyOf(state, answers(5));
+    includes(five, 'Answers the conditions used: Finding 1: Option 1, keeps the code, Finding 2: Option 2, keeps the code, Finding 1: Option 1, keeps the code, Finding 2: Option 2, keeps the code, Finding 1: Option 1, keeps the code.');
+    excludes(five, en.otherAnswersLabel);
+    includes(bodyOf(state, answers(8)), 'Other answers: 3.');
+    includes(bodyOf(state, answers(1)), en.approvalNotices.person);
+    excludes(bodyOf(state), en.answersUsedLabel);
+  });
+
+  it('says when the run judged no reason to look, and gives the paths scope.exclude excluded with the layer that set it', () => {
+    const state = stateOf(approvable());
+    const plain: RunState = { ...state, review: { ...state.review!, change: { kind: 'unrecorded' } as never, anglesNotRun: {}, unverifiedGroups: { verification: {}, 'sweep-verification': {} } as never }, scope: { ...state.scope!, excluded: { paths: ['gen/a.ts', 'gen/b.ts'], count: 2 } } };
+    const line = headOf(bodyOf(plain)).split('\n\n').find((part) => part.startsWith(en.conditionsLabel))!;
+    assert.match(line, /Gaps: Changed paths left out by `scope\.exclude`\. Changed paths left out by `scope\.exclude`: 2\. Set by: the default\.$/);
+    const unjudged = stateOf(approvable('clean', assessorFails).add('risk.graded', { grade: 'low', note: null }));
+    assert.match(headOf(bodyOf(unjudged)), /Reasons to look: not judged for this run\. Checks run in this review: none\./);
+  });
+
+  it("gives where the policy was read: the commit and the base branch, that the run skipped the file, a value of the file the run did not follow, and other patterns of scope.exclude", () => {
+    const repository = { state: 'read', commit: '5'.repeat(40), edited: false };
+    const read = headOf(bodyOf(stateOf(approvable(), 'en', { repository })));
+    includes(read, 'Policy read at: `55555555`. Base branch: `main`.');
+    includes(headOf(bodyOf(stateOf(approvable(), 'en', { repository: { state: 'skipped', commit: null, edited: false } }))), `Policy read at: ${en.repositoryFileValues.skipped}.`);
+    const notFollowed = [{ name: 'review.approval', repository: 'minor-ok', value: 'clean', layer: 'flag' }, { name: 'scope.exclude', repository: ['gen/**'], value: [], layer: 'flag' }];
+    includes(headOf(bodyOf(stateOf(approvable(), 'en', { repository, notFollowed }))), 'Policy read at: `55555555`. Base branch: `main`. Value in the repository\'s file: `minor-ok`. Other patterns of `scope.exclude` in the repository\'s file: yes.');
+  });
+
+  it('stays whole in the floor, without the name of the base branch, and in a body each step of the order took from', () => {
+    const state = stateOf(approvable(), 'en', { repository: { state: 'read', commit: '5'.repeat(40), edited: false } });
+    const review = state.review!;
+    // The triage's account, which leaves only with the floor, padded so that only the floor fits.
+    const padded: RunState = { ...state, review: { ...review, change: { kind: 'given', reading: { ...(review.change as { reading: object }).reading, what: 'w'.repeat(70_000) } } as never } };
+    const form = renderedOf(padded, null, undefined, { approval: decisionOf(padded) });
+    assert.equal(stepsOf(form).at(-1), 'floor');
+    for (const part of ['Approval: given. Policy: `clean`.', en.policyMeanings.clean, en.approvalNotices.code, '| Worst case | `low` | `low` |', 'Findings left as is: 2', 'Policy read at: `55555555`.', en.approvalTrust.code]) includes(form.body, part);
+    excludes(form.body, 'Base branch');
+    assert.ok(form.body.indexOf('Approval: given') < form.body.indexOf(en.floorNotice));
+  });
+
+  it('is not rendered for a comment, for never or for a run with no policy, whose review stays as before', () => {
+    const state = stateOf(approvable());
+    const none = bodyOf(state, null);
+    for (const part of [en.approvalLabel + ':', en.approvalNotices.code, en.approvalTrust.code, en.notMetLabel]) excludes(none, part);
+    assert.equal(bodyOf(state, { event: 'COMMENT', approval: { policy: 'never', layer: 'default', author: null, conditions: { findings: null, graded: null, grade: null, 'worst-case': null, 'policy-file': null, continuation: null, refusal: null, account: null, author: null }, reasons: ['policy-never'] } }), none);
+  });
+});
+
+describe('the line of no approval', () => {
+  const state = stateOf(approvable());
+  /** A comment of `clean` with the reasons `reasons`, its findings, grade and worst case not true. */
+  const comment = (reasons: readonly string[], person = false): ApprovalOutcome => withConditions({ ...decisionOf(state), event: 'COMMENT', approval: { ...decisionOf(state).approval, reasons: reasons as never } }, {
+    findings: { holds: false, findings: ['RIPPLE-1', 'SWEEP-1'], answers: [] },
+    graded: { holds: true, source: person ? 'person' : 'assessor' },
+    grade: { holds: false, grade: 'medium', limit: 'low', ...(person ? { assessor: 'low' } : {}) },
+    'worst-case': { holds: false, worstCase: 'high', limit: 'low', ...(person ? { assessor: 'low' } : {}) },
+    account: null,
+    author: null,
+  });
+
+  it('names the policy and each condition not true, in order, with the count of the findings, the grade and the worst case with the limit', () => {
+    const head = headOf(bodyOf(state, comment(['findings', 'grade', 'worst-case', 'policy-file'])));
+    assert.equal(head, 'Approval: not given. Policy: `clean`. Not met: findings to fix or to ask: 2 (the policy requires none); risk of the change: `medium` (the policy requires `low`); worst case: `high` (the policy requires `low`); the change edits the repository\'s file, or does not name each path it excluded.\n\n');
+    for (const part of ['RIPPLE-1', 'Finding 1', 'acme-review-bot', 'octo-author']) excludes(headOf(bodyOf(state, comment(['findings', 'grade']))), part);
+    for (const part of [en.approvalNotices.code, en.approvalTrust.code]) excludes(bodyOf(state, comment(['findings', 'grade'])), part);
+  });
+
+  it("gives each reason its label, a person's grade with its fixed value, and the words of the Korean table", () => {
+    for (const reason of approvalReasons.filter((name) => name !== 'policy-never')) includes(bodyOf(state, comment([reason])), en.approvalReasonLabels[reason]);
+    includes(bodyOf(state, comment(['grade'], true)), 'risk of the change: `medium` (graded by a person) (the policy requires `low`)');
+    const korean = stateOf(approvable(), 'ko');
+    includes(headOf(bodyOf(korean, comment(['github-refused', 'account-unknown'])), ko), `${ko.approvalLabel}: ${ko.approvalValues['not-given']}. ${ko.policyLabel}: \`clean\`. ${ko.notMetLabel}: ${ko.approvalReasonLabels['github-refused']}; ${ko.approvalReasonLabels['account-unknown']}.`);
+  });
+
+  it('stays whole in the floor', () => {
+    const review = state.review!;
+    const padded: RunState = { ...state, review: { ...review, change: { kind: 'given', reading: { ...(review.change as { reading: object }).reading, what: 'w'.repeat(70_000) } } as never } };
+    const form = renderedOf(padded, null, undefined, { approval: comment(['findings', 'own-pull-request']) });
+    assert.equal(stepsOf(form).at(-1), 'floor');
+    includes(form.body, 'Approval: not given. Policy: `clean`. Not met: findings to fix or to ask: 2 (the policy requires none); the posting account opened this pull request.');
+  });
+});
+
+describe('the words of the approval', () => {
+  it('has each new key in both tables', () => {
+    const keys = ['approvalLabel', 'approvalValues', 'policyLabel', 'accountLabel', 'policyMeanings', 'approvalNotices', 'approvalColumns', 'approvalFindingsRows', 'policyFileRow', 'personGradeValue', 'answersUsedLabel', 'optionValues', 'otherAnswersLabel', 'notUsedLabels', 'notUsedValue', 'noAssessorGrade', 'policyReadAtLabel', 'baseBranchLabel', 'repositoryFileValues', 'repositoryValueLabel', 'excludeDiffersLabel', 'approvalTrust', 'notMetLabel', 'requiresNone', 'requiresLimit', 'approvalReasonLabels'] as const;
+    for (const words of [en, ko]) for (const key of keys) assert.ok(words[key] !== undefined && words[key] !== '', key);
+    assert.deepEqual(Object.keys(en.approvalReasonLabels), approvalReasons.filter((reason) => reason !== 'policy-never'));
+  });
+});

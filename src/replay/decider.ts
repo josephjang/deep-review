@@ -357,6 +357,8 @@ function renderedReview(state: RunState, scope: ScopeState, context: { readonly 
     machine: machineContextOf({ worktree: state.worktree, checkpoint: context.root, gitCommon: locateCheckpoint(context.tree).commonDir, engine: join(import.meta.dirname, '..'), workers: state.workers, environment: context.environment, platform: context.platform }),
     engine: context.engine,
     serial: state.publications.length + 1,
+    // A replay reads no GitHub, so its review gives no approval decision.
+    approval: null,
   });
   return dryRunLines(state, places, form, []);
 }
