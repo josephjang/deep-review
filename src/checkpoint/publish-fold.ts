@@ -33,12 +33,17 @@ export function postedReviewUrl(run: Pick<RunState, 'publications'>): string | n
   return null;
 }
 
+/** The run's posted publication, or null while none is posted; a run is posted at most once. */
+export function postedPublicationOf(run: Pick<RunState, 'publications'>): Extract<Publication, { readonly status: 'posted' }> | null {
+  for (const publication of run.publications) if (publication.status === 'posted') return publication;
+  return null;
+}
+
 /** The posted review of the run's posted publication, with the state GitHub gave it that `publish.posted@2` recorded, or null for none or for a publication of version 1; null while no publication is posted (R15 of the review that approves). */
 export function postedReviewOf(run: Pick<RunState, 'publications'>): { readonly url: string; readonly state: PublishPostedV2['state'] } | null {
-  for (const publication of run.publications) {
-    if (publication.status === 'posted') return { url: publication.posted.review.url, state: 'state' in publication.posted ? publication.posted.state : null };
-  }
-  return null;
+  const posted = postedPublicationOf(run)?.posted;
+  if (posted === undefined) return null;
+  return { url: posted.review.url, state: 'state' in posted ? posted.state : null };
 }
 
 /** The policy of the review a run recorded and its layer, or null for a run whose record holds none, configured before the review that approves (R1, R16 of it). */
