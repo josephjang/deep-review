@@ -253,9 +253,12 @@ describe('the skill texts', () => {
       assert.match(step4, /After a run with `--fix` that ran its\s+fix pass, also say that the fixes are in the working tree,/);
       assert.match(step4, /When stderr says that a run of `--pr`\s+has\s+no finding to fix and ends with its read-only report, say that\s+instead, and offer nothing to commit\./);
       assert.doesNotMatch(step4, /After a run with `--fix`, also say/);
-      assert.match(text, /It posts the review of a finished\s+run of `--pr`, with or without `--fix`, as a comment on the pull request, and the\s+last line it prints is the URL of the review\./);
+      // R17 of the review that approves: publish posts a comment or an approval, the approval is the account of gh, and the skill shows the line before the URL too.
+      assert.match(text, /It posts the review of a finished\s+run of `--pr`, with or without `--fix`, on the pull request: as a\s+comment, or as an approval when the policy of the repository,\s+`review\.approval`, and the review permit it\./);
+      assert.match(text, /An approval is the\s+approval of the account that `gh` uses\./);
+      assert.match(text, /The last line it prints is the\s+URL of the review, and a line before it, when the run has a policy,\s+says whether the review is an approval or a comment\./);
       assert.match(text, /When the user asks to post the review on the pull request, run the\s+`main\.mjs` of step 3 with only `publish`, adding `--run <id>` when they\s+name a run, and wait for it to exit\./);
-      assert.match(text, /Exit code 0: show the\s+user that line, as printed, with no summary of the review\./);
+      assert.match(text, /Exit code 0: show\s+the user each line it printed on stdout, one or two, as printed, with\s+no summary of the review\./);
       assert.match(text, /Run `publish` only when the\s+user asks to post the review, since `review --pr` posts nothing, and\s+post nothing to the pull request another way\./);
       assert.ok(read('src/command.ts').includes('  deep-review publish [--run <id>] [--dry-run] [--repo <dir>]'), 'the usage of the engine names publish and its flags');
     });
