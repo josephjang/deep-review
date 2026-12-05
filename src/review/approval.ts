@@ -148,7 +148,7 @@ export function ledgerConditions(inputs: LedgerInputs): LedgerConditions {
   };
 }
 
-/** The reason of each condition that is not true, in the order of the conditions. */
+/** The reason of each condition that is not true; its key order is the order of the conditions. */
 const reasonOf = { findings: 'findings', graded: 'not-graded', grade: 'grade', 'worst-case': 'worst-case', 'policy-file': 'policy-file', continuation: 'continued', refusal: 'github-refused', account: 'account-unknown', author: 'own-pull-request' } as const satisfies Record<keyof Conditions, ApprovalDecisionRecord['reasons'][number]>;
 
 /** The reasons of the conditions evaluated and not true, in their order: of all nine, or of the seven that use the ledger, the others being absent. */
