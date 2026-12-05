@@ -8,19 +8,45 @@ for each to exit, and relay its result. Node 26 or newer must be
 installed. Run each command below as it is written, alone, with nothing
 chained before or after it.
 
-Steps 1 to 4: `references/review.md`.
-Steps 5 and 6: `references/answers.md`.
+Most of this skill is in 4 reference files in `references/`, in this
+skill's directory, the one that holds this SKILL.md. In a reference
+file, "this skill's directory" is that directory and "this SKILL.md" is
+this file, and each rule of this file applies to its commands. Before
+the first command of the engine, for any request, read
+`references/review.md` to its end, unless its text is in front of you
+now. Then read each other file of the request below to its end, with
+the same condition:
+
+- to start, resume, fix or stop a review, to show its result, one
+  finding, the brief, the fixes or the statistics with `report`, or to
+  run `status` or `abandon`: only `references/review.md`
+- to commit the fixes, or to record an answer or the user's grade of
+  the risk: `references/answers.md`
+- a `check-unavailable` blocker: `references/check-unavailable.md` and
+  `references/other-requests.md`
+- a finished run, a post of the review on the pull request, or the
+  configuration: `references/other-requests.md`
+
+If a file that this skill names does not exist, tell the user to start
+the skill again with `$deep-review:deep-review`, and stop.
+
+1. to 4. Read `references/review.md`, as the list above says.
+5. and 6. Read `references/answers.md`, as the list above says.
 7. Exit code 2: the run is blocked or was refused, and stderr ends with
    the blocker and the operator's action. Show both verbatim in a code
    block and stop, with no account of your own of what the run did,
    spent or left undone.
-   The `check-unavailable` blocker: `references/check-unavailable.md`.
+   For a `check-unavailable` blocker, read
+   `references/check-unavailable.md` and `references/other-requests.md`,
+   as the list above says.
 8. Any other exit code: show stderr verbatim and stop.
 
-A finished run, a post and the configuration: `references/other-requests.md`.
+For a finished run, a post of the review on the pull request or the
+configuration, read `references/other-requests.md`, as the list above
+says.
 
 Never review, fix, revert or commit the change another way under this
-skill's name, and never edit the code yourself: no `git commit`, no
-amend, no push. The same `main.mjs` with `status` in place of `review`
-prints the state of the active run, and with `abandon --reason <text>`
-closes it.
+skill's name, never post to the pull request another way, and never
+edit the code yourself: no `git commit`, no amend, no push. The same
+`main.mjs` with `status` in place of `review` prints the state of the
+active run, and with `abandon --reason <text>` closes it.
