@@ -609,6 +609,10 @@ describe('publish with a policy that approves', { timeout: 900_000, concurrency:
     assert.ok(logs.includes(`run ${runId}: GitHub refused the approval of pull request #42 of acme/widgets with 422: Unprocessable Entity; the publication ${publicationMarker(runId, 1)} is recorded as not posted, and the review is posted as a comment`), logs.join('\n'));
     assert.ok(logs.includes(`run ${runId}: Approval decision: a comment. Policy: review.approval = clean, set by a flag.`), logs.join('\n'));
     assert.ok(logs.includes(`run ${runId}: - refusal: not true.`), logs.join('\n'));
+    // status names the review with no word of an approval, and gives its state.
+    const described = describeRun(box.checkpoint.fold(runId), claudeAdapter, (reference) => box.checkpoint.evidence.pathOf(reference));
+    assert.ok(described.lines.includes(`Review: ${reviewUrl}`), described.lines.join('\n'));
+    assert.equal(described.json.postedReviewState, 'COMMENTED');
   });
 
   it('refuses with exit 2 a 403 of the approval with a time to wait, posting nothing more; refuses a second 422 after the 422 of the approval; and the next publish approves (TD4)', async (t) => {
@@ -685,6 +689,15 @@ describe('publish with a policy that approves', { timeout: 900_000, concurrency:
   it('posts for the policy never the review of a run with no policy, at version 2 with the reason policy-never, reading no account and printing no line of the decision (R2)', async (t) => {
     const { box, runId } = await approvingRun(t, 'never');
     const original = copiedAt15(box, runId);
+    const body = (held: string, id: string): string => held.replaceAll(id, '<run>').replaceAll(id.slice(0, 8), '<run>');
+    // The dry run prints what it prints for the run with no policy, and reads no account.
+    const dryRuns = [runId, original].map((id) => {
+      const dry = publishGh(t, publishSteps(box));
+      const { outcome } = publishWith(box, dry.gh, { runId: id, dryRun: true });
+      assert.equal(fakeGhCalls(dry.script).filter((call) => call.args.includes('graphql')).length, 0);
+      return outcome.kind === 'dry-run' ? body(outcome.lines.join('\n'), id) : 'not a dry run';
+    });
+    assert.equal(dryRuns[0], dryRuns[1]);
     const { gh, script } = publishGh(t, publishSteps(box));
     const { outcome, logs } = publishWith(box, gh, { runId });
     assert.deepEqual(outcome, { kind: 'posted', runId, url: reviewUrl, how: 'posted', comments: 0, approvalLine: null });
@@ -699,7 +712,6 @@ describe('publish with a policy that approves', { timeout: 900_000, concurrency:
     const unchanged = publishWith(box, before.gh, { runId: original });
     assert.equal(unchanged.outcome.kind === 'posted' ? unchanged.outcome.approvalLine : 'not posted', null);
     assert.deepEqual(versionedPublications(box, original).map(([kind, version]) => [kind, version]), [['publish.prepared', 1], ['publish.posted', 1]]);
-    const body = (held: string, id: string): string => held.replaceAll(id, '<run>').replaceAll(id.slice(0, 8), '<run>');
     assert.equal(body(fakeGhHeld(script)[0]!.body, runId), body(fakeGhHeld(before.script)[0]!.body, original));
   });
 
