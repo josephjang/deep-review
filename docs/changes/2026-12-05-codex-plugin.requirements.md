@@ -322,7 +322,7 @@ The version of Codex in the job is pinned, so CI does not see a new release of C
 
 This section compares this proposal with the vision note of 2026-11-05. The proposal departs from no principle by design. But it accepts one risk against principles 5 and 6, and the section below names it. It replaces 1 requirement and extends 2 decisions of the repository skeleton, and it names each.
 
-### The vision, a change does not wait for a person
+### V1: The vision, a change does not wait for a person
 
 The vision says that the development moves at the speed of agents. Before this change, a merged change of the engine reaches Codex only after a person copies a directory. That copy is a wait for a person between a merge and its use. After this change, the next session of Codex has the merged engine.
 
