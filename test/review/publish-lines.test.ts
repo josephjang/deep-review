@@ -109,6 +109,8 @@ describe('the line publish prints before the URL', () => {
     ];
     for (const [reason, words] of reasons) assert.equal(approvalLineOf(postedWith(decision({}, [reason]), 'COMMENTED')), `The review is a comment. Reasons: ${words}.`);
     assert.equal(approvalLineOf(postedWith(decision({}, ['findings', 'grade']), 'COMMENTED')), 'The review is a comment. Reasons: a finding is left to fix or to ask; the grade of the risk is above the limit of the policy.');
+    // Under minor-ok only a critical or major finding prevents the approval, and the words say so.
+    assert.equal(approvalLineOf(postedWith(decision({}, ['findings'], 'minor-ok'), 'COMMENTED')), 'The review is a comment. Reasons: a critical or major finding is left to fix or to ask.');
   });
 
   it('is none for the policy never, for a run with no policy and for a run not posted (R2)', () => {

@@ -298,7 +298,10 @@ export interface PullRequestWords {
   readonly notMetLabel: string;
   readonly requiresNone: string;
   readonly requiresLimit: string;
-  readonly approvalReasonLabels: Readonly<Record<Exclude<ApprovalReason, 'policy-never'>, string>>;
+  /** The label of each reason of the line of no approval but the findings, which `findingsReasonLabels` labels by the policy. */
+  readonly approvalReasonLabels: Readonly<Record<Exclude<ApprovalReason, 'policy-never' | 'findings'>, string>>;
+  /** The label of the findings in the line of no approval, by the policy, since `minor-ok` weighs only the critical and major findings. */
+  readonly findingsReasonLabels: Readonly<Record<ApprovingPolicy, string>>;
 }
 
 /** Whose data an approval used: only the record of the run, or also an answer or a grade that a person recorded with `deep-review answer` (R9, R10 of the review that approves). */
@@ -685,8 +688,8 @@ const english: PullRequestWords = {
   notMetLabel: 'Not met',
   requiresNone: 'the policy requires none',
   requiresLimit: 'the policy requires',
+  findingsReasonLabels: { clean: 'findings to fix or to ask', 'minor-ok': 'critical or major findings to fix or to ask' },
   approvalReasonLabels: {
-    findings: 'findings to fix or to ask',
     'not-graded': 'no grade of the risk',
     grade: 'risk of the change',
     'worst-case': 'worst case',
@@ -1050,8 +1053,8 @@ const korean: PullRequestWords = {
   notMetLabel: '충족하지 못한 조건',
   requiresNone: '정책의 요구: 없음',
   requiresLimit: '정책의 요구',
+  findingsReasonLabels: { clean: '고치거나 물을 지적 사항', 'minor-ok': '고치거나 물을 critical 또는 major 지적 사항' },
   approvalReasonLabels: {
-    findings: '고치거나 물을 지적 사항',
     'not-graded': '위험 등급 없음',
     grade: '변경의 위험',
     'worst-case': '최악의 경우',

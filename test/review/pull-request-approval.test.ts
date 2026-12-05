@@ -162,10 +162,24 @@ describe('the line of no approval', () => {
   });
 
   it("gives each reason its label, a person's grade with its fixed value, and the words of the Korean table", () => {
-    for (const reason of approvalReasons.filter((name) => name !== 'policy-never')) includes(bodyOf(state, comment([reason])), en.approvalReasonLabels[reason]);
+    for (const reason of approvalReasons.filter((name) => name !== 'policy-never' && name !== 'findings')) includes(bodyOf(state, comment([reason])), en.approvalReasonLabels[reason as Exclude<typeof reason, 'findings'>]);
+    includes(bodyOf(state, comment(['findings'])), en.findingsReasonLabels.clean);
     includes(bodyOf(state, comment(['grade'], true)), 'risk of the change: `medium` (graded by a person) (the policy requires `low`)');
     const korean = stateOf(approvable(), 'ko');
     includes(headOf(bodyOf(korean, comment(['github-refused', 'account-unknown'])), ko), `${ko.approvalLabel}: ${ko.approvalValues['not-given']}. ${ko.policyLabel}: \`clean\`. ${ko.notMetLabel}: ${ko.approvalReasonLabels['github-refused']}; ${ko.approvalReasonLabels['account-unknown']}.`);
+  });
+
+  it('labels the findings by the policy: under minor-ok, the critical or major findings left to fix or to ask, counted as the condition counts them, and so does the line on stdout', () => {
+    // RIPPLE-1 is major and SWEEP-1 minor, both decided fix: the summary counts 2 to fix, and minor-ok weighs only RIPPLE-1.
+    const fixBoth = ['RIPPLE-1', 'SWEEP-1'].map((id) => ({ id, decision: 'fix', grounds: 'the line reads a null', fix: { approach: 'guard the null', rejected: [] }, leave: null, ask: null, departure: null }));
+    const minorOk = stateOf(approvingPullRequest('minor-ok', assessorAnswers({ grade: 'medium', worstCase: 'medium', unconfirmed: [] }), fixBoth));
+    const decided = decisionOf(minorOk);
+    assert.deepEqual([decided.event, decided.approval.reasons, decided.approval.conditions.findings?.findings], ['COMMENT', ['findings'], ['RIPPLE-1']]);
+    const head = headOf(bodyOf(minorOk, decided));
+    assert.equal(head, 'Approval: not given. Policy: `minor-ok`. Not met: critical or major findings to fix or to ask: 1 (the policy requires none).\n\n');
+    const counted = minorOk.review!.ranking!.filter((finding) => (finding.severity === 'critical' || finding.severity === 'major') && fixBoth.some((decision) => decision.id === finding.id)).length;
+    assert.equal(counted, 1);
+    includes(headOf(bodyOf(stateOf(approvingPullRequest('minor-ok', assessorAnswers({ grade: 'medium', worstCase: 'medium', unconfirmed: [] }), fixBoth), 'ko'), decided), ko), `${ko.notMetLabel}: ${ko.findingsReasonLabels['minor-ok']}: 1`);
   });
 
   it('stays whole in the floor', () => {
@@ -179,8 +193,9 @@ describe('the line of no approval', () => {
 
 describe('the words of the approval', () => {
   it('has each new key in both tables', () => {
-    const keys = ['approvalLabel', 'approvalValues', 'policyLabel', 'accountLabel', 'policyMeanings', 'approvalNotices', 'approvalColumns', 'approvalFindingsRows', 'policyFileRow', 'personGradeValue', 'answersUsedLabel', 'optionValues', 'otherAnswersLabel', 'notUsedLabels', 'notUsedValue', 'noAssessorGrade', 'policyReadAtLabel', 'baseBranchLabel', 'repositoryFileValues', 'repositoryValueLabel', 'excludeDiffersLabel', 'approvalTrust', 'notMetLabel', 'requiresNone', 'requiresLimit', 'approvalReasonLabels'] as const;
+    const keys = ['approvalLabel', 'approvalValues', 'policyLabel', 'accountLabel', 'policyMeanings', 'approvalNotices', 'approvalColumns', 'approvalFindingsRows', 'policyFileRow', 'personGradeValue', 'answersUsedLabel', 'optionValues', 'otherAnswersLabel', 'notUsedLabels', 'notUsedValue', 'noAssessorGrade', 'policyReadAtLabel', 'baseBranchLabel', 'repositoryFileValues', 'repositoryValueLabel', 'excludeDiffersLabel', 'approvalTrust', 'notMetLabel', 'requiresNone', 'requiresLimit', 'approvalReasonLabels', 'findingsReasonLabels'] as const;
     for (const words of [en, ko]) for (const key of keys) assert.ok(words[key] !== undefined && words[key] !== '', key);
-    assert.deepEqual(Object.keys(en.approvalReasonLabels), approvalReasons.filter((reason) => reason !== 'policy-never'));
+    assert.deepEqual(Object.keys(en.approvalReasonLabels), approvalReasons.filter((reason) => reason !== 'policy-never' && reason !== 'findings'));
+    assert.deepEqual(Object.keys(en.findingsReasonLabels), ['clean', 'minor-ok']);
   });
 });
