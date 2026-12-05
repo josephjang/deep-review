@@ -629,8 +629,16 @@ function headingSection(view: Page, say: Speaker): Section {
   return { lines: blocks(...headingFacts(view), ...approvalBlock(view, say), noApprovalLine(view), leftOutNotice(view)) };
 }
 
-/** The approval decision of the review when the run records a policy that is not `never`, else null: the review is then rendered as before the review that approves (R2 of it). */
-const decidedApproval = (view: FormView): ApprovalOutcome | null => (view.input.approval === null || view.input.approval.approval.policy === 'never' ? null : view.input.approval);
+/** An approval decision of a policy that is not `never`, the only one the body renders. */
+interface DecidedApproval extends ApprovalOutcome {
+  readonly approval: ApprovalDecisionRecord & { readonly policy: ApprovingPolicy };
+}
+
+/** Whether `outcome` is of a policy that is not `never`. */
+const decides = (outcome: ApprovalOutcome): outcome is DecidedApproval => outcome.approval.policy !== 'never';
+
+/** The approval decision of the review when the run records a policy that is not `never`, else null: the review is then rendered as before the review that approves (R2 of it). This is the one place the body leaves out `never`. */
+const decidedApproval = (view: FormView): DecidedApproval | null => (view.input.approval !== null && decides(view.input.approval) ? view.input.approval : null);
 
 /** Whether an approval used data that `deep-review answer` recorded: an answer of a person, or a grade of one (R9, R10 of the review that approves). */
 const approvalSourceOf = (approval: ApprovalDecisionRecord): ApprovalSource => ((approval.conditions.findings?.answers.length ?? 0) > 0 || approval.conditions.graded?.source === 'person' ? 'person' : 'code');
@@ -661,7 +669,7 @@ function approvedOf(view: FormView): ApprovedDecision | null {
   const { approval } = decided;
   const { policy, conditions: { findings, grade, account } } = approval;
   const worstCase = approval.conditions['worst-case'];
-  if (policy === 'never' || findings === null || grade === null || worstCase === null || account?.login == null) return null;
+  if (findings === null || grade === null || worstCase === null || account?.login == null) return null;
   return { approval, policy, findings, grade, worstCase, login: account.login };
 }
 
@@ -775,7 +783,7 @@ function noApprovalLine(view: FormView): string[] {
   const { conditions } = approval;
   const person = conditions.graded?.source === 'person';
   const items = approval.reasons.flatMap((reason) => {
-    if (reason === 'policy-never' || approval.policy === 'never') return [];
+    if (reason === 'policy-never') return [];
     // The findings are labeled by the policy: under `minor-ok` only a critical or major finding prevents the approval, and the count is of those.
     if (reason === 'findings') {
       const label = words.findingsReasonLabels[approval.policy];
