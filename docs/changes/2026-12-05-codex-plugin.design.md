@@ -265,6 +265,8 @@ The script prints the version of Codex and one line for each check. It removes t
 
 Step 10 is the control of step 6. Without it, step 6 also passes when Codex finds no skill at all. Step 10 also shows the name of the skill and that the upgrade brought the second revision.
 
+The workflow `.github/workflows/check.yml` gets a new job, `codex-plugin`, on `ubuntu-latest` ([PD10 of the requirements](2026-12-05-codex-plugin.requirements.md#pd10-ci-runs-the-command-of-r10-with-a-pinned-codex)). It runs on the events of the job `check`: a push to the main branch, a pull request, the weekly run and a manual run. It sets up Node as the job `check` does, installs `@openai/codex@0.174.0` from npm, and runs `npm run smoke:codex-plugin`. The job has the conditions of the job `check`, so it also runs for a change of documents only. Only the jobs of the contract test skip such a change (`docs/changes/2026-11-08-conditional-contract-ci.md`). The workflow does not change before step 9 of the work, which adds the job.
+
 ### The tests in `npm run check`
 
 The tests of the build get the 2 new properties of a target, the version and the check of the engines. The tests of the skills read the sources at their new paths. They get assertions for the manifest and the catalog. The section [Test Strategy](#test-strategy) gives each test.
@@ -289,7 +291,7 @@ Each step except step 2 is one commit or a short series, and `npm run check` pas
 6. The manifest and the computed version, with the built `dist/codex`.
 7. The catalog, with its tests.
 8. The 2 lines of the skill text, with the built `dist/codex`.
-9. The command `npm run smoke:codex-plugin`.
+9. The command `npm run smoke:codex-plugin`, and its job of CI.
 10. The README, `AGENTS.md` and `package.json`.
 11. The acceptance runs, and the section "Verification" of this document.
 12. After the merge, the check of R11 with the exact commands of the README. A later change of documents records it in "Verification".
@@ -404,7 +406,7 @@ A person reads the new part of the README against the results of the acceptance 
 
 ### R10: The command of the measurements
 
-The command is its own test. "Verification" records its output with the version of Codex, on Linux ([PD9 of the requirements](2026-12-05-codex-plugin.requirements.md#pd9-the-acceptance-runs-use-linux-only)). No test of `npm run check` and no job of CI runs the command ([PD10 of the requirements](2026-12-05-codex-plugin.requirements.md#pd10-ci-does-not-run-the-command-of-r10)).
+The command is its own test. "Verification" records its output with the version of Codex, on Linux ([PD9 of the requirements](2026-12-05-codex-plugin.requirements.md#pd9-the-acceptance-runs-use-linux-only)). No test of `npm run check` runs the command. A job of CI runs it on Linux with Codex 0.174.0, at each push and each pull request ([PD10 of the requirements](2026-12-05-codex-plugin.requirements.md#pd10-ci-runs-the-command-of-r10-with-a-pinned-codex)).
 
 ### R11: The acceptance runs
 
