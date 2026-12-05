@@ -17,9 +17,14 @@ the first command of the engine, for any request, read
 now. Then read each other file of the request below to its end, with
 the same condition:
 
-- to start, resume, fix or stop a review, to show its result, one
-  finding, the brief, the fixes or the statistics with `report`, or to
-  run `status` or `abandon`: only `references/review.md`
+- to start, resume, fix or stop a review, or to run `status` or
+  `abandon`: only `references/review.md`
+- to show the active run's result, one
+  finding, the brief, the fixes or the statistics with `report`
+  without selecting a run: only `references/review.md`
+- a report request that names a run or asks about a finished run:
+  `references/other-requests.md` in addition to `references/review.md`,
+  including its `--run` selection and `status --all` discovery rules
 - to commit the fixes, or to record an answer or the user's grade of
   the risk: `references/answers.md`
 - a `check-unavailable` blocker: `references/check-unavailable.md` and
