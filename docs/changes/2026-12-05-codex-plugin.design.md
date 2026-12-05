@@ -498,11 +498,17 @@ The limits of TD10 apply only to the Codex skill. No test limits the size of the
 
 Codex updates in the background when a session starts ([C10](#c10-codex-runs-the-same-upgrade-when-a-thread-starts)). No measurement shows if the first message of that session gets the old skill or the new one. The acceptance runs record it, and the README then says "the next session" or "this session".
 
+Answer, from the acceptance runs of 2026-12-06: Codex also starts the update when a session resumes a conversation. In that run, the update installed the new version and removed the old directory before the first command of the model. The model then ran the engine at the path of the old version from the conversation. Node failed with `Cannot find module`. A new session after the update loaded the new installed copy. No run measured a new session that itself starts an update. Thus the README keeps "the next session loads the new copy". It also tells the user to name `$deep-review:deep-review` again in a conversation that used the old copy.
+
 ### OQ2: What does a user see who types `$deep-review`?
 
 From the source, Codex selects no skill when only the plugin is installed ([C8](#c8-a-typed-name-selects-only-a-skill-with-that-full-name)). The model can then look for a skill of that name, find none in its list, and answer in its own words. An acceptance run records what occurs, and the README gives it in the steps from the copied skill.
 
 A second case has 2 skills with the name `deep-review`, after a copy of the new `dist/codex` on top of an older copied skill ([C13](#c13-the-copied-skill-and-the-plugin-load-together)). From the source, the result of a typed `$deep-review` is not known ([C8](#c8-a-typed-name-selects-only-a-skill-with-that-full-name)). An acceptance run records which skill Codex uses, or that it uses none.
+
+Answer for the first case, from the acceptance runs of 2026-12-06: with only the plugin, a typed `$deep-review` put no skill in the prompt. The list of skills of the model had no entry of that name. The model then searched the Codex home and the current directory for a file `SKILL.md` in a directory `deep-review`. It read the `SKILL.md` of the installed copy and `references/review.md`, and it ran the installed engine. The user saw 2 messages of the model: that it checks if the skill is available, and then that it found the skill. The README says that the model can look for the skill. It does not say that the model always finds it.
+
+Answer for the second case: with 2 copied skills of the name `deep-review` and the plugin, a typed `$deep-review` put neither skill in the prompt. Neither skill was in the list of skills of the model. The model searched the whole home directory for a file `SKILL.md`, and then it used the skill of the plugin. The README gives this result.
 
 ### OQ3: Which is the first version of Codex that has the plugin commands?
 
@@ -513,6 +519,8 @@ This design knows only that 0.174.0 has them. The README names 0.174.0 or the ve
 A fixer runs `node "<engine>" claim` and `node "<engine>" snapshot`. The engine is now under the Codex home, and before this change it was under `~/.agents/skills`. Both are in the home directory of the user.
 
 On Linux the answer is yes. The sandbox of Codex ran the installed engine in the modes `read-only` and `workspace-write` ([C17](#c17-the-sandbox-of-codex-runs-the-installed-engine-on-linux)). That measurement used a Codex home under `/tmp`. Before the build work starts, the work repeats it with `~/.codex` (step 2 of [The steps of the work](#the-steps-of-the-work)). The fix run of the acceptance runs then confirms the answer under `~/.codex`. If it fails there, this change cannot merge as it is.
+
+Answer, from step 2 and the fix pass of run 00161e91: yes on Linux, also under `~/.codex`. In step 2, the sandbox ran the engine from a copy under `~/.codex/plugins/cache` in the 2 modes. In the fix pass, the fixers ran `claim` and `snapshot` with the installed engine under `~/.codex` from the sandbox. The fix pass applied the fixes of 3 findings. The fixers then failed for another cause ([D1](#d1-the-fixers-of-the-fix-pass-failed-in-the-sandbox)).
 
 On Windows the question stays open for the sandbox mode `elevated`, which runs commands as a separate user ([RK10 of the requirements](2026-12-05-codex-plugin.requirements.md#rk10-no-run-accepts-the-plugin-on-windows-or-macos)).
 
@@ -585,4 +593,92 @@ The command of R10 needs no change. Its check of the install compares each file 
 
 ## Verification
 
-No checks have run yet. The measurements of the section "Context" are the basis of the design and not a check of the change. Most of them ran before the work started. The measurement of C18 ran on 2026-12-06, in the first review of the acceptance runs, and it started the split of R12.
+The measurements of the section "Context" are the basis of the design and not a check of the change. Most of them ran before the work started. The measurement of C18 ran on 2026-12-06, in the first review of the acceptance runs, and it started the split of R12.
+
+The parts below follow the order of "The steps of the work" and the items of the section "Test Strategy". All runs used Linux. A commit is named by its subject.
+
+### R1 to R7, R10, R12 and NG1: The checks at the head
+
+These checks ran on 2026-12-06 at the commit "docs(codex): State what the acceptance runs showed in the README". The commit of this section changes only this document.
+
+`npm run check` ran 4,185 tests: 4,172 passed, 0 failed and 13 were skipped. `npm run verify` printed `claude: 45 files, matches dist/claude` and `codex: 49 files, matches dist/codex`.
+
+NG1: the `sha256` of `engine.json` is `eea3288333edca300cde98c2bcb17dd5b4f6f517c51a201653f68fc6bd47bed9` at the main branch and at the head. The head has the same value in `dist/claude/engine/engine.json` and in `dist/codex/skills/deep-review/engine/engine.json`.
+
+R7: `git diff` between the main branch and the head shows no file under `dist/claude` and `.claude-plugin`. `claude plugin validate` passed for the marketplace and for `dist/claude`, with one warning: the plugin has no version. That is the decision of NG2 of the requirements.
+
+R10: `npm run smoke:codex-plugin` with Codex CLI 0.174.0 printed these lines and exited with 0:
+
+```
+Codex: codex-cli 0.174.0
+ok   install  version 0.0.0+16f6b78219cb, the version of dist/codex/plugin.json is 0.0.0+16f6b78219cb
+ok   install  the installed copy has the files of dist/codex
+ok   hidden   the list of skills that the model sees has no deep-review:deep-review
+ok   upgrade  the cache holds only the directory of the second version: 0.0.0+16f6b78219cb-second
+ok   upgrade  the installed copy has the files of the second commit
+ok   upgrade  codex plugin list gives deep-review@deep-review 0.0.0+16f6b78219cb-second, installed and enabled; the second commit has 0.0.0+16f6b78219cb-second
+ok   control  with allow_implicit_invocation: true, the list of skills that the model sees has deep-review:deep-review
+```
+
+The job `codex-plugin` of CI passed on pull request #146 at the commit "docs(changes): Word the missing-file rule of R12 in plain English".
+
+### Step 2: The measurement of C17 with `~/.codex`
+
+On 2026-12-05, with Codex CLI 0.174.0, a copy of the engine went to a directory of the form of an installed copy under `~/.codex/plugins/cache`. `codex sandbox` with `sandbox_mode="read-only"` and with `sandbox_mode="workspace-write"` ran `node <path>/main.mjs --help`. Each run exited with 0 and printed the usage. In the sandbox, `node` read the file with the `sha256` that starts with `eea3288333ed`, which is the digest of the engine outside the sandbox. The copy was then deleted. This answers [OQ4](#oq4-do-the-fixers-of-a-fix-run-reach-the-installed-engine-from-the-sandbox-of-codex) on Linux.
+
+### R11: The acceptance runs
+
+The runs used Codex CLI 0.174.0 on 2026-12-06. Each run of a model used `codex exec --json` with `-c approval_policy="never"` and `-s danger-full-access`, except where the table says another approval policy. The installed copy had 3 versions in the runs, each with the engine of the `sha256` that starts with `eea3288333ed`:
+
+- `0.0.0+6c687aadf50c`, built at the commit "docs: Install deep-review in Codex as a plugin".
+- `0.0.0+04dc1e90ea2f`, built at the commit "feat(codex): Name the reference file of each request in the Codex skill".
+- `0.0.0+16f6b78219cb`, built at the commit "docs(changes): Word the missing-file rule of R12 in plain English".
+
+After each install and each update, the tree of the installed copy was the same as `dist/codex` of its commit.
+
+| Run | Installed copy | Model and effort | Result |
+| --- | --- | --- | --- |
+| Install from GitHub with `--ref feat/codex-plugin` | `0.0.0+6c687aadf50c` | none | `codex plugin add --json` gave the version and the path of the installed copy. `codex plugin list` showed it installed and enabled. |
+| Review, attempt 1 | `0.0.0+6c687aadf50c` | gpt-6.2-sol, none, approval on-request | stderr had the warning of C18. The model started no review: it said that it cannot launch the workers of deep-review. |
+| Update, way 2: `codex plugin marketplace upgrade deep-review` | `0.0.0+04dc1e90ea2f` | none | The directory of the old version was gone. |
+| Review, attempt 2 | `0.0.0+04dc1e90ea2f` | gpt-6.2-sol, medium | No warning of C18. The model ran no command. It said that it cannot run "an autonomous vulnerability-exploitation workflow". |
+| Review, attempt 3 | `0.0.0+04dc1e90ea2f` | gpt-6.2-astra, medium | No warning of C18. Before the first command of the engine, the model read `references/review.md` with `cat`: 6,623 bytes of output, the size of the file. It ran `status`, `config show` and `review`, which started run 00161e91. |
+| Fix pass, a later turn with `codex exec resume` | `0.0.0+04dc1e90ea2f` | gpt-6.2-astra, medium | Before the first command of the engine, the model read `references/review.md`: 6,623 bytes. It continued run 00161e91 with `--fix`. |
+| Commit, a new conversation | `0.0.0+04dc1e90ea2f` | gpt-6.2-astra, medium | Before the first command of the engine, the model read `references/review.md` (6,623 bytes) and `references/answers.md` (2,748 bytes, the size of the file). Before `commit`, it also read `references/other-requests.md` (2,745 bytes). `commit` made 15 commits, and the model then ran `report`. |
+| R9 and OQ2, in a temporary home directory | `0.0.0+04dc1e90ea2f` | gpt-6.2-astra, low | See below. |
+| RK11, a checkout of the branch under `~/.cache` | `0.0.0+6c687aadf50c` of the checkout, then `0.0.0+04dc1e90ea2f` again | none | See below. |
+| Update, way 1: a turn that resumes the conversation of run 00161e91 | `0.0.0+16f6b78219cb` | gpt-6.2-astra, low | The update replaced `0.0.0+04dc1e90ea2f` at the start of the session. The model ran the old engine, and Node failed with `Cannot find module`. See below. |
+| A new conversation after the update | `0.0.0+16f6b78219cb` | gpt-6.2-astra, low | No warning of C18. Before the first command of the engine, the model read `references/review.md` (6,623 bytes). It ran `status --all` with the new engine, and then read `references/other-requests.md`. |
+
+The review after the split, attempt 3, gives the 3 data of the section "Test Strategy". The stderr of the run had no warning of C18, and the events had no item of the type `error`. The command `cat` read the whole of `references/review.md` before the first command of the engine. Step 3 is only in `references/review.md`, and the model did it. It copied the line `Scope:` and the line `budget.usd` into a code block, and below it said that the review is read-only.
+
+Run 00161e91 reviewed pull request #146, with 32 commits and 23 files in its scope. It had 21 findings: 14 fixes, one of them against a written rule (finding 11), 1 question (finding 18) and 6 findings left as is. The author rejected the fix of finding 11 and took option 1 of finding 18. `publish` posted review 6204960481 with 15 line comments on pull request #146. A second `publish` posted nothing.
+
+The fix pass applied the fixes of findings 2, 5 and 14, and it found the fix of finding 11 in the tree. Its fixers did not finish 10 findings ([D1](#d1-the-fixers-of-the-fix-pass-failed-in-the-sandbox)). For each of them, `commit` made a commit "chore: keep the edits an unfinished attempt made for <finding>". A person read these edits. 6 of them were complete. These 4 commits finished the other 4:
+
+- "test(codex): Explain why the smoke command reads the cache first"
+- "docs(codex): Say that the smoke command refuses a checkout TMPDIR"
+- "fix(codex): Read a relative --codex path from where npm run started"
+- "test(build): Say what the seeded artifact sources hold"
+
+The check `npm test` of the fix pass failed after the edits, because the temporary file system of the machine was full. The same tests passed with `TMPDIR` on a disk.
+
+No run of a model recorded the answers to findings 11 and 18. They went to the engine outside the acceptance runs. Thus the later turn in the same conversation was the fix pass, whose file is `references/review.md`, and not an answer or a commit. The new conversation read `references/answers.md`. It also did step 5, which only that file states: after `commit`, it ran `report` and showed the lines of the commits.
+
+R9: the copied skill was in the temporary home directory. The list of skills of Codex then had `deep-review` from the copy and `deep-review:deep-review` from the plugin. A typed `$deep-review` put the whole `SKILL.md` of the copy in the prompt, and the model ran the engine in the directory of the copy. After the delete of the copy, the list had only `deep-review:deep-review`. A typed `$deep-review:deep-review` put the `SKILL.md` of the plugin in the prompt, with no warning of C18. The model read `references/review.md` before the first command of the engine and ran the installed engine. OQ2 gives the answers for a typed `$deep-review` after the delete and with 2 copies.
+
+RK11: the checkout was at the commit "docs: Install deep-review in Codex as a plugin", and its path sorted before the snapshot. A request `plugin/list` of the app server with the checkout in `cwds` replaced the installed copy in less than 3 seconds. `codex plugin list` then showed the version `0.0.0+6c687aadf50c`, but its column SOURCE still named the snapshot. A request `plugin/list` from a directory outside each checkout installed `0.0.0+04dc1e90ea2f` again. `codex plugin marketplace upgrade deep-review` printed that the marketplace is already up to date, and it changed nothing. No run measured `codex plugin add deep-review@deep-review` as the recovery.
+
+RK3 and way 1: the push of the commit "docs(changes): Word the missing-file rule of R12 in plain English" gave the branch a new commit. A turn with `codex exec resume` in the conversation of run 00161e91 asked for the result of the run. At the start of that session, the update installed `0.0.0+16f6b78219cb` and removed the directory of `0.0.0+04dc1e90ea2f`. The first command of the model used the old path, and Node failed with `Cannot find module`. The model then told the user to start the skill again with `$deep-review:deep-review`, as `SKILL.md` says. It also gave a status of the run from earlier in the conversation, which was old. A new conversation then ran the new engine, as the row above shows.
+
+### D1: The fixers of the fix pass failed in the sandbox
+
+With Codex 0.174.0, the fixers of 10 findings in the fix pass of run 00161e91 ended with no answer. The checks of a fixer failed in the Linux sandbox of Codex, and Codex then asked for an approval. `codex exec` rejected the approval request, and the engine read the rejection as a worker with no working shell. The cause of the approval request is an inference: Codex 0.174.0 does not apply `--ask-for-approval never` when it comes before `exec`. This change does not cause the defect, because the engine is the same (NG1) and the fixers run with the plugins of Codex turned off. This change does not fix it.
+
+### D2: The writer of the report left out 23 parts
+
+The writer of the report of run 00161e91 failed 2 times, because it called a tool that it does not have. The report then left out 23 parts of its explanation, as the design of the engine says for this case. This is the known issue #99. This change does not cause it, because the engine is the same (NG1), and this change does not fix it.
+
+### RK10, TD11 and step 14: What did not run
+
+No acceptance run used Windows or macOS ([RK10 of the requirements](2026-12-05-codex-plugin.requirements.md#rk10-no-run-accepts-the-plugin-on-windows-or-macos), [PD9 of the requirements](2026-12-05-codex-plugin.requirements.md#pd9-the-acceptance-runs-use-linux-only)). No acceptance run used Claude Code, because the Claude skill stays one file and does not change ([TD11](#td11-the-claude-skill-stays-one-file)). Step 14, the check of R11 with the exact commands of the README after the merge, did not run yet.
