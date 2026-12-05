@@ -635,6 +635,36 @@ const decidedApproval = (view: FormView): ApprovalOutcome | null => (view.input.
 /** Whether an approval used data that `deep-review answer` recorded: an answer of a person, or a grade of one (R9, R10 of the review that approves). */
 const approvalSourceOf = (approval: ApprovalDecisionRecord): ApprovalSource => ((approval.conditions.findings?.answers.length ?? 0) > 0 || approval.conditions.graded?.source === 'person' ? 'person' : 'code');
 
+type ApprovalConditions = ApprovalDecisionRecord['conditions'];
+
+/** An approving decision as the approval block reads it: its record, its policy, and the conditions the block gives, each evaluated, with the login of the posting account. */
+interface ApprovedDecision {
+  readonly approval: ApprovalDecisionRecord;
+  readonly policy: ApprovingPolicy;
+  readonly findings: NonNullable<ApprovalConditions['findings']>;
+  readonly grade: NonNullable<ApprovalConditions['grade']>;
+  readonly worstCase: NonNullable<ApprovalConditions['worst-case']>;
+  readonly login: string;
+}
+
+/**
+ * The approving decision of the review, or null for any other review. An
+ * approval means each condition was evaluated and true, which the ledger
+ * checks (TD3 of the review that approves) but the record's type, with
+ * each condition nullable, does not say; this is the one step that
+ * narrows it, so the approval block and the sentence on trust read the
+ * conditions with no assertion.
+ */
+function approvedOf(view: FormView): ApprovedDecision | null {
+  const decided = decidedApproval(view);
+  if (decided?.event !== 'APPROVE') return null;
+  const { approval } = decided;
+  const { policy, conditions: { findings, grade, account } } = approval;
+  const worstCase = approval.conditions['worst-case'];
+  if (policy === 'never' || findings === null || grade === null || worstCase === null || account?.login == null) return null;
+  return { approval, policy, findings, grade, worstCase, login: account.login };
+}
+
 /** The most answers the approval block names one by one; it counts the others. */
 const maxNamedAnswers = 5;
 
@@ -654,19 +684,15 @@ const gradeValue = (view: FormView, grade: RiskGrade, person: boolean): string =
  * decides.
  */
 function approvalBlock(view: FormView, say: Speaker | null): string[][] {
-  const decided = decidedApproval(view);
-  if (decided?.event !== 'APPROVE') return [];
+  const approved = approvedOf(view);
+  if (approved === null) return [];
   const { words } = view;
-  const { approval } = decided;
-  const { conditions } = approval;
-  const policy = approval.policy as ApprovingPolicy;
-  const person = conditions.graded?.source === 'person';
-  const grade = conditions.grade!;
-  const worstCase = conditions['worst-case']!;
-  const used = conditions.findings!.answers;
-  const head = factsLine([[words.approvalLabel, words.approvalValues.given], [words.policyLabel, codeSpan(policy)], [words.setByLabel, words.layers[approval.layer]], [words.accountLabel, codeSpan(conditions.account!.login!)]]);
+  const { approval, policy, findings, grade, worstCase, login } = approved;
+  const person = approval.conditions.graded?.source === 'person';
+  const used = findings.answers;
+  const head = factsLine([[words.approvalLabel, words.approvalValues.given], [words.policyLabel, codeSpan(policy)], [words.setByLabel, words.layers[approval.layer]], [words.accountLabel, codeSpan(login)]]);
   const table = factsTable([words.approvalColumns.condition, words.approvalColumns.requires, words.approvalColumns.review], [
-    [words.approvalFindingsRows[policy], words.none, String(conditions.findings!.findings.length)],
+    [words.approvalFindingsRows[policy], words.none, String(findings.findings.length)],
     [words.riskGradeLabel, codeSpan(grade.limit), gradeValue(view, grade.grade, person)],
     [words.riskWorstCaseLabel, codeSpan(worstCase.limit), gradeValue(view, worstCase.worstCase, person)],
     [words.policyFileRow, words.none, words.none],
@@ -779,8 +805,8 @@ function policyFileCase(scope: FormView['scope']): 'edits' | 'unnamed' {
 
 /** The fixed sentence on trust of an approving review (R10 of the review that approves), none for any other. */
 function approvalTrust(view: FormView): string[] {
-  const decided = decidedApproval(view);
-  return decided?.event === 'APPROVE' ? [view.words.approvalTrust[approvalSourceOf(decided.approval)]] : [];
+  const approved = approvedOf(view);
+  return approved === null ? [] : [view.words.approvalTrust[approvalSourceOf(approved.approval)]];
 }
 
 /** The heading, the facts of what the run reviewed and what followed it, and the notice of a run that went on into its fix pass, as the body and the floor open. */
