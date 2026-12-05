@@ -145,6 +145,35 @@ describe('runBuild', () => {
     assert.equal(readFileSync(join(repository, 'dist/beta/skills/beta/engine/roles/fragments/a.md'), 'utf8'), 'alpha\n');
   });
 
+  it('refuses 2 artifacts whose engines differ, naming both targets and the first path, and writes nothing', async () => {
+    seedMatchingRepository(repository);
+    write(repository, 'skill/beta/engine/stray.txt', 'not of the engine\n');
+    for (const verify of [false, true]) {
+      await assert.rejects(
+        runBuild({ repositoryRoot: repository, verify, targets, stagingParent, engine: stubEngine(repository) }),
+        { message: 'The engines of alpha and beta differ, first at engine/stray.txt (extra in beta)' },
+      );
+    }
+    assert.equal(existsSync(join(repository, 'dist/alpha/engine')), false, 'a refused build publishes nothing');
+    assert.deepEqual(readdirSync(stagingParent), []);
+  });
+
+  it('accepts 2 artifacts with one engine, in build mode and in verify mode', async () => {
+    seedMatchingRepository(repository);
+    const nested: readonly ArtifactTarget[] = [targets[0]!, { ...targets[1]!, engine: 'skills/beta' }];
+    const engine = stubEngine(repository);
+    assert.equal((await runBuild({ repositoryRoot: repository, verify: false, targets: nested, stagingParent, engine })).ok, true);
+    assert.equal((await runBuild({ repositoryRoot: repository, verify: true, targets: nested, stagingParent, engine })).ok, true);
+  });
+
+  it('compares no engines when it bundles none', async () => {
+    seedMatchingRepository(repository);
+    write(repository, 'skill/beta/engine/stray.txt', 'not of the engine\n');
+    write(repository, 'dist/beta/engine/stray.txt', 'not of the engine\n');
+    const outcome = await runBuild({ repositoryRoot: repository, verify: true, targets, stagingParent, engine: null });
+    assert.equal(outcome.ok, true);
+  });
+
   it('defaults to the repository targets', async () => {
     for (const target of artifactTargets) write(repository, `${target.source}/SKILL.md`, target.name);
     const outcome = await runBuild({ repositoryRoot: repository, verify: false, stagingParent, engine: null });
