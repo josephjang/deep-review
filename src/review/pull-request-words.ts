@@ -298,10 +298,12 @@ export interface PullRequestWords {
   readonly notMetLabel: string;
   readonly requiresNone: string;
   readonly requiresLimit: string;
-  /** The label of each reason of the line of no approval but the findings, which `findingsReasonLabels` labels by the policy. */
-  readonly approvalReasonLabels: Readonly<Record<Exclude<ApprovalReason, 'policy-never' | 'findings'>, string>>;
+  /** The label of each reason of the line of no approval but the findings and the repository's file, which `findingsReasonLabels` and `policyFileReasonLabels` label. */
+  readonly approvalReasonLabels: Readonly<Record<Exclude<ApprovalReason, 'policy-never' | 'findings' | 'policy-file'>, string>>;
   /** The label of the findings in the line of no approval, by the policy, since `minor-ok` weighs only the critical and major findings. */
   readonly findingsReasonLabels: Readonly<Record<ApprovingPolicy, string>>;
+  /** The label of the repository's file in the line of no approval: the change edits it, or the run does not name each path it excluded and so cannot tell. */
+  readonly policyFileReasonLabels: Readonly<Record<'edits' | 'unnamed', string>>;
 }
 
 /** Whose data an approval used: only the record of the run, or also an answer or a grade that a person recorded with `deep-review answer` (R9, R10 of the review that approves). */
@@ -689,14 +691,14 @@ const english: PullRequestWords = {
   requiresNone: 'the policy requires none',
   requiresLimit: 'the policy requires',
   findingsReasonLabels: { clean: 'findings to fix or to ask', 'minor-ok': 'critical or major findings to fix or to ask' },
+  policyFileReasonLabels: { edits: 'the change edits the repository\'s file', unnamed: 'the run does not name each path it excluded, so the change can edit the repository\'s file' },
   approvalReasonLabels: {
     'not-graded': 'no grade of the risk',
     grade: 'risk of the change',
     'worst-case': 'worst case',
-    'policy-file': 'the change edits the repository\'s file, or does not name each path it excluded',
     continued: 'the run went on into its fix pass',
     'github-refused': 'GitHub refused the approval',
-    'account-unknown': 'the posting account has no name',
+    'account-unknown': 'deep-review cannot name the posting account',
     'own-pull-request': 'the posting account opened this pull request',
   },
 };
@@ -1054,11 +1056,11 @@ const korean: PullRequestWords = {
   requiresNone: '정책의 요구: 없음',
   requiresLimit: '정책의 요구',
   findingsReasonLabels: { clean: '고치거나 물을 지적 사항', 'minor-ok': '고치거나 물을 critical 또는 major 지적 사항' },
+  policyFileReasonLabels: { edits: '변경이 저장소 설정 파일을 고침', unnamed: '실행이 제외한 경로를 모두 밝히지 않아, 변경이 저장소 설정 파일을 고칠 수 있음' },
   approvalReasonLabels: {
     'not-graded': '위험 등급 없음',
     grade: '변경의 위험',
     'worst-case': '최악의 경우',
-    'policy-file': '변경이 저장소 설정 파일을 고치거나, 제외한 경로를 모두 밝히지 않음',
     continued: '실행이 수정 단계로 넘어감',
     'github-refused': 'GitHub가 승인을 거부함',
     'account-unknown': '게시하는 계정의 이름을 알 수 없음',

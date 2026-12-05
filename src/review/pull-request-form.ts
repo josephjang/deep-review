@@ -754,6 +754,8 @@ function noApprovalLine(view: FormView): string[] {
       const label = words.findingsReasonLabels[approval.policy];
       return [conditions.findings === null ? label : `${label}: ${String(conditions.findings.findings.length)} (${words.requiresNone})`];
     }
+    // The edit of the repository's file is one of two cases: the change edits it, or the run does not name each path it excluded, among which it can be.
+    if (reason === 'policy-file') return [words.policyFileReasonLabels[view.scope.excluded.count !== view.scope.excluded.paths.length ? 'unnamed' : 'edits']];
     const label = words.approvalReasonLabels[reason];
     if (reason === 'grade' && conditions.grade !== null) return [`${label}: ${gradeValue(view, conditions.grade.grade, person)} (${words.requiresLimit} ${codeSpan(conditions.grade.limit)})`];
     const worstCase = conditions['worst-case'];

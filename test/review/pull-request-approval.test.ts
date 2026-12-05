@@ -172,13 +172,13 @@ describe('the line of no approval', () => {
 
   it('names the policy and each condition not true, in order, with the count of the findings, the grade and the worst case with the limit', () => {
     const head = headOf(bodyOf(state, comment(['findings', 'grade', 'worst-case', 'policy-file'])));
-    assert.equal(head, 'Approval: not given. Policy: `clean`. Not met: findings to fix or to ask: 2 (the policy requires none); risk of the change: `medium` (the policy requires `low`); worst case: `high` (the policy requires `low`); the change edits the repository\'s file, or does not name each path it excluded.\n\n');
+    assert.equal(head, 'Approval: not given. Policy: `clean`. Not met: findings to fix or to ask: 2 (the policy requires none); risk of the change: `medium` (the policy requires `low`); worst case: `high` (the policy requires `low`); the change edits the repository\'s file.\n\n');
     for (const part of ['RIPPLE-1', 'Finding 1', 'acme-review-bot', 'octo-author']) excludes(headOf(bodyOf(state, comment(['findings', 'grade']))), part);
     for (const part of [en.approvalNotices.code, en.approvalTrust.code]) excludes(bodyOf(state, comment(['findings', 'grade'])), part);
   });
 
   it("gives each reason its label, a person's grade with its fixed value, and the words of the Korean table", () => {
-    for (const reason of approvalReasons.filter((name) => name !== 'policy-never' && name !== 'findings')) includes(bodyOf(state, comment([reason])), en.approvalReasonLabels[reason as Exclude<typeof reason, 'findings'>]);
+    for (const reason of approvalReasons.filter((name) => name !== 'policy-never' && name !== 'findings' && name !== 'policy-file')) includes(bodyOf(state, comment([reason])), en.approvalReasonLabels[reason as Exclude<typeof reason, 'findings' | 'policy-file'>]);
     includes(bodyOf(state, comment(['findings'])), en.findingsReasonLabels.clean);
     includes(bodyOf(state, comment(['grade'], true)), 'risk of the change: `medium` (graded by a person) (the policy requires `low`)');
     const korean = stateOf(approvable(), 'ko');
@@ -198,6 +198,17 @@ describe('the line of no approval', () => {
     includes(headOf(bodyOf(stateOf(approvingPullRequest('minor-ok', assessorAnswers({ grade: 'medium', worstCase: 'medium', unconfirmed: [] }), fixBoth), 'ko'), decided), ko), `${ko.notMetLabel}: ${ko.findingsReasonLabels['minor-ok']}: 1`);
   });
 
+  it('says which case of the repository\'s file it is: the change edits it, or the run does not name each path it excluded', () => {
+    const edits = headOf(bodyOf(state, comment(['policy-file'])));
+    includes(edits, `${en.notMetLabel}: the change edits the repository's file.`);
+    excludes(edits, en.policyFileReasonLabels.unnamed);
+    const unnamed: RunState = { ...state, scope: { ...state.scope!, excluded: { ...state.scope!.excluded, count: state.scope!.excluded.paths.length + 3 } } };
+    const head = headOf(bodyOf(unnamed, comment(['policy-file'])));
+    includes(head, `${en.notMetLabel}: the run does not name each path it excluded, so the change can edit the repository's file.`);
+    excludes(head, `${en.policyFileReasonLabels.edits}.`);
+    includes(headOf(bodyOf(stateOf(approvable(), 'ko'), comment(['policy-file'])), ko), ko.policyFileReasonLabels.edits);
+  });
+
   it('stays whole in the floor', () => {
     const review = state.review!;
     const padded: RunState = { ...state, review: { ...review, change: { kind: 'given', reading: { ...(review.change as { reading: object }).reading, what: 'w'.repeat(70_000) } } as never } };
@@ -209,9 +220,10 @@ describe('the line of no approval', () => {
 
 describe('the words of the approval', () => {
   it('has each new key in both tables', () => {
-    const keys = ['approvalLabel', 'approvalValues', 'policyLabel', 'accountLabel', 'policyMeanings', 'approvalNotices', 'approvalColumns', 'approvalFindingsRows', 'policyFileRow', 'personGradeValue', 'answersUsedLabel', 'optionValues', 'otherAnswersLabel', 'notUsedLabels', 'notUsedValue', 'noAssessorGrade', 'policyReadAtLabel', 'baseBranchLabel', 'repositoryFileValues', 'repositoryValueLabel', 'excludeDiffersLabel', 'approvalTrust', 'notMetLabel', 'requiresNone', 'requiresLimit', 'approvalReasonLabels', 'findingsReasonLabels'] as const;
+    const keys = ['approvalLabel', 'approvalValues', 'policyLabel', 'accountLabel', 'policyMeanings', 'approvalNotices', 'approvalColumns', 'approvalFindingsRows', 'policyFileRow', 'personGradeValue', 'answersUsedLabel', 'optionValues', 'otherAnswersLabel', 'notUsedLabels', 'notUsedValue', 'noAssessorGrade', 'policyReadAtLabel', 'baseBranchLabel', 'repositoryFileValues', 'repositoryValueLabel', 'excludeDiffersLabel', 'approvalTrust', 'notMetLabel', 'requiresNone', 'requiresLimit', 'approvalReasonLabels', 'findingsReasonLabels', 'policyFileReasonLabels'] as const;
     for (const words of [en, ko]) for (const key of keys) assert.ok(words[key] !== undefined && words[key] !== '', key);
-    assert.deepEqual(Object.keys(en.approvalReasonLabels), approvalReasons.filter((reason) => reason !== 'policy-never' && reason !== 'findings'));
+    assert.deepEqual(Object.keys(en.approvalReasonLabels), approvalReasons.filter((reason) => reason !== 'policy-never' && reason !== 'findings' && reason !== 'policy-file'));
     assert.deepEqual(Object.keys(en.findingsReasonLabels), ['clean', 'minor-ok']);
+    assert.deepEqual(Object.keys(en.policyFileReasonLabels), ['edits', 'unnamed']);
   });
 });
