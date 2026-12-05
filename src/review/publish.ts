@@ -568,24 +568,25 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
     commits,
     approval,
   });
-  let decided = decide();
-  let serial = run.publications.length + 1;
-  let form = formOf(serial, decided);
+  const decided = decide();
 
   // 5. A dry run ends with what it would post (R14).
-  if (dryRun) return { kind: 'dry-run', runId: run.id, lines: dryRunLines(reviewed, placements, form, notes, decided) };
+  if (dryRun) return { kind: 'dry-run', runId: run.id, lines: dryRunLines(reviewed, placements, formOf(run.publications.length + 1, decided), notes, decided) };
 
   /**
-   * 6 to 8: record the publication of `form` with what is posted frozen,
+   * 6 to 8: form the review of `decision` with the next serial of the run
+   * as it is now, record its publication with what is posted frozen,
    * before the post (R13, principle 2), at version 2 with its event and
    * its approval decision in a run that records a policy; post it with its
    * event; and record what GitHub made, or that GitHub refused it, which
    * the caller answers.
    */
-  const prepareAndPost = (): { readonly kind: 'posted'; readonly url: string; readonly comments: number } | { readonly kind: 'refused'; readonly failure: GhAnswer; readonly prepared: PublishPrepared } => {
-    for (const line of approvalDecisionLines(decided)) log(`run ${run.id}: ${line}`);
+  const prepareAndPost = (decision: ApprovalOutcome | null): { readonly kind: 'posted'; readonly url: string; readonly comments: number } | { readonly kind: 'refused'; readonly failure: GhAnswer; readonly prepared: PublishPrepared } => {
+    const serial = run.publications.length + 1;
+    const form = formOf(serial, decision);
+    for (const line of approvalDecisionLines(decision)) log(`run ${run.id}: ${line}`);
     if (form.leftOut.body.length > 0 || form.leftOut.comments.length > 0) log(`run ${run.id}: the review leaves out pieces to fit the length GitHub takes, as the notice under its heading says. ${leftOutLines(reviewed, form).join(' ')}`);
-    const event = decided?.event ?? 'COMMENT';
+    const event = decision?.event ?? 'COMMENT';
     const review: NewReview = { commit: scope.head, event, body: form.body, comments: form.comments.map(({ path, line, body }) => ({ path, line, body })) };
     const base = {
       marker: publicationMarker(run.id, serial),
@@ -595,7 +596,7 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
       places: form.places.map(({ finding, place, reason }) => ({ finding, place, reason })),
       secrets: form.secrets,
     };
-    const prepared: PublishPrepared = decided === null ? base : ({ ...base, event, approval: decided.approval } satisfies PublishPreparedV2);
+    const prepared: PublishPrepared = decision === null ? base : ({ ...base, event, approval: decision.approval } satisfies PublishPreparedV2);
     run = checkpoint.append(run.id, run.lastSequence, [{ kind: 'publish.prepared', version: publicationVersion(prepared), payload: prepared }]);
     options.beforePost?.();
 
@@ -630,14 +631,11 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
     return { kind: 'posted', url: made.url, comments: posted.comments.length };
   };
 
-  let attempt = prepareAndPost();
+  let attempt = prepareAndPost(decided);
   // A refused approval (R12, TD4 of the review that approves): with 422, the review is decided again from the record, which now holds the refusal, and tried as a comment with the next serial, which GitHub may refuse too.
   if (attempt.kind === 'refused' && decided?.event === 'APPROVE' && attempt.failure.status === 422) {
     log(`run ${run.id}: GitHub refused the approval of ${pullRequestLabel(target)} with 422${attempt.failure.message === null ? '' : `: ${attempt.failure.message}`}; the publication ${attempt.prepared.marker} is recorded as not posted, and the review is decided again and tried as a comment`);
-    decided = decide();
-    serial = run.publications.length + 1;
-    form = formOf(serial, decided);
-    attempt = prepareAndPost();
+    attempt = prepareAndPost(decide());
   }
   if (attempt.kind === 'refused') {
     const { failure, prepared } = attempt;
