@@ -400,7 +400,7 @@ describe('the skill texts', () => {
       '   When stderr has a line that says the run budget stopped the fix pass,\n   show that line to the user as printed and offer to run the command it\n   names.\n',
     ],
     'skill/codex/skills/deep-review/SKILL.md': [
-      'description: Deep review of one change by the deep-review engine, a Node program installed with this skill. It writes a Markdown report with the evidence for each finding and the engine\'s own decision on it, asks only the questions a person must answer, names the fixes that depart from a rule, and says what the run did not examine; when the user asks, its own workers also apply the fixes and it runs the project\'s checks, committing nothing. Use only when the user asks for $deep-review by name.\n',
+      'description: Deep review of one change by the deep-review engine, a Node program installed with this skill. It writes a Markdown report with the evidence for each finding and the engine\'s own decision on it, asks only the questions a person must answer, names the fixes that depart from a rule, and says what the run did not examine; when the user asks, its own workers also apply the fixes and it runs the project\'s checks, committing nothing. Use only when the user asks for $deep-review:deep-review by name.\n',
       '   user limited the review to. `--budget-usd` does not apply to Codex,\n   which reports no cost; do not pass it.\n',
       // Codex shows a message the model writes before a command, so it tells the user before the review starts (R13 of the questions in the chat).
       '   the survey. Before you run it, tell the\n   user that the engine\'s workers will edit the working tree, that it\n   runs the check commands it chose from the repository, and that the\n   run commits nothing. Without such a request, do not pass `--fix`: the\n   review then edits nothing and runs no check. With `--fix` on Windows,\n   also tell the user that the workers that edit run with no sandbox and\n   with network access unless the user names\n   `--codex-windows-sandbox unelevated`, under which they cannot run most\n   build and test commands, or `--codex-windows-sandbox elevated`, which\n   needs Codex\'s elevated setup; pass that flag only when the user names\n   it.\n',
@@ -444,7 +444,9 @@ describe('the skill texts', () => {
     assert.equal(listed?.description, plugin);
     // The trigger sentence stays, so neither host starts the skill but on the user's word.
     assert.match(read('skill/claude/skills/deep-review/SKILL.md'), /^description: .* Use only when the user asks for deep-review by name\.$/m);
-    assert.match(read('skill/codex/skills/deep-review/SKILL.md'), /^description: .* Use only when the user asks for \$deep-review by name\.$/m);
+    // Codex names a skill of a plugin <plugin>:<skill>, and a typed $deep-review does not select it (R3 of the Codex plugin).
+    assert.match(read('skill/codex/skills/deep-review/SKILL.md'), /^description: .* Use only when the user asks for \$deep-review:deep-review by name\.$/m);
+    assert.match(read('skill/codex/skills/deep-review/agents/openai.yaml'), /^  default_prompt: "Use \$deep-review:deep-review to review my changes\."$/m);
   });
 });
 
