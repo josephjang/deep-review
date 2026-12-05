@@ -380,7 +380,7 @@ After Codex deletes the old directory, these steps of the run fail:
 
 - each process that the run starts later, because the engine starts each process through its own file `main.mjs` (`guardEntry` in `src/runtime/process.ts`)
 - the commands `claim` and `snapshot` of the fixers, which name the path of the engine that started the run (`src/review/controller.ts`)
-- the steps `commit`, `answer` and the continuation with `--fix` later in the same conversation, because they run the engine at the old path (steps 2 to 6 of the skill text, in `skill/codex/skills/deep-review/references/review.md` and `answers.md`).
+- the steps `commit`, `answer` and the continuation with `--fix` later in the same conversation, because they run the engine at the old path. After [R12](#r12-the-model-gets-the-whole-skill-text), steps 2 to 6 of the skill text give these commands, in `skill/codex/skills/deep-review/references/review.md` and `answers.md`.
 
 The run does not lose its record, because the ledger is in the repository under review and not in the installed copy. The action is to name `$deep-review:deep-review` again and to ask for the same step. The skill then runs the engine of the new installed copy, and that engine continues the run from its ledger. The acceptance runs show what the run prints when its engine is gone, and that the action continues the run ([R11](#r11-the-acceptance-runs-use-the-real-repository-and-a-real-review)).
 
