@@ -1,0 +1,217 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { publishPreparedV2 } from '../../src/checkpoint/events.ts';
+import type { RunState } from '../../src/checkpoint/fold.ts';
+import type { Publication } from '../../src/checkpoint/publish-fold.ts';
+import { approvalOf, approvingPolicies, ledgerConditions, usedGradesOf, type ApprovalInputs, type LedgerInputs } from '../../src/review/approval.ts';
+import { riskGrades, severities, type RiskGrade } from '../../src/review/vocabulary.ts';
+import type { History} from '../helpers/review-history.ts';
+import { approvingPullRequest, askDecision, assessorAnswers, assessorFails, pin, publication } from '../helpers/review-history.ts';
+
+type Ranked = LedgerInputs['ranking'][number];
+type Decided = NonNullable<LedgerInputs['decisions']>[number];
+
+const ranked = (id: string, severity: Ranked['severity']): Ranked => ({ id, members: [], severity, summary: 'a finding', reason: 'one root cause' });
+const fix = (id: string): Decided => ({ id, decision: 'fix', grounds: 'g', fix: { approach: 'a', rejected: [] }, leave: null, ask: null, departure: null, settled: [] }) as unknown as Decided;
+const leave = (id: string, reason: string, supersededBy: string | null = null): Decided => ({ id, decision: 'leave', grounds: 'g', fix: null, leave: { reason, supersededBy }, ask: null, departure: null, settled: [] }) as unknown as Decided;
+const ask = (id: string, edits: boolean): Decided => ({ ...askDecision(id, edits), settled: [] }) as unknown as Decided;
+const answer = (id: string, kind: 'option' | 'accept' | 'reject', option = 0) => ({ id, answer: kind === 'option' ? { kind, option } : { kind }, note: null, at: '2026-12-05T00:00:00.000Z', appliedBy: null });
+
+/** The inputs of a run of `clean` with no finding, a grade of `low` at worst `low` and a change of one file, with `change` over them. */
+const inputs = (change: Partial<LedgerInputs> = {}): LedgerInputs => ({
+  policy: 'clean',
+  ranking: [],
+  decisions: null,
+  answers: { answers: [] },
+  grades: { source: 'assessor', grade: 'low', worstCase: 'low', assessor: null },
+  scope: { files: [{ path: 'src/a.ts' }], excluded: { paths: [], count: 0 } } as unknown as LedgerInputs['scope'],
+  publications: [],
+  continued: false,
+  ...change,
+});
+
+/** The ids of the findings that prevent the approval of `ranking` decided as `decisions`, with `answers`, under `policy`. */
+const preventing = (policy: LedgerInputs['policy'], ranking: Ranked[], decisions: Decided[], answers: ReturnType<typeof answer>[] = []) =>
+  ledgerConditions(inputs({ policy, ranking, decisions, answers: { answers } as unknown as LedgerInputs['answers'] })).findings?.findings;
+
+const dropped = (serial: number, event: 'APPROVE' | 'COMMENT', status: number): Publication => ({ status: 'dropped', prepared: { ...publication(serial), event } as never, dropped: { marker: `deep-review publication run-1 ${String(serial)}`, reason: 'refused', status, message: 'Unprocessable Entity' } });
+
+describe('the conditions that use the ledger', () => {
+  it('names the severities each approving policy weighs and its limit', () => {
+    assert.deepEqual(approvingPolicies, { clean: { severities: ['critical', 'major', 'minor'], limit: 'low' }, 'minor-ok': { severities: ['critical', 'major'], limit: 'medium' } });
+  });
+
+  it('weighs a finding of each severity with each decision, under each policy', () => {
+    for (const policy of ['clean', 'minor-ok'] as const) {
+      for (const severity of severities) {
+        const weighed = approvingPolicies[policy].severities.includes(severity);
+        const cases: [Decided, ReturnType<typeof answer>[], boolean][] = [
+          [fix('A-1'), [], true],
+          [fix('A-1'), [answer('A-1', 'accept')], true],
+          [fix('A-1'), [answer('A-1', 'reject')], true],
+          [ask('A-1', true), [], true],
+          [ask('A-1', false), [], true],
+          [ask('A-1', false), [answer('A-1', 'option', 0)], false],
+          [ask('A-1', false), [answer('A-1', 'option', 1)], true],
+          [ask('A-1', true), [answer('A-1', 'option', 0)], true],
+          [leave('A-1', 'outside-change-not-regression'), [], false],
+          [leave('A-1', 'intended'), [], false],
+          [leave('A-1', 'settled'), [], false],
+          [leave('A-1', 'superseded', 'B-1'), [], true],
+        ];
+        for (const [decision, answers, prevents] of cases) {
+          const label = `${policy} ${severity} ${decision.decision} ${JSON.stringify(answers.map((given) => given.answer))}`;
+          assert.deepEqual(preventing(policy, [ranked('A-1', severity)], [decision], answers), weighed && prevents ? ['A-1'] : [], label);
+        }
+      }
+    }
+  });
+
+  it('holds with no finding, and prevents a ranked finding with no decision', () => {
+    assert.deepEqual(ledgerConditions(inputs()).findings, { holds: true, findings: [], answers: [] });
+    assert.deepEqual(preventing('clean', [ranked('A-1', 'minor')], []), ['A-1']);
+  });
+
+  it('weighs a superseded critical finding with its own severity, also when the fix that removes it is that of a minor finding', () => {
+    const ranking = [ranked('A-1', 'critical'), ranked('B-1', 'minor')];
+    assert.deepEqual(preventing('minor-ok', ranking, [leave('A-1', 'superseded', 'B-1'), fix('B-1')]), ['A-1']);
+    assert.deepEqual(preventing('minor-ok', ranking, [leave('A-1', 'outside-change-not-regression'), fix('B-1')]), []);
+  });
+
+  it('takes the last answer for a finding, and records each answer it used with its option and whether it edits', () => {
+    const conditions = ledgerConditions(inputs({ ranking: [ranked('A-1', 'major'), ranked('B-1', 'major')], decisions: [ask('A-1', false), ask('B-1', false)], answers: { answers: [answer('A-1', 'option', 1), answer('A-1', 'option', 0), answer('B-1', 'option', 0), answer('B-1', 'option', 1)] } as unknown as LedgerInputs['answers'] }));
+    assert.deepEqual(conditions.findings, { holds: false, findings: ['B-1'], answers: [{ finding: 'A-1', option: 0, edits: false }, { finding: 'B-1', option: 1, edits: true }] });
+  });
+
+  it('evaluates each grade and worst case against each limit, a high grade never within one', () => {
+    for (const policy of ['clean', 'minor-ok'] as const) {
+      const limit = approvingPolicies[policy].limit;
+      for (const grade of riskGrades) {
+        for (const worstCase of riskGrades) {
+          const conditions = ledgerConditions(inputs({ policy, grades: { source: 'assessor', grade, worstCase, assessor: null } }));
+          const within = (value: RiskGrade): boolean => riskGrades.indexOf(value) <= riskGrades.indexOf(limit);
+          assert.deepEqual(conditions.grade, { holds: within(grade) && grade !== 'high', grade, limit }, `${policy} ${grade}`);
+          assert.deepEqual(conditions['worst-case'], { holds: within(worstCase), worstCase, limit }, `${policy} ${worstCase}`);
+        }
+      }
+    }
+  });
+
+  it('is not graded without a grade, and then evaluates neither the grade nor the worst case', () => {
+    const conditions = ledgerConditions(inputs({ grades: null }));
+    assert.deepEqual([conditions.graded, conditions.grade, conditions['worst-case']], [{ holds: false, source: null }, null, null]);
+  });
+
+  it("records the assessor's grade and worst case beside a person's grade, or null for a run whose assessment failed", () => {
+    const person = ledgerConditions(inputs({ grades: { source: 'person', grade: 'low', worstCase: 'low', assessor: { grade: 'medium', worstCase: 'high' } } }));
+    assert.deepEqual([person.graded, person.grade, person['worst-case']], [{ holds: true, source: 'person' }, { holds: true, grade: 'low', limit: 'low', assessor: 'medium' }, { holds: true, worstCase: 'low', limit: 'low', assessor: 'high' }]);
+    const failed = ledgerConditions(inputs({ grades: { source: 'person', grade: 'medium', worstCase: 'medium', assessor: null } }));
+    assert.deepEqual([failed.grade, failed['worst-case']], [{ holds: false, grade: 'medium', limit: 'low', assessor: null }, { holds: false, worstCase: 'medium', limit: 'low', assessor: null }]);
+  });
+
+  it("is not true for a change that edits the repository's file, as a changed file or as an excluded path, or that does not name each path it excluded", () => {
+    const scoped = (files: string[], paths: string[], count = paths.length) => ledgerConditions(inputs({ scope: { files: files.map((path) => ({ path })), excluded: { paths, count } } as unknown as LedgerInputs['scope'] }))['policy-file']?.holds;
+    assert.equal(scoped(['src/a.ts'], ['docs/b.md']), true);
+    assert.equal(scoped(['src/a.ts', '.deep-review/config.toml'], []), false, 'also in a run that skipped the file, whose scope still holds it');
+    assert.equal(scoped(['src/a.ts'], ['.deep-review/config.toml']), false);
+    assert.equal(scoped(['src/a.ts'], Array.from({ length: 2000 }, (_, index) => `gen/${String(index)}.ts`), 2001), false);
+  });
+
+  it('is not true for a continued run', () => {
+    assert.deepEqual(ledgerConditions(inputs({ continued: true })).continuation, { holds: false });
+  });
+
+  it('is not true after an approval refused with 422, unless the comment prepared after it was refused with 422 too, and ignores any other status', () => {
+    const refusal = (publications: Publication[]) => ledgerConditions(inputs({ publications })).refusal?.holds;
+    assert.equal(refusal([dropped(1, 'APPROVE', 422)]), false);
+    assert.equal(refusal([dropped(1, 'APPROVE', 422), dropped(2, 'COMMENT', 422)]), true);
+    assert.equal(refusal([dropped(1, 'APPROVE', 422), dropped(2, 'COMMENT', 403)]), false);
+    assert.equal(refusal([dropped(1, 'APPROVE', 403)]), true);
+    assert.equal(refusal([dropped(1, 'COMMENT', 422)]), true);
+  });
+});
+
+/** A decision as `decisions.recorded@1` records it, which the histories here hold. */
+const v1 = ({ settled: _settled, ...decision }: Decided): Record<string, unknown> => decision;
+
+describe('approvalOf', () => {
+  /** The decisions of a run that leaves each of its two findings as outside the change. */
+  const leftAlone = [v1(leave('RIPPLE-1', 'outside-change-not-regression')), v1(leave('SWEEP-1', 'outside-change-not-regression'))];
+  const lowRisk = assessorAnswers({ grade: 'low', worstCase: 'low', unconfirmed: [] });
+  const approvable = (assess = lowRisk, decided: readonly unknown[] = leftAlone): History => approvingPullRequest('clean', assess, decided);
+
+  /** The approval decision of `history`'s run, the posting account `login`, and how many times it was read. */
+  const decide = (history: History, login: string | null = 'acme-review-bot', change: Partial<ApprovalInputs> = {}, reviewed?: RunState) => {
+    const run = history.fold();
+    let reads = 0;
+    const outcome = approvalOf({
+      reviewed: reviewed ?? run,
+      run,
+      policy: { policy: (run.review!.configuration.settings!.values as { 'review.approval': 'clean' | 'minor-ok' })['review.approval'], layer: 'repository' },
+      author: 'octo-author',
+      readAccount: () => {
+        reads += 1;
+        return login;
+      },
+      ...change,
+    });
+    // Each decision is one that publish.prepared@2 records.
+    publishPreparedV2.parse({ ...publication(1), event: outcome.event, approval: outcome.approval });
+    return { ...outcome, reads };
+  };
+
+  it('approves a run with no finding to weigh, a low grade, the file left alone and another account, reading the account once', () => {
+    const { event, approval, reads } = decide(approvable());
+    assert.equal(event, 'APPROVE');
+    assert.deepEqual([approval.reasons, approval.author, approval.conditions.account, approval.conditions.author, reads], [[], 'octo-author', { holds: true, login: 'acme-review-bot' }, { holds: true }, 1]);
+  });
+
+  it('evaluates nothing with never, and reads no account', () => {
+    const { event, approval, reads } = decide(approvable(), 'acme-review-bot', { policy: { policy: 'never', layer: 'default' } });
+    assert.deepEqual([event, approval.reasons, approval.author, Object.values(approval.conditions).every((entry) => entry === null), reads], ['COMMENT', ['policy-never'], null, true, 0]);
+  });
+
+  it('reads no account when an earlier condition is not true, and records the author all the same, the reasons in their order', () => {
+    const { event, approval, reads } = decide(approvable(assessorAnswers(), [v1(fix('RIPPLE-1')), v1(leave('SWEEP-1', 'outside-change-not-regression'))]));
+    assert.deepEqual([event, approval.reasons, approval.author, approval.conditions.account, approval.conditions.author, reads], ['COMMENT', ['findings', 'grade', 'worst-case'], 'octo-author', null, null, 0]);
+  });
+
+  it('comments for account-unknown when the account has no name, with the author recorded', () => {
+    const { event, approval } = decide(approvable(), null);
+    assert.deepEqual([event, approval.reasons, approval.conditions.account, approval.conditions.author, approval.author], ['COMMENT', ['account-unknown'], { holds: false, login: null }, null, 'octo-author']);
+  });
+
+  it('comments on the pull request of the posting account, whatever the case of its letters, and approves one whose author GitHub does not give', () => {
+    assert.deepEqual(decide(approvable(), 'Octo-Author').approval.reasons, ['own-pull-request']);
+    const unknown = decide(approvable(), 'acme-review-bot', { author: null });
+    assert.deepEqual([unknown.event, unknown.approval.author], ['APPROVE', null]);
+  });
+
+  it("uses a person's grade over the assessor's, the last one recorded, also in a run whose assessment failed", () => {
+    const high = assessorAnswers({ grade: 'high', worstCase: 'high', unconfirmed: [] });
+    assert.equal(decide(approvable(high).add('risk.graded', { grade: 'low', note: null })).event, 'APPROVE');
+    assert.equal(decide(approvable(assessorFails).add('risk.graded', { grade: 'low', note: null })).event, 'APPROVE');
+    assert.deepEqual(decide(approvable(assessorFails)).approval.reasons, ['not-graded']);
+    const replaced = decide(approvable().add('risk.graded', { grade: 'low', note: null }).add('risk.graded', { grade: 'medium', note: null }));
+    assert.deepEqual([replaced.approval.reasons, replaced.approval.conditions.grade], [['grade', 'worst-case'], { holds: false, grade: 'medium', limit: 'low', assessor: 'low' }]);
+    assert.deepEqual(usedGradesOf(approvable(high).add('risk.graded', { grade: 'low', note: null }).review()), { source: 'person', grade: 'low', worstCase: 'low', assessor: { grade: 'high', worstCase: 'high' } });
+  });
+
+  it('approves under minor-ok a run with a minor finding to fix and a medium grade', () => {
+    const history = approvingPullRequest('minor-ok', assessorAnswers({ grade: 'medium', worstCase: 'medium', unconfirmed: [] }), [v1(leave('RIPPLE-1', 'outside-change-not-regression')), v1(fix('SWEEP-1'))]);
+    assert.equal(decide(history).event, 'APPROVE');
+    assert.deepEqual(decide(history, 'acme-review-bot', { policy: { policy: 'clean', layer: 'repository' } }).approval.reasons, ['findings', 'grade', 'worst-case']);
+  });
+
+  it('never approves a continued run, which it decides from the run before its continuation', () => {
+    const before = approvable();
+    const continued = before.clone().add('fix.pinned', pin());
+    const { event, approval, reads } = decide(continued, 'acme-review-bot', {}, before.fold());
+    assert.deepEqual([event, approval.reasons, reads], ['COMMENT', ['continued'], 0]);
+  });
+
+  it('ignores a reason to look that holds, which weighs on nothing it evaluates', () => {
+    const looked = approvable(assessorAnswers({ grade: 'low', worstCase: 'low', unconfirmed: [], publicInterface: { holds: true, what: 'parse() can now return null.', files: ['src/a.ts'] } }));
+    assert.equal(decide(looked).event, 'APPROVE');
+  });
+});

@@ -1,0 +1,34 @@
+// Print the seven conditions of the approval decision that use the
+// ledger, for a recorded run and a policy (the script of the acceptance
+// runs in docs/changes/2026-12-04-review-that-approves.design.md). It
+// reads a copy of the ledger, appends nothing and calls no GitHub, so it
+// costs nothing and works for a run that records no policy too:
+//   npm run approval-of -- --checkpoint <dir> --run <id> --policy <clean|minor-ok> [--grades <grade>,<worst case>]
+// --checkpoint is the run's `deep-review-checkpoint` directory. --run
+// takes a run id or the start of one. --policy is the policy to evaluate,
+// not the record's. --grades gives the grade and the worst case of a
+// replay of the assessor in place of the grades the ledger holds, which
+// are a person's grade over the assessor's. It prints one JSON object:
+// the run, the policy, the grades used, the conditions and the reasons.
+import { parseArgs } from 'node:util';
+import { approvalOfRecorded } from '../src/replay/approval-of.ts';
+
+const { values } = parseArgs({
+  options: {
+    checkpoint: { type: 'string' },
+    run: { type: 'string' },
+    policy: { type: 'string' },
+    grades: { type: 'string' },
+  },
+  strict: true,
+});
+
+/** A flag that must be given, by name. */
+function required(name: 'checkpoint' | 'run' | 'policy'): string {
+  const value = values[name];
+  if (value === undefined || value.length === 0) throw new Error(`--${name} is required`);
+  return value;
+}
+
+const result = approvalOfRecorded({ checkpoint: required('checkpoint'), run: required('run'), policy: required('policy'), grades: values.grades ?? null });
+console.log(JSON.stringify(result, null, 2));

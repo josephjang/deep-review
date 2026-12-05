@@ -18,6 +18,7 @@
     "replay-writer": "node scripts/replay-writer.ts",
     "replay-assessor": "node scripts/replay-assessor.ts",
     "replay-score": "node scripts/score-replay.ts",
+    "approval-of": "node scripts/approval-of.ts",
     "resume-test": "node --import ./test/setup.ts scripts/resume-test.ts",
     "review": "node src/cli.ts",
     "test": "node --import ./test/setup.ts --test \"test/**/*.test.ts\"",
