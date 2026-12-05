@@ -256,7 +256,7 @@ describe('the skill texts', () => {
       // R17 of the review that approves: publish posts a comment or an approval, the approval is the account of gh, and the skill shows the line before the URL too.
       assert.match(text, /It posts the review of a finished\s+run of `--pr`, with or without `--fix`, on the pull request: as a\s+comment, or as an approval when the policy of the repository,\s+`review\.approval`, and the review permit it\./);
       assert.match(text, /An approval is the\s+approval of the account that `gh` uses\./);
-      assert.match(text, /The last line it prints is the\s+URL of the review, and a line before it, when the run has a policy,\s+says whether the review is an approval or a comment\./);
+      assert.match(text, /The last line it prints is the\s+URL of the review, and a line before it, when the run's policy is not\s+`never`, says whether the review is an approval or a comment\./);
       assert.match(text, /When the user asks to post the review on the pull request, run the\s+`main\.mjs` of step 3 with only `publish`, adding `--run <id>` when they\s+name a run, and wait for it to exit\./);
       assert.match(text, /Exit code 0: show\s+the user each line it printed on stdout, one or two, as printed, with\s+no summary of the review\./);
       assert.match(text, /Run `publish` only when the\s+user asks to post the review, since `review --pr` posts nothing, and\s+post nothing to the pull request another way\./);

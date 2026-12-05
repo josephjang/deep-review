@@ -201,8 +201,8 @@ run of `--pr`, with or without `--fix`, on the pull request: as a
 comment, or as an approval when the policy of the repository,
 `review.approval`, and the review permit it. An approval is the
 approval of the account that `gh` uses. The last line it prints is the
-URL of the review, and a line before it, when the run has a policy,
-says whether the review is an approval or a comment. Exit code 0: show
+URL of the review, and a line before it, when the run's policy is not
+`never`, says whether the review is an approval or a comment. Exit code 0: show
 the user each line it printed on stdout, one or two, as printed, with
 no summary of the review. On any other exit code, show stderr verbatim
 and stop. Run `publish` only when the
