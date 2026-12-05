@@ -633,9 +633,9 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
   };
 
   let attempt = prepareAndPost();
-  // A refused approval (R12, TD4 of the review that approves): with 422, the review is decided again from the record, which now holds the refusal, and posted as a comment with the next serial.
+  // A refused approval (R12, TD4 of the review that approves): with 422, the review is decided again from the record, which now holds the refusal, and tried as a comment with the next serial, which GitHub may refuse too.
   if (attempt.kind === 'refused' && decided?.event === 'APPROVE' && attempt.failure.status === 422) {
-    log(`run ${run.id}: GitHub refused the approval of ${pullRequestLabel(target)} with 422${attempt.failure.message === null ? '' : `: ${attempt.failure.message}`}; the publication ${attempt.prepared.marker} is recorded as not posted, and the review is posted as a comment`);
+    log(`run ${run.id}: GitHub refused the approval of ${pullRequestLabel(target)} with 422${attempt.failure.message === null ? '' : `: ${attempt.failure.message}`}; the publication ${attempt.prepared.marker} is recorded as not posted, and the review is decided again and tried as a comment`);
     decided = decide();
     serial = run.publications.length + 1;
     form = formOf(serial, decided);

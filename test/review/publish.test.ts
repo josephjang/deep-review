@@ -613,7 +613,7 @@ describe('publish with a policy that approves', { timeout: 900_000, concurrency:
     const comment = events[2]![2] as PublishPreparedV2;
     assert.deepEqual(comment.approval.reasons, ['github-refused']);
     assert.deepEqual([comment.approval.conditions.refusal, comment.approval.conditions.account, comment.approval.conditions.author], [{ holds: false }, null, null]);
-    assert.ok(logs.includes(`run ${runId}: GitHub refused the approval of pull request #42 of acme/widgets with 422: Unprocessable Entity; the publication ${publicationMarker(runId, 1)} is recorded as not posted, and the review is posted as a comment`), logs.join('\n'));
+    assert.ok(logs.includes(`run ${runId}: GitHub refused the approval of pull request #42 of acme/widgets with 422: Unprocessable Entity; the publication ${publicationMarker(runId, 1)} is recorded as not posted, and the review is decided again and tried as a comment`), logs.join('\n'));
     assert.ok(logs.includes(`run ${runId}: Approval decision: a comment. Policy: review.approval = clean, set by a flag.`), logs.join('\n'));
     assert.ok(logs.includes(`run ${runId}: - refusal: not true.`), logs.join('\n'));
     // status names the review with no word of an approval, and gives its state.
