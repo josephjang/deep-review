@@ -141,14 +141,15 @@ try {
   git('commit', '--quiet', '--all', '--message', 'The second revision');
 
   codex('plugin', 'marketplace', 'upgrade', marketplace);
-  const listed = JSON.parse(codex('plugin', 'list', '--json')) as { installed?: { pluginId?: unknown; version?: unknown; installed?: unknown; enabled?: unknown }[] };
-  const entry = listed.installed?.find((candidate) => candidate.pluginId === pluginId);
-  check(entry?.version === secondVersion && entry.installed === true && entry.enabled === true, 'upgrade', `codex plugin list gives ${pluginId} ${String(entry?.version)}, installed and enabled; the second commit has ${secondVersion}`);
   const cache = join(codexHome, 'plugins', 'cache', marketplace, 'deep-review');
   const versions = readdirSync(cache);
   check(versions.length === 1 && versions[0] === secondVersion, 'upgrade', `the cache holds only the directory of the second version: ${versions.join(', ')}`);
   const upgradedDifferences = sameTree(plugin, join(cache, secondVersion));
   check(upgradedDifferences === '', 'upgrade', `the installed copy has the files of the second commit${upgradedDifferences === '' ? '' : `: ${upgradedDifferences}`}`);
+
+  const listed = JSON.parse(codex('plugin', 'list', '--json')) as { installed?: { pluginId?: unknown; version?: unknown; installed?: unknown; enabled?: unknown }[] };
+  const entry = listed.installed?.find((candidate) => candidate.pluginId === pluginId);
+  check(entry?.version === secondVersion && entry.installed === true && entry.enabled === true, 'upgrade', `codex plugin list gives ${pluginId} ${String(entry?.version)}, installed and enabled; the second commit has ${secondVersion}`);
 
   check(listsSkill(codex('debug', 'prompt-input')), 'control', 'with allow_implicit_invocation: true, the list of skills that the model sees has deep-review:deep-review');
 } catch (error) {

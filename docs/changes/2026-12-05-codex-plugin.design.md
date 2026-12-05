@@ -341,7 +341,7 @@ The Claude skill stays one file ([TD11](#td11-the-claude-skill-stays-one-file)).
 6. Make sure that the list of skills in the output of `codex debug prompt-input` has no entry `- deep-review:deep-review:`. The check matches the entry of the list, and not the name in other text of the output.
 7. Commit a second revision: `allow_implicit_invocation: true` in `agents/openai.yaml`, and another version in the manifest.
 8. Run `codex plugin marketplace upgrade deep-review`.
-9. Make sure that `codex plugin list --json` gives the second version. Make sure that the cache has only the directory of that version, with the tree of the second revision.
+9. Before running another Codex command, make sure that the cache has only the directory of the second version, with the tree of the second revision. Then make sure that `codex plugin list --json` gives that version, installed and enabled. A listing that repairs a stale cache must not conceal an incomplete upgrade.
 10. Make sure that the list of skills in the output of `codex debug prompt-input` now has the entry `- deep-review:deep-review:`, with the check of step 6.
 
 Each `git` and `codex` process of the script runs with the environment of step 1 and step 2. `HOME` and `CODEX_HOME` name the directories of step 1. `GIT_CONFIG_GLOBAL` names the Git configuration of step 2, and `GIT_CONFIG_NOSYSTEM=1` turns off the Git configuration of the system. The current directory of each process is the empty directory of step 1, which is outside each repository. Each `git` command names the Git repository with `-C`.
