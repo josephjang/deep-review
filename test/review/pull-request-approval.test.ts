@@ -218,6 +218,42 @@ describe('the line of no approval', () => {
   });
 });
 
+// R10 and TD6: in a full body that leaves out pieces to fit, as in the floor, the approval block and the line of no approval come before the notice of what was left out.
+describe('a body that leaves out pieces to fit', () => {
+  /** `state` with the assessor's first reason padded, so the body leaves out the fold of the reasons and still fits. */
+  const padded = (state: RunState): RunState => {
+    const review = state.review!;
+    const assessment = review.assessment as { kind: 'recorded'; assessment: { reasons: { fact: string; files: string[] }[] } };
+    const reasons = assessment.assessment.reasons.map((reason, index) => (index === 0 ? { ...reason, fact: 'r'.repeat(61_000) } : reason));
+    return { ...state, review: { ...review, assessment: { ...assessment, assessment: { ...assessment.assessment, reasons } } } as never };
+  };
+  /** The full body of `state` with `approval`, which must have left out the fold of the assessor's reasons and no more. */
+  const fitted = (state: RunState, approval: ApprovalOutcome): string => {
+    const form = renderedOf(state, null, undefined, { approval });
+    assert.deepEqual(stepsOf(form), ['risk-reasons']);
+    return form.body;
+  };
+
+  it('puts the approval block before the notice of what was left out', () => {
+    const state = padded(stateOf(approvable()));
+    const body = fitted(state, decisionOf(state));
+    const block = body.indexOf('Approval: given. Policy: `clean`.');
+    const notice = body.indexOf(en.leftOutNotice);
+    assert.ok(block > 0 && notice > 0 && block < notice, `the block at ${String(block)}, the notice at ${String(notice)}`);
+    assert.ok(body.indexOf(en.approvalNotices.code) < notice, 'the whole block comes first');
+  });
+
+  it('puts the line of no approval before the notice of what was left out', () => {
+    const state = padded(stateOf(approvable()));
+    const decided = decisionOf(state, 'octo-author');
+    assert.equal(decided.event, 'COMMENT');
+    const body = fitted(state, decided);
+    const line = body.indexOf('Approval: not given. Policy: `clean`. Not met: the posting account opened this pull request.');
+    const notice = body.indexOf(en.leftOutNotice);
+    assert.ok(line > 0 && notice > 0 && line < notice, `the line at ${String(line)}, the notice at ${String(notice)}`);
+  });
+});
+
 describe('the words of the approval', () => {
   it('has each new key in both tables', () => {
     const keys = ['approvalLabel', 'approvalValues', 'policyLabel', 'accountLabel', 'policyMeanings', 'approvalNotices', 'approvalColumns', 'approvalFindingsRows', 'policyFileRow', 'personGradeValue', 'answersUsedLabel', 'optionValues', 'otherAnswersLabel', 'notUsedLabels', 'notUsedValue', 'noAssessorGrade', 'policyReadAtLabel', 'baseBranchLabel', 'repositoryFileValues', 'repositoryValueLabel', 'excludeDiffersLabel', 'approvalTrust', 'notMetLabel', 'requiresNone', 'requiresLimit', 'approvalReasonLabels', 'findingsReasonLabels', 'policyFileReasonLabels'] as const;
