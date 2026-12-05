@@ -320,7 +320,7 @@ The version of Codex in the job is pinned, so CI does not see a new release of C
 
 ## Against the vision note
 
-This section compares this proposal with the vision note of 2026-11-05. The proposal departs from no principle. It replaces 1 requirement and extends 2 decisions of the repository skeleton, and it names each.
+This section compares this proposal with the vision note of 2026-11-05. The proposal departs from no principle by design. But it accepts one risk against principles 5 and 6, and the section below names it. It replaces 1 requirement and extends 2 decisions of the repository skeleton, and it names each.
 
 ### The vision, a change does not wait for a person
 
@@ -328,7 +328,11 @@ The vision says that the development moves at the speed of agents. Before this c
 
 ### Principles 1 to 10, the record and what reaches the person
 
-This proposal changes no verdict, no decision, no question, no report and no review on a pull request. It changes where the files of the skill are and how they reach a machine. Thus principles 1 to 10 do not apply to it.
+This proposal changes no verdict, no decision, no question, no report and no review on a pull request. It changes where the files of the skill are and how they reach a machine.
+
+But the split of the skill text touches principles 5 and 6 ([principle 5](../2026-11-05-vision.md#5-the-core-the-questions-and-the-departures-come-first-wherever-the-review-reaches-a-reader), [principle 6](../2026-11-05-vision.md#6-easy-to-understand-with-little-context)). After the split, the rules that relay a result are in the reference files, such as the rule to show the brief as printed. The model has these rules only after a read. If it skips the read, it can show the result in its own words ([RK12](#rk12-the-model-does-not-read-a-reference-file)). That text can leave out the core of the change, a question or a departure. It can also give them after the evidence, or in a form that needs more context.
+
+The proposal accepts this risk. The paragraph of the requests tells the model to read each file before the command of the engine. The last rule of `SKILL.md` forbids a post to the pull request another way, so a review on a pull request comes only from `publish`. The acceptance runs show the reads in a first turn, in a later turn and in a new conversation ([R11](#r11-the-acceptance-runs-use-the-real-repository-and-a-real-review)). This proposal does not change what the other principles of 1 to 10 cover.
 
 ### Principle 11, recovery without a person
 
@@ -462,6 +466,8 @@ Before a review, the risk is small. `SKILL.md` contains no command of the engine
 For a later request, the risk is larger. The brief of a run prints each `deep-review answer` command in full. A model that did not read `answers.md` can run that command, and the engine records the answer correctly. But the rules of step 6 for its result then do not apply, such as the rule to show the brief as printed.
 
 The publish step has the largest risk of a later request. Its rule "post nothing to the pull request another way" is in `other-requests.md`. A model that skips that file can post its own summary of the review with `gh`. That post is public, and it is hard to undo. Thus the last rule of `SKILL.md` also forbids a post to the pull request another way, and the model has that rule without a read.
+
+This risk goes against principles 5 and 6 of the vision note, and the proposal accepts it ([its section "Against the vision note"](#principles-1-to-10-the-record-and-what-reaches-the-person)). A result in the words of the model can leave out the core of the change, a question or a departure. It can also give them in a form that needs more context.
 
 The acceptance runs show that the model reads `references/review.md` before the first command of the engine. They also show that it reads `references/answers.md` before an answer or a commit, in a later turn and in a new conversation ([R11](#r11-the-acceptance-runs-use-the-real-repository-and-a-real-review)). The author chose this split on 2026-12-06 with the acceptance runs as the proof that the model reads a file ([TD9 of the design](2026-12-05-codex-plugin.design.md#td9-the-skill-is-a-router-to-4-reference-files)).
 
