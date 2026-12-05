@@ -747,6 +747,12 @@ GitHub decides whether an approval of deep-review counts toward the rules of a b
 
 The documents of GitHub do not state whether an approval of the token of a workflow counts toward the required approvals, nor whether the account of a GitHub App can be a code owner.
 
+The documents of GitHub also do not state whether the approval of a GitHub App counts. The acceptance runs of deep-review tried it on 2026-12-05 with an app that posts with an installation access token:
+
+- With write access for "Pull requests" only, which a post of a review needs, GitHub showed the approval of the app and still required one approval.
+- After the app also got write access for "Contents", GitHub counted the approval. It also counted the approvals that the app had posted before that change, with no new post. A smaller permission was not tried.
+- A push can come after `publish` reads the head and before it posts. With the rule that dismisses stale approvals, GitHub then refuses the approval of the older commit with the status 422, and `publish` posts the review as a comment. Without that rule, GitHub accepts the approval of the older commit.
+
 So a repository that requires one approval and counts the approval of deep-review needs no person for that rule, and a repository whose rules do not count it can show an approval of deep-review on a pull request that still cannot merge. Neither is a defect of deep-review.
 
 ### In a workflow
