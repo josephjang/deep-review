@@ -533,9 +533,9 @@ The list of reviews of the fake `gh` gives the `state` and the `user` of each re
 
 ### The script of the acceptance runs
 
-`scripts/approval-of.ts` is the script of the acceptance runs. Its command is `npm run approval-of -- --checkpoint <dir> --run <id> --policy <value> [--grades <grade>,<worst case>]`. It prints the result of the 7 conditions that use the ledger, for a recorded run and a policy. They are `findings`, `graded`, `grade`, `worst-case`, `policy-file`, `continuation` and `refusal`.
+`scripts/approval-of.ts` is the script of the acceptance runs. Its command is `npm run approval-of -- --checkpoint <dir> --run <id> --policy <value> [--grades <grade>,<worst case> | --person-grade]`. It prints the result of the 7 conditions that use the ledger, for a recorded run and a policy. They are `findings`, `graded`, `grade`, `worst-case`, `policy-file`, `continuation` and `refusal`.
 
-The script calls the function of those 7 conditions that `approvalOf` also calls. It uses the policy of its flag and not the policy of the record. With `--grades`, it uses the 2 grades from the command and not from the ledger. This is for the answers that the replay of the assessor gives. Without `--grades`, the script uses the grade that the conditions use, which is the grade of a person if the run has one.
+The script calls the function of those 7 conditions that `approvalOf` also calls. It uses the policy of its flag and not the policy of the record. With `--grades`, it uses the 2 grades from the command and not from the ledger. This is for the answers that the replay of the assessor gives. Without `--grades`, the script uses the grade and the worst case of the recorded assessment, because M2 and M5 of the requirements measure the approval decision on the grades of the assessor. With `--person-grade`, it uses the grade that `publish` uses, which is the grade of a person if the run has one. The script refuses `--grades` together with `--person-grade`.
 
 The script appends nothing to the ledger and makes no call to GitHub. The acceptance runs use it for M2 and M5 of the requirements, also on runs that record no policy. It is a script of the repository, as the replays are, and it is no command of the engine.
 

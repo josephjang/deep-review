@@ -4,8 +4,10 @@
  * them (the script of the acceptance runs, M2 and M5 of the review that
  * approves). It reads a copy of the ledger, appends nothing and calls no
  * GitHub, so it works for a run that records no policy too. The policy is
- * the one given, not the record's; given grades, from a replay of the
- * assessor, stand for the grades the ledger holds.
+ * the one given, not the record's. The grades are the assessor's, as M2
+ * and M5 measure the approval decision on the assessor's grades: those
+ * the ledger holds, or given grades, from a replay of the assessor; a
+ * person's grade only when asked for, as `publish` would use it.
  */
 import { resolve } from 'node:path';
 import { firstUnknownEvent, foldRun } from '../checkpoint/fold.ts';
@@ -14,12 +16,13 @@ import { approvalPolicies, riskGrades, type ApprovingPolicy, type RiskGrade } fr
 import { readRecordedRun } from './decider.ts';
 import { ReplayRefusedError } from './errors.ts';
 
-/** What the script reads: the checkpoint, the run, the policy, and the grade and the worst case to use, or null for the ledger's. */
+/** What the script reads: the checkpoint, the run, the policy, and the grade and the worst case to use, or null for the ledger's; and whether to use a person's grade over the assessor's, as `publish` does. */
 export interface ApprovalOfOptions {
   readonly checkpoint: string;
   readonly run: string;
   readonly policy: string;
   readonly grades: string | null;
+  readonly personGrade?: boolean;
 }
 
 /** What the script prints: the run, the policy, the grades it used and the seven conditions, with the reason of each that is not true, in their order. */
@@ -52,6 +55,7 @@ function gradesOf(value: string): UsedGrades {
 export function approvalOfRecorded(options: ApprovalOfOptions): ApprovalOfResult {
   const policy = policyOf(options.policy);
   const given = options.grades === null ? null : gradesOf(options.grades);
+  if (given !== null && options.personGrade === true) throw new ReplayRefusedError('--grades gives the grades of a replay of the assessor, so it takes no --person-grade');
   const recorded = readRecordedRun(resolve(options.checkpoint), options.run);
   const unknown = firstUnknownEvent(recorded.events);
   if (unknown !== null) throw new ReplayRefusedError(`Run ${recorded.runId} holds ${unknown.kind}@${String(unknown.version)} at sequence ${String(unknown.sequence)}, written by engine ${unknown.engine}, which this engine cannot read`);
@@ -60,7 +64,9 @@ export function approvalOfRecorded(options: ApprovalOfOptions): ApprovalOfResult
   // A continued run is read as it stood before its continuation, as publish reads it.
   const reviewed = continuedFrom === null ? run : foldRun(recorded.events.filter((event) => event.sequence < continuedFrom.sequence));
   if (reviewed.review === null || reviewed.scope === null) throw new ReplayRefusedError(`Run ${recorded.runId} has no review, so no condition applies to it`);
-  const grades = given ?? usedGradesOf(reviewed.review);
+  // The assessor's grades by default, which M2 and M5 measure; a person's grade, the one publish uses, only with --person-grade.
+  const assessed = reviewed.review.assessment?.kind === 'recorded' ? reviewed.review.assessment.assessment : null;
+  const grades = given ?? (options.personGrade === true ? usedGradesOf(reviewed.review) : assessed === null ? null : { source: 'assessor' as const, grade: assessed.grade, worstCase: assessed.worstCase, assessor: null });
   const conditions = ledgerConditions({
     policy,
     ranking: reviewed.review.ranking ?? [],
