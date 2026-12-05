@@ -26,6 +26,12 @@ const stubEngine = (repository: string, text = 'engine'): EngineBundleOptions =>
   return { entry: join(repository, 'engine-src/cli.ts'), rolesRoot: join(repository, 'roles'), version: '9.9.9', workingDirectory: repository };
 };
 
+const seedArtifactSources = (repository: string): void => {
+  for (const target of artifactTargets) write(repository, `${target.source}/SKILL.md`, target.name);
+  write(repository, 'skill/codex/plugin.json', '{ "name": "deep-review" }\n');
+  write(repository, 'package.json', '{ "version": "9.9.9" }\n');
+};
+
 /** A repository whose sources and dist/ agree, as after a committed build. */
 const seedMatchingRepository = (repository: string): void => {
   write(repository, 'skill/alpha/SKILL.md', 'alpha\r\n');
@@ -219,9 +225,7 @@ describe('runBuild', () => {
   });
 
   it('defaults to the repository targets', async () => {
-    for (const target of artifactTargets) write(repository, `${target.source}/SKILL.md`, target.name);
-    write(repository, 'skill/codex/plugin.json', '{ "name": "deep-review" }\n');
-    write(repository, 'package.json', '{ "version": "9.9.9" }\n');
+    seedArtifactSources(repository);
     const outcome = await runBuild({ repositoryRoot: repository, verify: false, stagingParent, engine: null });
     assert.deepEqual(outcome.outcomes.map((o) => o.target), artifactTargets);
     for (const target of artifactTargets) assert.equal(readFileSync(join(repository, target.destination, 'SKILL.md'), 'utf8'), target.name);
@@ -263,10 +267,8 @@ describe('scripts/build.ts', () => {
   let repository: string;
   beforeEach(() => {
     repository = mkdtempSync(join(tmpdir(), 'deep-review-cli-'));
-    for (const target of artifactTargets) write(repository, `${target.source}/SKILL.md`, target.name);
-    write(repository, 'skill/codex/plugin.json', '{ "name": "deep-review" }\n');
-    // The script bundles the repository's engine into every artifact: a small stand-in entry, roles and version here.
-    write(repository, 'package.json', '{ "version": "9.9.9" }\n');
+    seedArtifactSources(repository);
+    // The script bundles the repository's engine into every artifact: a small stand-in entry and roles here.
     write(repository, 'src/cli.ts', 'console.log("engine");\n');
     write(repository, 'roles/manifest.json', JSON.stringify({ schemaVersion: 1, roles: { only: ['a.md'] } }));
     write(repository, 'roles/fragments/a.md', 'alpha\n');
