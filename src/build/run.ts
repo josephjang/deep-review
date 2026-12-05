@@ -10,7 +10,7 @@ import {
   type ArtifactTarget,
   type TreeDifference,
 } from './artifacts.ts';
-import { bundleEngine, repositoryEngine, type EngineBundleOptions } from './bundle.ts';
+import { bundleEngine, engineDirectoryName, repositoryEngine, type EngineBundleOptions } from './bundle.ts';
 
 export interface BuildOptions {
   /** Absolute path of the repository checkout. */
@@ -64,11 +64,32 @@ export async function runBuild(options: BuildOptions): Promise<BuildOutcome> {
       const committed = existsSync(destination) ? digestTree(destination) : new Map<string, string>();
       assembled.push({ target, staged, files: digest.size, differences: compareTrees(digest, committed) });
     }
+    if (engine !== null) assertOneEngine(assembled);
     if (!options.verify) for (const { target, staged } of assembled) publishArtifact(repositoryRoot, target, staged);
     const outcomes = assembled.map(({ target, files, differences }) => ({ target, files, differences, published: !options.verify }));
     return { ok: !options.verify || outcomes.every((outcome) => outcome.differences.length === 0), outcomes };
   } finally {
     rmSync(staging, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Throw unless every assembled artifact holds the same engine directory, byte
+ * for byte (R2 and R6 of the Codex plugin): each is compared with the first,
+ * and the error names the 2 targets and the first path that differs. Both
+ * engines come from one input, so this fails only when the bundle stops being
+ * deterministic or a target gets an engine of its own.
+ */
+function assertOneEngine(assembled: readonly { readonly target: ArtifactTarget; readonly staged: string }[]): void {
+  const [first, ...others] = assembled;
+  if (first === undefined) return;
+  const engineOf = (target: ArtifactTarget, staged: string): string => join(staged, target.engine, engineDirectoryName);
+  const expected = digestTree(engineOf(first.target, first.staged));
+  for (const { target, staged } of others) {
+    const [difference] = compareTrees(expected, digestTree(engineOf(target, staged)));
+    if (difference !== undefined) {
+      throw new Error(`The engines of ${first.target.name} and ${target.name} differ, first at ${engineDirectoryName}/${difference.path} (${difference.kind} in ${target.name})`);
+    }
   }
 }
 
