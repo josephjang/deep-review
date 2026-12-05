@@ -65,7 +65,7 @@ The repository proves, with its own build, that the committed plugin is what the
 
 ### NG1: A change of the engine or of the review
 
-The engine, the roles, the commands of the skill and the checkpoint do not change. The bundle of the engine has the same bytes before and after this change. The text of the Codex skill changes in 2 ways only. First, the 2 places that name the skill change ([R3](#r3-the-user-starts-the-skill-as-deep-reviewdeep-review-and-only-the-user-starts-it)). Second, most of the text moves to reference files, and `SKILL.md` gets a pointer to each file ([R12](#r12-the-model-gets-the-whole-skill-text)). The moved text keeps its bytes, except one sentence that refers to a paragraph in another file.
+The engine, the roles, the commands of the skill and the checkpoint do not change. The bundle of the engine has the same bytes before and after this change. The text of the Codex skill changes in 2 ways only. First, the 2 places that name the skill change ([R3](#r3-the-user-starts-the-skill-as-deep-reviewdeep-review-and-only-the-user-starts-it)). Second, most of the text moves to reference files, and `SKILL.md` gets a pointer to each file and a list of the requests ([R12](#r12-the-model-gets-the-whole-skill-text)). The moved text keeps its bytes, except one sentence that refers to a paragraph in another file.
 
 ### NG2: A change of the plugin for Claude Code
 
@@ -224,7 +224,7 @@ After the merge, one more check runs. It installs the plugin with the exact comm
 
 The file `SKILL.md` of the Codex skill has 7,000 bytes or less, with its front matter. Codex gives the model the first 8,000 bytes of this file, so the model gets all of it ([C18 of the design](2026-12-05-codex-plugin.design.md#c18-codex-cuts-skillmd-of-the-plugin-at-8000-bytes)). A test fails when the file has more than 7,000 bytes. The Claude skill stays one file ([R7](#r7-the-plugin-for-claude-code-does-not-change)).
 
-`SKILL.md` keeps the text that applies to each request. This text is the front matter, the first paragraph, the first paragraph of step 7 (exit code 2), step 8 and the last paragraph. The last paragraph is the rule that the model never reviews, fixes or commits the change another way. `SKILL.md` also gets one pointer for each reference file.
+`SKILL.md` keeps the text that applies to each request. This text is the front matter, the first paragraph, the first paragraph of step 7 (exit code 2), step 8 and the last paragraph. The last paragraph is the rule that the model never reviews, fixes or commits the change another way. `SKILL.md` also gets one pointer for each reference file, and a paragraph with a list of the requests.
 
 The other text moves to 4 reference files in the directory `references/` of the skill. Each file has 8,000 bytes or less:
 
@@ -235,9 +235,20 @@ The other text moves to 4 reference files in the directory `references/` of the 
 
 The moved text keeps its bytes and its step numbers. Thus a reference such as "the `main.mjs` of step 3" stays true in each file. One sentence of `check-unavailable.md` changes, because the configuration paragraph that it names is now in `other-requests.md`. Its words "the configuration paragraph below" become "the configuration paragraph of this skill". The new words name no file. The pointer of `check-unavailable.md` names both files.
 
-A pointer names its file with the words that the skill already uses for its engine: "this skill's directory, the one that holds this SKILL.md". It also says when the model reads the file. The model reads the file to its end before it acts on the request. Each reference file that `SKILL.md` names exists in the skill directory. Each file of `references/` has a pointer. No reference file names another reference file.
+The paragraph of the requests comes after the first paragraph. Its list gives the file of each request of the skill text. These requests are the start, the resume, the fix and the stop of a review, and its result. The list also names the commands `report`, `status` and `abandon`, a commit, an answer, a blocker, a finished run, a publish and the configuration.
 
-The 2 skills are still one text. A test puts the text of each reference file of the Codex skill in the place of its pointer. The result is the text before the split, except the one changed sentence, and the tests of the skill text run on it. The test of the shared text compares this result with the Claude `SKILL.md`. The Claude skill keeps the old sentence. Thus the test lists the 2 forms of it with the lines that each skill words in its own way.
+The paragraph names `references/` with the words that the skill already uses for its engine: "this skill's directory, the one that holds this SKILL.md". Before the first command of the engine, for any request, the model reads `references/review.md` to its end. The other files use its step 3, so this rule applies also to a commit or an answer. Then the model reads the other file of the request to its end. Each read has the condition "unless its text is in front of you now". Thus the model reads a file again in a new conversation, and in a long conversation that no longer holds its text.
+
+Some kept words refer to text that is in another file after the split. These words stay, and the paragraph of the requests keeps them true:
+
+- "Run each command below as it is written, alone", in the first paragraph. The commands are now in the reference files. The paragraph says that each rule of `SKILL.md` applies to the commands of a reference file.
+- "`engine/main.mjs` is in this skill's directory, the one that holds this SKILL.md", in step 3 in `review.md`. A model that reads these words in `references/` can take `references/` as the directory. The paragraph says that in a reference file, these words name the directory of `SKILL.md`.
+- "The same `main.mjs` with `status` in place of `review`", in the last paragraph. The command of the review is in `review.md`, and the model reads that file before each command of the engine.
+- "the `main.mjs` of step 3" and "as step 4 says", in `answers.md` and `other-requests.md`. Steps 3 and 4 are in `review.md`, which the model reads first.
+
+The words that change are the pointers, the paragraph of the requests and the sentence of `check-unavailable.md`. Each reference file that `SKILL.md` names exists in the skill directory. Each file of `references/` has a pointer. No reference file names another reference file.
+
+The 2 skills are still one text. A test puts the text of each reference file of the Codex skill in the place of its pointer. The result is the text before the split, with the paragraph of the requests and the changed sentence. The tests of the skill text run on it. The test of the shared text compares this result with the Claude `SKILL.md`. The Claude skill has no paragraph of the requests, and it keeps the old sentence. Thus the test lists this text with the lines that each skill words in its own way.
 
 ## Metrics
 
