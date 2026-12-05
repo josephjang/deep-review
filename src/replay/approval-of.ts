@@ -11,7 +11,8 @@
  */
 import { resolve } from 'node:path';
 import { firstUnknownEvent, foldRun } from '../checkpoint/fold.ts';
-import { ledgerConditions, usedGradesOf, type LedgerConditions, type UsedGrades } from '../review/approval.ts';
+import type { ApprovalDecisionRecord } from '../checkpoint/events.ts';
+import { ledgerConditions, ledgerInputsOf, reasonsOf, usedGradesOf, type LedgerConditions, type UsedGrades } from '../review/approval.ts';
 import { approvalPolicies, riskGrades, type ApprovingPolicy, type RiskGrade } from '../review/vocabulary.ts';
 import { readRecordedRun } from './decider.ts';
 import { ReplayRefusedError } from './errors.ts';
@@ -31,10 +32,8 @@ export interface ApprovalOfResult {
   readonly policy: ApprovingPolicy;
   readonly grades: UsedGrades | null;
   readonly conditions: LedgerConditions;
-  readonly reasons: readonly string[];
+  readonly reasons: ApprovalDecisionRecord['reasons'];
 }
-
-const reasonOf: Readonly<Record<keyof LedgerConditions, string>> = { findings: 'findings', graded: 'not-graded', grade: 'grade', 'worst-case': 'worst-case', 'policy-file': 'policy-file', continuation: 'continued', refusal: 'github-refused' };
 
 /** `--policy` as an approving policy: `never` evaluates no condition, so the script refuses it. */
 function policyOf(value: string): ApprovingPolicy {
@@ -65,18 +64,8 @@ export function approvalOfRecorded(options: ApprovalOfOptions): ApprovalOfResult
   const reviewed = continuedFrom === null ? run : foldRun(recorded.events.filter((event) => event.sequence < continuedFrom.sequence));
   if (reviewed.review === null || reviewed.scope === null) throw new ReplayRefusedError(`Run ${recorded.runId} has no review, so no condition applies to it`);
   // The assessor's grades by default, which M2 and M5 measure; a person's grade, the one publish uses, only with --person-grade.
-  const assessed = reviewed.review.assessment?.kind === 'recorded' ? reviewed.review.assessment.assessment : null;
-  const grades = given ?? (options.personGrade === true ? usedGradesOf(reviewed.review) : assessed === null ? null : { source: 'assessor' as const, grade: assessed.grade, worstCase: assessed.worstCase, assessor: null });
-  const conditions = ledgerConditions({
-    policy,
-    ranking: reviewed.review.ranking ?? [],
-    decisions: reviewed.review.decisions,
-    answers: reviewed.review,
-    grades,
-    scope: reviewed.scope,
-    publications: run.publications,
-    continued: continuedFrom !== null,
-  });
-  const reasons = (Object.keys(reasonOf) as (keyof LedgerConditions)[]).flatMap((name) => (conditions[name] !== null && conditions[name].holds === false ? [reasonOf[name]] : []));
+  const grades = given ?? usedGradesOf({ assessment: reviewed.review.assessment, personGrade: options.personGrade === true ? reviewed.review.personGrade : null });
+  const conditions = ledgerConditions(ledgerInputsOf({ review: reviewed.review, scope: reviewed.scope }, run, policy, grades));
+  const reasons = reasonsOf(conditions);
   return { runId: recorded.runId, policy, grades, conditions, reasons };
 }

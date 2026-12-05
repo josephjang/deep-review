@@ -6,8 +6,9 @@
  * reads the posting account, is a function the caller gives.
  *
  * The seven conditions that use the ledger are `ledgerConditions`, which
- * the script of the acceptance runs calls too with the policy and the
- * grades of its flags. The reducer of `publish.prepared@2` checks the
+ * the script of the acceptance runs calls too, on the inputs
+ * `ledgerInputsOf` builds with the policy and the grades of its flags, and
+ * names their reasons with `reasonsOf`. The reducer of `publish.prepared@2` checks the
  * minimum conditions of an approval again with code of its own (TD3), so
  * this module shares no code with it.
  */
@@ -152,15 +153,34 @@ export function ledgerConditions(inputs: LedgerInputs): LedgerConditions {
 /** The reason of each condition that is not true, in the order of the conditions. */
 const reasonOf = { findings: 'findings', graded: 'not-graded', grade: 'grade', 'worst-case': 'worst-case', 'policy-file': 'policy-file', continuation: 'continued', refusal: 'github-refused', account: 'account-unknown', author: 'own-pull-request' } as const satisfies Record<keyof Conditions, ApprovalDecisionRecord['reasons'][number]>;
 
-/** The reasons of the conditions evaluated and not true, in their order. */
-function reasonsOf(conditions: Conditions): ApprovalDecisionRecord['reasons'] {
-  return (Object.keys(reasonOf) as (keyof Conditions)[]).flatMap((name) => (conditions[name] !== null && conditions[name].holds === false ? [reasonOf[name]] : []));
+/** The reasons of the conditions evaluated and not true, in their order: of all nine, or of the seven that use the ledger, the others being absent. */
+export function reasonsOf(conditions: Partial<Conditions>): ApprovalDecisionRecord['reasons'] {
+  return (Object.keys(reasonOf) as (keyof Conditions)[]).flatMap((name) => (conditions[name]?.holds === false ? [reasonOf[name]] : []));
 }
 
 /** The approval decision with the event of the review it gives. */
 export interface ApprovalOutcome {
   readonly event: ReviewEvent;
   readonly approval: ApprovalDecisionRecord;
+}
+
+/**
+ * What the seven conditions read of a run, `reviewed` as its review stands
+ * and `run` the full run, whose publications and continuation they read,
+ * for `policy` and `grades`; `approvalOf` and the script of the acceptance
+ * runs both build them here, so the script measures what publish decides on.
+ */
+export function ledgerInputsOf(reviewed: { readonly review: ReviewState; readonly scope: ScopeState }, run: Pick<RunState, 'review' | 'publications'>, policy: ApprovingPolicy, grades: UsedGrades | null): LedgerInputs {
+  return {
+    policy,
+    ranking: reviewed.review.ranking ?? [],
+    decisions: reviewed.review.decisions,
+    answers: reviewed.review,
+    grades,
+    scope: reviewed.scope,
+    publications: run.publications,
+    continued: run.review?.continuedFrom != null,
+  };
 }
 
 /** What `approvalOf` reads. */
@@ -197,16 +217,7 @@ export function approvalOf(inputs: ApprovalInputs): ApprovalOutcome {
   const review = inputs.reviewed.review;
   const scope = inputs.reviewed.scope;
   if (review === null || scope === null) throw new Error('the approval decision needs a reviewed run with its scope');
-  const ledger = ledgerConditions({
-    policy,
-    ranking: review.ranking ?? [],
-    decisions: review.decisions,
-    answers: review,
-    grades: usedGradesOf(review),
-    scope,
-    publications: inputs.run.publications,
-    continued: inputs.run.review?.continuedFrom != null,
-  });
+  const ledger = ledgerConditions(ledgerInputsOf({ review, scope }, inputs.run, policy, usedGradesOf(review)));
   const before = Object.values(ledger).every((entry) => entry === null || entry.holds);
   const login = before ? inputs.readAccount() : undefined;
   const account = login === undefined ? null : { holds: login !== null, login };
