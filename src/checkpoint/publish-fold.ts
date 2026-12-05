@@ -7,9 +7,9 @@
  * review, so a run is posted at most once.
  */
 import { publicationMarker } from '../review/markers.ts';
-import type { PublishDropped, PublishPosted, PublishPrepared } from './events.ts';
+import { approvalLimitsV1, reviewVocabularyV16, type PublishDropped, type PublishPosted, type PublishPostedV1, type PublishPostedV2, type PublishPrepared, type PublishPreparedV1, type PublishPreparedV2, type ScopeState } from './events.ts';
 import type { DecodedEvent, Reducer, RunState } from './fold.ts';
-import { invalid, requireRun } from './review-fold.ts';
+import { invalid, requireRun, type ReviewState } from './review-fold.ts';
 
 /**
  * One publication of a run: prepared and not settled yet, which a stop
@@ -24,6 +24,53 @@ export type Publication =
 /** The URL of the review of the run's posted publication, or null while none is posted; a run is posted at most once. */
 export function postedReviewUrl(run: Pick<RunState, 'publications'>): string | null {
   for (const publication of run.publications) if (publication.status === 'posted') return publication.posted.review.url;
+  return null;
+}
+
+/** The posted review of the run's posted publication, with the state GitHub gave it that `publish.posted@2` recorded, or null for none or for a publication of version 1; null while no publication is posted (R15 of the review that approves). */
+export function postedReviewOf(run: Pick<RunState, 'publications'>): { readonly url: string; readonly state: PublishPostedV2['state'] } | null {
+  for (const publication of run.publications) {
+    if (publication.status === 'posted') return { url: publication.posted.review.url, state: 'state' in publication.posted ? publication.posted.state : null };
+  }
+  return null;
+}
+
+/** The policy of the review a run recorded and its layer, or null for a run whose record holds none, configured before the review that approves (R1, R16 of it). */
+export function recordedPolicyOf(review: Pick<ReviewState, 'configuration'>): { readonly policy: PublishPreparedV2['approval']['policy']; readonly layer: PublishPreparedV2['approval']['layer'] } | null {
+  const settings = review.configuration.settings;
+  if (settings === null || !('review.approval' in settings.values)) return null;
+  const layer = (settings.layers as Readonly<Partial<Record<string, PublishPreparedV2['approval']['layer']>>>)['review.approval'];
+  return layer === undefined ? null : { policy: settings.values['review.approval'], layer };
+}
+
+/** The repository's file, whose edit no policy approves (R5, PD22 of the review that approves); frozen here, as the reducer checks it with code of its own. */
+const policyFileV1 = '.deep-review/config.toml';
+
+/** Whether a change of `scope` leaves the repository's file alone: neither among its files nor among the paths it excluded, which it must name every one of (the condition `policy-file`). */
+export function leavesPolicyFile(scope: Pick<ScopeState, 'files' | 'excluded'>): boolean {
+  if (scope.excluded.count !== scope.excluded.paths.length) return false;
+  return !scope.files.some((file) => file.path === policyFileV1) && !scope.excluded.paths.includes(policyFileV1);
+}
+
+/**
+ * Why the minimum conditions of an approval do not hold for a run, or
+ * null when they do (R5, TD3 of the review that approves): the grade the
+ * conditions use, a person's if one is recorded, else the assessment's;
+ * that grade not `high`; the worst case they use, the person's grade or
+ * the assessment's, not above the limit of the policy; and a change that
+ * leaves the repository's file alone. The fold checks them here with code
+ * of its own, never through the function that decides.
+ */
+function minimumProblem(review: ReviewState, scope: ScopeState, policy: keyof typeof approvalLimitsV1): string | null {
+  const grades = reviewVocabularyV16.riskGrades;
+  const assessed = review.assessment?.kind === 'recorded' ? review.assessment.assessment : null;
+  const grade = review.personGrade?.grade ?? assessed?.grade ?? null;
+  const worstCase = review.personGrade?.grade ?? assessed?.worstCase ?? null;
+  if (grade === null || worstCase === null) return 'approves a change that has no grade of the risk';
+  if (grade === 'high') return 'approves a change whose grade of the risk is high';
+  const limit = approvalLimitsV1[policy];
+  if (grades.indexOf(worstCase) > grades.indexOf(limit)) return `approves a change whose worst case, ${worstCase}, is above the limit of ${policy}, ${limit}`;
+  if (!leavesPolicyFile(scope)) return 'approves a change that edits the repository\'s file, or one that does not name every path it excluded';
   return null;
 }
 
@@ -53,6 +100,20 @@ const publishPrepared: Reducer<PublishPrepared> = (state, payload, event) => {
   const ranked = new Set((current.review?.ranking ?? []).map((finding) => finding.id));
   const stray = payload.places.find((place) => !ranked.has(place.finding));
   if (stray !== undefined) throw invalid(event, `places ${stray.finding}, which is not a finding of the run`);
+  const policy = current.review === null ? null : recordedPolicyOf(current.review);
+  const version = 'approval' in payload ? 2 : 1;
+  if (policy !== null && version === 1) throw invalid(event, 'prepares a publication at version 1 in a run that records the policy of its review, which prepares them at version 2');
+  if (policy === null && version === 2) throw invalid(event, 'prepares a publication at version 2 in a run that records no policy of its review, which prepares them at version 1');
+  if ('approval' in payload && policy !== null) {
+    const { approval } = payload;
+    if (approval.policy !== policy.policy || approval.layer !== policy.layer) throw invalid(event, `decides with the policy ${approval.policy} set by ${approval.layer}, not the run's, ${policy.policy} set by ${policy.layer}`);
+    if (payload.event === 'APPROVE') {
+      const review = current.review!;
+      if (review.continuedFrom !== null) throw invalid(event, 'approves a run that was continued into its fix pass, which never approves');
+      const problem = approval.policy === 'never' ? 'approves with the policy never' : minimumProblem(review, scope, approval.policy);
+      if (problem !== null) throw invalid(event, problem);
+    }
+  }
   return { ...current, publications: [...current.publications, { status: 'prepared', prepared: payload }], lastSequence: event.sequence };
 };
 
@@ -66,10 +127,13 @@ function requireOpen(current: RunState, marker: string, event: DecodedEvent, ver
 /** The run with its last publication, the open one, replaced. */
 const settled = (current: RunState, publication: Publication, event: DecodedEvent): RunState => ({ ...current, publications: [...current.publications.slice(0, -1), publication], lastSequence: event.sequence });
 
-/** The open publication, posted (R13): each comment of a finding it put on a line. */
+/** The open publication, posted (R13): each comment of a finding it put on a line; a publication of version 2 by `publish.posted@2`, with the state and the account, and one of version 1 by version 1 (R8 of the review that approves). */
 const publishPosted: Reducer<PublishPosted> = (state, payload, event) => {
   const current = requireRun(state, event);
   const prepared = requireOpen(current, payload.marker, event, 'posts');
+  const preparedVersion = 'approval' in prepared ? 2 : 1;
+  const postedVersion = 'state' in payload ? 2 : 1;
+  if (preparedVersion !== postedVersion) throw invalid(event, `posts at version ${String(postedVersion)} the publication ${payload.marker}, which was prepared at version ${String(preparedVersion)}`);
   const onLine = new Set(prepared.places.filter((place) => place.place === 'line').map((place) => place.finding));
   const stray = payload.comments.find((comment) => !onLine.has(comment.finding));
   if (stray !== undefined) throw invalid(event, `matches a comment to ${stray.finding}, which the publication did not put on a line`);
@@ -84,7 +148,9 @@ const publishDropped: Reducer<PublishDropped> = (state, payload, event) => {
 };
 
 export const publishReducers = {
-  'publish.prepared@1': publishPrepared,
-  'publish.posted@1': publishPosted,
+  'publish.prepared@1': publishPrepared as Reducer<PublishPreparedV1>,
+  'publish.prepared@2': publishPrepared as Reducer<PublishPreparedV2>,
+  'publish.posted@1': publishPosted as Reducer<PublishPostedV1>,
+  'publish.posted@2': publishPosted as Reducer<PublishPostedV2>,
   'publish.dropped@1': publishDropped,
 } as const;

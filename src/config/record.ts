@@ -5,10 +5,10 @@
  * recorded setting, which the report, `status` and the controller use
  * whichever version recorded the run.
  */
-import { recordedSettingsV1, recordedSettingsV2, type FixSettingsRecorded, type ReviewConfiguration, type ReviewConfigurationV5, type SettingsRecorded, type SettingsRecordedV2 } from '../checkpoint/events.ts';
+import { recordedSettingsV1, recordedSettingsV2, recordedSettingsV3, type FixSettingsRecorded, type ReviewConfiguration, type ReviewConfigurationV5, type SettingsRecorded, type SettingsRecordedV2, type SettingsRecordedV3 } from '../checkpoint/events.ts';
 import { recordedSetting } from '../checkpoint/settings-state.ts';
 import { resolvedValue, type ResolvedSettings } from './resolve.ts';
-import { checkSettingNames, checkTimeoutMinutes, defaultGithubExecutable, defaultLanguage, defaultScope, isConfiguredRuntime, runtimeSettingNames, type Layer, type SettingName, type SettingValue } from './settings.ts';
+import { checkSettingNames, checkTimeoutMinutes, defaultApprovalPolicy, defaultGithubExecutable, defaultLanguage, defaultScope, isConfiguredRuntime, runtimeSettingNames, type Layer, type SettingName, type SettingValue } from './settings.ts';
 
 /** A value as the record holds one: what a file or a flag gives is JSON-like. */
 type JsonValue = SettingsRecorded['notFollowed'][number]['value'];
@@ -19,17 +19,33 @@ type RecordedNameV1 = SettingsRecorded['notFollowed'][number]['name'];
 /** A setting version 2 of the record names. */
 type RecordedNameV2 = SettingsRecordedV2['notFollowed'][number]['name'];
 
+/** A setting version 3 of the record names. */
+type RecordedNameV3 = SettingsRecordedV3['notFollowed'][number]['name'];
+
 /** Whether version 1 of the record names a setting, as it names every setting these records hold. */
 const namedByRecordV1 = (name: SettingName): name is RecordedNameV1 => (recordedSettingsV1.names as readonly string[]).includes(name);
 
 /** Whether version 2 of the record names a setting. */
 const namedByRecordV2 = (name: SettingName): name is RecordedNameV2 => (recordedSettingsV2.names as readonly string[]).includes(name);
 
+/** Whether version 3 of the record names a setting. */
+const namedByRecordV3 = (name: SettingName): name is RecordedNameV3 => (recordedSettingsV3.names as readonly string[]).includes(name);
+
 /** The settings version 2 of the record adds, which only a read-only run of a pull request records (R15, R20 of the review on the pull request). */
 const recordV2Names: readonly SettingName[] = ['review.language', 'github.executable', 'github.args'];
 
-/** The version of the record of the settings a configuration holds: 2 at `review.configured@10` and 11, which record the language of the review, else 1. */
-export const settingsRecordVersion = (configuration: Pick<ReviewConfiguration, 'settings'>): 1 | 2 => (configuration.settings !== null && 'review.language' in configuration.settings.values ? 2 : 1);
+/** The settings version 3 of the record adds, which only a read-only run of a pull request records (R1 of the review that approves). */
+const recordV3Names: readonly SettingName[] = ['review.approval'];
+
+/** A version of the record of the settings. */
+export type SettingsRecordVersion = 1 | 2 | 3;
+
+/** The version of the record of the settings a configuration holds: 3 at `review.configured@16`, which records the policy of the review; 2 at `review.configured@10` to 15, which record the language of the review; else 1. */
+export const settingsRecordVersion = (configuration: Pick<ReviewConfiguration, 'settings'>): SettingsRecordVersion => {
+  if (configuration.settings === null) return 1;
+  if ('review.approval' in configuration.settings.values) return 3;
+  return 'review.language' in configuration.settings.values ? 2 : 1;
+};
 
 /** A setting as a run recorded it: its value, and its layer, or null for a run configured before the settings existed, whose values came from the defaults or its flags, which the ledger does not tell apart. */
 export interface RecordedSetting<V = unknown> {
@@ -45,18 +61,20 @@ export const fixSideNames: readonly SettingName[] = [...checkSettingNames, 'chec
  * shape and run every review; the check settings only in a run that
  * fixes; the run budget always, null on a runtime that reports no cost;
  * the runtime's own models, executable and arguments; the Codex Windows
- * sandbox only where the run pins one; and, in version 2 of the record,
- * the language of the review and the executable of `gh` and its
- * arguments (R15, R20 of the review on the pull request).
+ * sandbox only where the run pins one; in version 2 of the record, the
+ * language of the review and the executable of `gh` and its arguments
+ * (R15, R20 of the review on the pull request); and, in version 3, the
+ * policy of the review (R1 of the review that approves).
  */
-export function recordedNames(configuration: Pick<ReviewConfigurationV5, 'runtime' | 'fix' | 'codex'>, record: 1 | 2 = 1): SettingName[] {
+export function recordedNames(configuration: Pick<ReviewConfigurationV5, 'runtime' | 'fix' | 'codex'>, record: SettingsRecordVersion = 1): SettingName[] {
   const runtime = isConfiguredRuntime(configuration.runtime) ? Object.values(runtimeSettingNames(configuration.runtime)) : [];
   return [
     'review.base', 'scope.default', 'scope.exclude', 'tools.path', 'conventions.user_rules', 'budget.usd', 'run.concurrency',
     ...(configuration.fix ? [...checkSettingNames, 'checks.timeout_minutes' as const] : []),
     ...runtime,
     ...(configuration.codex === null ? [] : ['runtimes.codex.windows_sandbox' as const]),
-    ...(record === 2 ? recordV2Names : []),
+    ...(record >= 2 ? recordV2Names : []),
+    ...(record >= 3 ? recordV3Names : []),
   ];
 }
 
@@ -137,6 +155,23 @@ export function settingsRecordV2Of(resolved: ResolvedSettings, configuration: Pi
     },
     layers: Object.fromEntries(names.map((name) => [name, resolved.values[name].layer])),
     notFollowed: notFollowedOf(resolved, names, namedByRecordV2),
+  };
+}
+
+/**
+ * Version 3 of the block, which `review.configured@16` records for a
+ * read-only run of a pull request (R1, TD1 of the review that approves):
+ * version 2's, with the policy of the review and its layer, which
+ * `publish` reads from the record alone, whatever the files say by then.
+ */
+export function settingsRecordV3Of(resolved: ResolvedSettings, configuration: Pick<ReviewConfigurationV5, 'runtime' | 'fix' | 'codex'>): SettingsRecordedV3 {
+  const names = recordedNames(configuration, 3);
+  const recorded = settingsRecordV2Of(resolved, configuration);
+  return {
+    ...recorded,
+    values: { ...recorded.values, 'review.approval': resolvedValue(resolved, 'review.approval') ?? defaultApprovalPolicy },
+    layers: Object.fromEntries(names.map((name) => [name, resolved.values[name].layer])),
+    notFollowed: notFollowedOf(resolved, names, namedByRecordV3),
   };
 }
 

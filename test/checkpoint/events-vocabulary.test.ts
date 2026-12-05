@@ -111,6 +111,11 @@ import {
   reviewVocabularyV13,
   reviewVocabularyV14,
   reviewVocabularyV16,
+  approvalVocabularyV1,
+  approvalLimitsV1,
+  publishPreparedV2,
+  publishPostedV2,
+  reviewConfiguredV16,
   reviewVocabularyV15,
   scopeCapturedV2,
   scopeCapturedV3,
@@ -163,6 +168,10 @@ import {
   editingPhases,
   changeConditions,
   riskGrades,
+  approvalReasons,
+  gradeSources,
+  reviewEvents,
+  reviewStates,
   explanationParts,
   finderAngles,
   findingPlaces,
@@ -1336,5 +1345,107 @@ describe('the review vocabulary frozen by the v16 events', () => {
     assert.equal(explained({ dropped: parts('risk', 'risk') }), false, 'each part once');
     assert.equal(explained({ workerId: null, answer: null, dropped: parts('conclusion', 'areas', 'refuted', 'core', 'conditions', 'left', 'not-examined') }), true);
     assert.equal(explained({ workerId: null, answer: null, dropped: parts('conclusion', 'areas', 'refuted', 'core', 'conditions', 'risk') }), false, 'the parts of version 4 are');
+  });
+});
+
+// R8, R11, R15, TD2, TD3 of the review that approves.
+describe('version 1 of the approval decision', () => {
+  const decision = (change: Record<string, unknown> = {}, conditions: Record<string, unknown> = {}): Record<string, unknown> => ({
+    policy: 'clean',
+    layer: 'repository',
+    author: 'octo-author',
+    conditions: {
+      findings: { holds: true, findings: [], answers: [] },
+      graded: { holds: true, source: 'assessor' },
+      grade: { holds: true, grade: 'low', limit: 'low' },
+      'worst-case': { holds: true, worstCase: 'low', limit: 'low' },
+      'policy-file': { holds: true },
+      continuation: { holds: true },
+      refusal: { holds: true },
+      account: { holds: true, login: 'acme-review-bot' },
+      author: { holds: true },
+      ...conditions,
+    },
+    reasons: [],
+    ...change,
+  });
+  const prepared = (event: string, approval: Record<string, unknown>): boolean => publishPreparedV2.safeParse({
+    marker: 'deep-review publication run-1 1',
+    target: { host: 'github.com', owner: 'octo', repository: 'parse', number: 42 },
+    commit: '2'.repeat(40),
+    payload: { sha256: 'a'.repeat(64), bytes: 10 },
+    places: [],
+    secrets: 0,
+    event,
+    approval,
+  }).success;
+  const never = { policy: 'never', layer: 'default', author: null, conditions: Object.fromEntries(Object.keys((decision().conditions as object)).map((name) => [name, null])), reasons: ['policy-never'] };
+
+  it('is today\'s vocabulary, word for word and in order', () => {
+    assert.deepEqual(approvalVocabularyV1, { reviewEvents, approvalReasons, gradeSources, reviewStates });
+    assert.deepEqual(approvalLimitsV1, { clean: 'low', 'minor-ok': 'medium' });
+  });
+
+  it('records review.configured@16 with its own schema, version 15\'s payload with the settings at version 3 of the record', () => {
+    assert.notEqual(reviewConfiguredV16, reviewConfiguredV15);
+  });
+
+  it('approves exactly when each condition is present and true, with a login of the posting account and no reason', () => {
+    assert.equal(prepared('APPROVE', decision()), true);
+    assert.equal(prepared('COMMENT', decision()), false, 'a comment names a reason');
+    assert.equal(prepared('APPROVE', decision({}, { account: { holds: true, login: null } })), false, 'an approval names its account');
+    assert.equal(prepared('APPROVE', decision({ reasons: ['findings'] })), false);
+    assert.equal(prepared('REQUEST_CHANGES', decision()), false, 'deep-review never requests changes');
+  });
+
+  it('gives a comment with never, which evaluates no condition and names no account', () => {
+    assert.equal(prepared('COMMENT', never), true);
+    assert.equal(prepared('APPROVE', never), false);
+    assert.equal(prepared('COMMENT', { ...never, author: 'octo-author' }), false);
+    assert.equal(prepared('COMMENT', { ...never, reasons: ['findings'] }), false);
+    assert.equal(prepared('COMMENT', { ...decision(), reasons: ['policy-never'] }), false, 'an approving policy never gives policy-never');
+  });
+
+  it('lists the reason of each condition evaluated and not true, and no other, in the order of the conditions', () => {
+    const findings = { holds: false, findings: ['RIPPLE-1'], answers: [] };
+    const grade = { holds: false, grade: 'medium', limit: 'low' };
+    const unread = { account: null, author: null };
+    assert.equal(prepared('COMMENT', decision({ reasons: ['findings', 'grade'] }, { findings, grade, ...unread })), true);
+    assert.equal(prepared('COMMENT', decision({ reasons: ['grade', 'findings'] }, { findings, grade, ...unread })), false, 'in the order of the conditions');
+    assert.equal(prepared('COMMENT', decision({ reasons: ['findings'] }, { findings, grade, ...unread })), false, 'each one');
+    assert.equal(prepared('COMMENT', decision({ reasons: ['own-pull-request'] }, { author: { holds: false } })), true);
+    assert.equal(prepared('COMMENT', decision({ reasons: ['account-unknown'] }, { account: { holds: false, login: null }, author: null })), true);
+  });
+
+  it('evaluates a condition only after those before it allow it', () => {
+    assert.equal(prepared('COMMENT', decision({ reasons: ['findings'] }, { findings: { holds: false, findings: ['RIPPLE-1'], answers: [] } })), false, 'no account is read after a condition that is not true');
+    assert.equal(prepared('COMMENT', decision({ reasons: ['account-unknown'] }, { account: { holds: false, login: null } })), false, 'no author is compared with an account not known');
+    assert.equal(prepared('COMMENT', decision({ reasons: ['not-graded'] }, { graded: { holds: false, source: null }, ...{ account: null, author: null } })), false, 'no grade is evaluated without a grade');
+    assert.equal(prepared('COMMENT', decision({ reasons: ['not-graded'] }, { graded: { holds: false, source: null }, grade: null, 'worst-case': null, account: null, author: null })), true);
+    assert.equal(prepared('COMMENT', decision({ reasons: ['findings'] }, { findings: { holds: false, findings: ['RIPPLE-1'], answers: [] }, refusal: null, account: null, author: null })), false, 'each condition before the account is evaluated');
+  });
+
+  it('records the assessor\'s own grade beside a grade of a person, and only there', () => {
+    const person = { graded: { holds: true, source: 'person' }, grade: { holds: true, grade: 'low', limit: 'low', assessor: 'high' }, 'worst-case': { holds: true, worstCase: 'low', limit: 'low', assessor: null } };
+    assert.equal(prepared('APPROVE', decision({}, person)), true);
+    assert.equal(prepared('APPROVE', decision({}, { ...person, grade: { holds: true, grade: 'low', limit: 'low' } })), false);
+    assert.equal(prepared('APPROVE', decision({}, { grade: { holds: true, grade: 'low', limit: 'low', assessor: 'low' } })), false);
+  });
+
+  it('holds the answers and the findings to 2000, a login to 100 characters, and an option to an index from 0', () => {
+    const answers = (count: number) => Array.from({ length: count }, () => ({ finding: 'RIPPLE-1', option: 0, edits: false }));
+    assert.equal(prepared('APPROVE', decision({}, { findings: { holds: true, findings: [], answers: answers(2000) } })), true);
+    assert.equal(prepared('APPROVE', decision({}, { findings: { holds: true, findings: [], answers: answers(2001) } })), false);
+    assert.equal(prepared('APPROVE', decision({}, { findings: { holds: true, findings: [], answers: [{ finding: 'RIPPLE-1', option: -1, edits: false }] } })), false);
+    assert.equal(prepared('APPROVE', decision({ author: 'a'.repeat(101) })), false);
+    assert.equal(prepared('APPROVE', decision({}, { account: { holds: true, login: '' } })), false);
+  });
+
+  it('records the state GitHub gave a posted review, or null for one none of the five, and its account or null', () => {
+    const posted = (change: Record<string, unknown>): boolean => publishPostedV2.safeParse({ marker: 'deep-review publication run-1 1', review: { id: 1, url: 'https://github.com/octo/parse/pull/42#pullrequestreview-1' }, comments: [], state: 'APPROVED', account: 'acme-review-bot[bot]', ...change }).success;
+    for (const state of reviewStates) assert.equal(posted({ state }), true, state);
+    assert.equal(posted({ state: null, account: null }), true);
+    assert.equal(posted({ state: 'APPROVE' }), false);
+    assert.equal(posted({ state: undefined }), false);
   });
 });

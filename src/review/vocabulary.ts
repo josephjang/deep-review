@@ -532,6 +532,48 @@ export const publicationDropReasons = ['refused', 'not-found'] as const;
 export type PublicationDropReason = (typeof publicationDropReasons)[number];
 
 /**
+ * When the review that `publish` posts is an approval (R1 of the review
+ * that approves): never, the default; `clean`, when no finding is to fix
+ * or to ask and the risk is `low`; and `minor-ok`, when no critical or
+ * major finding is to fix or to ask and the risk is at most `medium`.
+ */
+export const approvalPolicies = ['never', 'clean', 'minor-ok'] as const;
+export const approvalPolicySchema = z.enum(approvalPolicies);
+export type ApprovalPolicy = z.infer<typeof approvalPolicySchema>;
+
+/** A policy that can approve: every value of `review.approval` but `never`. */
+export type ApprovingPolicy = Exclude<ApprovalPolicy, 'never'>;
+
+/** The events of a review that `publish` posts (R8, PD8 of the review that approves): an approval or a comment, and never a request of changes. */
+export const reviewEvents = ['APPROVE', 'COMMENT'] as const;
+export type ReviewEvent = (typeof reviewEvents)[number];
+
+/**
+ * The conditions of the approval decision, in the order the function that
+ * decides evaluates them (the table of "The approval decision" in the
+ * design of the review that approves).
+ */
+export const approvalConditions = ['findings', 'graded', 'grade', 'worst-case', 'policy-file', 'continuation', 'refusal', 'account', 'author'] as const;
+export type ApprovalCondition = (typeof approvalConditions)[number];
+
+/**
+ * Why a review is a comment (R11 of the review that approves): the policy
+ * `never`, or the reason of each condition that is not true, in the order
+ * of the conditions; the nine after `policy-never` are the reasons of a
+ * comment of a run with an approving policy.
+ */
+export const approvalReasons = ['policy-never', 'findings', 'not-graded', 'grade', 'worst-case', 'policy-file', 'continued', 'github-refused', 'account-unknown', 'own-pull-request'] as const;
+export type ApprovalReason = (typeof approvalReasons)[number];
+
+/** Whose grade the conditions of the approval decision use (R6, PD16 of the review that approves): a person's, recorded with `deep-review answer --risk`, or the assessor's. */
+export const gradeSources = ['person', 'assessor'] as const;
+export type GradeSource = (typeof gradeSources)[number];
+
+/** The states GitHub gives a review, as its GraphQL reference names them (R8, R15 of the review that approves). */
+export const reviewStates = ['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED', 'DISMISSED', 'PENDING'] as const;
+export type GitHubReviewState = (typeof reviewStates)[number];
+
+/**
  * What the decision step makes of a ranked finding (R3 of the decision
  * step): a fixer applies it the way the decider chose, it is left with a
  * stated reason, or the author is asked one question while the default

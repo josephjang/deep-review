@@ -1289,7 +1289,7 @@ export type ReviewConfigurationV5 = z.infer<typeof reviewConfiguredV5>;
  * of the fix side, or null for a run not continued at that version (R6,
  * R17 of the configuration).
  */
-export type ReviewConfiguration = ReviewConfigurationV5 & { readonly settings: SettingsRecorded | SettingsRecordedV2 | null; readonly fixSettings: FixSettingsRecorded | null };
+export type ReviewConfiguration = ReviewConfigurationV5 & { readonly settings: SettingsRecorded | SettingsRecordedV2 | SettingsRecordedV3 | null; readonly fixSettings: FixSettingsRecorded | null };
 
 /** `phase.started` over the sixteen phases. */
 export const phaseStartedV4 = z.strictObject({
@@ -2844,7 +2844,7 @@ const publicationMarkerSchemaV1 = z.string().max(200).regex(/^deep-review public
  * is on the diff; and how many secrets the cleaning replaced, and no
  * value of one. The fold holds it to the run's pull request and head.
  */
-export const publishPreparedV1 = z.strictObject({
+const publishPreparedShapeV1 = {
   marker: publicationMarkerSchemaV1,
   target: pullRequestTargetSchemaV1,
   commit: commitId,
@@ -2855,14 +2855,19 @@ export const publishPreparedV1 = z.strictObject({
     reason: z.enum(vocabularyV11.placeReasons),
   })).max(2000),
   secrets: z.number().int().nonnegative(),
-}).superRefine((prepared, context) => {
+};
+
+/** The rules of the places of a publication, which every version of `publish.prepared` keeps: each finding has one place, on its line exactly when its line is on the diff. */
+function refinePlaces(prepared: { readonly places: readonly { readonly finding: string; readonly place: string; readonly reason: string }[] }, context: z.RefinementCtx): void {
   const findings = prepared.places.map((place) => place.finding);
   if (new Set(findings).size !== findings.length) context.addIssue({ code: 'custom', message: 'each finding has one place', path: ['places'] });
   prepared.places.forEach((place, index) => {
     if ((place.place === 'line') !== (place.reason === 'on-the-diff')) context.addIssue({ code: 'custom', message: 'a finding goes on its line exactly when its line is on the diff', path: ['places', index] });
   });
-});
-export type PublishPrepared = z.infer<typeof publishPreparedV1>;
+}
+
+export const publishPreparedV1 = z.strictObject(publishPreparedShapeV1).superRefine(refinePlaces);
+export type PublishPreparedV1 = z.infer<typeof publishPreparedV1>;
 
 /** What GitHub made, a review or a comment of one: its id and its URL. */
 const githubItemSchemaV1 = z.strictObject({ id: z.number().int().min(1), url: githubUrlSchemaV1 });
@@ -2873,15 +2878,18 @@ const githubItemSchemaV1 = z.strictObject({ id: z.number().int().min(1), url: gi
  * marker on its last line. The fold holds it to the open publication of
  * its marker, and each comment to a finding it put on a line.
  */
-export const publishPostedV1 = z.strictObject({
+const publishPostedShapeV1 = {
   marker: publicationMarkerSchemaV1,
   review: githubItemSchemaV1,
   comments: z.array(z.strictObject({ finding: candidateIdSchema, comment: githubItemSchemaV1 })).max(2000),
-}).refine((posted) => new Set(posted.comments.map((comment) => comment.finding)).size === posted.comments.length, {
+};
+const eachFindingOneComment = (posted: { readonly comments: readonly { readonly finding: string }[] }): boolean => new Set(posted.comments.map((comment) => comment.finding)).size === posted.comments.length;
+
+export const publishPostedV1 = z.strictObject(publishPostedShapeV1).refine(eachFindingOneComment, {
   message: 'each finding has one comment',
   path: ['comments'],
 });
-export type PublishPosted = z.infer<typeof publishPostedV1>;
+export type PublishPostedV1 = z.infer<typeof publishPostedV1>;
 
 /**
  * A publication not posted (R13 of the review on the pull request), by
@@ -3323,6 +3331,219 @@ export const explanationRecordedV5 = z.strictObject({
 }).superRefine(refineExplanation(['conclusion', 'areas', 'refuted', 'core', 'conditions', 'left', 'not-examined'], 'its summary, its areas, its refuted lines, its core, its conditions, its findings left as is and what the review did not examine'));
 export type ExplanationRecordedV5 = z.infer<typeof explanationRecordedV5>;
 
+/**
+ * The settings version 3 of the record holds (R1 of the review that
+ * approves): version 2's names, with the policy of the review,
+ * `review.approval`, after the language of the review, in the registry's
+ * order; and the values of the policy. Frozen here for the reason
+ * `recordedSettingsV1` is: a test holds it equal to the settings
+ * registry. The layers, the file layers and the values of
+ * `scope.default` stay version 1's.
+ */
+export const recordedSettingsV3 = {
+  names: [
+    'review.base', 'review.language', 'review.approval', 'scope.default', 'scope.exclude',
+    'checks.build', 'checks.typecheck', 'checks.lint', 'checks.test', 'checks.timeout_minutes',
+    'tools.path', 'conventions.user_rules', 'budget.usd', 'run.concurrency',
+    'runtimes.claude.strong', 'runtimes.claude.fast', 'runtimes.claude.executable', 'runtimes.claude.args',
+    'runtimes.codex.strong', 'runtimes.codex.fast', 'runtimes.codex.executable', 'runtimes.codex.args', 'runtimes.codex.windows_sandbox',
+    'github.executable', 'github.args',
+  ],
+  approvalPolicies: ['never', 'clean', 'minor-ok'],
+} as const;
+
+const settingNameSchemaV3 = z.enum(recordedSettingsV3.names);
+const approvalPolicySchemaV1 = z.enum(recordedSettingsV3.approvalPolicies);
+
+/**
+ * Version 3 of the record of the settings (R1, TD1 of the review that
+ * approves): version 2's, with the value of `review.approval`, which no
+ * field of the configuration holds, and its name among the layers and the
+ * repository values not followed. Only a read-only run of a pull request
+ * records it, at `review.configured@16`.
+ */
+export const settingsRecordedV3 = z.strictObject({
+  files: settingsSourcesShapeV1.files,
+  repository: settingsSourcesShapeV1.repository,
+  values: z.strictObject({
+    ...settingsRecordedV2.shape.values.shape,
+    'review.approval': approvalPolicySchemaV1,
+  }),
+  layers: z.partialRecord(settingNameSchemaV3, settingLayerSchemaV1),
+  notFollowed: z.array(z.strictObject({ name: settingNameSchemaV3, repository: z.json(), value: z.json(), layer: settingLayerSchemaV1 })).max(recordedSettingsV3.names.length),
+  ignored: settingsSourcesShapeV1.ignored,
+}).superRefine(refineSources);
+export type SettingsRecordedV3 = z.infer<typeof settingsRecordedV3>;
+
+/**
+ * `review.configured` of a read-only run of a pull request that records
+ * the policy of its review (R1, TD1 of the review that approves): version
+ * 15's payload with its settings at version 3 of the record. The version
+ * changes nothing a worker of the run does; `publish` reads the policy
+ * from the record. The fold refuses one that fixes, or whose scope has no
+ * pull request, as it refuses version 15.
+ */
+export const reviewConfiguredV16 = z.strictObject({
+  ...reviewConfiguredV4.shape,
+  settings: settingsRecordedV3,
+}).superRefine(refineRecordedConfiguration);
+export type ReviewConfigurationV16 = z.infer<typeof reviewConfiguredV16>;
+
+/**
+ * The vocabulary version 1 of the approval decision records (R8, R11,
+ * R15, TD2 of the review that approves): the events of a review that
+ * `publish` posts; the reasons of a comment, `policy-never` first and then
+ * one for each condition, in the order of the conditions; whose grade the
+ * conditions use; and the states GitHub gives a review. Frozen here for
+ * the reason `reviewVocabularyV1` is: a test holds it equal to today's
+ * vocabulary.
+ */
+export const approvalVocabularyV1 = {
+  reviewEvents: ['APPROVE', 'COMMENT'],
+  approvalReasons: ['policy-never', 'findings', 'not-graded', 'grade', 'worst-case', 'policy-file', 'continued', 'github-refused', 'account-unknown', 'own-pull-request'],
+  gradeSources: ['person', 'assessor'],
+  reviewStates: ['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED', 'DISMISSED', 'PENDING'],
+} as const;
+
+const reviewEventSchemaV1 = z.enum(approvalVocabularyV1.reviewEvents);
+const approvalReasonSchemaV1 = z.enum(approvalVocabularyV1.approvalReasons);
+
+/**
+ * The limit of each approving policy, the highest grade and the highest
+ * worst case it approves with (R3, R4, R5 of the review that approves).
+ * The reducer of `publish.prepared@2` checks the minimum conditions of
+ * an approval against it with code of its own (TD3), so a later policy is
+ * a new version, not an edit of this one.
+ */
+export const approvalLimitsV1 = { clean: 'low', 'minor-ok': 'medium' } as const;
+
+/** A login of GitHub, as the approval decision and the result of a post record it. */
+export const githubLoginSchemaV1 = z.string().min(1).max(100);
+
+/** The most findings and answers the condition on the findings records: as many as a publication places. */
+const approvalFindingsLimitV1 = 2000;
+
+/** A condition the function evaluated: whether it is true, beside what it records. */
+const conditionHolds = { holds: z.boolean() };
+
+/**
+ * The conditions of the approval decision, each null when the function
+ * did not evaluate it (the table of "The approval decision" in the design
+ * of the review that approves): the findings, with the ids of those that
+ * make it not true and each answer of a person it used, by the finding,
+ * the option, an index from 0, and whether the option edits the code;
+ * whether the run has a grade, and whose; the grade and the worst case
+ * the conditions use with the limit, and the assessor's own, or null for
+ * none, when the grade is a person's; the edit of the repository's file;
+ * the continuation; a refused approval; the posting account, its login or
+ * null; and whether that account opened the pull request.
+ */
+const approvalConditionsSchemaV1 = z.strictObject({
+  findings: z.strictObject({
+    ...conditionHolds,
+    findings: z.array(candidateIdSchema).max(approvalFindingsLimitV1),
+    answers: z.array(z.strictObject({ finding: candidateIdSchema, option: z.number().int().min(0), edits: z.boolean() })).max(approvalFindingsLimitV1),
+  }).nullable(),
+  graded: z.strictObject({ ...conditionHolds, source: z.enum(approvalVocabularyV1.gradeSources).nullable() }).nullable(),
+  grade: z.strictObject({ ...conditionHolds, grade: riskGradeSchemaV1, limit: riskGradeSchemaV1, assessor: riskGradeSchemaV1.nullable().optional() }).nullable(),
+  'worst-case': z.strictObject({ ...conditionHolds, worstCase: riskGradeSchemaV1, limit: riskGradeSchemaV1, assessor: riskGradeSchemaV1.nullable().optional() }).nullable(),
+  'policy-file': z.strictObject(conditionHolds).nullable(),
+  continuation: z.strictObject(conditionHolds).nullable(),
+  refusal: z.strictObject(conditionHolds).nullable(),
+  account: z.strictObject({ ...conditionHolds, login: githubLoginSchemaV1.nullable() }).nullable(),
+  author: z.strictObject(conditionHolds).nullable(),
+});
+
+/** The reason of each condition that is not true, by the condition, in the order of the conditions. */
+const conditionReasonsV1 = { findings: 'findings', graded: 'not-graded', grade: 'grade', 'worst-case': 'worst-case', 'policy-file': 'policy-file', continuation: 'continued', refusal: 'github-refused', account: 'account-unknown', author: 'own-pull-request' } as const satisfies Record<keyof z.infer<typeof approvalConditionsSchemaV1>, z.infer<typeof approvalReasonSchemaV1>>;
+
+/**
+ * The approval decision as `publish.prepared@2` records it (R8, TD2, TD3
+ * of the review that approves): the policy and its layer, from the record
+ * of the run; the login of the account that opened the pull request, or
+ * null; each condition; and the reasons of the comment. The parts agree:
+ * with `never`, no condition, no login and the one reason `policy-never`;
+ * else a reason for each condition present and not true and for no other,
+ * a condition evaluated only after those before it allow it, and an
+ * approval exactly when every condition is present and true.
+ */
+const approvalDecisionSchemaV1 = z.strictObject({
+  policy: approvalPolicySchemaV1,
+  layer: settingLayerSchemaV1,
+  author: githubLoginSchemaV1.nullable(),
+  conditions: approvalConditionsSchemaV1,
+  reasons: z.array(approvalReasonSchemaV1).max(approvalVocabularyV1.approvalReasons.length),
+});
+export type ApprovalDecisionRecord = z.infer<typeof approvalDecisionSchemaV1>;
+
+/** What does not agree in an approval decision recorded with `event`, or null. */
+function approvalProblem(event: z.infer<typeof reviewEventSchemaV1>, decision: ApprovalDecisionRecord): string | null {
+  const entries = Object.entries(decision.conditions) as [keyof typeof conditionReasonsV1, { readonly holds: boolean } | null][];
+  if (decision.policy === 'never') {
+    if (entries.some(([, entry]) => entry !== null) || decision.author !== null) return 'the policy never evaluates no condition and names no account';
+    if (decision.reasons.length !== 1 || decision.reasons[0] !== 'policy-never' || event !== 'COMMENT') return 'the policy never gives a comment for the one reason policy-never';
+    return null;
+  }
+  const expected = entries.flatMap(([name, entry]) => (entry !== null && !entry.holds ? [conditionReasonsV1[name]] : []));
+  if (decision.reasons.length !== expected.length || decision.reasons.some((reason, index) => reason !== expected[index])) return 'the reasons are those of the conditions evaluated and not true, in their order';
+  const { findings, graded, grade, account, author } = decision.conditions;
+  const worstCase = decision.conditions['worst-case'];
+  if (findings === null || graded === null || decision.conditions['policy-file'] === null || decision.conditions.continuation === null || decision.conditions.refusal === null) return 'every condition before the account is evaluated';
+  if ((graded.source !== null) !== graded.holds) return 'a run is graded exactly when the grade has a source';
+  if ((grade !== null) !== graded.holds || (worstCase !== null) !== graded.holds) return 'the grade and the worst case are evaluated exactly when the run is graded';
+  for (const entry of [grade, worstCase]) {
+    if (entry !== null && (entry.assessor !== undefined) !== (graded.source === 'person')) return 'the assessor\'s grade is recorded beside a grade of a person, and only there';
+  }
+  const before = entries.slice(0, entries.findIndex(([name]) => name === 'account'));
+  if ((account !== null) !== before.every(([, entry]) => entry === null || entry.holds)) return 'the account is read exactly when every condition before it is true';
+  if (account !== null && (account.login !== null) !== account.holds) return 'the account is named exactly when it is known';
+  if ((author !== null) !== (account?.holds === true)) return 'the author is compared exactly when the account is known';
+  const approves = entries.every(([, entry]) => entry !== null && entry.holds);
+  if ((event === 'APPROVE') !== approves) return 'the review approves exactly when every condition is present and true';
+  if (event === 'COMMENT' && decision.reasons.length === 0) return 'a comment names one reason or more';
+  return null;
+}
+
+/**
+ * A publication of a run that records its policy, before its post (R8,
+ * TD2 of the review that approves): version 1's fields, the event of the
+ * review it posts, which the frozen payload holds too, and the approval
+ * decision. The fold holds it to the run's policy and checks the minimum
+ * conditions of an approval with code of its own (TD3).
+ */
+export const publishPreparedV2 = z.strictObject({
+  ...publishPreparedShapeV1,
+  event: reviewEventSchemaV1,
+  approval: approvalDecisionSchemaV1,
+}).superRefine((prepared, context) => {
+  refinePlaces(prepared, context);
+  const problem = approvalProblem(prepared.event, prepared.approval);
+  if (problem !== null) context.addIssue({ code: 'custom', message: problem, path: ['approval'] });
+});
+export type PublishPreparedV2 = z.infer<typeof publishPreparedV2>;
+
+/** A publication before its post, at either version: version 2 has its event and its approval decision. */
+export type PublishPrepared = PublishPreparedV1 | PublishPreparedV2;
+
+/**
+ * A publication of version 2 that GitHub made (R8, R15 of the review that
+ * approves): version 1's fields, the state GitHub gave the review, or null
+ * for one that is none of the five states, and the login GitHub names for
+ * the review, or null for none.
+ */
+export const publishPostedV2 = z.strictObject({
+  ...publishPostedShapeV1,
+  state: z.enum(approvalVocabularyV1.reviewStates).nullable(),
+  account: githubLoginSchemaV1.nullable(),
+}).refine(eachFindingOneComment, {
+  message: 'each finding has one comment',
+  path: ['comments'],
+});
+export type PublishPostedV2 = z.infer<typeof publishPostedV2>;
+
+/** A publication GitHub made, at either version: version 2 has the state and the account. */
+export type PublishPosted = PublishPostedV1 | PublishPostedV2;
+
 /** Every event kind this engine can write or read. Later elements add theirs here. */
 export const eventRegistry = defineRegistry({
   'run.created': { 1: { schema: runCreatedV1 } },
@@ -3331,7 +3552,7 @@ export const eventRegistry = defineRegistry({
   'worker.launched': { 1: { schema: workerLaunchedV1 } },
   'worker.finished': { 1: { schema: workerFinishedV1 } },
   'worker.lost': { 1: { schema: workerLostV1 }, 2: { schema: workerLostV2 }, 3: { schema: workerLostV3 }, 4: { schema: workerLostV4 }, 5: { schema: workerLostV5 }, 6: { schema: workerLostV6 }, 7: { schema: workerLostV7 } },
-  'review.configured': { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 } },
+  'review.configured': { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 }, 16: { schema: reviewConfiguredV16 } },
   'limits.changed': { 1: { schema: limitsChangedV1 } },
   'phase.started': { 1: { schema: phaseStartedV1 }, 2: { schema: phaseStartedV2 }, 3: { schema: phaseStartedV3 }, 4: { schema: phaseStartedV4 }, 5: { schema: phaseStartedV5 }, 6: { schema: phaseStartedV6 }, 7: { schema: phaseStartedV7 }, 8: { schema: phaseStartedV8 } },
   'phase.finished': { 1: { schema: phaseFinishedV1 }, 2: { schema: phaseFinishedV2 }, 3: { schema: phaseFinishedV3 }, 4: { schema: phaseFinishedV4 }, 5: { schema: phaseFinishedV5 }, 6: { schema: phaseFinishedV6 }, 7: { schema: phaseFinishedV7 }, 8: { schema: phaseFinishedV8 }, 9: { schema: phaseFinishedV9 } },
@@ -3371,8 +3592,8 @@ export const eventRegistry = defineRegistry({
   'answer.pass': { 1: { schema: answerPassV1 } },
   'risk.graded': { 1: { schema: riskGradedV1 } },
   'explanation.recorded': { 1: { schema: explanationRecordedV1 }, 2: { schema: explanationRecordedV2 }, 3: { schema: explanationRecordedV3 }, 4: { schema: explanationRecordedV4 }, 5: { schema: explanationRecordedV5 } },
-  'publish.prepared': { 1: { schema: publishPreparedV1 } },
-  'publish.posted': { 1: { schema: publishPostedV1 } },
+  'publish.prepared': { 1: { schema: publishPreparedV1 }, 2: { schema: publishPreparedV2 } },
+  'publish.posted': { 1: { schema: publishPostedV1 }, 2: { schema: publishPostedV2 } },
   'publish.dropped': { 1: { schema: publishDroppedV1 } },
 });
 

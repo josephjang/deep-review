@@ -3125,6 +3125,105 @@ try {
       patches: [],
     }, 8);
   });
+  // Two read-only runs of the pull request that record the policy of
+  // their review (R1, R8, R12, TD1, TD2 of the review that approves):
+  // configured at version 16 with `clean` set by the repository's file,
+  // each with no candidate and an assessment of `low` at worst `low`, and
+  // the writer's explanation at version 5. The first is posted as an
+  // approval at version 2 of the publication's events; the second's
+  // approval is refused with 422 and dropped, and its comment, which
+  // names that refused approval, is posted.
+  const approvingConfiguration = {
+    ...assessingConfiguration,
+    settings: {
+      ...assessingConfiguration.settings,
+      files: [{ layer: 'repository', path: '.deep-review/config.toml', sha256: '8'.repeat(64), commit: fixScope.base }],
+      repository: { state: 'read', commit: fixScope.base, edited: false },
+      values: { ...assessingConfiguration.settings.values, 'review.approval': 'clean' },
+      layers: { ...assessingConfiguration.settings.layers, 'review.approval': 'repository' },
+    },
+  };
+  const lowAnswer = { ...assessedAnswer, grade: 'low', worstCase: 'low', unconfirmed: [], summary: 'changed() returns null for an empty input, and no caller in the repository stores the result.' };
+  const approvalCondition = {
+    findings: { holds: true, findings: [], answers: [] },
+    graded: { holds: true, source: 'assessor' },
+    grade: { holds: true, grade: 'low', limit: 'low' },
+    'worst-case': { holds: true, worstCase: 'low', limit: 'low' },
+    'policy-file': { holds: true },
+    continuation: { holds: true },
+    refusal: { holds: true },
+    account: { holds: true, login: 'fixture-review-bot[bot]' },
+    author: { holds: true },
+  };
+  const approvingRun = (worktree: string, prefix: string): { readonly history: ReviewHistory; readonly id: string } => {
+    const created = checkpoint.createRun({ worktree });
+    const history = new ReviewHistory(checkpoint, created.id, checkpoint.append(created.id, created.lastSequence, [{ kind: 'scope.captured', version: 3, payload: { ...pullRequestScope, pullRequest: { ...pullRequestScope.pullRequest, body: null } } }]).lastSequence);
+    history.add('review.configured', approvingConfiguration, 16);
+    assessedToFinders(history, prefix, [], () => {
+      history.launch(`${prefix}05`, 'assessor finders:assessment');
+      history.finishWorker(`${prefix}05`);
+      history.add('assessment.recorded', { workerId: history.id(`${prefix}05`), ...lowAnswer });
+    }, 'completed');
+    history.phaseV6('deduplication', () => {});
+    history.phaseV6('verification', () => history.add('verification.planned', { phase: 'verification', groups: [] }));
+    assessedSweep(history, prefix);
+    history.phaseV6('merge-rank', () => {});
+    history.phaseV6('decision', () => {});
+    history.add('phase.started', { phase: 'explanation', attempt: 1 }, 8);
+    history.add('worktree.checked', { phase: 'explanation', attempt: 1, moment: 'start', drifted: false, head: null, files: [], strays: [] }, 9);
+    history.launch(`${prefix}40`, 'writer explanation:explanation');
+    history.finishWorker(`${prefix}40`);
+    const writing = {
+      ...writtenAnswer,
+      conditions: [],
+      summary: 'The review found nothing to fix and nothing to ask.',
+      areas: [],
+      findings: [],
+      left: [],
+      notExamined: 'Every review pass ran.',
+      risk: { text: 'A program that reads the result of changed() can meet an empty result where it met an error before, and no such program stores it.', unconfirmed: [] },
+    };
+    history.add('explanation.recorded', { workerId: history.id(`${prefix}40`), answer: checkpoint.evidence.put(`${JSON.stringify(writing)}\n`), dropped: [], unexplained: [] }, 5);
+    history.add('phase.finished', { phase: 'explanation', attempt: 1, outcome: 'completed', blocker: null }, 9);
+    history.phaseV6('report', () => {
+      history.add('report.written', {
+        report: checkpoint.evidence.put('# Deep review report\n\nfixture report of a run of a pull request that records the policy of its review\n'),
+        statistics: { phases: [...reviewVocabularyV11.phases.slice(0, reviewVocabularyV11.phases.indexOf('explanation') + 1), 'report' as const].map((phase) => ({ phase, ...documentedSpend(({ survey: 1, triage: 1, finders: 10, sweep: 1, explanation: 1 } as Partial<Record<Phase, number>>)[phase] ?? 0) })), total: documentedSpend(14), budgetApplied: true },
+        patches: [],
+      }, 8);
+    });
+    return { history, id: created.id };
+  };
+  const approvalPublication = (id: string, serial: number, event: 'APPROVE' | 'COMMENT', conditions: Record<string, unknown>, reasons: readonly string[]) => ({
+    marker: `deep-review publication ${id} ${String(serial)}`,
+    target: { host: 'github.com', owner: 'fixture', repository: 'changed', number: 42 },
+    commit: fixScope.head,
+    payload: checkpoint.evidence.put(`{"commit_id":"${fixScope.head}","event":"${event}","body":"serial ${String(serial)}","comments":[]}\n`),
+    places: [],
+    secrets: 0,
+    event,
+    approval: { policy: 'clean', layer: 'repository', author: 'fixture-author', conditions, reasons },
+  });
+  const approved = approvingRun('/fixture/approved', '21');
+  approved.history.add('publish.prepared', approvalPublication(approved.id, 1, 'APPROVE', approvalCondition, []), 2);
+  approved.history.add('publish.posted', {
+    marker: `deep-review publication ${approved.id} 1`,
+    review: { id: 2_400_000_101, url: 'https://github.com/fixture/changed/pull/42#pullrequestreview-2400000101' },
+    comments: [],
+    state: 'APPROVED',
+    account: 'fixture-review-bot[bot]',
+  }, 2);
+  const refusedApproval = approvingRun('/fixture/approval-refused', '22');
+  refusedApproval.history.add('publish.prepared', approvalPublication(refusedApproval.id, 1, 'APPROVE', approvalCondition, []), 2);
+  refusedApproval.history.add('publish.dropped', { marker: `deep-review publication ${refusedApproval.id} 1`, reason: 'refused', status: 422, message: 'Unprocessable Entity: Can not approve your own pull request' });
+  refusedApproval.history.add('publish.prepared', approvalPublication(refusedApproval.id, 2, 'COMMENT', { ...approvalCondition, refusal: { holds: false }, account: null, author: null }, ['github-refused']), 2);
+  refusedApproval.history.add('publish.posted', {
+    marker: `deep-review publication ${refusedApproval.id} 2`,
+    review: { id: 2_400_000_102, url: 'https://github.com/fixture/changed/pull/42#pullrequestreview-2400000102' },
+    comments: [],
+    state: 'COMMENTED',
+    account: 'fixture-author',
+  }, 2);
   const evidence = checkpoint.evidence.put('fixture evidence\r\nwith two lines\n');
   const expected = { runs: checkpoint.listRuns(), evidence: [evidence, scope.patch, finish.stdout, finish.stderr] };
   writeFileSync(join(output, 'expected.json'), `${JSON.stringify(expected, null, 2)}\n`);

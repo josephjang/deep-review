@@ -957,8 +957,8 @@ export const writerAnswers = (history: History): History => history.worker(60, '
 export const pullRequestDecided = (): History => withPullRequest(withCitedRuns(withBaseChecks(withDocumentationStep(decidedOf(mergeRanked()), null))));
 
 /** A read-only run of a pull request as this engine's ledger records one: decided, at version 10, explained as `explain` records it, and its report written. */
-export const pullRequestReported = (explain: (history: History) => History = writerAnswers): History =>
-  withPullRequest(withCitedRuns(withBaseChecks(withDocumentationStep(readOnlyReported(), null))), explain);
+export const pullRequestReported = (explain: (history: History) => History = writerAnswers, decided: readonly unknown[] = decisions): History =>
+  withPullRequest(withCitedRuns(withBaseChecks(withDocumentationStep(readOnlyReported(decided), null))), explain);
 
 /** A publication of the run `run-1` that the histories here hold, as `publish.prepared@1` records it, with `change` over it. */
 export const publication = (serial: number, change: Record<string, unknown> = {}): Record<string, unknown> => ({
@@ -1034,4 +1034,36 @@ export function withAssessment(history: History, assess: (history: History) => H
 export const assessedReported = (assess?: (history: History) => History, decided: readonly unknown[] = decisions): History => withAssessment(withCitedRuns(withBaseChecks(withDocumentationStep(readOnlyReported(decided), null))), assess);
 
 /** A read-only run of a pull request that assesses the risk of its change, at version 15, explained as `explain` records it, to its report. */
-export const assessedPullRequest = (assess?: (history: History) => History, explain?: (history: History) => History): History => withAssessment(withWrittenForm(pullRequestReported(explain)), assess);
+export const assessedPullRequest = (assess?: (history: History) => History, explain?: (history: History) => History, decided: readonly unknown[] = decisions): History => withAssessment(withWrittenForm(pullRequestReported(explain, decided)), assess);
+
+/** What `review.configured@16` records of the settings (R1, TD1 of the review that approves): `settingsBlockV2`'s, with the policy of the review, `policy`, set by `layer`, at version 3 of the record. */
+export const settingsBlockV3 = (policy = 'clean', layer = 'repository', change: Record<string, unknown> = {}): Record<string, unknown> => {
+  const block = settingsBlockV2() as { values: Record<string, unknown>; layers: Record<string, unknown> };
+  return settingsBlockV2({
+    values: { ...block.values, 'review.approval': policy },
+    layers: { ...block.layers, 'review.approval': layer },
+    ...change,
+  });
+};
+
+/**
+ * The same history as a run that records the policy of its review (R1,
+ * TD1 of the review that approves): its configuration, recorded at
+ * version 15 (`assessedPullRequest`), recorded at version 16 with its
+ * settings at version 3 of the record, `policy` set by `layer`.
+ */
+export function withApprovalPolicy(history: History, policy = 'clean', layer = 'repository', settings: Record<string, unknown> = {}): History {
+  const result = new History();
+  for (const event of history.events) {
+    if (event.kind !== 'review.configured') {
+      result.add(event.kind, event.payload, event.version);
+      continue;
+    }
+    assert.equal(event.version, 15, 'a run that records its policy assesses the risk of its change and explains its review');
+    result.add(event.kind, { ...(event.payload as object), settings: settingsBlockV3(policy, layer, settings) }, 16);
+  }
+  return result;
+}
+
+/** A read-only run of a pull request at version 16 that records `policy`, assessed as `assess` records it and decided as `decided` says, to its report. */
+export const approvingPullRequest = (policy = 'clean', assess?: (history: History) => History, decided: readonly unknown[] = decisions): History => withApprovalPolicy(assessedPullRequest(assess, undefined, decided), policy);

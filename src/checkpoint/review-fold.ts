@@ -73,6 +73,7 @@ import type {
   ReviewConfigurationV13,
   ReviewConfigurationV14,
   ReviewConfigurationV15,
+  ReviewConfigurationV16,
   ReviewLimits,
   RiskGraded,
   Unconfirmed,
@@ -291,15 +292,15 @@ export interface ReviewState extends AnswerState {
   readonly baseChecksStep: boolean;
   /** Whether the run's verdicts give their basis and cite their runs, and its editing workers may cite the runs of their validation (TD6 of runs on the record): configured at `review.configured@9`; false for every run an engine before runs on the record configured, which keeps its answers as they were also when this engine resumes it (R9). */
   readonly citedRuns: boolean;
-  /** Whether the run explains its review for the readers of its pull request, the phase `explanation` (TD8 of the review on the pull request): configured at `review.configured@10` to `@13` or `@15`, which only a read-only run of a pull request records; false for every other run, whose `explanation` is skipped. */
+  /** Whether the run explains its review for the readers of its pull request, the phase `explanation` (TD8 of the review on the pull request): configured at `review.configured@10` to `@13`, `@15` or `@16`, which only a read-only run of a pull request records; false for every other run, whose `explanation` is skipped. */
   readonly explanationStep: boolean;
-  /** Whether the run's review reads as a report (TD1, TD2 of the review that reads as a report): configured at `review.configured@11`, `@12`, `@13` or `@15`, which only a read-only run of a pull request records; its verifiers say why a verdict is PLAUSIBLE and the choice they leave to the author, and its writer gives the areas, the kinds, how each finding was checked and the refuted lines. False for every other run, which keeps its answers as they were also when this engine resumes it. */
+  /** Whether the run's review reads as a report (TD1, TD2 of the review that reads as a report): configured at `review.configured@11`, `@12`, `@13`, `@15` or `@16`, which only a read-only run of a pull request records; its verifiers say why a verdict is PLAUSIBLE and the choice they leave to the author, and its writer gives the areas, the kinds, how each finding was checked and the refuted lines. False for every other run, which keeps its answers as they were also when this engine resumes it. */
   readonly reportForm: boolean;
-  /** Whether the run's review opens with the core of the change (TD1 of the core of the change on the pull request): configured at `review.configured@12`, `@13` or `@15`, which only a read-only run of a pull request records, and which keep every rule of version 11, `reportForm` among them; its writer also gives the core of the change and a sentence for each condition judged to hold, by the triage or, at version 15, by the assessor. False for every other run, which keeps its answers as they were also when this engine resumes it. */
+  /** Whether the run's review opens with the core of the change (TD1 of the core of the change on the pull request): configured at `review.configured@12`, `@13`, `@15` or `@16`, which only a read-only run of a pull request records, and which keep every rule of version 11, `reportForm` among them; its writer also gives the core of the change and a sentence for each condition judged to hold, by the triage or, at version 15 or 16, by the assessor. False for every other run, which keeps its answers as they were also when this engine resumes it. */
   readonly coreForm: boolean;
-  /** Whether the run's writer writes every sentence of the review (TD1 of the review in the writer's words): configured at `review.configured@13` or `@15`, which only a read-only run of a pull request records, and which keep every rule of version 12, `reportForm` and `coreForm` among them; its writer answers in the fourth form, with the summary, the text of each finding's decision, the findings left as is and what the review did not examine, or, at version 15, in the fifth, which adds what is at stake in the change. False for every other run, which keeps its answers as they were also when this engine resumes it. */
+  /** Whether the run's writer writes every sentence of the review (TD1 of the review in the writer's words): configured at `review.configured@13`, `@15` or `@16`, which only a read-only run of a pull request records, and which keep every rule of version 12, `reportForm` and `coreForm` among them; its writer answers in the fourth form, with the summary, the text of each finding's decision, the findings left as is and what the review did not examine, or, at version 15 or 16, in the fifth, which adds what is at stake in the change. False for every other run, which keeps its answers as they were also when this engine resumes it. */
   readonly writtenForm: boolean;
-  /** Whether the run assesses the risk of its change (TD2 of the risk of a change): configured at `review.configured@14` or `@15`, so its finders' phase has the assessor's unit, its triage judges no condition and a person can grade the risk. False for every run configured before, which keeps its triage's conditions and has no assessment, also when this engine resumes it. */
+  /** Whether the run assesses the risk of its change (TD2 of the risk of a change): configured at `review.configured@14`, `@15` or `@16`, so its finders' phase has the assessor's unit, its triage judges no condition and a person can grade the risk. False for every run configured before, which keeps its triage's conditions and has no assessment, also when this engine resumes it. */
   readonly assessmentStep: boolean;
   /** Whether the run recorded its explanation (`explanation.recorded`) degraded: with no answer that completed the writer's unit, which this settles, or with a part dropped (R18 of the review on the pull request); false until then, for an explanation an answer passed whole, and for good in every run that does not explain its review. */
   readonly explanationDegraded: boolean;
@@ -553,6 +554,15 @@ const unsurveyed = { survey: { userRules: 'apply' as const } };
 const unpinnedCodex = (runtime: string, worktree: string): Pick<ReviewConfiguration, 'codex'> => ({ codex: runtime === 'codex' && !worktree.startsWith('/') ? { windowsSandbox: 'unelevated' } : null });
 
 /**
+ * Version 16 of the configuration: version 15's payload with its settings
+ * at version 3 of the record, which holds the policy of the review (R1,
+ * TD1 of the review that approves), held to the rules of version 15. The
+ * version changes nothing the run's workers do; the settings say that the
+ * run records the policy.
+ */
+const configuredV16: Reducer<ReviewConfigurationV16> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true });
+
+/**
  * Version 15 of the configuration: version 13's payload, on a read-only
  * run of a pull request that assesses the risk of its change (TD2 of the
  * risk of a change), held to the rules of version 13.
@@ -594,8 +604,8 @@ const configuredV11: Reducer<ReviewConfigurationV11> = (state, payload, event) =
  */
 const configuredV10: Reducer<ReviewConfigurationV10> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: false, coreForm: false, writtenForm: false, assessed: false });
 
-/** A configuration that explains its review, at version 10 to 13 or 15, with the forms its version says: refused on a run that fixes, or whose scope names no pull request. */
-function explainedConfiguration(state: RunState | undefined, payload: ReviewConfigurationV10, event: DecodedEvent, { reportForm, coreForm, writtenForm, assessed }: Pick<ConfiguredSteps, 'reportForm' | 'coreForm' | 'writtenForm' | 'assessed'>): RunState {
+/** A configuration that explains its review, at version 10 to 13, 15 or 16, with the forms its version says: refused on a run that fixes, or whose scope names no pull request. */
+function explainedConfiguration(state: RunState | undefined, payload: ReviewConfigurationV10 | ReviewConfigurationV16, event: DecodedEvent, { reportForm, coreForm, writtenForm, assessed }: Pick<ConfiguredSteps, 'reportForm' | 'coreForm' | 'writtenForm' | 'assessed'>): RunState {
   if (payload.fix) throw invalid(event, `is configured to explain its review in a run that fixes, which records version ${assessed ? '14' : '9'}`);
   if (state !== undefined && state.scope !== null && state.scope.pullRequest === null) throw invalid(event, 'is configured to explain its review for a pull request, but its scope names none');
   return configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: true, reportForm, coreForm, writtenForm, assessed });
@@ -796,7 +806,7 @@ const angleFailed: Reducer<AngleFailed> = (state, payload, event) => {
 /** The run, which must assess the risk of its change, with its finders' phase running and the assessor's unit neither answered nor failed (R9, R13 of the risk of a change). */
 function requireOpenAssessment(state: RunState | undefined, event: DecodedEvent): { current: RunState; review: ReviewState } {
   const { current, review } = requireReview(state, event);
-  if (!review.assessmentStep) throw invalid(event, `has ${event.kind}, which only a run configured at review.configured@14 or @15 has`);
+  if (!review.assessmentStep) throw invalid(event, `has ${event.kind}, which only a run configured at review.configured@14, @15 or @16 has`);
   requireRunning(review, event, 'finders');
   requireUnanswered(review, event, { phase: 'finders', key: assessmentUnitKey });
   if (review.assessment !== null) throw invalid(event, `has ${event.kind} after its assessment failed`);
@@ -1014,20 +1024,20 @@ const decisionsRecordedV1: Reducer<DecisionsRecordedV1> = (state, payload, event
 /** A version of `explanation.recorded`, which is also the version of the writer's answer it records and of the schema the writer answers in. */
 export type ExplanationVersion = 1 | 2 | 3 | 4 | 5;
 
-/** The version of `explanation.recorded` a run's configuration asks for, also when this engine resumes it: 5 at `review.configured@15`, 4 at version 13, 3 at version 12, 2 at version 11, and 1 at version 10. The fold, the writer's schema and the explanation all read it here, so a later version is added in one place. */
+/** The version of `explanation.recorded` a run's configuration asks for, also when this engine resumes it: 5 at `review.configured@15` or `@16`, 4 at version 13, 3 at version 12, 2 at version 11, and 1 at version 10. The fold, the writer's schema and the explanation all read it here, so a later version is added in one place. */
 export const explanationVersionOf = (review: Pick<ReviewState, 'reportForm' | 'coreForm' | 'writtenForm' | 'assessmentStep'>): ExplanationVersion => (review.writtenForm ? (review.assessmentStep ? 5 : 4) : review.coreForm ? 3 : review.reportForm ? 2 : 1);
 
 /** Whether an answer of each version has the part `risk`, what is at stake in the change (R11 of the risk of a change), stated for each, so a later version says it or fails to type-check. */
 export const versionHasRisk: Readonly<Record<ExplanationVersion, boolean>> = { 1: false, 2: false, 3: false, 4: false, 5: true };
 
 /** The configuration that asks for each version of `explanation.recorded`, named rather than worked out, so a later configuration that keeps a version or skips a number is named as it is. */
-const explanationConfiguredAt: Record<ExplanationVersion, string> = { 1: 'review.configured@10', 2: 'review.configured@11', 3: 'review.configured@12', 4: 'review.configured@13', 5: 'review.configured@15' };
+const explanationConfiguredAt: Record<ExplanationVersion, string> = { 1: 'review.configured@10', 2: 'review.configured@11', 3: 'review.configured@12', 4: 'review.configured@13', 5: 'review.configured@15 or @16' };
 
 /**
  * The writer's explanation (R18, R19 of the review on the pull request),
  * once, in a run that explains its review while its `explanation` runs,
  * naming only findings the run ranked, at the version its configuration
- * asks for: 5 in a run configured at `review.configured@15`, whose writer
+ * asks for: 5 in a run configured at `review.configured@15` or `@16`, whose writer
  * also says what is at stake in the change; 4 in one configured at
  * version 13, whose writer writes every sentence of the review; 3 in one configured at version 12,
  * whose writer also gives the core of the change and the sentences of the
@@ -1061,7 +1071,7 @@ function recordExplanation(state: RunState | undefined, payload: ExplanationReco
   return { ...withReview(current, { ...review, units, explanationDegraded: payload.workerId === null || payload.dropped.length > 0 }, event), explanation: { ...payload, version } };
 }
 
-/** Version 5, in a run configured at `review.configured@15`: the answer in the fifth form, which may also drop what is at stake in the change (TD9 of the risk of a change). */
+/** Version 5, in a run configured at `review.configured@15` or `@16`: the answer in the fifth form, which may also drop what is at stake in the change (TD9 of the risk of a change). */
 const explanationRecorded: Reducer<ExplanationRecordedV5> = (state, payload, event, drafts) => recordExplanation(state, payload, event, drafts, 5);
 
 /** Version 4, in a run configured at `review.configured@13`: the answer in the fourth form, which may also drop the findings left as is and what the review did not examine (TD2 of the review in the writer's words). */
@@ -1106,6 +1116,7 @@ export const reviewReducers = {
   'review.configured@13': configuredV13,
   'review.configured@14': configuredV14,
   'review.configured@15': configured,
+  'review.configured@16': configuredV16,
   'limits.changed@1': limitsChanged,
   'phase.started@1': phaseStarted,
   'phase.started@2': phaseStarted,
