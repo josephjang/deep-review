@@ -292,17 +292,35 @@ The split moves 4 blocks of the Codex `SKILL.md` to 4 reference files. Each bloc
 - the second paragraph of step 7, which starts "A `check-unavailable` blocker", to `references/check-unavailable.md`, 940 bytes
 - the 3 paragraphs after step 8 to `references/other-requests.md`, 2,746 bytes.
 
-A pointer takes the place of each block. `SKILL.md` keeps the front matter, the first paragraph, the first paragraph of step 7, step 8 and the last paragraph, which have 1,357 bytes. With the 4 pointers, `SKILL.md` has about 2,200 bytes (an estimate with drafts of the pointers). The sizes come from the skill text at the head of the branch on 2026-12-06.
+A pointer takes the place of each block. `SKILL.md` keeps the front matter, the first paragraph, the first paragraph of step 7, step 8 and the last paragraph, which have 1,357 bytes. With the 4 pointers and the paragraph of the requests, `SKILL.md` has less than 3,000 bytes (an estimate with a draft). The sizes come from the skill text at the head of the branch on 2026-12-06.
 
-The work makes 2 commits ([The steps of the work](#the-steps-of-the-work)). The first commit moves the blocks and puts a label in the place of each block, such as "Steps 1 to 4: `references/review.md`." It changes no other byte, so it is a change of where the text is. The second commit changes each label to an instruction that says when the model reads the file. This is a change of what the text says. An example of an instruction, for `review.md`:
+The work makes 2 commits ([The steps of the work](#the-steps-of-the-work)). The first commit moves the blocks and puts a label in the place of each block, such as "Steps 1 to 4: `references/review.md`." It changes no other byte, so it is a change of where the text is. The second commit adds the paragraph of the requests after the first paragraph of `SKILL.md`. It also changes each label to an instruction that refers to that paragraph. This is a change of what the text says. A draft of the paragraph and of 2 pointers, which the work can change:
 
 ```
-1. to 4. To start or resume a review, first read
-   `references/review.md` in this skill's directory, the one that holds
-   this SKILL.md, to its end, and do what its steps 1 to 4 say.
+Most of this skill is in 4 reference files in `references/`, in this
+skill's directory, the one that holds this SKILL.md. In a reference
+file, "this skill's directory" is that directory and "this SKILL.md" is
+this file, and each rule of this file applies to its commands. Before
+the first command of the engine, for any request, read
+`references/review.md` to its end, unless its text is in front of you
+now. Then read each other file of the request below to its end, with
+the same condition:
+
+- to start, resume, fix or stop a review, or to show its result, one
+  finding, the brief, the fixes, the statistics, `status` or `abandon`:
+  only `references/review.md`
+- to commit the fixes, or to record an answer or the user's grade of
+  the risk: `references/answers.md`
+- a `check-unavailable` blocker: `references/check-unavailable.md` and
+  `references/other-requests.md`
+- a finished run, a post of the review on the pull request, or the
+  configuration: `references/other-requests.md`
+
+1. to 4. Read `references/review.md`, as the list above says.
+5. and 6. Read `references/answers.md`, as the list above says.
 ```
 
-The text of `answers.md` and of `other-requests.md` names step 3 and step 4, which are in `review.md`. Thus the pointers of these 2 files tell the model to read `review.md` first, if the conversation did not read it. The second commit also changes one sentence of `check-unavailable.md`. Its words "as the configuration paragraph below says" name a paragraph that is now in `other-requests.md`. The new words are "as the configuration paragraph of this skill says", and they name no file. The pointer of `check-unavailable.md` names both files, so the model reads that paragraph. Thus no reference file names another ([TD10](#td10-a-test-puts-the-reference-files-back-in-the-place-of-their-pointers)).
+The text of `answers.md` and of `other-requests.md` names step 3 and step 4, which are in `review.md`. Thus the paragraph tells the model to read `review.md` before each command of the engine, unless its text is in front of the model. The condition covers a new conversation, and a long conversation that no longer holds the text. The requirements list the kept words that refer to another file, and how the paragraph keeps each true ([R12 of the requirements](2026-12-05-codex-plugin.requirements.md#r12-the-model-gets-the-whole-skill-text)). The second commit also changes one sentence of `check-unavailable.md`. Its words "as the configuration paragraph below says" name a paragraph that is now in `other-requests.md`. The new words are "as the configuration paragraph of this skill says", and they name no file. The pointer of `check-unavailable.md` names both files, so the model reads that paragraph. Thus no reference file names another ([TD10](#td10-a-test-puts-the-reference-files-back-in-the-place-of-their-pointers)).
 
 The Claude skill stays one file ([TD11](#td11-the-claude-skill-stays-one-file)). It keeps the old sentence. Thus the test of the shared text lists both forms with the lines that each skill words in its own way ([TD10](#td10-a-test-puts-the-reference-files-back-in-the-place-of-their-pointers)).
 
@@ -362,7 +380,7 @@ Each step except step 2 is one commit or a short series, and `npm run check` pas
 9. The command `npm run smoke:codex-plugin`, and its job of CI.
 10. The README, `AGENTS.md` and `package.json`.
 11. The move of the Codex skill text to the reference files of R12, with a label in the place of each block. The step includes the tests of [TD10](#td10-a-test-puts-the-reference-files-back-in-the-place-of-their-pointers) and the built `dist/codex`. This commit changes where the text is, and no byte of the moved text.
-12. The pointers as instructions, and the new words of the sentence of `check-unavailable.md` about the configuration paragraph. The step includes the built `dist/codex`. This commit changes what the text says.
+12. The paragraph of the requests, the pointers as instructions, and the new words of the sentence of `check-unavailable.md` about the configuration paragraph. The step includes the built `dist/codex`. This commit changes what the text says.
 13. The acceptance runs and the section "Verification" of this document.
 14. After the merge, the check of R11 with the exact commands of the README. A later change of documents records it in "Verification".
 
@@ -421,7 +439,7 @@ This design rejects a second target, such as `dist/codex-plugin`, beside the old
 
 `SKILL.md` keeps only the text that each request needs and a pointer to each reference file ([the split of the skill text](#the-split-of-the-skill-text-r12)). Before it acts on a request, the model reads the file of that request. The author chose this design on 2026-12-06, after an analysis of 3 options.
 
-The reason is the time of the read. A review needs `references/review.md` before its first command, and `SKILL.md` has no command of the engine. Thus the model reads the file at the start of the request, or it cannot act. A skipped read is then visible at once ([RK12 of the requirements](2026-12-05-codex-plugin.requirements.md#rk12-the-model-does-not-read-a-reference-file)). `SKILL.md` also keeps about 4,800 bytes free under the limit of the test. Thus a later change of the text does not need a new split.
+The reason is the time of the read. A review needs `references/review.md` before its first command, and `SKILL.md` has no command of the engine. Thus the model reads the file at the start of the request, or it cannot act. A skipped read is then visible at once ([RK12 of the requirements](2026-12-05-codex-plugin.requirements.md#rk12-the-model-does-not-read-a-reference-file)). `SKILL.md` also keeps more than 4,000 bytes free under the limit of the test. Thus a later change of the text does not need a new split.
 
 No split keeps all the text of a first review in `SKILL.md`. That text has 7,456 bytes with the front matter (measured). It is steps 1 to 4, the first paragraph of step 7, step 8 and the last paragraph. With the pointers to the other parts, it has about 8,100 bytes, more than the limit of Codex. Thus the model must read a file before the review or after it.
 
@@ -435,7 +453,7 @@ The design uses 4 reference files and not one. A later request then reads only i
 
 ### TD10: A test puts the reference files back in the place of their pointers
 
-The tests of the skill text read the Codex skill as one text. A table in the test holds the exact text of each pointer and the name of its file. The test finds each pointer in `SKILL.md` and puts the text of the file in its place. The tests of `test/skills.test.ts` then run on the result. This includes the test of the shared text. It compares the result with the Claude `SKILL.md`, less the lines that each skill words in its own way. The Claude skill is one file, so this test needs no split of it ([TD11](#td11-the-claude-skill-stays-one-file)).
+The tests of the skill text read the Codex skill as one text. A table in the test holds the exact text of each pointer and the name of its file. The test finds each pointer in `SKILL.md` and puts the text of the file in its place. The tests of `test/skills.test.ts` then run on the result. This includes the test of the shared text. It compares the result with the Claude `SKILL.md`, less the lines that each skill words in its own way. The paragraph of the requests stays in the result, and the test lists it with the lines that only the Codex skill has. The Claude skill is one file, so this test needs no split of it ([TD11](#td11-the-claude-skill-stays-one-file)).
 
 This design rejects tests that read each file alone. After the split, many assertions of `test/skills.test.ts` cross 2 files, such as the order of the commands of step 3 and step 5. Each of these assertions then needs a new form. The table also fixes the bytes of each pointer. The list of the lines that each runtime words in its own way does the same for those lines.
 
