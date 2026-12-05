@@ -514,6 +514,13 @@ function copiedAt15(box: ReviewSandbox, runId: string): string {
   return box.checkpoint.append(created.id, created.lastSequence, events).id;
 }
 
+/** The id of a second run of `box` whose ledger is a copy of run `runId` up to its first publication: another run of the same head, with the same record. */
+function copiedRun(box: ReviewSandbox, runId: string): string {
+  const events: NewEvent[] = box.checkpoint.ledger.events(runId).slice(1).filter((row) => !row.kind.startsWith('publish.')).map((row) => ({ kind: row.kind, version: row.version, payload: JSON.parse(row.payload) as unknown }));
+  const created = box.checkpoint.createRun({ worktree: box.repo });
+  return box.checkpoint.append(created.id, created.lastSequence, events).id;
+}
+
 /** The events of the publications of run `runId`, as kind, version and payload. */
 const versionedPublications = (box: ReviewSandbox, runId: string): [string, number, Record<string, unknown>][] => box.checkpoint.ledger.events(runId).filter((row) => row.kind.startsWith('publish.')).map((row) => [row.kind, row.version, JSON.parse(row.payload) as Record<string, unknown>]);
 
@@ -659,6 +666,23 @@ describe('publish with a policy that approves', { timeout: 900_000, concurrency:
     assert.ok(logs.includes(`run ${runId}: - account: not true; no name.`), logs.join('\n'));
     const prepared = versionedPublications(box, runId)[0]![2] as PublishPreparedV2;
     assert.deepEqual([prepared.event, prepared.approval.reasons, prepared.approval.conditions.account, prepared.approval.conditions.author], ['COMMENT', ['account-unknown'], { holds: false, login: null }, null]);
+  });
+
+  it('posts a comment of a later run that names no earlier approval and reads no review of the pull request, though GitHub holds an approval with its marker (R13)', async (t) => {
+    const { box, runId } = await approvingRun(t);
+    const first = publishGh(t, [...publishSteps(box, { post: { account: 'review-bot' } }), viewerStep('review-bot')]);
+    assert.equal(publishWith(box, first.gh, { runId }).outcome.kind, 'posted');
+    assert.equal(fakeGhHeld(first.script)[0]!.event, 'APPROVE');
+    // A later run of the same head, whose posting account is the author of the pull request, so its review is a comment.
+    const later = copiedRun(box, runId);
+    const second = publishGh(t, [...publishSteps(box, { post: { account: 'octo-author' } }), viewerStep('octo-author'), { endpoint: 'repos/acme/widgets/pulls/42/reviews/2/comments?per_page=100', held: true }], first);
+    const { outcome } = publishWith(box, second.gh, { runId: later });
+    assert.equal(outcome.kind === 'posted' ? outcome.approvalLine : null, 'The review is a comment. Reasons: the account that posts opened the pull request.');
+    const [earlier, comment, ...more] = fakeGhHeld(second.script);
+    assert.deepEqual([earlier!.event, comment!.event, more], ['APPROVE', 'COMMENT', []]);
+    assert.ok(comment!.body.includes('Approval: not given. Policy: `clean`. Not met: the posting account opened this pull request.'), comment!.body);
+    for (const part of [runId, runId.slice(0, 8), reviewUrl, 'pullrequestreview-1', 'Approval: given', 'review-bot']) assert.ok(!comment!.body.includes(part), `no ${part} in the comment`);
+    assert.deepEqual(fakeGhCalls(second.script).filter((call) => call.args.some((arg) => arg.includes('/reviews?'))), [], 'publish reads no review of the pull request');
   });
 
   it('prints in a dry run the approval decision after its first line, reading the account and recording nothing', async (t) => {
