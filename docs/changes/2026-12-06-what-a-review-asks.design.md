@@ -173,6 +173,8 @@ A later `origin.judged@1` does not change the recorded plan. `findingStatusOf` c
 
 `publish.prepared@3` is version 2 with a new version of the approval decision. In that version, the condition `findings` has one more list, `left`. Each entry gives a finding that a setting leaves, with the setting, the value, the layer and the source of the origin: `decider`, `person` or `carried`. The list contains only findings of a severity that the policy names. A run configured at version 18 records version 3.
 
+A run configured at version 16 records version 2, also when the engine of this change posts it (R29).
+
 The reducer of version 3 checks the rules of version 2. It also checks that no finding is in both lists. Each entry of `left` must name a setting of the run, with its recorded value and layer. `approvalSourceOf` in `src/review/pull-request-form.ts` gives `person` when an entry of `left` has the source `person` or `carried`. The new line of the block gives the count of the carried origins, so a reader sees that a match applied that data.
 
 ### The report, `status` and the JSON form (R12 to R14, R16, R17, R24)
@@ -225,6 +227,8 @@ A new function in `src/review/`, `earlierJudgments(checkpoint, run)`, reads `rea
 For each finding in `personOrigins` of such a run, the function builds one entry. It leaves out no entry because of a later judgment. A later run can match a finding to an entry, and a person can then judge that finding again. The list then has both judgments, and the later entry names the earlier one in a part `follows`. The function sorts the entries by time, the newest first, and it keeps the newest 50.
 
 The engine calls the function when the decision phase of a run starts, before it launches a decider. It does so when the scope of the run has a pull request and the fold has no event `origins.carried@1`. It appends the event also when the list is empty, and when the run has no ranked finding. A resumed run uses the event and does not read the checkpoint again. Thus each attempt of the decider gets the same entries. The work finds the place in the controller at which a run with no ranked finding passes the decision phase.
+
+The engine appends the event only in a run configured at version 17 or 18. A run configured before this change keeps its task and its version of the decisions, also when the engine of this change resumes it (R29).
 
 | Event | Payload |
 |---|---|
