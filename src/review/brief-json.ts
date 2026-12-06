@@ -4,19 +4,19 @@
  * agent, or a check a pull request must pass. Its shape is a contract, so
  * `briefJsonV1` states it as a schema with a version, and a change of the
  * shape is a new version, as for an event of the ledger, and the engine
- * writes the newest alone, version 6 since the risk of a change.
+ * writes the newest alone, version 7 since the origin of a finding.
  * Beside the brief it carries the local facts of the run, which the brief
  * itself never names: the paths of the copy and of the record, the
  * repository, the evidence store, and the command that continues a
  * stopped fix pass; and the later runs `report` passed over.
  */
 import { z } from 'zod';
-import { briefFates, findingStatuses, unjudgedReasons, type Brief, type BriefAnswer } from './brief.ts';
+import { briefFates, findingStatuses, unjudgedReasons, type Brief, type BriefAnswer, type BriefFinding } from './brief.ts';
 import { checkFaults, lastMoments, notComparedReasons, validationStrengths, type ValidationStrength } from './brief-checks.ts';
 import { leftReasonKinds } from './documents.ts';
 import type { PassedOver } from './report-choice.ts';
 import { needConditions } from './needs.ts';
-import { baseReadings, checkKinds, riskGrades, severities, validationMethods } from './vocabulary.ts';
+import { baseReadings, checkKinds, origins, originSources, riskGrades, severities, validationMethods } from './vocabulary.ts';
 
 const text = z.string();
 const ids = z.array(z.string());
@@ -293,10 +293,42 @@ export const briefJsonV6 = z.strictObject({
 });
 export type BriefJsonV6 = z.infer<typeof briefJsonV6>;
 
-/** The local facts the JSON form carries beside the brief: the copy's path, or null when it could not be written, the record's, the repository, the store and the continue command or null. */
-export type BriefLocal = BriefJsonV6['local'];
+const origin = z.enum(origins);
 
-/** The risk of the brief as version 6 holds it, every list copied. */
+/**
+ * Version 7 of the JSON form of the brief (R11, TD8 of the origin of a
+ * finding), a schema of its own: the fields of version 6, with `origin` in
+ * each finding, null for a finding with no origin on the record, as each
+ * of a run decided before the origin existed; else the value that applies
+ * and who recorded it, the decider's value and basis, the person's value,
+ * note and time or null, and whether the note of an added line shows.
+ */
+export const briefJsonV7 = z.strictObject({
+  ...briefJsonV6.shape,
+  version: z.literal(7),
+  findings: z.array(z.strictObject({
+    ...briefJsonV6.shape.findings.element.shape,
+    origin: z.strictObject({
+      value: origin,
+      by: z.enum(originSources),
+      decider: z.strictObject({ value: origin, basis: text }),
+      person: z.strictObject({ value: origin, note: text.nullable(), at: text }).nullable(),
+      addedLine: z.boolean(),
+    }).nullable(),
+  })),
+});
+export type BriefJsonV7 = z.infer<typeof briefJsonV7>;
+
+/** The local facts the JSON form carries beside the brief: the copy's path, or null when it could not be written, the record's, the repository, the store and the continue command or null. */
+export type BriefLocal = BriefJsonV7['local'];
+
+/** The origin of a finding as version 7 holds it, every part copied. */
+function originJson(given: BriefFinding['origin']): BriefJsonV7['findings'][number]['origin'] {
+  if (given === null) return null;
+  return { value: given.value, by: given.by, decider: { value: given.decider.value, basis: given.decider.basis }, person: given.person === null ? null : { ...given.person }, addedLine: given.addedLine };
+}
+
+/** The risk of the brief as versions 6 and 7 hold it, every list copied. */
 function riskJson(risk: Brief['risk']): BriefJsonV6['risk'] {
   if (risk.state === 'older') return { state: 'older' };
   const person = risk.person === null ? null : { grade: risk.person.grade, note: risk.person.note, at: risk.person.at };
@@ -321,11 +353,11 @@ function conditionsJson(conditions: Brief['conditions']): BriefJsonV6['condition
 
 const answerJson = (given: BriefAnswer | null): BriefJsonV6['questions'][number]['answer'] => (given === null ? null : { kind: given.kind, option: given.option, words: given.words, at: given.at, applied: given.applied });
 
-/** The brief as version 6 of its JSON form, with the run's local facts and the later runs `report` passed over (R13 of the report for the person). */
-export function briefJson(brief: Brief, local: BriefLocal, notShown: readonly PassedOver[]): BriefJsonV6 {
+/** The brief as version 7 of its JSON form, with the run's local facts and the later runs `report` passed over (R13 of the report for the person). */
+export function briefJson(brief: Brief, local: BriefLocal, notShown: readonly PassedOver[]): BriefJsonV7 {
   const { change } = brief;
   return {
-    version: 6,
+    version: 7,
     run: brief.run,
     title: brief.title,
     changeState: change.state,
@@ -333,7 +365,7 @@ export function briefJson(brief: Brief, local: BriefLocal, notShown: readonly Pa
     risk: riskJson(brief.risk),
     conditions: conditionsJson(brief.conditions),
     status: { ...brief.status, answered: [...brief.status.answered] },
-    findings: brief.findings.map((finding) => ({ ...finding, merged: [...finding.merged] })),
+    findings: brief.findings.map((finding) => ({ ...finding, merged: [...finding.merged], origin: originJson(finding.origin) })),
     needs: brief.needs.map((need) => ({ ...need, lines: [...need.lines] })),
     needsLine: brief.needsLine,
     // When a check passed and failed before its last run is for the words of the brief; its fault and meaning say what a program needs of it.
