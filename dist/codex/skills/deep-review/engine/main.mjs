@@ -23833,8 +23833,11 @@ var init_vocabulary = __esm({
 });
 
 // src/checkpoint/answer-state.ts
+function decisionOf(review2, id) {
+  return review2.decisions?.find((candidate) => candidate.id === id);
+}
 function originOf(review2, id) {
-  const decision = review2.decisions?.find((candidate) => candidate.id === id);
+  const decision = decisionOf(review2, id);
   const decider = decision?.origin ?? null;
   if (decision === void 0 || decider === null) return null;
   const entry = matchedEntry(review2, decision);
@@ -23843,6 +23846,10 @@ function originOf(review2, id) {
   const person = judged2 === null ? carried : { value: judged2.value, note: judged2.note, at: judged2.at, carried: null };
   const value = person?.value ?? decider.value;
   return { value, by: person === null ? "decider" : "person", decider, person, decided: entry?.value ?? decider.value, addedLine: value === "existing" && review2.addedLines.includes(id) };
+}
+function ownPersonOrigin(review2, id) {
+  const person = originOf(review2, id)?.person ?? null;
+  return person !== null && person.carried === null ? person : null;
 }
 function matchedEntry(review2, decision) {
   const match = decision.match;
@@ -23904,10 +23911,11 @@ function answerWords(answer3) {
       return "rejected";
   }
 }
-var passKey, madeTheEdit;
+var decisionsVersionOf, passKey, madeTheEdit;
 var init_answer_state = __esm({
   "src/checkpoint/answer-state.ts"() {
     "use strict";
+    decisionsVersionOf = (review2) => (review2.carried ?? []).length > 0 ? 4 : 3;
     passKey = (n) => `pass-${String(n)}`;
     madeTheEdit = (status3) => status3 === "applied" || status3 === "already-applied";
   }
@@ -24094,7 +24102,10 @@ function recordedSetting(configuration, name) {
 function recordedResponse(configuration, severity) {
   const name = existingSettingNames[severity];
   const recorded = recordedSetting(configuration, name);
-  return recorded === void 0 ? null : { name, value: recorded.value, layer: recorded.layer };
+  if (recorded === void 0) return null;
+  const value = recorded.value;
+  if (severity === "critical" && value === "leave") throw new Error(`${name} recorded as leave, which its schema refuses`);
+  return { name, value, layer: recorded.layer };
 }
 var existingSettingNames, recordsResponses, carriesJudgments;
 var init_settings_state = __esm({
@@ -24141,7 +24152,7 @@ function decidedDemand(review2, decision, view) {
   }
 }
 function demandOf(review2, id, view = "current") {
-  const decision = review2.decisions?.find((candidate) => candidate.id === id);
+  const decision = decisionOf(review2, id);
   if (decision === void 0) return demand("undecided", "no-decision");
   if (view === "current" && contradicted(review2, decision)) return demand("undecided", "contradicted");
   const base = decidedDemand(review2, decision, view);
@@ -24156,11 +24167,14 @@ function demandOf(review2, id, view = "current") {
 }
 function contradicted(review2, decision) {
   if (decision.decision !== "leave" || decision.leave.reason !== "outside-change-not-regression") return false;
-  const person = originOf(review2, decision.id)?.person ?? null;
-  return person !== null && person.carried === null && person.value !== "existing";
+  const person = ownPersonOrigin(review2, decision.id);
+  return person !== null && person.value !== "existing";
 }
 function listedLater(review2, decision) {
   return decision.decision === "leave" && decision.leave.reason === "outside-change-not-regression" && responseOf(review2, decision.id)?.value === "follow-up";
+}
+function leavingResponseOf(review2, id, demand2) {
+  return demand2.setting ?? (demand2.later ? responseOf(review2, id) : null);
 }
 function actsOf(review2, id) {
   return demandActs(demandOf(review2, id, "decided"));
@@ -24566,7 +24580,7 @@ function appliedOptionOf(ask) {
   return applied;
 }
 function routeOf(review2, id) {
-  const decision = review2.decisions?.find((candidate) => candidate.id === id);
+  const decision = decisionOf(review2, id);
   if (decision === void 0) throw new Error(`Finding ${id} has no decision to route it by`);
   const demand2 = demandOf(review2, id);
   if (demand2.reason === "setting" || demand2.kind === "undecided") return "held";
@@ -24576,12 +24590,22 @@ function routeOf(review2, id) {
 function heldBySetting(plan, decision) {
   return plan?.routes.find((candidate) => candidate.id === decision.id)?.route === "held" && routeOfDecision(decision) === "fixer";
 }
+function leftBySetting(review2, plan, decision) {
+  if (heldBySetting(plan, decision)) return true;
+  const held = plan?.routes.find((candidate) => candidate.id === decision.id)?.route === "held";
+  return held && decision.decision === "ask" && demandOf(review2, decision.id).reason === "setting";
+}
 function leftBySettingIds(review2, plan) {
   return plan.routes.flatMap((route) => {
-    const decision = route.route === "held" ? review2.decisions?.find((candidate) => candidate.id === route.id) : void 0;
-    if (decision === void 0) return [];
-    return heldBySetting(plan, decision) || decision.decision === "ask" && demandOf(review2, decision.id).reason === "setting" ? [route.id] : [];
+    const decision = route.route === "held" ? decisionOf(review2, route.id) : void 0;
+    return decision !== void 0 && leftBySetting(review2, plan, decision) ? [route.id] : [];
   });
+}
+function heldFindings(review2, plan) {
+  const held = plan.routes.filter((route) => route.route === "held").map((route) => route.id);
+  if (!recordsResponses(review2.configuration)) return { asDecided: held, bySetting: null };
+  const bySetting = leftBySettingIds(review2, plan);
+  return { asDecided: held.filter((id) => !bySetting.includes(id)), bySetting };
 }
 function routeOfDecision(decision) {
   switch (decision.decision) {
@@ -24601,6 +24625,7 @@ var init_fix_state = __esm({
     init_locations();
     init_answer_state();
     init_demand_state();
+    init_settings_state();
     init_events();
     init_kill_marks();
     plannedCheckOfV2 = (check2) => check2.origin === "flag" ? { ...check2, origin: "setting", layer: "flag" } : { ...check2, layer: null };
@@ -24768,8 +24793,8 @@ function configure(state, payload, event, { surveyed, decided, documented, compa
   };
   return withReview(current, review2, event);
 }
-function explainedConfiguration(state, payload, event, { reportForm, coreForm, writtenForm, assessed }) {
-  if (payload.fix) throw invalid(event, `is configured to explain its review in a run that fixes, which records version ${assessed ? "14" : "9"}`);
+function explainedConfiguration(state, payload, event, { reportForm, coreForm, writtenForm, assessed }, fixVersion) {
+  if (payload.fix) throw invalid(event, `is configured to explain its review in a run that fixes, which records version ${fixVersion}`);
   if (state !== void 0 && state.scope !== null && state.scope.pullRequest === null) throw invalid(event, "is configured to explain its review for a pull request, but its scope names none");
   return configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: true, reportForm, coreForm, writtenForm, assessed });
 }
@@ -24965,18 +24990,15 @@ var init_review_fold = __esm({
     unsettled = { settings: null, fixSettings: null };
     unsurveyed = { survey: { userRules: "apply" } };
     unpinnedCodex = (runtime, worktree) => ({ codex: runtime === "codex" && !worktree.startsWith("/") ? { windowsSandbox: "unelevated" } : null });
-    configuredV18 = (state, payload, event) => {
-      if (payload.fix) throw invalid(event, "is configured to explain its review in a run that fixes, which records version 17");
-      return explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true });
-    };
+    configuredV18 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, "17");
     configuredV17 = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: true });
-    configuredV16 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true });
-    configured = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true });
+    configuredV16 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, "14");
+    configured = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, "14");
     configuredV14 = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: true });
-    configuredV13 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: false });
-    configuredV12 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: false, assessed: false });
-    configuredV11 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: false, writtenForm: false, assessed: false });
-    configuredV10 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: false, coreForm: false, writtenForm: false, assessed: false });
+    configuredV13 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: false }, "9");
+    configuredV12 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: false, assessed: false }, "9");
+    configuredV11 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: false, writtenForm: false, assessed: false }, "9");
+    configuredV10 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: false, coreForm: false, writtenForm: false, assessed: false }, "9");
     configuredV9 = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: false });
     configuredV8 = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: false, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: false });
     configuredV7 = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: false, cited: false, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: false });
@@ -25375,6 +25397,13 @@ function planFromSurvey(state, checks, event) {
   const planned = { checks, manager: null };
   return withFix(current, review2, { ...fix, checks: { ...fix.checks, planned } }, event);
 }
+function routeCause(review2, decision) {
+  const demand2 = demandOf(review2, decision.id);
+  if (demand2.setting !== null) return `though the setting ${demand2.setting.name} = ${demand2.setting.value} holds it`;
+  if (demand2.reason === "contradicted") return `though a person's origin ${String(originOf(review2, decision.id)?.value)} contradicts its ${decision.decision} decision and holds it`;
+  const answer3 = standingAnswer(review2, decision.id);
+  return `which its ${decision.decision} decision${answer3 === null ? "" : " and its answer"} do${answer3 === null ? "es" : ""} not`;
+}
 function requireBatches(event, routes, clusters, batches, batchSize) {
   if (batchSize === null) throw invalid(event, "plans batches on a run that pinned no batch size");
   const rank = new Map(routes.map((route, index2) => [route.id, index2]));
@@ -25452,6 +25481,7 @@ var init_fix_fold = __esm({
     "use strict";
     init_vocabulary();
     init_answer_state();
+    init_demand_state();
     init_fix_state();
     init_review_fold();
     init_settings_state();
@@ -25482,8 +25512,7 @@ var init_fix_fold = __esm({
         if (ranked2.length > 0 && review2.decisions === null) throw invalid(event, "plans its fixes before its findings are decided");
         for (const route of payload.routes) {
           const decision = review2.decisions?.find((candidate) => candidate.id === route.id);
-          const answer3 = standingAnswer(review2, route.id);
-          if (decision !== void 0 && routeOf(review2, route.id) !== route.route) throw invalid(event, `routes ${route.id} ${route.route}, which its ${decision.decision} decision${answer3 === null ? "" : " and its answer"} do${answer3 === null ? "es" : ""} not`);
+          if (decision !== void 0 && routeOf(review2, route.id) !== route.route) throw invalid(event, `routes ${route.id} ${route.route}, ${routeCause(review2, decision)}`);
         }
       }
       const toFixer = new Set(payload.routes.filter((route) => route.route === "fixer").map((route) => route.id));
@@ -32398,7 +32427,7 @@ function verifierOutputSchemaFor(review2) {
   return review2.citedRuns ? verifierOutputSchemaV2 : verifierOutputSchema;
 }
 function deciderOutputSchemaFor(carried) {
-  return (carried ?? []).length > 0 ? deciderOutputSchemaV2 : deciderOutputSchema;
+  return decisionsVersionOf({ carried }) === 4 ? deciderOutputSchemaV2 : deciderOutputSchema;
 }
 function writerOutputSchemaOf(version2) {
   return writerOutputSchemas[version2];
@@ -32578,6 +32607,7 @@ var init_schemas3 = __esm({
     "use strict";
     init_zod();
     init_events();
+    init_answer_state();
     init_review_fold();
     init_cited_runs();
     init_errors7();
@@ -34006,9 +34036,7 @@ function recordedNames(configuration, record2 = 1) {
     ...configuration.fix ? [...checkSettingNames, "checks.timeout_minutes"] : [],
     ...runtime,
     ...configuration.codex === null ? [] : ["runtimes.codex.windows_sandbox"],
-    ...record2 === 2 || record2 === 3 || record2 === 5 ? recordV2Names : [],
-    ...record2 === 3 || record2 === 5 ? recordV3Names : [],
-    ...record2 >= 4 ? existingNames : []
+    ...addedNames[record2]
   ];
 }
 function ignoredRecordOf(ignored) {
@@ -34142,7 +34170,7 @@ function settingOf(configuration, name) {
   if (field !== void 0) return { value: field, layer };
   return { value: recorded?.value === void 0 ? unrecorded(name) : recorded.value, layer };
 }
-var namedByRecordV1, namedByRecordV2, namedByRecordV3, namedByRecordV4, namedByRecordV5, recordV2Names, recordV3Names, existingNames, settingsRecordVersion, fixSideNames, maxRecordedIgnored, maxIgnoredNameLength, unrecorded;
+var namedByRecordV1, namedByRecordV2, namedByRecordV3, namedByRecordV4, namedByRecordV5, recordV2Names, recordV3Names, existingNames, addedNames, settingsRecordVersion, fixSideNames, maxRecordedIgnored, maxIgnoredNameLength, unrecorded;
 var init_record = __esm({
   "src/config/record.ts"() {
     "use strict";
@@ -34158,6 +34186,13 @@ var init_record = __esm({
     recordV2Names = ["review.language", "github.executable", "github.args"];
     recordV3Names = ["review.approval"];
     existingNames = recordedSettingsV4.existing;
+    addedNames = {
+      1: [],
+      2: recordV2Names,
+      3: [...recordV2Names, ...recordV3Names],
+      4: existingNames,
+      5: [...recordV2Names, ...recordV3Names, ...existingNames]
+    };
     settingsRecordVersion = (configuration) => {
       if (configuration.settings === null) return 1;
       if ("findings.existing.major" in configuration.settings.values) return "review.approval" in configuration.settings.values ? 5 : 4;
@@ -34178,7 +34213,7 @@ function entriesOf(run2) {
   const numbers = findingNumbers(review2);
   const ranked2 = new Map(rankedFindings(review2).map((entry) => [entry.finding.id, entry]));
   return Object.values(review2.personOrigins).flatMap((person) => {
-    const decision = review2.decisions?.find((candidate) => candidate.id === person.id);
+    const decision = decisionOf(review2, person.id);
     const found = ranked2.get(person.id);
     const number5 = numbers.get(person.id);
     if (decision?.origin == null || found === void 0 || number5 === void 0) return [];
@@ -34203,13 +34238,14 @@ function earlierJudgments(checkpoint, run2, log) {
   const runs = readableRuns(checkpoint, log);
   const position = runs.findIndex((candidate) => candidate.id === run2.id);
   const earlier = (position < 0 ? runs : runs.slice(0, position)).filter((candidate) => candidate.id !== run2.id && candidate.scope?.pullRequest != null && samePullRequest(candidate.scope.pullRequest, pullRequest));
-  const entries = earlier.flatMap(entriesOf).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const entries = earlier.flatMap(entriesOf).map((entry, place) => ({ entry, place })).sort((a, b) => Date.parse(b.entry.at) - Date.parse(a.entry.at) || b.place - a.place).map(({ entry }) => entry);
   return { entries: entries.slice(0, carriedEntriesLimitV1), leftOut: Math.max(0, entries.length - carriedEntriesLimitV1) };
 }
 var samePullRequest, summaryLength;
 var init_earlier_judgments = __esm({
   "src/review/earlier-judgments.ts"() {
     "use strict";
+    init_answer_state();
     init_events();
     init_runs();
     init_state();
@@ -37325,9 +37361,9 @@ var init_survey_report = __esm({
 // src/review/fix-report.ts
 function heldOutcome(review2, fix, decision) {
   if (decision === null) return "held for the author";
-  if (heldBySetting(fix.plan, decision)) return "left by a setting";
+  if (leftBySetting(review2, fix.plan, decision)) return "left by a setting";
   if (decision.decision === "leave") return "left by decision";
-  if (decision.decision === "ask") return demandOf(review2, decision.id).reason === "setting" ? "left by a setting" : "asked, kept as is";
+  if (decision.decision === "ask") return "asked, kept as is";
   throw new Error(`Finding ${decision.id} is decided fix but held from every fixer`);
 }
 function fateOf(review2, fix, id, passes2 = "read") {
@@ -37340,7 +37376,7 @@ function fateOf(review2, fix, id, passes2 = "read") {
   }
   const route = fix.plan?.routes.find((candidate) => candidate.id === id)?.route ?? "fixer";
   if (route === "held") {
-    const decision = review2.decisions?.find((candidate) => candidate.id === id) ?? null;
+    const decision = decisionOf(review2, id) ?? null;
     const by = decision?.leave?.supersededBy ?? null;
     const superseder = by === null ? null : { id: by, outcome: fateOf(review2, fix, by).outcome };
     return { id, outcome: heldOutcome(review2, fix, decision), decision, batch: null, answer: null, reason: null, secondRoundSkipped: null, superseder, pass: null };
@@ -37939,17 +37975,20 @@ function originLines(review2, id, said2) {
   const basis = sentenceText(said2(origin2.decider.basis));
   const { person } = origin2;
   const carried = person?.carried ?? null;
-  const from = carried === null ? "" : ` for finding ${String(carried.number)} of run ${carried.run}`;
   const matched = carried === null ? "" : ` deep-review matched that finding to this one: ${sentenceText(said2(carried.reason))}`;
-  const first = person === null ? `Origin: \`${origin2.value}\`, recorded by deep-review. ${basis}` : `Origin: \`${origin2.value}\`, recorded by a person on ${person.at}${from}.${person.note === null ? "" : ` Note: ${sentenceText(said2(person.note))}`}${matched} deep-review recorded \`${origin2.decider.value}\`: ${basis}`;
+  const first = person === null ? `Origin: \`${origin2.value}\`, recorded by deep-review. ${basis}` : `Origin: \`${origin2.value}\`, ${personOriginBy(person)}.${person.note === null ? "" : ` Note: ${sentenceText(said2(person.note))}`}${matched} deep-review recorded \`${origin2.decider.value}\`: ${basis}`;
   return [first, ...origin2.addedLine ? ["Check this origin: the change added the line of this finding."] : []];
+}
+function originLifts(review2, id) {
+  const person = ownPersonOrigin(review2, id);
+  return person !== null && person.value !== "existing";
 }
 function demandLines(review2, id, quote) {
   const demand2 = demandOf(review2, id);
   const value = originOf(review2, id)?.value;
   if (demand2.reason === "contradicted") return [`No decision applies: a person recorded the origin \`${value ?? ""}\`, and the decision says that the change did not make the defect. ${nextReviewWords(quote.pullRequest, false)}`];
   if (review2.fix !== null && demand2.kind === "edit" && lastFixAnswer(review2, review2.fix, id).outcome === "left by a setting") {
-    return [`Asked of this change after the fix plan: a person recorded the origin \`${value ?? ""}\` after the fix plan left this finding by a setting, so no fixer saw it. ${nextReviewWords(quote.pullRequest, true)}`];
+    return originLifts(review2, id) ? [`Asked of this change after the fix plan: a person recorded the origin \`${value ?? ""}\` after the fix plan left this finding by a setting, so no fixer saw it. ${nextReviewWords(quote.pullRequest, true)}`] : [];
   }
   if (demand2.setting !== null) {
     const { name, value: response2, layer } = demand2.setting;
@@ -38003,7 +38042,7 @@ function answeringLine(review2, engineEntry, run2) {
   const offers = (review2.decisions ?? []).some((decision) => decision.decision === "ask" || decision.decision === "fix" && decision.departure !== null);
   return offers ? [answerAtTerminal(engineEntry, run2)] : [];
 }
-var leaveWords, answerAtTerminal, nextReviewWords;
+var leaveWords, answerAtTerminal, personOriginBy, nextReviewWords;
 var init_decision_report = __esm({
   "src/review/decision-report.ts"() {
     "use strict";
@@ -38019,6 +38058,7 @@ var init_decision_report = __esm({
     init_vocabulary();
     leaveWords = (leave, numbers) => leave.supersededBy === null ? leaveReasonWords[leave.reason] : `${leaveReasonWords[leave.reason]} by ${findingNamed(numbers, leave.supersededBy)}`;
     answerAtTerminal = (engineEntry, run2) => `At a terminal, type a command of this report from the repository with the engine that wrote the report in place of \`deep-review\`: ${codeSpan(`node ${terminalQuoted(engineEntry)} ${answerArguments(run2, "<number>", "--option <n>")}`)}, with \`--accept\` or \`--reject\` in place of \`--option <n>\` for a departure. Through the deep-review skill, ask the agent to answer the finding with the option you choose.`;
+    personOriginBy = (person) => `recorded by a person on ${person.at}${person.carried === null ? "" : ` for finding ${String(person.carried.number)} of run ${person.carried.run}`}`;
     nextReviewWords = (pullRequest, fix) => pullRequest ? `A new review of the pull request${fix ? " with `--fix`" : ""} gets this origin.` : "A new review does not get this origin.";
   }
 });
@@ -38108,7 +38148,7 @@ function findingStatusOf(context, id, decision) {
   const outcome = context.outcomes.get(id)?.last;
   if (outcome === "applied" || outcome === "already applied") return departs2 ? "fixed-against-rule" : "fixed";
   if (outcome === "deferred" || outcome === "blocked" || outcome === "not attempted") return "not-fixed";
-  if (outcome === "left by a setting" && demand2.kind === "edit") return "not-fixed";
+  if (askedAfterPlan(context, id)) return "not-fixed";
   if (standing !== null && standing.appliedBy === null) return "not-fixed";
   return "left";
 }
@@ -38137,14 +38177,16 @@ function needsFactsOf(context, questions, departures, checks, base, findings) {
   const allCommitted = fix !== null && fix.revisions.length > 0 && committed >= fix.revisions.length;
   const openDepartures = departures.filter((departure) => departure.review === null);
   const departing = new Set(openDepartures.map((departure) => departure.id));
-  const decisionOf = new Map(context.findings.map(({ entry, decision }) => [entry.finding.id, decision]));
+  const decisionOf2 = new Map(context.findings.map(({ entry, decision }) => [entry.finding.id, decision]));
   const owed = new Map(owedAnswers(review2).map((answer3) => [answer3.id, answer3]));
   const unfinished2 = fix === null ? [] : fix.revisions.flatMap((revision, index2) => revision.source.kind === "attempt" && !answeredLater(fix, revision) ? [{ revision, patch: index2 + 1 }] : []);
   const unfinishedEdits = unfinished2.map(({ revision, patch }) => ({ patch, finding: revisionFindings(context, revision.change.findings)[0] ?? null }));
   const started = new Set(unfinished2.flatMap(({ revision }) => revision.change.findings));
+  const pullRequest = context.state.scope?.pullRequest != null;
   const unapplied = fix === null ? [] : [...context.outcomes].flatMap(([id, outcomes]) => {
     if (departing.has(id)) return [];
-    if (["deferred", "blocked", "not attempted"].includes(outcomes.last) && (decisionOf.get(id)?.decision !== "ask" || outcomes.byAnswerPass)) return [{ finding: number5(id), why: unappliedWhy(outcomes, started.has(id)), answer: outcomes.byAnswerPass }];
+    if (["deferred", "blocked", "not attempted"].includes(outcomes.last) && (decisionOf2.get(id)?.decision !== "ask" || outcomes.byAnswerPass)) return [{ finding: number5(id), why: unappliedWhy(outcomes, started.has(id)), answer: outcomes.byAnswerPass }];
+    if (askedAfterPlan(context, id)) return [{ finding: number5(id), why: `a person recorded its origin after the fix plan left it by a setting, so no fixer saw it, and ${pullRequest ? "a new review of the pull request with `--fix` gets that origin" : "a new review does not get that origin"}`, answer: false }];
     const answer3 = owed.get(id);
     return answer3 === void 0 ? [] : [{ finding: number5(id), why: `no answer pass applied it yet, and ${codeSpan(answerCommand(context.state.id, number5(id), choiceFlag(answer3)))} applies it`, answer: true }];
   });
@@ -38593,7 +38635,7 @@ function briefChatForm(brief) {
     `${brief.status.kind === "review" ? "What deep-review would fix" : "What deep-review fixed"}: deep-review report --fixes --run ${run2}`
   ];
 }
-var unjudgedReasons, briefFates, findingStatuses, shapeOfMode, changeShapeOf, answerOf, choiceFlag, fateWordsOf, judgedWords, chosenEdits, revisionFindings, patchesHolding, answeredLater, isPlanned, appliedDefault, passNames, gapKindOf, fateWords, fixFateWords, fateClause, missingAccountWords, riskMeanings, riskNotAssessed, riskOlder, gradesText, itemLines, outcomeCells, shownFixes, shortLineLimit, changeLineLimit, endsAbbreviation;
+var unjudgedReasons, briefFates, findingStatuses, shapeOfMode, changeShapeOf, answerOf, choiceFlag, fateWordsOf, judgedWords, chosenEdits, askedAfterPlan, revisionFindings, patchesHolding, answeredLater, isPlanned, appliedDefault, passNames, gapKindOf, fateWords, fixFateWords, fateClause, missingAccountWords, riskMeanings, riskNotAssessed, riskOlder, gradesText, itemLines, outcomeCells, shownFixes, shortLineLimit, changeLineLimit, endsAbbreviation;
 var init_brief = __esm({
   "src/review/brief.ts"() {
     "use strict";
@@ -38630,6 +38672,7 @@ var init_brief = __esm({
     };
     judgedWords = (condition2) => `${condition2.what === null ? "" : `: ${condition2.what.trim().replace(/[.]+$/, "")}`}${condition2.files.length === 0 ? "" : ` (${condition2.files.join(", ")})`}`;
     chosenEdits = (decision, standing) => decision?.decision === "ask" && standing?.answer.kind === "option" && decision.ask.options[standing.answer.option]?.edits === true;
+    askedAfterPlan = (context, id) => context.outcomes.get(id)?.last === "left by a setting" && demandOf(context.review, id).kind === "edit";
     revisionFindings = (context, findings) => findings.flatMap((id) => {
       const number5 = context.numbers.get(id);
       return number5 === void 0 ? [] : [number5];
@@ -38932,6 +38975,7 @@ var init_pull_request_words = __esm({
       approachLabel: "Approach",
       rejectedLabel: "Rejected",
       rejectedWhyLabel: "Why",
+      questionRecordLabel: "Question",
       optionLabel: "Option",
       costLabel: "Cost",
       groundsLabel: "Grounds",
@@ -39282,6 +39326,7 @@ var init_pull_request_words = __esm({
       approachLabel: "\uBC29\uBC95",
       rejectedLabel: "\uD0DD\uD558\uC9C0 \uC54A\uC740 \uBC29\uBC95",
       rejectedWhyLabel: "\uC774\uC720",
+      questionRecordLabel: "\uC9C8\uBB38",
       optionLabel: "\uC120\uD0DD\uC9C0",
       costLabel: "\uB300\uAC00",
       groundsLabel: "\uD310\uB2E8 \uADFC\uAC70",
@@ -39496,6 +39541,15 @@ function decisionCountsOf(review2) {
     leave: decisions.length - fixes.length - asks
   };
 }
+function leftNoticeOf(review2, id) {
+  const demand2 = demandOf(review2, id, "decided");
+  const response = leavingResponseOf(review2, id, demand2);
+  if (response === null || response.value === "act") return null;
+  const decision = decisionOf(review2, id);
+  const entry = decision === void 0 ? null : matchedEntry(review2, decision);
+  const match = decision?.match ?? null;
+  return { demand: demand2, response: { ...response, value: response.value }, origin: originOf(review2, id), carried: entry === null || match === null ? null : { entry, reason: match.reason } };
+}
 function formViewOf(input2) {
   const { state } = input2;
   const review2 = state.review;
@@ -39561,10 +39615,11 @@ function formViewOf(input2) {
     input: input2
   };
 }
-var acts, openQuestion, openDeparture, isMinor, inFull, majorActing, areaDiagramsShown, coreDiagramShown, riskReasonsShown, findingDiagramShown, diagramsShown, hasRecord, minorActing, leftAsIs, listedLater2;
+var acts, plausibleFix, openQuestion, openDeparture, isMinor, inFull, majorActing, areaDiagramsShown, coreDiagramShown, riskReasonsShown, findingDiagramShown, diagramsShown, hasRecord, minorActing, leftAsIs, listedLater2;
 var init_pull_request_view = __esm({
   "src/review/pull-request-view.ts"() {
     "use strict";
+    init_answer_state();
     init_demand_state();
     init_review_fold();
     init_pull_request();
@@ -39574,6 +39629,7 @@ var init_pull_request_view = __esm({
     init_state();
     init_vocabulary();
     acts = (view) => demandActs(view.demand.decided);
+    plausibleFix = (view) => view.decision?.decision === "fix" && acts(view) && view.finding.verdict === "PLAUSIBLE";
     openQuestion = (view) => view.question !== null && (view.question.answer === null || view.question.answer.option === null);
     openDeparture = (view) => view.departure !== null && view.departure.review === null;
     isMinor = (view) => view.finding.severity === "minor";
@@ -40551,17 +40607,14 @@ function decisionLines2(decision, choices, clean) {
   }
 }
 function demandTaskLines(review2, id, clean) {
-  const demand2 = demandOf(review2, id, "decided");
-  const response = demand2.setting ?? (demand2.later ? responseOf(review2, id) : null);
-  if (response === null) return [];
-  const origin2 = originOf(review2, id);
-  const decision = review2.decisions?.find((candidate) => candidate.id === id);
-  const entry = decision === void 0 ? null : matchedEntry(review2, decision);
+  const notice = leftNoticeOf(review2, id);
+  if (notice === null) return [];
+  const { demand: demand2, response, origin: origin2, carried } = notice;
   const why = demand2.setting === null ? "the decision leaves it as outside the change" : `the setting leaves it`;
   return [
     `    demand: not asked of this change; ${why}; setting ${response.name} = ${response.value}, set by ${response.layer}${demand2.later ? "; listed for a later change" : ""}`,
     ...origin2 === null ? [] : [
-      entry === null || decision?.match == null ? `        origin as decided: ${origin2.decided}, recorded by deep-review: ${clean(origin2.decider.basis)}` : `        origin as decided: ${origin2.decided}, recorded by a person for finding ${String(entry.number)} of run ${entry.run}, which deep-review matched to this one: ${clean(decision.match.reason)}; deep-review recorded ${origin2.decider.value}: ${clean(origin2.decider.basis)}`,
+      carried === null ? `        origin as decided: ${origin2.decided}, recorded by deep-review: ${clean(origin2.decider.basis)}` : `        origin as decided: ${origin2.decided}, recorded by a person for finding ${String(carried.entry.number)} of run ${carried.entry.run}, which deep-review matched to this one: ${clean(carried.reason)}; deep-review recorded ${origin2.decider.value}: ${clean(origin2.decider.basis)}`,
       ...origin2.addedLine ? ["        note: the change added the line of this finding, so check this origin"] : []
     ]
   ];
@@ -40797,8 +40850,6 @@ var leftWords, leftByDemandWords, idList2, conditionWords2, hasCore, returnLines
 var init_writer_task = __esm({
   "src/review/writer-task.ts"() {
     "use strict";
-    init_answer_state();
-    init_demand_state();
     init_review_fold();
     init_brief();
     init_explanation_checks();
@@ -41073,7 +41124,7 @@ function repairTaskOf(review2, editing, evidence) {
   return repairTask({ checks, baseChecks: review2.baseChecksStep, owned, answers, documentation, allChecks: fix.checks.planned?.checks ?? [], snapshotCommand: editing.snapshotCommand, unelevatedSandbox: editing.unelevatedSandbox, mayHoldWork: mayHoldWork(review2, "repair", repairUnitKey, owned), unfinished: unfinishedIds(review2, "repair", repairUnitKey), citing: review2.citedRuns });
 }
 function documentationDecided(review2, id) {
-  const decision = review2.decisions?.find((candidate) => candidate.id === id) ?? null;
+  const decision = decisionOf(review2, id) ?? null;
   if (decision === null) return null;
   const standing = standingAnswer(review2, id);
   return { decision, answer: standing?.answer ?? null, owed: standing !== null && standing.appliedBy === null };
@@ -41390,7 +41441,7 @@ function contributionEvent(unit, receipt, review2, context) {
       checkDecisions(output2, findings.map((entry) => entry.choices), carried);
       if (state.scope === null) throw new Error(`Run ${state.id} has no scope`);
       const addedLines = addedLinesOf(review2, capturedFiles(state.scope, context.evidence));
-      if (carried.length === 0) return { kind: "decisions.recorded", version: 3, payload: { workerId: receipt.workerId, decisions: recordedDecisions(output2, findings), addedLines } };
+      if (decisionsVersionOf(review2) === 3) return { kind: "decisions.recorded", version: 3, payload: { workerId: receipt.workerId, decisions: recordedDecisions(output2, findings), addedLines } };
       return { kind: "decisions.recorded", version: 4, payload: { workerId: receipt.workerId, decisions: matchedDecisions(output2, findings, carried), addedLines } };
     }
     case "explanation":
@@ -41734,23 +41785,23 @@ function aboutSection(state, scope, review2, input2) {
 }
 function originByWords(review2, id) {
   const person = originOf(review2, id)?.person ?? null;
-  if (person === null) return "recorded by deep-review";
-  return person.carried === null ? `recorded by a person on ${person.at}` : `recorded by a person on ${person.at} for finding ${String(person.carried.number)} of run ${person.carried.run}`;
+  return person === null ? "recorded by deep-review" : personOriginBy(person);
 }
 function laterSection(review2, brief, entries, said2) {
-  const listed2 = brief.findings.filter((finding) => finding.status === "left" && demandOf(review2, finding.id).later);
+  const listed2 = brief.findings.flatMap((finding) => {
+    if (finding.status !== "left") return [];
+    const demand2 = demandOf(review2, finding.id);
+    return demand2.later ? [{ finding, response: leavingResponseOf(review2, finding.id, demand2) }] : [];
+  });
   if (listed2.length === 0) return [];
-  const settings2 = [...new Map(listed2.flatMap((finding) => {
-    const response = responseOf(review2, finding.id);
-    return response === null ? [] : [[response.name, response]];
-  })).values()];
+  const settings2 = [...new Map(listed2.flatMap(({ response }) => response === null ? [] : [[response.name, response]])).values()];
   const settingWords2 = settings2.map((response) => `${codeSpan(response.name)} is ${codeSpan(response.value)} (${layerWords[response.layer]})`);
   return [
     "## For a later change",
     "",
     `This review does not ask this change to correct these findings, since the change did not make them: ${settingWords2.join("; ")}. A later change can correct them.`,
     "",
-    ...listed2.flatMap((finding) => {
+    ...listed2.flatMap(({ finding }) => {
       const origin2 = originOf(review2, finding.id);
       const entry = entries.get(finding.id);
       const originWords = origin2 === null ? "" : ` Origin: \`${origin2.value}\`, ${originByWords(review2, finding.id)}; deep-review's basis: ${sentenceText(said2(origin2.decider.basis))}`;
@@ -42397,8 +42448,9 @@ async function runPass(options2, log, continuing) {
           state = append(checkpoint, state, [{ kind: "verification.planned", version: 1, payload: { phase: step.phase, groups: step.groups } }]);
           break;
         case "plan-fixes": {
-          const left = recordsResponses(state.review.configuration) ? leftBySettingIds(state.review, step.plan).length : null;
-          const held = step.plan.routes.filter((route) => route.route === "held").length - (left ?? 0);
+          const { asDecided, bySetting } = heldFindings(state.review, step.plan);
+          const held = asDecided.length;
+          const left = bySetting?.length ?? null;
           log(`phase fixes: ${String(step.plan.clusters.length)} cluster${step.plan.clusters.length === 1 ? "" : "s"} in ${String(step.plan.batches.length)} batch${step.plan.batches.length === 1 ? "" : "es"} planned; ${String(held)} finding${held === 1 ? "" : "s"} no fixer sees, as decided${left === null ? "" : `; ${String(left)} left by a setting`}`);
           state = append(checkpoint, state, [{ kind: "fixes.planned", version: 1, payload: step.plan }]);
           break;
@@ -42599,8 +42651,8 @@ function nothingToFix(run2) {
   const decisions = review2?.decisions ?? [];
   if (review2 !== null && decisions.some((decision) => routeOf(review2, decision.id) === "fixer")) return null;
   if (review2 === null || decisions.length === 0) return "its review ranked no finding";
-  const bySetting = recordsResponses(review2.configuration) ? decisions.filter((decision) => decision.decision !== "leave" && demandOf(review2, decision.id).reason === "setting") : null;
-  const counts = decisionCounts(decisions.filter((decision) => !(bySetting ?? []).includes(decision)));
+  const { bySetting } = heldFindings(review2, { routes: decisions.map((decision) => ({ id: decision.id, route: routeOf(review2, decision.id) })) });
+  const counts = decisionCounts(decisions.filter((decision) => !(bySetting ?? []).includes(decision.id)));
   return `${String(counts.fix)} decided fix, ${String(counts.leave)} left, ${String(counts.ask)} asked with the code kept${bySetting === null ? "" : `, ${String(bySetting.length)} left by a setting`}`;
 }
 async function openRun(context) {
@@ -43009,8 +43061,6 @@ var init_controller = __esm({
     init_earlier_judgments();
     init_resolve();
     init_settings();
-    init_demand_state();
-    init_settings_state();
     init_fix_state();
     init_errors4();
     init_review_fold();
@@ -43486,7 +43536,7 @@ function approvalOf(inputs) {
   const approves = Object.values(conditions).every((entry) => entry !== null && entry.holds);
   return { event: approves ? "APPROVE" : "COMMENT", approval: { policy, layer, author: inputs.author, conditions, reasons: reasonsOf(conditions) } };
 }
-var approvingPolicies, approving, refused422, within, reasonOf2, neverDecision;
+var approvingPolicies, leftBySettingOf, approving, refused422, within, reasonOf2, neverDecision;
 var init_approval = __esm({
   "src/review/approval.ts"() {
     "use strict";
@@ -43499,6 +43549,7 @@ var init_approval = __esm({
       clean: { severities: ["critical", "major", "minor"], limit: "low" },
       "minor-ok": { severities: ["critical", "major"], limit: "medium" }
     };
+    leftBySettingOf = (findings) => findings !== null && "left" in findings ? findings.left : [];
     approving = (publication) => "event" in publication.prepared && publication.prepared.event === "APPROVE";
     refused422 = (publication) => publication?.status === "dropped" && publication.dropped.reason === "refused" && publication.dropped.status === 422;
     within = (grade2, limit) => riskGrades.indexOf(grade2) <= riskGrades.indexOf(limit);
@@ -43717,51 +43768,51 @@ function findingFacts(view, finding, extra = []) {
 }
 function settingNoticeLines(view, finding, say) {
   const { words } = view;
-  const demand2 = finding.demand.decided;
-  const response = demand2.setting ?? (demand2.later ? responseOf(view.review, finding.finding.id) : null);
-  if (response === null || response.value === "act") return [];
-  const origin2 = originOf(view.review, finding.finding.id);
-  const decision = view.review.decisions?.find((candidate) => candidate.id === finding.finding.id);
-  const entry = decision === void 0 ? null : matchedEntry(view.review, decision);
-  const match = decision?.match ?? null;
+  const notice = leftNoticeOf(view.review, finding.finding.id);
+  if (notice === null) return [];
+  const { response, origin: origin2, carried } = notice;
   const facts = [
     [words.settingLabel, `${codeSpan(response.name)} = ${codeSpan(response.value)}`],
     [words.setByLabel, words.layers[response.layer]],
     ...origin2 === null ? [] : [
       [words.originLabel, codeSpan(origin2.decided)],
-      [words.originByLabel, words.originBy[entry === null ? "decider" : "carried"]],
-      ...entry === null || match === null ? [] : [[words.carriedLabel, `${words.findingLabel} ${String(entry.number)}, ${words.runLabel} ${codeSpan(shortRunId(entry.run))}`], [words.matchLabel, recordedWords(view, "decider", say.sentence(match.reason))]],
+      [words.originByLabel, words.originBy[carried === null ? "decider" : "carried"]],
+      ...carried === null ? [] : [[words.carriedLabel, `${words.findingLabel} ${String(carried.entry.number)}, ${words.runLabel} ${codeSpan(shortRunId(carried.entry.run))}`], [words.matchLabel, recordedWords(view, "decider", say.sentence(carried.reason))]],
       [words.originBasisLabel, recordedWords(view, "decider", say.sentence(origin2.decider.basis))]
     ]
   ];
   return [[`${words.settingNotices[response.value]} ${factsLine(facts)}`], ...origin2?.addedLine === true ? [[words.addedLineNotice]] : []];
 }
+function supersederOf(view, id) {
+  const decision = decisionOf(view.review, id);
+  return decision?.decision === "leave" ? decision.leave.supersededBy : null;
+}
+function tiedOrigins(view, id) {
+  const by = supersederOf(view, id);
+  return (view.review.decisions ?? []).filter((other) => other.id !== id && (other.id === by || other.decision === "leave" && other.leave.supersededBy === id) && ownPersonOrigin(view.review, other.id) !== null).map((other) => other.id);
+}
 function lateChangeOf(view, finding) {
   const { decided, current } = finding.demand;
+  const id = finding.finding.id;
   if (current.reason === "contradicted") return "contradicted";
-  if (current.reason === "setting" && decided.reason !== "setting") return "left";
-  if (decided.reason === "setting" && current.reason !== "setting" && standingAnswer(view.review, finding.finding.id) === null) return "asked";
-  return null;
+  if (current.reason === "setting" === (decided.reason === "setting")) return null;
+  if (ownPersonOrigin(view.review, id) === null && tiedOrigins(view, id).length === 0) return null;
+  if (current.reason === "setting") return "left";
+  const answered2 = [id, supersederOf(view, id)].some((candidate) => candidate !== null && standingAnswer(view.review, candidate) !== null);
+  return answered2 ? null : "asked";
 }
 function lateOriginLines(view, finding, say) {
   const { words } = view;
   const change = lateChangeOf(view, finding);
   if (change === null) return [];
   const id = finding.finding.id;
-  const own2 = (candidate) => {
-    const person2 = originOf(view.review, candidate)?.person ?? null;
-    return person2 !== null && person2.carried === null;
-  };
-  const person = originOf(view.review, id)?.person ?? null;
+  const person = ownPersonOrigin(view.review, id);
   let facts;
-  if (person !== null && person.carried === null) {
+  if (person !== null) {
     facts = [[words.lateOriginLabel, codeSpan(person.value)], [words.recordedOnLabel, person.at], ...person.note === null ? [] : [[words.noteLabel, say.sentence(person.note)]]];
   } else {
-    const decision = view.review.decisions?.find((candidate) => candidate.id === id);
-    const by = decision?.decision === "leave" ? decision.leave.supersededBy : null;
-    const tied = (view.review.decisions ?? []).filter((other) => other.id !== id && (other.id === by || other.decision === "leave" && other.leave.supersededBy === id) && own2(other.id));
-    const numbers = tied.flatMap((other) => {
-      const number5 = view.brief.numbers.get(other.id);
+    const numbers = tiedOrigins(view, id).flatMap((other) => {
+      const number5 = view.brief.numbers.get(other);
       return number5 === void 0 ? [] : [number5];
     });
     facts = numbers.length === 0 ? [] : [[words.tiedOriginLabel, findingRefs(view, numbers)]];
@@ -43836,7 +43887,8 @@ function departureBlocks(view, finding, say) {
 }
 function departureRecord(view, finding, say) {
   const { words } = view;
-  const { departure } = finding;
+  const planned = finding.decision?.decision === "fix" ? finding.decision.departure : null;
+  const departure = finding.departure ?? (planned === null ? null : { rule: planned.rule, source: planned.source, fact: planned.reason });
   if (departure === null) return [];
   const sentence2 = (text3) => sentenceText(say.words(text3));
   return [`- ${words.ruleLabel}: ${sentence2(departure.rule)}`, `- ${words.sourceLabel}: ${sentence2(departure.source)}`, `- ${words.factLabel}: ${say.sentence(departure.fact)}`];
@@ -43872,9 +43924,11 @@ function recordBlocks(view, finding, say) {
   if (decision.decision === "fix") {
     recorded.push(`- ${words.approachLabel}: ${say.sentence(decision.fix.approach)}`);
     for (const option of decision.fix.rejected) recorded.push(`- ${words.rejectedLabel}: ${say.sentence(option.option)} ${words.rejectedWhyLabel}: ${say.sentence(option.reason)}`);
-    if (finding.written?.fix?.departure !== null && finding.written?.fix?.departure !== void 0) recorded.push(...departureRecord(view, finding, say));
+    const restated = finding.written?.fix?.departure !== null && finding.written?.fix?.departure !== void 0;
+    if (decision.departure !== null && (restated || finding.departure === null)) recorded.push(...departureRecord(view, finding, say));
   }
   if (decision.decision === "ask") {
+    if (finding.question === null) recorded.push(`- ${words.questionRecordLabel}: ${say.sentence(decision.ask.question)}`);
     decision.ask.options.forEach((option, index2) => recorded.push(`- ${words.optionLabel} ${String(index2 + 1)}: ${say.sentence(option.option)} ${words.costLabel}: ${say.sentence(option.cost)} ${words.ruleLabel}: ${say.sentence(option.rule)}`));
   }
   recorded.push(`- ${words.groundsLabel}: ${say.sentence(decision.grounds)}`, ...choiceRecord(view, finding, say));
@@ -43976,32 +44030,37 @@ function approvalBlock(view, say) {
   return [[head2], [words.policyMeanings[policy]], [words.approvalNotices[approvalSourceOf(approval)]], table, answers, leftBySettingLine(view, findings), [notUsedLine(view, policy, approval)], [looksLine(view)], repositoryLine(view, say)];
 }
 function leftBySettingLine(view, findings) {
-  const left = "left" in findings ? findings.left : [];
+  const left = leftBySettingOf(findings);
   if (left.length === 0) return [];
   const { words } = view;
   const severityOf = (id) => view.findings.find((finding) => finding.finding.id === id)?.finding.severity;
-  const counts = severities.map((severity) => [severity, left.filter((entry) => severityOf(entry.finding) === severity).length]).filter(([, count3]) => count3 > 0);
   const named = left.slice(0, maxNamedAnswers).map((entry) => `${words.findingLabel} ${String(view.brief.numbers.get(entry.finding) ?? "?")}`);
   const settings2 = [...new Map(left.map((entry) => [`${entry.setting} ${entry.value} ${entry.layer}`, entry])).values()].map((entry) => `${codeSpan(entry.setting)} = ${codeSpan(entry.value)}, ${words.layers[entry.layer]}`);
   return [factsLine([
-    [words.approvalLeftLabel, `${String(left.length)} (${valueList(counts.map(([severity, count3]) => `${severity} ${String(count3)}`))}): ${valueList(named)}`],
+    [words.approvalLeftLabel, `${String(left.length)} (${severityCounts(left.map((entry) => severityOf(entry.finding)))}): ${valueList(named)}`],
     ...left.length > maxNamedAnswers ? [[words.approvalLeftLabels.others, String(left.length - maxNamedAnswers)]] : [],
     [words.approvalLeftLabels.settings, valueList(settings2)],
     [words.approvalLeftLabels.person, String(left.filter((entry) => entry.source === "person").length)],
     [words.approvalLeftLabels.carried, String(left.filter((entry) => entry.source === "carried").length)]
   ])];
 }
+function severityCounts(severityOfEach) {
+  return valueList(severities.flatMap((severity) => {
+    const count3 = severityOfEach.filter((each) => each === severity).length;
+    return count3 === 0 ? [] : [`${severity} ${String(count3)}`];
+  }));
+}
 function notUsedLine(view, policy, approval) {
   const { words } = view;
   const bySeverity = (findings) => {
-    const counts = severities.map((severity) => [severity, findings.filter((finding) => finding.finding.severity === severity).length]).filter(([, count3]) => count3 > 0);
-    return counts.length === 0 ? "0" : `${String(findings.length)} (${valueList(counts.map(([severity, count3]) => `${severity} ${String(count3)}`))})`;
+    const counts = severityCounts(findings.map((finding) => finding.finding.severity));
+    return counts === "" ? "0" : `${String(findings.length)} (${counts})`;
   };
   const left = view.findings.filter((finding) => finding.decision?.decision === "leave");
   const minor = view.findings.filter((finding) => finding.finding.severity === "minor" && finding.decision !== null && finding.decision.decision !== "leave");
-  const bySetting = minor.filter((finding) => finding.demand.decided.reason === "setting").length;
-  const decided = minor.filter((finding) => finding.demand.decided.reason !== "setting");
-  const minorFacts = policy !== "minor-ok" ? [] : [[words.notUsedLabels.minor, valueList([...["fix", "ask", "fix-against-rule"].map((value) => `${words.decisionValues[value]} ${String(decided.filter((finding) => decisionValue(finding) === value).length)}`), ...bySetting === 0 ? [] : [`${words.leftBySettingValue} ${String(bySetting)}`]])]];
+  const bySetting = minor.filter((finding) => finding.demand.current.reason === "setting").length;
+  const byDecision = minor.filter((finding) => finding.demand.current.reason !== "setting");
+  const minorFacts = policy !== "minor-ok" ? [] : [[words.notUsedLabels.minor, valueList([...["fix", "ask", "fix-against-rule"].map((value) => `${words.decisionValues[value]} ${String(byDecision.filter((finding) => decisionValue(finding) === value).length)}`), ...bySetting === 0 ? [] : [`${words.leftBySettingValue} ${String(bySetting)}`]])]];
   const { grade: grade2, graded } = approval.conditions;
   const worstCase = approval.conditions["worst-case"];
   const assessor = graded?.source !== "person" ? [] : [[words.notUsedLabels.assessor, grade2?.assessor == null || worstCase?.assessor == null ? words.noAssessorGrade : `${codeSpan(grade2.assessor)}, ${codeSpan(worstCase.assessor)} (${words.notUsedValue})`]];
@@ -44010,7 +44069,7 @@ function notUsedLine(view, policy, approval) {
 function looksLine(view) {
   const { words } = view;
   const held = heldConditionsOf(view).map(({ condition: condition2 }) => words.conditionLabels[condition2]);
-  const plausible = view.findings.filter((finding) => finding.decision?.decision === "fix" && acts(finding) && finding.finding.verdict === "PLAUSIBLE").length;
+  const plausible = view.findings.filter(plausibleFix).length;
   const kinds = [...new Set(view.brief.notExamined.map((gap) => gap.facts.kind))];
   const excluded2 = view.scope.excluded.count;
   const layer = view.review.configuration.settings?.layers["scope.exclude"] ?? null;
@@ -44104,7 +44163,7 @@ function floorBody(view) {
   const departures = view.findings.filter(openDeparture).length;
   const choices = view.findings.reduce((sum, finding) => sum + unsettledChoices(finding), 0);
   const waiting = factsLine([[words.waitingLabels.questions, String(questions)], [words.waitingLabels.departures, String(departures)], [words.waitingLabels.choices, String(choices)]]);
-  const plausible = view.findings.filter((finding) => finding.decision?.decision === "fix" && acts(finding) && finding.finding.verdict === "PLAUSIBLE").length;
+  const plausible = view.findings.filter(plausibleFix).length;
   const held = heldConditionsOf(view);
   const conditions = held.length > 0 ? [] : [factsLine([[words.conditionsLabel, view.brief.conditions.state === "judged" ? words.none : words.notJudged]])];
   const looks = [...held.map(({ condition: condition2 }) => words.conditionLabels[condition2]), ...plausible === 0 ? [] : [factsLine([[words.plausibleFixesLabel, String(plausible)]])]].map((item) => `- ${item}`);
@@ -44211,7 +44270,7 @@ function reasonsToLook(view, say) {
     const text3 = given?.explanation !== null && given?.explanation !== void 0 ? [sentenceText(say.prose(given.explanation))] : given?.unexplained !== null && given?.unexplained !== void 0 ? [`${words.writerUnexplainedLabel}: ${sentenceText(say.prose(given.unexplained))}`, ...judged2] : judged2;
     return [words.conditionLabels[condition2], ...text3, ...files.length === 0 ? [] : [factsLine([[words.filesShowLabel, valueList(files.map((file2) => fileLink(view, file2, say)))]])]].join(" ");
   });
-  const plausible = view.findings.filter((finding) => finding.decision?.decision === "fix" && acts(finding) && finding.finding.verdict === "PLAUSIBLE");
+  const plausible = view.findings.filter(plausibleFix);
   const fixes = plausible.length === 0 ? [] : [factsLine([[words.plausibleFixesLabel, valueList(plausible.map((finding) => findingRef(view, finding)))]])];
   return [...conditions, ...fixes].map((item) => `- ${item}`);
 }
@@ -44565,8 +44624,8 @@ var init_pull_request_form = __esm({
   "src/review/pull-request-form.ts"() {
     "use strict";
     init_answer_state();
-    init_demand_state();
     init_files();
+    init_approval();
     init_review_fold();
     init_brief();
     init_explanation_checks();
@@ -44614,8 +44673,7 @@ var init_pull_request_form = __esm({
     decidedApproval = (view) => view.input.approval !== null && decides(view.input.approval) ? view.input.approval : null;
     approvalSourceOf = (approval) => {
       const { findings, graded } = approval.conditions;
-      const left = findings !== null && "left" in findings ? findings.left : [];
-      return (findings?.answers.length ?? 0) > 0 || graded?.source === "person" || left.some((entry) => entry.source !== "decider") ? "person" : "code";
+      return (findings?.answers.length ?? 0) > 0 || graded?.source === "person" || leftBySettingOf(findings).some((entry) => entry.source !== "decider") ? "person" : "code";
     };
     maxNamedAnswers = 5;
     gradeValue = (view, grade2, person) => person ? `${codeSpan(grade2)} (${view.words.personGradeValue})` : codeSpan(grade2);
@@ -45070,7 +45128,7 @@ var init_publish = __esm({
       findings: (entry) => {
         const { findings, answers } = entry;
         const used = answers.map((given) => `${given.finding} option ${String(given.option + 1)}, which ${given.edits ? "edits" : "keeps"} the code`);
-        const left = "left" in entry ? entry.left.map((given) => `${given.finding} by ${given.setting} = ${given.value}, set by ${layerWords[given.layer]}, with the origin ${originSourceWords[given.source]} recorded`) : [];
+        const left = leftBySettingOf(entry).map((given) => `${given.finding} by ${given.setting} = ${given.value}, set by ${layerWords[given.layer]}, with the origin ${originSourceWords[given.source]} recorded`);
         return `findings that prevent an approval: ${findings.length === 0 ? "none" : findings.join(", ")}${used.length === 0 ? "" : `; answers used: ${used.join("; ")}`}${left.length === 0 ? "" : `; findings a setting leaves: ${left.join("; ")}`}`;
       },
       graded: ({ source }) => `grade from ${source === "person" ? "a person" : source === "assessor" ? "the assessment" : "nobody"}`,
@@ -45651,7 +45709,7 @@ function fixStatus(state, review2) {
   });
   const held = (fix.plan?.routes ?? []).filter((route) => route.route === "held").map((route) => route.id);
   const heldWords = review2.phases.decision.status === "skipped" ? "held for the author" : "no fixer sees, as decided";
-  const leftBySetting = fix.plan === null || !recordsResponses(review2.configuration) ? null : leftBySettingIds(review2, fix.plan);
+  const { asDecided, bySetting } = fix.plan === null ? { asDecided: [], bySetting: null } : heldFindings(review2, fix.plan);
   const shown = checkPhases.filter((phase) => (phase !== "answer-checks" || review2.answerPasses.length > 0) && (phase !== "base-checks" || fix.checks.runs["base-checks"].length > 0));
   const checks = (fix.checks.planned?.checks ?? []).map((check2) => ({
     kind: check2.kind,
@@ -45666,7 +45724,7 @@ function fixStatus(state, review2) {
   const claimingClusters = new Set(fix.claims.map((claim3) => claim3.cluster)).size;
   const late = fix.claims.filter((claim3) => claim3.claimedAt === null).length;
   const lines = [
-    fix.plan === null ? "Fix pass: not planned yet" : `Fix pass: ${batches.length === 0 ? "no batch" : batches.map((batch) => `${batch.key} ${batch.state}`).join(", ")}; ${String(held.length - (leftBySetting?.length ?? 0))} ${heldWords}${leftBySetting === null ? "" : `; ${String(leftBySetting.length)} left by a setting`}`,
+    fix.plan === null ? "Fix pass: not planned yet" : `Fix pass: ${batches.length === 0 ? "no batch" : batches.map((batch) => `${batch.key} ${batch.state}`).join(", ")}; ${String(asDecided.length)} ${heldWords}${bySetting === null ? "" : `; ${String(bySetting.length)} left by a setting`}`,
     ...fix.plan === null ? [] : [`Claims: ${String(fix.claims.length)} by ${String(claimingClusters)} cluster${claimingClusters === 1 ? "" : "s"}, ${String(late)} late, ${String(fix.lostClaims.length)} lost`],
     ...checks.map((check2) => `Check ${check2.kind}: ${check2.command === null ? "not available" : shown.map((phase) => `${phase} ${check2.outcomes[phase] ?? "-"}${check2.earlier.includes(phase) ? " (an earlier tree)" : ""}`).join(", ")}`)
   ];
