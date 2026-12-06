@@ -29,7 +29,7 @@ import { latestFirst, readableRuns, runIdOf } from './runs.ts';
 import { budgetBlocker } from './steps.ts';
 import { findingIdOf, findingNumbers, noFindingPastTheLast, rankedFindings, reviewStatus } from './state.ts';
 import type { ExpectedMatch } from './tree.ts';
-import type { RiskGrade } from './vocabulary.ts';
+import type { OriginValue, RiskGrade } from './vocabulary.ts';
 
 /** What `answer` needs; the roles, platform, environment and preflight limits are the ones the pass's resume holds the run with, checked before the pass opens. */
 export interface AnswerOptions extends Pick<PinnedOptions, 'rolesRoot' | 'platform' | 'environment' | 'preflightOptions'> {
@@ -70,7 +70,7 @@ export interface AnswerOutcome {
 }
 
 /** Why a run takes `given`, an answer or a grade, from nobody here, or null when it does: complete, and of this worktree. */
-function whyNotComplete(run: RunState, worktree: string, given: 'an answer' | 'a grade'): string | null {
+function whyNotComplete(run: RunState, worktree: string, given: 'an answer' | 'a grade' | 'an origin'): string | null {
   const status = reviewStatus(run);
   if (status === 'active' || status === 'blocked') return `run ${run.id} is ${status}, and ${given} is given to a run that wrote its report; resume or abandon it first`;
   if (status === 'abandoned') return `run ${run.id} is abandoned`;
@@ -83,6 +83,20 @@ export function whyNotGradable(run: RunState, worktree: string): string | null {
   const incomplete = whyNotComplete(run, worktree, 'a grade');
   if (incomplete !== null) return incomplete;
   return run.review?.assessmentStep === true ? null : `run ${run.id} was configured before deep-review assessed the risk of a change, so it has no risk to grade; review the change again for a run that has`;
+}
+
+/**
+ * Why a run cannot take a person's origin of a finding, or null when it
+ * can (R8 of the origin of a finding): complete, of this worktree, with
+ * ranked findings, and with decisions that record an origin, which only
+ * `decisions.recorded@3` does.
+ */
+export function whyNotJudgeable(run: RunState, worktree: string): string | null {
+  const incomplete = whyNotComplete(run, worktree, 'an origin');
+  if (incomplete !== null) return incomplete;
+  if (run.review === null || rankedFindings(run.review).length === 0) return `run ${run.id} ranked no finding, so it recorded no decision and has no origin to change`;
+  if (run.review.decisions === null || run.review.decisions.some((decision) => decision.origin === null)) return `run ${run.id} recorded its decisions before deep-review recorded the origin of a finding, so it has no origin to change; review the change again for a run that has`;
+  return null;
 }
 
 /** Why a run cannot take an answer, or null when it can: complete, of this worktree, decided, with findings. */
@@ -189,6 +203,56 @@ export function gradeRun(options: GradeOptions): RunState {
       const graded = checkpoint.append(run.id, run.lastSequence, [{ kind: 'risk.graded', version: 1, payload: { grade: options.grade, note: options.note } }]);
       refreshedCopy(options, run.id);
       return graded;
+    } finally {
+      release();
+    }
+  } finally {
+    releaseStart();
+  }
+}
+
+/** What `answer --origin` needs: as `GradeOptions`, with the finding and the person's origin of it in place of a grade. */
+export interface OriginOptions extends Pick<AnswerOptions, 'checkpoint' | 'worktree' | 'runId' | 'log' | 'refreshCopy'> {
+  /** The finding as the person gave it: its number in the report, or an id. */
+  readonly finding: string;
+  /** The person's own origin of the finding. */
+  readonly value: OriginValue;
+  readonly note: string | null;
+}
+
+/** The run once a person's origin is recorded, and the finding it was recorded for, by its id. */
+export interface JudgedOrigin {
+  readonly state: RunState;
+  readonly id: string;
+}
+
+/**
+ * Record a person's origin of a finding (R8 of the origin of a finding)
+ * and give the run as it is then, with the id of the finding. The run is
+ * the one named, or the newest of this worktree that is complete and has
+ * decisions with an origin (`whyNotJudgeable`), chosen under the start
+ * lock and folded again under its own, as `gradeRun` does; the copy of
+ * the report is written again there. An origin owes no edit, so it opens
+ * no pass, and a later origin of the same finding applies over it (R9).
+ */
+export function judgeOrigin(options: OriginOptions): JudgedOrigin {
+  const { checkpoint, worktree } = options;
+  const releaseStart = acquireStartLock(checkpoint.root);
+  try {
+    const chosen = options.runId !== undefined ? checkpoint.fold(runIdOf(checkpoint, options.runId)) : latestFirst(readableRuns(checkpoint, options.log)).find((run) => whyNotJudgeable(run, worktree) === null);
+    if (chosen === undefined) throw new ReviewRefusedError('no complete run of this worktree recorded the origin of its findings; name one with --run <id>, or review the change again');
+    const release = acquireRunLock(checkpoint.root, chosen.id);
+    try {
+      const run = checkpoint.fold(chosen.id);
+      const reason = whyNotJudgeable(run, worktree);
+      if (reason !== null) throw new ReviewRefusedError(reason);
+      // A number names the finding of that rank, which the ledger keys by its id (TD4 of the report for the person).
+      const id = findingIdOf(run.review!, options.finding);
+      if (id === null) throw new ReviewRefusedError(noFindingPastTheLast(run.id, run.review!, options.finding));
+      if (!run.review!.decisions!.some((decision) => decision.id === id)) throw new ReviewRefusedError(`run ${run.id} has no finding ${options.finding}`);
+      const judged = checkpoint.append(run.id, run.lastSequence, [{ kind: 'origin.judged', version: 1, payload: { id, value: options.value, note: options.note } }]);
+      refreshedCopy(options, run.id);
+      return { state: judged, id };
     } finally {
       release();
     }
