@@ -234,7 +234,7 @@ The demand as decided uses the origin as decided. That is the carried origin if 
 
 A setting changes no event of the ledger. The decision of the decider stays, with its grounds, its approach or its question, and its origin. The block of the finding in the report shows the decision and, above it, what the setting did.
 
-Thus the question of an `ask` that a setting leaves stays in the block of its finding. The review does not ask it: it is not in the questions at the top of the report, and it does not prevent an approval. On 2026-12-06 the author decided this ([PD5](#pd5-a-question-on-a-finding-that-a-setting-leaves-is-not-asked)).
+Thus the question of an `ask` that a setting leaves stays in the block of its finding, with its options. The review on a pull request keeps the question and the options in the record of the finding. The review does not ask it: it is not in the questions at the top of the report, and it does not prevent an approval. On 2026-12-06 the author decided this ([PD5](#pd5-a-question-on-a-finding-that-a-setting-leaves-is-not-asked)).
 
 ### R8: A setting does not leave a finding whose fix removes a finding that the review asks for
 
