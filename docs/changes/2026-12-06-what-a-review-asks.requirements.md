@@ -394,10 +394,10 @@ The 2 skills have a step that runs `answer --origin` for the user. That step now
 A change to deep-review needs real runs before it merges (principle 12 of the vision note). The acceptance runs of this change have 7 parts:
 
 1. `npm run check` and `npm run test:contract` pass at the head of the branch.
-2. With no model, the author compares the engine of `main` and the engine of this change on recorded runs. The runs include the runs with an origin of the acceptance runs of the origin of a finding. Each result of R4 must be the same ([M1](#m1-results-that-change-with-the-response-act)).
+2. With no model, the author compares the rules from before this change with the demand, on recorded runs. A script of the design prints each finding for which a result of R4 differs. The runs include the runs with an origin of the acceptance runs of the origin of a finding. Each result of R4 must be the same ([M1](#m1-results-that-change-with-the-response-act)).
 3. With no model, the author computes the demand of each finding of the same runs for each combination of responses ([M3](#m3-the-effect-of-each-setting-on-recorded-runs)).
-4. deep-review reviews a pull request on a repository with old code. The change contains 4 prepared cases. The first is a defect that was in an edited function. The second is a defect that the change made. The third is a defect that the change made worse. The fourth is a critical defect that was in an edited function. The repository's file has the example of the summary. The author reads the review, posts it, and continues the run into its fix pass ([M2](#m2-findings-that-a-setting-leaves-and-that-the-change-made)).
-5. On the same pull request, the author records an origin for 2 findings, one in each direction. The author pushes a commit that moves the code of one of them and corrects neither. deep-review reviews the pull request again ([M4](#m4-matches-of-the-carry)).
+4. deep-review reviews a pull request on a repository with old code. The change contains 6 prepared cases. Three are old defects in edited functions, and the author prepares one for each severity: critical, major and minor. The fourth is an old defect outside each edited function. The fifth is a defect that the change made. The sixth is a defect that the change made worse. The repository's file has the example of the summary and the policy `clean`. Thus the cases use each of the 3 responses, and the approval decision records the findings that a setting leaves. The author reads the review, posts it, and continues the run into its fix pass ([M2](#m2-findings-that-a-setting-leaves-and-that-the-change-made)).
+5. On the same pull request, the author records an origin for 3 findings. The first origin is `existing`, for a finding that the review asks for. The second is `introduced`, for a finding that a setting leaves. The third is `introduced`, for the finding that the decider left as outside the change. The author pushes a commit that moves the code of one of them and corrects none. The commit also adds a new defect next to the finding with the origin `existing`. deep-review reviews the pull request again ([M4](#m4-matches-of-the-carry)). Then the author corrects each finding that the review asks for, and deep-review reviews the pull request a third time. That review approves, and its approval block gives the findings that a setting leaves (R15).
 6. deep-review reviews the pull request of this change with the engine of the branch of this change.
 7. One of the runs of parts 4 and 5 uses Codex.
 
@@ -407,7 +407,7 @@ Each part runs before the merge. The counts of the judged week for M2 come from 
 
 ### M1: Results that change with the response `act`
 
-Part 2 of the acceptance runs counts the results of R4 that differ between the 2 engines, with `act` for each severity. The target is 0. A difference is a defect of this change, and the work corrects it before the merge.
+Part 2 of the acceptance runs uses `act` for each severity. It counts the results of R4 that differ between the rules from before this change and the demand. For the place of a finding, it compares if the finding acts, because the lines of the place come from the pull request. The target is 0. A difference is a defect of this change, and the work corrects it before the merge.
 
 ### M2: Findings that a setting leaves and that the change made
 
@@ -423,13 +423,15 @@ Part 3 of the acceptance runs gives a table for the recorded runs with an origin
 - the questions that the review no longer asks
 - the findings that R8 keeps
 - the findings with the note of an added line among those that a setting leaves
-- the approval decisions that change, for the runs with a policy other than `never`.
+- the approval decisions that change with the policy `clean`, for the runs of a pull request.
 
 The table has no target. It shows a repository what a response changes, and the README gives its totals.
 
 ### M4: Matches of the carry
 
-Part 5 of the acceptance runs gives 3 counts. The first is the earlier judgments whose defect is still in the change, and that the decider matched. The target is each of them. The second is the matches that the author judges as wrong, and the target is 0. The third is the refused answers of the decider because of R25. For each of them, the record of the verification says what the next answer changed: the decision or the match.
+Part 5 of the acceptance runs gives 3 counts. The first is the earlier judgments whose defect is still in the change, and that the decider matched. The target is each of them. The second is the matches that the author judges as wrong, and the target is 0. A match of the new defect of part 5 to the judgment `existing` is such a match.
+
+The third is the refused answers of the decider because of R25. For each of them, the record of the verification says what the next answer changed: the decision or the match.
 
 ### M5: The cost of the carry
 
@@ -625,7 +627,7 @@ This change adds one cause of a refused answer of the decider (R25). The engine 
 
 ### Principle 12, a real run is the gate
 
-The acceptance runs include real runs on a real pull request with each response and a real fix pass. They also include a real second run for the carry (R28).
+The acceptance runs include real runs on a real pull request with each response and a real fix pass. They also include a real second run for the carry, and a real review that approves with a finding that a setting leaves (R28).
 
 ## Risks
 
