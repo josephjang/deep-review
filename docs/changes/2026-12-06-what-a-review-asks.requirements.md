@@ -125,7 +125,7 @@ A run records its decisions one time. An origin of a person starts no worker and
 
 ### NG9: A flag for the settings
 
-The 3 settings have no flag. A repository states them in its file, and an operator can set them in a file of a higher layer ([RK6](#rk6-a-layer-above-the-repositorys-file-sets-a-response)).
+The 3 settings have no flag of their own. A repository states them in its file. An operator can set them in a file of a higher layer or with `--set`, as each setting ([RK6](#rk6-a-layer-above-the-repositorys-file-sets-a-response)).
 
 ### NG10: A decision that a person replaces
 
@@ -281,6 +281,7 @@ A finding that a setting leaves shows in its block of the report and in the revi
 
 - the name of the setting, its value and its layer
 - the value of the origin, and who recorded it
+- for a carried origin, the earlier finding and the reason of the match
 - the basis of the decider
 - the decision of the decider.
 
@@ -290,7 +291,7 @@ The engine gives these facts as data, and the fixed words of the engine say what
 
 An approval of a review uses the demand (R3). Thus a setting can change a comment into an approval. For a run with a policy other than `never`, the approval decision records each finding that a setting leaves. It records them for each severity that the policy names. For each such finding, it records the setting, the value, the layer and who recorded the origin.
 
-The approval block of a review that approves gives the count of these findings and their numbers. It gives the settings with their layers. It also gives the count of those whose origin a person recorded. The line of no approval does not change, because these findings are not a reason for a comment. With the policy `minor-ok`, the block counts a minor finding that a setting leaves under a label of its own.
+The approval block of a review that approves gives the count of these findings and their numbers. It gives the settings with their layers. It also gives the count of those whose origin a person recorded in the run, and the count of those with a carried origin. The line of no approval does not change, because these findings are not a reason for a comment. With the policy `minor-ok`, the block counts a minor finding that a setting leaves under a label of its own.
 
 ### R16: The JSON form gives the demand as data
 
@@ -316,7 +317,9 @@ The review on a pull request shows the origin of a finding that a setting leaves
 
 Table 7. What one command `answer --origin` can change.
 
-The command changes one finding. It changes no severity, no decision on the record and no setting. With the response `act` for the severity of the finding, the first 2 rows change only what the report shows.
+The command records one judgment for one finding. It changes the demand of that finding. It can also change the demand of a finding that R8 ties to it. That is a finding whose fix removes it, or a finding that its fix removes. It changes no severity, no decision on the record and no setting. With the response `act` for the severity of the finding, the first 2 rows change only what the report shows.
+
+In a later run of the same pull request, a carried `existing` applies to one finding at most (R23).
 
 A person records an origin after the writer wrote its texts, and the command starts no worker. Thus the review on a pull request keeps the place of the finding (R2). Below the finding, fixed words give the origin of the person, with its time and its note. They also say what the origin changed: a setting now leaves the finding, or the review now asks for it. The report, the status, the approval decision and the fix plan use the origin of the person at once.
 
@@ -353,6 +356,8 @@ A run with no pull request and a run with no earlier judgment record no such eve
 ### R23: The decider names the match, and code applies the origin of the person
 
 In a run with earlier judgments, the task of the decider gives the entries as data. For each finding, the decider answers one more question: does an earlier judgment name the same defect? If so, the decider names that entry and gives one sentence of reason. This is a match. A finding has one match or none.
+
+A later run can report one earlier defect as 2 findings. Two findings can then match one entry with the value `introduced` or `worsened`, because that value asks more. An entry with the value `existing` has one match at most, and code refuses an answer that gives it 2. Thus one judgment `existing` of a person leaves one finding of a later run at most.
 
 Two findings name the same defect when they name the same failure in the same code. The lines can differ, because a push can move the code. When the decider is not sure, it gives the match only if the value of the person asks more than its own value.
 
@@ -514,7 +519,7 @@ The origin of a finding left this question to this proposal ([its PD15](2026-12-
 
 The review that approves accepted that a grade or an answer of a person changes a comment into an approval ([its RK18](2026-12-04-review-that-approves.requirements.md#rk18-a-grade-of-a-person-causes-an-approval), [its RK19](2026-12-04-review-that-approves.requirements.md#rk19-an-answer-of-a-person-changes-a-comment-into-an-approval)). On 2026-12-06 the author decided the same for an origin of a person. The person who corrects an origin knows the code better than one worker, and a correction that changes nothing has no use.
 
-The limits are in R19: one finding for one command, only with a response that the repository selected, and never the severity. The approval decision records each such finding, and the approval block gives the count ([RK7](#rk7-one-command-of-a-person-causes-an-approval)). The author rejected the option that does not count an origin of a person in an approval decision.
+The limits are in R19: one judgment for one command, only with the response that the run recorded, and never the severity. The approval decision records each such finding, and the approval block gives the count ([RK7](#rk7-one-command-of-a-person-causes-an-approval)). The author rejected the option that does not count an origin of a person in an approval decision.
 
 ### PD15: The origin of a person applies before the decision that it contradicts
 
@@ -650,7 +655,7 @@ No task contains the settings (R11). But a worker can read the files of the repo
 
 ### RK6: A layer above the repository's file sets a response
 
-An operator can set a response in the clone's file or in a file that `--config` names. Such a file replaces the value of the repository. Thus an operator can change a comment into an approval for a repository that selected `act`. The review that approves accepted this for its policy ([its RK11](2026-12-04-review-that-approves.requirements.md#rk11-a-higher-layer-than-the-repositorys-file-sets-the-policy)). The report and the approval block give the layer of each setting (R14, R15). The report also says when a higher layer replaced a value of the repository.
+An operator can set a response in the clone's file, in a file that `--config` names, or with `--set`. Each of these replaces the value of the repository. Thus an operator can change a comment into an approval for a repository that selected `act`. The review that approves accepted this for its policy ([its RK11](2026-12-04-review-that-approves.requirements.md#rk11-a-higher-layer-than-the-repositorys-file-sets-the-policy)). The report and the approval block give the layer of each setting (R14, R15). The report also says when a higher layer replaced a value of the repository.
 
 ### RK7: One command of a person causes an approval
 
@@ -658,7 +663,9 @@ An operator can set a response in the clone's file or in a file that `--config` 
 
 ### RK8: A wrong match applies the origin of a person to a different defect
 
-The decider can match 2 findings that name different defects. If the origin of the person is `existing`, a setting can then leave a defect of the change. The report shows the match, its reason and the earlier finding (R24). A person can record a new origin in the later run. The earlier judgment stays in the list of each later run, so a wrong match removes no judgment of a person (R22). M4 counts the wrong matches of the acceptance runs.
+The decider can match 2 findings that name different defects. If the origin of the person is `existing`, a setting can then leave a defect of the change. An entry `existing` has one match at most (R23), so one wrong match leaves one defect.
+
+The report and the review on a pull request show the match, its reason and the earlier finding (R14, R24). A person can record a new origin in the later run. The earlier judgment stays in the list of each later run, so a wrong match removes no judgment of a person (R22). M4 counts the wrong matches of the acceptance runs.
 
 ### RK9: The decider finds no match for a defect that is still in the change
 

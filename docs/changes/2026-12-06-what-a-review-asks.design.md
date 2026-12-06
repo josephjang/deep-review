@@ -173,7 +173,7 @@ A later `origin.judged@1` does not change the recorded plan. `findingStatusOf` c
 
 `publish.prepared@3` is version 2 with a new version of the approval decision. In that version, the condition `findings` has one more list, `left`. Each entry gives a finding that a setting leaves, with the setting, the value, the layer and the source of the origin: `decider`, `person` or `carried`. The list contains only findings of a severity that the policy names. A run configured at version 18 records version 3.
 
-The reducer of version 3 checks the rules of version 2. It also checks that no finding is in both lists. Each entry of `left` must name a setting of the run, with its recorded value and layer. `approvalSourceOf` in `src/review/pull-request-form.ts` gives `person` when an entry of `left` has the source `person` or `carried`.
+The reducer of version 3 checks the rules of version 2. It also checks that no finding is in both lists. Each entry of `left` must name a setting of the run, with its recorded value and layer. `approvalSourceOf` in `src/review/pull-request-form.ts` gives `person` when an entry of `left` has the source `person` or `carried`. The new line of the block gives the count of the carried origins, so a reader sees that a match applied that data.
 
 ### The report, `status` and the JSON form (R12 to R14, R16, R17, R24)
 
@@ -200,7 +200,7 @@ The brief gets a section "For a later change" after the top of the report, direc
 
 `placeFindings` gives a finding that a setting leaves the place `body` with the reason `left`, as for each finding that does not act. The view of the form gets the demand of each finding, in each of the 2 views. `leftSection` in `src/review/pull-request-form.ts` shows the findings with the response `leave` with the other findings left as is. A new section, between the findings in full and that section, shows the list for a later change. It has the findings that are in the list by the demand as decided.
 
-Each entry of the 2 sections uses the title and the reason that the writer gives for a finding left as is. Below it, the form writes one fixed notice from the data of R14. The notice gives the setting, its value, its layer, the origin, who recorded it, and the basis. `PullRequestWords` in `src/review/pull-request-words.ts` gets the heading of the new section, the notice and the lines of the approval block, in English and in Korean.
+Each entry of the 2 sections uses the title and the reason that the writer gives for a finding left as is. Below it, the form writes one fixed notice from the data of R14. The notice gives the setting, its value, its layer, the origin, who recorded it, and the basis. For a carried origin, the notice names the earlier run and the earlier finding, and it gives the reason of the match. `PullRequestWords` in `src/review/pull-request-words.ts` gets the heading of the new section, the notice and the lines of the approval block, in English and in Korean.
 
 The form places and counts each finding by the demand as decided, so a command of a person moves no finding (R2). The form already shows an answer of a person as late data. For an origin of a person that changes the demand of a finding, the form writes one fixed notice below the finding. The notice gives the origin with its time and its note, and it says what changed. It has 3 cases: a setting now leaves the finding, the review now asks for the finding, or the decision no longer applies (R20). `PullRequestWords` gets the 3 notices in the 2 languages.
 
@@ -210,7 +210,7 @@ The reducer of `explanation.recorded` checks only that each finding that it name
 
 `decisionLines` in `src/review/writer-task.ts` gives the writer the decision of each finding as data. For a finding that a setting leaves, it adds the line of the demand as decided. A contradicted decision is not possible when the writer starts, because a person records an origin only after the report. The checks of the answer of the writer use `findingsLeftAsIs`, which now follows the demand as decided.
 
-`approvalBlock` adds one line when the list `left` of the approval decision is not empty. The line gives the count, the numbers of the findings, the settings with their layers, and the count with an origin of a person. `fitOrder` in `src/review/pull-request-fit.ts` treats an entry of the new section as it treats a finding left as is. The shortest form gives the count of the list.
+`approvalBlock` adds one line when the list `left` of the approval decision is not empty. The line gives the count, the numbers of the findings and the settings with their layers. It also gives the count with an origin that a person recorded in the run, and the count with a carried origin. `fitOrder` in `src/review/pull-request-fit.ts` treats an entry of the new section as it treats a finding left as is. The shortest form gives the count of the list.
 
 ### The earlier judgments (R22)
 
@@ -245,7 +245,7 @@ A new function, `originFaultsV2`, gives the faults of `originFaultsV1` and 2 mor
 - The decision is a `leave` with the reason `outside-change-not-regression`, and the entry of its match has a value other than `existing`.
 - The reason of a match is blank.
 
-The reducer `recordDecisions` applies to version 4 each rule of version 3 and `originFaultsV2`. It also refuses a match that names no entry of the event of the run. Two decisions can name the same entry, because a later run can report one earlier defect as 2 findings.
+The reducer `recordDecisions` applies to version 4 each rule of version 3 and `originFaultsV2`. It also refuses a match that names no entry of the event of the run. A later run can report one earlier defect as 2 findings. Thus 2 decisions can name the same entry when its value is `introduced` or `worsened`. The reducer refuses 2 decisions that name the same entry with the value `existing` (R23). `checkDecisions` refuses the same answer first, so the decider answers again.
 
 ### The origin that applies (R23, R24)
 
