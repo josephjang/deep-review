@@ -16,14 +16,14 @@
  * (R10 of the questions in the chat).
  */
 import { answerWords, standingAnswers } from '../checkpoint/answer-state.ts';
-import { allBatches, allClusters, earlierTreeEdit, isNotAttempted, lastRecordedRun, leftBySettingIds } from '../checkpoint/fix-state.ts';
+import { allBatches, allClusters, earlierTreeEdit, heldFindings, isNotAttempted, lastRecordedRun } from '../checkpoint/fix-state.ts';
 import type { ScopeState } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { postedReviewOf, postedReviewUrl } from '../checkpoint/publish-fold.ts';
 import { isAnswered, type ReviewState } from '../checkpoint/review-fold.ts';
 import { sameDirectory } from '../paths.ts';
 import type { RuntimeAdapter } from '../runtime/adapter.ts';
-import { recordedSetting, recordsResponses } from '../checkpoint/settings-state.ts';
+import { recordedSetting } from '../checkpoint/settings-state.ts';
 import { askedMode, baseNameOf, commitWords, endWords, scopeLine, type AskedMode, type ShownScope } from '../scope/scope-line.ts';
 import { cutAtWord, shortLineLimit } from './brief.ts';
 import { continueCommand, rolesPlaceholder } from './continue-command.ts';
@@ -185,8 +185,8 @@ function fixStatus(state: RunState, review: ReviewState): { lines: string[]; jso
   const held = (fix.plan?.routes ?? []).filter((route) => route.route === 'held').map((route) => route.id);
   // A run with the decision step keeps a finding from every fixer by its decision; one configured before it held a finding for the author by verdict and angle.
   const heldWords = review.phases.decision.status === 'skipped' ? 'held for the author' : 'no fixer sees, as decided';
-  // A run that records the responses counts apart the findings a setting left, by the rules of the fix report (R21 of what a review asks).
-  const leftBySetting = fix.plan === null || !recordsResponses(review.configuration) ? null : leftBySettingIds(review, fix.plan);
+  // A run that records the responses counts apart the findings a setting left, by the rule of the fix report and the fix plan log (R21 of what a review asks).
+  const { asDecided, bySetting } = fix.plan === null ? { asDecided: [], bySetting: null } : heldFindings(review, fix.plan);
   // The answer pass's checks are named once the run has had an answer pass, which alone runs them (R5 of answers), and the checks on the base once a kind ran there (R8 of the facts before a merge).
   const shown = checkPhases.filter((phase) => (phase !== 'answer-checks' || review.answerPasses.length > 0) && (phase !== 'base-checks' || fix.checks.runs['base-checks'].length > 0));
   const checks = (fix.checks.planned?.checks ?? []).map((check) => ({
@@ -199,7 +199,7 @@ function fixStatus(state: RunState, review: ReviewState): { lines: string[]; jso
   const claimingClusters = new Set(fix.claims.map((claim) => claim.cluster)).size;
   const late = fix.claims.filter((claim) => claim.claimedAt === null).length;
   const lines = [
-    fix.plan === null ? 'Fix pass: not planned yet' : `Fix pass: ${batches.length === 0 ? 'no batch' : batches.map((batch) => `${batch.key} ${batch.state}`).join(', ')}; ${String(held.length - (leftBySetting?.length ?? 0))} ${heldWords}${leftBySetting === null ? '' : `; ${String(leftBySetting.length)} left by a setting`}`,
+    fix.plan === null ? 'Fix pass: not planned yet' : `Fix pass: ${batches.length === 0 ? 'no batch' : batches.map((batch) => `${batch.key} ${batch.state}`).join(', ')}; ${String(asDecided.length)} ${heldWords}${bySetting === null ? '' : `; ${String(bySetting.length)} left by a setting`}`,
     ...(fix.plan === null ? [] : [`Claims: ${String(fix.claims.length)} by ${String(claimingClusters)} cluster${claimingClusters === 1 ? '' : 's'}, ${String(late)} late, ${String(fix.lostClaims.length)} lost`]),
     ...checks.map((check) => `Check ${check.kind}: ${check.command === null ? 'not available' : shown.map((phase) => `${phase} ${check.outcomes[phase] ?? '-'}${check.earlier.includes(phase) ? ' (an earlier tree)' : ''}`).join(', ')}`),
   ];

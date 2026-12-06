@@ -14,6 +14,7 @@ import { budgetDegradingPhases, checkPhases, documentationUnitKey, editingPhases
 import { normalizeFileName } from '../review/locations.ts';
 import { currentPass, madeTheEdit, passKey, passNumber, passOf, standingAnswer } from './answer-state.ts';
 import { demandOf, type DemandState } from './demand-state.ts';
+import { recordsResponses } from './settings-state.ts';
 import { documentationSearchId, type CheckRan, type CheckStarted, type ChecksPlannedV1, type ClaimsLost, type CommitsCreated, type CommitsPrepared, type DocumentationItem, type DocumentationPlanned, type FixedFindingV2, type FixesPlanned, type FixesReplanned, type FixRecordedV5, type FixReopened, type PlannedCheckV2, type PlannedCheckV3, type RecordedDecision, type ReportWritten, type ScopeMode, type TreeRestored, type TreeRevised, type UnitUnattempted } from './events.ts';
 import { endedByKill } from '../runtime/kill-marks.ts';
 import type { RunState } from './fold.ts';
@@ -1036,17 +1037,43 @@ export function heldBySetting(plan: PlannedRoutes | null, decision: RoutedDecisi
 }
 
 /**
- * The findings the plan `plan` held that a setting leaves, in the order
- * of its routes (R21 of what a review asks): each `heldBySetting` names,
- * and each held `ask` whose demand a setting gives now, since the plan
- * records no cause for an `ask` whose default keeps the code.
+ * Whether the plan `plan` held `decision`'s finding and a setting leaves
+ * it (R21 of what a review asks): each `heldBySetting` names, and each
+ * held `ask` whose demand a setting gives now, since the plan records no
+ * cause for an `ask` whose default keeps the code. The one rule the fix
+ * plan log, `status`, a continuation's refusal and the fix report read.
  */
+export function leftBySetting(review: DemandState, plan: PlannedRoutes | null, decision: RoutedDecision): boolean {
+  if (heldBySetting(plan, decision)) return true;
+  const held = plan?.routes.find((candidate) => candidate.id === decision.id)?.route === 'held';
+  return held && decision.decision === 'ask' && demandOf(review, decision.id).reason === 'setting';
+}
+
+/** The findings the plan `plan` held that a setting leaves, in the order of its routes (R21 of what a review asks), by `leftBySetting`. */
 export function leftBySettingIds(review: DemandState, plan: PlannedRoutes): string[] {
   return plan.routes.flatMap((route) => {
     const decision = route.route === 'held' ? review.decisions?.find((candidate) => candidate.id === route.id) : undefined;
-    if (decision === undefined) return [];
-    return heldBySetting(plan, decision) || (decision.decision === 'ask' && demandOf(review, decision.id).reason === 'setting') ? [route.id] : [];
+    return decision !== undefined && leftBySetting(review, plan, decision) ? [route.id] : [];
   });
+}
+
+/** The findings a plan held, apart by why: as decided, and left by a setting, which is null for a run that records no responses. */
+export interface HeldFindings {
+  readonly asDecided: readonly string[];
+  readonly bySetting: readonly string[] | null;
+}
+
+/**
+ * The findings the plan `plan` held, in the order of its routes, apart
+ * by why (R21 of what a review asks): a run that records the responses
+ * counts apart the ones a setting leaves (`leftBySettingIds`), and one
+ * that records none counts each as held as decided.
+ */
+export function heldFindings(review: DemandState, plan: PlannedRoutes): HeldFindings {
+  const held = plan.routes.filter((route) => route.route === 'held').map((route) => route.id);
+  if (!recordsResponses(review.configuration)) return { asDecided: held, bySetting: null };
+  const bySetting = leftBySettingIds(review, plan);
+  return { asDecided: held.filter((id) => !bySetting.includes(id)), bySetting };
 }
 
 /**
