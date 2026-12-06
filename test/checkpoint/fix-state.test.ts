@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { FixRecordedV5, TreeRevised } from '../../src/checkpoint/events.ts';
-import { baseKinds, cutShortBefore, cutShortChecks, documentationItemsOf, documentationReadiness, earlierTreeEdit, emptyFixState, failedAtBaseline, fixesRevisedPaths, fixPassRevisedPaths, isOldRun, lastFreshRun, lastRecordedRun, lastRestorationAt, ownedFiles, repairTargets, secondCut, unitRevisions, type CheckRunState, type FixState, type PlannedBatch, type RestorationState } from '../../src/checkpoint/fix-state.ts';
+import { baseKinds, cutShortBefore, cutShortChecks, documentationItemsOf, documentationReadiness, earlierTreeEdit, emptyFixState, failedAtBaseline, fixesRevisedPaths, fixPassRevisedPaths, heldFindings, isOldRun, lastFreshRun, lastRecordedRun, lastRestorationAt, leftBySetting, leftBySettingIds, ownedFiles, repairTargets, routeOf, secondCut, unitRevisions, type CheckRunState, type FixState, type PlannedBatch, type RestorationState } from '../../src/checkpoint/fix-state.ts';
 import { checkPhases, type CheckKind, type CheckPhase, type TreeCheckPhase } from '../../src/review/vocabulary.ts';
+import { demandStateOf, type Responses } from '../helpers/demand.ts';
+import { askDecision } from '../helpers/review-history.ts';
 
 /** A revision of `src/a.ts` by `source` in `phase`; its message and bytes play no part in whose it is. */
 const revision = (phase: TreeRevised['phase'], source: TreeRevised['source']): TreeRevised => ({
@@ -267,5 +269,43 @@ describe('whether the documentation step can be planned', () => {
   it('has nothing to do when only another phase revised the tree, or nothing did', () => {
     assert.deepEqual(documentationReadiness(emptyFixState()), { kind: 'no-fixes-revision' });
     assert.deepEqual(documentationReadiness(fixOf([revision('repair', { kind: 'fix', key: 'repair', workerId: worker })])), { kind: 'no-fixes-revision' });
+  });
+});
+
+// R21 of what a review asks: the one rule the fix plan log, status, a continuation's refusal and the fix report read.
+describe('leftBySetting and heldFindings', () => {
+  const origin = (value: string) => ({ origin: { value, basis: 'b' }, match: null, settled: [] });
+  const fix = (id: string, value: string): Record<string, unknown> => ({ id, decision: 'fix', grounds: 'g', fix: { approach: 'a', rejected: [] }, leave: null, ask: null, departure: null, ...origin(value) });
+  const leave = (id: string): Record<string, unknown> => ({ id, decision: 'leave', grounds: 'g', fix: null, leave: { reason: 'outside-change-not-regression', supersededBy: null }, ask: null, departure: null, ...origin('existing') });
+  const ask = (id: string, edits: boolean, value: string): Record<string, unknown> => ({ ...askDecision(id, edits), ...origin(value) });
+  // A fix and two asks on existing defects, which a major `leave` leaves, a leave, an ask on a defect the change made, and a fix the plan gives a fixer.
+  const decisions = [fix('A-1', 'existing'), ask('B-1', false, 'existing'), ask('C-1', true, 'existing'), leave('D-1'), ask('E-1', false, 'introduced'), fix('F-1', 'introduced')];
+  const ranking = decisions.map((decision) => ({ id: decision.id, severity: 'major' }));
+  const plan = { routes: decisions.map((decision) => ({ id: decision.id as string, route: decision.id === 'F-1' ? 'fixer' as const : 'held' as const })) };
+  const review = (responses: Responses | null) => demandStateOf({ decisions, ranking, responses });
+
+  it('names each held finding a setting leaves, whatever its decision, and no leave, no ask the change made and no finding a fixer sees', () => {
+    const left = review({ major: 'leave' });
+    assert.deepEqual(decisions.filter((decision) => leftBySetting(left, plan, decision as never)).map((decision) => decision.id), ['A-1', 'B-1', 'C-1']);
+    assert.deepEqual(leftBySettingIds(left, plan), ['A-1', 'B-1', 'C-1']);
+  });
+
+  it('names no finding of a plan that holds none, or of no plan', () => {
+    const left = review({ major: 'leave' });
+    const none = { routes: plan.routes.map((route) => ({ ...route, route: 'fixer' as const })) };
+    assert.deepEqual(decisions.filter((decision) => leftBySetting(left, none, decision as never) || leftBySetting(left, null, decision as never)), []);
+    assert.deepEqual(heldFindings(left, none), { asDecided: [], bySetting: [] });
+  });
+
+  it('counts the held findings apart by why in a run that records the responses', () => {
+    assert.deepEqual(heldFindings(review({ major: 'leave' }), plan), { asDecided: ['D-1', 'E-1'], bySetting: ['A-1', 'B-1', 'C-1'] });
+    // With act, the plan the routes give holds no fix and no ask whose default edits.
+    const act = review({});
+    const routed = { routes: decisions.map((decision) => ({ id: decision.id as string, route: routeOf(act, decision.id as string) })) };
+    assert.deepEqual(heldFindings(act, routed), { asDecided: ['B-1', 'D-1', 'E-1'], bySetting: [] }, 'act for each severity leaves nothing');
+  });
+
+  it('counts each held finding as decided, and none apart, in a run that records no response', () => {
+    assert.deepEqual(heldFindings(review(null), plan), { asDecided: ['A-1', 'B-1', 'C-1', 'D-1', 'E-1'], bySetting: null });
   });
 });

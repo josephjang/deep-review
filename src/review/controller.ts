@@ -27,9 +27,7 @@ import { earlierJudgments } from './earlier-judgments.ts';
 import { resolvedValue, withChangedPaths, type ResolvedSettings } from '../config/resolve.ts';
 import { isConfiguredRuntime, runtimeSettingNames } from '../config/settings.ts';
 import type { ConfigurationSource } from '../config/source.ts';
-import { demandOf } from '../checkpoint/demand-state.ts';
-import { recordsResponses } from '../checkpoint/settings-state.ts';
-import { batchPosition, budgetStoppedUnits, documentationItemsOf, killedRun, leftBySettingIds, revisionMessageOf, routeOf, secondCut, type CutShortCheck, type FixState } from '../checkpoint/fix-state.ts';
+import { batchPosition, budgetStoppedUnits, documentationItemsOf, heldFindings, killedRun, revisionMessageOf, routeOf, secondCut, type CutShortCheck, type FixState } from '../checkpoint/fix-state.ts';
 import { UnreadableRunError } from '../checkpoint/errors.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { changeReadingOf, type TriageReading } from '../checkpoint/review-fold.ts';
@@ -1046,8 +1044,9 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
           break;
         case 'plan-fixes': {
           // A run that records the responses counts apart the findings a setting leaves (R21 of what a review asks).
-          const left = recordsResponses(state.review!.configuration) ? leftBySettingIds(state.review!, step.plan).length : null;
-          const held = step.plan.routes.filter((route) => route.route === 'held').length - (left ?? 0);
+          const { asDecided, bySetting } = heldFindings(state.review!, step.plan);
+          const held = asDecided.length;
+          const left = bySetting?.length ?? null;
           log(`phase fixes: ${String(step.plan.clusters.length)} cluster${step.plan.clusters.length === 1 ? '' : 's'} in ${String(step.plan.batches.length)} batch${step.plan.batches.length === 1 ? '' : 'es'} planned; ${String(held)} finding${held === 1 ? '' : 's'} no fixer sees, as decided${left === null ? '' : `; ${String(left)} left by a setting`}`);
           state = append(checkpoint, state, [{ kind: 'fixes.planned', version: 1, payload: step.plan }]);
           break;
@@ -1379,8 +1378,9 @@ function nothingToFix(run: RunState): string | null {
   const decisions = review?.decisions ?? [];
   if (review !== null && decisions.some((decision) => routeOf(review, decision.id) === 'fixer')) return null;
   if (review === null || decisions.length === 0) return 'its review ranked no finding';
-  const bySetting = recordsResponses(review.configuration) ? decisions.filter((decision) => decision.decision !== 'leave' && demandOf(review, decision.id).reason === 'setting') : null;
-  const counts = decisionCounts(decisions.filter((decision) => !(bySetting ?? []).includes(decision)));
+  // Every decision is held here, so its routes are the plan a fix run would make, read by the one rule of the fix plan log and `status`.
+  const { bySetting } = heldFindings(review, { routes: decisions.map((decision) => ({ id: decision.id, route: routeOf(review, decision.id) })) });
+  const counts = decisionCounts(decisions.filter((decision) => !(bySetting ?? []).includes(decision.id)));
   return `${String(counts.fix)} decided fix, ${String(counts.leave)} left, ${String(counts.ask)} asked with the code kept${bySetting === null ? '' : `, ${String(bySetting.length)} left by a setting`}`;
 }
 

@@ -12,7 +12,7 @@ import { isDocumentItem, type CheckRan, type FixedFinding, type FixedFindingV2, 
 import { passNumber, passOf } from '../checkpoint/answer-state.ts';
 import { demandOf } from '../checkpoint/demand-state.ts';
 import { recordsResponses } from '../checkpoint/settings-state.ts';
-import { allBatches, committedRevisions, cutShortChecks, heldBySetting, isCutAttempt, isNotAttempted, killedRun, lastAnswerOf, lastFixesAnswerOf, earlierTreeEdit, lastRecordedRun, lastFreshRun, notAttemptedNote, openStart, repairTargets, revisionMessageOf, secondRoundPlannable, type CheckRunState, type FixState, type PlannedBatch } from '../checkpoint/fix-state.ts';
+import { allBatches, committedRevisions, cutShortChecks, isCutAttempt, isNotAttempted, killedRun, lastAnswerOf, lastFixesAnswerOf, earlierTreeEdit, lastRecordedRun, lastFreshRun, leftBySetting, notAttemptedNote, openStart, repairTargets, revisionMessageOf, secondRoundPlannable, type CheckRunState, type FixState, type PlannedBatch } from '../checkpoint/fix-state.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import type { ArtifactReference } from '../evidence/store.ts';
 import { killMarkWords } from '../runtime/kill-marks.ts';
@@ -66,17 +66,16 @@ interface FindingFate {
 /**
  * Why no fixer saw a held finding: its decision left it, or asked the
  * author with a default that edits nothing; a run configured before the
- * decision step held it for the author by its verdict and angle. A
- * finding its decision gives to a fixer, which the plan held, was left by
- * a setting (`heldBySetting`), and so is a held `ask` whose demand a
- * setting gives now: its default kept the code, and the plan records no
- * cause for it (R21 of what a review asks).
+ * decision step held it for the author by its verdict and angle. A held
+ * finding a setting leaves, by the one rule of the fix plan log and
+ * `status` (`leftBySetting`), was left by a setting, whatever its
+ * decision (R21 of what a review asks).
  */
 function heldOutcome(review: ReviewState, fix: FixState, decision: RecordedDecision | null): FindingOutcome {
   if (decision === null) return 'held for the author';
-  if (heldBySetting(fix.plan, decision)) return 'left by a setting';
+  if (leftBySetting(review, fix.plan, decision)) return 'left by a setting';
   if (decision.decision === 'leave') return 'left by decision';
-  if (decision.decision === 'ask') return demandOf(review, decision.id).reason === 'setting' ? 'left by a setting' : 'asked, kept as is';
+  if (decision.decision === 'ask') return 'asked, kept as is';
   throw new Error(`Finding ${decision.id} is decided fix but held from every fixer`);
 }
 
