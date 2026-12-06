@@ -24163,16 +24163,16 @@ function listedLater(review2, decision) {
   return decision.decision === "leave" && decision.leave.reason === "outside-change-not-regression" && responseOf(review2, decision.id)?.value === "follow-up";
 }
 function actsOf(review2, id) {
-  const { kind, reason } = demandOf(review2, id, "decided");
-  return kind === "answer" || kind === "edit" && reason === "fix";
+  return demandActs(demandOf(review2, id, "decided"));
 }
-var demand;
+var demand, demandActs;
 var init_demand_state = __esm({
   "src/checkpoint/demand-state.ts"() {
     "use strict";
     init_answer_state();
     init_settings_state();
     demand = (kind, reason) => ({ kind, reason, setting: null, kept: [], later: false });
+    demandActs = ({ kind, reason }) => kind === "answer" || kind === "edit" && reason === "fix";
   }
 });
 
@@ -39573,7 +39573,7 @@ var init_pull_request_view = __esm({
     init_pull_request_words();
     init_state();
     init_vocabulary();
-    acts = (view) => view.demand.decided.kind === "answer" || view.demand.decided.kind === "edit" && view.demand.decided.reason === "fix";
+    acts = (view) => demandActs(view.demand.decided);
     openQuestion = (view) => view.question !== null && (view.question.answer === null || view.question.answer.option === null);
     openDeparture = (view) => view.departure !== null && view.departure.review === null;
     isMinor = (view) => view.finding.severity === "minor";
@@ -44612,7 +44612,11 @@ var init_pull_request_form = __esm({
     fixCommand = (view) => codeSpan(`deep-review review --pr ${String(view.pullRequest.number)} --fix`);
     decides = (outcome) => outcome.approval.policy !== "never";
     decidedApproval = (view) => view.input.approval !== null && decides(view.input.approval) ? view.input.approval : null;
-    approvalSourceOf = (approval) => (approval.conditions.findings?.answers.length ?? 0) > 0 || approval.conditions.graded?.source === "person" ? "person" : "code";
+    approvalSourceOf = (approval) => {
+      const { findings, graded } = approval.conditions;
+      const left = findings !== null && "left" in findings ? findings.left : [];
+      return (findings?.answers.length ?? 0) > 0 || graded?.source === "person" || left.some((entry) => entry.source !== "decider") ? "person" : "code";
+    };
     maxNamedAnswers = 5;
     gradeValue = (view, grade2, person) => person ? `${codeSpan(grade2)} (${view.words.personGradeValue})` : codeSpan(grade2);
     gradeFacts = (view, risk) => factsLine([[view.words.riskGradeLabel, risk.grade], ...risk.worstCase === risk.grade ? [] : [[view.words.riskWorstCaseLabel, risk.worstCase]]]);
