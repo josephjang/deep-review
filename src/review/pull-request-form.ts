@@ -24,7 +24,7 @@
  * its facts, so every review is posted (R1 of the review that always
  * posts).
  */
-import { ownPersonOrigin, standingAnswer, standingAnswers } from '../checkpoint/answer-state.ts';
+import { decisionOf, ownPersonOrigin, standingAnswer, standingAnswers } from '../checkpoint/answer-state.ts';
 import type { PullRequestFacts } from '../checkpoint/events.ts';
 import { repositoryConfigPath } from '../config/files.ts';
 import { leftBySettingOf, type ApprovalDecision, type ApprovalOutcome } from './approval.ts';
@@ -360,7 +360,7 @@ function settingNoticeLines(view: FormView, finding: FindingView, say: Speaker):
 
 /** The finding whose fix removes the finding `id` (R8), or null for a finding the decider did not leave as superseded. */
 function supersederOf(view: FormView, id: string): string | null {
-  const decision = view.review.decisions?.find((candidate) => candidate.id === id);
+  const decision = decisionOf(view.review, id);
   return decision?.decision === 'leave' ? decision.leave.supersededBy : null;
 }
 

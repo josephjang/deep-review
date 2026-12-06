@@ -9,7 +9,7 @@
  * run without the fix pass has none of these.
  */
 import { isDocumentItem, type CheckRan, type FixedFinding, type FixedFindingV2, type FixRecorded, type RecordedDecision, type ScopeState, type TreeRevised, type ValidationEntry } from '../checkpoint/events.ts';
-import { passNumber, passOf } from '../checkpoint/answer-state.ts';
+import { decisionOf, passNumber, passOf } from '../checkpoint/answer-state.ts';
 import { demandOf } from '../checkpoint/demand-state.ts';
 import { recordsResponses } from '../checkpoint/settings-state.ts';
 import { allBatches, committedRevisions, cutShortChecks, isCutAttempt, isNotAttempted, killedRun, lastAnswerOf, lastFixesAnswerOf, earlierTreeEdit, lastRecordedRun, lastFreshRun, leftBySetting, notAttemptedNote, openStart, repairTargets, revisionMessageOf, secondRoundPlannable, type CheckRunState, type FixState, type PlannedBatch } from '../checkpoint/fix-state.ts';
@@ -91,7 +91,7 @@ function fateOf(review: ReviewState, fix: FixState, id: string, passes: 'read' |
   }
   const route = fix.plan?.routes.find((candidate) => candidate.id === id)?.route ?? 'fixer';
   if (route === 'held') {
-    const decision = review.decisions?.find((candidate) => candidate.id === id) ?? null;
+    const decision = decisionOf(review, id) ?? null;
     // The superseding finding is decided fix, so it supersedes no finding, and this recursion ends there; a setting can hold it (R8 of what a review asks).
     const by = decision?.leave?.supersededBy ?? null;
     const superseder = by === null ? null : { id: by, outcome: fateOf(review, fix, by).outcome };
