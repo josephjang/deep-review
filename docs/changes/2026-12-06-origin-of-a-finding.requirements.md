@@ -18,7 +18,9 @@ After this change, the decider records an origin for each finding. The origin is
 
 The basis is one sentence that cites the code that the decider compared. A person can record their own value with `deep-review answer --finding <number> --origin <value>`. Then the origin of the person applies, and the origin of the decider stays on the record. The report and the JSON form of the report show the origin of each finding.
 
-This change adds the record only. The engine uses the origin for no decision. The decisions on the findings, the review on a pull request, the fix pass and the approval decision do not change. A later proposal lets a repository state what a review asks of a change for a finding with the origin `existing`. That proposal needs this field first.
+This change adds a record. The engine uses the origin for no decision, except for one rule that keeps the origin and the decision consistent (R6). The review on a pull request, the fix pass and the approval decision do not read the origin.
+
+But the rubric of the decider changes, so its decisions can change. For example, a finding that the decider left as outside the change can now get the decision `fix` or `ask`. The acceptance runs measure such changes before the merge (M3). A later proposal lets a repository state what a review asks of a change for a finding with the origin `existing`. That proposal needs this field first.
 
 ## Problem
 
@@ -72,13 +74,13 @@ A reader of the report sees the origin in the block of each finding. A program t
 
 A replay of the decider on a recorded run gives the origin of each finding of that run. Thus the author can measure the field against the judgments of a person.
 
-A repository that changes nothing sees the same review. The engine asks the same things of a change as before this change.
+The engine asks the same things of a change as before this change, except where the new rubric changes a decision. The acceptance runs measure such changes against a target (M3).
 
 ## Non-Goals
 
 ### NG1: A behavior that uses the origin
 
-No code of this change reads the origin to decide. The place of a finding in a review and the findings that the fix pass corrects do not change. The approval decision and the status of a finding in the report do not change. A later proposal defines one value for what a review asks of a change, and a setting for a finding with the origin `existing`. On 2026-12-06 the author decided that the field comes first ([PD1](#pd1-the-field-comes-before-a-measurement-of-the-field)).
+No code of this change reads the origin to decide, except the rule of R6. The code that places a finding in a review does not read the origin. The code that selects the findings for the fix pass, the approval decision and the status of a finding do not read it either. A later proposal defines one value for what a review asks of a change, and a setting for a finding with the origin `existing`. On 2026-12-06 the author decided that the field comes first ([PD1](#pd1-the-field-comes-before-a-measurement-of-the-field)).
 
 ### NG2: A change to the ranking worker
 
@@ -204,16 +206,16 @@ A run that recorded its decisions before this change has no origin. Its report s
 
 A person can resume a run with the prompts of an older engine, with `--roles <dir>`. The rubric in those prompts does not define the origin. The task of the decider is code of the engine. It states the 3 values, the question of R2, and the rules of R3, R4 and R6. Thus each decider gets the definitions, with each set of prompts.
 
-### R14: No other part of a review changes
+### R14: No other part of a review reads the origin
 
-For one recorded run, these things are the same with the engine before this change and with the engine after it:
+For the same decisions, these things are the same with the engine before this change and with the engine after it:
 
 - the place of each finding in the review that `publish` prints with `--dry-run`
 - the findings that the fix pass plans to correct
 - the approval decision
 - the status of each finding in the report and in the JSON form.
 
-The tasks of the writer, the fixer and the ranking worker do not contain the origin.
+Thus the origin changes none of them. A decision itself can change, because the rubric of the decider changes ([RK2](#rk2-the-new-field-changes-the-decisions-of-the-decider), [M3](#m3-decisions-that-the-new-rubric-changes)). The tasks of the writer, the fixer and the ranking worker do not contain the origin.
 
 ### R15: The skills and the README
 
@@ -244,7 +246,16 @@ Part 3 of the acceptance runs gives a table: the judgment of the person ("the ch
 
 ### M3: Decisions that the new rubric changes
 
-The rubric of the decider changes, so its decisions can change. Part 2 of the acceptance runs compares, for each finding, the kind of the decision and the reason of a `leave`. It makes 2 comparisons: the record against the first replay, and the first replay against the second. The first comparison shows how much the decisions differ with no change of the prompt. The target is that the second difference is not larger than the first.
+The rubric of the decider changes, so its decisions can change. R3, R4 and R6 together can move a finding from a `leave` with the reason `outside-change-not-regression` to `fix` or `ask`.
+
+Part 2 of the acceptance runs compares, for each finding, the kind of the decision and the reason of a `leave`. It makes 2 comparisons: the record against the first replay, and the first replay against the second. The first comparison shows how much the decisions differ with no change of the prompt. Each comparison gives a table: each kind of decision and reason of a `leave` in one replay, against each kind in the other. Part 2 also counts the findings with the reason `outside-change-not-regression` in each replay.
+
+The target has 2 parts:
+
+- The second comparison changes no more decisions than the first.
+- The count of the reason `outside-change-not-regression` does not decrease more in the second comparison than it changes in the first.
+
+If part 2 misses the target, the words of the rubric change before the merge, and part 2 runs again.
 
 ### M4: Notes of an added line
 
@@ -322,9 +333,9 @@ The reason and the origin answer different questions. The reason is a rule of sc
 
 The rule of R6 keeps the 2 records consistent. The rubric of the decider states the first condition of the reason with the word `existing`.
 
-### PD12: This change uses the origin for nothing
+### PD12: This change uses the origin for no decision
 
-A behavior that uses the field needs 2 things: a measurement of the field, and a decision of the repository. This change makes the measurement possible. The later proposal gives the decision, as a setting whose default is the behavior before the change. On 2026-12-06 the author decided on 2 proposals.
+A behavior that uses the field needs 2 things: a measurement of the field, and a decision of the repository. This change makes the measurement possible. The new rubric can change decisions, and M3 measures that before the merge. The later proposal gives the decision, as a setting whose default is the behavior before the change. On 2026-12-06 the author decided on 2 proposals.
 
 ### PD13: The name is `origin`, and the values are `introduced`, `worsened` and `existing`
 
@@ -405,7 +416,7 @@ M1 measures the errors that stay.
 
 ### RK2: The new field changes the decisions of the decider
 
-A decider that must give an origin can decide differently. For example, it can leave more findings with the reason `outside-change-not-regression`. M3 measures this on recorded runs before the merge.
+A decider that must give an origin can decide differently. For example, R3, R4 and R6 can prevent a `leave` of a finding with the reason `outside-change-not-regression`. Then the finding gets `fix` or `ask`, and the fix pass and the review on a pull request change too. The decider can also leave more findings with that reason. M3 measures both directions on recorded runs before the merge, and a missed target changes the rubric.
 
 ### RK3: One report shows 2 statements of the origin
 
