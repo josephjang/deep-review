@@ -89,7 +89,7 @@ A new module, `src/checkpoint/demand-state.ts`, exports `demandOf(review, id, vi
 
 - `kind` and `reason`
 - `setting`: null, or the name, the value and the layer of the setting that leaves the finding
-- `kept`: null, or the id of the finding that R8 names, when a setting did not apply because of it
+- `kept`: the ids of the findings that the fix of this finding removes, when a setting did not apply because of them (R8). In each other case the list is empty
 - `later`: true if the finding is in the list for a later change.
 
 The function applies these steps in order, and the first step that gives a result ends it:
@@ -112,7 +112,9 @@ Table 1. The result of step 4.
 
 In the view `decided`, each `ask` gives `answer` with the reason `question`. Step 3 reads the origin as decided there, and it does not read condition 5 of R6. Thus the demand as decided does not change after the decisions of the run. A finding with an answer shows in the review as a question with its answer, as before this change.
 
-For step 3, the function reads the origin through `originOf` and the response through `settingOf`. For condition 6 of R6, it reads each decision `leave` whose `supersededBy` names the finding. A setting does not leave the finding if one of those findings has the kind `edit`. Such a finding has the kind `edit` unless a setting leaves it by its own origin and its own severity. A `fix` cannot be `superseded`, so this rule has no cycle.
+For step 3, the function reads the origin through `originOf` and the response through `settingOf`.
+
+Conditions 1, 3, 4 and 5 of R6 read the finding alone. Condition 6 has 2 forms. For a finding A that is not superseded, the function reads each decision `leave` whose `supersededBy` names A. A setting leaves A only when each of those findings meets conditions 1, 3, 4 and 5. For a superseded finding B, a setting leaves B only when a setting leaves the finding that `supersededBy` names. Only a `fix` can supersede, and a `fix` cannot be `superseded`, so this rule has no cycle.
 
 `later` is true in 2 cases. In the first, the reason is `setting` and the value is `follow-up`. In the second, the reason is `left`, the decision has the reason `outside-change-not-regression`, and the response for the severity of the finding is `follow-up`.
 
@@ -353,7 +355,8 @@ A table test of `demandOf` gives each combination of these inputs, in each view:
 - no answer, an option that edits, an option that keeps the code, and an answer to a fix that departs
 - each value of the origin, from the decider, from a person and from a match
 - each severity with each response
-- a finding that a different finding depends on, with that finding asked and left.
+- a finding whose fix removes 1 or 2 findings, with each of those findings asked and left
+- a superseded finding, with the finding that supersedes it asked and left.
 
 The test makes sure of the kind, the reason, the setting, `kept` and `later` for each row. One test makes sure that a run with no recorded response gives the result of `act` for each row.
 
