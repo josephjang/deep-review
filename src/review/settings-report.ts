@@ -9,12 +9,19 @@
  * change, and each setting ignored. A run whose values are all defaults
  * and flags adds only the `Settings:` line. For a run configured before
  * the settings, `status` gives a `Settings:` line that says so and the
- * report none, unless a continuation recorded its fix side since.
+ * report none, unless a continuation recorded its fix side since. Each of
+ * the 3 settings of the response that is not `act` gets a line with its
+ * layer and the count of the findings it leaves (R17 of what a review
+ * asks).
  */
+import { demandOf, type DemandState } from '../checkpoint/demand-state.ts';
 import type { ReviewConfiguration, ScopeState } from '../checkpoint/events.ts';
+import { recordedResponse } from '../checkpoint/settings-state.ts';
 import { repositoryConfigPath } from '../config/files.ts';
 import { fixSideNames } from '../config/record.ts';
 import { fileWords, layerWords, valueWords } from '../config/settings.ts';
+import { counted } from './markdown.ts';
+import { severities } from './vocabulary.ts';
 
 /** The most paths left out that the report and `status` name; they count the rest. */
 export const namedExcludedPaths = 50;
@@ -54,11 +61,29 @@ export function settingsHeaderLine(configuration: ReviewConfiguration): string {
  * the first 50 of them; each repository value a higher layer replaced,
  * with the value the run used and its layer; the repository's file
  * skipped, or edited by the change; and each setting a file gave that the
- * run ignored. For a run continued into the fix pass, the continuation's
- * record speaks for the settings it holds, and each line is said once.
+ * run ignored; and each setting of the response that is not `act`, in a
+ * run of `review`. For a run continued into the fix pass, the
+ * continuation's record speaks for the settings it holds, and each line is
+ * said once.
  */
-export function settingsLimitations(configuration: ReviewConfiguration, scope: ScopeState): string[] {
-  return [...excludedLines(scope), ...settingsNotes(configuration)];
+export function settingsLimitations(configuration: ReviewConfiguration, scope: ScopeState, review: DemandState | null = null): string[] {
+  return [...excludedLines(scope), ...settingsNotes(configuration, review)];
+}
+
+/**
+ * The line of each setting of the response that is not `act` (R17 of
+ * what a review asks): its value, the layer that set it, and how many
+ * findings it leaves as their demand stands, those it lists for a later
+ * change with `follow-up`. None for a run that recorded no response, or
+ * `act` for each severity.
+ */
+function responseLines(review: DemandState): string[] {
+  return severities.flatMap((severity) => {
+    const response = recordedResponse(review.configuration, severity);
+    if (response === null || response.value === 'act') return [];
+    const left = (review.ranking ?? []).filter((finding) => demandOf(review, finding.id).setting?.name === response.name).length;
+    return [`Response: ${response.name} is ${response.value}, set by ${layerWords[response.layer]}; it leaves ${counted(left, 'finding', 'findings')}${response.value === 'follow-up' ? ', listed for a later change' : ' as is'}.`];
+  });
 }
 
 /** The line of the paths `scope.exclude` left out, or none for a run with no pattern; the brief names those paths as a gap (R10 of the brief of a run). */
@@ -78,9 +103,10 @@ export function excludedLines(scope: ScopeState): string[] {
  * not followed, the repository's file skipped or edited, and each setting
  * ignored, which the report gives in the facts of the run, beside the
  * `Settings:` line, since the file of an ignored setting can be a local
- * path (R15 of the brief of a run).
+ * path (R15 of the brief of a run); then each setting of the response
+ * that is not `act`, in a run of `review` (`responseLines`).
  */
-export function settingsNotes(configuration: ReviewConfiguration): string[] {
+export function settingsNotes(configuration: ReviewConfiguration, review: DemandState | null = null): string[] {
   const { settings, fixSettings } = configuration;
   const lines: string[] = [];
   const records = [settings, fixSettings].filter((record): record is Sources => record !== null);
@@ -95,5 +121,5 @@ export function settingsNotes(configuration: ReviewConfiguration): string[] {
   if (records.some((record) => record.repository.edited)) lines.push(`This change edits ${repositoryConfigPath}; the edit applies to later changes, and this review read the file as its base holds it.`);
   const ignored = new Map(records.flatMap((record) => record.ignored).map((entry) => [JSON.stringify([entry.layer, entry.path, entry.name]), entry]));
   for (const entry of ignored.values()) lines.push(`Ignored: ${entry.name} in ${entry.path}: ${entry.reason}.`);
-  return lines;
+  return review === null ? lines : [...lines, ...responseLines(review)];
 }

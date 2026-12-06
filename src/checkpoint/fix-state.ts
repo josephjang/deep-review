@@ -1017,8 +1017,13 @@ export function routeOf(review: DemandState, id: string): FixesPlanned['routes']
   return answer !== null && answer.appliedBy === null ? 'fixer' : routeOfDecision(decision);
 }
 
+/** The routes of a fix plan, as the planner gives them or a `fixes.planned@1` records them. */
+export interface PlannedRoutes {
+  readonly routes: readonly FixesPlanned['routes'][number][];
+}
+
 /**
- * Whether the recorded plan held `decision`'s finding from every fixer
+ * Whether the plan `plan` held `decision`'s finding from every fixer
  * because a setting left it (R21, Table 2 of what a review asks): its
  * route is `held`, and its decision alone gives it to a fixer. Only the
  * response of a setting does that, since a finding with no decision has
@@ -1026,8 +1031,22 @@ export function routeOf(review: DemandState, id: string): FixesPlanned['routes']
  * holds already. An `ask` whose default keeps the code is held with each
  * response, so this rule never names it.
  */
-export function heldBySetting(fix: FixState, decision: RoutedDecision): boolean {
-  return fix.plan?.routes.find((candidate) => candidate.id === decision.id)?.route === 'held' && routeOfDecision(decision) === 'fixer';
+export function heldBySetting(plan: PlannedRoutes | null, decision: RoutedDecision): boolean {
+  return plan?.routes.find((candidate) => candidate.id === decision.id)?.route === 'held' && routeOfDecision(decision) === 'fixer';
+}
+
+/**
+ * The findings the plan `plan` held that a setting leaves, in the order
+ * of its routes (R21 of what a review asks): each `heldBySetting` names,
+ * and each held `ask` whose demand a setting gives now, since the plan
+ * records no cause for an `ask` whose default keeps the code.
+ */
+export function leftBySettingIds(review: DemandState, plan: PlannedRoutes): string[] {
+  return plan.routes.flatMap((route) => {
+    const decision = route.route === 'held' ? review.decisions?.find((candidate) => candidate.id === route.id) : undefined;
+    if (decision === undefined) return [];
+    return heldBySetting(plan, decision) || (decision.decision === 'ask' && demandOf(review, decision.id).reason === 'setting') ? [route.id] : [];
+  });
 }
 
 /**

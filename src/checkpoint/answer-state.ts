@@ -130,6 +130,12 @@ export function matchedEntry(review: Pick<OriginState, 'carried'>, decision: Pic
   return review.carried?.find((entry) => entry.run === match.run && entry.finding === match.finding) ?? null;
 }
 
+/** The earlier judgments of the run's pull request that the match of no decision names, in the order the run carried them; none for a run that carried none (R24 of what a review asks). */
+export function unmatchedJudgments(review: Pick<OriginState, 'carried'> & { readonly decisions: readonly Pick<FoldedDecision, 'match'>[] | null }): CarriedEntry[] {
+  const matched = new Set((review.decisions ?? []).flatMap((decision) => (decision.match === null ? [] : [`${decision.match.run} ${decision.match.finding}`])));
+  return (review.carried ?? []).filter((entry) => !matched.has(`${entry.run} ${entry.finding}`));
+}
+
 /** A finding's standing answer, the last one recorded for it, or null when it has none. */
 export function standingAnswer(state: Pick<AnswerState, 'answers'>, id: string): RecordedAnswer | null {
   return state.answers.findLast((answer) => answer.id === id) ?? null;

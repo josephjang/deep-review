@@ -14,7 +14,8 @@
  */
 import { evidenceDirectoryName, storeNameOf } from '../checkpoint/checkpoint.ts';
 import type { RecordedDecision, ReviewConfiguration, ScopeState, Spend, TreeRevised, VerdictRun } from '../checkpoint/events.ts';
-import { standingAnswers } from '../checkpoint/answer-state.ts';
+import { originOf, standingAnswers, unmatchedJudgments } from '../checkpoint/answer-state.ts';
+import { demandOf, responseOf } from '../checkpoint/demand-state.ts';
 import { budgetStoppedUnits, lastRestorationAt } from '../checkpoint/fix-state.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { postedReviewOf } from '../checkpoint/publish-fold.ts';
@@ -25,8 +26,9 @@ import { answeringLine, decisionBlockLines } from './decision-report.ts';
 import { baseWorktreeLines, fixBlockLines, fixHeaderLine, fixLimitations, fixSections, scratchSpellings, stopLimitations } from './fix-report.ts';
 import { endedByKill, killMarkWords } from '../runtime/kill-marks.ts';
 import { matchRepositoryPath, type RepoLookup } from './locations.ts';
-import { capitalized, codeSpan, counted, findingAnchor, inlineText, listed, localPathWords, quoted } from './markdown.ts';
+import { capitalized, codeSpan, counted, findingAnchor, inlineText, listed, localPathWords, quoted, sentenceText } from './markdown.ts';
 import { findingNumbers, ranAgain, rankedFindings, refuted, type ReportFinding } from './state.ts';
+import { layerWords } from '../config/settings.ts';
 import { excludedLines, settingsHeaderLine, settingsNotes } from './settings-report.ts';
 import { budgetSpendNote, type BudgetSpend } from './spend.ts';
 import { pullRequestWordTables } from './pull-request-words.ts';
@@ -145,7 +147,7 @@ function findingBlock(state: RunState, finding: BriefFinding, entry: ReportFindi
     `Reason: ${said(entry.finding.reason)}`,
     `Evidence: ${resolution.evidence === null ? 'none; the verifier of this group failed twice' : said(resolution.evidence)}`,
     ...citedRunLines(resolution.basis, resolution.runs, said),
-    ...(decision === null ? [] : decisionBlockLines(review, decision, { run: state.id, numbers, own, scratch }, entry.choices)),
+    ...(decision === null ? [] : decisionBlockLines(review, decision, { run: state.id, numbers, own, scratch, pullRequest: state.scope?.pullRequest != null }, entry.choices)),
     ...(review.fix === null ? [] : fixBlockLines(review, review.fix, finding.id, { numbers, own, scratch })),
   ];
   return [
@@ -458,7 +460,7 @@ function aboutSection(state: RunState, scope: ScopeState, review: ReviewState, i
     // A run configured before the settings renders no line of them; status says it is older than them (R17 of the configuration).
     ...(configuration.settings === null && configuration.fixSettings === null ? [] : [inlineText(settingsHeaderLine(configuration))]),
     // What the settings left unexamined or unfollowed, beside the line that names them: each path left out, each value not followed and each setting ignored, whose file may be a local path (R7 of the configuration; R15 of the brief of a run).
-    ...[...excludedLines(scope), ...settingsNotes(configuration)].map(inlineText),
+    ...[...excludedLines(scope), ...settingsNotes(configuration, review)].map(inlineText),
     ...continuedLine(review),
     ...answersLines(review),
     ...reopenedLine(review),
@@ -475,9 +477,68 @@ function aboutSection(state: RunState, scope: ScopeState, review: ReviewState, i
   ];
 }
 
+/** Who recorded the origin of the finding `id` that applies, as an entry of a list names it: deep-review, a person on a time, or a person of an earlier run. */
+function originByWords(review: ReviewState, id: string): string {
+  const person = originOf(review, id)?.person ?? null;
+  if (person === null) return 'recorded by deep-review';
+  return person.carried === null ? `recorded by a person on ${person.at}` : `recorded by a person on ${person.at} for finding ${String(person.carried.number)} of run ${person.carried.run}`;
+}
+
+/**
+ * The list for a later change (R12, R14 of what a review asks): each
+ * finding whose demand lists it, as its status stands, with its number,
+ * severity, place and summary, and the origin with who recorded it and
+ * the basis of deep-review, the note of an added line below; before it,
+ * the settings that list them, with their layers. None for a run that
+ * lists no finding, so a run with `act` for each severity has none.
+ */
+function laterSection(review: ReviewState, brief: Brief, entries: ReadonlyMap<string, ReportFinding>, said: (text: string) => string): string[] {
+  const listed = brief.findings.filter((finding) => finding.status === 'left' && demandOf(review, finding.id).later);
+  if (listed.length === 0) return [];
+  const settings = [...new Map(listed.flatMap((finding) => { const response = responseOf(review, finding.id); return response === null ? [] : [[response.name, response] as const]; })).values()];
+  const settingWords = settings.map((response) => `${codeSpan(response.name)} is ${codeSpan(response.value)} (${layerWords[response.layer]})`);
+  return [
+    '## For a later change',
+    '',
+    `This review does not ask this change to correct these findings, since the change did not make them: ${settingWords.join('; ')}. A later change can correct them.`,
+    '',
+    ...listed.flatMap((finding) => {
+      const origin = originOf(review, finding.id);
+      const entry = entries.get(finding.id)!;
+      const originWords = origin === null ? '' : ` Origin: \`${origin.value}\`, ${originByWords(review, finding.id)}; deep-review's basis: ${sentenceText(said(origin.decider.basis))}`;
+      return [
+        `- [Finding ${String(finding.number)}](#${findingAnchor(finding.number)}), ${finding.severity}, ${shortLocation(entry.primary)}: ${sentenceText(said(finding.summary))}${originWords}`,
+        ...(origin?.addedLine === true ? ['  Check this origin: the change added the line of this finding.'] : []),
+      ];
+    }),
+  ];
+}
+
+/**
+ * The earlier judgments of the pull request that deep-review matched to
+ * no finding of this run (R24 of what a review asks), each with the
+ * finding and the run it judged, its place and summary, and the origin a
+ * person recorded with its note: the defect can be gone, or the decider
+ * can have missed it. None for a run that carried none, or that matched
+ * each one.
+ */
+function unmatchedSection(review: ReviewState, said: (text: string) => string): string[] {
+  const unmatched = unmatchedJudgments(review);
+  if (unmatched.length === 0) return [];
+  return [
+    '## Earlier judgments not matched',
+    '',
+    'A person recorded these origins in an earlier run of this pull request, and deep-review matched none of them to a finding of this run. Each defect can be gone, or deep-review can have missed it; this run did not apply these origins.',
+    '',
+    ...unmatched.map((entry) => `- Finding ${String(entry.number)} of run ${entry.run}${entry.place === null ? '' : `, ${entry.place.file}${entry.place.line === null ? '' : `:${String(entry.place.line)}`}`}: ${sentenceText(said(entry.summary))} A person recorded \`${entry.value}\` on ${entry.at}.${entry.note === null ? '' : ` Note: ${sentenceText(said(entry.note))}`}`),
+  ];
+}
+
 /**
  * Render the report from the fold (R1, R6, R8 of the report for the
- * person): the brief, which ends at Findings; one block per finding, in
+ * person): the brief, which ends at Findings; the list for a later change
+ * and the earlier judgments not matched, when the run has them (R12, R24
+ * of what a review asks); one block per finding, in
  * rank order; then the evidence: for a fix run Documentation updates,
  * Checks and Patches, then What the review covered, Refuted at
  * verification, and About this run. The run must be configured for review
@@ -513,6 +574,7 @@ export function renderReport(state: RunState, input: ReportInput): string {
   const fixed = input.fix === undefined ? [] : fixSections(state, storeNameOf, input.fix.patches.map(storeNameOf), numbers, scratch);
   return [
     briefMarkdown(brief),
+    ...[laterSection(review, brief, entries, said), unmatchedSection(review, said)].filter((section) => section.length > 0),
     findingsSection,
     ...fixed,
     coveredSection(state, scope, review, brief, conventions),

@@ -74,7 +74,7 @@ interface FindingFate {
  */
 function heldOutcome(review: ReviewState, fix: FixState, decision: RecordedDecision | null): FindingOutcome {
   if (decision === null) return 'held for the author';
-  if (heldBySetting(fix, decision)) return 'left by a setting';
+  if (heldBySetting(fix.plan, decision)) return 'left by a setting';
   if (decision.decision === 'leave') return 'left by decision';
   if (decision.decision === 'ask') return demandOf(review, decision.id).reason === 'setting' ? 'left by a setting' : 'asked, kept as is';
   throw new Error(`Finding ${decision.id} is decided fix but held from every fixer`);
