@@ -11,7 +11,7 @@ import type { PullRequestForm } from '../../src/review/pull-request-form.ts';
 import { pullRequestWordTables } from '../../src/review/pull-request-words.ts';
 import { writerTask, type WriterTaskInput } from '../../src/review/writer-task.ts';
 import { renderedOf, rewritten, stepsOf, writerAnswer } from '../helpers/pull-request-review.ts';
-import { askDecision, carriedEntry, originDecisions, originOfValue, respondingPullRequest, withCarried, type History } from '../helpers/review-history.ts';
+import { answer, askDecision, carriedEntry, departure, originDecisions, originOfValue, respondingPullRequest, withCarried, type History } from '../helpers/review-history.ts';
 
 // R12 to R15 and R18 to R20 of what a review asks: the review on a pull request.
 
@@ -158,6 +158,21 @@ describe('an origin a person records after the writer wrote (R2, R19, R20)', () 
     const after = renderedOf(respondingPullRequest({ major: 'follow-up' }, [ripple(), sweepLeft]).add('origin.judged', { id: 'RIPPLE-1', value: 'introduced', note: null }).fold(), null);
     assert.equal(placeOf(after, 1, headings), en.laterHeading);
     assert.match(sectionOf(after.body, en.laterHeading), new RegExp(`${escaped(en.lateOriginNotices.asked)} ${en.lateOriginLabel}: \`introduced\`\\. ${en.recordedOnLabel}: [^ ]+Z\\.\n`));
+  });
+
+  it('gives no notice of an origin below a finding the review asks for again because a person answered the fix that removes it (R8, R9)', () => {
+    const superseded = { ...sweepLeft, leave: { reason: 'superseded', supersededBy: 'RIPPLE-1' } };
+    const history = (): History => respondingPullRequest({ major: 'leave', minor: 'leave' }, [{ ...ripple(), departure }, superseded]);
+    const answered = history().add('answer.recorded', answer('RIPPLE-1', 'accept'));
+    // An origin of a person that does not change what the setting reads does not make the answer's change the origin's.
+    const judged = history().add('origin.judged', { id: 'SWEEP-1', value: 'existing', note: null }).add('answer.recorded', answer('RIPPLE-1', 'accept'));
+    for (const state of [answered.fold(), judged.fold()]) {
+      const after = renderedOf(state, null);
+      for (const notice of Object.values(en.lateOriginNotices)) {
+        excludes(after.body, notice);
+        assert.ok(!after.comments.some((given) => given.body.includes(notice)), notice);
+      }
+    }
   });
 
   it('says a decision no longer applies when the origin contradicts it, and the finding stays left as is', () => {

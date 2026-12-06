@@ -363,14 +363,42 @@ function settingNoticeLines(view: FormView, finding: FindingView, say: Speaker):
   return [[`${words.settingNotices[response.value]} ${factsLine(facts)}`], ...(origin?.addedLine === true ? [[words.addedLineNotice]] : [])];
 }
 
-/** How an origin a person recorded after the writer wrote changed what the review asks of a finding (R19, R20 of what a review asks), or null: a setting now leaves it, the review now asks for it, or its decision no longer applies. */
+/** Whether a person recorded an origin for the finding `id` in this run, and not in an earlier run that carried it. */
+function ownOrigin(view: FormView, id: string): boolean {
+  const person = originOf(view.review, id)?.person ?? null;
+  return person !== null && person.carried === null;
+}
+
+/** The finding whose fix removes the finding `id` (R8), or null for a finding the decider did not leave as superseded. */
+function supersederOf(view: FormView, id: string): string | null {
+  const decision = view.review.decisions?.find((candidate) => candidate.id === id);
+  return decision?.decision === 'leave' ? decision.leave.supersededBy : null;
+}
+
+/** The findings that R8 ties to the finding `id` with an origin a person recorded in this run: the finding whose fix removes it, and those its fix removes. */
+function tiedOrigins(view: FormView, id: string): string[] {
+  const by = supersederOf(view, id);
+  return (view.review.decisions ?? []).filter((other) => other.id !== id && (other.id === by || (other.decision === 'leave' && other.leave.supersededBy === id)) && ownOrigin(view, other.id)).map((other) => other.id);
+}
+
+/**
+ * How an origin a person recorded after the writer wrote changed what the
+ * review asks of a finding (R19, R20 of what a review asks), or null: a
+ * setting now leaves it, the review now asks for it, or its decision no
+ * longer applies. A setting now leaving it or no longer leaving it is a
+ * change of such an origin only when a person recorded one in this run
+ * for the finding or for a finding R8 ties to it.
+ */
 function lateChangeOf(view: FormView, finding: FindingView): 'left' | 'asked' | 'contradicted' | null {
   const { decided, current } = finding.demand;
+  const id = finding.finding.id;
   if (current.reason === 'contradicted') return 'contradicted';
-  if (current.reason === 'setting' && decided.reason !== 'setting') return 'left';
-  // An answer of a person also keeps a setting from a finding (R9), which the notice of the answers gives.
-  if (decided.reason === 'setting' && current.reason !== 'setting' && standingAnswer(view.review, finding.finding.id) === null) return 'asked';
-  return null;
+  if ((current.reason === 'setting') === (decided.reason === 'setting')) return null;
+  if (!ownOrigin(view, id) && tiedOrigins(view, id).length === 0) return null;
+  if (current.reason === 'setting') return 'left';
+  // An answer of a person, on the finding or on the finding whose fix removes it, also keeps a setting from it (R8, R9), which the notice of the answers gives.
+  const answered = [id, supersederOf(view, id)].some((candidate) => candidate !== null && standingAnswer(view.review, candidate) !== null);
+  return answered ? null : 'asked';
 }
 
 /**
@@ -385,16 +413,12 @@ function lateOriginLines(view: Page, finding: FindingView, say: Speaker): string
   const change = lateChangeOf(view, finding);
   if (change === null) return [];
   const id = finding.finding.id;
-  const own = (candidate: string): boolean => { const person = originOf(view.review, candidate)?.person ?? null; return person !== null && person.carried === null; };
   const person = originOf(view.review, id)?.person ?? null;
   let facts: (readonly [string, string])[];
   if (person !== null && person.carried === null) {
     facts = [[words.lateOriginLabel, codeSpan(person.value)], [words.recordedOnLabel, person.at], ...(person.note === null ? [] : [[words.noteLabel, say.sentence(person.note)] as const])];
   } else {
-    const decision = view.review.decisions?.find((candidate) => candidate.id === id);
-    const by = decision?.decision === 'leave' ? decision.leave.supersededBy : null;
-    const tied = (view.review.decisions ?? []).filter((other) => other.id !== id && (other.id === by || (other.decision === 'leave' && other.leave.supersededBy === id)) && own(other.id));
-    const numbers = tied.flatMap((other) => { const number = view.brief.numbers.get(other.id); return number === undefined ? [] : [number]; });
+    const numbers = tiedOrigins(view, id).flatMap((other) => { const number = view.brief.numbers.get(other); return number === undefined ? [] : [number]; });
     facts = numbers.length === 0 ? [] : [[words.tiedOriginLabel, findingRefs(view, numbers)]];
   }
   return [[`${words.lateOriginNotices[change]}${facts.length === 0 ? '' : ` ${factsLine(facts)}`}`]];
