@@ -829,11 +829,10 @@ function leftBySettingLine(view: FormView, findings: ApprovedDecision['findings'
   if (left.length === 0) return [];
   const { words } = view;
   const severityOf = (id: string): string | undefined => view.findings.find((finding) => finding.finding.id === id)?.finding.severity;
-  const counts = severities.map((severity) => [severity, left.filter((entry) => severityOf(entry.finding) === severity).length] as const).filter(([, count]) => count > 0);
   const named = left.slice(0, maxNamedAnswers).map((entry) => `${words.findingLabel} ${String(view.brief.numbers.get(entry.finding) ?? '?')}`);
   const settings = [...new Map(left.map((entry) => [`${entry.setting} ${entry.value} ${entry.layer}`, entry])).values()].map((entry) => `${codeSpan(entry.setting)} = ${codeSpan(entry.value)}, ${words.layers[entry.layer]}`);
   return [factsLine([
-    [words.approvalLeftLabel, `${String(left.length)} (${valueList(counts.map(([severity, count]) => `${severity} ${String(count)}`))}): ${valueList(named)}`],
+    [words.approvalLeftLabel, `${String(left.length)} (${severityCounts(left.map((entry) => severityOf(entry.finding)))}): ${valueList(named)}`],
     ...(left.length > maxNamedAnswers ? [[words.approvalLeftLabels.others, String(left.length - maxNamedAnswers)] as const] : []),
     [words.approvalLeftLabels.settings, valueList(settings)],
     [words.approvalLeftLabels.person, String(left.filter((entry) => entry.source === 'person').length)],
@@ -841,12 +840,25 @@ function leftBySettingLine(view: FormView, findings: ApprovedDecision['findings'
   ])];
 }
 
+/**
+ * The count of each severity in `severityOfEach`, worst first and the
+ * ones with none left out, as `critical 1, major 2`; empty when no entry
+ * has a severity. Both lines of the approval block that count findings by
+ * severity list them with it.
+ */
+function severityCounts(severityOfEach: readonly (string | undefined)[]): string {
+  return valueList(severities.flatMap((severity) => {
+    const count = severityOfEach.filter((each) => each === severity).length;
+    return count === 0 ? [] : [`${severity} ${String(count)}`];
+  }));
+}
+
 /** What the policy did not use (R9 of the review that approves): the findings left as is, by severity; with `minor-ok`, the minor findings it does not weigh, by decision; and beside a person's grade, deep-review's own grade and worst case, or that it has none. */
 function notUsedLine(view: FormView, policy: ApprovingPolicy, approval: ApprovalDecision): string {
   const { words } = view;
   const bySeverity = (findings: readonly FindingView[]): string => {
-    const counts = severities.map((severity) => [severity, findings.filter((finding) => finding.finding.severity === severity).length] as const).filter(([, count]) => count > 0);
-    return counts.length === 0 ? '0' : `${String(findings.length)} (${valueList(counts.map(([severity, count]) => `${severity} ${String(count)}`))})`;
+    const counts = severityCounts(findings.map((finding) => finding.finding.severity));
+    return counts === '' ? '0' : `${String(findings.length)} (${counts})`;
   };
   const left = view.findings.filter((finding) => finding.decision?.decision === 'leave');
   const minor = view.findings.filter((finding) => finding.finding.severity === 'minor' && finding.decision !== null && finding.decision.decision !== 'leave');
