@@ -160,7 +160,9 @@ One function computes the demand. It reads these parts of the record of a run:
 
 It reads no file and no artifact, and no worker gives a part of the demand. Thus the same record always gives the same demand.
 
-Some parts of the engine show a finding as the decider decided it. They use the demand as decided: the demand that the same function computes when it does not read what an answer selects. A setting applies to the demand as decided too.
+Some parts of the engine show a finding as the run decided it. These are the places of the review on a pull request, the texts of the writer, and the counts beside them. They use the demand as decided. The same function computes it, and it then reads nothing that a person recorded in the run. It reads no answer and no origin of a person. A setting applies to the demand as decided too, with the origin of the decider or a carried origin.
+
+A person records an answer or an origin after the writer wrote its texts. Thus the demand as decided is the same before and after the writer, and no later command makes a text of the writer false. The review that the writer writes has this rule ([R6 of the review in the writer's words](2026-11-12-review-in-the-writers-words.requirements.md#r6-the-writer-writes-only-what-is-settled-when-it-runs)). The review on a pull request shows each later fact as data below its finding, with fixed words (R19).
 
 ### R3: Each part of the engine reads the demand
 
@@ -168,8 +170,8 @@ Each part of Table 1 reads the demand, and no part reads the kind of a decision 
 
 | Part of the engine | A finding that a setting leaves (R6) | A finding with a contradicted decision (R20) |
 |---|---|---|
-| The place in the review on a pull request | It gets no line comment. It is in the body: in the list for a later change, or with the findings left as is. | It is in the body, with the findings left as is and the words of R20. |
-| The writer | The writer gives it a title and a reason, as for each finding left as is. Its task gives the setting as data. | The writer gives it a title and a reason. Its task gives the contradiction as data. |
+| The place in the review on a pull request | The place follows the demand as decided (R2). A finding that a setting leaves as decided gets no line comment. It is in the body: in the list for a later change, or with the findings left as is. A finding that a setting leaves only after a command of a person keeps its place, with the fixed words of R19. | It keeps its place in the body, with the words of R20. |
+| The writer | The writer gives a finding that a setting leaves as decided a title and a reason, as for each finding left as is. Its task gives the setting as data. | No change. The writer wrote before the person recorded the origin. |
 | The fix pass | No fixer gets it. | No fixer gets it, as before this change. |
 | The approval decision | It does not prevent an approval. | It prevents an approval. |
 | The status in the report and in the JSON form | `left` | `left` |
@@ -226,6 +228,8 @@ A setting leaves a finding when each of these conditions is true:
 
 The demand of such a finding is `nothing`, and its reason is the setting. The origin that applies is the origin of a person if a person recorded one, and the origin of the decider in each other case. A carried origin is an origin of a person (R23).
 
+The demand as decided uses the origin as decided. That is the carried origin if the finding has one, and the origin of the decider in each other case. Condition 5 does not apply to the demand as decided (R2).
+
 ### R7: A finding that a setting leaves keeps its decision on the record
 
 A setting changes no event of the ledger. The decision of the decider stays, with its grounds, its approach or its question, and its origin. The block of the finding in the report shows the decision and, above it, what the setting did.
@@ -240,7 +244,7 @@ Thus a setting does not leave A when the demand of B is `edit`. The demand of A 
 
 ### R9: An answer of a person applies before a setting
 
-A person can answer a finding that a setting leaves: a question, or a fix that departs from a rule. After the answer, the setting no longer applies to that finding. The demand follows the decision and the answer, as before this change. An answer that selects an edit owes that edit, and an answer pass applies it.
+A person can answer a finding that a setting leaves: a question, or a fix that departs from a rule. After the answer, the setting no longer applies to that finding. The demand follows the decision and the answer, as before this change. An answer that selects an edit owes that edit, and an answer pass applies it. The review on a pull request keeps the place of the finding, and it shows the answer as data below it (R2).
 
 ### R10: Each run records the 3 settings before its first worker
 
@@ -261,7 +265,7 @@ The report, the JSON form and the review on a pull request get a list for a late
 
 The second kind is a defect that the change did not make, in code that the change did not edit. It belongs to the same list for the same reason: a later change must correct it. With the response `act` or `leave`, such a finding is with the findings left as is, as before this change.
 
-Each entry of the list gives the number of the finding, its severity, its place and its title. It also gives the origin and the basis of the origin. The list is evidence. It comes after the top of the report, directly before the findings left as is. In the review on a pull request, it is a section of the body with a heading of its own.
+Each entry of the list gives the number of the finding, its severity, its place and its title. It also gives the origin and the basis of the origin. The list is evidence. It comes after the top of the report, directly before the findings left as is. In the review on a pull request, it is a section of the body with a heading of its own. That section gives the list as decided, and the report gives the list with each command of a person applied (R2).
 
 A review on a pull request can be too long for the limit of GitHub. The form then shortens the list by the rules for the findings left as is. The shortest form gives the count of the list and the command that prints the report.
 
@@ -296,7 +300,7 @@ The report has lines that give the settings of a run ([R7 of the configuration](
 
 ### R18: The review on a pull request shows the origin only where a setting uses it
 
-The review on a pull request shows the origin of a finding that a setting leaves, as R14 says. It also shows the origin in each entry of the list for a later change. It shows no origin for each other finding. Thus a review of a repository with the response `act` for each severity does not change. This requirement answers the question that the origin of a finding left open ([its PD15](2026-12-06-origin-of-a-finding.requirements.md#pd15-the-later-proposal-decides-if-the-review-on-a-pull-request-shows-the-origin)).
+The review on a pull request shows the origin of a finding that a setting leaves, as R14 says. It also shows the origin in each entry of the list for a later change. It shows an origin of a person in the fixed words of R19 and R20. It shows no origin for each other finding. Thus a review of a repository with the response `act` for each severity does not change. This requirement answers the question that the origin of a finding left open ([its PD15](2026-12-06-origin-of-a-finding.requirements.md#pd15-the-later-proposal-decides-if-the-review-on-a-pull-request-shows-the-origin)).
 
 ### R19: One command of a person changes the demand of one finding
 
@@ -311,6 +315,8 @@ The review on a pull request shows the origin of a finding that a setting leaves
 Table 7. What one command `answer --origin` can change.
 
 The command changes one finding. It changes no severity, no decision on the record and no setting. With the response `act` for the severity of the finding, the first 2 rows change only what the report shows.
+
+A person records an origin after the writer wrote its texts, and the command starts no worker. Thus the review on a pull request keeps the place of the finding (R2). Below the finding, fixed words give the origin of the person, with its time and its note. They also say what the origin changed: a setting now leaves the finding, or the review now asks for it. The report, the status, the approval decision and the fix plan use the origin of the person at once.
 
 The report says that a person recorded the origin, with the time and the note. The approval block gives the count of findings that a setting leaves by an origin of a person (R15). This requirement answers the question that the origin of a finding left open ([its RK8](2026-12-06-origin-of-a-finding.requirements.md#rk8-one-command-of-a-person-changes-an-origin)).
 
@@ -547,6 +553,12 @@ On 2026-12-06 the author decided that the merge of this change does not wait for
 
 On 2026-12-06 the author decided that the list has the 2 kinds of finding of R12. In 29 recorded runs, 37 findings were in the code before the change, and the decider left 22 of them with the reason `outside-change-not-regression`. The origin of a finding gives these counts ([its section "One decision uses the answer, and it has a second condition"](2026-12-06-origin-of-a-finding.requirements.md#one-decision-uses-the-answer-and-it-has-a-second-condition)). A list with only the findings that a setting leaves does not contain these defects, and the author rejected that option. The cost is one more rule. The response `follow-up` also moves a finding that the decider left, from the findings left as is to the list.
 
+### PD23: A command of a person does not move a finding in the review on a pull request
+
+A person records an origin or an answer after the writer wrote its texts. The review that the writer writes shows each such fact as data beside the text. Thus no later fact makes a text of the writer false ([R6 of the review in the writer's words](2026-11-12-review-in-the-writers-words.requirements.md#r6-the-writer-writes-only-what-is-settled-when-it-runs)). This proposal keeps that rule for the origin of a person. The place of a finding, the texts of the writer and the counts beside them follow the demand as decided (R2). The approval decision, the fix plan, the report and the status follow the origin of the person at once.
+
+The other option moves the finding to its new place in the same review. The summary and the counts of the writer then describe a finding that the review no longer shows there. The moved finding also has no text of the writer for its new place. A later run of the same pull request shows the finding in its new place. The carry applies the origin before the writer of that run starts (R23).
+
 ## Against the vision note
 
 This section compares this proposal with the vision note of 2026-11-05. The proposal supports the third property of the premise: a person reads and decides only what a person must. A departure of this proposal is a point at which it does not follow a principle. This proposal departs in part from principles 1, 4, 5, 7, 9 and 10.
@@ -699,7 +711,7 @@ This document and the design use the terms below. They also use the terms of the
 
 - **Demand**: what the review asks of the change for one finding. It has a kind and a reason.
 - **Kind of the demand**: `edit`, `answer`, `nothing` or `undecided`, as R1 defines them.
-- **Demand as decided**: the demand that code computes when it does not read what an answer of a person selects. The parts of the engine that show a finding as the decider decided it use this demand.
+- **Demand as decided**: the demand that code computes when it reads nothing that a person recorded in the run. It does not change after the decisions of the run. The places of the review on a pull request, the texts of the writer and the counts beside them use this demand.
 - **Response**: the value of one of the 3 settings: `act`, `follow-up` or `leave`.
 - **The 3 settings**: `findings.existing.critical`, `findings.existing.major` and `findings.existing.minor`.
 - **`existing` finding**: a finding whose origin that applies is `existing`. Its defect was in the code before the change, and the change did not change it.
@@ -707,7 +719,8 @@ This document and the design use the terms below. They also use the terms of the
 - **Finding left as is**: a finding that the review does not ask the change to correct. The report and the review on a pull request show such findings together.
 - **List for a later change**: the list of the findings of R12. It is in the report, in the JSON form and in the review on a pull request.
 - **Contradicted decision**: a decision with the reason `outside-change-not-regression` for a finding whose origin of a person is `introduced` or `worsened`.
-- **Origin that applies**: the last origin of a person if the finding has one, and the origin of the decider in each other case. A carried origin is an origin of a person.
+- **Origin that applies**: the last origin that a person recorded in the run, if the finding has one. If it has none, it is the carried origin if the finding has one, and the origin of the decider in each other case. A carried origin is an origin of a person.
+- **Origin as decided**: the carried origin if the finding has one, and the origin of the decider in each other case. The demand as decided uses it.
 - **Earlier judgment**: the last origin that a person recorded for one finding of an earlier run of the same pull request.
 - **Match**: the statement of the decider that a finding of a run names the same defect as the finding of an earlier judgment. It has one sentence of reason.
 - **Carried origin**: the origin of the person of an earlier judgment, applied to the finding that a match names.
