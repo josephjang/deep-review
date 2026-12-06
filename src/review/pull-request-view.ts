@@ -86,11 +86,7 @@ export function placeFindings(review: ReviewState, files: readonly PullRequestFi
  * in `decisions.recorded@3`, and `originOf` reads them.
  */
 export function addedLinesOf(review: ReviewState, files: readonly PullRequestFile[]): string[] {
-  const byPath = new Map(files.map((file) => [file.path, file]));
-  return rankedFindings(review).flatMap(({ finding, primary }) => {
-    if (repositoryLocation(primary) === null) return [];
-    return diffStateOf(byPath.get(primary.file!), primary.line!) === 'added' ? [finding.id] : [];
-  });
+  return placeFindings(review, files).filter((place) => place.diff === 'added').map((place) => place.finding);
 }
 
 /**
