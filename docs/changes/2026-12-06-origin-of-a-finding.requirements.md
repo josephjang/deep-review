@@ -56,7 +56,7 @@ The 2 answers are in 2 sentences of 2 different events. No code compares them, a
 
 ### One decision uses the answer, and it has a second condition
 
-The reason `outside-change-not-regression` is the only behavior that uses the origin. It has 2 conditions. The first condition is that the change did not cause or worsen the defect. The second condition is that the fix edits only code "outside every function the patch edits". The rubric of the decider says: "A defect in a function the patch edits is inside the change, whoever wrote it."
+Of the reasons of a decision, only the reason `outside-change-not-regression` uses the origin. It has 2 conditions. The first condition is that the change did not cause or worsen the defect. The second condition is that the fix edits only code "outside every function the patch edits". The rubric of the decider says: "A defect in a function the patch edits is inside the change, whoever wrote it."
 
 Thus the decider decides `fix` or `ask` for a defect that was in an edited function before the change. In Table 1, 37 sentences say that the defect was there before the change. The decider left 22 of these findings with this reason. It decided `fix` for 7 and `ask` for 2, and it left 6 with a different reason. The record of the 9 findings does not say that the change did not make them.
 
@@ -138,7 +138,9 @@ Some findings name no failure, such as a break of a convention or a cost. For su
 
 ### R3: The basis cites the code, and `existing` cites the base
 
-The basis is one sentence. It says what the decider compared, and it cites the code as `file:line` or as a commit. For `existing`, the basis cites the place in the base of the run where the same defect is. If the decider cannot cite such a place, it does not record `existing`. For `introduced` and `worsened`, the basis cites the part of the change that makes the defect or makes it worse.
+The basis is one sentence. It says what the decider compared, and it cites the code as `file:line` or as a commit. For `introduced` and `worsened`, the basis cites the part of the change that makes the defect or makes it worse. For `existing`, the basis cites the place in the base of the run where the same defect is.
+
+If the decider cannot cite such a place, it does not record `existing`. It then records `worsened` if the change adds a path to the failure or makes its result worse, and `introduced` in each other case. The basis then says that the decider found no such place.
 
 A citation of the base has one of 2 forms:
 
@@ -191,8 +193,8 @@ The rule of R6 applies only to the answer of the decider. An origin of a person 
 The report has one block for each finding. After this change, the block has a field `Origin`. It shows the value that applies, who recorded it, and the basis of the decider. These are the 3 forms of the field:
 
 ```
-Origin: `existing`, recorded by the decider. <basis>
-Origin: `introduced`, recorded by a person on <time>. Note: <note>. The decider recorded `existing`: <basis>
+Origin: `existing`, recorded by deep-review. <basis>
+Origin: `introduced`, recorded by a person on <time>. Note: <note>. deep-review recorded `existing`: <basis>
 Check this origin: the change added the line of this finding.
 ```
 
@@ -234,14 +236,15 @@ The README describes the origin, its 3 values, the field of the report, version 
 
 ### R16: The acceptance runs
 
-A change to deep-review needs real runs before it merges (principle 12 of the vision note). The acceptance runs of this change have 4 parts:
+A change to deep-review needs real runs before it merges (principle 12 of the vision note). The acceptance runs of this change have 5 parts:
 
 1. `npm run check` and `npm run test:contract` pass at the head of the branch.
 2. The author replays the decider 3 times on each of at least 5 recorded runs of earlier acceptance runs. The first 2 replays use the engine of `main`, and the third uses the engine of this change. Each decision of the third replay has an origin with a basis. The author compares the decisions of the replays ([M3](#m3-decisions-that-the-new-rubric-changes)).
 3. The author replays the decider on the runs of the judged week ([the section "One week of posted reviews showed the cost"](#one-week-of-posted-reviews-showed-the-cost)). The author compares each origin with the judgment of the person ([M1](#m1-findings-with-the-origin-existing-that-a-person-judges-as-made-by-the-change), [M2](#m2-the-origin-and-the-judgment-of-a-person-for-each-value)). The record of the verification gives only counts, because the repositories are private.
-4. deep-review reviews the pull request of this change, and the author reads the origin of each finding of that run.
+4. deep-review reviews the pull request of this change with the engine of the branch of this change. An installed plugin built from `main` records no origin. The author reads the origin of each finding of that run.
+5. If no recorded run of part 2 used Codex, deep-review reviews one pull request on Codex with the engine of this change. This part answers the third open question of the design.
 
-Parts 1, 2 and 4 run before the merge. The merge does not wait for part 3, and a later commit adds its counts to the record of the verification ([PD16](#pd16-the-merge-does-not-wait-for-the-counts-of-the-judged-week)).
+Parts 1, 2, 4 and 5 run before the merge. The merge does not wait for part 3, and a later commit adds its counts to the record of the verification ([PD16](#pd16-the-merge-does-not-wait-for-the-counts-of-the-judged-week)).
 
 ## Metrics
 
@@ -295,7 +298,7 @@ On 2026-12-06 the author decided that a field for the origin is the first step. 
 On 2026-12-06 the author decided that the decider records the origin. This proposal recommended it, for 3 reasons:
 
 - The decider already answers the question in its check "Regression", and it cites the code for its answer.
-- The only behavior that uses the origin is a reason of the decider. With the origin in the same answer, code can compare the two (R6).
+- The only reason of a decision that uses the origin is a reason of the decider. With the origin in the same answer, code can compare the two (R6).
 - The decider has a replay, `npm run replay-decider`. The ranking worker has none. Thus only the origin of the decider has a measurement on recorded runs.
 
 The author rejected 2 options. In the first, the ranking worker records the origin. That change is smaller, but it has no measurement, and a second rule must say what applies when the reason of the decider disagrees. In the second, the 2 workers each record an origin, and the one that asks more applies. That option changes 2 prompts and 2 events.
@@ -358,6 +361,8 @@ A behavior that uses the field needs 2 things: a measurement of the field, and a
 
 The rubric for the severity already uses the word origin for this fact. The 3 values use the words of the prompt of the ranking worker: "introduced the defect, made it worse or found it there". `existing` replaces "found it there", because a value names a state of the defect and not an act of the review.
 
+The word `origin` already has 2 other uses in deep-review. The event `checks.planned` records the origin of each check, and `deep-review config show` gives the origin of each setting. Those are fields of other records, and their values differ from the values of this field.
+
 ### PD14: The vision note does not change, and the proposal names its departures
 
 This proposal departs in part from principles 1, 9 and 10. The section [Against the vision note](#against-the-vision-note) names each departure and its reason. No departure needs a change of the note.
@@ -370,7 +375,7 @@ A reader reads the review on a pull request first, and this change has no measur
 
 ### PD16: The merge does not wait for the counts of the judged week
 
-On 2026-12-06 the author decided that the merge of this change does not wait for part 3 of the acceptance runs (R16). This proposal recommended it. Part 3 needs the branch of this change and an environment that only the author has. It needs about 72 replays and about 7 hours. Its counts decide nothing in this change, because no behavior uses the origin (PD12).
+On 2026-12-06 the author decided that the merge of this change does not wait for part 3 of the acceptance runs (R16). This proposal recommended it. Part 3 needs the branch of this change and an environment that only the author has. It needs about 72 replays, about 7 hours and about 110 to 160 USD. Its counts decide nothing in this change, because no behavior uses the origin (PD12).
 
 A later commit adds the counts to the record of the verification. The author rejected the other option, which keeps the pull request open until the counts are in the record.
 
@@ -463,6 +468,8 @@ A run records the digest of its prompts when it starts. The engine refuses to re
 
 `answer --origin` needs no evidence. In this change it changes only what the report shows, and the report says that a person recorded the value. The later proposal must state what one command can change in what a review asks. The review that approves did this for a grade ([its RK18](2026-12-04-review-that-approves.requirements.md#rk18-a-grade-of-a-person-causes-an-approval)).
 
+The engine also cannot check that a person ran the command. An agent that runs a skill can run it too. Thus an origin of a person is a record of the command, and M6 counts each such record.
+
 ### RK9: The decider reads the sentence of the ranking worker
 
 The task of the decider shows the reason of the ranking worker for each finding. A wrong clause there can lead the decider to the same wrong origin. The rubric tells the decider to compare the 2 states of the code itself and to cite them. M2 measures the result, and it cannot separate this cause from others.
@@ -482,6 +489,10 @@ Thus the later proposal must carry the origin of a person to a later run of the 
 A person can record `introduced` for a finding that the decider left with the reason `outside-change-not-regression`. The block of the finding then shows the origin `introduced` above a decision that says the change did not make the defect. No code marks this, because R9 does not compare the origin of a person with a decision.
 
 In this change, no behavior uses the origin, so the decision stays and nothing else changes. A person who wants the finding corrected can correct it, or can run a new review. The later proposal decides if an origin of a person changes a decision of this kind.
+
+### RK13: Version 7 of the JSON form stops a program that reads only version 6
+
+`deep-review report --json` prints version 7 for each run, also for a run from before this change. A program that accepts only version 6 then fails. The design accepts this ([its TD8](2026-12-06-origin-of-a-finding.design.md#td8-version-7-of-the-json-form-for-each-run)), and the README names the new version.
 
 ## Open Questions
 
