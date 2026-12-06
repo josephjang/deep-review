@@ -58,6 +58,14 @@ describe('review.configured@17 and @18', () => {
     assert.equal(recordedResponse(review.configuration, 'major'), null);
   });
 
+  it('refuses a critical leave that reaches the rule past every input guard, as a configuration patched in memory holds it (PD4)', () => {
+    const { configuration } = respondingPullRequest({ major: 'follow-up' }, existingDecisions).review();
+    const settings = configuration.settings as NonNullable<typeof configuration.settings>;
+    const patched = { ...configuration, settings: { ...settings, values: { ...settings.values, 'findings.existing.critical': 'leave' } } } as unknown as typeof configuration;
+    assert.throws(() => recordedResponse(patched, 'critical'), /findings\.existing\.critical recorded as leave, which its schema refuses/);
+    assert.equal(recordedResponse(patched, 'major')?.value, 'follow-up', 'the other severities read as recorded');
+  });
+
   it('refuses version 18 on a run that fixes, naming version 17, and on a scope with no pull request', () => {
     const values = settingsBlockV5().values as object;
     refuses(changed(respondingPullRequest(), 'review.configured', (old) => ({ ...old, fix: true, checks: { timeoutMs: 600_000 }, fixes: { batchSize: 4 }, settings: { ...settingsBlockV5(), values: { ...values, 'checks.build': null, 'checks.typecheck': null, 'checks.lint': null, 'checks.test': null } } })), /in a run that fixes, which records version 17/);

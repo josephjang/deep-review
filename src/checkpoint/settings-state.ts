@@ -47,11 +47,16 @@ export interface RecordedResponse {
  * The response a run recorded for an `existing` finding of `severity`
  * (R5, R10 of what a review asks), or null for a run that recorded none,
  * configured before the 3 settings, which every reader reads as `act`.
+ * A critical `leave` is refused here, where the demand reads the response,
+ * whatever way the configuration came in (PD4 of what a review asks).
  */
 export function recordedResponse(configuration: Pick<ReviewConfiguration, 'settings' | 'fixSettings'>, severity: Severity): RecordedResponse | null {
   const name = existingSettingNames[severity];
   const recorded = recordedSetting(configuration, name);
-  return recorded === undefined ? null : { name, value: recorded.value as ExistingResponse, layer: recorded.layer };
+  if (recorded === undefined) return null;
+  const value = recorded.value as ExistingResponse;
+  if (severity === 'critical' && value === 'leave') throw new Error(`${name} recorded as leave, which its schema refuses`);
+  return { name, value, layer: recorded.layer };
 }
 
 /** Whether a run recorded the 3 settings of the response (condition 1 of R6 of what a review asks): a run configured at `review.configured@17` or `@18`. */
