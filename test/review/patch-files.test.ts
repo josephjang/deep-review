@@ -58,15 +58,19 @@ describe('the patch a run captures, whatever the git config of its user', () => 
       write(repo, 'src/a.ts', 'one\ntwo\nthree\nfour\n');
       write(repo, 'src/new.ts', 'x\n');
       assert.equal(git(repo, 'diff', 'HEAD', '--', 'src/a.ts').split('\n')[0], header, `git itself writes other prefixes under ${key}`);
+      // Closed in the test, not by t.after: hooks run in the order they were added, and Windows refuses to remove the directory of an open ledger.
       const checkpoint = Checkpoint.open(locateCheckpoint(repo).root, { engine: '0.0.0-test' });
-      t.after(() => checkpoint.close());
-      const state = captureScope(checkpoint, checkpoint.createRun({ worktree: repo }).id, { paths: [] });
+      try {
+        const state = captureScope(checkpoint, checkpoint.createRun({ worktree: repo }).id, { paths: [] });
 
-      const files = capturedFiles(state.scope!, checkpoint.evidence);
+        const files = capturedFiles(state.scope!, checkpoint.evidence);
 
-      assert.deepEqual(files.map((file) => [file.path, file.patch !== null]), [['src/a.ts', true], ['src/new.ts', true]]);
-      assert.match(checkpoint.evidence.read(state.scope!.patch).toString('utf8'), /^diff --git a\/src\/new\.ts b\/src\/new\.ts$/m, 'the untracked file too');
-      assert.deepEqual(addedLinesOf(reported().fold().review!, files), ['RIPPLE-1'], 'RIPPLE-1 is at src/a.ts:4, a line the change added');
+        assert.deepEqual(files.map((file) => [file.path, file.patch !== null]), [['src/a.ts', true], ['src/new.ts', true]]);
+        assert.match(checkpoint.evidence.read(state.scope!.patch).toString('utf8'), /^diff --git a\/src\/new\.ts b\/src\/new\.ts$/m, 'the untracked file too');
+        assert.deepEqual(addedLinesOf(reported().fold().review!, files), ['RIPPLE-1'], 'RIPPLE-1 is at src/a.ts:4, a line the change added');
+      } finally {
+        checkpoint.close();
+      }
     });
   }
 });
