@@ -13,7 +13,7 @@ import type { CandidateChoice, CarriedEntry, ExplanationRecorded, FoldedDecision
 import type { RunState } from '../checkpoint/fold.ts';
 import type { RecordedResponse } from '../checkpoint/settings-state.ts';
 import type { ApprovalOutcome } from './approval.ts';
-import { actsOf, demandActs, demandOf, responseOf, type Demand } from '../checkpoint/demand-state.ts';
+import { actsOf, demandActs, demandOf, leavingResponseOf, type Demand } from '../checkpoint/demand-state.ts';
 import { repositoryLocation, type CandidateState, type ReviewState } from '../checkpoint/review-fold.ts';
 import type { NewLineKind, PullRequestFile } from '../github/pull-request.ts';
 import { newLinesOf } from '../github/pull-request.ts';
@@ -325,7 +325,7 @@ export interface LeftNotice {
 /** The notice of the finding `id` (`LeftNotice`), or null when it has none. */
 export function leftNoticeOf(review: ReviewState, id: string): LeftNotice | null {
   const demand = demandOf(review, id, 'decided');
-  const response = demand.setting ?? (demand.later ? responseOf(review, id) : null);
+  const response = leavingResponseOf(review, id, demand);
   // A setting is never `act` and a listed finding's response is `follow-up`, so the test of `act` only narrows the type, for both readers alike.
   if (response === null || response.value === 'act') return null;
   const decision = decisionOf(review, id);
