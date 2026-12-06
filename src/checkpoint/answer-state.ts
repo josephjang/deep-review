@@ -8,7 +8,7 @@
  * alone.
  */
 import type { OriginSource } from '../review/vocabulary.ts';
-import type { Answer, AnswerRecorded, DeciderOrigin, FoldedDecision, OriginJudged, OriginValueV1, ReportWritten } from './events.ts';
+import type { Answer, AnswerRecorded, CarriedEntry, DeciderOrigin, FoldedDecision, OriginJudged, OriginValueV1, ReportWritten } from './events.ts';
 
 /** An editing unit that can apply a person's answer: a fixes-phase batch or an answer pass, never the repair, which answers checks. */
 export interface ApplyingUnit {
@@ -52,42 +52,82 @@ export interface AnswerState {
 /** A person's origin of a finding, the last one recorded for it, with when (R8, R9 of the origin of a finding). */
 export type PersonOrigin = OriginJudged & { readonly at: string };
 
-/** The origins people recorded in a run's review state, by finding id, the last one of each (R9 of the origin of a finding). No reader but `originOf` reads it (TD7). */
+/**
+ * The origins people recorded in a run's review state, by finding id, the
+ * last one of each (R9 of the origin of a finding); and the earlier
+ * judgments of the run's pull request, as `origins.carried@1` recorded
+ * them, or null for a run that recorded none (R22 of what a review asks).
+ * No reader but `originOf` and the fold reads them (TD7).
+ */
 export interface OriginState {
   readonly personOrigins: Readonly<Record<string, PersonOrigin>>;
+  readonly carried: readonly CarriedEntry[] | null;
+}
+
+/** Where a carried origin came from (R24 of what a review asks): the earlier run, the id and the number of the finding a person judged there, and the reason of the match. */
+export interface CarriedSource {
+  readonly run: string;
+  readonly finding: string;
+  readonly number: number;
+  readonly reason: string;
+}
+
+/** The origin of a person that applies to a finding: the value, the note and the time, and where it came from, null for an origin recorded in the run itself. */
+export interface PersonOriginOf {
+  readonly value: OriginValueV1;
+  readonly note: string | null;
+  readonly at: string;
+  readonly carried: CarriedSource | null;
 }
 
 /**
  * The origin of a finding as every reader reads it (R7, R9, TD7 of the
- * origin of a finding): the value that applies, the last person's if a
- * person recorded one and the decider's otherwise, and who recorded it;
- * the decider's value and basis; the person's value, note and time, or
- * null; and whether the note of an added line shows, which it does when
- * the value that applies is `existing` and the change added the line of
- * the finding's primary candidate.
+ * origin of a finding; R23, R24 of what a review asks): the value that
+ * applies, the last person's if a person recorded one in the run, else
+ * the earlier judgment its decision matched, and the decider's
+ * otherwise, and who recorded it, `person` for a carried origin too; the
+ * decider's value and basis; the person's value, note, time and source,
+ * or null; the origin as decided, the matched judgment's value or else
+ * the decider's, which no origin recorded in the run changes; and
+ * whether the note of an added line shows, which it does when the value
+ * that applies is `existing` and the change added the line of the
+ * finding's primary candidate.
  */
 export interface FindingOrigin {
   readonly value: OriginValueV1;
   readonly by: OriginSource;
   readonly decider: DeciderOrigin;
-  readonly person: Readonly<Omit<PersonOrigin, 'id'>> | null;
+  readonly person: PersonOriginOf | null;
+  readonly decided: OriginValueV1;
   readonly addedLine: boolean;
 }
 
 /**
- * The origin of the finding `id` (R9, TD7 of the origin of a finding), or
- * null for a finding with no decision or whose decision has no origin, as
- * every decision recorded before `decisions.recorded@3` has. The one place
- * the rule of R9 is, so the report, the JSON form and each later reader
- * call it and read neither record themselves.
+ * The origin of the finding `id` (R9, TD7 of the origin of a finding; R23,
+ * R24 of what a review asks), or null for a finding with no decision or
+ * whose decision has no origin, as every decision recorded before
+ * `decisions.recorded@3` has. An origin a person recorded in the run comes
+ * before the earlier judgment the decision matched, since the person
+ * recorded it later. The one place the rule of R9 is, so the report, the
+ * JSON form and each later reader call it and read no record themselves.
  */
 export function originOf(review: OriginState & { readonly decisions: readonly FoldedDecision[] | null; readonly addedLines: readonly string[] }, id: string): FindingOrigin | null {
-  const decider = review.decisions?.find((decision) => decision.id === id)?.origin ?? null;
-  if (decider === null) return null;
+  const decision = review.decisions?.find((candidate) => candidate.id === id);
+  const decider = decision?.origin ?? null;
+  if (decision === undefined || decider === null) return null;
+  const entry = matchedEntry(review, decision);
   const judged = Object.hasOwn(review.personOrigins, id) ? review.personOrigins[id]! : null;
-  const person = judged === null ? null : { value: judged.value, note: judged.note, at: judged.at };
+  const carried = entry === null || decision.match === null ? null : { value: entry.value, note: entry.note, at: entry.at, carried: { run: entry.run, finding: entry.finding, number: entry.number, reason: decision.match.reason } };
+  const person = judged === null ? carried : { value: judged.value, note: judged.note, at: judged.at, carried: null };
   const value = person?.value ?? decider.value;
-  return { value, by: person === null ? 'decider' : 'person', decider, person, addedLine: value === 'existing' && review.addedLines.includes(id) };
+  return { value, by: person === null ? 'decider' : 'person', decider, person, decided: entry?.value ?? decider.value, addedLine: value === 'existing' && review.addedLines.includes(id) };
+}
+
+/** The earlier judgment that the match of `decision` names, or null for a decision with no match. */
+export function matchedEntry(review: Pick<OriginState, 'carried'>, decision: Pick<FoldedDecision, 'match'>): CarriedEntry | null {
+  const match = decision.match;
+  if (match === null) return null;
+  return review.carried?.find((entry) => entry.run === match.run && entry.finding === match.finding) ?? null;
 }
 
 /** A finding's standing answer, the last one recorded for it, or null when it has none. */

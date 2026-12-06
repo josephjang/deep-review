@@ -42,6 +42,7 @@ import type {
   DecisionsRecorded,
   DecisionsRecordedV1,
   DecisionsRecordedV3,
+  DecisionsRecordedV4,
   DeduplicationRecorded,
   ExplanationRecordedV1,
   ExplanationRecordedV2,
@@ -75,6 +76,8 @@ import type {
   ReviewConfigurationV14,
   ReviewConfigurationV15,
   ReviewConfigurationV16,
+  ReviewConfigurationV17,
+  ReviewConfigurationV18,
   ReviewLimits,
   RiskGraded,
   Unconfirmed,
@@ -86,8 +89,8 @@ import type {
   WorktreeCheckV1,
   WorktreeCheckV9,
 } from './events.ts';
-import { originFaultsV1, settlementFaultsV1, type CandidateChoice } from './events.ts';
-import type { AnswerState, OriginState } from './answer-state.ts';
+import { originFaultsV1, originFaultsV2, settlementFaultsV1, type CandidateChoice } from './events.ts';
+import { matchedEntry, type AnswerState, type OriginState } from './answer-state.ts';
 import { emptyFixState, type FixState } from './fix-state.ts';
 import type { DecodedEvent, FoldDrafts, Reducer, RunState } from './fold.ts';
 import { emptySurveyState, surveyBlocker, type SurveyState } from './survey-state.ts';
@@ -523,6 +526,7 @@ function configure(state: RunState | undefined, payload: ReviewConfiguration, ev
     assessment: null,
     personGrade: null,
     personOrigins: {},
+    carried: null,
     candidates: {},
     units: Object.fromEntries(phases.map((phase) => [phase, {}])) as Record<Phase, Record<string, UnitState>>,
     anglesNotRun: {},
@@ -564,6 +568,26 @@ const unsurveyed = { survey: { userRules: 'apply' as const } };
  * unelevated too.
  */
 const unpinnedCodex = (runtime: string, worktree: string): Pick<ReviewConfiguration, 'codex'> => ({ codex: runtime === 'codex' && !worktree.startsWith('/') ? { windowsSandbox: 'unelevated' } : null });
+
+/**
+ * Version 18 of the configuration: version 16's payload with its settings
+ * at version 5 of the record, which holds the 3 settings of the response
+ * to an `existing` finding (R10, TD4 of what a review asks), held to the
+ * rules of version 16. The version changes nothing the run's workers do;
+ * the demand of each finding reads the responses from the record.
+ */
+const configuredV18: Reducer<ReviewConfigurationV18> = (state, payload, event) => {
+  if (payload.fix) throw invalid(event, 'is configured to explain its review in a run that fixes, which records version 17');
+  return explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true });
+};
+
+/**
+ * Version 17 of the configuration: version 14's payload with its settings
+ * at version 4 of the record, which holds the 3 settings of the response
+ * to an `existing` finding (R10, TD4 of what a review asks), on a run that
+ * fixes or whose scope names no pull request.
+ */
+const configuredV17: Reducer<ReviewConfigurationV17> = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: true });
 
 /**
  * Version 16 of the configuration: version 15's payload with its settings
@@ -616,8 +640,8 @@ const configuredV11: Reducer<ReviewConfigurationV11> = (state, payload, event) =
  */
 const configuredV10: Reducer<ReviewConfigurationV10> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: false, coreForm: false, writtenForm: false, assessed: false });
 
-/** A configuration that explains its review, at version 10 to 13, 15 or 16, with the forms its version says: refused on a run that fixes, or whose scope names no pull request. */
-function explainedConfiguration(state: RunState | undefined, payload: ReviewConfigurationV10 | ReviewConfigurationV16, event: DecodedEvent, { reportForm, coreForm, writtenForm, assessed }: Pick<ConfiguredSteps, 'reportForm' | 'coreForm' | 'writtenForm' | 'assessed'>): RunState {
+/** A configuration that explains its review, at version 10 to 13, 15, 16 or 18, with the forms its version says: refused on a run that fixes, or whose scope names no pull request. */
+function explainedConfiguration(state: RunState | undefined, payload: ReviewConfigurationV10 | ReviewConfigurationV16 | ReviewConfigurationV18, event: DecodedEvent, { reportForm, coreForm, writtenForm, assessed }: Pick<ConfiguredSteps, 'reportForm' | 'coreForm' | 'writtenForm' | 'assessed'>): RunState {
   if (payload.fix) throw invalid(event, `is configured to explain its review in a run that fixes, which records version ${assessed ? '14' : '9'}`);
   if (state !== undefined && state.scope !== null && state.scope.pullRequest === null) throw invalid(event, 'is configured to explain its review for a pull request, but its scope names none');
   return configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: true, reportForm, coreForm, writtenForm, assessed });
@@ -1005,10 +1029,13 @@ export function candidateChoices(review: ReviewState, finding: RankedFinding): C
  * and `addedLines` names decided findings only (R6, TD3, TD5 of the origin
  * of a finding); an earlier version holds no origin and no added line.
  */
-function recordDecisions(state: RunState | undefined, payload: { readonly workerId: string; readonly decisions: readonly FoldedDecision[]; readonly addedLines: readonly string[] }, event: DecodedEvent, drafts: FoldDrafts, version: 1 | 2 | 3): RunState {
+function recordDecisions(state: RunState | undefined, payload: { readonly workerId: string; readonly decisions: readonly FoldedDecision[]; readonly addedLines: readonly string[] }, event: DecodedEvent, drafts: FoldDrafts, version: 1 | 2 | 3 | 4): RunState {
   const { current, review } = requireReview(state, event);
   requireRunning(review, event, 'decision');
   if (review.decisions !== null) throw invalid(event, 'records its decisions twice');
+  const entries = review.carried ?? [];
+  if (version === 4 && entries.length === 0) throw invalid(event, 'records its decisions with a match in a run that recorded no earlier judgment of its pull request, which records version 3');
+  if (version !== 4 && entries.length > 0) throw invalid(event, 'records its decisions with no match in a run that recorded earlier judgments of its pull request, which records version 4');
   const unit: UnitRef = { phase: 'decision', key: singleUnitKey('decision') };
   requireUnanswered(review, event, unit);
   const ranked = (review.ranking ?? []).map((finding) => finding.id);
@@ -1023,7 +1050,19 @@ function recordDecisions(state: RunState | undefined, payload: { readonly worker
     if (by !== null && (by === decision.id || kindOf.get(by) !== 'fix')) throw invalid(event, `leaves ${decision.id} as superseded by ${by}, which is not another finding decided fix`);
     const faults = version === 1 ? [] : settlementFaultsV1(decision, candidateChoices(review, findings.get(decision.id)!));
     if (version === 3) faults.push(...(decision.origin === null ? ['has no origin'] : originFaultsV1({ ...decision, origin: decision.origin })));
+    if (version === 4) faults.push(...(decision.origin === null ? ['has no origin'] : originFaultsV2({ ...decision, origin: decision.origin }, matchedEntry(review, decision))));
     if (faults.length > 0) throw invalid(event, `records the decision of ${decision.id}, which ${faults.join('; and ')}`);
+  }
+  const matched = new Map<string, string>();
+  for (const decision of payload.decisions) {
+    if (decision.match === null) continue;
+    const entry = matchedEntry(review, decision);
+    if (entry === null) throw invalid(event, `matches ${decision.id} to finding ${decision.match.finding} of run ${decision.match.run}, which no earlier judgment of the run names`);
+    // An earlier defect can come back as 2 findings when the code moved, so only a judgment `existing` names one finding at most (R23 of what a review asks).
+    const key = `${entry.run}\0${entry.finding}`;
+    const other = matched.get(key);
+    if (entry.value === 'existing' && other !== undefined) throw invalid(event, `matches both ${other} and ${decision.id} to finding ${entry.finding} of run ${entry.run}, whose judgment \`existing\` names one finding at most`);
+    matched.set(key, decision.id);
   }
   for (const id of payload.addedLines) {
     if (!kindOf.has(id)) throw invalid(event, `names ${id} among the added lines, which is not a decided finding`);
@@ -1033,16 +1072,19 @@ function recordDecisions(state: RunState | undefined, payload: { readonly worker
   return withReview(current, { ...review, decisions, addedLines: [...payload.addedLines], units: answered(review, drafts, unit, payload.workerId) }, event);
 }
 
-/** Version 3: each decision with its origin, and the findings on a line the change added (R1, R7 of the origin of a finding). */
-const decisionsRecorded: Reducer<DecisionsRecordedV3> = (state, payload, event, drafts) => recordDecisions(state, payload, event, drafts, 3);
+/** Version 4: each decision with its origin and its match, in a run that recorded earlier judgments of its pull request (R23, R25, TD9 of what a review asks). */
+const decisionsRecorded: Reducer<DecisionsRecordedV4> = (state, payload, event, drafts) => recordDecisions(state, payload, event, drafts, 4);
+
+/** Version 3: each decision with its origin, and the findings on a line the change added (R1, R7 of the origin of a finding); no match. */
+const decisionsRecordedV3: Reducer<DecisionsRecordedV3> = (state, payload, event, drafts) => recordDecisions(state, { ...payload, decisions: payload.decisions.map((decision) => ({ ...decision, match: null })) }, event, drafts, 3);
 
 /** Version 2, recorded before the origin of a finding: each decision with the choices it settles, none or more (R2, PD9 of the settled choice), and no origin. */
 const decisionsRecordedV2: Reducer<DecisionsRecorded> = (state, payload, event, drafts) =>
-  recordDecisions(state, { ...payload, decisions: payload.decisions.map((decision) => ({ ...decision, origin: null })), addedLines: [] }, event, drafts, 2);
+  recordDecisions(state, { ...payload, decisions: payload.decisions.map((decision) => ({ ...decision, origin: null, match: null })), addedLines: [] }, event, drafts, 2);
 
 /** Version 1, recorded before the settled choice: no decision settles a choice or has an origin. */
 const decisionsRecordedV1: Reducer<DecisionsRecordedV1> = (state, payload, event, drafts) =>
-  recordDecisions(state, { ...payload, decisions: payload.decisions.map((decision) => ({ ...decision, settled: [], origin: null })), addedLines: [] }, event, drafts, 1);
+  recordDecisions(state, { ...payload, decisions: payload.decisions.map((decision) => ({ ...decision, settled: [], origin: null, match: null })), addedLines: [] }, event, drafts, 1);
 
 /** A version of `explanation.recorded`, which is also the version of the writer's answer it records and of the schema the writer answers in. */
 export type ExplanationVersion = 1 | 2 | 3 | 4 | 5;
@@ -1140,6 +1182,8 @@ export const reviewReducers = {
   'review.configured@14': configuredV14,
   'review.configured@15': configured,
   'review.configured@16': configuredV16,
+  'review.configured@17': configuredV17,
+  'review.configured@18': configuredV18,
   'limits.changed@1': limitsChanged,
   'phase.started@1': phaseStarted,
   'phase.started@2': phaseStarted,
@@ -1191,7 +1235,8 @@ export const reviewReducers = {
   'ranking.recorded@1': rankingRecorded,
   'decisions.recorded@1': decisionsRecordedV1,
   'decisions.recorded@2': decisionsRecordedV2,
-  'decisions.recorded@3': decisionsRecorded,
+  'decisions.recorded@3': decisionsRecordedV3,
+  'decisions.recorded@4': decisionsRecorded,
   'report.written@1': reportWrittenV1,
   'report.written@2': reportWritten,
   'report.written@3': reportWritten,

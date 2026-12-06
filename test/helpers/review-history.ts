@@ -6,6 +6,7 @@ import { isClaimablePath, reviewVocabularyV1, type DocumentationItem, type Revie
 import { documentationItemsOf } from '../../src/checkpoint/fix-state.ts';
 import { foldRun, type DecodedEvent, type RunState } from '../../src/checkpoint/fold.ts';
 import { normalizeFileName } from '../../src/review/locations.ts';
+import { responsesRecord, type Responses } from './demand.ts';
 import type { ReviewState } from '../../src/checkpoint/review-fold.ts';
 import { answerPhases, baseSkipReasons, finderAngles, fixPhases, type BaseSkipReason } from '../../src/review/vocabulary.ts';
 
@@ -1097,3 +1098,80 @@ export const lowRisk = assessorAnswers({ grade: 'low', worstCase: 'low', unconfi
 
 /** A read-only run of a pull request at version 16 that records `policy`, assessed as `assess` records it and decided as `decided` says, to its report. */
 export const approvingPullRequest = (policy = 'clean', assess?: (history: History) => History, decided: readonly unknown[] = decisions): History => withApprovalPolicy(assessedPullRequest(assess, undefined, decided), policy);
+
+/** `block` with the 3 settings of the response (R5, R10 of what a review asks): each one `responses` gives, `act` otherwise, all set by its layer. */
+const withResponseSettings = (block: Record<string, unknown>, responses: Responses): Record<string, unknown> => {
+  const { values, layers } = block as { values: Record<string, unknown>; layers: Record<string, unknown> };
+  const record = responsesRecord(responses);
+  return { ...block, values: { ...values, ...record.values }, layers: { ...layers, ...record.layers } };
+};
+
+/** What `review.configured@18` records of the settings: `settingsBlockV3`'s, with the 3 settings of the response, at version 5 of the record. */
+export const settingsBlockV5 = (responses: Responses = {}, policy = 'clean', layer = 'repository'): Record<string, unknown> => withResponseSettings(settingsBlockV3(policy, layer), responses);
+
+/** What `review.configured@17` records of the settings: `settingsBlock`'s, with the 3 settings of the response, at version 4 of the record. */
+export const settingsBlockV4 = (fix: boolean, responses: Responses = {}): Record<string, unknown> => withResponseSettings(settingsBlock(fix), responses);
+
+/**
+ * The same history as a run that records the 3 settings of the response
+ * (R10, TD4 of what a review asks): a configuration at version 16, which
+ * records the policy, recorded at version 18 with its settings at version
+ * 5 of the record; one at version 14 recorded at version 17 with its
+ * settings at version 4.
+ */
+export function withResponses(history: History, responses: Responses = {}): History {
+  const result = new History();
+  for (const event of history.events) {
+    if (event.kind !== 'review.configured') {
+      result.add(event.kind, event.payload, event.version);
+      continue;
+    }
+    const payload = event.payload as { readonly fix: boolean; readonly settings: Record<string, unknown> };
+    assert.ok(event.version === 16 || event.version === 14, 'a run that records the responses was configured at version 16 or 14 before');
+    result.add(event.kind, { ...payload, settings: event.version === 16 ? withResponseSettings(payload.settings, responses) : settingsBlockV4(payload.fix, responses) }, event.version === 16 ? 18 : 17);
+  }
+  return result;
+}
+
+/** A read-only run of a pull request at version 18 with `responses`, which records `policy`, assessed as `assess` records it and decided at version 3 as `decided` says, each decision with its origin, to its report. */
+export function respondingPullRequest(responses: Responses = {}, decided: readonly Record<string, unknown>[] = originDecisions, policy = 'clean', assess: (history: History) => History = lowRisk): History {
+  const withoutOrigins = decided.map(({ settled: _settled, origin: _origin, ...decision }) => decision);
+  return withResponses(withApprovalPolicy(withOrigins(assessedPullRequest(assess, undefined, withoutOrigins), decided), policy), responses);
+}
+
+/** An earlier judgment as `origins.carried@1` records it: a person judged finding `finding` of run `run` `value`, with `change` over it. */
+export const carriedEntry = (run: string, finding: string, value: string, change: Record<string, unknown> = {}): Record<string, unknown> => ({
+  run,
+  finding,
+  number: 1,
+  summary: 'parse reads a null on an empty input',
+  place: { file: 'src/a.ts', line: 4 },
+  value,
+  note: null,
+  at: '2026-12-05T00:00:00.000Z',
+  decider: { value: 'existing', basis: 'the base holds the same division at src/a.ts:4' },
+  follows: null,
+  ...change,
+});
+
+/**
+ * The same history with the earlier judgments `entries` carried before its
+ * decisions (R22, R23 of what a review asks): `origins.carried@1` right
+ * before `decisions.recorded`, which a run with an entry records at
+ * version 4, each decision with the match `matches` gives it, or none.
+ * The decisions must be of version 3 (`withOrigins`).
+ */
+export function withCarried(history: History, entries: readonly unknown[], matches: Readonly<Record<string, unknown>> = {}): History {
+  const result = new History();
+  for (const event of history.events) {
+    if (event.kind !== 'decisions.recorded') {
+      result.add(event.kind, event.payload, event.version);
+      continue;
+    }
+    result.add('origins.carried', { entries });
+    const payload = event.payload as { readonly decisions: readonly { readonly id: string }[] };
+    if (entries.length === 0) result.add(event.kind, payload, event.version);
+    else result.add(event.kind, { ...payload, decisions: payload.decisions.map((decision) => ({ ...decision, match: matches[decision.id] ?? null })) }, 4);
+  }
+  return result;
+}

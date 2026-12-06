@@ -6,12 +6,14 @@
  * not admit, or equal to the standing one; a pass on a run that does not
  * fix, before its report, or over a finding whose answer owes no edit. A
  * person's grade of the risk of the change is folded here too (R12 of the
- * risk of a change): it is about the run and no finding; and a person's
- * origin of a finding (R8 of the origin of a finding), which owes no edit.
+ * risk of a change): it is about the run and no finding; a person's
+ * origin of a finding (R8 of the origin of a finding), which owes no edit;
+ * and the earlier judgments of a run's pull request (R22 of what a review
+ * asks), which the run's decisions match.
  */
 import { answerPhases, unitName, type Phase } from '../review/vocabulary.ts';
 import { sameAnswer, standingAnswer, answerWords, madeTheEdit, type AnswerPass, type RecordedAnswer } from './answer-state.ts';
-import type { Answer, AnswerPassed, AnswerRecorded, OriginJudged, RecordedDecision, RiskGraded } from './events.ts';
+import type { Answer, AnswerPassed, AnswerRecorded, OriginJudged, OriginsCarried, RecordedDecision, RiskGraded } from './events.ts';
 import { appliedOptionOf, lastFixesAnswerOf, passLeftEdits, type FixState } from './fix-state.ts';
 import type { Reducer } from './fold.ts';
 import { invalid, requireReview, withReview, type ReviewState } from './review-fold.ts';
@@ -148,10 +150,29 @@ const originJudged: Reducer<OriginJudged> = (state, payload, event) => {
   return withReview(current, { ...review, personOrigins: { ...review.personOrigins, [payload.id]: { ...payload, at: event.recordedAt } } }, event);
 };
 
+/**
+ * The earlier judgments of a run's pull request (R22, TD7 of what a review
+ * asks): once, on an active run whose scope names a pull request, before
+ * its decisions. No entry names the run itself, since a run carries only
+ * what people judged in earlier runs; the payload already refuses 2 entries
+ * of the same finding of the same run.
+ */
+const originsCarried: Reducer<OriginsCarried> = (state, payload, event) => {
+  const { current, review } = requireReview(state, event);
+  if (current.status !== 'active') throw invalid(event, `carries earlier judgments into a run that is ${current.status}`);
+  if (current.scope?.pullRequest == null) throw invalid(event, 'carries earlier judgments into a run whose scope names no pull request');
+  if (review.carried !== null) throw invalid(event, 'carries earlier judgments twice');
+  if (review.decisions !== null) throw invalid(event, 'carries earlier judgments after the run recorded its decisions');
+  const own = payload.entries.find((entry) => entry.run === current.id);
+  if (own !== undefined) throw invalid(event, `carries a judgment of finding ${own.finding} of the run itself, which is no earlier run`);
+  return withReview(current, { ...review, carried: payload.entries }, event);
+};
+
 /** The answers' reducers, registered by `fold.ts` beside the review's and the fix pass's. */
 export const answerReducers = {
   'answer.recorded@1': answerRecorded,
   'answer.pass@1': answerPass,
   'risk.graded@1': riskGraded,
   'origin.judged@1': originJudged,
+  'origins.carried@1': originsCarried,
 } as const;

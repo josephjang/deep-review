@@ -112,6 +112,7 @@ import {
   reviewVocabularyV14,
   reviewVocabularyV16,
   reviewVocabularyV17,
+  reviewVocabularyV18,
   decisionsRecordedV3,
   originJudgedV1,
   approvalVocabularyV1,
@@ -202,6 +203,10 @@ import {
   verdicts,
   verificationPhases,
   worktreeMoments,
+  criticalResponses,
+  demandKinds,
+  demandReasons,
+  existingResponses,
 } from '../../src/review/vocabulary.ts';
 
 // The review events freeze the vocabulary they record. If a test against
@@ -1500,5 +1505,14 @@ describe('the review vocabulary frozen by the v17 events', () => {
     assert.equal(originJudgedV1.safeParse({ id: 'SWEEP-1', value: 'existing', note: '' }).success, false);
     assert.equal(originJudgedV1.safeParse({ id: 'SWEEP-1', value: 'none', note: null }).success, false);
     assert.equal(originJudgedV1.safeParse({ id: '1', value: 'existing', note: null }).success, false);
+  });
+});
+
+// Version 18 of the review events records the kinds and the reasons of the
+// demand and the responses of the 3 settings (R1, R5 of what a review asks);
+// the same rule holds them to today's.
+describe('the review vocabulary frozen by the v18 events', () => {
+  it('is today\'s vocabulary, word for word and in order', () => {
+    assert.deepEqual(reviewVocabularyV18, { ...reviewVocabularyV17, demandKinds, demandReasons, existingResponses, criticalResponses });
   });
 });

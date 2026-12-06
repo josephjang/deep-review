@@ -1289,7 +1289,7 @@ export type ReviewConfigurationV5 = z.infer<typeof reviewConfiguredV5>;
  * of the fix side, or null for a run not continued at that version (R6,
  * R17 of the configuration).
  */
-export type ReviewConfiguration = ReviewConfigurationV5 & { readonly settings: SettingsRecorded | SettingsRecordedV2 | SettingsRecordedV3 | null; readonly fixSettings: FixSettingsRecorded | null };
+export type ReviewConfiguration = ReviewConfigurationV5 & { readonly settings: SettingsRecorded | SettingsRecordedV2 | SettingsRecordedV3 | SettingsRecordedV4 | SettingsRecordedV5 | null; readonly fixSettings: FixSettingsRecorded | null };
 
 /** `phase.started` over the sixteen phases. */
 export const phaseStartedV4 = z.strictObject({
@@ -3539,8 +3539,8 @@ export const publishPreparedV2 = z.strictObject({
 });
 export type PublishPreparedV2 = z.infer<typeof publishPreparedV2>;
 
-/** A publication before its post, at either version: version 2 has its event and its approval decision. */
-export type PublishPrepared = PublishPreparedV1 | PublishPreparedV2;
+/** A publication before its post, at any version: version 2 has its event and its approval decision, and version 3 has the findings a setting leaves in that decision. */
+export type PublishPrepared = PublishPreparedV1 | PublishPreparedV2 | PublishPreparedV3;
 
 /**
  * A publication of version 2 that GitHub made (R8, R15 of the review that
@@ -3631,10 +3631,11 @@ export type RecordedDecisionV3 = z.infer<typeof recordedDecisionSchemaV3>;
 /**
  * A decision as the fold holds it, of any version: version 2's parts, and
  * the decider's origin, null for a decision recorded before version 3
- * (R12 of the origin of a finding). Only `originOf` and the fold read the
- * origin (TD7).
+ * (R12 of the origin of a finding), and the match, null for a decision
+ * recorded before version 4 (R23 of what a review asks). Only `originOf`
+ * and the fold read the origin and the match (TD7).
  */
-export type FoldedDecision = RecordedDecision & { readonly origin: DeciderOrigin | null };
+export type FoldedDecision = RecordedDecision & { readonly origin: DeciderOrigin | null; readonly match: DecisionMatch | null };
 
 /**
  * The decider's decisions with the origin of each (R1, R7, TD1, TD5 of the
@@ -3669,6 +3670,301 @@ export const originJudgedV1 = z.strictObject({
 });
 export type OriginJudged = z.infer<typeof originJudgedV1>;
 
+/**
+ * The vocabulary version 18 of the review events records (R1, R5 of what
+ * a review asks): version 17's words, with the kinds and the reasons of
+ * the demand of a finding, and the responses of the 3 settings
+ * `findings.existing.<severity>`. Frozen here for the reason
+ * `reviewVocabularyV1` is: a test holds it equal to today's vocabulary.
+ */
+export const reviewVocabularyV18 = {
+  ...reviewVocabularyV17,
+  demandKinds: ['edit', 'answer', 'nothing', 'undecided'],
+  demandReasons: ['fix', 'answer-edits', 'removed-by-fix', 'question', 'left', 'answer-keeps', 'setting', 'no-decision', 'contradicted'],
+  existingResponses: ['act', 'follow-up', 'leave'],
+  criticalResponses: ['act', 'follow-up'],
+} as const;
+
+const vocabularyV18 = reviewVocabularyV18;
+
+/** The 3 settings of the response to an `existing` finding, one for each severity, as versions 4 and 5 of the record name them (R5 of what a review asks). */
+const existingSettingNamesV1 = ['findings.existing.critical', 'findings.existing.major', 'findings.existing.minor'] as const;
+
+/**
+ * The settings version 4 of the record holds (R10, TD4 of what a review
+ * asks): version 1's names with the 3 settings of the response, in the
+ * registry's order, which a run that fixes and a run whose scope names
+ * no pull request record. Frozen here for the reason `recordedSettingsV1`
+ * is.
+ */
+export const recordedSettingsV4 = {
+  names: [
+    'review.base', ...existingSettingNamesV1, 'scope.default', 'scope.exclude',
+    'checks.build', 'checks.typecheck', 'checks.lint', 'checks.test', 'checks.timeout_minutes',
+    'tools.path', 'conventions.user_rules', 'budget.usd', 'run.concurrency',
+    'runtimes.claude.strong', 'runtimes.claude.fast', 'runtimes.claude.executable', 'runtimes.claude.args',
+    'runtimes.codex.strong', 'runtimes.codex.fast', 'runtimes.codex.executable', 'runtimes.codex.args', 'runtimes.codex.windows_sandbox',
+  ],
+  existing: existingSettingNamesV1,
+} as const;
+
+/**
+ * The settings version 5 of the record holds (R10, TD4 of what a review
+ * asks): version 3's names with the 3 settings of the response, in the
+ * registry's order, which a read-only run of a pull request records.
+ * Frozen here for the reason `recordedSettingsV1` is: a test holds it
+ * equal to the settings registry.
+ */
+export const recordedSettingsV5 = {
+  names: [
+    'review.base', 'review.language', 'review.approval', ...existingSettingNamesV1, 'scope.default', 'scope.exclude',
+    'checks.build', 'checks.typecheck', 'checks.lint', 'checks.test', 'checks.timeout_minutes',
+    'tools.path', 'conventions.user_rules', 'budget.usd', 'run.concurrency',
+    'runtimes.claude.strong', 'runtimes.claude.fast', 'runtimes.claude.executable', 'runtimes.claude.args',
+    'runtimes.codex.strong', 'runtimes.codex.fast', 'runtimes.codex.executable', 'runtimes.codex.args', 'runtimes.codex.windows_sandbox',
+    'github.executable', 'github.args',
+  ],
+} as const;
+
+const settingNameSchemaV4 = z.enum(recordedSettingsV4.names);
+const settingNameSchemaV5 = z.enum(recordedSettingsV5.names);
+
+/** The values of the 3 settings of the response as a record holds them: a critical finding never takes `leave` (PD4 of what a review asks). */
+const existingValuesShapeV1 = {
+  'findings.existing.critical': z.enum(vocabularyV18.criticalResponses),
+  'findings.existing.major': z.enum(vocabularyV18.existingResponses),
+  'findings.existing.minor': z.enum(vocabularyV18.existingResponses),
+};
+
+/** Whether a record names the layer of each of the 3 settings of the response, which every run that records their values does. */
+const refineExistingLayers = (recorded: { readonly layers: Readonly<Partial<Record<string, unknown>>> }, context: z.RefinementCtx): void => {
+  if (!existingSettingNamesV1.every((name) => recorded.layers[name] !== undefined)) context.addIssue({ code: 'custom', message: 'the layer of each setting of the response to an existing finding is recorded', path: ['layers'] });
+};
+
+/**
+ * Version 4 of the record of the settings (R10, TD4 of what a review
+ * asks): version 1's, with the values of the 3 settings of the response
+ * and their names among the layers and the repository values not
+ * followed. A run that fixes and a run whose scope names no pull request
+ * record it, at `review.configured@17`.
+ */
+export const settingsRecordedV4 = z.strictObject({
+  files: settingsSourcesShapeV1.files,
+  repository: settingsSourcesShapeV1.repository,
+  values: z.strictObject({ ...settingsRecordedV1.shape.values.shape, ...existingValuesShapeV1 }),
+  layers: z.partialRecord(settingNameSchemaV4, settingLayerSchemaV1),
+  notFollowed: z.array(z.strictObject({ name: settingNameSchemaV4, repository: z.json(), value: z.json(), layer: settingLayerSchemaV1 })).max(recordedSettingsV4.names.length),
+  ignored: settingsSourcesShapeV1.ignored,
+}).superRefine((recorded, context) => {
+  refineSources(recorded, context);
+  refineExistingLayers(recorded, context);
+});
+export type SettingsRecordedV4 = z.infer<typeof settingsRecordedV4>;
+
+/**
+ * Version 5 of the record of the settings (R10, TD4 of what a review
+ * asks): version 3's, with the values of the 3 settings of the response
+ * and their names among the layers and the repository values not
+ * followed. Only a read-only run of a pull request records it, at
+ * `review.configured@18`.
+ */
+export const settingsRecordedV5 = z.strictObject({
+  files: settingsSourcesShapeV1.files,
+  repository: settingsSourcesShapeV1.repository,
+  values: z.strictObject({ ...settingsRecordedV3.shape.values.shape, ...existingValuesShapeV1 }),
+  layers: z.partialRecord(settingNameSchemaV5, settingLayerSchemaV1),
+  notFollowed: z.array(z.strictObject({ name: settingNameSchemaV5, repository: z.json(), value: z.json(), layer: settingLayerSchemaV1 })).max(recordedSettingsV5.names.length),
+  ignored: settingsSourcesShapeV1.ignored,
+}).superRefine((recorded, context) => {
+  refineSources(recorded, context);
+  refineExistingLayers(recorded, context);
+});
+export type SettingsRecordedV5 = z.infer<typeof settingsRecordedV5>;
+
+/**
+ * `review.configured` of a run that fixes or whose scope names no pull
+ * request, with the 3 settings of the response (R10, TD4 of what a review
+ * asks): version 14's payload with its settings at version 4 of the
+ * record. The version changes nothing a worker of the run does; the
+ * demand of each finding reads the responses from the record.
+ */
+export const reviewConfiguredV17 = z.strictObject({
+  ...reviewConfiguredV4.shape,
+  settings: settingsRecordedV4,
+}).superRefine(refineRecordedConfiguration);
+export type ReviewConfigurationV17 = z.infer<typeof reviewConfiguredV17>;
+
+/**
+ * `review.configured` of a read-only run of a pull request, with the 3
+ * settings of the response (R10, TD4 of what a review asks): version 16's
+ * payload with its settings at version 5 of the record. The version
+ * changes nothing a worker of the run does, and it says that the run
+ * records the earlier judgments of its pull request (`origins.carried@1`)
+ * before its decider starts. The fold refuses one that fixes, or whose
+ * scope has no pull request, as it refuses version 16.
+ */
+export const reviewConfiguredV18 = z.strictObject({
+  ...reviewConfiguredV4.shape,
+  settings: settingsRecordedV5,
+}).superRefine(refineRecordedConfiguration);
+export type ReviewConfigurationV18 = z.infer<typeof reviewConfiguredV18>;
+
+/** The id of a run, as an entry of the earlier judgments and a match name one. */
+const runIdSchemaV1 = z.string().min(1).max(200);
+
+/** The most earlier judgments `origins.carried@1` records (TD12 of what a review asks). */
+export const carriedEntriesLimitV1 = 50;
+
+/**
+ * One earlier judgment (R22 of what a review asks): the run and the id and
+ * the number of the finding a person judged there, its summary and its
+ * place, or null for a finding with no place in the repository; the
+ * value, the note and the time of the person's origin; the value and the
+ * basis of the decider of that run; and `follows`, the run and the finding
+ * of the entry that its finding matched in that run, or null.
+ */
+const carriedEntrySchemaV1 = z.strictObject({
+  run: runIdSchemaV1,
+  finding: candidateIdSchema,
+  number: z.number().int().min(1),
+  summary: z.string().min(1).max(400),
+  place: z.strictObject({ file: z.string().min(1).max(1000), line: z.number().int().min(1).nullable() }).nullable(),
+  value: originSchemaV1,
+  note: z.string().min(1).max(answerNoteLengthV1).nullable(),
+  at: z.iso.datetime(),
+  decider: deciderOriginSchemaV1,
+  follows: z.strictObject({ run: runIdSchemaV1, finding: candidateIdSchema }).nullable(),
+});
+export type CarriedEntry = z.infer<typeof carriedEntrySchemaV1>;
+
+/**
+ * The earlier judgments of a run's pull request (R22, TD7 of what a
+ * review asks), recorded once before its decider starts, with no entry
+ * when no earlier run of the pull request has one: 0 to 50 entries, the
+ * newest first. No entry names the same finding of the same run twice.
+ */
+export const originsCarriedV1 = z.strictObject({
+  entries: z.array(carriedEntrySchemaV1).max(carriedEntriesLimitV1),
+}).refine((carried) => new Set(carried.entries.map((entry) => `${entry.run}\0${entry.finding}`)).size === carried.entries.length, {
+  message: 'no two entries name the same finding of the same run',
+  path: ['entries'],
+});
+export type OriginsCarried = z.infer<typeof originsCarriedV1>;
+
+/**
+ * The match of a decision (R23 of what a review asks): the run and the
+ * finding of the earlier judgment that the decider says names the same
+ * defect, with its one sentence of reason.
+ */
+export const decisionMatchSchemaV1 = z.strictObject({ run: runIdSchemaV1, finding: candidateIdSchema, reason: decisionText(400) });
+export type DecisionMatch = z.infer<typeof decisionMatchSchemaV1>;
+
+/**
+ * Each rule of the origin a decision with its match breaks, as what
+ * follows its name in a sentence (R23, R25 of what a review asks): each
+ * fault of `originFaultsV1`; a finding left as
+ * `outside-change-not-regression` whose match names an earlier judgment
+ * other than `existing`, which says that the change made the defect or
+ * made it worse; and a blank reason of a match. `entry` is the earlier
+ * judgment the match names, null for no match. None for a decision that
+ * keeps them all. Frozen with `decisions.recorded@4`.
+ */
+export function originFaultsV2(decision: OriginFacts & { readonly match: { readonly reason: string } | null }, entry: Pick<CarriedEntry, 'value'> | null): string[] {
+  const faults = originFaultsV1(decision);
+  if (decision.decision === 'leave' && decision.leave?.reason === 'outside-change-not-regression' && entry !== null && entry.value !== 'existing') {
+    faults.push(`is left as \`outside-change-not-regression\`, and its match names an earlier judgment of a person, \`${entry.value}\`: a person judged that the change made the defect or made it worse, so the finding is inside the change; change the decision, to \`fix\` or \`ask\` or to a \`leave\` for another reason, and keep the match`);
+  }
+  if (decision.match !== null && blankOriginText(decision.match.reason)) faults.push('gives a match whose reason is blank; state in one sentence why the earlier finding names the same defect');
+  return faults;
+}
+
+const [recordedFixV3, recordedLeaveV3, recordedAskV3] = recordedDecisionSchemaV3.options;
+
+/**
+ * One finding as the decider decided it, with its match (R23 of what a
+ * review asks): version 3's variants, each with `match`, null or the
+ * earlier judgment that names the same defect.
+ */
+export const recordedDecisionSchemaV4 = z.discriminatedUnion('decision', [
+  z.strictObject({ ...recordedFixV3.shape, match: decisionMatchSchemaV1.nullable() }),
+  z.strictObject({ ...recordedLeaveV3.shape, match: decisionMatchSchemaV1.nullable() }),
+  z.strictObject({ ...recordedAskV3.shape, match: decisionMatchSchemaV1.nullable() }),
+]);
+export type RecordedDecisionV4 = z.infer<typeof recordedDecisionSchemaV4>;
+
+/**
+ * The decider's decisions with the match of each (R23, TD9 of what a
+ * review asks): version 3 with each decision at version 4. Only a run
+ * whose `origins.carried@1` has an entry records it, and such a run
+ * records no other version.
+ */
+export const decisionsRecordedV4 = z.strictObject({
+  workerId: z.uuid(),
+  decisions: z.array(recordedDecisionSchemaV4).min(1),
+  addedLines: z.array(candidateIdSchema).max(2000),
+}).refine((recorded) => new Set(recorded.decisions.map((decided) => decided.id)).size === recorded.decisions.length, {
+  message: 'each finding is decided once',
+  path: ['decisions'],
+}).refine((recorded) => new Set(recorded.addedLines).size === recorded.addedLines.length, {
+  message: 'each finding is named once among the added lines',
+  path: ['addedLines'],
+});
+export type DecisionsRecordedV4 = z.infer<typeof decisionsRecordedV4>;
+
+/** Who recorded the origin that a setting used, as version 2 of the approval decision records it: the decider, a person in the run, or a person of an earlier run through a match (R15 of what a review asks). */
+const originSourceSchemaV1 = z.enum(['decider', 'person', 'carried']);
+
+/**
+ * The conditions of version 2 of the approval decision (R15 of what a
+ * review asks): version 1's, with `left` in the condition on the findings,
+ * each finding of a severity the policy names that a setting leaves, with
+ * the setting, its value, its layer and who recorded the origin it used.
+ */
+const approvalConditionsSchemaV2 = z.strictObject({
+  ...approvalConditionsSchemaV1.shape,
+  findings: z.strictObject({
+    ...approvalConditionsSchemaV1.shape.findings.unwrap().shape,
+    left: z.array(z.strictObject({
+      finding: candidateIdSchema,
+      setting: z.enum(existingSettingNamesV1),
+      value: z.enum(['follow-up', 'leave']),
+      layer: settingLayerSchemaV1,
+      source: originSourceSchemaV1,
+    })).max(approvalFindingsLimitV1),
+  }).nullable(),
+});
+
+/**
+ * Version 2 of the approval decision, which `publish.prepared@3` records
+ * (R15 of what a review asks): version 1's parts, with the conditions of
+ * version 2. A finding is never both among those that prevent the
+ * approval and among those a setting leaves.
+ */
+const approvalDecisionSchemaV2 = z.strictObject({
+  ...approvalDecisionSchemaV1.shape,
+  conditions: approvalConditionsSchemaV2,
+});
+export type ApprovalDecisionRecordV2 = z.infer<typeof approvalDecisionSchemaV2>;
+
+/**
+ * A publication of a run that records the 3 settings of the response,
+ * before its post (R15, TD6 of what a review asks): version 2's fields
+ * with the approval decision at version 2, held to every rule of version
+ * 2. The fold holds each entry of `left` to a setting of the run.
+ */
+export const publishPreparedV3 = z.strictObject({
+  ...publishPreparedShapeV1,
+  event: reviewEventSchemaV1,
+  approval: approvalDecisionSchemaV2,
+}).superRefine((prepared, context) => {
+  refinePlaces(prepared, context);
+  const problem = approvalProblem(prepared.event, prepared.approval);
+  if (problem !== null) context.addIssue({ code: 'custom', message: problem, path: ['approval'] });
+  const findings = prepared.approval.conditions.findings;
+  if (findings !== null && findings.left.some((entry) => findings.findings.includes(entry.finding))) context.addIssue({ code: 'custom', message: 'no finding both prevents the approval and is left by a setting', path: ['approval', 'conditions', 'findings', 'left'] });
+});
+export type PublishPreparedV3 = z.infer<typeof publishPreparedV3>;
+
 /** Every event kind this engine can write or read. Later elements add theirs here. */
 export const eventRegistry = defineRegistry({
   'run.created': { 1: { schema: runCreatedV1 } },
@@ -3677,7 +3973,7 @@ export const eventRegistry = defineRegistry({
   'worker.launched': { 1: { schema: workerLaunchedV1 } },
   'worker.finished': { 1: { schema: workerFinishedV1 } },
   'worker.lost': { 1: { schema: workerLostV1 }, 2: { schema: workerLostV2 }, 3: { schema: workerLostV3 }, 4: { schema: workerLostV4 }, 5: { schema: workerLostV5 }, 6: { schema: workerLostV6 }, 7: { schema: workerLostV7 } },
-  'review.configured': { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 }, 16: { schema: reviewConfiguredV16 } },
+  'review.configured': { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 }, 16: { schema: reviewConfiguredV16 }, 17: { schema: reviewConfiguredV17 }, 18: { schema: reviewConfiguredV18 } },
   'limits.changed': { 1: { schema: limitsChangedV1 } },
   'phase.started': { 1: { schema: phaseStartedV1 }, 2: { schema: phaseStartedV2 }, 3: { schema: phaseStartedV3 }, 4: { schema: phaseStartedV4 }, 5: { schema: phaseStartedV5 }, 6: { schema: phaseStartedV6 }, 7: { schema: phaseStartedV7 }, 8: { schema: phaseStartedV8 } },
   'phase.finished': { 1: { schema: phaseFinishedV1 }, 2: { schema: phaseFinishedV2 }, 3: { schema: phaseFinishedV3 }, 4: { schema: phaseFinishedV4 }, 5: { schema: phaseFinishedV5 }, 6: { schema: phaseFinishedV6 }, 7: { schema: phaseFinishedV7 }, 8: { schema: phaseFinishedV8 }, 9: { schema: phaseFinishedV9 } },
@@ -3707,7 +4003,7 @@ export const eventRegistry = defineRegistry({
   'commits.dropped': { 1: { schema: commitsDroppedV1 } },
   'survey.recorded': { 1: { schema: surveyRecordedV1 } },
   'survey.failed': { 1: { schema: surveyFailedV1 } },
-  'decisions.recorded': { 1: { schema: decisionsRecordedV1 }, 2: { schema: decisionsRecordedV2 }, 3: { schema: decisionsRecordedV3 } },
+  'decisions.recorded': { 1: { schema: decisionsRecordedV1 }, 2: { schema: decisionsRecordedV2 }, 3: { schema: decisionsRecordedV3 }, 4: { schema: decisionsRecordedV4 } },
   'files.claimed': { 1: { schema: filesClaimedV1 } },
   'claims.lost': { 1: { schema: claimsLostV1 } },
   'fix.pinned': { 1: { schema: fixPinnedV1 }, 2: { schema: fixPinnedV2 } },
@@ -3717,8 +4013,9 @@ export const eventRegistry = defineRegistry({
   'answer.pass': { 1: { schema: answerPassV1 } },
   'risk.graded': { 1: { schema: riskGradedV1 } },
   'origin.judged': { 1: { schema: originJudgedV1 } },
+  'origins.carried': { 1: { schema: originsCarriedV1 } },
   'explanation.recorded': { 1: { schema: explanationRecordedV1 }, 2: { schema: explanationRecordedV2 }, 3: { schema: explanationRecordedV3 }, 4: { schema: explanationRecordedV4 }, 5: { schema: explanationRecordedV5 } },
-  'publish.prepared': { 1: { schema: publishPreparedV1 }, 2: { schema: publishPreparedV2 } },
+  'publish.prepared': { 1: { schema: publishPreparedV1 }, 2: { schema: publishPreparedV2 }, 3: { schema: publishPreparedV3 } },
   'publish.posted': { 1: { schema: publishPostedV1 }, 2: { schema: publishPostedV2 } },
   'publish.dropped': { 1: { schema: publishDroppedV1 } },
 });

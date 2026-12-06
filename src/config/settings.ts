@@ -11,7 +11,7 @@
 import { delimiter, resolve } from 'node:path';
 import { z } from 'zod';
 import { maxConcurrency, type PolicyFile } from '../review/policy.ts';
-import { approvalPolicySchema, checkKinds, userRulesSettingSchema, type ApprovalPolicy, type CheckKind } from '../review/vocabulary.ts';
+import { approvalPolicySchema, checkKinds, criticalResponseSchema, existingResponseSchema, userRulesSettingSchema, type ApprovalPolicy, type CheckKind, type ExistingResponse, type Severity } from '../review/vocabulary.ts';
 import { windowsSandboxes } from '../runtime/codex.ts';
 import { maxTimeoutMs } from '../runtime/contract.ts';
 import { hasParentSegment, isAbsolutePattern, isMagicPattern, maxExcludePatterns } from '../scope/capture.ts';
@@ -219,6 +219,21 @@ const argsSetting = (runtime: ConfiguredRuntime): SettingDeclaration<z.ZodArray<
     describe: `The arguments that go before each worker's own when the executable of runtime ${runtime} runs.`,
   });
 
+/** The response of a run that no layer sets one for: `act`, so the review asks for an `existing` finding as before the settings existed (R5, PD1 of what a review asks). */
+export const defaultExistingResponse: ExistingResponse = 'act';
+
+/** The response of a review to an `existing` finding of one severity (R5 of what a review asks): `act`, `follow-up` or `leave`, and for a critical finding never `leave` (PD4). */
+const existingSetting = (severity: Severity) =>
+  declare({
+    owner: 'repository-first',
+    value: severity === 'critical' ? criticalResponseSchema : existingResponseSchema,
+    defaultOf: () => defaultExistingResponse,
+    defaultWords: defaultExistingResponse,
+    example: defaultExistingResponse,
+    flag: null,
+    describe: `What a review does with a ${severity} finding whose defect was in the code before the change, which the change did not change (the origin existing): act asks for it as deep-review decided it; follow-up asks nothing of this change and lists it for a later change${severity === 'critical' ? '' : '; leave asks nothing of this change and shows it with the findings left as is'}. A finding whose defect the change made or made worse is asked for in each case.`,
+  });
+
 /** Every setting the engine knows (R12), by its dotted name. */
 export const settings = {
   'review.base': declare({
@@ -249,6 +264,9 @@ export const settings = {
     flag: null,
     describe: 'When the review that deep-review publish posts on a pull request is an approval and not a comment. never makes the review a comment in each case. clean approves when deep-review decides to fix nothing and to ask nothing, and the grade of the risk and its worst case are low. minor-ok approves when deep-review decides no fix and no question for a critical or major finding, and the grade and the worst case are low or medium. The conditions use each answer and each grade that a person records with deep-review answer.',
   }),
+  'findings.existing.critical': existingSetting('critical'),
+  'findings.existing.major': existingSetting('major'),
+  'findings.existing.minor': existingSetting('minor'),
   'scope.default': declare({
     owner: 'operator-only',
     value: z.enum(scopeDefaults),
