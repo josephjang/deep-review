@@ -711,8 +711,18 @@ const decides = (outcome: ApprovalOutcome): outcome is DecidedApproval => outcom
 /** The approval decision of the review when the run records a policy that is not `never`, else null: the review is then rendered as before the review that approves (R2 of it). This is the one place the body leaves out `never`. */
 const decidedApproval = (view: FormView): DecidedApproval | null => (view.input.approval !== null && decides(view.input.approval) ? view.input.approval : null);
 
-/** Whether an approval used data that `deep-review answer` recorded: an answer of a person, or a grade of one (R9, R10 of the review that approves). */
-const approvalSourceOf = (approval: ApprovalDecisionRecord): ApprovalSource => ((approval.conditions.findings?.answers.length ?? 0) > 0 || approval.conditions.graded?.source === 'person' ? 'person' : 'code');
+/**
+ * Whether an approval used data that `deep-review answer` recorded: an
+ * answer of a person, a grade of one (R9, R10 of the review that
+ * approves), or an origin of a person by which a setting leaves a
+ * finding, recorded in the run or carried from an earlier run (R15, PD14
+ * of what a review asks).
+ */
+const approvalSourceOf = (approval: ApprovalDecisionRecord): ApprovalSource => {
+  const { findings, graded } = approval.conditions;
+  const left = findings !== null && 'left' in findings ? (findings.left as readonly LeftBySetting[]) : [];
+  return (findings?.answers.length ?? 0) > 0 || graded?.source === 'person' || left.some((entry) => entry.source !== 'decider') ? 'person' : 'code';
+};
 
 type ApprovalConditions = ApprovalDecisionRecord['conditions'];
 
