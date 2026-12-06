@@ -224,7 +224,7 @@ A setting leaves a finding when each of these conditions is true:
 3. The origin that applies to the finding is `existing`.
 4. The response for the severity of the finding is `follow-up` or `leave`.
 5. No person answered the finding (R9).
-6. The fix of the finding removes no finding that the review asks the change to correct (R8).
+6. The rule of R8 does not prevent it. That rule applies to a finding whose fix removes a different finding, and to a finding that a different fix removes.
 
 The demand of such a finding is `nothing`, and its reason is the setting. The origin that applies is the origin of a person if a person recorded one, and the origin of the decider in each other case. A carried origin is an origin of a person (R23).
 
@@ -240,7 +240,9 @@ Thus the question of an `ask` that a setting leaves stays in the block of its fi
 
 The decider can leave finding B because the fix of finding A removes it. Finding B then depends on the fix of finding A. If a setting leaves A, no fix removes B.
 
-Thus a setting does not leave A when the demand of B is `edit`. The demand of A is then `edit`, as with `act`. The block of A says that the setting did not apply, and it names B. If a setting leaves B too, B asks nothing, and the setting leaves A.
+Thus a setting leaves A only when each finding that the fix of A removes meets conditions 1, 3, 4 and 5 of R6. If B does not meet them, the demand of A is `edit`, as with `act`. The block of A says that the setting did not apply, and it names B.
+
+A setting leaves B only when a setting leaves A. If the review asks for A, the fix of A removes B. The demand of B is then `edit`, with its reason from before this change, and B is not in the list for a later change. Thus a setting leaves A and each finding that its fix removes, or it leaves none of them.
 
 ### R9: An answer of a person applies before a setting
 
@@ -482,6 +484,8 @@ A value with 2 states, such as "asks" and "does not ask", cannot give the 4 rule
 ### PD8: A finding that a different finding depends on is not left
 
 The other option applies each setting to each finding alone. Then a setting can leave finding A and the review still asks for finding B, which only the fix of A removes. No fixer gets B, and an approval waits for a fix that no part of the review asks for. The rule of R8 prevents this state, and the block of A gives the reason.
+
+The same option can leave B when the review asks for A. The list for a later change then names a defect that the fix of A removes. The rule of R8 prevents this state too.
 
 ### PD9: An answer of a person applies before a setting
 
