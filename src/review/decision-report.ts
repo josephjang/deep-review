@@ -129,19 +129,34 @@ function originLines(review: ReviewState, id: string, said: (text: string) => st
 const nextReviewWords = (pullRequest: boolean, fix: boolean): string => (pullRequest ? `A new review of the pull request${fix ? ' with `--fix`' : ''} gets this origin.` : 'A new review does not get this origin.');
 
 /**
+ * Whether a person's origin lifted the setting from the finding `id`
+ * (R21 of what a review asks): a person recorded in this run an origin
+ * other than `existing`, which no setting leaves. A carried origin is not
+ * one of this run, and a person's answer lifts a setting too (R9), with
+ * no origin of a person.
+ */
+function originLifts(review: ReviewState, id: string): boolean {
+  const origin = originOf(review, id);
+  const person = origin?.person ?? null;
+  return origin !== null && person !== null && person.carried === null && origin.value !== 'existing';
+}
+
+/**
  * The line of a finding's block on its demand, when it differs from what
  * the decision says (R14, R20, R21 of what a review asks): a person's
  * origin contradicts the decision; a person's origin made the demand an
  * edit after the fix plan left the finding by a setting; a setting leaves
  * the finding; or a setting does not, since the fix of this finding
- * removes a finding the review asks for (R8). None otherwise.
+ * removes a finding the review asks for (R8). None otherwise, and none
+ * when a person's answer made the demand an edit after the fix plan, which
+ * the answer's own line gives.
  */
 function demandLines(review: ReviewState, id: string, quote: DecisionQuote): string[] {
   const demand = demandOf(review, id);
   const value = originOf(review, id)?.value;
   if (demand.reason === 'contradicted') return [`No decision applies: a person recorded the origin \`${value ?? ''}\`, and the decision says that the change did not make the defect. ${nextReviewWords(quote.pullRequest, false)}`];
   if (review.fix !== null && demand.kind === 'edit' && lastFixAnswer(review, review.fix, id).outcome === 'left by a setting') {
-    return [`Asked of this change after the fix plan: a person recorded the origin \`${value ?? ''}\` after the fix plan left this finding by a setting, so no fixer saw it. ${nextReviewWords(quote.pullRequest, true)}`];
+    return originLifts(review, id) ? [`Asked of this change after the fix plan: a person recorded the origin \`${value ?? ''}\` after the fix plan left this finding by a setting, so no fixer saw it. ${nextReviewWords(quote.pullRequest, true)}`] : [];
   }
   if (demand.setting !== null) {
     const { name, value: response, layer } = demand.setting;
