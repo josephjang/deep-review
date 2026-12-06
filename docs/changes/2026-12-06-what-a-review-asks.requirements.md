@@ -385,7 +385,7 @@ The engine carries an origin only when the checkpoint of the clone contains the 
 
 ### R27: The skills and the README
 
-The README describes the demand, the 3 settings, the responses, the list for a later change and the carry. It names version 8 of the JSON form. It gives the example of the summary. It says that a response other than `act` can change a comment into an approval. It gives the counts of M2, so that a repository can decide with them.
+The README describes the demand, the 3 settings, the responses, the list for a later change and the carry. It names version 8 of the JSON form. It gives the example of the summary. It says that a response other than `act` can change a comment into an approval. It gives the counts of M2, so that a repository can decide with them. It says that an engine before this change refuses a repository whose file states a response (R29).
 
 The 2 skills have a step that runs `answer --origin` for the user. That step now says that an origin can change what the review asks, and that it reaches a later run of the same pull request. The text of a skill is a prompt, so this edit is a commit of its own.
 
@@ -402,6 +402,12 @@ A change to deep-review needs real runs before it merges (principle 12 of the vi
 7. One of the runs of parts 4 and 5 uses Codex.
 
 Each part runs before the merge. The counts of the judged week for M2 come from the replay that the origin of a finding planned ([part 3 of its R16](2026-12-06-origin-of-a-finding.requirements.md#r16-the-acceptance-runs)). The merge does not wait for them ([PD21](#pd21-the-merge-does-not-wait-for-the-counts-of-the-judged-week)).
+
+### R29: An older run and an older engine
+
+A run that an engine before this change configured records no response. The engine of this change reads such a run as a run with `act` for each severity (R4). It continues such a run with the versions of the events of that run, and with no carry. No step adds a response to a run after the engine configured it.
+
+An engine before this change skips a run that records the 3 settings, as it skips each new version of an event. It also refuses to start a run when the repository's file at the base contains one of the 3 settings. An engine refuses a run when the repository's file contains a name that it does not know ([R5 of the configuration](2026-10-16-configuration.requirements.md#r5-a-file-that-the-engine-cannot-read-refuses-the-run)). Thus an older engine never reviews a repository with a response in the same way as a repository with none. The review that approves has the same rule for its policy ([its R16](2026-12-04-review-that-approves.requirements.md#r16-an-older-run-and-an-older-engine)).
 
 ## Metrics
 
@@ -710,6 +716,10 @@ The task gets one entry for each earlier judgment, and each decision gets one mo
 ### RK17: A run with no pull request gets no origin of a person from an earlier run
 
 The carry needs a pull request (NG5). In a review of a branch with no pull request, an origin of a person applies only in its run. After a contradicted decision or an origin after the fix plan, a new review of that branch decides with no knowledge of the origin. The report says so (R20, R21). A person who knows the origin before the fix pass can record it between a read-only review and `--fix`. The fix plan of that run then uses the origin.
+
+### RK18: An older engine refuses a repository that sets a response
+
+An engine before this change refuses to review a change whose base contains one of the 3 settings in the repository's file (R29). The engine refuses an operator who did not update it, and it names the setting. `--no-repository-config` runs without the file. This is the cost of the rule that an older engine never reviews a repository with a response as a repository with none.
 
 ## Open Questions
 
