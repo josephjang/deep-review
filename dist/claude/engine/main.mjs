@@ -23851,6 +23851,10 @@ function ownPersonOrigin(review2, id) {
   const person = originOf(review2, id)?.person ?? null;
   return person !== null && person.carried === null ? person : null;
 }
+function personOriginLifts(review2, id) {
+  const person = ownPersonOrigin(review2, id);
+  return person !== null && person.value !== "existing";
+}
 function matchedEntry(review2, decision) {
   const match = decision.match;
   if (match === null) return null;
@@ -37979,16 +37983,12 @@ function originLines(review2, id, said2) {
   const first = person === null ? `Origin: \`${origin2.value}\`, recorded by deep-review. ${basis}` : `Origin: \`${origin2.value}\`, ${personOriginBy(person)}.${person.note === null ? "" : ` Note: ${sentenceText(said2(person.note))}`}${matched} deep-review recorded \`${origin2.decider.value}\`: ${basis}`;
   return [first, ...origin2.addedLine ? ["Check this origin: the change added the line of this finding."] : []];
 }
-function originLifts(review2, id) {
-  const person = ownPersonOrigin(review2, id);
-  return person !== null && person.value !== "existing";
-}
 function demandLines(review2, id, quote) {
   const demand2 = demandOf(review2, id);
   const value = originOf(review2, id)?.value;
   if (demand2.reason === "contradicted") return [`No decision applies: a person recorded the origin \`${value ?? ""}\`, and the decision says that the change did not make the defect. ${nextReviewWords(quote.pullRequest, false)}`];
-  if (review2.fix !== null && demand2.kind === "edit" && lastFixAnswer(review2, review2.fix, id).outcome === "left by a setting") {
-    return originLifts(review2, id) ? [`Asked of this change after the fix plan: a person recorded the origin \`${value ?? ""}\` after the fix plan left this finding by a setting, so no fixer saw it. ${nextReviewWords(quote.pullRequest, true)}`] : [];
+  if (review2.fix !== null && demand2.kind === "edit" && personOriginLifts(review2, id) && lastFixAnswer(review2, review2.fix, id).outcome === "left by a setting") {
+    return [`Asked of this change after the fix plan: a person recorded the origin \`${value ?? ""}\` after the fix plan left this finding by a setting, so no fixer saw it. ${nextReviewWords(quote.pullRequest, true)}`];
   }
   if (demand2.setting !== null) {
     const { name, value: response2, layer } = demand2.setting;
@@ -38148,9 +38148,16 @@ function findingStatusOf(context, id, decision) {
   const outcome = context.outcomes.get(id)?.last;
   if (outcome === "applied" || outcome === "already applied") return departs2 ? "fixed-against-rule" : "fixed";
   if (outcome === "deferred" || outcome === "blocked" || outcome === "not attempted") return "not-fixed";
-  if (askedAfterPlan(context, id)) return "not-fixed";
+  if (outcome === "left by a setting" && demand2.kind === "edit") return "not-fixed";
   if (standing !== null && standing.appliedBy === null) return "not-fixed";
   return "left";
+}
+function liftedAfterPlan(context, id) {
+  if (context.outcomes.get(id)?.last !== "left by a setting") return null;
+  const demand2 = demandOf(context.review, id);
+  if (demand2.kind !== "edit") return null;
+  if (personOriginLifts(context.review, id)) return id;
+  return demand2.kept.find((kept) => personOriginLifts(context.review, kept)) ?? null;
 }
 function unappliedWhy(outcomes, started) {
   switch (outcomes.last) {
@@ -38186,9 +38193,12 @@ function needsFactsOf(context, questions, departures, checks, base, findings) {
   const unapplied = fix === null ? [] : [...context.outcomes].flatMap(([id, outcomes]) => {
     if (departing.has(id)) return [];
     if (["deferred", "blocked", "not attempted"].includes(outcomes.last) && (decisionOf2.get(id)?.decision !== "ask" || outcomes.byAnswerPass)) return [{ finding: number5(id), why: unappliedWhy(outcomes, started.has(id)), answer: outcomes.byAnswerPass }];
-    if (askedAfterPlan(context, id)) return [{ finding: number5(id), why: `a person recorded its origin after the fix plan left it by a setting, so no fixer saw it, and ${pullRequest ? "a new review of the pull request with `--fix` gets that origin" : "a new review does not get that origin"}`, answer: false }];
     const answer3 = owed.get(id);
-    return answer3 === void 0 ? [] : [{ finding: number5(id), why: `no answer pass applied it yet, and ${codeSpan(answerCommand(context.state.id, number5(id), choiceFlag(answer3)))} applies it`, answer: true }];
+    if (answer3 !== void 0) return [{ finding: number5(id), why: `no answer pass applied it yet, and ${codeSpan(answerCommand(context.state.id, number5(id), choiceFlag(answer3)))} applies it`, answer: true }];
+    const lifted = liftedAfterPlan(context, id);
+    if (lifted === null) return [];
+    const whose = lifted === id ? "its origin" : `the origin of finding ${String(number5(lifted))}, which its fix removes,`;
+    return [{ finding: number5(id), why: `a person recorded ${whose} after the fix plan left it by a setting, so no fixer saw it, and ${pullRequest ? "a new review of the pull request with `--fix` gets that origin" : "a new review does not get that origin"}`, answer: false }];
   });
   const plausible = new Set(findings.filter((finding) => finding.verdict === "PLAUSIBLE").map((finding) => finding.id));
   const readFirst = fix === null ? [] : fix.revisions.flatMap((revision, index2) => {
@@ -38635,7 +38645,7 @@ function briefChatForm(brief) {
     `${brief.status.kind === "review" ? "What deep-review would fix" : "What deep-review fixed"}: deep-review report --fixes --run ${run2}`
   ];
 }
-var unjudgedReasons, briefFates, findingStatuses, shapeOfMode, changeShapeOf, answerOf, choiceFlag, fateWordsOf, judgedWords, chosenEdits, askedAfterPlan, revisionFindings, patchesHolding, answeredLater, isPlanned, appliedDefault, passNames, gapKindOf, fateWords, fixFateWords, fateClause, missingAccountWords, riskMeanings, riskNotAssessed, riskOlder, gradesText, itemLines, outcomeCells, shownFixes, shortLineLimit, changeLineLimit, endsAbbreviation;
+var unjudgedReasons, briefFates, findingStatuses, shapeOfMode, changeShapeOf, answerOf, choiceFlag, fateWordsOf, judgedWords, chosenEdits, revisionFindings, patchesHolding, answeredLater, isPlanned, appliedDefault, passNames, gapKindOf, fateWords, fixFateWords, fateClause, missingAccountWords, riskMeanings, riskNotAssessed, riskOlder, gradesText, itemLines, outcomeCells, shownFixes, shortLineLimit, changeLineLimit, endsAbbreviation;
 var init_brief = __esm({
   "src/review/brief.ts"() {
     "use strict";
@@ -38672,7 +38682,6 @@ var init_brief = __esm({
     };
     judgedWords = (condition2) => `${condition2.what === null ? "" : `: ${condition2.what.trim().replace(/[.]+$/, "")}`}${condition2.files.length === 0 ? "" : ` (${condition2.files.join(", ")})`}`;
     chosenEdits = (decision, standing) => decision?.decision === "ask" && standing?.answer.kind === "option" && decision.ask.options[standing.answer.option]?.edits === true;
-    askedAfterPlan = (context, id) => context.outcomes.get(id)?.last === "left by a setting" && demandOf(context.review, id).kind === "edit";
     revisionFindings = (context, findings) => findings.flatMap((id) => {
       const number5 = context.numbers.get(id);
       return number5 === void 0 ? [] : [number5];
