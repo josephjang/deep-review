@@ -612,14 +612,6 @@ export type ExistingResponse = z.infer<typeof existingResponseSchema>;
 export const criticalResponses = ['act', 'follow-up'] as const satisfies readonly ExistingResponse[];
 export const criticalResponseSchema = z.enum(criticalResponses);
 
-/** Each kind of the demand in English words, as the report and the JSON form name it. */
-export const demandKindWords: Readonly<Record<DemandKind, string>> = {
-  edit: 'an edit of the code',
-  answer: 'an answer of a person',
-  nothing: 'nothing',
-  undecided: 'a decision',
-};
-
 /**
  * What a person's answer to a decided finding is (R1, R3 of answers, PD2):
  * one of an ask's options, or the acceptance or the rejection of a fix's
