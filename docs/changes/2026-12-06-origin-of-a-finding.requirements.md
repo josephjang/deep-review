@@ -100,7 +100,7 @@ The reason `outside-change-not-regression` keeps its condition on the place of t
 
 ### NG6: A rule written from the origin of a person
 
-The origin of a person does not become a rule in a convention source. An origin is a fact of one change. It says nothing about the next change. This is a departure from principle 9 of the vision note, and the section [Against the vision note](#principle-9-the-rules-grow-from-the-answers) names it.
+The origin of a person does not become a rule in a convention source. An origin is a fact of one defect in one change. A rule of the repository applies to each change, and an origin of one defect does not. A later run of the same change is a different case ([RK11](#rk11-the-origin-of-a-person-does-not-reach-a-later-run)). This is a departure from principle 9 of the vision note, and the section [Against the vision note](#principle-9-the-rules-grow-from-the-answers) names it.
 
 ### NG7: An origin given on the pull request
 
@@ -404,7 +404,9 @@ No step waits. A refused answer of the decider runs the decider again (R6). The 
 
 ### Principle 9, the rules grow from the answers
 
-This proposal departs from the principle in part. The note says that a proposal is against the vision when it "uses an answer or a reviewed departure one time instead of making a rule from it". The origin of a person applies to one finding of one run, and it makes no rule (NG6). The reason is that an origin is a fact of one change. No rule of the repository follows from it. The record of the origins of a person is a set of labels for the rubric (M6).
+This proposal departs from the principle in part. The note says that a proposal is against the vision when it "uses an answer or a reviewed departure one time instead of making a rule from it". The origin of a person applies to one finding of one run, and it makes no rule (NG6).
+
+The reason is that an origin is a fact of one defect in one change. No rule of the repository follows from it. The same pull request can have a later run, and that run does not read the origin of a person (RK11). The record of the origins of a person is a set of labels for the rubric (M6).
 
 ### Principle 10, answers are labels
 
@@ -468,6 +470,12 @@ The task of the decider shows the reason of the ranking worker for each finding.
 ### RK10: The answer of the decider is longer
 
 Each decision gets one more sentence and one more value. The decider can then fail more frequently, or cost more. M5 measures this.
+
+### RK11: The origin of a person does not reach a later run
+
+A later run of the same pull request, after a push or after a fix, gives new ids to its findings. Its decider can record `existing` again for a defect that a person changed to `introduced`. In this change, the effect is only on the report of the later run. With the later proposal, a setting can leave that defect again.
+
+Thus the later proposal must carry the origin of a person to a later run of the same change. It must do this before a setting uses the value `existing`. This proposal does not do it, because no behavior uses the origin.
 
 ## Open Questions
 
