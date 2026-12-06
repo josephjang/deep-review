@@ -143,6 +143,17 @@ function listedLater(review: DemandState, decision: FoldedDecision): boolean {
 }
 
 /**
+ * The response that leaves the finding `id` of the demand `demand`, or
+ * null: its setting, or for a finding the decider left that the list for
+ * a later change holds (`listedLater`), the response of its severity. The
+ * demand keeps `setting` for a setting alone, so the readers that name the
+ * response of either case read it here.
+ */
+export function leavingResponseOf(review: DemandState, id: string, demand: Pick<Demand, 'setting' | 'later'>): RecordedResponse | null {
+  return demand.setting ?? (demand.later ? responseOf(review, id) : null);
+}
+
+/**
  * Whether a demand as decided is one of a finding that acts (Table 2 of
  * the design): it asks for an answer, or for an edit by its own fix. The
  * one place this rule is, for `actsOf` and for a reader that holds the

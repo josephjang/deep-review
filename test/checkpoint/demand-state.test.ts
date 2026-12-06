@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import type { PersonOrigin, RecordedAnswer } from '../../src/checkpoint/answer-state.ts';
-import { actsOf, demandOf, type Demand } from '../../src/checkpoint/demand-state.ts';
+import { actsOf, demandOf, leavingResponseOf, type Demand } from '../../src/checkpoint/demand-state.ts';
 import { askDecision, carriedEntry } from '../helpers/review-history.ts';
 import { demandStateOf, recordedAnswer, type DemandParts, type Responses } from '../helpers/demand.ts';
 
@@ -94,6 +94,19 @@ describe('demandOf with the settings (R6, R8, R9, R20 of what a review asks)', (
     assert.deepEqual(both(review, 'O-1'), [{ ...plain('nothing', 'left'), later: true }, { ...plain('nothing', 'left'), later: true }]);
     assert.deepEqual(both(review, 'O-2'), [plain('nothing', 'left'), plain('nothing', 'left')]);
     assert.deepEqual(both(review, 'T-1'), [plain('nothing', 'left'), plain('nothing', 'left')]);
+  });
+
+  it('names the response that leaves a finding: its setting, or the response of a finding the decider left in the list for a later change, and none for a finding left otherwise or that acts', () => {
+    const decisions = [decided(fix('S-1'), 'existing'), decided(fix('L-1'), 'existing'), decided(leave('O-1', 'outside-change-not-regression'), 'existing'), decided(leave('O-2', 'outside-change-not-regression'), 'existing'), decided(leave('T-1', 'intended'), 'existing'), decided(fix('A-1'), 'introduced')];
+    const review = state(decisions, ranked(['S-1', 'major'], ['L-1', 'minor'], ['O-1', 'major'], ['O-2', 'minor'], ['T-1', 'major'], ['A-1', 'major']), { major: 'follow-up', minor: 'leave' });
+    const leaving = (id: string) => leavingResponseOf(review, id, demandOf(review, id, 'decided'));
+    assert.deepEqual(leaving('S-1'), { name: 'findings.existing.major', value: 'follow-up', layer: 'repository' });
+    assert.deepEqual(leaving('L-1'), { name: 'findings.existing.minor', value: 'leave', layer: 'repository' });
+    assert.deepEqual(leaving('O-1'), { name: 'findings.existing.major', value: 'follow-up', layer: 'repository' }, 'the decider left it, and no setting did');
+    assert.equal(demandOf(review, 'O-1', 'decided').setting, null);
+    assert.equal(leaving('O-2'), null, 'leave does not list it for a later change');
+    assert.equal(leaving('T-1'), null, 'left as intended, so no response leaves it');
+    assert.equal(leaving('A-1'), null, 'the change made it, so it acts');
   });
 
   it('leaves a finding and each finding its fix removes, or none of them (R8)', () => {

@@ -15,7 +15,7 @@
 import { evidenceDirectoryName, storeNameOf } from '../checkpoint/checkpoint.ts';
 import type { RecordedDecision, ReviewConfiguration, ScopeState, Spend, TreeRevised, VerdictRun } from '../checkpoint/events.ts';
 import { originOf, standingAnswers, unmatchedJudgments } from '../checkpoint/answer-state.ts';
-import { demandOf, responseOf } from '../checkpoint/demand-state.ts';
+import { demandOf, leavingResponseOf } from '../checkpoint/demand-state.ts';
 import { budgetStoppedUnits, lastRestorationAt } from '../checkpoint/fix-state.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { postedReviewOf } from '../checkpoint/publish-fold.ts';
@@ -492,16 +492,20 @@ function originByWords(review: ReviewState, id: string): string {
  * lists no finding, so a run with `act` for each severity has none.
  */
 function laterSection(review: ReviewState, brief: Brief, entries: ReadonlyMap<string, ReportFinding>, said: (text: string) => string): string[] {
-  const listed = brief.findings.filter((finding) => finding.status === 'left' && demandOf(review, finding.id).later);
+  const listed = brief.findings.flatMap((finding) => {
+    if (finding.status !== 'left') return [];
+    const demand = demandOf(review, finding.id);
+    return demand.later ? [{ finding, response: leavingResponseOf(review, finding.id, demand) }] : [];
+  });
   if (listed.length === 0) return [];
-  const settings = [...new Map(listed.flatMap((finding) => { const response = responseOf(review, finding.id); return response === null ? [] : [[response.name, response] as const]; })).values()];
+  const settings = [...new Map(listed.flatMap(({ response }) => response === null ? [] : [[response.name, response] as const])).values()];
   const settingWords = settings.map((response) => `${codeSpan(response.name)} is ${codeSpan(response.value)} (${layerWords[response.layer]})`);
   return [
     '## For a later change',
     '',
     `This review does not ask this change to correct these findings, since the change did not make them: ${settingWords.join('; ')}. A later change can correct them.`,
     '',
-    ...listed.flatMap((finding) => {
+    ...listed.flatMap(({ finding }) => {
       const origin = originOf(review, finding.id);
       const entry = entries.get(finding.id)!;
       const originWords = origin === null ? '' : ` Origin: \`${origin.value}\`, ${originByWords(review, finding.id)}; deep-review's basis: ${sentenceText(said(origin.decider.basis))}`;
