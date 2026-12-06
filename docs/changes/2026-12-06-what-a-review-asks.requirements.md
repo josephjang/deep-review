@@ -326,7 +326,7 @@ In a new run of the same pull request, the decider gets the origin of the person
 
 The fix plan of a run records, for each finding that no fixer gets, if a setting is the reason. A person can record an origin after the fix plan. The plan does not change, and the engine starts no fixer.
 
-If the finding then has the demand `edit` and no fixer got it, its status is `not-fixed`. The report says that the origin of a person changed the demand after the fix plan. It names the action: a new run of `deep-review review`. If a fixer already corrected a finding that a setting now leaves, the fix stays, and the status is `fixed`.
+If the fix plan left the finding by a setting, and the finding then has the demand `edit`, its status is `not-fixed`. The report says that the origin of a person changed the demand after the fix plan. It names the action: a new run of `deep-review review`. If a fixer already corrected a finding that a setting now leaves, the fix stays, and the status is `fixed`.
 
 ### R22: A later run reads the earlier judgments of its pull request
 
