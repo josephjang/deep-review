@@ -220,19 +220,19 @@ A new function in `src/review/`, `earlierJudgments(checkpoint, run)`, reads `rea
 - Its scope has a pull request with the same host, owner, repository and number. The function compares the host, the owner and the repository with no difference between capital and small letters.
 - Its `personOrigins` is not empty.
 
-For each finding in `personOrigins` of such a run, the function builds one entry. It leaves out an entry when a later run matched a finding to that entry and a person then judged that finding. The later judgment is then in the list, and it is the last judgment of that defect. The function sorts the entries by time, the newest first, and it keeps the newest 50.
+For each finding in `personOrigins` of such a run, the function builds one entry. It leaves out no entry because of a later judgment. A later run can match a finding to an entry, and a person can then judge that finding again. The list then has both judgments, and the later entry names the earlier one in a part `follows`. The function sorts the entries by time, the newest first, and it keeps the newest 50.
 
 The decision phase calls the function before it launches the decider. It does so when the scope of the run has a pull request and the fold has no event `origins.carried@1`. If the list is not empty, the phase appends the event. A resumed run uses the event and does not read the checkpoint again.
 
 | Event | Payload |
 |---|---|
-| `origins.carried@1` | `entries`, 1 to 50 of them. Each entry has the id of the run, the id and the number of the finding, its summary, its place, the value, the note and the time of the origin of the person, and the value and the basis of the decider of that run |
+| `origins.carried@1` | `entries`, 1 to 50 of them. Each entry has the id of the run, the id and the number of the finding, its summary, its place, the value, the note and the time of the origin of the person, and the value and the basis of the decider of that run. It also has `follows`: null, or the run and the finding of the entry that its finding matched |
 
 The reducer requires an active run whose scope has a pull request, with no recorded decisions and no earlier event of this kind. It refuses an entry that names the run itself, and 2 entries that name the same finding of the same run.
 
 ### The task of the decider and its answer (R23, R25)
 
-In a run with the event, `deciderTask` gets one more part after the part of the origin. The part lists the entries, each with an index. It states the question of R23, the rule for a match that is not sure, and the rule of R25. The texts of an entry are data of a different run, so the task quotes them as it quotes each text of a worker. The last paragraph of the task names the new part of the answer.
+In a run with the event, `deciderTask` gets one more part after the part of the origin. The part lists the entries, each with an index. It states the question of R23, the rule for a match that is not sure, and the rule of R25. It says that the decider gives the newest entry when 2 entries name the same defect. The texts of an entry are data of a different run, so the task quotes them as it quotes each text of a worker. The last paragraph of the task names the new part of the answer.
 
 In such a run, `deciderOutputSchema` adds `match` to each decision: null, or the index of an entry and a `reason` of 1 to 400 characters. `checkDecisions` refuses an index that names no entry, a blank reason, and a decision that breaks the rule of R25. In a run with no event, the task and the schema are those from before this change, and the schema refuses a `match`.
 
@@ -327,7 +327,9 @@ Most runs have no earlier judgment. With version 4 in each run, the task and the
 
 ### TD10: Each entry comes from an `origin.judged@1`, never from a carried origin
 
-A carried origin of run 2 is the judgment of run 1, applied by a match. If run 3 reads it from run 2, a wrong match of run 2 becomes a judgment for run 3. Thus the list of run 3 takes the judgment from run 1, and the decider of run 3 makes its own match. The one exception removes an entry: a person judged the matched finding again in run 2, so the later judgment replaces the earlier one.
+A carried origin of run 2 is the judgment of run 1, applied by a match. If run 3 reads it from run 2, a wrong match of run 2 becomes a judgment for run 3. Thus the list of run 3 takes the judgment from run 1, and the decider of run 3 makes its own match.
+
+No judgment of a person leaves the list because of a match. A person can judge the matched finding again in run 2, for 2 different reasons. The person changed the judgment of the same defect, or the match of run 2 was wrong. Code cannot separate the 2 cases. If the list of run 3 has only the later judgment, a wrong match removes the judgment of the real defect. Thus run 3 gets both judgments, the later one names the earlier one, and the decider of run 3 selects.
 
 ### TD11: Version 8 of the JSON form for each run
 
@@ -400,7 +402,7 @@ A test of `publish` makes sure that one `origin.judged@1` changes a comment into
 
 ### R22 to R26: The carry
 
-Tests of `earlierJudgments` use a checkpoint with runs of 2 pull requests and one run with no pull request. They make sure of the entries, the order, the limit and the entry that a later judgment replaces. Tests of the fold make sure of each refusal of `origins.carried@1` and of `decisions.recorded@4`. A test of `deciderTask` makes sure that a run with no event gets the same bytes as before this change.
+Tests of `earlierJudgments` use a checkpoint with runs of 2 pull requests and one run with no pull request. They make sure of the entries, the order, the limit and the part `follows` of a later judgment. Tests of the fold make sure of each refusal of `origins.carried@1` and of `decisions.recorded@4`. A test of `deciderTask` makes sure that a run with no event gets the same bytes as before this change.
 
 Tests of `originOf` make sure of the 3 sources and their order. The contract test of resumable runs stops a run after the event and before the decisions. It makes sure that the resumed run uses the recorded entries.
 

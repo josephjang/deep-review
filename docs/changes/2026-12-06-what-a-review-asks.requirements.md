@@ -345,7 +345,8 @@ Before the decision step, the engine reads the runs of the checkpoint of the clo
 - the run and the number of the earlier finding
 - the summary and the place of the earlier finding
 - the value, the note and the time of the origin of the person
-- the origin of the decider of that run.
+- the origin of the decider of that run
+- the earlier judgment that the finding matched in that run, if it matched one.
 
 A run with no pull request and a run with no earlier judgment record no such event. For such a run, the task of the decider is the same as before this change.
 
@@ -657,7 +658,7 @@ An operator can set a response in the clone's file or in a file that `--config` 
 
 ### RK8: A wrong match applies the origin of a person to a different defect
 
-The decider can match 2 findings that name different defects. If the origin of the person is `existing`, a setting can then leave a defect of the change. The report shows the match, its reason and the earlier finding (R24). A person can record a new origin in the later run. M4 counts the wrong matches of the acceptance runs.
+The decider can match 2 findings that name different defects. If the origin of the person is `existing`, a setting can then leave a defect of the change. The report shows the match, its reason and the earlier finding (R24). A person can record a new origin in the later run. The earlier judgment stays in the list of each later run, so a wrong match removes no judgment of a person (R22). M4 counts the wrong matches of the acceptance runs.
 
 ### RK9: The decider finds no match for a defect that is still in the change
 
