@@ -90,7 +90,7 @@ A run records the digest of its prompts when the engine configures it. The engin
 The fragment `roles/fragments/decider-rubric.md` changes in 3 places. The row "Regression" of the table of checks becomes the row "Origin". One paragraph after the table tells the decider to record the origin. The first reason of a `leave` uses the value `existing`. This is the proposed text of the 3 places. The work can change the words after the first replays, and the record of the verification then says so.
 
 ```
-| Origin | How does what the finding names relate to the change? | Compare the before state the scope block freezes with the after state, and ask: with the change reverted, would the same failure happen on the same path, with the same result? `existing`: yes, the same. `worsened`: yes, but the change adds a path to it or makes its result worse. `introduced`: no. Cite the lines you compared. |
+| Origin | How does what the finding names relate to the change? | Compare the before state the scope block freezes with the after state, and ask: with the change reverted, does the same failure happen? `existing`: yes, on the path the finding names, with the same result. `worsened`: yes, but only on another path or with a smaller result: the change adds a path to it or makes its result worse. `introduced`: no path of the code before the change reaches it. Cite the lines you compared. |
 ```
 
 ```
