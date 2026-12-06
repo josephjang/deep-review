@@ -4,6 +4,7 @@
  * pull request, which a run of it records as `origins.carried@1` before
  * its decider starts, so that the decider can match a finding to one.
  */
+import { decisionOf } from '../checkpoint/answer-state.ts';
 import type { Checkpoint } from '../checkpoint/checkpoint.ts';
 import { carriedEntriesLimitV1, type CarriedEntry, type PullRequestFacts } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
@@ -36,7 +37,7 @@ function entriesOf(run: RunState): CarriedEntry[] {
   const numbers = findingNumbers(review);
   const ranked = new Map(rankedFindings(review).map((entry) => [entry.finding.id, entry]));
   return Object.values(review.personOrigins).flatMap((person): CarriedEntry[] => {
-    const decision = review.decisions?.find((candidate) => candidate.id === person.id);
+    const decision = decisionOf(review, person.id);
     const found = ranked.get(person.id);
     const number = numbers.get(person.id);
     // The fold accepts a judgment only of a decided finding with an origin, so each is here; one that is not is passed over rather than carried half.

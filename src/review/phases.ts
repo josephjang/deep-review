@@ -10,7 +10,7 @@
 import { join } from 'node:path';
 import type { NewEvent } from '../checkpoint/checkpoint.ts';
 import { isDocumentItem, recordedDecisionSchemaV3, type AssessmentRecorded, type CandidatesRecorded, type CandidatesRecordedV2, type DecisionsRecordedV3, type DecisionsRecordedV4, type DeduplicationRecorded, type Lead, type PinnedRole, type RankedFinding, type RankingRecorded, type RecordedCandidate, type RecordedDecision, type RecordedDecisionV3, type RecordedDecisionV4, type CarriedEntry, type ReviewConfiguration, type SurveyRecorded, type TreeRevised, type VerdictsRecorded, type VerdictsRecordedV2, type VerdictsRecordedV3 } from '../checkpoint/events.ts';
-import { decisionsVersionOf, passOf, standingAnswer } from '../checkpoint/answer-state.ts';
+import { decisionOf, decisionsVersionOf, passOf, standingAnswer } from '../checkpoint/answer-state.ts';
 import { allBatches, clusterClaims, exactPath, failedAtBaseline, failingBaselineRun, fixPassRevisedPaths, heldByOthers, kindsTakenToBase, lastAnswerOf, lastClaimOf, lastFreshRun, ownedFiles, repairTargets, roundOf, unitRevisions, type CheckRunState, type SpelledHolder } from '../checkpoint/fix-state.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { poolCandidates, type CandidateState, type ReviewState } from '../checkpoint/review-fold.ts';
@@ -486,7 +486,7 @@ function repairTaskOf(review: ReviewState, editing: EditingTaskInput, evidence: 
  * configured before the decision step.
  */
 function documentationDecided(review: ReviewState, id: string): DocumentationTaskDecided | null {
-  const decision = review.decisions?.find((candidate) => candidate.id === id) ?? null;
+  const decision = decisionOf(review, id) ?? null;
   if (decision === null) return null;
   const standing = standingAnswer(review, id);
   // An answer that still owes an edit, which a later answer pass applies: the tree does not hold it yet, and the step documents the tree (R4 of the documentation step).

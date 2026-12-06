@@ -14,7 +14,7 @@
  * each of them.
  */
 import type { DemandKind, DemandReason } from '../review/vocabulary.ts';
-import { originOf, ownPersonOrigin, standingAnswer } from './answer-state.ts';
+import { decisionOf, originOf, ownPersonOrigin, standingAnswer } from './answer-state.ts';
 import type { FoldedDecision } from './events.ts';
 import type { ReviewState } from './review-fold.ts';
 import { recordedResponse, type RecordedResponse } from './settings-state.ts';
@@ -109,7 +109,7 @@ function decidedDemand(review: DemandState, decision: FoldedDecision, view: Dema
  * and its answer give it.
  */
 export function demandOf(review: DemandState, id: string, view: DemandView = 'current'): Demand {
-  const decision = review.decisions?.find((candidate) => candidate.id === id);
+  const decision = decisionOf(review, id);
   if (decision === undefined) return demand('undecided', 'no-decision');
   if (view === 'current' && contradicted(review, decision)) return demand('undecided', 'contradicted');
   const base = decidedDemand(review, decision, view);
