@@ -2,12 +2,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { appliedOptionOf, routeOf, routeOfDecision, type RoutedDecision } from '../../src/checkpoint/fix-state.ts';
+import type { RecordedAnswer } from '../../src/checkpoint/answer-state.ts';
+import type { DemandState } from '../../src/checkpoint/demand-state.ts';
+import { appliedOptionOf, routeOf, type RoutedDecision } from '../../src/checkpoint/fix-state.ts';
 import type { CandidateState } from '../../src/checkpoint/review-fold.ts';
 import { batchesOf, planFixes, planSecondRound, type FixPlan, type PlannedCluster } from '../../src/review/fixes.ts';
 import type { ReportFinding } from '../../src/review/state.ts';
 import { angles, type Angle, type Verdict } from '../../src/review/vocabulary.ts';
 import { fragmentsDirectoryName, repositoryRolesRoot } from '../../src/roles/assemble.ts';
+import { demandStateOf, recordedAnswer } from '../helpers/demand.ts';
 
 /** A candidate located at `file`, or unlocated when `file` is null with `raw` as the finder spelled it. */
 function candidate(id: string, angle: Angle, file: string | null, raw = file ?? 'nowhere.ts'): CandidateState {
@@ -50,46 +53,49 @@ function decide(findings: readonly ReportFinding[], kinds: Readonly<Record<strin
   });
 }
 
-describe('routeOfDecision (R6 of the decision step)', () => {
+/** The state routing reads: `decisions`, a leave left as intended unless it names its reason, and the standing `answers`. */
+const routing = (decisions: readonly RoutedDecision[], answers: readonly RecordedAnswer[] = []): DemandState =>
+  demandStateOf({ decisions: decisions.map((decision) => (decision.decision === 'leave' ? { leave: { reason: 'intended', supersededBy: null }, ...decision } : decision)), answers });
+
+/** The route of a finding `X-1` decided as `decision`, with its standing answer when one is given. */
+const routeOfOne = (decision: RoutedDecision, answer: RecordedAnswer | null = null): string => routeOf(routing([decision], answer === null ? [] : [answer]), 'X-1');
+
+describe('routeOf by the decision alone (R6 of the decision step)', () => {
   it('sends a fix to a fixer and holds a leave', () => {
-    assert.equal(routeOfDecision({ id: 'X-1', decision: 'fix', ask: null }), 'fixer');
-    assert.equal(routeOfDecision({ id: 'X-1', decision: 'leave', ask: null }), 'held');
+    assert.equal(routeOfOne({ id: 'X-1', decision: 'fix', ask: null }), 'fixer');
+    assert.equal(routeOfOne({ id: 'X-1', decision: 'leave', ask: null }), 'held');
   });
 
   it('sends an ask to a fixer when the default it applies edits the code, and holds it when the default keeps the code as it is', () => {
-    assert.equal(routeOfDecision(ask('X-1', true)), 'fixer');
-    assert.equal(routeOfDecision(ask('X-1', false)), 'held');
+    assert.equal(routeOfOne(ask('X-1', true)), 'fixer');
+    assert.equal(routeOfOne(ask('X-1', false)), 'held');
     const second = ask('X-1', false);
-    assert.equal(routeOfDecision({ ...second, ask: { ...second.ask, applied: 1 } }), 'fixer', 'the applied option decides, not the first');
+    assert.equal(routeOfOne({ ...second, ask: { ...second.ask, applied: 1 } }), 'fixer', 'the applied option decides, not the first');
   });
 
-  it('refuses an ask that applies an option it does not offer', () => {
+  it('refuses an ask that applies an option it does not offer, and a finding with no decision', () => {
     const outside = ask('X-1', true);
-    assert.throws(() => routeOfDecision({ ...outside, ask: { ...outside.ask, applied: 2 } }), /An ask applies option 2 of the 2 it offers/);
+    assert.throws(() => routeOfOne({ ...outside, ask: { ...outside.ask, applied: 2 } }), /An ask applies option 2 of the 2 it offers/);
+    assert.throws(() => routeOf(routing([]), 'X-1'), /Finding X-1 has no decision to route it by/);
   });
 });
 
-describe('routeOf (R4 of answers, TD4)', () => {
-  const owed = { appliedBy: null };
-  const held = { appliedBy: 'tree' as const };
-  const applied = { appliedBy: { phase: 'answer' as const, key: 'pass-1' } };
-
-  it('routes an unanswered finding by its decision alone', () => {
-    for (const decision of [{ id: 'X-1', decision: 'fix', ask: null } as const, { id: 'X-1', decision: 'leave', ask: null } as const, ask('X-1', true), ask('X-1', false)]) {
-      assert.equal(routeOf(decision, null), routeOfDecision(decision), decision.decision);
-    }
-  });
+describe('routeOf with a standing answer (R4 of answers, TD4)', () => {
+  const option = (appliedBy: RecordedAnswer['appliedBy']): RecordedAnswer => recordedAnswer('X-1', { kind: 'option', option: 1 }, appliedBy);
+  const reject = (appliedBy: RecordedAnswer['appliedBy']): RecordedAnswer => recordedAnswer('X-1', { kind: 'reject' }, appliedBy);
+  const accept = (appliedBy: RecordedAnswer['appliedBy']): RecordedAnswer => recordedAnswer('X-1', { kind: 'accept' }, appliedBy);
+  const applied = { phase: 'answer' as const, key: 'pass-1' };
 
   it('sends a finding whose answer owes an edit to a fixer, whatever its decision routes it to', () => {
-    assert.equal(routeOf(ask('X-1', false), owed), 'fixer', 'an ask that keeps the code, answered with another option');
-    assert.equal(routeOf(ask('X-1', true), owed), 'fixer', 'an ask whose default edits, which the decision routes there too');
-    assert.equal(routeOf({ id: 'X-1', decision: 'fix', ask: null }, owed), 'fixer', 'a rejected departure');
+    assert.equal(routeOfOne(ask('X-1', false), option(null)), 'fixer', 'an ask that keeps the code, answered with another option');
+    assert.equal(routeOfOne(ask('X-1', true), option(null)), 'fixer', 'an ask whose default edits, which the decision routes there too');
+    assert.equal(routeOfOne({ id: 'X-1', decision: 'fix', ask: null }, reject(null)), 'fixer', 'a rejected departure');
   });
 
   it('routes a finding whose answer the tree holds, or a fixer applied, by its decision', () => {
-    assert.equal(routeOf(ask('X-1', false), held), 'held', 'the default that keeps the code, confirmed');
-    assert.equal(routeOf({ id: 'X-1', decision: 'fix', ask: null }, held), 'fixer', 'an accepted departure goes to the fixer of its fix');
-    assert.equal(routeOf(ask('X-1', false), applied), 'held');
+    assert.equal(routeOfOne(ask('X-1', false), recordedAnswer('X-1', { kind: 'option', option: 0 }, 'tree')), 'held', 'the default that keeps the code, confirmed');
+    assert.equal(routeOfOne({ id: 'X-1', decision: 'fix', ask: null }, accept('tree')), 'fixer', 'an accepted departure goes to the fixer of its fix');
+    assert.equal(routeOfOne(ask('X-1', false), option(applied)), 'held');
   });
 });
 
@@ -112,7 +118,7 @@ describe('what the rubrics say a grade does next (R3 of the verifier rubric, R11
   /**
    * Each rubric the verifier grades by: its heading, and the words that
    * say where a `CONFIRMED` and a `PLAUSIBLE` candidate go. A finding is
-   * routed by the decision made for it (`routeOfDecision`), not by its
+   * routed by the decision made for it (`routeOf`), not by its
    * verdict, so the words are held to the rubric's text alone.
    */
   const rubrics = [
@@ -149,7 +155,7 @@ describe('what the rubrics say a grade does next (R3 of the verifier rubric, R11
 });
 
 /** The plan in batches of four, the policy's default, every finding decided `fix` unless `kinds` names another decision. */
-const planOf = (findings: readonly ReportFinding[], kinds: Readonly<Record<string, 'fix' | 'leave' | 'ask'>> = {}): FixPlan => planFixes(findings, decide(findings, kinds), 4);
+const planOf = (findings: readonly ReportFinding[], kinds: Readonly<Record<string, 'fix' | 'leave' | 'ask'>> = {}): FixPlan => planFixes(findings, routing(decide(findings, kinds)), 4);
 
 describe('planFixes', () => {
   it('plans nothing for no finding', () => {
@@ -159,11 +165,11 @@ describe('planFixes', () => {
   it('routes a finding whose answer owes an edit to a fixer, and one the tree holds by its decision (R4 of answers)', () => {
     const findings = [finding(candidate('SCAN-1', 'SCAN', 'src/a.ts')), finding(candidate('DESIGN-1', 'DESIGN', 'src/b.ts'), 'PLAUSIBLE')];
     const decided = [{ id: 'SCAN-1', decision: 'fix' as const, ask: null }, ask('DESIGN-1', false)];
-    assert.deepEqual(planFixes(findings, decided, 4).routes.map((route) => route.route), ['fixer', 'held'], 'unanswered, the code-keeping ask is held');
-    const owed = planFixes(findings, decided, 4, new Map([['DESIGN-1', { appliedBy: null }]]));
+    assert.deepEqual(planFixes(findings, routing(decided), 4).routes.map((route) => route.route), ['fixer', 'held'], 'unanswered, the code-keeping ask is held');
+    const owed = planFixes(findings, routing(decided, [recordedAnswer('DESIGN-1', { kind: 'option', option: 1 })]), 4);
     assert.deepEqual(owed.routes, [{ id: 'SCAN-1', route: 'fixer' }, { id: 'DESIGN-1', route: 'fixer' }]);
     assert.deepEqual(owed.clusters.map((cluster) => cluster.findingIds), [['SCAN-1'], ['DESIGN-1']], 'and clustered as any fixer-routed finding');
-    assert.deepEqual(planFixes(findings, decided, 4, new Map([['DESIGN-1', { appliedBy: 'tree' as const }]])).routes.map((route) => route.route), ['fixer', 'held'], 'a confirmed default stays held');
+    assert.deepEqual(planFixes(findings, routing(decided, [recordedAnswer('DESIGN-1', { kind: 'option', option: 0 }, 'tree')]), 4).routes.map((route) => route.route), ['fixer', 'held'], 'a confirmed default stays held');
   });
 
   it('routes every ranked finding once, in rank order, and clusters only the fixer-routed ones, one per file', () => {
@@ -262,15 +268,15 @@ describe('planFixes', () => {
 
   it('clusters an ask whose default edits as a fix, and holds one whose default keeps the code', () => {
     const findings = [finding(candidate('DESIGN-1', 'DESIGN', 'src/a.ts'), 'PLAUSIBLE'), finding(candidate('ALTITUDE-1', 'ALTITUDE', 'src/b.ts'), 'PLAUSIBLE')];
-    const plan = planFixes(findings, [ask('DESIGN-1', true), ask('ALTITUDE-1', false)], 4);
+    const plan = planFixes(findings, routing([ask('DESIGN-1', true), ask('ALTITUDE-1', false)]), 4);
     assert.deepEqual(plan.routes, [{ id: 'DESIGN-1', route: 'fixer' }, { id: 'ALTITUDE-1', route: 'held' }]);
     assert.deepEqual(plan.batches, [{ key: 'c1-1', cluster: 'c1', findingIds: ['DESIGN-1'] }]);
   });
 
   it('refuses a finding with no decision, and plans nothing from decisions alone', () => {
     const findings = [finding(candidate('SCAN-1', 'SCAN', 'src/a.ts')), finding(candidate('RIPPLE-1', 'RIPPLE', 'src/b.ts'))];
-    assert.throws(() => planFixes(findings, decide(findings.slice(0, 1)), 4), /Finding RIPPLE-1 has no decision to route it by/);
-    assert.deepEqual(planFixes([], decide(findings), 4), { routes: [], clusters: [], batches: [] }, 'a decision for no ranked finding routes nothing');
+    assert.throws(() => planFixes(findings, routing(decide(findings.slice(0, 1))), 4), /Finding RIPPLE-1 has no decision to route it by/);
+    assert.deepEqual(planFixes([], routing(decide(findings)), 4), { routes: [], clusters: [], batches: [] }, 'a decision for no ranked finding routes nothing');
   });
 });
 
@@ -314,7 +320,7 @@ describe('batches', () => {
       finding(candidate('RIPPLE-2', 'RIPPLE', 'src/a.ts')),
       finding(candidate('FOOTGUNS-1', 'FOOTGUNS', 'src/a.ts')),
     ];
-    const plan = planFixes(findings, decide(findings, { 'DESIGN-1': 'leave' }), 2);
+    const plan = planFixes(findings, routing(decide(findings, { 'DESIGN-1': 'leave' })), 2);
     assert.deepEqual(plan.batches, [
       { key: 'c1-1', cluster: 'c1', findingIds: ['SCAN-1', 'RIPPLE-2'] },
       { key: 'c2-1', cluster: 'c2', findingIds: ['RIPPLE-1'] },

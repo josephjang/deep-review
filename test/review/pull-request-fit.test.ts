@@ -27,7 +27,10 @@ function finding(built: Built): FindingView {
   const id = `F${String(built.number)}`;
   const decision = built.decision === undefined ? 'fix' : built.decision;
   const settled = built.choice === 'settled' ? [{ for: [id], choice: 'keep it', by: 'repository', source: 'docs' }] : [];
+  const [kind, reason] = decision === null ? ['undecided', 'no-decision'] : decision === 'fix' ? ['edit', 'fix'] : decision === 'ask' ? ['answer', 'question'] : ['nothing', 'left'];
+  const decided = { kind, reason, setting: null, kept: [], later: false };
   return {
+    demand: { decided, current: decided },
     finding: { id, number: built.number, severity: built.severity ?? 'major', verdict: built.verdict ?? 'CONFIRMED' },
     decision: decision === null ? null : { id, decision, settled },
     placement: { finding: id, place: built.place ?? 'body', reason: 'outside-the-diff' },

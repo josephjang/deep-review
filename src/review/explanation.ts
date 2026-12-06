@@ -25,6 +25,7 @@ import { z } from 'zod';
 import type { NewEvent } from '../checkpoint/checkpoint.ts';
 import { recordedTextLengthV1, type DroppedPart, type DroppedPartV1, type DroppedPartV2, type DroppedPartV3, type DroppedPartV4, type DroppedPartV5, type ExplanationRecorded, type ExplanationRecordedV1, type ExplanationRecordedV2, type ExplanationRecordedV3, type ExplanationRecordedV4, type ExplanationRecordedV5, type ScopeState } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
+import { actsOf } from '../checkpoint/demand-state.ts';
 import { conditionsJudgeOf, explanationVersionOf, versionHasRisk, type ExplanationVersion, type ReviewState, type UnitFailure, type UnitState } from '../checkpoint/review-fold.ts';
 import { defaultLanguage } from '../config/settings.ts';
 import type { ArtifactReference, EvidenceStore } from '../evidence/store.ts';
@@ -34,7 +35,7 @@ import { checkAnswer, checkWrittenAnswer, gitLineCounts, heldConditions, type An
 import { writerOutputSchema, writerOutputSchemaOf, writerOutputSchemaV2, writerOutputSchemaV3, writerOutputSchemaV4, writerOutputSchemaV5, type CitedSide, type WriterOutput, type WriterOutputV2, type WriterOutputV3, type WriterOutputV4, type WriterOutputV5 } from './schemas.ts';
 import { rankedFindings, refuted, type ReportFinding } from './state.ts';
 import { degradesOnNextFailure, truncated } from './steps.ts';
-import { asksToAct, singleUnitKey, type FindingKind } from './vocabulary.ts';
+import { singleUnitKey, type FindingKind } from './vocabulary.ts';
 
 const writerOutputShape = writerOutputSchema.shape;
 const writerOutputShapeV2 = writerOutputSchemaV2.shape;
@@ -308,13 +309,14 @@ function frozenAnswer(version: ExplanationVersion, { conclusion, account, areas,
 
 /**
  * The findings the writer explains, by id in rank order: each that goes on
- * its line or in full in the body of the review, which is each decided
- * `fix`, with a departure or without, or `ask` (R9, R10, R18 of the review
- * on the pull request). A finding left as is gets no explanation.
+ * its line or in full in the body of the review, which is each that acts
+ * by its demand as decided (`actsOf`, Table 2 of what a review asks), a
+ * decided `fix`, with a departure or without, or `ask` (R9, R10, R18 of
+ * the review on the pull request). A finding left as is gets no
+ * explanation.
  */
 export function findingsToExplain(review: ReviewState): string[] {
-  const decided = new Map((review.decisions ?? []).map((decision) => [decision.id, decision.decision]));
-  return rankedFindings(review).flatMap((entry) => (asksToAct(decided.get(entry.finding.id)) ? [entry.finding.id] : []));
+  return rankedFindings(review).flatMap((entry) => (actsOf(review, entry.finding.id) ? [entry.finding.id] : []));
 }
 
 /** Whether a finding of a severity is major, as the areas hold it (R4 of the review that reads as a report): critical or major, not minor. */

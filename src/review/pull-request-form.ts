@@ -283,11 +283,12 @@ function findingRefs(view: Page, numbers: readonly number[]): string {
   }));
 }
 
-/** The status the decision alone gives a finding in a run that only reviewed, so a status that differs is one an answer gave (R6 of the review in the writer's words). */
+/** The status the demand as decided gives a finding in a run that only reviewed, so a status that differs is one an answer gave (R6 of the review in the writer's words; Table 2 of what a review asks). */
 function decidedStatus(finding: FindingView): FindingStatus {
   const { decision } = finding;
+  if (!acts(finding)) return 'left';
   if (decision?.decision === 'fix') return decision.departure === null ? 'planned' : 'planned-against-rule';
-  return decision?.decision === 'ask' ? 'question' : 'left';
+  return 'question';
 }
 
 /** The decision on a finding as its facts name it. */
@@ -733,7 +734,7 @@ function notUsedLine(view: FormView, policy: ApprovingPolicy, approval: Approval
 function looksLine(view: FormView): string {
   const { words } = view;
   const held = heldConditionsOf(view).map(({ condition }) => words.conditionLabels[condition]);
-  const plausible = view.findings.filter((finding) => finding.decision?.decision === 'fix' && finding.finding.verdict === 'PLAUSIBLE').length;
+  const plausible = view.findings.filter((finding) => finding.decision?.decision === 'fix' && acts(finding) && finding.finding.verdict === 'PLAUSIBLE').length;
   const kinds = [...new Set(view.brief.notExamined.map((gap) => gap.facts.kind))];
   const excluded = view.scope.excluded.count;
   const layer = view.review.configuration.settings?.layers['scope.exclude'] ?? null;
@@ -890,7 +891,7 @@ function floorBody(view: Page): string {
   const departures = view.findings.filter(openDeparture).length;
   const choices = view.findings.reduce((sum, finding) => sum + unsettledChoices(finding), 0);
   const waiting = factsLine([[words.waitingLabels.questions, String(questions)], [words.waitingLabels.departures, String(departures)], [words.waitingLabels.choices, String(choices)]]);
-  const plausible = view.findings.filter((finding) => finding.decision?.decision === 'fix' && finding.finding.verdict === 'PLAUSIBLE').length;
+  const plausible = view.findings.filter((finding) => finding.decision?.decision === 'fix' && acts(finding) && finding.finding.verdict === 'PLAUSIBLE').length;
   const held = heldConditionsOf(view);
   // With no condition listed, the fixed label says that none holds or that none was judged, as the full body says it, so a run whose conditions were never judged does not read as one where none hold.
   const conditions = held.length > 0 ? [] : [factsLine([[words.conditionsLabel, view.brief.conditions.state === 'judged' ? words.none : words.notJudged]])];
@@ -1070,7 +1071,7 @@ function reasonsToLook(view: Page, say: Speaker): string[] {
         : judged;
     return [words.conditionLabels[condition], ...text, ...(files.length === 0 ? [] : [factsLine([[words.filesShowLabel, valueList(files.map((file) => fileLink(view, file, say)))]])])].join(' ');
   });
-  const plausible = view.findings.filter((finding) => finding.decision?.decision === 'fix' && finding.finding.verdict === 'PLAUSIBLE');
+  const plausible = view.findings.filter((finding) => finding.decision?.decision === 'fix' && acts(finding) && finding.finding.verdict === 'PLAUSIBLE');
   const fixes = plausible.length === 0 ? [] : [factsLine([[words.plausibleFixesLabel, valueList(plausible.map((finding) => findingRef(view, finding)))]])];
   return [...conditions, ...fixes].map((item) => `- ${item}`);
 }

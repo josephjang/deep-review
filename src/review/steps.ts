@@ -8,7 +8,7 @@
  */
 import type { ArtifactReference } from '../evidence/store.ts';
 import type { Blocker, FrozenFile, PlannedCheckV3 } from '../checkpoint/events.ts';
-import { currentPass, standingAnswers } from '../checkpoint/answer-state.ts';
+import { currentPass } from '../checkpoint/answer-state.ts';
 import { claimsOfRound, cutShortBefore, documentationReadiness, earlierBatches, isNotAttempted, lastRestorationAt, roundOf, secondRoundPlannable, lastAnswerOf, lastCurrentRun, lastRecordedRun, repairTargets, runStanding, takenOnBase, unitRevisions, type CheckRunState, type CutShortCheck, type FixState, type RunStanding } from '../checkpoint/fix-state.ts';
 import { isAnswered, isUnverified, poolCandidates, type ReviewState, type UnitState, type WorktreeCheckState } from '../checkpoint/review-fold.ts';
 import { lastSurvey } from '../checkpoint/survey-state.ts';
@@ -146,7 +146,7 @@ export function fixPlanOf(review: ReviewState): FixPlan {
   if (batchSize === undefined) throw new Error('A fix plan needs the batch size a fixing run pins');
   const findings = rankedFindings(review);
   if (findings.length > 0 && review.decisions === null) throw new Error('A fix plan routes each finding by its decision, and the run recorded none');
-  return planFixes(findings, review.decisions ?? [], batchSize, standingAnswers(review));
+  return planFixes(findings, review, batchSize);
 }
 
 /** The second round's plan (R21 of the fix pass; R4 of commit series integrity): the one the first round's answers and claims give, in batches of the pinned size; the first round must be planned. */

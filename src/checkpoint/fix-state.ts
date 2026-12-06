@@ -12,7 +12,8 @@
  */
 import { budgetDegradingPhases, checkPhases, documentationUnitKey, editingPhases, failedOrTimedOut, fixPassEditingPhases, isTreeCheckPhase, repairUnitKey, type CheckKind, type CheckPhase, type EditingPhase, type LostClaimReason, type Phase } from '../review/vocabulary.ts';
 import { normalizeFileName } from '../review/locations.ts';
-import { currentPass, madeTheEdit, passKey, passNumber, passOf, type AppliedBy } from './answer-state.ts';
+import { currentPass, madeTheEdit, passKey, passNumber, passOf, standingAnswer } from './answer-state.ts';
+import { demandOf, type DemandState } from './demand-state.ts';
 import { documentationSearchId, type CheckRan, type CheckStarted, type ChecksPlannedV1, type ClaimsLost, type CommitsCreated, type CommitsPrepared, type DocumentationItem, type DocumentationPlanned, type FixedFindingV2, type FixesPlanned, type FixesReplanned, type FixRecordedV5, type FixReopened, type PlannedCheckV2, type PlannedCheckV3, type RecordedDecision, type ReportWritten, type ScopeMode, type TreeRestored, type TreeRevised, type UnitUnattempted } from './events.ts';
 import { endedByKill } from '../runtime/kill-marks.ts';
 import type { RunState } from './fold.ts';
@@ -997,14 +998,22 @@ export function appliedOptionOf(ask: DecidedAsk): DecidedAsk['options'][number] 
 }
 
 /**
- * A finding's route by its decision and its standing answer (R4 of
- * answers, TD4), the one rule the planner plans by and the fold holds a
- * recorded plan to: a finding whose answer owes an edit goes to a fixer,
- * whatever its decision, since the fixer makes the tree hold the answer;
- * one with no answer, or one whose answer the tree already holds, routes
- * by its decision (`routeOfDecision`).
+ * The route of the finding `id` by its demand, its decision and its
+ * standing answer (R4 of answers, TD4; Table 2 of what a review asks),
+ * the one rule the planner plans by and the fold holds a recorded plan
+ * to. A finding whose demand a setting gives, or whose demand asks for a
+ * decision, is held, since its decision is not what the review asks.
+ * Else a finding whose answer owes an edit goes to a fixer, whatever its
+ * decision, since the fixer makes the tree hold the answer; one with no
+ * answer, or one whose answer the tree already holds, routes by its
+ * decision (`routeOfDecision`). The finding must have a decision.
  */
-export function routeOf(decision: RoutedDecision, answer: { readonly appliedBy: AppliedBy } | null): FixesPlanned['routes'][number]['route'] {
+export function routeOf(review: DemandState, id: string): FixesPlanned['routes'][number]['route'] {
+  const decision = review.decisions?.find((candidate) => candidate.id === id);
+  if (decision === undefined) throw new Error(`Finding ${id} has no decision to route it by`);
+  const demand = demandOf(review, id);
+  if (demand.reason === 'setting' || demand.kind === 'undecided') return 'held';
+  const answer = standingAnswer(review, id);
   return answer !== null && answer.appliedBy === null ? 'fixer' : routeOfDecision(decision);
 }
 
@@ -1016,7 +1025,7 @@ export function routeOf(decision: RoutedDecision, answer: { readonly appliedBy: 
  * author; a `leave`, and an `ask` whose default keeps the code as it is,
  * are `held`, and no fixer sees them.
  */
-export function routeOfDecision(decision: RoutedDecision): FixesPlanned['routes'][number]['route'] {
+function routeOfDecision(decision: RoutedDecision): FixesPlanned['routes'][number]['route'] {
   switch (decision.decision) {
     case 'fix':
       return 'fixer';
