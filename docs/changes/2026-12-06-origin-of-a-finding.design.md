@@ -97,9 +97,14 @@ The fragment `roles/fragments/decider-rubric.md` changes in 3 places. The row "R
 **Record the origin of every finding** in `origin`: the `value`, and
 one `basis` sentence that says what you compared and cites it, as
 `file:line` or a commit. Give `existing` only when you can cite where
-the before state has the same defect. When you cannot, or when two
-values fit, give the one that asks more of the change, `introduced`
-before `worsened` before `existing`, and name the other in the basis.
+the base has the same defect. A file the patch does not change reads
+the same at base and head: cite it as `file:line`. For a file the
+patch changes, cite the base line as `<base>:file:line`, with the
+short base commit the scope block names. Never cite the path of a
+frozen before state: no one else can open it. When you cannot, or
+when two values fit, give the one that asks more of the change,
+`introduced` before `worsened` before `existing`, and name the other
+in the basis.
 A finding with members takes the value of the member that asks most.
 How old the code is and who wrote it decide nothing: an old defect
 that only the change makes happen is `introduced`.
@@ -116,7 +121,9 @@ The fragment is a prompt, and its bytes are the product. The edit is one commit,
 
 ### The task of the decider (R13)
 
-`deciderTask` gets a part for the origin, after the part for the settled choices. It states the question of R2, one line for each value, and the rules of R3, R4 and R6. It builds the lines of the values from `origins` and from a map of meanings in `vocabulary.ts`. It builds the lines of the steps from `settleSteps` in the same way. The last paragraph of the task, which describes the answer, names `origin` with its 2 parts.
+`deciderTask` gets a part for the origin, after the part for the settled choices. It states the question of R2, one line for each value, and the rules of R3, R4 and R6.
+
+For R3, it states the 2 forms of a citation of the base and the rule against the path of a frozen before state. The scope block of the task gives the before state of a changed file as such a path, so the task must state the rule. It builds the lines of the values from `origins` and from a map of meanings in `vocabulary.ts`. It builds the lines of the steps from `settleSteps` in the same way. The last paragraph of the task, which describes the answer, names `origin` with its 2 parts.
 
 The task states these definitions because a run with older prompts has a rubric without them. The settled choice made the same decision for its steps.
 
@@ -287,7 +294,7 @@ The replays of the acceptance runs use the runtime of each recorded run. If no r
 
 ### R1, R3 and R6: The answer and its check
 
-Tests of `checkDecisions` give an answer with each fault of `originFaultsV1` and make sure that the refusal names the index and the rule. They make sure that the engine accepts `fix`, `ask` and each other reason of a `leave` with each of the 3 values. A test of `deciderTask` makes sure that the task contains the question, the 3 values and the 2 rules. It also makes sure that the task shows the faults of a refused answer.
+Tests of `checkDecisions` give an answer with each fault of `originFaultsV1` and make sure that the refusal names the index and the rule. They make sure that the engine accepts `fix`, `ask` and each other reason of a `leave` with each of the 3 values. A test of `deciderTask` makes sure that the task contains the question, the 3 values and the 2 rules. It also makes sure that the task states the 2 forms of a citation of the base. The task must also forbid the path of a frozen before state. It also makes sure that the task shows the faults of a refused answer.
 
 ### R1, R8, R9 and R12: The events and the fold
 

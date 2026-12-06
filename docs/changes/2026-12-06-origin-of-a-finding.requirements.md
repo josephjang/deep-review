@@ -138,6 +138,13 @@ Some findings name no failure, such as a break of a convention or a cost. For su
 
 The basis is one sentence. It says what the decider compared, and it cites the code as `file:line` or as a commit. For `existing`, the basis cites the place in the base of the run where the same defect is. If the decider cannot cite such a place, it does not record `existing`. For `introduced` and `worsened`, the basis cites the part of the change that makes the defect or makes it worse.
 
+A citation of the base has one of 2 forms:
+
+- A file that the change does not change has the same lines at the base and at the head. The basis cites it as `file:line`.
+- For a file that the change changes, the basis cites the line of the base as `<base>:file:line`. `<base>` is the short form of the commit that the scope block names as the base.
+
+The basis does not cite the path of the copy of the before state that the engine gives to a worker. That path is on one machine only, so a person or a program cannot open it.
+
 ### R4: When 2 values fit, the decider records the one that asks more
 
 The order of the values is `introduced`, `worsened`, `existing`. A value that comes first in this order asks more of the change. When 2 values fit a finding, the decider records the one that comes first, and the basis names the other value. A finding with members has one origin. When its members have different origins, the finding takes the one that comes first in this order.
@@ -306,6 +313,8 @@ A wrong `existing` can later remove a defect of the change from what the review 
 ### PD6: An origin has a basis, and `existing` needs a place in the base
 
 Principle 1 of the vision note says: "A verdict without evidence is not a verdict." A value alone is a statement that a person cannot check. The basis lets a person open the cited code and check the comparison. The value `existing` makes the strongest statement, because a later setting can use it to ask nothing. Thus it needs the place in the base where the same defect is.
+
+The 2 forms of a citation of the base let each reader open that place. They also let the decider cite a file that the change does not change. Such a file is the usual place of a finding left as outside the change.
 
 The engine does not check that the cited place shows the defect. A check of that kind is a judgment, and code cannot make it ([RK1](#rk1-the-decider-records-existing-for-a-defect-that-the-change-made)).
 
