@@ -454,7 +454,9 @@ The record of the verification gives, for each part of R28, what ran and the cou
 
 ## Verification
 
-Steps 1 to 8 of the work are complete. Of step 9, the acceptance runs of R28, parts 1 to 3 ran. Part 1 is the checks below. Parts 2 and 3 used no model, and this section gives the counts of M1 and M3. Parts 4 to 7 did not run yet. Thus this section gives no count of M2, M4 and M5.
+Steps 1 to 8 of the work are complete. Of step 9, the acceptance runs of R28, parts 1, 2, 3 and 6 ran. Part 1 is the checks below. Parts 2 and 3 used no model, and this section gives the counts of M1 and M3.
+
+Part 6 is the review of the pull request of this change, and it gives M2 for that pull request. Parts 4, 5 and 7 did not run yet. Thus this section gives no count of M4 and M5.
 
 ### The checks
 
@@ -462,11 +464,13 @@ The work ran these checks at the head of the series, on Linux with Node 26.
 
 | Check | Result |
 |---|---|
-| `npm run check` | It passed: 4372 tests, 4359 passed, 0 failed, 13 skipped. Each skipped test is a test of Windows. |
+| `npm run check` | It passed: 4399 tests, 4386 passed, 0 failed, 13 skipped. Each skipped test is a test of Windows. |
 | `npm run test:contract` | It passed: 139 tests, 139 passed, 0 failed. |
 | `npm run verify` | It passed: `dist/claude` and `dist/codex` are what `npm run build` makes from the sources. |
 
 After the first record of these checks, 5 commits came on the branch. The fix "Say that a person's origin gave an approval" corrected the approval block, which gave the notice "No person read the diff to give this approval" for an approval by an origin of a person. A refactor states in one place when a finding acts, and a commit rebuilds `dist/`. Then an amendment of this design and a commit give the 2 scripts the option `--decisions`, with 5 tests.
+
+The fix pass of part 6 and the corrections after it added 30 more commits. These checks ran again at the last of them, "chore(dist): Rebuild for the late origin in the brief and the report". `npm run typecheck` and `npm run lint` passed at each of the 30 commits.
 
 `npm run check` also passed at the last commit of each step of the work. `npm run typecheck` and `npm run lint` passed at each commit of the series. `npm run test:contract` passed before the commit of step 6, before the commit of step 7 and before the commit of the contract test.
 
@@ -541,3 +545,31 @@ Of the 23 findings with `existing`, 8 have the decision `fix`, and a setting lea
 The 2 findings of the row of critical are in the run on Codex. Each has the decision `fix` and the note of an added line. The approval decision that changes is the decision of the replay of run d9a74797. With `act`, its minor finding with `existing` and the decision `fix` prevents the approval, and no other condition prevents it. With `follow-up` or `leave` for minor, the review approves.
 
 With each severity at `follow-up`, the condition of the findings also becomes true for the run on Codex. Its grade and its worst case still prevent the approval, so its decision does not change. Part 3 has no target.
+
+### Part 6 of the acceptance runs
+
+deep-review reviewed pull request 150, the pull request of this change, as run 659ac3b5 on 2026-12-07. The engine was the built output of the branch at the commit "docs(changes): Record parts 2 and 3 of the acceptance runs of R28", on Claude Code 2.1.337 with the models opus and sonnet. The run used a copy of that engine outside the worktree, so the fix pass did not change the engine during the run. The repository's file of deep-review states none of the 3 settings, so the response of each severity was `act`.
+
+The review took 43 min and 38.72 USD. It found 25 findings, and each is minor. The decider decided 22 to fix and 3 to leave, and it asked no question.
+
+The writer failed its structural check once, because its summary had the 2 characters `\n` outside a code span. Its second attempt passed. `publish --dry-run` gave 21 findings a comment on a line and put 4 in the body. Then `publish` posted the review with 21 comments on lines, and a second `publish` posted nothing.
+
+The origin of each finding:
+
+| Value | Findings |
+|---|---|
+| `introduced` | 21 |
+| `worsened` | 4 |
+| `existing` | 0 |
+
+Table 7. The origin of the findings of run 659ac3b5.
+
+M2 for this pull request is 0. Each response is `act`, so no setting leaves a finding, and no finding has the origin `existing`. Thus this run does not test a setting. Part 4 tests the settings.
+
+The fix pass of the same run took 49 min and 20.29 USD, so the run cost 59.01 USD. Each check passed before and after the fixes. `deep-review commit` made 25 commits, from "docs(readme): State that a contradicting origin acts under act" to "chore(dist): Rebuild for the fixes of deep-review's review". Before the push, the bodies of the messages got lines of 72 columns. One subject became shorter, and the subject of the rebuild got its scope. The trees did not change.
+
+A reviewer who did not see the run then read the 25 commits. It found no defect of high severity. It found 1 defect of medium severity and 1 of low severity, and each is in a fix of the run.
+
+First, a person's answer can lift a setting. The brief then said that a person recorded an origin, and it did not give the command that applies the answer. Second, a person can record the origin of a finding that the fix of a different finding removes. The review then asks for that different finding again, and the report gave no line of R8 for it. The commits "fix(brief): Name a late origin only when a person's origin lifted it" and "fix(report): Keep the line of R8 when the origin is not this finding's" correct them. Each test of these commits fails before the commit.
+
+The fix pass also changed `needsFactsOf`, and its documentation step said that Table 4 is out of date. The commit "docs(changes): Give needsFactsOf with the readers of the demand" corrects Table 4.
