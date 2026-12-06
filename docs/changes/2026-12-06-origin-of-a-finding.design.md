@@ -161,6 +161,8 @@ One kind gets a version, and one kind is new.
 
 `recordDecisions` applies to version 3 each rule of version 2. It also refuses an event in which a decision has a fault of `originFaultsV1`. It refuses an event in which `addedLines` names an id that is not a decided finding.
 
+The fold also refuses an event in which `addedLines` names one id 2 times. The decisions of the same event already refuse an id that occurs 2 times, and `addedLines` follows the same rule. The rules of version 3 cannot change after the merge ([TD3](#td3-the-phase-and-the-fold-check-the-same-rules)), so this rule is part of version 3 from the start. The engine never records an id 2 times, so the rule refuses no event that a correct engine records.
+
 The reducers of versions 1 and 2 give each decision the origin null and an empty `addedLines`. `RecordedDecision`, the type of a decision in the review state, is the type of the schema of version 2. That schema does not change, because a changed payload is a new version (AGENTS.md). The fold gets a new type for a decision, with `origin`, an object or null. `ReviewState` gets `addedLines`.
 
 The reducer of `origin.judged@1` is in `src/checkpoint/answer-fold.ts`, with the reducer of `risk.graded@1`. It requires an active run with a written report, as that reducer does. It requires that the id is the id of a ranked finding whose decision has an origin. `ReviewState` gets `personOrigins`, which keeps the last event for each finding, with the time of the event. The event is no entry of `review.answers`. Thus it owes no edit and opens no pass.
@@ -317,6 +319,7 @@ Tests of the fold make sure of these things:
 - Versions 1 and 2 fold with the origin null.
 - The fold refuses an event with a fault of `originFaultsV1`.
 - The fold refuses an entry of `addedLines` for an id that is not decided.
+- The fold refuses an id that `addedLines` names 2 times.
 
 Tests of `origin.judged@1` make sure of these things:
 
@@ -375,6 +378,14 @@ The checks below ran on Linux with Node 26.13.1, at the commit "chore(dist): Reb
 `npm run test:contract` passed with 129 tests and no failure. The contract test now stops the fix run during the work of its decider. It also stops the run after the end of the decider, before the engine records its decisions. Each stop keeps the contract, and the run with no stop records its decisions at version 3 with an origin for each finding.
 
 `npm run verify` passed: both artifacts match `dist/`. `npm run typecheck` and `npm run lint` passed at each commit of the series, from "feat(checkpoint): Record the origin of a finding on the ledger" to the head.
+
+After part 2, the author asked to remove 2 departures from this design. The commit "fix(review): Show the time of a person's origin, not only the day" changed the line of the origin of a person. Before it, the line gave only the day, such as `recorded by a person on 2026-12-06 (UTC)`.
+
+Now the line gives the time that the ledger recorded, such as `recorded by a person on 2026-12-06T04:12:33.123Z`. This is the form of R10, and the line of the answer of a person uses the same form for its time. Thus 2 origins of one finding on one day show which is later. The JSON form did not change.
+
+The commit "docs(changes): Record the duplicate ids and the time of a person's origin" adds to this design the rule that refuses an id that `addedLines` names 2 times. The fold already had this rule, and its test is in the first commit of the series. The commit "chore(dist): Rebuild for the time of a person's origin" builds `dist/` again. These changes do not change the decider, so part 2 below did not run again.
+
+The checks below ran on Linux with Node 26.13.1 at the commit "chore(dist): Rebuild for the time of a person's origin". `npm run check` passed: lint, typecheck and 4249 tests. 4236 tests passed, the runner skipped 13, and none failed. `npm run test:contract` passed with 129 tests and no failure. `npm run verify` passed: both artifacts match `dist/`. `npm run typecheck` and `npm run lint` passed at each of the 3 commits.
 
 ### Part 2 of the acceptance runs
 
