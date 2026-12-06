@@ -75,6 +75,26 @@ describe('the record of the settings', () => {
     assert.ok(!recordedNames({ ...v5(false, 'codex'), codex: null }).includes('runtimes.codex.windows_sandbox'), 'a Codex run off Windows pins no sandbox');
   });
 
+  it('names at each version of the record the settings that version adds to version 1, and only the ones it names (R10 of what a review asks)', () => {
+    const v2 = ['review.language', 'github.executable', 'github.args'];
+    const existing = ['findings.existing.critical', 'findings.existing.major', 'findings.existing.minor'];
+    const versions = [
+      { version: 1, record: recordedSettingsV1, added: [] },
+      { version: 2, record: recordedSettingsV2, added: v2 },
+      { version: 3, record: recordedSettingsV3, added: [...v2, 'review.approval'] },
+      { version: 4, record: recordedSettingsV4, added: existing },
+      { version: 5, record: recordedSettingsV5, added: [...v2, 'review.approval', ...existing] },
+    ] as const;
+    for (const configuration of [v5(true), v5(true, 'codex')]) {
+      const first = recordedNames(configuration);
+      for (const { version, record, added } of versions) {
+        const names = recordedNames(configuration, version);
+        assert.deepEqual(names, [...first, ...added], `version ${version}`);
+        assert.deepEqual(names.filter((name) => !(record.names as readonly string[]).includes(name)), [], `version ${version} of the record names each of them`);
+      }
+    }
+  });
+
   it('builds a block version 6 records, for a read-only and a fix run, with a file, a flag and a value not followed', () => {
     const settings = resolved([file('repository', { 'checks.test': 'npm test', 'scope.exclude': ['dist/**'] }), file('operator', { 'run.concurrency': 2 })], flagLayerOf([{ name: 'checks.test', value: 'npm run test:fast', flag: '--check' }]));
     for (const fix of [false, true]) {
