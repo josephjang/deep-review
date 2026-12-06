@@ -8,6 +8,7 @@
  */
 import { z } from 'zod';
 import { assessmentLimitsV1, changeConditionFilesCountV1, changeRestsOnCountV1, changeTextLengthV1, changeWhyFromCountV1, citedRunLimitsV1, comparisonWordsLengthV1, originFaultsV1, originFaultsV2, settlementFaultsV1, verifierNoteLengthV1, type CandidateChoice, type CarriedEntry, type ChangeCondition, type ChangeReading, type ChangeReadingV2 } from '../checkpoint/events.ts';
+import { decisionsVersionOf } from '../checkpoint/answer-state.ts';
 import { explanationVersionOf, type ExplanationVersion, type ReviewState } from '../checkpoint/review-fold.ts';
 import { isBlankCitedLine } from './cited-runs.ts';
 import { StructuralCheckError, structuralCheckPrefix } from './errors.ts';
@@ -294,7 +295,7 @@ export type DeciderOutputV2 = z.infer<typeof deciderOutputSchemaV2>;
 
 /** The schema a decider of a run answers in: version 2, with a match, in a run whose `origins.carried@1` has an entry, and version 1 in each other run, also when this engine resumes or replays one configured before the carry. */
 export function deciderOutputSchemaFor(carried: readonly CarriedEntry[] | null): typeof deciderOutputSchema | typeof deciderOutputSchemaV2 {
-  return (carried ?? []).length > 0 ? deciderOutputSchemaV2 : deciderOutputSchema;
+  return decisionsVersionOf({ carried }) === 4 ? deciderOutputSchemaV2 : deciderOutputSchema;
 }
 
 /**
