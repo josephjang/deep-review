@@ -381,7 +381,7 @@ Each origin has a basis: one sentence that says what the decider compared and ci
 
 The block of each finding in the report shows the origin before the decision, such as ``Origin: `existing`, recorded by deep-review.`` and the basis. When the value is `existing` and the change added the line of the finding, the block adds `Check this origin: the change added the line of this finding.` The JSON form gives the origin of each finding as `origin`, with the value, who recorded it, the origin of the decider, the origin of a person, the earlier judgment of a carried origin and the note of the added line. A person records their own origin with `deep-review answer --finding <number> --origin introduced|worsened|existing` (see [Answers](#answers)).
 
-The demand of a finding reads the origin through the 3 settings of the next section. With their default, `act`, the decision, the fix pass, the places of the findings in a review on a pull request, the approval and the status of each finding do not change with the origin. A run whose decisions were recorded before the origin has none, and its report and JSON form show none. See `docs/changes/2026-12-06-origin-of-a-finding.requirements.md` and its design.
+The demand of a finding reads the origin through the 3 settings of the next section. With their default, `act`, the decision, the fix pass, the places of the findings in a review on a pull request, the approval and the status of each finding do not change with the origin, with one exception: a person's origin `introduced` or `worsened` on a finding that the decider left as outside the change contradicts that decision, whatever the settings. The finding then asks for a decision, prevents an approval and gets no fixer (see [What a review asks](#what-a-review-asks) and [Answers](#answers)). A run whose decisions were recorded before the origin has none, and its report and JSON form show none. See `docs/changes/2026-12-06-origin-of-a-finding.requirements.md` and its design.
 
 ### What a review asks
 
@@ -395,7 +395,7 @@ Three repository-first settings state what a review does with an `existing` find
 | `findings.existing.major` | `act`, `follow-up`, `leave` | `act` |
 | `findings.existing.minor` | `act`, `follow-up`, `leave` | `act` |
 
-`act` asks for the finding as the decider decided it, as before the settings existed. `follow-up` asks nothing of this change for the finding and puts it in the list for a later change. `leave` asks nothing of this change for the finding and shows it with the findings left as is. With `act` for each severity, the default, a review asks the same things of a change as before. A repository selects other values in its file:
+`act` asks for the finding as the decider decided it, as before the settings existed. `follow-up` asks nothing of this change for the finding and puts it in the list for a later change. `leave` asks nothing of this change for the finding and shows it with the findings left as is. With `act` for each severity, the default, a review asks the same things of a change as before, except for a finding whose decision a person's origin contradicts, which asks for a decision whatever the settings. A repository selects other values in its file:
 
 ```toml
 [findings.existing]
