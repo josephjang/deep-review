@@ -282,9 +282,9 @@ The JSON form has one current version, and `report --json` prints it for each ru
 
 The rule of R4 is against the habit of a model to select the middle value. The first replays show how frequently the decider records `worsened`. They also show if the basis names the other value. If the share of `worsened` is high, the words of the rubric change before the merge.
 
-### OQ2: How frequently is an `existing` finding on an added line moved code?
+### OQ2: How frequently is an `existing` finding on an added line moved code or an edited line?
 
-No recorded run answers this, because no run recorded an origin. M4 of the requirements gives the count. If the change moved the code of most such findings, a later change can read the removed lines of the patch to find a move.
+No recorded run answers this, because no run recorded an origin. M4 of the requirements gives the counts. If the change moved the code of most such findings, a later change can read the removed lines of the patch to find a move. If the change edited most such lines, a later change can compare the line with its removed line. If the note is wrong for most findings, a later change can remove it from the report.
 
 ### OQ3: Does the decider complete with the longer answer on Codex?
 
