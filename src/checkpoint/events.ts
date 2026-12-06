@@ -3596,7 +3596,7 @@ interface OriginFacts {
  * Each rule of the origin a decision breaks, as what follows its name in a
  * sentence (R6 of the origin of a finding): a finding left as
  * `outside-change-not-regression` has the origin `existing`, and the
- * basis says more than whitespace, periods and invisible characters
+ * basis says more than whitespace, periods and format characters
  * (`blankOriginText`). The first fault tells the
  * decider to change the decision first, since an origin `introduced` or
  * `worsened` puts the finding inside the change, and permits `existing`
