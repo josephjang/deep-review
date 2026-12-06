@@ -290,7 +290,7 @@ The engine gives these facts as data, and the fixed words of the engine say what
 
 An approval of a review uses the demand (R3). Thus a setting can change a comment into an approval. For a run with a policy other than `never`, the approval decision records each finding that a setting leaves. It records them for each severity that the policy names. For each such finding, it records the setting, the value, the layer and who recorded the origin.
 
-The approval block of a review that approves gives the count of these findings and their numbers. It gives the settings with their layers. It also gives the count of those whose origin a person recorded. The line of no approval does not change, because these findings are not a reason for a comment.
+The approval block of a review that approves gives the count of these findings and their numbers. It gives the settings with their layers. It also gives the count of those whose origin a person recorded. The line of no approval does not change, because these findings are not a reason for a comment. With the policy `minor-ok`, the block counts a minor finding that a setting leaves under a label of its own.
 
 ### R16: The JSON form gives the demand as data
 
