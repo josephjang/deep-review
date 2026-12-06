@@ -251,6 +251,23 @@ describe('the task of the writer (R14, R11)', () => {
     const acting = writerTask(respondingPullRequest({}, [ripple(), sweepFix('introduced')]).fold(), input);
     assert.doesNotMatch(acting, /findings\.existing|demand: |origin as decided/);
   });
+
+  it('names the earlier finding, its run and the reason of the match for a carried origin, as the notice on the pull request does', () => {
+    const match = { 'RIPPLE-1': { run: 'run-0', finding: 'RIPPLE-1', reason: 'the same read of the null' } };
+    const state = withCarried(respondingPullRequest({ major: 'follow-up' }, [ripple('introduced'), sweepLeft]), [carriedEntry('run-0', 'RIPPLE-1', 'existing')], match).fold();
+    const task = writerTask(state, input);
+    includes(task, '        origin as decided: existing, recorded by a person for finding 1 of run run-0, which deep-review matched to this one: the same read of the null; deep-review recorded introduced: compared the base with the head at src/a.ts:4 (introduced)');
+    includes(sectionOf(renderedOf(state, null).body, en.laterHeading), 'Recorded by: a person, in an earlier run. Earlier judgment: Finding 1, Run `run-0`.');
+  });
+
+  it('gives the lines of a finding the decider left as outside the change and the list for a later change holds, and the form posts a notice for the same findings', () => {
+    const state = respondingPullRequest({ minor: 'follow-up' }, [ripple('introduced'), sweepLeft]).fold();
+    const task = writerTask(state, input);
+    includes(task, '    demand: not asked of this change; the decision leaves it as outside the change; setting findings.existing.minor = follow-up, set by repository; listed for a later change\n        origin as decided: existing, recorded by deep-review: ');
+    assert.equal(task.match(/^ {4}demand: /gm)?.length, 1, task);
+    const body = renderedOf(state, null).body;
+    assert.equal(body.split(en.settingNotices['follow-up']).length - 1, 1, body);
+  });
 });
 
 function escaped(text: string): string {
