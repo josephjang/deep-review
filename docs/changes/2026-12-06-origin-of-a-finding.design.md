@@ -39,7 +39,7 @@ The engine does not open the place that a basis cites. It does not check that th
 
 The prompt of the ranking worker, `roles/fragments/phase4-list.md`, tells that worker to say the origin in the reason of each finding. `rankedFindingSchema` in `src/checkpoint/events.ts` has the fields `id`, `members`, `severity`, `summary` and `reason`. `deciderTask` in `src/review/tasks.ts` prints that reason for each finding, on a line that starts with `merge and rank:`.
 
-The rubric of the decider, `roles/fragments/decider-rubric.md`, has a table of 6 checks. The check "Regression" asks: "Did the change cause what the finding names?" The same file defines the 4 reasons of a `leave`. The reason `outside-change-not-regression` is the only text that uses the answer to that check.
+The rubric of the decider, `roles/fragments/decider-rubric.md`, has a table of 6 checks. The check "Regression" asks: "Did the change cause what the finding names?" The same file defines the 4 reasons of a `leave`. The reason `outside-change-not-regression` is the only reason of a decision that uses the answer to that check. The steps `before` and `kept` also ask if the change altered a behavior, but they settle a choice, and R6 does not check them.
 
 ### The answer of the decider, its check and its record
 
@@ -69,7 +69,9 @@ A run records its decisions one time. Thus the event does not follow the configu
 
 ### The place of a finding in the patch
 
-A run captures the patch of its change as an artifact, and the scope of the run names it. `patchFiles` in `src/replay/decider.ts` reads that patch and gives the files of the change with their parts of the patch. `diffStateOf` in `src/review/pull-request-view.ts` says what a patch does to one line: `added`, `context`, or a state outside the hunks. `placeFindings` uses the place of the primary candidate of a finding. The context of a phase, `PhaseContext`, can read the artifacts of the run.
+A run captures the patch of its change as an artifact, and the scope of the run names it. `patchFiles` in `src/replay/decider.ts` reads that patch and gives the files of the change with their parts of the patch. `diffStateOf` in `src/review/pull-request-view.ts` says what a patch does to one line: `added`, `context`, or a state outside the hunks. `placeFindings` uses the place of the primary candidate of a finding.
+
+`contributionEvent` in `src/review/phases.ts` builds the event of a phase from the answer of a worker. Its context, `ContributionContext`, can read the artifacts of the run.
 
 ### The replay of the decider
 
@@ -96,18 +98,24 @@ The fragment `roles/fragments/decider-rubric.md` changes in 3 places. The row "R
 ```
 **Record the origin of every finding** in `origin`: the `value`, and
 one `basis` sentence that says what you compared and cites it, as
-`file:line` or a commit. Give `existing` only when you can cite where
-the base has the same defect. A file the patch does not change reads
-the same at base and head: cite it as `file:line`. For a file the
-patch changes, cite the base line as `<base>:file:line`, with the
-short base commit the scope block names. Never cite the path of a
-frozen before state: no one else can open it. When you cannot, or
-when two values fit, give the one that asks more of the change,
+`file:line` or a commit. For `introduced` or `worsened`, cite the part
+of the change that makes the defect or makes it worse. Give `existing`
+only when you can cite where the base has the same defect. A file the
+patch does not change reads the same at base and head: cite it as
+`file:line`. For a file the patch changes, cite the base line as
+`<base>:file:line`, with the short base commit the scope block names.
+Never cite the path of a frozen before state: no one else can open it.
+When you cannot cite the base, do not give `existing`: give `worsened`
+if the change adds a path to the failure or makes its result worse,
+else `introduced`, and say in the basis that you found no such place.
+When two values fit, give the one that asks more of the change,
 `introduced` before `worsened` before `existing`, and name the other
-in the basis.
-A finding with members takes the value of the member that asks most.
-How old the code is and who wrote it decide nothing: an old defect
-that only the change makes happen is `introduced`.
+in the basis. A finding with members takes the value of the member
+that asks most. For a finding that names no failure, such as a broken
+convention or a cost, ask if what it names is there, to the same
+degree, without the change. How old the code is and who wrote it
+decide nothing: an old defect that only the change makes happen is
+`introduced`.
 ```
 
 ```
@@ -123,7 +131,7 @@ The fragment is a prompt, and its bytes are the product. The edit is one commit,
 
 `deciderTask` gets a part for the origin, after the part for the settled choices. It states the question of R2, one line for each value, and the rules of R3, R4 and R6.
 
-For R3, it states the 2 forms of a citation of the base and the rule against the path of a frozen before state. The scope block of the task gives the before state of a changed file as such a path, so the task must state the rule. It builds the lines of the values from `origins` and from a map of meanings in `vocabulary.ts`. It builds the lines of the steps from `settleSteps` in the same way. The last paragraph of the task, which describes the answer, names `origin` with its 2 parts.
+For R3, it states the 2 forms of a citation of the base and the rule against the path of a frozen before state. The scope block of the task gives the before state of a changed file as such a path, so the task must state the rule. It builds the lines of the values from `origins` and a map of meanings in `tasks.ts`. It builds the lines of the steps in the same way, from `settleSteps` and `settleStepMeanings`. The last paragraph of the task, which describes the answer, names `origin` with its 2 parts.
 
 The task states these definitions because a run with older prompts has a rubric without them. The settled choice made the same decision for its steps.
 
@@ -138,6 +146,8 @@ A new function in `src/checkpoint/events.ts`, `originFaultsV1`, gives the faults
 
 `checkDecisions` calls it for each decision and adds its faults to the list of the refusal. Each fault names the index of the decision and says what to change. For the first fault, the text tells the decider to change the decision first. An origin `introduced` or `worsened` puts the finding inside the change, so it gets `fix`, `ask` or a different reason. The text permits `existing` only with a citation of the base (R3).
 
+`recordedDecisions` in `src/review/phases.ts` maps the answer to recorded decisions with the strict schema of version 2. It uses the schema of version 3 after this change.
+
 ### The events and the fold (R1, R6, R8, R9, R12)
 
 One kind gets a version, and one kind is new.
@@ -149,7 +159,9 @@ One kind gets a version, and one kind is new.
 
 `recordedDecisionSchemaV3` is each variant of version 2 with `origin`. The decision phase records version 3 in each run. It computes `addedLines` before it appends the event ([the section "The note of an added line"](#the-note-of-an-added-line-r7)).
 
-`recordDecisions` applies to version 3 each rule of version 2. It also refuses an event in which a decision has a fault of `originFaultsV1`. It refuses an event in which `addedLines` names an id that is not a decided finding. The reducers of versions 1 and 2 give each decision the origin null and an empty `addedLines`. The type of a decision in the review state, `RecordedDecision`, gets `origin`, an object or null. `ReviewState` gets `addedLines`.
+`recordDecisions` applies to version 3 each rule of version 2. It also refuses an event in which a decision has a fault of `originFaultsV1`. It refuses an event in which `addedLines` names an id that is not a decided finding.
+
+The reducers of versions 1 and 2 give each decision the origin null and an empty `addedLines`. `RecordedDecision`, the type of a decision in the review state, is the type of the schema of version 2. That schema does not change, because a changed payload is a new version (AGENTS.md). The fold gets a new type for a decision, with `origin`, an object or null. `ReviewState` gets `addedLines`.
 
 The reducer of `origin.judged@1` is in `src/checkpoint/answer-fold.ts`, with the reducer of `risk.graded@1`. It requires an active run with a written report, as that reducer does. It requires that the id is the id of a ranked finding whose decision has an origin. `ReviewState` gets `personOrigins`, which keeps the last event for each finding, with the time of the event. The event is no entry of `review.answers`. Thus it owes no edit and opens no pass.
 
@@ -169,7 +181,7 @@ For each other finding it gives null. The report and the JSON form call this fun
 
 `patchFiles` moves from `src/replay/decider.ts` to a module of `src/review/`, and `diffStateOf` becomes an export of `src/review/pull-request-view.ts`. The move is a commit of its own with no change of behavior.
 
-When the decision phase builds `decisions.recorded@3`, it reads the patch of the scope through the context of the phase. For each ranked finding, it takes the place of the primary candidate, as `placeFindings` does. If the candidate has a place in the repository and `diffStateOf` gives `added` for it, the id of the finding goes into `addedLines`. A finding with no place, a file with no patch and a line outside the hunks give no entry.
+When the decision phase builds `decisions.recorded@3`, it reads the patch of the scope through `ContributionContext`. For each ranked finding, it takes the place of the primary candidate, as `placeFindings` does. If the candidate has a place in the repository and `diffStateOf` gives `added` for it, the id of the finding goes into `addedLines`. A finding with no place, a file with no patch and a line outside the hunks give no entry.
 
 The event records a fact of the patch, and it does not record the note. The note depends on the origin that applies, and a person can change that origin later. `originOf` computes the note from the 2 records.
 
@@ -182,6 +194,7 @@ A function `judgeOrigin` in `src/review/answer.ts` is next to `gradeRun`, and it
 - a run of a different worktree
 - a run that is not complete
 - a run whose decisions have no origin
+- a run that ranked no finding, because such a run records no decisions
 - a finding that the run does not have.
 
 It appends `origin.judged@1` and writes the copy of the report again.
@@ -202,7 +215,7 @@ origin recorded: run <id>, finding <number>, <value>
 
 ### The replay (R16)
 
-The replay of the decider uses `deciderOutputSchema`, `checkDecisions` and the function that maps an answer to recorded decisions. Thus `decisions.json` of a replay with this engine contains the origin of each decision. The replay computes `addedLines` from the same captured patch, and `facts.json` gives the list. The replay needs no new flag.
+The replay of the decider uses `deciderOutputSchema`, `checkDecisions` and the function that maps an answer to recorded decisions. `withDecisions` in `src/replay/decider.ts` writes version 2 of the event, and it writes version 3 after this change. Thus `decisions.json` of a replay with this engine contains the origin of each decision. The replay computes `addedLines` from the same captured patch, and `facts.json` gives the list. The replay needs no new flag.
 
 ### An older run and an older engine (R12)
 
