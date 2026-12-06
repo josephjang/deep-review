@@ -331,7 +331,7 @@ The reason `outside-change-not-regression` says that the change did not make the
 
 The demand of that finding is `undecided`, and its reason is the contradiction. The finding prevents an approval, as each finding with no decision does. No fixer gets it, because the decider gave no approach. The block of the finding says that the decision no longer applies, and it names the action: a new review of the change.
 
-In a new run of the same pull request, the decider gets the origin of the person (R22). Then it cannot leave the finding with this reason (R25). This requirement answers the question that the origin of a finding left open ([its RK12](2026-12-06-origin-of-a-finding.requirements.md#rk12-the-origin-of-a-person-can-contradict-the-decision)).
+In a new run of the same pull request, the decider gets the origin of the person (R22). If the decider matches the finding to that judgment, code refuses a decision that leaves the finding with this reason (R25). If the decider gives no match, the report lists the judgment as not matched (R24). This requirement answers the question that the origin of a finding left open ([its RK12](2026-12-06-origin-of-a-finding.requirements.md#rk12-the-origin-of-a-person-can-contradict-the-decision)).
 
 ### R21: An origin of a person after the fix plan does not change the plan
 
@@ -375,7 +375,7 @@ The JSON form gives the same facts in the field `origin`. The report of the late
 
 ### R25: Code refuses a decision that contradicts a carried origin
 
-The rule of the origin of a finding compares the reason `outside-change-not-regression` with the origin of the decider ([its R6](2026-12-06-origin-of-a-finding.requirements.md#r6-code-refuses-an-answer-in-which-the-origin-and-the-decision-disagree)). In a run with earlier judgments, code also compares that reason with a carried origin. It refuses an answer that leaves a finding with this reason when the carried origin is `introduced` or `worsened`. The decider then answers again, and its task names the rule.
+The rule of the origin of a finding compares the reason `outside-change-not-regression` with the origin of the decider ([its R6](2026-12-06-origin-of-a-finding.requirements.md#r6-code-refuses-an-answer-in-which-the-origin-and-the-decision-disagree)). In a run with earlier judgments, code also compares that reason with a carried origin. It refuses an answer that leaves a finding with this reason when the carried origin is `introduced` or `worsened`. The decider then answers again, and its task names the rule. The words of the refusal tell the decider to change the decision and to keep the match. Code cannot make the decider keep the match ([RK9](#rk9-the-decider-finds-no-match-for-a-defect-that-is-still-in-the-change)).
 
 ### R26: The carry needs the earlier run in the checkpoint
 
@@ -427,7 +427,7 @@ The table has no target. It shows a repository what a response changes, and the 
 
 ### M4: Matches of the carry
 
-Part 5 of the acceptance runs gives 3 counts. The first is the earlier judgments whose defect is still in the change, and that the decider matched. The target is each of them. The second is the matches that the author judges as wrong, and the target is 0. The third is the refused answers of the decider because of R25.
+Part 5 of the acceptance runs gives 3 counts. The first is the earlier judgments whose defect is still in the change, and that the decider matched. The target is each of them. The second is the matches that the author judges as wrong, and the target is 0. The third is the refused answers of the decider because of R25. For each of them, the record of the verification says what the next answer changed: the decision or the match.
 
 ### M5: The cost of the carry
 
@@ -670,6 +670,8 @@ The report and the review on a pull request show the match, its reason and the e
 ### RK9: The decider finds no match for a defect that is still in the change
 
 The correction of a person is then not applied, and a setting can leave a defect that a person judged as `introduced`. The report lists each earlier judgment with no match (R24), so a person can see this case. The list also contains the judgments whose defect a later commit corrected, and code cannot separate the 2 cases.
+
+The decider can also give no match in its second answer, after code refused its first answer by R25. The reason of the refusal is on the ledger, and it names the entry. M4 counts these cases in the acceptance runs.
 
 ### RK10: The carry does not work where the clone is not kept
 
