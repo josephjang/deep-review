@@ -17,7 +17,7 @@ import type { CommitMessage } from '../scope/git.ts';
 import { endedByKill, killMarkWords } from '../runtime/kill-marks.ts';
 import { checkSettingWords, droppedReasonOf } from './survey.ts';
 import { shownChoiceLines } from './state.ts';
-import { failedOrTimedOut, finderAngles, riskGrades, settleSteps, verdictBasisWords, type CheckKind, type FinderAngle, type SettleStep, type Severity, type Verdict, type VerdictBasis } from './vocabulary.ts';
+import { failedOrTimedOut, finderAngles, origins, riskGrades, settleSteps, verdictBasisWords, type CheckKind, type FinderAngle, type OriginValue, type SettleStep, type Severity, type Verdict, type VerdictBasis } from './vocabulary.ts';
 
 /** What the surveyor's task names that the surveyor cannot see (R2 to R5, R11 of the repository survey). */
 export interface SurveyTaskInput {
@@ -1278,6 +1278,36 @@ const settleStepMeanings: Readonly<Record<SettleStep, string>> = {
   none: 'outside the order: no choice remains, since acting on the finding has one sound way and the verifier\'s choice is not a real one',
 };
 
+/**
+ * What each value of the origin answers to the question of R2, as the
+ * decider's task defines it, so a run resumed with an older rubric is told
+ * the values too (R13 of the origin of a finding).
+ */
+const originMeanings: Readonly<Record<OriginValue, string>> = {
+  introduced: 'no: no path of the code without the change reaches the failure, also when the defect is in old code that only a path of the change reaches',
+  worsened: 'yes, but only on another path or with a smaller result: the change adds a path to the failure or makes its result worse',
+  existing: 'yes, on the path the finding names, with the same result: the change did not change it',
+};
+
+/**
+ * The part of the decider's task on the origin of each finding (R2 to R4,
+ * R6, R13 of the origin of a finding): the question, the meaning of each
+ * value in the order of R4, how a basis cites the base, the rule for two
+ * values that fit, and the rules the engine refuses an answer by.
+ */
+const originPart: readonly string[] = [
+  'The origin of each finding, `origin`: how what the finding names relates to the change. Compare the before state the scope block freezes with the after state, and answer one question: without the change, does the same failure happen? For a finding that names no failure, such as a broken convention or a cost, ask if what it names is there, to the same degree, without the change. How old the code is and who wrote it decide nothing.',
+  ...origins.map((value) => `- \`${value}\`: ${originMeanings[value]}.`),
+  '',
+  'The `basis` of the origin is one sentence that says what you compared and cites it, as `file:line` or a commit. For `introduced` or `worsened`, cite the part of the change that makes the defect or makes it worse. Give `existing` only when you can cite where the base has the same defect. A file the patch does not change reads the same at base and head: cite it as `file:line`. For a file the patch changes, cite the line of the base as `<base>:file:line`, with the short form of the base commit the scope block names. Never cite the path of a frozen before state: no one else can open it. When you cannot cite the base, do not give `existing`: give `worsened` if the change adds a path to the failure or makes its result worse, else `introduced`, and say in the basis that you found no such place.',
+  '',
+  `When two values fit, give the one that asks more of the change, in this order: ${origins.map((value) => `\`${value}\``).join(', ')}; and name the other in the basis. A finding with members takes the value of the member that asks the most.`,
+  '',
+  'The engine refuses an answer that breaks one of these:',
+  '- A finding left as `outside-change-not-regression` has the origin `existing`. An origin `introduced` or `worsened` says that the change made the defect or made it worse, so the finding is inside the change: decide it `fix` or `ask`, or leave it for another reason. A `fix` or an `ask` may have any origin, since a defect in a function the patch edits is inside the change, whoever wrote it.',
+  '- The `basis` says more than whitespace and periods.',
+];
+
 /** Each case of a decision as the decider's task names it. */
 const settlementCaseWords: Readonly<Record<SettlementCase, string>> = {
   fix: '`fix` with no `departure`',
@@ -1305,8 +1335,9 @@ function settlementLine(rule: (typeof settlementRulesV1)[SettlementCase], name: 
  * settled choice): every ranked finding, numbered in rank order, each with
  * every candidate merged into it and that candidate's own verdict,
  * evidence and choice left to the author; the steps that settle a choice
- * and which decision settles one by which; after a refused answer, what
- * the engine refused it for; then the answer it returns.
+ * and which decision settles one by which; the origin of a finding (R13 of
+ * the origin of a finding); after a refused answer, what the engine
+ * refused it for; then the answer it returns.
  */
 export function deciderTask(findings: readonly DeciderTaskFinding[], refused: readonly string[] = []): string {
   const count = findings.length;
@@ -1329,6 +1360,8 @@ export function deciderTask(findings: readonly DeciderTaskFinding[], refused: re
     'Which decision settles a choice, and by which step; the engine refuses an answer that breaks one of these:',
     ...(Object.keys(settlementCaseWords) as SettlementCase[]).map((name) => settlementLine(settlementRulesV1[name], settlementCaseWords[name])),
     '',
+    ...originPart,
+    '',
     ...(refused.length === 0 ? [] : [
       '### What failed in the earlier answer',
       '',
@@ -1337,7 +1370,7 @@ export function deciderTask(findings: readonly DeciderTaskFinding[], refused: re
       ...refused.map((reason) => `- ${inlineText(reason)}`),
       '',
     ]),
-    'For each finding, by index, return: `decision`; one `grounds` sentence that says what settled it, citing it; and the one object its decision names, the other two null. `fix` gives the `approach` a fix worker applies and the options you `rejected`, each with why. `leave` gives its `reason`, and for `superseded` the index of the finding decided `fix` whose fix removes this one in `supersededBy`, null otherwise. `ask` gives one `question`; two to four `options`, each with its `cost`, the `rule` a convention source would state if the author chose it, and whether it `edits` the code; the index of the option you `recommended` and of the one `applied`, the default a fix worker applies now; and where you `searched` for an answer. `departure` is the `rule` a `fix` departs from, its `source` and the `reason`, and null for every other decision and for a fix that departs from nothing. `settled` lists the choices the decision settles, as above, one entry each: in `for` the ids of the candidates whose choice left to the author it settles, as `RIPPLE-2`, each candidate in one entry at most and none whose verifier named no choice, or empty for a choice no candidate has; the `choice`, one declarative sentence that states the side the decision settles, not the question it answers, as in "Ids in the writer\'s text are replaced by the numbers the body shows."; the step `by` that settles it; and the `source`, one sentence that says what the step rests on and what it says, both in plain words for a person who did not read the change, with no file, line or internal name, which your grounds cite. It is empty when the decision settles no choice. Every index appears exactly once. In any text you write, name another finding by its id, as `RIPPLE-2`, never by its index or its number here: the text is read where those mean nothing.',
+    'For each finding, by index, return: `decision`; one `grounds` sentence that says what settled it, citing it; and the one object its decision names, the other two null. `fix` gives the `approach` a fix worker applies and the options you `rejected`, each with why. `leave` gives its `reason`, and for `superseded` the index of the finding decided `fix` whose fix removes this one in `supersededBy`, null otherwise. `ask` gives one `question`; two to four `options`, each with its `cost`, the `rule` a convention source would state if the author chose it, and whether it `edits` the code; the index of the option you `recommended` and of the one `applied`, the default a fix worker applies now; and where you `searched` for an answer. `departure` is the `rule` a `fix` departs from, its `source` and the `reason`, and null for every other decision and for a fix that departs from nothing. `settled` lists the choices the decision settles, as above, one entry each: in `for` the ids of the candidates whose choice left to the author it settles, as `RIPPLE-2`, each candidate in one entry at most and none whose verifier named no choice, or empty for a choice no candidate has; the `choice`, one declarative sentence that states the side the decision settles, not the question it answers, as in "Ids in the writer\'s text are replaced by the numbers the body shows."; the step `by` that settles it; and the `source`, one sentence that says what the step rests on and what it says, both in plain words for a person who did not read the change, with no file, line or internal name, which your grounds cite. It is empty when the decision settles no choice. `origin` gives the `value` of the origin and its `basis`, as above, for every decision. Every index appears exactly once. In any text you write, name another finding by its id, as `RIPPLE-2`, never by its index or its number here: the text is read where those mean nothing.',
   ].join('\n');
 }
 

@@ -168,10 +168,13 @@ describe('replayDecider', { timeout: 600_000 }, () => {
     assert.ok(body.includes(`Choice its verifier left to the author: ${sweepChoice} Settled as: not settled by deep-review`), 'the verifier\'s choice of the finding left as is is shown');
     assert.ok(body.includes('deep-review recorded no explanation by its writer for this run, so the review gives the record and the other workers\' own words.'), 'the review gives the record and the workers\' recorded words');
     assert.match(review, /^--- The comment of finding 2 \(SCAN-2\) on src\/b\.ts:1, /m);
-    const facts = JSON.parse(read(output, factsFileName)) as { needsAPerson: unknown; fixes: unknown; choices: { id: string; decision: string; settled: unknown[]; unanswered: unknown[] }[] };
+    const facts = JSON.parse(read(output, factsFileName)) as { needsAPerson: unknown; fixes: unknown; addedLines: unknown; choices: { id: string; decision: string; settled: unknown[]; unanswered: unknown[] }[] };
     assert.deepEqual(facts.needsAPerson, { questions: [{ finding: 1, id: 'SCAN-1', question: 'fake question for [0]?' }], departures: [] });
     assert.deepEqual(facts.fixes, [{ finding: 2, id: 'SCAN-2', approach: 'fake approach for [1]', departure: false }]);
     assert.deepEqual(facts.choices.map((choice) => [choice.id, choice.decision, choice.settled, choice.unanswered]), [['SWEEP-1', 'leave', [], [{ candidate: 'SWEEP-1', choice: sweepChoice }]]]);
+    // decisions.json holds the origin of each decision at `origin.value`, and facts.json the findings on a line the change added (R16, M4 of the origin of a finding).
+    assert.deepEqual((JSON.parse(read(output, decisionsFileName)) as { id: string; origin: { value: string } }[]).map((decision) => [decision.id, decision.origin.value]), [['SCAN-1', 'introduced'], ['SCAN-2', 'introduced'], ['SWEEP-1', 'existing']]);
+    assert.deepEqual(facts.addedLines, ['SCAN-1', 'SCAN-2', 'SWEEP-1'], 'each finding of the recorded review is on a line its change added');
   });
 
   it('writes and names no review for a run that reviewed no pull request', async () => {

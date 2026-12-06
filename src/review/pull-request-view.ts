@@ -78,6 +78,22 @@ export function placeFindings(review: ReviewState, files: readonly PullRequestFi
 }
 
 /**
+ * The decided findings whose primary candidate is on a line the change
+ * added, in rank order (R7, TD5 of the origin of a finding): located, as
+ * `placeFindings` reads the place, in a file with a patch, and `added` on
+ * the new side of a hunk. A finding with no place, a file with no patch
+ * and a line outside the hunks give none. The decision phase records them
+ * in `decisions.recorded@3`, and `originOf` reads them.
+ */
+export function addedLinesOf(review: ReviewState, files: readonly PullRequestFile[]): string[] {
+  const byPath = new Map(files.map((file) => [file.path, file]));
+  return rankedFindings(review).flatMap(({ finding, primary }) => {
+    if (repositoryLocation(primary) === null) return [];
+    return diffStateOf(byPath.get(primary.file!), primary.line!) === 'added' ? [finding.id] : [];
+  });
+}
+
+/**
  * What follows the review of the run (R6 of the review of a fix run): a
  * fix pass still to come, run with `review --pr <n> --fix`, or one that
  * the run went on into on the machine of the person who ran the review.

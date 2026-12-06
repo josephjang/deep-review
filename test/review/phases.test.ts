@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import type { NewEvent } from '../../src/checkpoint/checkpoint.ts';
 import { attemptFailedV6, eventRegistry } from '../../src/checkpoint/events.ts';
 import { lookupEvent } from '../../src/checkpoint/registry.ts';
+import type { ArtifactReference } from '../../src/evidence/store.ts';
 import type { AssembledRole } from '../../src/roles/assemble.ts';
 import { flagCheckSettings, noCheckSettings } from '../../src/review/checks/discover.ts';
 import { lastSurvey } from '../../src/checkpoint/survey-state.ts';
@@ -43,9 +44,13 @@ const unit = (phase: Unit['phase'], key: string, role: ReviewRole): Unit => ({ p
 /** What an invocation knows for its survey in these tests: Linux, no flag, no user-level rules file and no hint. */
 const noSurveyInputs: SurveyInputs = { platform: 'linux', checkSettings: noCheckSettings, userFiles: [], hints: [], authorship: { identity: 'unset' } };
 
-/** The one event a reading unit's receipt becomes; a reading unit freezes and compares nothing, so the evidence store refuses every write and the comparison every call. */
-const contribution = (of: Unit, answer: WorkerReceipt, state: RunState, worktree: string, survey: SurveyInputs = noSurveyInputs): NewEvent => {
-  const events = contributionOf(of, answer, { state, worktree, evidence: { put: () => { throw new Error('a reading unit freezes nothing'); }, read: () => { throw new Error('a reading unit reads nothing frozen'); } }, match: () => { throw new Error('a reading unit compares no file'); }, claims: null, survey: () => survey, claimsLost: false, log: () => {} });
+/** The one event a reading unit's receipt becomes; a reading unit freezes and compares nothing, so the evidence store refuses every write and the comparison every call, and every read but the decision unit's of the patch the run captured, which is `patch` (R7 of the origin of a finding). */
+const contribution = (of: Unit, answer: WorkerReceipt, state: RunState, worktree: string, survey: SurveyInputs = noSurveyInputs, patch = ''): NewEvent => {
+  const read = (reference: ArtifactReference): Buffer => {
+    if (of.phase === 'decision' && reference.sha256 === state.scope?.patch.sha256) return Buffer.from(patch);
+    throw new Error('a reading unit reads nothing frozen');
+  };
+  const events = contributionOf(of, answer, { state, worktree, evidence: { put: () => { throw new Error('a reading unit freezes nothing'); }, read }, match: () => { throw new Error('a reading unit compares no file'); }, claims: null, survey: () => survey, claimsLost: false, log: () => {} });
   assert.equal(events.length, 1, JSON.stringify(events));
   return events[0]!;
 };
@@ -425,12 +430,12 @@ describe('contributionOf', () => {
     assert.deepEqual((ranking.payload as { findings: { id: string; members: string[] }[] }).findings.map((finding) => [finding.id, finding.members]), [['RIPPLE-1', ['SWEEP-2']], ['SWEEP-1', []]]);
   });
 
-  it('records the decider\'s answer under decisions.recorded@2, each index resolved to the finding it numbered and a superseding index to its finding, in the answer\'s order, with the choice each settles (R10 of the decision step; R2 of the settled choice)', () => {
+  it('records the decider\'s answer under decisions.recorded@3, each index resolved to the finding it numbered and a superseding index to its finding, in the answer\'s order, with the choice each settles and its origin (R10 of the decision step; R2 of the settled choice; R1 of the origin of a finding)', () => {
     const state = decidedOf(mergeRanked(), null).start('decision').fold();
     const answer = deciderAnswer([{ decision: 'leave', reason: 'superseded', supersededBy: 1, settledBy: 'kept' }, { departs: true }]) as { decisions: unknown[] };
     const event = contribution(unit('decision', 'decision', 'decider'), receipt({ decisions: [...answer.decisions].reverse() }), state, worktree);
     assert.equal(event.kind, 'decisions.recorded');
-    assert.equal(event.version, 2);
+    assert.equal(event.version, 3);
     assert.ok(lookupEvent(eventRegistry, event.kind, event.version)?.schema.safeParse(event.payload).success === true, JSON.stringify(event.payload));
     const decided = (event.payload as { decisions: { id: string; decision: string; leave: unknown; departure: unknown }[] }).decisions;
     // The fold holds them in the ranking's order, so the event keeps the decider's.
@@ -439,6 +444,24 @@ describe('contributionOf', () => {
     assert.notEqual(decided[0]!.departure, null);
     assert.ok(!('index' in decided[0]!), 'the ledger records ids, never the task\'s indexes');
     assert.deepEqual((event.payload as { decisions: { settled: unknown }[] }).decisions.map((decision) => decision.settled), [[], [{ for: [], choice: 'fake choice settled for [0]', by: 'kept', source: 'fake source of the step for [0]' }]]);
+    assert.deepEqual((event.payload as { decisions: { origin: unknown }[] }).decisions.map((decision) => decision.origin), [
+      { value: 'introduced', basis: 'fake basis for [1]: compared src/a.ts:1 at the base and the head' },
+      { value: 'introduced', basis: 'fake basis for [0]: compared src/a.ts:1 at the base and the head' },
+    ]);
+    assert.deepEqual((event.payload as { addedLines: unknown }).addedLines, [], 'the patch adds no line');
+  });
+
+  it('records the findings whose primary candidate is on a line the patch adds, and no finding on a context line, on a file with no patch or with no place (R7, TD5 of the origin of a finding)', () => {
+    // RIPPLE-1's primary is at src/a.ts:4, and SWEEP-1 has no place in the repository.
+    const state = decidedOf(mergeRanked(), null).start('decision').fold();
+    const header = 'diff --git a/src/a.ts b/src/a.ts\nindex 1111111..2222222 100644\n--- a/src/a.ts\n+++ b/src/a.ts\n';
+    const added = `${header}@@ -1,4 +1,4 @@\n one\n two\n three\n-four\n+FOUR\n`;
+    const context = `${header}@@ -1,5 +1,5 @@\n one\n two\n three\n four\n-five\n+FIVE\n`;
+    const other = 'diff --git a/src/b.ts b/src/b.ts\nindex 1111111..2222222 100644\n--- a/src/b.ts\n+++ b/src/b.ts\n@@ -1 +1 @@\n-x\n+y\n';
+    const addedLinesWith = (patch: string): unknown => contribution(unit('decision', 'decision', 'decider'), receipt(deciderAnswer([{}, { decision: 'leave' }])), state, worktree, noSurveyInputs, patch).payload;
+    assert.deepEqual((addedLinesWith(added) as { addedLines: unknown }).addedLines, ['RIPPLE-1']);
+    assert.deepEqual((addedLinesWith(context) as { addedLines: unknown }).addedLines, []);
+    assert.deepEqual((addedLinesWith(other) as { addedLines: unknown }).addedLines, [], 'src/a.ts has no part of the patch');
   });
 
   it('holds the answer to the choice each finding\'s verifier named, refusing a fix that settles none of a finding whose verifier named one (R2 of the settled choice)', () => {
