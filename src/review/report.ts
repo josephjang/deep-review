@@ -536,10 +536,10 @@ function unmatchedSection(review: ReviewState, said: (text: string) => string): 
 
 /**
  * Render the report from the fold (R1, R6, R8 of the report for the
- * person): the brief, which ends at Findings; the list for a later change
- * and the earlier judgments not matched, when the run has them (R12, R24
- * of what a review asks); one block per finding, in
- * rank order; then the evidence: for a fix run Documentation updates,
+ * person): the brief, which ends at Findings; the list for a later change,
+ * when the run has one (R12 of what a review asks); one block per
+ * finding, in rank order; the earlier judgments not matched, when the run
+ * has them (R24 of what a review asks); then the evidence: for a fix run Documentation updates,
  * Checks and Patches, then What the review covered, Refuted at
  * verification, and About this run. The run must be configured for review
  * and have its scope.
@@ -574,8 +574,9 @@ export function renderReport(state: RunState, input: ReportInput): string {
   const fixed = input.fix === undefined ? [] : fixSections(state, storeNameOf, input.fix.patches.map(storeNameOf), numbers, scratch);
   return [
     briefMarkdown(brief),
-    ...[laterSection(review, brief, entries, said), unmatchedSection(review, said)].filter((section) => section.length > 0),
+    ...[laterSection(review, brief, entries, said)].filter((section) => section.length > 0),
     findingsSection,
+    ...[unmatchedSection(review, said)].filter((section) => section.length > 0),
     ...fixed,
     coveredSection(state, scope, review, brief, conventions),
     refutedSection,

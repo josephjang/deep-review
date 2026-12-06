@@ -71,9 +71,11 @@ describe('a carried origin in the report and the JSON form', () => {
     assert.equal(origin, '- Origin: `existing`, recorded by a person on 2026-12-05T00:00:00.000Z for finding 1 of run run-0. Note: the base has it. deep-review matched that finding to this one: the same read of the null. deep-review recorded `introduced`: compared the base with the head at src/a.ts:4 (introduced).');
   });
 
-  it('lists each earlier judgment no decision matched, in the report and in version 8 of the JSON form', () => {
+  it('lists each earlier judgment no decision matched, after the findings of the report and in version 8 of the JSON form', () => {
     const state = carried();
-    assert.match(render(state), /^## Earlier judgments not matched\n\n.+\n\n- Finding 2 of run run-0, src\/a\.ts:4: a bound is off by one\. A person recorded `introduced` on 2026-12-05T00:00:00\.000Z\.$/m);
+    const report = render(state);
+    assert.match(report, /^## Earlier judgments not matched\n\n.+\n\n- Finding 2 of run run-0, src\/a\.ts:4: a bound is off by one\. A person recorded `introduced` on 2026-12-05T00:00:00\.000Z\.$/m);
+    assert.ok(report.indexOf('\n## Earlier judgments not matched\n') > report.indexOf('\n## Findings\n'), 'after the findings');
     const json = briefJson(briefOf(state), local, []);
     assert.equal(briefJsonV8.safeParse(json).success, true);
     assert.deepEqual(json.unmatchedJudgments.map((entry) => [entry.run, entry.finding, entry.value]), [['run-0', 'OLD-1', 'introduced']]);
