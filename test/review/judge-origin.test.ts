@@ -69,7 +69,7 @@ describe('deep-review answer --origin', { timeout: 600_000, concurrency: sandbox
     const lines = first.stdout.trimEnd().split('\n');
     assert.equal(lines[0], `origin recorded: run ${decidedRun.id}, finding 1, worsened`);
     assert.equal(lines[1], '<a id="finding-1"></a>', 'then the block of the finding');
-    assert.ok(lines.some((line) => /^- Origin: `worsened`, recorded by a person on [0-9-]{10} \(UTC\)\. Note: the new caller reaches it\. deep-review recorded `introduced`: fake basis for \[0\]/.test(line)), first.stdout);
+    assert.ok(lines.some((line) => /^- Origin: `worsened`, recorded by a person on [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z\. Note: the new caller reaches it\. deep-review recorded `introduced`: fake basis for \[0\]/.test(line)), first.stdout);
     assert.equal(lines.at(-1), reportCopyPath(box.checkpoint.root, decidedRun));
     assert.match(readFileSync(lines.at(-1)!, 'utf8'), /^- Origin: `worsened`, recorded by a person on /m, 'the copy is written again');
     const judged = box.checkpoint.fold(decidedRun.id);
