@@ -41,12 +41,14 @@ import type {
   ChangeReadingV2,
   DecisionsRecorded,
   DecisionsRecordedV1,
+  DecisionsRecordedV3,
   DeduplicationRecorded,
   ExplanationRecordedV1,
   ExplanationRecordedV2,
   ExplanationRecordedV3,
   ExplanationRecordedV4,
   ExplanationRecordedV5,
+  FoldedDecision,
   FrozenFile,
   GroupUnverified,
   Lead,
@@ -55,7 +57,6 @@ import type {
   RankedFinding,
   RankingRecorded,
   RecordedCandidate,
-  RecordedDecision,
   ReportWritten,
   ReportWrittenV1,
   ReviewConfiguration,
@@ -85,8 +86,8 @@ import type {
   WorktreeCheckV1,
   WorktreeCheckV9,
 } from './events.ts';
-import { settlementFaultsV1, type CandidateChoice } from './events.ts';
-import type { AnswerState } from './answer-state.ts';
+import { originFaultsV1, settlementFaultsV1, type CandidateChoice } from './events.ts';
+import type { AnswerState, OriginState } from './answer-state.ts';
 import { emptyFixState, type FixState } from './fix-state.ts';
 import type { DecodedEvent, FoldDrafts, Reducer, RunState } from './fold.ts';
 import { emptySurveyState, surveyBlocker, type SurveyState } from './survey-state.ts';
@@ -284,7 +285,7 @@ export type ReportSetAside = 'answer-pass' | 'continuation' | 'reopened-fix-pass
  * person recorded and the answer passes, every one in ledger order and
  * empty for a run nobody answered (`AnswerState`, R9 of answers).
  */
-export interface ReviewState extends AnswerState {
+export interface ReviewState extends AnswerState, OriginState {
   readonly configuration: ReviewConfiguration;
   /** Whether the run has the documentation step (TD4 of the documentation step): configured at `review.configured@7`, which a continuation into the fix pass keeps; false for every run an engine before the step configured. */
   readonly documentationStep: boolean;
@@ -336,8 +337,17 @@ export interface ReviewState extends AnswerState {
    * or null until the decision phase records them; null for good in a run
    * configured before the decision step, whose decision phase is skipped,
    * and in one whose ranking holds no finding, which has nothing to decide.
+   * Each holds the decider's origin, null for one recorded before
+   * `decisions.recorded@3` (R12 of the origin of a finding).
    */
-  readonly decisions: readonly RecordedDecision[] | null;
+  readonly decisions: readonly FoldedDecision[] | null;
+  /**
+   * The decided findings whose primary candidate is on a line the change
+   * added, as `decisions.recorded@3` records them (R7, TD5 of the origin
+   * of a finding); empty until then, and for good in a run that recorded
+   * its decisions at an earlier version. `originOf` reads it.
+   */
+  readonly addedLines: readonly string[];
   readonly report: ReportWritten | null;
   /**
    * What set the last report aside, so the run works again: an answer
@@ -512,6 +522,7 @@ function configure(state: RunState | undefined, payload: ReviewConfiguration, ev
     change: { kind: 'unrecorded' },
     assessment: null,
     personGrade: null,
+    personOrigins: {},
     candidates: {},
     units: Object.fromEntries(phases.map((phase) => [phase, {}])) as Record<Phase, Record<string, UnitState>>,
     anglesNotRun: {},
@@ -520,6 +531,7 @@ function configure(state: RunState | undefined, payload: ReviewConfiguration, ev
     unverifiedGroups: Object.fromEntries(verificationPhases.map((phase) => [phase, {}])) as Record<VerificationPhase, Record<string, string>>,
     ranking: null,
     decisions: null,
+    addedLines: [],
     report: null,
     reportSetAsideBy: null,
     continuedFrom: null,
@@ -985,12 +997,15 @@ export function candidateChoices(review: ReviewState, finding: RankedFinding): C
  * The decider's decisions (R2, R3 of the decision step): once, while the
  * decision phase runs, from its one unit, and exactly one per ranked
  * finding. A finding left as superseded names another finding, decided
- * `fix`, whose fix removes it. At version 2 each decision holds the
+ * `fix`, whose fix removes it. From version 2 each decision holds the
  * settled choices `settlementRulesV1` asks of its case, which for some
  * depends on which of its finding's candidates' verifiers named a choice
- * (TD3, PD9 of the settled choice); version 1 settles none.
+ * (TD3, PD9 of the settled choice); version 1 settles none. At version 3
+ * each decision holds an origin that keeps the rules of `originFaultsV1`,
+ * and `addedLines` names decided findings only (R6, TD3, TD5 of the origin
+ * of a finding); an earlier version holds no origin and no added line.
  */
-function recordDecisions(state: RunState | undefined, payload: DecisionsRecorded, event: DecodedEvent, drafts: FoldDrafts, version: 1 | 2): RunState {
+function recordDecisions(state: RunState | undefined, payload: { readonly workerId: string; readonly decisions: readonly FoldedDecision[]; readonly addedLines: readonly string[] }, event: DecodedEvent, drafts: FoldDrafts, version: 1 | 2 | 3): RunState {
   const { current, review } = requireReview(state, event);
   requireRunning(review, event, 'decision');
   if (review.decisions !== null) throw invalid(event, 'records its decisions twice');
@@ -1006,20 +1021,28 @@ function recordDecisions(state: RunState | undefined, payload: DecisionsRecorded
   for (const decision of payload.decisions) {
     const by = decision.leave?.supersededBy ?? null;
     if (by !== null && (by === decision.id || kindOf.get(by) !== 'fix')) throw invalid(event, `leaves ${decision.id} as superseded by ${by}, which is not another finding decided fix`);
-    const faults = version === 2 ? settlementFaultsV1(decision, candidateChoices(review, findings.get(decision.id)!)) : [];
+    const faults = version === 1 ? [] : settlementFaultsV1(decision, candidateChoices(review, findings.get(decision.id)!));
+    if (version === 3) faults.push(...(decision.origin === null ? ['has no origin'] : originFaultsV1({ ...decision, origin: decision.origin })));
     if (faults.length > 0) throw invalid(event, `records the decision of ${decision.id}, which ${faults.join('; and ')}`);
+  }
+  for (const id of payload.addedLines) {
+    if (!kindOf.has(id)) throw invalid(event, `names ${id} among the added lines, which is not a decided finding`);
   }
   // Held in the ranking's order, so every reader lists them as the findings are listed.
   const decisions = ranked.map((id) => payload.decisions.find((decision) => decision.id === id)!);
-  return withReview(current, { ...review, decisions, units: answered(review, drafts, unit, payload.workerId) }, event);
+  return withReview(current, { ...review, decisions, addedLines: [...payload.addedLines], units: answered(review, drafts, unit, payload.workerId) }, event);
 }
 
-/** Version 2: each decision with the choices it settles, none or more (R2, PD9 of the settled choice). */
-const decisionsRecorded: Reducer<DecisionsRecorded> = (state, payload, event, drafts) => recordDecisions(state, payload, event, drafts, 2);
+/** Version 3: each decision with its origin, and the findings on a line the change added (R1, R7 of the origin of a finding). */
+const decisionsRecorded: Reducer<DecisionsRecordedV3> = (state, payload, event, drafts) => recordDecisions(state, payload, event, drafts, 3);
 
-/** Version 1, recorded before the settled choice: no decision settles a choice. */
+/** Version 2, recorded before the origin of a finding: each decision with the choices it settles, none or more (R2, PD9 of the settled choice), and no origin. */
+const decisionsRecordedV2: Reducer<DecisionsRecorded> = (state, payload, event, drafts) =>
+  recordDecisions(state, { ...payload, decisions: payload.decisions.map((decision) => ({ ...decision, origin: null })), addedLines: [] }, event, drafts, 2);
+
+/** Version 1, recorded before the settled choice: no decision settles a choice or has an origin. */
 const decisionsRecordedV1: Reducer<DecisionsRecordedV1> = (state, payload, event, drafts) =>
-  recordDecisions(state, { ...payload, decisions: payload.decisions.map((decision) => ({ ...decision, settled: [] })) }, event, drafts, 1);
+  recordDecisions(state, { ...payload, decisions: payload.decisions.map((decision) => ({ ...decision, settled: [], origin: null })), addedLines: [] }, event, drafts, 1);
 
 /** A version of `explanation.recorded`, which is also the version of the writer's answer it records and of the schema the writer answers in. */
 export type ExplanationVersion = 1 | 2 | 3 | 4 | 5;
@@ -1167,7 +1190,8 @@ export const reviewReducers = {
   'group.unverified@1': groupUnverified,
   'ranking.recorded@1': rankingRecorded,
   'decisions.recorded@1': decisionsRecordedV1,
-  'decisions.recorded@2': decisionsRecorded,
+  'decisions.recorded@2': decisionsRecordedV2,
+  'decisions.recorded@3': decisionsRecorded,
   'report.written@1': reportWrittenV1,
   'report.written@2': reportWritten,
   'report.written@3': reportWritten,

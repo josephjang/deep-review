@@ -6,11 +6,12 @@
  * not admit, or equal to the standing one; a pass on a run that does not
  * fix, before its report, or over a finding whose answer owes no edit. A
  * person's grade of the risk of the change is folded here too (R12 of the
- * risk of a change): it is about the run and no finding.
+ * risk of a change): it is about the run and no finding; and a person's
+ * origin of a finding (R8 of the origin of a finding), which owes no edit.
  */
 import { answerPhases, unitName, type Phase } from '../review/vocabulary.ts';
 import { sameAnswer, standingAnswer, answerWords, madeTheEdit, type AnswerPass, type RecordedAnswer } from './answer-state.ts';
-import type { Answer, AnswerPassed, AnswerRecorded, RecordedDecision, RiskGraded } from './events.ts';
+import type { Answer, AnswerPassed, AnswerRecorded, OriginJudged, RecordedDecision, RiskGraded } from './events.ts';
 import { appliedOptionOf, lastFixesAnswerOf, passLeftEdits, type FixState } from './fix-state.ts';
 import type { Reducer } from './fold.ts';
 import { invalid, requireReview, withReview, type ReviewState } from './review-fold.ts';
@@ -130,9 +131,27 @@ const riskGraded: Reducer<RiskGraded> = (state, payload, event) => {
   return withReview(current, { ...review, personGrade: { ...payload, at: event.recordedAt } }, event);
 };
 
+/**
+ * A person's origin of a finding (R8, R9, TD4 of the origin of a
+ * finding): on an active run whose report is written, for a ranked
+ * finding whose decision has an origin. A later one for the same finding
+ * takes the place of an earlier one in the state, and the ledger keeps
+ * both; nothing moves, and it is no entry of `answers`.
+ */
+const originJudged: Reducer<OriginJudged> = (state, payload, event) => {
+  const { current, review } = requireReview(state, event);
+  if (current.status !== 'active') throw invalid(event, `judges the origin of a finding of a run that is ${current.status}`);
+  if (review.report === null) throw invalid(event, 'judges the origin of a finding while its report is not written');
+  const decision = review.decisions?.find((candidate) => candidate.id === payload.id);
+  if (decision === undefined) throw invalid(event, `judges the origin of ${payload.id}, which the run did not decide`);
+  if (decision.origin === null) throw invalid(event, `judges the origin of ${payload.id}, whose decision was recorded before deep-review recorded an origin`);
+  return withReview(current, { ...review, personOrigins: { ...review.personOrigins, [payload.id]: { ...payload, at: event.recordedAt } } }, event);
+};
+
 /** The answers' reducers, registered by `fold.ts` beside the review's and the fix pass's. */
 export const answerReducers = {
   'answer.recorded@1': answerRecorded,
   'answer.pass@1': answerPass,
   'risk.graded@1': riskGraded,
+  'origin.judged@1': originJudged,
 } as const;

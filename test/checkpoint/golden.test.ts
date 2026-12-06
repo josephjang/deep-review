@@ -9,6 +9,7 @@ import { RunClosedError } from '../../src/checkpoint/errors.ts';
 import { checkpointIdentity, type CheckpointIdentity } from '../../src/checkpoint/identity.ts';
 import { ledgerFileName } from '../../src/checkpoint/ledger.ts';
 import type { RunState } from '../../src/checkpoint/fold.ts';
+import { originOf } from '../../src/checkpoint/answer-state.ts';
 import { postedReviewOf, recordedPolicyOf } from '../../src/checkpoint/publish-fold.ts';
 import { conditionsOf } from '../../src/checkpoint/review-fold.ts';
 import type { ArtifactReference } from '../../src/evidence/store.ts';
@@ -600,6 +601,24 @@ describe('golden checkpoints', () => {
       assert.deepEqual('approval' in comment ? comment.approval.reasons : null, ['github-refused']);
       assert.equal(postedReviewOf(refused.run)?.state, 'COMMENTED');
       assert.equal(recordedPolicyOf(runOf('/fixture/assessed-pull-request').review), null, 'a run configured at version 15 records no policy');
+    });
+  }
+
+  // The run whose decider records the origin of each finding, which every fixture from schema-1-25 on holds (R1, R7, R8, R9 of the origin of a finding).
+  for (const name of fixtures.filter((fixture) => Number(fixturePattern.exec(fixture)![2]) >= 25)) {
+    it(`folds ${name}'s run whose decider records an origin for each finding, with an added line and a person's origin in place of the decider's`, () => {
+      const copy = join(sandbox, name);
+      cpSync(join(fixturesRoot, name), copy, { recursive: true });
+      const checkpoint = Checkpoint.open(copy, { engine: 'golden-test' });
+      opened.push(checkpoint);
+      const runs = checkpoint.foldRuns();
+      const review = runs.find((candidate) => candidate.worktree === '/fixture/origins')?.review;
+      assert.ok(review !== null && review !== undefined, 'the fixture holds the run');
+      assert.deepEqual(review.decisions?.map((decision) => [decision.id, decision.decision, decision.origin?.value]), [['SCAN-1', 'fix', 'introduced'], ['SCAN-2', 'ask', 'worsened'], ['SCAN-3', 'leave', 'existing']]);
+      assert.deepEqual(review.addedLines, ['SCAN-3']);
+      const origin = originOf(review, 'SCAN-3');
+      assert.deepEqual([origin?.value, origin?.by, origin?.decider.value, origin?.person?.note, origin?.addedLine], ['introduced', 'person', 'existing', 'the new caller of changed() reaches the log', false]);
+      assert.equal(originOf(runs.find((candidate) => candidate.worktree === '/fixture/assessed-pull-request')!.review!, 'SCAN-1'), null, 'a run that decided at version 2 has no origin');
     });
   }
 

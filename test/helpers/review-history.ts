@@ -500,6 +500,30 @@ export const decisions = [
   { id: 'SWEEP-1', decision: 'leave', grounds: 'the helper would edit only lines the change does not touch', fix: null, leave: { reason: 'outside-change-not-regression', supersededBy: null }, ask: null, departure: null },
 ];
 
+/** The origin of a decision as `decisions.recorded@3` records it, with a basis that cites code. */
+export const originOfValue = (value: string, basis = `compared the base with the head at src/a.ts:4 (${value})`): Record<string, unknown> => ({ value, basis });
+
+/** The decisions of these histories at version 3 (R1 of the origin of a finding): each settles no choice; RIPPLE-1 is `introduced`, and SWEEP-1, left as outside the change, is `existing`. */
+export const originDecisions: readonly Record<string, unknown>[] = decisions.map((decision) => ({ ...decision, settled: [], origin: originOfValue(decision.id === 'RIPPLE-1' ? 'introduced' : 'existing') }));
+
+/**
+ * The same history with its decisions recorded at version 3, as the
+ * engine of the origin of a finding records them: `decided`, each with
+ * its settled choices and its origin, and `addedLines`. The history must
+ * decide (`decidedOf`).
+ */
+export function withOrigins(history: History, decided: readonly unknown[] = originDecisions, addedLines: readonly string[] = []): History {
+  const result = new History();
+  for (const event of history.events) {
+    if (event.kind !== 'decisions.recorded') {
+      result.add(event.kind, event.payload, event.version);
+      continue;
+    }
+    result.add('decisions.recorded', { workerId: (event.payload as { workerId: string }).workerId, decisions: decided, addedLines }, 3);
+  }
+  return result;
+}
+
 /** An ask whose default edits the code (`edits`) or keeps it as it is. */
 export const askDecision = (id: string, edits: boolean): Record<string, unknown> => ({
   id,

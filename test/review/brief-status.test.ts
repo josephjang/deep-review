@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { RecordedDecision } from '../../src/checkpoint/events.ts';
+import type { FoldedDecision } from '../../src/checkpoint/events.ts';
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import { briefMarkdown, briefOf, type Brief } from '../../src/review/brief.ts';
 import { shortRunId } from '../../src/review/runs.ts';
@@ -25,7 +25,7 @@ describe('the status of a fix in the brief', () => {
   it('says no fix of the run went against a written rule when only the one already in the tree did', () => {
     // RIPPLE-1 a plain fix its fixer applied; SWEEP-1 a fix against a written rule that the same fixer found already in the tree.
     const state = decidedFixRun([decisions[0], decisions[1]]).fold();
-    const decided = state.review!.decisions!.map((decision) => (decision.id === 'SWEEP-1' ? { ...state.review!.decisions![0]!, id: 'SWEEP-1', departure } : decision)) as RecordedDecision[];
+    const decided = state.review!.decisions!.map((decision) => (decision.id === 'SWEEP-1' ? { ...state.review!.decisions![0]!, id: 'SWEEP-1', departure } : decision)) as FoldedDecision[];
     const fix = state.review!.fix!;
     const answered = fix.answers.fixes['c1-1']!;
     const plan = { ...fix.plan!, routes: fix.plan!.routes.map((route) => ({ ...route, route: 'fixer' as const })), batches: fix.plan!.batches.map((batch) => ({ ...batch, findingIds: ['RIPPLE-1', 'SWEEP-1'] })) };

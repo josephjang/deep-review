@@ -8,7 +8,7 @@
  * counts of the run and the writer's explanation. `pull-request-form.ts`
  * renders the body and the comments from it.
  */
-import type { CandidateChoice, ExplanationRecorded, PullRequestFacts, RecordedDecision, ScopeState, Unconfirmed } from '../checkpoint/events.ts';
+import type { CandidateChoice, ExplanationRecorded, FoldedDecision, PullRequestFacts, RecordedDecision, ScopeState, Unconfirmed } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import type { ApprovalOutcome } from './approval.ts';
 import { repositoryLocation, type CandidateState, type ReviewState } from '../checkpoint/review-fold.ts';
@@ -272,7 +272,7 @@ export interface DecisionCounts {
 export function decisionCountsOf(review: ReviewState): DecisionCounts {
   const decided = new Map((review.decisions ?? []).map((decision) => [decision.id, decision]));
   const decisions = rankedFindings(review).map((entry) => decided.get(entry.finding.id));
-  const fixes = decisions.filter((decision): decision is Extract<RecordedDecision, { readonly decision: 'fix' }> => decision?.decision === 'fix');
+  const fixes = decisions.filter((decision): decision is Extract<FoldedDecision, { readonly decision: 'fix' }> => decision?.decision === 'fix');
   return {
     fix: fixes.length,
     fixAgainstRule: fixes.filter((decision) => decision.departure !== null).length,

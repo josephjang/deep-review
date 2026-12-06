@@ -625,6 +625,21 @@ export const leaveReasonWords: Readonly<Record<LeaveReason, string>> = {
 };
 
 /**
+ * How the defect of a finding relates to the change, the value of its
+ * origin (R2, R4 of the origin of a finding), in the order of R4, the
+ * value that asks the most of the change first: the change made it; it
+ * was there before, and the change adds a path to the failure or makes
+ * its result worse; it was there before, and the change did not change it.
+ */
+export const origins = ['introduced', 'worsened', 'existing'] as const;
+export const originSchema = z.enum(origins);
+export type OriginValue = z.infer<typeof originSchema>;
+
+/** Who recorded the origin that applies to a finding (R9 of the origin of a finding): a person with `deep-review answer --origin`, or the decider. */
+export const originSources = ['person', 'decider'] as const;
+export type OriginSource = (typeof originSources)[number];
+
+/**
  * The step that settles a choice a decision makes (R2 of the settled
  * choice): the five of the decider's order, in its order, the change's
  * stated intent, the repository's stated contract, the behavior before
