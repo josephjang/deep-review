@@ -286,8 +286,9 @@ shows the top of the brief of the run of this worktree with a report
 whose last event is the latest, after a `Not shown:` line for each later
 run it passed over that says why that run has no report; `--run` names
 another run by its id or its first eight characters. With `--json` it
-prints the JSON form, version 7, which names those runs in `notShown`
-and gives each finding its `origin`;
+prints the JSON form, version 8, which names those runs in `notShown`,
+gives each finding its `origin` and its `demand`, and lists in
+`unmatchedJudgments` each earlier judgment that no finding matched;
 with `--brief`, the whole brief as a chat shows it; with `--finding
 <number>`, the block of any finding, by its number or its id; with
 `--fixes`, a line for each fix with the subject of its commit message;
@@ -378,9 +379,46 @@ A failure that only a path of the change reaches is `introduced`, also when the 
 
 Each origin has a basis: one sentence that says what the decider compared and cites the code. For `existing`, the basis cites the place in the base where the same defect is: `file:line` for a file the change does not change, and `<base>:file:line` for a file that the change changes. The engine refuses an answer whose basis is blank, and an answer that leaves a finding as outside the change with an origin other than `existing`. It does not check the citation itself.
 
-The block of each finding in the report shows the origin before the decision, such as ``Origin: `existing`, recorded by deep-review.`` and the basis. When the value is `existing` and the change added the line of the finding, the block adds `Check this origin: the change added the line of this finding.` The JSON form gives the origin of each finding as `origin`, with the value, who recorded it, the origin of the decider, the origin of a person and the note of the added line. A person records their own origin with `deep-review answer --finding <number> --origin introduced|worsened|existing` (see [Answers](#answers)).
+The block of each finding in the report shows the origin before the decision, such as ``Origin: `existing`, recorded by deep-review.`` and the basis. When the value is `existing` and the change added the line of the finding, the block adds `Check this origin: the change added the line of this finding.` The JSON form gives the origin of each finding as `origin`, with the value, who recorded it, the origin of the decider, the origin of a person, the earlier judgment of a carried origin and the note of the added line. A person records their own origin with `deep-review answer --finding <number> --origin introduced|worsened|existing` (see [Answers](#answers)).
 
-In this version, nothing else reads the origin: the decision, the fix pass, the places of the findings in a review on a pull request, the approval and the status of each finding do not change with it. A run whose decisions were recorded before the origin has none, and its report and JSON form show none. See `docs/changes/2026-12-06-origin-of-a-finding.requirements.md` and its design.
+The demand of a finding reads the origin through the 3 settings of the next section. With their default, `act`, the decision, the fix pass, the places of the findings in a review on a pull request, the approval and the status of each finding do not change with the origin. A run whose decisions were recorded before the origin has none, and its report and JSON form show none. See `docs/changes/2026-12-06-origin-of-a-finding.requirements.md` and its design.
+
+### What a review asks
+
+For each finding, a review asks one of 3 things of the change: an edit of the code, an answer of a person, or nothing. This is the demand of the finding. One function computes it from the record of the run: the decision, the last answer of a person, the origin that applies, the severity and the 3 settings below. The place of a finding in the review on a pull request, the findings that the writer explains, the approval, the fix plan and the status of each finding all read it. A finding with no decision, and a finding whose decision an origin of a person contradicts, asks for a decision: it prevents an approval, and no fixer gets it.
+
+Three repository-first settings state what a review does with an `existing` finding of each severity, a defect that was in the code before the change:
+
+| Setting | Values | Default |
+|---|---|---|
+| `findings.existing.critical` | `act`, `follow-up` | `act` |
+| `findings.existing.major` | `act`, `follow-up`, `leave` | `act` |
+| `findings.existing.minor` | `act`, `follow-up`, `leave` | `act` |
+
+`act` asks for the finding as the decider decided it, as before the settings existed. `follow-up` asks nothing of this change for the finding and puts it in the list for a later change. `leave` asks nothing of this change for the finding and shows it with the findings left as is. With `act` for each severity, the default, a review asks the same things of a change as before. A repository selects other values in its file:
+
+```toml
+[findings.existing]
+critical = "act"
+major = "follow-up"
+minor = "leave"
+```
+
+With these values, a review asks the change to correct a critical defect that was in the code before, lists a major one for a later change, and leaves a minor one. A defect that the change made or made worse gets no setting, and the review asks for it as before.
+
+A setting leaves a finding only when the origin that applies is `existing`, the decision asks for an edit or an answer, and no person answered the finding. The origin that applies is the origin of a person when one is recorded, else the origin of the decider, and an answer of a person applies before a setting. A setting does not leave a finding whose fix removes a different finding that the review still asks for, and it does not leave the finding that such a fix removes: it leaves both, or neither. The decision stays on the record with its grounds, its approach or its question, and the block of the finding says above it what the setting did, such as ``Not asked of this change: `findings.existing.major` is `follow-up` (the repository's file), and the origin is `existing`. Listed for a later change.`` A question on a finding that a setting leaves is not asked, and it does not prevent an approval. The task of no worker contains the settings, except the task of the writer, which gives the setting and the origin of each finding that a setting leaves as data.
+
+The list for a later change contains each finding that a setting leaves with `follow-up`, and each finding that the decider left as outside the change when the response for its severity is `follow-up`. Each entry gives the number, the severity, the place, the summary, and the origin with its basis. The report gives the list in the section `For a later change`, after the top of the report and before the findings. The review on a pull request gives it in a section of its own, which a review too long for GitHub shortens as it shortens the findings left as is. The report and `status` give each of the 3 settings that is not `act`, with its layer and the count of the findings that it leaves, such as `Response: findings.existing.major is follow-up, set by the repository's file; it leaves 1 finding, listed for a later change.` `report --json` prints version 8 of the JSON form: each finding has `demand`, with the kind, the reason, the setting with its value and its layer, the findings that kept the setting from applying, and `later`, the mark of the list; `origin` gives a carried origin; and `unmatchedJudgments` lists each earlier judgment that no finding matched.
+
+A response other than `act` can change a comment into an approval, since a finding that a setting leaves asks nothing of the change. For a run with a policy, the approval decision records each finding that a setting leaves, for each severity that the policy names. The approval block gives their count, the settings with their layers, and the count of those whose origin a person recorded in the run or in an earlier run.
+
+A run records the 3 settings with its other settings before its first worker, and it uses the values that it recorded, also when `--fix` continues it into its fix pass. A run that an engine before the settings configured reads as `act` for each severity. An engine before the settings refuses a repository whose file states one of them, as it refuses each name that it does not know.
+
+`deep-review answer --finding <number> --origin <value>` can change what the review asks. `existing` lets a setting leave a finding that the review asked for. `introduced` or `worsened` takes a finding back from a setting; for a finding that the decider left as outside the change, it contradicts the decision, which then no longer applies, and the block of the finding names the action, a new review of the pull request. An origin that a person records after the fix plan changes no plan: a finding that the plan left by a setting and that now asks for an edit is `not-fixed`. An origin that a person records after the writer wrote the review on a pull request moves no finding there; fixed words below the finding say what the origin changed.
+
+#### The carry to a later run
+
+A later run of the same pull request, with the same host, owner, repository and number, reads the origins that people recorded in the earlier runs of the checkpoint before its decider starts. It records them as one event, `origins.carried`, with no entry when there is none, so a resumed run does not read the checkpoint again, and it logs a line such as `phase decision: 1 earlier judgment of this pull request, from 1 run`. It keeps the newest 50. The task of the decider gives them as data, and for each finding the decider can name the earlier judgment that names the same defect, with a reason. The engine refuses a match that names no entry, 2 matches of one judgment `existing`, and a decision that leaves a finding as outside the change when its carried origin is `introduced` or `worsened`. The origin of the person of a matched entry then applies, as a carried origin, and the origin of the decider stays on the record. The field Origin gives it, as in ``Origin: `existing`, recorded by a person on <time> for finding 1 of run <id>. Note: <note>. deep-review matched that finding to this one: <reason>. deep-review recorded `introduced`: <basis>``, and the report lists in the section `Earlier judgments not matched` each judgment that no finding matched. A run with no pull request carries nothing. The carry needs the earlier run in the checkpoint of the clone: a workflow that removes its clone after each job carries nothing, and in such a workflow no person records an origin either. See `docs/changes/2026-12-06-what-a-review-asks.requirements.md` and its design.
 
 ## The fix pass
 
@@ -650,10 +688,11 @@ that owes nothing, it says so, as an answer without it does.
 
 `deep-review answer --risk <grade>` is about no finding: it records the person's own grade of the risk of the change, and runs no pass. See The risk of a change.
 
-`deep-review answer --finding <number> --origin introduced|worsened|existing` records the person's own origin of one finding, with an optional `--note <text>`. `--run <id>` names the run, and without it the command takes the newest complete run of the worktree whose decisions record an origin. The origin of the person applies, and the origin of the decider stays on the record; a later origin of the same finding applies over an earlier one. It owes no edit, so no worker runs, no file changes and no pass opens. The command prints `origin recorded: run <id>, finding <number>, <value>`, then the block of the finding and the path of the copy of the report, which it writes again. It refuses a run that is not complete, a run that ranked no finding and a run whose decisions have no origin, each with its reason. See The origin of a finding.
+`deep-review answer --finding <number> --origin introduced|worsened|existing` records the person's own origin of one finding, with an optional `--note <text>`. `--run <id>` names the run, and without it the command takes the newest complete run of the worktree whose decisions record an origin. The origin of the person applies, and the origin of the decider stays on the record; a later origin of the same finding applies over an earlier one. It owes no edit, so no worker runs, no file changes and no pass opens. The command prints `origin recorded: run <id>, finding <number>, <value>`, then the block of the finding and the path of the copy of the report, which it writes again. It refuses a run that is not complete, a run that ranked no finding and a run whose decisions have no origin, each with its reason. An origin can change what the review asks of the finding, and a later run of the same pull request gets it. See The origin of a finding and What a review asks.
 
 An answer is applied to its run and recorded there. Nothing yet carries
-it to the next review, which may ask the same question again. See
+an answer to a question to the next review, which may ask the same
+question again; only an origin of a person is carried. See
 `docs/changes/2026-10-11-answers.requirements.md` and its design.
 
 ## Reviewing a pull request
@@ -674,7 +713,7 @@ A read-only run of a pull request ends its review with one more phase, `explanat
 - A summary of what the review found and what deep-review decided, and in which areas.
 - Areas, for the major findings that ask a person to act: each with a title, a sentence or two on what it is, a diagram where it helps, and its findings.
 - For each finding that deep-review would fix or asks about: a title that says what goes wrong for whom, the problem as who meets what, the cases in which it breaks, each citing the lines that show it, one line of how the verifier checked it, for a minor finding whether it reaches what a user sees or the code, and one sentence of what deep-review would do or what it asks. For a fix, the fix in full, with each choice its decision settles, and, for a fix against a written rule, the rule, the fact against it and what the fix does instead. For a question, the question, each option the decision records by its number with what it means, what it costs and the rule the repository would hold to from then on, and why deep-review recommends its option. For a `PLAUSIBLE` verdict whose verifier said why, why it is not confirmed.
-- For each finding left as is: a title and why deep-review leaves it.
+- For each finding left as is: a title and why deep-review leaves it. For a finding that a setting leaves, the writer is given the setting and the origin as data, and writes why this review does not ask the change to correct it.
 - What the review did not examine: what its gaps mean for a reader, what the review could have missed and where to look.
 - For each candidate that the verifiers refuted: one sentence of its claim and one of why it was refuted.
 
@@ -740,7 +779,7 @@ A body or a comment stays under 60,000 characters, a margin under what GitHub ta
 
 ### When the review approves
 
-`review.approval` is a repository-first setting that says when the review that `publish` posts is an approval. Its default, `never`, keeps every review a comment, with the same body, comments, calls of GitHub and output as before the setting existed. `clean` approves when no finding has the decision to fix or to ask, and the grade of the risk and its worst case are `low`. `minor-ok` approves when no critical or major finding has the decision to fix or to ask, and the grade and its worst case are `low` or `medium`: a minor finding to fix or to ask does not prevent it, and a critical or major finding left as is because the fix of another finding removes it counts as that fix. A finding left as is for any other reason, and a candidate that verification refuted, never prevent an approval. A run of a pull request records the value and its layer when it is configured, before its first worker, and `publish` reads it only from that record, so a file edited after the run started has no effect. A run that an earlier engine configured has no policy on its record, and its review is a comment as before.
+`review.approval` is a repository-first setting that says when the review that `publish` posts is an approval. Its default, `never`, keeps every review a comment, with the same body, comments, calls of GitHub and output as before the setting existed. `clean` approves when no finding has the decision to fix or to ask, and the grade of the risk and its worst case are `low`. `minor-ok` approves when no critical or major finding has the decision to fix or to ask, and the grade and its worst case are `low` or `medium`. A finding that a setting of [What a review asks](#what-a-review-asks) leaves does not count, since the review asks nothing of the change for it: a minor finding to fix or to ask does not prevent it, and a critical or major finding left as is because the fix of another finding removes it counts as that fix. A finding left as is for any other reason, and a candidate that verification refuted, never prevent an approval. A run of a pull request records the value and its layer when it is configured, before its first worker, and `publish` reads it only from that record, so a file edited after the run started has no effect. A run that an earlier engine configured has no policy on its record, and its review is a comment as before.
 
 Code decides at `publish`, from the record of the run, and no model takes part. With each policy, an approval needs the minimum conditions: the run has a grade, the grade is not `high`, the worst case is not above the limit of the policy, and the change does not edit the repository's file, `.deep-review/config.toml`, among the paths it reviewed and the paths `scope.exclude` left out, whatever the edit changes there. The ledger checks the minimum conditions again, with code of its own, before it records an approval. A question with no answer, or with an answer whose option edits the code, prevents an approval as a fix does; a question answered with an option that keeps the code does not. A grade that a person records with `deep-review answer --risk` replaces deep-review's grade and its worst case. `deep-review answer` does not record who ran it, so an approval that used such an answer or grade says so. The reasons to look, a change to a public interface, an effect on many files beyond the change and a fix whose verdict is only `PLAUSIBLE`, do not prevent an approval, and the approval block names each that applies. A run that `--fix` continued into its fix pass never approves: its fixers edited the code after the head that it reviewed, and a new run of the head with the fixes is the one to approve.
 
@@ -788,7 +827,7 @@ A run of a pull request launches its workers without `GH_TOKEN`, `GITHUB_TOKEN`,
 
 A token that can approve adds to this. On the `pull_request` event, the workflow file that runs is the one that the pull request contains, since that event runs in the context of the merge commit of the pull request ("Events that trigger workflows", <https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows>). So the pull request can change the command line, its `--set` among it, and what the job does with the token: with a token that can approve, it can approve itself, whatever its review finds. `pull_request_target` and `workflow_run` run a workflow file that the pull request cannot edit, but the same document says that `pull_request_target` runs in the context of the default branch and to avoid it when the job builds or runs the code of the pull request, which a review does. A job of `workflow_run` cannot post the review of a job of `pull_request` either: `publish` reads its run from the checkpoint of its own clone, and a record copied from the other job would come from the job that the pull request controls. A repository that cannot keep a token that can approve away from the pull request keeps `review.approval` at `never` in that workflow. An approval is no more reliable than the rule above: review with a token that can write, or approve, only code that the workflow would run with that token anyway.
 
-The record of the run is the checkpoint, under the git directory of the clone, which goes away with the job. A review that a workflow posts still says who answers each question and how, but no one can answer it once the job has ended, until a later change keeps the checkpoint across jobs.
+The record of the run is the checkpoint, under the git directory of the clone, which goes away with the job. A review that a workflow posts still says who answers each question and how, but no one can answer it once the job has ended, until a later change keeps the checkpoint across jobs. For the same reason, a later run of the pull request in such a workflow carries no origin of a person (see [The carry to a later run](#the-carry-to-a-later-run)).
 
 See `docs/changes/2026-11-01-review-on-the-pull-request.requirements.md`, `docs/changes/2026-11-08-review-of-a-fix-run.requirements.md`, `docs/changes/2026-11-14-review-that-always-posts.requirements.md` and `docs/changes/2026-12-04-review-that-approves.requirements.md`, and their designs.
 
@@ -927,8 +966,9 @@ highest:
 | operator-only | default, operator's file, clone's file, `--config` file, flag |
 
 A rule or fact of the repository, such as `scope.exclude`, a check
-command, `checks.timeout_minutes`, `review.language` or the policy of
-the review that `publish` posts, `review.approval`, is
+command, `checks.timeout_minutes`, `review.language`, the policy of
+the review that `publish` posts, `review.approval`, or the response to
+an `existing` finding, `findings.existing.<severity>`, is
 repository-first: an operator's
 general preference only fills a gap. The money and taste of the
 operator, `budget.usd` and the models, are operator-first: the
@@ -1042,7 +1082,8 @@ npm run replay-score -- --results <results.json> --labels <labels.json>   # the 
 npm run replay-decider -- --checkpoint <dir> --run <id> --tree <dir> --output <dir> --runtime <claude|codex>   # a recorded run's decider again, with the current roles, by hand
 npm run replay-writer -- --checkpoint <dir> --run <id> --tree <dir> --output <dir> --runtime <claude|codex>   # a recorded run's writer again, at the version of its answer that fits the run, by hand
 npm run replay-assessor -- --checkpoint <dir> --run <id> --tree <dir> --output <dir> --runtime <claude|codex> --samples <n>   # a recorded run's assessor again, in samples of its recorded prompt, by hand
-npm run approval-of -- --checkpoint <dir> --run <id> --policy <clean|minor-ok> [--grades <grade>,<worst case> | --person-grade]   # the conditions of the approval decision for a recorded run, on the assessor's grades, a replay's when given, or a person's with --person-grade; calls no model and no GitHub
+npm run approval-of -- --checkpoint <dir> --run <id> --policy <clean|minor-ok> [--grades <grade>,<worst case> | --person-grade] [--responses <critical>,<major>,<minor>]   # the conditions of the approval decision for a recorded run, on the assessor's grades, a replay's when given, or a person's with --person-grade, with the given responses to an existing finding in place of the recorded ones; calls no model and no GitHub
+npm run demand-of -- --checkpoint <dir> --run <id> [--responses <critical>,<major>,<minor>] [--compare]   # the demand of each finding of a recorded run, with the given responses in place of the recorded ones, and with --compare each result that differs from the rules before the demand, with its cause; calls no model
 ```
 
 `npm run check` runs ESLint with type-aware rules, the no-output TypeScript check, and the `node:test` suites against the TypeScript sources directly; nothing is transpiled. `npm run typecheck` reuses TypeScript's incremental state in the ignored `.cache/typecheck.tsbuildinfo` file. Delete that file to force a cold check; it contains no runtime output, and a fresh CI runner starts without it. Keep the cache local to one worktree and avoid concurrent typechecks writing it. Typed ESLint remains uncached. See the [incremental-typecheck proposal](docs/changes/2026-11-08-incremental-typecheck.md) for invalidation verification and measurement limits.
