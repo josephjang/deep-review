@@ -90,6 +90,11 @@ describe('the findings a setting leaves in the report, status and the JSON form'
     assert.doesNotMatch(render(respondingPullRequest({}, [ripple(), sweepLeft]).fold()), /For a later change/, 'act for each severity');
   });
 
+  it('gives the note of an added line as a second line of the entry', () => {
+    const report = render(respondingPullRequest({ major: 'follow-up' }, [ripple(), sweepLeft], 'clean', undefined, ['RIPPLE-1']).fold());
+    assert.match(report, /^- \[Finding 1\]\(#finding-1\), major, [^\n]+\(existing\)\.\n {2}Check this origin: the change added the line of this finding\.\n/m);
+  });
+
   it('lists a finding the decider left as outside the change when its response is follow-up, and gives a finding a setting leaves its own reason among those left as is', () => {
     const brief = briefOf(respondingPullRequest({ major: 'leave', minor: 'follow-up' }, [ripple(), sweepLeft]).fold());
     assert.equal(brief.leftAs, "Left as is: finding 1, as `findings.existing.major` is `leave`. For a later change: finding 2, which this review does not ask the change to correct.");

@@ -428,5 +428,8 @@ export const minorActing = (view: FormView): FindingView[] => {
   return [...minor.filter((finding) => finding.kind === 'user'), ...minor.filter((finding) => finding.kind !== 'user')];
 };
 
-/** The findings left as is, in rank order, whatever their verifiers named (R4 of the settled choice). */
+/** The findings left as is, in rank order, whatever their verifiers named (R4 of the settled choice), with those of the list for a later change, which the order of R2 takes as it takes one left as is (R12 of what a review asks). */
 export const leftAsIs = (view: FormView): FindingView[] => view.findings.filter((finding) => !acts(finding));
+
+/** Whether a finding is in the list for a later change, by its demand as decided (R12 of what a review asks). */
+export const listedLater = (finding: FindingView): boolean => !acts(finding) && finding.demand.decided.later;
