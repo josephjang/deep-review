@@ -329,7 +329,9 @@ The report says that a person recorded the origin, with the time and the note. T
 
 The reason `outside-change-not-regression` says that the change did not make the defect and did not make it worse. A person can record `introduced` or `worsened` for a finding with this reason. The 2 statements then contradict each other, and the statement of the person applies.
 
-The demand of that finding is `undecided`, and its reason is the contradiction. The finding prevents an approval, as each finding with no decision does. No fixer gets it, because the decider gave no approach. The block of the finding says that the decision no longer applies, and it names the action: a new review of the change.
+The demand of that finding is `undecided`, and its reason is the contradiction. The finding prevents an approval, as each finding with no decision does. No fixer gets it, because the decider gave no approach.
+
+The block of the finding says that the decision no longer applies. For a run of a pull request, it names the action: a new review of the pull request. That review gets the origin of the person (R22). For a run with no pull request, it says that a new review does not get the origin ([RK17](#rk17-a-run-with-no-pull-request-gets-no-origin-of-a-person-from-an-earlier-run)).
 
 In a new run of the same pull request, the decider gets the origin of the person (R22). If the decider matches the finding to that judgment, code refuses a decision that leaves the finding with this reason (R25). If the decider gives no match, the report lists the judgment as not matched (R24). This requirement answers the question that the origin of a finding left open ([its RK12](2026-12-06-origin-of-a-finding.requirements.md#rk12-the-origin-of-a-person-can-contradict-the-decision)).
 
@@ -337,7 +339,7 @@ In a new run of the same pull request, the decider gets the origin of the person
 
 The fix plan of a run records each finding that no fixer gets. A person can record an origin after the fix plan. The plan does not change, and the engine starts no fixer.
 
-If the fix plan left the finding by a setting, and the finding then has the demand `edit`, its status is `not-fixed`. The report says that the origin of a person changed the demand after the fix plan. It names the action: a new run of `deep-review review`. If a fixer already corrected a finding that a setting now leaves, the fix stays, and the status is `fixed`. A departure that the fix made stays at the top of the report, and a person can accept or reject it.
+If the fix plan left the finding by a setting, and the finding then has the demand `edit`, its status is `not-fixed`. The report says that the origin of a person changed the demand after the fix plan. For a run of a pull request, it names the action: a new review of the pull request with `--fix`, which gets the origin (R22). For a run with no pull request, it says that a new review does not get the origin. If a fixer already corrected a finding that a setting now leaves, the fix stays, and the status is `fixed`. A departure that the fix made stays at the top of the report, and a person can accept or reject it.
 
 ### R22: A later run reads the earlier judgments of its pull request
 
@@ -603,6 +605,8 @@ This proposal departs from the principle in part. No step of a run waits: a sett
 
 The reason is that an origin of a person starts no worker (NG7, NG8). The origin of a finding made that decision for its command, and this proposal keeps it. A later proposal can let a person replace the decision of a finding (NG10). Such a finding then needs no new review.
 
+In a run with no pull request, a new review does not get the origin of the person. The carry needs a pull request (NG5). The report says so, and it names no new review as the action there (RK17).
+
 ### Principle 8, say what was not examined, and when a person must look
 
 The review examined a finding that a setting leaves, and it shows that finding. The approval block says how many such findings an approval did not count (R15). The report lists each earlier judgment that the later run matched to no finding (R24).
@@ -700,6 +704,10 @@ With `deep-review review --last-commit`, a defect from an earlier commit of the 
 ### RK16: The task of the decider is longer in a run with earlier judgments
 
 The task gets one entry for each earlier judgment, and each decision gets one more part. The decider can then fail more frequently, or cost more. M5 measures this. A run with no earlier judgment has the same task as before this change (R22).
+
+### RK17: A run with no pull request gets no origin of a person from an earlier run
+
+The carry needs a pull request (NG5). In a review of a branch with no pull request, an origin of a person applies only in its run. After a contradicted decision or an origin after the fix plan, a new review of that branch decides with no knowledge of the origin. The report says so (R20, R21). A person who knows the origin before the fix pass can record it between a read-only review and `--fix`. The fix plan of that run then uses the origin.
 
 ## Open Questions
 

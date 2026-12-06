@@ -183,8 +183,10 @@ The reducer of version 3 checks the rules of version 2. It also checks that no f
 Not asked of this change: `findings.existing.major` is `follow-up` (the repository's file), and the origin is `existing`. Listed for a later change.
 Not asked of this change: `findings.existing.minor` is `leave` (the repository's file), and the origin is `existing`.
 Asked of this change: `findings.existing.major` is `leave`, but the fix of this finding removes finding <number>.
-No decision applies: a person recorded the origin `introduced`, and the decision says that the change did not make the defect. Review the change again.
+No decision applies: a person recorded the origin `introduced`, and the decision says that the change did not make the defect. A new review of the pull request gets this origin.
 ```
+
+The fourth line is the line of a run of a pull request. In a run with no pull request, its last sentence says that a new review does not get the origin (R20). The line of a finding with the status `not-fixed` by R21 has the same 2 forms.
 
 The brief gets a section "For a later change" after the top of the report, directly before the findings left as is. Each entry is one line with the number, the severity, the place, the summary and the origin with its basis. `leftAsOf` gives the findings with the response `leave` a reason of their own in its sentence. `settingsHeaderLine` and `settingsNotes` in `src/review/settings-report.ts` give each of the 3 settings that is not `act`. They give its layer and the count of findings that it leaves. `src/review/status.ts` prints the same counts.
 
