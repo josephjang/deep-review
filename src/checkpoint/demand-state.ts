@@ -45,7 +45,7 @@ export type DemandState = Pick<ReviewState, 'decisions' | 'answers' | 'personOri
 const demand = (kind: DemandKind, reason: DemandReason): Demand => ({ kind, reason, setting: null, kept: [], later: false });
 
 /** The response the run recorded for the severity of the finding `id`, or null for a run that recorded none, which reads as `act`, or for a finding the run did not rank. */
-function responseOf(review: DemandState, id: string): RecordedResponse | null {
+export function responseOf(review: DemandState, id: string): RecordedResponse | null {
   const severity = review.ranking?.find((finding) => finding.id === id)?.severity;
   return severity === undefined ? null : recordedResponse(review.configuration, severity);
 }
