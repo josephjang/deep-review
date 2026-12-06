@@ -172,7 +172,7 @@ Each part of Table 1 reads the demand, and no part reads the kind of a decision 
 |---|---|---|
 | The place in the review on a pull request | The place follows the demand as decided (R2). A finding that a setting leaves as decided gets no line comment. It is in the body: in the list for a later change, or with the findings left as is. A finding that a setting leaves only after a command of a person keeps its place, with the fixed words of R19. | It keeps its place in the body, with the words of R20. |
 | The writer | The writer gives a finding that a setting leaves as decided a title and a reason, as for each finding left as is. Its task gives the setting as data. | No change. The writer wrote before the person recorded the origin. |
-| The fix pass | No fixer gets it. | No fixer gets it, as before this change. |
+| The fix pass | No fixer gets it. The report of the fix pass says that a setting left it. | No fixer gets it, as before this change. |
 | The approval decision | It does not prevent an approval. | It prevents an approval. |
 | The status in the report and in the JSON form | `left` | `left` |
 | The questions and the departures at the top of the report | Its question is not in the questions. Its departure is not in the departures. | No change. |
