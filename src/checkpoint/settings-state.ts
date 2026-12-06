@@ -5,6 +5,7 @@
  * settings all read, so a change to the precedence of the fix side or to
  * what counts as recorded reaches them alike.
  */
+import type { ExistingResponse, Severity } from '../review/vocabulary.ts';
 import type { ReviewConfiguration, SettingsRecorded } from './events.ts';
 
 /** The layer a record names for a setting. */
@@ -19,10 +20,39 @@ export type RecordedLayer = NonNullable<SettingsRecorded['layers'][keyof Setting
  * setting of a run configured before the settings, and a check setting
  * of a run that does not fix.
  */
-export function recordedSetting(configuration: ReviewConfiguration, name: string): { readonly value: unknown; readonly layer: RecordedLayer } | undefined {
+export function recordedSetting(configuration: Pick<ReviewConfiguration, 'settings' | 'fixSettings'>, name: string): { readonly value: unknown; readonly layer: RecordedLayer } | undefined {
   const fixSide = configuration.fixSettings;
   const record = fixSide !== null && Object.hasOwn(fixSide.layers, name) ? fixSide : configuration.settings;
   const layer = (record?.layers as Readonly<Partial<Record<string, RecordedLayer>>> | undefined)?.[name];
   if (record === null || layer === undefined) return undefined;
   return { value: (record.values as Readonly<Partial<Record<string, unknown>>>)[name], layer };
 }
+
+/** The setting of the response to an `existing` finding of each severity (R5 of what a review asks). */
+export const existingSettingNames = {
+  critical: 'findings.existing.critical',
+  major: 'findings.existing.major',
+  minor: 'findings.existing.minor',
+} as const satisfies Record<Severity, string>;
+export type ExistingSettingName = (typeof existingSettingNames)[Severity];
+
+/** The response to an `existing` finding of one severity as a run recorded it, with its setting and layer. */
+export interface RecordedResponse {
+  readonly name: ExistingSettingName;
+  readonly value: ExistingResponse;
+  readonly layer: RecordedLayer;
+}
+
+/**
+ * The response a run recorded for an `existing` finding of `severity`
+ * (R5, R10 of what a review asks), or null for a run that recorded none,
+ * configured before the 3 settings, which every reader reads as `act`.
+ */
+export function recordedResponse(configuration: Pick<ReviewConfiguration, 'settings' | 'fixSettings'>, severity: Severity): RecordedResponse | null {
+  const name = existingSettingNames[severity];
+  const recorded = recordedSetting(configuration, name);
+  return recorded === undefined ? null : { name, value: recorded.value as ExistingResponse, layer: recorded.layer };
+}
+
+/** Whether a run recorded the 3 settings of the response (condition 1 of R6 of what a review asks): a run configured at `review.configured@17` or `@18`. */
+export const recordsResponses = (configuration: Pick<ReviewConfiguration, 'settings' | 'fixSettings'>): boolean => recordedSetting(configuration, existingSettingNames.critical) !== undefined;

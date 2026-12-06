@@ -325,7 +325,7 @@ export type BriefLocal = BriefJsonV7['local'];
 /** The origin of a finding as version 7 holds it, every part copied. */
 function originJson(given: BriefFinding['origin']): BriefJsonV7['findings'][number]['origin'] {
   if (given === null) return null;
-  return { value: given.value, by: given.by, decider: { value: given.decider.value, basis: given.decider.basis }, person: given.person === null ? null : { ...given.person }, addedLine: given.addedLine };
+  return { value: given.value, by: given.by, decider: { value: given.decider.value, basis: given.decider.basis }, person: given.person === null ? null : { value: given.person.value, note: given.person.note, at: given.person.at }, addedLine: given.addedLine };
 }
 
 /** The risk of the brief as versions 6 and 7 hold it, every list copied. */

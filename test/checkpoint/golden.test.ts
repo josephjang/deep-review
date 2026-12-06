@@ -10,6 +10,8 @@ import { checkpointIdentity, type CheckpointIdentity } from '../../src/checkpoin
 import { ledgerFileName } from '../../src/checkpoint/ledger.ts';
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import { originOf } from '../../src/checkpoint/answer-state.ts';
+import { demandOf } from '../../src/checkpoint/demand-state.ts';
+import { recordedResponse, recordsResponses } from '../../src/checkpoint/settings-state.ts';
 import { postedReviewOf, recordedPolicyOf } from '../../src/checkpoint/publish-fold.ts';
 import { conditionsOf } from '../../src/checkpoint/review-fold.ts';
 import type { ArtifactReference } from '../../src/evidence/store.ts';
@@ -619,6 +621,37 @@ describe('golden checkpoints', () => {
       const origin = originOf(review, 'SCAN-3');
       assert.deepEqual([origin?.value, origin?.by, origin?.decider.value, origin?.person?.note, origin?.addedLine], ['introduced', 'person', 'existing', 'the new caller of changed() reaches the log', false]);
       assert.equal(originOf(runs.find((candidate) => candidate.worktree === '/fixture/assessed-pull-request')!.review!, 'SCAN-1'), null, 'a run that decided at version 2 has no origin');
+    });
+  }
+
+  // The runs that record the 3 settings of the response, which every fixture from schema-1-26 on holds (R5, R10, R15, R21, R22, R23 of what a review asks).
+  for (const name of fixtures.filter((fixture) => Number(fixturePattern.exec(fixture)![2]) >= 26)) {
+    it(`folds ${name}'s three runs that record the responses: a person's origin, the earlier judgment carried and matched, an approval that names the finding a setting leaves, and two fix plans that hold it`, () => {
+      const copy = join(sandbox, name);
+      cpSync(join(fixturesRoot, name), copy, { recursive: true });
+      const checkpoint = Checkpoint.open(copy, { engine: 'golden-test' });
+      opened.push(checkpoint);
+      const runs = checkpoint.foldRuns();
+      const runOf = (worktree: string) => {
+        const run = runs.find((candidate) => candidate.worktree === worktree);
+        assert.ok(run?.review !== null && run?.review !== undefined, `the fixture holds ${worktree}`);
+        return { run, review: run.review };
+      };
+      const responded = runOf('/fixture/responded');
+      assert.deepEqual(recordedResponse(responded.review.configuration, 'major'), { name: 'findings.existing.major', value: 'follow-up', layer: 'repository' });
+      assert.deepEqual([demandOf(responded.review, 'SCAN-1').reason, demandOf(responded.review, 'SCAN-1', 'decided').reason], ['setting', 'fix'], 'a person said SCAN-1 was there before');
+      const carried = runOf('/fixture/carried');
+      assert.deepEqual(carried.review.carried?.map((entry) => [entry.run, entry.finding, entry.value]), [[responded.run.id, 'SCAN-1', 'existing']]);
+      assert.deepEqual(carried.review.decisions?.map((decision) => decision.match?.run), [responded.run.id]);
+      assert.deepEqual(originOf(carried.review, 'SCAN-1')?.person?.carried?.run, responded.run.id);
+      assert.deepEqual(demandOf(carried.review, 'SCAN-1', 'decided'), { kind: 'nothing', reason: 'setting', setting: { name: 'findings.existing.major', value: 'follow-up', layer: 'repository' }, kept: [], later: true });
+      const prepared = carried.run.publications[0]!.prepared;
+      assert.deepEqual('approval' in prepared ? [prepared.event, prepared.approval.conditions.findings] : null, ['APPROVE', { holds: true, findings: [], answers: [], left: [{ finding: 'SCAN-1', setting: 'findings.existing.major', value: 'follow-up', layer: 'repository', source: 'carried' }] }]);
+      assert.deepEqual(carried.review.fix?.plan?.routes, [{ id: 'SCAN-1', route: 'held' }]);
+      const fixing = runOf('/fixture/responded-fix');
+      assert.equal(fixing.run.scope?.pullRequest ?? null, null);
+      assert.deepEqual(fixing.review.fix?.plan?.routes, [{ id: 'SCAN-1', route: 'held' }, { id: 'SCAN-2', route: 'fixer' }]);
+      assert.equal(recordsResponses(runOf('/fixture/approved').review.configuration), false, 'a run configured at version 16 records no response');
     });
   }
 

@@ -133,10 +133,16 @@ describe('the origin changes no other result of a review (R14, TD7 of the origin
     }
   });
 
-  it('keeps the approval decision for each origin', () => {
+  it('keeps the approval decision for each origin that contradicts no decision, and a contradicted one prevents it (R20 of what a review asks)', () => {
     const run = approvingPullRequest('clean', lowRisk, leftAlone);
     const before = approvalResult(run.fold());
     assert.equal((before as { event: string }).event, 'APPROVE', 'the run approves');
-    for (const [name, variant] of variants(run, leftAlone)) assert.deepEqual(approvalResult(variant.fold()), before, name);
+    for (const [name, variant] of variants(run, leftAlone)) {
+      const contradicted = /a person gave (\S+) (introduced|worsened)$/.exec(name)?.[1];
+      const result = approvalResult(variant.fold()) as { event: string; approval: { conditions: { findings: { findings: string[] } } } };
+      // Each decision leaves its finding as outside the change, so a person's `introduced` or `worsened` contradicts it, and the finding has no decision that applies.
+      if (contradicted === undefined) assert.deepEqual(result, before, name);
+      else assert.deepEqual([result.event, result.approval.conditions.findings.findings], ['COMMENT', [contradicted]], name);
+    }
   });
 });

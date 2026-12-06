@@ -12,11 +12,14 @@ import { InvalidScopeRequestError } from '../../src/scope/errors.ts';
 
 const policy = readPolicy(repositoryRolesRoot());
 
-/** The table of R12, the settings of R15 and R20 of the review on the pull request, and the setting of R1 of the review that approves, one row per setting name the registry declares, with its owner and dedicated flag. */
+/** The table of R12, the settings of R15 and R20 of the review on the pull request, and the setting of R1 of the review that approves, and the 3 settings of R5 of what a review asks, one row per setting name the registry declares, with its owner and dedicated flag. */
 const expected: Readonly<Record<string, { owner: Owner; flag: string | null }>> = {
   'review.base': { owner: 'operator-only', flag: '--base' },
   'review.language': { owner: 'repository-first', flag: null },
   'review.approval': { owner: 'repository-first', flag: null },
+  'findings.existing.critical': { owner: 'repository-first', flag: null },
+  'findings.existing.major': { owner: 'repository-first', flag: null },
+  'findings.existing.minor': { owner: 'repository-first', flag: null },
   'scope.default': { owner: 'operator-only', flag: null },
   'scope.exclude': { owner: 'repository-first', flag: null },
   'checks.build': { owner: 'repository-first', flag: '--check, --no-check' },

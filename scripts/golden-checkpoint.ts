@@ -3286,6 +3286,218 @@ try {
   });
   originRun.add('origin.judged', { id: 'SCAN-3', value: 'worsened', note: null });
   originRun.add('origin.judged', { id: 'SCAN-3', value: 'introduced', note: 'the new caller of changed() reaches the log' });
+  // Three runs that record the 3 settings of the response to an `existing`
+  // finding (R5, R10, R15, R21, R22, R23 of what a review asks), each with
+  // the example of the requirements: `act` for critical, `follow-up` for
+  // major and `leave` for minor, set by the repository's file. The first
+  // two are read-only runs of the pull request at version 18. In the first,
+  // the decider says the change introduced SCAN-1, and a person records
+  // after the report that it was there before. The second carries that
+  // judgment before its decider starts; the decider matches SCAN-1 to it,
+  // so the setting lists SCAN-1 for a later change, and the review is
+  // posted as an approval at version 3 of the publication, which names
+  // SCAN-1 among the findings a setting leaves. The run is then continued
+  // into its fix pass, whose plan holds SCAN-1, and it stops there. The
+  // third is a fix run of no pull request at version 17: its plan holds
+  // SCAN-1, an `existing` major finding, and gives SCAN-2, which the change
+  // introduced, to a fixer. It stops after its fixes.
+  const responseSettings = (settings: { readonly values: object; readonly layers: object }) => ({
+    ...settings,
+    files: [{ layer: 'repository', path: '.deep-review/config.toml', sha256: '9'.repeat(64), commit: fixScope.base }],
+    repository: { state: 'read', commit: fixScope.base, edited: false },
+    values: { ...settings.values, 'findings.existing.critical': 'act', 'findings.existing.major': 'follow-up', 'findings.existing.minor': 'leave' },
+    layers: { ...settings.layers, 'findings.existing.critical': 'repository', 'findings.existing.major': 'repository', 'findings.existing.minor': 'repository' },
+  });
+  const respondingConfiguration = { ...approvingConfiguration, settings: responseSettings(approvingConfiguration.settings) };
+  const scanFix = { id: 'SCAN-1', decision: 'fix', grounds: 'an empty input reaches the dereference', fix: { approach: 'guard the null in changed() before it is read', rejected: [] }, leave: null, ask: null, departure: null, settled: [], origin: { value: 'introduced', basis: 'The change adds the read at src/changed.ts:1, and no path of the base reads the null.' } };
+  const scanRanked = { id: 'SCAN-1', members: [], severity: 'major', summary: 'changed() dereferences a null', reason: 'a crash on reachable input' };
+  /** A read-only run of the pull request at version 18 with one finding, SCAN-1, to its report; `decide` records its decision phase\'s events after the decider\'s launch. */
+  const respondingRun = (worktree: string, prefix: string, decide: (history: ReviewHistory) => void): { readonly history: ReviewHistory; readonly id: string } => {
+    const created = checkpoint.createRun({ worktree });
+    const history = new ReviewHistory(checkpoint, created.id, checkpoint.append(created.id, created.lastSequence, [{ kind: 'scope.captured', version: 3, payload: { ...pullRequestScope, pullRequest: { ...pullRequestScope.pullRequest, body: null } } }]).lastSequence);
+    history.add('review.configured', respondingConfiguration, 18);
+    assessedToFinders(history, prefix, [history.candidate('SCAN-1', 'SCAN', 1)], () => {
+      history.launch(`${prefix}05`, 'assessor finders:assessment');
+      history.finishWorker(`${prefix}05`);
+      history.add('assessment.recorded', { workerId: history.id(`${prefix}05`), ...lowAnswer });
+    }, 'completed');
+    history.phaseV6('deduplication', () => {});
+    history.phaseV6('verification', () => {
+      history.add('verification.planned', { phase: 'verification', groups: [{ id: 'g1', candidateIds: ['SCAN-1'] }] });
+      history.launch(`${prefix}21`, 'verifier verification:g1');
+      history.finishWorker(`${prefix}21`);
+      history.add('verdicts.recorded', { phase: 'verification', groupId: 'g1', workerId: history.id(`${prefix}21`), verdicts: [
+        { id: 'SCAN-1', verdict: 'CONFIRMED', evidence: 'line 1 dereferences the null an empty input gives', basis: 'traced', runs: [], unconfirmed: null, authorChoice: null },
+      ] }, 3);
+    });
+    assessedSweep(history, prefix);
+    history.phaseV6('merge-rank', () => {
+      history.launch(`${prefix}31`, 'merge-rank merge-rank:merge-rank');
+      history.finishWorker(`${prefix}31`);
+      history.add('ranking.recorded', { workerId: history.id(`${prefix}31`), findings: [scanRanked] });
+    });
+    history.phaseV6('decision', () => {
+      history.launch(`${prefix}32`, 'decider decision:decision');
+      history.finishWorker(`${prefix}32`);
+      decide(history);
+    });
+    history.add('phase.started', { phase: 'explanation', attempt: 1 }, 8);
+    history.add('worktree.checked', { phase: 'explanation', attempt: 1, moment: 'start', drifted: false, head: null, files: [], strays: [] }, 9);
+    history.launch(`${prefix}40`, 'writer explanation:explanation');
+    history.finishWorker(`${prefix}40`);
+    history.add('explanation.recorded', { workerId: history.id(`${prefix}40`), answer: checkpoint.evidence.put(`${JSON.stringify(assessedWriting)}\n`), dropped: [], unexplained: [] }, 5);
+    history.add('phase.finished', { phase: 'explanation', attempt: 1, outcome: 'completed', blocker: null }, 9);
+    history.phaseV6('report', () => {
+      history.add('report.written', {
+        report: checkpoint.evidence.put('# Deep review report\n\nfixture report of a run of a pull request that records the 3 settings of the response\n'),
+        statistics: { phases: [...reviewVocabularyV11.phases.slice(0, reviewVocabularyV11.phases.indexOf('explanation') + 1), 'report' as const].map((phase) => ({ phase, ...documentedSpend(({ survey: 1, triage: 1, finders: 10, verification: 1, sweep: 1, 'merge-rank': 1, decision: 1, explanation: 1 } as Partial<Record<Phase, number>>)[phase] ?? 0) })), total: documentedSpend(17), budgetApplied: true },
+        patches: [],
+      }, 8);
+    });
+    return { history, id: created.id };
+  };
+  const responded = respondingRun('/fixture/responded', '24', (history) => {
+    history.add('decisions.recorded', { workerId: history.id('2432'), decisions: [scanFix], addedLines: [] }, 3);
+  });
+  responded.history.add('origin.judged', { id: 'SCAN-1', value: 'existing', note: 'the base reads the null in changed() too' });
+  // The fixture's clock counts seconds past 59, so the entry gives a time the engine's clock could give, as it copies the time of the judgment.
+  const judgedAt = '2026-09-26T01:00:00.000Z';
+  const carriedRun = respondingRun('/fixture/carried', '25', (history) => {
+    history.add('origins.carried', { entries: [{
+      run: responded.id, finding: 'SCAN-1', number: 1, summary: scanRanked.summary, place: { file: 'src/changed.ts', line: 1 },
+      value: 'existing', note: 'the base reads the null in changed() too', at: judgedAt, decider: scanFix.origin, follows: null,
+    }] });
+    history.add('decisions.recorded', { workerId: history.id('2532'), decisions: [
+      { ...scanFix, match: { run: responded.id, finding: 'SCAN-1', reason: 'The earlier finding names the same read of the null at src/changed.ts:1.' } },
+    ], addedLines: [] }, 4);
+  });
+  const leftBySetting = { finding: 'SCAN-1', setting: 'findings.existing.major', value: 'follow-up', layer: 'repository', source: 'carried' };
+  carriedRun.history.add('publish.prepared', approvalPublication(carriedRun.id, 1, 'APPROVE', { ...approvalCondition, findings: { ...approvalCondition.findings, left: [leftBySetting] } }, []), 3);
+  carriedRun.history.add('publish.posted', {
+    marker: `deep-review publication ${carriedRun.id} 1`,
+    review: { id: 2_400_000_103, url: 'https://github.com/fixture/changed/pull/42#pullrequestreview-2400000103' },
+    comments: [],
+    state: 'APPROVED',
+    account: 'fixture-review-bot[bot]',
+  }, 2);
+  // The same command with --fix: the repository's file settles build and test, and --no-check drops typecheck and lint.
+  carriedRun.history.add('fix.pinned', {
+    checks: { timeoutMs: 1_200_000 },
+    fixes: { batchSize: 4 },
+    plannedChecks: [
+      { kind: 'build', command: comparedChecks.build, origin: 'setting', layer: 'repository', reason: null, source: null },
+      { kind: 'typecheck', command: null, origin: 'setting', layer: 'flag', reason: 'dropped by --no-check', source: null },
+      { kind: 'lint', command: null, origin: 'setting', layer: 'flag', reason: 'dropped by --no-check', source: null },
+      { kind: 'test', command: comparedChecks.test, origin: 'setting', layer: 'repository', reason: null, source: null },
+    ],
+    settings: {
+      values: { 'checks.build': comparedChecks.build, 'checks.typecheck': false, 'checks.lint': false, 'checks.test': comparedChecks.test, 'tools.path': [] },
+      layers: { 'checks.build': 'repository', 'checks.typecheck': 'flag', 'checks.lint': 'flag', 'checks.test': 'repository', 'checks.timeout_minutes': 'default', 'tools.path': 'default' },
+      files: [{ layer: 'repository', path: '.deep-review/config.toml', sha256: '9'.repeat(64), commit: fixScope.base }],
+      repository: { state: 'read', commit: fixScope.base, edited: false },
+      notFollowed: [],
+      ignored: [],
+    },
+  }, 2);
+  carriedRun.history.phaseV6('baseline-checks', () => {
+    carriedRun.history.checkV3('baseline-checks', 'build', comparedChecks.build, 'passed');
+    carriedRun.history.checkV3('baseline-checks', 'test', comparedChecks.test, 'passed');
+  });
+  // The plan holds SCAN-1, which a setting leaves, and gives no finding to a fixer; the run stops there.
+  carriedRun.history.startedAt('fixes', 1);
+  carriedRun.history.add('fixes.planned', { routes: [{ id: 'SCAN-1', route: 'held' }], clusters: [], batches: [] });
+
+  const respondingFixRun = checkpoint.createRun({ worktree: '/fixture/responded-fix' });
+  const respondingFix = new ReviewHistory(checkpoint, respondingFixRun.id, checkpoint.append(respondingFixRun.id, respondingFixRun.lastSequence, [{ kind: 'scope.captured', version: 2, payload: { ...fixScope, request: { paths: [], exclude: [] }, excluded: { paths: [], count: 0 } } }]).lastSequence);
+  respondingFix.add('review.configured', { ...documentedConfiguration, roles: [...documentedConfiguration.roles, assessorRole], settings: responseSettings(documentedConfiguration.settings) }, 17);
+  respondingFix.phaseV6('survey', () => {
+    respondingFix.launch('2601', 'surveyor survey:survey');
+    respondingFix.finishWorker('2601');
+    respondingFix.add('survey.recorded', {
+      workerId: respondingFix.id('2601'),
+      conventions: [],
+      userRules: [],
+      checks: [
+        { kind: 'build', command: comparedChecks.build, basis: 'stated', source: { path: 'package.json', quote: '"build"' }, missingTool: null, reason: null },
+        { kind: 'typecheck', command: null, basis: null, source: null, missingTool: null, reason: 'the project has no type checker' },
+        { kind: 'lint', command: null, basis: null, source: null, missingTool: null, reason: 'the project has no linter' },
+        { kind: 'test', command: comparedChecks.test, basis: 'stated', source: { path: 'package.json', quote: '"test"' }, missingTool: null, reason: null },
+      ],
+      note: '',
+    });
+    respondingFix.add('checks.planned', { checks: [
+      { kind: 'build', command: comparedChecks.build, origin: 'survey', layer: null, reason: null, source: { path: 'package.json', quote: '"build"', basis: 'stated' } },
+      { kind: 'typecheck', command: null, origin: 'none', layer: null, reason: 'the project has no type checker', source: null },
+      { kind: 'lint', command: null, origin: 'none', layer: null, reason: 'the project has no linter', source: null },
+      { kind: 'test', command: comparedChecks.test, origin: 'survey', layer: null, reason: null, source: { path: 'package.json', quote: '"test"', basis: 'stated' } },
+    ] }, 3);
+  });
+  respondingFix.phaseV6('triage', () => {
+    respondingFix.launch('2602', 'triage triage:SCAN');
+    respondingFix.finishWorker('2602');
+    respondingFix.add('candidates.recorded', { phase: 'triage', key: 'SCAN', workerId: respondingFix.id('2602'), candidates: [respondingFix.candidate('SCAN-1', 'SCAN', 1), respondingFix.candidate('SCAN-2', 'SCAN', 2)], leads: finderAngles.map((angle) => ({ angle, lead: null })), change: assessedChange }, 3);
+  });
+  respondingFix.phaseV6('finders', () => {
+    respondingFix.launch('2605', 'assessor finders:assessment');
+    respondingFix.finishWorker('2605');
+    respondingFix.add('assessment.recorded', { workerId: respondingFix.id('2605'), ...lowAnswer });
+    for (const angle of finderAngles) {
+      const tag = `26${String(10 + finderAngles.indexOf(angle))}`;
+      respondingFix.launch(tag, `finder-${angle} finders:${angle}`);
+      respondingFix.finishWorker(tag);
+      respondingFix.add('candidates.recorded', { phase: 'finders', key: angle, workerId: respondingFix.id(tag), candidates: [], leads: null, change: null }, 3);
+    }
+  });
+  respondingFix.phaseV6('deduplication', () => {});
+  respondingFix.phaseV6('verification', () => {
+    respondingFix.add('verification.planned', { phase: 'verification', groups: [{ id: 'g1', candidateIds: ['SCAN-1', 'SCAN-2'] }] });
+    respondingFix.launch('2621', 'verifier verification:g1');
+    respondingFix.finishWorker('2621');
+    respondingFix.add('verdicts.recorded', { phase: 'verification', groupId: 'g1', workerId: respondingFix.id('2621'), verdicts: [
+      { id: 'SCAN-1', verdict: 'CONFIRMED', evidence: 'line 1 dereferences the null an empty input gives', basis: 'traced', runs: [] },
+      { id: 'SCAN-2', verdict: 'CONFIRMED', evidence: 'line 2 divides by the count, which a new caller passes as 0', basis: 'traced', runs: [] },
+    ] }, 2);
+  });
+  assessedSweep(respondingFix, '26');
+  respondingFix.phaseV6('merge-rank', () => {
+    respondingFix.launch('2631', 'merge-rank merge-rank:merge-rank');
+    respondingFix.finishWorker('2631');
+    respondingFix.add('ranking.recorded', { workerId: respondingFix.id('2631'), findings: [
+      scanRanked,
+      { id: 'SCAN-2', members: [], severity: 'minor', summary: 'changed() divides by a count of 0', reason: 'a crash on a count of 0, which the change introduced' },
+    ] });
+  });
+  respondingFix.phaseV6('decision', () => {
+    respondingFix.launch('2632', 'decider decision:decision');
+    respondingFix.finishWorker('2632');
+    respondingFix.add('decisions.recorded', { workerId: respondingFix.id('2632'), decisions: [
+      { ...scanFix, origin: { value: 'existing', basis: 'The base reads the null at src/changed.ts:1 for an empty input too.' } },
+      { id: 'SCAN-2', decision: 'fix', grounds: 'a count of 0 reaches the division', fix: { approach: 'return an empty result for a count of 0', rejected: [] }, leave: null, ask: null, departure: null, settled: [], origin: { value: 'introduced', basis: 'The change adds the division at src/changed.ts:2.' } },
+    ], addedLines: [] }, 3);
+  });
+  respondingFix.phaseV6('baseline-checks', () => {
+    respondingFix.checkV3('baseline-checks', 'build', comparedChecks.build, 'passed');
+    respondingFix.checkV3('baseline-checks', 'test', comparedChecks.test, 'passed');
+  });
+  respondingFix.phaseV6('fixes', () => {
+    // SCAN-1 is an `existing` major finding, which `follow-up` leaves, so no fixer gets it.
+    respondingFix.add('fixes.planned', {
+      routes: [{ id: 'SCAN-1', route: 'held' }, { id: 'SCAN-2', route: 'fixer' }],
+      clusters: [{ id: 'c1', findingIds: ['SCAN-2'], files: ['src/changed.ts'] }],
+      batches: [{ key: 'c1-1', cluster: 'c1', findingIds: ['SCAN-2'] }],
+    });
+    respondingFix.launch('2640', 'fixer fixes:c1-1');
+    respondingFix.finishWorker('2640');
+    respondingFix.add('fix.recorded', {
+      phase: 'fixes', key: 'c1-1', workerId: respondingFix.id('2640'),
+      findings: [(({ validation, ...applied }) => ({ ...applied, validation: validation.map((entry) => ({ ...entry, runs: [] })) }))(finding('SCAN-2', 'applied', ['src/changed.ts'], 'fix: Return an empty result for a count of 0'))],
+      drift: [], tests: [], suite: { result: 'pass', command: comparedChecks.test, failures: '' }, violations: [], comparisons: [],
+    }, 5);
+    respondingFix.add('tree.revised', { phase: 'fixes', source: { kind: 'fix', key: 'c1-1', workerId: respondingFix.id('2640') }, change: { findings: ['SCAN-2'], message: message('fix: Return an empty result for a count of 0') }, files: [
+      { path: 'src/changed.ts', status: 'modified', before: respondingFix.frozen('after\n'), beforeSymlink: false, symlink: false, after: respondingFix.frozen('after; // a count of 0 gives an empty result\n') },
+    ] }, 2);
+    respondingFix.add('fixes.replanned', { blocked: [], clusters: [], batches: [] });
+  }, 'completed', { end: true });
   const evidence = checkpoint.evidence.put('fixture evidence\r\nwith two lines\n');
   const expected = { runs: checkpoint.listRuns(), evidence: [evidence, scope.patch, finish.stdout, finish.stderr] };
   writeFileSync(join(output, 'expected.json'), `${JSON.stringify(expected, null, 2)}\n`);

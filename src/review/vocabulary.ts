@@ -598,6 +598,20 @@ export const demandReasons = ['fix', 'answer-edits', 'removed-by-fix', 'question
 export const demandReasonSchema = z.enum(demandReasons);
 export type DemandReason = z.infer<typeof demandReasonSchema>;
 
+/**
+ * What a review does with an `existing` finding of one severity, the value
+ * of one of the 3 settings `findings.existing.<severity>` (R5 of what a
+ * review asks): ask for it as the decider decided it, list it for a later
+ * change, or leave it with the findings left as is.
+ */
+export const existingResponses = ['act', 'follow-up', 'leave'] as const;
+export const existingResponseSchema = z.enum(existingResponses);
+export type ExistingResponse = z.infer<typeof existingResponseSchema>;
+
+/** The responses a critical finding takes: never `leave`, so a review that does not ask for a critical defect lists it for a later change (PD4 of what a review asks). */
+export const criticalResponses = ['act', 'follow-up'] as const satisfies readonly ExistingResponse[];
+export const criticalResponseSchema = z.enum(criticalResponses);
+
 /** Each kind of the demand in English words, as the report and the JSON form name it. */
 export const demandKindWords: Readonly<Record<DemandKind, string>> = {
   edit: 'an edit of the code',

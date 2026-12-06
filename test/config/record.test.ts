@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { z } from 'zod';
-import { fixSettingsRecordedV1, languageTagSchemaV1, recordedSettingsV1, recordedSettingsV2, recordedSettingsV3, reviewConfiguredV6, reviewConfiguredV9, reviewConfiguredV15, reviewConfiguredV16, settingsRecordedV1, type ReviewConfiguration } from '../../src/checkpoint/events.ts';
+import { fixSettingsRecordedV1, languageTagSchemaV1, recordedSettingsV1, recordedSettingsV2, recordedSettingsV3, recordedSettingsV4, recordedSettingsV5, reviewConfiguredV6, reviewConfiguredV9, reviewConfiguredV15, reviewConfiguredV16, settingsRecordedV1, type ReviewConfiguration } from '../../src/checkpoint/events.ts';
 import { recordedSetting } from '../../src/checkpoint/settings-state.ts';
 import { repositoryConfigPath, type ConfigFile } from '../../src/config/files.ts';
 import { fixSettingsRecordOf, recordedNames, settingOf, settingsRecordOf, settingsRecordV2Of, settingsRecordV3Of, settingsRecordVersion } from '../../src/config/record.ts';
@@ -48,9 +48,13 @@ const v5 = (fix: boolean, runtime = 'claude') => ({
 
 describe('the record of the settings', () => {
   it('freezes in the events the registry\'s names, layers and values of scope.default', () => {
-    assert.deepEqual([...recordedSettingsV3.names], settingNames);
-    assert.deepEqual([...recordedSettingsV2.names], settingNames.filter((name) => name !== 'review.approval'), 'version 3 of the record added the policy of the review, and nothing else');
-    assert.deepEqual([...recordedSettingsV1.names], settingNames.filter((name) => !['review.language', 'review.approval', 'github.executable', 'github.args'].includes(name)), 'version 2 of the record added the language and the executable of gh with its arguments, and nothing else');
+    const existing = ['findings.existing.critical', 'findings.existing.major', 'findings.existing.minor'];
+    assert.deepEqual([...recordedSettingsV5.names], settingNames);
+    assert.deepEqual([...recordedSettingsV4.names], settingNames.filter((name) => !['review.language', 'review.approval', 'github.executable', 'github.args'].includes(name)), 'version 4 of the record added the 3 settings of the response to version 1, and nothing else');
+    assert.deepEqual([...recordedSettingsV4.existing], existing);
+    assert.deepEqual([...recordedSettingsV3.names], settingNames.filter((name) => !existing.includes(name)), 'version 5 of the record added the 3 settings of the response to version 3, and nothing else');
+    assert.deepEqual([...recordedSettingsV2.names], recordedSettingsV3.names.filter((name) => name !== 'review.approval'), 'version 3 of the record added the policy of the review, and nothing else');
+    assert.deepEqual([...recordedSettingsV1.names], recordedSettingsV3.names.filter((name) => !['review.language', 'review.approval', 'github.executable', 'github.args'].includes(name)), 'version 2 of the record added the language and the executable of gh with its arguments, and nothing else');
     assert.deepEqual([...recordedSettingsV3.approvalPolicies], [...approvalPolicies], 'the record takes the values of the policy the setting takes');
     assert.deepEqual([...recordedSettingsV1.layers], [...layers]);
     assert.deepEqual([...recordedSettingsV1.fileLayers], [...fileLayers]);

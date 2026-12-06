@@ -54,7 +54,7 @@ describe('originFaultsV1 (R6 of the origin of a finding)', () => {
 describe('decisions.recorded@3 (R1, R6, R7, R12 of the origin of a finding)', () => {
   it('folds each decision with its origin and the findings on an added line, in the ranking\'s order', () => {
     const review = withOrigins(decidedOf(mergeRanked()), [...originDecisions].reverse(), ['SWEEP-1']).review();
-    assert.deepEqual(review.decisions, originDecisions);
+    assert.deepEqual(review.decisions, originDecisions.map((decision) => ({ ...decision, match: null })), 'with no match, which version 3 does not record');
     assert.deepEqual(review.addedLines, ['SWEEP-1']);
     assert.deepEqual(review.phases.decision, { status: 'completed', attempt: 1 });
   });
@@ -92,12 +92,13 @@ describe('origin.judged@1 (R8, R9 of the origin of a finding)', () => {
       value: 'introduced',
       by: 'person',
       decider: originDecisions[1]!.origin,
-      person: { value: 'introduced', note: 'the new caller reaches the division', at },
+      person: { value: 'introduced', note: 'the new caller reaches the division', at, carried: null },
+      decided: 'existing',
       addedLine: false,
     });
-    assert.deepEqual(originOf(review, 'RIPPLE-1'), { value: 'introduced', by: 'decider', decider: originDecisions[0]!.origin, person: null, addedLine: false });
+    assert.deepEqual(originOf(review, 'RIPPLE-1'), { value: 'introduced', by: 'decider', decider: originDecisions[0]!.origin, person: null, decided: 'introduced', addedLine: false });
     assert.deepEqual(review.answers, [], 'an origin is no answer');
-    assert.deepEqual(review.decisions, originDecisions, 'the decision does not change');
+    assert.deepEqual(review.decisions, originDecisions.map((decision) => ({ ...decision, match: null })), 'the decision does not change');
   });
 
   const invalid: [string, () => History, RegExp][] = [
