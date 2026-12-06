@@ -67,6 +67,17 @@ describe('earlierJudgments (R22)', () => {
     assert.deepEqual(entries.at(-1)!.run, 'run-01');
     assert.deepEqual(earlierJudgments(checkpointOf([...dated, current]), runOf(current, 'run-now', 59, { number: null }), () => {}), { entries: [], leftOut: 0 });
   });
+
+  it('keeps the newer of judgments recorded in the same millisecond when the limit cuts through them, the later run first and, within a run, the later judgment', () => {
+    const runs = Array.from({ length: 26 }, (_, index) => runOf(judged({ 'RIPPLE-1': 'existing', 'SWEEP-1': 'introduced' }), `run-${String(index).padStart(2, '0')}`, index, { at: { 'RIPPLE-1': 1, 'SWEEP-1': 1 } }));
+    const current = runOf(respondingPullRequest().fold(), 'run-now', 59);
+    const { entries, leftOut } = earlierJudgments(checkpointOf([...runs, current]), current, () => {});
+    assert.equal(entries.length, 50);
+    assert.equal(leftOut, 2);
+    assert.deepEqual(entries.slice(0, 2).map((entry) => [entry.run, entry.finding]), [['run-25', 'SWEEP-1'], ['run-25', 'RIPPLE-1']]);
+    assert.deepEqual(entries.at(-1)!.run, 'run-01');
+    assert.ok(entries.every((entry) => entry.run !== 'run-00'), 'the oldest run of the tie is the one left out');
+  });
 });
 
 /** The earlier judgments of the tests below: RIPPLE-1 judged `introduced`, then OLD-1 judged `existing`, the newest first. */
