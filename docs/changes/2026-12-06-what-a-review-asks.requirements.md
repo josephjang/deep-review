@@ -459,7 +459,7 @@ The setting needs no judgment of the code at the time that it applies. Code comp
 
 1. Users do not make the same choice.
 2. The engine applies the setting with no judgment of the code.
-3. The setting makes no run wait and removes no evidence. It moves a finding down in the report, and the section "Against the vision note" names this.
+3. The setting makes no run wait and removes no evidence. But it takes a question from what goes to the person. The review does not ask the question of a finding that a setting leaves (PD5). The report refuses such a preference, or it changes the form of the preference. This proposal keeps the preference, for 2 reasons. A person of the repository wrote the response in the repository's file, and the question stays in the block of its finding. The section "Against the vision note" names the departure from principles 4 and 5.
 4. The setting belongs to the repository first.
 5. The setting changes what a run asks, edits and approves. Thus each run records it.
 
@@ -483,7 +483,9 @@ On 2026-12-06 the author decided that `findings.existing.critical` has the value
 
 ### PD5: A question on a finding that a setting leaves is not asked
 
-On 2026-12-06 the author decided that a setting leaves an `ask` as it leaves a `fix`. The question stays in the block of the finding. The other option keeps the question at the top of the report and in the approval decision. Then a question about old behavior prevents each approval of a repository that selected `leave`, and the setting has little effect. This is a departure from principles 4 and 5 of the vision note, and the section [Against the vision note](#against-the-vision-note) names it.
+On 2026-12-06 the author decided that a setting leaves an `ask` as it leaves a `fix`. The question stays in the block of the finding. A second option keeps the question at the top of the report and in the approval decision. Then a question about old behavior prevents each approval of a repository that selected `leave`, and the setting has little effect. A third option keeps the question at the top of the report, with a mark that the review does not need its answer. This proposal does not use it, because such a question increases what a person reads first.
+
+The decision is a departure from principles 4 and 5 of the vision note, and the section [Against the vision note](#against-the-vision-note) names it.
 
 ### PD6: Code applies a setting, and no worker reads it
 
@@ -601,7 +603,9 @@ This proposal departs from the principle in part. The note says that a proposal 
 
 ### Principle 5, the core, the questions, and the departures come first
 
-This proposal departs from the principle in part. The question of a finding that a setting leaves is not at the top of the report. The list for a later change is evidence, and it comes after the top (R12). The proposal decreases what a reader reads first: a review no longer asks about defects that the repository does not want from a change.
+This proposal departs from the principle in part. The note says that a proposal is against the vision when it "hides the core of the change, a question, or a departure". The note says the same of a proposal that puts a question after the evidence in the review on a pull request. This proposal does both for one kind of question. The question of a finding that a setting leaves is not at the top of the report. The review on a pull request shows it below the findings that the review asks for.
+
+The list for a later change is evidence, and it comes after the top (R12). The proposal decreases what a reader reads first: a review no longer asks about defects that the repository does not want from a change.
 
 ### Principle 6, easy to understand, with little context
 
