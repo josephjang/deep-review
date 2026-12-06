@@ -307,7 +307,7 @@ The report has lines that give the settings of a run ([R7 of the configuration](
 
 The review on a pull request shows the origin of a finding that a setting leaves, as R14 says. It also shows the origin in each entry of the list for a later change. It shows an origin of a person in the fixed words of R19 and R20. It shows no origin for each other finding. Thus a review of a repository with the response `act` for each severity does not change. This requirement answers the question that the origin of a finding left open ([its PD15](2026-12-06-origin-of-a-finding.requirements.md#pd15-the-later-proposal-decides-if-the-review-on-a-pull-request-shows-the-origin)).
 
-### R19: One command of a person changes the demand of one finding
+### R19: One command of a person changes the origin of one finding
 
 `deep-review answer --finding <number> --origin <value>` records the origin of a person, and that origin applies (R6). Table 7 gives what one command can change.
 
@@ -323,7 +323,7 @@ The command records one judgment for one finding. It changes the demand of that 
 
 In a later run of the same pull request, a carried `existing` applies to one finding at most (R23).
 
-A person records an origin after the writer wrote its texts, and the command starts no worker. Thus the review on a pull request keeps the place of the finding (R2). Below the finding, fixed words give the origin of the person, with its time and its note. They also say what the origin changed: a setting now leaves the finding, or the review now asks for it. The report, the status, the approval decision and the fix plan use the origin of the person at once.
+A person records an origin after the writer wrote its texts, and the command starts no worker. Thus the review on a pull request keeps the place of the finding (R2). Below the finding, fixed words give the origin of the person, with its time and its note. They also say what the origin changed: a setting now leaves the finding, or the review now asks for it. A finding that R8 ties to it gets the same words, with the number of the finding that has the origin. The report, the status, the approval decision and the fix plan use the origin of the person at once.
 
 The report says that a person recorded the origin, with the time and the note. The approval block gives the count of findings that a setting leaves by an origin of a person (R15). This requirement answers the question that the origin of a finding left open ([its RK8](2026-12-06-origin-of-a-finding.requirements.md#rk8-one-command-of-a-person-changes-an-origin)).
 
@@ -361,7 +361,7 @@ A run with no pull request records no such event. A run of a pull request with n
 
 In a run with earlier judgments, the task of the decider gives the entries as data. For each finding, the decider answers one more question: does an earlier judgment name the same defect? If so, the decider names that entry and gives one sentence of reason. This is a match. A finding has one match or none.
 
-A later run can report one earlier defect as 2 findings. Two findings can then match one entry with the value `introduced` or `worsened`, because that value asks more. An entry with the value `existing` has one match at most, and code refuses an answer that gives it 2. Thus one judgment `existing` of a person leaves one finding of a later run at most.
+A later run can report one earlier defect as 2 findings. Two findings can then match one entry with the value `introduced` or `worsened`, because that value asks more. An entry with the value `existing` has one match at most, and code refuses an answer that gives it 2. Thus one judgment `existing` of a person applies to one finding of a later run at most. The rule of R8 can then leave more findings with it.
 
 Two findings name the same defect when they name the same failure in the same code. The lines can differ, because a push can move the code. When the decider is not sure, it gives the match only if the value of the person asks more than its own value.
 
@@ -681,7 +681,7 @@ An operator can set a response in the clone's file, in a file that `--config` na
 
 ### RK8: A wrong match applies the origin of a person to a different defect
 
-The decider can match 2 findings that name different defects. If the origin of the person is `existing`, a setting can then leave a defect of the change. An entry `existing` has one match at most (R23), so one wrong match leaves one defect.
+The decider can match 2 findings that name different defects. If the origin of the person is `existing`, a setting can then leave a defect of the change. An entry `existing` has one match at most (R23), so one wrong match gives a wrong origin to one finding. The rule of R8 can then leave more findings with it, but each of those has the origin `existing` by its own record.
 
 The report and the review on a pull request show the match, its reason and the earlier finding (R14, R24). A person can record a new origin in the later run. The earlier judgment stays in the list of each later run, so a wrong match removes no judgment of a person (R22). M4 counts the wrong matches of the acceptance runs.
 
