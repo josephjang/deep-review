@@ -10,7 +10,7 @@ The settings registry gets 3 settings, `findings.existing.critical`, `findings.e
 
 The carry adds one kind of event, `origins.carried@1`, and one version, `decisions.recorded@4`. The engine records the earlier judgments of a pull request before the decider starts. The decider names a match for a finding, and `originOf` applies the origin of the person.
 
-The change adds no worker, no role and no phase, and it edits no prompt of a role. Two tasks change, and both are code of the engine. The task of the decider changes only in a run with earlier judgments. The task of the writer changes only for a finding that a setting leaves, and for a finding with a contradicted decision. The requirements define the terms that this design uses ([their section "Terms"](2026-12-06-what-a-review-asks.requirements.md#terms)).
+The change adds no worker, no role and no phase, and it edits no prompt of a role. Two tasks change, and both are code of the engine. The task of the decider changes only in a run with earlier judgments. The task of the writer changes only for a finding that a setting leaves. The requirements define the terms that this design uses ([their section "Terms"](2026-12-06-what-a-review-asks.requirements.md#terms)).
 
 ## Non-Goals
 
@@ -85,7 +85,7 @@ A run of a pull request starts as a read-only run. With `--fix`, the engine cont
 
 ### The function `demandOf` (R1, R2, R6, R8, R9, R20)
 
-A new module, `src/checkpoint/demand-state.ts`, exports `demandOf(review, id, view)`. The view is `current` or `decided`. With `decided`, the function does not read what an answer selects. It gives these parts:
+A new module, `src/checkpoint/demand-state.ts`, exports `demandOf(review, id, view)`. The view is `current` or `decided`. With `decided`, the function reads nothing that a person recorded in the run: no answer and no entry of `personOrigins`. It gives these parts:
 
 - `kind` and `reason`
 - `setting`: null, or the name, the value and the layer of the setting that leaves the finding
@@ -95,7 +95,7 @@ A new module, `src/checkpoint/demand-state.ts`, exports `demandOf(review, id, vi
 The function applies these steps in order, and the first step that gives a result ends it:
 
 1. The run has no decision for the finding: `undecided`, `no-decision`.
-2. The decision is a `leave` with the reason `outside-change-not-regression`, and a person recorded an origin `introduced` or `worsened` for the finding: `undecided`, `contradicted`. A carried origin never gives this result, because the engine refuses such a decision before it records it (R25).
+2. The decision is a `leave` with the reason `outside-change-not-regression`, and a person recorded an origin `introduced` or `worsened` for the finding: `undecided`, `contradicted`. A carried origin never gives this result, because the engine refuses such a decision before it records it (R25). This step applies only in the view `current`.
 3. The conditions of R6 are true: `nothing`, `setting`.
 4. The decision and the last answer give the result, by Table 1.
 
@@ -110,7 +110,7 @@ The function applies these steps in order, and the first step that gives a resul
 
 Table 1. The result of step 4.
 
-In the view `decided`, each `ask` gives `answer` with the reason `question`. Step 3 reads if the finding has an answer, in each view. Thus a finding with an answer shows in the review as a question with its answer, as before this change.
+In the view `decided`, each `ask` gives `answer` with the reason `question`. Step 3 reads the origin as decided there, and it does not read condition 5 of R6. Thus the demand as decided does not change after the decisions of the run. A finding with an answer shows in the review as a question with its answer, as before this change.
 
 For step 3, the function reads the origin through `originOf` and the response through `settingOf`. For condition 6 of R6, it reads each decision `leave` whose `supersededBy` names the finding. A setting does not leave the finding if one of those findings has the kind `edit`. Such a finding has the kind `edit` unless a setting leaves it by its own origin and its own severity. A `fix` cannot be `superseded`, so this rule has no cycle.
 
@@ -131,6 +131,8 @@ For step 3, the function reads the origin through `originOf` and the response th
 | `leftAsOf`, `questionsOf`, and the departures of the brief | They read the demand. A finding that a setting leaves gives no question and no departure, and it gives a reason of its own in the sentence of the findings left as is. |
 
 Table 2. The readers of the demand.
+
+A row that does not name the demand as decided reads the view `current`.
 
 More places read the kind of a decision, such as the lines of a decision in the report and the task of a fixer. They show the decision or apply it, so they do not change. The work reads each such place and records the result in the section Verification.
 
@@ -186,11 +188,15 @@ The brief gets a section "For a later change" after the top of the report, direc
 
 ### The review on a pull request (R3, R12 to R15, R18)
 
-`placeFindings` gives a finding that a setting leaves the place `body` with the reason `left`, as for each finding that does not act. The view of the form gets the demand of each finding. `leftSection` in `src/review/pull-request-form.ts` shows the findings with the response `leave` with the other findings left as is. A new section, between the findings in full and that section, shows the list for a later change.
+`placeFindings` gives a finding that a setting leaves the place `body` with the reason `left`, as for each finding that does not act. The view of the form gets the demand of each finding, in each of the 2 views. `leftSection` in `src/review/pull-request-form.ts` shows the findings with the response `leave` with the other findings left as is. A new section, between the findings in full and that section, shows the list for a later change. It has the findings that are in the list by the demand as decided.
 
 Each entry of the 2 sections uses the title and the reason that the writer gives for a finding left as is. Below it, the form writes one fixed notice from the data of R14. The notice gives the setting, its value, its layer, the origin, who recorded it, and the basis. `PullRequestWords` in `src/review/pull-request-words.ts` gets the heading of the new section, the notice and the lines of the approval block, in English and in Korean.
 
-`decisionLines` in `src/review/writer-task.ts` gives the writer the decision of each finding as data. For a finding that a setting leaves, it adds the line of the demand. For a contradicted decision, it adds the line of the contradiction. The checks of the answer of the writer use `findingsLeftAsIs`, which now follows the demand.
+The form places and counts each finding by the demand as decided, so a command of a person moves no finding (R2). The form already shows an answer of a person as late data. For an origin of a person that changes the demand of a finding, the form writes one fixed notice below the finding. The notice gives the origin with its time and its note, and it says what changed. It has 3 cases: a setting now leaves the finding, the review now asks for the finding, or the decision no longer applies (R20). `PullRequestWords` gets the 3 notices in the 2 languages.
+
+The reducer of `explanation.recorded` checks only that each finding that it names is a ranked finding. It does not compare the answer of the writer with the set of findings left as is, so the explanation needs no new version.
+
+`decisionLines` in `src/review/writer-task.ts` gives the writer the decision of each finding as data. For a finding that a setting leaves, it adds the line of the demand as decided. A contradicted decision is not possible when the writer starts, because a person records an origin only after the report. The checks of the answer of the writer use `findingsLeftAsIs`, which now follows the demand as decided.
 
 `approvalBlock` adds one line when the list `left` of the approval decision is not empty. The line gives the count, the numbers of the findings, the settings with their layers, and the count with an origin of a person. `fitOrder` in `src/review/pull-request-fit.ts` treats an entry of the new section as it treats a finding left as is. The shortest form gives the count of the list.
 
@@ -232,6 +238,8 @@ The reducer `recordDecisions` applies to version 4 each rule of version 3 and `o
 ### The origin that applies (R23, R24)
 
 `originOf` gets one more source. For a finding whose decision has a match, and with no entry in `personOrigins`, it gives the value of the entry with `by: 'person'`. The part `person` then has the value, the note and the time of the entry. It also has `carried`, with the run, the number and the reason of the match. An entry in `personOrigins` of the run itself comes first, because a person recorded it later. The part `decider` does not change.
+
+`originOf` also gives the origin as decided: the value of the entry of a match, or the value of the decider. The view `decided` of `demandOf` reads that part, so an entry in `personOrigins` does not change it.
 
 `decisionBlockLines` writes the fourth form of the field `Origin` from these parts. The brief gets the list of the entries that no decision names, and the report prints it after the findings.
 
@@ -277,7 +285,7 @@ The reducer of the fix plan and the reducer of the approval decision call it, an
 
 ### TD3: One function with 2 views, not 2 functions
 
-The review on a pull request shows a finding as the decider decided it, and the approval decision reads the answers. Two functions can differ in a rule that both must apply, such as the conditions of R6. One function with a view applies each common step one time.
+The review on a pull request shows a finding as the decider decided it, and the approval decision reads the answers. Two functions can differ in a rule that both must apply, such as the conditions of R6. One function with a view applies each common step one time. The view `decided` reads nothing that a person recorded, so its result is the same before and after the writer.
 
 ### TD4: Two new versions of `review.configured`
 
@@ -323,15 +331,11 @@ A pull request with more than 50 judged findings is not a case that a run showed
 
 The acceptance runs prepare this case (part 5 of R28). If the decider finds no match, the work changes the words of the task before the merge, and part 5 runs again.
 
-### OQ2: Does a check of the answer of the writer depend on the set of findings left as is?
-
-The checks of the writer use `findingsLeftAsIs`. The fold does not compute that set. The work makes sure that no reducer of `explanation.recorded` checks the set against the decisions. If one does, the explanation gets a new version.
-
-### OQ3: Is the reason of the writer for a finding that a setting leaves correct?
+### OQ2: Is the reason of the writer for a finding that a setting leaves correct?
 
 The writer gets the setting as data and writes one reason. A real run shows if that reason says the setting in plain words, or if it repeats the grounds of the decider. If it repeats them, the form writes the reason itself from the fixed notice, and the writer gives only the title.
 
-### OQ4: Does the decider complete with the longer task on Codex?
+### OQ3: Does the decider complete with the longer task on Codex?
 
 One run of parts 4 and 5 of the acceptance runs uses Codex (part 7 of R28).
 
@@ -363,6 +367,8 @@ Tests of the registry make sure of the values, the defaults and the refusal of `
 
 Tests of the report make sure of the 4 lines of the demand and of the section for a later change. They also make sure of the fourth form of the field `Origin`. Tests of the form render a review with each response, in English and in Korean, and a review that does not fit. Tests of the JSON form make sure that version 8 passes its schema for a run of each version of the record. A test of the task of the writer makes sure that the task gives the data of R14. It also makes sure that the task names no setting for each other finding.
 
+Tests of the form also render a review after an origin of a person, for each of the 3 notices of late data. In each of those reviews, no finding moves.
+
 ### R15, R19 and R21: The records of the fix plan and of the approval decision
 
 Tests of the fold make sure of these things:
@@ -372,7 +378,7 @@ Tests of the fold make sure of these things:
 - The fold refuses an approval decision with a finding in both lists.
 - An `origin.judged@1` after the plan changes the status of its finding and not the plan.
 
-A test of `publish` makes sure that one `origin.judged@1` changes a comment into an approval, and that the approval block gives the count.
+A test of `publish` makes sure that one `origin.judged@1` changes a comment into an approval, and that the approval block gives the count. The finding keeps its place in that review.
 
 ### R22 to R26: The carry
 
