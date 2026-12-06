@@ -219,6 +219,8 @@ export interface PullRequestWords {
   readonly approachLabel: string;
   readonly rejectedLabel: string;
   readonly rejectedWhyLabel: string;
+  /** The label of the decider's question in the record of an ask the review does not ask, since a setting leaves its finding. */
+  readonly questionRecordLabel: string;
   readonly optionLabel: string;
   readonly costLabel: string;
   readonly groundsLabel: string;
@@ -614,6 +616,7 @@ const english: PullRequestWords = {
   approachLabel: 'Approach',
   rejectedLabel: 'Rejected',
   rejectedWhyLabel: 'Why',
+  questionRecordLabel: 'Question',
   optionLabel: 'Option',
   costLabel: 'Cost',
   groundsLabel: 'Grounds',
@@ -998,6 +1001,7 @@ const korean: PullRequestWords = {
   approachLabel: '방법',
   rejectedLabel: '택하지 않은 방법',
   rejectedWhyLabel: '이유',
+  questionRecordLabel: '질문',
   optionLabel: '선택지',
   costLabel: '대가',
   groundsLabel: '판단 근거',

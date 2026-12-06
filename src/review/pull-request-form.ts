@@ -513,10 +513,16 @@ function departureBlocks(view: FormView, finding: FindingView, say: Speaker): st
   return [...text, [factsLine(departureFacts(view, finding))], [`${words.departureNotices[view.fixPass]} ${commands}`]];
 }
 
-/** The decider's rule, source and fact of a departure, each its recorded words under its label. */
+/**
+ * The decider's rule, source and fact of a departure, each its recorded
+ * words under its label: the brief's, or the decision's for a fix whose
+ * finding a setting leaves, which the brief gives no departure, since the
+ * review makes none for it (R7 of what a review asks).
+ */
 function departureRecord(view: FormView, finding: FindingView, say: Speaker): string[] {
   const { words } = view;
-  const { departure } = finding;
+  const planned = finding.decision?.decision === 'fix' ? finding.decision.departure : null;
+  const departure = finding.departure ?? (planned === null ? null : { rule: planned.rule, source: planned.source, fact: planned.reason });
   if (departure === null) return [];
   const sentence = (text: string): string => sentenceText(say.words(text));
   return [`- ${words.ruleLabel}: ${sentence(departure.rule)}`, `- ${words.sourceLabel}: ${sentence(departure.source)}`, `- ${words.factLabel}: ${say.sentence(departure.fact)}`];
@@ -554,8 +560,9 @@ function questionBlocks(view: FormView, finding: FindingView, say: Speaker): str
  * its label, beside the notice that an answer and the fix pass apply them
  * for a fix or a question, and no notice for a finding left as is: the
  * approach and each option rejected, or each option of a
- * question with its cost and its rule, the departure's rule, source and
- * fact where the writer restated it, the grounds of the decision, and
+ * question with its cost and its rule, the question too where a setting
+ * leaves it unasked, the departure's rule, source and fact where the
+ * writer restated it or a setting leaves the fix, the grounds of the decision, and
  * each choice a verifier left to the author beside the choice that
  * settles it and its source, or that deep-review did not settle it.
  * Folded, whether it stands beside the writer's text or in for it, since
@@ -579,10 +586,13 @@ function recordBlocks(view: Page, finding: FindingView, say: Speaker): string[] 
   if (decision.decision === 'fix') {
     recorded.push(`- ${words.approachLabel}: ${say.sentence(decision.fix.approach)}`);
     for (const option of decision.fix.rejected) recorded.push(`- ${words.rejectedLabel}: ${say.sentence(option.option)} ${words.rejectedWhyLabel}: ${say.sentence(option.reason)}`);
-    if (finding.written?.fix?.departure !== null && finding.written?.fix?.departure !== undefined) recorded.push(...departureRecord(view, finding, say));
+    // Here when the writer restated the departure, so the block holds no recorded words of it, or when the brief gives none since a setting leaves the finding, so the record keeps the departure the decider planned (R7 of what a review asks).
+    const restated = finding.written?.fix?.departure !== null && finding.written?.fix?.departure !== undefined;
+    if (decision.departure !== null && (restated || finding.departure === null)) recorded.push(...departureRecord(view, finding, say));
   }
-  // The options come from the decision, since the brief gives no question for an ask that a setting leaves (R7 of what a review asks).
+  // The question and the options come from the decision, since the brief gives no question for an ask that a setting leaves (R7 of what a review asks).
   if (decision.decision === 'ask') {
+    if (finding.question === null) recorded.push(`- ${words.questionRecordLabel}: ${say.sentence(decision.ask.question)}`);
     decision.ask.options.forEach((option, index) => recorded.push(`- ${words.optionLabel} ${String(index + 1)}: ${say.sentence(option.option)} ${words.costLabel}: ${say.sentence(option.cost)} ${words.ruleLabel}: ${say.sentence(option.rule)}`));
   }
   recorded.push(`- ${words.groundsLabel}: ${say.sentence(decision.grounds)}`, ...choiceRecord(view, finding, say));

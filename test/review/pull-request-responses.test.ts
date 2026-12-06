@@ -112,15 +112,28 @@ describe('the findings a setting leaves, in the review on a pull request (R12 to
     excludes(body, en.laterHeading);
   });
 
-  it('keeps the options of an ask a setting leaves in its record, with no notice that the fix pass applies its words', () => {
+  it('keeps the question and the options of an ask a setting leaves in its record, with no notice that the fix pass applies its words and no command to answer it', () => {
     const ask = { ...askDecision('SWEEP-1', false), settled: [], origin: originOfValue('existing') };
     const answer = { ...writerAnswer(), findings: [writerAnswer().findings[0]!], left: [{ id: 'SWEEP-1', title: 'Whether parse accepts an empty input', why: 'A setting leaves it.' }] };
     const body = renderedOf(respondingPullRequest({ minor: 'leave' }, [ripple('introduced'), ask]).fold(), answer, noLine).body;
     const left = sectionOf(body, '### The findings left as is');
-    includes(left, `${en.optionLabel} 1: Keep accepting it.`);
+    includes(left, `- ${en.questionRecordLabel}: Should parse accept an empty input?\n- ${en.optionLabel} 1: Keep accepting it.`);
     includes(left, `${en.optionLabel} 2: Accept it and return an empty result.`);
     excludes(left, en.recordNotice);
+    excludes(body, '--option');
     includes(sectionOf(body, '### What needs a person'), 'Questions: none.');
+  });
+
+  it('keeps the departure the decider planned in the record of a fix a setting leaves, with no command to accept or reject it', () => {
+    const departing = { ...sweepFix('existing'), departure };
+    const answer = { ...writerAnswer(), findings: [writerAnswer().findings[0]!], left: [{ id: 'SWEEP-1', title: 'Whether parse guards the null', why: 'A setting leaves it.' }] };
+    const body = renderedOf(respondingPullRequest({ minor: 'leave' }, [ripple('introduced'), departing]).fold(), answer, noLine).body;
+    const left = sectionOf(body, '### The findings left as is');
+    includes(left, `- ${en.ruleLabel}: parse throws on a null input.\n- ${en.sourceLabel}: docs/parse.md.\n- ${en.factLabel}: Every caller passes the null on an empty input.`);
+    excludes(left, en.departureLabel);
+    excludes(body, '--accept');
+    excludes(body, '--reject');
+    includes(sectionOf(body, '### What needs a person'), 'Fixes against a written rule: none.');
   });
 });
 
@@ -152,6 +165,22 @@ describe('an origin a person records after the writer wrote (R2, R19, R20)', () 
     assert.match(left, new RegExp(`${escaped(en.lateOriginNotices.left)} ${en.lateOriginLabel}: \`existing\`\\. ${en.recordedOnLabel}: [^.]+\\.\\d+Z\\. Note: The base has it\\.`));
     excludes(before.body, en.lateOriginNotices.left);
     assert.ok(!before.comments.some((given) => given.body.includes(en.lateOriginNotices.left)));
+  });
+
+  it('keeps the question and the planned departure in the record when a person\'s origin lets a setting leave them, and gives no command to answer either', () => {
+    const judged = (decision: Record<string, unknown>): string => {
+      const after = renderedOf(respondingPullRequest({ major: 'leave' }, [decision, sweepLeft]).add('origin.judged', { id: 'RIPPLE-1', value: 'existing', note: null }).fold(), null);
+      return [after.body, ...after.comments.map((given) => given.body)].join('\n');
+    };
+    const asked = judged({ ...askDecision('RIPPLE-1', true), settled: [], origin: originOfValue('introduced') });
+    includes(asked, `- ${en.questionRecordLabel}: Should parse accept an empty input?\n- ${en.optionLabel} 1: Reject it with an error.`);
+    includes(asked, en.lateOriginNotices.left);
+    excludes(asked, '--option');
+    const departing = judged({ ...ripple('introduced'), departure });
+    includes(departing, `- ${en.ruleLabel}: parse throws on a null input.\n- ${en.sourceLabel}: docs/parse.md.\n- ${en.factLabel}: Every caller passes the null on an empty input.`);
+    includes(departing, en.lateOriginNotices.left);
+    excludes(departing, '--accept');
+    excludes(departing, '--reject');
   });
 
   it('says the review now asks for a finding a setting left, which stays in the list for a later change', () => {
