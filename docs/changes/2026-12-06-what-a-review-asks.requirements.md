@@ -53,7 +53,7 @@ The acceptance runs of that change recorded real origins ([the record of its ver
 
 ### A defect that the change did not make gets the same demand as a defect of the change
 
-The rubric of the decider says: "A defect in a function the patch edits is inside the change, whoever wrote it." Thus the decider decides `fix` or `ask` for a defect that was in an edited function before the change. In the run on Codex, the decider decided `fix` for 2 critical findings with the origin `existing`.
+The rubric of the decider says: "A defect in a function the patch edits is inside the change, whoever wrote it and whatever its origin." Thus the decider decides `fix` or `ask` for a defect that was in an edited function before the change. In the run on Codex, the decider decided `fix` for 2 critical findings with the origin `existing`.
 
 One team judged the findings that deep-review posted on its pull requests in one week ([the section "One week of posted reviews showed the cost"](2026-12-06-origin-of-a-finding.requirements.md#one-week-of-posted-reviews-showed-the-cost)). For 47 of the 156 judged findings, a person judged that the change did not make the defect. The person judged that the severity of 39 of these 47 was too high. A reviewer of that team does not ask a change to correct such a defect.
 
@@ -174,7 +174,7 @@ Each part of Table 1 reads the demand, and no part reads the kind of a decision 
 | The writer | The writer gives a finding that a setting leaves as decided a title and a reason, as for each finding left as is. Its task gives the setting as data. | No change. The writer wrote before the person recorded the origin. |
 | The fix pass | No fixer gets it. The report of the fix pass says that a setting left it. | No fixer gets it, as before this change. |
 | The approval decision | It does not prevent an approval. | It prevents an approval. |
-| The status in the report and in the JSON form | `left` | `left` |
+| The status in the report and in the JSON form | `left`, or the status of the fix if a fixer corrected the finding before the origin of a person (R21) | `left` |
 | The questions and the departures at the top of the report | Its question is not in the questions. Its departure is not in the departures, unless a fixer applied the fix (R21). | No change. |
 
 Table 4. What each part of the engine does in the 2 new cases.
@@ -296,7 +296,11 @@ The approval block of a review that approves gives the count of these findings f
 
 ### R16: The JSON form gives the demand as data
 
-`deep-review report --json` prints version 8 of the JSON form. Version 8 is version 7 with 3 changes. Each finding has a field `demand`. The field gives the kind, the reason, the setting with its value and its layer, and a mark for the list for a later change. The field `origin` of a finding gives the facts of a carried origin (R24). A new list gives each earlier judgment that the decider matched to no finding.
+`deep-review report --json` prints version 8 of the JSON form. Version 8 is version 7 with 3 changes:
+
+- Each finding has a field `demand`. The field gives the kind, the reason, the setting with its value and its layer, and a mark for the list for a later change. It also gives the findings of R8 that prevent the setting.
+- The field `origin` of a finding gives the facts of a carried origin (R24).
+- A new list gives each earlier judgment that the decider matched to no finding.
 
 A program outside this repository can then select the findings that a review asks for. It does not have to compute them from the severity and the status.
 
@@ -342,7 +346,9 @@ In a new run of the same pull request, the decider gets the origin of the person
 
 The fix plan of a run records each finding that no fixer gets. A person can record an origin after the fix plan. The plan does not change, and the engine starts no fixer.
 
-If the fix plan left the finding by a setting, and the finding then has the demand `edit`, its status is `not-fixed`. The report says that the origin of a person changed the demand after the fix plan. For a run of a pull request, it names the action: a new review of the pull request with `--fix`, which gets the origin (R22). For a run with no pull request, it says that a new review does not get the origin. If a fixer already corrected a finding that a setting now leaves, the fix stays, and the status is `fixed`. A departure that the fix made stays at the top of the report, and a person can accept or reject it.
+If the fix plan left the finding by a setting, and the finding then has the demand `edit`, its status is `not-fixed`. The report says that the origin of a person changed the demand after the fix plan. For a run of a pull request, it names the action: a new review of the pull request with `--fix`, which gets the origin (R22). For a run with no pull request, it says that a new review does not get the origin.
+
+If a fixer already corrected a finding that a setting now leaves, the fix stays, and the finding keeps the status of the fix. That status is `fixed`, or `fixed-against-rule` for a fix that departs from a rule. Such a departure stays at the top of the report, and a person can accept or reject it.
 
 ### R22: A later run reads the earlier judgments of its pull request
 
@@ -636,7 +642,9 @@ Each origin of a person and each match is on the ledger. The counts of the judge
 
 ### Principle 11, recovery without a person
 
-This change adds one cause of a refused answer of the decider (R25). The engine runs the decider again with the reason. An earlier run of the checkpoint can contain an event that the engine does not know. The later run then continues with no earlier judgment from that run, and its log names the run. A ledger with a different fault stops the review at its start, as before this change.
+This change adds 2 causes of a refused answer of the decider. The first is a decision that contradicts a carried origin (R25). The second is 2 matches of one judgment `existing` (R23). The engine runs the decider again with the reason.
+
+An earlier run of the checkpoint can contain an event that the engine does not know. The later run then continues with no earlier judgment from that run, and its log names the run. A ledger with a different fault stops the review at its start, as before this change.
 
 ### Principle 12, a real run is the gate
 
