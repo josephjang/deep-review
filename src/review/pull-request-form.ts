@@ -24,8 +24,7 @@
  * its facts, so every review is posted (R1 of the review that always
  * posts).
  */
-import { matchedEntry, originOf, standingAnswer, standingAnswers } from '../checkpoint/answer-state.ts';
-import { responseOf } from '../checkpoint/demand-state.ts';
+import { originOf, standingAnswer, standingAnswers } from '../checkpoint/answer-state.ts';
 import type { PullRequestFacts } from '../checkpoint/events.ts';
 import { repositoryConfigPath } from '../config/files.ts';
 import { leftBySettingOf, type ApprovalDecision, type ApprovalOutcome } from './approval.ts';
@@ -41,7 +40,7 @@ import { fenceFor } from './prompts.ts';
 import { publicCode, publicProse, publicWords, withoutSecrets, type MachineContext } from './public-text.ts';
 import { firstFit, fitOrder, leftOutOf, nothingLeftOut, takes, unsettledChoices, type FitStep, type LeftOut } from './pull-request-fit.ts';
 import type { ApprovalSource, DecisionValue, LeftOutKind, LineNote, PullRequestWords, RecordedSpeaker, WholePiece, WriterPart } from './pull-request-words.ts';
-import { acts, areaDiagramsShown, coreDiagramShown, findingDiagramShown, formViewOf, hasRecord, inFull, isMinor, leftAsIs, listedLater, majorActing, minorActing, openDeparture, openQuestion, plausibleFix, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type PullRequestFormInput } from './pull-request-view.ts';
+import { acts, areaDiagramsShown, coreDiagramShown, findingDiagramShown, formViewOf, hasRecord, inFull, isMinor, leftAsIs, leftNoticeOf, listedLater, majorActing, minorActing, openDeparture, openQuestion, plausibleFix, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type PullRequestFormInput } from './pull-request-view.ts';
 import { shortRunId } from './runs.ts';
 import { choicesShown } from './state.ts';
 import { approvalPolicies, severities, type ApprovingPolicy, type ChangeConditionName, type FindingPlace, type PlaceReason, type RiskGrade } from './vocabulary.ts';
@@ -343,20 +342,16 @@ function findingFacts(view: FormView, finding: FindingView, extra: readonly (rea
  */
 function settingNoticeLines(view: FormView, finding: FindingView, say: Speaker): string[][] {
   const { words } = view;
-  const demand = finding.demand.decided;
-  const response = demand.setting ?? (demand.later ? responseOf(view.review, finding.finding.id) : null);
-  if (response === null || response.value === 'act') return [];
-  const origin = originOf(view.review, finding.finding.id);
-  const decision = view.review.decisions?.find((candidate) => candidate.id === finding.finding.id);
-  const entry = decision === undefined ? null : matchedEntry(view.review, decision);
-  const match = decision?.match ?? null;
+  const notice = leftNoticeOf(view.review, finding.finding.id);
+  if (notice === null) return [];
+  const { response, origin, carried } = notice;
   const facts: (readonly [string, string])[] = [
     [words.settingLabel, `${codeSpan(response.name)} = ${codeSpan(response.value)}`],
     [words.setByLabel, words.layers[response.layer]],
     ...(origin === null ? [] : [
       [words.originLabel, codeSpan(origin.decided)] as const,
-      [words.originByLabel, words.originBy[entry === null ? 'decider' : 'carried']] as const,
-      ...(entry === null || match === null ? [] : [[words.carriedLabel, `${words.findingLabel} ${String(entry.number)}, ${words.runLabel} ${codeSpan(shortRunId(entry.run))}`] as const, [words.matchLabel, recordedWords(view, 'decider', say.sentence(match.reason))] as const]),
+      [words.originByLabel, words.originBy[carried === null ? 'decider' : 'carried']] as const,
+      ...(carried === null ? [] : [[words.carriedLabel, `${words.findingLabel} ${String(carried.entry.number)}, ${words.runLabel} ${codeSpan(shortRunId(carried.entry.run))}`] as const, [words.matchLabel, recordedWords(view, 'decider', say.sentence(carried.reason))] as const]),
       [words.originBasisLabel, recordedWords(view, 'decider', say.sentence(origin.decider.basis))] as const,
     ]),
   ];

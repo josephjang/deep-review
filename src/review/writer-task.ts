@@ -5,8 +5,6 @@
  * writer is given to explain the review, at the version of the run's
  * answer, and, after a refused answer, what still fails.
  */
-import { decisionOf, matchedEntry, originOf } from '../checkpoint/answer-state.ts';
-import { demandOf, responseOf } from '../checkpoint/demand-state.ts';
 import type { CandidateChoice, DroppedPart, RecordedDecision } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { conditionsJudgeOf, conditionsOf, explanationVersionOf, versionHasRisk, type CandidateState, type ExplanationVersion, type ReviewState } from '../checkpoint/review-fold.ts';
@@ -17,7 +15,7 @@ import { checkedAnswers, checkedWrittenAnswers, decisionFactsOf, findingsLeftAsI
 import { counted, findingWords, inlineText } from './markdown.ts';
 import { fenceFor } from './prompts.ts';
 import { publicCode, publicWords, type MachineContext } from './public-text.ts';
-import { decisionCountsOf, reviewCountsOf } from './pull-request-view.ts';
+import { decisionCountsOf, leftNoticeOf, reviewCountsOf } from './pull-request-view.ts';
 import { findingNumbers, rankedFindings, refuted, resolutionOf, shownChoiceLines, type ReportFinding } from './state.ts';
 import { commitMessagesSection, describeLocation, type ChangeMessages } from './tasks.ts';
 import { verdictBases, verdictBasisWords, type ChangeConditionName } from './vocabulary.ts';
@@ -95,19 +93,16 @@ function decisionLines(decision: RecordedDecision | undefined, choices: readonly
  * names a setting.
  */
 function demandTaskLines(review: ReviewState, id: string, clean: (text: string) => string): string[] {
-  const demand = demandOf(review, id, 'decided');
-  const response = demand.setting ?? (demand.later ? responseOf(review, id) : null);
-  if (response === null) return [];
-  const origin = originOf(review, id);
-  const decision = decisionOf(review, id);
-  const entry =decision === undefined ? null : matchedEntry(review, decision);
+  const notice = leftNoticeOf(review, id);
+  if (notice === null) return [];
+  const { demand, response, origin, carried } = notice;
   const why = demand.setting === null ? 'the decision leaves it as outside the change' : `the setting leaves it`;
   return [
     `    demand: not asked of this change; ${why}; setting ${response.name} = ${response.value}, set by ${response.layer}${demand.later ? '; listed for a later change' : ''}`,
     ...(origin === null ? [] : [
-      entry === null || decision?.match == null
+      carried === null
         ? `        origin as decided: ${origin.decided}, recorded by deep-review: ${clean(origin.decider.basis)}`
-        : `        origin as decided: ${origin.decided}, recorded by a person for finding ${String(entry.number)} of run ${entry.run}, which deep-review matched to this one: ${clean(decision.match.reason)}; deep-review recorded ${origin.decider.value}: ${clean(origin.decider.basis)}`,
+        : `        origin as decided: ${origin.decided}, recorded by a person for finding ${String(carried.entry.number)} of run ${carried.entry.run}, which deep-review matched to this one: ${clean(carried.reason)}; deep-review recorded ${origin.decider.value}: ${clean(origin.decider.basis)}`,
       ...(origin.addedLine ? ['        note: the change added the line of this finding, so check this origin'] : []),
     ]),
   ];

@@ -8,10 +8,12 @@
  * counts of the run and the writer's explanation. `pull-request-form.ts`
  * renders the body and the comments from it.
  */
-import type { CandidateChoice, ExplanationRecorded, FoldedDecision, PullRequestFacts, RecordedDecision, ScopeState, Unconfirmed } from '../checkpoint/events.ts';
+import { decisionOf, matchedEntry, originOf, type FindingOrigin } from '../checkpoint/answer-state.ts';
+import type { CandidateChoice, CarriedEntry, ExplanationRecorded, FoldedDecision, PullRequestFacts, RecordedDecision, ScopeState, Unconfirmed } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
+import type { RecordedResponse } from '../checkpoint/settings-state.ts';
 import type { ApprovalOutcome } from './approval.ts';
-import { actsOf, demandActs, demandOf, type Demand } from '../checkpoint/demand-state.ts';
+import { actsOf, demandActs, demandOf, responseOf, type Demand } from '../checkpoint/demand-state.ts';
 import { repositoryLocation, type CandidateState, type ReviewState } from '../checkpoint/review-fold.ts';
 import type { NewLineKind, PullRequestFile } from '../github/pull-request.ts';
 import { newLinesOf } from '../github/pull-request.ts';
@@ -21,7 +23,7 @@ import type { NamedId } from './finding-names.ts';
 import type { MachineContext } from './public-text.ts';
 import { pullRequestWords, type PullRequestWords } from './pull-request-words.ts';
 import { mergeRankInput, rankedFindings, refuted, type ReportFinding } from './state.ts';
-import { verdictBases, type FindingKind, type PlaceReason, type VerdictBasis } from './vocabulary.ts';
+import { verdictBases, type ExistingResponse, type FindingKind, type PlaceReason, type VerdictBasis } from './vocabulary.ts';
 
 /** Where a finding points in the repository: its path from the root and its line at the head. */
 export interface FindingLocation {
@@ -300,6 +302,36 @@ export function decisionCountsOf(review: ReviewState): DecisionCounts {
     ask: asks,
     leave: decisions.length - fixes.length - asks,
   };
+}
+
+/**
+ * What the notice of a finding left by its demand as decided gives (R11,
+ * R14 of what a review asks), from the state of the run, as the writer is
+ * told it and the form of the pull request posts it: the setting that
+ * leaves the finding, or for a finding the list for a later change holds
+ * the response of its severity; its origin; and, for an origin as decided
+ * that a person recorded in an earlier run, the earlier judgment the
+ * decider matched with the reason of the match. Null for a finding the
+ * review asks the change to correct, which gets no notice (R18), so the
+ * two never differ on which findings get one.
+ */
+export interface LeftNotice {
+  readonly demand: Demand;
+  readonly response: RecordedResponse & { readonly value: Exclude<ExistingResponse, 'act'> };
+  readonly origin: FindingOrigin | null;
+  readonly carried: { readonly entry: CarriedEntry; readonly reason: string } | null;
+}
+
+/** The notice of the finding `id` (`LeftNotice`), or null when it has none. */
+export function leftNoticeOf(review: ReviewState, id: string): LeftNotice | null {
+  const demand = demandOf(review, id, 'decided');
+  const response = demand.setting ?? (demand.later ? responseOf(review, id) : null);
+  // A setting is never `act` and a listed finding's response is `follow-up`, so the test of `act` only narrows the type, for both readers alike.
+  if (response === null || response.value === 'act') return null;
+  const decision = decisionOf(review, id);
+  const entry = decision === undefined ? null : matchedEntry(review, decision);
+  const match = decision?.match ?? null;
+  return { demand, response: { ...response, value: response.value }, origin: originOf(review, id), carried: entry === null || match === null ? null : { entry, reason: match.reason } };
 }
 
 /**
