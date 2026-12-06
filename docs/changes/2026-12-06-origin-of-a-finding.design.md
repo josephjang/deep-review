@@ -347,6 +347,8 @@ The tests compare 4 results with their values from before this change:
 
 They use the runs of the golden fixtures and the runs of the tests of the form. The tests of these functions from before this change must pass with no edit of an expected value. The only exception is the version of the JSON form.
 
+Those runs have no origin, so a reader that wrongly reads the origin passes them. Thus one more test changes only the origin. It takes one run with `decisions.recorded@3`. It gives each finding each of the 3 values, and it adds `origin.judged@1` and entries of `addedLines`. It makes sure that the 4 results are the same for each of these variants. This test protects TD7.
+
 ### R16: The acceptance runs
 
 The record of the verification gives, for each part of R16, what ran and the counts of M1 to M5. It names each run by its repository and its pull request when these are public, and by a count when they are not.
