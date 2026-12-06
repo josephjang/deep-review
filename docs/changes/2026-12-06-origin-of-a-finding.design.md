@@ -368,4 +368,118 @@ The record of the verification gives, for each part of R16, what ran and the cou
 
 ## Verification
 
-No checks have run yet.
+The checks below ran on Linux with Node 26.13.1, at the commit "chore(dist): Rebuild for the origin of a finding", the head of the steps 1 to 7 of the work.
+
+`npm run check` passed: lint, typecheck and 4248 tests. 4235 tests passed, the runner skipped 13, and none failed. The tests include the golden fixture `schema-1-25`, committed with "feat(checkpoint): Record the origin of a finding on the ledger". It contains a run with one finding for each value and a finding left with `outside-change-not-regression`. The run also has an entry of `addedLines` and 2 events `origin.judged@1` for one finding. Each older fixture still opens and folds.
+
+`npm run test:contract` passed with 129 tests and no failure. The contract test now stops the fix run during the work of its decider. It also stops the run after the end of the decider, before the engine records its decisions. Each stop keeps the contract, and the run with no stop records its decisions at version 3 with an origin for each finding.
+
+`npm run verify` passed: both artifacts match `dist/`. `npm run typecheck` and `npm run lint` passed at each commit of the series, from "feat(checkpoint): Record the origin of a finding on the ledger" to the head.
+
+### Part 2 of the acceptance runs
+
+The replays ran on 2026-12-06 with `npm run replay-decider`, on Claude Code 2.1.337. Each replay used the model and the effort of the decider of its recorded run: opus at effort high. The first 2 replays of each run used the engine of `main` at the commit "docs(changes): Record the check of the Codex plugin after the merge". The third replay used the engine of this branch, with the roles of this branch. The ledgers of the recorded runs and of the replays are on the machine of the author and are not in the repository.
+
+The 5 recorded runs are the 5 most recent runs on Claude Code of the acceptance runs of [the risk of a change](2026-12-03-risk-of-a-change.requirements.md):
+
+| Run | Change | Findings |
+|---|---|---|
+| d9a74797 | the correction of a document, on the copy of linkding | 2 |
+| aa690579 | the third change, on the copy of linkding | 10 |
+| 59e36115 | the deleted column, on the copy of linkding | 12 |
+| 1d8a395f | pull request 140, reviewed by the engine before the risk of a change | 31 |
+| 096d289a | pull request 140, reviewed by the engine of the risk of a change | 38 |
+
+The second change of those acceptance runs is more recent, but its run used Codex. Codex reports no cost, so a replay on Codex cannot be held to the limit of the cost. Thus no replay of part 2 used Codex, and part 5 of R16 is still necessary. The 2 runs of pull request 140 reviewed the same commit. The clones of these runs contain the edits of their fixes. Thus their replays ran in one new clone at that commit.
+
+Each of the 15 replays ended with exit code 0. Each decision of the 5 replays of this branch has an origin with a basis: 93 of 93. No basis cites a path of a frozen before state.
+
+#### M3: Decisions that the new rubric changes
+
+The first comparison is the first replay of `main` against the second. The second comparison is the second replay of `main` against the replay of this branch. Each comparison uses the 93 findings of the 5 runs.
+
+| Comparison | Decisions that changed | Findings with `outside-change-not-regression`, before and after |
+|---|---|---|
+| First (`main` against `main`) | 13 | 9, then 8 |
+| Second (`main` against this branch) | 12 | 8, then 8 |
+
+The table below gives each kind of decision that changed, with its count in each comparison. A kind of `leave` shows its reason.
+
+| From | To | First comparison | Second comparison |
+|---|---|---|---|
+| `fix` | `ask` | 3 | 3 |
+| `fix` | `leave` (`settled`) | 3 | 0 |
+| `fix` | `leave` (`intended`) | 1 | 0 |
+| `fix` | `leave` (`outside-change-not-regression`) | 0 | 1 |
+| `ask` | `fix` | 1 | 1 |
+| `ask` | `leave` (`settled`) | 1 | 0 |
+| `ask` | `leave` (`intended`) | 1 | 0 |
+| `leave` (`superseded`) | `fix` | 1 | 0 |
+| `leave` (`superseded`) | `leave` (`settled`) | 1 | 0 |
+| `leave` (`outside-change-not-regression`) | `fix` | 1 | 0 |
+| `leave` (`outside-change-not-regression`) | `ask` | 0 | 1 |
+| `leave` (`settled`) | `leave` (`intended`) | 0 | 2 |
+| `leave` (`settled`) | `leave` (`superseded`) | 0 | 1 |
+| `leave` (`settled`) | `fix` | 0 | 1 |
+| `leave` (`intended`) | `leave` (`settled`) | 0 | 1 |
+| `leave` (`intended`) | `ask` | 0 | 1 |
+
+The next table gives the count of each kind of decision in each replay, and the decisions that did not change in each comparison.
+
+| Kind | Replay 1 of `main` | Replay 2 of `main` | Replay of this branch | Same in the first comparison | Same in the second comparison |
+|---|---|---|---|---|---|
+| `fix` | 53 | 49 | 47 | 46 | 45 |
+| `ask` | 9 | 9 | 13 | 6 | 8 |
+| `leave` (`settled`) | 10 | 15 | 12 | 10 | 11 |
+| `leave` (`intended`) | 10 | 12 | 12 | 10 | 10 |
+| `leave` (`outside-change-not-regression`) | 9 | 8 | 8 | 8 | 7 |
+| `leave` (`superseded`) | 2 | 0 | 1 | 0 | 0 |
+
+The count of `outside-change-not-regression` in the 3 replays of each run:
+
+| Run | Replay 1 of `main` | Replay 2 of `main` | Replay of this branch |
+|---|---|---|---|
+| d9a74797 | 1 | 1 | 1 |
+| aa690579 | 6 | 5 | 5 |
+| 59e36115 | 1 | 1 | 1 |
+| 1d8a395f | 0 | 0 | 0 |
+| 096d289a | 1 | 1 | 1 |
+
+The target of M3 is met. The second comparison changed 12 decisions, and the first changed 13. The count of `outside-change-not-regression` did not decrease in the second comparison. It decreased by 1 in the first. Thus the words of the rubric did not change.
+
+The replay of this branch has 4 more questions than each replay of `main`. Of the 12 decisions that changed in the second comparison, 5 became `ask`. The replays do not show if the origin causes this, or the variation of the model.
+
+#### M4: Notes of an added line
+
+2 findings of the replays of this branch have the origin `existing` on a line that the change added. The first is finding SCAN-1 of run d9a74797. The change edited the line of the document and kept the wrong sentence. Thus it is an edited line, with the defect in the part that the change kept.
+
+The second is finding SWEEP-6 of run 096d289a, on a line of a new file. Its decision narrowed the finding to 2 functions that the patch does not change. The origin is correct for those functions, and the finding is in none of the 3 counts.
+
+| Count | Findings |
+|---|---|
+| Code that the change moved | 0 |
+| An edited line, with the defect in the part that the change kept | 1 |
+| A wrong origin | 0 |
+| None of the 3 | 1 |
+
+#### M5: The cost of the field
+
+The engine refused no answer of a replay of this branch, by R6 or by the schema of the origin. Thus no answer changed after a refusal of R6. In 3 replays of `main`, the engine refused one answer. The rule of each refusal was that a settled choice names the candidates of its verifiers. The engine accepted the second answer of each of these replays.
+
+| Run | Replay 1 of `main` | Replay 2 of `main` | Replay of this branch |
+|---|---|---|---|
+| d9a74797 | 27.3 s, 0.26 USD | 31.9 s, 0.28 USD | 22.6 s, 0.25 USD |
+| aa690579 | 91.5 s, 0.48 USD | 101.8 s, 0.57 USD | 104.6 s, 0.58 USD |
+| 59e36115 | 302.6 s, 1.40 USD, 2 answers | 322.2 s, 1.57 USD, 2 answers | 181.0 s, 0.78 USD |
+| 1d8a395f | 182.9 s, 1.20 USD | 177.4 s, 1.20 USD | 232.0 s, 1.57 USD |
+| 096d289a | 647.7 s, 3.58 USD, 2 answers | 376.3 s, 2.09 USD | 410.7 s, 2.40 USD |
+
+The time and the cost are those of the decider, summed over its answers. The replay of this branch is in the range of the 2 replays of `main`, or below it, for 3 runs. It is above the range for 2 runs. For aa690579, it is above by 3 % in the time and 2 % in the cost. For 1d8a395f, it is above by 27 % in the time and 31 % in the cost. Thus the target of M5 is not met for 2 of 5 runs.
+
+The 15 replays cost 18.21 USD. They ran 3 at a time and took 19 min.
+
+#### OQ1: The rule for 2 values that fit
+
+The replays of this branch gave `introduced` 62 times, `worsened` 16 times and `existing` 15 times. The share of `worsened` is 17 %.
+
+3 of the 16 bases of `worsened` name `existing` as a value that fits a part of the finding. The other 13 bases name no other value. Of the 16 findings with `worsened`, 10 are about the design or a copy of code, such as a fourth copy of a helper. They are not about a failure. The author decides if the share is high. The words of the rubric did not change for OQ1.
