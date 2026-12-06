@@ -224,23 +224,23 @@ A new function in `src/review/`, `earlierJudgments(checkpoint, run)`, reads `rea
 
 For each finding in `personOrigins` of such a run, the function builds one entry. It leaves out no entry because of a later judgment. A later run can match a finding to an entry, and a person can then judge that finding again. The list then has both judgments, and the later entry names the earlier one in a part `follows`. The function sorts the entries by time, the newest first, and it keeps the newest 50.
 
-The decision phase calls the function before it launches the decider. It does so when the scope of the run has a pull request and the fold has no event `origins.carried@1`. If the list is not empty, the phase appends the event. A resumed run uses the event and does not read the checkpoint again.
+The engine calls the function when the decision phase of a run starts, before it launches a decider. It does so when the scope of the run has a pull request and the fold has no event `origins.carried@1`. It appends the event also when the list is empty, and when the run has no ranked finding. A resumed run uses the event and does not read the checkpoint again. Thus each attempt of the decider gets the same entries. The work finds the place in the controller at which a run with no ranked finding passes the decision phase.
 
 | Event | Payload |
 |---|---|
-| `origins.carried@1` | `entries`, 1 to 50 of them. Each entry has the id of the run, the id and the number of the finding, its summary, its place, the value, the note and the time of the origin of the person, and the value and the basis of the decider of that run. It also has `follows`: null, or the run and the finding of the entry that its finding matched |
+| `origins.carried@1` | `entries`, 0 to 50 of them. Each entry has the id of the run, the id and the number of the finding, its summary, its place, the value, the note and the time of the origin of the person, and the value and the basis of the decider of that run. It also has `follows`: null, or the run and the finding of the entry that its finding matched |
 
 The reducer requires an active run whose scope has a pull request, with no recorded decisions and no earlier event of this kind. It refuses an entry that names the run itself, and 2 entries that name the same finding of the same run.
 
 ### The task of the decider and its answer (R23, R25)
 
-In a run with the event, `deciderTask` gets one more part after the part of the origin. The part lists the entries, each with an index. It states the question of R23, the rule for a match that is not sure, and the rule of R25. It says that the decider gives the newest entry when 2 entries name the same defect. The texts of an entry are data of a different run, so the task quotes them as it quotes each text of a worker. The last paragraph of the task names the new part of the answer.
+In a run whose event has one or more entries, `deciderTask` gets one more part after the part of the origin. The part lists the entries, each with an index. It states the question of R23, the rule for a match that is not sure, and the rule of R25. It says that the decider gives the newest entry when 2 entries name the same defect. The texts of an entry are data of a different run, so the task quotes them as it quotes each text of a worker. The last paragraph of the task names the new part of the answer.
 
-In such a run, `deciderOutputSchema` adds `match` to each decision: null, or the index of an entry and a `reason` of 1 to 400 characters. `checkDecisions` refuses an index that names no entry, a blank reason, and a decision that breaks the rule of R25. The reason of that last refusal names the finding and the entry. It tells the decider to change the decision and to keep the match. The ledger keeps the reason with the failed attempt. In a run with no event, the task and the schema are those from before this change, and the schema refuses a `match`.
+In such a run, `deciderOutputSchema` adds `match` to each decision: null, or the index of an entry and a `reason` of 1 to 400 characters. `checkDecisions` refuses an index that names no entry, a blank reason, and a decision that breaks the rule of R25. The reason of that last refusal names the finding and the entry. It tells the decider to change the decision and to keep the match. The ledger keeps the reason with the failed attempt. In each other run, the task and the schema are those from before this change, and the schema refuses a `match`.
 
 ### The decisions with a match (R23, R25)
 
-`decisions.recorded@4` is version 3 with `match` in each decision. A match is null, or it gives the id of the run and the id of the finding of an entry, with the reason. A run with the event records version 4, and each other run records version 3. The fold refuses version 4 in a run with no such event.
+`decisions.recorded@4` is version 3 with `match` in each decision. A match is null, or it gives the id of the run and the id of the finding of an entry, with the reason. A run whose event has one or more entries records version 4, and each other run records version 3. The fold refuses version 4 in each other run, and it refuses version 3 in a run whose event has an entry.
 
 A new function, `originFaultsV2`, gives the faults of `originFaultsV1` and 2 more:
 
@@ -255,7 +255,7 @@ The reducer `recordDecisions` applies to version 4 each rule of version 3 and `o
 
 `originOf` also gives the origin as decided: the value of the entry of a match, or the value of the decider. The view `decided` of `demandOf` reads that part, so an entry in `personOrigins` does not change it.
 
-`decisionBlockLines` writes the fourth form of the field `Origin` from these parts. The brief gets the list of the entries that no decision names, and the report prints it after the findings.
+`decisionBlockLines` writes the fourth form of the field `Origin` from these parts. The brief gets the list of the entries that no decision names, and the report prints it after the findings. A run with no ranked finding has no decision, so its report lists each entry.
 
 ### The replay and the script (R28)
 
@@ -325,7 +325,7 @@ The decider already reads each finding with its evidence, and it already compare
 
 ### TD9: Version 4 of the decisions only in a run with earlier judgments
 
-Most runs have no earlier judgment. With version 4 in each run, the task and the answer of each decider get one more part. Each decision of each run can then change. Then a replay must measure that, as the origin of a finding did for its field. With version 4 only where the event exists, the decider of each other run gets the same task as before this change.
+Most runs have no earlier judgment. With version 4 in each run, the task and the answer of each decider get one more part. Each decision of each run can then change. Then a replay must measure that, as the origin of a finding did for its field. With version 4 only where the event has an entry, the decider of each other run gets the same task as before this change.
 
 ### TD10: Each entry comes from an `origin.judged@1`, never from a carried origin
 
@@ -404,9 +404,9 @@ A test of `publish` makes sure that one `origin.judged@1` changes a comment into
 
 ### R22 to R26: The carry
 
-Tests of `earlierJudgments` use a checkpoint with runs of 2 pull requests and one run with no pull request. They make sure of the entries, the order, the limit and the part `follows` of a later judgment. Tests of the fold make sure of each refusal of `origins.carried@1` and of `decisions.recorded@4`. A test of `deciderTask` makes sure that a run with no event gets the same bytes as before this change.
+Tests of `earlierJudgments` use a checkpoint with runs of 2 pull requests and one run with no pull request. They make sure of the entries, the order, the limit and the part `follows` of a later judgment. Tests of the fold make sure of each refusal of `origins.carried@1` and of `decisions.recorded@4`. They include an event with no entry, and version 3 in a run whose event has an entry. A test of `deciderTask` makes sure that a run with no event gets the same bytes as before this change.
 
-Tests of `originOf` make sure of the 3 sources and their order. The contract test of resumable runs stops a run after the event and before the decisions. It makes sure that the resumed run uses the recorded entries.
+Tests of `originOf` make sure of the 3 sources and their order. The contract test of resumable runs stops a run after the event and before the decisions. It makes sure that the resumed run uses the recorded entries. In a second case the event has no entry, and a person records an origin in an earlier run before the resume.
 
 ### R28: The acceptance runs
 
