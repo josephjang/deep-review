@@ -96,9 +96,11 @@ function choiceLines(choices: readonly CandidateChoice[], settled: RecordedDecis
 /**
  * The lines of a finding's block on its origin (R10, R7 of the origin of
  * a finding), from `originOf`: the value that applies and who recorded
- * it, deep-review with its basis, or a person with the day in UTC, the
- * note and what deep-review recorded with its basis; then the note of an
- * added line when it shows. None for a finding with no origin.
+ * it, deep-review with its basis, or a person with the time the ledger
+ * recorded, as the line of an answer gives it, so two origins of one day
+ * show which is later, the note and what deep-review recorded with its
+ * basis; then the note of an added line when it shows. None for a
+ * finding with no origin.
  */
 function originLines(review: ReviewState, id: string, said: (text: string) => string): string[] {
   const origin = originOf(review, id);
@@ -106,7 +108,7 @@ function originLines(review: ReviewState, id: string, said: (text: string) => st
   const basis = sentence(said(origin.decider.basis));
   const first = origin.person === null
     ? `Origin: \`${origin.value}\`, recorded by deep-review. ${basis}`
-    : `Origin: \`${origin.value}\`, recorded by a person on ${origin.person.at.slice(0, 10)} (UTC).${origin.person.note === null ? '' : ` Note: ${sentence(said(origin.person.note))}`} deep-review recorded \`${origin.decider.value}\`: ${basis}`;
+    : `Origin: \`${origin.value}\`, recorded by a person on ${origin.person.at}.${origin.person.note === null ? '' : ` Note: ${sentence(said(origin.person.note))}`} deep-review recorded \`${origin.decider.value}\`: ${basis}`;
   return [first, ...(origin.addedLine ? ['Check this origin: the change added the line of this finding.'] : [])];
 }
 

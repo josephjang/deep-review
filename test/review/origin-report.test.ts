@@ -34,12 +34,22 @@ describe('the origin in the report (R7, R10 of the origin of a finding)', () => 
     assert.deepEqual(originPart(state, 'SWEEP-1'), ['- Origin: `existing`, recorded by deep-review. the `parse` call at src/a.ts:4 \\*already\\* divides \\<by> zero | twice, as RIPPLE-1 (finding 1) says_.']);
   });
 
-  it('shows the origin of a person, with its day, its note and what deep-review recorded', () => {
+  it('shows the origin of a person, with the time the ledger recorded, its note and what deep-review recorded', () => {
     const history = withOrigins(readOnlyReported(), withMarkdown).add('origin.judged', { id: 'SWEEP-1', value: 'introduced', note: 'the new caller of *parse* reaches it' }).add('origin.judged', { id: 'RIPPLE-1', value: 'worsened', note: null });
     const state = history.fold();
-    const day = history.events.at(-1)!.recordedAt.slice(0, 10);
-    assert.deepEqual(originPart(state, 'SWEEP-1'), [`- Origin: \`introduced\`, recorded by a person on ${day} (UTC). Note: the new caller of \\*parse\\* reaches it. deep-review recorded \`existing\`: the \`parse\` call at src/a.ts:4 \\*already\\* divides \\<by> zero | twice, as RIPPLE-1 (finding 1) says_.`]);
-    assert.deepEqual(originPart(state, 'RIPPLE-1'), [`- Origin: \`worsened\`, recorded by a person on ${day} (UTC). deep-review recorded \`introduced\`: compared the base with the head at src/a.ts:4 (introduced).`]);
+    const [first, last] = history.events.slice(-2).map((event) => event.recordedAt);
+    assert.deepEqual(originPart(state, 'SWEEP-1'), [`- Origin: \`introduced\`, recorded by a person on ${first!}. Note: the new caller of \\*parse\\* reaches it. deep-review recorded \`existing\`: the \`parse\` call at src/a.ts:4 \\*already\\* divides \\<by> zero | twice, as RIPPLE-1 (finding 1) says_.`]);
+    assert.deepEqual(originPart(state, 'RIPPLE-1'), [`- Origin: \`worsened\`, recorded by a person on ${last!}. deep-review recorded \`introduced\`: compared the base with the head at src/a.ts:4 (introduced).`]);
+  });
+
+  it('shows the time of the last origin of a person, so two origins of one day show which applies', () => {
+    const history = withOrigins(readOnlyReported()).add('origin.judged', { id: 'SWEEP-1', value: 'worsened', note: null });
+    const earlier = history.events.at(-1)!.recordedAt;
+    history.add('origin.judged', { id: 'SWEEP-1', value: 'introduced', note: null });
+    const later = history.events.at(-1)!.recordedAt;
+    assert.equal(earlier.slice(0, 10), later.slice(0, 10), 'one day');
+    assert.notEqual(earlier, later);
+    assert.match(originPart(history.fold(), 'SWEEP-1')[0]!, new RegExp(`^- Origin: \`introduced\`, recorded by a person on ${later.replaceAll('.', '\\.')}\\. deep-review recorded \`existing\`: `));
   });
 
   it('adds the note of an added line after the origin of an existing finding the change added, and only then', () => {
