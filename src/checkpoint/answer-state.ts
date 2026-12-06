@@ -1,10 +1,13 @@
 /**
  * What the answers' events say about a run (R1, R3, R5, R9 of answers):
  * every answer a person recorded, in ledger order, each with when it was
- * recorded and whether the tree holds it yet, and every answer pass. Facts
- * as recorded; the questions below are answered from this state alone.
+ * recorded and whether the tree holds it yet, and every answer pass; and
+ * the origin of each finding that a person recorded, with `originOf`, the
+ * one reading of the origin that applies (R9 of the origin of a finding).
+ * Facts as recorded; the questions below are answered from this state
+ * alone.
  */
-import type { Answer, AnswerRecorded, ReportWritten } from './events.ts';
+import type { Answer, AnswerRecorded, DeciderOrigin, FoldedDecision, OriginJudged, OriginValueV1, ReportWritten } from './events.ts';
 
 /** An editing unit that can apply a person's answer: a fixes-phase batch or an answer pass, never the repair, which answers checks. */
 export interface ApplyingUnit {
@@ -43,6 +46,47 @@ export interface AnswerPass {
 export interface AnswerState {
   readonly answers: readonly RecordedAnswer[];
   readonly answerPasses: readonly AnswerPass[];
+}
+
+/** A person's origin of a finding, the last one recorded for it, with when (R8, R9 of the origin of a finding). */
+export type PersonOrigin = OriginJudged & { readonly at: string };
+
+/** The origins people recorded in a run's review state, by finding id, the last one of each (R9 of the origin of a finding). No reader but `originOf` reads it (TD7). */
+export interface OriginState {
+  readonly personOrigins: Readonly<Record<string, PersonOrigin>>;
+}
+
+/**
+ * The origin of a finding as every reader reads it (R7, R9, TD7 of the
+ * origin of a finding): the value that applies, the last person's if a
+ * person recorded one and the decider's otherwise, and who recorded it;
+ * the decider's value and basis; the person's value, note and time, or
+ * null; and whether the note of an added line shows, which it does when
+ * the value that applies is `existing` and the change added the line of
+ * the finding's primary candidate.
+ */
+export interface FindingOrigin {
+  readonly value: OriginValueV1;
+  readonly by: 'person' | 'decider';
+  readonly decider: DeciderOrigin;
+  readonly person: { readonly value: OriginValueV1; readonly note: string | null; readonly at: string } | null;
+  readonly addedLine: boolean;
+}
+
+/**
+ * The origin of the finding `id` (R9, TD7 of the origin of a finding), or
+ * null for a finding with no decision or whose decision has no origin, as
+ * every decision recorded before `decisions.recorded@3` has. The one place
+ * the rule of R9 is, so the report, the JSON form and each later reader
+ * call it and read neither record themselves.
+ */
+export function originOf(review: OriginState & { readonly decisions: readonly FoldedDecision[] | null; readonly addedLines: readonly string[] }, id: string): FindingOrigin | null {
+  const decider = review.decisions?.find((decision) => decision.id === id)?.origin ?? null;
+  if (decider === null) return null;
+  const judged = Object.hasOwn(review.personOrigins, id) ? review.personOrigins[id]! : null;
+  const person = judged === null ? null : { value: judged.value, note: judged.note, at: judged.at };
+  const value = person?.value ?? decider.value;
+  return { value, by: person === null ? 'decider' : 'person', decider, person, addedLine: value === 'existing' && review.addedLines.includes(id) };
 }
 
 /** A finding's standing answer, the last one recorded for it, or null when it has none. */

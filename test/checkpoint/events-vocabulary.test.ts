@@ -111,6 +111,9 @@ import {
   reviewVocabularyV13,
   reviewVocabularyV14,
   reviewVocabularyV16,
+  reviewVocabularyV17,
+  decisionsRecordedV3,
+  originJudgedV1,
   approvalVocabularyV1,
   approvalLimitsV1,
   publishPreparedV2,
@@ -168,6 +171,7 @@ import {
   editingPhases,
   changeConditions,
   riskGrades,
+  origins,
   approvalReasons,
   gradeSources,
   reviewEvents,
@@ -1465,5 +1469,36 @@ describe('version 1 of the approval decision', () => {
     assert.equal(posted({ state: null, account: null }), true);
     assert.equal(posted({ state: 'APPROVE' }), false);
     assert.equal(posted({ state: undefined }), false);
+  });
+});
+
+// Version 17 of the review events records the values of the origin of a
+// finding; the same rule holds them to today's.
+describe('the review vocabulary frozen by the v17 events', () => {
+  const workerId = '00000000-0000-4000-8000-000000000001';
+  const fix = { id: 'RIPPLE-1', decision: 'fix', grounds: 'g', fix: { approach: 'a', rejected: [] }, leave: null, ask: null, departure: null, settled: [], origin: { value: 'introduced', basis: 'the change adds src/a.ts:4' } };
+  const accepts = (change: Record<string, unknown>): boolean => decisionsRecordedV3.safeParse({ workerId, decisions: [fix], addedLines: [], ...change }).success;
+
+  it('is today\'s vocabulary, word for word and in order', () => {
+    assert.deepEqual(reviewVocabularyV17, { explanationParts, changeConditions, riskGrades, origins });
+  });
+
+  it('records each decision of version 3 with an origin of one of the values and a basis of 1 to 400 characters, and the added lines by id', () => {
+    assert.equal(accepts({}), true);
+    for (const value of origins) assert.equal(accepts({ decisions: [{ ...fix, origin: { value, basis: 'b' } }] }), true, value);
+    assert.equal(accepts({ decisions: [{ ...fix, origin: null }] }), false, 'each decision has an origin');
+    assert.equal(accepts({ decisions: [{ ...fix, origin: { value: 'old', basis: 'b' } }] }), false);
+    assert.equal(accepts({ decisions: [{ ...fix, origin: { value: 'existing', basis: '' } }] }), false);
+    assert.equal(accepts({ decisions: [{ ...fix, origin: { value: 'existing', basis: 'b'.repeat(401) } }] }), false);
+    assert.equal(accepts({ addedLines: ['RIPPLE-1'] }), true);
+    assert.equal(accepts({ addedLines: ['ripple'] }), false);
+    assert.equal(accepts({ addedLines: undefined }), false);
+  });
+
+  it('holds a person\'s origin to a finding, a value, and a note or null', () => {
+    for (const value of origins) assert.equal(originJudgedV1.safeParse({ id: 'SWEEP-1', value, note: null }).success, true, value);
+    assert.equal(originJudgedV1.safeParse({ id: 'SWEEP-1', value: 'existing', note: '' }).success, false);
+    assert.equal(originJudgedV1.safeParse({ id: 'SWEEP-1', value: 'none', note: null }).success, false);
+    assert.equal(originJudgedV1.safeParse({ id: '1', value: 'existing', note: null }).success, false);
   });
 });

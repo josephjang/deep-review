@@ -3552,6 +3552,113 @@ export type PublishPostedV2 = z.infer<typeof publishPostedV2>;
 /** A publication GitHub made, at either version: version 2 has the state and the account. */
 export type PublishPosted = PublishPostedV1 | PublishPostedV2;
 
+/**
+ * The vocabulary version 17 of the review events records (R2, R4 of the
+ * origin of a finding): version 16's words, with the values of the origin
+ * of a finding, in the order of R4, the one that asks the most of the
+ * change first. Frozen here for the reason `reviewVocabularyV1` is: a test
+ * holds it equal to today's vocabulary.
+ */
+export const reviewVocabularyV17 = {
+  ...reviewVocabularyV16,
+  origins: ['introduced', 'worsened', 'existing'],
+} as const;
+
+const vocabularyV17 = reviewVocabularyV17;
+const originSchemaV1 = z.enum(vocabularyV17.origins);
+export type OriginValueV1 = z.infer<typeof originSchemaV1>;
+
+/**
+ * The origin of a finding as the decider records it (R1, R3 of the origin
+ * of a finding): the value, and one sentence that says what it compared
+ * and cites it. `originFaultsV1` holds it to its decision.
+ */
+export const deciderOriginSchemaV1 = z.strictObject({ value: originSchemaV1, basis: decisionText(400) });
+export type DeciderOrigin = z.infer<typeof deciderOriginSchemaV1>;
+
+/** A decision as the rule of the origin reads it, the decider's answer and the ledger's alike. */
+interface OriginFacts {
+  readonly decision: 'fix' | 'leave' | 'ask';
+  readonly leave: { readonly reason: LeaveReasonV13 } | null;
+  readonly origin: DeciderOrigin;
+}
+
+/**
+ * Each rule of the origin a decision breaks, as what follows its name in a
+ * sentence (R6 of the origin of a finding): a finding left as
+ * `outside-change-not-regression` has the origin `existing`, and the
+ * basis says more than whitespace and periods. The first fault tells the
+ * decider to change the decision first, since an origin `introduced` or
+ * `worsened` puts the finding inside the change, and permits `existing`
+ * only with a place in the base (R3, PD5). None for a decision that keeps
+ * both. Frozen with `decisions.recorded@3`: an older ledger must always
+ * fold, so a new rule is a new version of the decisions.
+ */
+export function originFaultsV1(decision: OriginFacts): string[] {
+  const faults: string[] = [];
+  if (decision.decision === 'leave' && decision.leave?.reason === 'outside-change-not-regression' && decision.origin.value !== 'existing') {
+    faults.push(`is left as \`outside-change-not-regression\` with the origin \`${decision.origin.value}\`, and that reason needs \`existing\`: an origin \`${decision.origin.value}\` says that the change made the defect or made it worse, so the finding is inside the change; change the decision first, to \`fix\` or \`ask\` or to a \`leave\` for another reason, and give \`existing\` only where the basis cites the same defect in the base`);
+  }
+  if (blankText(decision.origin.basis)) faults.push('gives an origin whose basis is blank; state in one sentence what you compared, and cite it');
+  return faults;
+}
+
+const [recordedFixV2, recordedLeaveV2, recordedAskV2] = recordedDecisionSchemaV2.options;
+
+/**
+ * One finding as the decider decided it, with its origin (R1 of the origin
+ * of a finding): version 2's variants, each with `origin`, the value and
+ * the basis of the decider. Which origin a decision may carry is
+ * `originFaultsV1`, which the fold holds.
+ */
+export const recordedDecisionSchemaV3 = z.discriminatedUnion('decision', [
+  z.strictObject({ ...recordedFixV2.shape, origin: deciderOriginSchemaV1 }),
+  z.strictObject({ ...recordedLeaveV2.shape, origin: deciderOriginSchemaV1 }),
+  z.strictObject({ ...recordedAskV2.shape, origin: deciderOriginSchemaV1 }),
+]);
+export type RecordedDecisionV3 = z.infer<typeof recordedDecisionSchemaV3>;
+
+/**
+ * A decision as the fold holds it, of any version: version 2's parts, and
+ * the decider's origin, null for a decision recorded before version 3
+ * (R12 of the origin of a finding). Only `originOf` and the fold read the
+ * origin (TD7).
+ */
+export type FoldedDecision = RecordedDecision & { readonly origin: DeciderOrigin | null };
+
+/**
+ * The decider's decisions with the origin of each (R1, R7, TD1, TD5 of the
+ * origin of a finding): version 2 with each decision at version 3, and
+ * `addedLines`, the ids of the decided findings whose primary candidate is
+ * on a line the change added, by the patch the run captured. Any run may
+ * record it, since a run records its decisions once; the engine of the
+ * origin records no other.
+ */
+export const decisionsRecordedV3 = z.strictObject({
+  workerId: z.uuid(),
+  decisions: z.array(recordedDecisionSchemaV3).min(1),
+  addedLines: z.array(candidateIdSchema).max(2000),
+}).refine((recorded) => new Set(recorded.decisions.map((decided) => decided.id)).size === recorded.decisions.length, {
+  message: 'each finding is decided once',
+  path: ['decisions'],
+}).refine((recorded) => new Set(recorded.addedLines).size === recorded.addedLines.length, {
+  message: 'each finding is named once among the added lines',
+  path: ['addedLines'],
+});
+export type DecisionsRecordedV3 = z.infer<typeof decisionsRecordedV3>;
+
+/**
+ * A person's origin of one finding (R8, TD4 of the origin of a finding),
+ * beside the decider's: the finding's id, the value, and the person's
+ * note or null for none. It owes no edit and opens no pass.
+ */
+export const originJudgedV1 = z.strictObject({
+  id: candidateIdSchema,
+  value: originSchemaV1,
+  note: z.string().min(1).max(answerNoteLengthV1).nullable(),
+});
+export type OriginJudged = z.infer<typeof originJudgedV1>;
+
 /** Every event kind this engine can write or read. Later elements add theirs here. */
 export const eventRegistry = defineRegistry({
   'run.created': { 1: { schema: runCreatedV1 } },
@@ -3590,7 +3697,7 @@ export const eventRegistry = defineRegistry({
   'commits.dropped': { 1: { schema: commitsDroppedV1 } },
   'survey.recorded': { 1: { schema: surveyRecordedV1 } },
   'survey.failed': { 1: { schema: surveyFailedV1 } },
-  'decisions.recorded': { 1: { schema: decisionsRecordedV1 }, 2: { schema: decisionsRecordedV2 } },
+  'decisions.recorded': { 1: { schema: decisionsRecordedV1 }, 2: { schema: decisionsRecordedV2 }, 3: { schema: decisionsRecordedV3 } },
   'files.claimed': { 1: { schema: filesClaimedV1 } },
   'claims.lost': { 1: { schema: claimsLostV1 } },
   'fix.pinned': { 1: { schema: fixPinnedV1 }, 2: { schema: fixPinnedV2 } },
@@ -3599,6 +3706,7 @@ export const eventRegistry = defineRegistry({
   'answer.recorded': { 1: { schema: answerRecordedV1 } },
   'answer.pass': { 1: { schema: answerPassV1 } },
   'risk.graded': { 1: { schema: riskGradedV1 } },
+  'origin.judged': { 1: { schema: originJudgedV1 } },
   'explanation.recorded': { 1: { schema: explanationRecordedV1 }, 2: { schema: explanationRecordedV2 }, 3: { schema: explanationRecordedV3 }, 4: { schema: explanationRecordedV4 }, 5: { schema: explanationRecordedV5 } },
   'publish.prepared': { 1: { schema: publishPreparedV1 }, 2: { schema: publishPreparedV2 } },
   'publish.posted': { 1: { schema: publishPostedV1 }, 2: { schema: publishPostedV2 } },

@@ -3224,6 +3224,68 @@ try {
     state: 'COMMENTED',
     account: 'fixture-author',
   }, 2);
+  // A read-only run whose decider records the origin of each finding (R1,
+  // R7, R8 of the origin of a finding): configured at version 14 as the
+  // graded run is, with three findings of the triage decided at version 3
+  // of the decisions, one for each value of the origin. SCAN-1 is
+  // `introduced` and fixed, SCAN-2 is `worsened` and asked, and SCAN-3 is
+  // `existing`, left as outside the change and on a line the change
+  // added. A person records two origins of SCAN-3 after the report, the
+  // second in place of the first.
+  const originRun = unexplainedRun('/fixture/origins');
+  assessedToFinders(originRun, '23', ['SCAN-1', 'SCAN-2', 'SCAN-3'].map((id, at) => originRun.candidate(id, 'SCAN', at + 1)), assessorAnswers(originRun, '2305'), 'completed');
+  originRun.phaseV6('deduplication', () => {
+    originRun.launch('2320', 'deduplication deduplication:deduplication');
+    originRun.finishWorker('2320');
+    originRun.add('deduplication.recorded', { phase: 'deduplication', workerId: originRun.id('2320'), groups: [] });
+  });
+  originRun.phaseV6('verification', () => {
+    originRun.add('verification.planned', { phase: 'verification', groups: [{ id: 'g1', candidateIds: ['SCAN-1', 'SCAN-2', 'SCAN-3'] }] });
+    originRun.launch('2321', 'verifier verification:g1');
+    originRun.finishWorker('2321');
+    originRun.add('verdicts.recorded', { phase: 'verification', groupId: 'g1', workerId: originRun.id('2321'), verdicts: [
+      { id: 'SCAN-1', verdict: 'CONFIRMED', evidence: 'line 1 dereferences the null an empty input gives', basis: 'traced', runs: [] },
+      { id: 'SCAN-2', verdict: 'CONFIRMED', evidence: 'line 2 divides by the count, which a new caller passes as 0', basis: 'traced', runs: [] },
+      { id: 'SCAN-3', verdict: 'PLAUSIBLE', evidence: 'line 3 logs the raw value, as it did before the change', basis: 'read', runs: [] },
+    ] }, 2);
+  });
+  assessedSweep(originRun, '23');
+  originRun.phaseV6('merge-rank', () => {
+    originRun.launch('2331', 'merge-rank merge-rank:merge-rank');
+    originRun.finishWorker('2331');
+    originRun.add('ranking.recorded', { workerId: originRun.id('2331'), findings: [
+      { id: 'SCAN-1', members: [], severity: 'major', summary: 'changed() dereferences a null', reason: 'a crash on reachable input, which the change introduced' },
+      { id: 'SCAN-2', members: [], severity: 'major', summary: 'changed() divides by a count of 0', reason: 'a crash on a count of 0, which the change makes easier to reach' },
+      { id: 'SCAN-3', members: [], severity: 'minor', summary: 'changed() logs the raw value', reason: 'a value in the log, which was there before the change' },
+    ] });
+  });
+  originRun.phaseV6('decision', () => {
+    originRun.launch('2332', 'decider decision:decision');
+    originRun.finishWorker('2332');
+    originRun.add('decisions.recorded', { workerId: originRun.id('2332'), decisions: [
+      { id: 'SCAN-1', decision: 'fix', grounds: 'an empty input reaches the dereference', fix: { approach: 'guard the null in changed() before it is read', rejected: [] }, leave: null, ask: null, departure: null, settled: [], origin: { value: 'introduced', basis: 'The change adds the read at src/changed.ts:1, and no path of the base reads the null.' } },
+      { id: 'SCAN-2', decision: 'ask', grounds: 'nothing states what a count of 0 means', fix: null, leave: null, ask: {
+        question: 'What should changed() do with a count of 0?',
+        options: [
+          { option: 'return an empty result', cost: 'a caller that passes 0 by mistake sees no error', rule: 'a count of 0 gives an empty result', edits: true },
+          { option: 'throw an error', cost: 'each caller must check the count', rule: 'a count of 0 is an error', edits: true },
+        ],
+        recommended: 0,
+        applied: 0,
+        searched: ['the change\'s commit message', 'src/changed.ts'],
+      }, departure: null, settled: [], origin: { value: 'worsened', basis: 'The base divides by the count at abc1234:src/changed.ts:2 for a caller that passes 0, and the change adds a second such caller; introduced does not fit, since the base reaches the failure.' } },
+      { id: 'SCAN-3', decision: 'leave', grounds: 'the fix would edit only a line the change does not touch', fix: null, leave: { reason: 'outside-change-not-regression', supersededBy: null }, ask: null, departure: null, settled: [], origin: { value: 'existing', basis: 'src/changed.ts:3 logs the raw value at the base too.' } },
+    ], addedLines: ['SCAN-3'] }, 3);
+  });
+  originRun.phaseV6('report', () => {
+    originRun.add('report.written', {
+      report: checkpoint.evidence.put('# Deep review report\n\nfixture report of a run whose decider records the origin of each finding\n'),
+      statistics: { phases: [...reviewVocabularyV4.phases.slice(0, reviewVocabularyV4.phases.indexOf('decision') + 1), 'report' as const].map((phase) => ({ phase, ...documentedSpend(({ survey: 1, triage: 1, finders: 10, deduplication: 1, verification: 1, sweep: 1, 'merge-rank': 1, decision: 1 } as Partial<Record<Phase, number>>)[phase] ?? 0) })), total: documentedSpend(17), budgetApplied: true },
+      patches: [],
+    }, 5);
+  });
+  originRun.add('origin.judged', { id: 'SCAN-3', value: 'worsened', note: null });
+  originRun.add('origin.judged', { id: 'SCAN-3', value: 'introduced', note: 'the new caller of changed() reaches the log' });
   const evidence = checkpoint.evidence.put('fixture evidence\r\nwith two lines\n');
   const expected = { runs: checkpoint.listRuns(), evidence: [evidence, scope.patch, finish.stdout, finish.stderr] };
   writeFileSync(join(output, 'expected.json'), `${JSON.stringify(expected, null, 2)}\n`);
