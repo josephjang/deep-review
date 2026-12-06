@@ -7,7 +7,7 @@ import { briefChatForm, briefFates, briefLineLimit, briefMarkdown, briefOf, risk
 import { findingWords } from '../../src/review/markdown.ts';
 import { shortRunId } from '../../src/review/runs.ts';
 import { accountLimits } from '../../src/review/tasks.ts';
-import { answer, answerableDecisions, askDecision, changeReading, decidedFixRun, decisions, departure, documentationItems, documentationStepAnswering, documentedFixRun, endCheck, launch, passToReport, readOnlyReported, worker } from '../helpers/review-history.ts';
+import { answer, answerableDecisions, askDecision, changeReading, decidedFixRun, decisions, departure, documentationItems, documentationStepAnswering, documentedFixRun, endCheck, launch, originDecisions, originOfValue, passToReport, pullRequestScope, readOnlyReported, respondingFixRun, worker } from '../helpers/review-history.ts';
 
 /** The run with the triage's account as the fold holds it, for a history whose triage recorded version 1. */
 const withAccount = (state: RunState, change: TriageAccount): RunState => ({ ...state, review: { ...state.review!, change } });
@@ -423,6 +423,19 @@ describe('the brief for the person', () => {
     const stopped = briefOf({ ...state, review: { ...state.review!, fix: { ...fix, answers: { ...fix.answers, fixes: {} }, notAttempted: { ...fix.notAttempted, fixes: { 'c1-1': { cause: 'budget' as const, reason: 'spent 31 USD of 30 USD' } } } } } } as RunState);
     assert.equal(stopped.needs.find((need) => need.rank === 4)!.lines[0], '**Finding 1 is not fixed: the run budget stopped the fixes before it, and the end of the report gives the command that continues them.** If you do nothing, the finding stays as it is.');
     assert.doesNotMatch(briefMarkdown(stopped).join('\n'), /node |main\.mjs|\/w\b/);
+  });
+
+  it('gives a finding the fix plan left by a setting an item of rank 4 when a person\'s origin made it an edit after the plan, with the new review that gets the origin (R21 of what a review asks)', () => {
+    const ripple = { ...originDecisions[0]!, origin: originOfValue('existing') };
+    const plan = respondingFixRun({ major: 'follow-up' }, [ripple, originDecisions[1]!]);
+    assert.deepEqual(briefOf(plan.fold()).needs.filter((need) => need.condition === 'unapplied-fix'), [], 'a finding the setting still leaves is no work');
+    const state = plan.add('origin.judged', { id: 'RIPPLE-1', value: 'introduced', note: null }).fold();
+    const brief = briefOf(state);
+    assert.deepEqual(brief.findings.map((finding) => finding.status), ['not-fixed', 'left']);
+    assert.deepEqual(brief.needs.filter((need) => need.rank === 4).map((need) => need.lines[0]), ['**Finding 1 is not fixed: a person recorded its origin after the fix plan left it by a setting, so no fixer saw it, and a new review does not get that origin.** If you do nothing, the finding stays as it is.']);
+    assert.match(brief.needsLine, /^Before a merge: 1 piece of work not finished\./);
+    const pulled = briefOf({ ...state, scope: { ...state.scope!, pullRequest: pullRequestScope.pullRequest } } as RunState);
+    assert.deepEqual(pulled.needs.filter((need) => need.rank === 4).map((need) => need.lines[0]), ['**Finding 1 is not fixed: a person recorded its origin after the fix plan left it by a setting, so no fixer saw it, and a new review of the pull request with `--fix` gets that origin.** If you do nothing, the finding stays as it is.']);
   });
 
   it('gives the edits of a fixer that did not finish an item, when no later fixer of the same work answered, and names them to read first when one did (R2)', () => {
