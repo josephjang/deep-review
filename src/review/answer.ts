@@ -12,7 +12,7 @@
  * of the risk of a change).
  */
 import type { Checkpoint } from '../checkpoint/checkpoint.ts';
-import { answerWords, owedAnswers, sameAnswer, standingAnswer, type RecordedAnswer } from '../checkpoint/answer-state.ts';
+import { answerWords, originOf, owedAnswers, sameAnswer, standingAnswer, type RecordedAnswer } from '../checkpoint/answer-state.ts';
 import { admits, departs, takesAnswer } from '../checkpoint/answer-fold.ts';
 import type { Answer, RecordedDecision } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
@@ -97,7 +97,7 @@ export function whyNotJudgeable(run: RunState, worktree: string): string | null 
   if (incomplete !== null) return incomplete;
   if (run.review === null || rankedFindings(run.review).length === 0) return `run ${run.id} ranked no finding, so it recorded no decision and has no origin to change`;
   if (run.review.decisions === null) return `run ${run.id} was configured before the decision step, so it recorded no decision and has no origin to change; review the change again for a run that has`;
-  if (run.review.decisions.some((decision) => decision.origin === null)) return `run ${run.id} recorded its decisions before deep-review recorded the origin of a finding, so it has no origin to change; review the change again for a run that has`;
+  if (rankedFindings(run.review).some(({ finding }) => originOf(run.review!, finding.id) === null)) return `run ${run.id} recorded its decisions before deep-review recorded the origin of a finding, so it has no origin to change; review the change again for a run that has`;
   return null;
 }
 
