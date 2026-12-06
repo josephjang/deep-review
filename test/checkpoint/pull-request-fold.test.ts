@@ -113,7 +113,7 @@ describe('review.configured@10', () => {
       return result;
     };
     const fixing = configuredAs((event) => ({ payload: { ...(event.payload as object), fix: true, checks: { timeoutMs: 600_000 }, fixes: { batchSize: 4 }, settings: settingsBlockV2({ values: { ...(settingsBlockV2().values as object), 'checks.build': null, 'checks.typecheck': null, 'checks.lint': null, 'checks.test': null } }) }, version: 10 }));
-    assert.throws(() => fixing.fold(), /is configured to explain its review in a run that fixes/);
+    assert.throws(() => fixing.fold(), /is configured to explain its review in a run that fixes, which records version 9/);
     const unscoped = configuredAs((event) => ({ payload: { ...(event.payload as object), settings: settingsBlockV2() }, version: 10 }), atVersion9());
     assert.throws(() => unscoped.fold(), /is configured to explain its review for a pull request, but its scope names none/);
   });
@@ -203,7 +203,7 @@ describe('review.configured@11, verdicts.recorded@3 and explanation.recorded@2',
     for (const history of [pullRequestReported(), atVersion9(), readOnlyReported()]) assert.equal(history.review().reportForm, false);
     const fixing = new History();
     for (const event of asReport().events) fixing.add(event.kind, event.kind === 'review.configured' ? { ...(event.payload as object), fix: true, checks: { timeoutMs: 600_000 }, fixes: { batchSize: 4 }, settings: settingsBlockV2({ values: { ...(settingsBlockV2().values as object), 'checks.build': null, 'checks.typecheck': null, 'checks.lint': null, 'checks.test': null } }) } : event.payload, event.version);
-    assert.throws(() => fixing.fold(), /is configured to explain its review in a run that fixes/);
+    assert.throws(() => fixing.fold(), /is configured to explain its review in a run that fixes, which records version 9/);
   });
 
   it('holds each verdict at version 3 with what keeps it from CONFIRMED and the choice left to the author, and each verdict of versions 1 and 2 with neither', () => {

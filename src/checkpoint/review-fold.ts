@@ -576,10 +576,7 @@ const unpinnedCodex = (runtime: string, worktree: string): Pick<ReviewConfigurat
  * rules of version 16. The version changes nothing the run's workers do;
  * the demand of each finding reads the responses from the record.
  */
-const configuredV18: Reducer<ReviewConfigurationV18> = (state, payload, event) => {
-  if (payload.fix) throw invalid(event, 'is configured to explain its review in a run that fixes, which records version 17');
-  return explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true });
-};
+const configuredV18: Reducer<ReviewConfigurationV18> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, '17');
 
 /**
  * Version 17 of the configuration: version 14's payload with its settings
@@ -596,14 +593,14 @@ const configuredV17: Reducer<ReviewConfigurationV17> = (state, payload, event) =
  * version changes nothing the run's workers do; the settings say that the
  * run records the policy.
  */
-const configuredV16: Reducer<ReviewConfigurationV16> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true });
+const configuredV16: Reducer<ReviewConfigurationV16> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, '14');
 
 /**
  * Version 15 of the configuration: version 13's payload, on a read-only
  * run of a pull request that assesses the risk of its change (TD2 of the
  * risk of a change), held to the rules of version 13.
  */
-const configured: Reducer<ReviewConfigurationV15> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true });
+const configured: Reducer<ReviewConfigurationV15> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, '14');
 
 /** Version 14 of the configuration: version 9's payload, on a run that assesses the risk of its change and does not explain its review (TD2 of the risk of a change). */
 const configuredV14: Reducer<ReviewConfigurationV14> = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: true });
@@ -614,7 +611,7 @@ const configuredV14: Reducer<ReviewConfigurationV14> = (state, payload, event) =
  * writes every sentence of the review (TD1 of the review in the writer's
  * words), held to the rules of version 12.
  */
-const configuredV13: Reducer<ReviewConfigurationV13> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: false });
+const configuredV13: Reducer<ReviewConfigurationV13> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: false }, '9');
 
 /**
  * Version 12 of the configuration: version 11's payload, on a read-only
@@ -622,14 +619,14 @@ const configuredV13: Reducer<ReviewConfigurationV13> = (state, payload, event) =
  * (TD1 of the core of the change on the pull request), held to the rules
  * of version 11.
  */
-const configuredV12: Reducer<ReviewConfigurationV12> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: false, assessed: false });
+const configuredV12: Reducer<ReviewConfigurationV12> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: false, assessed: false }, '9');
 
 /**
  * Version 11 of the configuration: version 10's payload, on a read-only
  * run of a pull request whose review reads as a report (TD1, TD2 of the
  * review that reads as a report), held to the rules of version 10.
  */
-const configuredV11: Reducer<ReviewConfigurationV11> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: false, writtenForm: false, assessed: false });
+const configuredV11: Reducer<ReviewConfigurationV11> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: false, writtenForm: false, assessed: false }, '9');
 
 /**
  * Version 10 of the configuration: version 9's payload with its settings
@@ -638,11 +635,16 @@ const configuredV11: Reducer<ReviewConfigurationV11> = (state, payload, event) =
  * fixes, or whose scope names no pull request, records version 9; one
  * continued into the fix pass later keeps its explanation.
  */
-const configuredV10: Reducer<ReviewConfigurationV10> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: false, coreForm: false, writtenForm: false, assessed: false });
+const configuredV10: Reducer<ReviewConfigurationV10> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: false, coreForm: false, writtenForm: false, assessed: false }, '9');
 
-/** A configuration that explains its review, at version 10 to 13, 15, 16 or 18, with the forms its version says: refused on a run that fixes, or whose scope names no pull request. */
-function explainedConfiguration(state: RunState | undefined, payload: ReviewConfigurationV10 | ReviewConfigurationV16 | ReviewConfigurationV18, event: DecodedEvent, { reportForm, coreForm, writtenForm, assessed }: Pick<ConfiguredSteps, 'reportForm' | 'coreForm' | 'writtenForm' | 'assessed'>): RunState {
-  if (payload.fix) throw invalid(event, `is configured to explain its review in a run that fixes, which records version ${assessed ? '14' : '9'}`);
+/**
+ * A configuration that explains its review, at version 10 to 13, 15, 16 or
+ * 18, with the forms its version says: refused on a run that fixes, or
+ * whose scope names no pull request. `fixVersion` is the version a run that
+ * fixes records in its place, which the refusal names.
+ */
+function explainedConfiguration(state: RunState | undefined, payload: ReviewConfigurationV10 | ReviewConfigurationV16 | ReviewConfigurationV18, event: DecodedEvent, { reportForm, coreForm, writtenForm, assessed }: Pick<ConfiguredSteps, 'reportForm' | 'coreForm' | 'writtenForm' | 'assessed'>, fixVersion: '9' | '14' | '17'): RunState {
+  if (payload.fix) throw invalid(event, `is configured to explain its review in a run that fixes, which records version ${fixVersion}`);
   if (state !== undefined && state.scope !== null && state.scope.pullRequest === null) throw invalid(event, 'is configured to explain its review for a pull request, but its scope names none');
   return configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: true, reportForm, coreForm, writtenForm, assessed });
 }
