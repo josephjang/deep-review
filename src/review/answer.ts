@@ -88,14 +88,16 @@ export function whyNotGradable(run: RunState, worktree: string): string | null {
 /**
  * Why a run cannot take a person's origin of a finding, or null when it
  * can (R8 of the origin of a finding): complete, of this worktree, with
- * ranked findings, and with decisions that record an origin, which only
- * `decisions.recorded@3` does.
+ * ranked findings, with decisions, which a run configured before the
+ * decision step never records, and with decisions that record an origin,
+ * which only `decisions.recorded@3` does.
  */
 export function whyNotJudgeable(run: RunState, worktree: string): string | null {
   const incomplete = whyNotComplete(run, worktree, 'an origin');
   if (incomplete !== null) return incomplete;
   if (run.review === null || rankedFindings(run.review).length === 0) return `run ${run.id} ranked no finding, so it recorded no decision and has no origin to change`;
-  if (run.review.decisions === null || run.review.decisions.some((decision) => decision.origin === null)) return `run ${run.id} recorded its decisions before deep-review recorded the origin of a finding, so it has no origin to change; review the change again for a run that has`;
+  if (run.review.decisions === null) return `run ${run.id} was configured before the decision step, so it recorded no decision and has no origin to change; review the change again for a run that has`;
+  if (run.review.decisions.some((decision) => decision.origin === null)) return `run ${run.id} recorded its decisions before deep-review recorded the origin of a finding, so it has no origin to change; review the change again for a run that has`;
   return null;
 }
 

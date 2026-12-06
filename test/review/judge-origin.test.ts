@@ -9,7 +9,7 @@ import { reportCopyPath } from '../../src/review/report-copy.ts';
 import { baseEnvironment, node, type Finished } from '../helpers/launcher.ts';
 import { commitAll, git, write } from '../helpers/repository.ts';
 import { deciderAnswer, type Script } from '../helpers/fake-runtime.ts';
-import { configured, readOnlyReported, withOrigins } from '../helpers/review-history.ts';
+import { configured, readOnlyReported, reported, withOrigins } from '../helpers/review-history.ts';
 import { ReviewSandbox, reportText, sandboxConcurrency } from '../helpers/review-sandbox.ts';
 
 // `deep-review answer --origin` (R8, R9 of the origin of a finding).
@@ -41,6 +41,12 @@ describe('whyNotJudgeable', () => {
     const nothing = withOrigins(readOnlyReported()).fold();
     assert.equal(whyNotJudgeable({ ...nothing, review: { ...nothing.review!, ranking: [], decisions: null } }, '/w'), 'run run-1 ranked no finding, so it recorded no decision and has no origin to change');
     assert.equal(whyNotJudgeable(readOnlyReported().fold(), '/w'), 'run run-1 recorded its decisions before deep-review recorded the origin of a finding, so it has no origin to change; review the change again for a run that has');
+  });
+
+  it('refuses a run configured before the decision step, which ranked findings but recorded no decision, without saying it recorded decisions', () => {
+    const legacy = reported().fold();
+    assert.deepEqual([legacy.review!.phases.decision.status, legacy.review!.ranking!.length > 0, legacy.review!.decisions], ['skipped', true, null]);
+    assert.equal(whyNotJudgeable(legacy, '/w'), 'run run-1 was configured before the decision step, so it recorded no decision and has no origin to change; review the change again for a run that has');
   });
 });
 
