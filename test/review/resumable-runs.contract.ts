@@ -6,8 +6,8 @@
 // set of the fix pass holds the first and the last append of a phase, the
 // launch and the end of a worker and of a check, a worker and a check
 // while they run, the end of a verifier whose answer cites a run with a
-// probe, the assessor while it runs and at its end, the record of a
-// revision, the documentation step while
+// probe, the assessor while it runs and at its end, the decider while it
+// runs and at its end, the record of a revision, the documentation step while
 // its worker runs and at its end, the step before the report is written,
 // and `commit` before and after it moves the branch. The fixed set of the
 // base holds the checks on the base of the change: the worktree of the
@@ -46,6 +46,9 @@ const fixPoints = [
   'worker.finished assessor finders:assessment',
   // A verifier's end, after its cited probe is frozen and before its answer is recorded with it (R11 of runs on the record).
   'worker.finished verifier verification:g1',
+  // The decider while it runs, and its end, before its decisions are recorded with the origin of each finding (R13 of the origin of a finding).
+  'child decider decision:decision#1',
+  'worker.finished decider decision:decision',
   // The end of a check, and the last check before the fixes while it runs, the order of #25.
   'check.ran baseline-checks build',
   'child check test#1',
@@ -131,6 +134,11 @@ describe('the contract of resumable runs', { timeout: 1_800_000, concurrency: sa
 
   it('records one assessment in the run with no stop, which every stop is held to (R13 of the risk of a change)', () => {
     assert.deepEqual(expected().outcome.assessments, ['low low']);
+  });
+
+  it('records the decisions of the run with no stop at version 3, each with the origin the decider gave, which every stop is held to (R13 of the origin of a finding)', () => {
+    const { outcome } = expected();
+    assert.deepEqual(outcome.state.review!.decisions!.map((decision) => [decision.id, decision.decision, decision.origin?.value]), [['SCAN-1', 'fix', 'introduced'], ['SCAN-2', 'fix', 'introduced'], ['SWEEP-1', 'leave', 'existing']]);
   });
 
   it('records each verdict of the run with no stop with the run it rests on and its probe frozen, and each validation with a run its record holds and one it does not, so every stop is crossed by cited runs (R11 of runs on the record)', () => {
