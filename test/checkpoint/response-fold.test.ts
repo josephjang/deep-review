@@ -4,6 +4,7 @@ import { originOf } from '../../src/checkpoint/answer-state.ts';
 import { demandOf } from '../../src/checkpoint/demand-state.ts';
 import { InvalidHistoryError } from '../../src/checkpoint/errors.ts';
 import { originFaultsV2, originsCarriedV1, publishPreparedV3, settingsRecordedV4, settingsRecordedV5 } from '../../src/checkpoint/events.ts';
+import { preparedVersion } from '../../src/checkpoint/publish-fold.ts';
 import { recordedResponse, recordsResponses } from '../../src/checkpoint/settings-state.ts';
 import {
   approvingPullRequest,
@@ -203,6 +204,13 @@ describe('publish.prepared@3', () => {
     refuses(prepare(leftEntry({ setting: 'findings.existing.minor' })), /leaves RIPPLE-1, a major finding, by findings.existing.minor, not by findings.existing.major/);
     refuses(prepare(leftEntry({ value: 'leave' })), /leaves RIPPLE-1 by findings.existing.major at leave set by repository, which is not the setting the run recorded/);
     refuses(prepare(leftEntry({ layer: 'operator' })), /which is not the setting the run recorded/);
+  });
+
+  it('is the version publish prepares with an approval decision in a run that records the responses, and no other run (preparedVersion)', () => {
+    const prepared = (approval: Record<string, unknown> | null) => publication(1, approval === null ? {} : { event: 'APPROVE', approval }) as never;
+    assert.equal(preparedVersion(responding().review(), prepared(approving([]))), 3);
+    assert.equal(preparedVersion(approvingPullRequest('clean').review(), prepared(approving([]))), 2);
+    assert.equal(preparedVersion(responding().review(), prepared(null)), 1, 'a run with no policy records no approval decision');
   });
 
   it('never names a finding both among those that prevent the approval and among those a setting leaves', () => {

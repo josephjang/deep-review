@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { publishPreparedV2 } from '../../src/checkpoint/events.ts';
+import { publishPreparedV2, publishPreparedV3 } from '../../src/checkpoint/events.ts';
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import type { Publication } from '../../src/checkpoint/publish-fold.ts';
 import { approvalOf, approvingPolicies, ledgerConditions, usedGradesOf, type ApprovalInputs, type LedgerInputs } from '../../src/review/approval.ts';
 import { riskGrades, severities, type RiskGrade } from '../../src/review/vocabulary.ts';
 import type { History} from '../helpers/review-history.ts';
 import { demandStateOf } from '../helpers/demand.ts';
-import { approvingPullRequest, askDecision, assessorAnswers, assessorFails, leftAlone, lowRisk, pin, publication } from '../helpers/review-history.ts';
+import { approvingPullRequest, askDecision, assessorAnswers, assessorFails, carriedEntry, leftAlone, lowRisk, originDecisions, originOfValue, pin, publication, respondingPullRequest, withCarried } from '../helpers/review-history.ts';
 
 type Ranked = NonNullable<LedgerInputs['review']['ranking']>[number];
 type Decided = NonNullable<LedgerInputs['review']['decisions']>[number];
@@ -213,5 +213,43 @@ describe('approvalOf', () => {
   it('ignores a reason to look that holds, which weighs on nothing it evaluates', () => {
     const looked = approvable(assessorAnswers({ grade: 'low', worstCase: 'low', unconfirmed: [], publicInterface: { holds: true, what: 'parse() can now return null.', files: ['src/a.ts'] } }));
     assert.equal(decide(looked).event, 'APPROVE');
+  });
+});
+
+// R15, TD6 of what a review asks.
+describe('the findings a setting leaves, in the approval decision', () => {
+  /** A fix of `id` with the origin `value`, as the decider decides it. */
+  const existingFix = (id: string, value = 'existing'): Decided => ({ ...(fix(id) as object), origin: originOfValue(value), match: null }) as unknown as Decided;
+  const ranking = [ranked('RIPPLE-1', 'major'), ranked('NOTE-1', 'minor'), ranked('NEW-1', 'major')];
+  const decided = [existingFix('RIPPLE-1'), existingFix('NOTE-1'), existingFix('NEW-1', 'introduced')];
+  const review = (change: Parameters<typeof demandStateOf>[0] = {}): LedgerInputs['review'] => ({ ...demandStateOf({ decisions: decided, ranking, responses: { major: 'follow-up', minor: 'leave', layer: 'operator' }, ...change }) }) as LedgerInputs['review'];
+  const entry = (finding: string, severity: string, value: string, source = 'decider') => ({ finding, setting: `findings.existing.${severity}`, value, layer: 'operator', source });
+
+  it('names each finding a setting leaves, of a severity the policy weighs, with the setting, its value, its layer and who recorded the origin', () => {
+    assert.deepEqual(ledgerConditions(inputs({ review: review() })).findings, { holds: false, findings: ['NEW-1'], answers: [], left: [entry('RIPPLE-1', 'major', 'follow-up'), entry('NOTE-1', 'minor', 'leave')] });
+    assert.deepEqual(ledgerConditions(inputs({ policy: 'minor-ok', review: review() })).findings?.left, [entry('RIPPLE-1', 'major', 'follow-up')], 'minor-ok does not weigh a minor finding');
+    const judged = review({ personOrigins: { 'NEW-1': { id: 'NEW-1', value: 'existing', note: null, at: '2026-12-06T00:00:00.000Z' } } });
+    assert.deepEqual(ledgerConditions(inputs({ review: judged })).findings, { holds: true, findings: [], answers: [], left: [entry('RIPPLE-1', 'major', 'follow-up'), entry('NOTE-1', 'minor', 'leave'), entry('NEW-1', 'major', 'follow-up', 'person')] });
+  });
+
+  it('gives an empty list in a run that records the responses and leaves no finding, and no list in a run that does not record them', () => {
+    assert.deepEqual(ledgerConditions(inputs({ review: review({ responses: {} }) })).findings?.left, []);
+    assert.equal('left' in ledgerConditions(inputs({ review: review({ responses: null }) })).findings!, false);
+  });
+
+  it('approves a run whose only finding to fix a setting leaves, and publish.prepared@3 records the decision; an earlier judgment gives the source carried', () => {
+    const existing: Record<string, unknown>[] = originDecisions.map((decision) => ({ ...decision, origin: originOfValue('existing') }));
+    const decide = (history: History) => {
+      const run = history.fold();
+      const outcome = approvalOf({ reviewed: run, run, policy: { policy: 'clean', layer: 'repository' }, author: 'octo-author', readAccount: () => 'acme-review-bot' });
+      assert.equal(publishPreparedV3.safeParse({ ...publication(1), event: outcome.event, approval: outcome.approval }).success, true);
+      return outcome;
+    };
+    const decider = decide(respondingPullRequest({ major: 'follow-up' }, existing));
+    assert.equal(decider.event, 'APPROVE');
+    assert.deepEqual(decider.approval.conditions.findings, { holds: true, findings: [], answers: [], left: [{ finding: 'RIPPLE-1', setting: 'findings.existing.major', value: 'follow-up', layer: 'repository', source: 'decider' }] });
+    const introduced = existing.map((decision) => (decision.id === 'RIPPLE-1' ? { ...decision, origin: originOfValue('introduced') } : decision));
+    const carried = decide(withCarried(respondingPullRequest({ major: 'follow-up' }, introduced), [carriedEntry('run-0', 'RIPPLE-1', 'existing')], { 'RIPPLE-1': { run: 'run-0', finding: 'RIPPLE-1', reason: 'the same read of the null' } }));
+    assert.deepEqual([carried.event, (carried.approval.conditions.findings as { left: { source: string }[] }).left.map((given) => given.source)], ['APPROVE', ['carried']]);
   });
 });

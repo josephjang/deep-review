@@ -10,7 +10,9 @@
  */
 import { isDocumentItem, type CheckRan, type FixedFinding, type FixedFindingV2, type FixRecorded, type RecordedDecision, type ScopeState, type TreeRevised, type ValidationEntry } from '../checkpoint/events.ts';
 import { passNumber, passOf } from '../checkpoint/answer-state.ts';
-import { allBatches, committedRevisions, cutShortChecks, isCutAttempt, isNotAttempted, killedRun, lastAnswerOf, lastFixesAnswerOf, earlierTreeEdit, lastRecordedRun, lastFreshRun, notAttemptedNote, openStart, repairTargets, revisionMessageOf, secondRoundPlannable, type CheckRunState, type FixState, type PlannedBatch } from '../checkpoint/fix-state.ts';
+import { demandOf } from '../checkpoint/demand-state.ts';
+import { recordsResponses } from '../checkpoint/settings-state.ts';
+import { allBatches, committedRevisions, cutShortChecks, heldBySetting, isCutAttempt, isNotAttempted, killedRun, lastAnswerOf, lastFixesAnswerOf, earlierTreeEdit, lastRecordedRun, lastFreshRun, notAttemptedNote, openStart, repairTargets, revisionMessageOf, secondRoundPlannable, type CheckRunState, type FixState, type PlannedBatch } from '../checkpoint/fix-state.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import type { ArtifactReference } from '../evidence/store.ts';
 import { killMarkWords } from '../runtime/kill-marks.ts';
@@ -29,9 +31,11 @@ import { baseSkipReasons, checkPhases, documentationUnitKey, editingPhases, lost
  * status, or why no fixer answered for it. A finding no fixer saw was
  * left by its decision, or asked of the author with a default that keeps
  * the code as it is; in a run configured before the decision step, which
- * routed by verdict and angle, it was held for the author.
+ * routed by verdict and angle, it was held for the author. A finding the
+ * response of a setting left is left by a setting (R21 of what a review
+ * asks).
  */
-export type FindingOutcome = 'applied' | 'already applied' | 'deferred' | 'blocked' | 'not attempted' | 'left by decision' | 'asked, kept as is' | 'held for the author';
+export type FindingOutcome = 'applied' | 'already applied' | 'deferred' | 'blocked' | 'not attempted' | 'left by decision' | 'asked, kept as is' | 'left by a setting' | 'held for the author';
 
 const statusWords: Readonly<Record<FixedFinding['status'], FindingOutcome>> = {
   applied: 'applied',
@@ -62,13 +66,17 @@ interface FindingFate {
 /**
  * Why no fixer saw a held finding: its decision left it, or asked the
  * author with a default that edits nothing; a run configured before the
- * decision step held it for the author by its verdict and angle. A held
- * finding decided `fix` is a plan the engine cannot have made.
+ * decision step held it for the author by its verdict and angle. A
+ * finding its decision gives to a fixer, which the plan held, was left by
+ * a setting (`heldBySetting`), and so is a held `ask` whose demand a
+ * setting gives now: its default kept the code, and the plan records no
+ * cause for it (R21 of what a review asks).
  */
-function heldOutcome(decision: RecordedDecision | null): FindingOutcome {
+function heldOutcome(review: ReviewState, fix: FixState, decision: RecordedDecision | null): FindingOutcome {
   if (decision === null) return 'held for the author';
+  if (heldBySetting(fix, decision)) return 'left by a setting';
   if (decision.decision === 'leave') return 'left by decision';
-  if (decision.decision === 'ask') return 'asked, kept as is';
+  if (decision.decision === 'ask') return demandOf(review, decision.id).reason === 'setting' ? 'left by a setting' : 'asked, kept as is';
   throw new Error(`Finding ${decision.id} is decided fix but held from every fixer`);
 }
 
@@ -85,10 +93,10 @@ function fateOf(review: ReviewState, fix: FixState, id: string, passes: 'read' |
   const route = fix.plan?.routes.find((candidate) => candidate.id === id)?.route ?? 'fixer';
   if (route === 'held') {
     const decision = review.decisions?.find((candidate) => candidate.id === id) ?? null;
-    // The superseding finding is decided fix, so a fixer was given it and its fate is never held: this recursion ends there.
+    // The superseding finding is decided fix, so it supersedes no finding, and this recursion ends there; a setting can hold it (R8 of what a review asks).
     const by = decision?.leave?.supersededBy ?? null;
     const superseder = by === null ? null : { id: by, outcome: fateOf(review, fix, by).outcome };
-    return { id, outcome: heldOutcome(decision), decision, batch: null, answer: null, reason: null, secondRoundSkipped: null, superseder, pass: null };
+    return { id, outcome: heldOutcome(review, fix, decision), decision, batch: null, answer: null, reason: null, secondRoundSkipped: null, superseder, pass: null };
   }
   const second = fix.secondRound?.batches.find((candidate) => candidate.findingIds.includes(id)) ?? null;
   if (last !== null) {
@@ -219,16 +227,22 @@ export interface FixQuote {
  * oldest first and each by its fixer when more than one worked it, so the
  * validation of each patch the block lists stays. A fixer's text is
  * quoted with the numbers of the findings it names, its batch indexes
- * among them. A finding no fixer saw has none: its decision says why.
+ * among them. A finding no fixer saw has none: its decision says why,
+ * or a line names the setting that left it (R21 of what a review asks).
  */
 export function fixBlockLines(review: ReviewState, fix: FixState, id: string, quote: FixQuote): string[] {
   const fate = fateOf(review, fix, id);
   if (fate.outcome === 'held for the author') return ['Fix: held for the author; a run configured before the decision step held a PLAUSIBLE finding of a design angle, and no fixer saw it.'];
+  if (fate.outcome === 'left by a setting') {
+    const setting = demandOf(review, id).setting;
+    return [`Fix: none; ${setting === null ? 'a setting left it when the run planned the fixes' : `the setting ${codeSpan(setting.name)} = ${codeSpan(setting.value)} left it`}, and no fixer saw it.`];
+  }
   if (fate.outcome === 'left by decision' || fate.outcome === 'asked, kept as is') {
     if (fate.superseder === null) return [];
     const by = findingNamed(quote.numbers, fate.superseder.id);
     const landed = fate.superseder.outcome === 'applied' || fate.superseder.outcome === 'already applied';
-    return [`Fix: none of its own; its removal was ${by}'s fix, whose fixer ${fate.superseder.outcome === 'not attempted' ? 'did not attempt it' : `reported it ${fate.superseder.outcome}`}.${landed ? '' : ' This finding may still stand.'}`];
+    const fixer = fate.superseder.outcome === 'not attempted' ? 'whose fixer did not attempt it' : fate.superseder.outcome === 'left by a setting' ? 'which a setting left, so no fixer saw it' : `whose fixer reported it ${fate.superseder.outcome}`;
+    return [`Fix: none of its own; its removal was ${by}'s fix, ${fixer}.${landed ? '' : ' This finding may still stand.'}`];
   }
   const saidIn = (batch: PlannedBatch | null) => (text: string): string => inlineText(quoted(text, { numbers: quote.numbers, own: quote.own, batch: batch?.findingIds ?? null, scratch: quote.scratch }));
   const said = saidIn(fate.batch);
@@ -590,7 +604,8 @@ export function fixHeaderLine(review: ReviewState): string | null {
   const fix = review.fix;
   if (fix === null) return null;
   const outcomes = rankedFindings(review).map((entry) => fateOf(review, fix, entry.finding.id).outcome);
-  const held: readonly FindingOutcome[] = review.phases.decision.status === 'skipped' ? ['held for the author'] : ['left by decision', 'asked, kept as is'];
+  // A run that records the responses counts the findings a setting left, and an older run's line stays as it was (R21 of what a review asks).
+  const held: readonly FindingOutcome[] = review.phases.decision.status === 'skipped' ? ['held for the author'] : ['left by decision', 'asked, kept as is', ...(recordsResponses(review.configuration) ? (['left by a setting'] as const) : [])];
   const counts = (['applied', 'already applied', 'deferred', 'blocked', 'not attempted', ...held] as const).map((outcome) => `${String(outcomes.filter((candidate) => candidate === outcome).length)} ${outcome}`);
   return `Fix pass: ${counts.join(', ')}; ${String(fix.revisions.length)} patch${fix.revisions.length === 1 ? '' : 'es'}; ${committedRevisions(fix) === 0 ? 'the edits are in the working tree, uncommitted' : committedWords(fix)}`;
 }

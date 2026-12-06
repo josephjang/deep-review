@@ -72,6 +72,15 @@ describe('the lines of the approval decision', () => {
     ]);
   });
 
+  it('name each finding a setting leaves, with the setting, its value, its layer and who recorded the origin it used (R15 of what a review asks)', () => {
+    const left = [
+      { finding: 'SCAN-1', setting: 'findings.existing.major', value: 'follow-up', layer: 'repository', source: 'decider' },
+      { finding: 'SCAN-2', setting: 'findings.existing.minor', value: 'leave', layer: 'repository', source: 'carried' },
+    ];
+    const lines = approvalDecisionLines(decision({ findings: { holds: true, findings: [], answers: [], left } as ApprovalDecisionRecord['conditions']['findings'] }, []));
+    assert.equal(lines[1], "- findings: true; findings that prevent an approval: none; findings a setting leaves: SCAN-1 by findings.existing.major = follow-up, set by the repository's file, with the origin that deep-review recorded; SCAN-2 by findings.existing.minor = leave, set by the repository's file, with the origin that a person in an earlier run recorded.");
+  });
+
   it('give no grade for a run with none, no name for an account GitHub does not name, and the account that opened the pull request', () => {
     const ungraded = approvalDecisionLines(decision({ graded: { holds: false, source: null }, grade: null, 'worst-case': null, account: null, author: null }, ['not-graded']));
     assert.deepEqual(ungraded.slice(1, 3), ['- findings: true; findings that prevent an approval: none.', '- graded: not true; grade from nobody.']);

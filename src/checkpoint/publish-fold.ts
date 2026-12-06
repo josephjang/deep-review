@@ -25,6 +25,9 @@ export type Publication =
 /** The version of the events of a publication, which the version of its `publish.prepared` gives: version 2 records the decision of the approval (TD7 of the review that approves), and so does version 3, whose publication is posted at `publish.posted@2` too (TD6 of what a review asks). */
 export const publicationVersion = (prepared: PublishPrepared): 1 | 2 => ('approval' in prepared ? 2 : 1);
 
+/** The version of the `publish.prepared` that records `prepared` in a run of `review`: 3 for an approval decision of a run that records the 3 settings of the response (R15, TD6 of what a review asks), which names the findings a setting leaves; else the version of the publication. */
+export const preparedVersion = (review: Pick<ReviewState, 'configuration'>, prepared: PublishPrepared): 1 | 2 | 3 => ('approval' in prepared && recordsResponses(review.configuration) ? 3 : publicationVersion(prepared));
+
 /** The version of a `publish.posted`: version 2 records the state GitHub gave the review and the account that posted it (R8 of the review that approves). */
 export const postedVersion = (posted: PublishPosted): 1 | 2 => ('state' in posted ? 2 : 1);
 

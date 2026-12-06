@@ -1175,3 +1175,30 @@ export function withCarried(history: History, entries: readonly unknown[], match
   }
   return result;
 }
+
+/**
+ * A fix run at version 17 with `responses` to its report (R21 of what a
+ * review asks): surveyed, decided at version 3 as `decided` says, each
+ * decision with its origin, and assessed, its checks on the base and its
+ * documentation step skipped; its plan holds every finding, since no
+ * finding the settings leave goes to a fixer, so no fixer runs, no check
+ * runs after the fixes, and the report holds no patch.
+ */
+export function respondingFixRun(responses: Responses, decided: readonly Record<string, unknown>[]): History {
+  const withoutOrigins = decided.map(({ settled: _settled, origin: _origin, ...decision }) => decision);
+  const reviewed = withResponses(withAssessment(withCitedRuns(withBaseChecks(withDocumentationStep(withOrigins(decidedOf(withFixPass(mergeRanked()), withoutOrigins), decided), null)))), responses);
+  return checksPhase(reviewed, 'baseline-checks')
+    .start('fixes')
+    .add('fixes.planned', { routes: decided.map((decision) => ({ id: decision.id, route: 'held' })), clusters: [], batches: [] })
+    .add('fixes.replanned', noSecondRound)
+    .add('worktree.checked', endCheck('fixes'), 2)
+    .finish('fixes')
+    .start('documentation').finish('documentation')
+    .start('checks').finish('checks')
+    .start('base-checks').finish('base-checks')
+    .start('repair').finish('repair')
+    .start('repair-checks').finish('repair-checks')
+    .start('report')
+    .add('report.written', { report: reference('9', 4096), statistics, patches: [] }, 4)
+    .finish('report');
+}
