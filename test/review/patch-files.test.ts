@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { Checkpoint } from '../../src/checkpoint/checkpoint.ts';
 import type { ScopeFile } from '../../src/checkpoint/events.ts';
+import { locateCheckpoint } from '../../src/checkpoint/locate.ts';
 import { newLinesOf } from '../../src/github/pull-request.ts';
-import { newPathOfPatchPart, patchFiles } from '../../src/review/patch-files.ts';
+import { capturedFiles, newPathOfPatchPart, patchFiles } from '../../src/review/patch-files.ts';
+import { addedLinesOf } from '../../src/review/pull-request-view.ts';
+import { captureScope } from '../../src/scope/capture.ts';
 import { diffNameStatus, diffPatch } from '../../src/scope/git.ts';
 import { commitAll, git, remove, repositoryWith, temporaryDirectory, write } from '../helpers/repository.ts';
+import { reported } from '../helpers/review-history.ts';
 
 describe('patchFiles', () => {
   it('finds the part of the patch of each file by its path, quoted by git or holding " b/", and places a finding on its line', (t) => {
@@ -43,4 +48,25 @@ describe('patchFiles', () => {
     assert.equal(newPathOfPatchPart('diff --git a/x b/y\n--- a/x\n+++ b/y\n'), null, 'an unquoted header of two paths names no path plainly');
     assert.equal(newPathOfPatchPart('diff --git "a/x" "b/\\q"\n'), null, 'an escape git never writes is no path');
   });
+});
+
+describe('the patch a run captures, whatever the git config of its user', () => {
+  for (const [key, header] of [['diff.noprefix', 'diff --git src/a.ts src/a.ts'], ['diff.mnemonicPrefix', 'diff --git c/src/a.ts w/src/a.ts']] as const) {
+    it(`keeps git's a/ and b/ prefixes under ${key}, so each file has its part and a finding on an added line is on one`, (t) => {
+      const repo = repositoryWith(temporaryDirectory(t, 'deep-review-patch-prefix-'), { 'src/a.ts': 'one\ntwo\nthree\n' });
+      git(repo, 'config', key, 'true');
+      write(repo, 'src/a.ts', 'one\ntwo\nthree\nfour\n');
+      write(repo, 'src/new.ts', 'x\n');
+      assert.equal(git(repo, 'diff', 'HEAD', '--', 'src/a.ts').split('\n')[0], header, `git itself writes other prefixes under ${key}`);
+      const checkpoint = Checkpoint.open(locateCheckpoint(repo).root, { engine: '0.0.0-test' });
+      t.after(() => checkpoint.close());
+      const state = captureScope(checkpoint, checkpoint.createRun({ worktree: repo }).id, { paths: [] });
+
+      const files = capturedFiles(state.scope!, checkpoint.evidence);
+
+      assert.deepEqual(files.map((file) => [file.path, file.patch !== null]), [['src/a.ts', true], ['src/new.ts', true]]);
+      assert.match(checkpoint.evidence.read(state.scope!.patch).toString('utf8'), /^diff --git a\/src\/new\.ts b\/src\/new\.ts$/m, 'the untracked file too');
+      assert.deepEqual(addedLinesOf(reported().fold().review!, files), ['RIPPLE-1'], 'RIPPLE-1 is at src/a.ts:4, a line the change added');
+    });
+  }
 });

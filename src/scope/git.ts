@@ -223,19 +223,28 @@ export function diffNameStatus(repo: string, base: string, target: string | null
 }
 
 /**
+ * Git's default file prefixes, pinned so that a reader of a captured patch
+ * finds each file's part by its `a/<path> b/<path>` header whatever the
+ * user's `diff.noprefix`, `diff.mnemonicPrefix`, `diff.srcPrefix` or
+ * `diff.dstPrefix` say.
+ */
+const patchPrefixes = ['--src-prefix=a/', '--dst-prefix=b/'] as const;
+
+/**
  * The unified patch between `base` and either `target` or the worktree, with
- * binary content and git's rename detection, less what `exclude` leaves
- * out: a rename from a path left out reads as an addition, since git looks
- * for renames among the paths the pathspecs keep.
+ * binary content, git's rename detection and git's default file prefixes
+ * whatever the user's git config, less what `exclude` leaves out: a rename
+ * from a path left out reads as an addition, since git looks for renames
+ * among the paths the pathspecs keep.
  */
 export function diffPatch(repo: string, base: string, target: string | null, paths: readonly string[], exclude: readonly string[] = []): Buffer {
   const selectors = target === null ? [base] : [base, target];
-  return git(repo, ['diff', '--binary', '--no-ext-diff', '--no-textconv', '-M', ...selectors, '--', ...pathspecs(paths, exclude)]);
+  return git(repo, ['diff', '--binary', '--no-ext-diff', '--no-textconv', ...patchPrefixes, '-M', ...selectors, '--', ...pathspecs(paths, exclude)]);
 }
 
-/** The patch that adds an untracked file from nothing. */
+/** The patch that adds an untracked file from nothing, with git's default file prefixes as `diffPatch` pins them. */
 export function untrackedPatch(repo: string, path: string): Buffer {
-  return git(repo, ['diff', '--no-index', '--binary', '--no-ext-diff', '--no-textconv', '--', '/dev/null', path], { okExitCodes: [1] });
+  return git(repo, ['diff', '--no-index', '--binary', '--no-ext-diff', '--no-textconv', ...patchPrefixes, '--', '/dev/null', path], { okExitCodes: [1] });
 }
 
 /** Untracked, non-ignored entries, less what `exclude` leaves out. An embedded repository appears as `dir/`. */
