@@ -157,6 +157,10 @@ Table 3. The 2 new versions of the record of the settings.
 
 The plan needs no field for the cause. `routeOfDecision` gives each `fix` to a fixer, and it gives an `ask` to a fixer when its default option edits the code. Thus the route `held` for such a finding says that a setting left it when the engine planned. A new function in `src/checkpoint/fix-state.ts`, `heldBySetting`, states this rule one time.
 
+`heldOutcome` in `src/review/fix-report.ts` gives the outcome of a finding that no fixer got. Before this change it throws for a `fix`, because no plan kept a `fix` from a fixer. It gets one more outcome, `left by a setting`, for each finding that `heldBySetting` names. `fateOf` reads the outcome of the finding that supersedes a finding, and that outcome can now be the new one. The lines of the fix report and the outcomes that the brief reads show the new outcome with words of their own.
+
+`src/review/status.ts` and the log line of the fix plan give the count of the held findings with the words "no fixer sees, as decided". They give the findings that a setting leaves as a count of its own.
+
 A later `origin.judged@1` does not change the recorded plan. `findingStatusOf` compares the plan with the current demand. A finding that the plan left by a setting, and whose demand is now `edit`, is `not-fixed`. Its line in the report names the cause and the action of R21.
 
 ### The approval decision (R15)
@@ -377,6 +381,8 @@ Tests of the fold make sure of these things:
 - The fold refuses a route that the demand does not give, and it accepts the route `held` for a finding that a setting leaves.
 - The fold refuses an approval decision with a finding in both lists.
 - An `origin.judged@1` after the plan changes the status of its finding and not the plan.
+
+A test renders the report, the brief and the status of a fix run with a `fix` that a setting leaves. It has that finding alone, and as the finding that supersedes a different one.
 
 A test of `publish` makes sure that one `origin.judged@1` changes a comment into an approval, and that the approval block gives the count. The finding keeps its place in that review.
 
