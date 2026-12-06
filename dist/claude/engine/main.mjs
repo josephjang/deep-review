@@ -36958,7 +36958,7 @@ function originLines(review2, id, said2) {
   const origin2 = originOf(review2, id);
   if (origin2 === null) return [];
   const basis = sentenceText(said2(origin2.decider.basis));
-  const first = origin2.person === null ? `Origin: \`${origin2.value}\`, recorded by deep-review. ${basis}` : `Origin: \`${origin2.value}\`, recorded by a person on ${origin2.person.at.slice(0, 10)} (UTC).${origin2.person.note === null ? "" : ` Note: ${sentenceText(said2(origin2.person.note))}`} deep-review recorded \`${origin2.decider.value}\`: ${basis}`;
+  const first = origin2.person === null ? `Origin: \`${origin2.value}\`, recorded by deep-review. ${basis}` : `Origin: \`${origin2.value}\`, recorded by a person on ${origin2.person.at}.${origin2.person.note === null ? "" : ` Note: ${sentenceText(said2(origin2.person.note))}`} deep-review recorded \`${origin2.decider.value}\`: ${basis}`;
   return [first, ...origin2.addedLine ? ["Check this origin: the change added the line of this finding."] : []];
 }
 function decisionBlockLines(review2, decision, quote, choices) {
