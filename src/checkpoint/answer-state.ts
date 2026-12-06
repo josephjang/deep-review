@@ -102,6 +102,11 @@ export interface FindingOrigin {
   readonly addedLine: boolean;
 }
 
+/** The decision of the finding `id`, or undefined for a finding with no decision or a review with none yet: the one place each reader looks a decision up. */
+export function decisionOf<D extends { readonly id: string }>(review: { readonly decisions: readonly D[] | null }, id: string): D | undefined {
+  return review.decisions?.find((candidate) => candidate.id === id);
+}
+
 /**
  * The origin of the finding `id` (R9, TD7 of the origin of a finding; R23,
  * R24 of what a review asks), or null for a finding with no decision or
@@ -112,7 +117,7 @@ export interface FindingOrigin {
  * JSON form and each later reader call it and read no record themselves.
  */
 export function originOf(review: OriginState & { readonly decisions: readonly FoldedDecision[] | null; readonly addedLines: readonly string[] }, id: string): FindingOrigin | null {
-  const decision = review.decisions?.find((candidate) => candidate.id === id);
+  const decision = decisionOf(review, id);
   const decider = decision?.origin ?? null;
   if (decision === undefined || decider === null) return null;
   const entry = matchedEntry(review, decision);

@@ -5,7 +5,7 @@
  * writer is given to explain the review, at the version of the run's
  * answer, and, after a refused answer, what still fails.
  */
-import { matchedEntry, originOf } from '../checkpoint/answer-state.ts';
+import { decisionOf, matchedEntry, originOf } from '../checkpoint/answer-state.ts';
 import { demandOf, responseOf } from '../checkpoint/demand-state.ts';
 import type { CandidateChoice, DroppedPart, RecordedDecision } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
@@ -99,8 +99,8 @@ function demandTaskLines(review: ReviewState, id: string, clean: (text: string) 
   const response = demand.setting ?? (demand.later ? responseOf(review, id) : null);
   if (response === null) return [];
   const origin = originOf(review, id);
-  const decision = review.decisions?.find((candidate) => candidate.id === id);
-  const entry = decision === undefined ? null : matchedEntry(review, decision);
+  const decision = decisionOf(review, id);
+  const entry =decision === undefined ? null : matchedEntry(review, decision);
   const why = demand.setting === null ? 'the decision leaves it as outside the change' : `the setting leaves it`;
   return [
     `    demand: not asked of this change; ${why}; setting ${response.name} = ${response.value}, set by ${response.layer}${demand.later ? '; listed for a later change' : ''}`,
