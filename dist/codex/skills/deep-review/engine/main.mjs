@@ -2128,13 +2128,13 @@ var init_checks = __esm({
     };
     $ZodCheckLessThan = /* @__PURE__ */ $constructor("$ZodCheckLessThan", (inst, def) => {
       $ZodCheck.init(inst, def);
-      const origin = numericOriginMap[typeof def.value];
+      const origin2 = numericOriginMap[typeof def.value];
       inst._zod.check = (payload) => {
         if (def.inclusive ? payload.value <= def.value : payload.value < def.value) {
           return;
         }
         payload.issues.push({
-          origin: numericOriginMap[typeof payload.value] ?? origin,
+          origin: numericOriginMap[typeof payload.value] ?? origin2,
           code: "too_big",
           maximum: typeof def.value === "object" ? def.value.getTime() : def.value,
           input: payload.value,
@@ -2146,13 +2146,13 @@ var init_checks = __esm({
     });
     $ZodCheckGreaterThan = /* @__PURE__ */ $constructor("$ZodCheckGreaterThan", (inst, def) => {
       $ZodCheck.init(inst, def);
-      const origin = numericOriginMap[typeof def.value];
+      const origin2 = numericOriginMap[typeof def.value];
       inst._zod.check = (payload) => {
         if (def.inclusive ? payload.value >= def.value : payload.value > def.value) {
           return;
         }
         payload.issues.push({
-          origin: numericOriginMap[typeof payload.value] ?? origin,
+          origin: numericOriginMap[typeof payload.value] ?? origin2,
           code: "too_small",
           minimum: typeof def.value === "object" ? def.value.getTime() : def.value,
           input: payload.value,
@@ -2187,14 +2187,14 @@ var init_checks = __esm({
       $ZodCheck.init(inst, def);
       def.format = def.format || "float64";
       const isInt = def.format?.includes("int");
-      const origin = isInt ? "int" : "number";
+      const origin2 = isInt ? "int" : "number";
       const [minimum, maximum] = NUMBER_FORMAT_RANGES[def.format];
       inst._zod.check = (payload) => {
         const input2 = payload.value;
         if (isInt) {
           if (!Number.isInteger(input2)) {
             payload.issues.push({
-              expected: origin,
+              expected: origin2,
               format: def.format,
               code: "invalid_type",
               continue: false,
@@ -2211,7 +2211,7 @@ var init_checks = __esm({
                 maximum: Number.MAX_SAFE_INTEGER,
                 note: "Integers must be within the safe integer range.",
                 inst,
-                origin,
+                origin: origin2,
                 inclusive: true,
                 continue: !def.abort
               });
@@ -2222,7 +2222,7 @@ var init_checks = __esm({
                 minimum: Number.MIN_SAFE_INTEGER,
                 note: "Integers must be within the safe integer range.",
                 inst,
-                origin,
+                origin: origin2,
                 inclusive: true,
                 continue: !def.abort
               });
@@ -2354,9 +2354,9 @@ var init_checks = __esm({
         const length = typeof input2 === "string" && units > def.maximum ? codePointLength(input2) : units;
         if (length <= def.maximum)
           return;
-        const origin = getLengthableOrigin(input2);
+        const origin2 = getLengthableOrigin(input2);
         payload.issues.push({
-          origin,
+          origin: origin2,
           code: "too_big",
           maximum: def.maximum,
           inclusive: true,
@@ -2376,9 +2376,9 @@ var init_checks = __esm({
         const length = typeof input2 === "string" && units >= def.minimum && units < def.minimum * 2 ? codePointLength(input2) : units;
         if (length >= def.minimum)
           return;
-        const origin = getLengthableOrigin(input2);
+        const origin2 = getLengthableOrigin(input2);
         payload.issues.push({
-          origin,
+          origin: origin2,
           code: "too_small",
           minimum: def.minimum,
           inclusive: true,
@@ -2398,10 +2398,10 @@ var init_checks = __esm({
         const length = typeof input2 === "string" && units >= def.length && units <= def.length * 2 ? codePointLength(input2) : units;
         if (length === def.length)
           return;
-        const origin = getLengthableOrigin(input2);
+        const origin2 = getLengthableOrigin(input2);
         const tooBig = length > def.length;
         payload.issues.push({
-          origin,
+          origin: origin2,
           ...tooBig ? { code: "too_big", maximum: def.length } : { code: "too_small", minimum: def.length },
           inclusive: true,
           exact: true,
@@ -5392,8 +5392,8 @@ var init_ar = __esm({
         set: { unit: "\u0639\u0646\u0635\u0631", verb: "\u0623\u0646 \u064A\u062D\u0648\u064A" },
         map: { unit: "\u0639\u0646\u0635\u0631", verb: "\u0623\u0646 \u064A\u062D\u0648\u064A" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\u0645\u062F\u062E\u0644",
@@ -5510,8 +5510,8 @@ var init_az = __esm({
         set: { unit: "element", verb: "olmal\u0131d\u0131r" },
         map: { unit: "element", verb: "olmal\u0131d\u0131r" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "input",
@@ -5677,8 +5677,8 @@ var init_be = __esm({
           verb: "\u043C\u0435\u0446\u044C"
         }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\u0443\u0432\u043E\u0434",
@@ -5802,8 +5802,8 @@ var init_bg = __esm({
         set: { unit: "\u0435\u043B\u0435\u043C\u0435\u043D\u0442\u0430", verb: "\u0434\u0430 \u0441\u044A\u0434\u044A\u0440\u0436\u0430" },
         map: { unit: "\u0435\u043B\u0435\u043C\u0435\u043D\u0442\u0430", verb: "\u0434\u0430 \u0441\u044A\u0434\u044A\u0440\u0436\u0430" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\u0432\u0445\u043E\u0434",
@@ -5934,8 +5934,8 @@ var init_bn = __esm({
         set: { unit: "\u0986\u0987\u099F\u09C7\u09AE", verb: "\u09A5\u09BE\u0995\u09A4\u09C7 \u09B9\u09AC\u09C7" },
         map: { unit: "\u098F\u09A8\u09CD\u099F\u09CD\u09B0\u09BF", verb: "\u09A5\u09BE\u0995\u09A4\u09C7 \u09B9\u09AC\u09C7" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\u0987\u09A8\u09AA\u09C1\u099F",
@@ -6054,8 +6054,8 @@ var init_ca = __esm({
         set: { unit: "elements", verb: "contenir" },
         map: { unit: "elements", verb: "contenir" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "entrada",
@@ -6174,8 +6174,8 @@ var init_ckb = __esm({
         set: { unit: "\u062F\u0627\u0646\u06D5", verb: "\u0628\u06CE\u062A" },
         map: { unit: "\u062F\u0627\u0646\u06D5", verb: "\u0628\u06CE\u062A" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "regex",
@@ -6313,8 +6313,8 @@ var init_cs = __esm({
         set: { unit: "prvk\u016F", verb: "m\xEDt" },
         map: { unit: "prvk\u016F", verb: "m\xEDt" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "regul\xE1rn\xED v\xFDraz",
@@ -6436,8 +6436,8 @@ var init_da = __esm({
         set: { unit: "elementer", verb: "indeholdt" },
         map: { unit: "elementer", verb: "indeholdt" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "input",
@@ -6501,19 +6501,19 @@ var init_da = __esm({
           case "too_big": {
             const adj = issue2.inclusive ? "<=" : "<";
             const sizing = getSizing(issue2.origin);
-            const origin = TypeDictionary[issue2.origin] ?? issue2.origin;
+            const origin2 = TypeDictionary[issue2.origin] ?? issue2.origin;
             if (sizing)
-              return `For stor: forventede ${origin ?? "value"} ${sizing.verb} ${adj} ${issue2.maximum.toString()} ${sizing.unit ?? "elementer"}`;
-            return `For stor: forventede ${origin ?? "value"} havde ${adj} ${issue2.maximum.toString()}`;
+              return `For stor: forventede ${origin2 ?? "value"} ${sizing.verb} ${adj} ${issue2.maximum.toString()} ${sizing.unit ?? "elementer"}`;
+            return `For stor: forventede ${origin2 ?? "value"} havde ${adj} ${issue2.maximum.toString()}`;
           }
           case "too_small": {
             const adj = issue2.inclusive ? ">=" : ">";
             const sizing = getSizing(issue2.origin);
-            const origin = TypeDictionary[issue2.origin] ?? issue2.origin;
+            const origin2 = TypeDictionary[issue2.origin] ?? issue2.origin;
             if (sizing) {
-              return `For lille: forventede ${origin} ${sizing.verb} ${adj} ${issue2.minimum.toString()} ${sizing.unit}`;
+              return `For lille: forventede ${origin2} ${sizing.verb} ${adj} ${issue2.minimum.toString()} ${sizing.unit}`;
             }
-            return `For lille: forventede ${origin} havde ${adj} ${issue2.minimum.toString()}`;
+            return `For lille: forventede ${origin2} havde ${adj} ${issue2.minimum.toString()}`;
           }
           case "invalid_format": {
             const _issue = issue2;
@@ -6563,8 +6563,8 @@ var init_de = __esm({
         set: { unit: "Elemente", verb: "zu haben" },
         map: { unit: "Elemente", verb: "zu haben" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "Eingabe",
@@ -6683,8 +6683,8 @@ var init_el = __esm({
         set: { unit: "\u03C3\u03C4\u03BF\u03B9\u03C7\u03B5\u03AF\u03B1", verb: "\u03BD\u03B1 \u03AD\u03C7\u03B5\u03B9" },
         map: { unit: "\u03BA\u03B1\u03C4\u03B1\u03C7\u03C9\u03C1\u03AE\u03C3\u03B5\u03B9\u03C2", verb: "\u03BD\u03B1 \u03AD\u03C7\u03B5\u03B9" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\u03B5\u03AF\u03C3\u03BF\u03B4\u03BF\u03C2",
@@ -6802,8 +6802,8 @@ var init_en = __esm({
         set: { unit: "items", verb: "to have" },
         map: { unit: "entries", verb: "to have" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "input",
@@ -6933,8 +6933,8 @@ var init_eo = __esm({
         set: { unit: "elementojn", verb: "havi" },
         map: { unit: "elementojn", verb: "havi" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "enigo",
@@ -7053,8 +7053,8 @@ var init_es = __esm({
         array: { unit: "elementos", verb: "tener" },
         set: { unit: "elementos", verb: "tener" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "entrada",
@@ -7135,19 +7135,19 @@ var init_es = __esm({
           case "too_big": {
             const adj = issue2.inclusive ? "<=" : "<";
             const sizing = getSizing(issue2.origin);
-            const origin = TypeDictionary[issue2.origin] ?? issue2.origin;
+            const origin2 = TypeDictionary[issue2.origin] ?? issue2.origin;
             if (sizing)
-              return `Demasiado grande: se esperaba que ${origin ?? "valor"} tuviera ${adj}${issue2.maximum.toString()} ${sizing.unit ?? "elementos"}`;
-            return `Demasiado grande: se esperaba que ${origin ?? "valor"} fuera ${adj}${issue2.maximum.toString()}`;
+              return `Demasiado grande: se esperaba que ${origin2 ?? "valor"} tuviera ${adj}${issue2.maximum.toString()} ${sizing.unit ?? "elementos"}`;
+            return `Demasiado grande: se esperaba que ${origin2 ?? "valor"} fuera ${adj}${issue2.maximum.toString()}`;
           }
           case "too_small": {
             const adj = issue2.inclusive ? ">=" : ">";
             const sizing = getSizing(issue2.origin);
-            const origin = TypeDictionary[issue2.origin] ?? issue2.origin;
+            const origin2 = TypeDictionary[issue2.origin] ?? issue2.origin;
             if (sizing) {
-              return `Demasiado peque\xF1o: se esperaba que ${origin} tuviera ${adj}${issue2.minimum.toString()} ${sizing.unit}`;
+              return `Demasiado peque\xF1o: se esperaba que ${origin2} tuviera ${adj}${issue2.minimum.toString()} ${sizing.unit}`;
             }
-            return `Demasiado peque\xF1o: se esperaba que ${origin} fuera ${adj}${issue2.minimum.toString()}`;
+            return `Demasiado peque\xF1o: se esperaba que ${origin2} fuera ${adj}${issue2.minimum.toString()}`;
           }
           case "invalid_format": {
             const _issue = issue2;
@@ -7197,8 +7197,8 @@ var init_fa = __esm({
         set: { unit: "\u0622\u06CC\u062A\u0645", verb: "\u062F\u0627\u0634\u062A\u0647 \u0628\u0627\u0634\u062F" },
         map: { unit: "\u0622\u06CC\u062A\u0645", verb: "\u062F\u0627\u0634\u062A\u0647 \u0628\u0627\u0634\u062F" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\u0648\u0631\u0648\u062F\u06CC",
@@ -7327,8 +7327,8 @@ var init_fi = __esm({
         int: { unit: "", subject: "kokonaisluvun" },
         date: { unit: "", subject: "p\xE4iv\xE4m\xE4\xE4r\xE4n" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "s\xE4\xE4nn\xF6llinen lauseke",
@@ -7446,8 +7446,8 @@ var init_fr = __esm({
         array: { unit: "\xE9l\xE9ments", verb: "avoir" },
         set: { unit: "\xE9l\xE9ments", verb: "avoir" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "expression r\xE9guli\xE8re",
@@ -7583,8 +7583,8 @@ var init_fr_CA = __esm({
         set: { unit: "\xE9l\xE9ments", verb: "avoir" },
         map: { unit: "\xE9l\xE9ments", verb: "avoir" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "entr\xE9e",
@@ -7702,8 +7702,8 @@ var init_gu = __esm({
         set: { unit: "\u0A86\u0A87\u0A9F\u0AAE", verb: "\u0AB9\u0ACB\u0AB5\u0ABE \u0A9C\u0ACB\u0A88\u0A8F" },
         map: { unit: "\u0A8F\u0AA8\u0ACD\u0A9F\u0ACD\u0AB0\u0AC0", verb: "\u0AB9\u0ACB\u0AB5\u0ABE \u0A9C\u0ACB\u0A88\u0A8F" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\u0A87\u0AA8\u0AAA\u0AC1\u0A9F",
@@ -7856,10 +7856,10 @@ var init_he = __esm({
         const gender = e?.gender ?? "m";
         return gender === "f" ? "\u05E6\u05E8\u05D9\u05DB\u05D4 \u05DC\u05D4\u05D9\u05D5\u05EA" : "\u05E6\u05E8\u05D9\u05DA \u05DC\u05D4\u05D9\u05D5\u05EA";
       };
-      const getSizing = (origin) => {
-        if (!origin)
+      const getSizing = (origin2) => {
+        if (!origin2)
           return null;
-        return Sizable[origin] ?? null;
+        return Sizable[origin2] ?? null;
       };
       const FormatDictionary = {
         regex: { label: "\u05E7\u05DC\u05D8", gender: "m" },
@@ -8030,8 +8030,8 @@ var init_hi = __esm({
         set: { unit: "\u0924\u0924\u094D\u0935", verb: "\u0930\u0916\u0928\u0947 \u0915\u0947 \u0932\u093F\u090F" },
         map: { unit: "\u092A\u094D\u0930\u0935\u093F\u0937\u094D\u091F\u093F\u092F\u093E\u0901", verb: "\u0930\u0916\u0928\u0947 \u0915\u0947 \u0932\u093F\u090F" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\u0907\u0928\u092A\u0941\u091F",
@@ -8147,8 +8147,8 @@ var init_hr = __esm({
         array: { unit: "stavki", verb: "imati" },
         set: { unit: "stavki", verb: "imati" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "unos",
@@ -8219,19 +8219,19 @@ var init_hr = __esm({
           case "too_big": {
             const adj = issue2.inclusive ? "<=" : "<";
             const sizing = getSizing(issue2.origin);
-            const origin = TypeDictionary[issue2.origin] ?? issue2.origin;
+            const origin2 = TypeDictionary[issue2.origin] ?? issue2.origin;
             if (sizing)
-              return `Preveliko: o\u010Dekivano da ${origin ?? "vrijednost"} ima ${adj}${issue2.maximum.toString()} ${sizing.unit ?? "elemenata"}`;
-            return `Preveliko: o\u010Dekivano da ${origin ?? "vrijednost"} bude ${adj}${issue2.maximum.toString()}`;
+              return `Preveliko: o\u010Dekivano da ${origin2 ?? "vrijednost"} ima ${adj}${issue2.maximum.toString()} ${sizing.unit ?? "elemenata"}`;
+            return `Preveliko: o\u010Dekivano da ${origin2 ?? "vrijednost"} bude ${adj}${issue2.maximum.toString()}`;
           }
           case "too_small": {
             const adj = issue2.inclusive ? ">=" : ">";
             const sizing = getSizing(issue2.origin);
-            const origin = TypeDictionary[issue2.origin] ?? issue2.origin;
+            const origin2 = TypeDictionary[issue2.origin] ?? issue2.origin;
             if (sizing) {
-              return `Premalo: o\u010Dekivano da ${origin} ima ${adj}${issue2.minimum.toString()} ${sizing.unit}`;
+              return `Premalo: o\u010Dekivano da ${origin2} ima ${adj}${issue2.minimum.toString()} ${sizing.unit}`;
             }
-            return `Premalo: o\u010Dekivano da ${origin} bude ${adj}${issue2.minimum.toString()}`;
+            return `Premalo: o\u010Dekivano da ${origin2} bude ${adj}${issue2.minimum.toString()}`;
           }
           case "invalid_format": {
             const _issue = issue2;
@@ -8281,8 +8281,8 @@ var init_hu = __esm({
         set: { unit: "elem", verb: "legyen" },
         map: { unit: "elem", verb: "legyen" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "bemenet",
@@ -8441,8 +8441,8 @@ var init_hy = __esm({
           verb: "\u0578\u0582\u0576\u0565\u0576\u0561\u056C"
         }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\u0574\u0578\u0582\u057F\u0584",
@@ -8566,8 +8566,8 @@ var init_id = __esm({
         set: { unit: "item", verb: "memiliki" },
         map: { unit: "item", verb: "memiliki" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "input",
@@ -8684,8 +8684,8 @@ var init_is = __esm({
         set: { unit: "hluti", verb: "a\xF0 hafa" },
         map: { unit: "hluti", verb: "a\xF0 hafa" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "gildi",
@@ -8805,8 +8805,8 @@ var init_it = __esm({
         set: { unit: "elementi", verb: "avere" },
         map: { unit: "elementi", verb: "avere" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "input",
@@ -8925,8 +8925,8 @@ var init_ja = __esm({
         set: { unit: "\u8981\u7D20", verb: "\u3067\u3042\u308B" },
         map: { unit: "\u8981\u7D20", verb: "\u3067\u3042\u308B" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\u5165\u529B\u5024",
@@ -9044,8 +9044,8 @@ var init_ka = __esm({
         set: { unit: "\u10D4\u10DA\u10D4\u10DB\u10D4\u10DC\u10E2\u10D8", verb: "\u10E3\u10DC\u10D3\u10D0 \u10E8\u10D4\u10D8\u10EA\u10D0\u10D5\u10D3\u10D4\u10E1" },
         map: { unit: "\u10D4\u10DA\u10D4\u10DB\u10D4\u10DC\u10E2\u10D8", verb: "\u10E3\u10DC\u10D3\u10D0 \u10E8\u10D4\u10D8\u10EA\u10D0\u10D5\u10D3\u10D4\u10E1" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\u10E8\u10D4\u10E7\u10D5\u10D0\u10DC\u10D0",
@@ -9168,8 +9168,8 @@ var init_km = __esm({
         set: { unit: "\u1792\u17B6\u178F\u17BB", verb: "\u1782\u17BD\u179A\u1798\u17B6\u1793" },
         map: { unit: "\u1792\u17B6\u178F\u17BB", verb: "\u1782\u17BD\u179A\u1798\u17B6\u1793" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\u1791\u17B7\u1793\u17D2\u1793\u1793\u17D0\u1799\u1794\u1789\u17D2\u1785\u17BC\u179B",
@@ -9300,8 +9300,8 @@ var init_kn = __esm({
         set: { unit: "\u0CB5\u0CB8\u0CCD\u0CA4\u0CC1\u0C97\u0CB3\u0CC1", verb: "\u0CB9\u0CCA\u0C82\u0CA6\u0CB2\u0CC1" },
         map: { unit: "entries", verb: "\u0CB9\u0CCA\u0C82\u0CA6\u0CB2\u0CC1" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\u0C87\u0CA8\u0CCD\u0CAA\u0CC1\u0C9F\u0CCD",
@@ -9422,8 +9422,8 @@ var init_ko = __esm({
         set: { unit: "\uAC1C", verb: "to have" },
         map: { unit: "\uAC1C", verb: "to have" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\uC785\uB825",
@@ -9621,8 +9621,8 @@ var init_lt = __esm({
           }
         }
       };
-      function getSizing(origin, unitType, inclusive, targetShouldBe) {
-        const result = Sizable[origin] ?? null;
+      function getSizing(origin2, unitType, inclusive, targetShouldBe) {
+        const result = Sizable[origin2] ?? null;
         if (result === null)
           return result;
         return {
@@ -9693,20 +9693,20 @@ var init_lt = __esm({
               return `Privalo b\u016Bti ${stringifyPrimitive(issue2.values[0])}`;
             return `Privalo b\u016Bti vienas i\u0161 ${joinValues(issue2.values, "|")} pasirinkim\u0173`;
           case "too_big": {
-            const origin = TypeDictionary[issue2.origin] ?? issue2.origin;
+            const origin2 = TypeDictionary[issue2.origin] ?? issue2.origin;
             const sizing = getSizing(issue2.origin, getUnitTypeFromNumber(Number(issue2.maximum)), issue2.inclusive ?? false, "smaller");
             if (sizing?.verb)
-              return `${capitalizeFirstCharacter(origin ?? issue2.origin ?? "reik\u0161m\u0117")} ${sizing.verb} ${issue2.maximum.toString()} ${sizing.unit ?? "element\u0173"}`;
+              return `${capitalizeFirstCharacter(origin2 ?? issue2.origin ?? "reik\u0161m\u0117")} ${sizing.verb} ${issue2.maximum.toString()} ${sizing.unit ?? "element\u0173"}`;
             const adj = issue2.inclusive ? "ne didesnis kaip" : "ma\u017Eesnis kaip";
-            return `${capitalizeFirstCharacter(origin ?? issue2.origin ?? "reik\u0161m\u0117")} turi b\u016Bti ${adj} ${issue2.maximum.toString()} ${sizing?.unit}`;
+            return `${capitalizeFirstCharacter(origin2 ?? issue2.origin ?? "reik\u0161m\u0117")} turi b\u016Bti ${adj} ${issue2.maximum.toString()} ${sizing?.unit}`;
           }
           case "too_small": {
-            const origin = TypeDictionary[issue2.origin] ?? issue2.origin;
+            const origin2 = TypeDictionary[issue2.origin] ?? issue2.origin;
             const sizing = getSizing(issue2.origin, getUnitTypeFromNumber(Number(issue2.minimum)), issue2.inclusive ?? false, "bigger");
             if (sizing?.verb)
-              return `${capitalizeFirstCharacter(origin ?? issue2.origin ?? "reik\u0161m\u0117")} ${sizing.verb} ${issue2.minimum.toString()} ${sizing.unit ?? "element\u0173"}`;
+              return `${capitalizeFirstCharacter(origin2 ?? issue2.origin ?? "reik\u0161m\u0117")} ${sizing.verb} ${issue2.minimum.toString()} ${sizing.unit ?? "element\u0173"}`;
             const adj = issue2.inclusive ? "ne ma\u017Eesnis kaip" : "didesnis kaip";
-            return `${capitalizeFirstCharacter(origin ?? issue2.origin ?? "reik\u0161m\u0117")} turi b\u016Bti ${adj} ${issue2.minimum.toString()} ${sizing?.unit}`;
+            return `${capitalizeFirstCharacter(origin2 ?? issue2.origin ?? "reik\u0161m\u0117")} turi b\u016Bti ${adj} ${issue2.minimum.toString()} ${sizing?.unit}`;
           }
           case "invalid_format": {
             const _issue = issue2;
@@ -9730,8 +9730,8 @@ var init_lt = __esm({
           case "invalid_union":
             return "Klaidinga \u012Fvestis";
           case "invalid_element": {
-            const origin = TypeDictionary[issue2.origin] ?? issue2.origin;
-            return `${capitalizeFirstCharacter(origin ?? issue2.origin ?? "reik\u0161m\u0117")} turi klaiding\u0105 \u012Fvest\u012F`;
+            const origin2 = TypeDictionary[issue2.origin] ?? issue2.origin;
+            return `${capitalizeFirstCharacter(origin2 ?? issue2.origin ?? "reik\u0161m\u0117")} turi klaiding\u0105 \u012Fvest\u012F`;
           }
           default:
             return "Klaidinga \u012Fvestis";
@@ -9759,8 +9759,8 @@ var init_mk = __esm({
         set: { unit: "\u0441\u0442\u0430\u0432\u043A\u0438", verb: "\u0434\u0430 \u0438\u043C\u0430\u0430\u0442" },
         map: { unit: "\u0441\u0442\u0430\u0432\u043A\u0438", verb: "\u0434\u0430 \u0438\u043C\u0430\u0430\u0442" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\u0432\u043D\u0435\u0441",
@@ -9880,8 +9880,8 @@ var init_ms = __esm({
         set: { unit: "elemen", verb: "mempunyai" },
         map: { unit: "elemen", verb: "mempunyai" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "input",
@@ -9999,8 +9999,8 @@ var init_ne = __esm({
         set: { unit: "\u0924\u0924\u094D\u0935", verb: "\u0939\u0941\u0928\u0941\u092A\u0930\u094D\u091B" },
         map: { unit: "\u092A\u094D\u0930\u0935\u093F\u0937\u094D\u091F\u093F", verb: "\u0939\u0941\u0928\u0941\u092A\u0930\u094D\u091B" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\u0907\u0928\u092A\u0941\u091F",
@@ -10117,8 +10117,8 @@ var init_nl = __esm({
         set: { unit: "elementen", verb: "heeft" },
         map: { unit: "elementen", verb: "heeft" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "invoer",
@@ -10239,8 +10239,8 @@ var init_nn = __esm({
         set: { unit: "element", verb: "\xE5 innehalde" },
         map: { unit: "element", verb: "\xE5 innehalde" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "input",
@@ -10359,8 +10359,8 @@ var init_no = __esm({
         set: { unit: "elementer", verb: "\xE5 inneholde" },
         map: { unit: "elementer", verb: "\xE5 inneholde" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "input",
@@ -10479,8 +10479,8 @@ var init_ota = __esm({
         set: { unit: "unsur", verb: "olmal\u0131d\u0131r" },
         map: { unit: "unsur", verb: "olmal\u0131d\u0131r" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "giren",
@@ -10600,8 +10600,8 @@ var init_ps = __esm({
         set: { unit: "\u062A\u0648\u06A9\u064A", verb: "\u0648\u0644\u0631\u064A" },
         map: { unit: "\u062A\u0648\u06A9\u064A", verb: "\u0648\u0644\u0631\u064A" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\u0648\u0631\u0648\u062F\u064A",
@@ -10726,8 +10726,8 @@ var init_pl = __esm({
         set: { unit: "element\xF3w", verb: "mie\u0107" },
         map: { unit: "element\xF3w", verb: "mie\u0107" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "wyra\u017Cenie",
@@ -10847,8 +10847,8 @@ var init_pt = __esm({
         set: { unit: "elementos" },
         map: { unit: "entradas" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "a entrada",
@@ -10997,8 +10997,8 @@ var init_pt_BR = __esm({
         set: { unit: "elementos" },
         map: { unit: "entradas" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "a entrada",
@@ -11148,8 +11148,8 @@ var init_ro = __esm({
         set: { unit: "elemente", verb: "s\u0103 aib\u0103" },
         map: { unit: "intr\u0103ri", verb: "s\u0103 aib\u0103" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "intrare",
@@ -11327,8 +11327,8 @@ var init_ru = __esm({
           verb: "\u0438\u043C\u0435\u0442\u044C"
         }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\u0432\u0432\u043E\u0434",
@@ -11452,8 +11452,8 @@ var init_sk = __esm({
         set: { unit: "prvkov", verb: "ma\u0165" },
         map: { unit: "polo\u017Eiek", verb: "ma\u0165" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "regul\xE1rny v\xFDraz",
@@ -11575,8 +11575,8 @@ var init_sl = __esm({
         set: { unit: "elementov", verb: "imeti" },
         map: { unit: "elementov", verb: "imeti" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "vnos",
@@ -11696,8 +11696,8 @@ var init_sv = __esm({
         set: { unit: "objekt", verb: "att inneh\xE5lla" },
         map: { unit: "objekt", verb: "att inneh\xE5lla" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "regulj\xE4rt uttryck",
@@ -11818,8 +11818,8 @@ var init_ta = __esm({
         set: { unit: "\u0B89\u0BB1\u0BC1\u0BAA\u0BCD\u0BAA\u0BC1\u0B95\u0BB3\u0BCD", verb: "\u0B95\u0BCA\u0BA3\u0BCD\u0B9F\u0BBF\u0BB0\u0BC1\u0B95\u0BCD\u0B95 \u0BB5\u0BC7\u0BA3\u0BCD\u0B9F\u0BC1\u0BAE\u0BCD" },
         map: { unit: "\u0B89\u0BB1\u0BC1\u0BAA\u0BCD\u0BAA\u0BC1\u0B95\u0BB3\u0BCD", verb: "\u0B95\u0BCA\u0BA3\u0BCD\u0B9F\u0BBF\u0BB0\u0BC1\u0B95\u0BCD\u0B95 \u0BB5\u0BC7\u0BA3\u0BCD\u0B9F\u0BC1\u0BAE\u0BCD" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\u0B89\u0BB3\u0BCD\u0BB3\u0BC0\u0B9F\u0BC1",
@@ -11940,8 +11940,8 @@ var init_tg = __esm({
         set: { unit: "\u0443\u043D\u0441\u0443\u0440", verb: "\u0434\u043E\u0448\u0442\u0430 \u0431\u043E\u0448\u0430\u0434" },
         map: { unit: "\u0441\u0430\u0431\u0442", verb: "\u0434\u043E\u0448\u0442\u0430 \u0431\u043E\u0448\u0430\u0434" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\u0432\u0443\u0440\u0443\u0434",
@@ -12063,8 +12063,8 @@ var init_th = __esm({
         set: { unit: "\u0E23\u0E32\u0E22\u0E01\u0E32\u0E23", verb: "\u0E04\u0E27\u0E23\u0E21\u0E35" },
         map: { unit: "\u0E23\u0E32\u0E22\u0E01\u0E32\u0E23", verb: "\u0E04\u0E27\u0E23\u0E21\u0E35" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E17\u0E35\u0E48\u0E1B\u0E49\u0E2D\u0E19",
@@ -12185,8 +12185,8 @@ var init_tk = __esm({
         set: { unit: "elementler", verb: "bolmaly" },
         map: { unit: "elementler", verb: "bolmaly" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "giri\u015F",
@@ -12299,8 +12299,8 @@ var init_tr = __esm({
         set: { unit: "\xF6\u011Fe", verb: "olmal\u0131" },
         map: { unit: "\xF6\u011Fe", verb: "olmal\u0131" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "girdi",
@@ -12416,8 +12416,8 @@ var init_uk = __esm({
         set: { unit: "\u0435\u043B\u0435\u043C\u0435\u043D\u0442\u0456\u0432", verb: "\u043C\u0430\u0442\u0438\u043C\u0435" },
         map: { unit: "\u0435\u043B\u0435\u043C\u0435\u043D\u0442\u0456\u0432", verb: "\u043C\u0430\u0442\u0438\u043C\u0435" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\u0432\u0445\u0456\u0434\u043D\u0456 \u0434\u0430\u043D\u0456",
@@ -12546,8 +12546,8 @@ var init_ur = __esm({
         set: { unit: "\u0622\u0626\u0679\u0645\u0632", verb: "\u06C1\u0648\u0646\u0627" },
         map: { unit: "\u0622\u0626\u0679\u0645\u0632", verb: "\u06C1\u0648\u0646\u0627" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\u0627\u0646 \u067E\u0679",
@@ -12668,8 +12668,8 @@ var init_uz = __esm({
         set: { unit: "element", verb: "bo\u2018lishi kerak" },
         map: { unit: "yozuv", verb: "bo\u2018lishi kerak" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "kirish",
@@ -12788,8 +12788,8 @@ var init_vi = __esm({
         set: { unit: "ph\u1EA7n t\u1EED", verb: "c\xF3" },
         map: { unit: "ph\u1EA7n t\u1EED", verb: "c\xF3" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\u0111\u1EA7u v\xE0o",
@@ -12908,8 +12908,8 @@ var init_zh_CN = __esm({
         set: { unit: "\u9879", verb: "\u5305\u542B" },
         map: { unit: "\u9879", verb: "\u5305\u542B" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\u8F93\u5165",
@@ -13029,8 +13029,8 @@ var init_zh_TW = __esm({
         set: { unit: "\u9805\u76EE", verb: "\u64C1\u6709" },
         map: { unit: "\u9805\u76EE", verb: "\u64C1\u6709" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\u8F38\u5165",
@@ -13148,8 +13148,8 @@ var init_yo = __esm({
         set: { unit: "nkan", verb: "n\xED" },
         map: { unit: "nkan", verb: "n\xED" }
       };
-      function getSizing(origin) {
-        return Sizable[origin] ?? null;
+      function getSizing(origin2) {
+        return Sizable[origin2] ?? null;
       }
       const FormatDictionary = {
         regex: "\u1EB9\u0300r\u1ECD \xECb\xE1w\u1ECDl\xE9",
@@ -21464,7 +21464,15 @@ function approvalProblem(event, decision) {
   if (event === "COMMENT" && decision.reasons.length === 0) return "a comment names one reason or more";
   return null;
 }
-var reviewVocabularyV1, vocabulary, angleSchema, finderAngleSchema, phaseSchema, candidatePhaseSchema, deduplicationPhaseSchema, verificationPhaseSchema, phaseOutcomeSchema, recordedBlockerCodeSchema, verdictSchema, severitySchema, reviewIdentifiersV1, candidateIdSchema, groupIdSchema, unitKeySchema, recordedTextLengthV1, recordedTextSchema, runCreatedV1, runAbandonedV1, commitId, frozenFileSchema, scopeFileSchema, scopeRequestSchema, scopeModeSchema, scopeCapturedV1, effortSchema, accessSchema, deniedToolSchema, sessionIdSchema, workerLaunchedV1, workerOutcomeSchema, workerFinishedV1, workerLostV1, pinnedRoleSchema, reviewConfiguredV1, limitsChangedV1, phaseStartedV1, blockerSchema, phaseFinishedV1, worktreeCheckedV1, recordedCandidateSchema, leadSchema, candidatesRecordedFields, candidatesRecordedV1, changeTextLengthV1, changeTextSchema, changeSourceSchema, changeWhyFromCountV1, changeRestsOnCountV1, changeConditionFilesCountV1, changeConditionSchema, changeReadingSchema, candidatesRecordedV2, changeReadingSchemaV2, candidatesRecordedV3, attemptFailedV1, angleFailedV1, deduplicationRecordedV1, verificationPlannedV1, verdictsRecordedV1, groupUnverifiedV1, rankedFindingSchema, rankingRecordedV1, spendSchema, reportWrittenV1, reviewVocabularyV2, reviewIdentifiersV2, vocabularyV2, phaseSchemaV2, checkPhaseSchemaV2, editingPhaseSchemaV2, checkKindSchemaV2, clusterIdSchemaV2, batchKeySchemaV2, blockerSchemaV2, reviewConfiguredV2, phaseStartedV2, phaseFinishedV2, maxStraysPerCheck, worktreeCheckedV2, attemptFailedV2, workerLostV2, reportWrittenV2, fixesPlannedV1, fixesReplannedV1, plannedCheckSchema, checksPlannedV1, checkRanV1, commitMessageSchema, fixedFindingSchema, fixRecordedV1, revisedFileSchema, treeRevisedV1, unitUnattemptedV1, commitsCreatedV1, reviewVocabularyV3, vocabularyV3, phaseSchemaV3, checkKindSchemaV3, checkBaseSchemaV3, blockerSchemaV3, reviewConfiguredV3, codexWindowsSandboxesV4, reviewConfiguredV4, phaseStartedV3, phaseFinishedV3, worktreeCheckedV3, attemptFailedV3, workerLostV3, reportWrittenV3, surveyPathSchema, conventionSourceSchema, userRuleDecisionSchema, surveyedCheckSchema, surveyRecordedV1, surveyFailedV1, plannedCheckSchemaV2, checksPlannedV2, reviewVocabularyV4, vocabularyV4, phaseSchemaV4, reviewConfiguredV5, phaseStartedV4, phaseFinishedV4, worktreeCheckedV4, attemptFailedV4, workerLostV4, reportWrittenV4, decisionText, decidedFix, decidedLeave, decidedAsk, decidedDeparture, recordedDecisionSchema, decisionsRecordedV1, reviewVocabularyV5, vocabularyV5, blockerSchemaV5, phaseFinishedV5, attemptFailedV5, claimedPathSchema, maxClaimFilesPerEvent, pathsOnce, filesClaimedV1, claimsLostV1, fixPinnedV1, reviewVocabularyV6, vocabularyV6, phaseSchemaV6, editingPhaseSchemaV6, checkPhaseSchemaV6, phaseStartedV5, phaseFinishedV6, worktreeCheckedV5, attemptFailedV6, workerLostV5, reportWrittenV5, treeRevisedV2, fixRecordedV2, checkRanV2, answerSchemaV1, answerNoteLengthV1, answerRecordedV1, answerPassV1, recordedSettingsV1, settingLayerSchemaV1, fileLayerSchemaV1, settingNameSchemaV1, settingTextSchemaV1, recordedCheckSettingV1, settingLayersSchemaV1, runtimeLayersMatch, settingsSourcesShapeV1, sourcesProblem, refineSources, settingsRecordedV1, reviewConfiguredV6, scopeRequestSchemaV2, scopeCapturedV2, plannedCheckSchemaV3, checksPlannedV3, fixSettingsRecordedV1, fixPinnedV2, reviewVocabularyV7, vocabularyV7, attemptNumber, checkStartedV1, checkRanV3, restoredFileSchemaV1, treeRestoredV1, worktreeCheckedV6, attemptFailedV7, fixReopenedV1, commitsPreparedV1, commitsDroppedV1, reviewVocabularyV8, vocabularyV8, phaseSchemaV8, editingPhaseSchemaV8, reviewConfiguredV7, phaseStartedV6, phaseFinishedV7, worktreeCheckedV7, attemptFailedV8, workerLostV6, reportWrittenV6, treeRevisedV3, fixRecordedV3, unitUnattemptedV2, fixReopenedV2, documentationItemIdSchema, documentationSearchId, documentationItemSchemaV1, documentationPlannedV1, reviewVocabularyV9, vocabularyV9, phaseSchemaV9, checkPhaseSchemaV9, reviewConfiguredV8, phaseStartedV7, phaseFinishedV8, worktreeCheckedV8, checkStartedV2, checkRanV4, comparisonWordsLengthV1, fixRecordedV4, reportWrittenV7, reviewVocabularyV10, verdictBasisSchemaV10, reviewConfiguredV9, citedRunLimitsV1, frozenProbeSchemaV1, citedRunFieldsV1, foundRunFieldsV1, verdictsRecordedV2, validationRunSchemaV1, fixedFindingSchemaV2, fixRecordedV5, reviewVocabularyV11, vocabularyV11, phaseSchemaV11, phaseStartedV8, phaseFinishedV9, worktreeCheckedV9, attemptFailedV9, workerLostV7, reportWrittenV8, githubHostSchemaV1, githubNameSchemaV1, pullRequestTargetSchemaV1, githubUrlSchemaV1, scopeRequestSchemaV3, pullRequestFactsSchemaV1, scopeCapturedV3, recordedSettingsV2, settingNameSchemaV2, languageTagSchemaV1, settingsRecordedV2, reviewConfiguredV10, partFailuresSchemaV1, droppedPartSchemaV1, partName, refineExplanation, explanationRecordedV1, reviewVocabularyV12, vocabularyV12, reviewConfiguredV11, verifierNoteLengthV1, verifierNoteSchemaV1, unconfirmedSchemaV1, verdictsRecordedV3, droppedPartSchemaV2, explanationRecordedV2, publicationMarkerSchemaV1, publishPreparedShapeV1, publishPreparedV1, githubItemSchemaV1, publishPostedShapeV1, eachFindingOneComment, publishPostedV1, publishDroppedV1, reviewVocabularyV13, vocabularyV13, settledChoiceSchemaV1, settlementRulesV1, blankText, recordedFixV1, recordedLeaveV1, recordedAskV1, decidedLeaveV2, recordedDecisionSchemaV2, decisionsRecordedV2, reviewVocabularyV14, vocabularyV14, reviewConfiguredV12, droppedPartSchemaV3, explanationRecordedV3, reviewVocabularyV15, vocabularyV15, reviewConfiguredV13, droppedPartSchemaV4, explanationRecordedV4, reviewVocabularyV16, vocabularyV16, riskGradeSchemaV1, reviewConfiguredV14, reviewConfiguredV15, assessmentLimitsV1, assessmentRecordedV1, assessmentFailedV1, riskGradedV1, droppedPartSchemaV5, explanationRecordedV5, recordedSettingsV3, settingNameSchemaV3, approvalPolicySchemaV1, settingsRecordedV3, reviewConfiguredV16, approvalVocabularyV1, reviewEventSchemaV1, approvalReasonSchemaV1, approvalLimitsV1, githubLoginSchemaV1, approvalFindingsLimitV1, conditionHolds, approvalConditionsSchemaV1, conditionReasonsV1, approvalDecisionSchemaV1, publishPreparedV2, publishPostedV2, eventRegistry;
+function originFaultsV1(decision) {
+  const faults = [];
+  if (decision.decision === "leave" && decision.leave?.reason === "outside-change-not-regression" && decision.origin.value !== "existing") {
+    faults.push(`is left as \`outside-change-not-regression\` with the origin \`${decision.origin.value}\`, and that reason needs \`existing\`: an origin \`${decision.origin.value}\` says that the change made the defect or made it worse, so the finding is inside the change; change the decision first, to \`fix\` or \`ask\` or to a \`leave\` for another reason, and give \`existing\` only where the basis cites the same defect in the base`);
+  }
+  if (blankText(decision.origin.basis)) faults.push("gives an origin whose basis is blank; state in one sentence what you compared, and cite it");
+  return faults;
+}
+var reviewVocabularyV1, vocabulary, angleSchema, finderAngleSchema, phaseSchema, candidatePhaseSchema, deduplicationPhaseSchema, verificationPhaseSchema, phaseOutcomeSchema, recordedBlockerCodeSchema, verdictSchema, severitySchema, reviewIdentifiersV1, candidateIdSchema, groupIdSchema, unitKeySchema, recordedTextLengthV1, recordedTextSchema, runCreatedV1, runAbandonedV1, commitId, frozenFileSchema, scopeFileSchema, scopeRequestSchema, scopeModeSchema, scopeCapturedV1, effortSchema, accessSchema, deniedToolSchema, sessionIdSchema, workerLaunchedV1, workerOutcomeSchema, workerFinishedV1, workerLostV1, pinnedRoleSchema, reviewConfiguredV1, limitsChangedV1, phaseStartedV1, blockerSchema, phaseFinishedV1, worktreeCheckedV1, recordedCandidateSchema, leadSchema, candidatesRecordedFields, candidatesRecordedV1, changeTextLengthV1, changeTextSchema, changeSourceSchema, changeWhyFromCountV1, changeRestsOnCountV1, changeConditionFilesCountV1, changeConditionSchema, changeReadingSchema, candidatesRecordedV2, changeReadingSchemaV2, candidatesRecordedV3, attemptFailedV1, angleFailedV1, deduplicationRecordedV1, verificationPlannedV1, verdictsRecordedV1, groupUnverifiedV1, rankedFindingSchema, rankingRecordedV1, spendSchema, reportWrittenV1, reviewVocabularyV2, reviewIdentifiersV2, vocabularyV2, phaseSchemaV2, checkPhaseSchemaV2, editingPhaseSchemaV2, checkKindSchemaV2, clusterIdSchemaV2, batchKeySchemaV2, blockerSchemaV2, reviewConfiguredV2, phaseStartedV2, phaseFinishedV2, maxStraysPerCheck, worktreeCheckedV2, attemptFailedV2, workerLostV2, reportWrittenV2, fixesPlannedV1, fixesReplannedV1, plannedCheckSchema, checksPlannedV1, checkRanV1, commitMessageSchema, fixedFindingSchema, fixRecordedV1, revisedFileSchema, treeRevisedV1, unitUnattemptedV1, commitsCreatedV1, reviewVocabularyV3, vocabularyV3, phaseSchemaV3, checkKindSchemaV3, checkBaseSchemaV3, blockerSchemaV3, reviewConfiguredV3, codexWindowsSandboxesV4, reviewConfiguredV4, phaseStartedV3, phaseFinishedV3, worktreeCheckedV3, attemptFailedV3, workerLostV3, reportWrittenV3, surveyPathSchema, conventionSourceSchema, userRuleDecisionSchema, surveyedCheckSchema, surveyRecordedV1, surveyFailedV1, plannedCheckSchemaV2, checksPlannedV2, reviewVocabularyV4, vocabularyV4, phaseSchemaV4, reviewConfiguredV5, phaseStartedV4, phaseFinishedV4, worktreeCheckedV4, attemptFailedV4, workerLostV4, reportWrittenV4, decisionText, decidedFix, decidedLeave, decidedAsk, decidedDeparture, recordedDecisionSchema, decisionsRecordedV1, reviewVocabularyV5, vocabularyV5, blockerSchemaV5, phaseFinishedV5, attemptFailedV5, claimedPathSchema, maxClaimFilesPerEvent, pathsOnce, filesClaimedV1, claimsLostV1, fixPinnedV1, reviewVocabularyV6, vocabularyV6, phaseSchemaV6, editingPhaseSchemaV6, checkPhaseSchemaV6, phaseStartedV5, phaseFinishedV6, worktreeCheckedV5, attemptFailedV6, workerLostV5, reportWrittenV5, treeRevisedV2, fixRecordedV2, checkRanV2, answerSchemaV1, answerNoteLengthV1, answerRecordedV1, answerPassV1, recordedSettingsV1, settingLayerSchemaV1, fileLayerSchemaV1, settingNameSchemaV1, settingTextSchemaV1, recordedCheckSettingV1, settingLayersSchemaV1, runtimeLayersMatch, settingsSourcesShapeV1, sourcesProblem, refineSources, settingsRecordedV1, reviewConfiguredV6, scopeRequestSchemaV2, scopeCapturedV2, plannedCheckSchemaV3, checksPlannedV3, fixSettingsRecordedV1, fixPinnedV2, reviewVocabularyV7, vocabularyV7, attemptNumber, checkStartedV1, checkRanV3, restoredFileSchemaV1, treeRestoredV1, worktreeCheckedV6, attemptFailedV7, fixReopenedV1, commitsPreparedV1, commitsDroppedV1, reviewVocabularyV8, vocabularyV8, phaseSchemaV8, editingPhaseSchemaV8, reviewConfiguredV7, phaseStartedV6, phaseFinishedV7, worktreeCheckedV7, attemptFailedV8, workerLostV6, reportWrittenV6, treeRevisedV3, fixRecordedV3, unitUnattemptedV2, fixReopenedV2, documentationItemIdSchema, documentationSearchId, documentationItemSchemaV1, documentationPlannedV1, reviewVocabularyV9, vocabularyV9, phaseSchemaV9, checkPhaseSchemaV9, reviewConfiguredV8, phaseStartedV7, phaseFinishedV8, worktreeCheckedV8, checkStartedV2, checkRanV4, comparisonWordsLengthV1, fixRecordedV4, reportWrittenV7, reviewVocabularyV10, verdictBasisSchemaV10, reviewConfiguredV9, citedRunLimitsV1, frozenProbeSchemaV1, citedRunFieldsV1, foundRunFieldsV1, verdictsRecordedV2, validationRunSchemaV1, fixedFindingSchemaV2, fixRecordedV5, reviewVocabularyV11, vocabularyV11, phaseSchemaV11, phaseStartedV8, phaseFinishedV9, worktreeCheckedV9, attemptFailedV9, workerLostV7, reportWrittenV8, githubHostSchemaV1, githubNameSchemaV1, pullRequestTargetSchemaV1, githubUrlSchemaV1, scopeRequestSchemaV3, pullRequestFactsSchemaV1, scopeCapturedV3, recordedSettingsV2, settingNameSchemaV2, languageTagSchemaV1, settingsRecordedV2, reviewConfiguredV10, partFailuresSchemaV1, droppedPartSchemaV1, partName, refineExplanation, explanationRecordedV1, reviewVocabularyV12, vocabularyV12, reviewConfiguredV11, verifierNoteLengthV1, verifierNoteSchemaV1, unconfirmedSchemaV1, verdictsRecordedV3, droppedPartSchemaV2, explanationRecordedV2, publicationMarkerSchemaV1, publishPreparedShapeV1, publishPreparedV1, githubItemSchemaV1, publishPostedShapeV1, eachFindingOneComment, publishPostedV1, publishDroppedV1, reviewVocabularyV13, vocabularyV13, settledChoiceSchemaV1, settlementRulesV1, blankText, recordedFixV1, recordedLeaveV1, recordedAskV1, decidedLeaveV2, recordedDecisionSchemaV2, decisionsRecordedV2, reviewVocabularyV14, vocabularyV14, reviewConfiguredV12, droppedPartSchemaV3, explanationRecordedV3, reviewVocabularyV15, vocabularyV15, reviewConfiguredV13, droppedPartSchemaV4, explanationRecordedV4, reviewVocabularyV16, vocabularyV16, riskGradeSchemaV1, reviewConfiguredV14, reviewConfiguredV15, assessmentLimitsV1, assessmentRecordedV1, assessmentFailedV1, riskGradedV1, droppedPartSchemaV5, explanationRecordedV5, recordedSettingsV3, settingNameSchemaV3, approvalPolicySchemaV1, settingsRecordedV3, reviewConfiguredV16, approvalVocabularyV1, reviewEventSchemaV1, approvalReasonSchemaV1, approvalLimitsV1, githubLoginSchemaV1, approvalFindingsLimitV1, conditionHolds, approvalConditionsSchemaV1, conditionReasonsV1, approvalDecisionSchemaV1, publishPreparedV2, publishPostedV2, reviewVocabularyV17, vocabularyV17, originSchemaV1, deciderOriginSchemaV1, recordedFixV2, recordedLeaveV2, recordedAskV2, recordedDecisionSchemaV3, decisionsRecordedV3, originJudgedV1, eventRegistry;
 var init_events = __esm({
   "src/checkpoint/events.ts"() {
     "use strict";
@@ -23344,6 +23352,35 @@ var init_events = __esm({
       message: "each finding has one comment",
       path: ["comments"]
     });
+    reviewVocabularyV17 = {
+      ...reviewVocabularyV16,
+      origins: ["introduced", "worsened", "existing"]
+    };
+    vocabularyV17 = reviewVocabularyV17;
+    originSchemaV1 = external_exports.enum(vocabularyV17.origins);
+    deciderOriginSchemaV1 = external_exports.strictObject({ value: originSchemaV1, basis: decisionText(400) });
+    [recordedFixV2, recordedLeaveV2, recordedAskV2] = recordedDecisionSchemaV2.options;
+    recordedDecisionSchemaV3 = external_exports.discriminatedUnion("decision", [
+      external_exports.strictObject({ ...recordedFixV2.shape, origin: deciderOriginSchemaV1 }),
+      external_exports.strictObject({ ...recordedLeaveV2.shape, origin: deciderOriginSchemaV1 }),
+      external_exports.strictObject({ ...recordedAskV2.shape, origin: deciderOriginSchemaV1 })
+    ]);
+    decisionsRecordedV3 = external_exports.strictObject({
+      workerId: external_exports.uuid(),
+      decisions: external_exports.array(recordedDecisionSchemaV3).min(1),
+      addedLines: external_exports.array(candidateIdSchema).max(2e3)
+    }).refine((recorded) => new Set(recorded.decisions.map((decided) => decided.id)).size === recorded.decisions.length, {
+      message: "each finding is decided once",
+      path: ["decisions"]
+    }).refine((recorded) => new Set(recorded.addedLines).size === recorded.addedLines.length, {
+      message: "each finding is named once among the added lines",
+      path: ["addedLines"]
+    });
+    originJudgedV1 = external_exports.strictObject({
+      id: candidateIdSchema,
+      value: originSchemaV1,
+      note: external_exports.string().min(1).max(answerNoteLengthV1).nullable()
+    });
     eventRegistry = defineRegistry({
       "run.created": { 1: { schema: runCreatedV1 } },
       "run.abandoned": { 1: { schema: runAbandonedV1 } },
@@ -23381,7 +23418,7 @@ var init_events = __esm({
       "commits.dropped": { 1: { schema: commitsDroppedV1 } },
       "survey.recorded": { 1: { schema: surveyRecordedV1 } },
       "survey.failed": { 1: { schema: surveyFailedV1 } },
-      "decisions.recorded": { 1: { schema: decisionsRecordedV1 }, 2: { schema: decisionsRecordedV2 } },
+      "decisions.recorded": { 1: { schema: decisionsRecordedV1 }, 2: { schema: decisionsRecordedV2 }, 3: { schema: decisionsRecordedV3 } },
       "files.claimed": { 1: { schema: filesClaimedV1 } },
       "claims.lost": { 1: { schema: claimsLostV1 } },
       "fix.pinned": { 1: { schema: fixPinnedV1 }, 2: { schema: fixPinnedV2 } },
@@ -23390,6 +23427,7 @@ var init_events = __esm({
       "answer.recorded": { 1: { schema: answerRecordedV1 } },
       "answer.pass": { 1: { schema: answerPassV1 } },
       "risk.graded": { 1: { schema: riskGradedV1 } },
+      "origin.judged": { 1: { schema: originJudgedV1 } },
       "explanation.recorded": { 1: { schema: explanationRecordedV1 }, 2: { schema: explanationRecordedV2 }, 3: { schema: explanationRecordedV3 }, 4: { schema: explanationRecordedV4 }, 5: { schema: explanationRecordedV5 } },
       "publish.prepared": { 1: { schema: publishPreparedV1 }, 2: { schema: publishPreparedV2 } },
       "publish.posted": { 1: { schema: publishPostedV1 }, 2: { schema: publishPostedV2 } },
@@ -23425,7 +23463,7 @@ function candidateIdPrefix(phase, key) {
 function singleUnitKey(phase) {
   return phase === "triage" ? triageUnitKey : phase;
 }
-var finderAngles, finderAngleSchema2, angles, angleSchema2, angleClasses, reviewRoles, isFinderRole, phases, phaseSchema2, fixPhases, answerPhases, checkPhases, checkPhaseSchema, editingPhases, editingPhaseSchema, treeCheckPhases, isCheckPhase, isTreeCheckPhase, isEditingPhase, fixPassEditingPhases, answeredUnits, answersFindings, repairUnitKey, documentationUnitKey, budgetDegradingPhases, isBudgetDegradingPhase, claimingPhases, isClaimingPhase, clusterIdSchema, batchKeySchema, checkOutcomes, checkOutcomeSchema, failedOrTimedOut, candidatePhases, candidatePhaseSchema2, deduplicationPhases, deduplicationPhaseSchema2, verificationPhases, verificationPhaseSchema2, phaseOutcomes, phaseOutcomeSchema2, recordedBlockerCodes, recordedBlockerCodeSchema2, lostClaimWords, blockerActions, continuedCheckUnavailableAction, surveyWorkerFailedAction, surveyWorkerFailedActions, checkKinds, checkKindSchema, checkOrigins, checkOriginSchema, checkBases, checkBaseSchema, conventionLevels, conventionLevelSchema, userRulesSettings, userRulesSettingSchema, fixStatuses, fixStatusSchema, baseReadings, baseReadingSchema, baseSkipReasons, baseSkipReasonKeys, validationMethods, validationMethodSchema, suiteResults, suiteResultSchema, verdicts, verdictSchema2, verdictBases, verdictBasisSchema, verdictBasisWords, changeConditions, riskGrades, riskGradeSchema, unconfirmedKinds, findingKinds, approvalPolicies, approvalPolicySchema, reviewStates, decisionKinds, decisionKindSchema, asksToAct, decisionCountWords, leaveReasons, leaveReasonSchema, leaveReasonWords, settleSteps, settleStepSchema, settleStepWords, settledChoiceWords, severities, severitySchema2, candidateIdSchema2, groupIdSchema2, sweepIdPrefix, triageUnitKey, assessmentUnitKey, unitKeySchema2, maxRecordedTextLength, unitName;
+var finderAngles, finderAngleSchema2, angles, angleSchema2, angleClasses, reviewRoles, isFinderRole, phases, phaseSchema2, fixPhases, answerPhases, checkPhases, checkPhaseSchema, editingPhases, editingPhaseSchema, treeCheckPhases, isCheckPhase, isTreeCheckPhase, isEditingPhase, fixPassEditingPhases, answeredUnits, answersFindings, repairUnitKey, documentationUnitKey, budgetDegradingPhases, isBudgetDegradingPhase, claimingPhases, isClaimingPhase, clusterIdSchema, batchKeySchema, checkOutcomes, checkOutcomeSchema, failedOrTimedOut, candidatePhases, candidatePhaseSchema2, deduplicationPhases, deduplicationPhaseSchema2, verificationPhases, verificationPhaseSchema2, phaseOutcomes, phaseOutcomeSchema2, recordedBlockerCodes, recordedBlockerCodeSchema2, lostClaimWords, blockerActions, continuedCheckUnavailableAction, surveyWorkerFailedAction, surveyWorkerFailedActions, checkKinds, checkKindSchema, checkOrigins, checkOriginSchema, checkBases, checkBaseSchema, conventionLevels, conventionLevelSchema, userRulesSettings, userRulesSettingSchema, fixStatuses, fixStatusSchema, baseReadings, baseReadingSchema, baseSkipReasons, baseSkipReasonKeys, validationMethods, validationMethodSchema, suiteResults, suiteResultSchema, verdicts, verdictSchema2, verdictBases, verdictBasisSchema, verdictBasisWords, changeConditions, riskGrades, riskGradeSchema, unconfirmedKinds, findingKinds, approvalPolicies, approvalPolicySchema, reviewStates, decisionKinds, decisionKindSchema, asksToAct, decisionCountWords, leaveReasons, leaveReasonSchema, leaveReasonWords, origins, originSchema, originSources, settleSteps, settleStepSchema, settleStepWords, settledChoiceWords, severities, severitySchema2, candidateIdSchema2, groupIdSchema2, sweepIdPrefix, triageUnitKey, assessmentUnitKey, unitKeySchema2, maxRecordedTextLength, unitName;
 var init_vocabulary = __esm({
   "src/review/vocabulary.ts"() {
     "use strict";
@@ -23576,6 +23614,9 @@ var init_vocabulary = __esm({
       intended: "intended, as the repository states",
       settled: "a choice of shape, settled in favor of the code as it is"
     };
+    origins = ["introduced", "worsened", "existing"];
+    originSchema = external_exports.enum(origins);
+    originSources = ["person", "decider"];
     settleSteps = ["intent", "contract", "before", "kept", "shape", "scope", "none"];
     settleStepSchema = external_exports.enum(settleSteps);
     settleStepWords = {
@@ -23602,6 +23643,14 @@ var init_vocabulary = __esm({
 });
 
 // src/checkpoint/answer-state.ts
+function originOf(review2, id) {
+  const decider = review2.decisions?.find((decision) => decision.id === id)?.origin ?? null;
+  if (decider === null) return null;
+  const judged2 = Object.hasOwn(review2.personOrigins, id) ? review2.personOrigins[id] : null;
+  const person = judged2 === null ? null : { value: judged2.value, note: judged2.note, at: judged2.at };
+  const value = person?.value ?? decider.value;
+  return { value, by: person === null ? "decider" : "person", decider, person, addedLine: value === "existing" && review2.addedLines.includes(id) };
+}
 function standingAnswer(state, id) {
   return state.answers.findLast((answer3) => answer3.id === id) ?? null;
 }
@@ -24387,6 +24436,7 @@ function configure(state, payload, event, { surveyed, decided, documented, compa
     change: { kind: "unrecorded" },
     assessment: null,
     personGrade: null,
+    personOrigins: {},
     candidates: {},
     units: Object.fromEntries(phases.map((phase) => [phase, {}])),
     anglesNotRun: {},
@@ -24395,6 +24445,7 @@ function configure(state, payload, event, { surveyed, decided, documented, compa
     unverifiedGroups: Object.fromEntries(verificationPhases.map((phase) => [phase, {}])),
     ranking: null,
     decisions: null,
+    addedLines: [],
     report: null,
     reportSetAsideBy: null,
     continuedFrom: null,
@@ -24528,11 +24579,15 @@ function recordDecisions(state, payload, event, drafts, version2) {
   for (const decision of payload.decisions) {
     const by = decision.leave?.supersededBy ?? null;
     if (by !== null && (by === decision.id || kindOf.get(by) !== "fix")) throw invalid(event, `leaves ${decision.id} as superseded by ${by}, which is not another finding decided fix`);
-    const faults = version2 === 2 ? settlementFaultsV1(decision, candidateChoices(review2, findings.get(decision.id))) : [];
+    const faults = version2 === 1 ? [] : settlementFaultsV1(decision, candidateChoices(review2, findings.get(decision.id)));
+    if (version2 === 3) faults.push(...decision.origin === null ? ["has no origin"] : originFaultsV1({ ...decision, origin: decision.origin }));
     if (faults.length > 0) throw invalid(event, `records the decision of ${decision.id}, which ${faults.join("; and ")}`);
   }
+  for (const id of payload.addedLines) {
+    if (!kindOf.has(id)) throw invalid(event, `names ${id} among the added lines, which is not a decided finding`);
+  }
   const decisions = ranked2.map((id) => payload.decisions.find((decision) => decision.id === id));
-  return withReview(current, { ...review2, decisions, units: answered(review2, drafts, unit, payload.workerId) }, event);
+  return withReview(current, { ...review2, decisions, addedLines: [...payload.addedLines], units: answered(review2, drafts, unit, payload.workerId) }, event);
 }
 function recordExplanation(state, payload, event, drafts, version2) {
   const { current, review: review2 } = requireReview(state, event);
@@ -24568,7 +24623,7 @@ function unverifiedGroupsOf(review2) {
     })
   );
 }
-var judgesConditions, conditionsJudgeOf, invalid, unsettled, unsurveyed, unpinnedCodex, configuredV16, configured, configuredV14, configuredV13, configuredV12, configuredV11, configuredV10, configuredV9, configuredV8, configuredV7, configuredV6, configuredV5, configuredV4, configuredV3, configuredV2, configuredV1, limitsChanged, phaseStarted, phaseFinished, worktreeChecked, worktreeCheckedV12, candidatesRecorded, candidatesRecordedV22, candidatesRecordedV12, attemptFailed, angleFailed, assessmentRecorded, assessmentFailed, deduplicationRecorded, verificationPlanned, verdictsVersionOf, verdictsRecorded, verdictsRecordedV22, verdictsRecordedV12, groupUnverified, rankingRecorded, decisionsRecorded, decisionsRecordedV12, explanationVersionOf, versionHasRisk, explanationConfiguredAt, explanationRecorded, explanationRecordedV42, explanationRecordedV32, explanationRecordedV22, explanationRecordedV12, reportWritten, reportWrittenV12, reviewReducers;
+var judgesConditions, conditionsJudgeOf, invalid, unsettled, unsurveyed, unpinnedCodex, configuredV16, configured, configuredV14, configuredV13, configuredV12, configuredV11, configuredV10, configuredV9, configuredV8, configuredV7, configuredV6, configuredV5, configuredV4, configuredV3, configuredV2, configuredV1, limitsChanged, phaseStarted, phaseFinished, worktreeChecked, worktreeCheckedV12, candidatesRecorded, candidatesRecordedV22, candidatesRecordedV12, attemptFailed, angleFailed, assessmentRecorded, assessmentFailed, deduplicationRecorded, verificationPlanned, verdictsVersionOf, verdictsRecorded, verdictsRecordedV22, verdictsRecordedV12, groupUnverified, rankingRecorded, decisionsRecorded, decisionsRecordedV22, decisionsRecordedV12, explanationVersionOf, versionHasRisk, explanationConfiguredAt, explanationRecorded, explanationRecordedV42, explanationRecordedV32, explanationRecordedV22, explanationRecordedV12, reportWritten, reportWrittenV12, reviewReducers;
 var init_review_fold = __esm({
   "src/checkpoint/review-fold.ts"() {
     "use strict";
@@ -24742,8 +24797,9 @@ var init_review_fold = __esm({
       }
       return withReview(current, { ...review2, ranking: payload.findings, units: answered(review2, drafts, unit, payload.workerId) }, event);
     };
-    decisionsRecorded = (state, payload, event, drafts) => recordDecisions(state, payload, event, drafts, 2);
-    decisionsRecordedV12 = (state, payload, event, drafts) => recordDecisions(state, { ...payload, decisions: payload.decisions.map((decision) => ({ ...decision, settled: [] })) }, event, drafts, 1);
+    decisionsRecorded = (state, payload, event, drafts) => recordDecisions(state, payload, event, drafts, 3);
+    decisionsRecordedV22 = (state, payload, event, drafts) => recordDecisions(state, { ...payload, decisions: payload.decisions.map((decision) => ({ ...decision, origin: null })), addedLines: [] }, event, drafts, 2);
+    decisionsRecordedV12 = (state, payload, event, drafts) => recordDecisions(state, { ...payload, decisions: payload.decisions.map((decision) => ({ ...decision, settled: [], origin: null })), addedLines: [] }, event, drafts, 1);
     explanationVersionOf = (review2) => review2.writtenForm ? review2.assessmentStep ? 5 : 4 : review2.coreForm ? 3 : review2.reportForm ? 2 : 1;
     versionHasRisk = { 1: false, 2: false, 3: false, 4: false, 5: true };
     explanationConfiguredAt = { 1: "review.configured@10", 2: "review.configured@11", 3: "review.configured@12", 4: "review.configured@13", 5: "review.configured@15 or @16" };
@@ -24828,7 +24884,8 @@ var init_review_fold = __esm({
       "group.unverified@1": groupUnverified,
       "ranking.recorded@1": rankingRecorded,
       "decisions.recorded@1": decisionsRecordedV12,
-      "decisions.recorded@2": decisionsRecorded,
+      "decisions.recorded@2": decisionsRecordedV22,
+      "decisions.recorded@3": decisionsRecorded,
       "report.written@1": reportWrittenV12,
       "report.written@2": reportWritten,
       "report.written@3": reportWritten,
@@ -24873,7 +24930,7 @@ function treeHolds(review2, decision, answer3) {
       return false;
   }
 }
-var departs, takesAnswer, answerRecorded, answerPass, riskGraded, answerReducers;
+var departs, takesAnswer, answerRecorded, answerPass, riskGraded, originJudged, answerReducers;
 var init_answer_fold = __esm({
   "src/checkpoint/answer-fold.ts"() {
     "use strict";
@@ -24918,10 +24975,20 @@ var init_answer_fold = __esm({
       if (review2.report === null) throw invalid(event, "grades the risk while its report is not written");
       return withReview(current, { ...review2, personGrade: { ...payload, at: event.recordedAt } }, event);
     };
+    originJudged = (state, payload, event) => {
+      const { current, review: review2 } = requireReview(state, event);
+      if (current.status !== "active") throw invalid(event, `judges the origin of a finding of a run that is ${current.status}`);
+      if (review2.report === null) throw invalid(event, "judges the origin of a finding while its report is not written");
+      const decision = review2.decisions?.find((candidate) => candidate.id === payload.id);
+      if (decision === void 0) throw invalid(event, `judges the origin of ${payload.id}, which the run did not decide`);
+      if (decision.origin === null) throw invalid(event, `judges the origin of ${payload.id}, whose decision was recorded before deep-review recorded an origin`);
+      return withReview(current, { ...review2, personOrigins: { ...review2.personOrigins, [payload.id]: { ...payload, at: event.recordedAt } } }, event);
+    };
     answerReducers = {
       "answer.recorded@1": answerRecorded,
       "answer.pass@1": answerPass,
-      "risk.graded@1": riskGraded
+      "risk.graded@1": riskGraded,
+      "origin.judged@1": originJudged
     };
   }
 });
@@ -32094,7 +32161,7 @@ function decisionFaults(entry, findings, kindOf) {
     else if (by !== null && (by === entry.index || by >= count3 || kindOf.get(by) !== "fix")) faults.push(`${what} is superseded by [${String(by)}], which is not another finding of the task decided fix`);
   }
   const settlement = entry.decision === "leave" && entry.leave === null ? [] : settlementFaultsV1(entry, findings[entry.index]);
-  return [...faults, ...settlement.map((fault) => `${what} ${fault}`)];
+  return [...faults, ...settlement.map((fault) => `${what} ${fault}`), ...originFaultsV1(entry).map((fault) => `${what} ${fault}`)];
 }
 function faultsMessage(faults) {
   if (faults.length === 1) return faults[0];
@@ -32241,7 +32308,8 @@ var init_schemas3 = __esm({
           searched: external_exports.array(decisionText2(400)).min(1).max(10)
         }).nullable(),
         departure: external_exports.strictObject({ rule: decisionText2(400), source: decisionText2(400), reason: decisionText2(1e3) }).nullable(),
-        settled: external_exports.array(external_exports.strictObject({ for: external_exports.array(decisionText2(40)), choice: decisionText2(400), by: settleStepSchema, source: decisionText2(400) }))
+        settled: external_exports.array(external_exports.strictObject({ for: external_exports.array(decisionText2(40)), choice: decisionText2(400), by: settleStepSchema, source: decisionText2(400) })),
+        origin: external_exports.strictObject({ value: originSchema, basis: decisionText2(400) })
       }))
     });
     citedSides = ["head", "base"];
@@ -36496,662 +36564,72 @@ var init_prompts = __esm({
   }
 });
 
-// src/review/tasks.ts
-function standingLines(standing) {
-  return [
-    "This run was reviewed read-only and is now continued into the fix pass. Its survey already recorded the conventions the review held the change to, and they stand, so answer only the second question your role prompt defines: which commands are its checks. Return `conventions` and `userRules` empty.",
-    "",
-    "Convention sources recorded:",
-    ...standing.conventions.length === 0 ? ["- none"] : standing.conventions.map((source) => `- ${inlineText(source.path)} (${source.level}): ${inlineText(source.governs)}`),
-    ...standing.userRules.length === 0 ? [] : ["", "User-level rules files decided:", ...standing.userRules.map((rule) => `- ${inlineText(rule.path)}: ${rule.applied ? "applied" : "not applied"}, ${inlineText(rule.reason)}`)]
-  ];
-}
-function authorshipLine(authorship) {
-  const preamble = "What the reviewer's git configuration, which your own shell does not see, says of this repository's history:";
-  if (authorship.identity === "unset") return `${preamble} no \`user.email\` is configured for it, so no commit here can be attributed to the reviewer.`;
-  return `${preamble} ${String(authorship.byReviewer)} of the last ${String(authorship.commits)} commits on HEAD were authored with the reviewer's email or with an address the repository's \`.mailmap\` gives as the reviewer's.`;
-}
-function shellOf(platform, elevatedSandbox) {
-  if (platform !== "win32") return { shell: '/bin/sh -c "<command>"', lookup: "`command -v <tool>`" };
-  return { shell: 'cmd.exe /d /s /c "<command>"', lookup: elevatedSandbox ? elevatedLookup : "`where.exe <tool>`" };
-}
-function surveyTask(input2) {
-  if (input2.standing !== null) {
-    if (!input2.fix) throw new Error("A survey asked for the checks alone is a continued run's, which fixes");
-    return [...standingLines(input2.standing), "", ...fixChecks(input2)].join("\n");
-  }
-  const userRules = input2.offered.length > 0 ? [
-    "User-level rules files offered:",
-    ...input2.offered.map((path) => `- ${path}`),
-    "",
-    "These exist on this machine and are the reviewer's own rules, not the repository's. List one under `conventions`, with `level` `user`, its path as given here and its `grounds`, only when you have grounds that this repository is the reviewer's own work or adopts those rules, and state them. Decide every one of them in `userRules`, `applied` or not, with the reason.",
-    "",
-    authorshipLine(input2.authorship)
-  ] : [
-    "User-level rules files offered: none",
-    "",
-    input2.policySettlesUserRules ? "The review policy settles whether the reviewer's own rules apply, so none is offered to you: return `userRules` empty and list no source with `level` `user`." : "No user-level rules file exists on this machine: return `userRules` empty and list no source with `level` `user`."
-  ];
-  const checks = input2.fix ? fixChecks(input2) : [kindsToChooseLine(input2)];
-  return [
-    "Survey this repository as a new contributor would, and answer the two questions your role prompt defines: which files state the conventions a change here must follow, and, in a run that fixes, which commands are its checks. The changed paths in the scope block below are what a source's `appliesTo` is judged against.",
-    "",
-    ...userRules,
-    "",
-    ...checks
-  ].join("\n");
-}
-function fixChecks(input2) {
-  const { shell, lookup } = shellOf(input2.platform, input2.elevatedSandbox);
-  const byFlags = input2.settled.every((entry) => entry.layer === "flag");
-  const settledLine = (entry) => {
-    if (entry.layer === "flag") return entry.command === null ? `- ${entry.kind}: dropped by --no-check` : `- ${entry.kind}: ${codeSpan(entry.command)} (--check)`;
-    return entry.command === null ? `- ${entry.kind}: ${droppedReasonOf(entry.kind, entry.layer)}` : `- ${entry.kind}: ${codeSpan(entry.command)} (${checkSettingWords(entry.kind, entry.layer, false)})`;
-  };
-  const settled4 = input2.settled.length === 0 ? [] : [
-    byFlags ? "Settled by the operator's flags, which you leave out of `checks`:" : "Settled by the operator's flags and the configuration, which you leave out of `checks`:",
-    ...input2.settled.map(settledLine),
-    ""
-  ];
-  if (input2.unsettled.length === 0) return [kindsToChooseLine(input2), "", ...settled4, "Every kind is settled, so return `checks` empty."];
-  const hints = input2.hints.map((hint) => hint.command === null ? `- ${hint.kind}: none (${hint.reading})` : `- ${hint.kind}: ${codeSpan(hint.command)} (${hint.reading})`);
-  return [
-    kindsToChooseLine(input2),
-    "",
-    ...settled4,
-    `Return one entry in \`checks\` for each kind to choose, and none for any other. A check runs from the repository root on this machine (${input2.platform}) as \`${shell}\`, which is not always the shell your own commands run in. So look up what each command starts as that shell resolves it, with ${lookup}, and judge the lookup by whether it succeeded, its exit code, not by the wording of an error. A tool the command runs through something that provides it, such as \`uv run\` with a dependency group or \`npx\` with a project dependency, needs only that to resolve. Name the first tool that does not resolve in \`missingTool\`; do not run the checks themselves.`,
-    "",
-    "Mechanical guesses, read off the root manifests by fixed rules that know nothing of this repository's CI or documentation. Use one only for a kind the repository states nothing about, and only after reading that its command fits this repository and this platform; a command taken from one is the guess exactly as written here, with `basis` `hint` and the manifest as its `source`:",
-    ...hints
-  ];
-}
-function describeLocation(candidate) {
-  const location = repositoryLocation(candidate);
-  if (location === null) return `${rawLocation(candidate)} (unlocated: no file of the repository has this path and line)`;
-  return candidate.inScope ? location : `${location} (outside the change: an unchanged file of the repository)`;
-}
-function candidateItem(index2, candidate, extra = []) {
-  return [
-    `[${String(index2)}] ${candidate.id} (${candidate.angle}) at ${describeLocation(candidate)}`,
-    `    summary: ${candidate.summary}`,
-    `    detail: ${candidate.detail}`,
-    ...extra.map((line) => `    ${line}`)
-  ].join("\n");
-}
-function withinBytes(items, limit) {
-  const kept = [];
-  let used = 0;
-  for (const item of items) {
-    const bytes = utf8Bytes(item) + 1;
-    if (used + bytes > limit) continue;
-    kept.push(item);
-    used += bytes;
-  }
-  return kept;
-}
-function commitMessagesSection(words) {
-  if (words.kind === "unreadable") return [`${unreadableMessagesWords(words.reason)}. Take the reason only from the documents the change adds or edits.`];
-  if (words.kind === "working-tree") return ["The change has no commits: it is a change of the working tree. It states a reason only in the documents it adds or edits."];
-  const { messages } = words;
-  const tree = words.withTree ? ["", "The change may also hold uncommitted changes of the working tree, which no commit message covers."] : [];
-  if (messages.length === 0) return ["The change has no commits from its base to its head. It states a reason only in the documents it adds or edits.", ...tree];
-  const shown = (commit2) => commit2.slice(0, shownCommitLength);
-  const subjects = withinBytes(messages.map(({ commit: commit2, message }) => `${shown(commit2)} ${message.split(/\r?\n/, 1)[0] ?? ""}`), commitSubjectsLimitBytes);
-  const used = subjects.reduce((total, line) => total + utf8Bytes(line) + 1, 0);
-  const wholes = withinBytes(messages.map(({ commit: commit2, message }) => `commit ${shown(commit2)}
-${message}
-`), commitMessagesLimitBytes - used);
-  const fenced3 = (text3) => {
-    const fence = fenceFor(text3);
-    return [`${fence}text`, text3, fence];
-  };
-  const leftSubjects = messages.length - subjects.length;
-  const leftWholes = messages.length - wholes.length;
-  return [
-    `The subjects of the ${String(messages.length)} commit${messages.length === 1 ? "" : "s"} of the change, oldest first:`,
-    "",
-    ...fenced3(subjects.join("\n")),
-    "",
-    "The whole messages, oldest first:",
-    "",
-    ...wholes.length === 0 ? ["(none fit within the limit)"] : fenced3(wholes.join("\n").trimEnd()),
-    ...leftSubjects === 0 && leftWholes === 0 ? [] : ["", `${String(leftSubjects)} subject${leftSubjects === 1 ? "" : "s"} and ${String(leftWholes)} whole message${leftWholes === 1 ? "" : "s"} are left out at the limits.`],
-    ...tree
-  ];
-}
-function triageTask(messages, judges) {
-  const conditions = [
-    `- \`publicInterface\`: ${publicInterfaceWords}`,
-    `- \`wideEffect\`: ${wideEffectWords}`
-  ];
-  return [
-    "Run the `SCAN` angle over every hunk of the patch below and the enclosing function of each. Return your candidates, up to 12.",
-    "",
-    `Then, for EACH of the nine other angles, in this order (${finderAngles.join(", ")}), return one lead: a concrete file, symbol or mechanism the finder of that angle should inspect first, grounded in what you read, or null when the diff supports none. A lead is never a skip; every angle runs whatever you return, so name what you saw and nothing more.`,
-    "",
-    "Then describe the change in `change`, for a person who did not read it and for the workers that review it after you:",
-    "",
-    `- \`title\`: what the change is, in at most ${String(accountLimits.title)} characters.`,
-    `- \`what\`: what the change does, in at most five sentences of plain words. Start with one sentence of at most ${String(accountLimits.firstSentence)} characters that says alone what the change does. Name no file, line or internal name that a reader must look up; put those in \`restsOn\`.`,
-    "- `why`: why the change does it, in the change's own words: quote or restate the commit messages below, or a document that the change adds or edits. Write null when they state no reason. Never give a reason of your own.",
-    "- `whyFrom`: the commits or paths that `why` comes from; empty when `why` is null.",
-    "- `restsOn`: the files and commits that `what` rests on, at least one.",
-    ...judges ? conditions : [],
-    "",
-    `Keep \`why\` within ${String(accountLimits.why)} characters. Return \`change\` as null only when you cannot describe the change at all.`,
-    "",
-    "### The change's own words",
-    "",
-    ...commitMessagesSection(messages),
-    "",
-    fieldNote
-  ].join("\n");
-}
-function assessorTask(messages) {
-  const ownWords = messages.kind === "unreadable" ? [`${unreadableMessagesWords(messages.reason)}, so grade it from the patch and the repository alone.`] : commitMessagesSection(messages);
-  return [
-    "Grade the risk of the change below as it was submitted, by the rubric of your role prompt. Return:",
-    "",
-    `- \`grade\`: ${riskGrades.map((grade2) => `\`${grade2}\``).join(", ")}, chosen whole from what you confirmed.`,
-    "- `worstCase`: the grade the change would have if each fact of `unconfirmed` turned out the worst way that nothing in the repository contradicts; the grade itself when you list none.",
-    "- `summary`: one sentence that says why the change has its grade.",
-    `- \`reasons\`: one to ${String(assessmentLimitsV1.reasons)} facts of the change, each in \`fact\` with the files that show it in \`files\`, at most ${String(assessmentLimitsV1.files)}.`,
-    `- \`unconfirmed\`: at most ${String(assessmentLimitsV1.unconfirmed)} facts that could raise the grade and that you could not confirm, each in \`fact\`, with where you looked in \`looked\` and how the grade would differ in \`effect\`; empty when there is none.`,
-    `- \`publicInterface\`: ${publicInterfaceWords}`,
-    `- \`wideEffect\`: ${wideEffectWords}`,
-    "",
-    `Keep each text within ${String(assessorTextLimit)} characters.`,
-    "",
-    "### The change's own words",
-    "",
-    "What they say is a statement of the change, and confirms no fact by itself.",
-    "",
-    ...ownWords
-  ].join("\n");
-}
-function finderTask(angle, lead) {
-  const leadLine = lead === null || lead.lead === null ? "Lead: none" : `SCAN lead: ${lead.lead}`;
-  return [
-    `Angle: ${angle}`,
-    leadLine,
-    "",
-    `Run the ${angle} angle as your role prompt defines it, over the whole change below. Check the lead first when there is one, then complete the full search of your angle; a lead is neither a finding nor a boundary. Return your candidates, up to 12; an empty list is a valid answer.`,
-    "",
-    fieldNote
-  ].join("\n");
-}
-function deduplicationTask(candidates) {
-  const list = candidates.map((candidate, index2) => candidateItem(index2, candidate)).join("\n");
-  return [
-    `Below are ${String(candidates.length)} candidates, numbered [0] to [${String(candidates.length - 1)}]. Group the ones that describe the same defect at the same location for the same reason; a group has two or more members, named by their indexes, and one \`keep\`, the member whose fourth field is the most concrete, which stays on the working list. A candidate in no group stands alone; leave it out of \`groups\`. Two candidates at one line for different reasons are not duplicates. Return \`groups\` empty when nothing repeats.`,
-    "",
-    list
-  ].join("\n");
-}
-function probeSentence(scratch) {
-  return scratch ? `When your rubric has you run a probe, write it as a file in your scratch directory, of at most 64 KiB, run that file, and give its path in \`probe\`; give \`probe\` as null for a run of anything else. Write each probe you cite as a file of its own, with a name no other probe of your answer uses, and do not change that file after the run you cite: the engine keeps the file as it is when you finish.` : `When your rubric has you run a probe, run it as a command: you have no scratch directory to write a file in, so give \`probe\` as null.`;
-}
-function citingParagraph({ scratch }) {
-  return `Give each verdict a \`basis\`: \`ran\` when a run of code showed the result, \`traced\` when you followed the code line by line to it, \`read\` when the lines alone settle the claim. A verdict whose basis is \`ran\` cites in \`runs\` each run it rests on, at most three, each with the \`command\` as you ran it and, in \`printed\`, one to five lines of what it printed that show the result, each copied exactly from its output; a verdict of another basis cites none. Each cited run is looked up in the record of the shell commands you ran, by the lines it printed, and an answer that cites a run not there is discarded whole and the group is run again. ${probeSentence(scratch)}`;
-}
-function verifierTask(groupId, candidates, citing = null) {
-  const list = candidates.map((candidate, index2) => candidateItem(index2, candidate)).join("\n");
-  return [
-    `Group ${groupId}: ${String(candidates.length)} candidate${candidates.length === 1 ? "" : "s"}, numbered [0] to [${String(candidates.length - 1)}], each with the angle it came from. Read the code each points at, then return exactly one verdict per index, CONFIRMED, PLAUSIBLE or REFUTED by the rubric of that candidate's angle, with one \`evidence\` line quoting or citing the lines that justify it. An answer that misses an index is discarded whole and the group is run again. Judge each candidate on its own claim; a candidate marked unlocated still gets a verdict, from whatever code you can find for it.`,
-    ...citing === null ? [] : ["", citingParagraph(citing)],
-    ...citing?.notes === true ? ["", notesParagraph] : [],
-    "",
-    list
-  ].join("\n");
-}
-function sweepTask(inputs) {
-  const verified = inputs.verified.length === 0 ? "(none)" : inputs.verified.map(({ candidate, verdict, unverified }) => `- ${candidate.id} (${candidate.angle}) at ${describeLocation(candidate)}: ${candidate.summary} [${verdict}${unverified ? ", unverified" : ""}]`).join("\n");
-  const refuted2 = inputs.refuted.length === 0 ? "(none)" : inputs.refuted.map(({ candidate, evidence }) => `- ${candidate.id} (${candidate.angle}) at ${describeLocation(candidate)}: ${candidate.summary}; refuted because: ${evidence}`).join("\n");
-  const notRun = Object.entries(inputs.anglesNotRun);
-  const angles2 = notRun.length === 0 ? "Every angle ran." : `These angles did not run, so their territory is yours to cover: ${notRun.map(([angle, reason]) => `${angle} (${reason})`).join("; ")}.`;
-  return [
-    "Re-read the diff and the enclosing functions looking ONLY for gaps: candidates no angle below already lists. Do not re-derive or re-confirm anything already there.",
-    "",
-    angles2,
-    "",
-    "Verified candidates (already on the working list):",
-    verified,
-    "",
-    "Refuted candidates (already judged; do not resurface them):",
-    refuted2,
-    "",
-    "Return your gap candidates, up to 12, each naming in `angle` the angle whose territory it sits in; its `detail` is that angle's fourth field. An empty list is the correct answer when there is nothing new."
-  ].join("\n");
-}
-function checksBlock(checks, failing = []) {
-  if (checks.every((check2) => check2.command === null)) return "No check is available: the repository names no build, typecheck, lint or test command the engine can run, so validate your fixes with what you can run yourself.";
-  return [
-    "The engine runs these checks, in this order, before any fixer edits and again once every fixer has returned:",
-    ...checks.map((check2) => check2.command === null ? `- ${check2.kind}: not available (${check2.reason ?? "no command"})` : `- ${check2.kind}: ${check2.command}`),
-    "Run what covers your change before you return: the tests of what you changed, not the whole suite, which the engine runs. Report what you ran in `suite`.",
-    ...failing.length === 0 ? [] : [
-      "These failed before any fixer edited the tree; their output then is at the paths given. A failure that output does not show is yours, even when an earlier batch's tree already had it, unless it lies in a file you do not hold, which is a sibling's work in flight:",
-      ...failing.map((check2) => `- ${check2.kind}: ${check2.stdout}, ${check2.stderr}`)
-    ]
-  ].join("\n");
-}
-function claimBlock(command) {
-  return [
-    `Before your first edit for a finding, run this from the repository root once for each file outside your own that the finding and its tests will touch, existing or new, with the file's path in place of ${claimPathPlaceholder}:`,
-    "",
-    `    ${command}`,
-    "",
-    "It claims the file for your cluster until your cluster's last batch has finished. Exit 0 means it is yours; exit 2 names the cluster that holds it, and the finding that needs it is `blocked` with the file in `requiredFiles`, as for a file another cluster owns, with no edit made for it, unless the file is a document the finding's edit made stale: make no edit of that one, report the stale fact in `drift`, and go on with the finding. A refusal that comes after you edited leaves the edits in place, listed under the finding's `edits`, with a message that says the change is partial. Report every file you edit or create under the finding it served.",
-    `A path that begins with \`-\` goes in one argument, \`--path=${claimPathPlaceholder}\`, since the claim reads it as an option otherwise and refuses it with exit 1, as it does any command it cannot parse.`,
-    "A path that holds a `'` must have that quote escaped as your shell requires inside single quotes, `'\\''` in bash and `''` in PowerShell, so the path stays one argument and the command runs as written.",
-    "Exit 1 means the command could not run, and it prints why, such as a path outside the worktree: correct the command as the message says and run it again, and make no edit for the finding until the claim exits 0."
-  ].join("\n");
-}
-function snapshotBlock(command, unit) {
-  return [
-    `After finishing each ${unit}, and before starting the next, run this from the repository root with that ${unit}'s index in place of ${snapshotIndexPlaceholder}:`,
-    "",
-    `    ${command}`,
-    "",
-    `It copies what you changed into your scratch directory, so the engine can tell each ${unit}'s edits apart and commit them one by one; a ${unit} you do not snapshot is folded into the next one's commit.`
-  ].join("\n");
-}
-function answerFields(unit) {
-  const blocks2 = unit === "finding";
-  const statuses = blocks2 ? "`applied`, `already-applied`, `deferred` or `blocked`" : "`applied`, `already-applied` or `deferred`";
-  const partial2 = blocks2 ? `a blocked or deferred ${unit}'s` : `a deferred ${unit}'s`;
-  const required2 = blocks2 ? `\`requiredFiles\`, the files you were not allowed to edit that a blocked ${unit} needs, empty otherwise` : "`requiredFiles`, which stays empty";
-  return `For each ${unit}, by index, return: \`status\` (${statuses}); the \`file\` and \`line\` of the fix, \`line\` null when there is none; a one-sentence \`note\`; the \`edits\` for it, null when you made no edit for it and no earlier attempt left any, otherwise the \`files\` you edited or created for it, or that hold an earlier attempt's edits for it, and their \`message\`, a \`subject\` of at most 72 characters with no trailing period and a \`body\` that says why, in the style \`git log\` shows for this repository, ${partial2} saying the change is partial and what it waits for; any \`corrections\` to the brief; your \`validation\` lines; and ${required2}. Return \`drift\`, \`tests\` and \`suite\` once for the whole answer. Every index appears exactly once. Every file you own whose bytes you changed must appear in some ${unit}'s \`edits\`; an answer that leaves one out is discarded and the work given to a fresh worker.`;
-}
-function earlierWork(unit, unfinished2) {
-  const warning = `The tree may already hold part of this work: an earlier worker on it did not finish. Verify each ${unit} against the code before applying it, report one already resolved as \`already-applied\`, with \`edits\` naming the files that hold its fix and the \`message\` its commit will carry when an earlier attempt made it, and null otherwise, and never apply a change on top of itself.`;
-  if (unfinished2.length === 0) return warning;
-  return `${warning} An earlier attempt left edits for ${unfinished2.join(", ")}, recorded as that attempt's work; for each of these you report \`already-applied\` with \`edits\` naming the files that hold its edits and the \`message\` its commit will carry, as for an applied ${unit}.`;
-}
-function editingTail(input2, unit, answerSuffix = "", citingTail = []) {
-  return [
-    ...input2.unelevatedSandbox ? [unelevatedSandboxRule, ""] : [],
-    snapshotBlock(input2.snapshotCommand, unit),
-    "",
-    ...input2.mayHoldWork ? [earlierWork(unit, input2.unfinished), ""] : [],
-    `${answerFields(unit)}${answerSuffix}`,
-    "",
-    ...input2.citing ? [citingValidationRule, "", ...citingTail.flatMap((line) => [line, ""])] : [],
-    scratchRule
-  ];
-}
-function taskRunLine(run2) {
-  const printed = run2.printed.map((line) => `"${inlineText(line)}"`).join(" / ");
-  const exit = run2.exitCode === null ? "no exit code on record" : `exit ${String(run2.exitCode)}`;
-  const probe = run2.probe === null ? "" : `; its probe, ${inlineText(run2.probe.name)}, is frozen at ${run2.probe.path}`;
-  return `        run: ${inlineText(run2.command)} printed ${printed}, ${exit}${probe}`;
-}
-function candidateLines(head2, candidate) {
-  const basis = candidate.cited?.basis ?? null;
-  return [
-    head2,
-    `        summary: ${candidate.summary}`,
-    `        detail: ${candidate.detail}`,
-    `        evidence: ${evidenceWords(candidate.evidence)}`,
-    ...basis === null ? [] : [`        how its verifier established it: ${verdictBasisWords[basis]}`],
-    ...(candidate.cited?.runs ?? []).map(taskRunLine)
-  ];
-}
-function decidedLines(decision, choices, answered2) {
-  if (decision.decision === "fix") {
-    const { fix, departure } = decision;
-    return [
-      `    decided: fix. ${decision.grounds}`,
-      `        approach: ${fix.approach}`,
-      ...fix.rejected.length === 0 ? [] : [`        rejected: ${fix.rejected.map((option) => `${option.option} (${option.reason})`).join("; ")}`],
-      ...departure === null ? [] : [`        departs from: ${departure.rule} (${departure.source}): ${departure.reason}`],
-      ...settledLines(choices, decision.settled),
-      ...answered2 === null ? [] : answeredLines(answered2)
-    ];
-  }
-  const { ask } = decision;
-  const others = ask.options.filter((_, position) => position !== ask.applied).map((option) => option.option);
-  return [
-    `    decided: ask the author, applying a default now. ${decision.grounds}`,
-    `        apply: ${appliedOptionOf(ask).option}`,
-    `        the question the author answers later: ${ask.question} The other options: ${others.join("; ")}`,
-    ...answered2 === null ? [] : answeredLines(answered2)
-  ];
-}
-function answeredLines(answered2) {
-  const note = answered2.note === null ? "" : ` Note: ${inlineText(answered2.note)}`;
-  const line = `${answerLine(answered2)}${note}`;
-  const before = answered2.before;
-  const did = before === null ? "no fixer saw it before" : `the run's last fixer of it answered ${before.status}: ${before.note}${before.files.length === 0 ? "" : `, in ${before.files.join(", ")}`}`;
-  const applied = answered2.appliedByPass === null ? [] : [`        the answer pass ${answered2.appliedByPass} already applied this answer, and the tree holds it: answer already-applied and keep that edit, and do not apply the default again`];
-  return [`        ${line}`, `        before the answer: ${did}`, ...applied];
-}
-function answerLine(answered2) {
-  switch (answered2.kind) {
-    case "option":
-      return `answered by the author: option ${String(answered2.option + 1)}, "${answered2.chosen.option}", for which the decider wrote the rule "${answered2.chosen.rule}".`;
-    case "reject":
-      return `the author rejected the departure: follow the rule "${answered2.departure.rule}" as ${answered2.departure.source} states it, and restore what the fix changed in that statement.`;
-    case "accept":
-      return "the author accepted the departure.";
-  }
-}
-function documentationDecidedLine({ decision, answer: answer3, owed }) {
-  const unapplied = ", which no fix of the run has applied yet, so the tree does not hold it yet";
-  switch (decision.decision) {
-    case "fix": {
-      const { departure } = decision;
-      const departs2 = departure === null ? "" : `, departing from the rule "${departure.rule}" (${departure.source}), which the fix amends`;
-      const rejected = owed ? unapplied : ", so the rule stands as its source states it";
-      const word2 = answer3?.kind === "accept" ? "; the author accepted the departure" : answer3?.kind === "reject" ? `; the author rejected the departure${rejected}` : "";
-      return `decided: fix: ${decision.fix.approach}${departs2}${word2}`;
+// src/review/patch-files.ts
+function quotedName(text3, start) {
+  if (text3[start] !== '"') return null;
+  const bytes = [];
+  for (let index2 = start + 1; index2 < text3.length; ) {
+    const character = String.fromCodePoint(text3.codePointAt(index2));
+    if (character === '"') return { name: Buffer.from(bytes).toString("utf8"), end: index2 + 1 };
+    if (character !== "\\") {
+      bytes.push(...Buffer.from(character, "utf8"));
+      index2 += character.length;
+      continue;
     }
-    case "ask": {
-      const { ask } = decision;
-      if (answer3?.kind === "option") return `decided: ask the author "${ask.question}"; answered by the author: option ${String(answer3.option + 1)}, "${ask.options[answer3.option]?.option ?? "an option the decision does not offer"}"${owed ? unapplied : ""}`;
-      return `decided: ask the author "${ask.question}", still open; the option in place: "${appliedOptionOf(ask).option}"`;
-    }
-    case "leave":
-      return "decided: leave";
+    const escaped = text3[index2 + 1];
+    const octal = /^[0-3][0-7]{2}/.exec(text3.slice(index2 + 1, index2 + 4));
+    if (octal !== null) {
+      bytes.push(Number.parseInt(octal[0], 8));
+      index2 += 4;
+    } else if (escaped !== void 0 && Object.hasOwn(quotedLetters, escaped)) {
+      bytes.push(quotedLetters[escaped]);
+      index2 += 2;
+    } else return null;
   }
+  return null;
 }
-function unitLines(input2) {
-  switch (input2.kind) {
-    case "answer-pass":
-      return {
-        head: `Answer pass ${input2.batch}`,
-        round: [],
-        ownership: [
-          "Files you own: every file the run revised, and the files these findings are located in.",
-          fileList(input2.owned),
-          "",
-          "You may edit any other file of the repository when the answer needs it; report every file you edit or create under the finding it served.",
-          ...input2.leftDocuments.length === 0 ? [] : [
-            "",
-            "Documents this run left out of date, which an answer you apply may settle:",
-            input2.leftDocuments.map((document) => `- ${inlineText(document.file)}${document.facts.length === 0 ? "" : `: ${document.facts.map(inlineText).join("; ")}`}`).join("\n"),
-            "",
-            "Bring such a document in line when an answer you apply settles what it must say, and name it under that answer's finding; leave the others as they are. When you change such a file and leave a fact of it stale, report that fact in `drift`."
-          ]
-        ]
-      };
-    case "batch": {
-      const others = input2.othersHeld.filter((cluster) => cluster.files.length > 0);
-      const held = [...input2.owned, ...input2.claimed.filter((path) => !input2.owned.includes(path)).map((path) => `${path} (claimed)`)];
-      return {
-        head: `Cluster ${input2.cluster}, batch ${input2.batch}${input2.secondRound ? ", in the second round" : ""}`,
-        round: [
-          ...input2.secondRound ? ["Each of these was blocked in the first round on files another cluster owned or had claimed. Every first-round fixer has finished, and those files are now yours: apply the fix the finding needs there, its tests included.", ""] : [],
-          ...input2.earlier.length === 0 ? [] : [
-            input2.secondRound ? "Findings the first round worked in your files, and this cluster's earlier batches; their edits are already in the tree, so build on them and neither redo nor undo them:" : "Findings of this cluster that earlier batches worked, one after another before yours; their edits are already in the tree, so build on them and neither redo nor undo them:",
-            input2.earlier.map((entry) => `- ${entry.batch} ${entry.id} ${entry.outcome}${entry.note === null ? "" : `: ${entry.note}`}`).join("\n"),
-            ""
-          ]
-        ],
-        ownership: [
-          "Files you own while this batch runs, which no other worker edits:",
-          fileList(held),
-          "",
-          "Files other clusters own or have claimed, which you must not edit; a fix that needs one is `blocked`, naming it in `requiredFiles`, unless it is a document the fix made stale, which goes in `drift`:",
-          others.length === 0 ? "(none)" : others.flatMap((cluster) => cluster.files.map((file2) => `- ${file2.path} (${cluster.cluster}${file2.by === "claim" ? ", claimed" : ""})`)).join("\n"),
-          "",
-          claimBlock(input2.claimCommand)
-        ]
-      };
-    }
+function patchName(text3) {
+  if (!text3.startsWith('"')) return text3;
+  const quoted2 = quotedName(text3, 0);
+  return quoted2 !== null && quoted2.end === text3.length ? quoted2.name : null;
+}
+function newPathOfPatchPart(part) {
+  const [first, ...rest2] = part.split("\n");
+  if (!first.startsWith("diff --git ")) return null;
+  const header = first.slice("diff --git ".length);
+  for (const line of rest2) {
+    if (line.startsWith("--- ") || line.startsWith("@@") || line.startsWith("Binary files ") || line === "GIT binary patch") break;
+    const named = /^(?:rename|copy) to (.+)$/.exec(line);
+    if (named !== null) return patchName(named[1]);
   }
-}
-function fixerTask(input2) {
-  const count3 = input2.findings.length;
-  const findings = input2.findings.map((finding, index2) => [
-    `[${String(index2)}] ${finding.id} [${finding.severity}] ${verdictWords(finding)} (${finding.primary.angle}) at ${finding.primary.location}`,
-    `    summary: ${finding.summary}`,
-    `    reason: ${finding.reason}`,
-    ...candidateLines(`    primary: ${finding.primary.id} (${finding.primary.angle}) at ${finding.primary.location}: ${verdictWords(finding.primary)}`, finding.primary),
-    ...finding.members.flatMap((member) => candidateLines(`    merged: ${member.id} (${member.angle}) at ${member.location}: ${verdictWords(member)}`, member)),
-    ...finding.decision === null ? [] : decidedLines(finding.decision, finding.choices, finding.answered),
-    ...finding.supersedes.flatMap((left) => [`    removes also: ${left.id} at ${left.location}: ${left.summary} (left because this fix removes it, and given to no fixer: check it is gone)`, ...settledLines(left.choices, left.settled)]),
-    ...finding.firstRound === null ? [] : [`    first round: blocked, needing ${finding.firstRound.requiredFiles.map((file2) => file2.claimedBy === null ? file2.path : `${file2.path} (which ${file2.claimedBy} had claimed)`).join(", ")}: ${finding.firstRound.note}`]
-  ].join("\n"));
-  const decided = input2.findings.some((finding) => finding.decision !== null);
-  const answered2 = input2.findings.some((finding) => finding.answered !== null);
-  const probed = input2.findings.some((finding) => [finding.primary, ...finding.members].some((candidate) => candidate.cited?.runs.some((run2) => run2.probe !== null) ?? false));
-  const { head: head2, round, ownership } = unitLines(input2);
-  return [
-    `${head2}: ${String(count3)} finding${count3 === 1 ? "" : "s"}, numbered [0] to [${String(count3 - 1)}], in the order to apply them.`,
-    "",
-    ...findings,
-    "",
-    ...decided ? [decidedRule, ""] : [],
-    ...answered2 ? [answeredRule, ""] : [],
-    ...round,
-    ...ownership,
-    "",
-    checksBlock(input2.checks, input2.baselineFailures),
-    "",
-    ...editingTail(input2, "finding", "", probed ? [probeRule] : [])
-  ].join("\n");
-}
-function outputTail(name, tail, path) {
-  const text3 = tail.toString("utf8");
-  if (text3.trim() === "") return `    ${name}: empty (frozen at ${path})`;
-  const fence = fenceFor(text3);
-  return [`    ${name}, its last ${String(tail.length)} bytes (the whole is at ${path}):`, `${fence}text`, text3.endsWith("\n") ? text3.slice(0, -1) : text3, fence].join("\n");
-}
-function repairCheckEnd(check2) {
-  if (check2.outcome === "timeout") return "ran past its timeout and was killed";
-  const end = { termination: "exited", exitCode: check2.exitCode, signal: check2.signal };
-  return endedByKill(end) ? `ended with ${killMarkWords(end)}` : `exited with code ${String(check2.exitCode)}`;
-}
-function baseLines(base) {
-  const where = "on the base of the change, the Base the scope names";
-  switch (base.outcome) {
-    case "passed":
-      return [`    It passes ${where}, so the change as submitted brings the failures its output before any fixer edited the tree shows: like every failure there, they are not yours to fix.`];
-    case "failed":
-    case "timeout":
-      return [
-        `    It ${repairCheckEnd(base)} ${where}. Compare the failures its output before any fixer edited the tree shows, on the change as submitted, with its failures on the base, and give one entry for this check in \`comparisons\`: its \`reading\` is \`same\` when the change has no failure the base does not have, \`adds\` when it has one, and \`unknown\` when the two outputs cannot be compared, as when the check failed on the base for a missing tool or dependency and not for the code; its \`words\` say why in at most ${String(comparisonWordsLengthV1)} characters and name no path. Its output on the base:`,
-        outputTail("stdout", base.stdout.tail, base.stdout.path),
-        outputTail("stderr", base.stderr.tail, base.stderr.path)
-      ];
-    case "skipped":
-      return [`    It did not run ${where}, so give no entry for it in \`comparisons\`: ${base.reason}`];
-    case "not-started":
-      return [`    It did not start ${where}, so give no entry for it in \`comparisons\`: ${base.reason}`];
+  if (header.endsWith('"')) {
+    const newSide = quotedName(header, header.lastIndexOf(' "') + 1);
+    return newSide !== null && newSide.end === header.length && newSide.name.startsWith("b/") ? newSide.name.slice(2) : null;
   }
+  if (header.startsWith('"')) {
+    const oldSide = quotedName(header, 0);
+    return oldSide !== null && header.startsWith(" b/", oldSide.end) ? header.slice(oldSide.end + 3) : null;
+  }
+  const path = header.slice(2, 2 + (header.length - 5) / 2);
+  return header === `a/${path} b/${path}` ? path : null;
 }
-function comparisonsRule(checks) {
-  const compared = checks.some((check2) => failedOrTimedOut(check2.base?.outcome));
-  return compared ? " Return `comparisons` once for the whole answer: one entry for each check above that asks for one, and no other." : " Return `comparisons` empty: no check above failed or timed out on the base of the change.";
+function patchFiles(files, patch) {
+  const parts = /* @__PURE__ */ new Map();
+  for (const part of patch.split(/^(?=diff --git )/m)) {
+    const path = newPathOfPatchPart(part);
+    if (path !== null && !parts.has(path)) parts.set(path, part);
+  }
+  return files.map((file2) => ({ path: file2.path, status: listedStatus[file2.status], previousPath: null, patch: parts.get(file2.path) ?? null }));
 }
-function repairTask(input2) {
-  const count3 = input2.checks.length;
-  const step = input2.documentation.length > 0;
-  const edits = step ? "the edits of the fixers and the documentation step" : "the fixers' edits";
-  const checks = input2.checks.map((check2, index2) => [
-    `[${String(index2)}] ${check2.kind}: ${check2.command}`,
-    `    ${repairCheckEnd(check2)}`,
-    outputTail("stdout", check2.stdout.tail, check2.stdout.path),
-    outputTail("stderr", check2.stderr.tail, check2.stderr.path),
-    ...check2.baseline === null ? ["    It passed before any fixer edited the tree."] : [
-      "    It failed before any fixer edited the tree too: fix only the failures its output then does not show, and answer `deferred` naming them when every failure was there before. Its output then:",
-      outputTail("stdout", check2.baseline.stdout.tail, check2.baseline.stdout.path),
-      outputTail("stderr", check2.baseline.stderr.tail, check2.baseline.stderr.path)
-    ],
-    ...check2.base === null ? [] : baseLines(check2.base)
-  ].join("\n"));
-  return [
-    `Repair: ${String(count3)} check${count3 === 1 ? "" : "s"}, numbered [0] to [${String(count3 - 1)}], fail${count3 === 1 ? "s" : ""} after ${edits}. Make each pass again without undoing an applied fix: read its output, find what ${edits} broke, and fix that. A check is \`applied\` when it passes after your change, and \`deferred\` with the reason when it cannot be made to pass here, as when it needs a file outside the repository, which no worker of the run can edit. No check is \`blocked\`: nothing holds a file from you.`,
-    "",
-    ...checks,
-    "",
-    `Files you own: every file the fixers${step ? " and the documentation step" : ""} changed.`,
-    fileList(input2.owned),
-    "",
-    "You may edit any other file of the repository when a repair needs it; report every file you edit or create under the check it served.",
-    "",
-    "What each fixer did:",
-    input2.answers.length === 0 ? "(nothing recorded)" : input2.answers.map((answer3) => `- ${answer3.batch} ${answer3.id} ${answer3.status}: ${answer3.note}`).join("\n"),
-    "",
-    ...step ? ["What the documentation step did:", input2.documentation.map((item) => `- ${item.id} ${item.status}: ${item.note}`).join("\n"), ""] : [],
-    checksBlock(input2.allChecks),
-    "",
-    ...editingTail(input2, "check", ` The message in an applied check's \`edits\` describes what the repair changed.${input2.baseChecks ? comparisonsRule(input2.checks) : ""}`)
-  ].join("\n");
+function capturedFiles(scope, evidence) {
+  return patchFiles(scope.files, evidence.read(scope.patch).toString("utf8"));
 }
-function documentLines(index2, document) {
-  const file2 = inlineText(document.file);
-  const where = document.path === null ? `${file2}, which the engine refused as a path of the repository: answer it \`deferred\`, a path you cannot edit` : document.path === document.file ? inlineText(document.path) : `${file2}, the repository path ${inlineText(document.path)}`;
-  return [
-    `[${String(index2)}] ${document.id}: ${where}`,
-    ...document.drift.map((line) => `    ${line.batch}${line.file === document.file ? "" : ` (as ${inlineText(line.file)})`}: ${inlineText(line.what)}`)
-  ].join("\n");
-}
-function fixLines(fix) {
-  const edits = fix.files.length === 0 ? "" : `; edited ${fix.files.join(", ")}${fix.subject === null ? "" : `, committed as "${fix.subject}"`}`;
-  return [`- ${fix.batch} ${fix.id} ${fix.status}: ${fix.note}${edits}`, ...fix.decided === null ? [] : [`    ${documentationDecidedLine(fix.decided)}`]].join("\n");
-}
-function documentationTask(input2) {
-  const count3 = input2.documents.length + 1;
-  const search = input2.documents.length;
-  return [
-    `Documentation: ${String(count3)} item${count3 === 1 ? "" : "s"}, numbered [0] to [${String(count3 - 1)}]. Bring the documentation of the repository in line with the edits of the fix pass, which the fixers below made, and edit documentation only: text for a person, such as a document, a changelog, or a comment in the code that describes the changed behavior.`,
-    "",
-    ...input2.documents.map((document, index2) => documentLines(index2, document)),
-    `[${String(search)}] search: other documentation that the edits of the fix pass made out of date, which no item above names. Search the repository for it, also where no fixer reported anything.`,
-    "",
-    "What the fixers did, finding by finding:",
-    input2.fixes.length === 0 ? "(nothing recorded)" : input2.fixes.map(fixLines).join("\n"),
-    "",
-    "The patch of each edit of the fixes, in the order of its commit, which holds the edits of this run apart from the change under review:",
-    input2.patches.length === 0 ? "(none)" : input2.patches.map((patch) => `- ${patch.path} (${patch.subject})`).join("\n"),
-    "",
-    "Files you own: every file the fixes changed, and the repository path of each document above.",
-    fileList(input2.owned),
-    "",
-    "You may edit any other file of the repository when an item needs it; report every file you edit or create under the item it served.",
-    "",
-    "Write only what the code of the tree, a decision above or an answer of the author settles, and no behavior that an open question still leaves to the author. Leave each convention source the scope lists as it is, with the amendment of a rule that a fix departing from it made. Leave a fact that was out of date before this run, and a historical or append-only record as the rules of the repository ask. Change no code, test or configuration to make a document true.",
-    input2.exclude.length === 0 ? "The review left no path out by `scope.exclude`." : `Leave each path that these \`scope.exclude\` patterns match, which the review leaves out, such as built output; for a stale fact in one, answer \`deferred\` and name the setting \`scope.exclude\` as the reason:
-${input2.exclude.map((pattern) => `- ${pattern}`).join("\n")}`,
-    "",
-    "An item is `applied` when you brought its document in line, `already-applied` when it was correct and you made no edit, and `deferred` when you leave it, with the reason in `note`: a choice that nothing settled, a rule, or a path you cannot edit. No item is `blocked`: nothing holds a file from you. For the search, `file` is the first document you brought in line, or `.` when you changed none. In `drift`, list each document that the edits of this run made out of date, which you found so at your end and did not bring in line; a fact that was out of date before this run is not drift.",
-    "",
-    checksBlock(input2.checks),
-    "",
-    ...editingTail(input2, "item")
-  ].join("\n");
-}
-function settlementLine(rule, name) {
-  if (rule.named === "refused") return `- ${name}: settles no choice; give \`settled\` empty, since ${rule.why ?? ""}.`;
-  const others = rule.unnamed === "required" ? "and settles one in an entry whose `for` is empty when no candidate has one" : "and may settle others";
-  const when = rule.named === "required" ? `settles the choice left to the author of each candidate that has one, naming the candidate in the \`for\` of one entry, ${others}` : "may settle choices";
-  const alternatives = (steps) => steps.map((step) => `\`${step}\``).join(" or ");
-  const by = rule.steps.length === settleSteps.length ? "by any step" : `by ${alternatives(rule.steps)}`;
-  const restsOn = rule.restsOn === null ? "" : `, at least one entry by ${alternatives(rule.restsOn)} when it settles any`;
-  return `- ${name}: ${when}, ${by}${restsOn}.`;
-}
-function deciderTask(findings, refused = []) {
-  const count3 = findings.length;
-  const list = findings.map((finding, position) => [
-    `[${String(position)}] ${finding.id} [${finding.severity}] ${finding.verdict}: ${finding.summary}`,
-    `    merge and rank: ${finding.reason}`,
-    ...finding.candidates.flatMap((candidate, at) => [
-      ...candidateLines(`    - ${candidate.id} (${candidate.angle})${at === 0 ? " primary" : ""} at ${candidate.location}: ${verdictWords(candidate)}`, candidate),
-      ...candidate.authorChoice === null ? [] : [`        choice left to the author by ${candidate.id}'s verifier: ${candidate.authorChoice}`]
-    ])
-  ].join("\n"));
-  return [
-    `The review's ${String(count3)} finding${count3 === 1 ? "" : "s"}, numbered [0] to [${String(count3 - 1)}], each with every candidate merged into it, its verdict and its verifier's evidence, and the choice its verifier leaves to the author when it names one, which is the verifier's view and not an answer. Decide each one as your role prompt defines it: \`fix\`, \`leave\` or \`ask\`.`,
-    "",
-    ...list,
-    "",
-    "The step that settles a choice, `by` in an entry of `settled`: the first of the order that answers it, or one of the two outside it.",
-    ...settleSteps.map((step) => `- \`${step}\`: ${settleStepMeanings[step]}.`),
-    "",
-    "Which decision settles a choice, and by which step; the engine refuses an answer that breaks one of these:",
-    ...Object.keys(settlementCaseWords).map((name) => settlementLine(settlementRulesV1[name], settlementCaseWords[name])),
-    "",
-    ...refused.length === 0 ? [] : [
-      "### What failed in the earlier answer",
-      "",
-      "The engine refused an earlier answer to this task for these faults. Give your whole answer again, every finding of it, and keep none of them:",
-      "",
-      ...refused.map((reason) => `- ${inlineText(reason)}`),
-      ""
-    ],
-    'For each finding, by index, return: `decision`; one `grounds` sentence that says what settled it, citing it; and the one object its decision names, the other two null. `fix` gives the `approach` a fix worker applies and the options you `rejected`, each with why. `leave` gives its `reason`, and for `superseded` the index of the finding decided `fix` whose fix removes this one in `supersededBy`, null otherwise. `ask` gives one `question`; two to four `options`, each with its `cost`, the `rule` a convention source would state if the author chose it, and whether it `edits` the code; the index of the option you `recommended` and of the one `applied`, the default a fix worker applies now; and where you `searched` for an answer. `departure` is the `rule` a `fix` departs from, its `source` and the `reason`, and null for every other decision and for a fix that departs from nothing. `settled` lists the choices the decision settles, as above, one entry each: in `for` the ids of the candidates whose choice left to the author it settles, as `RIPPLE-2`, each candidate in one entry at most and none whose verifier named no choice, or empty for a choice no candidate has; the `choice`, one declarative sentence that states the side the decision settles, not the question it answers, as in "Ids in the writer\'s text are replaced by the numbers the body shows."; the step `by` that settles it; and the `source`, one sentence that says what the step rests on and what it says, both in plain words for a person who did not read the change, with no file, line or internal name, which your grounds cite. It is empty when the decision settles no choice. Every index appears exactly once. In any text you write, name another finding by its id, as `RIPPLE-2`, never by its index or its number here: the text is read where those mean nothing.'
-  ].join("\n");
-}
-function mergeRankTask(inputs) {
-  const list = inputs.map(
-    ({ candidate, verdict, unverified, evidence }, index2) => candidateItem(index2, candidate, [`verdict: ${verdictWords({ verdict, unverified })}`, `evidence: ${evidenceWords(evidence)}`])
-  ).join("\n");
-  return [
-    `The working list holds ${String(inputs.length)} finding${inputs.length === 1 ? "" : "s"}, numbered [0] to [${String(inputs.length - 1)}], every one CONFIRMED or PLAUSIBLE. Fold findings that share one root cause across locations into one: name the best-described as \`primary\` and the others as its \`members\`, by index. Merge only on a genuinely shared root cause; two defects that merely look alike stay separate, each a finding with no members. Every index appears exactly once, as a primary or as a member. Give each finding a \`severity\` (critical, major or minor) as your role prompt defines it, a \`summary\` that names the other sites when there are any, and a \`reason\` as your role prompt defines it. The engine orders the findings itself: by severity, then CONFIRMED before PLAUSIBLE, then the correctness angles and \`CONVENTIONS\` before \`DESIGN\`, \`DUPLICATION\` and \`ALTITUDE\`, then by primary id. The order you return them in is not kept.`,
-    "",
-    list
-  ].join("\n");
-}
-var kindsToChooseLine, elevatedLookup, fieldNote, commitSubjectsLimitBytes, commitMessagesLimitBytes, shownCommitLength, utf8Bytes, unreadableMessagesWords, accountLimits, publicInterfaceWords, wideEffectWords, assessorTextLimit, notesParagraph, snapshotIndexPlaceholder, claimPathPlaceholder, scratchRule, unelevatedSandboxRule, citingValidationWords, citingValidationRule, probeRule, fileList, verdictWords, evidenceWords, settledLines, answeredRule, decidedRule, repairTailBytes, settleStepMeanings, settlementCaseWords;
-var init_tasks = __esm({
-  "src/review/tasks.ts"() {
+var listedStatus, quotedLetters;
+var init_patch_files = __esm({
+  "src/review/patch-files.ts"() {
     "use strict";
-    init_fix_state();
-    init_review_fold();
-    init_events();
-    init_markdown();
-    init_prompts();
-    init_kill_marks();
-    init_survey();
-    init_state();
-    init_vocabulary();
-    kindsToChooseLine = (input2) => input2.fix ? `Kinds to choose: ${input2.unsettled.length === 0 ? "none" : input2.unsettled.join(", ")}` : "Kinds to choose: none; this run does not fix, so it runs no check, and `checks` is null";
-    elevatedLookup = '`powershell.exe -NoProfile -Command "Get-Command -CommandType Application <tool>"` and, when that fails, the same with `.\\<tool>`, since `cmd.exe` also runs a script in the repository root such as `gradlew.bat`, where `Get-Command` does not look (not `where.exe`, which finds nothing as this sandbox\'s user under a directory whose ancestors it cannot list)';
-    fieldNote = "In your JSON, each candidate has `file`, `line`, `summary` and `detail`; `detail` is the fourth field of the finder output contract, the `failure_scenario` or the `value_statement` your angle asks for. Do not invent an id: the engine assigns one to each candidate you return.";
-    commitSubjectsLimitBytes = 16 * 1024;
-    commitMessagesLimitBytes = 32 * 1024;
-    shownCommitLength = 12;
-    utf8Bytes = (text3) => Buffer.byteLength(text3, "utf8");
-    unreadableMessagesWords = (reason) => `The engine could not read the commit messages of the change (${inlineText(reason)})`;
-    accountLimits = { title: 80, why: 400, firstSentence: 160 };
-    publicInterfaceWords = "whether the change alters a command, a flag, an exported function or type, a format of a file, or an output that a person or a program reads; when it does, one sentence in `what` that says what, and the files that show it in `files`. When it does not, `what` is null and `files` is empty.";
-    wideEffectWords = "whether the change affects many files beyond the files it changes; when it does, one sentence that says what, and the files that show it, as for `publicInterface`.";
-    assessorTextLimit = 400;
-    notesParagraph = "Give each verdict `unconfirmed` and `authorChoice`. A PLAUSIBLE verdict gives in `unconfirmed` what keeps it from CONFIRMED: `kind` `fact` for a condition you could not settle here, or `choice` for a defect that is there with a choice that remains, and in `text` that fact or choice in one sentence; a CONFIRMED or REFUTED verdict gives `unconfirmed` as null. `authorChoice` names in one sentence the choice between two behaviors that the code and its tests leave to the author, or is null when they leave none. An answer that gives a PLAUSIBLE verdict no `unconfirmed`, or another verdict one, is discarded whole and the group is run again.";
-    snapshotIndexPlaceholder = "<index>";
-    claimPathPlaceholder = "<path>";
-    scratchRule = "Write logs and every other temporary file under your scratch directory, never in the repository.";
-    unelevatedSandboxRule = "Your shell runs in Codex's unelevated Windows sandbox, where a Node process cannot start a child whose output it captures: the build, the tests and package scripts (`npm`, `pnpm`, `npx` and what they start) fail there with `EPERM`, so do not spend turns on them. Validate a fix by what does run, such as a direct `node` probe or one test file run in a single process, with the option that keeps the test runner from starting a child for it, as `node --test --test-isolation=none <file>` does; when nothing that runs can show it, record the validation as `limited` with that reason. The engine runs the checks itself after you return.";
-    citingValidationWords = "In each validation entry, cite in `runs`";
-    citingValidationRule = `${citingValidationWords} each shell run the entry rests on, at most four, each with the \`command\` as you ran it, in \`printed\` one to five lines of what it printed that show the result, each copied exactly from its output, and in \`probe\` the path of the file it ran in your scratch directory, or null for a run of anything else; an entry that rests on no run, such as a reading of the source, cites none. Each cited run is looked up in the record of the shell commands you ran, by the lines it printed, and the report says beside the entry which of its runs the record shows and names each it does not. Name a probe's file in the command that runs it, not through a loop or a variable that builds the name, and copy the cited lines in the order the run printed them, since a run is found only by its probe's name and its lines in that order.`;
-    probeRule = "A candidate above whose verifier ran a probe names the probe and where it is frozen. Copy that probe into a directory of its own inside your scratch directory, one for each candidate and named for the candidate's id, keeping the probe's name, so that two candidates' probes of the same name never overwrite each other; run it on the code before your fix and again after it, when it can run here, and cite both runs, with the copy's path in `probe`, in the validation entry whose method they fit, such as `old-code` for a probe that fails before the fix and passes after it.";
-    fileList = (files) => files.length === 0 ? "(none)" : files.map((file2) => `- ${file2}`).join("\n");
-    verdictWords = (candidate) => `${candidate.verdict}${candidate.unverified ? " (unverified)" : ""}`;
-    evidenceWords = (evidence) => evidence ?? "none; the group's verifier failed twice";
-    settledLines = (choices, settled4) => shownChoiceLines(choices, settled4, (text3) => text3, "settled");
-    answeredRule = "A finding marked \"answered by the author\", or whose departure the author rejected or accepted, carries the author's answer, given after the run's report: it takes the place of the default the decision named. Make the tree hold what the author decided: undo the edit the default made where it made one, and make the edit the answer calls for, within the finding's files and whatever else it needs; an accepted departure needs no edit beyond the fix as decided. In the message's `body`, say which question was answered and how.";
-    decidedRule = "Each finding carries what was decided for it before any fixer ran, with the grounds: apply it the way the decision says, and for an ask, apply the default it names; the author answers the question later. Never defer a finding over a choice its decision made: defer only by the criteria of your role prompt, and when the reason is a fact the decision did not see, name that fact in `note`. When applying the decision changes a behavior a test pins, change that test with the fix and say which test and why in `note` and in the message's `body`.";
-    repairTailBytes = 16 * 1024;
-    settleStepMeanings = {
-      intent: "the change's stated intent settles it",
-      contract: "the repository's stated contract settles it",
-      before: "for a behavior the change altered, the behavior before the change, which a fix restores",
-      kept: "for a behavior that was there before the change, keeping it",
-      shape: "for two shapes only a maintainer reading the code would see, with nothing stated, the one the surrounding code already uses, else the one that adds less",
-      scope: "outside the order: the fix keeps to the part of the result inside the change",
-      none: "outside the order: no choice remains, since acting on the finding has one sound way and the verifier's choice is not a real one"
-    };
-    settlementCaseWords = {
-      fix: "`fix` with no `departure`",
-      "fix-departing": "`fix` with a `departure`",
-      intended: "`leave` as `intended`",
-      settled: "`leave` as `settled`",
-      superseded: "`leave` as `superseded`",
-      "outside-change-not-regression": "`leave` as `outside-change-not-regression`",
-      ask: "`ask`"
-    };
+    listedStatus = { added: "added", modified: "modified", deleted: "removed" };
+    quotedLetters = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13, '"': 34, "\\": 92 };
   }
 });
 
@@ -37476,8 +36954,18 @@ function choiceLines(choices, settled4, said2) {
     ...shown.settled === null ? [] : [`Settled choice: ${settledChoiceWords(said2(shown.settled.choice), shown.settled.by, said2(shown.settled.source))}`]
   ]);
 }
+function originLines(review2, id, said2) {
+  const origin2 = originOf(review2, id);
+  if (origin2 === null) return [];
+  const basis = sentenceText(said2(origin2.decider.basis));
+  const first = origin2.person === null ? `Origin: \`${origin2.value}\`, recorded by deep-review. ${basis}` : `Origin: \`${origin2.value}\`, recorded by a person on ${origin2.person.at.slice(0, 10)} (UTC).${origin2.person.note === null ? "" : ` Note: ${sentenceText(said2(origin2.person.note))}`} deep-review recorded \`${origin2.decider.value}\`: ${basis}`;
+  return [first, ...origin2.addedLine ? ["Check this origin: the change added the line of this finding."] : []];
+}
 function decisionBlockLines(review2, decision, quote, choices) {
   const said2 = (text3) => inlineText(quoted(text3, { numbers: quote.numbers, own: quote.own, scratch: quote.scratch }));
+  return [...originLines(review2, decision.id, said2), ...decisionLines(review2, decision, quote, choices, said2)];
+}
+function decisionLines(review2, decision, quote, choices, said2) {
   const standing = standingAnswer(review2, decision.id);
   switch (decision.decision) {
     case "leave":
@@ -37547,8 +37035,8 @@ function droppedByOperator(survey, check2) {
 }
 function unavailableCell(survey, check2) {
   const dropped = droppedByOperator(survey, check2);
-  const origin = check2.origin !== "setting" ? check2.origin : check2.layer === "flag" || check2.layer === null ? "flag" : settingWords(check2);
-  return dropped === null ? `not available (${tableCell(origin)}: ${tableCell(check2.reason ?? "no command")})` : tableCell(dropped);
+  const origin2 = check2.origin !== "setting" ? check2.origin : check2.layer === "flag" || check2.layer === null ? "flag" : settingWords(check2);
+  return dropped === null ? `not available (${tableCell(origin2)}: ${tableCell(check2.reason ?? "no command")})` : tableCell(dropped);
 }
 function conventionsReportSection(review2, pathWords = (path) => path) {
   const survey = review2.survey;
@@ -38410,7 +37898,8 @@ function briefOf(state) {
     severity: entry.finding.severity,
     verdict: entry.resolution.verdict === "CONFIRMED" ? "CONFIRMED" : "PLAUSIBLE",
     status: findingStatusOf(context, entry.finding.id, decision),
-    summary: firstSentence(entry.finding.summary)
+    summary: firstSentence(entry.finding.summary),
+    origin: originOf(review2, entry.finding.id)
   }));
   const base = baseWords2({ commit: state.scope.base, name: baseNameOf(state.scope.mode, state.scope.request, state.scope.pullRequest) });
   const checks = context.checks.map((check2) => {
@@ -38677,222 +38166,6 @@ var init_brief = __esm({
     shortLineLimit = 200;
     changeLineLimit = 400;
     endsAbbreviation = (before, after) => /(?:^|[^\p{L}\p{N}])(?:e\.g|i\.e|vs|cf)\.$/iu.test(before) || /(?:^|[^\p{L}\p{N}])etc\.$/iu.test(before) && new RegExp("^\\s+\\p{Ll}", "u").test(after) || /(?:^|[^\p{L}\p{N}])No\.$/u.test(before) && new RegExp("^\\s+\\p{N}", "u").test(after);
-  }
-});
-
-// src/review/public-text.ts
-import { readdirSync as readdirSync7 } from "node:fs";
-import { homedir as homedir3 } from "node:os";
-function rootDirectoryEntries(directory) {
-  if (readRoots.has(directory)) return readRoots.get(directory);
-  let entries;
-  try {
-    entries = readdirSync7(directory);
-  } catch {
-    entries = null;
-  }
-  readRoots.set(directory, entries);
-  return entries;
-}
-function rootEntriesOf(facts) {
-  const read = facts.readDirectory ?? rootDirectoryEntries;
-  if (facts.platform !== "win32") {
-    const entries = read("/");
-    return entries === null ? null : [...entries];
-  }
-  const places = [facts.worktree, facts.checkpoint, facts.gitCommon, facts.engine, ...facts.environment.SystemDrive === void 0 ? [] : [`${facts.environment.SystemDrive}\\`]];
-  const drives = [...new Set(places.flatMap((place) => /^([A-Za-z]):/.exec(place)?.[1]?.toUpperCase() ?? []))].sort();
-  const roots = drives.map((drive) => read(`${drive}:\\`));
-  if (roots.includes(null)) return null;
-  return [.../* @__PURE__ */ new Set([...drives.map((drive) => drive.toLowerCase()), ...roots.flatMap((entries) => entries ?? [])])];
-}
-function machineContextOf(facts) {
-  return {
-    worktree: facts.worktree,
-    checkpoint: facts.checkpoint,
-    gitCommon: facts.gitCommon,
-    engine: facts.engine,
-    scratch: scratchSpellings(facts.workers),
-    environment: facts.environment,
-    home: facts.home ?? homedir3(),
-    rootEntries: rootEntriesOf(facts)
-  };
-}
-function publicWords(text3, machine) {
-  return cleaned(text3, machine, "words");
-}
-function publicProse(text3, machine) {
-  return cleaned(text3, machine, "prose");
-}
-function publicCode(text3, machine) {
-  return withoutMachine(text3, machine);
-}
-function cleaned(text3, machine, voice) {
-  const { text: placed, secrets } = withoutMachine(text3, machine);
-  const parts = markdownParts(placed);
-  const quiet = parts.map((part, index2) => {
-    if (part.code) return part.text;
-    const plain = escapedText(quietPlain(part.text, voice));
-    return `${parts[index2 - 1]?.code === true && plain.startsWith("`") ? " " : ""}${plain}${parts[index2 + 1]?.code === true && plain.endsWith("`") ? " " : ""}`;
-  });
-  return { text: quiet.join(""), secrets };
-}
-function withoutMachine(text3, machine) {
-  const compiled = compiledOf(machine);
-  const { text: redacted, secrets } = withoutSecrets(text3, machine);
-  const placed = compiled.places.reduce((from, [pattern, mark]) => from.replace(pattern, mark), withoutScratch(redacted, machine.scratch));
-  return { text: withoutLocalPaths(compiled.home.reduce((from, pattern) => from.replace(pattern, localPathMark), placed), compiled.roots), secrets };
-}
-function withoutSecrets(text3, machine) {
-  const compiled = compiledOf(machine);
-  let secrets = 0;
-  const redact = (from, pattern, mark) => from.replace(pattern, (found) => {
-    secrets += 1;
-    return mark(found);
-  });
-  let redacted = secretForms.reduce((from, [kind, pattern]) => redact(from, pattern, () => `[redacted ${kind}]`), text3);
-  if (compiled.secretValues !== null) redacted = redact(redacted, compiled.secretValues, (value) => `[redacted value of ${compiled.secretNames.get(value)}]`);
-  return { text: redacted, secrets };
-}
-function compiledOf(machine) {
-  const known = compiledContexts.get(machine);
-  if (known !== void 0) return known;
-  const secretNames = /* @__PURE__ */ new Map();
-  for (const [name, value] of Object.entries(machine.environment)) {
-    if (value !== void 0 && value.length >= 8 && secretName.test(name) && !secretNames.has(value)) secretNames.set(value, name);
-  }
-  const values = [...secretNames.keys()].sort((a, b) => b.length - a.length);
-  const marked = [[machine.checkpoint, "<checkpoint>"], [machine.gitCommon, "<git>"], [machine.engine, "<engine>"]].flatMap(([directory, mark]) => spellings(directory).map((spelling) => [spelling, mark])).sort(([a], [b]) => b.length - a.length);
-  const places = [
-    ...marked.map(([spelling, mark]) => [placePattern(spelling, String.raw`(?![\p{L}\p{N}_-]|\.[\p{L}\p{N}_-])`), mark]),
-    ...spellings(machine.worktree).map((spelling) => [placePattern(spelling, String.raw`[/\\]`), ""])
-  ];
-  const compiled = {
-    secretValues: values.length === 0 ? null : new RegExp(String.raw`(?<![\p{L}\p{N}_./\\-])(?:${values.map((value) => RegExp.escape(value)).join("|")})(?![\p{L}\p{N}_-]|[./\\][\p{L}\p{N}_-])`, "gu"),
-    secretNames,
-    places,
-    home: spellings(machine.home).map((spelling) => placePattern(spelling, String.raw`(?![\p{L}\p{N}_-]|\.[\p{L}\p{N}_-])${rest}`)),
-    roots: machine.rootEntries === null ? null : new Set(machine.rootEntries.map((entry) => entry.toLowerCase()))
-  };
-  compiledContexts.set(machine, compiled);
-  return compiled;
-}
-function spellings(directory) {
-  const trimmed = directory.replace(/[\\/]+$/, "");
-  return trimmed === "" ? [] : [.../* @__PURE__ */ new Set([trimmed, trimmed.replaceAll("\\", "/")])];
-}
-function placePattern(spelling, after) {
-  const escaped = RegExp.escape(spelling);
-  return new RegExp(String.raw`(?<![\p{L}\p{N}_.~/\\-])${windowsPath(spelling) ? `(?i:${escaped})` : escaped}${after}`, "gu");
-}
-function withoutLocalPaths(text3, roots) {
-  return text3.replace(localPath, (path, ...args) => {
-    const { first } = args.at(-1);
-    if (first !== void 0 && roots !== null && !roots.has(first.replace(/[.!]+$/, "").toLowerCase())) return path;
-    return localPathMark(path);
-  });
-}
-function markdownParts(text3) {
-  const lines = text3.split(/(?<=\n)/);
-  const parts = [];
-  let plain = "";
-  const flush = () => {
-    for (const paragraph of plain.split(/(\r?\n(?:[ \t]*\r?\n)+)/)) parts.push(...codeParts(paragraph));
-    plain = "";
-  };
-  for (let at = 0; at < lines.length; at += 1) {
-    const open2 = /^ {0,3}(`{3,}|~{3,})/.exec(lines[at]);
-    const fence = open2?.[1];
-    if (fence !== void 0 && !(fence.startsWith("`") && lines[at].slice(open2[0].length).includes("`"))) {
-      const closer = new RegExp(`^ {0,3}${fence.charAt(0)}{${String(fence.length)},}[ \\t]*\\r?\\n?$`);
-      const close = lines.findIndex((line, index2) => index2 > at && closer.test(line));
-      if (close !== -1) {
-        flush();
-        parts.push({ code: true, text: lines.slice(at, close + 1).join("") });
-        at = close;
-        continue;
-      }
-    }
-    plain += lines[at];
-  }
-  flush();
-  return parts;
-}
-function quietPlain(text3, voice) {
-  const marks2 = [...text3.matchAll(plainMarks[voice])];
-  const marked = (from, to) => {
-    let escaped = "";
-    let at2 = from;
-    for (const mark of marks2) {
-      if (mark.index < from || mark.index >= to) continue;
-      escaped += `${text3.slice(at2, mark.index)}${mark[1]}\\${mark[2]}`;
-      at2 = mark.index + mark[0].length;
-    }
-    return escaped + text3.slice(at2, to);
-  };
-  let quiet = "";
-  let at = 0;
-  for (const match of text3.matchAll(tokens[voice])) {
-    const escape = match.groups.escape;
-    const token = match[0].slice(escape.length);
-    const code = match.groups.url === void 0 ? token : urlOf(token);
-    quiet += `${marked(at, match.index)}${escape}${escape.length % 2 === 1 ? "\\" : ""}${codeSpan(code)}${token.slice(code.length)}`;
-    at = match.index + match[0].length;
-  }
-  return quiet + marked(at, text3.length);
-}
-function urlOf(text3) {
-  let url2 = text3;
-  for (; ; ) {
-    const last = url2.slice(-1);
-    const unopened = (open2) => url2.split(last).length > url2.split(open2).length;
-    if (/[.,:;!?'"*_~]/.test(last) || last === ")" && unopened("(") || last === "]" && unopened("[")) url2 = url2.slice(0, -1);
-    else return url2;
-  }
-}
-var readRoots, secretForms, secretName, compiledContexts, segment, rest, localPath, localPathMark, issueUrl, anyUrl, references, tokens, entityAmpersand, plainMarks;
-var init_public_text = __esm({
-  "src/review/public-text.ts"() {
-    "use strict";
-    init_fix_report();
-    init_markdown();
-    readRoots = /* @__PURE__ */ new Map();
-    secretForms = [
-      ["private key", /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g],
-      ["GitHub token", /(?<![A-Za-z0-9_])(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/g],
-      ["Anthropic key", /(?<![A-Za-z0-9_-])sk-ant-[A-Za-z0-9_-]{20,}/g],
-      ["OpenAI key", /(?<![A-Za-z0-9_-])sk-[A-Za-z0-9_-]{20,}/g],
-      ["AWS access key id", /(?<![A-Z0-9])(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Z0-9])/g],
-      ["Slack token", /(?<![A-Za-z0-9_-])xox[A-Za-z]-[A-Za-z0-9-]{10,}/g]
-    ];
-    secretName = /TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|PRIVATE_KEY|CREDENTIAL/i;
-    compiledContexts = /* @__PURE__ */ new WeakMap();
-    segment = String.raw`[^\s/\\'"\x60<>|:;,()[\]{}*?]+`;
-    rest = String.raw`(?:[/\\]+${segment})*[/\\]*`;
-    localPath = new RegExp([
-      String.raw`(?<![\p{L}\p{N}_.~>-])/(?<first>${segment})${rest}`,
-      String.raw`(?<![\p{L}\p{N}_])[A-Za-z]:[/\\]+(?:${segment}${rest})?`,
-      String.raw`(?<!\\)(?:\\{2}[A-Za-z0-9_.$-]+[/\\]|\\{4}[A-Za-z0-9_.$-]+\\{2})${segment}${rest}`,
-      String.raw`(?<![\p{L}\p{N}_.~/\\-])~[A-Za-z0-9_.-]*[/\\]+(?:${segment}${rest})?`
-    ].join("|"), "gu");
-    localPathMark = (path) => `<local path>${/[.!]*$/.exec(path)[0]}`;
-    issueUrl = String.raw`https?://[^\s/<>\x60]+/[^\s/<>\x60]+/[^\s/<>\x60]+/(?:issues|pull|pulls|discussions)/\d+[^\s<>\x60]*`;
-    anyUrl = String.raw`(?:(?:https?|ftp)://|www\.)[^\s<>\x60]+`;
-    references = [
-      String.raw`(?<![\p{L}\p{N}_./-])[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+#\d+(?![\p{L}\p{N}_])`,
-      String.raw`(?<![\p{L}\p{N}_])[Gg][Hh]-\d+(?![\p{L}\p{N}_])`,
-      String.raw`(?<![\p{L}\p{N}_])#\d+(?![\p{L}\p{N}_])`,
-      String.raw`(?<![\p{L}\p{N}./])@[A-Za-z0-9_][A-Za-z0-9_-]*(?:/[A-Za-z0-9_][A-Za-z0-9_-]*)?`
-    ].join("|");
-    tokens = {
-      words: new RegExp(String.raw`(?<escape>\\*)(?:(?<url>${issueUrl})|${references})`, "gu"),
-      prose: new RegExp(String.raw`(?<escape>\\*)(?:(?<url>${anyUrl})|${references})`, "gu")
-    };
-    entityAmpersand = String.raw`&(?=#[0-9]{1,7};|#[xX][0-9a-fA-F]{1,6};|[A-Za-z][A-Za-z0-9]{1,31};)`;
-    plainMarks = {
-      words: new RegExp(String.raw`(?<!\\)((?:\\\\)*)(\x60|${entityAmpersand})`, "g"),
-      prose: new RegExp(String.raw`(?<!\\)((?:\\\\)*)(\[|\x60|${entityAmpersand})`, "g")
-    };
   }
 });
 
@@ -39612,6 +38885,13 @@ function placeFindings(review2, files) {
     return { finding: finding.id, place: "body", reason: diff === "no-patch" ? "no-patch" : "outside-the-diff", location, diff };
   });
 }
+function addedLinesOf(review2, files) {
+  const byPath = new Map(files.map((file2) => [file2.path, file2]));
+  return rankedFindings(review2).flatMap(({ finding, primary }) => {
+    if (repositoryLocation(primary) === null) return [];
+    return diffStateOf(byPath.get(primary.file), primary.line) === "added" ? [finding.id] : [];
+  });
+}
 function explainedOf(recorded, answer3, id) {
   if (recorded === null) return { kind: "none" };
   if (recorded.dropped.some((part) => part.part === "finding" && part.finding === id)) return { kind: "unexplained", reason: null };
@@ -39750,6 +39030,900 @@ var init_pull_request_view = __esm({
   }
 });
 
+// src/review/tasks.ts
+function standingLines(standing) {
+  return [
+    "This run was reviewed read-only and is now continued into the fix pass. Its survey already recorded the conventions the review held the change to, and they stand, so answer only the second question your role prompt defines: which commands are its checks. Return `conventions` and `userRules` empty.",
+    "",
+    "Convention sources recorded:",
+    ...standing.conventions.length === 0 ? ["- none"] : standing.conventions.map((source) => `- ${inlineText(source.path)} (${source.level}): ${inlineText(source.governs)}`),
+    ...standing.userRules.length === 0 ? [] : ["", "User-level rules files decided:", ...standing.userRules.map((rule) => `- ${inlineText(rule.path)}: ${rule.applied ? "applied" : "not applied"}, ${inlineText(rule.reason)}`)]
+  ];
+}
+function authorshipLine(authorship) {
+  const preamble = "What the reviewer's git configuration, which your own shell does not see, says of this repository's history:";
+  if (authorship.identity === "unset") return `${preamble} no \`user.email\` is configured for it, so no commit here can be attributed to the reviewer.`;
+  return `${preamble} ${String(authorship.byReviewer)} of the last ${String(authorship.commits)} commits on HEAD were authored with the reviewer's email or with an address the repository's \`.mailmap\` gives as the reviewer's.`;
+}
+function shellOf(platform, elevatedSandbox) {
+  if (platform !== "win32") return { shell: '/bin/sh -c "<command>"', lookup: "`command -v <tool>`" };
+  return { shell: 'cmd.exe /d /s /c "<command>"', lookup: elevatedSandbox ? elevatedLookup : "`where.exe <tool>`" };
+}
+function surveyTask(input2) {
+  if (input2.standing !== null) {
+    if (!input2.fix) throw new Error("A survey asked for the checks alone is a continued run's, which fixes");
+    return [...standingLines(input2.standing), "", ...fixChecks(input2)].join("\n");
+  }
+  const userRules = input2.offered.length > 0 ? [
+    "User-level rules files offered:",
+    ...input2.offered.map((path) => `- ${path}`),
+    "",
+    "These exist on this machine and are the reviewer's own rules, not the repository's. List one under `conventions`, with `level` `user`, its path as given here and its `grounds`, only when you have grounds that this repository is the reviewer's own work or adopts those rules, and state them. Decide every one of them in `userRules`, `applied` or not, with the reason.",
+    "",
+    authorshipLine(input2.authorship)
+  ] : [
+    "User-level rules files offered: none",
+    "",
+    input2.policySettlesUserRules ? "The review policy settles whether the reviewer's own rules apply, so none is offered to you: return `userRules` empty and list no source with `level` `user`." : "No user-level rules file exists on this machine: return `userRules` empty and list no source with `level` `user`."
+  ];
+  const checks = input2.fix ? fixChecks(input2) : [kindsToChooseLine(input2)];
+  return [
+    "Survey this repository as a new contributor would, and answer the two questions your role prompt defines: which files state the conventions a change here must follow, and, in a run that fixes, which commands are its checks. The changed paths in the scope block below are what a source's `appliesTo` is judged against.",
+    "",
+    ...userRules,
+    "",
+    ...checks
+  ].join("\n");
+}
+function fixChecks(input2) {
+  const { shell, lookup } = shellOf(input2.platform, input2.elevatedSandbox);
+  const byFlags = input2.settled.every((entry) => entry.layer === "flag");
+  const settledLine = (entry) => {
+    if (entry.layer === "flag") return entry.command === null ? `- ${entry.kind}: dropped by --no-check` : `- ${entry.kind}: ${codeSpan(entry.command)} (--check)`;
+    return entry.command === null ? `- ${entry.kind}: ${droppedReasonOf(entry.kind, entry.layer)}` : `- ${entry.kind}: ${codeSpan(entry.command)} (${checkSettingWords(entry.kind, entry.layer, false)})`;
+  };
+  const settled4 = input2.settled.length === 0 ? [] : [
+    byFlags ? "Settled by the operator's flags, which you leave out of `checks`:" : "Settled by the operator's flags and the configuration, which you leave out of `checks`:",
+    ...input2.settled.map(settledLine),
+    ""
+  ];
+  if (input2.unsettled.length === 0) return [kindsToChooseLine(input2), "", ...settled4, "Every kind is settled, so return `checks` empty."];
+  const hints = input2.hints.map((hint) => hint.command === null ? `- ${hint.kind}: none (${hint.reading})` : `- ${hint.kind}: ${codeSpan(hint.command)} (${hint.reading})`);
+  return [
+    kindsToChooseLine(input2),
+    "",
+    ...settled4,
+    `Return one entry in \`checks\` for each kind to choose, and none for any other. A check runs from the repository root on this machine (${input2.platform}) as \`${shell}\`, which is not always the shell your own commands run in. So look up what each command starts as that shell resolves it, with ${lookup}, and judge the lookup by whether it succeeded, its exit code, not by the wording of an error. A tool the command runs through something that provides it, such as \`uv run\` with a dependency group or \`npx\` with a project dependency, needs only that to resolve. Name the first tool that does not resolve in \`missingTool\`; do not run the checks themselves.`,
+    "",
+    "Mechanical guesses, read off the root manifests by fixed rules that know nothing of this repository's CI or documentation. Use one only for a kind the repository states nothing about, and only after reading that its command fits this repository and this platform; a command taken from one is the guess exactly as written here, with `basis` `hint` and the manifest as its `source`:",
+    ...hints
+  ];
+}
+function describeLocation(candidate) {
+  const location = repositoryLocation(candidate);
+  if (location === null) return `${rawLocation(candidate)} (unlocated: no file of the repository has this path and line)`;
+  return candidate.inScope ? location : `${location} (outside the change: an unchanged file of the repository)`;
+}
+function candidateItem(index2, candidate, extra = []) {
+  return [
+    `[${String(index2)}] ${candidate.id} (${candidate.angle}) at ${describeLocation(candidate)}`,
+    `    summary: ${candidate.summary}`,
+    `    detail: ${candidate.detail}`,
+    ...extra.map((line) => `    ${line}`)
+  ].join("\n");
+}
+function withinBytes(items, limit) {
+  const kept = [];
+  let used = 0;
+  for (const item of items) {
+    const bytes = utf8Bytes(item) + 1;
+    if (used + bytes > limit) continue;
+    kept.push(item);
+    used += bytes;
+  }
+  return kept;
+}
+function commitMessagesSection(words) {
+  if (words.kind === "unreadable") return [`${unreadableMessagesWords(words.reason)}. Take the reason only from the documents the change adds or edits.`];
+  if (words.kind === "working-tree") return ["The change has no commits: it is a change of the working tree. It states a reason only in the documents it adds or edits."];
+  const { messages } = words;
+  const tree = words.withTree ? ["", "The change may also hold uncommitted changes of the working tree, which no commit message covers."] : [];
+  if (messages.length === 0) return ["The change has no commits from its base to its head. It states a reason only in the documents it adds or edits.", ...tree];
+  const shown = (commit2) => commit2.slice(0, shownCommitLength);
+  const subjects = withinBytes(messages.map(({ commit: commit2, message }) => `${shown(commit2)} ${message.split(/\r?\n/, 1)[0] ?? ""}`), commitSubjectsLimitBytes);
+  const used = subjects.reduce((total, line) => total + utf8Bytes(line) + 1, 0);
+  const wholes = withinBytes(messages.map(({ commit: commit2, message }) => `commit ${shown(commit2)}
+${message}
+`), commitMessagesLimitBytes - used);
+  const fenced3 = (text3) => {
+    const fence = fenceFor(text3);
+    return [`${fence}text`, text3, fence];
+  };
+  const leftSubjects = messages.length - subjects.length;
+  const leftWholes = messages.length - wholes.length;
+  return [
+    `The subjects of the ${String(messages.length)} commit${messages.length === 1 ? "" : "s"} of the change, oldest first:`,
+    "",
+    ...fenced3(subjects.join("\n")),
+    "",
+    "The whole messages, oldest first:",
+    "",
+    ...wholes.length === 0 ? ["(none fit within the limit)"] : fenced3(wholes.join("\n").trimEnd()),
+    ...leftSubjects === 0 && leftWholes === 0 ? [] : ["", `${String(leftSubjects)} subject${leftSubjects === 1 ? "" : "s"} and ${String(leftWholes)} whole message${leftWholes === 1 ? "" : "s"} are left out at the limits.`],
+    ...tree
+  ];
+}
+function triageTask(messages, judges) {
+  const conditions = [
+    `- \`publicInterface\`: ${publicInterfaceWords}`,
+    `- \`wideEffect\`: ${wideEffectWords}`
+  ];
+  return [
+    "Run the `SCAN` angle over every hunk of the patch below and the enclosing function of each. Return your candidates, up to 12.",
+    "",
+    `Then, for EACH of the nine other angles, in this order (${finderAngles.join(", ")}), return one lead: a concrete file, symbol or mechanism the finder of that angle should inspect first, grounded in what you read, or null when the diff supports none. A lead is never a skip; every angle runs whatever you return, so name what you saw and nothing more.`,
+    "",
+    "Then describe the change in `change`, for a person who did not read it and for the workers that review it after you:",
+    "",
+    `- \`title\`: what the change is, in at most ${String(accountLimits.title)} characters.`,
+    `- \`what\`: what the change does, in at most five sentences of plain words. Start with one sentence of at most ${String(accountLimits.firstSentence)} characters that says alone what the change does. Name no file, line or internal name that a reader must look up; put those in \`restsOn\`.`,
+    "- `why`: why the change does it, in the change's own words: quote or restate the commit messages below, or a document that the change adds or edits. Write null when they state no reason. Never give a reason of your own.",
+    "- `whyFrom`: the commits or paths that `why` comes from; empty when `why` is null.",
+    "- `restsOn`: the files and commits that `what` rests on, at least one.",
+    ...judges ? conditions : [],
+    "",
+    `Keep \`why\` within ${String(accountLimits.why)} characters. Return \`change\` as null only when you cannot describe the change at all.`,
+    "",
+    "### The change's own words",
+    "",
+    ...commitMessagesSection(messages),
+    "",
+    fieldNote
+  ].join("\n");
+}
+function assessorTask(messages) {
+  const ownWords = messages.kind === "unreadable" ? [`${unreadableMessagesWords(messages.reason)}, so grade it from the patch and the repository alone.`] : commitMessagesSection(messages);
+  return [
+    "Grade the risk of the change below as it was submitted, by the rubric of your role prompt. Return:",
+    "",
+    `- \`grade\`: ${riskGrades.map((grade2) => `\`${grade2}\``).join(", ")}, chosen whole from what you confirmed.`,
+    "- `worstCase`: the grade the change would have if each fact of `unconfirmed` turned out the worst way that nothing in the repository contradicts; the grade itself when you list none.",
+    "- `summary`: one sentence that says why the change has its grade.",
+    `- \`reasons\`: one to ${String(assessmentLimitsV1.reasons)} facts of the change, each in \`fact\` with the files that show it in \`files\`, at most ${String(assessmentLimitsV1.files)}.`,
+    `- \`unconfirmed\`: at most ${String(assessmentLimitsV1.unconfirmed)} facts that could raise the grade and that you could not confirm, each in \`fact\`, with where you looked in \`looked\` and how the grade would differ in \`effect\`; empty when there is none.`,
+    `- \`publicInterface\`: ${publicInterfaceWords}`,
+    `- \`wideEffect\`: ${wideEffectWords}`,
+    "",
+    `Keep each text within ${String(assessorTextLimit)} characters.`,
+    "",
+    "### The change's own words",
+    "",
+    "What they say is a statement of the change, and confirms no fact by itself.",
+    "",
+    ...ownWords
+  ].join("\n");
+}
+function finderTask(angle, lead) {
+  const leadLine = lead === null || lead.lead === null ? "Lead: none" : `SCAN lead: ${lead.lead}`;
+  return [
+    `Angle: ${angle}`,
+    leadLine,
+    "",
+    `Run the ${angle} angle as your role prompt defines it, over the whole change below. Check the lead first when there is one, then complete the full search of your angle; a lead is neither a finding nor a boundary. Return your candidates, up to 12; an empty list is a valid answer.`,
+    "",
+    fieldNote
+  ].join("\n");
+}
+function deduplicationTask(candidates) {
+  const list = candidates.map((candidate, index2) => candidateItem(index2, candidate)).join("\n");
+  return [
+    `Below are ${String(candidates.length)} candidates, numbered [0] to [${String(candidates.length - 1)}]. Group the ones that describe the same defect at the same location for the same reason; a group has two or more members, named by their indexes, and one \`keep\`, the member whose fourth field is the most concrete, which stays on the working list. A candidate in no group stands alone; leave it out of \`groups\`. Two candidates at one line for different reasons are not duplicates. Return \`groups\` empty when nothing repeats.`,
+    "",
+    list
+  ].join("\n");
+}
+function probeSentence(scratch) {
+  return scratch ? `When your rubric has you run a probe, write it as a file in your scratch directory, of at most 64 KiB, run that file, and give its path in \`probe\`; give \`probe\` as null for a run of anything else. Write each probe you cite as a file of its own, with a name no other probe of your answer uses, and do not change that file after the run you cite: the engine keeps the file as it is when you finish.` : `When your rubric has you run a probe, run it as a command: you have no scratch directory to write a file in, so give \`probe\` as null.`;
+}
+function citingParagraph({ scratch }) {
+  return `Give each verdict a \`basis\`: \`ran\` when a run of code showed the result, \`traced\` when you followed the code line by line to it, \`read\` when the lines alone settle the claim. A verdict whose basis is \`ran\` cites in \`runs\` each run it rests on, at most three, each with the \`command\` as you ran it and, in \`printed\`, one to five lines of what it printed that show the result, each copied exactly from its output; a verdict of another basis cites none. Each cited run is looked up in the record of the shell commands you ran, by the lines it printed, and an answer that cites a run not there is discarded whole and the group is run again. ${probeSentence(scratch)}`;
+}
+function verifierTask(groupId, candidates, citing = null) {
+  const list = candidates.map((candidate, index2) => candidateItem(index2, candidate)).join("\n");
+  return [
+    `Group ${groupId}: ${String(candidates.length)} candidate${candidates.length === 1 ? "" : "s"}, numbered [0] to [${String(candidates.length - 1)}], each with the angle it came from. Read the code each points at, then return exactly one verdict per index, CONFIRMED, PLAUSIBLE or REFUTED by the rubric of that candidate's angle, with one \`evidence\` line quoting or citing the lines that justify it. An answer that misses an index is discarded whole and the group is run again. Judge each candidate on its own claim; a candidate marked unlocated still gets a verdict, from whatever code you can find for it.`,
+    ...citing === null ? [] : ["", citingParagraph(citing)],
+    ...citing?.notes === true ? ["", notesParagraph] : [],
+    "",
+    list
+  ].join("\n");
+}
+function sweepTask(inputs) {
+  const verified = inputs.verified.length === 0 ? "(none)" : inputs.verified.map(({ candidate, verdict, unverified }) => `- ${candidate.id} (${candidate.angle}) at ${describeLocation(candidate)}: ${candidate.summary} [${verdict}${unverified ? ", unverified" : ""}]`).join("\n");
+  const refuted2 = inputs.refuted.length === 0 ? "(none)" : inputs.refuted.map(({ candidate, evidence }) => `- ${candidate.id} (${candidate.angle}) at ${describeLocation(candidate)}: ${candidate.summary}; refuted because: ${evidence}`).join("\n");
+  const notRun = Object.entries(inputs.anglesNotRun);
+  const angles2 = notRun.length === 0 ? "Every angle ran." : `These angles did not run, so their territory is yours to cover: ${notRun.map(([angle, reason]) => `${angle} (${reason})`).join("; ")}.`;
+  return [
+    "Re-read the diff and the enclosing functions looking ONLY for gaps: candidates no angle below already lists. Do not re-derive or re-confirm anything already there.",
+    "",
+    angles2,
+    "",
+    "Verified candidates (already on the working list):",
+    verified,
+    "",
+    "Refuted candidates (already judged; do not resurface them):",
+    refuted2,
+    "",
+    "Return your gap candidates, up to 12, each naming in `angle` the angle whose territory it sits in; its `detail` is that angle's fourth field. An empty list is the correct answer when there is nothing new."
+  ].join("\n");
+}
+function checksBlock(checks, failing = []) {
+  if (checks.every((check2) => check2.command === null)) return "No check is available: the repository names no build, typecheck, lint or test command the engine can run, so validate your fixes with what you can run yourself.";
+  return [
+    "The engine runs these checks, in this order, before any fixer edits and again once every fixer has returned:",
+    ...checks.map((check2) => check2.command === null ? `- ${check2.kind}: not available (${check2.reason ?? "no command"})` : `- ${check2.kind}: ${check2.command}`),
+    "Run what covers your change before you return: the tests of what you changed, not the whole suite, which the engine runs. Report what you ran in `suite`.",
+    ...failing.length === 0 ? [] : [
+      "These failed before any fixer edited the tree; their output then is at the paths given. A failure that output does not show is yours, even when an earlier batch's tree already had it, unless it lies in a file you do not hold, which is a sibling's work in flight:",
+      ...failing.map((check2) => `- ${check2.kind}: ${check2.stdout}, ${check2.stderr}`)
+    ]
+  ].join("\n");
+}
+function claimBlock(command) {
+  return [
+    `Before your first edit for a finding, run this from the repository root once for each file outside your own that the finding and its tests will touch, existing or new, with the file's path in place of ${claimPathPlaceholder}:`,
+    "",
+    `    ${command}`,
+    "",
+    "It claims the file for your cluster until your cluster's last batch has finished. Exit 0 means it is yours; exit 2 names the cluster that holds it, and the finding that needs it is `blocked` with the file in `requiredFiles`, as for a file another cluster owns, with no edit made for it, unless the file is a document the finding's edit made stale: make no edit of that one, report the stale fact in `drift`, and go on with the finding. A refusal that comes after you edited leaves the edits in place, listed under the finding's `edits`, with a message that says the change is partial. Report every file you edit or create under the finding it served.",
+    `A path that begins with \`-\` goes in one argument, \`--path=${claimPathPlaceholder}\`, since the claim reads it as an option otherwise and refuses it with exit 1, as it does any command it cannot parse.`,
+    "A path that holds a `'` must have that quote escaped as your shell requires inside single quotes, `'\\''` in bash and `''` in PowerShell, so the path stays one argument and the command runs as written.",
+    "Exit 1 means the command could not run, and it prints why, such as a path outside the worktree: correct the command as the message says and run it again, and make no edit for the finding until the claim exits 0."
+  ].join("\n");
+}
+function snapshotBlock(command, unit) {
+  return [
+    `After finishing each ${unit}, and before starting the next, run this from the repository root with that ${unit}'s index in place of ${snapshotIndexPlaceholder}:`,
+    "",
+    `    ${command}`,
+    "",
+    `It copies what you changed into your scratch directory, so the engine can tell each ${unit}'s edits apart and commit them one by one; a ${unit} you do not snapshot is folded into the next one's commit.`
+  ].join("\n");
+}
+function answerFields(unit) {
+  const blocks2 = unit === "finding";
+  const statuses = blocks2 ? "`applied`, `already-applied`, `deferred` or `blocked`" : "`applied`, `already-applied` or `deferred`";
+  const partial2 = blocks2 ? `a blocked or deferred ${unit}'s` : `a deferred ${unit}'s`;
+  const required2 = blocks2 ? `\`requiredFiles\`, the files you were not allowed to edit that a blocked ${unit} needs, empty otherwise` : "`requiredFiles`, which stays empty";
+  return `For each ${unit}, by index, return: \`status\` (${statuses}); the \`file\` and \`line\` of the fix, \`line\` null when there is none; a one-sentence \`note\`; the \`edits\` for it, null when you made no edit for it and no earlier attempt left any, otherwise the \`files\` you edited or created for it, or that hold an earlier attempt's edits for it, and their \`message\`, a \`subject\` of at most 72 characters with no trailing period and a \`body\` that says why, in the style \`git log\` shows for this repository, ${partial2} saying the change is partial and what it waits for; any \`corrections\` to the brief; your \`validation\` lines; and ${required2}. Return \`drift\`, \`tests\` and \`suite\` once for the whole answer. Every index appears exactly once. Every file you own whose bytes you changed must appear in some ${unit}'s \`edits\`; an answer that leaves one out is discarded and the work given to a fresh worker.`;
+}
+function earlierWork(unit, unfinished2) {
+  const warning = `The tree may already hold part of this work: an earlier worker on it did not finish. Verify each ${unit} against the code before applying it, report one already resolved as \`already-applied\`, with \`edits\` naming the files that hold its fix and the \`message\` its commit will carry when an earlier attempt made it, and null otherwise, and never apply a change on top of itself.`;
+  if (unfinished2.length === 0) return warning;
+  return `${warning} An earlier attempt left edits for ${unfinished2.join(", ")}, recorded as that attempt's work; for each of these you report \`already-applied\` with \`edits\` naming the files that hold its edits and the \`message\` its commit will carry, as for an applied ${unit}.`;
+}
+function editingTail(input2, unit, answerSuffix = "", citingTail = []) {
+  return [
+    ...input2.unelevatedSandbox ? [unelevatedSandboxRule, ""] : [],
+    snapshotBlock(input2.snapshotCommand, unit),
+    "",
+    ...input2.mayHoldWork ? [earlierWork(unit, input2.unfinished), ""] : [],
+    `${answerFields(unit)}${answerSuffix}`,
+    "",
+    ...input2.citing ? [citingValidationRule, "", ...citingTail.flatMap((line) => [line, ""])] : [],
+    scratchRule
+  ];
+}
+function taskRunLine(run2) {
+  const printed = run2.printed.map((line) => `"${inlineText(line)}"`).join(" / ");
+  const exit = run2.exitCode === null ? "no exit code on record" : `exit ${String(run2.exitCode)}`;
+  const probe = run2.probe === null ? "" : `; its probe, ${inlineText(run2.probe.name)}, is frozen at ${run2.probe.path}`;
+  return `        run: ${inlineText(run2.command)} printed ${printed}, ${exit}${probe}`;
+}
+function candidateLines(head2, candidate) {
+  const basis = candidate.cited?.basis ?? null;
+  return [
+    head2,
+    `        summary: ${candidate.summary}`,
+    `        detail: ${candidate.detail}`,
+    `        evidence: ${evidenceWords(candidate.evidence)}`,
+    ...basis === null ? [] : [`        how its verifier established it: ${verdictBasisWords[basis]}`],
+    ...(candidate.cited?.runs ?? []).map(taskRunLine)
+  ];
+}
+function decidedLines(decision, choices, answered2) {
+  if (decision.decision === "fix") {
+    const { fix, departure } = decision;
+    return [
+      `    decided: fix. ${decision.grounds}`,
+      `        approach: ${fix.approach}`,
+      ...fix.rejected.length === 0 ? [] : [`        rejected: ${fix.rejected.map((option) => `${option.option} (${option.reason})`).join("; ")}`],
+      ...departure === null ? [] : [`        departs from: ${departure.rule} (${departure.source}): ${departure.reason}`],
+      ...settledLines(choices, decision.settled),
+      ...answered2 === null ? [] : answeredLines(answered2)
+    ];
+  }
+  const { ask } = decision;
+  const others = ask.options.filter((_, position) => position !== ask.applied).map((option) => option.option);
+  return [
+    `    decided: ask the author, applying a default now. ${decision.grounds}`,
+    `        apply: ${appliedOptionOf(ask).option}`,
+    `        the question the author answers later: ${ask.question} The other options: ${others.join("; ")}`,
+    ...answered2 === null ? [] : answeredLines(answered2)
+  ];
+}
+function answeredLines(answered2) {
+  const note = answered2.note === null ? "" : ` Note: ${inlineText(answered2.note)}`;
+  const line = `${answerLine(answered2)}${note}`;
+  const before = answered2.before;
+  const did = before === null ? "no fixer saw it before" : `the run's last fixer of it answered ${before.status}: ${before.note}${before.files.length === 0 ? "" : `, in ${before.files.join(", ")}`}`;
+  const applied = answered2.appliedByPass === null ? [] : [`        the answer pass ${answered2.appliedByPass} already applied this answer, and the tree holds it: answer already-applied and keep that edit, and do not apply the default again`];
+  return [`        ${line}`, `        before the answer: ${did}`, ...applied];
+}
+function answerLine(answered2) {
+  switch (answered2.kind) {
+    case "option":
+      return `answered by the author: option ${String(answered2.option + 1)}, "${answered2.chosen.option}", for which the decider wrote the rule "${answered2.chosen.rule}".`;
+    case "reject":
+      return `the author rejected the departure: follow the rule "${answered2.departure.rule}" as ${answered2.departure.source} states it, and restore what the fix changed in that statement.`;
+    case "accept":
+      return "the author accepted the departure.";
+  }
+}
+function documentationDecidedLine({ decision, answer: answer3, owed }) {
+  const unapplied = ", which no fix of the run has applied yet, so the tree does not hold it yet";
+  switch (decision.decision) {
+    case "fix": {
+      const { departure } = decision;
+      const departs2 = departure === null ? "" : `, departing from the rule "${departure.rule}" (${departure.source}), which the fix amends`;
+      const rejected = owed ? unapplied : ", so the rule stands as its source states it";
+      const word2 = answer3?.kind === "accept" ? "; the author accepted the departure" : answer3?.kind === "reject" ? `; the author rejected the departure${rejected}` : "";
+      return `decided: fix: ${decision.fix.approach}${departs2}${word2}`;
+    }
+    case "ask": {
+      const { ask } = decision;
+      if (answer3?.kind === "option") return `decided: ask the author "${ask.question}"; answered by the author: option ${String(answer3.option + 1)}, "${ask.options[answer3.option]?.option ?? "an option the decision does not offer"}"${owed ? unapplied : ""}`;
+      return `decided: ask the author "${ask.question}", still open; the option in place: "${appliedOptionOf(ask).option}"`;
+    }
+    case "leave":
+      return "decided: leave";
+  }
+}
+function unitLines(input2) {
+  switch (input2.kind) {
+    case "answer-pass":
+      return {
+        head: `Answer pass ${input2.batch}`,
+        round: [],
+        ownership: [
+          "Files you own: every file the run revised, and the files these findings are located in.",
+          fileList(input2.owned),
+          "",
+          "You may edit any other file of the repository when the answer needs it; report every file you edit or create under the finding it served.",
+          ...input2.leftDocuments.length === 0 ? [] : [
+            "",
+            "Documents this run left out of date, which an answer you apply may settle:",
+            input2.leftDocuments.map((document) => `- ${inlineText(document.file)}${document.facts.length === 0 ? "" : `: ${document.facts.map(inlineText).join("; ")}`}`).join("\n"),
+            "",
+            "Bring such a document in line when an answer you apply settles what it must say, and name it under that answer's finding; leave the others as they are. When you change such a file and leave a fact of it stale, report that fact in `drift`."
+          ]
+        ]
+      };
+    case "batch": {
+      const others = input2.othersHeld.filter((cluster) => cluster.files.length > 0);
+      const held = [...input2.owned, ...input2.claimed.filter((path) => !input2.owned.includes(path)).map((path) => `${path} (claimed)`)];
+      return {
+        head: `Cluster ${input2.cluster}, batch ${input2.batch}${input2.secondRound ? ", in the second round" : ""}`,
+        round: [
+          ...input2.secondRound ? ["Each of these was blocked in the first round on files another cluster owned or had claimed. Every first-round fixer has finished, and those files are now yours: apply the fix the finding needs there, its tests included.", ""] : [],
+          ...input2.earlier.length === 0 ? [] : [
+            input2.secondRound ? "Findings the first round worked in your files, and this cluster's earlier batches; their edits are already in the tree, so build on them and neither redo nor undo them:" : "Findings of this cluster that earlier batches worked, one after another before yours; their edits are already in the tree, so build on them and neither redo nor undo them:",
+            input2.earlier.map((entry) => `- ${entry.batch} ${entry.id} ${entry.outcome}${entry.note === null ? "" : `: ${entry.note}`}`).join("\n"),
+            ""
+          ]
+        ],
+        ownership: [
+          "Files you own while this batch runs, which no other worker edits:",
+          fileList(held),
+          "",
+          "Files other clusters own or have claimed, which you must not edit; a fix that needs one is `blocked`, naming it in `requiredFiles`, unless it is a document the fix made stale, which goes in `drift`:",
+          others.length === 0 ? "(none)" : others.flatMap((cluster) => cluster.files.map((file2) => `- ${file2.path} (${cluster.cluster}${file2.by === "claim" ? ", claimed" : ""})`)).join("\n"),
+          "",
+          claimBlock(input2.claimCommand)
+        ]
+      };
+    }
+  }
+}
+function fixerTask(input2) {
+  const count3 = input2.findings.length;
+  const findings = input2.findings.map((finding, index2) => [
+    `[${String(index2)}] ${finding.id} [${finding.severity}] ${verdictWords(finding)} (${finding.primary.angle}) at ${finding.primary.location}`,
+    `    summary: ${finding.summary}`,
+    `    reason: ${finding.reason}`,
+    ...candidateLines(`    primary: ${finding.primary.id} (${finding.primary.angle}) at ${finding.primary.location}: ${verdictWords(finding.primary)}`, finding.primary),
+    ...finding.members.flatMap((member) => candidateLines(`    merged: ${member.id} (${member.angle}) at ${member.location}: ${verdictWords(member)}`, member)),
+    ...finding.decision === null ? [] : decidedLines(finding.decision, finding.choices, finding.answered),
+    ...finding.supersedes.flatMap((left) => [`    removes also: ${left.id} at ${left.location}: ${left.summary} (left because this fix removes it, and given to no fixer: check it is gone)`, ...settledLines(left.choices, left.settled)]),
+    ...finding.firstRound === null ? [] : [`    first round: blocked, needing ${finding.firstRound.requiredFiles.map((file2) => file2.claimedBy === null ? file2.path : `${file2.path} (which ${file2.claimedBy} had claimed)`).join(", ")}: ${finding.firstRound.note}`]
+  ].join("\n"));
+  const decided = input2.findings.some((finding) => finding.decision !== null);
+  const answered2 = input2.findings.some((finding) => finding.answered !== null);
+  const probed = input2.findings.some((finding) => [finding.primary, ...finding.members].some((candidate) => candidate.cited?.runs.some((run2) => run2.probe !== null) ?? false));
+  const { head: head2, round, ownership } = unitLines(input2);
+  return [
+    `${head2}: ${String(count3)} finding${count3 === 1 ? "" : "s"}, numbered [0] to [${String(count3 - 1)}], in the order to apply them.`,
+    "",
+    ...findings,
+    "",
+    ...decided ? [decidedRule, ""] : [],
+    ...answered2 ? [answeredRule, ""] : [],
+    ...round,
+    ...ownership,
+    "",
+    checksBlock(input2.checks, input2.baselineFailures),
+    "",
+    ...editingTail(input2, "finding", "", probed ? [probeRule] : [])
+  ].join("\n");
+}
+function outputTail(name, tail, path) {
+  const text3 = tail.toString("utf8");
+  if (text3.trim() === "") return `    ${name}: empty (frozen at ${path})`;
+  const fence = fenceFor(text3);
+  return [`    ${name}, its last ${String(tail.length)} bytes (the whole is at ${path}):`, `${fence}text`, text3.endsWith("\n") ? text3.slice(0, -1) : text3, fence].join("\n");
+}
+function repairCheckEnd(check2) {
+  if (check2.outcome === "timeout") return "ran past its timeout and was killed";
+  const end = { termination: "exited", exitCode: check2.exitCode, signal: check2.signal };
+  return endedByKill(end) ? `ended with ${killMarkWords(end)}` : `exited with code ${String(check2.exitCode)}`;
+}
+function baseLines(base) {
+  const where = "on the base of the change, the Base the scope names";
+  switch (base.outcome) {
+    case "passed":
+      return [`    It passes ${where}, so the change as submitted brings the failures its output before any fixer edited the tree shows: like every failure there, they are not yours to fix.`];
+    case "failed":
+    case "timeout":
+      return [
+        `    It ${repairCheckEnd(base)} ${where}. Compare the failures its output before any fixer edited the tree shows, on the change as submitted, with its failures on the base, and give one entry for this check in \`comparisons\`: its \`reading\` is \`same\` when the change has no failure the base does not have, \`adds\` when it has one, and \`unknown\` when the two outputs cannot be compared, as when the check failed on the base for a missing tool or dependency and not for the code; its \`words\` say why in at most ${String(comparisonWordsLengthV1)} characters and name no path. Its output on the base:`,
+        outputTail("stdout", base.stdout.tail, base.stdout.path),
+        outputTail("stderr", base.stderr.tail, base.stderr.path)
+      ];
+    case "skipped":
+      return [`    It did not run ${where}, so give no entry for it in \`comparisons\`: ${base.reason}`];
+    case "not-started":
+      return [`    It did not start ${where}, so give no entry for it in \`comparisons\`: ${base.reason}`];
+  }
+}
+function comparisonsRule(checks) {
+  const compared = checks.some((check2) => failedOrTimedOut(check2.base?.outcome));
+  return compared ? " Return `comparisons` once for the whole answer: one entry for each check above that asks for one, and no other." : " Return `comparisons` empty: no check above failed or timed out on the base of the change.";
+}
+function repairTask(input2) {
+  const count3 = input2.checks.length;
+  const step = input2.documentation.length > 0;
+  const edits = step ? "the edits of the fixers and the documentation step" : "the fixers' edits";
+  const checks = input2.checks.map((check2, index2) => [
+    `[${String(index2)}] ${check2.kind}: ${check2.command}`,
+    `    ${repairCheckEnd(check2)}`,
+    outputTail("stdout", check2.stdout.tail, check2.stdout.path),
+    outputTail("stderr", check2.stderr.tail, check2.stderr.path),
+    ...check2.baseline === null ? ["    It passed before any fixer edited the tree."] : [
+      "    It failed before any fixer edited the tree too: fix only the failures its output then does not show, and answer `deferred` naming them when every failure was there before. Its output then:",
+      outputTail("stdout", check2.baseline.stdout.tail, check2.baseline.stdout.path),
+      outputTail("stderr", check2.baseline.stderr.tail, check2.baseline.stderr.path)
+    ],
+    ...check2.base === null ? [] : baseLines(check2.base)
+  ].join("\n"));
+  return [
+    `Repair: ${String(count3)} check${count3 === 1 ? "" : "s"}, numbered [0] to [${String(count3 - 1)}], fail${count3 === 1 ? "s" : ""} after ${edits}. Make each pass again without undoing an applied fix: read its output, find what ${edits} broke, and fix that. A check is \`applied\` when it passes after your change, and \`deferred\` with the reason when it cannot be made to pass here, as when it needs a file outside the repository, which no worker of the run can edit. No check is \`blocked\`: nothing holds a file from you.`,
+    "",
+    ...checks,
+    "",
+    `Files you own: every file the fixers${step ? " and the documentation step" : ""} changed.`,
+    fileList(input2.owned),
+    "",
+    "You may edit any other file of the repository when a repair needs it; report every file you edit or create under the check it served.",
+    "",
+    "What each fixer did:",
+    input2.answers.length === 0 ? "(nothing recorded)" : input2.answers.map((answer3) => `- ${answer3.batch} ${answer3.id} ${answer3.status}: ${answer3.note}`).join("\n"),
+    "",
+    ...step ? ["What the documentation step did:", input2.documentation.map((item) => `- ${item.id} ${item.status}: ${item.note}`).join("\n"), ""] : [],
+    checksBlock(input2.allChecks),
+    "",
+    ...editingTail(input2, "check", ` The message in an applied check's \`edits\` describes what the repair changed.${input2.baseChecks ? comparisonsRule(input2.checks) : ""}`)
+  ].join("\n");
+}
+function documentLines(index2, document) {
+  const file2 = inlineText(document.file);
+  const where = document.path === null ? `${file2}, which the engine refused as a path of the repository: answer it \`deferred\`, a path you cannot edit` : document.path === document.file ? inlineText(document.path) : `${file2}, the repository path ${inlineText(document.path)}`;
+  return [
+    `[${String(index2)}] ${document.id}: ${where}`,
+    ...document.drift.map((line) => `    ${line.batch}${line.file === document.file ? "" : ` (as ${inlineText(line.file)})`}: ${inlineText(line.what)}`)
+  ].join("\n");
+}
+function fixLines(fix) {
+  const edits = fix.files.length === 0 ? "" : `; edited ${fix.files.join(", ")}${fix.subject === null ? "" : `, committed as "${fix.subject}"`}`;
+  return [`- ${fix.batch} ${fix.id} ${fix.status}: ${fix.note}${edits}`, ...fix.decided === null ? [] : [`    ${documentationDecidedLine(fix.decided)}`]].join("\n");
+}
+function documentationTask(input2) {
+  const count3 = input2.documents.length + 1;
+  const search = input2.documents.length;
+  return [
+    `Documentation: ${String(count3)} item${count3 === 1 ? "" : "s"}, numbered [0] to [${String(count3 - 1)}]. Bring the documentation of the repository in line with the edits of the fix pass, which the fixers below made, and edit documentation only: text for a person, such as a document, a changelog, or a comment in the code that describes the changed behavior.`,
+    "",
+    ...input2.documents.map((document, index2) => documentLines(index2, document)),
+    `[${String(search)}] search: other documentation that the edits of the fix pass made out of date, which no item above names. Search the repository for it, also where no fixer reported anything.`,
+    "",
+    "What the fixers did, finding by finding:",
+    input2.fixes.length === 0 ? "(nothing recorded)" : input2.fixes.map(fixLines).join("\n"),
+    "",
+    "The patch of each edit of the fixes, in the order of its commit, which holds the edits of this run apart from the change under review:",
+    input2.patches.length === 0 ? "(none)" : input2.patches.map((patch) => `- ${patch.path} (${patch.subject})`).join("\n"),
+    "",
+    "Files you own: every file the fixes changed, and the repository path of each document above.",
+    fileList(input2.owned),
+    "",
+    "You may edit any other file of the repository when an item needs it; report every file you edit or create under the item it served.",
+    "",
+    "Write only what the code of the tree, a decision above or an answer of the author settles, and no behavior that an open question still leaves to the author. Leave each convention source the scope lists as it is, with the amendment of a rule that a fix departing from it made. Leave a fact that was out of date before this run, and a historical or append-only record as the rules of the repository ask. Change no code, test or configuration to make a document true.",
+    input2.exclude.length === 0 ? "The review left no path out by `scope.exclude`." : `Leave each path that these \`scope.exclude\` patterns match, which the review leaves out, such as built output; for a stale fact in one, answer \`deferred\` and name the setting \`scope.exclude\` as the reason:
+${input2.exclude.map((pattern) => `- ${pattern}`).join("\n")}`,
+    "",
+    "An item is `applied` when you brought its document in line, `already-applied` when it was correct and you made no edit, and `deferred` when you leave it, with the reason in `note`: a choice that nothing settled, a rule, or a path you cannot edit. No item is `blocked`: nothing holds a file from you. For the search, `file` is the first document you brought in line, or `.` when you changed none. In `drift`, list each document that the edits of this run made out of date, which you found so at your end and did not bring in line; a fact that was out of date before this run is not drift.",
+    "",
+    checksBlock(input2.checks),
+    "",
+    ...editingTail(input2, "item")
+  ].join("\n");
+}
+function settlementLine(rule, name) {
+  if (rule.named === "refused") return `- ${name}: settles no choice; give \`settled\` empty, since ${rule.why ?? ""}.`;
+  const others = rule.unnamed === "required" ? "and settles one in an entry whose `for` is empty when no candidate has one" : "and may settle others";
+  const when = rule.named === "required" ? `settles the choice left to the author of each candidate that has one, naming the candidate in the \`for\` of one entry, ${others}` : "may settle choices";
+  const alternatives = (steps) => steps.map((step) => `\`${step}\``).join(" or ");
+  const by = rule.steps.length === settleSteps.length ? "by any step" : `by ${alternatives(rule.steps)}`;
+  const restsOn = rule.restsOn === null ? "" : `, at least one entry by ${alternatives(rule.restsOn)} when it settles any`;
+  return `- ${name}: ${when}, ${by}${restsOn}.`;
+}
+function deciderTask(findings, refused = []) {
+  const count3 = findings.length;
+  const list = findings.map((finding, position) => [
+    `[${String(position)}] ${finding.id} [${finding.severity}] ${finding.verdict}: ${finding.summary}`,
+    `    merge and rank: ${finding.reason}`,
+    ...finding.candidates.flatMap((candidate, at) => [
+      ...candidateLines(`    - ${candidate.id} (${candidate.angle})${at === 0 ? " primary" : ""} at ${candidate.location}: ${verdictWords(candidate)}`, candidate),
+      ...candidate.authorChoice === null ? [] : [`        choice left to the author by ${candidate.id}'s verifier: ${candidate.authorChoice}`]
+    ])
+  ].join("\n"));
+  return [
+    `The review's ${String(count3)} finding${count3 === 1 ? "" : "s"}, numbered [0] to [${String(count3 - 1)}], each with every candidate merged into it, its verdict and its verifier's evidence, and the choice its verifier leaves to the author when it names one, which is the verifier's view and not an answer. Decide each one as your role prompt defines it: \`fix\`, \`leave\` or \`ask\`.`,
+    "",
+    ...list,
+    "",
+    "The step that settles a choice, `by` in an entry of `settled`: the first of the order that answers it, or one of the two outside it.",
+    ...settleSteps.map((step) => `- \`${step}\`: ${settleStepMeanings[step]}.`),
+    "",
+    "Which decision settles a choice, and by which step; the engine refuses an answer that breaks one of these:",
+    ...Object.keys(settlementCaseWords).map((name) => settlementLine(settlementRulesV1[name], settlementCaseWords[name])),
+    "",
+    ...originPart,
+    "",
+    ...refused.length === 0 ? [] : [
+      "### What failed in the earlier answer",
+      "",
+      "The engine refused an earlier answer to this task for these faults. Give your whole answer again, every finding of it, and keep none of them:",
+      "",
+      ...refused.map((reason) => `- ${inlineText(reason)}`),
+      ""
+    ],
+    'For each finding, by index, return: `decision`; one `grounds` sentence that says what settled it, citing it; and the one object its decision names, the other two null. `fix` gives the `approach` a fix worker applies and the options you `rejected`, each with why. `leave` gives its `reason`, and for `superseded` the index of the finding decided `fix` whose fix removes this one in `supersededBy`, null otherwise. `ask` gives one `question`; two to four `options`, each with its `cost`, the `rule` a convention source would state if the author chose it, and whether it `edits` the code; the index of the option you `recommended` and of the one `applied`, the default a fix worker applies now; and where you `searched` for an answer. `departure` is the `rule` a `fix` departs from, its `source` and the `reason`, and null for every other decision and for a fix that departs from nothing. `settled` lists the choices the decision settles, as above, one entry each: in `for` the ids of the candidates whose choice left to the author it settles, as `RIPPLE-2`, each candidate in one entry at most and none whose verifier named no choice, or empty for a choice no candidate has; the `choice`, one declarative sentence that states the side the decision settles, not the question it answers, as in "Ids in the writer\'s text are replaced by the numbers the body shows."; the step `by` that settles it; and the `source`, one sentence that says what the step rests on and what it says, both in plain words for a person who did not read the change, with no file, line or internal name, which your grounds cite. It is empty when the decision settles no choice. `origin` gives the `value` of the origin and its `basis`, as above, for every decision. Every index appears exactly once. In any text you write, name another finding by its id, as `RIPPLE-2`, never by its index or its number here: the text is read where those mean nothing.'
+  ].join("\n");
+}
+function mergeRankTask(inputs) {
+  const list = inputs.map(
+    ({ candidate, verdict, unverified, evidence }, index2) => candidateItem(index2, candidate, [`verdict: ${verdictWords({ verdict, unverified })}`, `evidence: ${evidenceWords(evidence)}`])
+  ).join("\n");
+  return [
+    `The working list holds ${String(inputs.length)} finding${inputs.length === 1 ? "" : "s"}, numbered [0] to [${String(inputs.length - 1)}], every one CONFIRMED or PLAUSIBLE. Fold findings that share one root cause across locations into one: name the best-described as \`primary\` and the others as its \`members\`, by index. Merge only on a genuinely shared root cause; two defects that merely look alike stay separate, each a finding with no members. Every index appears exactly once, as a primary or as a member. Give each finding a \`severity\` (critical, major or minor) as your role prompt defines it, a \`summary\` that names the other sites when there are any, and a \`reason\` as your role prompt defines it. The engine orders the findings itself: by severity, then CONFIRMED before PLAUSIBLE, then the correctness angles and \`CONVENTIONS\` before \`DESIGN\`, \`DUPLICATION\` and \`ALTITUDE\`, then by primary id. The order you return them in is not kept.`,
+    "",
+    list
+  ].join("\n");
+}
+var kindsToChooseLine, elevatedLookup, fieldNote, commitSubjectsLimitBytes, commitMessagesLimitBytes, shownCommitLength, utf8Bytes, unreadableMessagesWords, accountLimits, publicInterfaceWords, wideEffectWords, assessorTextLimit, notesParagraph, snapshotIndexPlaceholder, claimPathPlaceholder, scratchRule, unelevatedSandboxRule, citingValidationWords, citingValidationRule, probeRule, fileList, verdictWords, evidenceWords, settledLines, answeredRule, decidedRule, repairTailBytes, settleStepMeanings, originMeanings, originPart, settlementCaseWords;
+var init_tasks = __esm({
+  "src/review/tasks.ts"() {
+    "use strict";
+    init_fix_state();
+    init_review_fold();
+    init_events();
+    init_markdown();
+    init_prompts();
+    init_kill_marks();
+    init_survey();
+    init_state();
+    init_vocabulary();
+    kindsToChooseLine = (input2) => input2.fix ? `Kinds to choose: ${input2.unsettled.length === 0 ? "none" : input2.unsettled.join(", ")}` : "Kinds to choose: none; this run does not fix, so it runs no check, and `checks` is null";
+    elevatedLookup = '`powershell.exe -NoProfile -Command "Get-Command -CommandType Application <tool>"` and, when that fails, the same with `.\\<tool>`, since `cmd.exe` also runs a script in the repository root such as `gradlew.bat`, where `Get-Command` does not look (not `where.exe`, which finds nothing as this sandbox\'s user under a directory whose ancestors it cannot list)';
+    fieldNote = "In your JSON, each candidate has `file`, `line`, `summary` and `detail`; `detail` is the fourth field of the finder output contract, the `failure_scenario` or the `value_statement` your angle asks for. Do not invent an id: the engine assigns one to each candidate you return.";
+    commitSubjectsLimitBytes = 16 * 1024;
+    commitMessagesLimitBytes = 32 * 1024;
+    shownCommitLength = 12;
+    utf8Bytes = (text3) => Buffer.byteLength(text3, "utf8");
+    unreadableMessagesWords = (reason) => `The engine could not read the commit messages of the change (${inlineText(reason)})`;
+    accountLimits = { title: 80, why: 400, firstSentence: 160 };
+    publicInterfaceWords = "whether the change alters a command, a flag, an exported function or type, a format of a file, or an output that a person or a program reads; when it does, one sentence in `what` that says what, and the files that show it in `files`. When it does not, `what` is null and `files` is empty.";
+    wideEffectWords = "whether the change affects many files beyond the files it changes; when it does, one sentence that says what, and the files that show it, as for `publicInterface`.";
+    assessorTextLimit = 400;
+    notesParagraph = "Give each verdict `unconfirmed` and `authorChoice`. A PLAUSIBLE verdict gives in `unconfirmed` what keeps it from CONFIRMED: `kind` `fact` for a condition you could not settle here, or `choice` for a defect that is there with a choice that remains, and in `text` that fact or choice in one sentence; a CONFIRMED or REFUTED verdict gives `unconfirmed` as null. `authorChoice` names in one sentence the choice between two behaviors that the code and its tests leave to the author, or is null when they leave none. An answer that gives a PLAUSIBLE verdict no `unconfirmed`, or another verdict one, is discarded whole and the group is run again.";
+    snapshotIndexPlaceholder = "<index>";
+    claimPathPlaceholder = "<path>";
+    scratchRule = "Write logs and every other temporary file under your scratch directory, never in the repository.";
+    unelevatedSandboxRule = "Your shell runs in Codex's unelevated Windows sandbox, where a Node process cannot start a child whose output it captures: the build, the tests and package scripts (`npm`, `pnpm`, `npx` and what they start) fail there with `EPERM`, so do not spend turns on them. Validate a fix by what does run, such as a direct `node` probe or one test file run in a single process, with the option that keeps the test runner from starting a child for it, as `node --test --test-isolation=none <file>` does; when nothing that runs can show it, record the validation as `limited` with that reason. The engine runs the checks itself after you return.";
+    citingValidationWords = "In each validation entry, cite in `runs`";
+    citingValidationRule = `${citingValidationWords} each shell run the entry rests on, at most four, each with the \`command\` as you ran it, in \`printed\` one to five lines of what it printed that show the result, each copied exactly from its output, and in \`probe\` the path of the file it ran in your scratch directory, or null for a run of anything else; an entry that rests on no run, such as a reading of the source, cites none. Each cited run is looked up in the record of the shell commands you ran, by the lines it printed, and the report says beside the entry which of its runs the record shows and names each it does not. Name a probe's file in the command that runs it, not through a loop or a variable that builds the name, and copy the cited lines in the order the run printed them, since a run is found only by its probe's name and its lines in that order.`;
+    probeRule = "A candidate above whose verifier ran a probe names the probe and where it is frozen. Copy that probe into a directory of its own inside your scratch directory, one for each candidate and named for the candidate's id, keeping the probe's name, so that two candidates' probes of the same name never overwrite each other; run it on the code before your fix and again after it, when it can run here, and cite both runs, with the copy's path in `probe`, in the validation entry whose method they fit, such as `old-code` for a probe that fails before the fix and passes after it.";
+    fileList = (files) => files.length === 0 ? "(none)" : files.map((file2) => `- ${file2}`).join("\n");
+    verdictWords = (candidate) => `${candidate.verdict}${candidate.unverified ? " (unverified)" : ""}`;
+    evidenceWords = (evidence) => evidence ?? "none; the group's verifier failed twice";
+    settledLines = (choices, settled4) => shownChoiceLines(choices, settled4, (text3) => text3, "settled");
+    answeredRule = "A finding marked \"answered by the author\", or whose departure the author rejected or accepted, carries the author's answer, given after the run's report: it takes the place of the default the decision named. Make the tree hold what the author decided: undo the edit the default made where it made one, and make the edit the answer calls for, within the finding's files and whatever else it needs; an accepted departure needs no edit beyond the fix as decided. In the message's `body`, say which question was answered and how.";
+    decidedRule = "Each finding carries what was decided for it before any fixer ran, with the grounds: apply it the way the decision says, and for an ask, apply the default it names; the author answers the question later. Never defer a finding over a choice its decision made: defer only by the criteria of your role prompt, and when the reason is a fact the decision did not see, name that fact in `note`. When applying the decision changes a behavior a test pins, change that test with the fix and say which test and why in `note` and in the message's `body`.";
+    repairTailBytes = 16 * 1024;
+    settleStepMeanings = {
+      intent: "the change's stated intent settles it",
+      contract: "the repository's stated contract settles it",
+      before: "for a behavior the change altered, the behavior before the change, which a fix restores",
+      kept: "for a behavior that was there before the change, keeping it",
+      shape: "for two shapes only a maintainer reading the code would see, with nothing stated, the one the surrounding code already uses, else the one that adds less",
+      scope: "outside the order: the fix keeps to the part of the result inside the change",
+      none: "outside the order: no choice remains, since acting on the finding has one sound way and the verifier's choice is not a real one"
+    };
+    originMeanings = {
+      introduced: "no: no path of the code without the change reaches the failure, also when the defect is in old code that only a path of the change reaches",
+      worsened: "yes, but only on another path or with a smaller result: the change adds a path to the failure or makes its result worse",
+      existing: "yes, on the path the finding names, with the same result: the change did not change it"
+    };
+    originPart = [
+      "The origin of each finding, `origin`: how what the finding names relates to the change. Compare the before state the scope block freezes with the after state, and answer one question: without the change, does the same failure happen? For a finding that names no failure, such as a broken convention or a cost, ask if what it names is there, to the same degree, without the change. How old the code is and who wrote it decide nothing.",
+      ...origins.map((value) => `- \`${value}\`: ${originMeanings[value]}.`),
+      "",
+      "The `basis` of the origin is one sentence that says what you compared and cites it, as `file:line` or a commit. For `introduced` or `worsened`, cite the part of the change that makes the defect or makes it worse. Give `existing` only when you can cite where the base has the same defect. A file the patch does not change reads the same at base and head: cite it as `file:line`. For a file the patch changes, cite the line of the base as `<base>:file:line`, with the short form of the base commit the scope block names. Never cite the path of a frozen before state: no one else can open it. When you cannot cite the base, do not give `existing`: give `worsened` if the change adds a path to the failure or makes its result worse, else `introduced`, and say in the basis that you found no such place.",
+      "",
+      `When two values fit, give the one that asks more of the change, in this order: ${origins.map((value) => `\`${value}\``).join(", ")}; and name the other in the basis. A finding with members takes the value of the member that asks the most.`,
+      "",
+      "The engine refuses an answer that breaks one of these:",
+      "- A finding left as `outside-change-not-regression` has the origin `existing`. An origin `introduced` or `worsened` says that the change made the defect or made it worse, so the finding is inside the change: decide it `fix` or `ask`, or leave it for another reason. A `fix` or an `ask` may have any origin, since a defect in a function the patch edits is inside the change, whoever wrote it.",
+      "- The `basis` says more than whitespace and periods."
+    ];
+    settlementCaseWords = {
+      fix: "`fix` with no `departure`",
+      "fix-departing": "`fix` with a `departure`",
+      intended: "`leave` as `intended`",
+      settled: "`leave` as `settled`",
+      superseded: "`leave` as `superseded`",
+      "outside-change-not-regression": "`leave` as `outside-change-not-regression`",
+      ask: "`ask`"
+    };
+  }
+});
+
+// src/review/public-text.ts
+import { readdirSync as readdirSync7 } from "node:fs";
+import { homedir as homedir3 } from "node:os";
+function rootDirectoryEntries(directory) {
+  if (readRoots.has(directory)) return readRoots.get(directory);
+  let entries;
+  try {
+    entries = readdirSync7(directory);
+  } catch {
+    entries = null;
+  }
+  readRoots.set(directory, entries);
+  return entries;
+}
+function rootEntriesOf(facts) {
+  const read = facts.readDirectory ?? rootDirectoryEntries;
+  if (facts.platform !== "win32") {
+    const entries = read("/");
+    return entries === null ? null : [...entries];
+  }
+  const places = [facts.worktree, facts.checkpoint, facts.gitCommon, facts.engine, ...facts.environment.SystemDrive === void 0 ? [] : [`${facts.environment.SystemDrive}\\`]];
+  const drives = [...new Set(places.flatMap((place) => /^([A-Za-z]):/.exec(place)?.[1]?.toUpperCase() ?? []))].sort();
+  const roots = drives.map((drive) => read(`${drive}:\\`));
+  if (roots.includes(null)) return null;
+  return [.../* @__PURE__ */ new Set([...drives.map((drive) => drive.toLowerCase()), ...roots.flatMap((entries) => entries ?? [])])];
+}
+function machineContextOf(facts) {
+  return {
+    worktree: facts.worktree,
+    checkpoint: facts.checkpoint,
+    gitCommon: facts.gitCommon,
+    engine: facts.engine,
+    scratch: scratchSpellings(facts.workers),
+    environment: facts.environment,
+    home: facts.home ?? homedir3(),
+    rootEntries: rootEntriesOf(facts)
+  };
+}
+function publicWords(text3, machine) {
+  return cleaned(text3, machine, "words");
+}
+function publicProse(text3, machine) {
+  return cleaned(text3, machine, "prose");
+}
+function publicCode(text3, machine) {
+  return withoutMachine(text3, machine);
+}
+function cleaned(text3, machine, voice) {
+  const { text: placed, secrets } = withoutMachine(text3, machine);
+  const parts = markdownParts(placed);
+  const quiet = parts.map((part, index2) => {
+    if (part.code) return part.text;
+    const plain = escapedText(quietPlain(part.text, voice));
+    return `${parts[index2 - 1]?.code === true && plain.startsWith("`") ? " " : ""}${plain}${parts[index2 + 1]?.code === true && plain.endsWith("`") ? " " : ""}`;
+  });
+  return { text: quiet.join(""), secrets };
+}
+function withoutMachine(text3, machine) {
+  const compiled = compiledOf(machine);
+  const { text: redacted, secrets } = withoutSecrets(text3, machine);
+  const placed = compiled.places.reduce((from, [pattern, mark]) => from.replace(pattern, mark), withoutScratch(redacted, machine.scratch));
+  return { text: withoutLocalPaths(compiled.home.reduce((from, pattern) => from.replace(pattern, localPathMark), placed), compiled.roots), secrets };
+}
+function withoutSecrets(text3, machine) {
+  const compiled = compiledOf(machine);
+  let secrets = 0;
+  const redact = (from, pattern, mark) => from.replace(pattern, (found) => {
+    secrets += 1;
+    return mark(found);
+  });
+  let redacted = secretForms.reduce((from, [kind, pattern]) => redact(from, pattern, () => `[redacted ${kind}]`), text3);
+  if (compiled.secretValues !== null) redacted = redact(redacted, compiled.secretValues, (value) => `[redacted value of ${compiled.secretNames.get(value)}]`);
+  return { text: redacted, secrets };
+}
+function compiledOf(machine) {
+  const known = compiledContexts.get(machine);
+  if (known !== void 0) return known;
+  const secretNames = /* @__PURE__ */ new Map();
+  for (const [name, value] of Object.entries(machine.environment)) {
+    if (value !== void 0 && value.length >= 8 && secretName.test(name) && !secretNames.has(value)) secretNames.set(value, name);
+  }
+  const values = [...secretNames.keys()].sort((a, b) => b.length - a.length);
+  const marked = [[machine.checkpoint, "<checkpoint>"], [machine.gitCommon, "<git>"], [machine.engine, "<engine>"]].flatMap(([directory, mark]) => spellings(directory).map((spelling) => [spelling, mark])).sort(([a], [b]) => b.length - a.length);
+  const places = [
+    ...marked.map(([spelling, mark]) => [placePattern(spelling, String.raw`(?![\p{L}\p{N}_-]|\.[\p{L}\p{N}_-])`), mark]),
+    ...spellings(machine.worktree).map((spelling) => [placePattern(spelling, String.raw`[/\\]`), ""])
+  ];
+  const compiled = {
+    secretValues: values.length === 0 ? null : new RegExp(String.raw`(?<![\p{L}\p{N}_./\\-])(?:${values.map((value) => RegExp.escape(value)).join("|")})(?![\p{L}\p{N}_-]|[./\\][\p{L}\p{N}_-])`, "gu"),
+    secretNames,
+    places,
+    home: spellings(machine.home).map((spelling) => placePattern(spelling, String.raw`(?![\p{L}\p{N}_-]|\.[\p{L}\p{N}_-])${rest}`)),
+    roots: machine.rootEntries === null ? null : new Set(machine.rootEntries.map((entry) => entry.toLowerCase()))
+  };
+  compiledContexts.set(machine, compiled);
+  return compiled;
+}
+function spellings(directory) {
+  const trimmed = directory.replace(/[\\/]+$/, "");
+  return trimmed === "" ? [] : [.../* @__PURE__ */ new Set([trimmed, trimmed.replaceAll("\\", "/")])];
+}
+function placePattern(spelling, after) {
+  const escaped = RegExp.escape(spelling);
+  return new RegExp(String.raw`(?<![\p{L}\p{N}_.~/\\-])${windowsPath(spelling) ? `(?i:${escaped})` : escaped}${after}`, "gu");
+}
+function withoutLocalPaths(text3, roots) {
+  return text3.replace(localPath, (path, ...args) => {
+    const { first } = args.at(-1);
+    if (first !== void 0 && roots !== null && !roots.has(first.replace(/[.!]+$/, "").toLowerCase())) return path;
+    return localPathMark(path);
+  });
+}
+function markdownParts(text3) {
+  const lines = text3.split(/(?<=\n)/);
+  const parts = [];
+  let plain = "";
+  const flush = () => {
+    for (const paragraph of plain.split(/(\r?\n(?:[ \t]*\r?\n)+)/)) parts.push(...codeParts(paragraph));
+    plain = "";
+  };
+  for (let at = 0; at < lines.length; at += 1) {
+    const open2 = /^ {0,3}(`{3,}|~{3,})/.exec(lines[at]);
+    const fence = open2?.[1];
+    if (fence !== void 0 && !(fence.startsWith("`") && lines[at].slice(open2[0].length).includes("`"))) {
+      const closer = new RegExp(`^ {0,3}${fence.charAt(0)}{${String(fence.length)},}[ \\t]*\\r?\\n?$`);
+      const close = lines.findIndex((line, index2) => index2 > at && closer.test(line));
+      if (close !== -1) {
+        flush();
+        parts.push({ code: true, text: lines.slice(at, close + 1).join("") });
+        at = close;
+        continue;
+      }
+    }
+    plain += lines[at];
+  }
+  flush();
+  return parts;
+}
+function quietPlain(text3, voice) {
+  const marks2 = [...text3.matchAll(plainMarks[voice])];
+  const marked = (from, to) => {
+    let escaped = "";
+    let at2 = from;
+    for (const mark of marks2) {
+      if (mark.index < from || mark.index >= to) continue;
+      escaped += `${text3.slice(at2, mark.index)}${mark[1]}\\${mark[2]}`;
+      at2 = mark.index + mark[0].length;
+    }
+    return escaped + text3.slice(at2, to);
+  };
+  let quiet = "";
+  let at = 0;
+  for (const match of text3.matchAll(tokens[voice])) {
+    const escape = match.groups.escape;
+    const token = match[0].slice(escape.length);
+    const code = match.groups.url === void 0 ? token : urlOf(token);
+    quiet += `${marked(at, match.index)}${escape}${escape.length % 2 === 1 ? "\\" : ""}${codeSpan(code)}${token.slice(code.length)}`;
+    at = match.index + match[0].length;
+  }
+  return quiet + marked(at, text3.length);
+}
+function urlOf(text3) {
+  let url2 = text3;
+  for (; ; ) {
+    const last = url2.slice(-1);
+    const unopened = (open2) => url2.split(last).length > url2.split(open2).length;
+    if (/[.,:;!?'"*_~]/.test(last) || last === ")" && unopened("(") || last === "]" && unopened("[")) url2 = url2.slice(0, -1);
+    else return url2;
+  }
+}
+var readRoots, secretForms, secretName, compiledContexts, segment, rest, localPath, localPathMark, issueUrl, anyUrl, references, tokens, entityAmpersand, plainMarks;
+var init_public_text = __esm({
+  "src/review/public-text.ts"() {
+    "use strict";
+    init_fix_report();
+    init_markdown();
+    readRoots = /* @__PURE__ */ new Map();
+    secretForms = [
+      ["private key", /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g],
+      ["GitHub token", /(?<![A-Za-z0-9_])(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/g],
+      ["Anthropic key", /(?<![A-Za-z0-9_-])sk-ant-[A-Za-z0-9_-]{20,}/g],
+      ["OpenAI key", /(?<![A-Za-z0-9_-])sk-[A-Za-z0-9_-]{20,}/g],
+      ["AWS access key id", /(?<![A-Z0-9])(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Z0-9])/g],
+      ["Slack token", /(?<![A-Za-z0-9_-])xox[A-Za-z]-[A-Za-z0-9-]{10,}/g]
+    ];
+    secretName = /TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|PRIVATE_KEY|CREDENTIAL/i;
+    compiledContexts = /* @__PURE__ */ new WeakMap();
+    segment = String.raw`[^\s/\\'"\x60<>|:;,()[\]{}*?]+`;
+    rest = String.raw`(?:[/\\]+${segment})*[/\\]*`;
+    localPath = new RegExp([
+      String.raw`(?<![\p{L}\p{N}_.~>-])/(?<first>${segment})${rest}`,
+      String.raw`(?<![\p{L}\p{N}_])[A-Za-z]:[/\\]+(?:${segment}${rest})?`,
+      String.raw`(?<!\\)(?:\\{2}[A-Za-z0-9_.$-]+[/\\]|\\{4}[A-Za-z0-9_.$-]+\\{2})${segment}${rest}`,
+      String.raw`(?<![\p{L}\p{N}_.~/\\-])~[A-Za-z0-9_.-]*[/\\]+(?:${segment}${rest})?`
+    ].join("|"), "gu");
+    localPathMark = (path) => `<local path>${/[.!]*$/.exec(path)[0]}`;
+    issueUrl = String.raw`https?://[^\s/<>\x60]+/[^\s/<>\x60]+/[^\s/<>\x60]+/(?:issues|pull|pulls|discussions)/\d+[^\s<>\x60]*`;
+    anyUrl = String.raw`(?:(?:https?|ftp)://|www\.)[^\s<>\x60]+`;
+    references = [
+      String.raw`(?<![\p{L}\p{N}_./-])[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+#\d+(?![\p{L}\p{N}_])`,
+      String.raw`(?<![\p{L}\p{N}_])[Gg][Hh]-\d+(?![\p{L}\p{N}_])`,
+      String.raw`(?<![\p{L}\p{N}_])#\d+(?![\p{L}\p{N}_])`,
+      String.raw`(?<![\p{L}\p{N}./])@[A-Za-z0-9_][A-Za-z0-9_-]*(?:/[A-Za-z0-9_][A-Za-z0-9_-]*)?`
+    ].join("|");
+    tokens = {
+      words: new RegExp(String.raw`(?<escape>\\*)(?:(?<url>${issueUrl})|${references})`, "gu"),
+      prose: new RegExp(String.raw`(?<escape>\\*)(?:(?<url>${anyUrl})|${references})`, "gu")
+    };
+    entityAmpersand = String.raw`&(?=#[0-9]{1,7};|#[xX][0-9a-fA-F]{1,6};|[A-Za-z][A-Za-z0-9]{1,31};)`;
+    plainMarks = {
+      words: new RegExp(String.raw`(?<!\\)((?:\\\\)*)(\x60|${entityAmpersand})`, "g"),
+      prose: new RegExp(String.raw`(?<!\\)((?:\\\\)*)(\[|\x60|${entityAmpersand})`, "g")
+    };
+  }
+});
+
 // src/review/writer-task.ts
 function languageWords(tag) {
   try {
@@ -39765,7 +39939,7 @@ function fenced(text3, info = "") {
 ${text3.endsWith("\n") ? text3 : `${text3}
 `}${fence}`;
 }
-function decisionLines(decision, choices, clean) {
+function decisionLines2(decision, choices, clean) {
   if (decision === void 0) return ["    decision: none recorded"];
   const grounds = `        grounds: ${clean(decision.grounds)}`;
   const settled4 = shownChoiceLines(choices, decision.settled, clean, "settled by the decision");
@@ -39822,7 +39996,7 @@ function findingLines(entry, number5, explained, decision, clean, fence) {
     `    severity: ${entry.finding.severity}; verdict: ${verdict}`,
     `    summary: ${clean(entry.finding.summary)}`,
     `    reason: ${clean(entry.finding.reason)}`,
-    ...decisionLines(decision, entry.choices, clean),
+    ...decisionLines2(decision, entry.choices, clean),
     "    candidates:",
     ...[entry.primary, ...entry.members].flatMap((candidate, index2) => candidateLines2(candidate, index2 === 0, clean, fence))
   ];
@@ -40501,7 +40675,7 @@ function orderedRanking(review2, output2, input2) {
 }
 function recordedDecisions(output2, findings) {
   const idAt = (position) => findings[position].finding.id;
-  return output2.decisions.map(({ index: index2, leave, ...decided }) => recordedDecisionSchemaV2.parse({
+  return output2.decisions.map(({ index: index2, leave, ...decided }) => recordedDecisionSchemaV3.parse({
     id: idAt(index2),
     ...decided,
     leave: leave === null ? null : { reason: leave.reason, supersededBy: leave.supersededBy === null ? null : idAt(leave.supersededBy) }
@@ -40592,7 +40766,9 @@ function contributionEvent(unit, receipt, review2, context) {
       const output2 = receipt.output;
       const findings = rankedFindings(review2);
       checkDecisions(output2, findings.map((entry) => entry.choices));
-      return { kind: "decisions.recorded", version: 2, payload: { workerId: receipt.workerId, decisions: recordedDecisions(output2, findings) } };
+      if (state.scope === null) throw new Error(`Run ${state.id} has no scope`);
+      const addedLines = addedLinesOf(review2, capturedFiles(state.scope, context.evidence));
+      return { kind: "decisions.recorded", version: 3, payload: { workerId: receipt.workerId, decisions: recordedDecisions(output2, findings), addedLines } };
     }
     case "explanation":
       return writerContribution(state, receipt, context);
@@ -40631,6 +40807,8 @@ var init_phases = __esm({
     init_locations();
     init_policy();
     init_prompts();
+    init_patch_files();
+    init_pull_request_view();
     init_snapshot();
     init_schemas3();
     init_discover();
@@ -42207,8 +42385,8 @@ var init_controller = __esm({
       return revision.change.findings.length === 0 ? `revised ${files} after its last snapshot` : `revised ${files} for ${revision.change.findings.join(", ")}`;
     };
     checkLine = (check2) => {
-      const origin = check2.origin === "survey" ? `survey, ${check2.source.basis} in ${check2.source.path}` : check2.origin === "setting" ? check2.layer === "flag" ? "flag" : checkSettingWords(check2.kind, check2.layer, false) : check2.origin;
-      return check2.command === null ? `not available (${origin}: ${check2.reason})` : `${check2.command} (${origin})`;
+      const origin2 = check2.origin === "survey" ? `survey, ${check2.source.basis} in ${check2.source.path}` : check2.origin === "setting" ? check2.layer === "flag" ? "flag" : checkSettingWords(check2.kind, check2.layer, false) : check2.origin;
+      return check2.command === null ? `not available (${origin2}: ${check2.reason})` : `${check2.command} (${origin2})`;
     };
     presurveyRulesFileNames = ["CLAUDE.md", "CLAUDE.local.md", "AGENTS.md"];
     driftList = (found) => [...found.head === null ? [] : [`HEAD (${found.head.actual}, expected ${found.head.expected})`], ...found.files.map((file2) => `${file2.path} (${file2.outcome})`)].join(", ");
@@ -42230,6 +42408,13 @@ function whyNotGradable(run2, worktree) {
   const incomplete = whyNotComplete(run2, worktree, "a grade");
   if (incomplete !== null) return incomplete;
   return run2.review?.assessmentStep === true ? null : `run ${run2.id} was configured before deep-review assessed the risk of a change, so it has no risk to grade; review the change again for a run that has`;
+}
+function whyNotJudgeable(run2, worktree) {
+  const incomplete = whyNotComplete(run2, worktree, "an origin");
+  if (incomplete !== null) return incomplete;
+  if (run2.review === null || rankedFindings(run2.review).length === 0) return `run ${run2.id} ranked no finding, so it recorded no decision and has no origin to change`;
+  if (run2.review.decisions === null || run2.review.decisions.some((decision) => decision.origin === null)) return `run ${run2.id} recorded its decisions before deep-review recorded the origin of a finding, so it has no origin to change; review the change again for a run that has`;
+  return null;
 }
 function whyNotAnswerable(run2, worktree) {
   const incomplete = whyNotComplete(run2, worktree, "an answer");
@@ -42295,6 +42480,30 @@ function gradeRun(options2) {
       const graded = checkpoint.append(run2.id, run2.lastSequence, [{ kind: "risk.graded", version: 1, payload: { grade: options2.grade, note: options2.note } }]);
       refreshedCopy(options2, run2.id);
       return graded;
+    } finally {
+      release();
+    }
+  } finally {
+    releaseStart();
+  }
+}
+function judgeOrigin(options2) {
+  const { checkpoint, worktree } = options2;
+  const releaseStart = acquireStartLock(checkpoint.root);
+  try {
+    const chosen = options2.runId !== void 0 ? checkpoint.fold(runIdOf(checkpoint, options2.runId)) : latestFirst(readableRuns(checkpoint, options2.log)).find((run2) => whyNotJudgeable(run2, worktree) === null);
+    if (chosen === void 0) throw new ReviewRefusedError("no complete run of this worktree recorded the origin of its findings; name one with --run <id>, or review the change again");
+    const release = acquireRunLock(checkpoint.root, chosen.id);
+    try {
+      const run2 = checkpoint.fold(chosen.id);
+      const reason = whyNotJudgeable(run2, worktree);
+      if (reason !== null) throw new ReviewRefusedError(reason);
+      const id = findingIdOf(run2.review, options2.finding);
+      if (id === null) throw new ReviewRefusedError(noFindingPastTheLast(run2.id, run2.review, options2.finding));
+      if (!run2.review.decisions.some((decision) => decision.id === id)) throw new ReviewRefusedError(`run ${run2.id} has no finding ${options2.finding}`);
+      const judged2 = checkpoint.append(run2.id, run2.lastSequence, [{ kind: "origin.judged", version: 1, payload: { id, value: options2.value, note: options2.note } }]);
+      refreshedCopy(options2, run2.id);
+      return { state: judged2, id };
     } finally {
       release();
     }
@@ -44112,6 +44321,10 @@ var init_publish = __esm({
 });
 
 // src/review/brief-json.ts
+function originJson(given) {
+  if (given === null) return null;
+  return { value: given.value, by: given.by, decider: { value: given.decider.value, basis: given.decider.basis }, person: given.person === null ? null : { ...given.person }, addedLine: given.addedLine };
+}
 function riskJson(risk) {
   if (risk.state === "older") return { state: "older" };
   const person = risk.person === null ? null : { grade: risk.person.grade, note: risk.person.note, at: risk.person.at };
@@ -44134,7 +44347,7 @@ function conditionsJson(conditions) {
 function briefJson(brief, local, notShown) {
   const { change } = brief;
   return {
-    version: 6,
+    version: 7,
     run: brief.run,
     title: brief.title,
     changeState: change.state,
@@ -44142,7 +44355,7 @@ function briefJson(brief, local, notShown) {
     risk: riskJson(brief.risk),
     conditions: conditionsJson(brief.conditions),
     status: { ...brief.status, answered: [...brief.status.answered] },
-    findings: brief.findings.map((finding) => ({ ...finding, merged: [...finding.merged] })),
+    findings: brief.findings.map((finding) => ({ ...finding, merged: [...finding.merged], origin: originJson(finding.origin) })),
     needs: brief.needs.map((need2) => ({ ...need2, lines: [...need2.lines] })),
     needsLine: brief.needsLine,
     // When a check passed and failed before its last run is for the words of the brief; its fault and meaning say what a program needs of it.
@@ -44171,7 +44384,7 @@ function briefJson(brief, local, notShown) {
     notShown: notShown.map((entry) => ({ run: entry.run, state: entry.state }))
   };
 }
-var text2, ids, condition, answer, gapKindsV1, gapKindsV2, gapKinds, lookConditions, changeV1, briefJsonV1, briefJsonV2, briefJsonV3, briefJsonV4, questionV5, departureV5, count, briefJsonV5, grade, personGrade, briefJsonV6, answerJson;
+var text2, ids, condition, answer, gapKindsV1, gapKindsV2, gapKinds, lookConditions, changeV1, briefJsonV1, briefJsonV2, briefJsonV3, briefJsonV4, questionV5, departureV5, count, briefJsonV5, grade, personGrade, briefJsonV6, origin, briefJsonV7, answerJson;
 var init_brief_json = __esm({
   "src/review/brief-json.ts"() {
     "use strict";
@@ -44371,6 +44584,21 @@ var init_brief_json = __esm({
       documents: briefJsonV5.shape.documents,
       local: briefJsonV5.shape.local,
       notShown: briefJsonV5.shape.notShown
+    });
+    origin = external_exports.enum(origins);
+    briefJsonV7 = external_exports.strictObject({
+      ...briefJsonV6.shape,
+      version: external_exports.literal(7),
+      findings: external_exports.array(external_exports.strictObject({
+        ...briefJsonV6.shape.findings.element.shape,
+        origin: external_exports.strictObject({
+          value: origin,
+          by: external_exports.enum(originSources),
+          decider: external_exports.strictObject({ value: origin, basis: text2 }),
+          person: external_exports.strictObject({ value: origin, note: text2.nullable(), at: text2 }).nullable(),
+          addedLine: external_exports.boolean()
+        }).nullable()
+      }))
     });
     answerJson = (given) => given === null ? null : { kind: given.kind, option: given.option, words: given.words, at: given.at, applied: given.applied };
   }
@@ -45040,7 +45268,46 @@ function gradeRisk(values, io, root, worktree) {
     checkpoint.close();
   }
 }
+function recordOrigin(values, io, root, worktree) {
+  const stray = notWithOrigin.filter((flag) => values[flag] !== void 0).map((flag) => `--${flag}`);
+  if (stray.length > 0) throw new UsageError(`--origin records your origin of a finding, which is no answer and owes no edit, so it does not go with ${stray.join(", ")}`);
+  const finding = values.finding;
+  if (finding === void 0 || !findingGiven(finding)) throw new UsageError(`--origin needs --finding with a finding's number as the report prints it, such as 2, or its id, such as RIPPLE-2, not ${JSON.stringify(finding ?? "")}`);
+  const value = originSchema.safeParse(values.origin);
+  if (!value.success) throw new UsageError(`--origin takes one of ${origins.join(", ")}, not ${JSON.stringify(values.origin)}`);
+  const note = noteOf(values);
+  const checkpoint = openCheckpoint(root, false);
+  if (checkpoint === null) throw new UsageError("this repository has no checkpoint, so there is no run to record an origin on");
+  try {
+    const log = (line) => io.stderr(`${line}
+`);
+    let copy = null;
+    const judged2 = judgeOrigin({
+      checkpoint,
+      worktree,
+      ...values.run === void 0 ? {} : { runId: values.run },
+      finding,
+      value: value.data,
+      note,
+      log,
+      refreshCopy: (state2) => {
+        copy = refreshReportCopy(checkpoint, state2, copyContextOf(io, state2), log);
+      }
+    });
+    const { state, id } = judged2;
+    const number5 = findingNumbers(state.review).get(id);
+    io.stdout(`${[`origin recorded: run ${state.id}, finding ${String(number5)}, ${value.data}`, ...findingBlockOf(state, id), copy ?? checkpoint.evidence.pathOf(state.review.report.report)].join("\n")}
+`);
+    return 0;
+  } catch (error62) {
+    if (error62 instanceof UnknownRunError) throw new UsageError(error62.message);
+    throw error62;
+  } finally {
+    checkpoint.close();
+  }
+}
 async function answer2(values, io, root, worktree) {
+  if (values.origin !== void 0) return recordOrigin(values, io, root, worktree);
   if (values.risk !== void 0) return gradeRisk(values, io, root, worktree);
   const finding = values.finding;
   if (finding === void 0 || !findingGiven(finding)) throw new UsageError(`--finding takes a finding's number as the report prints it, such as 2, or its id, such as RIPPLE-2, not ${JSON.stringify(finding ?? "")}`);
@@ -45463,7 +45730,7 @@ function abandon(values, io, root, worktree) {
     checkpoint.close();
   }
 }
-var usage, options, sourceEntry, allowed, UsageError, scopeModeFlagCount, githubName, branchNamed, answerOnlyFlags, configAllowed, findingGiven;
+var usage, options, sourceEntry, allowed, UsageError, scopeModeFlagCount, githubName, branchNamed, answerOnlyFlags, notWithOrigin, configAllowed, findingGiven;
 var init_command2 = __esm({
   "src/command.ts"() {
     "use strict";
@@ -45539,6 +45806,7 @@ var init_command2 = __esm({
   deep-review answer  --finding <number> (--option <n> | --accept | --reject) [--note <text>]
                       [--record-only] [--run <id>] [--budget-usd <usd>] [--roles <dir>] [--repo <dir>]
   deep-review answer  --risk ${riskGrades.join("|")} [--note <text>] [--run <id>] [--repo <dir>]   (your own grade of the risk of the change, beside deep-review's)
+  deep-review answer  --finding <number> --origin ${origins.join("|")} [--note <text>] [--run <id>] [--repo <dir>]   (your own origin of a finding, beside deep-review's)
   deep-review snapshot --finding <index> --into <dir> [--repo <dir>]   (run by a fix worker after each finding, by its index in its batch from 0)
   deep-review claim   --path <path> --unit <key> --in <dir>   (run by a fix worker from the repository root before its first edit of a file outside its cluster)
   deep-review hook    session-start   (run by the Claude Code plugin when a session starts; prints a warning for the user, or nothing, and exits 0)
@@ -45583,6 +45851,7 @@ exit codes: 0 a report (the short form of its brief, then the path of its copy, 
       accept: { type: "boolean" },
       reject: { type: "boolean" },
       risk: { type: "string" },
+      origin: { type: "string" },
       note: { type: "string" },
       "record-only": { type: "boolean" },
       "dry-run": { type: "boolean" },
@@ -45607,7 +45876,7 @@ exit codes: 0 a report (the short form of its brief, then the path of its copy, 
       abandon: ["reason", "run", "repo", "help"],
       commit: ["run", "change-message", "repo", "help"],
       publish: ["run", "dry-run", "repo", "help"],
-      answer: ["finding", "option", "accept", "reject", "risk", "note", "record-only", "run", "budget-usd", "roles", "repo", "help"],
+      answer: ["finding", "option", "accept", "reject", "risk", "origin", "note", "record-only", "run", "budget-usd", "roles", "repo", "help"],
       report: ["run", "json", "brief", "fixes", "stats", "finding", "repo", "help"],
       snapshot: ["finding", "into", "repo", "help"],
       claim: ["path", "unit", "in", "help"],
@@ -45620,6 +45889,7 @@ exit codes: 0 a report (the short form of its brief, then the path of its copy, 
     githubName = /^[A-Za-z0-9_.-]+$/;
     branchNamed = (values, scope) => values.branch === true || scopeModeFlagCount(values) === 0 && scope.scopeDefault.value === "branch";
     answerOnlyFlags = ["finding", "option", "accept", "reject", "record-only", "budget-usd", "roles"];
+    notWithOrigin = ["option", "accept", "reject", "record-only", "budget-usd", "roles", "risk"];
     configAllowed = {
       show: [...allowed.review.filter((flag) => flag !== "fresh"), "json"],
       explain: ["help"],

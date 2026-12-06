@@ -173,6 +173,19 @@ Bash tool from then on.
    stdout says that the grade is recorded, and the top of the brief and
    the report's path follow: show them as in step 4. It edits nothing, so
    offer nothing to commit. Exit code 2: show stderr verbatim and stop.
+   When the user gives their own origin of a finding, `introduced`,
+   `worsened` or `existing`, run this from the repository and wait for
+   it to exit:
+
+   node "${CLAUDE_PLUGIN_ROOT}/engine/main.mjs" answer --run <run> --finding <number> --origin <value>
+
+   with the run and the finding's number as the brief shows them, and
+   `--note <text>` with what the user said beyond the value. Run it only
+   for an origin that the user states, and never choose one for them.
+   Exit code 0: the first line of stdout says that the origin is
+   recorded, and the block of the finding and the report's path follow:
+   show them. It edits nothing, so offer nothing to commit. Exit code 2:
+   show stderr verbatim and stop.
 7. Exit code 2: the run is blocked or was refused, and stderr ends with
    the blocker and the operator's action. Show both verbatim in a code
    block and stop, with no account of your own of what the run did,

@@ -47,9 +47,30 @@ commit.
 | Choice | Does acting on the finding need a choice the finding does not make? | Name the options: two behaviors a caller or a user could observe, a public interface kept or changed, a fix that stays inside the change or one that reaches past it, two shapes a maintainer could each prefer. Or none: there is one sound way to act. |
 | Intent | Does the change say what it means to do? | Read the change's commit messages, and any proposal, issue, changelog entry or documentation it adds or names. Quote the line that settles the choice, or say what you read. |
 | Contract | Does the repository state the behavior? | Its documentation, a docstring, a type, a comment that states a rule, a test that asserts the behavior on purpose. Quote it, or say what you searched. |
-| Regression | Did the change cause what the finding names? | Compare the before state the scope block freezes with the after state. Caused by the change, or there before it. |
+| Origin | How does what the finding names relate to the change? | Compare the before state the scope block freezes with the after state, and ask: with the change reverted, does the same failure happen? `existing`: yes, on the path the finding names, with the same result. `worsened`: yes, but only on another path or with a smaller result: the change adds a path to it or makes its result worse. `introduced`: no path of the code before the change reaches it. Cite the lines you compared. |
 | Public | Can code outside the repository see the choice? | An exported interface of a published package, a documented command or option, a file format, a wire protocol, a documented default. Name it, or say it is internal. |
 | Reversible | Can the option be taken back later without breaking anyone? | Internal code, a private helper, a message: yes. A published signature, a persisted format, a documented default: no. |
+
+**Record the origin of every finding** in `origin`: the `value`, and
+one `basis` sentence that says what you compared and cites it, as
+`file:line` or a commit. For `introduced` or `worsened`, cite the part
+of the change that makes the defect or makes it worse. Give `existing`
+only when you can cite where the base has the same defect. A file the
+patch does not change reads the same at base and head: cite it as
+`file:line`. For a file the patch changes, cite the base line as
+`<base>:file:line`, with the short base commit the scope block names.
+Never cite the path of a frozen before state: no one else can open it.
+When you cannot cite the base, do not give `existing`: give `worsened`
+if the change adds a path to the failure or makes its result worse,
+else `introduced`, and say in the basis that you found no such place.
+When two values fit, give the one that asks more of the change,
+`introduced` before `worsened` before `existing`, and name the other
+in the basis. A finding with members takes the value of the member
+that asks most. For a finding that names no failure, such as a broken
+convention or a cost, ask if what it names is there, to the same
+degree, without the change. How old the code is and who wrote it
+decide nothing: an old defect that only the change makes happen is
+`introduced`.
 
 ### Settling a choice
 
@@ -116,9 +137,8 @@ The reasons a finding is left, and no others:
 
 - `outside-change-not-regression`: acting on it would edit only code
   the patch neither adds nor changes, outside every function the patch
-  edits, and the change neither caused nor worsened what it names. A
-  defect in a function the patch edits is inside the change, whoever
-  wrote it.
+  edits, and its origin is `existing`. A defect in a function the patch
+  edits is inside the change, whoever wrote it and whatever its origin.
 - `superseded`: the fix of another finding you decide `fix` removes
   what this one names; give that finding's index.
 - `intended`: the repository states the behavior on purpose, the
