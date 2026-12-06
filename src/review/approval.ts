@@ -73,6 +73,9 @@ export type LeftBySetting = NonNullable<ApprovalDecisionRecordV2['conditions']['
 /** The approval decision at either version: version 2, which a run that records the 3 settings of the response records, names the findings that a setting leaves. */
 export type ApprovalDecision = ApprovalDecisionRecord | ApprovalDecisionRecordV2;
 
+/** The findings that a setting leaves, as the condition `findings` of an approval decision names them: those of version 2, none for version 1 or a condition not evaluated. */
+export const leftBySettingOf = (findings: ApprovalDecision['conditions']['findings']): readonly LeftBySetting[] => (findings !== null && 'left' in findings ? findings.left : []);
+
 type ConditionsV1 = ApprovalDecisionRecord['conditions'];
 type Conditions = Omit<ConditionsV1, 'findings'> & { readonly findings: (NonNullable<ConditionsV1['findings']> & { readonly left?: readonly LeftBySetting[] }) | null };
 
