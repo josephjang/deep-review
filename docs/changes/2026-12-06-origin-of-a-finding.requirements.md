@@ -170,9 +170,9 @@ Code refuses no other combination. A decision `fix` or `ask` with the origin `ex
 
 ### R7: Code adds a note when the change added the line of an `existing` finding
 
-Code can check one part of the origin without a model. If the origin that applies is `existing`, the defect was in the code before the change. Then the line of the finding is usually not a line that the change added. Code reads the place of the finding and the patch that the run captured. If the change added that line, the report and the JSON form show a note of an added line.
+Code can check one part of the origin without a model. If the origin that applies is `existing`, the defect was in the code before the change. Then the line of the finding is usually not a line that the change added. Code reads the place of the primary candidate of the finding and the patch that the run captured. If the change added that line, the report and the JSON form show a note of an added line.
 
-The note refuses nothing. A change that moves code adds lines that contain an old defect, and `existing` is correct for such a line.
+The note refuses nothing. A change that moves code adds lines that contain an old defect, and `existing` is correct for such a line. A change that edits a line for a different reason also adds that line. An example is a new name or a new argument on the line of an old defect.
 
 ### R8: A person records their own origin
 
@@ -272,7 +272,7 @@ If part 2 misses the target, the words of the rubric change before the merge, an
 
 ### M4: Notes of an added line
 
-This is the count of findings with the origin `existing` on a line that the change added (R7). The author reads each such finding of the acceptance runs. The author records 2 counts: the findings in code that the change moved, and the findings with a wrong origin.
+This is the count of findings with the origin `existing` on a line that the change added (R7). The author reads each such finding of the acceptance runs. The author records 3 counts. The first is the findings in code that the change moved. The second is the findings on a line that the change edited, with the defect in the part that the change kept. The third is the findings with a wrong origin.
 
 ### M5: The cost of the field
 
@@ -429,7 +429,7 @@ In this change, the effect is small: a reader of the report gives less weight to
 - the note of an added line (R7)
 - the origin of a person (R8).
 
-M1 measures the errors that stay.
+The note cannot find one frequent kind of wrong `existing`. Old code on a line that the change did not edit can fail only because a new caller of the change reaches it. That line is not an added line, so the note does not show. M1 measures the errors that stay.
 
 ### RK2: The new field changes the decisions of the decider
 
@@ -449,7 +449,9 @@ With `deep-review review --last-commit`, the base is the commit before the last 
 
 ### RK6: A correct answer gets a note of an added line
 
-A change that moves a function adds each of its lines. An old defect in that function is `existing`, and the note shows. A reader can then doubt a correct origin. The note says only what code found, and M4 counts how frequently this occurs.
+A change that moves a function adds each of its lines. An old defect in that function is `existing`, and the note shows. A change that edits a line for a different reason, such as a new name, has the same effect. A reader can then doubt a correct origin. The note says only what code found, and M4 counts how frequently each case occurs.
+
+The note reads only the place of the primary candidate. A member of the finding on an added line gives no note.
 
 ### RK7: A run that started before this change cannot continue with the new prompts
 
