@@ -127,7 +127,7 @@ For step 3, the function reads the origin through `originOf` and the response th
 | `decidedStatus` | It reads the demand as decided. |
 | `findingsCondition` | A finding prevents an approval when its demand is `edit`, `answer` or `undecided`. It records the answers that it used, as before, and the findings that a setting leaves. |
 | `routeOf`, with its callers `planFixes`, `nothingToFix` and the reducer of the fix plan | A finding with the reason `setting` or the kind `undecided` is `held`. For each other finding, the rule is the rule from before this change. |
-| `findingStatusOf` | A finding with the reason `setting` is `left`. In a run that fixed, a finding with the kind `edit` that no fixer got is `not-fixed` (R21). Each other case is the case from before this change. |
+| `findingStatusOf` | A finding with the reason `setting` is `left`, unless a fixer corrected it before a person recorded the origin (R21). A finding that the fix plan left by a setting is `not-fixed` when its demand is now `edit` (R21). Each other case is the case from before this change. Thus a finding that a different fix removes stays `left`. |
 | `leftAsOf`, `questionsOf`, and the departures of the brief | They read the demand. A finding that a setting leaves gives no question and no departure, and it gives a reason of its own in the sentence of the findings left as is. |
 
 Table 2. The readers of the demand.
