@@ -454,7 +454,7 @@ The record of the verification gives, for each part of R28, what ran and the cou
 
 ## Verification
 
-Steps 1 to 8 of the work are complete. Step 9, the acceptance runs of R28, did not run yet. Thus this section gives no count of M1 to M5, and parts 2 to 7 of R28 are still to do.
+Steps 1 to 8 of the work are complete. Of step 9, the acceptance runs of R28, parts 1 to 3 ran. Part 1 is the checks below. Parts 2 and 3 used no model, and this section gives the counts of M1 and M3. Parts 4 to 7 did not run yet. Thus this section gives no count of M2, M4 and M5.
 
 ### The checks
 
@@ -462,9 +462,11 @@ The work ran these checks at the head of the series, on Linux with Node 26.
 
 | Check | Result |
 |---|---|
-| `npm run check` | It passed: 4366 tests, 4353 passed, 0 failed, 13 skipped. Each skipped test is a test of Windows. |
+| `npm run check` | It passed: 4372 tests, 4359 passed, 0 failed, 13 skipped. Each skipped test is a test of Windows. |
 | `npm run test:contract` | It passed: 139 tests, 139 passed, 0 failed. |
 | `npm run verify` | It passed: `dist/claude` and `dist/codex` are what `npm run build` makes from the sources. |
+
+After the first record of these checks, 5 commits came on the branch. The fix "Say that a person's origin gave an approval" corrected the approval block, which gave the notice "No person read the diff to give this approval" for an approval by an origin of a person. A refactor states in one place when a finding acts, and a commit rebuilds `dist/`. Then an amendment of this design and a commit give the 2 scripts the option `--decisions`, with 5 tests.
 
 `npm run check` also passed at the last commit of each step of the work. `npm run typecheck` and `npm run lint` passed at each commit of the series. `npm run test:contract` passed before the commit of step 6, before the commit of step 7 and before the commit of the contract test.
 
@@ -489,3 +491,51 @@ The work read each place in `src/` that reads the kind of a decision, `fix`, `le
 | The places that give what an answer of a person can be | `departs`, `takesAnswer`, `admits` and `treeHolds` of the fold of the answers, and `admitted` of `deep-review answer`. | They do not read the demand, because an answer of a person applies before a setting (R9). |
 
 Table 4. The places that read the kind of a decision, at the head of the series.
+
+### Part 2 of the acceptance runs
+
+Part 2 ran on 2026-12-07 at the head of the series, with no model and no call to GitHub. The script `scripts/demand-of.ts` with `--compare` read each recorded run of deep-review on the machine of the author. The author keeps these ledgers outside the repository. There are 67 runs in 24 ledgers. Of these, 36 runs are acceptance runs of earlier changes. Another 18 runs are in the checkpoint of the repository of deep-review, and 13 runs are on a private repository.
+
+The script cannot read 4 runs of the acceptance runs of [the settled choice](2026-11-06-choice-settled-on-the-record.requirements.md). An engine in development wrote their `decisions.recorded@2`, with `settled` as an object or null, and the schema of that version refuses it. This change does not cause it. The script read the other 63 runs, with 1,297 findings. Three of these runs have no finding.
+
+With `--decisions`, the script also read the 5 replays of [part 2 of the acceptance runs of the origin of a finding](2026-12-06-origin-of-a-finding.design.md#part-2-of-the-acceptance-runs). They have 93 findings. Thus these runs include each run with an origin of those acceptance runs. No run recorded a response, so the script read each run with `act` for each severity.
+
+For each of the 1,390 findings, the script compared the 4 results of Table 1 of the requirements. They are the place, the approval, the route and the status. No result differed, with a cause or without one. Thus M1 is 0, and its target is 0.
+
+### Part 3 of the acceptance runs
+
+Part 3 ran on 2026-12-07 at the same head, with no model and no call to GitHub. It used the 7 runs with an origin on the machine of the author. Table 5 gives them. The decisions of the first 5 runs come from the replays of the origin of a finding, through `--decisions`. The decisions of the last 2 runs are those that the run recorded. Each run is a run of a pull request.
+
+| Run | Change | Decisions | Findings | Findings with `existing` |
+|---|---|---|---|---|
+| d9a74797 | the correction of a document, pull request 1 of the copy of linkding | the replay | 2 | 2 |
+| aa690579 | the third change, pull request 3 of the copy of linkding | the replay | 10 | 5 |
+| 59e36115 | the deleted column, pull request 4 of the copy of linkding | the replay | 12 | 6 |
+| 1d8a395f | pull request 140, reviewed by the engine before the risk of a change | the replay | 31 | 0 |
+| 096d289a | pull request 140, reviewed by the engine of the risk of a change | the replay | 38 | 2 |
+| 8865d196 | pull request 2 of the copy of linkding, on Codex | the run | 10 | 8 |
+| c6d449ed | pull request 149, the origin of a finding | the run | 11 | 0 |
+
+Table 5. The runs with an origin of part 3.
+
+The 7 runs have 114 findings, and 23 of them have the origin `existing`. No person recorded an origin or answered a finding in these runs. For each severity and each response, the script `scripts/demand-of.ts` computed the demand with that response and `act` for the other 2 severities. The 2 last rows of Table 6 change each severity together. With `act` for each severity, each count is 0.
+
+For the approval decisions, `scripts/approval-of.ts` computed the decision with the policy `clean` and the grades of the assessor that the ledger records. It compared the decision with the response of the row and the decision with `act`. For a replay, the script reads the run at its decisions. Thus the decision of a replay does not read the continuation into the fix pass or a publication.
+
+| Severity | Response | Findings that the setting leaves: `fix`, `ask`, `leave` | Questions that the review no longer asks | Findings that R8 keeps | Findings with the note of an added line | Approval decisions that change |
+|---|---|---|---|---|---|---|
+| critical | `follow-up` | 2, 0, 0 | 0 | 0 | 2 | 0 |
+| major | `follow-up` | 3, 0, 0 | 0 | 0 | 0 | 0 |
+| major | `leave` | 3, 0, 0 | 0 | 0 | 0 | 0 |
+| minor | `follow-up` | 3, 0, 0 | 0 | 0 | 1 | 1 |
+| minor | `leave` | 3, 0, 0 | 0 | 0 | 1 | 1 |
+| each | `follow-up` | 8, 0, 0 | 0 | 0 | 3 | 1 |
+| each | `follow-up` for critical, `leave` for major and minor | 8, 0, 0 | 0 | 0 | 3 | 1 |
+
+Table 6. The effect of each setting on the 7 runs (M3).
+
+Of the 23 findings with `existing`, 8 have the decision `fix`, and a setting leaves each of them. The other 15 have the decision `leave` for a reason that is not `superseded`. Their demand is `nothing` with `act` too, so no setting changes them. No finding with `existing` has the decision `ask` or the reason `superseded`. Thus no question goes, and R8 keeps no finding in these runs.
+
+The 2 findings of the row of critical are in the run on Codex. Each has the decision `fix` and the note of an added line. The approval decision that changes is the decision of the replay of run d9a74797. With `act`, its minor finding with `existing` and the decision `fix` prevents the approval, and no other condition prevents it. With `follow-up` or `leave` for minor, the review approves.
+
+With each severity at `follow-up`, the condition of the findings also becomes true for the run on Codex. Its grade and its worst case still prevent the approval, so its decision does not change. Part 3 has no target.
