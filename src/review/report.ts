@@ -22,7 +22,7 @@ import { postedReviewOf } from '../checkpoint/publish-fold.ts';
 import { rawLocation, repositoryLocation, unverifiedGroupsOf, type CandidateState, type ReviewState } from '../checkpoint/review-fold.ts';
 import type { ArtifactReference } from '../evidence/store.ts';
 import { angleRan, briefMarkdown, briefOf, firstSentence, passNames, type Brief, type BriefFinding, type FindingStatus } from './brief.ts';
-import { answeringLine, decisionBlockLines } from './decision-report.ts';
+import { answeringLine, decisionBlockLines, personOriginBy } from './decision-report.ts';
 import { baseWorktreeLines, fixBlockLines, fixHeaderLine, fixLimitations, fixSections, scratchSpellings, stopLimitations } from './fix-report.ts';
 import { endedByKill, killMarkWords } from '../runtime/kill-marks.ts';
 import { matchRepositoryPath, type RepoLookup } from './locations.ts';
@@ -480,8 +480,7 @@ function aboutSection(state: RunState, scope: ScopeState, review: ReviewState, i
 /** Who recorded the origin of the finding `id` that applies, as an entry of a list names it: deep-review, a person on a time, or a person of an earlier run. */
 function originByWords(review: ReviewState, id: string): string {
   const person = originOf(review, id)?.person ?? null;
-  if (person === null) return 'recorded by deep-review';
-  return person.carried === null ? `recorded by a person on ${person.at}` : `recorded by a person on ${person.at} for finding ${String(person.carried.number)} of run ${person.carried.run}`;
+  return person === null ? 'recorded by deep-review' : personOriginBy(person);
 }
 
 /**

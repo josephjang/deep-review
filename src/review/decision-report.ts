@@ -11,7 +11,7 @@
  * when a setting or a person's origin makes it differ from the decision
  * (R14, R20, R21 of what a review asks).
  */
-import { answerWords, madeTheEdit, originOf, passOf, standingAnswer, type RecordedAnswer } from '../checkpoint/answer-state.ts';
+import { answerWords, madeTheEdit, originOf, passOf, standingAnswer, type PersonOriginOf, type RecordedAnswer } from '../checkpoint/answer-state.ts';
 import type { CandidateChoice, RecordedDecision } from '../checkpoint/events.ts';
 import { appliedOptionOf, lastFixesAnswerOf } from '../checkpoint/fix-state.ts';
 import { demandOf, responseOf } from '../checkpoint/demand-state.ts';
@@ -117,13 +117,15 @@ function originLines(review: ReviewState, id: string, said: (text: string) => st
   const basis = sentence(said(origin.decider.basis));
   const { person } = origin;
   const carried = person?.carried ?? null;
-  const from = carried === null ? '' : ` for finding ${String(carried.number)} of run ${carried.run}`;
   const matched = carried === null ? '' : ` deep-review matched that finding to this one: ${sentence(said(carried.reason))}`;
   const first = person === null
     ? `Origin: \`${origin.value}\`, recorded by deep-review. ${basis}`
-    : `Origin: \`${origin.value}\`, recorded by a person on ${person.at}${from}.${person.note === null ? '' : ` Note: ${sentence(said(person.note))}`}${matched} deep-review recorded \`${origin.decider.value}\`: ${basis}`;
+    : `Origin: \`${origin.value}\`, ${personOriginBy(person)}.${person.note === null ? '' : ` Note: ${sentence(said(person.note))}`}${matched} deep-review recorded \`${origin.decider.value}\`: ${basis}`;
   return [first, ...(origin.addedLine ? ['Check this origin: the change added the line of this finding.'] : [])];
 }
+
+/** Who recorded a person's origin, as the report names it: a person on the time the ledger recorded, and for a carried origin the finding and the run of the earlier judgment (R24 of what a review asks). */
+export const personOriginBy = (person: PersonOriginOf): string => `recorded by a person on ${person.at}${person.carried === null ? '' : ` for finding ${String(person.carried.number)} of run ${person.carried.run}`}`;
 
 /** What a new review gets of the origins of a person: a run of a pull request names the review that gets them, and a run of no pull request says that none does (R20, R21 of what a review asks). */
 const nextReviewWords = (pullRequest: boolean, fix: boolean): string => (pullRequest ? `A new review of the pull request${fix ? ' with `--fix`' : ''} gets this origin.` : 'A new review does not get this origin.');
