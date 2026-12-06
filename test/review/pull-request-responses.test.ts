@@ -219,6 +219,19 @@ describe('the findings a setting leaves, in the approval block (R15)', () => {
     includes(body, `${en.notUsedLabels.minor}: ${en.decisionValues.fix} 0, ${en.decisionValues.ask} 0, ${en.decisionValues['fix-against-rule']} 0, ${en.leftBySettingValue} 1.`);
     includes(body, `${en.approvalLeftLabel}: 1 (major 1): Finding 1.`);
   });
+
+  it('counts with minor-ok a minor finding under the label a setting leaves it by the origin a person recorded, as the approval does', () => {
+    const minorLine = (decider: string, person: string): string => {
+      const state = respondingPullRequest({ major: 'follow-up', minor: 'follow-up' }, [ripple(), sweepFix(decider)], 'minor-ok').add('origin.judged', { id: 'SWEEP-1', value: person, note: null }).fold();
+      const approved = decisionOf(state, 'minor-ok');
+      assert.equal(approved.event, 'APPROVE');
+      const body = renderedOf(state, null, undefined, { approval: approved }).body;
+      return body.slice(body.indexOf(`${en.notUsedLabels.minor}: `)).split('.')[0]!;
+    };
+    const values = (fix: number, left: number): string => `${en.notUsedLabels.minor}: ${en.decisionValues.fix} ${String(fix)}, ${en.decisionValues.ask} 0, ${en.decisionValues['fix-against-rule']} 0${left === 0 ? '' : `, ${en.leftBySettingValue} ${String(left)}`}`;
+    assert.equal(minorLine('introduced', 'existing'), values(0, 1));
+    assert.equal(minorLine('existing', 'introduced'), values(1, 0));
+  });
 });
 
 describe('the task of the writer (R14, R11)', () => {

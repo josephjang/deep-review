@@ -851,10 +851,10 @@ function notUsedLine(view: FormView, policy: ApprovingPolicy, approval: Approval
   };
   const left = view.findings.filter((finding) => finding.decision?.decision === 'leave');
   const minor = view.findings.filter((finding) => finding.finding.severity === 'minor' && finding.decision !== null && finding.decision.decision !== 'leave');
-  // A minor finding a setting leaves is counted under a label of its own, not by its decision (R15 of what a review asks).
-  const bySetting = minor.filter((finding) => finding.demand.decided.reason === 'setting').length;
-  const decided = minor.filter((finding) => finding.demand.decided.reason !== 'setting');
-  const minorFacts = policy !== 'minor-ok' ? [] : [[words.notUsedLabels.minor, valueList([...(['fix', 'ask', 'fix-against-rule'] as const).map((value) => `${words.decisionValues[value]} ${String(decided.filter((finding) => decisionValue(finding) === value).length)}`), ...(bySetting === 0 ? [] : [`${words.leftBySettingValue} ${String(bySetting)}`])])] as const];
+  // A minor finding a setting leaves is counted under a label of its own, not by its decision (R15 of what a review asks), by the demand the approval used.
+  const bySetting = minor.filter((finding) => finding.demand.current.reason === 'setting').length;
+  const byDecision = minor.filter((finding) => finding.demand.current.reason !== 'setting');
+  const minorFacts = policy !== 'minor-ok' ? [] : [[words.notUsedLabels.minor, valueList([...(['fix', 'ask', 'fix-against-rule'] as const).map((value) => `${words.decisionValues[value]} ${String(byDecision.filter((finding) => decisionValue(finding) === value).length)}`), ...(bySetting === 0 ? [] : [`${words.leftBySettingValue} ${String(bySetting)}`])])] as const];
   const { grade, graded } = approval.conditions;
   const worstCase = approval.conditions['worst-case'];
   const assessor = graded?.source !== 'person' ? [] : [[words.notUsedLabels.assessor, grade?.assessor == null || worstCase?.assessor == null ? words.noAssessorGrade : `${codeSpan(grade.assessor)}, ${codeSpan(worstCase.assessor)} (${words.notUsedValue})`] as const];
