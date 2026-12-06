@@ -381,6 +381,9 @@ export function formViewOf(input: PullRequestFormInput): FormView {
 /** Whether a finding asks a person to act by its demand as decided (`demandActs`): a decided fix or a question, which goes on its line or in full in the body. */
 export const acts = (view: FindingView): boolean => demandActs(view.demand.decided);
 
+/** Whether a finding is a fix that acts and whose verdict is plausible, which the approval block, the floor and the reasons to look each count. */
+export const plausibleFix = (view: FindingView): boolean => view.decision?.decision === 'fix' && acts(view) && view.finding.verdict === 'PLAUSIBLE';
+
 /** Whether a finding's question waits on a person: it has no answer, or an answer with no option. */
 export const openQuestion = (view: FindingView): boolean => view.question !== null && (view.question.answer === null || view.question.answer.option === null);
 
