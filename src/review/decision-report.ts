@@ -5,9 +5,11 @@
  * why, the plan of a fix and the rule it goes against, the options of a
  * question, and the answer a person gave (R10 of answers) or the command
  * that answers. A run configured before the decision step has none of
- * these.
+ * these. The block also gives the origin of the finding, from `originOf`
+ * (R10 of the origin of a finding), which a run that decided before the
+ * origin existed has none of.
  */
-import { answerWords, madeTheEdit, passOf, standingAnswer, type RecordedAnswer } from '../checkpoint/answer-state.ts';
+import { answerWords, madeTheEdit, originOf, passOf, standingAnswer, type RecordedAnswer } from '../checkpoint/answer-state.ts';
 import type { CandidateChoice, RecordedDecision } from '../checkpoint/events.ts';
 import { appliedOptionOf, lastFixesAnswerOf } from '../checkpoint/fix-state.ts';
 import type { ReviewState } from '../checkpoint/review-fold.ts';
@@ -92,8 +94,26 @@ function choiceLines(choices: readonly CandidateChoice[], settled: RecordedDecis
 }
 
 /**
+ * The lines of a finding's block on its origin (R10, R7 of the origin of
+ * a finding), from `originOf`: the value that applies and who recorded
+ * it, deep-review with its basis, or a person with the day in UTC, the
+ * note and what deep-review recorded with its basis; then the note of an
+ * added line when it shows. None for a finding with no origin.
+ */
+function originLines(review: ReviewState, id: string, said: (text: string) => string): string[] {
+  const origin = originOf(review, id);
+  if (origin === null) return [];
+  const basis = sentence(said(origin.decider.basis));
+  const first = origin.person === null
+    ? `Origin: \`${origin.value}\`, recorded by deep-review. ${basis}`
+    : `Origin: \`${origin.value}\`, recorded by a person on ${origin.person.at.slice(0, 10)} (UTC).${origin.person.note === null ? '' : ` Note: ${sentence(said(origin.person.note))}`} deep-review recorded \`${origin.decider.value}\`: ${basis}`;
+  return [first, ...(origin.addedLine ? ['Check this origin: the change added the line of this finding.'] : [])];
+}
+
+/**
  * The lines of a finding's block on its decision (R6 of the report for the
- * person; R8 of the decision step): what was decided and on what grounds,
+ * person; R8 of the decision step): the origin of the finding when it
+ * has one (`originLines`), then what was decided and on what grounds,
  * and for a fix or a finding left as is the choices it makes beside those
  * its candidates' verifiers left to the author (R6, PD8, PD9 of the
  * settled choice); for a fix, its plan, the options it rejected and the
@@ -105,6 +125,11 @@ function choiceLines(choices: readonly CandidateChoice[], settled: RecordedDecis
  */
 export function decisionBlockLines(review: ReviewState, decision: RecordedDecision, quote: DecisionQuote, choices: readonly CandidateChoice[]): string[] {
   const said = (text: string): string => inlineText(quoted(text, { numbers: quote.numbers, own: quote.own, scratch: quote.scratch }));
+  return [...originLines(review, decision.id, said), ...decisionLines(review, decision, quote, choices, said)];
+}
+
+/** The lines of a decision itself, after its origin, as `decisionBlockLines` describes them. */
+function decisionLines(review: ReviewState, decision: RecordedDecision, quote: DecisionQuote, choices: readonly CandidateChoice[], said: (text: string) => string): string[] {
   const standing = standingAnswer(review, decision.id);
   switch (decision.decision) {
     case 'leave':

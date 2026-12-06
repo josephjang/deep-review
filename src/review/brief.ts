@@ -8,10 +8,10 @@
  * each command computes it again, so it is current after an answer or a
  * commit, and the same engine computes the same brief from the same
  * ledger. The report, the chat form of a command and the JSON form each
- * render this one value, as version 6 of the JSON form; the shapes of the
+ * render this one value, as version 7 of the JSON form; the shapes of the
  * versions before it are frozen in brief-json.ts.
  */
-import { answerWords, owedAnswers, standingAnswer, type RecordedAnswer } from '../checkpoint/answer-state.ts';
+import { answerWords, originOf, owedAnswers, standingAnswer, type FindingOrigin, type RecordedAnswer } from '../checkpoint/answer-state.ts';
 import type { AssessmentRecorded, ChangeCondition, RecordedDecision, ScopeMode, ScopeState, TreeRevised } from '../checkpoint/events.ts';
 import { budgetStoppedUnits, committedRevisions, type FixState, type PlannedCheck } from '../checkpoint/fix-state.ts';
 import type { RunState } from '../checkpoint/fold.ts';
@@ -166,6 +166,8 @@ export interface BriefFinding {
   readonly status: FindingStatus;
   /** The first sentence of its summary, as the finder wrote it. */
   readonly summary: string;
+  /** Its origin as `originOf` gives it, or null for a finding whose decision has none, as in a run decided before the origin existed (R11 of the origin of a finding). */
+  readonly origin: FindingOrigin | null;
 }
 
 /** The status line (R1, R14 of the report for the person): the kind of run and the counts of its findings by what became of them, and the sentence. */
@@ -796,6 +798,7 @@ export function briefOf(state: RunState): Brief {
     verdict: entry.resolution.verdict === 'CONFIRMED' ? 'CONFIRMED' : 'PLAUSIBLE',
     status: findingStatusOf(context, entry.finding.id, decision),
     summary: firstSentence(entry.finding.summary),
+    origin: originOf(review, entry.finding.id),
   }));
   const base = baseWords({ commit: state.scope.base, name: baseNameOf(state.scope.mode, state.scope.request, state.scope.pullRequest) });
   const checks = context.checks.map((check) => {
