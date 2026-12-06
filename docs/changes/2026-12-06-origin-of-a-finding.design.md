@@ -6,7 +6,7 @@ Product part: [2026-12-06-origin-of-a-finding.requirements.md](2026-12-06-origin
 
 The decider gets one more part in its answer: an origin for each finding, with a value and a basis. The engine records it in a new version of the event of the decisions, `decisions.recorded@3`. The same event records the findings whose line the change added. A person records their own origin with `deep-review answer --finding <number> --origin <value>`, and the engine records it as a new kind of event, `origin.judged@1`. One function gives the origin that applies to a finding. The report shows it in the block of each finding, and version 7 of the JSON form gives it as data.
 
-The change adds no worker, no phase and no version of `review.configured`. It changes 2 texts that a model reads. The rubric of the decider is a prompt, and the task of the decider is code of the engine. No code reads the origin to decide. The requirements define the terms that this design uses ([their section "Terms"](2026-12-06-origin-of-a-finding.requirements.md#terms)).
+The change adds no worker, no phase and no version of `review.configured`. It changes 2 texts that a model reads. The rubric of the decider is a prompt, and the task of the decider is code of the engine. No code reads the origin to decide, except the rule that keeps the origin and the decision consistent. The new rubric can change decisions, and the acceptance runs measure that ([M3 of the requirements](2026-12-06-origin-of-a-finding.requirements.md#m3-decisions-that-the-new-rubric-changes)). The requirements define the terms that this design uses ([their section "Terms"](2026-12-06-origin-of-a-finding.requirements.md#terms)).
 
 ## Non-Goals
 
@@ -329,7 +329,7 @@ Tests of the report make sure of the 3 forms of the field, with a basis that con
 
 A test makes sure that the task of the decider contains the definitions, so they do not depend on the role prompt. The contract test of resumable runs gives an origin in each answer of its decider. It makes sure that a run that stopped in the decision phase records version 3 after a resume.
 
-### R14: No other part of a review changes
+### R14: No other part of a review reads the origin
 
 The tests compare 4 results with their values from before this change:
 
