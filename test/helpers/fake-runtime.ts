@@ -22,7 +22,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { readTaskHeader } from '../../src/review/prompts.ts';
 import { citingValidationWords } from '../../src/review/tasks.ts';
-import { finderAngles, type LeaveReason, type SettleStep } from '../../src/review/vocabulary.ts';
+import { finderAngles, type LeaveReason, type OriginValue, type SettleStep } from '../../src/review/vocabulary.ts';
 import type { ShellRun } from '../../src/runtime/adapter.ts';
 import { holdIfNamed, waitForFile, writeWhole, type FakeHost } from './fake-host.ts';
 
@@ -342,7 +342,9 @@ export function writerAnswer(ids: readonly string[], explained: Readonly<Record<
  * code unless `edits` says it keeps it; and the step of the choice it
  * settles, which a leave as `settled` gives as `shape` unless told
  * otherwise, and no other decision gives unless told, for the candidates
- * `settledFor` names, none unless told.
+ * `settledFor` names, none unless told; and the value of the origin,
+ * `existing` for a leave as outside the change and `introduced` for every
+ * other decision unless told (R1 of the origin of a finding).
  */
 export interface DecidedFinding {
   readonly decision?: 'fix' | 'leave' | 'ask';
@@ -352,6 +354,7 @@ export interface DecidedFinding {
   readonly departs?: boolean;
   readonly settledBy?: SettleStep | null;
   readonly settledFor?: readonly string[];
+  readonly origin?: OriginValue;
 }
 
 /** The settled choices a scripted decision gives: one by the step it names, or by `shape` for a leave as `settled`, which always gives one; none otherwise. */
@@ -385,6 +388,7 @@ export function deciderAnswer(findings: readonly DecidedFinding[]): unknown {
           : null,
         departure: finding.departs === true ? { rule: 'fake rule departed from', source: 'fake source', reason: 'fake reason the rule does not reach the case' } : null,
         settled: settledOf(finding, index),
+        origin: { value: finding.origin ?? (decision === 'leave' && (finding.reason ?? 'outside-change-not-regression') === 'outside-change-not-regression' ? 'existing' : 'introduced'), basis: `fake basis for [${String(index)}]: compared src/a.ts:1 at the base and the head` },
       };
     }),
   };

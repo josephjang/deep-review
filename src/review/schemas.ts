@@ -7,12 +7,12 @@
  * prompt (TD4), never by id; ids are assigned by the engine.
  */
 import { z } from 'zod';
-import { assessmentLimitsV1, changeConditionFilesCountV1, changeRestsOnCountV1, changeTextLengthV1, changeWhyFromCountV1, citedRunLimitsV1, comparisonWordsLengthV1, settlementFaultsV1, verifierNoteLengthV1, type CandidateChoice, type ChangeCondition, type ChangeReading, type ChangeReadingV2 } from '../checkpoint/events.ts';
+import { assessmentLimitsV1, changeConditionFilesCountV1, changeRestsOnCountV1, changeTextLengthV1, changeWhyFromCountV1, citedRunLimitsV1, comparisonWordsLengthV1, originFaultsV1, settlementFaultsV1, verifierNoteLengthV1, type CandidateChoice, type ChangeCondition, type ChangeReading, type ChangeReadingV2 } from '../checkpoint/events.ts';
 import { explanationVersionOf, type ExplanationVersion, type ReviewState } from '../checkpoint/review-fold.ts';
 import { isBlankCitedLine } from './cited-runs.ts';
 import { StructuralCheckError, structuralCheckPrefix } from './errors.ts';
 import { truncated } from './steps.ts';
-import { angleSchema, baseReadingSchema, changeConditions, checkBaseSchema, checkKinds, checkKindSchema, conventionLevelSchema, decisionKinds, decisionKindSchema, finderAngles, finderAngleSchema, findingKinds, fixStatusSchema, isFinderRole, leaveReasonSchema, maxRecordedTextLength, riskGrades, settleStepSchema, severitySchema, suiteResultSchema, unconfirmedKinds, validationMethodSchema, verdictBasisSchema, verdictSchema, type DecisionKind, type ReviewRole } from './vocabulary.ts';
+import { angleSchema, baseReadingSchema, changeConditions, checkBaseSchema, checkKinds, checkKindSchema, conventionLevelSchema, decisionKinds, decisionKindSchema, finderAngles, finderAngleSchema, findingKinds, fixStatusSchema, isFinderRole, leaveReasonSchema, maxRecordedTextLength, originSchema, riskGrades, settleStepSchema, severitySchema, suiteResultSchema, unconfirmedKinds, validationMethodSchema, verdictBasisSchema, verdictSchema, type DecisionKind, type ReviewRole } from './vocabulary.ts';
 
 /** Every field of a candidate is required, as the runtime contract demands; the fourth field is one name whatever the angle calls it. */
 const candidateFields = {
@@ -251,8 +251,10 @@ export type MergeRankOutput = z.infer<typeof mergeRankOutputSchema>;
  * name the rule it departs from. Any decision may give the choices it
  * settles, each with the candidates whose verifiers named it, by id, the
  * step that settles it and its source (R2, PD9 of the settled choice).
- * `checkDecisions` holds the parts to the decision, the settled choices
- * to `settlementRulesV1` and the indexes and ids to the task.
+ * Each decision gives the origin of its finding, a value and one basis
+ * sentence (R1, R3 of the origin of a finding). `checkDecisions` holds the
+ * parts to the decision, the settled choices to `settlementRulesV1`, the
+ * origin to `originFaultsV1`, and the indexes and ids to the task.
  */
 const decisionText = (max: number) => z.string().min(1).max(max);
 export const deciderOutputSchema = z.strictObject({
@@ -271,6 +273,7 @@ export const deciderOutputSchema = z.strictObject({
     }).nullable(),
     departure: z.strictObject({ rule: decisionText(400), source: decisionText(400), reason: decisionText(1000) }).nullable(),
     settled: z.array(z.strictObject({ for: z.array(decisionText(40)), choice: decisionText(400), by: settleStepSchema, source: decisionText(400) })),
+    origin: z.strictObject({ value: originSchema, basis: decisionText(400) }),
   })),
 });
 export type DeciderOutput = z.infer<typeof deciderOutputSchema>;
@@ -800,7 +803,7 @@ function decisionFaults(entry: DeciderOutput['decisions'][number], findings: rea
   }
   // A leave names its case by its reason, so the settled choices of one without its part have no rule to be read against.
   const settlement = entry.decision === 'leave' && entry.leave === null ? [] : settlementFaultsV1(entry, findings[entry.index]!);
-  return [...faults, ...settlement.map((fault) => `${what} ${fault}`)];
+  return [...faults, ...settlement.map((fault) => `${what} ${fault}`), ...originFaultsV1(entry).map((fault) => `${what} ${fault}`)];
 }
 
 /**
@@ -835,7 +838,8 @@ function faultsMessage(faults: readonly string[]): string {
  * an option the question does not offer, that leaves a finding as
  * superseded without naming another finding it decides `fix`, or names
  * one for another reason, or whose settled choices break
- * `settlementRulesV1` (R2, R3, PD9 of the settled choice), given for each
+ * `settlementRulesV1` (R2, R3, PD9 of the settled choice), or whose origin
+ * breaks `originFaultsV1` (R6 of the origin of a finding), given for each
  * finding of the task, by its index, its candidates with the choice each
  * verifier left to the author. Every fault of the answer is named in the
  * one refusal, so the next attempt is told all it must change at once.

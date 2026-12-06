@@ -91,7 +91,9 @@ function answerOf(decided: readonly Record<string, unknown>[]): unknown {
   return {
     decisions: decided.map(({ id, leave: left, ...rest }) => {
       const reason = left as { reason: string; supersededBy: string | null } | null;
-      return { ...rest, index: indexOf[id as Finding], leave: reason === null ? null : { reason: reason.reason, supersededBy: reason.supersededBy === null ? null : indexOf[reason.supersededBy as Finding] } };
+      // An origin that keeps the rule of R6 of the origin of a finding, which this test does not try.
+      const origin = { value: reason?.reason === 'outside-change-not-regression' ? 'existing' : 'introduced', basis: 'src/a.ts:4 at the base and the head' };
+      return { ...rest, index: indexOf[id as Finding], leave: reason === null ? null : { reason: reason.reason, supersededBy: reason.supersededBy === null ? null : indexOf[reason.supersededBy as Finding] }, origin };
     }),
   };
 }

@@ -1,10 +1,12 @@
 /**
  * The files of a change with their parts of the patch a run captured, in
  * the shape `publish` reads the files of a pull request from GitHub
- * (`PullRequestFile`), which the replay of the decider places the
- * findings by.
+ * (`PullRequestFile`): what the replay of the decider places the
+ * findings by, and what the decision phase reads the added lines of the
+ * findings from (R7 of the origin of a finding).
  */
 import type { ScopeFile, ScopeState } from '../checkpoint/events.ts';
+import type { EvidenceStore } from '../evidence/store.ts';
 import type { PullRequestFile, PullRequestFileStatus } from '../github/pull-request.ts';
 
 /** How a scope file's status reads as GitHub lists a file of a pull request. */
@@ -97,4 +99,9 @@ export function patchFiles(files: readonly Pick<ScopeFile, 'path' | 'status'>[],
     if (path !== null && !parts.has(path)) parts.set(path, part);
   }
   return files.map((file) => ({ path: file.path, status: listedStatus[file.status], previousPath: null, patch: parts.get(file.path) ?? null }));
+}
+
+/** The files of the change with the patch the run captured, as `patchFiles` reads them. */
+export function capturedFiles(scope: Pick<ScopeState, 'files' | 'patch'>, evidence: Pick<EvidenceStore, 'read'>): PullRequestFile[] {
+  return patchFiles(scope.files, evidence.read(scope.patch).toString('utf8'));
 }

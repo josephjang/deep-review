@@ -9,7 +9,7 @@
  */
 import { join } from 'node:path';
 import type { NewEvent } from '../checkpoint/checkpoint.ts';
-import { isDocumentItem, recordedDecisionSchemaV2, type AssessmentRecorded, type CandidatesRecorded, type CandidatesRecordedV2, type DecisionsRecorded, type DeduplicationRecorded, type Lead, type PinnedRole, type RankedFinding, type RankingRecorded, type RecordedCandidate, type RecordedDecision, type ReviewConfiguration, type SurveyRecorded, type TreeRevised, type VerdictsRecorded, type VerdictsRecordedV2, type VerdictsRecordedV3 } from '../checkpoint/events.ts';
+import { isDocumentItem, recordedDecisionSchemaV3, type AssessmentRecorded, type CandidatesRecorded, type CandidatesRecordedV2, type DecisionsRecordedV3, type DeduplicationRecorded, type Lead, type PinnedRole, type RankedFinding, type RankingRecorded, type RecordedCandidate, type RecordedDecision, type RecordedDecisionV3, type ReviewConfiguration, type SurveyRecorded, type TreeRevised, type VerdictsRecorded, type VerdictsRecordedV2, type VerdictsRecordedV3 } from '../checkpoint/events.ts';
 import { passOf, standingAnswer } from '../checkpoint/answer-state.ts';
 import { allBatches, clusterClaims, exactPath, failedAtBaseline, failingBaselineRun, fixPassRevisedPaths, heldByOthers, kindsTakenToBase, lastAnswerOf, lastClaimOf, lastFreshRun, ownedFiles, repairTargets, roundOf, unitRevisions, type CheckRunState, type SpelledHolder } from '../checkpoint/fix-state.ts';
 import type { RunState } from '../checkpoint/fold.ts';
@@ -32,6 +32,8 @@ import { normalizeLocations, worktreeLookup } from './locations.ts';
 import { pinnedRole, pinnedWindowsSandbox } from './policy.ts';
 import { composeWorkerPrompt } from './prompts.ts';
 import type { MachineContext } from './public-text.ts';
+import { capturedFiles } from './patch-files.ts';
+import { addedLinesOf } from './pull-request-view.ts';
 import { snapshotsDirectoryName } from './snapshot.ts';
 import {
   checkDecisions,
@@ -789,9 +791,9 @@ function orderedRanking(review: ReviewState, output: MergeRankOutput, input: rea
  * variant, whose parts `checkDecisions` has already held. They keep the
  * answer's order; the fold holds them in the ranking's.
  */
-export function recordedDecisions(output: DeciderOutput, findings: readonly ReportFinding[]): RecordedDecision[] {
+export function recordedDecisions(output: DeciderOutput, findings: readonly ReportFinding[]): RecordedDecisionV3[] {
   const idAt = (position: number): string => findings[position]!.finding.id;
-  return output.decisions.map(({ index, leave, ...decided }) => recordedDecisionSchemaV2.parse({
+  return output.decisions.map(({ index, leave, ...decided }) => recordedDecisionSchemaV3.parse({
     id: idAt(index),
     ...decided,
     leave: leave === null ? null : { reason: leave.reason, supersededBy: leave.supersededBy === null ? null : idAt(leave.supersededBy) },
@@ -850,7 +852,7 @@ type ContributionEvent =
   | { readonly kind: 'verdicts.recorded'; readonly version: 2; readonly payload: VerdictsRecordedV2 }
   | { readonly kind: 'verdicts.recorded'; readonly version: 3; readonly payload: VerdictsRecordedV3 }
   | { readonly kind: 'ranking.recorded'; readonly version: 1; readonly payload: RankingRecorded }
-  | { readonly kind: 'decisions.recorded'; readonly version: 2; readonly payload: DecisionsRecorded }
+  | { readonly kind: 'decisions.recorded'; readonly version: 3; readonly payload: DecisionsRecordedV3 }
   | ExplanationEvent;
 
 /** The candidates of a finder or of the sweep, which give no account of the change, at the one version a run records its candidates at: 3 in a run that assesses the risk of its change, and 2 before (TD5 of the risk of a change). */
@@ -934,7 +936,10 @@ function contributionEvent(unit: Unit, receipt: WorkerReceipt, review: ReviewSta
       const output = receipt.output as DeciderOutput;
       const findings = rankedFindings(review);
       checkDecisions(output, findings.map((entry) => entry.choices));
-      return { kind: 'decisions.recorded', version: 2, payload: { workerId: receipt.workerId, decisions: recordedDecisions(output, findings) } };
+      if (state.scope === null) throw new Error(`Run ${state.id} has no scope`);
+      // The decisions record which findings sit on a line the change added, read from the patch the run captured, since the fold reads no artifact (TD5 of the origin of a finding).
+      const addedLines = addedLinesOf(review, capturedFiles(state.scope, context.evidence));
+      return { kind: 'decisions.recorded', version: 3, payload: { workerId: receipt.workerId, decisions: recordedDecisions(output, findings), addedLines } };
     }
     case 'explanation':
       // The answer is merged with the earlier one of its unit, and a part that fails on the unit's last attempt is dropped rather than refused (R19 of the review on the pull request).

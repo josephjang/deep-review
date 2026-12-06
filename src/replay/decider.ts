@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Checkpoint, evidenceDirectoryName } from '../checkpoint/checkpoint.ts';
-import type { RecordedDecision, ScopeState, WorkerLaunch } from '../checkpoint/events.ts';
+import type { FoldedDecision, RecordedDecision, RecordedDecisionV3, ScopeState, WorkerLaunch } from '../checkpoint/events.ts';
 import { applyEvent, firstUnknownEvent, foldRun, type DecodedEvent, type RunState } from '../checkpoint/fold.ts';
 import { busyTimeoutMs, Ledger, ledgerFileName } from '../checkpoint/ledger.ts';
 import { locateCheckpoint } from '../checkpoint/locate.ts';
@@ -26,7 +26,6 @@ import { changeReadingOf } from '../checkpoint/review-fold.ts';
 import { conventionsKnown } from '../checkpoint/survey-state.ts';
 import { EvidenceStore } from '../evidence/store.ts';
 import { ghTokenVariables } from '../github/gh.ts';
-import type { PullRequestFile } from '../github/pull-request.ts';
 import { isInside } from '../paths.ts';
 import { briefOf } from '../review/brief.ts';
 import { StructuralCheckError, structuralCheckPrefix } from '../review/errors.ts';
@@ -37,8 +36,8 @@ import { composeWorkerPrompt, scopeBlock } from '../review/prompts.ts';
 import { machineContextOf } from '../review/public-text.ts';
 import { dryRunLines } from '../review/publish.ts';
 import { pullRequestForm } from '../review/pull-request-form.ts';
-import { patchFiles } from '../review/patch-files.ts';
-import { placeFindings } from '../review/pull-request-view.ts';
+import { capturedFiles } from '../review/patch-files.ts';
+import { addedLinesOf, placeFindings } from '../review/pull-request-view.ts';
 import { checkDecisions, deciderOutputSchema, type DeciderOutput } from '../review/schemas.ts';
 import { settledWorkers, spendOf } from '../review/spend.ts';
 import { rankedFindings, type ReportFinding } from '../review/state.ts';
@@ -161,7 +160,7 @@ function scopeBlockOf(state: RunState, scope: ScopeState, tree: string, evidence
 
 /** What became of an attempt's answer: accepted with its decisions, refused by the check with what it said, or failed with no answer to check. */
 type Checked =
-  | { readonly kind: 'accepted'; readonly decisions: readonly RecordedDecision[] }
+  | { readonly kind: 'accepted'; readonly decisions: readonly RecordedDecisionV3[] }
   | { readonly kind: 'refused'; readonly reason: string }
   | { readonly kind: 'failed'; readonly reason: string };
 
@@ -184,9 +183,9 @@ function checkedAnswer(receipt: WorkerReceipt, findings: readonly ReportFinding[
   return { kind: 'accepted', decisions: recordedDecisions(output, findings) };
 }
 
-/** The run with the decisions recorded after its prefix, through the fold's own rules, as the decision phase would record them for the worker that gave them. */
-export function withDecisions(state: RunState, workerId: string, decisions: readonly RecordedDecision[], engine: string): RunState {
-  const event: DecodedEvent = { sequence: state.lastSequence + 1, runId: state.id, kind: 'decisions.recorded', version: 2, payload: { workerId, decisions }, recordedAt: new Date().toISOString(), engine };
+/** The run with the decisions recorded after its prefix, through the fold's own rules, as the decision phase would record them for the worker that gave them, with the findings on a line the change added (R7 of the origin of a finding). */
+export function withDecisions(state: RunState, workerId: string, decisions: readonly RecordedDecisionV3[], addedLines: readonly string[], engine: string): RunState {
+  const event: DecodedEvent = { sequence: state.lastSequence + 1, runId: state.id, kind: 'decisions.recorded', version: 3, payload: { workerId, decisions, addedLines }, recordedAt: new Date().toISOString(), engine };
   return applyEvent(state, event);
 }
 
@@ -205,6 +204,8 @@ export interface DeciderFacts {
   };
   /** Each decision of `fix` with its approach, which M2 reads by hand for one that edits nothing. */
   readonly fixes: readonly { readonly finding: number; readonly id: string; readonly approach: string; readonly departure: boolean }[];
+  /** The findings whose primary candidate is on a line the change added, which `decisions.json` does not hold (R7, M4 of the origin of a finding). */
+  readonly addedLines: readonly string[];
   /** Each finding a candidate's verifier named a choice for, with its decision, its settled choices and each such choice no settled choice names the candidate of (M3). */
   readonly choices: readonly {
     readonly finding: number;
@@ -230,6 +231,7 @@ export function deciderFacts(state: RunState): DeciderFacts {
       departures: brief.departures.map(({ finding, id, rule }) => ({ finding, id, rule })),
     },
     fixes: (review.decisions ?? []).flatMap((decision) => (decision.decision === 'fix' ? [{ finding: numberOf(decision.id), id: decision.id, approach: decision.fix.approach, departure: decision.departure !== null }] : [])),
+    addedLines: review.addedLines,
     choices: rankedFindings(review).flatMap((entry) => {
       const verifiers = entry.choices.flatMap(({ id, choice }) => (choice === null ? [] : [{ candidate: id, choice }]));
       const decision = decided.get(entry.finding.id);
@@ -247,11 +249,6 @@ export function deciderFacts(state: RunState): DeciderFacts {
       }];
     }),
   };
-}
-
-/** The files of the change with the patches the run captured, as `patchFiles` reads them. */
-function capturedFiles(scope: ScopeState, evidence: EvidenceStore): PullRequestFile[] {
-  return patchFiles(scope.files, evidence.read(scope.patch).toString('utf8'));
 }
 
 /** The lines `publish --dry-run` prints for a decided run of a pull request, with no writer's answer. */
@@ -362,8 +359,8 @@ export interface DeciderReplayOutcome {
   readonly runId: string;
   /** The launches in order; none when the task was only printed. */
   readonly attempts: readonly DeciderAttempt[];
-  /** The accepted decisions in the ranking's order, or null when no answer was accepted or nothing was launched. */
-  readonly decisions: readonly RecordedDecision[] | null;
+  /** The accepted decisions in the ranking's order, each with its origin, or null when no answer was accepted or nothing was launched. */
+  readonly decisions: readonly FoldedDecision[] | null;
   /** The path of the review written, or null when none was: no answer was accepted, nothing was launched, or the run reviewed no pull request. */
   readonly review: string | null;
 }
@@ -427,7 +424,7 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
     const environment = scope.pullRequest === null ? options.environment : withoutVariables(options.environment ?? process.env, ghTokenVariables, platform);
     const attempts: DeciderAttempt[] = [];
     const refused: string[] = [];
-    let accepted: { readonly workerId: string; readonly decisions: readonly RecordedDecision[] } | null = null;
+    let accepted: { readonly workerId: string; readonly decisions: readonly RecordedDecisionV3[] } | null = null;
     for (let attempt = 1; attempt <= deciderAttempts && accepted === null; attempt += 1) {
       const prompt = promptOf(refused);
       write(promptFileName(attempt), prompt);
@@ -476,7 +473,7 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
       log(`no answer was accepted in ${String(deciderAttempts)} attempts, so nothing is rendered`);
       return { runId: state.id, attempts, decisions: null, review: null };
     }
-    const decided = withDecisions(state, accepted.workerId, accepted.decisions, options.engine);
+    const decided = withDecisions(state, accepted.workerId, accepted.decisions, addedLinesOf(state.review!, capturedFiles(scope, evidence)), options.engine);
     const decisions = decided.review!.decisions!;
     write(decisionsFileName, `${JSON.stringify(decisions, null, 2)}\n`);
     let review: string | null = null;
