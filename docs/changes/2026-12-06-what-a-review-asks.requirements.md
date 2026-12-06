@@ -353,7 +353,7 @@ Before the decision step, the engine reads the runs of the checkpoint of the clo
 - the origin of the decider of that run
 - the earlier judgment that the finding matched in that run, if it matched one.
 
-A run with no pull request and a run with no earlier judgment record no such event. For such a run, the task of the decider is the same as before this change.
+A run with no pull request records no such event. A run of a pull request with no earlier judgment records the event with no entry. Thus a resumed run does not read the checkpoint again. For each of these runs, the task of the decider is the same as before this change.
 
 ### R23: The decider names the match, and code applies the origin of the person
 
@@ -373,7 +373,7 @@ The field `Origin` of the block of a finding gets a fourth form:
 Origin: `introduced`, recorded by a person on <time> for finding <number> of run <id>. deep-review matched that finding to this one: <reason>. deep-review recorded `existing`: <basis>
 ```
 
-The JSON form gives the same facts in the field `origin`. The report of the later run also lists each earlier judgment that the decider matched to no finding. A person then sees a correction that the later run did not apply. The defect of such an entry can be gone, or the decider can be wrong ([RK9](#rk9-the-decider-finds-no-match-for-a-defect-that-is-still-in-the-change)).
+The JSON form gives the same facts in the field `origin`. The report of the later run also lists each earlier judgment that the decider matched to no finding. A run with no finding lists each earlier judgment in this way. A person then sees a correction that the later run did not apply. The defect of such an entry can be gone, or the decider can be wrong ([RK9](#rk9-the-decider-finds-no-match-for-a-defect-that-is-still-in-the-change)).
 
 ### R25: Code refuses a decision that contradicts a carried origin
 
