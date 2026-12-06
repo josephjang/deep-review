@@ -679,6 +679,10 @@ With Codex 0.174.0, the fixers of 10 findings in the fix pass of run 00161e91 en
 
 The writer of the report of run 00161e91 failed 2 times, because it called a tool that it does not have. The report then left out 23 parts of its explanation, as the design of the engine says for this case. This is the known issue #99. This change does not cause it, because the engine is the same (NG1), and this change does not fix it.
 
-### RK10, TD11 and step 14: What did not run
+### RK10 and TD11: What did not run
 
-No acceptance run used Windows or macOS ([RK10 of the requirements](2026-12-05-codex-plugin.requirements.md#rk10-no-run-accepts-the-plugin-on-windows-or-macos), [PD9 of the requirements](2026-12-05-codex-plugin.requirements.md#pd9-the-acceptance-runs-use-linux-only)). No acceptance run used Claude Code, because the Claude skill stays one file and does not change ([TD11](#td11-the-claude-skill-stays-one-file)). Step 14, the check of R11 with the exact commands of the README after the merge, did not run yet.
+No acceptance run used Windows or macOS ([RK10 of the requirements](2026-12-05-codex-plugin.requirements.md#rk10-no-run-accepts-the-plugin-on-windows-or-macos), [PD9 of the requirements](2026-12-05-codex-plugin.requirements.md#pd9-the-acceptance-runs-use-linux-only)). No acceptance run used Claude Code, because the Claude skill stays one file and does not change ([TD11](#td11-the-claude-skill-stays-one-file)).
+
+### Step 14: The check after the merge
+
+On 2026-12-06, after the merge of pull request #146, the check of R11 ran with Codex CLI 0.174.0 on Linux, with the real `~/.codex`, in an empty directory outside each checkout. The main branch was at the commit "docs(changes): Record the acceptance runs of the Codex plugin". First, the 2 commands of the README for the removal, `codex plugin remove deep-review@deep-review` and `codex plugin marketplace remove deep-review`, removed the copy and the marketplace of the acceptance runs, which used `--ref feat/codex-plugin`. Each exited with 0, and the marketplace in the configuration of Codex then had no `ref`. Then the 2 commands of the install, exactly as the README gives them, exited with 0. The snapshot of the marketplace was at the commit of the main branch. The installed copy had the version `0.0.0+16f6b78219cb` and the files of `dist/codex` of the main branch. Its engine had the `sha256` that starts with `eea3288333ed`. `codex plugin list` showed `deep-review@deep-review` installed and enabled, with that version. This check started no model session.
