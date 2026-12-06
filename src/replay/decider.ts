@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Checkpoint, evidenceDirectoryName } from '../checkpoint/checkpoint.ts';
-import type { FoldedDecision, RecordedDecision, RecordedDecisionV3, ScopeState, WorkerLaunch } from '../checkpoint/events.ts';
+import type { CarriedEntry, FoldedDecision, RecordedDecision, RecordedDecisionV3, RecordedDecisionV4, ScopeState, WorkerLaunch } from '../checkpoint/events.ts';
 import { applyEvent, firstUnknownEvent, foldRun, type DecodedEvent, type RunState } from '../checkpoint/fold.ts';
 import { busyTimeoutMs, Ledger, ledgerFileName } from '../checkpoint/ledger.ts';
 import { locateCheckpoint } from '../checkpoint/locate.ts';
@@ -30,7 +30,7 @@ import { isInside } from '../paths.ts';
 import { briefOf } from '../review/brief.ts';
 import { StructuralCheckError, structuralCheckPrefix } from '../review/errors.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
-import { deciderFindings, recordedDecisions } from '../review/phases.ts';
+import { deciderFindings, matchedDecisions, recordedDecisions } from '../review/phases.ts';
 import { pinnedRole, readPolicy, resolvePolicy, type ResolvedPolicy } from '../review/policy.ts';
 import { composeWorkerPrompt, scopeBlock } from '../review/prompts.ts';
 import { machineContextOf } from '../review/public-text.ts';
@@ -38,7 +38,7 @@ import { dryRunLines } from '../review/publish.ts';
 import { pullRequestForm } from '../review/pull-request-form.ts';
 import { capturedFiles } from '../review/patch-files.ts';
 import { addedLinesOf, placeFindings } from '../review/pull-request-view.ts';
-import { checkDecisions, deciderOutputSchema, type DeciderOutput } from '../review/schemas.ts';
+import { checkDecisions, deciderOutputSchemaFor, type DeciderOutput, type DeciderOutputV2 } from '../review/schemas.ts';
 import { settledWorkers, spendOf } from '../review/spend.ts';
 import { rankedFindings, type ReportFinding } from '../review/state.ts';
 import { truncated } from '../review/steps.ts';
@@ -160,7 +160,7 @@ function scopeBlockOf(state: RunState, scope: ScopeState, tree: string, evidence
 
 /** What became of an attempt's answer: accepted with its decisions, refused by the check with what it said, or failed with no answer to check. */
 type Checked =
-  | { readonly kind: 'accepted'; readonly decisions: readonly RecordedDecisionV3[] }
+  | { readonly kind: 'accepted'; readonly decisions: readonly (RecordedDecisionV3 | RecordedDecisionV4)[] }
   | { readonly kind: 'refused'; readonly reason: string }
   | { readonly kind: 'failed'; readonly reason: string };
 
@@ -169,23 +169,25 @@ type Checked =
  * (`contributionEvent`). A refusal is the text the phase records for it,
  * cut to the length the ledger keeps, without the prefix that marks a
  * structural check, which is what `refusedDecisions` names to the next
- * attempt (R9 of the settled choice).
+ * attempt (R9 of the settled choice). In a run that carried earlier
+ * judgments, each decision gets its match (R23 of what a review asks).
  */
-function checkedAnswer(receipt: WorkerReceipt, findings: readonly ReportFinding[]): Checked {
+function checkedAnswer(receipt: WorkerReceipt, findings: readonly ReportFinding[], carried: readonly CarriedEntry[]): Checked {
   if (receipt.outcome !== 'completed') return { kind: 'failed', reason: `${receipt.outcome}: ${receipt.error ?? 'no reason recorded'}` };
-  const output = receipt.output as DeciderOutput;
+  const output = receipt.output as DeciderOutput | DeciderOutputV2;
   try {
-    checkDecisions(output, findings.map((entry) => entry.choices));
+    checkDecisions(output, findings.map((entry) => entry.choices), carried);
   } catch (error) {
     if (error instanceof StructuralCheckError) return { kind: 'refused', reason: truncated(`${structuralCheckPrefix}${error.message}`, maxRecordedTextLength).slice(structuralCheckPrefix.length) };
     throw error;
   }
-  return { kind: 'accepted', decisions: recordedDecisions(output, findings) };
+  return { kind: 'accepted', decisions: carried.length === 0 ? recordedDecisions(output, findings) : matchedDecisions(output, findings, carried) };
 }
 
-/** The run with the decisions recorded after its prefix, through the fold's own rules, as the decision phase would record them for the worker that gave them, with the findings on a line the change added (R7 of the origin of a finding). */
-export function withDecisions(state: RunState, workerId: string, decisions: readonly RecordedDecisionV3[], addedLines: readonly string[], engine: string): RunState {
-  const event: DecodedEvent = { sequence: state.lastSequence + 1, runId: state.id, kind: 'decisions.recorded', version: 3, payload: { workerId, decisions, addedLines }, recordedAt: new Date().toISOString(), engine };
+/** The run with the decisions recorded after its prefix, through the fold's own rules, as the decision phase would record them for the worker that gave them, with the findings on a line the change added (R7 of the origin of a finding): version 4, with the match of each, in a run that carried earlier judgments (R23 of what a review asks), else version 3. */
+export function withDecisions(state: RunState, workerId: string, decisions: readonly (RecordedDecisionV3 | RecordedDecisionV4)[], addedLines: readonly string[], engine: string): RunState {
+  const version = (state.review?.carried ?? []).length > 0 ? 4 : 3;
+  const event: DecodedEvent = { sequence: state.lastSequence + 1, runId: state.id, kind: 'decisions.recorded', version, payload: { workerId, decisions, addedLines }, recordedAt: new Date().toISOString(), engine };
   return applyEvent(state, event);
 }
 
@@ -399,7 +401,7 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
   const settings = deciderSettings(resolvePolicy(readPolicy(options.rolesRoot), roles, adapter, {}, platform), adapter, state);
   const findings = rankedFindings(state.review!);
   const block = scopeBlockOf(state, scope, tree, evidence);
-  const promptOf = (refused: readonly string[]): string => composeWorkerPrompt(assembled.prompt, { role, phase: 'decision', unitKey, task: deciderTask(deciderFindings(state.review!), refused) }, block);
+  const promptOf = (refused: readonly string[]): string => composeWorkerPrompt(assembled.prompt, { role, phase: 'decision', unitKey, task: deciderTask(deciderFindings(state.review!), refused, state.review!.carried ?? []) }, block);
 
   log(`replaying the decider of run ${state.id}: ${String(findings.length)} findings, read up to sequence ${String(state.lastSequence)}, before the decision phase recorded anything`);
   log(`the decider runs with this engine and the roles in ${options.rolesRoot}, not the roles the run pinned, on ${adapter.name} ${settings.model} at effort ${settings.effort}, ${settings.from === 'recorded' ? 'as the run\'s decider ran' : 'as the roles\' policy has it, since the run recorded no decider launch on this runtime'}`);
@@ -424,7 +426,7 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
     const environment = scope.pullRequest === null ? options.environment : withoutVariables(options.environment ?? process.env, ghTokenVariables, platform);
     const attempts: DeciderAttempt[] = [];
     const refused: string[] = [];
-    let accepted: { readonly workerId: string; readonly decisions: readonly RecordedDecisionV3[] } | null = null;
+    let accepted: { readonly workerId: string; readonly decisions: readonly (RecordedDecisionV3 | RecordedDecisionV4)[] } | null = null;
     for (let attempt = 1; attempt <= deciderAttempts && accepted === null; attempt += 1) {
       const prompt = promptOf(refused);
       write(promptFileName(attempt), prompt);
@@ -437,7 +439,7 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
         access: 'read-only',
         shell: true,
         prompt,
-        outputSchema: deciderOutputSchema,
+        outputSchema: deciderOutputSchemaFor(state.review!.carried),
         timeoutMs: settings.timeoutMs,
         ...(settings.budgetUsd === null ? {} : { budgetUsd: settings.budgetUsd }),
         label: unitLabel(role, 'decision', unitKey),
@@ -449,7 +451,7 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
         ...(options.scratchRoot === undefined ? {} : { scratchRoot: options.scratchRoot }),
       });
       if (receipt.output !== null) write(answerFileName(attempt), `${JSON.stringify(receipt.output, null, 2)}\n`);
-      const checked = checkedAnswer(receipt, findings);
+      const checked = checkedAnswer(receipt, findings, state.review!.carried ?? []);
       const settled = settledWorkers(replay.fold(run.id)).filter((worker) => worker.launch.workerId === receipt.workerId);
       const spend = spendOf(settled, adapter);
       attempts.push({ attempt, workerId: receipt.workerId, outcome: checked.kind, reason: checked.kind === 'accepted' ? null : checked.reason, seconds: spend.seconds, costUsd: spend.costUsd });

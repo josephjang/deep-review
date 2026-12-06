@@ -56,3 +56,13 @@ export function recordedResponse(configuration: Pick<ReviewConfiguration, 'setti
 
 /** Whether a run recorded the 3 settings of the response (condition 1 of R6 of what a review asks): a run configured at `review.configured@17` or `@18`. */
 export const recordsResponses = (configuration: Pick<ReviewConfiguration, 'settings' | 'fixSettings'>): boolean => recordedSetting(configuration, existingSettingNames.critical) !== undefined;
+
+/**
+ * Whether a run records the earlier judgments of its pull request before
+ * its decider starts (R22, TD7 of what a review asks): a run configured at
+ * `review.configured@18`, the only version whose record holds both the
+ * policy of the review and the 3 settings of the response. A run
+ * configured before keeps its task and its version of the decisions, also
+ * when a newer engine resumes it (R29).
+ */
+export const carriesJudgments = (configuration: Pick<ReviewConfiguration, 'settings' | 'fixSettings'>): boolean => recordsResponses(configuration) && recordedSetting(configuration, 'review.approval') !== undefined;

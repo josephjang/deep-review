@@ -9,7 +9,7 @@
  */
 import { join } from 'node:path';
 import type { NewEvent } from '../checkpoint/checkpoint.ts';
-import { isDocumentItem, recordedDecisionSchemaV3, type AssessmentRecorded, type CandidatesRecorded, type CandidatesRecordedV2, type DecisionsRecordedV3, type DeduplicationRecorded, type Lead, type PinnedRole, type RankedFinding, type RankingRecorded, type RecordedCandidate, type RecordedDecision, type RecordedDecisionV3, type ReviewConfiguration, type SurveyRecorded, type TreeRevised, type VerdictsRecorded, type VerdictsRecordedV2, type VerdictsRecordedV3 } from '../checkpoint/events.ts';
+import { isDocumentItem, recordedDecisionSchemaV3, type AssessmentRecorded, type CandidatesRecorded, type CandidatesRecordedV2, type DecisionsRecordedV3, type DecisionsRecordedV4, type DeduplicationRecorded, type Lead, type PinnedRole, type RankedFinding, type RankingRecorded, type RecordedCandidate, type RecordedDecision, type RecordedDecisionV3, type RecordedDecisionV4, type CarriedEntry, type ReviewConfiguration, type SurveyRecorded, type TreeRevised, type VerdictsRecorded, type VerdictsRecordedV2, type VerdictsRecordedV3 } from '../checkpoint/events.ts';
 import { passOf, standingAnswer } from '../checkpoint/answer-state.ts';
 import { allBatches, clusterClaims, exactPath, failedAtBaseline, failingBaselineRun, fixPassRevisedPaths, heldByOthers, kindsTakenToBase, lastAnswerOf, lastClaimOf, lastFreshRun, ownedFiles, repairTargets, roundOf, unitRevisions, type CheckRunState, type SpelledHolder } from '../checkpoint/fix-state.ts';
 import type { RunState } from '../checkpoint/fold.ts';
@@ -43,6 +43,7 @@ import {
   normalizeTriageAccount,
   normalizeTriageChange,
   checkVerdicts,
+  deciderOutputSchemaFor,
   fixerOutputSchemaV2,
   outputSchemaOf,
   repairOutputSchema,
@@ -53,6 +54,7 @@ import {
   type AssessorOutput,
   type CandidateOutput,
   type DeciderOutput,
+  type DeciderOutputV2,
   type DeduplicationOutput,
   type FinderOutput,
   type MergeRankOutput,
@@ -638,7 +640,7 @@ export function taskFor(unit: Unit, review: ReviewState, options: TaskOptions = 
     case 'merge-rank':
       return mergeRankTask(mergeRankInput(review).map(({ candidate, resolution }) => ({ candidate, verdict: resolution.verdict, unverified: resolution.unverified, evidence: resolution.evidence })));
     case 'decision':
-      return deciderTask(deciderFindings(review), refusedDecisions(review));
+      return deciderTask(deciderFindings(review), refusedDecisions(review), review.carried ?? []);
     case 'fixes':
       if (evidence === null) throw new Error('The fixer task names the baseline checks\' frozen outputs and needs the evidence store');
       return fixerTaskOf(unit, review, requireEditing(), evidence);
@@ -737,6 +739,7 @@ function unitOutputSchema(unit: Unit, review: ReviewState): InvocationInput['out
   if (unit.role === 'triage' && review.assessmentStep) return triageOutputSchemaV2;
   if (unit.role === 'verifier') return verifierOutputSchemaFor(review);
   if (unit.role === 'writer') return writerOutputSchemaFor(review);
+  if (unit.role === 'decider') return deciderOutputSchemaFor(review.carried);
   return isEditingPhase(unit.phase) ? fixerOutputSchemaV2 : outputSchemaOf(unit.role);
 }
 
@@ -791,13 +794,35 @@ function orderedRanking(review: ReviewState, output: MergeRankOutput, input: rea
  * variant, whose parts `checkDecisions` has already held. They keep the
  * answer's order; the fold holds them in the ranking's.
  */
-export function recordedDecisions(output: DeciderOutput, findings: readonly ReportFinding[]): RecordedDecisionV3[] {
+export function recordedDecisions(output: DeciderOutput | DeciderOutputV2, findings: readonly ReportFinding[]): RecordedDecisionV3[] {
   const idAt = (position: number): string => findings[position]!.finding.id;
-  return output.decisions.map(({ index, leave, ...decided }) => recordedDecisionSchemaV3.parse({
+  // A match names its earlier judgment by the task's index, which the caller resolves for a run that records version 4.
+  return output.decisions.map(({ index, decision, grounds, fix, leave, ask, departure, settled, origin }) => recordedDecisionSchemaV3.parse({
     id: idAt(index),
-    ...decided,
+    decision,
+    grounds,
+    fix,
     leave: leave === null ? null : { reason: leave.reason, supersededBy: leave.supersededBy === null ? null : idAt(leave.supersededBy) },
+    ask,
+    departure,
+    settled,
+    origin,
   }));
+}
+
+/**
+ * The decisions of a decider's answer in a run that carried earlier
+ * judgments (R23 of what a review asks): `recordedDecisions`, each with
+ * its match, which names the earlier judgment of the task's index by its
+ * run and finding, as the fold checks it against the run's own event.
+ */
+export function matchedDecisions(output: DeciderOutput | DeciderOutputV2, findings: readonly ReportFinding[], carried: readonly CarriedEntry[]): RecordedDecisionV4[] {
+  const matches = new Map(output.decisions.map((entry) => [findings[entry.index]!.finding.id, 'match' in entry ? entry.match : null]));
+  return recordedDecisions(output, findings).map((decision) => {
+    const match = matches.get(decision.id) ?? null;
+    const entry = match === null ? undefined : carried[match.index];
+    return { ...decision, match: match === null || entry === undefined ? null : { run: entry.run, finding: entry.finding, reason: match.reason } };
+  });
 }
 
 /** What recording a contribution needs: the answer context, for the survey what the invocation knew when it launched the surveyor, and whether a fixes-phase unit's claims directory was removed while it ran. */
@@ -853,6 +878,7 @@ type ContributionEvent =
   | { readonly kind: 'verdicts.recorded'; readonly version: 3; readonly payload: VerdictsRecordedV3 }
   | { readonly kind: 'ranking.recorded'; readonly version: 1; readonly payload: RankingRecorded }
   | { readonly kind: 'decisions.recorded'; readonly version: 3; readonly payload: DecisionsRecordedV3 }
+  | { readonly kind: 'decisions.recorded'; readonly version: 4; readonly payload: DecisionsRecordedV4 }
   | ExplanationEvent;
 
 /** The candidates of a finder or of the sweep, which give no account of the change, at the one version a run records its candidates at: 3 in a run that assesses the risk of its change, and 2 before (TD5 of the risk of a change). */
@@ -933,13 +959,16 @@ function contributionEvent(unit: Unit, receipt: WorkerReceipt, review: ReviewSta
       return { kind: 'ranking.recorded', version: 1, payload: { workerId: receipt.workerId, findings: orderedRanking(review, output, input) } };
     }
     case 'decision': {
-      const output = receipt.output as DeciderOutput;
+      // The launcher held the answer to `deciderOutputSchemaV2` in a run that carried an earlier judgment (`deciderOutputSchemaFor`).
+      const output = receipt.output as DeciderOutput | DeciderOutputV2;
       const findings = rankedFindings(review);
-      checkDecisions(output, findings.map((entry) => entry.choices));
+      const carried = review.carried ?? [];
+      checkDecisions(output, findings.map((entry) => entry.choices), carried);
       if (state.scope === null) throw new Error(`Run ${state.id} has no scope`);
       // The decisions record which findings sit on a line the change added, read from the patch the run captured, since the fold reads no artifact (TD5 of the origin of a finding).
       const addedLines = addedLinesOf(review, capturedFiles(state.scope, context.evidence));
-      return { kind: 'decisions.recorded', version: 3, payload: { workerId: receipt.workerId, decisions: recordedDecisions(output, findings), addedLines } };
+      if (carried.length === 0) return { kind: 'decisions.recorded', version: 3, payload: { workerId: receipt.workerId, decisions: recordedDecisions(output, findings), addedLines } };
+      return { kind: 'decisions.recorded', version: 4, payload: { workerId: receipt.workerId, decisions: matchedDecisions(output, findings, carried), addedLines } };
     }
     case 'explanation':
       // The answer is merged with the earlier one of its unit, and a part that fails on the unit's last attempt is dropped rather than refused (R19 of the review on the pull request).
