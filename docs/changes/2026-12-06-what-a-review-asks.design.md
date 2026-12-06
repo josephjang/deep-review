@@ -450,4 +450,38 @@ The record of the verification gives, for each part of R28, what ran and the cou
 
 ## Verification
 
-No checks have run yet.
+Steps 1 to 8 of the work are complete. Step 9, the acceptance runs of R28, did not run yet. Thus this section gives no count of M1 to M5, and parts 2 to 7 of R28 are still to do.
+
+### The checks
+
+The work ran these checks at the head of the series, on Linux with Node 26.
+
+| Check | Result |
+|---|---|
+| `npm run check` | It passed: 4366 tests, 4353 passed, 0 failed, 13 skipped. Each skipped test is a test of Windows. |
+| `npm run test:contract` | It passed: 139 tests, 139 passed, 0 failed. |
+| `npm run verify` | It passed: `dist/claude` and `dist/codex` are what `npm run build` makes from the sources. |
+
+`npm run check` also passed at the last commit of each step of the work. `npm run typecheck` and `npm run lint` passed at each commit of the series. `npm run test:contract` passed before the commit of step 6, before the commit of step 7 and before the commit of the contract test.
+
+The contract test has 2 new cases, with 10 tests. Each case stops a later run of a pull request after `origins.carried@1` and before its decider starts, in each of 3 ways. In the first case, the event has the entry of an earlier judgment. The resumed run keeps that entry, and it records `decisions.recorded@4` with the match.
+
+In the second case, the event has no entry, and a person records an origin in the earlier run during the stop. The resumed run uses the recorded event with no entry, and it records `decisions.recorded@3`. The part "nothing false" of the contract now compares 2 more records with the run with no stop: the earlier judgments and the decisions.
+
+`scripts/demand-of.ts --compare` gives each difference with its cause, if the difference has one. The 3 causes are a setting, a contradicted decision (R20), and a fix plan that the run recorded with different responses. A difference with no cause is a difference that M1 counts.
+
+The newest golden fixture has 29 runs with a review and 71 findings. The work ran the script on each of these runs, with the recorded responses and with `act` for each severity. It gave no difference with no cause. The fixture is not a record of a real review, so this result does not replace part 2 of R28.
+
+The script refuses `--responses` for a run that recorded no settings, such as a run that an engine before the settings configured. With no `--responses`, such a run reads as `act` for each severity.
+
+### The places that read the kind of a decision
+
+The work read each place in `src/` that reads the kind of a decision, `fix`, `leave` or `ask`, at the head of the series. No place gives what a review asks from the kind alone. Table 4 gives the 3 groups of these places.
+
+| Group | Places | Result |
+|---|---|---|
+| The readers of Table 2 | `acts`, `decidedStatus` and `decisionCountsOf` of the review on a pull request. `findingsToExplain`, and through it `reportCheckInputOf` and `decisionFactsOf`. `findingsCondition`, which reads the kind only to record the answers it used. `routeOf`, which calls `routeOfDecision` only after the demand. `heldBySetting` and `leftBySettingIds` of the fix plan. `heldOutcome` of the fix report. `nothingToFix`. `findingStatusOf`, `leftAsOf`, `questionsOf` and `fixesOf` of the brief. `looksLine`, `floorBody` and `reasonsToLook`, which count a `fix` only when the finding acts. `needsSection` and `postsNeedsText`, whose question comes from `questionsOf`. `notUsedLine`, which counts the decisions `leave`. | Each reads the demand, as Table 2 says. |
+| The places that show or check the decision as the decider recorded it | `decisionLines` and `answeringLine` of the report. The decision in the task of the writer. The tasks of a fixer and of the documentation step, which get only the findings that the fix plan gives a fixer. `decisionValue`, `recordBlocks`, `decisionBlocks`, `actionText` and `leftBlock` of the review on a pull request. `lateOriginLines`, which names the findings that R8 ties together. `unsettledChoices` of the fit of the review. `decisionTextFailures` of the checks of the writer. `recordedAnswerOf`, which reads the answer of an older writer. `decisionFaults` of the answer of the decider. `deciderFacts` of the replay of the decider. The trailer of a commit. `revisedBy` of the fix report. `answeredFor` and the guard of `decidedFor` in the phases of the fix pass. `needsFactsOf` of the brief, which reads the outcomes of the fix pass. | They do not change. `decisionBlocks` and `actionText` show the action of a finding that acted when the writer wrote the review. A later origin of a person adds its words below the finding and moves no finding (PD23). |
+| The places that give what an answer of a person can be | `departs`, `takesAnswer`, `admits` and `treeHolds` of the fold of the answers, and `admitted` of `deep-review answer`. | They do not read the demand, because an answer of a person applies before a setting (R9). |
+
+Table 4. The places that read the kind of a decision, at the head of the series.
