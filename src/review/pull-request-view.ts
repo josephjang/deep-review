@@ -11,7 +11,7 @@
 import type { CandidateChoice, ExplanationRecorded, FoldedDecision, PullRequestFacts, RecordedDecision, ScopeState, Unconfirmed } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import type { ApprovalOutcome } from './approval.ts';
-import { actsOf, demandOf, type Demand } from '../checkpoint/demand-state.ts';
+import { actsOf, demandActs, demandOf, type Demand } from '../checkpoint/demand-state.ts';
 import { repositoryLocation, type CandidateState, type ReviewState } from '../checkpoint/review-fold.ts';
 import type { NewLineKind, PullRequestFile } from '../github/pull-request.ts';
 import { newLinesOf } from '../github/pull-request.ts';
@@ -378,8 +378,8 @@ export function formViewOf(input: PullRequestFormInput): FormView {
   };
 }
 
-/** Whether a finding asks a person to act by its demand as decided (`actsOf`): a decided fix or a question, which goes on its line or in full in the body. */
-export const acts = (view: FindingView): boolean => view.demand.decided.kind === 'answer' || (view.demand.decided.kind === 'edit' && view.demand.decided.reason === 'fix');
+/** Whether a finding asks a person to act by its demand as decided (`demandActs`): a decided fix or a question, which goes on its line or in full in the body. */
+export const acts = (view: FindingView): boolean => demandActs(view.demand.decided);
 
 /** Whether a finding's question waits on a person: it has no answer, or an answer with no option. */
 export const openQuestion = (view: FindingView): boolean => view.question !== null && (view.question.answer === null || view.question.answer.option === null);

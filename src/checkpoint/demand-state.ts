@@ -143,13 +143,19 @@ function listedLater(review: DemandState, decision: FoldedDecision): boolean {
 }
 
 /**
- * Whether a finding acts, by its demand as decided (Table 2 of the
- * design): it asks for an answer, or for an edit by its own fix. The
+ * Whether a demand as decided is one of a finding that acts (Table 2 of
+ * the design): it asks for an answer, or for an edit by its own fix. The
+ * one place this rule is, for `actsOf` and for a reader that holds the
+ * demand of a finding already.
+ */
+export const demandActs = ({ kind, reason }: Pick<Demand, 'kind' | 'reason'>): boolean => kind === 'answer' || (kind === 'edit' && reason === 'fix');
+
+/**
+ * Whether a finding acts, by its demand as decided (`demandActs`). The
  * writer explains each such finding and the form of the pull request
  * posts it as an action; a finding left as is, one whose removal is the
  * fix of another finding, and one with no decision do neither.
  */
 export function actsOf(review: DemandState, id: string): boolean {
-  const { kind, reason } = demandOf(review, id, 'decided');
-  return kind === 'answer' || (kind === 'edit' && reason === 'fix');
+  return demandActs(demandOf(review, id, 'decided'));
 }
