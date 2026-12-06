@@ -112,7 +112,7 @@ Table 1. The result of step 4.
 
 In the view `decided`, each `ask` gives `answer` with the reason `question`. Step 3 reads the origin as decided there, and it does not read condition 5 of R6. Thus the demand as decided does not change after the decisions of the run. A finding with an answer shows in the review as a question with its answer, as before this change.
 
-For step 3, the function reads the origin through `originOf` and the response through `settingOf`.
+For step 3, the function reads the origin through `originOf` and the response through `recordedSetting` in `src/checkpoint/settings-state.ts`. No module of `src/checkpoint/` imports `src/config/`, where `settingOf` is. A run that recorded no response gives no record there, and the function reads that as `act`.
 
 Conditions 1, 3, 4 and 5 of R6 read the finding alone. Condition 6 has 2 forms. For a finding A that is not superseded, the function reads each decision `leave` whose `supersededBy` names A. A setting leaves A only when each of those findings meets conditions 1, 3, 4 and 5. For a superseded finding B, a setting leaves B only when a setting leaves the finding that `supersededBy` names. Only a `fix` can supersede, and a `fix` cannot be `superseded`, so this rule has no cycle.
 
@@ -155,7 +155,7 @@ The record of the settings gets 2 versions, because the 2 kinds of run record di
 
 Table 3. The 2 new versions of the record of the settings.
 
-`review.configured@17` is the payload of version 14 with the record at version 4. `review.configured@18` is the payload of version 16 with the record at version 5. The controller writes one of the 2 for each new run. `recordedNames`, `settingsRecordVersion` and `settingOf` in `src/config/record.ts` learn the 2 versions. For a run configured before this change, `settingOf` gives no layer for the 3 settings, and `demandOf` reads that as `act`.
+`review.configured@17` is the payload of version 14 with the record at version 4. `review.configured@18` is the payload of version 16 with the record at version 5. The controller writes one of the 2 for each new run. `recordedNames`, `settingsRecordVersion` and `settingOf` in `src/config/record.ts` learn the 2 versions. For a run configured before this change, `settingOf` gives no value and no layer for the 3 settings. The report then gives no line for them.
 
 ### The fix plan (R21)
 
@@ -175,7 +175,9 @@ A later `origin.judged@1` does not change the recorded plan. `findingStatusOf` c
 
 A run configured at version 16 records version 2, also when the engine of this change posts it (R29).
 
-The reducer of version 3 checks the rules of version 2. It also checks that no finding is in both lists. Each entry of `left` must name a setting of the run, with its recorded value and layer. `approvalSourceOf` in `src/review/pull-request-form.ts` gives `person` when an entry of `left` has the source `person` or `carried`. The new line of the block gives the count of the carried origins, so a reader sees that a match applied that data.
+The reducer of version 3 checks the rules of version 2. It also checks that no finding is in both lists. Each entry of `left` must name a setting of the run, with its recorded value and layer. The reducer does not compute the demand of a finding. The reducer of version 2 also does not compute the condition `findings` again ([TD3 of the review that approves](2026-12-04-review-that-approves.design.md#td3-the-ledger-checks-the-minimum-conditions-again)).
+
+`approvalSourceOf` in `src/review/pull-request-form.ts` gives `person` when an entry of `left` has the source `person` or `carried`. The new line of the block gives the count of the carried origins, so a reader sees that a match applied that data.
 
 ### The report, `status` and the JSON form (R12 to R14, R16, R17, R24)
 
@@ -301,7 +303,7 @@ Two acts use the demand and cannot run again: the fix plan and the post of a rev
 
 ### TD2: `demandOf` is in `src/checkpoint/`, and it is the only place that states the rules
 
-The reducer of the fix plan and the reducer of the approval decision call it, and a module of the fold cannot import from `src/review/`. `originOf` is in the same directory for the same reason. After step 1 of the work, no function outside the module compares the kind of a decision to decide what a review asks. A test reads the sources and makes sure that `asksToAct` and `routeOfDecision` have no caller.
+The reducer of the fix plan checks each route with `routeOf` in `src/checkpoint/fix-state.ts`, and `routeOf` reads the demand. `demandOf` reads `originOf`, `standingAnswer` and `recordedSetting`, and each is in `src/checkpoint/`. Thus `demandOf` is in the same directory, and the fold imports no module of the report or of the form. After step 1 of the work, no function outside the module compares the kind of a decision to decide what a review asks. A test reads the sources and makes sure that `asksToAct` and `routeOfDecision` have no caller.
 
 ### TD3: One function with 2 views, not 2 functions
 
