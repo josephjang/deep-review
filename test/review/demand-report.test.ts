@@ -86,6 +86,10 @@ describe('a carried origin in the report and the JSON form', () => {
     assert.equal(origin, '- Origin: `existing`, recorded by a person on 2026-12-05T00:00:00.000Z for finding 1 of run run-0. Note: the base has it. deep-review matched that finding to this one: the same read of the null. deep-review recorded `introduced`: compared the base with the head at src/a.ts:4 (introduced).');
   });
 
+  it('names the earlier finding and its run in the list for a later change, in the words of the field Origin', () => {
+    assert.match(render(carried()), /\n## For a later change\n\n.+\n\n- \[Finding 1\]\(#finding-1\), major, src\/a\.ts:4: null dereference\. Origin: `existing`, recorded by a person on 2026-12-05T00:00:00\.000Z for finding 1 of run run-0; deep-review's basis: /);
+  });
+
   it('lists each earlier judgment no decision matched, after the findings of the report and in version 8 of the JSON form', () => {
     const state = carried();
     const report = render(state);
