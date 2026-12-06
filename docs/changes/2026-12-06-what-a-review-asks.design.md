@@ -261,7 +261,9 @@ The reducer `recordDecisions` applies to version 4 each rule of version 3 and `o
 
 `npm run replay-decider` builds the task from the ledger, so it gives the entries of a recorded run to the decider with no change of the script. `withDecisions` in `src/replay/decider.ts` writes version 4 for a run with the event.
 
-A new script, `scripts/demand-of.ts`, prints the demand of each finding of a recorded run. It takes a response for each severity, and it computes the demand with those responses in place of the recorded ones. It starts no worker and appends no event. Parts 2 and 3 of the acceptance runs use it, with `scripts/approval-of.ts` and `publish --dry-run`.
+A new script, `scripts/demand-of.ts`, prints the demand of each finding of a recorded run. It takes a response for each severity, and it computes the demand with those responses in place of the recorded ones. With `--compare`, it prints each finding for which a rule from before this change and the demand give different results. The script has a copy of those 4 rules for this purpose. It starts no worker and appends no event.
+
+`scripts/approval-of.ts` gets the same option for the 3 responses. Parts 2 and 3 of the acceptance runs use the 2 scripts. They do not use `publish --dry-run`, because that command prints no review for a run that `publish` posted.
 
 ### The golden fixture
 
