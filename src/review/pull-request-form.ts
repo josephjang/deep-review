@@ -26,9 +26,9 @@
  */
 import { matchedEntry, originOf, standingAnswer, standingAnswers } from '../checkpoint/answer-state.ts';
 import { responseOf } from '../checkpoint/demand-state.ts';
-import type { ApprovalDecisionRecord, PullRequestFacts } from '../checkpoint/events.ts';
+import type { PullRequestFacts } from '../checkpoint/events.ts';
 import { repositoryConfigPath } from '../config/files.ts';
-import type { ApprovalOutcome, LeftBySetting } from './approval.ts';
+import { leftBySettingOf, type ApprovalDecision, type ApprovalOutcome } from './approval.ts';
 import { repositoryLocation } from '../checkpoint/review-fold.ts';
 import { firstSentence, type BriefRisk, type FindingStatus, type GapFacts } from './brief.ts';
 import { diagramFailures, heldIn, resolveCommitSource, type HeldCondition } from './explanation-checks.ts';
@@ -726,7 +726,7 @@ function headingSection(view: Page, say: Speaker): Section {
 
 /** An approval decision of a policy that is not `never`, the only one the body renders. */
 interface DecidedApproval extends ApprovalOutcome {
-  readonly approval: ApprovalDecisionRecord & { readonly policy: ApprovingPolicy };
+  readonly approval: ApprovalDecision & { readonly policy: ApprovingPolicy };
 }
 
 /** Whether `outcome` is of a policy that is not `never`. */
@@ -742,17 +742,16 @@ const decidedApproval = (view: FormView): DecidedApproval | null => (view.input.
  * finding, recorded in the run or carried from an earlier run (R15, PD14
  * of what a review asks).
  */
-const approvalSourceOf = (approval: ApprovalDecisionRecord): ApprovalSource => {
+const approvalSourceOf = (approval: ApprovalDecision): ApprovalSource => {
   const { findings, graded } = approval.conditions;
-  const left = findings !== null && 'left' in findings ? (findings.left as readonly LeftBySetting[]) : [];
-  return (findings?.answers.length ?? 0) > 0 || graded?.source === 'person' || left.some((entry) => entry.source !== 'decider') ? 'person' : 'code';
+  return (findings?.answers.length ?? 0) > 0 || graded?.source === 'person' || leftBySettingOf(findings).some((entry) => entry.source !== 'decider') ? 'person' : 'code';
 };
 
-type ApprovalConditions = ApprovalDecisionRecord['conditions'];
+type ApprovalConditions = ApprovalDecision['conditions'];
 
 /** An approving decision as the approval block reads it: its record, its policy, and the conditions the block gives, each evaluated, with the login of the posting account. */
 interface ApprovedDecision {
-  readonly approval: ApprovalDecisionRecord;
+  readonly approval: ApprovalDecision;
   readonly policy: ApprovingPolicy;
   readonly findings: NonNullable<ApprovalConditions['findings']>;
   readonly grade: NonNullable<ApprovalConditions['grade']>;
@@ -826,7 +825,7 @@ function approvalBlock(view: FormView, say: Speaker | null): string[][] {
  * origin a person recorded in the run and how many a carried one.
  */
 function leftBySettingLine(view: FormView, findings: ApprovedDecision['findings']): string[] {
-  const left = 'left' in findings ? (findings.left as readonly LeftBySetting[]) : [];
+  const left = leftBySettingOf(findings);
   if (left.length === 0) return [];
   const { words } = view;
   const severityOf = (id: string): string | undefined => view.findings.find((finding) => finding.finding.id === id)?.finding.severity;
@@ -843,7 +842,7 @@ function leftBySettingLine(view: FormView, findings: ApprovedDecision['findings'
 }
 
 /** What the policy did not use (R9 of the review that approves): the findings left as is, by severity; with `minor-ok`, the minor findings it does not weigh, by decision; and beside a person's grade, deep-review's own grade and worst case, or that it has none. */
-function notUsedLine(view: FormView, policy: ApprovingPolicy, approval: ApprovalDecisionRecord): string {
+function notUsedLine(view: FormView, policy: ApprovingPolicy, approval: ApprovalDecision): string {
   const { words } = view;
   const bySeverity = (findings: readonly FindingView[]): string => {
     const counts = severities.map((severity) => [severity, findings.filter((finding) => finding.finding.severity === severity).length] as const).filter(([, count]) => count > 0);

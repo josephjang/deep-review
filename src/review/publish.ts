@@ -15,7 +15,7 @@
  */
 import { dirname } from 'node:path';
 import type { Checkpoint } from '../checkpoint/checkpoint.ts';
-import { recordedTextLengthV1, type ApprovalDecisionRecord, type PublishPosted, type PublishPostedV2, type PublishPrepared, type PublishPreparedV2, type PublishPreparedV3 } from '../checkpoint/events.ts';
+import { recordedTextLengthV1, type PublishPosted, type PublishPostedV2, type PublishPrepared, type PublishPreparedV2, type PublishPreparedV3 } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { postedPublicationOf, preparedVersion, publicationVersion, recordedPolicyOf } from '../checkpoint/publish-fold.ts';
 import { layerWords } from '../config/settings.ts';
@@ -23,7 +23,7 @@ import { GitHubCallError, refusingGitHub, type GitHubRefusal } from '../github/e
 import { accountAction, rateLimitOf, type Gh, type GhAnswer, type RateLimit } from '../github/gh.ts';
 import { closedState, listPullRequestFiles, listReviewComments, listReviews, postReview, pullRequestLabel, readCurrentMergeBase, readPullRequest, reviewInput, type MadeReview, type NewReview, type PullRequestTarget } from '../github/pull-request.ts';
 import { readViewer } from '../github/viewer.ts';
-import { approvalOf, type ApprovalOutcome, type LeftBySetting } from './approval.ts';
+import { approvalOf, leftBySettingOf, type ApprovalDecision, type ApprovalOutcome, type LeftBySetting } from './approval.ts';
 import { commitIdsOrNull } from '../scope/git.ts';
 import { briefOf, cutAtWord } from './brief.ts';
 import { PublicationOpenError, ReviewRefusedError } from './errors.ts';
@@ -218,7 +218,7 @@ export function approvalLineOf(run: Pick<RunState, 'publications'>): string | nu
   return `The review is an approval. Policy: review.approval = ${approval.policy}, set by ${layerWords[approval.layer]}. Account: ${account}.`;
 }
 
-type ApprovalConditions = ApprovalDecisionRecord['conditions'];
+type ApprovalConditions = ApprovalDecision['conditions'];
 
 /** Who recorded the origin a setting used, as the lines of an approval decision name it. */
 const originSourceWords: Readonly<Record<LeftBySetting['source'], string>> = { decider: 'that deep-review', person: 'that a person', carried: 'that a person in an earlier run' };
@@ -241,7 +241,7 @@ const conditionData: { readonly [K in keyof ApprovalConditions]: (entry: NonNull
     const { findings, answers } = entry;
     const used = answers.map((given) => `${given.finding} option ${String(given.option + 1)}, which ${given.edits ? 'edits' : 'keeps'} the code`);
     // Version 2 of the approval decision names the findings a setting leaves (R15 of what a review asks).
-    const left = 'left' in entry ? (entry.left as readonly LeftBySetting[]).map((given) => `${given.finding} by ${given.setting} = ${given.value}, set by ${layerWords[given.layer]}, with the origin ${originSourceWords[given.source]} recorded`) : [];
+    const left = leftBySettingOf(entry).map((given) => `${given.finding} by ${given.setting} = ${given.value}, set by ${layerWords[given.layer]}, with the origin ${originSourceWords[given.source]} recorded`);
     return `findings that prevent an approval: ${findings.length === 0 ? 'none' : findings.join(', ')}${used.length === 0 ? '' : `; answers used: ${used.join('; ')}`}${left.length === 0 ? '' : `; findings a setting leaves: ${left.join('; ')}`}`;
   },
   graded: ({ source }) => `grade from ${source === 'person' ? 'a person' : source === 'assessor' ? 'the assessment' : 'nobody'}`,
@@ -255,7 +255,7 @@ const conditionData: { readonly [K in keyof ApprovalConditions]: (entry: NonNull
 };
 
 /** The line of a condition of `approval`, none when the decision did not evaluate it. */
-function conditionLine<K extends keyof ApprovalConditions>(approval: ApprovalDecisionRecord, name: K): string[] {
+function conditionLine<K extends keyof ApprovalConditions>(approval: ApprovalDecision, name: K): string[] {
   const entry = approval.conditions[name];
   if (entry === null) return [];
   const data = conditionData[name](entry, approval.author);
