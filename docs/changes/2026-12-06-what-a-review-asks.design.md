@@ -128,7 +128,7 @@ For step 3, the function reads the origin through `originOf` and the response th
 | `findingsCondition` | A finding prevents an approval when its demand is `edit`, `answer` or `undecided`. It records the answers that it used, as before, and the findings that a setting leaves. |
 | `routeOf`, with its callers `planFixes`, `nothingToFix` and the reducer of the fix plan | A finding with the reason `setting` or the kind `undecided` is `held`. For each other finding, the rule is the rule from before this change. |
 | `findingStatusOf` | A finding with the reason `setting` is `left`, unless a fixer corrected it before a person recorded the origin (R21). A finding that the fix plan left by a setting is `not-fixed` when its demand is now `edit` (R21). Each other case is the case from before this change. Thus a finding that a different fix removes stays `left`. |
-| `leftAsOf`, `questionsOf`, and the departures of the brief | They read the demand. A finding that a setting leaves gives no question and no departure, and it gives a reason of its own in the sentence of the findings left as is. |
+| `leftAsOf`, `questionsOf`, and the departures of the brief | They read the demand. A finding that a setting leaves gives no question and no departure, and it gives a reason of its own in the sentence of the findings left as is. One departure stays: the departure of a fix that a fixer applied before a person recorded the origin (R21). |
 
 Table 2. The readers of the demand.
 
@@ -381,6 +381,7 @@ Tests of the fold make sure of these things:
 - The fold refuses a route that the demand does not give, and it accepts the route `held` for a finding that a setting leaves.
 - The fold refuses an approval decision with a finding in both lists.
 - An `origin.judged@1` after the plan changes the status of its finding and not the plan.
+- An `origin.judged@1` with `existing` after a fixer applied a fix against a rule keeps the status `fixed` and the departure.
 
 A test renders the report, the brief and the status of a fix run with a `fix` that a setting leaves. It has that finding alone, and as the finding that supersedes a different one.
 
