@@ -128,6 +128,15 @@ export function originOf(review: OriginState & { readonly decisions: readonly Fo
   return { value, by: person === null ? 'decider' : 'person', decider, person, decided: entry?.value ?? decider.value, addedLine: value === 'existing' && review.addedLines.includes(id) };
 }
 
+/**
+ * The version of the decisions a run records (R23 of what a review asks):
+ * 4, each with its match, in a run that carried an earlier judgment of
+ * its pull request, and 3 otherwise, which is the version the fold
+ * accepts. The one place the rule is, so the decision phase, the replay
+ * and the schema of the decider's answer pick the same version.
+ */
+export const decisionsVersionOf = (review: Pick<OriginState, 'carried'>): 3 | 4 => ((review.carried ?? []).length > 0 ? 4 : 3);
+
 /** The earlier judgment that the match of `decision` names, or null for a decision with no match. */
 export function matchedEntry(review: Pick<OriginState, 'carried'>, decision: Pick<FoldedDecision, 'match'>): CarriedEntry | null {
   const match = decision.match;

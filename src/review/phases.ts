@@ -10,7 +10,7 @@
 import { join } from 'node:path';
 import type { NewEvent } from '../checkpoint/checkpoint.ts';
 import { isDocumentItem, recordedDecisionSchemaV3, type AssessmentRecorded, type CandidatesRecorded, type CandidatesRecordedV2, type DecisionsRecordedV3, type DecisionsRecordedV4, type DeduplicationRecorded, type Lead, type PinnedRole, type RankedFinding, type RankingRecorded, type RecordedCandidate, type RecordedDecision, type RecordedDecisionV3, type RecordedDecisionV4, type CarriedEntry, type ReviewConfiguration, type SurveyRecorded, type TreeRevised, type VerdictsRecorded, type VerdictsRecordedV2, type VerdictsRecordedV3 } from '../checkpoint/events.ts';
-import { passOf, standingAnswer } from '../checkpoint/answer-state.ts';
+import { decisionsVersionOf, passOf, standingAnswer } from '../checkpoint/answer-state.ts';
 import { allBatches, clusterClaims, exactPath, failedAtBaseline, failingBaselineRun, fixPassRevisedPaths, heldByOthers, kindsTakenToBase, lastAnswerOf, lastClaimOf, lastFreshRun, ownedFiles, repairTargets, roundOf, unitRevisions, type CheckRunState, type SpelledHolder } from '../checkpoint/fix-state.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { poolCandidates, type CandidateState, type ReviewState } from '../checkpoint/review-fold.ts';
@@ -967,7 +967,7 @@ function contributionEvent(unit: Unit, receipt: WorkerReceipt, review: ReviewSta
       if (state.scope === null) throw new Error(`Run ${state.id} has no scope`);
       // The decisions record which findings sit on a line the change added, read from the patch the run captured, since the fold reads no artifact (TD5 of the origin of a finding).
       const addedLines = addedLinesOf(review, capturedFiles(state.scope, context.evidence));
-      if (carried.length === 0) return { kind: 'decisions.recorded', version: 3, payload: { workerId: receipt.workerId, decisions: recordedDecisions(output, findings), addedLines } };
+      if (decisionsVersionOf(review) === 3) return { kind: 'decisions.recorded', version: 3, payload: { workerId: receipt.workerId, decisions: recordedDecisions(output, findings), addedLines } };
       return { kind: 'decisions.recorded', version: 4, payload: { workerId: receipt.workerId, decisions: matchedDecisions(output, findings, carried), addedLines } };
     }
     case 'explanation':

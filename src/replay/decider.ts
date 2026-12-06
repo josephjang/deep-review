@@ -17,6 +17,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { decisionsVersionOf } from '../checkpoint/answer-state.ts';
 import { Checkpoint, evidenceDirectoryName } from '../checkpoint/checkpoint.ts';
 import type { CarriedEntry, FoldedDecision, RecordedDecision, RecordedDecisionV3, RecordedDecisionV4, ScopeState, WorkerLaunch } from '../checkpoint/events.ts';
 import { applyEvent, firstUnknownEvent, foldRun, type DecodedEvent, type RunState } from '../checkpoint/fold.ts';
@@ -181,12 +182,12 @@ function checkedAnswer(receipt: WorkerReceipt, findings: readonly ReportFinding[
     if (error instanceof StructuralCheckError) return { kind: 'refused', reason: truncated(`${structuralCheckPrefix}${error.message}`, maxRecordedTextLength).slice(structuralCheckPrefix.length) };
     throw error;
   }
-  return { kind: 'accepted', decisions: carried.length === 0 ? recordedDecisions(output, findings) : matchedDecisions(output, findings, carried) };
+  return { kind: 'accepted', decisions: decisionsVersionOf({ carried }) === 3 ? recordedDecisions(output, findings) : matchedDecisions(output, findings, carried) };
 }
 
 /** The run with the decisions recorded after its prefix, through the fold's own rules, as the decision phase would record them for the worker that gave them, with the findings on a line the change added (R7 of the origin of a finding): version 4, with the match of each, in a run that carried earlier judgments (R23 of what a review asks), else version 3. */
 export function withDecisions(state: RunState, workerId: string, decisions: readonly (RecordedDecisionV3 | RecordedDecisionV4)[], addedLines: readonly string[], engine: string): RunState {
-  const version = (state.review?.carried ?? []).length > 0 ? 4 : 3;
+  const version = decisionsVersionOf({ carried: state.review?.carried ?? null });
   const event: DecodedEvent = { sequence: state.lastSequence + 1, runId: state.id, kind: 'decisions.recorded', version, payload: { workerId, decisions, addedLines }, recordedAt: new Date().toISOString(), engine };
   return applyEvent(state, event);
 }

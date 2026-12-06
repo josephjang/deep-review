@@ -21,7 +21,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import { InvalidHistoryError } from '../checkpoint/errors.ts';
-import { decisionOf, originOf, standingAnswer } from '../checkpoint/answer-state.ts';
+import { decisionOf, decisionsVersionOf, originOf, standingAnswer } from '../checkpoint/answer-state.ts';
 import { actsOf, demandOf, type Demand } from '../checkpoint/demand-state.ts';
 import { recordedDecisionSchemaV3, recordedDecisionSchemaV4, type FixesPlanned, type FoldedDecision } from '../checkpoint/events.ts';
 import { firstUnknownEvent, foldRun, type RunState } from '../checkpoint/fold.ts';
@@ -119,11 +119,12 @@ export function replayedRun(recorded: RecordedRun, directory: string): RunState 
   const workerId = attempts?.find((attempt) => attempt.outcome === 'accepted')?.workerId;
   if (workerId === undefined) throw new ReplayRefusedError(`${join(root, factsFileName)} names no accepted attempt, so the replay has no decisions to read`);
   const state = foldBeforeDecisions(recorded);
-  const matched = (state.review?.carried ?? []).length > 0;
+  const version = decisionsVersionOf({ carried: state.review?.carried ?? null });
+  const matched = version === 4;
   // decisions.json holds the decisions as the fold holds them, with `match` null in a run that carried no earlier judgment, or with no `match` at all from an engine before it.
   const entries = Array.isArray(decided) ? decided.map((entry: unknown) => (matched || entry === null || typeof entry !== 'object' || (entry as { match?: unknown }).match != null ? entry : Object.fromEntries(Object.entries(entry).filter(([key]) => key !== 'match')))) : decided;
   const parsed = z.array(matched ? recordedDecisionSchemaV4 : recordedDecisionSchemaV3).min(1).safeParse(entries);
-  if (!parsed.success) throw new ReplayRefusedError(`${join(root, decisionsFileName)} holds decisions that version ${matched ? '4' : '3'} of the decisions refuses: ${parsed.error.message}`);
+  if (!parsed.success) throw new ReplayRefusedError(`${join(root, decisionsFileName)} holds decisions that version ${String(version)} of the decisions refuses: ${parsed.error.message}`);
   try {
     return withDecisions(state, workerId, parsed.data, addedLines, replayEngine);
   } catch (error) {
