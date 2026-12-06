@@ -23,8 +23,9 @@
  * a `drift` line of the fixes or lists one no answer of the fixes holds.
  */
 import { answersFindings, batchKeySchema, clusterIdSchema, fixPhases, isCheckPhase, isEditingPhase, repairUnitKey, type Phase } from '../review/vocabulary.ts';
-import { standingAnswer, withApplied } from './answer-state.ts';
-import type { CheckRan, CheckStarted, ChecksPlannedV1, ChecksPlannedV2, ChecksPlannedV3, ClaimsLost, CommitsCreated, CommitsDropped, CommitsPrepared, DocumentationPlanned, FilesClaimed, FixesPlanned, FixesReplanned, FixPinned, FixPinnedV2, FixRecorded, FixRecordedV4, FixRecordedV5, FixReopened, FixSettingsRecorded, TreeRestored, TreeRevised, UnitUnattempted } from './events.ts';
+import { originOf, standingAnswer, withApplied } from './answer-state.ts';
+import { demandOf } from './demand-state.ts';
+import type { CheckRan, CheckStarted, ChecksPlannedV1, ChecksPlannedV2, ChecksPlannedV3, ClaimsLost, CommitsCreated, CommitsDropped, CommitsPrepared, DocumentationPlanned, FilesClaimed, FixesPlanned, FoldedDecision, FixesReplanned, FixPinned, FixPinnedV2, FixRecorded, FixRecordedV4, FixRecordedV5, FixReopened, FixSettingsRecorded, TreeRestored, TreeRevised, UnitUnattempted } from './events.ts';
 import { batchOf, baseKinds, comparableKinds, driftLineKey, budgetStoppedUnits, claimRefusal, documentationReadiness, claimsOfRound, emptyFixState, exactPath, firstRoundHolders, firstRoundSettled, heldByAnother, heldByOthers, holdersKeyedBy, isNotAttempted, lastAnswerOf, lastCurrentRun, lastFreshRun, nextSeries, openStart, plannedCheckOfV2, roundOf, routeOf, runHead, runStanding, secondCut, secondRoundFiles, settledClusters, takenOnBase, unitIdsOf, type ChecksPlanned, type CheckRunState, type CheckStartState, type FixState, type PathHolder, type PlannedCheck, type ReopeningState, type RestorationState } from './fix-state.ts';
 import type { DecodedEvent, FoldDrafts, Reducer, RunState } from './fold.ts';
 import { answered, invalid, requireReview, requireRunning, requireUnanswered, withFreshAttempts, withReview, type ReviewState } from './review-fold.ts';
@@ -106,6 +107,20 @@ const checksPlannedV2: Reducer<ChecksPlannedV2> = (state, payload, event) => pla
 /** A version 3 plan, a setting's check with its layer (R11 of the configuration). */
 const checksPlannedV3: Reducer<ChecksPlannedV3> = (state, payload, event) => planFromSurvey(state, payload.checks, event);
 
+/**
+ * Why `routeOf` does not give the finding of `decision` the route a plan
+ * recorded, for the fold's refusal: the setting that holds it, a person's
+ * origin that contradicts its decision and holds it, or else its decision
+ * and its standing answer (Table 2 of what a review asks).
+ */
+function routeCause(review: ReviewState, decision: FoldedDecision): string {
+  const demand = demandOf(review, decision.id);
+  if (demand.setting !== null) return `though the setting ${demand.setting.name} = ${demand.setting.value} holds it`;
+  if (demand.reason === 'contradicted') return `though a person's origin ${String(originOf(review, decision.id)?.value)} contradicts its ${decision.decision} decision and holds it`;
+  const answer = standingAnswer(review, decision.id);
+  return `which its ${decision.decision} decision${answer === null ? '' : ' and its answer'} do${answer === null ? 'es' : ''} not`;
+}
+
 const fixesPlanned: Reducer<FixesPlanned> = (state, payload, event) => {
   const { current, review, fix } = requireFix(state, event);
   requireRunning(review, event, 'fixes');
@@ -121,8 +136,7 @@ const fixesPlanned: Reducer<FixesPlanned> = (state, payload, event) => {
     if (ranked.length > 0 && review.decisions === null) throw invalid(event, 'plans its fixes before its findings are decided');
     for (const route of payload.routes) {
       const decision = review.decisions?.find((candidate) => candidate.id === route.id);
-      const answer = standingAnswer(review, route.id);
-      if (decision !== undefined && routeOf(review, route.id) !== route.route) throw invalid(event, `routes ${route.id} ${route.route}, which its ${decision.decision} decision${answer === null ? '' : ' and its answer'} do${answer === null ? 'es' : ''} not`);
+      if (decision !== undefined && routeOf(review, route.id) !== route.route) throw invalid(event, `routes ${route.id} ${route.route}, ${routeCause(review, decision)}`);
     }
   }
   const toFixer = new Set(payload.routes.filter((route) => route.route === 'fixer').map((route) => route.id));

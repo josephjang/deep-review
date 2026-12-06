@@ -38,6 +38,8 @@ import {
   launch,
   mergeRanked,
   noSecondRound,
+  originDecisions,
+  originOfValue,
   passToReport,
   pin,
   plannedChecks,
@@ -48,6 +50,7 @@ import {
   readOnlyReported,
   reference,
   reported,
+  respondingFixRun,
   statistics,
   surveyAnswer,
   withBaseChecks,
@@ -55,9 +58,11 @@ import {
   withDecisions,
   withDocumentationStep,
   withFixPass,
+  withOrigins,
   withSurvey,
   worker,
 } from '../helpers/review-history.ts';
+import type { Responses } from '../helpers/demand.ts';
 import { documentationStepEntries, modelWithout, resumableRunsEntries } from '../helpers/model.ts';
 
 const commit = (fill: string): string => fill.repeat(40);
@@ -354,6 +359,35 @@ describe('the fix plan of a run with the decision step (R6 of the decision step)
       assert.throws(() => build().fold(), (error: unknown) => error instanceof InvalidHistoryError && message.test(error.message), name);
     });
   }
+
+  /** `respondingFixRun` up to its fixes phase started and not planned. */
+  const respondingFixes = (responses: Responses, decided: readonly Record<string, unknown>[]): History => {
+    const history = new History();
+    for (const event of respondingFixRun(responses, decided).events) {
+      if (event.kind === 'fixes.planned') break;
+      history.add(event.kind, event.payload, event.version);
+    }
+    return history;
+  };
+  const rippleToFixer = { routes: [{ id: 'RIPPLE-1', route: 'fixer' }, { id: 'SWEEP-1', route: 'held' }], clusters: [{ id: 'c1', findingIds: ['RIPPLE-1'], files: ['src/a.ts'] }], batches: [{ key: 'c1-1', cluster: 'c1', findingIds: ['RIPPLE-1'] }] };
+
+  it('refuses a fix routed to a fixer that a setting holds, naming the setting and not the decision (Table 2 of what a review asks)', () => {
+    const existingFix = { ...originDecisions[0]!, origin: originOfValue('existing') };
+    const history = respondingFixes({ major: 'leave' }, [existingFix, originDecisions[1]!]);
+    assert.deepEqual(fixPlanOf(history.review()).routes, [{ id: 'RIPPLE-1', route: 'held' }, { id: 'SWEEP-1', route: 'held' }], 'the planner holds the fix the setting leaves');
+    assert.throws(
+      () => history.add('fixes.planned', rippleToFixer).fold(),
+      (error: unknown) => error instanceof InvalidHistoryError && /routes RIPPLE-1 fixer, though the setting findings\.existing\.major = leave holds it/.test(error.message) && !/decision/.test(error.message),
+    );
+  });
+
+  it('refuses a left finding routed to a fixer that a person\'s origin contradicts, naming the origin', () => {
+    // A person judges an origin once the report is written, so the plan is a continuation's.
+    const judged = withOrigins(readOnlyReported(decisions)).add('origin.judged', { id: 'SWEEP-1', value: 'introduced', note: null });
+    const history = checksPhase(judged.add('fix.pinned', pin(flagPlan)), 'baseline-checks').start('fixes');
+    assert.deepEqual(fixPlanOf(history.review()).routes, [{ id: 'RIPPLE-1', route: 'fixer' }, { id: 'SWEEP-1', route: 'held' }], 'the planner holds the contradicted finding');
+    assert.throws(() => history.add('fixes.planned', toFixer).fold(), (error: unknown) => error instanceof InvalidHistoryError && /routes SWEEP-1 fixer, though a person's origin introduced contradicts its leave decision and holds it/.test(error.message));
+  });
 });
 
 describe('the versions of the events that carry a phase', () => {
