@@ -198,7 +198,9 @@ No decision applies: a person recorded the origin `introduced`, and the decision
 
 The fourth line is the line of a run of a pull request. In a run with no pull request, its last sentence says that a new review does not get the origin (R20). The line of a finding with the status `not-fixed` by R21 has the same 2 forms.
 
-The brief gets a section "For a later change" after the top of the report, directly before the findings left as is. Each entry is one line with the number, the severity, the place, the summary and the origin with its basis. `leftAsOf` gives the findings with the response `leave` a reason of their own in its sentence. `settingsHeaderLine` and `settingsNotes` in `src/review/settings-report.ts` give each of the 3 settings that is not `act`. They give its layer and the count of findings that it leaves. `src/review/status.ts` prints the same counts.
+The brief gets a section "For a later change" after the top of the report, directly before the findings left as is. Each entry is one line with the number, the severity, the place, the summary and the origin with its basis. An entry of a finding with the note of an added line has the note as a second line.
+
+`leftAsOf` gives the findings with the response `leave` a reason of their own in its sentence. `settingsHeaderLine` and `settingsNotes` in `src/review/settings-report.ts` give each of the 3 settings that is not `act`. They give its layer and the count of findings that it leaves. `src/review/status.ts` prints the same counts.
 
 `briefJsonV8` is a schema of its own: version 7 with these changes.
 
@@ -212,7 +214,7 @@ The brief gets a section "For a later change" after the top of the report, direc
 
 `placeFindings` gives a finding that a setting leaves the place `body` with the reason `left`, as for each finding that does not act. The view of the form gets the demand of each finding, in each of the 2 views. `leftSection` in `src/review/pull-request-form.ts` shows the findings with the response `leave` with the other findings left as is. A new section, between the findings in full and that section, shows the list for a later change. It has the findings that are in the list by the demand as decided.
 
-Each entry of the 2 sections uses the title and the reason that the writer gives for a finding left as is. Below it, the form writes one fixed notice from the data of R14. The notice gives the setting, its value, its layer, the origin, who recorded it, and the basis. For a carried origin, the notice names the earlier run and the earlier finding, and it gives the reason of the match. `PullRequestWords` in `src/review/pull-request-words.ts` gets the heading of the new section, the notice and the lines of the approval block, in English and in Korean.
+Each entry of the 2 sections uses the title and the reason that the writer gives for a finding left as is. Below it, the form writes one fixed notice from the data of R14. The notice gives the setting, its value, its layer, the origin, who recorded it, and the basis. It gives the note of an added line when the finding has that note. For a carried origin, the notice names the earlier run and the earlier finding, and it gives the reason of the match. `PullRequestWords` in `src/review/pull-request-words.ts` gets the heading of the new section, the notice and the lines of the approval block, in English and in Korean.
 
 The form places and counts each finding by the demand as decided, so a command of a person moves no finding (R2). The form already shows an answer of a person as late data. For an origin of a person that changes the demand of a finding, the form writes one fixed notice below the finding. The notice gives the origin with its time and its note, and it says what changed. It has 3 cases: a setting now leaves the finding, the review now asks for the finding, or the decision no longer applies (R20). `PullRequestWords` gets the 3 notices in the 2 languages.
 
@@ -412,7 +414,7 @@ A test builds the tasks of one run 2 times: with `act` for each severity, and wi
 
 Tests of the report make sure of the 4 lines of the demand and of the section for a later change. They also make sure of the fourth form of the field `Origin`. Tests of the form render a review with each response, in English and in Korean, and a review that does not fit. Tests of the JSON form make sure that version 8 passes its schema for a run of each version of the record. A test of the task of the writer makes sure that the task gives the data of R14. It also makes sure that the task names no setting for each other finding.
 
-One test makes sure that the record of an `ask` that a setting leaves has its options and no notice of the fix pass. Tests of the form also render a review after an origin of a person, for each of the 3 notices of late data. One of them has a finding that R8 ties to the finding with the origin, and that finding gets the notice. In each of those reviews, no finding moves.
+One test makes sure that the record of an `ask` that a setting leaves has its options and no notice of the fix pass. Tests of the form also render a review after an origin of a person, for each of the 3 notices of late data. One of them has a finding that R8 ties to the finding with the origin, and that finding gets the notice. In each of those reviews, no finding moves. Two more tests make sure of the note of an added line, in the notice of the form and in the list of the report.
 
 Tests of `settingsHeaderLine` and `settingsNotes` make sure of the line of each setting that is not `act`, with its layer and its count. A test of `deep-review status` makes sure of the same counts (R17).
 

@@ -283,7 +283,8 @@ A finding that a setting leaves shows in its block of the report and in the revi
 - the value of the origin, and who recorded it
 - for a carried origin, the earlier finding and the reason of the match
 - the basis of the decider
-- the decision of the decider.
+- the decision of the decider
+- the note of an added line, if code added that note to the finding.
 
 The engine gives these facts as data, and the fixed words of the engine say what they mean. The words say that the review does not ask this change to correct the defect. No word says that the defect is not real, and no word says that the defect is not important.
 
