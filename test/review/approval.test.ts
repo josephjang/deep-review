@@ -6,10 +6,15 @@ import type { Publication } from '../../src/checkpoint/publish-fold.ts';
 import { approvalOf, approvingPolicies, ledgerConditions, usedGradesOf, type ApprovalInputs, type LedgerInputs } from '../../src/review/approval.ts';
 import { riskGrades, severities, type RiskGrade } from '../../src/review/vocabulary.ts';
 import type { History} from '../helpers/review-history.ts';
+import { demandStateOf } from '../helpers/demand.ts';
 import { approvingPullRequest, askDecision, assessorAnswers, assessorFails, leftAlone, lowRisk, pin, publication } from '../helpers/review-history.ts';
 
-type Ranked = LedgerInputs['ranking'][number];
-type Decided = NonNullable<LedgerInputs['decisions']>[number];
+type Ranked = NonNullable<LedgerInputs['review']['ranking']>[number];
+type Decided = NonNullable<LedgerInputs['review']['decisions']>[number];
+type Answered = LedgerInputs['review']['answers'][number];
+
+/** The review state the condition on the findings reads: `ranking`, decided as `decisions`, with `answers`. */
+const reviewOf = (ranking: Ranked[] = [], decisions: Decided[] | null = null, answers: readonly unknown[] = []): LedgerInputs['review'] => ({ ...demandStateOf({ decisions, answers: answers as Answered[] }), ranking });
 
 const ranked = (id: string, severity: Ranked['severity']): Ranked => ({ id, members: [], severity, summary: 'a finding', reason: 'one root cause' });
 const fix = (id: string): Decided => ({ id, decision: 'fix', grounds: 'g', fix: { approach: 'a', rejected: [] }, leave: null, ask: null, departure: null, settled: [] }) as unknown as Decided;
@@ -20,9 +25,7 @@ const answer = (id: string, kind: 'option' | 'accept' | 'reject', option = 0) =>
 /** The inputs of a run of `clean` with no finding, a grade of `low` at worst `low` and a change of one file, with `change` over them. */
 const inputs = (change: Partial<LedgerInputs> = {}): LedgerInputs => ({
   policy: 'clean',
-  ranking: [],
-  decisions: null,
-  answers: { answers: [] },
+  review: reviewOf(),
   grades: { source: 'assessor', grade: 'low', worstCase: 'low', assessor: null },
   scope: { files: [{ path: 'src/a.ts' }], excluded: { paths: [], count: 0 } } as unknown as LedgerInputs['scope'],
   publications: [],
@@ -32,7 +35,7 @@ const inputs = (change: Partial<LedgerInputs> = {}): LedgerInputs => ({
 
 /** The ids of the findings that prevent the approval of `ranking` decided as `decisions`, with `answers`, under `policy`. */
 const preventing = (policy: LedgerInputs['policy'], ranking: Ranked[], decisions: Decided[], answers: ReturnType<typeof answer>[] = []) =>
-  ledgerConditions(inputs({ policy, ranking, decisions, answers: { answers } as unknown as LedgerInputs['answers'] })).findings?.findings;
+  ledgerConditions(inputs({ policy, review: reviewOf(ranking, decisions, answers) })).findings?.findings;
 
 const dropped = (serial: number, event: 'APPROVE' | 'COMMENT', status: number): Publication => ({ status: 'dropped', prepared: { ...publication(serial), event } as never, dropped: { marker: `deep-review publication run-1 ${String(serial)}`, reason: 'refused', status, message: 'Unprocessable Entity' } });
 
@@ -79,7 +82,7 @@ describe('the conditions that use the ledger', () => {
   });
 
   it('takes the last answer for a finding, and records each answer it used with its option and whether it edits', () => {
-    const conditions = ledgerConditions(inputs({ ranking: [ranked('A-1', 'major'), ranked('B-1', 'major')], decisions: [ask('A-1', false), ask('B-1', false)], answers: { answers: [answer('A-1', 'option', 1), answer('A-1', 'option', 0), answer('B-1', 'option', 0), answer('B-1', 'option', 1)] } as unknown as LedgerInputs['answers'] }));
+    const conditions = ledgerConditions(inputs({ review: reviewOf([ranked('A-1', 'major'), ranked('B-1', 'major')], [ask('A-1', false), ask('B-1', false)], [answer('A-1', 'option', 1), answer('A-1', 'option', 0), answer('B-1', 'option', 0), answer('B-1', 'option', 1)]) }));
     assert.deepEqual(conditions.findings, { holds: false, findings: ['B-1'], answers: [{ finding: 'A-1', option: 0, edits: false }, { finding: 'B-1', option: 1, edits: true }] });
   });
 

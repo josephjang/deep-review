@@ -13,7 +13,8 @@
  * this module shares no code with it.
  */
 import { standingAnswer } from '../checkpoint/answer-state.ts';
-import type { ApprovalDecisionRecord, RankedFinding, RecordedDecision, ScopeState } from '../checkpoint/events.ts';
+import { demandOf, type DemandState } from '../checkpoint/demand-state.ts';
+import type { ApprovalDecisionRecord, ScopeState } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import type { Publication } from '../checkpoint/publish-fold.ts';
 import type { ReviewState } from '../checkpoint/review-fold.ts';
@@ -52,12 +53,8 @@ export function usedGradesOf(review: Pick<ReviewState, 'assessment' | 'personGra
 /** What the seven conditions that use the ledger read. */
 export interface LedgerInputs {
   readonly policy: ApprovingPolicy;
-  /** The ranked findings with their severities, none for a run that ranked none. */
-  readonly ranking: readonly RankedFinding[];
-  /** The decider's decisions, null for a run that has none. */
-  readonly decisions: readonly RecordedDecision[] | null;
-  /** The answers of a person, of which the last for each finding stands. */
-  readonly answers: Pick<ReviewState, 'answers'>;
+  /** What the demand of each finding reads of the review (`demandOf`), with the ranked findings and their severities, null for a run that ranked none: the decider's decisions, null for a run that has none, and the answers of a person, of which the last for each finding stands. */
+  readonly review: DemandState & Pick<ReviewState, 'ranking'>;
   readonly grades: UsedGrades | null;
   readonly scope: Pick<ScopeState, 'files' | 'excluded'>;
   /** The publications of the full run. */
@@ -73,36 +70,25 @@ export type LedgerConditions = Pick<Conditions, 'findings' | 'graded' | 'grade' 
 
 /**
  * The condition `findings`: each ranked finding of a severity the policy
- * names prevents the approval when it is to be fixed, asked with no answer
- * or with an answer whose option edits the code, left as superseded, or
- * not decided; one asked with an answer whose option keeps the code, and
- * one left for any other reason, does not (R4, R6, PD15 of the
- * requirements). It records the answers it used.
+ * names prevents the approval when its demand (`demandOf`, R3 of what a
+ * review asks) asks for an edit, an answer or a decision: one to be
+ * fixed, asked with no answer or with an answer whose option edits the
+ * code, left as superseded, or not decided; one asked with an answer
+ * whose option keeps the code, and one left for any other reason, does
+ * not (R4, R6, PD15 of the requirements). It records the answers it used:
+ * the option a person chose for each such question.
  */
 function findingsCondition(inputs: LedgerInputs): NonNullable<Conditions['findings']> {
   const severities = new Set(approvingPolicies[inputs.policy].severities);
-  const decided = new Map((inputs.decisions ?? []).map((decision) => [decision.id, decision]));
+  const decided = new Map((inputs.review.decisions ?? []).map((decision) => [decision.id, decision]));
   const preventing: string[] = [];
   const answers: { finding: string; option: number; edits: boolean }[] = [];
-  for (const finding of inputs.ranking) {
+  for (const finding of inputs.review.ranking ?? []) {
     if (!severities.has(finding.severity)) continue;
     const decision = decided.get(finding.id);
-    if (decision === undefined || decision.decision === 'fix') {
-      preventing.push(finding.id);
-      continue;
-    }
-    if (decision.decision === 'leave') {
-      if (decision.leave.reason === 'superseded') preventing.push(finding.id);
-      continue;
-    }
-    const standing = standingAnswer(inputs.answers, finding.id);
-    if (standing === null || standing.answer.kind !== 'option') {
-      preventing.push(finding.id);
-      continue;
-    }
-    const edits = decision.ask.options[standing.answer.option]?.edits ?? true;
-    answers.push({ finding: finding.id, option: standing.answer.option, edits });
-    if (edits) preventing.push(finding.id);
+    const standing = standingAnswer(inputs.review, finding.id);
+    if (decision?.decision === 'ask' && standing?.answer.kind === 'option') answers.push({ finding: finding.id, option: standing.answer.option, edits: decision.ask.options[standing.answer.option]?.edits ?? true });
+    if (demandOf(inputs.review, finding.id).kind !== 'nothing') preventing.push(finding.id);
   }
   return { holds: preventing.length === 0, findings: preventing, answers };
 }
@@ -171,9 +157,7 @@ export interface ApprovalOutcome {
 export function ledgerInputsOf(reviewed: { readonly review: ReviewState; readonly scope: ScopeState }, run: Pick<RunState, 'review' | 'publications'>, policy: ApprovingPolicy, grades: UsedGrades | null): LedgerInputs {
   return {
     policy,
-    ranking: reviewed.review.ranking ?? [],
-    decisions: reviewed.review.decisions,
-    answers: reviewed.review,
+    review: reviewed.review,
     grades,
     scope: reviewed.scope,
     publications: run.publications,

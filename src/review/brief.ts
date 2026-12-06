@@ -12,6 +12,7 @@
  * versions before it are frozen in brief-json.ts.
  */
 import { answerWords, originOf, owedAnswers, standingAnswer, type FindingOrigin, type RecordedAnswer } from '../checkpoint/answer-state.ts';
+import { demandOf } from '../checkpoint/demand-state.ts';
 import type { AssessmentRecorded, ChangeCondition, RecordedDecision, ScopeMode, ScopeState, TreeRevised } from '../checkpoint/events.ts';
 import { budgetStoppedUnits, committedRevisions, type FixState, type PlannedCheck } from '../checkpoint/fix-state.ts';
 import type { RunState } from '../checkpoint/fold.ts';
@@ -417,14 +418,22 @@ const judgedWords = (condition: ChangeCondition): string => `${condition.what ==
 /** Whether the option a person chose for a question edits the code; false for a decision that is no question or an answer that is no option. */
 const chosenEdits = (decision: RecordedDecision | null, standing: RecordedAnswer | null): boolean => decision?.decision === 'ask' && standing?.answer.kind === 'option' && decision.ask.options[standing.answer.option]?.edits === true;
 
-/** What became of a finding (R6 of the report for the person): a question still open, fixed or not, left, or in a run that only reviewed, planned. */
+/**
+ * What became of a finding (R6 of the report for the person; Table 2 of
+ * what a review asks): a question still open, fixed or not, left, or in a
+ * run that only reviewed, planned. A run that only reviewed plans each
+ * finding whose demand asks for an edit by its own fix or by the option a
+ * person chose; a finding that the fix of another finding removes stays
+ * left.
+ */
 function findingStatusOf(context: BriefContext, id: string, decision: RecordedDecision | null): FindingStatus {
   const standing = standingAnswer(context.review, id);
-  if (decision?.decision === 'ask' && standing === null) return 'question';
+  const demand = demandOf(context.review, id);
+  if (demand.kind === 'answer') return 'question';
   const departs = decision?.decision === 'fix' && decision.departure !== null && standing?.answer.kind !== 'reject';
   if (context.review.fix === null) {
     // An answered question is planned when the option the person chose edits the code; one that keeps it leaves the finding as it is.
-    if (decision?.decision === 'fix' || chosenEdits(decision, standing)) return departs ? 'planned-against-rule' : 'planned';
+    if (demand.kind === 'edit' && (demand.reason === 'fix' || demand.reason === 'answer-edits')) return departs ? 'planned-against-rule' : 'planned';
     return 'left';
   }
   const outcome = context.outcomes.get(id)?.last;

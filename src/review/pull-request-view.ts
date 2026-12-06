@@ -11,6 +11,7 @@
 import type { CandidateChoice, ExplanationRecorded, FoldedDecision, PullRequestFacts, RecordedDecision, ScopeState, Unconfirmed } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import type { ApprovalOutcome } from './approval.ts';
+import { actsOf, demandOf, type Demand } from '../checkpoint/demand-state.ts';
 import { repositoryLocation, type CandidateState, type ReviewState } from '../checkpoint/review-fold.ts';
 import type { NewLineKind, PullRequestFile } from '../github/pull-request.ts';
 import { newLinesOf } from '../github/pull-request.ts';
@@ -20,7 +21,7 @@ import type { NamedId } from './finding-names.ts';
 import type { MachineContext } from './public-text.ts';
 import { pullRequestWords, type PullRequestWords } from './pull-request-words.ts';
 import { mergeRankInput, rankedFindings, refuted, type ReportFinding } from './state.ts';
-import { asksToAct, verdictBases, type FindingKind, type PlaceReason, type VerdictBasis } from './vocabulary.ts';
+import { verdictBases, type FindingKind, type PlaceReason, type VerdictBasis } from './vocabulary.ts';
 
 /** Where a finding points in the repository: its path from the root and its line at the head. */
 export interface FindingLocation {
@@ -56,21 +57,20 @@ export function diffStateOf(file: PullRequestFile | undefined, line: number): Di
 
 /**
  * The place of each ranked finding, in rank order ("The place of a
- * finding" of the design): on its line when it is decided `fix`, with a
- * departure or without, or `ask`, it is located, its file is among the
+ * finding" of the design): on its line when it acts by its demand as
+ * decided (`actsOf`, Table 2 of what a review asks), which a decided
+ * `fix`, with a departure or without, and an `ask` do, it is located, its file is among the
  * files of the pull request with a patch, and its line is on the new side
  * of a hunk, added or context. Every other finding goes in the body: one
  * left as is, one with no place in the repository, one whose file has no
  * patch, and one whose line or file the pull request does not change.
  */
 export function placeFindings(review: ReviewState, files: readonly PullRequestFile[]): FindingPlacement[] {
-  const decided = new Map((review.decisions ?? []).map((decision) => [decision.id, decision.decision]));
   const byPath = new Map(files.map((file) => [file.path, file]));
   return rankedFindings(review).map(({ finding, primary }): FindingPlacement => {
     const location = repositoryLocation(primary) === null ? null : { path: primary.file!, line: primary.line! };
     const diff = location === null ? null : diffStateOf(byPath.get(location.path), location.line);
-    const decision = decided.get(finding.id);
-    if (!asksToAct(decision)) return { finding: finding.id, place: 'body', reason: 'left', location, diff };
+    if (!actsOf(review, finding.id)) return { finding: finding.id, place: 'body', reason: 'left', location, diff };
     if (location === null || diff === null) return { finding: finding.id, place: 'body', reason: 'no-place', location: null, diff: null };
     if (diff === 'added' || diff === 'context') return { finding: finding.id, place: 'line', reason: 'on-the-diff', location, diff };
     return { finding: finding.id, place: 'body', reason: diff === 'no-patch' ? 'no-patch' : 'outside-the-diff', location, diff };
@@ -156,6 +156,8 @@ export interface FindingView {
   readonly finding: BriefFinding;
   readonly entry: ReportFinding;
   readonly decision: RecordedDecision | null;
+  /** Its demand in each view (`demandOf`): as decided, which places and counts it, and as it stands, which the late notices compare with it. */
+  readonly demand: { readonly decided: Demand; readonly current: Demand };
   readonly placement: FindingPlacement;
   readonly explained: Explained;
   readonly question: BriefQuestion | null;
@@ -280,16 +282,23 @@ export interface DecisionCounts {
   readonly leave: number;
 }
 
-/** The counts of the run by decision, from its state, as the writer is told them and the summary's table shows them. */
+/**
+ * The counts of the run by decision, from its state, as the writer is told
+ * them and the summary's table shows them: a `fix` and an `ask` count
+ * only when the finding acts by its demand as decided (Table 2 of what a
+ * review asks), and each other finding counts as left, so the three
+ * counts add up to the count of the findings.
+ */
 export function decisionCountsOf(review: ReviewState): DecisionCounts {
   const decided = new Map((review.decisions ?? []).map((decision) => [decision.id, decision]));
-  const decisions = rankedFindings(review).map((entry) => decided.get(entry.finding.id));
+  const decisions = rankedFindings(review).map((entry) => (actsOf(review, entry.finding.id) ? decided.get(entry.finding.id) : undefined));
   const fixes = decisions.filter((decision): decision is Extract<FoldedDecision, { readonly decision: 'fix' }> => decision?.decision === 'fix');
+  const asks = decisions.filter((decision) => decision?.decision === 'ask').length;
   return {
     fix: fixes.length,
     fixAgainstRule: fixes.filter((decision) => decision.departure !== null).length,
-    ask: decisions.filter((decision) => decision?.decision === 'ask').length,
-    leave: decisions.filter((decision) => !asksToAct(decision?.decision)).length,
+    ask: asks,
+    leave: decisions.length - fixes.length - asks,
   };
 }
 
@@ -326,6 +335,7 @@ export function formViewOf(input: PullRequestFormInput): FormView {
       finding,
       entry,
       decision: decided.get(finding.id) ?? null,
+      demand: { decided: demandOf(review, finding.id, 'decided'), current: demandOf(review, finding.id) },
       placement,
       explained,
       question: brief.questions.find((question) => question.id === finding.id) ?? null,
@@ -368,8 +378,8 @@ export function formViewOf(input: PullRequestFormInput): FormView {
   };
 }
 
-/** Whether a finding asks a person to act: a decided fix or a question, which goes on its line or in full in the body. */
-export const acts = (view: FindingView): boolean => asksToAct(view.decision?.decision);
+/** Whether a finding asks a person to act by its demand as decided (`actsOf`): a decided fix or a question, which goes on its line or in full in the body. */
+export const acts = (view: FindingView): boolean => view.demand.decided.kind === 'answer' || (view.demand.decided.kind === 'edit' && view.demand.decided.reason === 'fix');
 
 /** Whether a finding's question waits on a person: it has no answer, or an answer with no option. */
 export const openQuestion = (view: FindingView): boolean => view.question !== null && (view.question.answer === null || view.question.answer.option === null);

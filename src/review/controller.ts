@@ -26,7 +26,6 @@ import { fixSettingsRecordOf, settingOf, settingsRecordOf, settingsRecordV3Of } 
 import { resolvedValue, withChangedPaths, type ResolvedSettings } from '../config/resolve.ts';
 import { isConfiguredRuntime, runtimeSettingNames } from '../config/settings.ts';
 import type { ConfigurationSource } from '../config/source.ts';
-import { standingAnswer } from '../checkpoint/answer-state.ts';
 import { batchPosition, budgetStoppedUnits, documentationItemsOf, killedRun, revisionMessageOf, routeOf, secondCut, type CutShortCheck, type FixState } from '../checkpoint/fix-state.ts';
 import { UnreadableRunError } from '../checkpoint/errors.ts';
 import type { RunState } from '../checkpoint/fold.ts';
@@ -1363,7 +1362,7 @@ function notContinuable(run: RunState): string | null {
 function nothingToFix(run: RunState): string | null {
   const review = run.review;
   const decisions = review?.decisions ?? [];
-  if (review !== null && decisions.some((decision) => routeOf(decision, standingAnswer(review, decision.id)) === 'fixer')) return null;
+  if (review !== null && decisions.some((decision) => routeOf(review, decision.id) === 'fixer')) return null;
   if (decisions.length === 0) return 'its review ranked no finding';
   const counts = decisionCounts(decisions);
   return `${String(counts.fix)} decided fix, ${String(counts.leave)} left, ${String(counts.ask)} asked with the code kept`;
