@@ -164,6 +164,8 @@ Code checks 2 rules in the answer of the decider:
 
 When an answer breaks a rule, the engine refuses the answer. The decider then answers again, and its task names each rule that the earlier answer broke. This is the procedure for each check of the answer of the decider before this change. The ledger checks the same 2 rules when it reads the event of the decisions.
 
+For the first rule, the text of the refusal tells the decider to change the decision first. An origin `introduced` or `worsened` says that the change made the defect or made it worse. Thus the finding is inside the change: the decider decides `fix` or `ask`, or it gives a different reason. The text permits `existing` only with a place in the base (R3). A wrong `existing` is the error that costs the most ([PD5](#pd5-when-2-values-fit-the-value-that-asks-more)), so the refusal must not lead to it.
+
 Code refuses no other combination. A decision `fix` or `ask` with the origin `existing` is correct for a defect that was in an edited function before the change.
 
 ### R7: Code adds a note when the change added the line of an `existing` finding
@@ -274,7 +276,9 @@ This is the count of findings with the origin `existing` on a line that the chan
 
 ### M5: The cost of the field
 
-Part 2 of the acceptance runs gives 3 numbers for each replay. They are the answers that the engine refused because of R6, the time of the decider, and its cost. Earlier replays of the decider took 5 to 6.5 minutes and cost 1.5 to 2.2 USD for one attempt. The target is that the replay of this change stays in the range of the 2 replays of `main`. Part 2 has at least 15 replays, so it costs about 23 to 33 USD.
+Part 2 of the acceptance runs gives 3 numbers for each replay. They are the refused answers, the time of the decider, and its cost. A refused answer counts here if R6 or the schema of the origin refused it. For each refusal because of R6, part 2 also records what the next answer changed: the decision or the origin.
+
+Earlier replays of the decider took 5 to 6.5 minutes and cost 1.5 to 2.2 USD for one attempt. The target is that the replay of this change stays in the range of the 2 replays of `main`. Part 2 has at least 15 replays, so it costs about 23 to 33 USD.
 
 ### M6: Origins that a person recorded
 
@@ -408,7 +412,7 @@ This proposal follows the principle for the origins that a person records on the
 
 ### Principle 11, recovery without a person
 
-This change adds one way to refuse an answer of the decider (R6). The engine runs the decider again with the reason, as for each refused answer. It adds no new way in which a run stops.
+This change adds one cause of a refused answer of the decider (R6). The engine runs the decider again with the reason, as for each refused answer. The decision phase has 2 attempts, and no other procedure follows them. Thus 2 refused answers stop the run, as each other fault does before this change. The change adds no new kind of stop, but it adds a cause for that stop. M5 counts the refusals.
 
 ### Principle 12, a real run is the gate
 

@@ -136,7 +136,7 @@ A new function in `src/checkpoint/events.ts`, `originFaultsV1`, gives the faults
 - The decision is a `leave` with the reason `outside-change-not-regression`, and the value is not `existing`.
 - The basis is blank after the removal of spaces and periods. The function uses `blankText`, as the rules of the settled choice do.
 
-`checkDecisions` calls it for each decision and adds its faults to the list of the refusal. Each fault names the index of the decision and says what to change. For the first fault, the text tells the decider to give the origin `existing` or to decide the finding differently.
+`checkDecisions` calls it for each decision and adds its faults to the list of the refusal. Each fault names the index of the decision and says what to change. For the first fault, the text tells the decider to change the decision first. An origin `introduced` or `worsened` puts the finding inside the change, so it gets `fix`, `ask` or a different reason. The text permits `existing` only with a citation of the base (R3).
 
 ### The events and the fold (R1, R6, R8, R9, R12)
 
