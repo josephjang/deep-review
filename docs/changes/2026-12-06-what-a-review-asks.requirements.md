@@ -324,7 +324,7 @@ In a new run of the same pull request, the decider gets the origin of the person
 
 ### R21: An origin of a person after the fix plan does not change the plan
 
-The fix plan of a run records, for each finding that no fixer gets, if a setting is the reason. A person can record an origin after the fix plan. The plan does not change, and the engine starts no fixer.
+The fix plan of a run records each finding that no fixer gets. A person can record an origin after the fix plan. The plan does not change, and the engine starts no fixer.
 
 If the fix plan left the finding by a setting, and the finding then has the demand `edit`, its status is `not-fixed`. The report says that the origin of a person changed the demand after the fix plan. It names the action: a new run of `deep-review review`. If a fixer already corrected a finding that a setting now leaves, the fix stays, and the status is `fixed`.
 
@@ -557,7 +557,7 @@ This proposal follows the principle in part. Each place that shows a finding tha
 
 ### Principle 2, record before action
 
-Each run records the 3 settings before its first worker (R10). The decision of the decider stays on the record when a setting leaves its finding (R7). The fix plan and the approval decision record the findings that a setting leaves (R15, R21). The list of earlier judgments is on the ledger before the decider starts (R22).
+Each run records the 3 settings before its first worker (R10). The decision of the decider stays on the record when a setting leaves its finding (R7). The approval decision records the findings that a setting leaves, and the fix plan records that no fixer gets them (R15, R21). The list of earlier judgments is on the ledger before the decider starts (R22).
 
 ### Principle 3, rules can be wrong, and a departure is reported
 

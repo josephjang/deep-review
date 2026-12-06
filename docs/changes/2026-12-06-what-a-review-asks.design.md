@@ -6,7 +6,7 @@ Product part: [2026-12-06-what-a-review-asks.requirements.md](2026-12-06-what-a-
 
 One new function, `demandOf`, computes what a review asks of a change for a finding. It reads the fold of a run: the decision, the last answer of a person, the origin that applies, the severity and the recorded settings. Each part of the engine that read the kind of a decision for this purpose calls it. This first step changes no behavior.
 
-The settings registry gets 3 settings, `findings.existing.critical`, `findings.existing.major` and `findings.existing.minor`. Each kind of run records them, in 2 new versions of `review.configured`. `demandOf` applies them. The fix plan and the approval decision record the findings that a setting leaves, in a new version of each event.
+The settings registry gets 3 settings, `findings.existing.critical`, `findings.existing.major` and `findings.existing.minor`. Each kind of run records them, in 2 new versions of `review.configured`. `demandOf` applies them. The approval decision records the findings that a setting leaves, in a new version of its event. The fix plan keeps its version, and it records that no fixer gets such a finding.
 
 The carry adds one kind of event, `origins.carried@1`, and one version, `decisions.recorded@4`. The engine records the earlier judgments of a pull request before the decider starts. The decider names a match for a finding, and `originOf` applies the origin of the person.
 
@@ -151,9 +151,9 @@ Table 3. The 2 new versions of the record of the settings.
 
 ### The fix plan (R21)
 
-`fixes.planned@2` is version 1 with one more field in each route: `leftBy`, which is `setting` or null. It is `setting` for a finding that a setting leaves when the engine plans. A run configured at version 17 or 18 records version 2, and the fold refuses version 1 in such a run. The reducer of version 2 checks each route with `routeOf` and each `leftBy` with `demandOf`, against the state of the run at that event.
+`fixes.planned` keeps version 1, and its payload does not change. Its reducer checks each route with `routeOf`, against the state of the run at that event, as before this change. `routeOf` now reads the demand, so the reducer accepts the route `held` for a finding that a setting leaves. For a run with no recorded response, `routeOf` gives the result of the rule from before this change.
 
-The reducer of version 1 keeps its rule, and it reads only runs with no recorded response. For such a run, `routeOf` over the demand gives the result of the rule from before this change.
+The plan needs no field for the cause. `routeOfDecision` gives each `fix` to a fixer, and it gives an `ask` to a fixer when its default option edits the code. Thus the route `held` for such a finding says that a setting left it when the engine planned. A new function in `src/checkpoint/fix-state.ts`, `heldBySetting`, states this rule one time.
 
 A later `origin.judged@1` does not change the recorded plan. `findingStatusOf` compares the plan with the current demand. A finding that the plan left by a setting, and whose demand is now `edit`, is `not-fixed`. Its line in the report names the cause and the action of R21.
 
@@ -243,7 +243,7 @@ A new script, `scripts/demand-of.ts`, prints the demand of each finding of a rec
 
 ### The golden fixture
 
-The new kind and the new versions change the identity of the checkpoint, so the golden test fails until a new fixture exists. `scripts/golden-checkpoint.ts` gets 2 runs of one pull request. The first has its configuration at version 18 with the example of the requirements, and it has an `origin.judged@1`. The second has `origins.carried@1`, `decisions.recorded@4` with a match, `fixes.planned@2` and `publish.prepared@3`. `npm run golden -- --output test/fixtures/checkpoints/schema-1-26` writes the fixture. Each older fixture stays, and each must open and fold.
+The new kind and the new versions change the identity of the checkpoint, so the golden test fails until a new fixture exists. `scripts/golden-checkpoint.ts` gets 2 runs of one pull request. The first has its configuration at version 18 with the example of the requirements, and it has an `origin.judged@1`. The second has `origins.carried@1`, `decisions.recorded@4` with a match, a fix plan with a finding that a setting leaves, and `publish.prepared@3`. `npm run golden -- --output test/fixtures/checkpoints/schema-1-26` writes the fixture. Each older fixture stays, and each must open and fold.
 
 ### The skills and the README (R27)
 
@@ -256,7 +256,7 @@ Each step has its tests, and `npm run check` passes at each commit.
 1. `demandOf` with the rules from before this change, `actsOf`, and each reader of Table 2. This step changes no behavior and no event.
 2. The 3 settings in the registry, the vocabulary, and the new versions and the new kind of event with their reducers. This step also has `originFaultsV2`, the new source of `originOf` and the fixture `schema-1-26`. The engine does not yet write the new events.
 3. The configuration that the controller writes, at versions 17 and 18, with `config show` and `config explain`.
-4. Step 3 of `demandOf`, the contradicted decision, the fix plan at version 2 and the approval decision at version 3.
+4. Step 3 of `demandOf`, the contradicted decision, the routes of the fix plan and the approval decision at version 3.
 5. The report, `status`, the brief and version 8 of the JSON form.
 6. The review on a pull request: the form, the words in 2 languages and the task of the writer.
 7. The carry: `earlierJudgments`, the event, the task and the answer of the decider.
@@ -269,7 +269,7 @@ Each step has its tests, and `npm run check` passes at each commit.
 
 The demand is a function of the fold. An event that records it becomes wrong after each answer and each origin of a person, and then a second event must correct it. A function always reads the current record.
 
-Two acts use the demand and cannot run again: the fix plan and the post of a review. Each records the findings that a setting leaves at that time. Thus the ledger shows what each act used, also after a person changes an origin (principle 2 of the vision note).
+Two acts use the demand and cannot run again: the fix plan and the post of a review. The fix plan records the route of each finding, and the approval decision records the findings that a setting leaves. Thus the ledger shows what each act used, also after a person changes an origin (principle 2 of the vision note).
 
 ### TD2: `demandOf` is in `src/checkpoint/`, and it is the only place that states the rules
 
@@ -287,9 +287,11 @@ Before this change, the engine writes version 14 or version 16, by the kind of t
 
 When the engine continues a run into its fix pass, it reads the settings of the fix side again and records them in `fix.pinned@2`. It does not read the 3 settings again. `demandOf` reads them from `review.configured`. Thus the review that `publish` posted and the fix plan of the same run cannot use 2 different responses.
 
-### TD6: The fix plan and the approval decision get a version, and the older reducers keep their rules
+### TD6: The approval decision gets a version, and the fix plan keeps its version
 
-A newer engine must read an older ledger with the rules of that ledger. The reducers of `fixes.planned@1` and `publish.prepared@2` read only runs with no recorded response, and for those runs the demand gives the older result. The fold refuses the older version in a run that records the 3 settings. Thus no run has a plan that one version of the rules accepts and the other refuses.
+A newer engine must read an older ledger with the rules of that ledger. The payload of the approval decision changes, so it gets a version. The reducer of `publish.prepared@2` reads only runs with no recorded response, and the fold refuses that version in a run that records the 3 settings.
+
+The payload of the fix plan does not change, so `fixes.planned` gets no version. A version with a field for the cause records a fact that the route and the decision already give. The reducer checks a route with `routeOf`, which gives the older result for a run with no recorded response. An engine before this change cannot read a run that records the 3 settings, so no older reducer reads a plan with the new routes.
 
 ### TD7: The earlier judgments are an event of the later run
 
@@ -365,8 +367,8 @@ Tests of the report make sure of the 4 lines of the demand and of the section fo
 
 Tests of the fold make sure of these things:
 
-- The fold refuses `fixes.planned@1` and `publish.prepared@2` in a run that records the 3 settings.
-- The fold refuses a route that the demand does not give, and a `leftBy` that the demand does not give.
+- The fold refuses `publish.prepared@2` in a run that records the 3 settings.
+- The fold refuses a route that the demand does not give, and it accepts the route `held` for a finding that a setting leaves.
 - The fold refuses an approval decision with a finding in both lists.
 - An `origin.judged@1` after the plan changes the status of its finding and not the plan.
 
