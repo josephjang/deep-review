@@ -226,7 +226,7 @@ The README describes the origin, its 3 values, the field of the report, version 
 A change to deep-review needs real runs before it merges (principle 12 of the vision note). The acceptance runs of this change have 4 parts:
 
 1. `npm run check` and `npm run test:contract` pass at the head of the branch.
-2. The author replays the decider 2 times on each of at least 5 recorded runs of earlier acceptance runs. The first replay uses the engine of `main`, and the second uses the engine of this change. Each decision of the second replay has an origin with a basis. The author compares the decisions of the 2 replays ([M3](#m3-decisions-that-the-new-rubric-changes)).
+2. The author replays the decider 3 times on each of at least 5 recorded runs of earlier acceptance runs. The first 2 replays use the engine of `main`, and the third uses the engine of this change. Each decision of the third replay has an origin with a basis. The author compares the decisions of the replays ([M3](#m3-decisions-that-the-new-rubric-changes)).
 3. The author replays the decider on the runs of the judged week ([the section "One week of posted reviews showed the cost"](#one-week-of-posted-reviews-showed-the-cost)). The author compares each origin with the judgment of the person ([M1](#m1-findings-with-the-origin-existing-that-a-person-judges-as-made-by-the-change), [M2](#m2-the-origin-and-the-judgment-of-a-person-for-each-value)). The record of the verification gives only counts, because the repositories are private.
 4. deep-review reviews the pull request of this change, and the author reads the origin of each finding of that run.
 
@@ -248,7 +248,9 @@ Part 3 of the acceptance runs gives a table: the judgment of the person ("the ch
 
 The rubric of the decider changes, so its decisions can change. R3, R4 and R6 together can move a finding from a `leave` with the reason `outside-change-not-regression` to `fix` or `ask`.
 
-Part 2 of the acceptance runs compares, for each finding, the kind of the decision and the reason of a `leave`. It makes 2 comparisons: the record against the first replay, and the first replay against the second. The first comparison shows how much the decisions differ with no change of the prompt. Each comparison gives a table: each kind of decision and reason of a `leave` in one replay, against each kind in the other. Part 2 also counts the findings with the reason `outside-change-not-regression` in each replay.
+Part 2 of the acceptance runs compares, for each finding, the kind of the decision and the reason of a `leave`. It makes 2 comparisons: the first replay against the second, and the second replay against the third. The first 2 replays use the same engine and the same prompts. Thus the first comparison shows how much the decisions differ with no change of the prompt. The record of a run is not a correct base. The prompts and the task of the decider changed after many of the recorded runs.
+
+Each comparison gives a table: each kind of decision and reason of a `leave` in one replay, against each kind in the other. Part 2 also counts the findings with the reason `outside-change-not-regression` in each replay.
 
 The target has 2 parts:
 
@@ -263,7 +265,7 @@ This is the count of findings with the origin `existing` on a line that the chan
 
 ### M5: The cost of the field
 
-Part 2 of the acceptance runs gives 3 numbers for each replay. They are the answers that the engine refused because of R6, the time of the decider, and its cost. Earlier replays of the decider took 5 to 6.5 minutes and cost 1.5 to 2.2 USD for one attempt. The target is that the second replay stays in the range of the first.
+Part 2 of the acceptance runs gives 3 numbers for each replay. They are the answers that the engine refused because of R6, the time of the decider, and its cost. Earlier replays of the decider took 5 to 6.5 minutes and cost 1.5 to 2.2 USD for one attempt. The target is that the replay of this change stays in the range of the 2 replays of `main`. Part 2 has at least 15 replays, so it costs about 23 to 33 USD.
 
 ### M6: Origins that a person recorded
 
