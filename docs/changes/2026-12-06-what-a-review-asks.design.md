@@ -287,6 +287,10 @@ A new script, `scripts/demand-of.ts`, prints the demand of each finding of a rec
 
 `scripts/approval-of.ts` gets the same option for the 3 responses. Parts 2 and 3 of the acceptance runs use the 2 scripts. They do not use `publish --dry-run`, because that command prints no review for a run that `publish` posted.
 
+With the option `--decisions`, the 2 scripts also take the decisions of a replay of the decider. The option names the output directory of `npm run replay-decider`. The script then uses the run before its decisions, the decisions of `decisions.json` and the list `addedLines` of `facts.json`. It applies them through `withDecisions`, and then it applies the responses. Most of the runs with an origin are replays of the decider, and not runs on a ledger. Without the option, the scripts cannot compute the demand of the findings of those replays.
+
+The 5 replays of the origin of a finding gave an origin for 93 findings, and 15 of them are `existing`. With the option, the script reads no event of the run after its decisions. Thus no answer, fix pass, publication or origin of a person of the run applies to the decisions of a replay. The script refuses a directory with no `decisions.json` or no `facts.json`, and decisions that their schema refuses. It also refuses a replay of a different run, when `facts.json` names its run.
+
 ### The golden fixture
 
 The new kind and the new versions change the identity of the checkpoint, so the golden test fails until a new fixture exists. `scripts/golden-checkpoint.ts` gets 3 runs. The first 2 are runs of one pull request. The first has its configuration at version 18 with the example of the requirements, and it has an `origin.judged@1`. The second has `origins.carried@1`, `decisions.recorded@4` with a match, a fix plan with a finding that a setting leaves, and `publish.prepared@3`. The third has no pull request: its configuration is at version 17, and it has a fix plan.
