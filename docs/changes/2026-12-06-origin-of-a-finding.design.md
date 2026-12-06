@@ -1,0 +1,349 @@
+# Technical Design: The origin of a finding
+
+Product part: [2026-12-06-origin-of-a-finding.requirements.md](2026-12-06-origin-of-a-finding.requirements.md).
+
+## Summary
+
+The decider gets one more part in its answer: an origin for each finding, with a value and a basis. The engine records it in a new version of the event of the decisions, `decisions.recorded@3`. The same event records the findings whose line the change added. A person records their own origin with `deep-review answer --finding <number> --origin <value>`, and the engine records it as a new kind of event, `origin.judged@1`. One function gives the origin that applies to a finding. The report shows it in the block of each finding, and version 7 of the JSON form gives it as data.
+
+The change adds no worker, no phase and no version of `review.configured`. It changes 2 texts that a model reads. The rubric of the decider is a prompt, and the task of the decider is code of the engine. No code reads the origin to decide. The requirements define the terms that this design uses ([their section "Terms"](2026-12-06-origin-of-a-finding.requirements.md#terms)).
+
+## Non-Goals
+
+### NG1: No worker, no role, no phase
+
+The decider is the only worker that changes. Its role keeps its name, its model and its place in the run. The ranking worker, the writer and the fixer get the same prompts and the same tasks as before this change.
+
+### NG2: No new version of `review.configured`
+
+The event of the decisions does not follow the configuration of a run ([TD1](#td1-a-new-version-of-decisionsrecorded-that-each-run-records)). Thus this change adds no version of `review.configured`, and it changes none of the configurations that the engine writes.
+
+### NG3: No change to `publish`, to the fix pass or to the form of the review
+
+These 4 functions do not read the origin:
+
+- `placeFindings`, which decides the place of a finding in a review
+- `routeOf`, which decides the findings that the fix pass corrects
+- `findingsCondition`, which is the condition of the findings in an approval decision
+- `findingStatusOf`, which gives the status of a finding.
+
+The later proposal changes them.
+
+### NG4: No check of the cited place
+
+The engine does not open the place that a basis cites. It does not check that the place is in the base of the run. A basis is a sentence, and code cannot find the citation in it with certainty. The acceptance runs read the citations ([M1 of the requirements](2026-12-06-origin-of-a-finding.requirements.md#m1-findings-with-the-origin-existing-that-a-person-judges-as-made-by-the-change)).
+
+## Context
+
+### Where the origin is before this change
+
+The prompt of the ranking worker, `roles/fragments/phase4-list.md`, tells that worker to say the origin in the reason of each finding. `rankedFindingSchema` in `src/checkpoint/events.ts` has the fields `id`, `members`, `severity`, `summary` and `reason`. `deciderTask` in `src/review/tasks.ts` prints that reason for each finding, on a line that starts with `merge and rank:`.
+
+The rubric of the decider, `roles/fragments/decider-rubric.md`, has a table of 6 checks. The check "Regression" asks: "Did the change cause what the finding names?" The same file defines the 4 reasons of a `leave`. The reason `outside-change-not-regression` is the only text that uses the answer to that check.
+
+### The answer of the decider, its check and its record
+
+`deciderOutputSchema` in `src/review/schemas.ts` defines the answer: for each finding, the decision, the grounds, the part that the decision names, the departure and the settled choices. `checkDecisions` in the same file checks the answer against the findings of the task. It collects each fault and throws one `StructuralCheckError` that lists them. The decision phase then starts the next attempt, and `deciderTask` names the faults under the heading "What failed in the earlier answer" ([R9 of the settled choice](2026-11-06-choice-settled-on-the-record.requirements.md#r9-a-refused-answer-is-named-to-the-next-attempt)).
+
+The phase records the checked answer as `decisions.recorded@2`. The reducer `recordDecisions` in `src/checkpoint/review-fold.ts` checks the event again. It makes sure of these things:
+
+- Each ranked finding has one decision.
+- A `superseded` finding names a finding with the decision `fix`.
+- Each decision follows `settlementRulesV1`.
+
+The engine reads version 1 with an empty list of settled choices.
+
+A run records its decisions one time. Thus the event does not follow the configuration, and the fold accepts each version in each run ([TD1 of the settled choice](2026-11-06-choice-settled-on-the-record.design.md#td1-a-new-version-of-decisionsrecorded-which-any-run-may-record)).
+
+### The events of a person
+
+`answer.recorded@1` is an answer of a person to a finding. It applies to a decision that takes an answer, which is an `ask` or a `fix` that departs from a rule. An answer that selects an edit owes that edit, and an answer pass applies it.
+
+`risk.graded@1` is the grade of a person for the risk of a change. It is about the run, it owes no edit, and it opens no pass ([TD7 of the risk of a change](2026-12-03-risk-of-a-change.design.md#td7-a-persons-grade-is-a-kind-of-event-of-its-own)). `gradeRun` in `src/review/answer.ts` selects the run, appends the event and writes the copy of the report again. `gradeRisk` in `src/command.ts` refuses the flags that apply only to an answer to a finding.
+
+### The report and the JSON form
+
+`briefOf(state)` in `src/review/brief.ts` builds the brief of a run from the fold only. It reads no artifact and no file of the repository. `findingBlock` in `src/review/report.ts` writes the block of one finding. The block gives the place, the summary, the reason of the ranking worker and the evidence. Then it gives the lines of the decision and the lines of the fix. `decisionBlockLines` in `src/review/decision-report.ts` writes the lines of the decision.
+
+`src/review/brief-json.ts` defines each version of the JSON form as a schema of its own. Version 6 is the newest. Each of its findings has the number, the id, the merged ids, the severity, the verdict, the status and the summary.
+
+### The place of a finding in the patch
+
+A run captures the patch of its change as an artifact, and the scope of the run names it. `patchFiles` in `src/replay/decider.ts` reads that patch and gives the files of the change with their parts of the patch. `diffStateOf` in `src/review/pull-request-view.ts` says what a patch does to one line: `added`, `context`, or a state outside the hunks. `placeFindings` uses the place of the primary candidate of a finding. The context of a phase, `PhaseContext`, can read the artifacts of the run.
+
+### The replay of the decider
+
+`npm run replay-decider` builds the task of the decider again from the ledger of a recorded run. It uses the engine and the prompts of the checkout that runs it. It checks the answer with `deciderOutputSchema` and `checkDecisions`, and it writes the decisions to a directory. It appends nothing to the ledger of the run.
+
+### The digest of the prompts
+
+A run records the digest of its prompts when the engine configures it. The engine refuses to resume the run with different prompts, and it names `--roles <dir>` as the action. With `--roles`, a newer engine runs with older prompts. Thus the task of a worker, which is code of the engine, must not depend on a definition that only the newest prompts contain.
+
+## Design
+
+### The vocabulary (R2)
+
+`src/review/vocabulary.ts` gets `origins`, the list `['introduced', 'worsened', 'existing']` in the order of R4, with a schema and words for the report. `src/checkpoint/events.ts` gets a new frozen vocabulary, `reviewVocabularyV17`, which is version 16 with `origins`. A test makes sure that the frozen list is equal to the list of `vocabulary.ts`.
+
+### The rubric (R1 to R5)
+
+The fragment `roles/fragments/decider-rubric.md` changes in 3 places. The row "Regression" of the table of checks becomes the row "Origin". One paragraph after the table tells the decider to record the origin. The first reason of a `leave` uses the value `existing`. This is the proposed text of the 3 places. The work can change the words after the first replays, and the record of the verification then says so.
+
+```
+| Origin | How does what the finding names relate to the change? | Compare the before state the scope block freezes with the after state, and ask: with the change reverted, would the same failure happen on the same path, with the same result? `existing`: yes, the same. `worsened`: yes, but the change adds a path to it or makes its result worse. `introduced`: no. Cite the lines you compared. |
+```
+
+```
+**Record the origin of every finding** in `origin`: the `value`, and
+one `basis` sentence that says what you compared and cites it, as
+`file:line` or a commit. Give `existing` only when you can cite where
+the before state has the same defect. When you cannot, or when two
+values fit, give the one that asks more of the change, `introduced`
+before `worsened` before `existing`, and name the other in the basis.
+A finding with members takes the value of the member that asks most.
+How old the code is and who wrote it decide nothing: an old defect
+that only the change makes happen is `introduced`.
+```
+
+```
+- `outside-change-not-regression`: acting on it would edit only code
+  the patch neither adds nor changes, outside every function the patch
+  edits, and its origin is `existing`. A defect in a function the patch
+  edits is inside the change, whoever wrote it and whatever its origin.
+```
+
+The fragment is a prompt, and its bytes are the product. The edit is one commit, and that commit changes no code.
+
+### The task of the decider (R13)
+
+`deciderTask` gets a part for the origin, after the part for the settled choices. It states the question of R2, one line for each value, and the rules of R3, R4 and R6. It builds the lines of the values from `origins` and from a map of meanings in `vocabulary.ts`. It builds the lines of the steps from `settleSteps` in the same way. The last paragraph of the task, which describes the answer, names `origin` with its 2 parts.
+
+The task states these definitions because a run with older prompts has a rubric without them. The settled choice made the same decision for its steps.
+
+### The answer and its check (R1, R3, R6)
+
+`deciderOutputSchema` adds `origin` to each decision: an object with `value`, one of `origins`, and `basis`, a text of 1 to 400 characters. Each decision must have the field.
+
+A new function in `src/checkpoint/events.ts`, `originFaultsV1`, gives the faults of one decision:
+
+- The decision is a `leave` with the reason `outside-change-not-regression`, and the value is not `existing`.
+- The basis is blank after the removal of spaces and periods. The function uses `blankText`, as the rules of the settled choice do.
+
+`checkDecisions` calls it for each decision and adds its faults to the list of the refusal. Each fault names the index of the decision and says what to change. For the first fault, the text tells the decider to give the origin `existing` or to decide the finding differently.
+
+### The events and the fold (R1, R6, R8, R9, R12)
+
+One kind gets a version, and one kind is new.
+
+| Event | Payload |
+|---|---|
+| `decisions.recorded@3` | Version 2 with an `origin` in each decision, and `addedLines`, the ids of the findings whose line the change added |
+| `origin.judged@1` | The id of a finding, a value of `reviewVocabularyV17.origins`, and a note or null |
+
+`recordedDecisionSchemaV3` is each variant of version 2 with `origin`. The decision phase records version 3 in each run. It computes `addedLines` before it appends the event ([the section "The note of an added line"](#the-note-of-an-added-line-r7)).
+
+`recordDecisions` applies to version 3 each rule of version 2. It also refuses an event in which a decision has a fault of `originFaultsV1`. It refuses an event in which `addedLines` names an id that is not a decided finding. The reducers of versions 1 and 2 give each decision the origin null and an empty `addedLines`. The type of a decision in the review state, `RecordedDecision`, gets `origin`, an object or null. `ReviewState` gets `addedLines`.
+
+The reducer of `origin.judged@1` is in `src/checkpoint/answer-fold.ts`, with the reducer of `risk.graded@1`. It requires an active run with a written report, as that reducer does. It requires that the id is the id of a ranked finding whose decision has an origin. `ReviewState` gets `personOrigins`, which keeps the last event for each finding, with the time of the event. The event is no entry of `review.answers`. Thus it owes no edit and opens no pass.
+
+### The origin that applies (R9)
+
+A new function, `originOf(review, id)`, is in `src/checkpoint/answer-state.ts`, with `standingAnswer`. For a finding whose decision has an origin, it gives these parts:
+
+- `value`: the value of the person if `personOrigins` has the finding, and the value of the decider in each other case
+- `by`: `person` or `decider`
+- `decider`: the value and the basis of the decider
+- `person`: the value, the note and the time of the person, or null
+- `addedLine`: true if `value` is `existing` and `addedLines` contains the finding.
+
+For each other finding it gives null. The report and the JSON form call this function, and each later reader of the origin calls it too. The function is in `src/checkpoint/` because the later proposal reads it from the fold.
+
+### The note of an added line (R7)
+
+`patchFiles` moves from `src/replay/decider.ts` to a module of `src/review/`, and `diffStateOf` becomes an export of `src/review/pull-request-view.ts`. The move is a commit of its own with no change of behavior.
+
+When the decision phase builds `decisions.recorded@3`, it reads the patch of the scope through the context of the phase. For each ranked finding, it takes the place of the primary candidate, as `placeFindings` does. If the candidate has a place in the repository and `diffStateOf` gives `added` for it, the id of the finding goes into `addedLines`. A finding with no place, a file with no patch and a line outside the hunks give no entry.
+
+The event records a fact of the patch, and it does not record the note. The note depends on the origin that applies, and a person can change that origin later. `originOf` computes the note from the 2 records.
+
+### The command (R8)
+
+`deep-review answer` takes `--origin <value>` in `src/command.ts`. It needs `--finding`, and it permits `--note`, `--run` and `--repo`. With `--origin`, the flags `--option`, `--accept`, `--reject`, `--record-only`, `--budget-usd`, `--roles` and `--risk` are a usage error. The command reads `--finding` as `answer` does: the number that the report prints, or an id.
+
+A function `judgeOrigin` in `src/review/answer.ts` is next to `gradeRun`, and it uses the same locks. It takes the run that `--run` names. Without `--run`, it takes the newest complete run of the worktree whose decisions have an origin. It refuses these, each with its reason:
+
+- a run of a different worktree
+- a run that is not complete
+- a run whose decisions have no origin
+- a finding that the run does not have.
+
+It appends `origin.judged@1` and writes the copy of the report again.
+
+The command prints one line first, and then the block of the finding and the path of the report:
+
+```
+origin recorded: run <id>, finding <number>, <value>
+```
+
+### The report (R10)
+
+`decisionBlockLines` gets the origin of the finding from `originOf` and writes the field `Origin` before the line of the decision. It writes the 3 forms of R10. The basis and the note go through the same function that quotes each text of a worker in the block. `findingBlock` does not change, and no other part of the report reads the origin.
+
+### The JSON form, version 7 (R11)
+
+`briefJsonV7` is a schema of its own. It has the fields of version 6, and each finding has `origin`: null, or an object with the 5 parts that `originOf` gives. `BriefFinding` in `src/review/brief.ts` gets the same field, and `briefOf` fills it from the fold. The short form of the brief and the top of the report do not read it. `deep-review report --json` prints version 7 for each run, and an older run has null for each finding.
+
+### The replay (R16)
+
+The replay of the decider uses `deciderOutputSchema`, `checkDecisions` and the function that maps an answer to recorded decisions. Thus `decisions.json` of a replay with this engine contains the origin of each decision. The replay computes `addedLines` from the same captured patch, and `facts.json` gives the list. The replay needs no new flag.
+
+### An older run and an older engine (R12)
+
+A run with `decisions.recorded@1` or `@2` folds as before this change, with the origin null for each decision. `originOf` gives null, the report writes no field `Origin`, and the JSON form gives null. `judgeOrigin` refuses such a run.
+
+An older engine cannot read `decisions.recorded@3`. It does not open a run that contains this event. It does the same for each run with an event that it does not know.
+
+### The golden fixture
+
+The new version and the new kind change the identity of the checkpoint, so the golden test fails until a new fixture exists. `scripts/golden-checkpoint.ts` gets a run whose decisions are at version 3. That run has one finding for each value, a finding left with `outside-change-not-regression`, an entry of `addedLines`, and 2 events `origin.judged@1` for one finding. `npm run golden -- --output test/fixtures/checkpoints/schema-1-25` writes the fixture. The fixtures up to `schema-1-24` stay, and each must open and fold.
+
+### The skills and the README (R15)
+
+The README changes in these places:
+
+- the description of the decision step
+- the description of the block of a finding
+- the version of the JSON form
+- the list of what `deep-review answer` records.
+
+It gets a short section that defines the 3 values with the examples of Table 2 of the requirements. The step of the 2 skills that answers for the user names `answer --origin`. That edit is a commit of its own, and `npm run build` builds `dist/` again in the last commit.
+
+### The steps of the work
+
+Each step has its tests, and `npm run check` passes at each commit.
+
+1. The vocabulary, `originFaultsV1`, the 2 events, the reducers, `originOf` and the fixture `schema-1-25`.
+2. The move of `patchFiles` and the export of `diffStateOf`, with no change of behavior.
+3. The schema of the answer, `checkDecisions`, the task of the decider, and `addedLines` in the decision phase. The fake runtime of the tests gives an origin.
+4. The rubric of the decider, as a commit that changes only the fragment.
+5. The report and version 7 of the JSON form.
+6. `answer --origin`.
+7. The replay, the contract test, the README, the skills and the build.
+8. The acceptance runs, and the record of the verification.
+
+Part 3 of the acceptance runs can complete after the merge ([PD16 of the requirements](2026-12-06-origin-of-a-finding.requirements.md#pd16-the-merge-does-not-wait-for-the-counts-of-the-judged-week)). A later commit then adds its counts to the section Verification.
+
+## Technical Decisions
+
+### TD1: A new version of `decisions.recorded` that each run records
+
+The design follows the settled choice: a run records its decisions one time, so the fold accepts version 3 in each run. The other option is a new version of `review.configured` for each configuration that the engine writes. Its only benefit is that a run from before this change, resumed after it, keeps the older answer. Such a run gets the definitions from the task (R13), so it does not need that benefit.
+
+### TD2: The origin is part of the decision
+
+The origin is in the answer of the decider and in the event of the decisions. A different option is an event of its own, such as `origins.recorded@1`, from the same answer. That option permits a run that has decisions and no origins, and each reader must then handle that state. With one event, a run after this change has an origin for each decision or no decision.
+
+### TD3: The phase and the fold check the same rules
+
+`checkDecisions` refuses an answer before the engine records it, so the decider answers again. The fold refuses an event that breaks the same rules, so a fault of the engine cannot record one. The settled choice made this decision for its rules ([its TD3](2026-11-06-choice-settled-on-the-record.design.md#td3-the-phase-and-the-fold-both-hold-the-rules-of-the-settlement)). The cost is the same: the rules of version 3 do not change after the merge, and a new rule is a new version.
+
+### TD4: The origin of a person is a kind of event of its own
+
+`answer.recorded@1` applies to a decision that takes an answer, and its answer selects an option or accepts a departure. An origin applies to each decided finding, and it selects no option and owes no edit. A new version of `answer.recorded` needs an exception in each of these rules. `origin.judged@1` needs none. The name follows `risk.graded@1`: a person graded the risk, and a person judged the origin. The command stays `deep-review answer`, which a person already knows.
+
+### TD5: The event records the added lines, and the note is computed
+
+The brief reads the fold only, and the fold reads no artifact. Thus a reader of the report cannot compute the note from the patch. The decision phase can read the patch, so it records the fact that the note needs. A boolean list is sufficient, because the note has one condition: the change added the line.
+
+The fold does not check `addedLines` against the patch, because it cannot read the patch. It checks only that each id is a decided finding. The design rejects a record of the note itself, because the note changes when a person records an origin.
+
+### TD6: The basis is a text, and the engine checks only that it is not blank
+
+A structured citation, such as a path and a line in the base, lets code check that the file exists in the base. But a basis frequently cites 2 places, or a commit, and a structure for each case costs the decider more than it gives. The grounds of a decision are a text with citations for the same reason. The cost is NG4: no code checks the citation.
+
+### TD7: `originOf` is the only reader of the 2 records
+
+Each place that shows or uses an origin calls `originOf`. No place reads `decision.origin` or `personOrigins` directly, except the function and the fold. Thus the rule of R9 is in one place, and the later proposal changes no reader when it uses the origin.
+
+### TD8: Version 7 of the JSON form for each run
+
+The JSON form has one current version, and `report --json` prints it for each run that the engine can read. An older run gives null for the origin, as it gives `older` for the risk in version 6. A program that checks the version number of the JSON form must accept 7.
+
+## Open Questions
+
+### OQ1: Does the decider follow the rule for 2 values that fit?
+
+The rule of R4 is against the habit of a model to select the middle value. The first replays show how frequently the decider records `worsened`. They also show if the basis names the other value. If the share of `worsened` is high, the words of the rubric change before the merge.
+
+### OQ2: How frequently is an `existing` finding on an added line moved code?
+
+No recorded run answers this, because no run recorded an origin. M4 of the requirements gives the count. If the change moved the code of most such findings, a later change can read the removed lines of the patch to find a move.
+
+### OQ3: Does the decider complete with the longer answer on Codex?
+
+The replays of the acceptance runs use the runtime of each recorded run. If no recorded run used Codex, the acceptance runs add one real run on Codex.
+
+## Test Strategy
+
+### R1, R3 and R6: The answer and its check
+
+Tests of `checkDecisions` give an answer with each fault of `originFaultsV1` and make sure that the refusal names the index and the rule. They make sure that the engine accepts `fix`, `ask` and each other reason of a `leave` with each of the 3 values. A test of `deciderTask` makes sure that the task contains the question, the 3 values and the 2 rules. It also makes sure that the task shows the faults of a refused answer.
+
+### R1, R8, R9 and R12: The events and the fold
+
+Tests of the fold make sure of these things:
+
+- Version 3 folds with an origin for each decision.
+- Versions 1 and 2 fold with the origin null.
+- The fold refuses an event with a fault of `originFaultsV1`.
+- The fold refuses an entry of `addedLines` for an id that is not decided.
+
+Tests of `origin.judged@1` make sure of these things:
+
+- The last event applies, and the earlier events stay in the ledger.
+- The reducer refuses a run with no origin.
+- The reducer refuses a finding that the run does not have.
+
+The golden test makes sure that the fixture `schema-1-25` folds to what it recorded, and that each older fixture opens and folds.
+
+### R7: The note of an added line
+
+A test of the decision phase uses a patch with one added line, one context line and one file with no patch. It makes sure that only the finding on the added line is in `addedLines`. A test of `originOf` makes sure that the note is true only when the value that applies is `existing`. It also makes sure that an origin of a person changes the note.
+
+### R8: The command
+
+Tests of the command make sure of these things:
+
+- the usage errors
+- the run that the command selects with no `--run`
+- each refusal, with its reason
+- the line that the command prints.
+
+One test makes sure that the command starts no worker and edits no file of the worktree.
+
+### R10 and R11: The report and the JSON form
+
+Tests of the report make sure of the 3 forms of the field, with a basis that contains characters of Markdown. Tests of the JSON form use 3 runs: a run with origins, a run with an origin of a person, and an older run. They make sure that version 7 passes its schema for each run.
+
+### R13: A run with older prompts
+
+A test makes sure that the task of the decider contains the definitions, so they do not depend on the role prompt. The contract test of resumable runs gives an origin in each answer of its decider. It makes sure that a run that stopped in the decision phase records version 3 after a resume.
+
+### R14: No other part of a review changes
+
+The tests compare 4 results with their values from before this change:
+
+- the places that `placeFindings` gives
+- the plan that `planFixes` gives
+- the approval decision
+- the status of each finding.
+
+They use the runs of the golden fixtures and the runs of the tests of the form. The tests of these functions from before this change must pass with no edit of an expected value. The only exception is the version of the JSON form.
+
+### R16: The acceptance runs
+
+The record of the verification gives, for each part of R16, what ran and the counts of M1 to M5. It names each run by its repository and its pull request when these are public, and by a count when they are not.
+
+## Verification
+
+No checks have run yet.
