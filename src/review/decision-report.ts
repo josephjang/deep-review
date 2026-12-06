@@ -11,7 +11,7 @@
  * when a setting or a person's origin makes it differ from the decision
  * (R14, R20, R21 of what a review asks).
  */
-import { answerWords, madeTheEdit, originOf, ownPersonOrigin, passOf, standingAnswer, type PersonOriginOf, type RecordedAnswer } from '../checkpoint/answer-state.ts';
+import { answerWords, madeTheEdit, originOf, passOf, personOriginLifts, standingAnswer, type PersonOriginOf, type RecordedAnswer } from '../checkpoint/answer-state.ts';
 import type { CandidateChoice, RecordedDecision } from '../checkpoint/events.ts';
 import { appliedOptionOf, lastFixesAnswerOf } from '../checkpoint/fix-state.ts';
 import { demandOf, responseOf } from '../checkpoint/demand-state.ts';
@@ -131,18 +131,6 @@ export const personOriginBy = (person: PersonOriginOf): string => `recorded by a
 const nextReviewWords = (pullRequest: boolean, fix: boolean): string => (pullRequest ? `A new review of the pull request${fix ? ' with `--fix`' : ''} gets this origin.` : 'A new review does not get this origin.');
 
 /**
- * Whether a person's origin lifted the setting from the finding `id`
- * (R21 of what a review asks): a person recorded in this run an origin
- * other than `existing`, which no setting leaves. A carried origin is not
- * one of this run, and a person's answer lifts a setting too (R9), with
- * no origin of a person.
- */
-function originLifts(review: ReviewState, id: string): boolean {
-  const person = ownPersonOrigin(review, id);
-  return person !== null && person.value !== 'existing';
-}
-
-/**
  * The line of a finding's block on its demand, when it differs from what
  * the decision says (R14, R20, R21 of what a review asks): a person's
  * origin contradicts the decision; a person's origin made the demand an
@@ -157,7 +145,7 @@ function demandLines(review: ReviewState, id: string, quote: DecisionQuote): str
   const value = originOf(review, id)?.value;
   if (demand.reason === 'contradicted') return [`No decision applies: a person recorded the origin \`${value ?? ''}\`, and the decision says that the change did not make the defect. ${nextReviewWords(quote.pullRequest, false)}`];
   if (review.fix !== null && demand.kind === 'edit' && lastFixAnswer(review, review.fix, id).outcome === 'left by a setting') {
-    return originLifts(review, id) ? [`Asked of this change after the fix plan: a person recorded the origin \`${value ?? ''}\` after the fix plan left this finding by a setting, so no fixer saw it. ${nextReviewWords(quote.pullRequest, true)}`] : [];
+    return personOriginLifts(review, id) ? [`Asked of this change after the fix plan: a person recorded the origin \`${value ?? ''}\` after the fix plan left this finding by a setting, so no fixer saw it. ${nextReviewWords(quote.pullRequest, true)}`] : [];
   }
   if (demand.setting !== null) {
     const { name, value: response, layer } = demand.setting;

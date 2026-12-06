@@ -11,7 +11,7 @@
  * render this one value, as version 7 of the JSON form; the shapes of the
  * versions before it are frozen in brief-json.ts.
  */
-import { answerWords, originOf, owedAnswers, standingAnswer, unmatchedJudgments, type FindingOrigin, type RecordedAnswer } from '../checkpoint/answer-state.ts';
+import { answerWords, originOf, owedAnswers, personOriginLifts, standingAnswer, unmatchedJudgments, type FindingOrigin, type RecordedAnswer } from '../checkpoint/answer-state.ts';
 import { demandOf, type Demand } from '../checkpoint/demand-state.ts';
 import type { AssessmentRecorded, CarriedEntry, ChangeCondition, RecordedDecision, ScopeMode, ScopeState, TreeRevised } from '../checkpoint/events.ts';
 import { budgetStoppedUnits, committedRevisions, type FixState, type PlannedCheck } from '../checkpoint/fix-state.ts';
@@ -448,14 +448,27 @@ function findingStatusOf(context: BriefContext, id: string, decision: RecordedDe
   const outcome = context.outcomes.get(id)?.last;
   if (outcome === 'applied' || outcome === 'already applied') return departs ? 'fixed-against-rule' : 'fixed';
   if (outcome === 'deferred' || outcome === 'blocked' || outcome === 'not attempted') return 'not-fixed';
-  if (askedAfterPlan(context, id)) return 'not-fixed';
+  // A finding the plan left by a setting and that the review now asks for got no fixer, whatever lifted the setting: a person's origin (R21 of what a review asks), a person's answer (R9), or responses other than the run's in a replay.
+  if (outcome === 'left by a setting' && demand.kind === 'edit') return 'not-fixed';
   // An answer recorded only, or whose pass was refused, still owes its edit, so the finding is not left as the person asked.
   if (standing !== null && standing.appliedBy === null) return 'not-fixed';
   return 'left';
 }
 
-/** Whether the fix plan left a finding by a setting and a person's origin recorded after the plan made its demand an edit, so no fixer saw it (R21 of what a review asks). */
-const askedAfterPlan = (context: BriefContext, id: string): boolean => context.outcomes.get(id)?.last === 'left by a setting' && demandOf(context.review, id).kind === 'edit';
+/**
+ * The finding whose origin a person recorded after the fix plan left the
+ * finding `id` by a setting, and which made the demand of `id` an edit, so
+ * no fixer saw it (R21 of what a review asks): `id` itself, or a finding
+ * that the fix of `id` removes (R8). Null when no origin of a person did
+ * it, as when a person's answer lifted the setting (R9).
+ */
+function liftedAfterPlan(context: BriefContext, id: string): string | null {
+  if (context.outcomes.get(id)?.last !== 'left by a setting') return null;
+  const demand = demandOf(context.review, id);
+  if (demand.kind !== 'edit') return null;
+  if (personOriginLifts(context.review, id)) return id;
+  return demand.kept.find((kept) => personOriginLifts(context.review, kept)) ?? null;
+}
 
 /** The numbers of the findings whose fix a revision holds, from the ids it names. */
 const revisionFindings = (context: BriefContext, findings: readonly string[]): number[] => findings.flatMap((id) => {
@@ -514,11 +527,14 @@ function needsFactsOf(context: BriefContext, questions: readonly BriefQuestion[]
     if (departing.has(id)) return [];
     // A question whose default no fixer applied says so in its own item; an answer an answer pass did not apply is unfinished work.
     if (['deferred', 'blocked', 'not attempted'].includes(outcomes.last) && (decisionOf.get(id)?.decision !== 'ask' || outcomes.byAnswerPass)) return [{ finding: number(id), why: unappliedWhy(outcomes, started.has(id)), answer: outcomes.byAnswerPass }];
-    // A finding a person's origin made an edit after the fix plan left it by a setting is work the run did not do; only a new review gets the origin to a fixer (R21 of what a review asks).
-    if (askedAfterPlan(context, id)) return [{ finding: number(id), why: `a person recorded its origin after the fix plan left it by a setting, so no fixer saw it, and ${pullRequest ? 'a new review of the pull request with `--fix` gets that origin' : 'a new review does not get that origin'}`, answer: false }];
     // An answer recorded only, or whose pass was refused, owes its edit until the same answer is given again without `--record-only`.
     const answer = owed.get(id);
-    return answer === undefined ? [] : [{ finding: number(id), why: `no answer pass applied it yet, and ${codeSpan(answerCommand(context.state.id, number(id), choiceFlag(answer)))} applies it`, answer: true }];
+    if (answer !== undefined) return [{ finding: number(id), why: `no answer pass applied it yet, and ${codeSpan(answerCommand(context.state.id, number(id), choiceFlag(answer)))} applies it`, answer: true }];
+    // A finding a person's origin made an edit after the fix plan left it by a setting is work the run did not do; only a new review gets the origin to a fixer (R21 of what a review asks).
+    const lifted = liftedAfterPlan(context, id);
+    if (lifted === null) return [];
+    const whose = lifted === id ? 'its origin' : `the origin of finding ${String(number(lifted))}, which its fix removes,`;
+    return [{ finding: number(id), why: `a person recorded ${whose} after the fix plan left it by a setting, so no fixer saw it, and ${pullRequest ? 'a new review of the pull request with `--fix` gets that origin' : 'a new review does not get that origin'}`, answer: false }];
   });
   const plausible = new Set(findings.filter((finding) => finding.verdict === 'PLAUSIBLE').map((finding) => finding.id));
   const readFirst = fix === null ? [] : fix.revisions.flatMap((revision, index) => {
