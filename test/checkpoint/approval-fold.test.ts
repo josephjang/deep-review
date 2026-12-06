@@ -90,7 +90,7 @@ describe('review.configured@16', () => {
       return result;
     };
     const values = settingsBlockV3().values as object;
-    refuses(configuredAs((old) => ({ ...old, fix: true, checks: { timeoutMs: 600_000 }, fixes: { batchSize: 4 }, settings: settingsBlockV3('clean', 'repository', { values: { ...values, 'checks.build': null, 'checks.typecheck': null, 'checks.lint': null, 'checks.test': null } }) })), /is configured to explain its review in a run that fixes/);
+    refuses(configuredAs((old) => ({ ...old, fix: true, checks: { timeoutMs: 600_000 }, fixes: { batchSize: 4 }, settings: settingsBlockV3('clean', 'repository', { values: { ...values, 'checks.build': null, 'checks.typecheck': null, 'checks.lint': null, 'checks.test': null } }) })), /is configured to explain its review in a run that fixes, which records version 14/);
     const unnamedScope: Record<string, unknown> = { ...pullRequestScope };
     delete unnamedScope.pullRequest;
     const unnamedRequest: Record<string, unknown> = { ...pullRequestScope.request };
