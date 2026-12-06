@@ -61,6 +61,11 @@ describe('the line of the demand in the block of a finding', () => {
     assert.deepEqual(demandLine(state, 'RIPPLE-1'), []);
     const block = findingBlockOf(state, 'RIPPLE-1')!;
     assert.ok(block.some((line) => line.startsWith('- Answer: ')), block.join('\n'));
+    const brief = briefOf(state);
+    assert.deepEqual(brief.findings.map((finding) => finding.status), ['not-fixed', 'left']);
+    const item = brief.needs.find((need) => need.finding === 1 && need.rank === 4)!;
+    assert.match(item.lines[0]!, /no answer pass applied it yet, and `[^`]*answer[^`]*--accept`/);
+    assert.doesNotMatch(item.lines[0]!, /origin/);
   });
 
   it('names no origin when a person recorded `existing`, which lifts no setting, before an answer that does (R9, R21)', () => {

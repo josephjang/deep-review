@@ -140,6 +140,18 @@ export function ownPersonOrigin(review: Parameters<typeof originOf>[0], id: stri
 }
 
 /**
+ * Whether a person's origin can have lifted a setting from the finding
+ * `id` (R21 of what a review asks): a person recorded in this run an
+ * origin other than `existing`, which no setting leaves. A carried origin
+ * is not one of this run, and a person's answer lifts a setting too (R9),
+ * with no origin of a person.
+ */
+export function personOriginLifts(review: Parameters<typeof originOf>[0], id: string): boolean {
+  const person = ownPersonOrigin(review, id);
+  return person !== null && person.value !== 'existing';
+}
+
+/**
  * The version of the decisions a run records (R23 of what a review asks):
  * 4, each with its match, in a run that carried an earlier judgment of
  * its pull request, and 3 otherwise, which is the version the fold
