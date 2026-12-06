@@ -43,6 +43,12 @@ describe('originFaultsV1 (R6 of the origin of a finding)', () => {
     assert.deepEqual(originFaultsV1({ decision: 'fix', leave: null, origin: { value: 'introduced', basis: ' . ' } }), ['gives an origin whose basis is blank; state in one sentence what you compared, and cite it']);
     assert.equal(originFaultsV1({ ...leave('outside-change-not-regression'), origin: { value: 'worsened', basis: '...' } }).length, 2);
   });
+
+  it('refuses a basis of only zero-width characters, which `\\s` does not cover, and accepts one they sit in', () => {
+    const blank = ['gives an origin whose basis is blank; state in one sentence what you compared, and cite it'];
+    for (const basis of ['​', '⁠', '﻿', ' ​.⁠ ']) assert.deepEqual(originFaultsV1({ decision: 'fix', leave: null, origin: { value: 'introduced', basis } }), blank, JSON.stringify(basis));
+    assert.deepEqual(originFaultsV1({ decision: 'fix', leave: null, origin: { value: 'introduced', basis: '​src/a.ts:4 holds the same division before the change' } }), []);
+  });
 });
 
 describe('decisions.recorded@3 (R1, R6, R7, R12 of the origin of a finding)', () => {

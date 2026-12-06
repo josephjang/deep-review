@@ -67,7 +67,7 @@ describe('the origin in the decider\'s task (R2 to R4, R6, R13 of the origin of 
   it('states the rule for 2 values that fit and the rules the engine refuses an answer by', () => {
     assert.ok(task.includes('When two values fit, give the one that asks more of the change, in this order: `introduced`, `worsened`, `existing`; and name the other in the basis. A finding with members takes the value of the member that asks the most.'));
     assert.match(task, /^- A finding left as `outside-change-not-regression` has the origin `existing`\./m);
-    assert.match(task, /^- The `basis` says more than whitespace and periods\.$/m);
+    assert.match(task, /^- The `basis` says more than whitespace, periods and invisible characters\.$/m);
     assert.match(task, /`origin` gives the `value` of the origin and its `basis`, as above, for every decision\./);
   });
 

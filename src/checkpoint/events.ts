@@ -2998,6 +2998,15 @@ interface SettlementFacts {
 const blankText = (text: string): boolean => /^[.\s]*$/.test(text);
 
 /**
+ * Whether the basis of an origin says nothing once its whitespace, periods
+ * and Unicode format characters are set aside: as `blankText`, but a basis
+ * of only zero-width characters such as U+200B and U+2060, which `\s` does
+ * not cover, is blank too. `blankText` stays as it is, since the settled
+ * choices of `decisions.recorded@2` are frozen with it.
+ */
+const blankOriginText = (text: string): boolean => /^[.\s\p{Cf}]*$/u.test(text);
+
+/**
  * A candidate of a finding as the rules of the settled choice read it,
  * and as the review shows its choice (PD9 of the settled choice): its id,
  * and the choice its verifier left to the author, null when it named
@@ -3587,7 +3596,8 @@ interface OriginFacts {
  * Each rule of the origin a decision breaks, as what follows its name in a
  * sentence (R6 of the origin of a finding): a finding left as
  * `outside-change-not-regression` has the origin `existing`, and the
- * basis says more than whitespace and periods. The first fault tells the
+ * basis says more than whitespace, periods and invisible characters
+ * (`blankOriginText`). The first fault tells the
  * decider to change the decision first, since an origin `introduced` or
  * `worsened` puts the finding inside the change, and permits `existing`
  * only with a place in the base (R3, PD5). None for a decision that keeps
@@ -3599,7 +3609,7 @@ export function originFaultsV1(decision: OriginFacts): string[] {
   if (decision.decision === 'leave' && decision.leave?.reason === 'outside-change-not-regression' && decision.origin.value !== 'existing') {
     faults.push(`is left as \`outside-change-not-regression\` with the origin \`${decision.origin.value}\`, and that reason needs \`existing\`: an origin \`${decision.origin.value}\` says that the change made the defect or made it worse, so the finding is inside the change; change the decision first, to \`fix\` or \`ask\` or to a \`leave\` for another reason, and give \`existing\` only where the basis cites the same defect in the base`);
   }
-  if (blankText(decision.origin.basis)) faults.push('gives an origin whose basis is blank; state in one sentence what you compared, and cite it');
+  if (blankOriginText(decision.origin.basis)) faults.push('gives an origin whose basis is blank; state in one sentence what you compared, and cite it');
   return faults;
 }
 
