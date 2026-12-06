@@ -296,14 +296,16 @@ The README gets a section for the 3 settings, with the example, the 3 responses 
 Each step has its tests, and `npm run check` passes at each commit.
 
 1. `demandOf` with the rules from before this change, `actsOf`, and each reader of Table 2. This step changes no behavior and no event.
-2. The 3 settings in the registry, the vocabulary, and the new versions and the new kind of event with their reducers. This step also has `originFaultsV2`, the new source of `originOf` and the fixture `schema-1-26`. The engine does not yet write the new events.
-3. The configuration that the controller writes, at versions 17 and 18, with `config show` and `config explain`.
-4. Step 3 of `demandOf`, the contradicted decision, the routes of the fix plan and the approval decision at version 3.
-5. The report, `status`, the brief and version 8 of the JSON form.
-6. The review on a pull request: the form, the words in 2 languages and the task of the writer.
+2. The 3 settings in the registry, the vocabulary, and the new versions and the new kind of event with their reducers. This step also has step 3 of `demandOf`, the contradicted decision and the routes of the fix plan. The reducer of the fix plan reads them. It has `originFaultsV2`, the new source of `originOf` and the fixture `schema-1-26`. The engine does not yet write the new events, so no run records a response.
+3. The approval decision at version 3, and the outcomes of the fix report.
+4. The report, `status`, the brief and version 8 of the JSON form.
+5. The review on a pull request: the form, the words in 2 languages and the task of the writer.
+6. The configuration that the controller writes, at versions 17 and 18, with `config show` and `config explain`. From this step, a response changes a review.
 7. The carry: `earlierJudgments`, the event, the task and the answer of the decider.
 8. `scripts/demand-of.ts`, the contract test, the README, the skills and the build.
 9. The acceptance runs, and the record of the verification.
+
+The order has 2 reasons. The fixture of step 2 has a fix plan with a finding that a setting leaves. Thus the reducer of that plan needs the rule of the settings in the same step. The fold refuses `publish.prepared@2` in a run that records the 3 settings, so `publish` writes version 3 before the controller records them. Between step 2 and step 6, the engine knows the 3 settings and records none of them. The series merges as one pull request, so a marketplace installs no engine at such a commit.
 
 ## Technical Decisions
 
