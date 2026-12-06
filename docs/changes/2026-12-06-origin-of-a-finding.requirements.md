@@ -477,6 +477,12 @@ A later run of the same pull request, after a push or after a fix, gives new ids
 
 Thus the later proposal must carry the origin of a person to a later run of the same change. It must do this before a setting uses the value `existing`. This proposal does not do it, because no behavior uses the origin.
 
+### RK12: The origin of a person can contradict the decision
+
+A person can record `introduced` for a finding that the decider left with the reason `outside-change-not-regression`. The block of the finding then shows the origin `introduced` above a decision that says the change did not make the defect. No code marks this, because R9 does not compare the origin of a person with a decision.
+
+In this change, no behavior uses the origin, so the decision stays and nothing else changes. A person who wants the finding corrected can correct it, or can run a new review. The later proposal decides if an origin of a person changes a decision of this kind.
+
 ## Open Questions
 
 No open question stays in these requirements. On 2026-12-06 the author answered the 2 open questions that these requirements had. Each answer is now a product decision:
