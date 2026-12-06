@@ -155,7 +155,9 @@ The record of the settings gets 2 versions, because the 2 kinds of run record di
 
 Table 3. The 2 new versions of the record of the settings.
 
-`review.configured@17` is the payload of version 14 with the record at version 4. `review.configured@18` is the payload of version 16 with the record at version 5. The controller writes one of the 2 for each new run. `recordedNames`, `settingsRecordVersion` and `settingOf` in `src/config/record.ts` learn the 2 versions. For a run configured before this change, `settingOf` gives no value and no layer for the 3 settings. The report then gives no line for them.
+`review.configured@17` is the payload of version 14 with the record at version 4. `review.configured@18` is the payload of version 16 with the record at version 5. The controller writes one of the 2 for each new run.
+
+`recordedNames`, `settingsRecordVersion` and `settingOf` in `src/config/record.ts` learn the 2 versions. Version 4 has the names of version 1 and the 3 settings, and no name that version 2 or version 3 adds. Thus `recordedNames` selects the names by the version, and not with `record >= 2` as before this change. For a run configured before this change, `settingOf` gives no value and no layer for the 3 settings. The report then gives no line for them.
 
 ### The fix plan (R21)
 
@@ -216,7 +218,9 @@ The reducer of `explanation.recorded` checks only that each finding that it name
 
 `decisionLines` in `src/review/writer-task.ts` gives the writer the decision of each finding as data. For a finding that a setting leaves, it adds the line of the demand as decided. A contradicted decision is not possible when the writer starts, because a person records an origin only after the report. The checks of the answer of the writer use `findingsLeftAsIs`, which now follows the demand as decided.
 
-`approvalBlock` adds one line when the list `left` of the approval decision is not empty. The line gives the count, the numbers of the findings and the settings with their layers. It also gives the count with an origin that a person recorded in the run, and the count with a carried origin. `fitOrder` in `src/review/pull-request-fit.ts` treats an entry of the new section as it treats a finding left as is. The shortest form gives the count of the list.
+`approvalBlock` adds one line when the list `left` of the approval decision is not empty. The line gives the count for each severity, the numbers of the findings and the settings with their layers. It also gives the count with an origin that a person recorded in the run, and the count with a carried origin. The line names 5 findings at most, the limit that `maxNamedAnswers` sets for the answers, and it gives the count of the others.
+
+`fitOrder` in `src/review/pull-request-fit.ts` treats an entry of the new section as it treats a finding left as is. The shortest form gives the count of the list.
 
 ### The earlier judgments (R22)
 
@@ -265,7 +269,7 @@ The reducer `recordDecisions` applies to version 4 each rule of version 3 and `o
 
 ### The replay and the script (R28)
 
-`npm run replay-decider` builds the task from the ledger, so it gives the entries of a recorded run to the decider with no change of the script. `withDecisions` in `src/replay/decider.ts` writes version 4 for a run with the event.
+`scripts/replay-decider.ts` does not change. `src/replay/decider.ts` changes in 3 places for a run whose event has an entry. It gives the entries to `deciderTask`. It gives the schema with `match` to the worker and the entries to `checkDecisions`. `withDecisions` writes version 4. The replay has the event in its part of the ledger, because the engine appends the event before the first decisions.
 
 A new script, `scripts/demand-of.ts`, prints the demand of each finding of a recorded run. It takes a response for each severity, and it computes the demand with those responses in place of the recorded ones. With `--compare`, it prints each finding for which a rule from before this change and the demand give different results. The script has a copy of those 4 rules for this purpose. It starts no worker and appends no event.
 
@@ -273,7 +277,9 @@ A new script, `scripts/demand-of.ts`, prints the demand of each finding of a rec
 
 ### The golden fixture
 
-The new kind and the new versions change the identity of the checkpoint, so the golden test fails until a new fixture exists. `scripts/golden-checkpoint.ts` gets 2 runs of one pull request. The first has its configuration at version 18 with the example of the requirements, and it has an `origin.judged@1`. The second has `origins.carried@1`, `decisions.recorded@4` with a match, a fix plan with a finding that a setting leaves, and `publish.prepared@3`. `npm run golden -- --output test/fixtures/checkpoints/schema-1-26` writes the fixture. Each older fixture stays, and each must open and fold.
+The new kind and the new versions change the identity of the checkpoint, so the golden test fails until a new fixture exists. `scripts/golden-checkpoint.ts` gets 3 runs. The first 2 are runs of one pull request. The first has its configuration at version 18 with the example of the requirements, and it has an `origin.judged@1`. The second has `origins.carried@1`, `decisions.recorded@4` with a match, a fix plan with a finding that a setting leaves, and `publish.prepared@3`. The third has no pull request: its configuration is at version 17, and it has a fix plan.
+
+`npm run golden -- --output test/fixtures/checkpoints/schema-1-26` writes the fixture. Each older fixture stays, and each must open and fold.
 
 ### The skills and the README (R27)
 
@@ -390,11 +396,17 @@ Tests of the summary, the reasons to look, `nothingToFix` and the approval block
 
 Tests of the registry make sure of the values, the defaults and the refusal of `leave` for critical. Tests of the configuration make sure that each kind of run records the 3 settings with their layers, at the correct version. A test makes sure that a continued run does not read a changed response.
 
+### R11: The tasks of the workers
+
+A test builds the tasks of one run 2 times: with `act` for each severity, and with a response other than `act` for each. It makes sure that the tasks of the finders, the verifiers, the ranking worker and the decider have the same bytes. It makes sure that the task of a fixer contains no name of a setting, no response and no line of the demand. The task of a fixer differs only in the findings that the fixer gets.
+
 ### R12 to R18 and R24: What the reader sees
 
 Tests of the report make sure of the 4 lines of the demand and of the section for a later change. They also make sure of the fourth form of the field `Origin`. Tests of the form render a review with each response, in English and in Korean, and a review that does not fit. Tests of the JSON form make sure that version 8 passes its schema for a run of each version of the record. A test of the task of the writer makes sure that the task gives the data of R14. It also makes sure that the task names no setting for each other finding.
 
 One test makes sure that the record of an `ask` that a setting leaves has its options and no notice of the fix pass. Tests of the form also render a review after an origin of a person, for each of the 3 notices of late data. In each of those reviews, no finding moves.
+
+Tests of `settingsHeaderLine` and `settingsNotes` make sure of the line of each setting that is not `act`, with its layer and its count. A test of `deep-review status` makes sure of the same counts (R17).
 
 ### R15, R19 and R21: The records of the fix plan and of the approval decision
 
