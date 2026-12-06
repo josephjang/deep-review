@@ -175,7 +175,7 @@ Each part of Table 1 reads the demand, and no part reads the kind of a decision 
 | The fix pass | No fixer gets it. The report of the fix pass says that a setting left it. | No fixer gets it, as before this change. |
 | The approval decision | It does not prevent an approval. | It prevents an approval. |
 | The status in the report and in the JSON form | `left` | `left` |
-| The questions and the departures at the top of the report | Its question is not in the questions. Its departure is not in the departures. | No change. |
+| The questions and the departures at the top of the report | Its question is not in the questions. Its departure is not in the departures, unless a fixer applied the fix (R21). | No change. |
 
 Table 4. What each part of the engine does in the 2 new cases.
 
@@ -332,7 +332,7 @@ In a new run of the same pull request, the decider gets the origin of the person
 
 The fix plan of a run records each finding that no fixer gets. A person can record an origin after the fix plan. The plan does not change, and the engine starts no fixer.
 
-If the fix plan left the finding by a setting, and the finding then has the demand `edit`, its status is `not-fixed`. The report says that the origin of a person changed the demand after the fix plan. It names the action: a new run of `deep-review review`. If a fixer already corrected a finding that a setting now leaves, the fix stays, and the status is `fixed`.
+If the fix plan left the finding by a setting, and the finding then has the demand `edit`, its status is `not-fixed`. The report says that the origin of a person changed the demand after the fix plan. It names the action: a new run of `deep-review review`. If a fixer already corrected a finding that a setting now leaves, the fix stays, and the status is `fixed`. A departure that the fix made stays at the top of the report, and a person can accept or reject it.
 
 ### R22: A later run reads the earlier judgments of its pull request
 
@@ -573,7 +573,7 @@ Each run records the 3 settings before its first worker (R10). The decision of t
 
 ### Principle 3, rules can be wrong, and a departure is reported
 
-A finding that a setting leaves gets no fix, so the review makes no departure for it. The block of the finding keeps the departure that the decider planned. No departure that a run makes is hidden.
+A finding that a setting leaves gets no fix, so the review makes no departure for it. The block of the finding keeps the departure that the decider planned. A fixer can apply a fix before a person records `existing` for its finding. The departure of that fix stays at the top of the report (R21). No departure that a run makes is hidden.
 
 ### Principle 4, deep-review decides; the person answers and writes rules
 
