@@ -1018,6 +1018,19 @@ export function routeOf(review: DemandState, id: string): FixesPlanned['routes']
 }
 
 /**
+ * Whether the recorded plan held `decision`'s finding from every fixer
+ * because a setting left it (R21, Table 2 of what a review asks): its
+ * route is `held`, and its decision alone gives it to a fixer. Only the
+ * response of a setting does that, since a finding with no decision has
+ * no route, and a contradicted decision is a `leave`, which its decision
+ * holds already. An `ask` whose default keeps the code is held with each
+ * response, so this rule never names it.
+ */
+export function heldBySetting(fix: FixState, decision: RoutedDecision): boolean {
+  return fix.plan?.routes.find((candidate) => candidate.id === decision.id)?.route === 'held' && routeOfDecision(decision) === 'fixer';
+}
+
+/**
  * A finding's route by its decision alone (R6 of the decision step), the
  * rule for a finding nobody answered: a
  * `fix` goes to a fixer, and so does an `ask` whose applied default edits
