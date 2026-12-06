@@ -45,3 +45,16 @@
    stdout says that the grade is recorded, and the top of the brief and
    the report's path follow: show them as in step 4. It edits nothing, so
    offer nothing to commit. Exit code 2: show stderr verbatim and stop.
+   When the user gives their own origin of a finding, `introduced`,
+   `worsened` or `existing`, run this from the repository and wait for
+   it to exit:
+
+   node "<this skill's directory>/engine/main.mjs" answer --run <run> --finding <number> --origin <value>
+
+   with the run and the finding's number as the brief shows them, and
+   `--note <text>` with what the user said beyond the value. Run it only
+   for an origin that the user states, and never choose one for them.
+   Exit code 0: the first line of stdout says that the origin is
+   recorded, and the block of the finding and the report's path follow:
+   show them. It edits nothing, so offer nothing to commit. Exit code 2:
+   show stderr verbatim and stop.

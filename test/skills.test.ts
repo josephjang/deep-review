@@ -342,7 +342,7 @@ describe('the skill texts', () => {
     // A rule matches the command text as Claude writes it, quotes included, so every command of the skill starts with the rules' text before its `*`.
     const prefix = engine.slice(0, -1);
     const commands = text.split('\n').filter((line) => line.trimStart().startsWith('node '));
-    assert.equal(commands.length, 6, 'status, config show, review, commit, answer and answer --risk');
+    assert.equal(commands.length, 7, 'status, config show, review, commit, answer, answer --risk and answer --origin');
     for (const command of commands) assert.ok(command.trimStart().startsWith(prefix), `${command.trim()} is a command the rules approve`);
     assert.ok(text.includes(`${engineDirectoryName}/${engineBundleName}`));
     // The host picks the shell tool, and both are approved; the skill names one only for the fault of the Store PowerShell, where the PowerShell tool cannot check a command (R12).
