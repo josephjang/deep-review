@@ -55,6 +55,15 @@ const existingNames: readonly SettingName[] = recordedSettingsV4.existing;
 /** A version of the record of the settings. */
 export type SettingsRecordVersion = 1 | 2 | 3 | 4 | 5;
 
+/** The settings each version of the record names beyond version 1's, one entry for each version (R10 of what a review asks): version 3 names version 2's with the policy, version 4 version 1's with the 3 settings of the response, and version 5 version 3's with them. */
+const addedNames: Record<SettingsRecordVersion, readonly SettingName[]> = {
+  1: [],
+  2: recordV2Names,
+  3: [...recordV2Names, ...recordV3Names],
+  4: existingNames,
+  5: [...recordV2Names, ...recordV3Names, ...existingNames],
+};
+
 /** The version of the record of the settings a configuration holds: 5 at `review.configured@18` and 4 at `review.configured@17`, which record the 3 settings of the response, with the policy of the review or without it; 3 at `review.configured@16`, which records the policy of the review; 2 at `review.configured@10` to 15, which record the language of the review; else 1. */
 export const settingsRecordVersion = (configuration: Pick<ReviewConfiguration, 'settings'>): SettingsRecordVersion => {
   if (configuration.settings === null) return 1;
@@ -83,7 +92,8 @@ export const fixSideNames: readonly SettingName[] = [...checkSettingNames, 'chec
  * policy of the review (R1 of the review that approves); in version 4,
  * version 1's with the 3 settings of the response, and in version 5,
  * version 3's with them (R10 of what a review asks). Each version names
- * its own settings, so version 4 names none that version 2 adds.
+ * its own settings, which `addedNames` lists, so version 4 names none
+ * that version 2 adds.
  */
 export function recordedNames(configuration: Pick<ReviewConfigurationV5, 'runtime' | 'fix' | 'codex'>, record: SettingsRecordVersion = 1): SettingName[] {
   const runtime = isConfiguredRuntime(configuration.runtime) ? Object.values(runtimeSettingNames(configuration.runtime)) : [];
@@ -92,9 +102,7 @@ export function recordedNames(configuration: Pick<ReviewConfigurationV5, 'runtim
     ...(configuration.fix ? [...checkSettingNames, 'checks.timeout_minutes' as const] : []),
     ...runtime,
     ...(configuration.codex === null ? [] : ['runtimes.codex.windows_sandbox' as const]),
-    ...(record === 2 || record === 3 || record === 5 ? recordV2Names : []),
-    ...(record === 3 || record === 5 ? recordV3Names : []),
-    ...(record >= 4 ? existingNames : []),
+    ...addedNames[record],
   ];
 }
 
