@@ -63,7 +63,10 @@ function entriesOf(run: RunState): CarriedEntry[] {
  * same pull request, an entry for each finding a person judged there. No
  * entry is left out because of a later judgment; a later entry names the
  * earlier one it followed. The newest 50 stay, the newest first, and
- * `leftOut` counts the rest. `log` hears each run the engine cannot read.
+ * `leftOut` counts the rest. Of 2 judgments recorded in the same
+ * millisecond, the one of the later run comes first, and within one run
+ * the one its run recorded later, so the limit never keeps the older of a
+ * tie. `log` hears each run the engine cannot read.
  */
 export function earlierJudgments(checkpoint: Checkpoint, run: RunState, log: (line: string) => void): EarlierJudgments {
   const pullRequest = run.scope?.pullRequest ?? null;
@@ -72,6 +75,11 @@ export function earlierJudgments(checkpoint: Checkpoint, run: RunState, log: (li
   // The checkpoint lists its runs in the order they were created, so the runs before this one are the earlier ones.
   const position = runs.findIndex((candidate) => candidate.id === run.id);
   const earlier = (position < 0 ? runs : runs.slice(0, position)).filter((candidate) => candidate.id !== run.id && candidate.scope?.pullRequest != null && samePullRequest(candidate.scope.pullRequest, pullRequest));
-  const entries = earlier.flatMap(entriesOf).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  // The entries come earliest run first and, within a run, in the order it first judged each finding, so a later place breaks a tie of `at` as the newer.
+  const entries = earlier
+    .flatMap(entriesOf)
+    .map((entry, place) => ({ entry, place }))
+    .sort((a, b) => Date.parse(b.entry.at) - Date.parse(a.entry.at) || b.place - a.place)
+    .map(({ entry }) => entry);
   return { entries: entries.slice(0, carriedEntriesLimitV1), leftOut: Math.max(0, entries.length - carriedEntriesLimitV1) };
 }
