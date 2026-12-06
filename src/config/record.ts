@@ -5,10 +5,10 @@
  * recorded setting, which the report, `status` and the controller use
  * whichever version recorded the run.
  */
-import { recordedSettingsV1, recordedSettingsV2, recordedSettingsV3, type FixSettingsRecorded, type ReviewConfiguration, type ReviewConfigurationV5, type SettingsRecorded, type SettingsRecordedV2, type SettingsRecordedV3 } from '../checkpoint/events.ts';
+import { recordedSettingsV1, recordedSettingsV2, recordedSettingsV3, recordedSettingsV4, recordedSettingsV5, type FixSettingsRecorded, type ReviewConfiguration, type ReviewConfigurationV5, type SettingsRecorded, type SettingsRecordedV2, type SettingsRecordedV3, type SettingsRecordedV4, type SettingsRecordedV5 } from '../checkpoint/events.ts';
 import { recordedSetting } from '../checkpoint/settings-state.ts';
 import { resolvedValue, type ResolvedSettings } from './resolve.ts';
-import { checkSettingNames, checkTimeoutMinutes, defaultApprovalPolicy, defaultGithubExecutable, defaultLanguage, defaultScope, isConfiguredRuntime, runtimeSettingNames, type Layer, type SettingName, type SettingValue } from './settings.ts';
+import { checkSettingNames, checkTimeoutMinutes, defaultApprovalPolicy, defaultExistingResponse, defaultGithubExecutable, defaultLanguage, defaultScope, isConfiguredRuntime, runtimeSettingNames, type Layer, type SettingName, type SettingValue } from './settings.ts';
 
 /** A value as the record holds one: what a file or a flag gives is JSON-like. */
 type JsonValue = SettingsRecorded['notFollowed'][number]['value'];
@@ -22,6 +22,12 @@ type RecordedNameV2 = SettingsRecordedV2['notFollowed'][number]['name'];
 /** A setting version 3 of the record names. */
 type RecordedNameV3 = SettingsRecordedV3['notFollowed'][number]['name'];
 
+/** A setting version 4 of the record names. */
+type RecordedNameV4 = SettingsRecordedV4['notFollowed'][number]['name'];
+
+/** A setting version 5 of the record names. */
+type RecordedNameV5 = SettingsRecordedV5['notFollowed'][number]['name'];
+
 /** Whether version 1 of the record names a setting, as it names every setting these records hold. */
 const namedByRecordV1 = (name: SettingName): name is RecordedNameV1 => (recordedSettingsV1.names as readonly string[]).includes(name);
 
@@ -31,18 +37,28 @@ const namedByRecordV2 = (name: SettingName): name is RecordedNameV2 => (recorded
 /** Whether version 3 of the record names a setting. */
 const namedByRecordV3 = (name: SettingName): name is RecordedNameV3 => (recordedSettingsV3.names as readonly string[]).includes(name);
 
+/** Whether version 4 of the record names a setting. */
+const namedByRecordV4 = (name: SettingName): name is RecordedNameV4 => (recordedSettingsV4.names as readonly string[]).includes(name);
+
+/** Whether version 5 of the record names a setting. */
+const namedByRecordV5 = (name: SettingName): name is RecordedNameV5 => (recordedSettingsV5.names as readonly string[]).includes(name);
+
 /** The settings version 2 of the record adds, which only a read-only run of a pull request records (R15, R20 of the review on the pull request). */
 const recordV2Names: readonly SettingName[] = ['review.language', 'github.executable', 'github.args'];
 
 /** The settings version 3 of the record adds, which only a read-only run of a pull request records (R1 of the review that approves). */
 const recordV3Names: readonly SettingName[] = ['review.approval'];
 
-/** A version of the record of the settings. */
-export type SettingsRecordVersion = 1 | 2 | 3;
+/** The settings versions 4 and 5 of the record add, which every run of this engine records (R10 of what a review asks). */
+const existingNames: readonly SettingName[] = recordedSettingsV4.existing;
 
-/** The version of the record of the settings a configuration holds: 3 at `review.configured@16`, which records the policy of the review; 2 at `review.configured@10` to 15, which record the language of the review; else 1. */
+/** A version of the record of the settings. */
+export type SettingsRecordVersion = 1 | 2 | 3 | 4 | 5;
+
+/** The version of the record of the settings a configuration holds: 5 at `review.configured@18` and 4 at `review.configured@17`, which record the 3 settings of the response, with the policy of the review or without it; 3 at `review.configured@16`, which records the policy of the review; 2 at `review.configured@10` to 15, which record the language of the review; else 1. */
 export const settingsRecordVersion = (configuration: Pick<ReviewConfiguration, 'settings'>): SettingsRecordVersion => {
   if (configuration.settings === null) return 1;
+  if ('findings.existing.major' in configuration.settings.values) return 'review.approval' in configuration.settings.values ? 5 : 4;
   if ('review.approval' in configuration.settings.values) return 3;
   return 'review.language' in configuration.settings.values ? 2 : 1;
 };
@@ -63,8 +79,11 @@ export const fixSideNames: readonly SettingName[] = [...checkSettingNames, 'chec
  * the runtime's own models, executable and arguments; the Codex Windows
  * sandbox only where the run pins one; in version 2 of the record, the
  * language of the review and the executable of `gh` and its arguments
- * (R15, R20 of the review on the pull request); and, in version 3, the
- * policy of the review (R1 of the review that approves).
+ * (R15, R20 of the review on the pull request); in version 3, the
+ * policy of the review (R1 of the review that approves); in version 4,
+ * version 1's with the 3 settings of the response, and in version 5,
+ * version 3's with them (R10 of what a review asks). Each version names
+ * its own settings, so version 4 names none that version 2 adds.
  */
 export function recordedNames(configuration: Pick<ReviewConfigurationV5, 'runtime' | 'fix' | 'codex'>, record: SettingsRecordVersion = 1): SettingName[] {
   const runtime = isConfiguredRuntime(configuration.runtime) ? Object.values(runtimeSettingNames(configuration.runtime)) : [];
@@ -73,8 +92,9 @@ export function recordedNames(configuration: Pick<ReviewConfigurationV5, 'runtim
     ...(configuration.fix ? [...checkSettingNames, 'checks.timeout_minutes' as const] : []),
     ...runtime,
     ...(configuration.codex === null ? [] : ['runtimes.codex.windows_sandbox' as const]),
-    ...(record >= 2 ? recordV2Names : []),
-    ...(record >= 3 ? recordV3Names : []),
+    ...(record === 2 || record === 3 || record === 5 ? recordV2Names : []),
+    ...(record === 3 || record === 5 ? recordV3Names : []),
+    ...(record >= 4 ? existingNames : []),
   ];
 }
 
@@ -172,6 +192,52 @@ export function settingsRecordV3Of(resolved: ResolvedSettings, configuration: Pi
     values: { ...recorded.values, 'review.approval': resolvedValue(resolved, 'review.approval') ?? defaultApprovalPolicy },
     layers: Object.fromEntries(names.map((name) => [name, resolved.values[name].layer])),
     notFollowed: notFollowedOf(resolved, names, namedByRecordV3),
+  };
+}
+
+/** The values of the 3 settings of the response as the settings resolved them, each `act` when no file sets it (R5 of what a review asks). */
+function existingValuesOf(resolved: ResolvedSettings): Pick<SettingsRecordedV4['values'], 'findings.existing.critical' | 'findings.existing.major' | 'findings.existing.minor'> {
+  const critical = resolvedValue(resolved, 'findings.existing.critical') ?? defaultExistingResponse;
+  // The registry's schema of the setting takes no `leave` (PD4 of what a review asks), so a resolved value never is.
+  if (critical === 'leave') throw new Error('findings.existing.critical resolved to leave, which its schema refuses');
+  return {
+    'findings.existing.critical': critical,
+    'findings.existing.major': resolvedValue(resolved, 'findings.existing.major') ?? defaultExistingResponse,
+    'findings.existing.minor': resolvedValue(resolved, 'findings.existing.minor') ?? defaultExistingResponse,
+  };
+}
+
+/**
+ * Version 4 of the block, which `review.configured@17` records for a run
+ * that fixes and a run whose scope names no pull request (R10, TD4 of
+ * what a review asks): version 1's, with the 3 settings of the response
+ * and their layers, which the demand of each finding reads from the
+ * record alone, a continued run as well.
+ */
+export function settingsRecordV4Of(resolved: ResolvedSettings, configuration: Pick<ReviewConfigurationV5, 'runtime' | 'fix' | 'codex'>): SettingsRecordedV4 {
+  const names = recordedNames(configuration, 4);
+  const recorded = settingsRecordOf(resolved, configuration);
+  return {
+    ...recorded,
+    values: { ...recorded.values, ...existingValuesOf(resolved) },
+    layers: Object.fromEntries(names.map((name) => [name, resolved.values[name].layer])),
+    notFollowed: notFollowedOf(resolved, names, namedByRecordV4),
+  };
+}
+
+/**
+ * Version 5 of the block, which `review.configured@18` records for a
+ * read-only run of a pull request (R10, TD4 of what a review asks):
+ * version 3's, with the 3 settings of the response and their layers.
+ */
+export function settingsRecordV5Of(resolved: ResolvedSettings, configuration: Pick<ReviewConfigurationV5, 'runtime' | 'fix' | 'codex'>): SettingsRecordedV5 {
+  const names = recordedNames(configuration, 5);
+  const recorded = settingsRecordV3Of(resolved, configuration);
+  return {
+    ...recorded,
+    values: { ...recorded.values, ...existingValuesOf(resolved) },
+    layers: Object.fromEntries(names.map((name) => [name, resolved.values[name].layer])),
+    notFollowed: notFollowedOf(resolved, names, namedByRecordV5),
   };
 }
 

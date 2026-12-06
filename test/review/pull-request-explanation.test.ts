@@ -109,16 +109,18 @@ const scanOneExplained = {
 
 // R18, R19, TD8 of the review on the pull request.
 describe('the explanation of a read-only run of a pull request', { timeout: 600_000, concurrency: sandboxConcurrency }, () => {
-  it('records review.configured@16 with the third record of the settings, plans explanation right after decision, launches the writer without a shell with the commit messages and records its answer at version 5', async (t) => {
+  it('records review.configured@18 with the fifth record of the settings, plans explanation right after decision, launches the writer without a shell with the commit messages and records its answer at version 5', async (t) => {
     const { box, scope } = pullRequestSandbox(t, { ...reviewScript, writer: { output: writerAnswer(['SCAN-1', 'SCAN-2'], { 'SCAN-1': scanOneExplained }) }, assessor: { output: assessorAnswer(['src/a.ts'], { grade: 'medium', worstCase: 'high', unconfirmed: [{ fact: 'Who calls parse() from outside.', looked: 'the repository', effect: 'It would be high.' }], publicInterface: { holds: true, what: 'parse() is exported.', files: ['src/a.ts'] } }) } });
     const recordFile = join(box.directory, 'writer.json');
     reportText(await box.review('claude', { scope }, { FAKE_RECORD: recordFile, FAKE_RECORD_ROLE: 'writer' }));
     const events = kindsOf(box);
     const configured = events.find((event) => event.kind === 'review.configured')!;
-    assert.equal(configured.version, 16, 'the version of a run of a pull request that records the policy of its review');
+    assert.equal(configured.version, 18, 'the version of a run of a pull request that records the policy of its review and the responses');
     const settings = recordedSettings(box);
     assert.deepEqual([settings.values['review.language'], settings.values['review.approval'], settings.values['github.executable'], settings.values['github.args']], ['en', 'never', 'gh', []]);
     assert.deepEqual([settings.layers['review.language'], settings.layers['review.approval'], settings.layers['github.executable'], settings.layers['github.args']], ['default', 'default', 'default', 'default']);
+    const responses = ['findings.existing.critical', 'findings.existing.major', 'findings.existing.minor'];
+    assert.deepEqual(responses.map((name) => [settings.values[name as never], settings.layers[name as never]]), responses.map(() => ['act', 'default']), 'the 3 settings of the response (R10 of what a review asks)');
     // The phases started in order, explanation right after decision.
     const started = events.filter((event) => event.kind === 'phase.started').map((event) => [event.payload.phase, event.version]);
     const decision = started.findIndex(([phase]) => phase === 'decision');
@@ -157,17 +159,17 @@ describe('the explanation of a read-only run of a pull request', { timeout: 600_
     assert.ok(box.logs.some((line) => line.startsWith(`run ${state.id}: configured for `) && line.endsWith('; it explains its review in en, its writer answering at version 5')), box.logs.join('\n'));
   });
 
-  it('neither records version 16 nor plans the explanation for a --branch run, and records both for a run of a pull request with --fix, which it configures read-only (R1 of the review of a fix run)', async (t) => {
+  it('neither records version 18 nor plans the explanation for a --branch run, and records both for a run of a pull request with --fix, which it configures read-only (R1 of the review of a fix run)', async (t) => {
     const branch = ReviewSandbox.forTest(t, { triage: { exit: 2 } });
     await branch.review('claude', { scope: scopeSource(() => ({ range: { from: 'HEAD~1', to: 'HEAD', mergeBase: true }, paths: [] })) });
-    assert.equal(kindsOf(branch).find((event) => event.kind === 'review.configured')!.version, 14);
+    assert.equal(kindsOf(branch).find((event) => event.kind === 'review.configured')!.version, 17);
     assert.equal(branch.run().review!.phases.explanation.status, 'skipped');
     assert.equal('review.language' in recordedSettings(branch).values, false);
     assert.equal('review.approval' in recordedSettings(branch).values, false);
     const fixing = pullRequestSandbox(t, { triage: { exit: 2 } });
     await fixing.box.review('claude', { scope: fixing.scope, configuration: sourceFor(fixing.box, { fix: true }), fix: ReviewSandbox.checkFlags() });
     const configured = kindsOf(fixing.box).find((event) => event.kind === 'review.configured')!;
-    assert.deepEqual([configured.version, (configured.payload as { fix: boolean }).fix], [16, false]);
+    assert.deepEqual([configured.version, (configured.payload as { fix: boolean }).fix], [18, false]);
     assert.equal(fixing.box.run().review!.phases.explanation.status, 'pending');
     assert.equal(recordedSettings(fixing.box).values['review.language'], 'en');
   });

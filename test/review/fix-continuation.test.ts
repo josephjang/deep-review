@@ -337,7 +337,7 @@ describe('the continuation of a finished read-only run', { timeout: 900_000, con
   };
 
   it('refuses a run whose decisions send no finding to a fixer, with the counts (R5, PD6)', async (t) => {
-    await refusesNothingToFix(t, [{ decision: 'leave' }, { decision: 'ask', edits: false }, { decision: 'leave' }], '0 decided fix, 2 left, 1 asked with the code kept');
+    await refusesNothingToFix(t, [{ decision: 'leave' }, { decision: 'ask', edits: false }, { decision: 'leave' }], '0 decided fix, 2 left, 1 asked with the code kept, 0 left by a setting');
   });
 
   it('refuses a run whose review ranked no finding (R5)', async (t) => {
