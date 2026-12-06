@@ -7,6 +7,7 @@
  * Facts as recorded; the questions below are answered from this state
  * alone.
  */
+import type { OriginSource } from '../review/vocabulary.ts';
 import type { Answer, AnswerRecorded, DeciderOrigin, FoldedDecision, OriginJudged, OriginValueV1, ReportWritten } from './events.ts';
 
 /** An editing unit that can apply a person's answer: a fixes-phase batch or an answer pass, never the repair, which answers checks. */
@@ -67,9 +68,9 @@ export interface OriginState {
  */
 export interface FindingOrigin {
   readonly value: OriginValueV1;
-  readonly by: 'person' | 'decider';
+  readonly by: OriginSource;
   readonly decider: DeciderOrigin;
-  readonly person: { readonly value: OriginValueV1; readonly note: string | null; readonly at: string } | null;
+  readonly person: Readonly<Omit<PersonOrigin, 'id'>> | null;
   readonly addedLine: boolean;
 }
 
