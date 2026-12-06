@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { demandOf } from '../../src/checkpoint/demand-state.ts';
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import { briefOf } from '../../src/review/brief.ts';
 import { briefJson, briefJsonV8 } from '../../src/review/brief-json.ts';
@@ -7,7 +8,7 @@ import { findingBlockOf, renderReport } from '../../src/review/report.ts';
 import { settingsNotes } from '../../src/review/settings-report.ts';
 import { describeRun } from '../../src/review/status.ts';
 import { claudeAdapter } from '../../src/runtime/claude.ts';
-import { carriedEntry, fixStatistics, originDecisions, originOfValue, readOnlyReported, reportInput, respondingFixRun, respondingPullRequest, withCarried, withOrigins } from '../helpers/review-history.ts';
+import { answer, carriedEntry, departure, fixStatistics, originDecisions, originOfValue, readOnlyReported, reportInput, respondingFixRun, respondingPullRequest, withCarried, withOrigins } from '../helpers/review-history.ts';
 
 const local = { copy: '/repo/.git/deep-review-checkpoint/reports/2026-12-06-run-1.md', record: '/repo/.git/deep-review-checkpoint/artifacts/abc', repository: '/repo', store: '/repo/.git/deep-review-checkpoint/artifacts', continueCommand: null };
 
@@ -52,6 +53,20 @@ describe('the line of the demand in the block of a finding', () => {
     const state = history.fold();
     assert.deepEqual(demandLine(state, 'RIPPLE-1'), ['- Asked of this change after the fix plan: a person recorded the origin `introduced` after the fix plan left this finding by a setting, so no fixer saw it. A new review does not get this origin.']);
     assert.deepEqual(briefOf(state).findings.map((finding) => finding.status), ['not-fixed', 'left']);
+  });
+
+  it('names no origin when a person\'s answer, not an origin, makes a finding the fix plan left by a setting an edit (R9, R21)', () => {
+    const state = respondingFixRun({ major: 'follow-up' }, [{ ...ripple(), departure }, sweepLeft]).add('answer.recorded', answer('RIPPLE-1', 'accept')).fold();
+    assert.equal(demandOf(state.review!, 'RIPPLE-1').kind, 'edit');
+    assert.deepEqual(demandLine(state, 'RIPPLE-1'), []);
+    const block = findingBlockOf(state, 'RIPPLE-1')!;
+    assert.ok(block.some((line) => line.startsWith('- Answer: ')), block.join('\n'));
+  });
+
+  it('names no origin when a person recorded `existing`, which lifts no setting, before an answer that does (R9, R21)', () => {
+    const state = respondingFixRun({ major: 'follow-up' }, [{ ...ripple(), departure }, sweepLeft]).add('origin.judged', { id: 'RIPPLE-1', value: 'existing', note: null }).add('answer.recorded', answer('RIPPLE-1', 'accept')).fold();
+    assert.equal(demandOf(state.review!, 'RIPPLE-1').kind, 'edit');
+    assert.deepEqual(demandLine(state, 'RIPPLE-1'), []);
   });
 
   it('gives no line for a finding whose demand is what its decision says', () => {
