@@ -41,7 +41,7 @@ import { fenceFor } from './prompts.ts';
 import { publicCode, publicProse, publicWords, withoutSecrets, type MachineContext } from './public-text.ts';
 import { firstFit, fitOrder, leftOutOf, nothingLeftOut, takes, unsettledChoices, type FitStep, type LeftOut } from './pull-request-fit.ts';
 import type { ApprovalSource, DecisionValue, LeftOutKind, LineNote, PullRequestWords, RecordedSpeaker, WholePiece, WriterPart } from './pull-request-words.ts';
-import { acts, areaDiagramsShown, coreDiagramShown, findingDiagramShown, formViewOf, hasRecord, inFull, isMinor, leftAsIs, listedLater, majorActing, minorActing, openDeparture, openQuestion, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type PullRequestFormInput } from './pull-request-view.ts';
+import { acts, areaDiagramsShown, coreDiagramShown, findingDiagramShown, formViewOf, hasRecord, inFull, isMinor, leftAsIs, listedLater, majorActing, minorActing, openDeparture, openQuestion, plausibleFix, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type PullRequestFormInput } from './pull-request-view.ts';
 import { shortRunId } from './runs.ts';
 import { choicesShown } from './state.ts';
 import { approvalPolicies, severities, type ApprovingPolicy, type ChangeConditionName, type FindingPlace, type PlaceReason, type RiskGrade } from './vocabulary.ts';
@@ -864,7 +864,7 @@ function notUsedLine(view: FormView, policy: ApprovingPolicy, approval: Approval
 function looksLine(view: FormView): string {
   const { words } = view;
   const held = heldConditionsOf(view).map(({ condition }) => words.conditionLabels[condition]);
-  const plausible = view.findings.filter((finding) => finding.decision?.decision === 'fix' && acts(finding) && finding.finding.verdict === 'PLAUSIBLE').length;
+  const plausible = view.findings.filter(plausibleFix).length;
   const kinds = [...new Set(view.brief.notExamined.map((gap) => gap.facts.kind))];
   const excluded = view.scope.excluded.count;
   const layer = view.review.configuration.settings?.layers['scope.exclude'] ?? null;
@@ -1021,7 +1021,7 @@ function floorBody(view: Page): string {
   const departures = view.findings.filter(openDeparture).length;
   const choices = view.findings.reduce((sum, finding) => sum + unsettledChoices(finding), 0);
   const waiting = factsLine([[words.waitingLabels.questions, String(questions)], [words.waitingLabels.departures, String(departures)], [words.waitingLabels.choices, String(choices)]]);
-  const plausible = view.findings.filter((finding) => finding.decision?.decision === 'fix' && acts(finding) && finding.finding.verdict === 'PLAUSIBLE').length;
+  const plausible = view.findings.filter(plausibleFix).length;
   const held = heldConditionsOf(view);
   // With no condition listed, the fixed label says that none holds or that none was judged, as the full body says it, so a run whose conditions were never judged does not read as one where none hold.
   const conditions = held.length > 0 ? [] : [factsLine([[words.conditionsLabel, view.brief.conditions.state === 'judged' ? words.none : words.notJudged]])];
@@ -1203,7 +1203,7 @@ function reasonsToLook(view: Page, say: Speaker): string[] {
         : judged;
     return [words.conditionLabels[condition], ...text, ...(files.length === 0 ? [] : [factsLine([[words.filesShowLabel, valueList(files.map((file) => fileLink(view, file, say)))]])])].join(' ');
   });
-  const plausible = view.findings.filter((finding) => finding.decision?.decision === 'fix' && acts(finding) && finding.finding.verdict === 'PLAUSIBLE');
+  const plausible = view.findings.filter(plausibleFix);
   const fixes = plausible.length === 0 ? [] : [factsLine([[words.plausibleFixesLabel, valueList(plausible.map((finding) => findingRef(view, finding)))]])];
   return [...conditions, ...fixes].map((item) => `- ${item}`);
 }
