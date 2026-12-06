@@ -23,11 +23,15 @@
 // holds the step between the read-only report of `review --pr --fix` and
 // the continuation of its run into the fix pass (R4 of the review of a fix
 // run). The fixed set of a run whose review approves holds the two points
-// of its `publish` (R8 of the review that approves).
+// of its `publish` (R8 of the review that approves). The fixed set of a
+// later run of a pull request holds the point after it records the
+// earlier judgments of the pull request and before its decider starts, in
+// a run that carries a person's origin and in one that carries none while
+// a person records one at the stop (R22, R23 of what a review asks).
 // `npm run resume-test` runs every point of the first three.
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
-import { approvingScenario, baseScenario, brokenParts, fixScenario, hasPoint, pointOf, postingAccount, pullRequestFixScenario, pullRequestScenario, reference, stopAndResume, waysAt, type Reference, type Scenario } from '../helpers/resume-contract.ts';
+import { approvingScenario, baseScenario, brokenParts, carryingScenario, fixScenario, hasPoint, judgedAtStopScenario, pointOf, postingAccount, pullRequestFixScenario, pullRequestScenario, reference, stopAndResume, waysAt, type Reference, type Scenario } from '../helpers/resume-contract.ts';
 import { marksOf, unexpected } from '../helpers/resume-marks.ts';
 import { sandboxConcurrency } from '../helpers/review-sandbox.ts';
 
@@ -103,6 +107,9 @@ const approvingPoints = ['post before', 'post after'] as const;
 
 /** The point the suite stops the engine at in a fix run of a pull request: after the read-only report and before the continuation is pinned, after which the same command continues the run (R4 of the review of a fix run). */
 const pullRequestFixPoints = ['before fix.pinned'] as const;
+
+/** The point the suite stops the engine at in a later run of a pull request: after it records the earlier judgments of the pull request and before its decider starts (R22 of what a review asks). */
+const carryPoints = ['origins.carried'] as const;
 
 /** Stop the run of `scenario` at each of `points` in each way that applies there, against its run with no stop, which it gives. */
 function contractOf(scenario: Scenario, points: readonly string[]): () => Reference {
@@ -197,5 +204,25 @@ describe('the contract of resumable runs, in a pull request whose review approve
     const reference = expected();
     assert.equal(reference.published, 'https://github.com/acme/widgets/pull/42#pullrequestreview-1');
     assert.equal(reference.approvalLine, `The review is an approval. Policy: review.approval = clean, set by a flag. Account: ${postingAccount}.`);
+  });
+});
+
+describe('the contract of resumable runs, in a later run of a pull request that carries an earlier judgment', { timeout: 1_800_000, concurrency: sandboxConcurrency }, () => {
+  const expected = contractOf(carryingScenario, carryPoints);
+
+  it('records the origin a person recorded in the earlier run before its decider starts, and the decision that matches it, in the run with no stop (R22, R23 of what a review asks)', () => {
+    const { outcome } = expected();
+    assert.deepEqual(outcome.carried, ['SCAN-1 existing']);
+    assert.deepEqual(outcome.decisions, ['4 SCAN-1=SCAN-1, SCAN-2, SWEEP-1']);
+    assert.match(outcome.report ?? '', /^- Origin: `existing`, recorded by a person on <time> for finding 1 of run <run>\. Note: the base reads the length too\. deep-review matched that finding to this one: the same read of a null text\./m);
+  });
+});
+
+describe('the contract of resumable runs, in a later run of a pull request whose earlier run a person judges at the stop', { timeout: 1_800_000, concurrency: sandboxConcurrency }, () => {
+  const expected = contractOf(judgedAtStopScenario, carryPoints);
+
+  it('records the earlier judgments with no entry and the decisions at version 3 in the run with no stop, which the run resumed after the person judged is held to (R22, R29 of what a review asks)', () => {
+    const { outcome } = expected();
+    assert.deepEqual([outcome.carried, outcome.decisions], [[''], ['3 SCAN-1, SCAN-2, SWEEP-1']]);
   });
 });
