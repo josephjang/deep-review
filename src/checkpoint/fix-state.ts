@@ -12,7 +12,7 @@
  */
 import { budgetDegradingPhases, checkPhases, documentationUnitKey, editingPhases, failedOrTimedOut, fixPassEditingPhases, isTreeCheckPhase, repairUnitKey, type CheckKind, type CheckPhase, type EditingPhase, type LostClaimReason, type Phase } from '../review/vocabulary.ts';
 import { normalizeFileName } from '../review/locations.ts';
-import { currentPass, madeTheEdit, passKey, passNumber, passOf, standingAnswer } from './answer-state.ts';
+import { currentPass, decisionOf, madeTheEdit, passKey, passNumber, passOf, standingAnswer } from './answer-state.ts';
 import { demandOf, type DemandState } from './demand-state.ts';
 import { recordsResponses } from './settings-state.ts';
 import { documentationSearchId, type CheckRan, type CheckStarted, type ChecksPlannedV1, type ClaimsLost, type CommitsCreated, type CommitsPrepared, type DocumentationItem, type DocumentationPlanned, type FixedFindingV2, type FixesPlanned, type FixesReplanned, type FixRecordedV5, type FixReopened, type PlannedCheckV2, type PlannedCheckV3, type RecordedDecision, type ReportWritten, type ScopeMode, type TreeRestored, type TreeRevised, type UnitUnattempted } from './events.ts';
@@ -1010,7 +1010,7 @@ export function appliedOptionOf(ask: DecidedAsk): DecidedAsk['options'][number] 
  * decision (`routeOfDecision`). The finding must have a decision.
  */
 export function routeOf(review: DemandState, id: string): FixesPlanned['routes'][number]['route'] {
-  const decision = review.decisions?.find((candidate) => candidate.id === id);
+  const decision = decisionOf(review, id);
   if (decision === undefined) throw new Error(`Finding ${id} has no decision to route it by`);
   const demand = demandOf(review, id);
   if (demand.reason === 'setting' || demand.kind === 'undecided') return 'held';
@@ -1052,7 +1052,7 @@ export function leftBySetting(review: DemandState, plan: PlannedRoutes | null, d
 /** The findings the plan `plan` held that a setting leaves, in the order of its routes (R21 of what a review asks), by `leftBySetting`. */
 export function leftBySettingIds(review: DemandState, plan: PlannedRoutes): string[] {
   return plan.routes.flatMap((route) => {
-    const decision = route.route === 'held' ? review.decisions?.find((candidate) => candidate.id === route.id) : undefined;
+    const decision = route.route === 'held' ? decisionOf(review, route.id) : undefined;
     return decision !== undefined && leftBySetting(review, plan, decision) ? [route.id] : [];
   });
 }

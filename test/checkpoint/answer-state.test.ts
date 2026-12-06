@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { passKey, passNumber, passOf, type AnswerPass } from '../../src/checkpoint/answer-state.ts';
+import { decisionOf, passKey, passNumber, passOf, type AnswerPass } from '../../src/checkpoint/answer-state.ts';
 import type { ReportWritten } from '../../src/checkpoint/events.ts';
 
 /** An answer pass over `ids`; the report it took the place of plays no part in finding it. */
@@ -27,5 +27,20 @@ describe('answer pass keys', () => {
     assert.equal(passOf({ answerPasses: [] }, passKey(1)), null);
     assert.equal(passOf({ answerPasses: passes }, 'pass-01'), null);
     assert.equal(passOf({ answerPasses: passes }, 'c1-1'), null);
+  });
+});
+
+describe('decisionOf', () => {
+  const decisions = [{ id: 'A-1', decision: 'fix' }, { id: 'B-1', decision: 'leave' }];
+
+  it('finds the decision of a finding by its id', () => {
+    assert.equal(decisionOf({ decisions }, 'B-1'), decisions[1]);
+    assert.equal(decisionOf({ decisions }, 'A-1'), decisions[0]);
+  });
+
+  it('finds none for a finding with no decision, or for a review that has no decisions yet', () => {
+    assert.equal(decisionOf({ decisions }, 'C-1'), undefined);
+    assert.equal(decisionOf({ decisions: [] }, 'A-1'), undefined);
+    assert.equal(decisionOf({ decisions: null }, 'A-1'), undefined);
   });
 });

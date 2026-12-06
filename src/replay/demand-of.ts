@@ -21,7 +21,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import { InvalidHistoryError } from '../checkpoint/errors.ts';
-import { originOf, standingAnswer } from '../checkpoint/answer-state.ts';
+import { decisionOf, originOf, standingAnswer } from '../checkpoint/answer-state.ts';
 import { actsOf, demandOf, type Demand } from '../checkpoint/demand-state.ts';
 import { recordedDecisionSchemaV3, recordedDecisionSchemaV4, type FixesPlanned, type FoldedDecision } from '../checkpoint/events.ts';
 import { firstUnknownEvent, foldRun, type RunState } from '../checkpoint/fold.ts';
@@ -249,7 +249,7 @@ function differencesOf(run: RunState, findings: readonly FindingDemand[]): Deman
   const review = run.review!;
   const statuses = new Map(briefOf(run).findings.map((finding) => [finding.id, finding.status]));
   return findings.flatMap(({ finding, number, demand }) => {
-    const decision = review.decisions?.find((candidate) => candidate.id === finding);
+    const decision = decisionOf(review, finding);
     const compared: [ComparedPart, string, string][] = [
       ['place', actsBefore(decision) ? 'acts' : 'body', actsOf(review, finding) ? 'acts' : 'body'],
       ['approval', preventsBefore(review, finding, decision) ? 'prevents' : 'allows', demandOf(review, finding).kind === 'nothing' ? 'allows' : 'prevents'],
@@ -286,7 +286,7 @@ export function demandOfRecorded(options: DemandOfOptions): DemandOfResult {
       severity: finding.severity,
       demand: demandOf(review, finding.id),
       acts: actsOf(review, finding.id),
-      decision: review.decisions?.find((decision) => decision.id === finding.id)?.decision ?? null,
+      decision: decisionOf(review, finding.id)?.decision ?? null,
       origin: origin === null ? null : { value: origin.value, by: origin.by, addedLine: origin.addedLine },
       answered: standingAnswer(review, finding.id) !== null,
     };
