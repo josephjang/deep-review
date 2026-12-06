@@ -5,6 +5,8 @@
  * writer is given to explain the review, at the version of the run's
  * answer, and, after a refused answer, what still fails.
  */
+import { matchedEntry, originOf } from '../checkpoint/answer-state.ts';
+import { demandOf, responseOf } from '../checkpoint/demand-state.ts';
 import type { CandidateChoice, DroppedPart, RecordedDecision } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { conditionsJudgeOf, conditionsOf, explanationVersionOf, versionHasRisk, type CandidateState, type ExplanationVersion, type ReviewState } from '../checkpoint/review-fold.ts';
@@ -82,6 +84,35 @@ function decisionLines(decision: RecordedDecision | undefined, choices: readonly
   }
 }
 
+/**
+ * What the review asks of a finding that a setting leaves, or that the
+ * list for a later change holds, as the writer's task gives it (R11, R14
+ * of what a review asks), each by its demand as decided: the setting with
+ * its value and layer, whether it is listed for a later change, the origin
+ * as decided with who recorded it, the earlier judgment and the reason of
+ * the match for a carried one, the basis of the decider, and the note of
+ * an added line. None for any other finding, so no other line of the task
+ * names a setting.
+ */
+function demandTaskLines(review: ReviewState, id: string, clean: (text: string) => string): string[] {
+  const demand = demandOf(review, id, 'decided');
+  const response = demand.setting ?? (demand.later ? responseOf(review, id) : null);
+  if (response === null) return [];
+  const origin = originOf(review, id);
+  const decision = review.decisions?.find((candidate) => candidate.id === id);
+  const entry = decision === undefined ? null : matchedEntry(review, decision);
+  const why = demand.setting === null ? 'the decision leaves it as outside the change' : `the setting leaves it`;
+  return [
+    `    demand: not asked of this change; ${why}; setting ${response.name} = ${response.value}, set by ${response.layer}${demand.later ? '; listed for a later change' : ''}`,
+    ...(origin === null ? [] : [
+      entry === null || decision?.match == null
+        ? `        origin as decided: ${origin.decided}, recorded by deep-review: ${clean(origin.decider.basis)}`
+        : `        origin as decided: ${origin.decided}, recorded by a person for finding ${String(entry.number)} of run ${entry.run}, which deep-review matched to this one: ${clean(decision.match.reason)}; deep-review recorded ${origin.decider.value}: ${clean(origin.decider.basis)}`,
+      ...(origin.addedLine ? ['        note: the change added the line of this finding, so check this origin'] : []),
+    ]),
+  ];
+}
+
 /** The notes of a verdict as the writer's task gives them, cleaned (R7, R9 of the review that reads as a report): what keeps it from CONFIRMED, and the choice its verifier leaves to the author; none for a verdict recorded without them. */
 function noteLines(verdict: CandidateState['verdict'], clean: (text: string) => string): string[] {
   if (verdict === null) return [];
@@ -112,8 +143,8 @@ function explainWords(entry: ReportFinding, version: ExplanationVersion): string
   return isMajor(entry) ? 'explain it, in an area' : 'explain it, with a kind';
 }
 
-/** One ranked finding as the writer's task gives it: its number and id, whether the writer explains it, its severity and verdict, its summary and reason, its decision, and each candidate with its evidence. */
-function findingLines(entry: ReportFinding, number: number, explained: string | null, decision: RecordedDecision | undefined, clean: (text: string) => string, fence: (text: string) => string): string[] {
+/** One ranked finding as the writer's task gives it: its number and id, whether the writer explains it, its severity and verdict, its summary and reason, its decision and the lines of its demand (`demandTaskLines`), and each candidate with its evidence. */
+function findingLines(entry: ReportFinding, number: number, explained: string | null, decision: RecordedDecision | undefined, demand: readonly string[], clean: (text: string) => string, fence: (text: string) => string): string[] {
   const verdict = entry.resolution.unverified ? `${entry.resolution.verdict}, which no verifier examined` : entry.resolution.verdict;
   return [
     `#### ${String(number)}. ${entry.finding.id}: ${explained ?? 'context only, not to explain'}`,
@@ -122,6 +153,7 @@ function findingLines(entry: ReportFinding, number: number, explained: string | 
     `    summary: ${clean(entry.finding.summary)}`,
     `    reason: ${clean(entry.finding.reason)}`,
     ...decisionLines(decision, entry.choices, clean),
+    ...demand,
     '    candidates:',
     ...[entry.primary, ...entry.members].flatMap((candidate, index) => candidateLines(candidate, index === 0, clean, fence)),
   ];
@@ -129,6 +161,9 @@ function findingLines(entry: ReportFinding, number: number, explained: string | 
 
 /** What the writer gives a finding left as is in an answer of version 4, as its heading gives it (R2, PD10 of the review in the writer's words). */
 const leftWords = 'left as is: give it a title and a reason in `left`, and explain it nowhere else';
+
+/** What the writer gives a finding left as is by its demand, a setting or the list for a later change (R11 of what a review asks): its title and reason come from the lines of its demand. */
+const leftByDemandWords = 'left as is by its demand: give it a title and a reason in `left` from the lines of its demand, which say why this review does not ask the change to correct it, never that the defect is not real or not important, and explain it nowhere else';
 
 /**
  * The counts of the run as lines of data, for an answer of version 4 (R6,
@@ -417,7 +452,7 @@ export function writerTask(state: RunState, input: WriterTaskInput): string {
     '',
     `The review's ${counted(ranked.length, 'finding', 'findings')}, in rank order, each with its decision, every candidate merged into it and its verifier's evidence.${ranked.some((entry) => (decided.get(entry.finding.id)?.settled.length ?? 0) > 0) ? ' A choice a decision settles, on its line `settled by the decision`, is the decision\'s and not the author\'s to make, whatever a verifier\'s note says: explain it as decided.' : ''}`,
     '',
-    ...ranked.flatMap((entry) => [...findingLines(entry, numbers.get(entry.finding.id) ?? 0, ids.includes(entry.finding.id) ? explainWords(entry, version) : left.includes(entry.finding.id) ? leftWords : null, decided.get(entry.finding.id), clean, quote), '']),
+    ...ranked.flatMap((entry) => [...findingLines(entry, numbers.get(entry.finding.id) ?? 0, ids.includes(entry.finding.id) ? explainWords(entry, version) : left.includes(entry.finding.id) ? (demandTaskLines(review, entry.finding.id, clean).length > 0 ? leftByDemandWords : leftWords) : null, decided.get(entry.finding.id), demandTaskLines(review, entry.finding.id, clean), clean, quote), '']),
     ...(report === null || refutedCandidates.length === 0 ? [] : [
       '### The refuted candidates',
       '',

@@ -1133,10 +1133,10 @@ export function withResponses(history: History, responses: Responses = {}): Hist
   return result;
 }
 
-/** A read-only run of a pull request at version 18 with `responses`, which records `policy`, assessed as `assess` records it and decided at version 3 as `decided` says, each decision with its origin, to its report. */
-export function respondingPullRequest(responses: Responses = {}, decided: readonly Record<string, unknown>[] = originDecisions, policy = 'clean', assess: (history: History) => History = lowRisk): History {
+/** A read-only run of a pull request at version 18 with `responses`, which records `policy`, assessed as `assess` records it and decided at version 3 as `decided` says, each decision with its origin, `addedLines` naming the findings on a line the change added, to its report. */
+export function respondingPullRequest(responses: Responses = {}, decided: readonly Record<string, unknown>[] = originDecisions, policy = 'clean', assess: (history: History) => History = lowRisk, addedLines: readonly string[] = []): History {
   const withoutOrigins = decided.map(({ settled: _settled, origin: _origin, ...decision }) => decision);
-  return withResponses(withApprovalPolicy(withOrigins(assessedPullRequest(assess, undefined, withoutOrigins), decided), policy), responses);
+  return withResponses(withApprovalPolicy(withOrigins(assessedPullRequest(assess, undefined, withoutOrigins), decided, addedLines), policy), responses);
 }
 
 /** An earlier judgment as `origins.carried@1` records it: a person judged finding `finding` of run `run` `value`, with `change` over it. */

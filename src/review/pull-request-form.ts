@@ -24,10 +24,11 @@
  * its facts, so every review is posted (R1 of the review that always
  * posts).
  */
-import { standingAnswers } from '../checkpoint/answer-state.ts';
+import { matchedEntry, originOf, standingAnswer, standingAnswers } from '../checkpoint/answer-state.ts';
+import { responseOf } from '../checkpoint/demand-state.ts';
 import type { ApprovalDecisionRecord, PullRequestFacts } from '../checkpoint/events.ts';
 import { repositoryConfigPath } from '../config/files.ts';
-import type { ApprovalOutcome } from './approval.ts';
+import type { ApprovalOutcome, LeftBySetting } from './approval.ts';
 import { repositoryLocation } from '../checkpoint/review-fold.ts';
 import { firstSentence, type BriefRisk, type FindingStatus, type GapFacts } from './brief.ts';
 import { diagramFailures, heldIn, resolveCommitSource, type HeldCondition } from './explanation-checks.ts';
@@ -40,7 +41,7 @@ import { fenceFor } from './prompts.ts';
 import { publicCode, publicProse, publicWords, withoutSecrets, type MachineContext } from './public-text.ts';
 import { firstFit, fitOrder, leftOutOf, nothingLeftOut, takes, unsettledChoices, type FitStep, type LeftOut } from './pull-request-fit.ts';
 import type { ApprovalSource, DecisionValue, LeftOutKind, LineNote, PullRequestWords, RecordedSpeaker, WholePiece, WriterPart } from './pull-request-words.ts';
-import { acts, areaDiagramsShown, coreDiagramShown, findingDiagramShown, formViewOf, hasRecord, inFull, isMinor, leftAsIs, majorActing, minorActing, openDeparture, openQuestion, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type PullRequestFormInput } from './pull-request-view.ts';
+import { acts, areaDiagramsShown, coreDiagramShown, findingDiagramShown, formViewOf, hasRecord, inFull, isMinor, leftAsIs, listedLater, majorActing, minorActing, openDeparture, openQuestion, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type PullRequestFormInput } from './pull-request-view.ts';
 import { shortRunId } from './runs.ts';
 import { choicesShown } from './state.ts';
 import { approvalPolicies, severities, type ApprovingPolicy, type ChangeConditionName, type FindingPlace, type PlaceReason, type RiskGrade } from './vocabulary.ts';
@@ -331,6 +332,74 @@ function findingFacts(view: FormView, finding: FindingView, extra: readonly (rea
   ]);
 }
 
+/**
+ * The notice below a finding that a setting leaves, or that the list for
+ * a later change holds, by its demand as decided (R14 of what a review
+ * asks): the fixed words that the review does not ask the change to
+ * correct it, with the setting, its value and layer, the origin as
+ * decided with who recorded it, the earlier judgment and the reason of
+ * the match for a carried one, and the basis of deep-review, then the
+ * note of an added line. None for any other finding (R18).
+ */
+function settingNoticeLines(view: FormView, finding: FindingView, say: Speaker): string[][] {
+  const { words } = view;
+  const demand = finding.demand.decided;
+  const response = demand.setting ?? (demand.later ? responseOf(view.review, finding.finding.id) : null);
+  if (response === null || response.value === 'act') return [];
+  const origin = originOf(view.review, finding.finding.id);
+  const decision = view.review.decisions?.find((candidate) => candidate.id === finding.finding.id);
+  const entry = decision === undefined ? null : matchedEntry(view.review, decision);
+  const match = decision?.match ?? null;
+  const facts: (readonly [string, string])[] = [
+    [words.settingLabel, `${codeSpan(response.name)} = ${codeSpan(response.value)}`],
+    [words.setByLabel, words.layers[response.layer]],
+    ...(origin === null ? [] : [
+      [words.originLabel, codeSpan(origin.decided)] as const,
+      [words.originByLabel, words.originBy[entry === null ? 'decider' : 'carried']] as const,
+      ...(entry === null || match === null ? [] : [[words.carriedLabel, `${words.findingLabel} ${String(entry.number)}, ${words.runLabel} ${codeSpan(shortRunId(entry.run))}`] as const, [words.matchLabel, recordedWords(view, 'decider', say.sentence(match.reason))] as const]),
+      [words.originBasisLabel, recordedWords(view, 'decider', say.sentence(origin.decider.basis))] as const,
+    ]),
+  ];
+  return [[`${words.settingNotices[response.value]} ${factsLine(facts)}`], ...(origin?.addedLine === true ? [[words.addedLineNotice]] : [])];
+}
+
+/** How an origin a person recorded after the writer wrote changed what the review asks of a finding (R19, R20 of what a review asks), or null: a setting now leaves it, the review now asks for it, or its decision no longer applies. */
+function lateChangeOf(view: FormView, finding: FindingView): 'left' | 'asked' | 'contradicted' | null {
+  const { decided, current } = finding.demand;
+  if (current.reason === 'contradicted') return 'contradicted';
+  if (current.reason === 'setting' && decided.reason !== 'setting') return 'left';
+  // An answer of a person also keeps a setting from a finding (R9), which the notice of the answers gives.
+  if (decided.reason === 'setting' && current.reason !== 'setting' && standingAnswer(view.review, finding.finding.id) === null) return 'asked';
+  return null;
+}
+
+/**
+ * The notice below a finding whose demand an origin of a person changed
+ * after the writer wrote (R19, R20 of what a review asks), the place of
+ * the finding kept as decided (R2): what changed, then the origin with its
+ * time and note; for a finding that R8 ties to such a finding and that
+ * has none of its own, each finding tied to it with an origin of a person.
+ */
+function lateOriginLines(view: Page, finding: FindingView, say: Speaker): string[][] {
+  const { words } = view;
+  const change = lateChangeOf(view, finding);
+  if (change === null) return [];
+  const id = finding.finding.id;
+  const own = (candidate: string): boolean => { const person = originOf(view.review, candidate)?.person ?? null; return person !== null && person.carried === null; };
+  const person = originOf(view.review, id)?.person ?? null;
+  let facts: (readonly [string, string])[];
+  if (person !== null && person.carried === null) {
+    facts = [[words.lateOriginLabel, codeSpan(person.value)], [words.recordedOnLabel, person.at], ...(person.note === null ? [] : [[words.noteLabel, say.sentence(person.note)] as const])];
+  } else {
+    const decision = view.review.decisions?.find((candidate) => candidate.id === id);
+    const by = decision?.decision === 'leave' ? decision.leave.supersededBy : null;
+    const tied = (view.review.decisions ?? []).filter((other) => other.id !== id && (other.id === by || (other.decision === 'leave' && other.leave.supersededBy === id)) && own(other.id));
+    const numbers = tied.flatMap((other) => { const number = view.brief.numbers.get(other.id); return number === undefined ? [] : [number]; });
+    facts = numbers.length === 0 ? [] : [[words.tiedOriginLabel, findingRefs(view, numbers)]];
+  }
+  return [[`${words.lateOriginNotices[change]}${facts.length === 0 ? '' : ` ${factsLine(facts)}`}`]];
+}
+
 /** The writer's title of a finding, from its entry left as is before its entry that acts; none where the writer gave neither. */
 const writtenTitle = (finding: FindingView): string | undefined => finding.left?.title ?? finding.written?.title;
 
@@ -478,7 +547,7 @@ function questionBlocks(view: FormView, finding: FindingView, say: Speaker): str
 function recordBlocks(view: Page, finding: FindingView, say: Speaker): string[] {
   const { words } = view;
   if (!hasRecord(finding)) return [];
-  const { decision, question } = finding;
+  const { decision } = finding;
   const fixText = finding.written?.fix?.text ?? null;
   // Paragraph by paragraph, as the writer's problem is, since a text of a fix that covers several choices is long.
   const writerText = fixText === null ? [] : say.paragraphs(fixText).map((paragraph, index) => [index === 0 ? `${words.fixTextLabel} ${paragraph}` : paragraph]);
@@ -493,12 +562,13 @@ function recordBlocks(view: Page, finding: FindingView, say: Speaker): string[] 
     for (const option of decision.fix.rejected) recorded.push(`- ${words.rejectedLabel}: ${say.sentence(option.option)} ${words.rejectedWhyLabel}: ${say.sentence(option.reason)}`);
     if (finding.written?.fix?.departure !== null && finding.written?.fix?.departure !== undefined) recorded.push(...departureRecord(view, finding, say));
   }
-  if (decision.decision === 'ask' && question !== null) {
-    for (const option of question.options) recorded.push(`- ${words.optionLabel} ${String(option.number)}: ${say.sentence(option.option)} ${words.costLabel}: ${say.sentence(option.cost)} ${words.ruleLabel}: ${say.sentence(option.rule)}`);
+  // The options come from the decision, since the brief gives no question for an ask that a setting leaves (R7 of what a review asks).
+  if (decision.decision === 'ask') {
+    decision.ask.options.forEach((option, index) => recorded.push(`- ${words.optionLabel} ${String(index + 1)}: ${say.sentence(option.option)} ${words.costLabel}: ${say.sentence(option.cost)} ${words.ruleLabel}: ${say.sentence(option.rule)}`));
   }
   recorded.push(`- ${words.groundsLabel}: ${say.sentence(decision.grounds)}`, ...choiceRecord(view, finding, say));
-  // A finding left as is takes no answer and the fix pass applies nothing to it, so its record carries no notice that they apply these words.
-  const notice = decision.decision === 'leave' ? [] : [words.recordNotice];
+  // A finding left as is takes no answer and the fix pass applies nothing to it, so its record carries no notice that they apply these words; nor does one a setting leaves as decided.
+  const notice = decision.decision === 'leave' || finding.demand.decided.reason === 'setting' ? [] : [words.recordNotice];
   const parts = [...writerText, [`${words.recorded.decider}:`, ...recorded]];
   return details(words.recordSummary, notice, ...parts);
 }
@@ -564,7 +634,7 @@ function findingParts(view: Page, finding: FindingView, say: Speaker): FindingPa
   const diagram = drawn === null ? [] : view.leftOut.diagrams ? [[view.words.findingDiagramCut]] : [[say.diagram(drawn)]];
   return {
     explanation: blocks([findingFacts(view, finding)], ...unexplainedBlocks(view, finding, say), ...problemBlocks(view, finding, say), ...diagram, ...unconfirmedBlocks(view, finding, say)),
-    decision: blocks(...decisionBlocks(view, finding, say)),
+    decision: blocks(...lateOriginLines(view, finding, say), ...decisionBlocks(view, finding, say)),
     checked: minor ? [] : checkedLines(view, finding, say),
     code: codeLines(view, finding, say, minor),
   };
@@ -711,7 +781,31 @@ function approvalBlock(view: FormView, say: Speaker | null): string[][] {
     [words.answersUsedLabel, valueList(used.slice(0, maxNamedAnswers).map((given) => `${words.findingLabel} ${number(given.finding)}: ${words.optionLabel} ${String(given.option + 1)}, ${words.optionValues[given.edits ? 'edits' : 'keeps']}`))],
     ...(used.length > maxNamedAnswers ? [[words.otherAnswersLabel, String(used.length - maxNamedAnswers)] as const] : []),
   ])];
-  return [[head], [words.policyMeanings[policy]], [words.approvalNotices[approvalSourceOf(approval)]], table, answers, [notUsedLine(view, policy, approval)], [looksLine(view)], repositoryLine(view, say)];
+  return [[head], [words.policyMeanings[policy]], [words.approvalNotices[approvalSourceOf(approval)]], table, answers, leftBySettingLine(view, findings), [notUsedLine(view, policy, approval)], [looksLine(view)], repositoryLine(view, say)];
+}
+
+/**
+ * The line of the approval block on the findings a setting leaves (R15 of
+ * what a review asks), none when the decision names none: their count by
+ * severity with the numbers of `maxNamedAnswers` of them and the count of
+ * the others, the settings with their layers, and how many have an
+ * origin a person recorded in the run and how many a carried one.
+ */
+function leftBySettingLine(view: FormView, findings: ApprovedDecision['findings']): string[] {
+  const left = 'left' in findings ? (findings.left as readonly LeftBySetting[]) : [];
+  if (left.length === 0) return [];
+  const { words } = view;
+  const severityOf = (id: string): string | undefined => view.findings.find((finding) => finding.finding.id === id)?.finding.severity;
+  const counts = severities.map((severity) => [severity, left.filter((entry) => severityOf(entry.finding) === severity).length] as const).filter(([, count]) => count > 0);
+  const named = left.slice(0, maxNamedAnswers).map((entry) => `${words.findingLabel} ${String(view.brief.numbers.get(entry.finding) ?? '?')}`);
+  const settings = [...new Map(left.map((entry) => [`${entry.setting} ${entry.value} ${entry.layer}`, entry])).values()].map((entry) => `${codeSpan(entry.setting)} = ${codeSpan(entry.value)}, ${words.layers[entry.layer]}`);
+  return [factsLine([
+    [words.approvalLeftLabel, `${String(left.length)} (${valueList(counts.map(([severity, count]) => `${severity} ${String(count)}`))}): ${valueList(named)}`],
+    ...(left.length > maxNamedAnswers ? [[words.approvalLeftLabels.others, String(left.length - maxNamedAnswers)] as const] : []),
+    [words.approvalLeftLabels.settings, valueList(settings)],
+    [words.approvalLeftLabels.person, String(left.filter((entry) => entry.source === 'person').length)],
+    [words.approvalLeftLabels.carried, String(left.filter((entry) => entry.source === 'carried').length)],
+  ])];
 }
 
 /** What the policy did not use (R9 of the review that approves): the findings left as is, by severity; with `minor-ok`, the minor findings it does not weigh, by decision; and beside a person's grade, deep-review's own grade and worst case, or that it has none. */
@@ -723,7 +817,10 @@ function notUsedLine(view: FormView, policy: ApprovingPolicy, approval: Approval
   };
   const left = view.findings.filter((finding) => finding.decision?.decision === 'leave');
   const minor = view.findings.filter((finding) => finding.finding.severity === 'minor' && finding.decision !== null && finding.decision.decision !== 'leave');
-  const minorFacts = policy !== 'minor-ok' ? [] : [[words.notUsedLabels.minor, valueList((['fix', 'ask', 'fix-against-rule'] as const).map((value) => `${words.decisionValues[value]} ${String(minor.filter((finding) => decisionValue(finding) === value).length)}`))] as const];
+  // A minor finding a setting leaves is counted under a label of its own, not by its decision (R15 of what a review asks).
+  const bySetting = minor.filter((finding) => finding.demand.decided.reason === 'setting').length;
+  const decided = minor.filter((finding) => finding.demand.decided.reason !== 'setting');
+  const minorFacts = policy !== 'minor-ok' ? [] : [[words.notUsedLabels.minor, valueList([...(['fix', 'ask', 'fix-against-rule'] as const).map((value) => `${words.decisionValues[value]} ${String(decided.filter((finding) => decisionValue(finding) === value).length)}`), ...(bySetting === 0 ? [] : [`${words.leftBySettingValue} ${String(bySetting)}`])])] as const];
   const { grade, graded } = approval.conditions;
   const worstCase = approval.conditions['worst-case'];
   const assessor = graded?.source !== 'person' ? [] : [[words.notUsedLabels.assessor, grade?.assessor == null || worstCase?.assessor == null ? words.noAssessorGrade : `${codeSpan(grade.assessor)}, ${codeSpan(worstCase.assessor)} (${words.notUsedValue})`] as const];
@@ -911,6 +1008,8 @@ function floorBody(view: Page): string {
     ...floorRisk(view),
     [words.summaryHeading],
     ...summaryFacts(view),
+    // The shortest form gives the count of the list for a later change (R12 of what a review asks).
+    ...(view.findings.some(listedLater) ? [[factsLine([[words.laterLabel, String(view.findings.filter(listedLater).length)]])]] : []),
     [words.needsHeading],
     [waiting],
     questions + departures === 0 ? [] : answerLine(view, questions > 0, departures > 0),
@@ -1304,13 +1403,30 @@ function minorSection(view: Page, say: Speaker): Section {
  */
 function leftSection(view: Page, say: Speaker): Section {
   const { words } = view;
-  const left = leftAsIs(view);
-  if (left.length === 0) return { lines: [] };
-  const shown = left.filter((finding) => shownAs(view, finding) === 'block');
-  const others = left.length - shown.length;
-  const cutNotice = others === 0 ? [] : [`${factsLine([[words.notListedLabel, String(others)]])} ${words.leftCut}`];
-  if (shown.length === 0) return { lines: blocks([words.leftHeading], cutNotice) };
-  return { lines: blocks([words.leftHeading], details(words.leftSummary, ...shown.map((finding) => leftBlock(view, finding, say))), cutNotice) };
+  return listSection(view, say, leftAsIs(view).filter((finding) => !listedLater(finding)), { heading: words.leftHeading, summary: words.leftSummary, cut: words.leftCut });
+}
+
+/**
+ * The list for a later change (R12 of what a review asks), between the
+ * findings in full and those left as is: each finding the list holds by
+ * its demand as decided, in the block of a finding left as is, with the
+ * notice of its setting; one that a `left` step of the order took is
+ * counted, with the notice, in place of the listed ones. None for a run
+ * that lists no finding.
+ */
+function laterSection(view: Page, say: Speaker): Section {
+  const { words } = view;
+  return listSection(view, say, view.findings.filter(listedLater), { heading: words.laterHeading, summary: words.laterSummary, cut: words.laterCut });
+}
+
+/** A folded list of findings in the block of one left as is, under `heading`, with the count of those a step of the order took and the notice `cut`; none for no finding. */
+function listSection(view: Page, say: Speaker, findings: readonly FindingView[], words: { readonly heading: string; readonly summary: string; readonly cut: string }): Section {
+  if (findings.length === 0) return { lines: [] };
+  const shown = findings.filter((finding) => shownAs(view, finding) === 'block');
+  const others = findings.length - shown.length;
+  const cutNotice = others === 0 ? [] : [`${factsLine([[view.words.notListedLabel, String(others)]])} ${words.cut}`];
+  if (shown.length === 0) return { lines: blocks([words.heading], cutNotice) };
+  return { lines: blocks([words.heading], details(words.summary, ...shown.map((finding) => leftBlock(view, finding, say))), cutNotice) };
 }
 
 /** The block of a finding left as is in its section (R2 of the review in the writer's words; R4 of the settled choice). */
@@ -1328,6 +1444,8 @@ function leftBlock(view: Page, finding: FindingView, say: Speaker): string[] {
     [titleLine(view, finding, say)],
     [findingFacts(view, finding, reason)],
     ...why,
+    ...settingNoticeLines(view, finding, say),
+    ...lateOriginLines(view, finding, say),
     ...settledFacts(view, finding),
     location === null ? [] : [factsLine([[words.codeLabel, locationLink(view, location)]])],
     finding.left === null ? choiceRecord(view, finding, say) : recordBlocks(view, finding, say),
@@ -1502,6 +1620,7 @@ function renderBody(view: FormView, leftOut: LeftOut, commentsLeftOut: readonly 
     areasSection(page, say),
     inFullSection(page, say),
     minorSection(page, say),
+    laterSection(page, say),
     leftSection(page, say),
     trustSection(page),
     lastSection(page, say),
