@@ -50,6 +50,22 @@ export const otherEngine = '9.9.9+newer';
 /** The event `addUnknownEvent` inserts: a kind this engine declares, at a version it does not, which is what a build with a newer registry writes. */
 export const unknownEvent = { kind: 'phase.finished', version: 99 } as const;
 
+/** The settings of the response to an `existing` finding, which only `review.configured@17` and 18 record. */
+const responseNames = ['findings.existing.critical', 'findings.existing.major', 'findings.existing.minor'];
+
+/**
+ * A configuration this engine pinned, as an engine before the responses
+ * recorded it: its record of the settings without the 3 settings of the
+ * response, among the values, the layers and the values not followed, so
+ * a test can stand it in at an older version of `review.configured`.
+ */
+export function withoutResponses(pinned: Record<string, unknown>): Record<string, unknown> {
+  const settings = pinned.settings as { values: Record<string, unknown>; layers: Record<string, unknown>; notFollowed: { name: string }[] } | null;
+  if (settings === null) return pinned;
+  const kept = (record: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(record).filter(([name]) => !responseNames.includes(name)));
+  return { ...pinned, settings: { ...settings, values: kept(settings.values), layers: kept(settings.layers), notFollowed: settings.notFollowed.filter((entry) => !responseNames.includes(entry.name)) } };
+}
+
 /** The engine's own entry from the sources, which a fixer's snapshot command runs. */
 export const cliEntry = resolve(import.meta.dirname, '../../src/cli.ts');
 
@@ -390,7 +406,7 @@ export class ReviewSandbox {
     const pinned = this.events(first.runId).find(([kind]) => kind === 'review.configured')![1];
     this.checkpoint.append(first.runId, this.checkpoint.fold(first.runId).lastSequence, [{ kind: 'run.abandoned', version: 1, payload: { reason: 'stand in for another engine' } }]);
     const run = this.checkpoint.createRun({ worktree: this.repo });
-    this.checkpoint.append(run.id, captureScope(this.checkpoint, run.id, { paths: [] }).lastSequence, [{ kind: 'review.configured', version, payload: pinned }]);
+    this.checkpoint.append(run.id, captureScope(this.checkpoint, run.id, { paths: [] }).lastSequence, [{ kind: 'review.configured', version, payload: withoutResponses(pinned) }]);
     this.script({});
     return run.id;
   }

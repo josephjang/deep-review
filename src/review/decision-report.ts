@@ -7,13 +7,18 @@
  * that answers. A run configured before the decision step has none of
  * these. The block also gives the origin of the finding, from `originOf`
  * (R10 of the origin of a finding), which a run that decided before the
- * origin existed has none of.
+ * origin existed has none of. Above the decision, a line gives the demand
+ * when a setting or a person's origin makes it differ from the decision
+ * (R14, R20, R21 of what a review asks).
  */
 import { answerWords, madeTheEdit, originOf, passOf, standingAnswer, type RecordedAnswer } from '../checkpoint/answer-state.ts';
 import type { CandidateChoice, RecordedDecision } from '../checkpoint/events.ts';
 import { appliedOptionOf, lastFixesAnswerOf } from '../checkpoint/fix-state.ts';
+import { demandOf, responseOf } from '../checkpoint/demand-state.ts';
 import type { ReviewState } from '../checkpoint/review-fold.ts';
-import { codeSpan, findingNamed, inlineText, quoted, sentenceText as sentence } from './markdown.ts';
+import { layerWords } from '../config/settings.ts';
+import { lastFixAnswer } from './fix-report.ts';
+import { codeSpan, findingNamed, findingWords, inlineText, quoted, sentenceText as sentence } from './markdown.ts';
 import { terminalQuoted } from './shell.ts';
 import { answerArguments, answerCommand, optionLine } from './needs.ts';
 import { choicesShown } from './state.ts';
@@ -77,6 +82,8 @@ export interface DecisionQuote {
   readonly numbers: ReadonlyMap<string, number>;
   readonly own: number;
   readonly scratch: readonly string[];
+  /** Whether the run reviewed a pull request, whose next review gets the origins of a person (R22 of what a review asks). */
+  readonly pullRequest: boolean;
 }
 
 /**
@@ -99,23 +106,60 @@ function choiceLines(choices: readonly CandidateChoice[], settled: RecordedDecis
  * it, deep-review with its basis, or a person with the time the ledger
  * recorded, as the line of an answer gives it, so two origins of one day
  * show which is later, the note and what deep-review recorded with its
- * basis; then the note of an added line when it shows. None for a
- * finding with no origin.
+ * basis; then the note of an added line when it shows. A carried origin
+ * names the finding and the run of the earlier judgment, and the reason
+ * of the match (R24 of what a review asks). None for a finding with no
+ * origin.
  */
 function originLines(review: ReviewState, id: string, said: (text: string) => string): string[] {
   const origin = originOf(review, id);
   if (origin === null) return [];
   const basis = sentence(said(origin.decider.basis));
-  const first = origin.person === null
+  const { person } = origin;
+  const carried = person?.carried ?? null;
+  const from = carried === null ? '' : ` for finding ${String(carried.number)} of run ${carried.run}`;
+  const matched = carried === null ? '' : ` deep-review matched that finding to this one: ${sentence(said(carried.reason))}`;
+  const first = person === null
     ? `Origin: \`${origin.value}\`, recorded by deep-review. ${basis}`
-    : `Origin: \`${origin.value}\`, recorded by a person on ${origin.person.at}.${origin.person.note === null ? '' : ` Note: ${sentence(said(origin.person.note))}`} deep-review recorded \`${origin.decider.value}\`: ${basis}`;
+    : `Origin: \`${origin.value}\`, recorded by a person on ${person.at}${from}.${person.note === null ? '' : ` Note: ${sentence(said(person.note))}`}${matched} deep-review recorded \`${origin.decider.value}\`: ${basis}`;
   return [first, ...(origin.addedLine ? ['Check this origin: the change added the line of this finding.'] : [])];
+}
+
+/** What a new review gets of the origins of a person: a run of a pull request names the review that gets them, and a run of no pull request says that none does (R20, R21 of what a review asks). */
+const nextReviewWords = (pullRequest: boolean, fix: boolean): string => (pullRequest ? `A new review of the pull request${fix ? ' with `--fix`' : ''} gets this origin.` : 'A new review does not get this origin.');
+
+/**
+ * The line of a finding's block on its demand, when it differs from what
+ * the decision says (R14, R20, R21 of what a review asks): a person's
+ * origin contradicts the decision; a person's origin made the demand an
+ * edit after the fix plan left the finding by a setting; a setting leaves
+ * the finding; or a setting does not, since the fix of this finding
+ * removes a finding the review asks for (R8). None otherwise.
+ */
+function demandLines(review: ReviewState, id: string, quote: DecisionQuote): string[] {
+  const demand = demandOf(review, id);
+  const value = originOf(review, id)?.value;
+  if (demand.reason === 'contradicted') return [`No decision applies: a person recorded the origin \`${value ?? ''}\`, and the decision says that the change did not make the defect. ${nextReviewWords(quote.pullRequest, false)}`];
+  if (review.fix !== null && demand.kind === 'edit' && lastFixAnswer(review, review.fix, id).outcome === 'left by a setting') {
+    return [`Asked of this change after the fix plan: a person recorded the origin \`${value ?? ''}\` after the fix plan left this finding by a setting, so no fixer saw it. ${nextReviewWords(quote.pullRequest, true)}`];
+  }
+  if (demand.setting !== null) {
+    const { name, value: response, layer } = demand.setting;
+    return [`Not asked of this change: ${codeSpan(name)} is ${codeSpan(response)} (${layerWords[layer]}), and the origin is \`${value ?? ''}\`.${demand.later ? ' Listed for a later change.' : ''}`];
+  }
+  const response = responseOf(review, id);
+  if (demand.kept.length > 0 && response !== null) {
+    const kept = demand.kept.flatMap((kept) => { const number = quote.numbers.get(kept); return number === undefined ? [] : [number]; });
+    return [`Asked of this change: ${codeSpan(response.name)} is ${codeSpan(response.value)}, but the fix of this finding removes ${findingWords(kept)}.`];
+  }
+  return [];
 }
 
 /**
  * The lines of a finding's block on its decision (R6 of the report for the
  * person; R8 of the decision step): the origin of the finding when it
- * has one (`originLines`), then what was decided and on what grounds,
+ * has one (`originLines`), the line of its demand (`demandLines`), then
+ * what was decided and on what grounds,
  * and for a fix or a finding left as is the choices it makes beside those
  * its candidates' verifiers left to the author (R6, PD8, PD9 of the
  * settled choice); for a fix, its plan, the options it rejected and the
@@ -127,7 +171,7 @@ function originLines(review: ReviewState, id: string, said: (text: string) => st
  */
 export function decisionBlockLines(review: ReviewState, decision: RecordedDecision, quote: DecisionQuote, choices: readonly CandidateChoice[]): string[] {
   const said = (text: string): string => inlineText(quoted(text, { numbers: quote.numbers, own: quote.own, scratch: quote.scratch }));
-  return [...originLines(review, decision.id, said), ...decisionLines(review, decision, quote, choices, said)];
+  return [...originLines(review, decision.id, said), ...demandLines(review, decision.id, quote), ...decisionLines(review, decision, quote, choices, said)];
 }
 
 /** The lines of a decision itself, after its origin, as `decisionBlockLines` describes them. */

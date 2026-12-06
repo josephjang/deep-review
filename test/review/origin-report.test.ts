@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import { approvalOf } from '../../src/review/approval.ts';
 import { briefOf } from '../../src/review/brief.ts';
-import { briefJson, briefJsonV7 } from '../../src/review/brief-json.ts';
+import { briefJson, briefJsonV8 } from '../../src/review/brief-json.ts';
 import { planFixes } from '../../src/review/fixes.ts';
 import { placeFindings } from '../../src/review/pull-request-view.ts';
 import { findingBlockOf } from '../../src/review/report.ts';
@@ -20,11 +20,11 @@ const markdownBasis = 'the `parse` call at src/a.ts:4 *already* divides <by> zer
 /** The decisions at version 3, with SWEEP-1's basis `markdownBasis`. */
 const withMarkdown = originDecisions.map((decision) => (decision.id === 'SWEEP-1' ? { ...decision, origin: originOfValue('existing', markdownBasis) } : decision));
 
-/** The lines of a finding's block from `Origin` to the line before its decision. */
+/** The lines of a finding's block from `Origin` to the line before its decision, less the line of its demand, which test/review/demand-report.test.ts holds. */
 const originPart = (state: RunState, id: string): string[] => {
   const block = findingBlockOf(state, id)!;
   const from = block.findIndex((line) => line.startsWith('- Origin: '));
-  return from === -1 ? [] : block.slice(from, block.findIndex((line) => line.startsWith('- Decision: ')));
+  return from === -1 ? [] : block.slice(from, block.findIndex((line) => line.startsWith('- Decision: '))).filter((line) => !line.startsWith('- No decision applies: '));
 };
 
 describe('the origin in the report (R7, R10 of the origin of a finding)', () => {
@@ -66,26 +66,26 @@ describe('the origin in the report (R7, R10 of the origin of a finding)', () => 
   });
 });
 
-describe('the origin in version 7 of the JSON form (R11 of the origin of a finding)', () => {
+describe('the origin in the JSON form (R11 of the origin of a finding; version 8 since R16 of what a review asks)', () => {
   it('gives the origin of deep-review, with no person, and the note of an added line', () => {
     const json = briefJson(briefOf(withOrigins(readOnlyReported(), originDecisions, ['SWEEP-1']).fold()), local, []);
-    assert.equal(briefJsonV7.safeParse(json).success, true);
+    assert.equal(briefJsonV8.safeParse(json).success, true);
     assert.deepEqual(json.findings.map((finding) => [finding.id, finding.origin]), [
-      ['RIPPLE-1', { value: 'introduced', by: 'decider', decider: originOfValue('introduced'), person: null, addedLine: false }],
-      ['SWEEP-1', { value: 'existing', by: 'decider', decider: originOfValue('existing'), person: null, addedLine: true }],
+      ['RIPPLE-1', { value: 'introduced', by: 'decider', decider: originOfValue('introduced'), person: null, addedLine: false, carried: null }],
+      ['SWEEP-1', { value: 'existing', by: 'decider', decider: originOfValue('existing'), person: null, addedLine: true, carried: null }],
     ]);
   });
 
   it('gives the origin of a person over the origin of deep-review, with both', () => {
     const history = withOrigins(readOnlyReported(), originDecisions, ['SWEEP-1']).add('origin.judged', { id: 'SWEEP-1', value: 'worsened', note: 'a new path' });
     const json = briefJson(briefOf(history.fold()), local, []);
-    assert.equal(briefJsonV7.safeParse(json).success, true);
-    assert.deepEqual(json.findings[1]!.origin, { value: 'worsened', by: 'person', decider: originOfValue('existing'), person: { value: 'worsened', note: 'a new path', at: history.events.at(-1)!.recordedAt }, addedLine: false });
+    assert.equal(briefJsonV8.safeParse(json).success, true);
+    assert.deepEqual(json.findings[1]!.origin, { value: 'worsened', by: 'person', decider: originOfValue('existing'), person: { value: 'worsened', note: 'a new path', at: history.events.at(-1)!.recordedAt }, addedLine: false, carried: null });
   });
 
   it('gives null for each finding of an older run', () => {
     const json = briefJson(briefOf(readOnlyReported().fold()), local, []);
-    assert.equal(briefJsonV7.safeParse(json).success, true);
+    assert.equal(briefJsonV8.safeParse(json).success, true);
     assert.deepEqual(json.findings.map((finding) => finding.origin), [null, null]);
   });
 });
@@ -96,7 +96,7 @@ const resultsOf = (state: RunState): unknown => {
   const brief = briefOf(state);
   return {
     places: placeFindings(review, filesWith()),
-    plan: planFixes(rankedFindings(review), review.decisions ?? [], 4),
+    plan: planFixes(rankedFindings(review), review, 4),
     status: [brief.status, brief.findings.map((finding) => [finding.number, finding.status])],
   };
 };
@@ -133,10 +133,16 @@ describe('the origin changes no other result of a review (R14, TD7 of the origin
     }
   });
 
-  it('keeps the approval decision for each origin', () => {
+  it('keeps the approval decision for each origin that contradicts no decision, and a contradicted one prevents it (R20 of what a review asks)', () => {
     const run = approvingPullRequest('clean', lowRisk, leftAlone);
     const before = approvalResult(run.fold());
     assert.equal((before as { event: string }).event, 'APPROVE', 'the run approves');
-    for (const [name, variant] of variants(run, leftAlone)) assert.deepEqual(approvalResult(variant.fold()), before, name);
+    for (const [name, variant] of variants(run, leftAlone)) {
+      const contradicted = /a person gave (\S+) (introduced|worsened)$/.exec(name)?.[1];
+      const result = approvalResult(variant.fold()) as { event: string; approval: { conditions: { findings: { findings: string[] } } } };
+      // Each decision leaves its finding as outside the change, so a person's `introduced` or `worsened` contradicts it, and the finding has no decision that applies.
+      if (contradicted === undefined) assert.deepEqual(result, before, name);
+      else assert.deepEqual([result.event, result.approval.conditions.findings.findings], ['COMMENT', [contradicted]], name);
+    }
   });
 });

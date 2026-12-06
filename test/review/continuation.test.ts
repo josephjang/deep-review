@@ -116,7 +116,7 @@ describe('the continuation of a finished read-only run', { timeout: 900_000, con
     reportText(await box.review('claude'));
     const finished = box.run();
     await assert.rejects(box.fix('claude', {}, { FAKE_HELP_OMIT: '--json-schema' }), (error: unknown) => error instanceof ReviewRefusedError
-      && error.message === `run ${finished.id} has no finding to fix: 0 decided fix, 1 left, 0 asked with the code kept; nothing to continue; start a new run with --fresh to review it again`);
+      && error.message === `run ${finished.id} has no finding to fix: 0 decided fix, 1 left, 0 asked with the code kept, 0 left by a setting; nothing to continue; start a new run with --fresh to review it again`);
     assert.equal(box.run().lastSequence, finished.lastSequence, 'nothing was appended');
   });
 

@@ -11,8 +11,9 @@
  * render this one value, as version 7 of the JSON form; the shapes of the
  * versions before it are frozen in brief-json.ts.
  */
-import { answerWords, originOf, owedAnswers, standingAnswer, type FindingOrigin, type RecordedAnswer } from '../checkpoint/answer-state.ts';
-import type { AssessmentRecorded, ChangeCondition, RecordedDecision, ScopeMode, ScopeState, TreeRevised } from '../checkpoint/events.ts';
+import { answerWords, originOf, owedAnswers, standingAnswer, unmatchedJudgments, type FindingOrigin, type RecordedAnswer } from '../checkpoint/answer-state.ts';
+import { demandOf, type Demand } from '../checkpoint/demand-state.ts';
+import type { AssessmentRecorded, CarriedEntry, ChangeCondition, RecordedDecision, ScopeMode, ScopeState, TreeRevised } from '../checkpoint/events.ts';
 import { budgetStoppedUnits, committedRevisions, type FixState, type PlannedCheck } from '../checkpoint/fix-state.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { conditionsOf, isAnswered, unverifiedGroupsOf, type JudgedConditions, type PersonGrade, type ReviewState } from '../checkpoint/review-fold.ts';
@@ -168,6 +169,8 @@ export interface BriefFinding {
   readonly summary: string;
   /** Its origin as `originOf` gives it, or null for a finding whose decision has none, as in a run decided before the origin existed (R11 of the origin of a finding). */
   readonly origin: FindingOrigin | null;
+  /** What the review asks of it as it stands (`demandOf`, R16 of what a review asks). */
+  readonly demand: Demand;
 }
 
 /** The status line (R1, R14 of the report for the person): the kind of run and the counts of its findings by what became of them, and the sentence. */
@@ -272,6 +275,8 @@ export interface Brief {
   readonly departures: readonly BriefDeparture[];
   /** The documents the edits of a fix run left out of date, none in a run that only reviewed (R7 of the documentation step). */
   readonly documents: readonly BriefDocument[];
+  /** The earlier judgments of the pull request that the decider matched to no finding, none for a run that carried none (R24 of what a review asks). */
+  readonly unmatched: readonly CarriedEntry[];
 }
 
 /**
@@ -367,8 +372,9 @@ function decisionsOf<K extends RecordedDecision['decision']>(context: BriefConte
   return context.findings.flatMap(({ decision }) => (decision !== null && decision.decision === kind ? [decision as Extract<RecordedDecision, { decision: K }>] : []));
 }
 
+/** The open and answered questions, in rank order; a setting that leaves a question's finding asks none (PD5 of what a review asks). */
 function questionsOf(context: BriefContext): BriefQuestion[] {
-  return decisionsOf(context, 'ask').map((decision) => {
+  return decisionsOf(context, 'ask').filter((decision) => demandOf(context.review, decision.id).reason !== 'setting').map((decision) => {
     const { ask } = decision;
     const standing = standingAnswer(context.review, decision.id);
     const finding = context.numbers.get(decision.id)!;
@@ -388,12 +394,14 @@ function questionsOf(context: BriefContext): BriefQuestion[] {
   });
 }
 
+/** The fixes against a written rule, in rank order; a fix that a setting leaves departs from none, unless a fixer applied it before a person's origin let the setting leave it (R21 of what a review asks). */
 function departuresOf(context: BriefContext): BriefDeparture[] {
   return decisionsOf(context, 'fix').flatMap((decision) => {
     if (decision.departure === null) return [];
     const standing = standingAnswer(context.review, decision.id);
     // The fate of the decided fix is the fix pass's: an answer pass after it worked the person's answer, not the fix.
     const outcome = context.outcomes.get(decision.id)?.fixPass;
+    if (demandOf(context.review, decision.id).reason === 'setting' && outcome !== 'applied' && outcome !== 'already applied') return [];
     const finding = context.numbers.get(decision.id)!;
     return [{
       id: decision.id,
@@ -417,19 +425,30 @@ const judgedWords = (condition: ChangeCondition): string => `${condition.what ==
 /** Whether the option a person chose for a question edits the code; false for a decision that is no question or an answer that is no option. */
 const chosenEdits = (decision: RecordedDecision | null, standing: RecordedAnswer | null): boolean => decision?.decision === 'ask' && standing?.answer.kind === 'option' && decision.ask.options[standing.answer.option]?.edits === true;
 
-/** What became of a finding (R6 of the report for the person): a question still open, fixed or not, left, or in a run that only reviewed, planned. */
+/**
+ * What became of a finding (R6 of the report for the person; Table 2 of
+ * what a review asks): a question still open, fixed or not, left, or in a
+ * run that only reviewed, planned. A run that only reviewed plans each
+ * finding whose demand asks for an edit by its own fix or by the option a
+ * person chose; a finding that the fix of another finding removes stays
+ * left, and so does one a setting leaves. A finding the fix plan left by a
+ * setting whose demand a person's origin made an edit after the plan is
+ * not fixed (R21 of what a review asks).
+ */
 function findingStatusOf(context: BriefContext, id: string, decision: RecordedDecision | null): FindingStatus {
   const standing = standingAnswer(context.review, id);
-  if (decision?.decision === 'ask' && standing === null) return 'question';
+  const demand = demandOf(context.review, id);
+  if (demand.kind === 'answer') return 'question';
   const departs = decision?.decision === 'fix' && decision.departure !== null && standing?.answer.kind !== 'reject';
   if (context.review.fix === null) {
     // An answered question is planned when the option the person chose edits the code; one that keeps it leaves the finding as it is.
-    if (decision?.decision === 'fix' || chosenEdits(decision, standing)) return departs ? 'planned-against-rule' : 'planned';
+    if (demand.kind === 'edit' && (demand.reason === 'fix' || demand.reason === 'answer-edits')) return departs ? 'planned-against-rule' : 'planned';
     return 'left';
   }
   const outcome = context.outcomes.get(id)?.last;
   if (outcome === 'applied' || outcome === 'already applied') return departs ? 'fixed-against-rule' : 'fixed';
   if (outcome === 'deferred' || outcome === 'blocked' || outcome === 'not attempted') return 'not-fixed';
+  if (outcome === 'left by a setting' && demand.kind === 'edit') return 'not-fixed';
   // An answer recorded only, or whose pass was refused, still owes its edit, so the finding is not left as the person asked.
   if (standing !== null && standing.appliedBy === null) return 'not-fixed';
   return 'left';
@@ -739,22 +758,35 @@ function notExaminedOf(context: BriefContext): BriefGap[] {
   return gapFactsOf(context).map((facts) => ({ kind: gapKindOf[facts.kind], text: gapText(facts), facts }));
 }
 
-/** Why the findings left as is were left, as one sentence: each reason with its findings; null when the run left none. */
+/**
+ * Why the findings left as is were left, as one sentence: each reason with
+ * its findings, a setting that leaves a finding its own reason; then a
+ * sentence that names the findings for a later change, which are not left
+ * as is (R12, R13 of what a review asks); null when the run left none.
+ */
 function leftAsOf(context: BriefContext, findings: readonly BriefFinding[]): string | null {
   const reasons = new Map<string, number[]>();
   const add = (reason: string, number: number): void => {
     reasons.set(reason, [...(reasons.get(reason) ?? []), number]);
   };
+  const later: number[] = [];
   const decided = new Map(context.findings.map(({ entry, decision }) => [entry.finding.id, decision]));
   for (const finding of findings.filter((entry) => entry.status === 'left')) {
     const decision = decided.get(finding.id) ?? null;
-    if (decision?.decision === 'leave') add(leaveWords(decision.leave, context.numbers), finding.number);
+    const demand = demandOf(context.review, finding.id);
+    if (demand.later) later.push(finding.number);
+    else if (demand.setting !== null) add(`as ${codeSpan(demand.setting.name)} is ${codeSpan(demand.setting.value)}`, finding.number);
+    else if (demand.reason === 'contradicted') add('with no decision that applies, since a person\'s origin contradicts it', finding.number);
+    else if (decision?.decision === 'leave') add(leaveWords(decision.leave, context.numbers), finding.number);
     else if (decision?.decision === 'ask' && !chosenEdits(decision, standingAnswer(context.review, finding.id))) add('your answer keeps the code as it is', finding.number);
     // A run configured before the decision step held a finding for the author when it fixed, and decided nothing when it only reviewed.
     else add(context.review.fix === null && context.review.decisions === null ? 'with no decision, since an engine before the decision step reviewed this run' : 'held for the author', finding.number);
   }
-  if (reasons.size === 0) return null;
-  return `Left as is: ${[...reasons].map(([reason, numbers]) => `${findingWords(numbers)}, ${reason}`).join('; ')}.`;
+  const sentences = [
+    ...(reasons.size === 0 ? [] : [`Left as is: ${[...reasons].map(([reason, numbers]) => `${findingWords(numbers)}, ${reason}`).join('; ')}.`]),
+    ...(later.length === 0 ? [] : [`For a later change: ${findingWords(later)}, which this review does not ask the change to correct.`]),
+  ];
+  return sentences.length === 0 ? null : sentences.join(' ');
 }
 
 /** The core of the change from the triage's whole account, or why the run has none; `beforeEdits` says whether a fixer or an answer pass applied a fix since the account was written. */
@@ -799,6 +831,7 @@ export function briefOf(state: RunState): Brief {
     status: findingStatusOf(context, entry.finding.id, decision),
     summary: firstSentence(entry.finding.summary),
     origin: originOf(review, entry.finding.id),
+    demand: demandOf(review, entry.finding.id),
   }));
   const base = baseWords({ commit: state.scope.base, name: baseNameOf(state.scope.mode, state.scope.request, state.scope.pullRequest) });
   const checks = context.checks.map((check) => {
@@ -828,6 +861,7 @@ export function briefOf(state: RunState): Brief {
     questions,
     departures,
     documents: context.documents,
+    unmatched: unmatchedJudgments(review),
   };
 }
 

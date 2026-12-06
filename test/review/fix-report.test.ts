@@ -4,14 +4,14 @@ import { resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import type { FixRecorded } from '../../src/checkpoint/events.ts';
 import type { RunState } from '../../src/checkpoint/fold.ts';
-import { fixBlockLines, fixLimitations, scratchSpellings, stopLimitations } from '../../src/review/fix-report.ts';
+import { fixBlockLines, fixLimitations, lastFixAnswer, scratchSpellings, stopLimitations } from '../../src/review/fix-report.ts';
 import { withoutScratch } from '../../src/review/markdown.ts';
 import { cutWorkerLines, limitBlockLines, lostWorkerLines, renderReport } from '../../src/review/report.ts';
 import { describeRun } from '../../src/review/status.ts';
 import { documentationUnitKey, repairUnitKey } from '../../src/review/vocabulary.ts';
 import { claudeAdapter } from '../../src/runtime/claude.ts';
 import { checkedRun, onBranch, rewordedOnBase, type ChecksOfRun } from '../helpers/base-checks-history.ts';
-import { answer, askDecision, checkRun, decidedFixRun, decidedOf, decisions, documentationAnswer, documentationItems, documentedFixRun, endCheck, fixPlan, fixRun, fixStatistics, mergeRanked, passToReport, reference, reported, statistics, withFixPass, worker, reportInput, type History } from '../helpers/review-history.ts';
+import { answer, askDecision, checkRun, decidedFixRun, decidedOf, decisions, documentationAnswer, documentationItems, documentedFixRun, endCheck, fixPlan, fixRun, fixStatistics, mergeRanked, originDecisions, originOfValue, passToReport, reference, reported, respondingFixRun, statistics, withFixPass, worker, reportInput, type History } from '../helpers/review-history.ts';
 import { statsText } from '../helpers/stats.ts';
 
 const snapshotPath = resolve(import.meta.dirname, '../fixtures/reports/fix.md');
@@ -329,6 +329,40 @@ describe('the report of a fix run with the decision step (R8 of the decision ste
     // The header still counts it as left by decision; the line above is what keeps the report from saying it was handled.
     assert.match(deferred, /^Fix pass: 0 applied, 0 already applied, 1 deferred, 0 blocked, 0 not attempted, 1 left by decision, 0 asked, kept as is;/m);
     assert.match(render(withAnswers({})), /^- Fix: none of its own; its removal was finding 1's fix, whose fixer did not attempt it\. This finding may still stand\.$/m);
+  });
+});
+
+describe('the outcome left by a setting (R21 of what a review asks)', () => {
+  const render = (state: RunState): string => renderReport(state, { ...reportInput, statistics: fixStatistics, fix: { patches: [], continueCommand: null } });
+  const outcomes = (state: RunState): string[] => ['RIPPLE-1', 'SWEEP-1'].map((id) => lastFixAnswer(state.review!, state.review!.fix!, id).outcome);
+  /** RIPPLE-1, a major fix, with the origin `existing`. */
+  const existingFix = { ...originDecisions[0]!, origin: originOfValue('existing') };
+
+  it('says of a fix a setting left that no fixer saw it, with the setting, and counts it apart in the header', () => {
+    const state = respondingFixRun({ major: 'follow-up' }, [existingFix, originDecisions[1]!]).fold();
+    assert.deepEqual(outcomes(state), ['left by a setting', 'left by decision']);
+    const report = render(state);
+    assert.match(report, /^- Fix: none; the setting `findings\.existing\.major` = `follow-up` left it, and no fixer saw it\.$/m);
+    assert.match(report, /^Fix pass: 0 applied, 0 already applied, 0 deferred, 0 blocked, 0 not attempted, 1 left by decision, 0 asked, kept as is, 1 left by a setting; 0 patches; /m);
+  });
+
+  it('says of a finding left as superseded by a fix a setting left that no fixer saw that fix (R8)', () => {
+    const superseded = { ...originDecisions[1]!, leave: { reason: 'superseded', supersededBy: 'RIPPLE-1' } };
+    const state = respondingFixRun({ major: 'follow-up', minor: 'follow-up' }, [existingFix, superseded]).fold();
+    assert.deepEqual(outcomes(state), ['left by a setting', 'left by decision']);
+    assert.match(render(state), /^- Fix: none of its own; its removal was finding 1's fix, which a setting left, so no fixer saw it\. This finding may still stand\.$/m);
+  });
+
+  it('says of an ask whose default keeps the code that a setting left it when its demand is the setting\'s, and that it was asked otherwise', () => {
+    const ask = { ...askDecision('SWEEP-1', false), settled: [], origin: originOfValue('existing') };
+    const left = respondingFixRun({ major: 'follow-up', minor: 'leave' }, [existingFix, ask]).fold();
+    assert.deepEqual(outcomes(left), ['left by a setting', 'left by a setting']);
+    const report = render(left);
+    assert.match(report, /^- Fix: none; the setting `findings\.existing\.minor` = `leave` left it, and no fixer saw it\.$/m);
+    assert.match(report, /0 left by decision, 0 asked, kept as is, 2 left by a setting; 0 patches; /);
+    const asked = respondingFixRun({ major: 'follow-up' }, [existingFix, ask]).fold();
+    assert.deepEqual(outcomes(asked), ['left by a setting', 'asked, kept as is']);
+    assert.match(render(asked), /0 left by decision, 1 asked, kept as is, 1 left by a setting; 0 patches; /);
   });
 });
 

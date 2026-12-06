@@ -14,10 +14,11 @@ import { flagCheckSettings, type CheckSettings } from '../../src/review/checks/d
 import { ReviewRefusedError } from '../../src/review/errors.ts';
 import { readPolicy, resolvePolicy } from '../../src/review/policy.ts';
 import { claudeAdapter } from '../../src/runtime/claude.ts';
+import { deciderAnswer } from '../helpers/fake-runtime.ts';
 import { fakeClaude } from '../helpers/launcher.ts';
 import { commitAll, write } from '../helpers/repository.ts';
 import { settingsConfigured, settingsBlock } from '../helpers/review-history.ts';
-import { ReviewSandbox, scopeSource } from '../helpers/review-sandbox.ts';
+import { reportText, ReviewSandbox, scopeSource } from '../helpers/review-sandbox.ts';
 
 /** The files and flags of one invocation in a sandbox, as the command line would build them: the fake runtime's argument is a flag, as --executable-arg is. */
 interface SourceOptions {
@@ -74,7 +75,7 @@ describe('the settings in a run (R1, R4 to R6, R10, R11 of the configuration)', 
     assert.deepEqual(settings.files, []);
     assert.equal((settings.repository as { state: string }).state, 'absent');
     for (const [name, layer] of Object.entries(settings.layers)) assert.equal(layer, name === 'runtimes.claude.executable' || name === 'runtimes.claude.args' ? 'flag' : 'default', name);
-    assert.deepEqual(settings.values, { 'review.base': null, 'scope.default': 'auto', 'scope.exclude': [], 'tools.path': [] });
+    assert.deepEqual(settings.values, { 'review.base': null, 'scope.default': 'auto', 'scope.exclude': [], 'tools.path': [], 'findings.existing.critical': 'act', 'findings.existing.major': 'act', 'findings.existing.minor': 'act' });
     assert.ok(box.logs.includes(`run ${box.run().id}: settings from the defaults and the flags; no configuration file`), box.logs.join('\n'));
     assert.deepEqual(box.run().scope?.excluded, { paths: [], count: 0 });
   });
@@ -111,6 +112,33 @@ describe('the settings in a run (R1, R4 to R6, R10, R11 of the configuration)', 
     assert.ok(box.logs.some((line) => line.includes(`settings from the repository's file ${repositoryConfigPath} at ${base}`)), box.logs.join('\n'));
     assert.ok(box.logs.some((line) => line.includes('ignored report.formats in ') && line.endsWith(': no such setting')), box.logs.join('\n'));
     assert.ok(box.logs.some((line) => line.includes('tools.path names') && line.includes('which does not exist yet')), box.logs.join('\n'));
+  });
+
+  it('records the 3 settings of the response with the layer of each, in a run that only reviews and in a run that fixes (R10 of what a review asks)', async (t) => {
+    const names = ['findings.existing.critical', 'findings.existing.major', 'findings.existing.minor'];
+    for (const fixes of [false, true]) {
+      const box = ReviewSandbox.forTest(t, { triage: { exit: 2 } });
+      policyAtBase(box, 'schema = 1\nfindings.existing.major = "follow-up"\n');
+      const checks = fixes ? { checks: flagCheckSettings({}, []) } : {};
+      const source = sourceFor(box, { operator: 'schema = 1\nfindings.existing.major = "leave"\nfindings.existing.minor = "leave"\n', sets: ['findings.existing.critical="follow-up"'], ...checks });
+      await box.review('claude', { configuration: source, ...(fixes ? { fix: flagCheckSettings({}, []) } : {}) });
+      assert.equal(box.checkpoint.ledger.events(box.run().id).find((event) => event.kind === 'review.configured')!.version, 17, fixes ? 'a run that fixes' : 'a run that only reviews');
+      const { settings } = configuredPayload(box);
+      assert.deepEqual(names.map((name) => [settings.values[name], settings.layers[name]]), [['follow-up', 'flag'], ['follow-up', 'repository'], ['leave', 'operator']], 'repository-first: the repository\'s file over the operator\'s');
+    }
+  });
+
+  it('keeps the responses a read-only run recorded when the fix pass continues it, whatever the files say by then (R10 of what a review asks)', async (t) => {
+    const box = ReviewSandbox.forTest(t, {
+      triage: { output: { candidates: [{ file: 'src/a.ts', line: 2, summary: 'text is dereferenced when null', detail: 'parse(null) throws' }], leads: ['REMOVALS', 'RIPPLE', 'FOOTGUNS', 'WRAPPERS', 'EFFICIENCY', 'DESIGN', 'DUPLICATION', 'ALTITUDE', 'CONVENTIONS'].map((angle) => ({ angle, lead: null })), change: null } },
+      decider: { output: deciderAnswer([{ origin: 'existing' }]) },
+    });
+    const checks = flagCheckSettings({}, []);
+    reportText(await box.review('claude', { configuration: sourceFor(box, { operator: 'schema = 1\nfindings.existing.minor = "follow-up"\n' }) }));
+    const finished = box.run();
+    await assert.rejects(box.fix('claude', { configuration: sourceFor(box, { operator: 'schema = 1\nfindings.existing.minor = "act"\n', checks }) }), (error: unknown) => error instanceof ReviewRefusedError
+      && error.message === `run ${finished.id} has no finding to fix: 0 decided fix, 0 left, 0 asked with the code kept, 1 left by a setting; nothing to continue; start a new run with --fresh to review it again`);
+    assert.equal(box.run().lastSequence, finished.lastSequence, 'nothing was appended');
   });
 
   it('reads the repository\'s file as the base holds it, and says the change\'s own edit applies only to later changes (R4)', async (t) => {

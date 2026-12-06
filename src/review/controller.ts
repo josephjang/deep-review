@@ -19,15 +19,17 @@ import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { Checkpoint, NewEvent } from '../checkpoint/checkpoint.ts';
-import type { Blocker, CheckRan, CheckStarted, ClaimsLost, DecisionsRecorded, ExplanationRecorded, FilesClaimed, FixPinnedV2, FixReopened, PlannedCheckV3, PullRequestFacts, ReviewConfiguration, ReviewConfigurationV14, ReviewConfigurationV16, ReviewLimits, ScopeRequest, SurveyRecorded, TreeRestored, TreeRevised } from '../checkpoint/events.ts';
-import { isDocumentItem, reviewConfiguredV14, reviewConfiguredV16 } from '../checkpoint/events.ts';
+import type { Blocker, CheckRan, CheckStarted, ClaimsLost, DecisionsRecorded, ExplanationRecorded, FilesClaimed, FixPinnedV2, FixReopened, PlannedCheckV3, PullRequestFacts, ReviewConfiguration, ReviewConfigurationV17, ReviewConfigurationV18, ReviewLimits, ScopeRequest, SurveyRecorded, TreeRestored, TreeRevised } from '../checkpoint/events.ts';
+import { carriedEntriesLimitV1, isDocumentItem, reviewConfiguredV17, reviewConfiguredV18 } from '../checkpoint/events.ts';
 import { locateCheckpoint } from '../checkpoint/locate.ts';
-import { fixSettingsRecordOf, settingOf, settingsRecordOf, settingsRecordV3Of } from '../config/record.ts';
+import { fixSettingsRecordOf, settingOf, settingsRecordV4Of, settingsRecordV5Of } from '../config/record.ts';
+import { earlierJudgments } from './earlier-judgments.ts';
 import { resolvedValue, withChangedPaths, type ResolvedSettings } from '../config/resolve.ts';
 import { isConfiguredRuntime, runtimeSettingNames } from '../config/settings.ts';
 import type { ConfigurationSource } from '../config/source.ts';
-import { standingAnswer } from '../checkpoint/answer-state.ts';
-import { batchPosition, budgetStoppedUnits, documentationItemsOf, killedRun, revisionMessageOf, routeOf, secondCut, type CutShortCheck, type FixState } from '../checkpoint/fix-state.ts';
+import { demandOf } from '../checkpoint/demand-state.ts';
+import { recordsResponses } from '../checkpoint/settings-state.ts';
+import { batchPosition, budgetStoppedUnits, documentationItemsOf, killedRun, leftBySettingIds, revisionMessageOf, routeOf, secondCut, type CutShortCheck, type FixState } from '../checkpoint/fix-state.ts';
 import { UnreadableRunError } from '../checkpoint/errors.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { changeReadingOf, type TriageReading } from '../checkpoint/review-fold.ts';
@@ -809,10 +811,10 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
       log(`run ${runId}: scope captured, ${reviewed}${String(state.scope!.files.length)} files${excluded === 0 ? '' : `; scope.exclude left out ${String(excluded)} changed path${excluded === 1 ? '' : 's'}`}`);
     }
     if (configure !== null) {
-      // The checks are planned when the survey completes, not here (R6 of the repository survey); the settings are recorded with the configuration, before the first worker (R6 of the configuration), the language of the review among them for a run that explains it (R20 of the review on the pull request). Version 14 says the run assesses the risk of its change (TD2 of the risk of a change) and has the documentation step (TD4 of the documentation step), the checks on the base (TD8 of the facts before a merge) and runs on the record (TD6 of runs on the record); version 15 also says it explains its review (TD8 of the review on the pull request), that its review reads as a report (TD1, TD2 of the review that reads as a report), that it opens with the core of the change (TD1 of the core of the change on the pull request) and that its writer writes every sentence of the review (TD1 of the review in the writer's words); version 16, the one written, also records the policy of the review that publish posts (TD1 of the review that approves).
+      // The checks are planned when the survey completes, not here (R6 of the repository survey); the settings are recorded with the configuration, before the first worker (R6 of the configuration), the language of the review among them for a run that explains it (R20 of the review on the pull request). Version 14 says the run assesses the risk of its change (TD2 of the risk of a change) and has the documentation step (TD4 of the documentation step), the checks on the base (TD8 of the facts before a merge) and runs on the record (TD6 of runs on the record); version 15 also says it explains its review (TD8 of the review on the pull request), that its review reads as a report (TD1, TD2 of the review that reads as a report), that it opens with the core of the change (TD1 of the core of the change on the pull request) and that its writer writes every sentence of the review (TD1 of the review in the writer's words); version 16 also records the policy of the review that publish posts (TD1 of the review that approves); versions 17 and 18, the ones written, are versions 14 and 16 with the 3 settings of the response (TD4 of what a review asks).
       state = append(checkpoint, state, [{ kind: 'review.configured', version: configure.version, payload: configure.payload }]);
       const pinnedNow = configure.payload;
-      const language = configure.version === 16 ? `; it explains its review in ${configure.payload.settings.values['review.language']}, its writer answering at version 5` : '';
+      const language = configure.version === 18 ? `; it explains its review in ${configure.payload.settings.values['review.language']}, its writer answering at version 5` : '';
       // A run of a pull request is configured read-only with --fix too, and this command continues it once its report is written (R1 of the review of a fix run): said by the rule runReview continues it by, not by the version of its configuration.
       const continues = (options.fix ?? null) !== null && continuesAfterReport(state, options.scope) ? `; ${continuedAfterReportWords}` : '';
       log(`run ${runId}: configured for ${pinnedNow.runtime} ${pinnedNow.version}, models ${pinnedNow.models.strong} and ${pinnedNow.models.fast}${pinnedNow.fix ? ', with the fix pass' : ''}${pinnedNow.codex === null ? '' : `, Codex Windows sandbox ${pinnedNow.codex.windowsSandbox}`}; the reviewer's own rules: ${pinnedNow.survey.userRules}${language}${continues}`);
@@ -1043,8 +1045,10 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
           state = append(checkpoint, state, [{ kind: 'verification.planned', version: 1, payload: { phase: step.phase, groups: step.groups } }]);
           break;
         case 'plan-fixes': {
-          const held = step.plan.routes.filter((route) => route.route === 'held').length;
-          log(`phase fixes: ${String(step.plan.clusters.length)} cluster${step.plan.clusters.length === 1 ? '' : 's'} in ${String(step.plan.batches.length)} batch${step.plan.batches.length === 1 ? '' : 'es'} planned; ${String(held)} finding${held === 1 ? '' : 's'} no fixer sees, as decided`);
+          // A run that records the responses counts apart the findings a setting leaves (R21 of what a review asks).
+          const left = recordsResponses(state.review!.configuration) ? leftBySettingIds(state.review!, step.plan).length : null;
+          const held = step.plan.routes.filter((route) => route.route === 'held').length - (left ?? 0);
+          log(`phase fixes: ${String(step.plan.clusters.length)} cluster${step.plan.clusters.length === 1 ? '' : 's'} in ${String(step.plan.batches.length)} batch${step.plan.batches.length === 1 ? '' : 'es'} planned; ${String(held)} finding${held === 1 ? '' : 's'} no fixer sees, as decided${left === null ? '' : `; ${String(left)} left by a setting`}`);
           state = append(checkpoint, state, [{ kind: 'fixes.planned', version: 1, payload: step.plan }]);
           break;
         }
@@ -1054,6 +1058,14 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
           const documents = items.filter(isDocumentItem);
           log(`phase documentation: ${documents.length === 0 ? 'no document the fixes named' : `${String(documents.length)} document${documents.length === 1 ? '' : 's'} the fixes named, ${documents.map((item) => item.path ?? `${item.file} (not a path of the repository)`).join(', ')}`}, and the search planned`);
           state = append(checkpoint, state, [{ kind: 'documentation.planned', version: 1, payload: { items } }]);
+          break;
+        }
+        case 'carry-judgments': {
+          // Read once, before the decider, and recorded also with no entry, so a resumed run and each attempt of the decider get the same entries (R22, TD7 of what a review asks).
+          const { entries, leftOut } = earlierJudgments(checkpoint, state, log);
+          const runs = new Set(entries.map((entry) => entry.run)).size;
+          log(`phase decision: ${entries.length === 0 ? 'no earlier judgment of this pull request' : `${String(entries.length)} earlier judgment${entries.length === 1 ? '' : 's'} of this pull request, from ${String(runs)} run${runs === 1 ? '' : 's'}`}${leftOut === 0 ? '' : `; ${String(leftOut)} older one${leftOut === 1 ? '' : 's'} left out, past the limit of ${String(carriedEntriesLimitV1)}`}`);
+          state = append(checkpoint, state, [{ kind: 'origins.carried', version: 1, payload: { entries } }]);
           break;
         }
         case 'plan-second-round': {
@@ -1324,7 +1336,7 @@ interface OpenedRun {
   /** The scope to capture, for a run that has none yet, with the patterns `scope.exclude` leaves out, the base its configuration was read at and the pull request whose change it is, if any; null for one that captured it. */
   readonly capture: { readonly request: ScopeRequest; readonly exclude: readonly string[]; readonly base: string; readonly pullRequest: CapturedPullRequest | null } | null;
   /** The configuration to pin, for a run not yet configured, at the version that says what the run plans, with the settings it was resolved from; null for one whose configuration is pinned. */
-  readonly configure: ({ readonly version: 14; readonly payload: ReviewConfigurationV14 } | { readonly version: 16; readonly payload: ReviewConfigurationV16 }) & { readonly resolved: ResolvedSettings } | null;
+  readonly configure: ({ readonly version: 17; readonly payload: ReviewConfigurationV17 } | { readonly version: 18; readonly payload: ReviewConfigurationV18 }) & { readonly resolved: ResolvedSettings } | null;
   /** The continuation to pin, for a finished read-only run this command continues into the fix pass, with where its read-only report is; null otherwise (R1 of fix pass continuation). */
   readonly continuation: { readonly pin: FixPinnedV2; readonly report: string } | null;
 }
@@ -1358,15 +1370,18 @@ function notContinuable(run: RunState): string | null {
  * The counts of a run's decisions that route no finding to a fixer, as a
  * continuation refuses them (R5, PD6 of fix pass continuation), or null
  * when some finding routes to one, by its decision or by a person's answer
- * that owes an edit (R4 of answers).
+ * that owes an edit (R4 of answers). A run that records the responses
+ * counts apart the fixes and the questions a setting leaves (Table 2 of
+ * what a review asks).
  */
 function nothingToFix(run: RunState): string | null {
   const review = run.review;
   const decisions = review?.decisions ?? [];
-  if (review !== null && decisions.some((decision) => routeOf(decision, standingAnswer(review, decision.id)) === 'fixer')) return null;
-  if (decisions.length === 0) return 'its review ranked no finding';
-  const counts = decisionCounts(decisions);
-  return `${String(counts.fix)} decided fix, ${String(counts.leave)} left, ${String(counts.ask)} asked with the code kept`;
+  if (review !== null && decisions.some((decision) => routeOf(review, decision.id) === 'fixer')) return null;
+  if (review === null || decisions.length === 0) return 'its review ranked no finding';
+  const bySetting = recordsResponses(review.configuration) ? decisions.filter((decision) => decision.decision !== 'leave' && demandOf(review, decision.id).reason === 'setting') : null;
+  const counts = decisionCounts(decisions.filter((decision) => !(bySetting ?? []).includes(decision)));
+  return `${String(counts.fix)} decided fix, ${String(counts.leave)} left, ${String(counts.ask)} asked with the code kept${bySetting === null ? '' : `, ${String(bySetting.length)} left by a setting`}`;
 }
 
 /**
@@ -1546,9 +1561,10 @@ async function openRun(context: OpenContext): Promise<OpenedRun> {
       const version = await qualify(context.adapter, executable, executableArgs, toolsPath, context, null);
       const { checks, fixes, survey, ...rest } = policyResolved;
       const payload = { ...rest, roles: [...policyResolved.roles], executable, executableArgs, version, fix: fix !== null, checks: fix === null ? null : checks, fixes: fix === null ? null : fixes, survey };
-      configure = explains ? { version: 16, payload: { ...payload, settings: settingsRecordV3Of(resolved, payload) }, resolved } : { version: 14, payload: { ...payload, settings: settingsRecordOf(resolved, payload) }, resolved };
+      // Version 18 and version 17 also record the 3 settings of the response, which the demand of each finding reads from the record alone, a continued run as well (R10, TD4 of what a review asks).
+      configure = explains ? { version: 18, payload: { ...payload, settings: settingsRecordV5Of(resolved, payload) }, resolved } : { version: 17, payload: { ...payload, settings: settingsRecordV4Of(resolved, payload) }, resolved };
       // Checked before the run exists: a configuration the ledger would refuse must not leave a run with its scope and no configuration behind.
-      const recordable = (configure.version === 16 ? reviewConfiguredV16 : reviewConfiguredV14).safeParse(configure.payload);
+      const recordable = (configure.version === 18 ? reviewConfiguredV18 : reviewConfiguredV17).safeParse(configure.payload);
       if (!recordable.success) throw new Error(`The engine built a configuration its ledger refuses, so no run is created: ${recordable.error.message}`);
     }
     const state = found ?? checkpoint.createRun({ worktree: context.worktree });

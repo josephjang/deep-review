@@ -244,6 +244,26 @@ export interface PullRequestWords {
   readonly leftWhyLabel: string;
   readonly leftCut: string;
 
+  /** The words of the list for a later change, of the notice below a finding that a setting leaves, and of the notices of an origin a person recorded after the writer wrote (R12, R14, R19, R20 of what a review asks). */
+  readonly laterHeading: string;
+  readonly laterSummary: string;
+  readonly laterCut: string;
+  readonly laterLabel: string;
+  readonly settingNotices: Readonly<Record<'follow-up' | 'leave', string>>;
+  readonly settingLabel: string;
+  readonly originLabel: string;
+  readonly originByLabel: string;
+  readonly originBy: Readonly<Record<'decider' | 'carried', string>>;
+  readonly originBasisLabel: string;
+  readonly carriedLabel: string;
+  readonly matchLabel: string;
+  readonly addedLineNotice: string;
+  readonly lateOriginNotices: Readonly<Record<'left' | 'asked' | 'contradicted', string>>;
+  readonly lateOriginLabel: string;
+  readonly recordedOnLabel: string;
+  readonly noteLabel: string;
+  readonly tiedOriginLabel: string;
+
   readonly trustHeading: string;
   readonly verdictColumns: Readonly<Record<'verdict' | 'findings' | 'major' | 'majorRan' | 'unverified', string>>;
   readonly basisColumns: Readonly<Record<'basis' | 'findings', string>>;
@@ -304,6 +324,10 @@ export interface PullRequestWords {
   readonly findingsReasonLabels: Readonly<Record<ApprovingPolicy, string>>;
   /** The label of the repository's file in the line of no approval: the change edits it, or the run does not name each path it excluded and so cannot tell. */
   readonly policyFileReasonLabels: Readonly<Record<'edits' | 'unnamed', string>>;
+  /** The line of the approval block on the findings a setting leaves, and the label of such a minor finding among those `minor-ok` does not weigh (R15 of what a review asks). */
+  readonly approvalLeftLabel: string;
+  readonly approvalLeftLabels: Readonly<Record<'settings' | 'person' | 'carried' | 'others', string>>;
+  readonly leftBySettingValue: string;
 }
 
 /** Whose data an approval used: only the record of the run, or also an answer or a grade that a person recorded with `deep-review answer` (R9, R10 of the review that approves). */
@@ -620,6 +644,32 @@ const english: PullRequestWords = {
   leftWhyLabel: '**Why deep-review leaves it.**',
   leftCut: 'To fit the length GitHub takes, these findings left as is are not listed here; the report of the run holds each.',
 
+  laterHeading: '### For a later change',
+  laterSummary: 'The findings for a later change',
+  laterCut: 'To fit the length GitHub takes, these findings for a later change are not listed here; the report of the run holds each.',
+  laterLabel: 'Findings for a later change',
+  settingNotices: {
+    'follow-up': 'This review does not ask this change to correct this defect, which the change did not make. The setting below lists it for a later change.',
+    leave: 'This review does not ask this change to correct this defect, which the change did not make, as the setting below says.',
+  },
+  settingLabel: 'Setting',
+  originLabel: 'Origin',
+  originByLabel: 'Recorded by',
+  originBy: { decider: 'deep-review', carried: 'a person, in an earlier run' },
+  originBasisLabel: 'Basis',
+  carriedLabel: 'Earlier judgment',
+  matchLabel: 'Why it matches',
+  addedLineNotice: 'The change added the line of this finding, so check this origin.',
+  lateOriginNotices: {
+    left: 'After the writer wrote this review, a person recorded an origin, and a setting now leaves this finding: this review no longer asks the change to correct it.',
+    asked: 'After the writer wrote this review, a person recorded an origin, and this review now asks the change to correct this finding, as deep-review decided.',
+    contradicted: 'After the writer wrote this review, a person recorded an origin that contradicts the decision, so the decision no longer applies. A new review of the pull request gets this origin.',
+  },
+  lateOriginLabel: 'Origin a person recorded',
+  recordedOnLabel: 'Recorded on',
+  noteLabel: 'Note',
+  tiedOriginLabel: 'Changed with the origin of',
+
   trustHeading: '### How far to trust this review',
   verdictColumns: { verdict: 'Verdict', findings: 'Findings', major: 'Of them major', majorRan: 'Of the major, reproduced by running', unverified: 'Of them unverified' },
   basisColumns: { basis: 'Checked by', findings: 'Findings' },
@@ -692,6 +742,9 @@ const english: PullRequestWords = {
   requiresLimit: 'the policy requires',
   findingsReasonLabels: { clean: 'findings to fix or to ask', 'minor-ok': 'critical or major findings to fix or to ask' },
   policyFileReasonLabels: { edits: 'the change edits the repository\'s file', unnamed: 'the run does not name each path it excluded, so the change can edit the repository\'s file' },
+  approvalLeftLabel: 'Findings a setting leaves',
+  approvalLeftLabels: { settings: 'Settings', person: 'With an origin a person recorded in this run', carried: 'With an origin from an earlier run', others: 'Other findings' },
+  leftBySettingValue: 'left by a setting',
   approvalReasonLabels: {
     'not-graded': 'no grade of the risk',
     grade: 'risk of the change',
@@ -985,6 +1038,32 @@ const korean: PullRequestWords = {
   leftWhyLabel: '**deep-review가 그대로 두는 이유.**',
   leftCut: 'GitHub가 받는 길이에 맞추느라 이 그대로 둔 지적 사항들은 여기에 적지 않았습니다. 실행 보고서에 모두 있습니다.',
 
+  laterHeading: '### 나중 변경으로 미룬 지적 사항',
+  laterSummary: '나중 변경으로 미룬 지적 사항',
+  laterCut: 'GitHub가 받는 길이에 맞추느라 나중 변경으로 미룬 지적 사항들은 여기에 적지 않았습니다. 실행 보고서에 모두 있습니다.',
+  laterLabel: '나중 변경으로 미룬 지적 사항',
+  settingNotices: {
+    'follow-up': '이 리뷰는 이 변경이 만들지 않은 이 결함을 이 변경에서 고치라고 요구하지 않습니다. 아래 설정에 따라 이 결함을 나중 변경에서 고칠 목록에 올렸습니다.',
+    leave: '이 리뷰는 아래 설정에 따라, 이 변경이 만들지 않은 이 결함을 이 변경에서 고치라고 요구하지 않습니다.',
+  },
+  settingLabel: '설정',
+  originLabel: '결함이 생긴 시점',
+  originByLabel: '기록한 쪽',
+  originBy: { decider: 'deep-review', carried: '이전 실행의 사람' },
+  originBasisLabel: '근거',
+  carriedLabel: '이전 판단',
+  matchLabel: '같은 결함으로 본 이유',
+  addedLineNotice: '이 변경이 이 지적 사항의 줄을 추가했으므로, 결함이 생긴 시점을 확인해 주세요.',
+  lateOriginNotices: {
+    left: '설명 모델이 이 리뷰를 쓴 뒤에 사람이 결함이 생긴 시점을 기록했습니다. 이제 설정에 따라 이 리뷰는 이 지적 사항을 이 변경에서 고치라고 요구하지 않습니다.',
+    asked: '설명 모델이 이 리뷰를 쓴 뒤에 사람이 결함이 생긴 시점을 기록했습니다. 이제 이 리뷰는 deep-review가 결정한 대로 이 지적 사항을 이 변경에서 고치라고 요구합니다.',
+    contradicted: '설명 모델이 이 리뷰를 쓴 뒤에 사람이 결정과 맞지 않는 결함이 생긴 시점을 기록했으므로, 이 결정은 더 이상 적용되지 않습니다. 이 풀 리퀘스트를 새로 리뷰하면 이 기록을 반영합니다.',
+  },
+  lateOriginLabel: '사람이 기록한 결함이 생긴 시점',
+  recordedOnLabel: '기록한 시각',
+  noteLabel: '메모',
+  tiedOriginLabel: '함께 바뀌게 한 기록이 있는 지적 사항',
+
   trustHeading: '### 이 리뷰를 얼마나 믿을 수 있나',
   verdictColumns: { verdict: '판정', findings: '지적 사항', major: '그중 major', majorRan: 'major 중 실행해 재현함', unverified: '그중 검증 안 됨' },
   basisColumns: { basis: '확인 방법', findings: '지적 사항' },
@@ -1057,6 +1136,9 @@ const korean: PullRequestWords = {
   requiresLimit: '정책의 요구',
   findingsReasonLabels: { clean: '고치거나 물을 지적 사항', 'minor-ok': '고치거나 물을 critical 또는 major 지적 사항' },
   policyFileReasonLabels: { edits: '변경이 저장소 설정 파일을 고침', unnamed: '실행이 제외한 경로를 모두 밝히지 않아, 변경이 저장소 설정 파일을 고칠 수 있음' },
+  approvalLeftLabel: '설정에 따라 고치라고 요구하지 않은 지적 사항',
+  approvalLeftLabels: { settings: '설정', person: '이 실행에서 사람이 결함이 생긴 시점을 기록한 것', carried: '이전 실행의 기록을 반영한 것', others: '그 밖의 지적 사항' },
+  leftBySettingValue: '설정에 따라 요구하지 않음',
   approvalReasonLabels: {
     'not-graded': '위험 등급 없음',
     grade: '변경의 위험',

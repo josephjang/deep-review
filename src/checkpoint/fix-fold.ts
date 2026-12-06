@@ -116,13 +116,13 @@ const fixesPlanned: Reducer<FixesPlanned> = (state, payload, event) => {
   if (new Set(routed).size !== routed.length || routed.length !== ranked.length || !ranked.every((id) => routed.includes(id))) {
     throw invalid(event, `routes [${routed.join(', ')}], which is not every ranked finding [${ranked.join(', ')}] once`);
   }
-  // A run with the decision step routes each finding by its recorded decision and standing answer (R6 of the decision step, R4 of answers); one configured before it routed by verdict and angle, which this fold does not recompute.
+  // A run with the decision step routes each finding by its demand, its recorded decision and its standing answer (R6 of the decision step, R4 of answers, Table 2 of what a review asks); one configured before it routed by verdict and angle, which this fold does not recompute.
   if (review.phases.decision.status !== 'skipped') {
     if (ranked.length > 0 && review.decisions === null) throw invalid(event, 'plans its fixes before its findings are decided');
     for (const route of payload.routes) {
       const decision = review.decisions?.find((candidate) => candidate.id === route.id);
       const answer = standingAnswer(review, route.id);
-      if (decision !== undefined && routeOf(decision, answer) !== route.route) throw invalid(event, `routes ${route.id} ${route.route}, which its ${decision.decision} decision${answer === null ? '' : ' and its answer'} do${answer === null ? 'es' : ''} not`);
+      if (decision !== undefined && routeOf(review, route.id) !== route.route) throw invalid(event, `routes ${route.id} ${route.route}, which its ${decision.decision} decision${answer === null ? '' : ' and its answer'} do${answer === null ? 'es' : ''} not`);
     }
   }
   const toFixer = new Set(payload.routes.filter((route) => route.route === 'fixer').map((route) => route.id));

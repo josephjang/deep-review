@@ -578,13 +578,47 @@ export const decisionKindSchema = z.enum(decisionKinds);
 export type DecisionKind = z.infer<typeof decisionKindSchema>;
 
 /**
- * Whether a decision asks a person to act (R9, R10, R18 of the review on
- * the pull request): a fix, with a departure or without, or a question to
- * the author. The writer explains each such finding and the form of the
- * pull request posts it as an action; a finding left as is, or with no
- * decision, does neither.
+ * What a review asks of the change for one finding, the kind of its
+ * demand (R1 of what a review asks): an edit of the code, an answer of a
+ * person, nothing, or a decision, which the run does not have.
  */
-export const asksToAct = (decision: DecisionKind | undefined): boolean => decision === 'fix' || decision === 'ask';
+export const demandKinds = ['edit', 'answer', 'nothing', 'undecided'] as const;
+export const demandKindSchema = z.enum(demandKinds);
+export type DemandKind = z.infer<typeof demandKindSchema>;
+
+/**
+ * Which case of the table of R1 of what a review asks gives a demand: a
+ * decided fix; an answer whose option edits the code; the fix of another
+ * finding that removes this one; a question nobody answered; a finding
+ * the decider left for another reason; an answer whose option keeps the
+ * code; a setting that leaves the finding; no decision; and a decision
+ * that a person's origin contradicts.
+ */
+export const demandReasons = ['fix', 'answer-edits', 'removed-by-fix', 'question', 'left', 'answer-keeps', 'setting', 'no-decision', 'contradicted'] as const;
+export const demandReasonSchema = z.enum(demandReasons);
+export type DemandReason = z.infer<typeof demandReasonSchema>;
+
+/**
+ * What a review does with an `existing` finding of one severity, the value
+ * of one of the 3 settings `findings.existing.<severity>` (R5 of what a
+ * review asks): ask for it as the decider decided it, list it for a later
+ * change, or leave it with the findings left as is.
+ */
+export const existingResponses = ['act', 'follow-up', 'leave'] as const;
+export const existingResponseSchema = z.enum(existingResponses);
+export type ExistingResponse = z.infer<typeof existingResponseSchema>;
+
+/** The responses a critical finding takes: never `leave`, so a review that does not ask for a critical defect lists it for a later change (PD4 of what a review asks). */
+export const criticalResponses = ['act', 'follow-up'] as const satisfies readonly ExistingResponse[];
+export const criticalResponseSchema = z.enum(criticalResponses);
+
+/** Each kind of the demand in English words, as the report and the JSON form name it. */
+export const demandKindWords: Readonly<Record<DemandKind, string>> = {
+  edit: 'an edit of the code',
+  answer: 'an answer of a person',
+  nothing: 'nothing',
+  undecided: 'a decision',
+};
 
 /**
  * What a person's answer to a decided finding is (R1, R3 of answers, PD2):

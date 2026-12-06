@@ -10,13 +10,18 @@
  * `ledgerInputsOf` builds with the policy and the grades of its flags, and
  * names their reasons with `reasonsOf`. The reducer of `publish.prepared@2` checks the
  * minimum conditions of an approval again with code of its own (TD3), so
- * this module shares no code with it.
+ * this module shares no code with it. In a run that records the 3 settings
+ * of the response, the condition on the findings also names each finding
+ * that a setting leaves, which `publish.prepared@3` records (R15 of what a
+ * review asks).
  */
-import { standingAnswer } from '../checkpoint/answer-state.ts';
-import type { ApprovalDecisionRecord, RankedFinding, RecordedDecision, ScopeState } from '../checkpoint/events.ts';
+import { originOf, standingAnswer } from '../checkpoint/answer-state.ts';
+import { demandOf, type DemandState } from '../checkpoint/demand-state.ts';
+import type { ApprovalDecisionRecord, ApprovalDecisionRecordV2, ScopeState } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import type { Publication } from '../checkpoint/publish-fold.ts';
 import type { ReviewState } from '../checkpoint/review-fold.ts';
+import { recordsResponses } from '../checkpoint/settings-state.ts';
 import { repositoryConfigPath } from '../config/files.ts';
 import { riskGrades, type ApprovingPolicy, type GradeSource, type ReviewEvent, type RiskGrade, type Severity } from './vocabulary.ts';
 
@@ -52,12 +57,8 @@ export function usedGradesOf(review: Pick<ReviewState, 'assessment' | 'personGra
 /** What the seven conditions that use the ledger read. */
 export interface LedgerInputs {
   readonly policy: ApprovingPolicy;
-  /** The ranked findings with their severities, none for a run that ranked none. */
-  readonly ranking: readonly RankedFinding[];
-  /** The decider's decisions, null for a run that has none. */
-  readonly decisions: readonly RecordedDecision[] | null;
-  /** The answers of a person, of which the last for each finding stands. */
-  readonly answers: Pick<ReviewState, 'answers'>;
+  /** What the demand of each finding reads of the review (`demandOf`), with the ranked findings and their severities, null for a run that ranked none: the decider's decisions, null for a run that has none, and the answers of a person, of which the last for each finding stands. */
+  readonly review: DemandState & Pick<ReviewState, 'ranking'>;
   readonly grades: UsedGrades | null;
   readonly scope: Pick<ScopeState, 'files' | 'excluded'>;
   /** The publications of the full run. */
@@ -66,45 +67,54 @@ export interface LedgerInputs {
   readonly continued: boolean;
 }
 
-type Conditions = ApprovalDecisionRecord['conditions'];
+/** A finding that a setting leaves, as the condition on the findings of version 2 of the approval decision names it (R15 of what a review asks). */
+export type LeftBySetting = NonNullable<ApprovalDecisionRecordV2['conditions']['findings']>['left'][number];
+
+/** The approval decision at either version: version 2, which a run that records the 3 settings of the response records, names the findings that a setting leaves. */
+export type ApprovalDecision = ApprovalDecisionRecord | ApprovalDecisionRecordV2;
+
+type ConditionsV1 = ApprovalDecisionRecord['conditions'];
+type Conditions = Omit<ConditionsV1, 'findings'> & { readonly findings: (NonNullable<ConditionsV1['findings']> & { readonly left?: readonly LeftBySetting[] }) | null };
 
 /** The seven conditions that use the ledger, each evaluated as the second table of "The approval decision" says; `grade` and `worst-case` are null when the run has no grade. */
 export type LedgerConditions = Pick<Conditions, 'findings' | 'graded' | 'grade' | 'worst-case' | 'policy-file' | 'continuation' | 'refusal'>;
 
 /**
  * The condition `findings`: each ranked finding of a severity the policy
- * names prevents the approval when it is to be fixed, asked with no answer
- * or with an answer whose option edits the code, left as superseded, or
- * not decided; one asked with an answer whose option keeps the code, and
- * one left for any other reason, does not (R4, R6, PD15 of the
- * requirements). It records the answers it used.
+ * names prevents the approval when its demand (`demandOf`, R3 of what a
+ * review asks) asks for an edit, an answer or a decision: one to be
+ * fixed, asked with no answer or with an answer whose option edits the
+ * code, left as superseded, or not decided; one asked with an answer
+ * whose option keeps the code, and one left for any other reason, does
+ * not (R4, R6, PD15 of the requirements). It records the answers it used:
+ * the option a person chose for each such question; and, in a run that
+ * records the 3 settings of the response, each such finding that a
+ * setting leaves, with the setting, its value and its layer, and who
+ * recorded the origin it used (R15 of what a review asks).
  */
 function findingsCondition(inputs: LedgerInputs): NonNullable<Conditions['findings']> {
   const severities = new Set(approvingPolicies[inputs.policy].severities);
-  const decided = new Map((inputs.decisions ?? []).map((decision) => [decision.id, decision]));
+  const decided = new Map((inputs.review.decisions ?? []).map((decision) => [decision.id, decision]));
   const preventing: string[] = [];
   const answers: { finding: string; option: number; edits: boolean }[] = [];
-  for (const finding of inputs.ranking) {
+  const left: LeftBySetting[] = [];
+  for (const finding of inputs.review.ranking ?? []) {
     if (!severities.has(finding.severity)) continue;
     const decision = decided.get(finding.id);
-    if (decision === undefined || decision.decision === 'fix') {
-      preventing.push(finding.id);
-      continue;
-    }
-    if (decision.decision === 'leave') {
-      if (decision.leave.reason === 'superseded') preventing.push(finding.id);
-      continue;
-    }
-    const standing = standingAnswer(inputs.answers, finding.id);
-    if (standing === null || standing.answer.kind !== 'option') {
-      preventing.push(finding.id);
-      continue;
-    }
-    const edits = decision.ask.options[standing.answer.option]?.edits ?? true;
-    answers.push({ finding: finding.id, option: standing.answer.option, edits });
-    if (edits) preventing.push(finding.id);
+    const standing = standingAnswer(inputs.review, finding.id);
+    if (decision?.decision === 'ask' && standing?.answer.kind === 'option') answers.push({ finding: finding.id, option: standing.answer.option, edits: decision.ask.options[standing.answer.option]?.edits ?? true });
+    const demand = demandOf(inputs.review, finding.id);
+    if (demand.kind !== 'nothing') preventing.push(finding.id);
+    if (demand.setting !== null && demand.setting.value !== 'act') left.push({ finding: finding.id, setting: demand.setting.name, value: demand.setting.value, layer: demand.setting.layer, source: originSourceOf(inputs.review, finding.id) });
   }
-  return { holds: preventing.length === 0, findings: preventing, answers };
+  const condition = { holds: preventing.length === 0, findings: preventing, answers };
+  return recordsResponses(inputs.review.configuration) ? { ...condition, left } : condition;
+}
+
+/** Who recorded the origin that the demand of the finding `id` used: a person in the run, a person of an earlier run through a match, or the decider. */
+function originSourceOf(review: LedgerInputs['review'], id: string): LeftBySetting['source'] {
+  const person = originOf(review, id)?.person ?? null;
+  return person === null ? 'decider' : person.carried === null ? 'person' : 'carried';
 }
 
 /** Whether a change of `scope` leaves the repository's file of settings alone, whose edit no policy approves (R5), among its files and the paths it excluded, which it must name every one of (the condition `policy-file`, PD22 of the requirements). */
@@ -159,7 +169,7 @@ export function reasonsOf(conditions: Partial<Conditions>): ApprovalDecisionReco
 /** The approval decision with the event of the review it gives. */
 export interface ApprovalOutcome {
   readonly event: ReviewEvent;
-  readonly approval: ApprovalDecisionRecord;
+  readonly approval: ApprovalDecision;
 }
 
 /**
@@ -171,9 +181,7 @@ export interface ApprovalOutcome {
 export function ledgerInputsOf(reviewed: { readonly review: ReviewState; readonly scope: ScopeState }, run: Pick<RunState, 'review' | 'publications'>, policy: ApprovingPolicy, grades: UsedGrades | null): LedgerInputs {
   return {
     policy,
-    ranking: reviewed.review.ranking ?? [],
-    decisions: reviewed.review.decisions,
-    answers: reviewed.review,
+    review: reviewed.review,
     grades,
     scope: reviewed.scope,
     publications: run.publications,

@@ -15,15 +15,15 @@
  */
 import { dirname } from 'node:path';
 import type { Checkpoint } from '../checkpoint/checkpoint.ts';
-import { recordedTextLengthV1, type ApprovalDecisionRecord, type PublishPosted, type PublishPostedV2, type PublishPrepared, type PublishPreparedV2 } from '../checkpoint/events.ts';
+import { recordedTextLengthV1, type ApprovalDecisionRecord, type PublishPosted, type PublishPostedV2, type PublishPrepared, type PublishPreparedV2, type PublishPreparedV3 } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
-import { postedPublicationOf, publicationVersion, recordedPolicyOf } from '../checkpoint/publish-fold.ts';
+import { postedPublicationOf, preparedVersion, publicationVersion, recordedPolicyOf } from '../checkpoint/publish-fold.ts';
 import { layerWords } from '../config/settings.ts';
 import { GitHubCallError, refusingGitHub, type GitHubRefusal } from '../github/errors.ts';
 import { accountAction, rateLimitOf, type Gh, type GhAnswer, type RateLimit } from '../github/gh.ts';
 import { closedState, listPullRequestFiles, listReviewComments, listReviews, postReview, pullRequestLabel, readCurrentMergeBase, readPullRequest, reviewInput, type MadeReview, type NewReview, type PullRequestTarget } from '../github/pull-request.ts';
 import { readViewer } from '../github/viewer.ts';
-import { approvalOf, type ApprovalOutcome } from './approval.ts';
+import { approvalOf, type ApprovalOutcome, type LeftBySetting } from './approval.ts';
 import { commitIdsOrNull } from '../scope/git.ts';
 import { briefOf, cutAtWord } from './brief.ts';
 import { PublicationOpenError, ReviewRefusedError } from './errors.ts';
@@ -220,6 +220,9 @@ export function approvalLineOf(run: Pick<RunState, 'publications'>): string | nu
 
 type ApprovalConditions = ApprovalDecisionRecord['conditions'];
 
+/** Who recorded the origin a setting used, as the lines of an approval decision name it. */
+const originSourceWords: Readonly<Record<LeftBySetting['source'], string>> = { decider: 'that deep-review', person: 'that a person', carried: 'that a person in an earlier run' };
+
 /** A grade or a worst case the approval decision used, with the limit of the policy and the assessor's own when the grade is a person's. */
 function limitData(value: string, entry: { readonly limit: string; readonly assessor?: string | null | undefined }): string {
   const assessor = 'assessor' in entry ? `; the assessment's ${entry.assessor ?? 'none'}, not used` : '';
@@ -234,9 +237,12 @@ function limitData(value: string, entry: { readonly limit: string; readonly asse
  * record, and a new condition must have its own.
  */
 const conditionData: { readonly [K in keyof ApprovalConditions]: (entry: NonNullable<ApprovalConditions[K]>, author: string | null) => string } = {
-  findings: ({ findings, answers }) => {
+  findings: (entry) => {
+    const { findings, answers } = entry;
     const used = answers.map((given) => `${given.finding} option ${String(given.option + 1)}, which ${given.edits ? 'edits' : 'keeps'} the code`);
-    return `findings that prevent an approval: ${findings.length === 0 ? 'none' : findings.join(', ')}${used.length === 0 ? '' : `; answers used: ${used.join('; ')}`}`;
+    // Version 2 of the approval decision names the findings a setting leaves (R15 of what a review asks).
+    const left = 'left' in entry ? (entry.left as readonly LeftBySetting[]).map((given) => `${given.finding} by ${given.setting} = ${given.value}, set by ${layerWords[given.layer]}, with the origin ${originSourceWords[given.source]} recorded`) : [];
+    return `findings that prevent an approval: ${findings.length === 0 ? 'none' : findings.join(', ')}${used.length === 0 ? '' : `; answers used: ${used.join('; ')}`}${left.length === 0 ? '' : `; findings a setting leaves: ${left.join('; ')}`}`;
   },
   graded: ({ source }) => `grade from ${source === 'person' ? 'a person' : source === 'assessor' ? 'the assessment' : 'nobody'}`,
   grade: (entry) => limitData(entry.grade, entry),
@@ -596,8 +602,8 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
       places: form.places.map(({ finding, place, reason }) => ({ finding, place, reason })),
       secrets: form.secrets,
     };
-    const prepared: PublishPrepared = decision === null ? base : ({ ...base, event, approval: decision.approval } satisfies PublishPreparedV2);
-    run = checkpoint.append(run.id, run.lastSequence, [{ kind: 'publish.prepared', version: publicationVersion(prepared), payload: prepared }]);
+    const prepared: PublishPrepared = decision === null ? base : ({ ...base, event, approval: decision.approval } satisfies PublishPreparedV2 | PublishPreparedV3);
+    run = checkpoint.append(run.id, run.lastSequence, [{ kind: 'publish.prepared', version: preparedVersion(run.review!, prepared), payload: prepared }]);
     options.beforePost?.();
 
     // 7. One post, with the event the decision gave: a comment, or an approval.

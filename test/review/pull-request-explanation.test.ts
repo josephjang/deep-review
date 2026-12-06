@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, type TestContext } from 'node:test';
+import type { CarriedEntry } from '../../src/checkpoint/events.ts';
+import type { RunState } from '../../src/checkpoint/fold.ts';
 import { repositoryConfigPath } from '../../src/config/files.ts';
 import { dedicatedFlagValues } from '../../src/config/flags.ts';
 import { flagLayerOf, parseSetFlag } from '../../src/config/resolve.ts';
@@ -14,7 +16,8 @@ import { assessorAnswer, deciderAnswer, writerAnswer, type Script } from '../hel
 import { reviewScript } from '../helpers/fix-pass-fixture.ts';
 import { fakeClaude } from '../helpers/launcher.ts';
 import { commitAll, git, write } from '../helpers/repository.ts';
-import { reportText, ReviewSandbox, sandboxConcurrency, scopeSource } from '../helpers/review-sandbox.ts';
+import { captureScope } from '../../src/scope/capture.ts';
+import { reportText, ReviewSandbox, sandboxConcurrency, scopeSource, withoutResponses } from '../helpers/review-sandbox.ts';
 
 /** A file as GitHub lists it for a pull request. */
 interface ListedFile {
@@ -109,16 +112,18 @@ const scanOneExplained = {
 
 // R18, R19, TD8 of the review on the pull request.
 describe('the explanation of a read-only run of a pull request', { timeout: 600_000, concurrency: sandboxConcurrency }, () => {
-  it('records review.configured@16 with the third record of the settings, plans explanation right after decision, launches the writer without a shell with the commit messages and records its answer at version 5', async (t) => {
+  it('records review.configured@18 with the fifth record of the settings, plans explanation right after decision, launches the writer without a shell with the commit messages and records its answer at version 5', async (t) => {
     const { box, scope } = pullRequestSandbox(t, { ...reviewScript, writer: { output: writerAnswer(['SCAN-1', 'SCAN-2'], { 'SCAN-1': scanOneExplained }) }, assessor: { output: assessorAnswer(['src/a.ts'], { grade: 'medium', worstCase: 'high', unconfirmed: [{ fact: 'Who calls parse() from outside.', looked: 'the repository', effect: 'It would be high.' }], publicInterface: { holds: true, what: 'parse() is exported.', files: ['src/a.ts'] } }) } });
     const recordFile = join(box.directory, 'writer.json');
     reportText(await box.review('claude', { scope }, { FAKE_RECORD: recordFile, FAKE_RECORD_ROLE: 'writer' }));
     const events = kindsOf(box);
     const configured = events.find((event) => event.kind === 'review.configured')!;
-    assert.equal(configured.version, 16, 'the version of a run of a pull request that records the policy of its review');
+    assert.equal(configured.version, 18, 'the version of a run of a pull request that records the policy of its review and the responses');
     const settings = recordedSettings(box);
     assert.deepEqual([settings.values['review.language'], settings.values['review.approval'], settings.values['github.executable'], settings.values['github.args']], ['en', 'never', 'gh', []]);
     assert.deepEqual([settings.layers['review.language'], settings.layers['review.approval'], settings.layers['github.executable'], settings.layers['github.args']], ['default', 'default', 'default', 'default']);
+    const responses = ['findings.existing.critical', 'findings.existing.major', 'findings.existing.minor'];
+    assert.deepEqual(responses.map((name) => [settings.values[name as never], settings.layers[name as never]]), responses.map(() => ['act', 'default']), 'the 3 settings of the response (R10 of what a review asks)');
     // The phases started in order, explanation right after decision.
     const started = events.filter((event) => event.kind === 'phase.started').map((event) => [event.payload.phase, event.version]);
     const decision = started.findIndex(([phase]) => phase === 'decision');
@@ -157,17 +162,17 @@ describe('the explanation of a read-only run of a pull request', { timeout: 600_
     assert.ok(box.logs.some((line) => line.startsWith(`run ${state.id}: configured for `) && line.endsWith('; it explains its review in en, its writer answering at version 5')), box.logs.join('\n'));
   });
 
-  it('neither records version 16 nor plans the explanation for a --branch run, and records both for a run of a pull request with --fix, which it configures read-only (R1 of the review of a fix run)', async (t) => {
+  it('neither records version 18 nor plans the explanation for a --branch run, and records both for a run of a pull request with --fix, which it configures read-only (R1 of the review of a fix run)', async (t) => {
     const branch = ReviewSandbox.forTest(t, { triage: { exit: 2 } });
     await branch.review('claude', { scope: scopeSource(() => ({ range: { from: 'HEAD~1', to: 'HEAD', mergeBase: true }, paths: [] })) });
-    assert.equal(kindsOf(branch).find((event) => event.kind === 'review.configured')!.version, 14);
+    assert.equal(kindsOf(branch).find((event) => event.kind === 'review.configured')!.version, 17);
     assert.equal(branch.run().review!.phases.explanation.status, 'skipped');
     assert.equal('review.language' in recordedSettings(branch).values, false);
     assert.equal('review.approval' in recordedSettings(branch).values, false);
     const fixing = pullRequestSandbox(t, { triage: { exit: 2 } });
     await fixing.box.review('claude', { scope: fixing.scope, configuration: sourceFor(fixing.box, { fix: true }), fix: ReviewSandbox.checkFlags() });
     const configured = kindsOf(fixing.box).find((event) => event.kind === 'review.configured')!;
-    assert.deepEqual([configured.version, (configured.payload as { fix: boolean }).fix], [16, false]);
+    assert.deepEqual([configured.version, (configured.payload as { fix: boolean }).fix], [18, false]);
     assert.equal(fixing.box.run().review!.phases.explanation.status, 'pending');
     assert.equal(recordedSettings(fixing.box).values['review.language'], 'en');
   });
@@ -227,5 +232,70 @@ describe('the language of the review', { timeout: 600_000, concurrency: sandboxC
     const state = box.run();
     assert.match(box.promptOf(state, 'writer explanation:explanation'), /^Write every text of your answer in the language `ko` \(Korean\)\.$/m);
     assert.ok(box.logs.includes(`run ${state.id}: review.language is now "ja" from the operator's file, which is not applied; the run keeps "ko" from the operator's file`), box.logs.join('\n'));
+  });
+});
+
+// R22 to R24 and R29 of what a review asks.
+describe('the earlier judgments of a pull request in its later run', { timeout: 600_000, concurrency: sandboxConcurrency }, () => {
+  const writer = { output: writerAnswer(['SCAN-1', 'SCAN-2']) };
+  /** The run of `box` whose id is not `except`, folded. */
+  const otherRun = (box: ReviewSandbox, except: string): RunState => box.checkpoint.foldRuns().find((run) => run.id !== except)!;
+  /** The events of run `id` as kind and version, with the payload. */
+  const eventsOf = (box: ReviewSandbox, id: string): { kind: string; version: number; payload: Record<string, unknown> }[] =>
+    box.checkpoint.ledger.events(id).map((event) => ({ kind: event.kind, version: event.version, payload: JSON.parse(event.payload) as Record<string, unknown> }));
+
+  it('records them before the decider, gives them in its task, records the decisions with their match and applies the origin of the person', async (t) => {
+    const { box, scope } = pullRequestSandbox(t, { ...reviewScript, writer });
+    reportText(await box.review('claude', { scope }));
+    const first = box.run();
+    box.checkpoint.append(first.id, first.lastSequence, [{ kind: 'origin.judged', version: 1, payload: { id: 'SCAN-1', value: 'existing', note: 'the base reads the length too' } }]);
+    box.script({ ...reviewScript, writer, decider: { output: deciderAnswer([{ match: { index: 0, reason: 'the same read of a null text' } }, { match: null }, { decision: 'leave', match: null }]) } });
+    const { gh } = fakeGhWith(t, pullRequestSteps(box));
+    const report = reportText(await box.review('claude', { scope: pullRequestSource(box, gh), fresh: true }));
+    const second = otherRun(box, first.id);
+    const events = eventsOf(box, second.id);
+    const carried = events.findIndex((event) => event.kind === 'origins.carried');
+    const decider = events.findIndex((event) => event.kind === 'worker.launched' && event.payload.label === 'decider decision:decision');
+    assert.ok(carried > 0 && decider > carried, 'recorded before the decider launched');
+    assert.deepEqual((events[carried]!.payload.entries as CarriedEntry[]).map((entry) => [entry.run, entry.finding, entry.number, entry.value, entry.note, entry.decider.value, entry.follows]), [[first.id, 'SCAN-1', 1, 'existing', 'the base reads the length too', 'introduced', null]]);
+    assert.match(box.promptOf(second, 'decider decision:decision'), new RegExp(`^\\[0\\] finding 1 of run ${first.id}, at src/a\\.ts:2: fake finding \\[0\\]$`, 'm'));
+    const recorded = events.find((event) => event.kind === 'decisions.recorded')!;
+    assert.equal(recorded.version, 4);
+    assert.deepEqual((recorded.payload.decisions as { id: string; match: unknown }[]).map((decision) => [decision.id, decision.match]), [['SCAN-1', { run: first.id, finding: 'SCAN-1', reason: 'the same read of a null text' }], ['SCAN-2', null], ['SWEEP-1', null]]);
+    assert.ok(box.logs.includes(`phase decision: 1 earlier judgment of this pull request, from 1 run`), box.logs.join('\n'));
+    assert.match(report, new RegExp(`^- Origin: \`existing\`, recorded by a person on [^ ]+ for finding 1 of run ${first.id}\\. Note: the base reads the length too\\. deep-review matched that finding to this one: the same read of a null text\\. deep-review recorded \`introduced\`: `, 'm'));
+  });
+
+  it('records them with no ranked finding and lists each as not matched, and records an event with no entry for a first run', async (t) => {
+    const { box, scope } = pullRequestSandbox(t, { ...reviewScript, writer });
+    reportText(await box.review('claude', { scope }));
+    const first = box.run();
+    assert.deepEqual(eventsOf(box, first.id).filter((event) => event.kind === 'origins.carried').map((event) => event.payload), [{ entries: [] }], 'a first run records the event with no entry');
+    assert.equal(eventsOf(box, first.id).find((event) => event.kind === 'decisions.recorded')!.version, 3);
+    box.checkpoint.append(first.id, first.lastSequence, [{ kind: 'origin.judged', version: 1, payload: { id: 'SCAN-2', value: 'introduced', note: null } }]);
+    box.script({ triage: { output: { ...(reviewScript.triage as { output: Record<string, unknown> }).output, candidates: [] } }, sweep: { output: { candidates: [] } }, writer: { output: writerAnswer([]) } });
+    const { gh } = fakeGhWith(t, pullRequestSteps(box));
+    const report = reportText(await box.review('claude', { scope: pullRequestSource(box, gh), fresh: true }));
+    const second = otherRun(box, first.id);
+    assert.deepEqual(eventsOf(box, second.id).filter((event) => event.kind === 'origins.carried').map((event) => (event.payload.entries as CarriedEntry[]).map((entry) => entry.finding)), [['SCAN-2']]);
+    assert.match(report, new RegExp(`^## Earlier judgments not matched\\n\\n.+\\n\\n- Finding 2 of run ${first.id}, src/b\\.ts:1: fake finding \\[1\\]\\. A person recorded \`introduced\` on `, 'm'));
+  });
+
+  it('resumes a run configured at version 16 as it was configured: no earlier judgment, and its decisions at version 3 (R29)', async (t) => {
+    const { box, scope } = pullRequestSandbox(t, { triage: { exit: 2 } });
+    const blocked = await box.review('claude', { scope });
+    assert.equal(blocked.kind, 'blocked');
+    const stand = box.run();
+    const pinned = eventsOf(box, stand.id).find((event) => event.kind === 'review.configured')!.payload;
+    box.checkpoint.append(stand.id, stand.lastSequence, [{ kind: 'run.abandoned', version: 1, payload: { reason: 'stand in for an older engine' } }]);
+    const { gh } = fakeGhWith(t, pullRequestSteps(box));
+    const requested = pullRequestSource(box, gh).request();
+    const { id } = box.checkpoint.createRun({ worktree: box.repo });
+    box.checkpoint.append(id, captureScope(box.checkpoint, id, requested.request, { pullRequest: requested.pullRequest! }).lastSequence, [{ kind: 'review.configured', version: 16, payload: withoutResponses(pinned) }]);
+    box.script({ ...reviewScript, writer });
+    reportText(await box.review('claude'));
+    const events = eventsOf(box, id);
+    assert.ok(!events.some((event) => event.kind === 'origins.carried'));
+    assert.equal(events.find((event) => event.kind === 'decisions.recorded')!.version, 3);
   });
 });

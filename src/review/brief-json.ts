@@ -4,7 +4,7 @@
  * agent, or a check a pull request must pass. Its shape is a contract, so
  * `briefJsonV1` states it as a schema with a version, and a change of the
  * shape is a new version, as for an event of the ledger, and the engine
- * writes the newest alone, version 7 since the origin of a finding.
+ * writes the newest alone, version 8 since what a review asks.
  * Beside the brief it carries the local facts of the run, which the brief
  * itself never names: the paths of the copy and of the record, the
  * repository, the evidence store, and the command that continues a
@@ -16,7 +16,8 @@ import { checkFaults, lastMoments, notComparedReasons, validationStrengths, type
 import { leftReasonKinds } from './documents.ts';
 import type { PassedOver } from './report-choice.ts';
 import { needConditions } from './needs.ts';
-import { baseReadings, checkKinds, origins, originSources, riskGrades, severities, validationMethods } from './vocabulary.ts';
+import { layers } from '../config/settings.ts';
+import { baseReadings, checkKinds, demandKinds, demandReasons, existingResponses, origins, originSources, riskGrades, severities, validationMethods } from './vocabulary.ts';
 
 const text = z.string();
 const ids = z.array(z.string());
@@ -319,14 +320,69 @@ export const briefJsonV7 = z.strictObject({
 });
 export type BriefJsonV7 = z.infer<typeof briefJsonV7>;
 
-/** The local facts the JSON form carries beside the brief: the copy's path, or null when it could not be written, the record's, the repository, the store and the continue command or null. */
-export type BriefLocal = BriefJsonV7['local'];
+const v7Origin = briefJsonV7.shape.findings.element.shape.origin.unwrap();
 
-/** The origin of a finding as version 7 holds it, every part copied. */
-function originJson(given: BriefFinding['origin']): BriefJsonV7['findings'][number]['origin'] {
+/**
+ * Version 8 of the JSON form of the brief (R16, R24, TD11 of what a review
+ * asks), a schema of its own: the fields of version 7, with `demand` in
+ * each finding, what the review asks of it as it stands, its kind and
+ * reason, the setting that leaves it with its value and layer or null,
+ * the findings of R8 that keep a setting from leaving it, and whether it
+ * is in the list for a later change; `carried` in the origin, the earlier
+ * judgment a match applied, with its run, finding, number and time and
+ * the reason of the match, or null; and `unmatchedJudgments`, each
+ * earlier judgment that the decider matched to no finding. An older run
+ * gives the demand its record gives, with no setting.
+ */
+export const briefJsonV8 = z.strictObject({
+  ...briefJsonV7.shape,
+  version: z.literal(8),
+  findings: z.array(z.strictObject({
+    ...briefJsonV7.shape.findings.element.shape,
+    origin: z.strictObject({
+      ...v7Origin.shape,
+      carried: z.strictObject({ run: text, finding: text, number: z.number().int().min(1), at: text, reason: text }).nullable(),
+    }).nullable(),
+    demand: z.strictObject({
+      kind: z.enum(demandKinds),
+      reason: z.enum(demandReasons),
+      setting: z.strictObject({ name: text, value: z.enum(existingResponses), layer: z.enum(layers) }).nullable(),
+      kept: ids,
+      later: z.boolean(),
+    }),
+  })),
+  unmatchedJudgments: z.array(z.strictObject({
+    run: text,
+    finding: text,
+    number: z.number().int().min(1),
+    summary: text,
+    place: z.strictObject({ file: text, line: z.number().int().min(1).nullable() }).nullable(),
+    value: origin,
+    note: text.nullable(),
+    at: text,
+  })),
+});
+export type BriefJsonV8 = z.infer<typeof briefJsonV8>;
+
+/** The local facts the JSON form carries beside the brief: the copy's path, or null when it could not be written, the record's, the repository, the store and the continue command or null. */
+export type BriefLocal = BriefJsonV8['local'];
+
+/** The origin of a finding as version 8 holds it, every part copied: version 7's, with the earlier judgment a match applied. */
+function originJson(given: BriefFinding['origin']): BriefJsonV8['findings'][number]['origin'] {
   if (given === null) return null;
-  return { value: given.value, by: given.by, decider: { value: given.decider.value, basis: given.decider.basis }, person: given.person === null ? null : { ...given.person }, addedLine: given.addedLine };
+  const carried = given.person?.carried ?? null;
+  return {
+    value: given.value,
+    by: given.by,
+    decider: { value: given.decider.value, basis: given.decider.basis },
+    person: given.person === null ? null : { value: given.person.value, note: given.person.note, at: given.person.at },
+    addedLine: given.addedLine,
+    carried: carried === null || given.person === null ? null : { run: carried.run, finding: carried.finding, number: carried.number, at: given.person.at, reason: carried.reason },
+  };
 }
+
+/** The demand of a finding as version 8 holds it. */
+const demandJson = (given: BriefFinding['demand']): BriefJsonV8['findings'][number]['demand'] => ({ kind: given.kind, reason: given.reason, setting: given.setting === null ? null : { ...given.setting }, kept: [...given.kept], later: given.later });
 
 /** The risk of the brief as versions 6 and 7 hold it, every list copied. */
 function riskJson(risk: Brief['risk']): BriefJsonV6['risk'] {
@@ -353,11 +409,11 @@ function conditionsJson(conditions: Brief['conditions']): BriefJsonV6['condition
 
 const answerJson = (given: BriefAnswer | null): BriefJsonV6['questions'][number]['answer'] => (given === null ? null : { kind: given.kind, option: given.option, words: given.words, at: given.at, applied: given.applied });
 
-/** The brief as version 7 of its JSON form, with the run's local facts and the later runs `report` passed over (R13 of the report for the person). */
-export function briefJson(brief: Brief, local: BriefLocal, notShown: readonly PassedOver[]): BriefJsonV7 {
+/** The brief as version 8 of its JSON form, with the run's local facts and the later runs `report` passed over (R13 of the report for the person). */
+export function briefJson(brief: Brief, local: BriefLocal, notShown: readonly PassedOver[]): BriefJsonV8 {
   const { change } = brief;
   return {
-    version: 7,
+    version: 8,
     run: brief.run,
     title: brief.title,
     changeState: change.state,
@@ -365,7 +421,7 @@ export function briefJson(brief: Brief, local: BriefLocal, notShown: readonly Pa
     risk: riskJson(brief.risk),
     conditions: conditionsJson(brief.conditions),
     status: { ...brief.status, answered: [...brief.status.answered] },
-    findings: brief.findings.map((finding) => ({ ...finding, merged: [...finding.merged], origin: originJson(finding.origin) })),
+    findings: brief.findings.map((finding) => ({ ...finding, merged: [...finding.merged], origin: originJson(finding.origin), demand: demandJson(finding.demand) })),
     needs: brief.needs.map((need) => ({ ...need, lines: [...need.lines] })),
     needsLine: brief.needsLine,
     // When a check passed and failed before its last run is for the words of the brief; its fault and meaning say what a program needs of it.
@@ -392,5 +448,6 @@ export function briefJson(brief: Brief, local: BriefLocal, notShown: readonly Pa
     documents: brief.documents.map((document) => ({ file: document.file, facts: document.facts.map((fact) => ({ ...fact })), reasons: document.reasons.map((reason) => ({ ...reason })) })),
     local: { ...local },
     notShown: notShown.map((entry) => ({ run: entry.run, state: entry.state })),
+    unmatchedJudgments: brief.unmatched.map((entry) => ({ run: entry.run, finding: entry.finding, number: entry.number, summary: entry.summary, place: entry.place === null ? null : { ...entry.place }, value: entry.value, note: entry.note, at: entry.at })),
   };
 }

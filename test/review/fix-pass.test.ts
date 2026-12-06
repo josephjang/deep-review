@@ -12,7 +12,7 @@ import { fixedA, fixedB, found, noLeads, reviewScript } from '../helpers/fix-pas
 import { until } from '../helpers/launcher.ts';
 import { documentationStepEntries } from '../helpers/model.ts';
 import { git, write } from '../helpers/repository.ts';
-import { reportText, ReviewSandbox, sandboxConcurrency } from '../helpers/review-sandbox.ts';
+import { reportText, ReviewSandbox, sandboxConcurrency, withoutResponses } from '../helpers/review-sandbox.ts';
 import { statsText } from '../helpers/stats.ts';
 
 /** The test c1's fixer adds beside its fix of src/a.ts. */
@@ -101,7 +101,7 @@ describe('the fix pass', { timeout: 900_000, concurrency: sandboxConcurrency }, 
     assert.ok(review.checks.every((check) => !check.drifted), JSON.stringify(review.checks.filter((check) => check.drifted)));
     // One patch per revision (R13), and the report says what the fix pass did.
     assert.equal(review.report!.patches.length, 2);
-    assert.match(text, /^Fix pass: 2 applied, 0 already applied, 0 deferred, 0 blocked, 0 not attempted, 1 left by decision, 0 asked, kept as is; 2 patches; the edits are in the working tree, uncommitted$/m);
+    assert.match(text, /^Fix pass: 2 applied, 0 already applied, 0 deferred, 0 blocked, 0 not attempted, 1 left by decision, 0 asked, kept as is, 0 left by a setting; 2 patches; the edits are in the working tree, uncommitted$/m);
     assert.match(text, /^- Fix: applied; fake applied \[0\]( \(finding 1\))?\n- Commit message: fix\(a\): Return 0 for a null text\n- Patch: \d$/m);
     // The cluster, the batch and who held each path are in `report --stats` (R9 of the report for the person).
     assert.match(statsText(state, state.review!.report!.statistics), /^- 1\. SCAN-1: cluster c1, batch c1-1 \(src\/a\.ts\)$/m);
@@ -192,7 +192,7 @@ describe('the fix pass', { timeout: 900_000, concurrency: sandboxConcurrency }, 
     assert.doesNotMatch(second, /may already hold part of this work/, 'the first batch\'s revision is no warning to the second');
     assert.deepEqual(Object.entries(fix.answers.fixes).map(([key, answer]) => [key, answer.findings.map((finding) => finding.status)]), [['c1-1', ['applied']], ['c1-2', ['already-applied']]]);
     assert.deepEqual(fix.revisions.filter((revision) => revision.phase === 'fixes').map((revision) => [revision.source.kind === 'fix' ? revision.source.key : null, revision.change.findings]), [['c1-1', ['SCAN-1']]]);
-    assert.ok(describeRun(state, claudeAdapter, (reference) => reference.sha256).lines.includes('Fix pass: c1-1 answered, c1-2 answered; 0 no fixer sees, as decided'));
+    assert.ok(describeRun(state, claudeAdapter, (reference) => reference.sha256).lines.includes('Fix pass: c1-1 answered, c1-2 answered; 0 no fixer sees, as decided; 0 left by a setting'));
     // Each fixer's start line says where its batch stands among the batches the plan made (R7 of the skill surface corrections).
     assert.deepEqual(box.logs.filter((line) => line.startsWith('worker fixer ') && line.includes(': started')), ['worker fixer fixes:c1-1: started; batch 1 of 2', 'worker fixer fixes:c1-2: started; batch 2 of 2']);
   });
@@ -217,7 +217,7 @@ describe('the fix pass', { timeout: 900_000, concurrency: sandboxConcurrency }, 
     assert.ok(box.logs.some((line) => /^phase fixes: c1-2 not attempted \(budget\): spent/.test(line)), box.logs.join('\n'));
     // The report says what the budget left undone; the checks still ran on the fixed tree.
     assert.match(text, /^- Not attempted: the run budget was reached first: spent 5\.\d\d USD of the 1\.00 USD run budget/m);
-    assert.match(text, /^Fix pass: 1 applied, 0 already applied, 0 deferred, 0 blocked, 1 not attempted, 0 left by decision, 0 asked, kept as is;/m);
+    assert.match(text, /^Fix pass: 1 applied, 0 already applied, 0 deferred, 0 blocked, 1 not attempted, 0 left by decision, 0 asked, kept as is, 0 left by a setting;/m);
     assert.equal(fix.checks.runs.checks.length > 0, true);
   });
 
@@ -1005,7 +1005,7 @@ describe('the fix pass', { timeout: 900_000, concurrency: sandboxConcurrency }, 
     const pinned = box.events(first.runId).find(([kind]) => kind === 'review.configured')![1];
     box.checkpoint.append(first.runId, box.checkpoint.fold(first.runId).lastSequence, [{ kind: 'run.abandoned', version: 1, payload: { reason: 'stand in for an older engine' } }]);
     const older = box.checkpoint.createRun({ worktree: box.repo });
-    box.checkpoint.append(older.id, captureScope(box.checkpoint, older.id, { paths: [] }).lastSequence, [{ kind: 'review.configured', version: 6, payload: pinned }]);
+    box.checkpoint.append(older.id, captureScope(box.checkpoint, older.id, { paths: [] }).lastSequence, [{ kind: 'review.configured', version: 6, payload: withoutResponses(pinned) }]);
     box.script({
       ...reviewScript,
       'fixer:fixes:c1-1': { edits: [{ writes: { 'src/a.ts': fixedA }, snapshot: 0 }], output: fixerAnswer([{ files: ['src/a.ts'], subject: 'fix(a): Return 0 for a null text' }], [{ file: 'docs/a.md', what: 'parse throws on a null text' }]) },

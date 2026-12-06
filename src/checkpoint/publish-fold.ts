@@ -7,9 +7,10 @@
  * review, so a run is posted at most once.
  */
 import { publicationMarker } from '../review/markers.ts';
-import { approvalLimitsV1, reviewVocabularyV16, type PublishDropped, type PublishPosted, type PublishPostedV1, type PublishPostedV2, type PublishPrepared, type PublishPreparedV1, type PublishPreparedV2, type ScopeState } from './events.ts';
+import { approvalLimitsV1, reviewVocabularyV16, type PublishDropped, type PublishPosted, type PublishPostedV1, type PublishPostedV2, type PublishPrepared, type PublishPreparedV1, type PublishPreparedV2, type PublishPreparedV3, type ScopeState } from './events.ts';
 import type { DecodedEvent, Reducer, RunState } from './fold.ts';
 import { invalid, requireRun, type ReviewState } from './review-fold.ts';
+import { existingSettingNames, recordedSetting, recordsResponses } from './settings-state.ts';
 
 /**
  * One publication of a run: prepared and not settled yet, which a stop
@@ -21,8 +22,11 @@ export type Publication =
   | { readonly status: 'posted'; readonly prepared: PublishPrepared; readonly posted: PublishPosted }
   | { readonly status: 'dropped'; readonly prepared: PublishPrepared; readonly dropped: PublishDropped };
 
-/** The version of the events of a publication, which the version of its `publish.prepared` gives: version 2 records the decision of the approval (TD7 of the review that approves). */
+/** The version of the events of a publication, which the version of its `publish.prepared` gives: version 2 records the decision of the approval (TD7 of the review that approves), and so does version 3, whose publication is posted at `publish.posted@2` too (TD6 of what a review asks). */
 export const publicationVersion = (prepared: PublishPrepared): 1 | 2 => ('approval' in prepared ? 2 : 1);
+
+/** The version of the `publish.prepared` that records `prepared` in a run of `review`: 3 for an approval decision of a run that records the 3 settings of the response (R15, TD6 of what a review asks), which names the findings a setting leaves; else the version of the publication. */
+export const preparedVersion = (review: Pick<ReviewState, 'configuration'>, prepared: PublishPrepared): 1 | 2 | 3 => ('approval' in prepared && recordsResponses(review.configuration) ? 3 : publicationVersion(prepared));
 
 /** The version of a `publish.posted`: version 2 records the state GitHub gave the review and the account that posted it (R8 of the review that approves). */
 export const postedVersion = (posted: PublishPosted): 1 | 2 => ('state' in posted ? 2 : 1);
@@ -90,7 +94,12 @@ function minimumProblem(review: ReviewState, scope: ScopeState, policy: keyof ty
  * only in a run whose scope has a pull request, while no other is open and
  * none was posted; marked with the next serial of the run; on the pull
  * request the capture recorded and at the run's head (PD2 of the
- * requirements); and placing only findings the run ranked.
+ * requirements); and placing only findings the run ranked. A run that
+ * records the 3 settings of the response prepares it at version 3, whose
+ * approval decision names each finding a setting leaves, with the run's
+ * setting for its severity, the recorded value and the layer (R15, TD6 of
+ * what a review asks); each other run that records its policy prepares it
+ * at version 2.
  */
 const publishPrepared: Reducer<PublishPrepared> = (state, payload, event) => {
   const current = requireRun(state, event);
@@ -114,7 +123,11 @@ const publishPrepared: Reducer<PublishPrepared> = (state, payload, event) => {
   const policy = current.review === null ? null : recordedPolicyOf(current.review);
   const version = publicationVersion(payload);
   if (policy !== null && version === 1) throw invalid(event, 'prepares a publication at version 1 in a run that records the policy of its review, which prepares them at version 2');
-  if (policy === null && version === 2) throw invalid(event, 'prepares a publication at version 2 in a run that records no policy of its review, which prepares them at version 1');
+  if (policy === null && version === 2) throw invalid(event, `prepares a publication at version ${String(event.version)} in a run that records no policy of its review, which prepares them at version 1`);
+  const responses = current.review !== null && recordsResponses(current.review.configuration);
+  if (responses && event.version === 2) throw invalid(event, 'prepares a publication at version 2 in a run that records the 3 settings of the response to an existing finding, which prepares them at version 3');
+  if (!responses && event.version === 3) throw invalid(event, 'prepares a publication at version 3 in a run that records no setting of the response to an existing finding, which prepares them at version 2');
+  if (event.version === 3) requireLeftBySettings(current.review!, payload as PublishPreparedV3, event);
   if ('approval' in payload && policy !== null) {
     const { approval } = payload;
     if (approval.policy !== policy.policy || approval.layer !== policy.layer) throw invalid(event, `decides with the policy ${approval.policy} set by ${approval.layer}, not the run's, ${policy.policy} set by ${policy.layer}`);
@@ -127,6 +140,25 @@ const publishPrepared: Reducer<PublishPrepared> = (state, payload, event) => {
   }
   return { ...current, publications: [...current.publications, { status: 'prepared', prepared: payload }], lastSequence: event.sequence };
 };
+
+/**
+ * Hold the findings a setting leaves in an approval decision of version 3
+ * to the run (R15 of what a review asks): each a ranked finding, never
+ * also among those that prevent the approval, which the payload already
+ * refuses, and named with the run's setting for its severity, the value
+ * and the layer the run recorded. The fold does not compute the demand
+ * again, as it does not compute the condition on the findings again.
+ */
+function requireLeftBySettings(review: ReviewState, payload: PublishPreparedV3, event: DecodedEvent): void {
+  const severities = new Map((review.ranking ?? []).map((finding) => [finding.id, finding.severity]));
+  for (const entry of payload.approval.conditions.findings?.left ?? []) {
+    const severity = severities.get(entry.finding);
+    if (severity === undefined) throw invalid(event, `names ${entry.finding} among the findings a setting leaves, which is not a finding of the run`);
+    if (entry.setting !== existingSettingNames[severity]) throw invalid(event, `leaves ${entry.finding}, a ${severity} finding, by ${entry.setting}, not by ${existingSettingNames[severity]}`);
+    const recorded = recordedSetting(review.configuration, entry.setting);
+    if (recorded?.value !== entry.value || recorded.layer !== entry.layer) throw invalid(event, `leaves ${entry.finding} by ${entry.setting} at ${entry.value} set by ${entry.layer}, which is not the setting the run recorded`);
+  }
+}
 
 /** The open publication, which must be the one `marker` names; `verb` names what the event does with it. */
 function requireOpen(current: RunState, marker: string, event: DecodedEvent, verb: string): PublishPrepared {
@@ -161,6 +193,7 @@ const publishDropped: Reducer<PublishDropped> = (state, payload, event) => {
 export const publishReducers = {
   'publish.prepared@1': publishPrepared as Reducer<PublishPreparedV1>,
   'publish.prepared@2': publishPrepared as Reducer<PublishPreparedV2>,
+  'publish.prepared@3': publishPrepared as Reducer<PublishPreparedV3>,
   'publish.posted@1': publishPosted as Reducer<PublishPostedV1>,
   'publish.posted@2': publishPosted as Reducer<PublishPostedV2>,
   'publish.dropped@1': publishDropped,

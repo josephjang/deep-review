@@ -43,7 +43,7 @@ import { checkpointScratchKey } from '../../src/runtime/scratch.ts';
 import { checkKinds, repairUnitKey } from '../../src/review/vocabulary.ts';
 import { lastLineMarker } from '../../src/review/markers.ts';
 import { fakeGh, fakeGhHeld, writeFakeGhScript, type FakeGhStep } from './fake-gh.ts';
-import { fixerAnswer, type Script } from './fake-runtime.ts';
+import { deciderAnswer, fixerAnswer, type Script } from './fake-runtime.ts';
 import { fixedA, fixedB, reviewScript } from './fix-pass-fixture.ts';
 import { git } from './git.ts';
 import { baseEnvironment, fakeClaude, isAlive, sleep } from './launcher.ts';
@@ -133,7 +133,20 @@ export const contractScript: Script = {
 /** The rules of the stand-in checks: lint removes the line c1's fixer leaves, and every check passes. */
 export const contractChecks = { lint: { replace: { 'src/a.ts': { from: unformatted, to: '' } } } };
 
-/** A run of the contract: the script of the fakes and the rules of the stand-in checks, whether it is a run of a pull request rather than a fix run of the last commit, and for a run of a pull request whether the command gives `--fix` and the policy of its review it sets with `--set review.approval`, when it sets one. */
+/**
+ * An earlier run of the same pull request (R22 of what a review asks): the
+ * script of its fakes, run to its report before the run of the contract,
+ * and when a person records the origin `existing` of its finding 1: before
+ * the run of the contract starts, so that run carries it, or after the
+ * stop and before the command that resumes the run, so the run recorded
+ * its earlier judgments with no entry before the person did.
+ */
+export interface EarlierRun {
+  readonly script: Script;
+  readonly judged: 'before' | 'at-stop';
+}
+
+/** A run of the contract: the script of the fakes and the rules of the stand-in checks, whether it is a run of a pull request rather than a fix run of the last commit, and for a run of a pull request whether the command gives `--fix`, the policy of its review it sets with `--set review.approval`, when it sets one, and the earlier run of the pull request, when it has one. */
 export interface Scenario {
   readonly name: string;
   readonly script: Script;
@@ -141,6 +154,7 @@ export interface Scenario {
   readonly pullRequest?: boolean;
   readonly fix?: boolean;
   readonly approval?: 'clean';
+  readonly earlier?: EarlierRun;
 }
 
 /** The scenario of the fix pass: every check passes before the fixes, so no check runs on the base. */
@@ -189,6 +203,38 @@ export const pullRequestFixScenario: Scenario = { name: 'pull-request-fix', scri
  */
 export const approvingScenario: Scenario = { name: 'pull-request-approving', script: {}, checks: {}, pullRequest: true, approval: 'clean' };
 
+/** The origin a person records of finding 1 of the earlier run, and the reason the fake decider of the later run gives for its match. */
+export const earlierNote = 'the base reads the length too';
+export const matchReason = 'the same read of a null text';
+
+/**
+ * The scenario of a later run of a pull request whose earlier run a
+ * person judged (R22, R23 of what a review asks): `review --pr 42` once to
+ * its report, `answer --origin existing` of its finding 1, then `review
+ * --pr 42` again, a new run, which records that judgment before its
+ * decider starts, and whose decider matches its finding 1 to it. `npm run
+ * resume-test` does not run it, since its points are those of the
+ * scenario of a pull request but the one the contract stops.
+ */
+export const carryingScenario: Scenario = {
+  name: 'pull-request-carrying',
+  script: { ...reviewScript, decider: { output: deciderAnswer([{ match: { index: 0, reason: matchReason } }, { match: null }, { decision: 'leave', match: null }]) } },
+  checks: {},
+  pullRequest: true,
+  earlier: { script: reviewScript, judged: 'before' },
+};
+
+/**
+ * The scenario of a later run of a pull request whose earlier run a
+ * person judges only after the stop (R22, R29 of what a review asks): the
+ * later run records its earlier judgments with no entry, the person
+ * records the origin of finding 1 of the earlier run, and the command
+ * that resumes the later run uses what it recorded, so its decider sees no
+ * earlier judgment, as in the run with no stop, where the person records
+ * nothing.
+ */
+export const judgedAtStopScenario: Scenario = { name: 'pull-request-judged-at-stop', script: reviewScript, checks: {}, pullRequest: true, earlier: { script: reviewScript, judged: 'at-stop' } };
+
 /** The account the stand-in for `gh` posts with and names for the query `viewer`. */
 export const postingAccount = 'fake-gh-account';
 
@@ -213,7 +259,7 @@ const pullRequestNumber = 42;
  * The patches give src/a.ts:2 and src/b.ts:1, where the two findings the
  * run fixes point, a comment each.
  */
-function pullRequestSteps(repo: string, stop: 'before' | 'after' | null = null, approves = false): FakeGhStep[] {
+function pullRequestSteps(repo: string, stop: 'before' | 'after' | null = null, approves = false, earlier = false): FakeGhStep[] {
   const head = git(repo, 'rev-parse', 'HEAD');
   const baseHead = 'd'.repeat(40);
   const files = [
@@ -231,9 +277,10 @@ function pullRequestSteps(repo: string, stop: 'before' | 'after' | null = null, 
     { endpoint: `${pull}/files?per_page=100`, pages: [{ body: files }] },
   ];
   const held: FakeGhStep[] = [{ endpoint: `${pull}/reviews?per_page=100`, held: true }, { endpoint: `${pull}/reviews/1/comments?per_page=100`, held: true }];
+  // A review reads the pull request twice; an earlier run of it reads it twice more.
+  const reviews = earlier ? 2 : 1;
   return [
-    ...reads(`repos/{owner}/{repo}/pulls/${String(pullRequestNumber)}`),
-    ...reads(`repos/{owner}/{repo}/pulls/${String(pullRequestNumber)}`),
+    ...Array.from({ length: 2 * reviews }, () => reads(`repos/{owner}/{repo}/pulls/${String(pullRequestNumber)}`)).flat(),
     ...reads(pull),
     { method: 'POST', endpoint: `${pull}/reviews`, held: true, ...(stop === null ? {} : { stop }) },
     ...held,
@@ -275,6 +322,10 @@ export interface Outcome {
   readonly baseTrees: readonly string[];
   /** Each assessment of the risk the run recorded, as its two grades (R13 of the risk of a change): one, whatever stopped the run. */
   readonly assessments: readonly string[];
+  /** Each record of the earlier judgments of the pull request the run made, as the finding and the value of each entry (R22 of what a review asks): one at most, whatever stopped the run, and with the entries of the moment the run recorded it. */
+  readonly carried: readonly string[];
+  /** Each record of the decisions, as its version and each decision with the finding of the earlier judgment it matched (R23 of what a review asks). */
+  readonly decisions: readonly string[];
   /** The explanation the run recorded (R18 of the review on the pull request): who recorded it, the writer or the engine, and each part it dropped and each finding it marks unexplained; none for a run that does not explain its review. */
   readonly explanation: readonly string[];
   /** The reviews of the run the stand-in for `gh` holds, by the marker on the last line of each body, and the reviews the ledger records as posted, each by its id (R13 of the review on the pull request); and of each, the approvals: the reviews held with the event `APPROVE`, and the reviews posted whose publication asked for an approval or whose record holds the state `APPROVED` (R8 of the review that approves). */
@@ -311,7 +362,7 @@ export class ContractSandbox {
     for (const directory of [this.stopDirectory, this.startDirectory, this.temporary]) mkdirSync(directory);
     this.ghScript = scenario.pullRequest === true ? join(this.box.directory, 'gh.json') : null;
     if (this.ghScript !== null) {
-      writeFakeGhScript(this.ghScript, pullRequestSteps(this.box.repo, null, scenario.approval !== undefined));
+      writeFakeGhScript(this.ghScript, pullRequestSteps(this.box.repo, null, scenario.approval !== undefined, scenario.earlier !== undefined));
       // In the operator's file, since publish runs gh as the files name it now, not as the run recorded it.
       const operator = operatorConfigPath(this.environment(), process.platform, this.box.home)!;
       mkdirSync(dirname(operator), { recursive: true });
@@ -325,7 +376,33 @@ export class ContractSandbox {
 
   /** Make the first post of `publish` stop the engine `when` (R13 of the review on the pull request), before any command of the run. */
   stopPost(when: 'before' | 'after'): void {
-    writeFakeGhScript(this.ghScript!, pullRequestSteps(this.box.repo, when, this.scenario.approval !== undefined));
+    writeFakeGhScript(this.ghScript!, pullRequestSteps(this.box.repo, when, this.scenario.approval !== undefined, this.scenario.earlier !== undefined));
+  }
+
+  /** The run of the contract: the only run of the checkpoint, or the newest, after the earlier run of a scenario that has one. */
+  contractRun(): RunState {
+    const runs = this.box.checkpoint.foldRuns();
+    const count = this.scenario.earlier === undefined ? 1 : 2;
+    if (runs.length !== count) throw new Error(`Expected ${String(count)} run(s), found ${String(runs.length)}`);
+    return runs.at(-1)!;
+  }
+
+  /** Run the earlier run of the scenario to its report with its own script, have a person judge it when the scenario says so before the run of the contract, and give the fakes the script of the run of the contract. */
+  async prepareEarlier(): Promise<void> {
+    const earlier = this.scenario.earlier;
+    if (earlier === undefined) return;
+    this.box.script(earlier.script);
+    const ran = await this.run(this.reviewArgs());
+    assert.equal(ran.status, 0, ran.stderr);
+    if (earlier.judged === 'before') await this.judgeEarlier();
+    this.box.script(this.scenario.script);
+  }
+
+  /** A person records the origin `existing` of finding 1 of the earlier run, by its id. */
+  async judgeEarlier(): Promise<void> {
+    const earlier = this.box.checkpoint.foldRuns()[0]!;
+    const ran = await this.run(['answer', '--run', earlier.id, '--finding', '1', '--origin', 'existing', '--note', earlierNote]);
+    assert.equal(ran.status, 0, ran.stderr);
   }
 
   /** The environment of every command: the hermetic one, the sandbox's home and configuration, the fakes' files, and the temporary directory. */
@@ -378,7 +455,7 @@ export class ContractSandbox {
 
   /** What the run came to after its last command `ran`. */
   outcome(ran: Ran): Outcome {
-    const state = this.box.run();
+    const state = this.contractRun();
     const review = state.review!;
     const report = review.report === null ? null : normalizedReport(readFileSync(this.box.checkpoint.evidence.pathOf(review.report.report), 'utf8'), this.box.directory);
     const fix = review.fix;
@@ -400,6 +477,12 @@ export class ContractSandbox {
     const validationRuns = Object.values(fix?.answers ?? {}).flatMap((answers) => Object.values(answers).flatMap((answer) => answer.findings.flatMap((finding) => finding.validation.flatMap((entry) => entry.runs.map((run) => [`${answer.phase}:${answer.key}`, finding.id, entry.method, run.command, run.found?.at ?? 'not found', run.found?.exitCode ?? null].map(String).join(' '))))));
     const cited = [...verdictRuns, ...validationRuns];
     const assessments = events.flatMap(([kind, payload]) => (kind === 'assessment.recorded' ? [`${String(payload.grade)} ${String(payload.worstCase)}`] : []));
+    const carried = events.flatMap(([kind, payload]) => (kind === 'origins.carried' ? [(payload.entries as { finding: string; value: string }[]).map((entry) => `${entry.finding} ${entry.value}`).join(', ')] : []));
+    const decisions = this.box.checkpoint.ledger.events(state.id).flatMap((event) => {
+      if (event.kind !== 'decisions.recorded') return [];
+      const recorded = (JSON.parse(event.payload) as { decisions: { id: string; match?: { finding: string } | null }[] }).decisions;
+      return [`${String(event.version)} ${recorded.map((decision) => `${decision.id}${decision.match == null ? '' : `=${decision.match.finding}`}`).join(', ')}`];
+    });
     const recorded = state.explanation;
     const explanation = recorded === null ? [] : [recorded.workerId === null ? 'recorded by the engine' : 'recorded from the writer', ...recorded.dropped.map((part) => `dropped ${part.part === 'finding' ? `finding ${part.finding}` : part.part}`), ...recorded.unexplained.map((id) => `unexplained ${id}`)];
     const heldReviews = this.ghScript === null ? [] : fakeGhHeld(this.ghScript).filter((review) => lastLineMarker(review.body)?.startsWith(`deep-review publication ${state.id} `) === true);
@@ -408,7 +491,7 @@ export class ContractSandbox {
     const postedPublications = state.publications.flatMap((publication) => (publication.status === 'posted' ? [publication] : []));
     const posted = postedPublications.map((publication) => publication.posted.review.id);
     const postedApprovals = postedPublications.filter((publication) => ('event' in publication.prepared && publication.prepared.event === 'APPROVE') || ('state' in publication.posted && publication.posted.state === 'APPROVED')).map((publication) => publication.posted.review.id);
-    return { ran, state, events, report, revised, checks, degraded, comparisons, cited, baseTrees: this.baseTrees(state.id), assessments, explanation, reviews: { held, posted, heldApprovals, postedApprovals }, files };
+    return { ran, state, events, report, revised, checks, degraded, comparisons, cited, baseTrees: this.baseTrees(state.id), assessments, carried, decisions, explanation, reviews: { held, posted, heldApprovals, postedApprovals }, files };
   }
 
   /** The worktrees of the base the run `runId` left: the entries of `git worktree list` locked with its reason, and the directories of its worktrees of the base under the engine's scratch directory. */
@@ -466,6 +549,7 @@ export function normalizedReport(text: string, sandbox: string): string {
     .filter((line) => !/^The run budget stopped the fix pass: /.test(line))
     .map((line) => line.split(sandbox).join('<sandbox>').replace(/^Continued: into the fix pass on \S+,/, 'Continued: into the fix pass on <time>,'))
     .map((line) => line.replace(/<sandbox>[^\s|)]*artifacts[\\/][0-9a-f]{64}/g, '<artifact>').replace(/\bartifacts\/[0-9a-f]{64}\b/g, '<artifact>'))
+    .map((line) => line.replace(/\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z\b/g, '<time>'))
     .map((line) => line.replace(/, [\d.]+ (s|min)\b/g, '').replace(/\b[0-9a-f]{40}\b/g, '<sha>').replace(runId, '<run>').replace(/\b(run|--run) [0-9a-f]{8}\b/g, '$1 <run>'))
     .filter((line) => !/^\d+\. .*: <artifact>$/.test(line))
     .map((line) => line.replace(/Its (\d+ patches are|patch is) not committed: `deep-review commit` commits (them|it)\./, 'Its <patches> are not committed.'))
@@ -569,6 +653,7 @@ const commandTimeoutMs = 300_000;
 export async function stopAndResume(point: Point, way: StopWay, scenario: Scenario = fixScenario): Promise<Stopped> {
   const sandbox = new ContractSandbox(scenario);
   try {
+    await sandbox.prepareEarlier();
     const review = sandbox.reviewArgs();
     if (point.kind === 'publish') sandbox.stopPost(point.name === 'post before' ? 'before' : 'after');
     if (point.kind === 'commit' || point.kind === 'publish') {
@@ -606,7 +691,7 @@ export async function stopAndResume(point: Point, way: StopWay, scenario: Scenar
       }
     }
     const stopped = await ended;
-    const atStop = sandbox.box.events(sandbox.box.run().id);
+    const atStop = sandbox.box.events(sandbox.contractRun().id);
     // The fifth part: no process the stopped engine started outlives it (R8).
     const orphans: string[] = [];
     if (held !== null) {
@@ -619,6 +704,7 @@ export async function stopAndResume(point: Point, way: StopWay, scenario: Scenar
     writeFileSync(join(sandbox.startDirectory, 'release'), '');
     if (!reached) return { point, way, reached, atStop, orphans, after: [stopped], outcome: null };
     if (point.name === personEditPoint) write(sandbox.box.repo, personFile, personEdit);
+    if (scenario.earlier?.judged === 'at-stop') await sandbox.judgeEarlier();
     const after: Ran[] = [];
     const next = (): Promise<Ran> => sandbox.run(args);
     after.push(await next());
@@ -652,6 +738,7 @@ export async function reference(scenario: Scenario = fixScenario): Promise<Refer
   const sandbox = new ContractSandbox(scenario);
   try {
     const record = join(sandbox.box.directory, 'appends');
+    await sandbox.prepareEarlier();
     writeFileSync(join(sandbox.startDirectory, 'release'), '');
     const engine = sandbox.start(sandbox.reviewArgs(), { RESUME_RECORD: record });
     const ran = await finished(engine);
@@ -723,6 +810,9 @@ export function brokenParts(stopped: Stopped, expected: Reference): Map<Contract
   if (comparisons.length > 0) falsehoods.push(`comparisons with the base ${comparisons.join(', ')}`);
   // A stop never leaves a run without its assessment, nor gives it a second one (R13 of the risk of a change).
   if (JSON.stringify(outcome.assessments) !== JSON.stringify(expected.outcome.assessments)) falsehoods.push(`the assessments ${outcome.assessments.join(', ')} where the run with no stop has ${expected.outcome.assessments.join(', ')}`);
+  // A stop never records the earlier judgments twice, and the command that resumes a run uses the entries it recorded, with the decisions they give (R22, R23 of what a review asks).
+  if (JSON.stringify(outcome.carried) !== JSON.stringify(expected.outcome.carried)) falsehoods.push(`the earlier judgments ${JSON.stringify(outcome.carried)} where the run with no stop has ${JSON.stringify(expected.outcome.carried)}`);
+  if (JSON.stringify(outcome.decisions) !== JSON.stringify(expected.outcome.decisions)) falsehoods.push(`the decisions ${JSON.stringify(outcome.decisions)} where the run with no stop has ${JSON.stringify(expected.outcome.decisions)}`);
   // A stop never drops a part of the explanation nor marks a finding unexplained that the run with no stop explains (R18 of the review on the pull request).
   if (JSON.stringify(outcome.explanation) !== JSON.stringify(expected.outcome.explanation)) falsehoods.push(`the explanation ${outcome.explanation.join(', ')} where the run with no stop has ${expected.outcome.explanation.join(', ')}`);
   const cited = outcome.cited.filter((run) => !expected.outcome.cited.includes(run));

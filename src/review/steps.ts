@@ -8,9 +8,10 @@
  */
 import type { ArtifactReference } from '../evidence/store.ts';
 import type { Blocker, FrozenFile, PlannedCheckV3 } from '../checkpoint/events.ts';
-import { currentPass, standingAnswers } from '../checkpoint/answer-state.ts';
+import { currentPass } from '../checkpoint/answer-state.ts';
 import { claimsOfRound, cutShortBefore, documentationReadiness, earlierBatches, isNotAttempted, lastRestorationAt, roundOf, secondRoundPlannable, lastAnswerOf, lastCurrentRun, lastRecordedRun, repairTargets, runStanding, takenOnBase, unitRevisions, type CheckRunState, type CutShortCheck, type FixState, type RunStanding } from '../checkpoint/fix-state.ts';
 import { isAnswered, isUnverified, poolCandidates, type ReviewState, type UnitState, type WorktreeCheckState } from '../checkpoint/review-fold.ts';
+import { carriesJudgments } from '../checkpoint/settings-state.ts';
 import { lastSurvey } from '../checkpoint/survey-state.ts';
 import { settledByFlagsOnly, unsettledKinds, type CheckSettings } from './checks/discover.ts';
 import { resolveChecks, type UnavailableCheck } from './survey.ts';
@@ -116,6 +117,8 @@ export type Step =
   | { readonly kind: 'plan-second-round'; readonly plan: SecondRoundPlan }
   /** Record the documentation step's items, which the controller computes, since it reads each `drift` line's path against the worktree (TD2, TD8 of the documentation step). */
   | { readonly kind: 'plan-documentation' }
+  /** Record the earlier judgments of the run's pull request before its decider starts, which the controller reads from the checkpoint's other runs (R22, TD7 of what a review asks). */
+  | { readonly kind: 'carry-judgments' }
   /** The checks the run executes, and for a fix run going on without its survey the reason, recorded with them in one append. */
   | { readonly kind: 'plan-checks'; readonly checks: readonly PlannedCheckV3[]; readonly without: string | null }
   | { readonly kind: 'run-check'; readonly phase: CheckPhase; readonly attempt: number; readonly check: DueCheck }
@@ -146,7 +149,7 @@ export function fixPlanOf(review: ReviewState): FixPlan {
   if (batchSize === undefined) throw new Error('A fix plan needs the batch size a fixing run pins');
   const findings = rankedFindings(review);
   if (findings.length > 0 && review.decisions === null) throw new Error('A fix plan routes each finding by its decision, and the run recorded none');
-  return planFixes(findings, review.decisions ?? [], batchSize, standingAnswers(review));
+  return planFixes(findings, review, batchSize);
 }
 
 /** The second round's plan (R21 of the fix pass; R4 of commit series integrity): the one the first round's answers and claims give, in batches of the pinned size; the first round must be planned. */
@@ -694,6 +697,8 @@ export function nextStep(review: ReviewState, live: Live): Step {
   if (phase === 'fixes' && live.claimsLost !== null) return live.running.size > 0 ? { kind: 'await' } : { kind: 'finish-phase', phase, attempt, outcome: 'blocked', blocker: claimsLostBlocker(live.claimsLost) };
   if ((phase === 'verification' || phase === 'sweep-verification') && review.plans[phase] === null) return { kind: 'plan-verification', phase, groups: groupsOf(review, phase) };
   if (phase === 'fixes' && review.fix !== null && review.fix.plan === null) return { kind: 'plan-fixes', plan: fixPlanOf(review) };
+  // Before the decider, and also when the run has no ranked finding, so a resumed run and each attempt of the decider read the same entries (R22 of what a review asks).
+  if (phase === 'decision' && review.carried === null && carriesJudgments(review.configuration)) return { kind: 'carry-judgments' };
   if (phase === 'documentation' && review.fix !== null && review.fix.documentation === null) return documentationStep(review.fix, attempt);
   if (phase === 'report') return { kind: 'write-report' };
   if (phase === 'survey') {
