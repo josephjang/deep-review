@@ -39692,7 +39692,7 @@ var init_tasks = __esm({
       "",
       "The engine refuses an answer that breaks one of these:",
       "- A finding left as `outside-change-not-regression` has the origin `existing`. An origin `introduced` or `worsened` says that the change made the defect or made it worse, so the finding is inside the change: decide it `fix` or `ask`, or leave it for another reason. A `fix` or an `ask` may have any origin, since a defect in a function the patch edits is inside the change, whoever wrote it.",
-      "- The `basis` says more than whitespace, periods and invisible characters."
+      "- The `basis` says more than whitespace, periods and Unicode format characters, such as a zero-width space."
     ];
     settlementCaseWords = {
       fix: "`fix` with no `departure`",
