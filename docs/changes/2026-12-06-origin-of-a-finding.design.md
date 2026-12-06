@@ -142,7 +142,7 @@ The task states these definitions because a run with older prompts has a rubric 
 A new function in `src/checkpoint/events.ts`, `originFaultsV1`, gives the faults of one decision:
 
 - The decision is a `leave` with the reason `outside-change-not-regression`, and the value is not `existing`.
-- The basis is blank after the removal of spaces and periods. The function uses `blankText`, as the rules of the settled choice do.
+- The basis is blank after the removal of spaces, periods and Unicode format characters. The function uses `blankOriginText`, which is `blankText` of the rules of the settled choice that also removes zero-width characters such as U+200B, which `\s` does not match. `blankText` does not change, because the rules of `decisions.recorded@2` cannot change.
 
 `checkDecisions` calls it for each decision and adds its faults to the list of the refusal. Each fault names the index of the decision and says what to change. For the first fault, the text tells the decider to change the decision first. An origin `introduced` or `worsened` puts the finding inside the change, so it gets `fix`, `ask` or a different reason. The text permits `existing` only with a citation of the base (R3).
 
@@ -195,6 +195,7 @@ A function `judgeOrigin` in `src/review/answer.ts` is next to `gradeRun`, and it
 
 - a run of a different worktree
 - a run that is not complete
+- a run configured before the decision step, which records no decisions
 - a run whose decisions have no origin
 - a run that ranked no finding, because such a run records no decisions
 - a finding that the run does not have.
