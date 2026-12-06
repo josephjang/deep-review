@@ -38,7 +38,7 @@ import { flagLayerOf, parseSetFlag, requireBase, resolvedValue, withChangedPaths
 import { checkSettingNames, fileLayers, type FileLayer } from './config/settings.ts';
 import { configurationSource, type ConfigurationSource } from './config/source.ts';
 import { EngineError } from './errors.ts';
-import { answeredName, answerRun, gradeRun, recordedAnswerWords } from './review/answer.ts';
+import { answeredName, answerRun, gradeRun, judgeOrigin, recordedAnswerWords } from './review/answer.ts';
 import { findActiveRun, resolvePullRequestScope, runReview, type RequestedScope, type ReviewOutcome, type ScopeSource } from './review/controller.ts';
 import { gitContent } from './review/content.ts';
 import { ReviewRefusedError } from './review/errors.ts';
@@ -48,8 +48,8 @@ import { pullRequestPathOf, type PullRequestName } from './github/pull-request.t
 import { acquireRunLock, acquireStartLock, type ReleaseLock } from './review/lock.ts';
 import { assembleRoles } from './roles/assemble.ts';
 import { codexWindowsSandboxFlagProblem, invocationFlagProblem, maxConcurrency, readPolicy, rolesDigest, type PolicyFlags } from './review/policy.ts';
-import { findingIdOf, findingNumberPattern, noFindingPastTheLast, reviewStatus } from './review/state.ts';
-import { candidateIdSchema, checkKinds, checkKindSchema, riskGrades, riskGradeSchema, type CheckKind } from './review/vocabulary.ts';
+import { findingIdOf, findingNumberPattern, findingNumbers, noFindingPastTheLast, reviewStatus } from './review/state.ts';
+import { candidateIdSchema, checkKinds, checkKindSchema, origins, originSchema, riskGrades, riskGradeSchema, type CheckKind } from './review/vocabulary.ts';
 import { removeBaseTrees } from './review/checks/base.ts';
 import { flagCheckSettings, noCheckSettings, type CheckSettings } from './review/checks/discover.ts';
 import { claimFile, readHeld } from './review/claims.ts';
@@ -96,6 +96,7 @@ export const usage = `usage:
   deep-review answer  --finding <number> (--option <n> | --accept | --reject) [--note <text>]
                       [--record-only] [--run <id>] [--budget-usd <usd>] [--roles <dir>] [--repo <dir>]
   deep-review answer  --risk ${riskGrades.join('|')} [--note <text>] [--run <id>] [--repo <dir>]   (your own grade of the risk of the change, beside deep-review's)
+  deep-review answer  --finding <number> --origin ${origins.join('|')} [--note <text>] [--run <id>] [--repo <dir>]   (your own origin of a finding, beside deep-review's)
   deep-review snapshot --finding <index> --into <dir> [--repo <dir>]   (run by a fix worker after each finding, by its index in its batch from 0)
   deep-review claim   --path <path> --unit <key> --in <dir>   (run by a fix worker from the repository root before its first edit of a file outside its cluster)
   deep-review hook    session-start   (run by the Claude Code plugin when a session starts; prints a warning for the user, or nothing, and exits 0)
@@ -141,6 +142,7 @@ const options = {
   accept: { type: 'boolean' },
   reject: { type: 'boolean' },
   risk: { type: 'string' },
+  origin: { type: 'string' },
   note: { type: 'string' },
   'record-only': { type: 'boolean' },
   'dry-run': { type: 'boolean' },
@@ -186,7 +188,7 @@ const allowed: Record<string, readonly (keyof Values)[]> = {
   abandon: ['reason', 'run', 'repo', 'help'],
   commit: ['run', 'change-message', 'repo', 'help'],
   publish: ['run', 'dry-run', 'repo', 'help'],
-  answer: ['finding', 'option', 'accept', 'reject', 'risk', 'note', 'record-only', 'run', 'budget-usd', 'roles', 'repo', 'help'],
+  answer: ['finding', 'option', 'accept', 'reject', 'risk', 'origin', 'note', 'record-only', 'run', 'budget-usd', 'roles', 'repo', 'help'],
   report: ['run', 'json', 'brief', 'fixes', 'stats', 'finding', 'repo', 'help'],
   snapshot: ['finding', 'into', 'repo', 'help'],
   claim: ['path', 'unit', 'in', 'help'],
@@ -659,6 +661,53 @@ function gradeRisk(values: Values, io: CommandIo, root: string, worktree: string
   }
 }
 
+/** The flags of `answer` that an origin of a person does not take: those of an answer and its pass, and the grade of the change. */
+const notWithOrigin = ['option', 'accept', 'reject', 'record-only', 'budget-usd', 'roles', 'risk'] as const satisfies readonly (keyof Values)[];
+
+/**
+ * Record a person's own origin of a finding on a complete run (R8 of the
+ * origin of a finding): print the run, the finding by its number and the
+ * value it recorded, then the block of the finding and the path of the
+ * copy, which is written again with the origin. It starts no worker and
+ * edits no file of the worktree.
+ */
+function recordOrigin(values: Values, io: CommandIo, root: string, worktree: string): number {
+  const stray = notWithOrigin.filter((flag) => values[flag] !== undefined).map((flag) => `--${flag}`);
+  if (stray.length > 0) throw new UsageError(`--origin records your origin of a finding, which is no answer and owes no edit, so it does not go with ${stray.join(', ')}`);
+  const finding = values.finding;
+  if (finding === undefined || !findingGiven(finding)) throw new UsageError(`--origin needs --finding with a finding's number as the report prints it, such as 2, or its id, such as RIPPLE-2, not ${JSON.stringify(finding ?? '')}`);
+  const value = originSchema.safeParse(values.origin);
+  if (!value.success) throw new UsageError(`--origin takes one of ${origins.join(', ')}, not ${JSON.stringify(values.origin)}`);
+  const note = noteOf(values);
+  const checkpoint = openCheckpoint(root, false);
+  if (checkpoint === null) throw new UsageError('this repository has no checkpoint, so there is no run to record an origin on');
+  try {
+    const log = (line: string): void => io.stderr(`${line}\n`);
+    let copy: string | null = null;
+    const judged = judgeOrigin({
+      checkpoint,
+      worktree,
+      ...(values.run === undefined ? {} : { runId: values.run }),
+      finding,
+      value: value.data,
+      note,
+      log,
+      refreshCopy: (state) => {
+        copy = refreshReportCopy(checkpoint, state, copyContextOf(io, state), log);
+      },
+    });
+    const { state, id } = judged;
+    const number = findingNumbers(state.review!).get(id)!;
+    io.stdout(`${[`origin recorded: run ${state.id}, finding ${String(number)}, ${value.data}`, ...findingBlockOf(state, id)!, copy ?? checkpoint.evidence.pathOf(state.review!.report!.report)].join('\n')}\n`);
+    return 0;
+  } catch (error) {
+    if (error instanceof UnknownRunError) throw new UsageError(error.message);
+    throw error;
+  } finally {
+    checkpoint.close();
+  }
+}
+
 /**
  * Record a person's answer on a complete run (R1 to R6 of answers), and
  * on a run that fixed, unless `--record-only`, run the answer pass that
@@ -669,6 +718,7 @@ function gradeRisk(values: Values, io: CommandIo, root: string, worktree: string
  * holds it already.
  */
 async function answer(values: Values, io: CommandIo, root: string, worktree: string): Promise<number> {
+  if (values.origin !== undefined) return recordOrigin(values, io, root, worktree);
   if (values.risk !== undefined) return gradeRisk(values, io, root, worktree);
   const finding = values.finding;
   if (finding === undefined || !findingGiven(finding)) throw new UsageError(`--finding takes a finding's number as the report prints it, such as 2, or its id, such as RIPPLE-2, not ${JSON.stringify(finding ?? '')}`);
@@ -1099,7 +1149,7 @@ function reportFormOf(values: Values): ReportForm {
  * fix pass (R9 of the report for the person), with `--brief` the
  * brief as a chat shows it, and with `--finding <number>` the block of
  * any finding (R7 of the report for the person); or with `--json`
- * version 6 of the JSON form, which names those runs in `notShown`. A
+ * version 7 of the JSON form, which names those runs in `notShown`. A
  * worktree with no run is refused with exit 2, naming `status`; one whose
  * runs have no report with the state of the newest, naming `status --all`;
  * and a run `--run` names with no current report with its state (R9),
