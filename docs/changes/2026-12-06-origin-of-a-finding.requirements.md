@@ -122,15 +122,17 @@ The answer of the decider contains, for each finding, an origin with a value and
 
 ### R2: The value answers one question
 
-The decider answers one question for the defect that the finding names. The question is: without the change, does the same failure occur on the same path of use, with the same result? Table 2 gives the value for each answer. The examples use a change that edits one branch of a function, `applyDiscount`.
+The decider answers one question for the defect that the finding names. The question is: without the change, does the same failure occur? Table 2 gives the value for each answer. The examples use a change that edits one branch of a function, `applyDiscount`.
 
 | Answer | Value | Example |
 |---|---|---|
-| Yes, in the same way | `existing` | Before the change, the function divided by zero for a quantity of 0. The change did not edit that line. |
-| Yes, but the change adds a path to the failure or makes its result worse | `worsened` | The function never refused a negative amount. The change adds a call that passes a negative amount. |
-| No | `introduced` | The branch that the change adds applies the discount 2 times. |
+| Yes, on the path of use that the finding names, with the same result | `existing` | Before the change, the function divided by zero for a quantity of 0. The change did not edit that line. |
+| Yes, but only on a different path, or with a smaller result. The change adds a path to the failure or makes its result worse. | `worsened` | The function never refused a negative amount, and one caller already passed a negative amount. The change adds a second call that passes a negative amount. |
+| No. No path of the code without the change reaches the failure. | `introduced` | The branch that the change adds applies the discount 2 times. |
 
 Table 2. The 3 values of the origin.
+
+A failure that only a path of the change reaches is `introduced`, also when the defect is in old code. In the second example, if no caller before the change passed a negative amount, the value is `introduced`.
 
 Some findings name no failure, such as a break of a convention or a cost. For such a finding, the question uses what the finding names: is it there, to the same degree, without the change?
 
@@ -302,7 +304,7 @@ A field with 2 values is sufficient for the later setting, because only `existin
 
 ### PD4: One question defines the 3 values
 
-The question of R2 compares the code with the change and the code without it. A reviewer can answer it from the 2 states of the code, and the decider already compares these 2 states. The question does not ask who wrote the code or how old the code is. A defect in old code is `introduced` when only the change makes it occur.
+The question of R2 compares the code with the change and the code without it. A reviewer can answer it from the 2 states of the code, and the decider already compares these 2 states. The question does not ask who wrote the code or how old the code is. A defect in old code is `introduced` when only the change makes it occur. It is `worsened` when code without the change already reaches the failure on a different path, and the change adds a path.
 
 ### PD5: When 2 values fit, the value that asks more
 
