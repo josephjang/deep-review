@@ -68,6 +68,17 @@ describe('the line of the demand in the block of a finding', () => {
     assert.doesNotMatch(item.lines[0]!, /origin/);
   });
 
+  it('names the origin of the finding that its fix removes when that origin made a finding the fix plan left by a setting an edit (R8, R21)', () => {
+    const superseded = { ...sweepLeft, leave: { reason: 'superseded', supersededBy: 'RIPPLE-1' }, origin: originOfValue('existing') };
+    const plan = respondingFixRun({ major: 'follow-up', minor: 'leave' }, [ripple(), superseded]);
+    assert.equal(demandOf(plan.fold().review!, 'RIPPLE-1').kind, 'nothing');
+    const state = plan.add('origin.judged', { id: 'SWEEP-1', value: 'introduced', note: null }).fold();
+    assert.deepEqual(demandOf(state.review!, 'RIPPLE-1').kept, ['SWEEP-1']);
+    assert.deepEqual(demandLine(state, 'RIPPLE-1'), ['- Asked of this change: `findings.existing.major` is `follow-up`, but the fix of this finding removes finding 2.']);
+    const item = briefOf(state).needs.find((need) => need.finding === 1 && need.rank === 4)!;
+    assert.equal(item.lines[0], '**Finding 1 is not fixed: a person recorded the origin of finding 2, which its fix removes, after the fix plan left it by a setting, so no fixer saw it, and a new review does not get that origin.** If you do nothing, the finding stays as it is.');
+  });
+
   it('names no origin when a person recorded `existing`, which lifts no setting, before an answer that does (R9, R21)', () => {
     const state = respondingFixRun({ major: 'follow-up' }, [{ ...ripple(), departure }, sweepLeft]).add('origin.judged', { id: 'RIPPLE-1', value: 'existing', note: null }).add('answer.recorded', answer('RIPPLE-1', 'accept')).fold();
     assert.equal(demandOf(state.review!, 'RIPPLE-1').kind, 'edit');
