@@ -196,7 +196,7 @@ Asked of this change: `findings.existing.major` is `leave`, but the fix of this 
 No decision applies: a person recorded the origin `introduced`, and the decision says that the change did not make the defect. A new review of the pull request gets this origin.
 ```
 
-The fourth line is the line of a run of a pull request. In a run with no pull request, its last sentence says that a new review does not get the origin (R20). The line of a finding with the status `not-fixed` by R21 has the same 2 forms.
+The third line names each finding of the part `kept`, so it can name 2 or more numbers. The fourth line is the line of a run of a pull request. In a run with no pull request, its last sentence says that a new review does not get the origin (R20). The line of a finding with the status `not-fixed` by R21 has the same 2 forms.
 
 The brief gets a section "For a later change" after the top of the report, directly before the findings left as is. Each entry is one line with the number, the severity, the place, the summary and the origin with its basis. An entry of a finding with the note of an added line has the note as a second line.
 
@@ -204,7 +204,7 @@ The brief gets a section "For a later change" after the top of the report, direc
 
 `briefJsonV8` is a schema of its own: version 7 with these changes.
 
-- Each finding has `demand`: the 4 parts that `demandOf` gives, in the view `current`.
+- Each finding has `demand`: each part that `demandOf` gives, in the view `current`.
 - The field `origin` of a finding has one more part, `carried`. It is null, or it gives the run, the number and the time of the earlier judgment, and the reason of the match.
 - A new list at the top level, `unmatchedJudgments`, gives each earlier judgment that the decider matched to no finding.
 
@@ -214,13 +214,15 @@ The brief gets a section "For a later change" after the top of the report, direc
 
 `placeFindings` gives a finding that a setting leaves the place `body` with the reason `left`, as for each finding that does not act. The view of the form gets the demand of each finding, in each of the 2 views. `leftSection` in `src/review/pull-request-form.ts` shows the findings with the response `leave` with the other findings left as is. A new section, between the findings in full and that section, shows the list for a later change. It has the findings that are in the list by the demand as decided.
 
-Each entry of the 2 sections uses the title and the reason that the writer gives for a finding left as is. Below it, the form writes one fixed notice from the data of R14. The notice gives the setting, its value, its layer, the origin, who recorded it, and the basis. It gives the note of an added line when the finding has that note. For a carried origin, the notice names the earlier run and the earlier finding, and it gives the reason of the match. `PullRequestWords` in `src/review/pull-request-words.ts` gets the heading of the new section, the notice and the lines of the approval block, in English and in Korean.
+Each entry of the 2 sections uses the title and the reason that the writer gives for a finding left as is. The form writes one fixed notice from the data of R14 below 2 kinds of entry. These are an entry of the list for a later change, and a finding that a setting leaves. Each other finding left as is gets no notice (R18).
+
+The notice gives the setting, its value, its layer, the origin, who recorded it, and the basis. It gives the note of an added line when the finding has that note. For a carried origin, the notice names the earlier run and the earlier finding, and it gives the reason of the match. `PullRequestWords` in `src/review/pull-request-words.ts` gets the heading of the new section, the notice and the lines of the approval block, in English and in Korean.
 
 The form places and counts each finding by the demand as decided, so a command of a person moves no finding (R2). The form already shows an answer of a person as late data. For an origin of a person that changes the demand of a finding, the form writes one fixed notice below the finding. The notice gives the origin with its time and its note, and it says what changed. It has 3 cases: a setting now leaves the finding, the review now asks for the finding, or the decision no longer applies (R20). `PullRequestWords` gets the 3 notices in the 2 languages.
 
 The rule of R8 can change the demand of a second finding with the same command. That finding has no origin of a person. The form compares the 2 views of the demand, and it writes the notice below each finding that an origin changed. Below such a second finding, the notice names each finding that R8 ties to it and that has an origin of a person.
 
-The brief gives a question only for an `ask` that the review asks, in the view `current`. The form shows the question and the options of each `ask`, so it builds them from the decision when the brief gives none. Thus the record of a finding that a setting leaves keeps the question and the options (R7). `openQuestion` reads the brief, so it is false for that finding. The record of a finding that a setting leaves as decided does not get the notice `recordNotice`, because no fix pass applies its words.
+The brief gives no question for an `ask` that a setting leaves, in the view `current`. It gives each other `ask` with its answer, as before this change. The form shows the question and the options of each `ask`, so it builds them from the decision when the brief gives none. Thus the record of a finding that a setting leaves keeps the question and the options (R7). `openQuestion` reads the brief, so it is false for that finding. The record of a finding that a setting leaves as decided does not get the notice `recordNotice`, because no fix pass applies its words.
 
 The reducer of `explanation.recorded` checks only that each finding that it names is a ranked finding. It does not compare the answer of the writer with the set of findings left as is, so the explanation needs no new version.
 
@@ -242,7 +244,7 @@ For each finding in `personOrigins` of such a run, the function builds one entry
 
 The engine calls the function when the decision phase of a run starts, before it launches a decider. It does so when the scope of the run has a pull request and the fold has no event `origins.carried@1`. It appends the event also when the list is empty, and when the run has no ranked finding. A resumed run uses the event and does not read the checkpoint again. Thus each attempt of the decider gets the same entries. The work finds the place in the controller at which a run with no ranked finding passes the decision phase.
 
-The engine appends the event only in a run configured at version 17 or 18. A run configured before this change keeps its task and its version of the decisions, also when the engine of this change resumes it (R29).
+The engine appends the event only in a run configured at version 18, the version of each new run of a pull request. A run configured before this change keeps its task and its version of the decisions, also when the engine of this change resumes it (R29).
 
 | Event | Payload |
 |---|---|
@@ -252,7 +254,9 @@ The reducer requires an active run whose scope has a pull request, with no recor
 
 ### The task of the decider and its answer (R23, R25)
 
-In a run whose event has one or more entries, `deciderTask` gets one more part after the part of the origin. The part lists the entries, each with an index. It states the question of R23, the rule for a match that is not sure, and the rule of R25. It says that the decider gives the newest entry when 2 entries name the same defect. The texts of an entry are data of a different run, so the task quotes them as it quotes each text of a worker. The last paragraph of the task names the new part of the answer.
+In a run whose event has one or more entries, `deciderTask` gets one more part after the part of the origin. The part lists the entries, each with an index. It states the question of R23, the rule for a match that is not sure, and the rule of R25. It says that a judgment `existing` gets one match at most. It says that the decider gives the newest entry when 2 entries name the same defect.
+
+The texts of an entry are data of a different run, so the task quotes them as it quotes each text of a worker. The last paragraph of the task names the new part of the answer.
 
 In such a run, `deciderOutputSchema` adds `match` to each decision: null, or the index of an entry and a `reason` of 1 to 400 characters. `checkDecisions` refuses an index that names no entry, a blank reason, and a decision that breaks the rule of R25. The reason of that last refusal names the finding and the entry. It tells the decider to change the decision and to keep the match. The ledger keeps the reason with the failed attempt. In each other run, the task and the schema are those from before this change, and the schema refuses a `match`.
 
@@ -319,7 +323,7 @@ Two acts use the demand and cannot run again: the fix plan and the post of a rev
 
 ### TD2: `demandOf` is in `src/checkpoint/`, and it is the only place that states the rules
 
-The reducer of the fix plan checks each route with `routeOf` in `src/checkpoint/fix-state.ts`, and `routeOf` reads the demand. `demandOf` reads `originOf`, `standingAnswer` and `recordedSetting`, and each is in `src/checkpoint/`. Thus `demandOf` is in the same directory, and the fold imports no module of the report or of the form. After step 1 of the work, no function outside the module compares the kind of a decision to decide what a review asks. A test reads the sources and makes sure that `asksToAct` and `routeOfDecision` have no caller.
+The reducer of the fix plan checks each route with `routeOf` in `src/checkpoint/fix-state.ts`, and `routeOf` reads the demand. `demandOf` reads `originOf`, `standingAnswer` and `recordedSetting`, and each is in `src/checkpoint/`. Thus `demandOf` is in the same directory, and the fold imports no module of the report or of the form. After step 1 of the work, no function outside the module compares the kind of a decision to decide what a review asks. A test reads the sources and makes sure that `asksToAct` has no caller, and that `routeOfDecision` has none outside its module.
 
 ### TD3: One function with 2 views, not 2 functions
 
@@ -396,7 +400,7 @@ The test makes sure of the kind, the reason, the setting, `kept` and `later` for
 
 ### R3 and R4: The readers
 
-The tests of `placeFindings`, `planFixes`, `findingsCondition` and `findingStatusOf` from before this change pass with no edit of an expected value. The only exception is the version of the JSON form. A test reads the sources and makes sure that `asksToAct` and `routeOfDecision` have no caller.
+The tests of `placeFindings`, `planFixes`, `findingsCondition` and `findingStatusOf` from before this change pass with no edit of an expected value. The only exception is the version of the JSON form. A test reads the sources and makes sure that `asksToAct` has no caller, and that `routeOfDecision` has none outside its module.
 
 One more test takes a run with decisions of version 3. It gives each finding each origin and each response, and it compares the 5 results of R4 with the table of `demandOf`. This test protects TD2.
 
@@ -426,17 +430,19 @@ Tests of the fold make sure of these things:
 - The fold refuses a route that the demand does not give, and it accepts the route `held` for a finding that a setting leaves.
 - The fold refuses an approval decision with a finding in both lists.
 - An `origin.judged@1` after the plan changes the status of its finding and not the plan.
-- An `origin.judged@1` with `existing` after a fixer applied a fix against a rule keeps the status `fixed` and the departure.
+- An `origin.judged@1` with `existing` after a fixer applied a fix against a rule keeps the status `fixed-against-rule` and the departure.
 
 A test renders the report, the brief and the status of a fix run with a `fix` that a setting leaves. It has that finding alone, and as the finding that supersedes a different one. A second test has an `ask` that a setting leaves, with a default option that keeps the code. It makes sure of the outcome `left by a setting` and of the count.
 
 A test of `publish` makes sure that one `origin.judged@1` changes a comment into an approval, and that the approval block gives the count. The finding keeps its place in that review.
 
-### R22 to R26: The carry
+### R22 to R26 and R29: The carry, and an older run
 
-Tests of `earlierJudgments` use a checkpoint with runs of 2 pull requests and one run with no pull request. They make sure of the entries, the order, the limit and the part `follows` of a later judgment. Tests of the fold make sure of each refusal of `origins.carried@1` and of `decisions.recorded@4`. They include an event with no entry, and version 3 in a run whose event has an entry. A test of `deciderTask` makes sure that a run with no event gets the same bytes as before this change.
+Tests of `earlierJudgments` use a checkpoint with runs of 2 pull requests and one run with no pull request. They make sure of the entries, the order, the limit and the part `follows` of a later judgment. Tests of the fold make sure of each refusal of `origins.carried@1` and of `decisions.recorded@4`. They include an event with no entry, and version 3 in a run whose event has an entry. A test of `deciderTask` makes sure that a run with no event gets the same bytes as before this change. A run whose event has no entry gets those bytes too.
 
 Tests of `originOf` make sure of the 3 sources and their order. The contract test of resumable runs stops a run after the event and before the decisions. It makes sure that the resumed run uses the recorded entries. In a second case the event has no entry, and a person records an origin in an earlier run before the resume.
+
+A test of the report makes sure of the list of the earlier judgments with no match, also in a run with no ranked finding. For R29, a test resumes a run configured at version 16 with the engine of this change. It makes sure that the run records no `origins.carried@1`, version 3 of the decisions and `publish.prepared@2`.
 
 ### R28: The acceptance runs
 
