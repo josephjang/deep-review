@@ -75,7 +75,7 @@ A run of a pull request starts as a read-only run. With `--fix`, the engine cont
 
 ### The vocabulary (R1, R5)
 
-`src/review/vocabulary.ts` gets 3 lists, each with a schema and with words for the report:
+`src/review/vocabulary.ts` gets 3 lists, each with a schema:
 
 - `demandKinds`: `edit`, `answer`, `nothing`, `undecided`
 - `demandReasons`: `fix`, `answer-edits`, `removed-by-fix`, `question`, `left`, `answer-keeps`, `setting`, `no-decision`, `contradicted`
