@@ -528,3 +528,21 @@ The fix pass of the same run took 10 min and 4.57 USD, so the run cost 24.74 USD
 Before the push, 4 subjects became shorter and the bodies got lines of 72 columns, with the same trees. One sentence of a message named edits of a different commit, and the message no longer has it.
 
 A reviewer who did not see the run then read the 8 commits of the fix pass. It found no defect of high or medium severity. It found 2 small defects. The commit "fix(review): Say which characters a blank basis may hold" corrects one. The second paragraph about the prefixes above records the other.
+
+### Part 5 of the acceptance runs
+
+No replay of part 2 used Codex, so deep-review reviewed one pull request on Codex. It is pull request 2 of the public copy of linkding. It was the second change of the acceptance runs of [the risk of a change](2026-12-03-risk-of-a-change.requirements.md).
+
+The run is 8865d196, on 2026-12-06, with Codex CLI 0.174.0. The engine was the built output of the branch at the commit "chore(dist): Rebuild for the words of a blank basis". The run only reviewed, and it posted nothing. Codex reports no cost.
+
+The run took 15 min. The decider completed in 138.7 s at its first attempt, and the engine refused no answer. Thus the answer of the decider with the origin completes on Codex, which answers OQ3. The decider decided 5 findings to fix and 5 to leave, and it asked no question. The writer failed 2 times with "Codex used mcp_tool_call, which the worker is not given", as in the earlier run of this change on Codex. That failure is issue #99, and it does not come from this change.
+
+The origin of each finding:
+
+| Value | Findings |
+|---|---|
+| `introduced` | 1 |
+| `worsened` | 1 |
+| `existing` | 8 |
+
+Each basis of `existing` cites the base as `<base>:file:line`. 2 findings with `existing` have the note of an added line. Each is on a line that the change edited, and its basis says that the same line of the base has the same defect. Thus M4 counts each as an edited line, with the defect in the part that the change kept. The decider decided `fix` for 2 critical findings with `existing`. Their defects are in the function that the change edits, so R6 permits this.
