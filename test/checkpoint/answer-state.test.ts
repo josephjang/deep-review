@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { decisionOf, decisionsVersionOf, passKey, passNumber, passOf, type AnswerPass } from '../../src/checkpoint/answer-state.ts';
-import type { CarriedEntry, ReportWritten } from '../../src/checkpoint/events.ts';
+import { decisionOf, decisionsVersionOf, originOf, ownPersonOrigin, passKey, passNumber, passOf, type AnswerPass, type PersonOrigin } from '../../src/checkpoint/answer-state.ts';
+import type { CarriedEntry, FoldedDecision, ReportWritten } from '../../src/checkpoint/events.ts';
 
 /** An answer pass over `ids`; the report it took the place of plays no part in finding it. */
 const pass = (...ids: string[]): AnswerPass => ({ ids, at: '2026-10-12T00:00:00.000Z', reportBefore: {} as ReportWritten, openedAt: { answer: 0, checks: 0 } });
@@ -54,5 +54,23 @@ describe('decisionsVersionOf (R23 of what a review asks)', () => {
   it('gives version 3 to a run that carried none, and to one that recorded no carry at all', () => {
     assert.equal(decisionsVersionOf({ carried: [] }), 3);
     assert.equal(decisionsVersionOf({ carried: null }), 3);
+  });
+});
+
+describe('ownPersonOrigin (R24 of what a review asks)', () => {
+  const decisions = [{ id: 'A-1', decision: 'fix', origin: { value: 'introduced', basis: 'compared the base with the head' }, match: { run: 'run-0', finding: 'OLD-1', reason: 'the same read' } }] as unknown as FoldedDecision[];
+  const carried = [{ run: 'run-0', finding: 'OLD-1', number: 1, value: 'existing', note: null, at: '2026-12-05T00:00:00.000Z' }] as unknown as CarriedEntry[];
+  const judged = { value: 'existing', note: 'the base has it', at: '2026-12-06T00:00:00.000Z' } as unknown as PersonOrigin;
+
+  it('gives the origin a person recorded in this run, also over the earlier judgment its decision matched', () => {
+    assert.deepEqual(ownPersonOrigin({ decisions, carried, personOrigins: { 'A-1': judged }, addedLines: [] }, 'A-1'), { value: 'existing', note: 'the base has it', at: '2026-12-06T00:00:00.000Z', carried: null });
+  });
+
+  it('gives none for an origin an earlier run carried, though originOf names a person for it, and none for a finding no person judged', () => {
+    const review = { decisions, carried, personOrigins: {}, addedLines: [] };
+    assert.equal(originOf(review, 'A-1')?.by, 'person');
+    assert.equal(ownPersonOrigin(review, 'A-1'), null);
+    assert.equal(ownPersonOrigin({ ...review, carried: null }, 'A-1'), null);
+    assert.equal(ownPersonOrigin(review, 'B-1'), null);
   });
 });

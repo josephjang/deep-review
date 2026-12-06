@@ -24,7 +24,7 @@
  * its facts, so every review is posted (R1 of the review that always
  * posts).
  */
-import { originOf, standingAnswer, standingAnswers } from '../checkpoint/answer-state.ts';
+import { ownPersonOrigin, standingAnswer, standingAnswers } from '../checkpoint/answer-state.ts';
 import type { PullRequestFacts } from '../checkpoint/events.ts';
 import { repositoryConfigPath } from '../config/files.ts';
 import { leftBySettingOf, type ApprovalDecision, type ApprovalOutcome } from './approval.ts';
@@ -358,12 +358,6 @@ function settingNoticeLines(view: FormView, finding: FindingView, say: Speaker):
   return [[`${words.settingNotices[response.value]} ${factsLine(facts)}`], ...(origin?.addedLine === true ? [[words.addedLineNotice]] : [])];
 }
 
-/** Whether a person recorded an origin for the finding `id` in this run, and not in an earlier run that carried it. */
-function ownOrigin(view: FormView, id: string): boolean {
-  const person = originOf(view.review, id)?.person ?? null;
-  return person !== null && person.carried === null;
-}
-
 /** The finding whose fix removes the finding `id` (R8), or null for a finding the decider did not leave as superseded. */
 function supersederOf(view: FormView, id: string): string | null {
   const decision = view.review.decisions?.find((candidate) => candidate.id === id);
@@ -373,7 +367,7 @@ function supersederOf(view: FormView, id: string): string | null {
 /** The findings that R8 ties to the finding `id` with an origin a person recorded in this run: the finding whose fix removes it, and those its fix removes. */
 function tiedOrigins(view: FormView, id: string): string[] {
   const by = supersederOf(view, id);
-  return (view.review.decisions ?? []).filter((other) => other.id !== id && (other.id === by || (other.decision === 'leave' && other.leave.supersededBy === id)) && ownOrigin(view, other.id)).map((other) => other.id);
+  return (view.review.decisions ?? []).filter((other) => other.id !== id && (other.id === by || (other.decision === 'leave' && other.leave.supersededBy === id)) && ownPersonOrigin(view.review, other.id) !== null).map((other) => other.id);
 }
 
 /**
@@ -389,7 +383,7 @@ function lateChangeOf(view: FormView, finding: FindingView): 'left' | 'asked' | 
   const id = finding.finding.id;
   if (current.reason === 'contradicted') return 'contradicted';
   if ((current.reason === 'setting') === (decided.reason === 'setting')) return null;
-  if (!ownOrigin(view, id) && tiedOrigins(view, id).length === 0) return null;
+  if (ownPersonOrigin(view.review, id) === null && tiedOrigins(view, id).length === 0) return null;
   if (current.reason === 'setting') return 'left';
   // An answer of a person, on the finding or on the finding whose fix removes it, also keeps a setting from it (R8, R9), which the notice of the answers gives.
   const answered = [id, supersederOf(view, id)].some((candidate) => candidate !== null && standingAnswer(view.review, candidate) !== null);
@@ -408,9 +402,9 @@ function lateOriginLines(view: Page, finding: FindingView, say: Speaker): string
   const change = lateChangeOf(view, finding);
   if (change === null) return [];
   const id = finding.finding.id;
-  const person = originOf(view.review, id)?.person ?? null;
+  const person = ownPersonOrigin(view.review, id);
   let facts: (readonly [string, string])[];
-  if (person !== null && person.carried === null) {
+  if (person !== null) {
     facts = [[words.lateOriginLabel, codeSpan(person.value)], [words.recordedOnLabel, person.at], ...(person.note === null ? [] : [[words.noteLabel, say.sentence(person.note)] as const])];
   } else {
     const numbers = tiedOrigins(view, id).flatMap((other) => { const number = view.brief.numbers.get(other); return number === undefined ? [] : [number]; });
