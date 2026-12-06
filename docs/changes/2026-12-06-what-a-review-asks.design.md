@@ -124,19 +124,23 @@ Conditions 1, 3, 4 and 5 of R6 read the finding alone. Condition 6 has 2 forms. 
 
 | Reader | Its rule after this change |
 |---|---|
-| `placeFindings`, `decisionCountsOf`, `acts`, `findingsToExplain` | A finding acts when its demand as decided is `answer`, or `edit` with the reason `fix`. A new function `actsOf` in the module of the demand states this rule one time. |
+| `placeFindings`, `acts`, `findingsToExplain` | A finding acts when its demand as decided is `answer`, or `edit` with the reason `fix`. A new function `actsOf` in the module of the demand states this rule one time. |
+| `decisionCountsOf` | It counts a `fix` and an `ask` only when the finding acts by the demand as decided, and it counts each other finding as left. Thus the 3 counts add up to the count of the findings, as before this change. The notice of the next step in the summary reads these counts, so it names the fix pass only when a finding acts. |
 | `findingsLeftAsIs`, `decisionFactsOf`, `reportCheckInputOf` | They follow `findingsToExplain`, as before this change. |
 | `decidedStatus` | It reads the demand as decided. |
 | `findingsCondition` | A finding prevents an approval when its demand is `edit`, `answer` or `undecided`. It records the answers that it used, as before, and the findings that a setting leaves. |
 | `routeOf`, with its callers `planFixes`, `nothingToFix` and the reducer of the fix plan | A finding with the reason `setting` or the kind `undecided` is `held`. For each other finding, the rule is the rule from before this change. |
 | `findingStatusOf` | A finding with the reason `setting` is `left`, unless a fixer corrected it before a person recorded the origin (R21). A finding that the fix plan left by a setting is `not-fixed` when its demand is now `edit` (R21). Each other case is the case from before this change. Thus a finding that a different fix removes stays `left`. |
 | `leftAsOf`, `questionsOf`, and the departures of the brief | They read the demand. A finding that a setting leaves gives no question and no departure, and it gives a reason of its own in the sentence of the findings left as is. One departure stays: the departure of a fix that a fixer applied before a person recorded the origin (R21). |
+| The counts of the fixes on a PLAUSIBLE verdict, in `looksLine`, in `floorBody` and in the lines of the conditions | They count a `fix` only when the finding acts by the demand as decided. |
+| `nothingToFix` in `src/review/controller.ts` | Its sentence gives one more count: the findings that a setting leaves. The count of the decided fixes and the count of the questions leave those findings out. |
+| `notUsedLine` of the approval block | Its count of the findings left as is does not change: it counts the decisions `leave`. With `minor-ok`, its facts for the minor findings count a finding that a setting leaves under a label of its own. |
 
 Table 2. The readers of the demand.
 
 A row that does not name the demand as decided reads the view `current`.
 
-More places read the kind of a decision, such as the lines of a decision in the report and the task of a fixer. They show the decision or apply it, so they do not change. The work reads each such place and records the result in the section Verification.
+More places read the kind of a decision. Some show or count the decision as the decider recorded it, and they do not change. These are the lines of a decision in the report and the task of a fixer. The counts of the decisions in `deep-review status` and in the log do not change too. `openQuestion`, `openDeparture` and `waitsOnPerson` read the questions and the departures of the brief, so they follow `questionsOf`. The work reads each place that reads the kind of a decision, and it records the result in the section Verification.
 
 ### The settings (R5, R10)
 
@@ -367,6 +371,8 @@ The test makes sure of the kind, the reason, the setting, `kept` and `later` for
 The tests of `placeFindings`, `planFixes`, `findingsCondition` and `findingStatusOf` from before this change pass with no edit of an expected value. The only exception is the version of the JSON form. A test reads the sources and makes sure that `asksToAct` and `routeOfDecision` have no caller.
 
 One more test takes a run with decisions of version 3. It gives each finding each origin and each response, and it compares the 5 results of R4 with the table of `demandOf`. This test protects TD2.
+
+Tests of the summary, the reasons to look, `nothingToFix` and the approval block use a run with a finding that a setting leaves. They make sure of each count of Table 2.
 
 ### R5 and R10: The settings and their record
 
