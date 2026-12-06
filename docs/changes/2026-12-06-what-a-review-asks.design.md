@@ -200,6 +200,8 @@ Each entry of the 2 sections uses the title and the reason that the writer gives
 
 The form places and counts each finding by the demand as decided, so a command of a person moves no finding (R2). The form already shows an answer of a person as late data. For an origin of a person that changes the demand of a finding, the form writes one fixed notice below the finding. The notice gives the origin with its time and its note, and it says what changed. It has 3 cases: a setting now leaves the finding, the review now asks for the finding, or the decision no longer applies (R20). `PullRequestWords` gets the 3 notices in the 2 languages.
 
+The brief gives a question only for an `ask` that the review asks, in the view `current`. The form shows the question and the options of each `ask`, so it builds them from the decision when the brief gives none. Thus the record of a finding that a setting leaves keeps the question and the options (R7). `openQuestion` reads the brief, so it is false for that finding. The record of a finding that a setting leaves as decided does not get the notice `recordNotice`, because no fix pass applies its words.
+
 The reducer of `explanation.recorded` checks only that each finding that it names is a ranked finding. It does not compare the answer of the writer with the set of findings left as is, so the explanation needs no new version.
 
 `decisionLines` in `src/review/writer-task.ts` gives the writer the decision of each finding as data. For a finding that a setting leaves, it adds the line of the demand as decided. A contradicted decision is not possible when the writer starts, because a person records an origin only after the report. The checks of the answer of the writer use `findingsLeftAsIs`, which now follows the demand as decided.
@@ -374,7 +376,7 @@ Tests of the registry make sure of the values, the defaults and the refusal of `
 
 Tests of the report make sure of the 4 lines of the demand and of the section for a later change. They also make sure of the fourth form of the field `Origin`. Tests of the form render a review with each response, in English and in Korean, and a review that does not fit. Tests of the JSON form make sure that version 8 passes its schema for a run of each version of the record. A test of the task of the writer makes sure that the task gives the data of R14. It also makes sure that the task names no setting for each other finding.
 
-Tests of the form also render a review after an origin of a person, for each of the 3 notices of late data. In each of those reviews, no finding moves.
+One test makes sure that the record of an `ask` that a setting leaves has its options and no notice of the fix pass. Tests of the form also render a review after an origin of a person, for each of the 3 notices of late data. In each of those reviews, no finding moves.
 
 ### R15, R19 and R21: The records of the fix plan and of the approval decision
 
