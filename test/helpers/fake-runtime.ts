@@ -355,6 +355,8 @@ export interface DecidedFinding {
   readonly settledBy?: SettleStep | null;
   readonly settledFor?: readonly string[];
   readonly origin?: OriginValue;
+  /** The earlier judgment the decision matches, by the index of the task, with its reason, or null; the key is left out when not given, as in a run that carried no earlier judgment (R23 of what a review asks). */
+  readonly match?: { readonly index: number; readonly reason: string } | null;
 }
 
 /** The settled choices a scripted decision gives: one by the step it names, or by `shape` for a leave as `settled`, which always gives one; none otherwise. */
@@ -389,6 +391,7 @@ export function deciderAnswer(findings: readonly DecidedFinding[]): unknown {
         departure: finding.departs === true ? { rule: 'fake rule departed from', source: 'fake source', reason: 'fake reason the rule does not reach the case' } : null,
         settled: settledOf(finding, index),
         origin: { value: finding.origin ?? (decision === 'leave' && (finding.reason ?? 'outside-change-not-regression') === 'outside-change-not-regression' ? 'existing' : 'introduced'), basis: `fake basis for [${String(index)}]: compared src/a.ts:1 at the base and the head` },
+        ...(finding.match === undefined ? {} : { match: finding.match }),
       };
     }),
   };

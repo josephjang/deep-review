@@ -7,7 +7,7 @@
  * prompt (TD4), never by id; ids are assigned by the engine.
  */
 import { z } from 'zod';
-import { assessmentLimitsV1, changeConditionFilesCountV1, changeRestsOnCountV1, changeTextLengthV1, changeWhyFromCountV1, citedRunLimitsV1, comparisonWordsLengthV1, originFaultsV1, settlementFaultsV1, verifierNoteLengthV1, type CandidateChoice, type ChangeCondition, type ChangeReading, type ChangeReadingV2 } from '../checkpoint/events.ts';
+import { assessmentLimitsV1, changeConditionFilesCountV1, changeRestsOnCountV1, changeTextLengthV1, changeWhyFromCountV1, citedRunLimitsV1, comparisonWordsLengthV1, originFaultsV1, originFaultsV2, settlementFaultsV1, verifierNoteLengthV1, type CandidateChoice, type CarriedEntry, type ChangeCondition, type ChangeReading, type ChangeReadingV2 } from '../checkpoint/events.ts';
 import { explanationVersionOf, type ExplanationVersion, type ReviewState } from '../checkpoint/review-fold.ts';
 import { isBlankCitedLine } from './cited-runs.ts';
 import { StructuralCheckError, structuralCheckPrefix } from './errors.ts';
@@ -277,6 +277,25 @@ export const deciderOutputSchema = z.strictObject({
   })),
 });
 export type DeciderOutput = z.infer<typeof deciderOutputSchema>;
+
+/**
+ * What the decider returns in a run that carried earlier judgments of its
+ * pull request (R23 of what a review asks): each decision of
+ * `deciderOutputSchema` with its `match`, null or the index of the
+ * earlier judgment the task numbered that names the same defect, with one
+ * sentence of reason. `checkDecisions` holds the index to the task and
+ * the decision to the rules of `originFaultsV2`. Every other run answers
+ * in `deciderOutputSchema`, which refuses a `match`.
+ */
+export const deciderOutputSchemaV2 = z.strictObject({
+  decisions: z.array(z.strictObject({ ...deciderOutputSchema.shape.decisions.element.shape, match: z.strictObject({ index, reason: decisionText(400) }).nullable() })),
+});
+export type DeciderOutputV2 = z.infer<typeof deciderOutputSchemaV2>;
+
+/** The schema a decider of a run answers in: version 2, with a match, in a run whose `origins.carried@1` has an entry, and version 1 in each other run, also when this engine resumes or replays one configured before the carry. */
+export function deciderOutputSchemaFor(carried: readonly CarriedEntry[] | null): typeof deciderOutputSchema | typeof deciderOutputSchemaV2 {
+  return (carried ?? []).length > 0 ? deciderOutputSchemaV2 : deciderOutputSchema;
+}
 
 /**
  * The sides a case of the writer cites lines at (PD11 of the review on the
@@ -780,7 +799,7 @@ export function checkMergeRank(output: MergeRankOutput, count: number): void {
 }
 
 /** What one decision of a decider's answer breaks, each fault a sentence that names the decision by its index and the rule. */
-function decisionFaults(entry: DeciderOutput['decisions'][number], findings: readonly (readonly CandidateChoice[])[], kindOf: ReadonlyMap<number, DecisionKind>): string[] {
+function decisionFaults(entry: DeciderOutput['decisions'][number] | DeciderOutputV2['decisions'][number], findings: readonly (readonly CandidateChoice[])[], kindOf: ReadonlyMap<number, DecisionKind>, carried: readonly Pick<CarriedEntry, 'value'>[]): string[] {
   const what = `Decision [${String(entry.index)}]`;
   const count = findings.length;
   if (entry.index >= count) return [`${what} is outside the task, whose findings are numbered [0] to [${String(count - 1)}]`];
@@ -803,7 +822,13 @@ function decisionFaults(entry: DeciderOutput['decisions'][number], findings: rea
   }
   // A leave names its case by its reason, so the settled choices of one without its part have no rule to be read against.
   const settlement = entry.decision === 'leave' && entry.leave === null ? [] : settlementFaultsV1(entry, findings[entry.index]!);
-  return [...faults, ...settlement.map((fault) => `${what} ${fault}`), ...originFaultsV1(entry).map((fault) => `${what} ${fault}`)];
+  // In a run that carried earlier judgments, the origin is also held to the judgment of its match, and a fault names that judgment (R25 of what a review asks).
+  const match = 'match' in entry ? entry.match : null;
+  if (match !== null && match.index >= carried.length) faults.push(`${what} matches earlier judgment [${String(match.index)}], but the task numbers its earlier judgments [0] to [${String(carried.length - 1)}]`);
+  const judged = match === null ? null : (carried[match.index] ?? null);
+  const origin = carried.length === 0 ? originFaultsV1(entry) : originFaultsV2({ ...entry, match }, judged);
+  const named = judged === null ? what : `${what}, matched to earlier judgment [${String(match!.index)}],`;
+  return [...faults, ...settlement.map((fault) => `${what} ${fault}`), ...origin.map((fault) => `${named} ${fault}`)];
 }
 
 /**
@@ -841,21 +866,32 @@ function faultsMessage(faults: readonly string[]): string {
  * `settlementRulesV1` (R2, R3, PD9 of the settled choice), or whose origin
  * breaks `originFaultsV1` (R6 of the origin of a finding), given for each
  * finding of the task, by its index, its candidates with the choice each
- * verifier left to the author. Every fault of the answer is named in the
- * one refusal, so the next attempt is told all it must change at once.
+ * verifier left to the author. In a run that carried earlier judgments,
+ * `carried` in the task's order, it also refuses a match that names no
+ * judgment, a decision that breaks `originFaultsV2` with its match, and 2
+ * decisions that match one judgment `existing` (R23, R25 of what a review
+ * asks). Every fault of the answer is named in the one refusal, so the
+ * next attempt is told all it must change at once.
  */
-export function checkDecisions(output: DeciderOutput, findings: readonly (readonly CandidateChoice[])[]): void {
+export function checkDecisions(output: DeciderOutput | DeciderOutputV2, findings: readonly (readonly CandidateChoice[])[], carried: readonly Pick<CarriedEntry, 'value'>[] = []): void {
   const count = findings.length;
   const seen = new Set<number>();
   const kindOf = new Map(output.decisions.map((entry) => [entry.index, entry.decision]));
   const faults: string[] = [];
+  const matching = new Map<number, number[]>();
   for (const entry of output.decisions) {
     if (seen.has(entry.index)) {
       faults.push(`Decision [${String(entry.index)}] is given twice`);
       continue;
     }
     seen.add(entry.index);
-    faults.push(...decisionFaults(entry, findings, kindOf));
+    faults.push(...decisionFaults(entry, findings, kindOf, carried));
+    const match = 'match' in entry ? entry.match : null;
+    if (match !== null) matching.set(match.index, [...(matching.get(match.index) ?? []), entry.index]);
+  }
+  // A judgment `existing` applies to one finding at most, so a person's one judgment cannot leave 2 findings (R23 of what a review asks).
+  for (const [judgment, decisions] of matching) {
+    if (decisions.length > 1 && carried[judgment]?.value === 'existing') faults.push(`Decisions ${decisions.map((position) => `[${String(position)}]`).join(' and ')} each match earlier judgment [${String(judgment)}], whose judgment \`existing\` names one finding at most: keep the match of the one finding that names its defect, and give the others none`);
   }
   const missing = missingIndexes(seen, count);
   if (missing.length > 0) faults.push(`The answer leaves out finding ${missing.map((position) => `[${String(position)}]`).join(', ')} of the ${String(count)} the task gave`);

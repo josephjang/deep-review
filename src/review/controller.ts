@@ -20,9 +20,10 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { Checkpoint, NewEvent } from '../checkpoint/checkpoint.ts';
 import type { Blocker, CheckRan, CheckStarted, ClaimsLost, DecisionsRecorded, ExplanationRecorded, FilesClaimed, FixPinnedV2, FixReopened, PlannedCheckV3, PullRequestFacts, ReviewConfiguration, ReviewConfigurationV17, ReviewConfigurationV18, ReviewLimits, ScopeRequest, SurveyRecorded, TreeRestored, TreeRevised } from '../checkpoint/events.ts';
-import { isDocumentItem, reviewConfiguredV17, reviewConfiguredV18 } from '../checkpoint/events.ts';
+import { carriedEntriesLimitV1, isDocumentItem, reviewConfiguredV17, reviewConfiguredV18 } from '../checkpoint/events.ts';
 import { locateCheckpoint } from '../checkpoint/locate.ts';
 import { fixSettingsRecordOf, settingOf, settingsRecordV4Of, settingsRecordV5Of } from '../config/record.ts';
+import { earlierJudgments } from './earlier-judgments.ts';
 import { resolvedValue, withChangedPaths, type ResolvedSettings } from '../config/resolve.ts';
 import { isConfiguredRuntime, runtimeSettingNames } from '../config/settings.ts';
 import type { ConfigurationSource } from '../config/source.ts';
@@ -1057,6 +1058,14 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
           const documents = items.filter(isDocumentItem);
           log(`phase documentation: ${documents.length === 0 ? 'no document the fixes named' : `${String(documents.length)} document${documents.length === 1 ? '' : 's'} the fixes named, ${documents.map((item) => item.path ?? `${item.file} (not a path of the repository)`).join(', ')}`}, and the search planned`);
           state = append(checkpoint, state, [{ kind: 'documentation.planned', version: 1, payload: { items } }]);
+          break;
+        }
+        case 'carry-judgments': {
+          // Read once, before the decider, and recorded also with no entry, so a resumed run and each attempt of the decider get the same entries (R22, TD7 of what a review asks).
+          const { entries, leftOut } = earlierJudgments(checkpoint, state, log);
+          const runs = new Set(entries.map((entry) => entry.run)).size;
+          log(`phase decision: ${entries.length === 0 ? 'no earlier judgment of this pull request' : `${String(entries.length)} earlier judgment${entries.length === 1 ? '' : 's'} of this pull request, from ${String(runs)} run${runs === 1 ? '' : 's'}`}${leftOut === 0 ? '' : `; ${String(leftOut)} older one${leftOut === 1 ? '' : 's'} left out, past the limit of ${String(carriedEntriesLimitV1)}`}`);
+          state = append(checkpoint, state, [{ kind: 'origins.carried', version: 1, payload: { entries } }]);
           break;
         }
         case 'plan-second-round': {
