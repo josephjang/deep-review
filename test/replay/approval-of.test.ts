@@ -30,7 +30,7 @@ describe('approval-of', () => {
   after(() => {
     rmSync(directory, { recursive: true, force: true });
   });
-  const of = (worktree: string, policy: string, grades: string | null = null, personGrade = false) => approvalOfRecorded({ checkpoint: join(directory, 'checkpoint'), run: ids.get(worktree)!, policy, grades, personGrade });
+  const of = (worktree: string, policy: string, grades: string | null = null, personGrade = false, responses: string | null = null) => approvalOfRecorded({ checkpoint: join(directory, 'checkpoint'), run: ids.get(worktree)!, policy, grades, personGrade, responses });
 
   it('prints the seven conditions of a run that approves, and of the run whose approval GitHub refused', () => {
     const approved = of('/fixture/approved', 'clean');
@@ -53,6 +53,14 @@ describe('approval-of', () => {
     for (const [policy, grades, pattern] of [['never', null, /since never evaluates no condition/], ['strict', null, /--policy takes clean or minor-ok/], ['clean', 'low', /--grades takes <grade>,<worst case>/], ['clean', 'low,extreme', /--grades takes/]] as const) {
       assert.throws(() => of('/fixture/approved', policy, grades), (error: unknown) => error instanceof ReplayRefusedError && pattern.test(error.message));
     }
+  });
+
+  it('uses the 3 responses of --responses in place of the recorded ones (part 3 of the acceptance runs of what a review asks)', () => {
+    const recorded = of('/fixture/carried', 'clean');
+    assert.deepEqual([recorded.conditions.findings?.holds, recorded.conditions.findings?.findings], [true, []], 'the setting of major leaves SCAN-1');
+    const acting = of('/fixture/carried', 'clean', null, false, 'act,act,act');
+    assert.deepEqual([acting.conditions.findings?.holds, acting.conditions.findings?.findings, acting.reasons], [false, ['SCAN-1'], ['findings', 'continued']]);
+    assert.throws(() => of('/fixture/carried', 'clean', null, false, 'leave,act,act'), (error: unknown) => error instanceof ReplayRefusedError && /act or follow-up for critical/.test(error.message));
   });
 
   it('is what scripts/approval-of.ts runs, which prints one JSON object and appends nothing', () => {
