@@ -234,7 +234,7 @@ The reducer requires an active run whose scope has a pull request, with no recor
 
 In a run with the event, `deciderTask` gets one more part after the part of the origin. The part lists the entries, each with an index. It states the question of R23, the rule for a match that is not sure, and the rule of R25. It says that the decider gives the newest entry when 2 entries name the same defect. The texts of an entry are data of a different run, so the task quotes them as it quotes each text of a worker. The last paragraph of the task names the new part of the answer.
 
-In such a run, `deciderOutputSchema` adds `match` to each decision: null, or the index of an entry and a `reason` of 1 to 400 characters. `checkDecisions` refuses an index that names no entry, a blank reason, and a decision that breaks the rule of R25. In a run with no event, the task and the schema are those from before this change, and the schema refuses a `match`.
+In such a run, `deciderOutputSchema` adds `match` to each decision: null, or the index of an entry and a `reason` of 1 to 400 characters. `checkDecisions` refuses an index that names no entry, a blank reason, and a decision that breaks the rule of R25. The reason of that last refusal names the finding and the entry. It tells the decider to change the decision and to keep the match. The ledger keeps the reason with the failed attempt. In a run with no event, the task and the schema are those from before this change, and the schema refuses a `match`.
 
 ### The decisions with a match (R23, R25)
 
