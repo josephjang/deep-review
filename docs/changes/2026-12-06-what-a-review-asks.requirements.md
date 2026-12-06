@@ -291,11 +291,13 @@ The engine gives these facts as data, and the fixed words of the engine say what
 
 An approval of a review uses the demand (R3). Thus a setting can change a comment into an approval. For a run with a policy other than `never`, the approval decision records each finding that a setting leaves. It records them for each severity that the policy names. For each such finding, it records the setting, the value, the layer and who recorded the origin.
 
-The approval block of a review that approves gives the count of these findings and their numbers. It gives the settings with their layers. It also gives the count of those whose origin a person recorded in the run, and the count of those with a carried origin. The line of no approval does not change, because these findings are not a reason for a comment. With the policy `minor-ok`, the block counts a minor finding that a setting leaves under a label of its own.
+The approval block of a review that approves gives the count of these findings for each severity. It gives the numbers of 5 of them at most, and the count of the others. It gives the settings with their layers. It also gives the count of those whose origin a person recorded in the run, and the count of those with a carried origin. The line of no approval does not change, because these findings are not a reason for a comment. With the policy `minor-ok`, the block counts a minor finding that a setting leaves under a label of its own.
 
 ### R16: The JSON form gives the demand as data
 
-`deep-review report --json` prints version 8 of the JSON form. Version 8 is version 7 with a field `demand` in each finding. The field gives the kind, the reason, the setting with its value and its layer, and a mark for the list for a later change. A program outside this repository can then select the findings that a review asks for. It does not have to compute them from the severity and the status.
+`deep-review report --json` prints version 8 of the JSON form. Version 8 is version 7 with 3 changes. Each finding has a field `demand`. The field gives the kind, the reason, the setting with its value and its layer, and a mark for the list for a later change. The field `origin` of a finding gives the facts of a carried origin (R24). A new list gives each earlier judgment that the decider matched to no finding.
+
+A program outside this repository can then select the findings that a review asks for. It does not have to compute them from the severity and the status.
 
 ### R17: The report says which settings acted
 
@@ -370,10 +372,10 @@ Code checks that a match names an entry of the event of R22. Then the origin of 
 The field `Origin` of the block of a finding gets a fourth form:
 
 ```
-Origin: `introduced`, recorded by a person on <time> for finding <number> of run <id>. deep-review matched that finding to this one: <reason>. deep-review recorded `existing`: <basis>
+Origin: `introduced`, recorded by a person on <time> for finding <number> of run <id>. Note: <note>. deep-review matched that finding to this one: <reason>. deep-review recorded `existing`: <basis>
 ```
 
-The JSON form gives the same facts in the field `origin`. The report of the later run also lists each earlier judgment that the decider matched to no finding. A run with no finding lists each earlier judgment in this way. A person then sees a correction that the later run did not apply. The defect of such an entry can be gone, or the decider can be wrong ([RK9](#rk9-the-decider-finds-no-match-for-a-defect-that-is-still-in-the-change)).
+The form has the note only when the person gave one. The JSON form gives the same facts in the field `origin`. The report of the later run also lists each earlier judgment that the decider matched to no finding. A run with no finding lists each earlier judgment in this way. A person then sees a correction that the later run did not apply. The defect of such an entry can be gone, or the decider can be wrong ([RK9](#rk9-the-decider-finds-no-match-for-a-defect-that-is-still-in-the-change)).
 
 ### R25: Code refuses a decision that contradicts a carried origin
 
@@ -497,7 +499,7 @@ The decider decides each finding with no knowledge of the settings, and code app
 
 ### PD7: The demand has 4 kinds and a reason
 
-A value with 2 states, such as "asks" and "does not ask", cannot give the 4 rules of Table 1. The rules differ in 3 points: the answers of a person, a finding that a different fix removes, and a finding with no decision. With 4 kinds and a reason, each part of the engine gets its rule from the one value. A later response or a later kind of finding adds a reason, and no part changes its rule.
+A value with 2 states, such as "asks" and "does not ask", cannot give the 4 rules of Table 1. The rules differ in 3 points: the answers of a person, a finding that a different fix removes, and a finding with no decision. With 4 kinds and a reason, each part of the engine gets its rule from the one value. The fix pass also reads the default option of a question, as before this change. A later response or a later kind of finding adds a reason, and no part changes its rule.
 
 ### PD8: A finding that a different finding depends on is not left
 
@@ -511,7 +513,7 @@ On 2026-12-06 the author decided that an answer of a person applies before a set
 
 ### PD10: The note of an added line does not stop a setting
 
-Code adds a note to an `existing` finding whose line the change added ([R7 of the origin of a finding](2026-12-06-origin-of-a-finding.requirements.md#r7-code-adds-a-note-when-the-change-added-the-line-of-an-existing-finding)). The design of that change asked how this proposal uses the note ([its OQ2](2026-12-06-origin-of-a-finding.design.md#oq2-how-frequently-is-an-existing-finding-on-an-added-line-moved-code-or-an-edited-line)). On 2026-12-06 the author decided that a setting leaves such a finding, and that each place of R14 shows the note.
+Code adds a note to an `existing` finding whose line the change added ([R7 of the origin of a finding](2026-12-06-origin-of-a-finding.requirements.md#r7-code-adds-a-note-when-the-change-added-the-line-of-an-existing-finding)). The design of that change asks how frequently the change moved or edited the code of such a finding ([its OQ2](2026-12-06-origin-of-a-finding.design.md#oq2-how-frequently-is-an-existing-finding-on-an-added-line-moved-code-or-an-edited-line)). This proposal does not wait for the answer. On 2026-12-06 the author decided that a setting leaves such a finding, and that each place of R14 shows the note.
 
 The acceptance runs of that change gave 4 notes among 23 findings with the origin `existing`. Each of the 4 origins was correct. Thus a rule that keeps such a finding keeps about 1 of 6 correct findings, and the runs show no wrong origin that it stops. The note also does not show for one frequent kind of wrong `existing`: old code that only a new caller of the change reaches. The author rejected the option that keeps such a finding until a person records its origin. M3 counts the notes.
 
@@ -633,7 +635,7 @@ Each origin of a person and each match is on the ledger. The counts of the judge
 
 ### Principle 11, recovery without a person
 
-This change adds one cause of a refused answer of the decider (R25). The engine runs the decider again with the reason. A run that cannot read an earlier run of the checkpoint continues with no earlier judgment from that run, and its log names the run.
+This change adds one cause of a refused answer of the decider (R25). The engine runs the decider again with the reason. An earlier run of the checkpoint can contain an event that the engine does not know. The later run then continues with no earlier judgment from that run, and its log names the run. A ledger with a different fault stops the review at its start, as before this change.
 
 ### Principle 12, a real run is the gate
 
@@ -753,8 +755,9 @@ This document and the design use the terms below. They also use the terms of the
 - **Response**: the value of one of the 3 settings: `act`, `follow-up` or `leave`.
 - **The 3 settings**: `findings.existing.critical`, `findings.existing.major` and `findings.existing.minor`.
 - **`existing` finding**: a finding whose origin that applies is `existing`. Its defect was in the code before the change, and the change did not change it.
-- **Finding that a setting leaves**: a finding for which each condition of R6 is true. Its demand is `nothing`, and the reason is the setting.
-- **Finding left as is**: a finding that the review does not ask the change to correct. The report and the review on a pull request show such findings together.
+- **Finding that a setting leaves**: a finding for which each condition of R6 is true. Its demand is `nothing`, and the reason is the setting. The response of that setting is `follow-up` or `leave`, so the verb "leaves" is not only the response `leave`.
+- **Finding left as is**: a finding that the review does not ask the change to correct. A finding that a setting leaves is such a finding.
+- **Section of the findings left as is**: the place in the report and in the review on a pull request that shows these findings together. A finding in the list for a later change is not in this section. The words "with the findings left as is" name this section.
 - **List for a later change**: the list of the findings of R12. It is in the report, in the JSON form and in the review on a pull request.
 - **Contradicted decision**: a decision with the reason `outside-change-not-regression` for a finding whose origin of a person is `introduced` or `worsened`.
 - **Origin that applies**: the last origin that a person recorded in the run, if the finding has one. If it has none, it is the carried origin if the finding has one, and the origin of the decider in each other case. A carried origin is an origin of a person.
