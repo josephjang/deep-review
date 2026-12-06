@@ -142,7 +142,7 @@ The task states these definitions because a run with older prompts has a rubric 
 A new function in `src/checkpoint/events.ts`, `originFaultsV1`, gives the faults of one decision:
 
 - The decision is a `leave` with the reason `outside-change-not-regression`, and the value is not `existing`.
-- The basis is blank after the removal of spaces, periods and Unicode format characters. The function uses `blankOriginText`, which is `blankText` of the rules of the settled choice that also removes zero-width characters such as U+200B, which `\s` does not match. `blankText` does not change, because the rules of `decisions.recorded@2` cannot change.
+- The basis is blank after the removal of spaces, periods and Unicode format characters. The function uses `blankOriginText`. It is `blankText` of the rules of the settled choice, and it also removes zero-width characters such as U+200B, which `\s` does not match. `blankText` does not change, because the rules of `decisions.recorded@2` cannot change.
 
 `checkDecisions` calls it for each decision and adds its faults to the list of the refusal. Each fault names the index of the decision and says what to change. For the first fault, the text tells the decider to change the decision first. An origin `introduced` or `worsened` puts the finding inside the change, so it gets `fix`, `ask` or a different reason. The text permits `existing` only with a citation of the base (R3).
 
@@ -184,6 +184,10 @@ For each other finding it gives null. The report and the JSON form call this fun
 `patchFiles` moves from `src/replay/decider.ts` to a module of `src/review/`, and `diffStateOf` becomes an export of `src/review/pull-request-view.ts`. The move is a commit of its own with no change of behavior.
 
 When the decision phase builds `decisions.recorded@3`, it reads the patch of the scope through `ContributionContext`. For each ranked finding, it takes the place of the primary candidate, as `placeFindings` does. If the candidate has a place in the repository and `diffStateOf` gives `added` for it, the id of the finding goes into `addedLines`. A finding with no place, a file with no patch and a line outside the hunks give no entry.
+
+`patchFiles` finds the part of each file by its header `a/<path> b/<path>`. Before this change, the capture of the patch used the git configuration of the user. With `diff.noprefix` or `diff.mnemonicPrefix`, the headers had other prefixes, and `patchFiles` found no file. Thus the capture now gives `--src-prefix=a/` and `--dst-prefix=b/` to `git diff`, also for an untracked file. With the default configuration of git, the patch does not change. With other configurations, each worker now reads the default prefixes in the patch.
+
+One case stays. A run captures its patch one time, when it starts. If an older engine captured the patch with other prefixes, and this engine resumes the run before its decision phase, `addedLines` is empty. The note then does not show in that run. This case needs a change of the configuration and of the engine during one run, so the design accepts it.
 
 The event records a fact of the patch, and it does not record the note. The note depends on the origin that applies, and a person can change that origin later. `originOf` computes the note from the 2 records.
 
@@ -495,3 +499,32 @@ The 15 replays cost 18.21 USD. They ran 3 at a time and took 19 min.
 The replays of this branch gave `introduced` 62 times, `worsened` 16 times and `existing` 15 times. The share of `worsened` is 17 %.
 
 3 of the 16 bases of `worsened` name `existing` as a value that fits a part of the finding. The other 13 bases name no other value. Of the 16 findings with `worsened`, 10 are about the design or a copy of code, such as a fourth copy of a helper. They are not about a failure. The author decides if the share is high. The words of the rubric did not change for OQ1.
+
+### Part 4 of the acceptance runs
+
+deep-review reviewed pull request 149, the pull request of this change, as run c6d449ed on 2026-12-06. The engine was the built output of the branch at the commit "chore(dist): Rebuild for the time of a person's origin", on Claude Code 2.1.337. The run used a copy of that engine outside the worktree, so the fix pass did not change the engine during the run.
+
+The review took 23 min and 20.17 USD. It found 11 findings: 1 critical and 10 minor. The decider decided 6 to fix and 5 to leave, and it asked no question. `publish --dry-run` gave 6 findings a comment on a line and put 5 in the body. Then `publish` posted the review with 6 comments on lines, and a second `publish` posted nothing.
+
+The origin of each finding:
+
+| Value | Findings |
+|---|---|
+| `introduced` | 10 |
+| `worsened` | 1 |
+| `existing` | 0 |
+
+The change adds most of the code that the findings name, so 10 of 11 are `introduced`. Finding 8 is `worsened`. The base already chose the rules of the decisions by their version, and the basis cites that place as `<base>:file:line`. Each basis cites the code, and no basis cites a path of a frozen before state. No finding has the note of an added line.
+
+The fix pass of the same run took 10 min and 4.57 USD, so the run cost 24.74 USD. Each check passed before and after the fixes. The 6 fixes are these commits:
+
+- "fix(scope): Pin git's default prefixes in the captured patch", for the critical finding. The section "The note of an added line" describes the change.
+- "fix(review): Read the origin through originOf in whyNotJudgeable"
+- "fix(checkpoint): Count a basis of zero-width characters as blank"
+- "fix(review): Name a run before the decision step in answer --origin"
+- "refactor(review): Read the added lines from placeFindings"
+- "refactor(checkpoint): Reuse the origin types in FindingOrigin"
+
+Before the push, 4 subjects became shorter and the bodies got lines of 72 columns, with the same trees. One sentence of a message named edits of a different commit, and the message no longer has it.
+
+A reviewer who did not see the run then read the 8 commits of the fix pass. It found no defect of high or medium severity. It found 2 small defects. The commit "fix(review): Say which characters a blank basis may hold" corrects one. The second paragraph about the prefixes above records the other.
