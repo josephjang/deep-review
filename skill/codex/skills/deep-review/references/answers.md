@@ -56,5 +56,8 @@
    for an origin that the user states, and never choose one for them.
    Exit code 0: the first line of stdout says that the origin is
    recorded, and the block of the finding and the report's path follow:
-   show them. It edits nothing, so offer nothing to commit. Exit code 2:
-   show stderr verbatim and stop.
+   show them. The origin can change what the review asks of the change
+   for that finding, as the block shows. A later review of the same pull
+   request gets the origin, so the user need not give it again there. It
+   edits nothing, so offer nothing to commit. Exit code 2: show stderr
+   verbatim and stop.
