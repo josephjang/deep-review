@@ -14,7 +14,7 @@
  * each of them.
  */
 import type { DemandKind, DemandReason } from '../review/vocabulary.ts';
-import { originOf, standingAnswer } from './answer-state.ts';
+import { originOf, ownPersonOrigin, standingAnswer } from './answer-state.ts';
 import type { FoldedDecision } from './events.ts';
 import type { ReviewState } from './review-fold.ts';
 import { recordedResponse, type RecordedResponse } from './settings-state.ts';
@@ -133,8 +133,8 @@ export function demandOf(review: DemandState, id: string, view: DemandView = 'cu
  */
 function contradicted(review: DemandState, decision: FoldedDecision): boolean {
   if (decision.decision !== 'leave' || decision.leave.reason !== 'outside-change-not-regression') return false;
-  const person = originOf(review, decision.id)?.person ?? null;
-  return person !== null && person.carried === null && person.value !== 'existing';
+  const person = ownPersonOrigin(review, decision.id);
+  return person !== null && person.value !== 'existing';
 }
 
 /** Whether a finding the decider left as outside the change is in the list for a later change: the run's response for its severity is `follow-up` (the second case of `later`). */

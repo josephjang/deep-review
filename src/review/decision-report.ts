@@ -11,7 +11,7 @@
  * when a setting or a person's origin makes it differ from the decision
  * (R14, R20, R21 of what a review asks).
  */
-import { answerWords, madeTheEdit, originOf, passOf, standingAnswer, type PersonOriginOf, type RecordedAnswer } from '../checkpoint/answer-state.ts';
+import { answerWords, madeTheEdit, originOf, ownPersonOrigin, passOf, standingAnswer, type PersonOriginOf, type RecordedAnswer } from '../checkpoint/answer-state.ts';
 import type { CandidateChoice, RecordedDecision } from '../checkpoint/events.ts';
 import { appliedOptionOf, lastFixesAnswerOf } from '../checkpoint/fix-state.ts';
 import { demandOf, responseOf } from '../checkpoint/demand-state.ts';
@@ -138,9 +138,8 @@ const nextReviewWords = (pullRequest: boolean, fix: boolean): string => (pullReq
  * no origin of a person.
  */
 function originLifts(review: ReviewState, id: string): boolean {
-  const origin = originOf(review, id);
-  const person = origin?.person ?? null;
-  return origin !== null && person !== null && person.carried === null && origin.value !== 'existing';
+  const person = ownPersonOrigin(review, id);
+  return person !== null && person.value !== 'existing';
 }
 
 /**

@@ -129,6 +129,17 @@ export function originOf(review: OriginState & { readonly decisions: readonly Fo
 }
 
 /**
+ * The origin a person recorded for the finding `id` in this run, or null
+ * for a finding with none: an origin that an earlier run of the pull
+ * request carried is not this run's own (R24 of what a review asks). The
+ * one place that rule is, for each reader that tells the two apart.
+ */
+export function ownPersonOrigin(review: Parameters<typeof originOf>[0], id: string): PersonOriginOf | null {
+  const person = originOf(review, id)?.person ?? null;
+  return person !== null && person.carried === null ? person : null;
+}
+
+/**
  * The version of the decisions a run records (R23 of what a review asks):
  * 4, each with its match, in a run that carried an earlier judgment of
  * its pull request, and 3 otherwise, which is the version the fold
