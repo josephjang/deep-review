@@ -47,7 +47,7 @@ export type FindingPlacement =
   | { readonly finding: string; readonly place: 'body'; readonly reason: Exclude<PlaceReason, 'on-the-diff'>; readonly location: FindingLocation | null; readonly diff: DiffState | null };
 
 /** What the pull request does to `line` of `file`, by GitHub's patch of it; `undefined` for a file not among the pull request's. */
-function diffStateOf(file: PullRequestFile | undefined, line: number): DiffState {
+export function diffStateOf(file: PullRequestFile | undefined, line: number): DiffState {
   if (file === undefined) return 'not-in-the-pull-request';
   const lines = newLinesOf(file.patch);
   if (lines === null) return 'no-patch';
