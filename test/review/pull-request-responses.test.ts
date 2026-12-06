@@ -179,6 +179,21 @@ describe('the findings a setting leaves, in the approval block (R15)', () => {
     const form = renderedOf(judged, writerAnswer(), undefined, { approval: approved });
     includes(form.body, `${en.approvalLeftLabel}: 1 (major 1): Finding 1. ${en.approvalLeftLabels.settings}: \`findings.existing.major\` = \`follow-up\`, the repository's file. ${en.approvalLeftLabels.person}: 1. ${en.approvalLeftLabels.carried}: 0.`);
     assert.equal(placeOf(form, 1, headings), placeOf(renderedOf(before, writerAnswer()), 1, headings), 'the finding keeps its place');
+    // The origin of a person gave this approval, so the block says that `deep-review answer` recorded data it used (PD14).
+    for (const part of [en.approvalNotices.person, en.approvalTrust.person]) includes(form.body, part);
+    for (const part of [en.approvalNotices.code, en.approvalTrust.code]) excludes(form.body, part);
+  });
+
+  it('says that deep-review answer recorded data of the approval for a carried origin too, and not for an origin of the decider', () => {
+    const bodyOf = (state: RunState): string => renderedOf(state, writerAnswer(), undefined, { approval: decisionOf(state) }).body;
+    const decider = bodyOf(respondingPullRequest({ major: 'follow-up' }, [ripple(), sweepLeft]).fold());
+    includes(decider, `${en.approvalLeftLabels.person}: 0. ${en.approvalLeftLabels.carried}: 0.`);
+    for (const part of [en.approvalNotices.code, en.approvalTrust.code]) includes(decider, part);
+    const matched = withCarried(respondingPullRequest({ major: 'follow-up' }, [ripple('introduced'), sweepLeft]), [carriedEntry('run-0', 'RIPPLE-1', 'existing')], { 'RIPPLE-1': { run: 'run-0', finding: 'RIPPLE-1', reason: 'the same read of the null' } });
+    const carried = bodyOf(matched.fold());
+    includes(carried, `${en.approvalLeftLabels.person}: 0. ${en.approvalLeftLabels.carried}: 1.`);
+    for (const part of [en.approvalNotices.person, en.approvalTrust.person]) includes(carried, part);
+    for (const part of [en.approvalNotices.code, en.approvalTrust.code]) excludes(carried, part);
   });
 
   it('counts with minor-ok a minor finding a setting leaves under a label of its own', () => {
