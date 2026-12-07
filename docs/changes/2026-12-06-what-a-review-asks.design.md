@@ -454,9 +454,9 @@ The record of the verification gives, for each part of R28, what ran and the cou
 
 ## Verification
 
-Steps 1 to 8 of the work are complete. Of step 9, the acceptance runs of R28, parts 1, 2, 3 and 6 ran. Part 1 is the checks below. Parts 2 and 3 used no model, and this section gives the counts of M1 and M3.
+Steps 1 to 8 of the work are complete. Of step 9, the acceptance runs of R28, each of the 7 parts ran. Part 1 is the checks below. Parts 2 and 3 used no model, and this section gives the counts of M1 and M3.
 
-Part 6 is the review of the pull request of this change, and it gives M2 for that pull request. Parts 4, 5 and 7 did not run yet. Thus this section gives no count of M4 and M5.
+Part 6 is the review of the pull request of this change, and it gives M2 for that pull request. Parts 4, 5 and 7 ran on a copy of `linkding`, and they give M2 for their pull request, M4 and M5. Part 5 departed from R28 in one place: its third review did not approve, so the approval ran on a second, small pull request. The section of part 5 gives the details.
 
 ### The checks
 
@@ -573,3 +573,128 @@ A reviewer who did not see the run then read the 25 commits. It found no defect 
 First, a person's answer can lift a setting. The brief then said that a person recorded an origin, and it did not give the command that applies the answer. Second, a person can record the origin of a finding that the fix of a different finding removes. The review then asks for that different finding again, and the report gave no line of R8 for it. The commits "fix(brief): Name a late origin only when a person's origin lifted it" and "fix(report): Keep the line of R8 when the origin is not this finding's" correct them. Each test of these commits fails before the commit.
 
 The fix pass also changed `needsFactsOf`, and its documentation step said that Table 4 is out of date. The commit "docs(changes): Give needsFactsOf with the readers of the demand" corrects Table 4.
+
+### Part 4 of the acceptance runs
+
+Parts 4, 5 and 7 ran on 2026-12-07 on the copy of `linkding`, the repository of the earlier acceptance runs. The engine was the built output of the branch at the commit "chore(dist): Rebuild for the late origin in the brief and the report". The later commits of the series change only documents, so this engine is the engine at the head of the series. The runs on Claude used Claude Code 2.1.337 with the models opus and sonnet. The run on Codex used Codex CLI 0.174.0.
+
+The base branch of pull request 8 adds 4 operations on tags to the API of `linkding`. The repository's file at that base has the policy `clean` and the 3 settings: `act` for critical, `follow-up` for major and `leave` for minor. Pull request 8 makes these operations change the modification date of each bookmark whose tags they change. Before the first run, the author prepared the 6 cases of part 4, and a test showed each case.
+
+The author keeps the sheet of the cases outside the repository, because it gives the place of each case.
+
+Run a396d520 reviewed pull request 8 on Claude. The run stopped once in the phase of the finders, at the usage limit of the provider. After the reset, the same command continued the run. The phases of the review took 16 min, and the review cost 10.22 USD.
+
+The review found 13 findings: 3 critical, 3 major and 7 minor. The decider decided 8 to fix and 5 to leave, and it asked no question. Table 8 gives what the review did with each case.
+
+| Case | What the author prepared | Finding | Origin that deep-review recorded | What the review asked |
+|---|---|---|---|---|
+| 1 | An old critical defect in an edited function: a merge takes the tags of other users. | 1, critical | `existing` | A fix, because the response for critical is `act`. |
+| 2 | An old major defect in an edited function: a bulk delete with no tag ids fails. | 5, major | `existing` | Nothing. The response `follow-up` lists it for a later change. |
+| 3 | An old minor defect in an edited function: the message of a refused rename names the wrong tag. | none | none | none |
+| 4 | An old major defect outside each edited function: the list of unused tags fails with a limit. | none | none | none |
+| 5 | A defect that the change made: a merge fails when a bookmark already has the target tag. | 4, major | `introduced` | A fix. |
+| 6 | A defect that the change made worse: a rename changes the bookmarks of other users. | 2, critical | `introduced` | A fix. |
+
+Table 8. The 6 prepared cases in run a396d520.
+
+The review did not find cases 3 and 4. Thus part 4 did not use the response `leave`. Also, no prepared case put a finding outside the change in the list for a later change. Later runs on the same copy used `leave`. The run on Codex of part 5 left 2 minor findings with `existing` by `leave`. The third review of part 5 found case 3 and left it by `leave`.
+
+A finding that the author did not prepare tested the list. Finding 6 says that the admin of Django deletes and renames tags with no change of the modification date. The decider recorded `existing` and left it as outside the change, and the list for a later change gives it (PD22).
+
+For case 6, the decider recorded `introduced`, and the author prepared `worsened`. Its basis says that the base only counts the bookmarks of other users, and that the write to them comes from the change. The 2 values give the same demand, because no setting applies to `introduced` or to `worsened`.
+
+The approval decision is a comment. The grade and the worst case are high, and 8 findings prevent an approval. The decision records finding 5 as a finding that a setting leaves: `findings.existing.major` = `follow-up`, set by the repository's file.
+
+The author posted the review, and a second `publish` posted nothing. The run then continued into its fix pass, which took 8 min and 3.14 USD, so the run cost 13.36 USD. The fixers fixed the 7 findings that the plan gave them. The fix pass left finding 5 by the setting, and it left 5 other findings by their decisions.
+
+The 1410 tests of `linkding` passed after the fix pass. The author kept the 7 commits of the fix pass on a branch that is not part of the pull request. Thus the defects of part 4 stayed in the pull request for part 5.
+
+M2 for pull request 8 is 0. A setting left only finding 5, which is case 2, and the base has the same line. The author judges it as a defect that was there before the change.
+
+### Part 5 of the acceptance runs
+
+After the fix pass of run a396d520, the author recorded 3 origins in that run, as R28 asks. They are the recipe of R28, not the judgments of the author:
+
+1. `existing` for finding 4, which the review asks for. It is case 5, a defect of the change.
+2. `introduced` for finding 5, which a setting leaves. It is case 2.
+3. `introduced` for finding 6, which the decider left as outside the change.
+
+The report of run a396d520 then applied each origin. Finding 4 became a finding that a setting leaves. Finding 5 became an edit that no fixer saw, and the report gave the line of R21. For finding 6, the origin contradicts the decision, so its demand became `undecided` (R20).
+
+Then the author pushed the commit "Limit the bookmarks of one tag merge" to pull request 8. It moves the lookup of the tags of the bulk delete into a new function, with the defect of case 2. It also adds a new defect next to the code of finding 4. A merge of more than 500 bookmarks loses the tags of the other bookmarks. The commit corrects no finding.
+
+Run 385d9e13 reviewed the pull request a second time, on Codex. Part 7 of R28 is this run. The run recorded the 3 earlier judgments in `origins.carried@1`. The decider completed at its first attempt, and it recorded `decisions.recorded@4` with 2 matches. Table 9 gives the result for each judgment.
+
+| Earlier judgment | Its defect at the second review | Match | Effect |
+|---|---|---|---|
+| Finding 4, `existing` | In the change, in the code that the push edited. | Finding 6 of run 385d9e13. | The origin `existing` applies, and `follow-up` lists the finding for a later change. |
+| Finding 5, `introduced` | In the change, in the new function. | Finding 7 of run 385d9e13. | The origin `introduced` applies against the decider's `existing`, and the review asks for a fix. |
+| Finding 6, `introduced` | In the change, but the review did not find it. | None. | The report lists the judgment with no match (R24). |
+
+Table 9. The earlier judgments in run 385d9e13.
+
+The new defect became finding 2 of run 385d9e13, critical, with the origin `introduced`. The decider did not match it to the judgment `existing` of finding 4. Thus M4 is 2 of the 2 judgments whose defect the review found, 0 wrong matches, and 0 answers that code refused because of R25.
+
+The approval decision of run 385d9e13 names finding 6 as a finding that a setting leaves. It gives the origin as the origin that a person in an earlier run recorded. Finding 6 is case 5, a defect of the change, which a setting leaves only because of the origin `existing` of the recipe. This is the risk that RK7 accepts: one command of a person can leave a defect of the change. M2 does not count it, because the decider recorded `introduced` for it.
+
+The author accepted finding 2 with `deep-review answer --accept`, and then posted the review. The run then continued into its fix pass on Codex. The fix pass of run 385d9e13 is part 7 too, and the section of part 7 gives how it ended. The author pushed its commits to the pull request.
+
+Run 6f43b441 reviewed the pull request a third time, on Claude. It carried the same 3 judgments, and it matched none. The fix pass of run 385d9e13 corrected the defects of findings 4 and 5. The review again did not find the defect of finding 6.
+
+The review found a different defect at the line of finding 5: the bulk delete does not check the type of the tag ids. The decider did not match it to the judgment `introduced` of finding 5, which names a different defect. M4 gets no wrong match from this run.
+
+The review took 22 min and 13.02 USD. It found 15 findings. The grade is medium, and 10 findings prevent an approval, so the review did not approve. A setting left 2 findings: case 3 by `leave` and an old major finding by `follow-up`.
+
+Here part 5 departed from R28. The author did not correct pull request 8 again. The author tested the approval on a small second pull request on the same copy, pull request 9. Its base is the base branch of pull request 8. It adds comments of documentation to the bulk delete of tags and to the list of unused tags.
+
+The first review of pull request 9, run 59fed21f, took 15 min and 6.73 USD. Its grade is low, but 6 findings prevent an approval. Five of them are critical defects with the origin `existing` in the code of the base, and the response for critical is `act`. The sixth says that the new comment does not name the parameter `limit`.
+
+The author corrected the comment in the commit "Name the limit parameter in the unused tags docstring". The second review, run 689c71ed, used `--set findings.existing.critical=follow-up`, as RK6 allows. It took 13 min and 5.54 USD, and it found 8 findings. A setting left 3 of them: 1 critical by `follow-up` from the flag, 1 major by `follow-up` and 1 minor by `leave`.
+
+Only 1 finding prevents an approval. The comment now names the parameter `limit`, and the list fails with that parameter. This is case 4 of part 4. In the first review it had `existing`, and `follow-up` listed it. In the second review the decider recorded `worsened`, because the change now names the parameter that fails.
+
+The author posted the review and corrected the list in the commit "fix(api): Read the limit of the unused tags as a number", with 2 tests. The third review, run 08316fb3, took 14 min and 6.80 USD. The correction changes what a public interface answers, so the grade became medium. The review also asked for 2 small edits of the new tests and asked 1 question. Thus it did not approve. A setting left 7 findings, and the approval decision names each of them.
+
+A review with the policy `clean` cannot approve a change with the grade medium. Thus the author made pull request 9 a change of one comment again. The commit "Keep this change to the docstring of delete_tags" removes the correction of the list, its tests and the comment of the list.
+
+The fourth review, run d1d9360a, took 6 min and 3.44 USD. Its grade and its worst case are low. It found 6 findings with the origin `existing`, and it asked for no fix and no question. A setting left 1 major finding by `follow-up`, and the decider left the other 5.
+
+The dry run with the token of the app of the review that approves gave an approval. The author then posted it with that token, and GitHub gave the pull request the state `APPROVED`. A second `publish` posted nothing.
+
+The approval block gives the conditions of `clean` and the finding that a setting leaves: "Findings a setting leaves: 1 (major 1): Finding 2". It also names the setting and its layer, and the count of the findings with an origin of a person, which is 0. Thus the approval on GitHub gives what R15 asks. In this review, the flag `--set` left no finding. The decider left the critical finding as outside the change.
+
+M2 for pull request 9 is 0. Each finding that a setting left in its 4 reviews is a defect of the base. One of them, in run 08316fb3, is at a line that the correction of the list added: a very large limit still fails. Each limit failed in the base, so the author judges it as a defect that was there before the change. The runs of parts 4 and 5 on Claude cost 48.89 USD with the fix pass of part 4. The run on Codex reports no cost.
+
+M5 compares the decider of the run before the carry with the deciders of the 2 runs with earlier judgments. Table 10 gives the numbers.
+
+| Run | Runtime | Earlier judgments | Findings | Time of the decider | Cost of the decider | Input tokens of the decider |
+|---|---|---|---|---|---|---|
+| a396d520 | Claude | 0 | 13 | 111 s | 0.73 USD | 279,288 |
+| 385d9e13 | Codex | 3 | 16 | 206 s | not reported | 222,320 |
+| 6f43b441 | Claude | 3 | 15 | 202 s | 1.11 USD | 440,018 |
+
+Table 10. The decider before and after the carry (M5).
+
+On Claude, the decider of the run with the carry took 91 s and 0.38 USD more. That run also had 2 more findings, so the carry is not the only cause of the difference. This change sets no limit.
+
+### Part 7 of the acceptance runs
+
+Run 385d9e13 of part 5 ran on Codex. Its review took 28 min, and Codex reports no cost. Its decider completed the longer task with the earlier judgments at its first attempt. The writer failed 2 times, each time on a call of a tool of MCP, the problem of issue #99. Thus the engine records the phase of the explanation as degraded.
+
+The review on the pull request gives the findings in the words of the other workers. It names the parts that the writer did not write. `publish` posted it, and a second `publish` posted nothing.
+
+The fix pass of the run took 18 min. Codex refused each command of the fixers in its sandbox, with the message "approval request failed". Thus no fixer completed, and the engine records the phase of the fixes as degraded. The fixers made their edits before the refusals.
+
+The fix report says that the tree already held the fixes of 4 findings, and that 4 findings were not fixed. It follows the answer of the author to finding 2. `deep-review commit` committed the edits of each unfinished attempt as a commit of its own. The tests of `linkding` passed with these edits, and the author pushed them. The 2 failures do not come from this change. Issue #99 was open before it, and Codex refused the commands in its own sandbox.
+
+### The answers to the open questions
+
+OQ1 has the answer yes. The push moved the code of finding 5 into a new function. The decider of run 385d9e13 matched it after the push, and the reason of the match names the defect. The task of the decider does not change.
+
+OQ2 has the answer yes, with one error. Each review of parts 4 and 5 with a text of the writer gave a reason for each finding that a setting leaves. Each reason says the setting in plain words, such as "The repository's setting for existing major findings is follow-up". No reason repeats the grounds of the decider.
+
+In run 689c71ed, the writer said "the repository's setting" for the critical setting, which came from a flag. The fixed notice below the reason gives the correct layer: "Set by: a flag".
+
+The form does not change for this change. A later change can give the writer the layer as a word of its own, or write that part of the reason from the data.
+
+OQ3 has the answer yes. The decider of run 385d9e13 completed on Codex at its first attempt, in 206 s.
