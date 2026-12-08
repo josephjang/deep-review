@@ -15,7 +15,7 @@ This change gives a run a method to read such a repository. The method has 4 par
 3. Code compares each name with the permitted list. It finds one commit for each permitted name, and it records that commit. It gets the files of that commit from a clone on the machine or from the remote repository.
 4. Each later worker can read these files and cite a line of them. The report says which related repositories the run read, and which it did not read.
 
-The default of the setting is the empty list. With the empty list, a run is the same as before this change: it starts no namer, and it reads no second repository. A repository selects the method in its file of settings:
+The default of the setting is the empty list. With the empty list, a run is the same as before this change: it starts no namer, and it reads no second repository. A repository selects the method in its file of settings, `.deep-review/config.toml`. A clone can also select it in a local file that no commit contains ([PD23](#pd23-the-permitted-list-can-be-local)):
 
 ```toml
 [related]
@@ -142,6 +142,8 @@ The 2 settings of this change get no flag of their own. `--set` gives them, and 
 ### R1: One setting lists the repositories that a run can read
 
 Table 2 gives the setting. It belongs to the repository first: the repository's file sets it, and a file of a higher layer replaces it ([R3 of the configuration](2026-10-16-configuration.requirements.md#r3-one-owner-for-each-setting-and-its-order)). A higher layer replaces the full list, as for each list of the settings. The operator's file gives the list for a repository whose file gives none.
+
+The list can thus also be local, in a file that no commit contains ([PD23](#pd23-the-permitted-list-can-be-local)). The clone's file is `deep-review.toml` in the common directory of git of the clone. It replaces the list of the repository's file for each worktree of that clone. The operator's file gives a list for each repository of the operator whose files give none. `--set` and the invocation file give a list for one run.
 
 | Setting | Value | Default |
 |---|---|---|
@@ -372,7 +374,7 @@ Code keeps the related trees of a run until the report of the run is complete, a
 
 The README gets a section for the permitted list, with the example of the summary, Table 4 and the form of a citation. It describes the setting `related.clones`. It says which configuration of git and which credentials a fetch uses, and where the store is. It says how a workflow gives a credential to the fetch: in the global configuration of git, or with a helper of credentials. It says that a review can show code of a related repository to each reader of the review ([RK1](#rk1-a-review-shows-code-of-a-repository-that-its-readers-cannot-read)).
 
-The README tells the persons of a repository to list a private repository only by its exact identity. They list it only when its code can go to each reader of the review. The README also tells an operator to give a permitted list in the clone's file, and not in the operator's file. It tells an operator who reviews a repository of other persons to run with `--set related.repositories=[]`. The 2 skills get one sentence: a report can name a related repository that the run did not read, and the report gives the action.
+The README tells the persons of a repository to list a private repository only by its exact identity. They list it only when its code can go to each reader of the review. The README shows the 2 places of the permitted list: the repository's file, and the clone's file, which no commit contains (PD23). It tells an operator to give a permitted list in the clone's file, and not in the operator's file. It tells an operator who reviews a repository of other persons to run with `--set related.repositories=[]`. The 2 skills get one sentence: a report can name a related repository that the run did not read, and the report gives the action.
 
 ### R20: The acceptance runs
 
@@ -532,7 +534,7 @@ The section [Against the vision note](#against-the-vision-note) names each depar
 
 Whoever wrote a change writes its commit messages and its description, and that can be a person outside the repository. A wide pattern, such as `github.com/shop/*`, then lets such a person select each repository that the pattern matches. The run fetches it with the credentials of the machine, and the review on the pull request shows its code (RK1).
 
-Thus a pattern with a wildcard character permits only an entry whose quoted words are in a file at the base. The persons who merge to the base accepted such a file, as they accepted the permitted list itself (R2). An entry that only a text of the change names needs the exact identity in the list. The persons of the repository then decide each repository that a change can name.
+Thus a pattern with a wildcard character permits only an entry whose quoted words are in a file at the base. The persons who merge to the base accepted such a file, as they accepted the permitted list itself (R2). A local list follows the same rule, because a text of the change reaches each run, also a run with a local list. An entry that only a text of the change names needs the exact identity in the list. The persons of the repository then decide each repository that a change can name.
 
 The quoted words must also name the repository of the entry: they contain the path of the identity or the last segment of that path. The namer selects the identity, and a text of the change can tell it what to give. Without this check, such a text gives a private repository and any sentence of a base file as its quote. Code compares 2 strings, so this check is no parser of fixed lines (PD3).
 
@@ -547,6 +549,16 @@ On 2026-12-09 the author decided that a path of `related.clones` can also be a d
 Code looks for clones only below a directory that the operator names. Thus this is not the search that PD9 rejects, which reads directories near the clone under review that no person named. A clone that code finds permits nothing, as each local clone (R9).
 
 The search has 2 limits. It goes down 3 levels of directories, so it finds the form `<host>/<owner>/<repository>` below the named directory. It reads at most 2000 directories for one run, so a large directory, such as the home directory, costs a known time. Both limits are constants of the engine ([PD17](#pd17-the-limit-is-5-related-trees-and-the-limits-are-constants)).
+
+### PD23: The permitted list can be local
+
+On 2026-12-09 the author decided that `related.repositories` can also be in a local file. A team can then use the method with no commit, for example before it agrees on a list. A repository can also keep the names of its private repositories out of its committed files.
+
+The layers of the settings give this with no new rule. `related.repositories` belongs to the repository first, so the clone's file replaces the list of the repository's file ([R3 of the configuration](2026-10-16-configuration.requirements.md#r3-one-owner-for-each-setting-and-its-order)). A local list replaces the full list, as each list of a higher layer does. Thus a clone that adds one repository to the list of the repository repeats that list in its own file.
+
+A local list does not come from the base of the change, and no change edits it. Thus a change cannot extend a local list either (R2). PD21 and its check of the quoted words apply to a local list in the same way. The run records the layer of the list with its value (R15), and the report names the file that gave it, as for each setting.
+
+The proposal rejects a merge of a local list with the list of the repository. Each list of the settings is one value, and a merge needs a rule of its own for this one setting.
 
 ## Against the vision note
 
