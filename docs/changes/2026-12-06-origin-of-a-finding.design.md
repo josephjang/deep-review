@@ -500,6 +500,92 @@ The replays of this branch gave `introduced` 62 times, `worsened` 16 times and `
 
 3 of the 16 bases of `worsened` name `existing` as a value that fits a part of the finding. The other 13 bases name no other value. Of the 16 findings with `worsened`, 10 are about the design or a copy of code, such as a fourth copy of a helper. They are not about a failure. The author decides if the share is high. The words of the rubric did not change for OQ1.
 
+### Part 3 of the acceptance runs
+
+Part 3 ran on 2026-12-08, after the merge ([PD16 of the requirements](2026-12-06-origin-of-a-finding.requirements.md#pd16-the-merge-does-not-wait-for-the-counts-of-the-judged-week)). The author ran it on the machine that keeps the ledgers of the judged week. The engine was `main` at the commit "docs(changes): Record parts 4, 5 and 7 of the acceptance runs of R28". That engine contains this change and the settings of [what a review asks of a change](2026-12-06-what-a-review-asks.requirements.md).
+
+The judged week has judgments for the findings of 56 pull requests. For 36 of them, the judgments and the report of the recorded run agree. They give the same count of findings, in the same order, with the same severity and the same verdict. Part 3 used these 36 runs. They have 624 findings. A judgment exists only for a posted finding that is critical or major, and 135 of the 624 findings have one.
+
+`npm run replay-decider` ran one time for each run, with the model and the effort of the recorded decider. Each of the 36 replays completed, and each of the 624 decisions has an origin. The engine refused 1 of 37 answers, because its decision settled a choice that no verifier named. The engine accepted the second answer. The replays cost 41.90 USD, and they read copies of the ledgers.
+
+The ledgers, the judgments and the output of the replays are on the machine of the author and are not in the repository. The repositories of that team are private, so this record gives only counts.
+
+A model made the judgments of that week, and no person checked them ([the section "One week of posted reviews showed the cost"](2026-12-06-origin-of-a-finding.requirements.md#one-week-of-posted-reviews-showed-the-cost)). A judgment says which pull request wrote the code that the finding names.
+
+Part 3 reads the answer "the reviewed pull request" as "the change made it". It reads each other answer as "the change did not make it". This is not the question of the origin. Thus a difference in the table of M2 has one of 3 causes. The origin is wrong, the judgment is wrong, or the 2 questions differ.
+
+#### M2: The origin and the judgment of the judged week
+
+The rows are the judgments, and the columns are the origins that the decider recorded in the replays.
+
+| Judgment | `introduced` | `worsened` | `existing` | Total |
+|---|---|---|---|---|
+| The change made it | 95 | 0 | 1 | 96 |
+| The change did not make it | 27 | 8 | 4 | 39 |
+| Total | 122 | 8 | 5 | 135 |
+
+The decider gave `existing` to 5 of the 135 findings. It gave `existing` to 4 of the 39 findings that the judgment gives as not made by the change. It gave `introduced` to 27 of the 39 and `worsened` to 8. The judgment gives no answer for a defect that the change made worse.
+
+The next table gives the origin of each of the 624 findings, by severity.
+
+| Severity | `introduced` | `worsened` | `existing` | Total |
+|---|---|---|---|---|
+| critical | 16 | 0 | 2 | 18 |
+| major | 106 | 8 | 3 | 117 |
+| minor | 444 | 21 | 24 | 489 |
+| Total | 566 | 29 | 29 | 624 |
+
+#### M1: Findings with the origin `existing` that the judgment gives as made by the change
+
+The count is 1 for major and 0 for critical. A minor finding of that week has no judgment, so part 3 gives no count for minor.
+
+The 1 finding is on a line that the change added. The recorded run and the replay both left it as intended. Thus no setting changes what a review asks for it.
+
+#### A second judgment, with the question of the origin
+
+The judgment of that week does not ask the question of the origin. Thus, on 2026-12-08, a model judged the 135 findings again with the question of the rubric: with the change reverted, does the same failure happen? The model ran in sessions of its own. It got the title, the place and the evidence of each finding, and it read the code at the base and at the head. It did not get the origin or the decision of the decider, and it did not get the first judgment.
+
+The model also did not get the 2 rules of the rubric that select a value. The first rule forbids `existing` when the decider cannot cite the base. The second rule selects the value that asks more of the change when 2 values fit. The model gave the value that fits best. No person checked this judgment.
+
+3 of the 36 pull requests move the work of stored procedures of a database into the code of the application. The repository does not contain the text of the procedures. For 24 findings of these pull requests, the model judged a second time, with the text of 2 procedures as the code of the base. The counts below use that second answer for the 24 findings.
+
+The rows are the values of the second judgment, and the columns are the origins of the decider.
+
+| Second judgment | `introduced` | `worsened` | `existing` | Total |
+|---|---|---|---|---|
+| `introduced` | 88 | 2 | 0 | 90 |
+| `worsened` | 6 | 3 | 0 | 9 |
+| `existing` | 28 | 3 | 5 | 36 |
+| Total | 122 | 8 | 5 | 135 |
+
+The 2 agree for 96 of the 135 findings. Each of the 5 findings with `existing` of the decider has `existing` in the second judgment too. For 37 of the 39 differences, the decider gave the value that asks more of the change.
+
+The second judgment gives `existing` to 31 findings for which the decider gave a different value. A model read the 2 reasons of each of these findings and gave each finding a cause. No person checked the causes.
+
+| Cause | Findings |
+|---|---|
+| The change moves the work of a stored procedure into the code of the application. The behavior from before the change is outside the repository, so the decider cannot cite the base. | 22 |
+| The change adds a check that the base did not have. The check stops some cases of a failure and leaves one path open. The decider cited the new check as the part of the change that makes the defect. | 5 |
+| One finding names a new element of the change and a failure of the base. The decider cited the failure of the base and gave the value that asks more. | 4 |
+
+For the first cause, the decider followed the rubric, and its input is the limit. With no text of the procedures, the model of the second judgment gave `introduced` to 18 of the 24 findings. With the text, it gave `existing` to 22 of them.
+
+For the second cause, the definition of R2 fits `existing`: with the change reverted, the open path fails in the same way. But the judgment of that week gives 2 of the 5 findings as made by the change. The third cause is the rule for 2 values that fit, and the decider applied it as the rubric says.
+
+The other 8 differences are between `introduced` and `worsened`. No setting reads that difference.
+
+#### What part 3 shows
+
+The decider seldom gives a wrong `existing`. M1 is 1 of 135, and that finding has the decision `leave`. The decider also seldom gives `existing`. It gave `existing` to 4 of the 39 findings that the first judgment gives as not made by the change. It gave `existing` to 5 of the 36 findings that the second judgment gives as `existing`.
+
+Thus a setting that reads `existing` leaves few findings in such a week. [The verification of what a review asks of a change](2026-12-06-what-a-review-asks.design.md#the-counts-of-the-judged-week) gives those counts.
+
+This change does not change the rubric after part 3. A later proposal decides if the first 2 causes need a change of the rubric or of the input of the decider.
+
+Part 3 has these limits. Models made both judgments. Each run has one replay, and no replay used the engine from before this change. Thus part 3 does not separate an error of the origin from the variation of the model. The replay and the recorded run give the same decision, with the same reason for a `leave`, for 528 of the 624 findings.
+
+The 36 runs are one week of one team. 3 of them move stored procedures, and this makes the first cause large.
+
 ### Part 4 of the acceptance runs
 
 deep-review reviewed pull request 149, the pull request of this change, as run c6d449ed on 2026-12-06. The engine was the built output of the branch at the commit "chore(dist): Rebuild for the time of a person's origin", on Claude Code 2.1.337. The run used a copy of that engine outside the worktree, so the fix pass did not change the engine during the run.
