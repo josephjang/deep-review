@@ -100,7 +100,7 @@ The checkpoint is the directory `deep-review-checkpoint` in the common directory
 
 ### The setting and its record (R1 to R3, R15)
 
-`src/config/settings.ts` declares `related.repositories` with the owner `repository-first`, the default of the empty list, no flag, and a description for `deep-review config explain`. Its schema is a list of at most 50 patterns. The schema of a pattern is in the next section.
+`src/config/settings.ts` declares `related.repositories` with the owner `repository-first`, the default of the empty list, no flag, and a description for `deep-review config explain`. This owner also lets a local file give the list, with no new code (PD23 of the requirements). The clone's file replaces the list of the repository's file. The operator's file gives a list when the repository's file gives none. Its schema is a list of at most 50 patterns. The schema of a pattern is in the next section.
 
 The same file declares `related.clones` with the owner `operator-only`, the default of the empty list and no flag. Its schema is a list of at most 50 paths. A path is a text with 1 to 1000 characters and no NUL character. It names a clone, or a directory that contains clones.
 
@@ -631,6 +631,8 @@ The record of the acceptance runs gives each entry with a short commit name, and
 ### R1 to R3: The setting and a run with the empty list
 
 A table test of the identity module gives valid and wrong identities and patterns, with each wildcard and each case of letters. The tests of the settings and of their record get the new setting and the 2 versions. A test of `related.clones` gives the paths `~`, `~/src` and `src`, and proves that the first 2 start in the home directory.
+
+A test of the configuration gives a list in the clone's file and a different list in the repository's file. It proves that the run uses the list of the clone's file and records that layer. A second test gives a list only in the operator's file.
 
 The tests of `deep-review config show`, `explain`, `validate` and `init` get the 2 new settings. `validate` refuses a pattern that is not in its form. `init` writes each setting as a comment only in a file of a layer that can set it. Thus the repository's file gets no line of `related.clones`.
 
