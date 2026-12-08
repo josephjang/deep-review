@@ -687,6 +687,33 @@ The fix pass of the run took 18 min. Codex refused each command of the fixers in
 
 The fix report says that the tree already held the fixes of 4 findings, and that 4 findings were not fixed. It follows the answer of the author to finding 2. `deep-review commit` committed the edits of each unfinished attempt as a commit of its own. The tests of `linkding` passed with these edits, and the author pushed them. The 2 failures do not come from this change. Issue #99 was open before it, and Codex refused the commands in its own sandbox.
 
+### The counts of the judged week
+
+The replay of the judged week ran on 2026-12-08, after the merge ([PD21 of the requirements](2026-12-06-what-a-review-asks.requirements.md#pd21-the-merge-does-not-wait-for-the-counts-of-the-judged-week)). [The verification of the origin of a finding](2026-12-06-origin-of-a-finding.design.md#part-3-of-the-acceptance-runs) says how it ran. It used 36 runs of one team, with one replay of the decider for each run. The 36 runs have 624 findings, and 135 critical and major findings have a judgment. A model made the judgments, and no person checked them. A minor finding has no judgment.
+
+For each replay, `npm run demand-of` computed the demand with `--decisions` and with 4 combinations of responses. Each of the 144 calls completed. The requirements planned the counts for 156 judged findings. The other 21 are findings of pull requests whose judgments and report do not agree, so the replay did not use them.
+
+| Responses for critical, major, minor | Severity | Findings that the setting leaves: `fix`, `ask` | With the note of an added line | With a judgment | Judged as made by the change |
+|---|---|---|---|---|---|
+| `follow-up`, `leave`, `leave` | critical | 0, 0 | 0 | 0 | 0 |
+| `follow-up`, `leave`, `leave` | major | 0, 1 | 1 | 1 | 0 |
+| `follow-up`, `leave`, `leave` | minor | 7, 0 | 3 | 0 | 0 |
+| `follow-up`, `act`, `act` | critical | 0, 0 | 0 | 0 | 0 |
+| `act`, `leave`, `act` | major | 0, 1 | 1 | 1 | 0 |
+| `act`, `act`, `leave` | minor | 7, 0 | 3 | 0 | 0 |
+
+Table 11. The findings that a setting leaves in the 36 runs of the judged week (M2).
+
+M2 is 0 for critical and for major, so the target is met for the judged week. For minor, the count is 0 because no minor finding has a judgment. Thus Table 11 shows nothing about the error for minor.
+
+One critical finding has the origin `existing` and the decision `fix`. Its fix removes a different finding that the review asks for, so R8 keeps it with `follow-up`.
+
+The settings leave few findings in this week. Of the critical and major findings, 30 have the judgment "the change did not make it" and the decision `fix` or `ask` in the replay. The decider gave `existing` to 2 of the 30. A setting leaves 1 of them, and R8 keeps the other.
+
+The cause is that the decider seldom gives `existing` in this week. The verification of the origin of a finding gives 3 causes for this. The largest is a change that moves behavior from outside the repository, such as a stored procedure, into the repository. The decider cannot cite such a base, and the rubric then forbids `existing`.
+
+That verification also has a second judgment by a model, with the question of the origin. With the origins of that judgment, `leave` for major leaves 23 major findings with the decision `fix` or `ask`. The judgment of the week gives 21 of them as not made by the change and 2 as made by the change. In each of the 2, the change adds a check that leaves one path open. This count is an estimate, because it does not apply R8.
+
 ### The answers to the open questions
 
 OQ1 has the answer yes. The push moved the code of finding 5 into a new function. The decider of run 385d9e13 matched it after the push, and the reason of the match names the defect. The task of the decider does not change.
