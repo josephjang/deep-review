@@ -62,7 +62,9 @@ Thus the decider decides `fix` or `ask` for a defect that was in an edited funct
 
 ### One week of posted reviews showed the cost
 
-A pipeline outside this repository posted findings of deep-review on the pull requests of one team for one week. Later, a person read the posted findings and judged 156 of them. That person judged that the severity of 105 was too high. For 47 of the 156 findings, the person judged that the change did not make the defect. The person judged that the severity of 39 of these 47 was too high. The author keeps this data outside this repository, because the repositories of that team are private.
+A pipeline outside this repository posted findings of deep-review on the pull requests of one team for one week. Later, a model read the posted findings in a session of its own and judged 156 of them. No person checked these judgments. The model judged that the severity of 105 was too high. For 47 of the 156 findings, the model judged that the change did not make the defect. The model judged that the severity of 39 of these 47 was too high.
+
+The judgment "the change did not make the defect" answers one question: which pull request wrote the code that the finding names? The answer is the reviewed pull request, a different pull request, or the code from before. This is not the question of the origin (R2). The author keeps this data outside this repository, because the repositories of that team are private.
 
 The severity answers one question: how bad is the defect? A reader of a review asks a second question: what does the review ask of this change? For these 47 findings, the origin changed the answer to the second question. The record did not contain the origin. Thus no person and no program was able to select these findings.
 
@@ -240,7 +242,7 @@ A change to deep-review needs real runs before it merges (principle 12 of the vi
 
 1. `npm run check` and `npm run test:contract` pass at the head of the branch.
 2. The author replays the decider 3 times on each of at least 5 recorded runs of earlier acceptance runs. The first 2 replays use the engine of `main`, and the third uses the engine of this change. Each decision of the third replay has an origin with a basis. The author compares the decisions of the replays ([M3](#m3-decisions-that-the-new-rubric-changes)).
-3. The author replays the decider on the runs of the judged week ([the section "One week of posted reviews showed the cost"](#one-week-of-posted-reviews-showed-the-cost)). The author compares each origin with the judgment of the person ([M1](#m1-findings-with-the-origin-existing-that-a-person-judges-as-made-by-the-change), [M2](#m2-the-origin-and-the-judgment-of-a-person-for-each-value)). The record of the verification gives only counts, because the repositories are private.
+3. The author replays the decider on the runs of the judged week ([the section "One week of posted reviews showed the cost"](#one-week-of-posted-reviews-showed-the-cost)). The author compares each origin with the judgment of that week ([M1](#m1-findings-with-the-origin-existing-that-a-person-judges-as-made-by-the-change), [M2](#m2-the-origin-and-the-judgment-of-a-person-for-each-value)). The record of the verification gives only counts, because the repositories are private.
 4. deep-review reviews the pull request of this change with the engine of the branch of this change. An installed plugin built from `main` records no origin. The author reads the origin of each finding of that run.
 5. If no recorded run of part 2 used Codex, deep-review reviews one pull request on Codex with the engine of this change. This part answers the third open question of the design.
 
@@ -252,11 +254,11 @@ Parts 1, 2, 4 and 5 run before the merge. The merge does not wait for part 3, an
 
 This is the count of the error that costs the most. The later proposal lets a setting leave an `existing` finding. Then a wrong `existing` removes a defect of the change from what the review asks.
 
-Part 3 of the acceptance runs gives this count for each severity. Part 4 gives it for the pull request of this change. This change sets no limit for the count, because no behavior uses the origin. The later proposal uses the count to select its defaults.
+Part 3 of the acceptance runs gives this count for each severity. For part 3, the judgment is the judgment of a model for the judged week, and no person checked it. Part 4 gives the count for the pull request of this change. This change sets no limit for the count, because no behavior uses the origin. The later proposal uses the count to select its defaults.
 
 ### M2: The origin and the judgment of a person, for each value
 
-Part 3 of the acceptance runs gives a table: the judgment of the person ("the change made it" or "the change did not make it") against the 3 values of the origin. The table shows the errors in each direction. A finding that the person judged as not made by the change, with the origin `introduced`, is the second kind of error. Its cost is lower: the review asks for more than a reviewer wants.
+Part 3 of the acceptance runs gives a table: the judgment of the judged week ("the change made it" or "the change did not make it") against the 3 values of the origin. A model made that judgment, and no person checked it. The table shows the errors in each direction. A finding that the judgment gives as not made by the change, with the origin `introduced`, is the second kind of error. Its cost is lower: the review asks for more than a reviewer wants.
 
 ### M3: Decisions that the new rubric changes
 
@@ -515,7 +517,7 @@ This document and the design use the terms below. They also use the terms of the
 - **Origin that applies**: the last origin of a person if the finding has one, and the origin of the decider in each other case.
 - **Note of an added line**: what code adds to an origin `existing` when the change added the line of the finding.
 - **Base of the run**: the commit that the run compares the change with.
-- **Judged week**: the week of posted reviews whose findings a person judged later, as the section "One week of posted reviews showed the cost" describes.
+- **Judged week**: the week of posted reviews whose findings a model judged later, as the section "One week of posted reviews showed the cost" describes. No person checked the judgments.
 - **Engine**: the program of deep-review.
 - **Worker**: one session of a model that does one task of the review.
 - **Decider**: the worker that decides each finding.

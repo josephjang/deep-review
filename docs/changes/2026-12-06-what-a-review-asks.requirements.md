@@ -55,7 +55,7 @@ The acceptance runs of that change recorded real origins ([the record of its ver
 
 The rubric of the decider says: "A defect in a function the patch edits is inside the change, whoever wrote it and whatever its origin." Thus the decider decides `fix` or `ask` for a defect that was in an edited function before the change. In the run on Codex, the decider decided `fix` for 2 critical findings with the origin `existing`.
 
-One team judged the findings that deep-review posted on its pull requests in one week ([the section "One week of posted reviews showed the cost"](2026-12-06-origin-of-a-finding.requirements.md#one-week-of-posted-reviews-showed-the-cost)). For 47 of the 156 judged findings, a person judged that the change did not make the defect. The person judged that the severity of 39 of these 47 was too high. A reviewer of that team does not ask a change to correct such a defect.
+A model judged the findings that deep-review posted on the pull requests of one team in one week ([the section "One week of posted reviews showed the cost"](2026-12-06-origin-of-a-finding.requirements.md#one-week-of-posted-reviews-showed-the-cost)). No person checked these judgments. For 47 of the 156 judged findings, the model judged that the change did not make the defect. The model judged that the severity of 39 of these 47 was too high. A reviewer of that team does not ask a change to correct such a defect.
 
 Table 2 gives the severity that the review gave to these 47 findings. The author keeps this data outside this repository, because the repositories of that team are private.
 
@@ -666,7 +666,7 @@ M2 measures the errors that stay. The README gives the counts, so a repository d
 
 ### RK2: A wrong severity changes what a setting does
 
-A setting reads the severity. In the judged week, a person judged that the severity of 105 of 156 findings was too high. A severity that is too high keeps a finding in a response that asks more, so the setting has less effect than a team expects. A severity that is too low moves a critical defect to the response of major. This proposal does not change the rubric for the severity (NG4).
+A setting reads the severity. In the judged week, a model judged that the severity of 105 of 156 findings was too high. A severity that is too high keeps a finding in a response that asks more, so the setting has less effect than a team expects. A severity that is too low moves a critical defect to the response of major. This proposal does not change the rubric for the severity (NG4).
 
 ### RK3: Two runs of one change give different results
 
@@ -790,7 +790,7 @@ This document and the design use the terms below. They also use the terms of the
 - **Decider**: the worker that decides each finding.
 - **Ranking worker**: the worker that merges the findings and ranks them by severity.
 - **Writer**: the worker that writes the sentences of the review.
-- **Judged week**: the week of posted reviews whose findings a person judged later, as the origin of a finding describes it.
+- **Judged week**: the week of posted reviews whose findings a model judged later, as the origin of a finding describes it. No person checked the judgments.
 - **Acceptance run**: a real run on a real repository that a change to deep-review must pass before it merges. Principle 12 of the vision note requires these runs.
 - **JSON form**: the form of the report that `deep-review report --json` prints for a program.
 - **Departure of this proposal**: a point at which this proposal does not follow a principle of the vision note.
