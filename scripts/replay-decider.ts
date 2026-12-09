@@ -17,6 +17,11 @@
 // refused. --output must be absent or empty. --roles is this checkout's
 // roles/ by default. --print-task writes the first attempt's prompt and
 // launches nothing.
+// A run that read related repositories gets its related trees made again
+// under <output>/related, from the run's store, which is only read, from a
+// clone that related.clones of this machine names, or else from the
+// remote, so the replay can use the network; a tree that cannot be made
+// refuses the replay.
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { engineVersion } from '../src/engine.ts';

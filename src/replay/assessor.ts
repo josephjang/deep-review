@@ -34,7 +34,8 @@ import { defaultRuntimes, type PinnedRuntimeOptions } from '../runtime/runtimes.
 import { readRecordedRun } from './decider.ts';
 import { ReplayRefusedError } from './errors.ts';
 import { replayPlaces } from './places.ts';
-import { replayPrompt } from './prompt.ts';
+import { replayPrompt, treePlacesOf } from './prompt.ts';
+import { makeReplayTrees, replayClones, replayTreePath } from './related.ts';
 import { replayCheckpointDirectoryName, treeDifferences, writeWhole } from './run.ts';
 
 /** The files of an output directory: every sample with the count of each grade, the summary rendered from them, and the prompt each sample was sent. */
@@ -197,10 +198,22 @@ export async function replayAssessor(options: AssessorReplayOptions): Promise<As
   const settings = settingsOf(options, adapter, state, launch, platform);
   const evidence = new EvidenceStore(join(root, evidenceDirectoryName));
   const blobs = collectArtifactReferences(scope).map((reference) => ({ sha256: reference.sha256, path: evidence.pathOf(reference) }));
-  const prompt = replayPrompt(evidence.read(launch.prompt).toString('utf8'), { scratch: launch.scratch, tree, blobs, roleText: null, probeScratch: null });
+  const prompt = replayPrompt(evidence.read(launch.prompt).toString('utf8'), { scratch: launch.scratch, tree, blobs, roleText: null, probeScratch: null, relatedDirectoryOf: (place) => replayTreePath(output, state.id, place) });
   log(`replaying the assessor of run ${state.id}: ${String(options.samples)} samples on ${adapter.name} ${settings.model} at effort ${settings.effort}, in ${tree}`);
 
   mkdirSync(output, { recursive: true });
+  await makeReplayTrees({
+    runId: state.id,
+    related: state.review?.related ?? null,
+    places: treePlacesOf(prompt),
+    recordedRoot: root,
+    output,
+    tree,
+    clones: replayClones({ tree, base: scope.base, rolesRoot: options.rolesRoot, adapter, environment: options.environment ?? process.env, platform, log }),
+    environment: options.environment ?? process.env,
+    platform,
+    log,
+  });
   writeWhole(join(output, assessorPromptFileName), prompt);
   const assessment = state.review?.assessment?.kind === 'recorded' ? state.review.assessment.assessment : null;
   const samples: AssessorSample[] = [];

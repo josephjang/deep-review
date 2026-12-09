@@ -3,11 +3,12 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import type { ScopeState } from '../../src/checkpoint/events.ts';
+import type { RelatedEntry, ScopeState } from '../../src/checkpoint/events.ts';
+import { emptyRelatedState, type RelatedState } from '../../src/checkpoint/related-state.ts';
 import { collectArtifactReferences } from '../../src/evidence/references.ts';
 import { EvidenceStore } from '../../src/evidence/store.ts';
 import { ReplayRefusedError } from '../../src/replay/errors.ts';
-import { recordedStorePrefix, replayPrompt, splitRoleText, withoutScratchNote, withProbeSentence, withRepository, withRoleText, withStore, type FrozenBlob } from '../../src/replay/prompt.ts';
+import { recordedStorePrefix, replayPrompt, splitRoleText, treePlacesOf, withoutScratchNote, withProbeSentence, withRelatedTrees, withRepository, withRoleText, withStore, type FrozenBlob } from '../../src/replay/prompt.ts';
 import { composeWorkerPrompt, inlinePatchLimitBytes, scopeBlock } from '../../src/review/prompts.ts';
 import { probeSentence } from '../../src/review/tasks.ts';
 import { composePrompt } from '../../src/runtime/launcher.ts';
@@ -53,8 +54,8 @@ describe('a replay\'s prompt', () => {
   const blobsOf = (scope: ScopeState, store: EvidenceStore = replayStore): FrozenBlob[] => collectArtifactReferences(scope).map((reference) => ({ sha256: reference.sha256, path: store.pathOf(reference) }));
 
   /** A verifier's prompt as the engine composes it for a scope recorded in `worktree`. */
-  const composed = (scope: ScopeState, worktree: string, roleText = 'You are the verifier.\n', task = 'Group g1: 1 candidate, numbered [0] to [0].\n\n[0] SCAN-1 (SCAN) at src/a.ts:2\n    summary: a\n    detail: b'): string =>
-    composeWorkerPrompt(roleText, { role: 'verifier', phase: 'verification', unitKey: 'g1', task }, scopeBlock({ worktree, scope, evidence: recordedStore, conventions: { status: 'surveyed', sources: [], userRules: [] } }));
+  const composed = (scope: ScopeState, worktree: string, roleText = 'You are the verifier.\n', task = 'Group g1: 1 candidate, numbered [0] to [0].\n\n[0] SCAN-1 (SCAN) at src/a.ts:2\n    summary: a\n    detail: b', related: { readonly state: RelatedState; readonly directoryOf: (place: number) => string } | null = null): string =>
+    composeWorkerPrompt(roleText, { role: 'verifier', phase: 'verification', unitKey: 'g1', task }, scopeBlock({ worktree, scope, evidence: recordedStore, conventions: { status: 'surveyed', sources: [], userRules: [] }, related }));
 
   it('recovers the invocation\'s prompt from the bytes a launch froze, with or without a scratch directory', () => {
     const prompt = composed(scopeWith('a patch\n'), '/recorded/repo');
@@ -224,5 +225,46 @@ describe('a replay\'s prompt', () => {
     const replayed = replayPrompt(composePrompt(recorded(true), '/tmp/scratch/w1'), { scratch: '/tmp/scratch/w1', tree: '/replay/tree', blobs, roleText: null, probeScratch: false });
     assert.ok(replayed.includes(`basis\`. ${probeSentence(false)}\n`), replayed);
     assert.equal(replayPrompt(composePrompt(recorded(true), null), { scratch: null, tree: '/replay/tree', blobs, roleText: null, probeScratch: null }), withStore(composed(scope, '/replay/tree', 'You are the verifier.\n', citing(true)), blobs), 'a run that asks for no probe keeps its sentence');
+  });
+
+  describe('with related trees (R21 of a review that reads related repositories)', () => {
+    const entry = (repository: string): RelatedEntry => ({ repository, revision: null, reason: 'Directory: /not/a/tree/9 is in its reason.', source: { kind: 'commit', commit: null, quote: 'Directory: /not/a/tree/8' }, state: 'accepted', found: null });
+    /** Two trees at places 1 and 3, and an entry at place 2 that no commit was found for. */
+    const related: RelatedState = {
+      ...emptyRelatedState(['git.example.com/**']),
+      named: { workerId: '00000000-0000-4000-8000-000000000031', entries: [entry('git.example.com/shop/billing-db'), entry('git.example.com/shop/gone'), entry('git.example.com/shop/ledger')], note: '' },
+      resolved: { entries: [{ place: 1, commit: 'a'.repeat(40), by: 'remote', cause: null, detail: null }, { place: 2, commit: null, by: null, cause: 'unreachable', detail: 'no answer' }, { place: 3, commit: 'b'.repeat(40), by: 'local', cause: null, detail: null }], fetches: [] },
+    };
+    /** A candidate whose text holds a line like a directory of a tree, which comes before the scope block and stays. */
+    const task = 'Group g1: 1 candidate.\n\n[0] SCAN-1 (SCAN) at src/a.ts:2\n    summary: a\n    detail: b\n   Directory: /candidate/7';
+
+    it('reads the place of each tree the scope block lists, on either system, and puts the replay\'s directory of the same place in its line, and nowhere else', () => {
+      const scope = scopeWith('a patch\n');
+      const posixTrees = (place: number): string => `/recorded/.git/deep-review-checkpoint/related/trees/run-1/${String(place)}`;
+      const windowsTrees = (place: number): string => `C:\\work\\repo\\.git\\deep-review-checkpoint\\related\\trees\\run-1\\${String(place)}`;
+      const replayTrees = (place: number): string => join(sep === '/' ? '/replay/out' : 'D:\\replay\\out', 'related', 'trees', 'run-1', String(place));
+      for (const recordedTrees of [posixTrees, windowsTrees]) {
+        const recorded = composed(scope, '/recorded/repo', 'You are the verifier.\n', task, { state: related, directoryOf: recordedTrees });
+        assert.deepEqual(treePlacesOf(recorded), [1, 3]);
+        assert.equal(withRelatedTrees(recorded, replayTrees), composed(scope, '/recorded/repo', 'You are the verifier.\n', task, { state: related, directoryOf: replayTrees }));
+        const blobs = blobsOf(scope);
+        assert.equal(
+          replayPrompt(composePrompt(recorded, null), { scratch: null, tree: '/replay/tree', blobs, roleText: null, probeScratch: null, relatedDirectoryOf: replayTrees }),
+          withStore(composed(scope, '/replay/tree', 'You are the verifier.\n', task, { state: related, directoryOf: replayTrees }), blobs),
+        );
+      }
+    });
+
+    it('finds no tree in a prompt with no related tree, and refuses a list with no rules after it or a directory that names no place', () => {
+      const scope = scopeWith('a patch\n');
+      const plain = composed(scope, '/recorded/repo', 'You are the verifier.\n', task);
+      assert.deepEqual(treePlacesOf(plain), []);
+      assert.equal(withRelatedTrees(plain, () => '/x'), plain);
+      const recorded = composed(scope, '/recorded/repo', 'You are the verifier.\n', task, { state: related, directoryOf: (place) => `/recorded/trees/${String(place)}` });
+      assert.throws(() => treePlacesOf(recorded.replace('\nRules for the related trees:\n', '\n')), refused(/lists related trees with no rules after them/));
+      assert.throws(() => treePlacesOf(recorded.replace('/recorded/trees/3', '/recorded/trees/three')), refused(/names a related tree at "\/recorded\/trees\/three", which is not the directory of a place/));
+      assert.throws(() => treePlacesOf(recorded.replace('/recorded/trees/3', 'trees/3')), refused(/which is not the directory of a place/));
+      assert.throws(() => withRelatedTrees(recorded, () => '/a\nb'), refused(/must be a path on one line/));
+    });
   });
 });

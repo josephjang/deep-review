@@ -46,6 +46,7 @@ import { defaultRuntimes } from '../runtime/runtimes.ts';
 import { commitMessages } from '../scope/git.ts';
 import { readRecordedRun, type RecordedRun } from './decider.ts';
 import { ReplayRefusedError } from './errors.ts';
+import { foldedTreePlaces, makeReplayTrees, replayClones, replayRelatedScope } from './related.ts';
 import { replayPlaces } from './places.ts';
 import { replayCheckpointDirectoryName, writeWhole } from './run.ts';
 
@@ -82,13 +83,13 @@ export function foldAtExplanation(run: RecordedRun): RunState {
   return state;
 }
 
-/** The scope block the writer receives (`scopeBlockFor` of the controller): the conventions the survey recorded, the triage's account of the change, and the patch. */
-function scopeBlockOf(state: RunState, scope: ScopeState, tree: string, evidence: EvidenceStore): string {
+/** The scope block the writer receives (`scopeBlockFor` of the controller): the conventions the survey recorded, the related trees at the replay's directories under `output`, the triage's account of the change, and the patch. */
+function scopeBlockOf(state: RunState, scope: ScopeState, tree: string, evidence: EvidenceStore, output: string): string {
   const review = state.review!;
   const conventions = conventionsKnown(review.survey);
   // A run that explains its review is surveyed, so its conventions never predate the survey.
   if (conventions.status === 'predates-survey') throw new Error(`Run ${state.id} explains its review and predates the survey`);
-  return scopeBlock({ worktree: tree, scope, evidence, conventions, change: changeReadingOf(review.change) });
+  return scopeBlock({ worktree: tree, scope, evidence, conventions, change: changeReadingOf(review.change), related: replayRelatedScope(review.related, output, state.id) });
 }
 
 /** The commit messages of the change, as the controller reads them for the writer (`changeMessages`), from the tree, which holds the run's commits. */
@@ -261,13 +262,25 @@ export async function replayWriter(options: WriterReplayOptions): Promise<Writer
   const machine = machineContextOf({ worktree: state.worktree, checkpoint: root, gitCommon: locateCheckpoint(tree).commonDir, engine: join(import.meta.dirname, '..'), workers: state.workers, environment: options.environment ?? process.env, platform });
   const language = options.language ?? reviewLanguage(review);
   const task = writerTask(state, { worktree: tree, evidence, machine, commitMessages: hasCore(version) ? changeMessagesOf(scope, tree) : null, version, language });
-  const prompt = composeWorkerPrompt(assembled.prompt, { role, phase: 'explanation', unitKey, task }, scopeBlockOf(state, scope, tree, evidence));
+  const prompt = composeWorkerPrompt(assembled.prompt, { role, phase: 'explanation', unitKey, task }, scopeBlockOf(state, scope, tree, evidence, output));
   const ids = findingsToExplain(review);
   const findings = { explained: ids.length, left: findingsLeftAsIs(review).length, ranked: (review.ranking ?? []).length };
 
   log(`replaying the writer of run ${state.id} at version ${String(version)} of its answer, in ${language}${language === reviewLanguage(review) ? '' : ` rather than the run's ${reviewLanguage(review)}`}: ${String(findings.explained)} findings to explain, ${String(findings.left)} left as is, read up to sequence ${String(state.lastSequence)}, as its explanation phase started`);
   log(`the writer runs with this engine and the roles in ${options.rolesRoot}, on ${adapter.name} ${settings.model} at effort ${settings.effort}, a timeout of ${String(Math.round(settings.timeoutMs / 60_000))} minutes and ${settings.budgetUsd === null ? 'no budget cap' : `a budget of ${String(settings.budgetUsd)} USD`}, ${settings.from === 'recorded' ? 'as the run\'s writer ran' : 'as the roles\' policy has it, since the run recorded no writer launch on this runtime'}`);
   mkdirSync(output, { recursive: true });
+  await makeReplayTrees({
+    runId: state.id,
+    related: review.related,
+    places: foldedTreePlaces(review.related),
+    recordedRoot: root,
+    output,
+    tree,
+    clones: replayClones({ tree, base: scope.base, rolesRoot: options.rolesRoot, adapter, environment: options.environment ?? process.env, platform, log }),
+    environment: options.environment ?? process.env,
+    platform,
+    log,
+  });
   const write = (name: string, text: string): string => {
     const path = join(output, name);
     writeWhole(path, text);

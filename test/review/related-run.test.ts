@@ -5,56 +5,15 @@
 // of each entry, its removal once the report is written, and a namer that
 // fails 2 times. No test uses the network.
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { storePath } from '../../src/related/store.ts';
 import { finderAngles } from '../../src/review/vocabulary.ts';
 import { treesDirectory } from '../../src/related/trees.ts';
-import type { Script } from '../helpers/fake-runtime.ts';
-import { commitAll, createRepository, git, write } from '../helpers/repository.ts';
+import { identity, namerScript, quote, relatedSandbox } from '../helpers/related-sandbox.ts';
+import { git } from '../helpers/repository.ts';
 import { ReviewSandbox, sandboxConcurrency } from '../helpers/review-sandbox.ts';
-
-const identity = 'git.example.com/shop/billing-db';
-const quote = 'Port close_month from shop/billing-db v2.3.0';
-
-/**
- * A sandbox whose base records the permitted list in the file of the
- * repository, whose change has a commit message that names the related
- * repository, and whose remote is a local repository that the global
- * configuration of git, in the environment it gives, maps the address
- * `https://git.example.com/` to.
- */
-function relatedSandbox(box: ReviewSandbox): { readonly environment: Record<string, string>; readonly commit: string; readonly change: string } {
-  const change = git(box.repo, 'rev-parse', 'HEAD');
-  git(box.repo, 'reset', '-q', '--hard', 'HEAD~1');
-  write(box.repo, '.deep-review/config.toml', `schema = 1\n\n[related]\nrepositories = ["${identity}"]\n`);
-  commitAll(box.repo, 'Read the billing database beside a change');
-  git(box.repo, 'cherry-pick', '-n', change);
-  const head = commitAll(box.repo, `Port the closing of a month\n\n${quote}.`);
-  const remotes = join(box.directory, 'remotes');
-  const remote = createRepository(join(remotes, ...identity.split('/')));
-  write(remote, 'sql/close_month.sql', 'select close_month();\n');
-  const commit = commitAll(remote, 'the procedure');
-  git(remote, 'tag', 'v2.3.0');
-  const global = join(box.directory, 'global.gitconfig');
-  mkdirSync(remotes, { recursive: true });
-  writeFileSync(global, `[url "file://${join(remotes, 'git.example.com').replaceAll('\\', '/').replace(/^(?!\/)/, '/')}/"]\n\tinsteadOf = https://git.example.com/\n`);
-  return { environment: { GIT_CONFIG_GLOBAL: global, GIT_CONFIG_NOSYSTEM: '1' }, commit, change: head };
-}
-
-/** The namer's answer: billing-db at the tag of the commit message, and one repository outside the list. */
-const namerScript = (change: string): Script => ({
-  namer: {
-    output: {
-      entries: [
-        { repository: identity, revision: { kind: 'tag', name: 'v2.3.0' }, reason: 'The change ports close_month from it.', source: { kind: 'commit', commit: change.slice(0, 12), path: null, quote } },
-        { repository: 'gitlab.com/other/lib', revision: null, reason: 'A library it imports.', source: { kind: 'commit', commit: change.slice(0, 12), path: null, quote } },
-      ],
-      note: '',
-    },
-  },
-});
 
 describe('a run with a permitted list', { concurrency: sandboxConcurrency }, () => {
   it('names the related repository after the survey, fetches its commit, makes its tree, and removes it once the report is written', async (t) => {
