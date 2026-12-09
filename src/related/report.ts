@@ -20,7 +20,7 @@ export const citationResultWords: Readonly<Record<Exclude<CitationResult, 'found
   'no-tree': 'the run has no related tree of that repository at that commit',
   'no-file': 'the path is not a file at that commit',
   'no-line': 'the file has fewer lines',
-  'unchecked': 'the store did not contain the commit when the report was written',
+  'unchecked': 'the store did not contain the commit when the citation was checked',
 };
 
 /** The text that holds a citation, as the report names it. */
