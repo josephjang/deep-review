@@ -288,7 +288,10 @@ export class RelatedGit {
       });
       child.once('exit', (status) => {
         grace = setTimeout(() => {
-          finish(status);
+          // One more turn of the event loop reads what is left in the pipes, in case the loop was busy for the grace.
+          setImmediate(() => {
+            finish(status);
+          });
         }, this.#exitGraceMs);
       });
       child.once('close', (status) => {
