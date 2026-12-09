@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "deep-review",
-  "version": "0.0.0+c694a9704b22",
+  "version": "0.0.0+021bec6702bf",
   "description": "Deep review of one change by the deep-review engine, a Node program installed with this plugin: a Markdown report with the evidence and the engine's own decision on every finding, only the questions a person must answer, the fixes that depart from a rule, and what the run did not examine, and on request the fixes applied by its workers with the project's checks run, committing nothing.",
   "author": {
     "name": "Jeongho Jang",

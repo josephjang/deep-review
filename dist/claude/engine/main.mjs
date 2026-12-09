@@ -68,11 +68,11 @@ function realGit(run2 = execFileSync, exists = existsSync) {
   const binary = win32.join(execPath, "git.exe");
   return exists(binary) ? binary : "git";
 }
-function gitLocator(resolve15 = realGit) {
+function gitLocator(resolve17 = realGit) {
   let resolved;
   return (platform = process.platform) => {
     if (platform !== "win32") return "git";
-    resolved ??= resolve15();
+    resolved ??= resolve17();
     return resolved;
   };
 }
@@ -295,7 +295,7 @@ async function runProcess(request) {
       return notStarted(error62.message, startedAt);
     }
     superviseChild(guard2);
-    return await new Promise((resolve15) => {
+    return await new Promise((resolve17) => {
       let started = false;
       let kill;
       const expire = (graceLeftMs) => {
@@ -322,7 +322,7 @@ async function runProcess(request) {
       guard2.on("error", (error62) => {
         if (started) return;
         clearTimeout(timer);
-        resolve15(notStarted(`the guard did not start: ${error62.message}`, startedAt));
+        resolve17(notStarted(`the guard did not start: ${error62.message}`, startedAt));
       });
       guard2.stdin?.on("error", () => {
       });
@@ -332,12 +332,12 @@ async function runProcess(request) {
         guard2.stdin?.destroy();
         const endedAt = (/* @__PURE__ */ new Date()).toISOString();
         const result = readGuardResult(resultFile);
-        if (kill !== void 0 && kill.status !== "not-running") resolve15({ termination: "killed", exitCode: code, signal, treeKillError: kill.status === "root-only" ? kill.error : null, startedAt, endedAt });
-        else if (result?.termination === "exited") resolve15({ termination: "exited", exitCode: result.exitCode, signal: result.signal, startedAt, endedAt });
-        else if (result?.termination === "not-started") resolve15(notStarted(result.error, startedAt, endedAt));
+        if (kill !== void 0 && kill.status !== "not-running") resolve17({ termination: "killed", exitCode: code, signal, treeKillError: kill.status === "root-only" ? kill.error : null, startedAt, endedAt });
+        else if (result?.termination === "exited") resolve17({ termination: "exited", exitCode: result.exitCode, signal: result.signal, startedAt, endedAt });
+        else if (result?.termination === "not-started") resolve17(notStarted(result.error, startedAt, endedAt));
         else {
           endLeftGroup(guard2.pid);
-          resolve15({ termination: "exited", exitCode: null, signal: null, guardEnd: { exitCode: code, signal }, startedAt, endedAt });
+          resolve17({ termination: "exited", exitCode: null, signal: null, guardEnd: { exitCode: code, signal }, startedAt, endedAt });
         }
       });
     });
@@ -491,13 +491,13 @@ async function runGuard(argv) {
       writeResult(resultFile, { termination: "not-started", error: error62.message });
       return 1;
     }
-    return await new Promise((resolve15) => {
+    return await new Promise((resolve17) => {
       let started = false;
       let settled4 = false;
       const settle4 = (code) => {
         settled4 = true;
         process.stdin.destroy();
-        resolve15(code);
+        resolve17(code);
       };
       child.once("spawn", () => {
         started = true;
@@ -5099,7 +5099,7 @@ function isRef(value) {
 function cloneIssues(issues) {
   return issues.map((iss) => iss.path ? { ...iss, path: iss.path.slice() } : { ...iss });
 }
-function isRecursive(inst, stack, resolve15) {
+function isRecursive(inst, stack, resolve17) {
   const cached2 = recursive.get(inst);
   if (cached2 !== void 0)
     return cached2 ? PROVEN : NONE;
@@ -5109,7 +5109,7 @@ function isRecursive(inst, stack, resolve15) {
   let result = NONE;
   const check2 = (child) => {
     if (result !== PROVEN && child?._zod) {
-      const answer3 = isRecursive(child, stack, resolve15);
+      const answer3 = isRecursive(child, stack, resolve17);
       if (answer3 > result)
         result = answer3;
     }
@@ -5120,7 +5120,7 @@ function isRecursive(inst, stack, resolve15) {
       const desc = Object.getOwnPropertyDescriptor(sh, key);
       if (spread && !desc.enumerable)
         continue;
-      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve15) : NONE;
+      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve17) : NONE;
       if (child > answer3)
         answer3 = child;
     }
@@ -5184,7 +5184,7 @@ function isRecursive(inst, stack, resolve15) {
       break;
     // `$ZodLazy` caches its inner on the def, so a resolved edge is followed exactly
     case "lazy": {
-      const inner = def._cachedInner ?? (resolve15 ? inst._zod.innerType : void 0);
+      const inner = def._cachedInner ?? (resolve17 ? inst._zod.innerType : void 0);
       merge2(inner ? isRecursive(inner, stack, false) : ASSUMED);
       break;
     }
@@ -21372,7 +21372,7 @@ function refineRecordedConfiguration(configuration, context) {
     [recordedSettingsV1.checkNames.every((name) => configuration.settings.values[name] !== void 0 === configuration.fix), "the check settings are recorded exactly when the run fixes", ["settings", "values"]],
     [runtimeLayersMatch(configuration.runtime, configuration.settings.layers), "a runtime's settings are recorded only for the run's runtime", ["settings", "layers"]]
   ];
-  for (const [holds, message, path] of problems) if (!holds) context.addIssue({ code: "custom", message, path });
+  for (const [holds2, message, path] of problems) if (!holds2) context.addIssue({ code: "custom", message, path });
 }
 function refineDocumentationPlan(plan, context) {
   const last = plan.items.length - 1;
@@ -21480,7 +21480,7 @@ function originFaultsV2(decision, entry) {
   if (decision.match !== null && blankOriginText(decision.match.reason)) faults.push("gives a match whose reason is blank; state in one sentence why the earlier finding names the same defect");
   return faults;
 }
-var reviewVocabularyV1, vocabulary, angleSchema, finderAngleSchema, phaseSchema, candidatePhaseSchema, deduplicationPhaseSchema, verificationPhaseSchema, phaseOutcomeSchema, recordedBlockerCodeSchema, verdictSchema, severitySchema, reviewIdentifiersV1, candidateIdSchema, groupIdSchema, unitKeySchema, recordedTextLengthV1, recordedTextSchema, runCreatedV1, runAbandonedV1, commitId, frozenFileSchema, scopeFileSchema, scopeRequestSchema, scopeModeSchema, scopeCapturedV1, effortSchema, accessSchema, deniedToolSchema, sessionIdSchema, workerLaunchedV1, workerOutcomeSchema, workerFinishedV1, workerLostV1, pinnedRoleSchema, reviewConfiguredV1, limitsChangedV1, phaseStartedV1, blockerSchema, phaseFinishedV1, worktreeCheckedV1, recordedCandidateSchema, leadSchema, candidatesRecordedFields, candidatesRecordedV1, changeTextLengthV1, changeTextSchema, changeSourceSchema, changeWhyFromCountV1, changeRestsOnCountV1, changeConditionFilesCountV1, changeConditionSchema, changeReadingSchema, candidatesRecordedV2, changeReadingSchemaV2, candidatesRecordedV3, attemptFailedV1, angleFailedV1, deduplicationRecordedV1, verificationPlannedV1, verdictsRecordedV1, groupUnverifiedV1, rankedFindingSchema, rankingRecordedV1, spendSchema, reportWrittenV1, reviewVocabularyV2, reviewIdentifiersV2, vocabularyV2, phaseSchemaV2, checkPhaseSchemaV2, editingPhaseSchemaV2, checkKindSchemaV2, clusterIdSchemaV2, batchKeySchemaV2, blockerSchemaV2, reviewConfiguredV2, phaseStartedV2, phaseFinishedV2, maxStraysPerCheck, worktreeCheckedV2, attemptFailedV2, workerLostV2, reportWrittenV2, fixesPlannedV1, fixesReplannedV1, plannedCheckSchema, checksPlannedV1, checkRanV1, commitMessageSchema, fixedFindingSchema, fixRecordedV1, revisedFileSchema, treeRevisedV1, unitUnattemptedV1, commitsCreatedV1, reviewVocabularyV3, vocabularyV3, phaseSchemaV3, checkKindSchemaV3, checkBaseSchemaV3, blockerSchemaV3, reviewConfiguredV3, codexWindowsSandboxesV4, reviewConfiguredV4, phaseStartedV3, phaseFinishedV3, worktreeCheckedV3, attemptFailedV3, workerLostV3, reportWrittenV3, surveyPathSchema, conventionSourceSchema, userRuleDecisionSchema, surveyedCheckSchema, surveyRecordedV1, surveyFailedV1, plannedCheckSchemaV2, checksPlannedV2, reviewVocabularyV4, vocabularyV4, phaseSchemaV4, reviewConfiguredV5, phaseStartedV4, phaseFinishedV4, worktreeCheckedV4, attemptFailedV4, workerLostV4, reportWrittenV4, decisionText, decidedFix, decidedLeave, decidedAsk, decidedDeparture, recordedDecisionSchema, decisionsRecordedV1, reviewVocabularyV5, vocabularyV5, blockerSchemaV5, phaseFinishedV5, attemptFailedV5, claimedPathSchema, maxClaimFilesPerEvent, pathsOnce, filesClaimedV1, claimsLostV1, fixPinnedV1, reviewVocabularyV6, vocabularyV6, phaseSchemaV6, editingPhaseSchemaV6, checkPhaseSchemaV6, phaseStartedV5, phaseFinishedV6, worktreeCheckedV5, attemptFailedV6, workerLostV5, reportWrittenV5, treeRevisedV2, fixRecordedV2, checkRanV2, answerSchemaV1, answerNoteLengthV1, answerRecordedV1, answerPassV1, recordedSettingsV1, settingLayerSchemaV1, fileLayerSchemaV1, settingNameSchemaV1, settingTextSchemaV1, recordedCheckSettingV1, settingLayersSchemaV1, runtimeLayersMatch, settingsSourcesShapeV1, sourcesProblem, refineSources, settingsRecordedV1, reviewConfiguredV6, scopeRequestSchemaV2, scopeCapturedV2, plannedCheckSchemaV3, checksPlannedV3, fixSettingsRecordedV1, fixPinnedV2, reviewVocabularyV7, vocabularyV7, attemptNumber, checkStartedV1, checkRanV3, restoredFileSchemaV1, treeRestoredV1, worktreeCheckedV6, attemptFailedV7, fixReopenedV1, commitsPreparedV1, commitsDroppedV1, reviewVocabularyV8, vocabularyV8, phaseSchemaV8, editingPhaseSchemaV8, reviewConfiguredV7, phaseStartedV6, phaseFinishedV7, worktreeCheckedV7, attemptFailedV8, workerLostV6, reportWrittenV6, treeRevisedV3, fixRecordedV3, unitUnattemptedV2, fixReopenedV2, documentationItemIdSchema, documentationSearchId, documentationItemSchemaV1, documentationPlannedV1, reviewVocabularyV9, vocabularyV9, phaseSchemaV9, checkPhaseSchemaV9, reviewConfiguredV8, phaseStartedV7, phaseFinishedV8, worktreeCheckedV8, checkStartedV2, checkRanV4, comparisonWordsLengthV1, fixRecordedV4, reportWrittenV7, reviewVocabularyV10, verdictBasisSchemaV10, reviewConfiguredV9, citedRunLimitsV1, frozenProbeSchemaV1, citedRunFieldsV1, foundRunFieldsV1, verdictsRecordedV2, validationRunSchemaV1, fixedFindingSchemaV2, fixRecordedV5, reviewVocabularyV11, vocabularyV11, phaseSchemaV11, phaseStartedV8, phaseFinishedV9, worktreeCheckedV9, attemptFailedV9, workerLostV7, reportWrittenV8, githubHostSchemaV1, githubNameSchemaV1, pullRequestTargetSchemaV1, githubUrlSchemaV1, scopeRequestSchemaV3, pullRequestFactsSchemaV1, scopeCapturedV3, recordedSettingsV2, settingNameSchemaV2, languageTagSchemaV1, settingsRecordedV2, reviewConfiguredV10, partFailuresSchemaV1, droppedPartSchemaV1, partName, refineExplanation, explanationRecordedV1, reviewVocabularyV12, vocabularyV12, reviewConfiguredV11, verifierNoteLengthV1, verifierNoteSchemaV1, unconfirmedSchemaV1, verdictsRecordedV3, droppedPartSchemaV2, explanationRecordedV2, publicationMarkerSchemaV1, publishPreparedShapeV1, publishPreparedV1, githubItemSchemaV1, publishPostedShapeV1, eachFindingOneComment, publishPostedV1, publishDroppedV1, reviewVocabularyV13, vocabularyV13, settledChoiceSchemaV1, settlementRulesV1, blankText, blankOriginText, recordedFixV1, recordedLeaveV1, recordedAskV1, decidedLeaveV2, recordedDecisionSchemaV2, decisionsRecordedV2, reviewVocabularyV14, vocabularyV14, reviewConfiguredV12, droppedPartSchemaV3, explanationRecordedV3, reviewVocabularyV15, vocabularyV15, reviewConfiguredV13, droppedPartSchemaV4, explanationRecordedV4, reviewVocabularyV16, vocabularyV16, riskGradeSchemaV1, reviewConfiguredV14, reviewConfiguredV15, assessmentLimitsV1, assessmentRecordedV1, assessmentFailedV1, riskGradedV1, droppedPartSchemaV5, explanationRecordedV5, recordedSettingsV3, settingNameSchemaV3, approvalPolicySchemaV1, settingsRecordedV3, reviewConfiguredV16, approvalVocabularyV1, reviewEventSchemaV1, approvalReasonSchemaV1, approvalLimitsV1, githubLoginSchemaV1, approvalFindingsLimitV1, conditionHolds, approvalConditionsSchemaV1, conditionReasonsV1, approvalDecisionSchemaV1, publishPreparedV2, publishPostedV2, reviewVocabularyV17, vocabularyV17, originSchemaV1, deciderOriginSchemaV1, recordedFixV2, recordedLeaveV2, recordedAskV2, recordedDecisionSchemaV3, decisionsRecordedV3, originJudgedV1, reviewVocabularyV18, vocabularyV18, existingSettingNamesV1, recordedSettingsV4, recordedSettingsV5, settingNameSchemaV4, settingNameSchemaV5, existingValuesShapeV1, refineExistingLayers, settingsRecordedV4, settingsRecordedV5, reviewConfiguredV17, reviewConfiguredV18, runIdSchemaV1, carriedEntriesLimitV1, carriedEntrySchemaV1, originsCarriedV1, decisionMatchSchemaV1, recordedFixV3, recordedLeaveV3, recordedAskV3, recordedDecisionSchemaV4, decisionsRecordedV4, originSourceSchemaV1, approvalConditionsSchemaV2, approvalDecisionSchemaV2, publishPreparedV3, eventRegistry;
+var reviewVocabularyV1, vocabulary, angleSchema, finderAngleSchema, phaseSchema, candidatePhaseSchema, deduplicationPhaseSchema, verificationPhaseSchema, phaseOutcomeSchema, recordedBlockerCodeSchema, verdictSchema, severitySchema, reviewIdentifiersV1, candidateIdSchema, groupIdSchema, unitKeySchema, recordedTextLengthV1, recordedTextSchema, runCreatedV1, runAbandonedV1, commitId, frozenFileSchema, scopeFileSchema, scopeRequestSchema, scopeModeSchema, scopeCapturedV1, effortSchema, accessSchema, deniedToolSchema, sessionIdSchema, workerLaunchedV1, workerOutcomeSchema, workerFinishedV1, workerLostV1, pinnedRoleSchema, reviewConfiguredV1, limitsChangedV1, phaseStartedV1, blockerSchema, phaseFinishedV1, worktreeCheckedV1, recordedCandidateSchema, leadSchema, candidatesRecordedFields, candidatesRecordedV1, changeTextLengthV1, changeTextSchema, changeSourceSchema, changeWhyFromCountV1, changeRestsOnCountV1, changeConditionFilesCountV1, changeConditionSchema, changeReadingSchema, candidatesRecordedV2, changeReadingSchemaV2, candidatesRecordedV3, attemptFailedV1, angleFailedV1, deduplicationRecordedV1, verificationPlannedV1, verdictsRecordedV1, groupUnverifiedV1, rankedFindingSchema, rankingRecordedV1, spendSchema, reportWrittenV1, reviewVocabularyV2, reviewIdentifiersV2, vocabularyV2, phaseSchemaV2, checkPhaseSchemaV2, editingPhaseSchemaV2, checkKindSchemaV2, clusterIdSchemaV2, batchKeySchemaV2, blockerSchemaV2, reviewConfiguredV2, phaseStartedV2, phaseFinishedV2, maxStraysPerCheck, worktreeCheckedV2, attemptFailedV2, workerLostV2, reportWrittenV2, fixesPlannedV1, fixesReplannedV1, plannedCheckSchema, checksPlannedV1, checkRanV1, commitMessageSchema, fixedFindingSchema, fixRecordedV1, revisedFileSchema, treeRevisedV1, unitUnattemptedV1, commitsCreatedV1, reviewVocabularyV3, vocabularyV3, phaseSchemaV3, checkKindSchemaV3, checkBaseSchemaV3, blockerSchemaV3, reviewConfiguredV3, codexWindowsSandboxesV4, reviewConfiguredV4, phaseStartedV3, phaseFinishedV3, worktreeCheckedV3, attemptFailedV3, workerLostV3, reportWrittenV3, surveyPathSchema, conventionSourceSchema, userRuleDecisionSchema, surveyedCheckSchema, surveyRecordedV1, surveyFailedV1, plannedCheckSchemaV2, checksPlannedV2, reviewVocabularyV4, vocabularyV4, phaseSchemaV4, reviewConfiguredV5, phaseStartedV4, phaseFinishedV4, worktreeCheckedV4, attemptFailedV4, workerLostV4, reportWrittenV4, decisionText, decidedFix, decidedLeave, decidedAsk, decidedDeparture, recordedDecisionSchema, decisionsRecordedV1, reviewVocabularyV5, vocabularyV5, blockerSchemaV5, phaseFinishedV5, attemptFailedV5, claimedPathSchema, maxClaimFilesPerEvent, pathsOnce, filesClaimedV1, claimsLostV1, fixPinnedV1, reviewVocabularyV6, vocabularyV6, phaseSchemaV6, editingPhaseSchemaV6, checkPhaseSchemaV6, phaseStartedV5, phaseFinishedV6, worktreeCheckedV5, attemptFailedV6, workerLostV5, reportWrittenV5, treeRevisedV2, fixRecordedV2, checkRanV2, answerSchemaV1, answerNoteLengthV1, answerRecordedV1, answerPassV1, recordedSettingsV1, settingLayerSchemaV1, fileLayerSchemaV1, settingNameSchemaV1, settingTextSchemaV1, recordedCheckSettingV1, settingLayersSchemaV1, runtimeLayersMatch, settingsSourcesShapeV1, sourcesProblem, refineSources, settingsRecordedV1, reviewConfiguredV6, scopeRequestSchemaV2, scopeCapturedV2, plannedCheckSchemaV3, checksPlannedV3, fixSettingsRecordedV1, fixPinnedV2, reviewVocabularyV7, vocabularyV7, attemptNumber, checkStartedV1, checkRanV3, restoredFileSchemaV1, treeRestoredV1, worktreeCheckedV6, attemptFailedV7, fixReopenedV1, commitsPreparedV1, commitsDroppedV1, reviewVocabularyV8, vocabularyV8, phaseSchemaV8, editingPhaseSchemaV8, reviewConfiguredV7, phaseStartedV6, phaseFinishedV7, worktreeCheckedV7, attemptFailedV8, workerLostV6, reportWrittenV6, treeRevisedV3, fixRecordedV3, unitUnattemptedV2, fixReopenedV2, documentationItemIdSchema, documentationSearchId, documentationItemSchemaV1, documentationPlannedV1, reviewVocabularyV9, vocabularyV9, phaseSchemaV9, checkPhaseSchemaV9, reviewConfiguredV8, phaseStartedV7, phaseFinishedV8, worktreeCheckedV8, checkStartedV2, checkRanV4, comparisonWordsLengthV1, fixRecordedV4, reportWrittenV7, reviewVocabularyV10, verdictBasisSchemaV10, reviewConfiguredV9, citedRunLimitsV1, frozenProbeSchemaV1, citedRunFieldsV1, foundRunFieldsV1, verdictsRecordedV2, validationRunSchemaV1, fixedFindingSchemaV2, fixRecordedV5, reviewVocabularyV11, vocabularyV11, phaseSchemaV11, phaseStartedV8, phaseFinishedV9, worktreeCheckedV9, attemptFailedV9, workerLostV7, reportWrittenV8, githubHostSchemaV1, githubNameSchemaV1, pullRequestTargetSchemaV1, githubUrlSchemaV1, scopeRequestSchemaV3, pullRequestFactsSchemaV1, scopeCapturedV3, recordedSettingsV2, settingNameSchemaV2, languageTagSchemaV1, settingsRecordedV2, reviewConfiguredV10, partFailuresSchemaV1, droppedPartSchemaV1, partName, refineExplanation, explanationRecordedV1, reviewVocabularyV12, vocabularyV12, reviewConfiguredV11, verifierNoteLengthV1, verifierNoteSchemaV1, unconfirmedSchemaV1, verdictsRecordedV3, droppedPartSchemaV2, explanationRecordedV2, publicationMarkerSchemaV1, publishPreparedShapeV1, publishPreparedV1, githubItemSchemaV1, publishPostedShapeV1, eachFindingOneComment, publishPostedV1, publishDroppedV1, reviewVocabularyV13, vocabularyV13, settledChoiceSchemaV1, settlementRulesV1, blankText, blankOriginText, recordedFixV1, recordedLeaveV1, recordedAskV1, decidedLeaveV2, recordedDecisionSchemaV2, decisionsRecordedV2, reviewVocabularyV14, vocabularyV14, reviewConfiguredV12, droppedPartSchemaV3, explanationRecordedV3, reviewVocabularyV15, vocabularyV15, reviewConfiguredV13, droppedPartSchemaV4, explanationRecordedV4, reviewVocabularyV16, vocabularyV16, riskGradeSchemaV1, reviewConfiguredV14, reviewConfiguredV15, assessmentLimitsV1, assessmentRecordedV1, assessmentFailedV1, riskGradedV1, droppedPartSchemaV5, explanationRecordedV5, recordedSettingsV3, settingNameSchemaV3, approvalPolicySchemaV1, settingsRecordedV3, reviewConfiguredV16, approvalVocabularyV1, reviewEventSchemaV1, approvalReasonSchemaV1, approvalLimitsV1, githubLoginSchemaV1, approvalFindingsLimitV1, conditionHolds, approvalConditionsSchemaV1, conditionReasonsV1, approvalDecisionSchemaV1, publishPreparedV2, publishPostedV2, reviewVocabularyV17, vocabularyV17, originSchemaV1, deciderOriginSchemaV1, recordedFixV2, recordedLeaveV2, recordedAskV2, recordedDecisionSchemaV3, decisionsRecordedV3, originJudgedV1, reviewVocabularyV18, vocabularyV18, existingSettingNamesV1, recordedSettingsV4, recordedSettingsV5, settingNameSchemaV4, settingNameSchemaV5, existingValuesShapeV1, refineExistingLayers, settingsRecordedV4, settingsRecordedV5, reviewConfiguredV17, reviewConfiguredV18, runIdSchemaV1, carriedEntriesLimitV1, carriedEntrySchemaV1, originsCarriedV1, decisionMatchSchemaV1, recordedFixV3, recordedLeaveV3, recordedAskV3, recordedDecisionSchemaV4, decisionsRecordedV4, originSourceSchemaV1, approvalConditionsSchemaV2, approvalDecisionSchemaV2, publishPreparedV3, reviewVocabularyV19, vocabularyV19, phaseSchemaV19, phaseStartedV9, phaseFinishedV10, worktreeCheckedV10, attemptFailedV10, workerLostV8, reportWrittenV9, relatedListLimitV1, relatedSettingNamesV1, recordedSettingsV6, recordedSettingsV7, settingNameSchemaV6, settingNameSchemaV7, relatedValuesShapeV1, refineRelatedLayers, settingsRecordedV6, settingsRecordedV7, reviewConfiguredV19, reviewConfiguredV20, relatedLimitsV1, relatedRevisionSchemaV1, relatedSourceSchemaV1, relatedEntrySchemaV1, relatedNamedV1, relatedCommitSchemaV1, relatedDetailSchemaV1, relatedResolutionSchemaV1, relatedFetchSchemaV1, relatedResolvedV1, relatedFailedV1, relatedLostV1, citedLimitV1, relatedCitedV1, eventRegistry;
 var init_events = __esm({
   "src/checkpoint/events.ts"() {
     "use strict";
@@ -23563,20 +23563,261 @@ var init_events = __esm({
       const findings = prepared.approval.conditions.findings;
       if (findings !== null && findings.left.some((entry) => findings.findings.includes(entry.finding))) context.addIssue({ code: "custom", message: "no finding both prevents the approval and is left by a setting", path: ["approval", "conditions", "findings", "left"] });
     });
+    reviewVocabularyV19 = {
+      ...reviewVocabularyV18,
+      phases: [
+        "survey",
+        "related",
+        "triage",
+        "finders",
+        "deduplication",
+        "verification",
+        "sweep",
+        "sweep-deduplication",
+        "sweep-verification",
+        "merge-rank",
+        "decision",
+        "explanation",
+        "baseline-checks",
+        "fixes",
+        "documentation",
+        "checks",
+        "base-checks",
+        "repair",
+        "repair-checks",
+        "answer",
+        "answer-checks",
+        "report"
+      ],
+      namedCauses: ["malformed", "no-source", "outside-list", "needs-exact", "duplicate", "limit"],
+      resolvedCauses: ["unresolved", "not-found", "unreachable", "timeout", "checkout"],
+      commitMarks: ["text", "remote", "local"],
+      revisionKinds: ["commit", "tag", "branch", "pull-request"],
+      sourceKinds: ["commit", "pull-request", "file"],
+      citationResults: ["found", "no-tree", "no-file", "no-line", "unchecked"],
+      citationPlaceKinds: ["candidate", "finding", "verdict", "decision", "triage", "assessor", "writer", "fixer", "documentation"]
+    };
+    vocabularyV19 = reviewVocabularyV19;
+    phaseSchemaV19 = external_exports.enum(vocabularyV19.phases);
+    phaseStartedV9 = external_exports.strictObject({
+      phase: phaseSchemaV19,
+      attempt: external_exports.number().int().min(1)
+    });
+    phaseFinishedV10 = external_exports.strictObject({
+      phase: phaseSchemaV19,
+      attempt: external_exports.number().int().min(1),
+      outcome: external_exports.enum(vocabularyV3.phaseOutcomes),
+      blocker: blockerSchemaV5.nullable()
+    }).refine((finish) => finish.outcome === "blocked" === (finish.blocker !== null), {
+      message: "a blocker is present exactly when the outcome is blocked",
+      path: ["blocker"]
+    });
+    worktreeCheckedV10 = external_exports.strictObject({
+      ...worktreeCheckedV6.shape,
+      phase: phaseSchemaV19
+    }).refine((check2) => check2.drifted === (check2.files.length > 0 || check2.head !== null), {
+      message: "drifted exactly when some file differs or HEAD moved",
+      path: ["drifted"]
+    });
+    attemptFailedV10 = external_exports.strictObject({
+      ...attemptFailedV7.shape,
+      phase: phaseSchemaV19
+    });
+    workerLostV8 = external_exports.strictObject({
+      workerId: external_exports.uuid(),
+      phase: phaseSchemaV19.nullable(),
+      key: unitKeySchema.nullable(),
+      reason: external_exports.string().min(1).max(1e3)
+    }).refine((lost) => lost.phase === null === (lost.key === null), {
+      message: "a lost worker names both its phase and its unit key, or neither",
+      path: ["key"]
+    });
+    reportWrittenV9 = external_exports.strictObject({
+      report: artifactReferenceSchema,
+      statistics: external_exports.strictObject({
+        phases: external_exports.array(spendSchema.extend({ phase: phaseSchemaV19 })),
+        total: spendSchema,
+        budgetApplied: external_exports.boolean()
+      }),
+      patches: external_exports.array(artifactReferenceSchema).max(2e3)
+    });
+    relatedListLimitV1 = 50;
+    relatedSettingNamesV1 = ["related.repositories", "related.clones"];
+    recordedSettingsV6 = {
+      names: [
+        "review.base",
+        ...existingSettingNamesV1,
+        "scope.default",
+        "scope.exclude",
+        "checks.build",
+        "checks.typecheck",
+        "checks.lint",
+        "checks.test",
+        "checks.timeout_minutes",
+        "tools.path",
+        "conventions.user_rules",
+        ...relatedSettingNamesV1,
+        "budget.usd",
+        "run.concurrency",
+        "runtimes.claude.strong",
+        "runtimes.claude.fast",
+        "runtimes.claude.executable",
+        "runtimes.claude.args",
+        "runtimes.codex.strong",
+        "runtimes.codex.fast",
+        "runtimes.codex.executable",
+        "runtimes.codex.args",
+        "runtimes.codex.windows_sandbox"
+      ],
+      related: relatedSettingNamesV1
+    };
+    recordedSettingsV7 = {
+      names: [
+        "review.base",
+        "review.language",
+        "review.approval",
+        ...existingSettingNamesV1,
+        "scope.default",
+        "scope.exclude",
+        "checks.build",
+        "checks.typecheck",
+        "checks.lint",
+        "checks.test",
+        "checks.timeout_minutes",
+        "tools.path",
+        "conventions.user_rules",
+        ...relatedSettingNamesV1,
+        "budget.usd",
+        "run.concurrency",
+        "runtimes.claude.strong",
+        "runtimes.claude.fast",
+        "runtimes.claude.executable",
+        "runtimes.claude.args",
+        "runtimes.codex.strong",
+        "runtimes.codex.fast",
+        "runtimes.codex.executable",
+        "runtimes.codex.args",
+        "runtimes.codex.windows_sandbox",
+        "github.executable",
+        "github.args"
+      ]
+    };
+    settingNameSchemaV6 = external_exports.enum(recordedSettingsV6.names);
+    settingNameSchemaV7 = external_exports.enum(recordedSettingsV7.names);
+    relatedValuesShapeV1 = {
+      "related.repositories": external_exports.array(external_exports.string().min(1).max(300)).max(relatedListLimitV1),
+      "related.clones": external_exports.array(settingTextSchemaV1).max(relatedListLimitV1)
+    };
+    refineRelatedLayers = (recorded, context) => {
+      if (!relatedSettingNamesV1.every((name) => recorded.layers[name] !== void 0)) context.addIssue({ code: "custom", message: "the layer of each setting of the related repositories is recorded", path: ["layers"] });
+    };
+    settingsRecordedV6 = external_exports.strictObject({
+      files: settingsSourcesShapeV1.files,
+      repository: settingsSourcesShapeV1.repository,
+      values: external_exports.strictObject({ ...settingsRecordedV4.shape.values.shape, ...relatedValuesShapeV1 }),
+      layers: external_exports.partialRecord(settingNameSchemaV6, settingLayerSchemaV1),
+      notFollowed: external_exports.array(external_exports.strictObject({ name: settingNameSchemaV6, repository: external_exports.json(), value: external_exports.json(), layer: settingLayerSchemaV1 })).max(recordedSettingsV6.names.length),
+      ignored: settingsSourcesShapeV1.ignored
+    }).superRefine((recorded, context) => {
+      refineSources(recorded, context);
+      refineExistingLayers(recorded, context);
+      refineRelatedLayers(recorded, context);
+    });
+    settingsRecordedV7 = external_exports.strictObject({
+      files: settingsSourcesShapeV1.files,
+      repository: settingsSourcesShapeV1.repository,
+      values: external_exports.strictObject({ ...settingsRecordedV5.shape.values.shape, ...relatedValuesShapeV1 }),
+      layers: external_exports.partialRecord(settingNameSchemaV7, settingLayerSchemaV1),
+      notFollowed: external_exports.array(external_exports.strictObject({ name: settingNameSchemaV7, repository: external_exports.json(), value: external_exports.json(), layer: settingLayerSchemaV1 })).max(recordedSettingsV7.names.length),
+      ignored: settingsSourcesShapeV1.ignored
+    }).superRefine((recorded, context) => {
+      refineSources(recorded, context);
+      refineExistingLayers(recorded, context);
+      refineRelatedLayers(recorded, context);
+    });
+    reviewConfiguredV19 = external_exports.strictObject({
+      ...reviewConfiguredV4.shape,
+      settings: settingsRecordedV6
+    }).superRefine(refineRecordedConfiguration);
+    reviewConfiguredV20 = external_exports.strictObject({
+      ...reviewConfiguredV4.shape,
+      settings: settingsRecordedV7
+    }).superRefine(refineRecordedConfiguration);
+    relatedLimitsV1 = { entries: 20, read: 5, repository: 300, revision: 300, reason: 500, quote: 1e3, note: 1e3, path: 1e3, detail: 300 };
+    relatedRevisionSchemaV1 = external_exports.strictObject({ kind: external_exports.enum(vocabularyV19.revisionKinds), name: external_exports.string().min(1).max(relatedLimitsV1.revision) });
+    relatedSourceSchemaV1 = external_exports.discriminatedUnion("kind", [
+      external_exports.strictObject({ kind: external_exports.literal("commit"), commit: external_exports.string().min(1).max(64).nullable(), quote: external_exports.string().max(relatedLimitsV1.quote) }),
+      external_exports.strictObject({ kind: external_exports.literal("pull-request"), quote: external_exports.string().max(relatedLimitsV1.quote) }),
+      external_exports.strictObject({ kind: external_exports.literal("file"), path: external_exports.string().min(1).max(relatedLimitsV1.path).nullable(), quote: external_exports.string().max(relatedLimitsV1.quote) })
+    ]);
+    relatedEntrySchemaV1 = external_exports.strictObject({
+      repository: external_exports.string().min(1).max(relatedLimitsV1.repository),
+      revision: relatedRevisionSchemaV1.nullable(),
+      reason: external_exports.string().min(1).max(relatedLimitsV1.reason),
+      source: relatedSourceSchemaV1,
+      state: external_exports.union([external_exports.literal("accepted"), external_exports.enum(vocabularyV19.namedCauses)]),
+      found: external_exports.strictObject({ base: external_exports.boolean(), change: external_exports.boolean() }).nullable()
+    }).refine((entry) => entry.found === null || entry.source.kind === "file", { message: "only a file source records where the quote is", path: ["found"] });
+    relatedNamedV1 = external_exports.strictObject({
+      workerId: external_exports.uuid(),
+      entries: external_exports.array(relatedEntrySchemaV1).max(relatedLimitsV1.entries),
+      note: external_exports.string().max(relatedLimitsV1.note)
+    }).refine((named) => named.entries.filter((entry) => entry.state === "accepted").length <= relatedLimitsV1.read, { message: `at most ${String(relatedLimitsV1.read)} entries are accepted`, path: ["entries"] });
+    relatedCommitSchemaV1 = external_exports.string().regex(/^[0-9a-f]{40}$/);
+    relatedDetailSchemaV1 = external_exports.string().min(1).max(relatedLimitsV1.detail);
+    relatedResolutionSchemaV1 = external_exports.strictObject({
+      place: external_exports.number().int().min(1).max(relatedLimitsV1.entries),
+      commit: relatedCommitSchemaV1.nullable(),
+      by: external_exports.enum(vocabularyV19.commitMarks).nullable(),
+      cause: external_exports.enum(vocabularyV19.resolvedCauses).nullable(),
+      detail: relatedDetailSchemaV1.nullable()
+    }).superRefine((entry, context) => {
+      if (entry.commit === null !== (entry.by === null)) context.addIssue({ code: "custom", message: "a commit is recorded exactly with what gave it", path: ["by"] });
+      if (entry.cause === null !== (entry.detail === null)) context.addIssue({ code: "custom", message: "a cause is recorded exactly with its detail", path: ["detail"] });
+      if (entry.cause === null && entry.commit === null) context.addIssue({ code: "custom", message: "an entry has a commit, a cause or both", path: ["cause"] });
+      if (entry.cause !== null && entry.cause === "checkout" !== (entry.commit !== null)) context.addIssue({ code: "custom", message: "only the cause checkout keeps the commit", path: ["commit"] });
+    });
+    relatedFetchSchemaV1 = external_exports.strictObject({
+      place: external_exports.number().int().min(1).max(relatedLimitsV1.entries),
+      from: external_exports.enum(["local", "remote"]),
+      startedAt: external_exports.iso.datetime(),
+      endedAt: external_exports.iso.datetime()
+    });
+    relatedResolvedV1 = external_exports.strictObject({
+      entries: external_exports.array(relatedResolutionSchemaV1).max(relatedLimitsV1.read),
+      fetches: external_exports.array(relatedFetchSchemaV1).max(relatedLimitsV1.read)
+    }).refine((resolved) => new Set(resolved.entries.map((entry) => entry.place)).size === resolved.entries.length, { message: "each entry is resolved once", path: ["entries"] });
+    relatedFailedV1 = external_exports.strictObject({ reason: recordedTextSchema });
+    relatedLostV1 = external_exports.strictObject({
+      phase: phaseSchemaV19,
+      entries: external_exports.array(external_exports.strictObject({ place: external_exports.number().int().min(1).max(relatedLimitsV1.entries), detail: relatedDetailSchemaV1 })).min(1).max(relatedLimitsV1.read)
+    }).refine((lost) => new Set(lost.entries.map((entry) => entry.place)).size === lost.entries.length, { message: "each tree is lost once", path: ["entries"] });
+    citedLimitV1 = 2e3;
+    relatedCitedV1 = external_exports.strictObject({
+      citations: external_exports.array(external_exports.strictObject({
+        text: external_exports.string().min(1).max(2e3),
+        repository: external_exports.string().min(1).max(relatedLimitsV1.repository),
+        commit: external_exports.string().regex(/^[0-9a-f]{7,40}$/),
+        path: external_exports.string().min(1).max(relatedLimitsV1.path),
+        line: external_exports.number().int().min(1),
+        place: external_exports.strictObject({ kind: external_exports.enum(vocabularyV19.citationPlaceKinds), id: external_exports.string().min(1).max(200) }),
+        result: external_exports.enum(vocabularyV19.citationResults)
+      })).min(1).max(citedLimitV1)
+    });
     eventRegistry = defineRegistry({
       "run.created": { 1: { schema: runCreatedV1 } },
       "run.abandoned": { 1: { schema: runAbandonedV1 } },
       "scope.captured": { 1: { schema: scopeCapturedV1 }, 2: { schema: scopeCapturedV2 }, 3: { schema: scopeCapturedV3 } },
       "worker.launched": { 1: { schema: workerLaunchedV1 } },
       "worker.finished": { 1: { schema: workerFinishedV1 } },
-      "worker.lost": { 1: { schema: workerLostV1 }, 2: { schema: workerLostV2 }, 3: { schema: workerLostV3 }, 4: { schema: workerLostV4 }, 5: { schema: workerLostV5 }, 6: { schema: workerLostV6 }, 7: { schema: workerLostV7 } },
-      "review.configured": { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 }, 16: { schema: reviewConfiguredV16 }, 17: { schema: reviewConfiguredV17 }, 18: { schema: reviewConfiguredV18 } },
+      "worker.lost": { 1: { schema: workerLostV1 }, 2: { schema: workerLostV2 }, 3: { schema: workerLostV3 }, 4: { schema: workerLostV4 }, 5: { schema: workerLostV5 }, 6: { schema: workerLostV6 }, 7: { schema: workerLostV7 }, 8: { schema: workerLostV8 } },
+      "review.configured": { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 }, 16: { schema: reviewConfiguredV16 }, 17: { schema: reviewConfiguredV17 }, 18: { schema: reviewConfiguredV18 }, 19: { schema: reviewConfiguredV19 }, 20: { schema: reviewConfiguredV20 } },
       "limits.changed": { 1: { schema: limitsChangedV1 } },
-      "phase.started": { 1: { schema: phaseStartedV1 }, 2: { schema: phaseStartedV2 }, 3: { schema: phaseStartedV3 }, 4: { schema: phaseStartedV4 }, 5: { schema: phaseStartedV5 }, 6: { schema: phaseStartedV6 }, 7: { schema: phaseStartedV7 }, 8: { schema: phaseStartedV8 } },
-      "phase.finished": { 1: { schema: phaseFinishedV1 }, 2: { schema: phaseFinishedV2 }, 3: { schema: phaseFinishedV3 }, 4: { schema: phaseFinishedV4 }, 5: { schema: phaseFinishedV5 }, 6: { schema: phaseFinishedV6 }, 7: { schema: phaseFinishedV7 }, 8: { schema: phaseFinishedV8 }, 9: { schema: phaseFinishedV9 } },
-      "worktree.checked": { 1: { schema: worktreeCheckedV1 }, 2: { schema: worktreeCheckedV2 }, 3: { schema: worktreeCheckedV3 }, 4: { schema: worktreeCheckedV4 }, 5: { schema: worktreeCheckedV5 }, 6: { schema: worktreeCheckedV6 }, 7: { schema: worktreeCheckedV7 }, 8: { schema: worktreeCheckedV8 }, 9: { schema: worktreeCheckedV9 } },
+      "phase.started": { 1: { schema: phaseStartedV1 }, 2: { schema: phaseStartedV2 }, 3: { schema: phaseStartedV3 }, 4: { schema: phaseStartedV4 }, 5: { schema: phaseStartedV5 }, 6: { schema: phaseStartedV6 }, 7: { schema: phaseStartedV7 }, 8: { schema: phaseStartedV8 }, 9: { schema: phaseStartedV9 } },
+      "phase.finished": { 1: { schema: phaseFinishedV1 }, 2: { schema: phaseFinishedV2 }, 3: { schema: phaseFinishedV3 }, 4: { schema: phaseFinishedV4 }, 5: { schema: phaseFinishedV5 }, 6: { schema: phaseFinishedV6 }, 7: { schema: phaseFinishedV7 }, 8: { schema: phaseFinishedV8 }, 9: { schema: phaseFinishedV9 }, 10: { schema: phaseFinishedV10 } },
+      "worktree.checked": { 1: { schema: worktreeCheckedV1 }, 2: { schema: worktreeCheckedV2 }, 3: { schema: worktreeCheckedV3 }, 4: { schema: worktreeCheckedV4 }, 5: { schema: worktreeCheckedV5 }, 6: { schema: worktreeCheckedV6 }, 7: { schema: worktreeCheckedV7 }, 8: { schema: worktreeCheckedV8 }, 9: { schema: worktreeCheckedV9 }, 10: { schema: worktreeCheckedV10 } },
       "candidates.recorded": { 1: { schema: candidatesRecordedV1 }, 2: { schema: candidatesRecordedV2 }, 3: { schema: candidatesRecordedV3 } },
-      "attempt.failed": { 1: { schema: attemptFailedV1 }, 2: { schema: attemptFailedV2 }, 3: { schema: attemptFailedV3 }, 4: { schema: attemptFailedV4 }, 5: { schema: attemptFailedV5 }, 6: { schema: attemptFailedV6 }, 7: { schema: attemptFailedV7 }, 8: { schema: attemptFailedV8 }, 9: { schema: attemptFailedV9 } },
+      "attempt.failed": { 1: { schema: attemptFailedV1 }, 2: { schema: attemptFailedV2 }, 3: { schema: attemptFailedV3 }, 4: { schema: attemptFailedV4 }, 5: { schema: attemptFailedV5 }, 6: { schema: attemptFailedV6 }, 7: { schema: attemptFailedV7 }, 8: { schema: attemptFailedV8 }, 9: { schema: attemptFailedV9 }, 10: { schema: attemptFailedV10 } },
       "angle.failed": { 1: { schema: angleFailedV1 } },
       "assessment.recorded": { 1: { schema: assessmentRecordedV1 } },
       "assessment.failed": { 1: { schema: assessmentFailedV1 } },
@@ -23585,7 +23826,7 @@ var init_events = __esm({
       "verdicts.recorded": { 1: { schema: verdictsRecordedV1 }, 2: { schema: verdictsRecordedV2 }, 3: { schema: verdictsRecordedV3 } },
       "group.unverified": { 1: { schema: groupUnverifiedV1 } },
       "ranking.recorded": { 1: { schema: rankingRecordedV1 } },
-      "report.written": { 1: { schema: reportWrittenV1 }, 2: { schema: reportWrittenV2 }, 3: { schema: reportWrittenV3 }, 4: { schema: reportWrittenV4 }, 5: { schema: reportWrittenV5 }, 6: { schema: reportWrittenV6 }, 7: { schema: reportWrittenV7 }, 8: { schema: reportWrittenV8 } },
+      "report.written": { 1: { schema: reportWrittenV1 }, 2: { schema: reportWrittenV2 }, 3: { schema: reportWrittenV3 }, 4: { schema: reportWrittenV4 }, 5: { schema: reportWrittenV5 }, 6: { schema: reportWrittenV6 }, 7: { schema: reportWrittenV7 }, 8: { schema: reportWrittenV8 }, 9: { schema: reportWrittenV9 } },
       "fixes.planned": { 1: { schema: fixesPlannedV1 } },
       "fixes.replanned": { 1: { schema: fixesReplannedV1 } },
       "checks.planned": { 1: { schema: checksPlannedV1 }, 2: { schema: checksPlannedV2 }, 3: { schema: checksPlannedV3 } },
@@ -23614,7 +23855,12 @@ var init_events = __esm({
       "explanation.recorded": { 1: { schema: explanationRecordedV1 }, 2: { schema: explanationRecordedV2 }, 3: { schema: explanationRecordedV3 }, 4: { schema: explanationRecordedV4 }, 5: { schema: explanationRecordedV5 } },
       "publish.prepared": { 1: { schema: publishPreparedV1 }, 2: { schema: publishPreparedV2 }, 3: { schema: publishPreparedV3 } },
       "publish.posted": { 1: { schema: publishPostedV1 }, 2: { schema: publishPostedV2 } },
-      "publish.dropped": { 1: { schema: publishDroppedV1 } }
+      "publish.dropped": { 1: { schema: publishDroppedV1 } },
+      "related.named": { 1: { schema: relatedNamedV1 } },
+      "related.resolved": { 1: { schema: relatedResolvedV1 } },
+      "related.failed": { 1: { schema: relatedFailedV1 } },
+      "related.lost": { 1: { schema: relatedLostV1 } },
+      "related.cited": { 1: { schema: relatedCitedV1 } }
     });
   }
 });
@@ -23646,7 +23892,7 @@ function candidateIdPrefix(phase, key) {
 function singleUnitKey(phase) {
   return phase === "triage" ? triageUnitKey : phase;
 }
-var finderAngles, finderAngleSchema2, angles, angleSchema2, angleClasses, reviewRoles, isFinderRole, phases, phaseSchema2, fixPhases, answerPhases, checkPhases, checkPhaseSchema, editingPhases, editingPhaseSchema, treeCheckPhases, isCheckPhase, isTreeCheckPhase, isEditingPhase, fixPassEditingPhases, answeredUnits, answersFindings, repairUnitKey, documentationUnitKey, budgetDegradingPhases, isBudgetDegradingPhase, claimingPhases, isClaimingPhase, clusterIdSchema, batchKeySchema, checkOutcomes, checkOutcomeSchema, failedOrTimedOut, candidatePhases, candidatePhaseSchema2, deduplicationPhases, deduplicationPhaseSchema2, verificationPhases, verificationPhaseSchema2, phaseOutcomes, phaseOutcomeSchema2, recordedBlockerCodes, recordedBlockerCodeSchema2, lostClaimWords, blockerActions, continuedCheckUnavailableAction, surveyWorkerFailedAction, surveyWorkerFailedActions, checkKinds, checkKindSchema, checkOrigins, checkOriginSchema, checkBases, checkBaseSchema, conventionLevels, conventionLevelSchema, userRulesSettings, userRulesSettingSchema, fixStatuses, fixStatusSchema, baseReadings, baseReadingSchema, baseSkipReasons, baseSkipReasonKeys, validationMethods, validationMethodSchema, suiteResults, suiteResultSchema, verdicts, verdictSchema2, verdictBases, verdictBasisSchema, verdictBasisWords, changeConditions, riskGrades, riskGradeSchema, unconfirmedKinds, findingKinds, approvalPolicies, approvalPolicySchema, reviewStates, decisionKinds, decisionKindSchema, demandKinds, demandKindSchema, demandReasons, demandReasonSchema, existingResponses, existingResponseSchema, criticalResponses, criticalResponseSchema, decisionCountWords, leaveReasons, leaveReasonSchema, leaveReasonWords, origins, originSchema, originSources, settleSteps, settleStepSchema, settleStepWords, settledChoiceWords, severities, severitySchema2, candidateIdSchema2, groupIdSchema2, sweepIdPrefix, triageUnitKey, assessmentUnitKey, unitKeySchema2, maxRecordedTextLength, unitName;
+var finderAngles, finderAngleSchema2, angles, angleSchema2, angleClasses, reviewRoles, isFinderRole, phases, phaseSchema2, fixPhases, answerPhases, checkPhases, checkPhaseSchema, editingPhases, editingPhaseSchema, treeCheckPhases, isCheckPhase, isTreeCheckPhase, isEditingPhase, fixPassEditingPhases, answeredUnits, answersFindings, repairUnitKey, documentationUnitKey, budgetDegradingPhases, isBudgetDegradingPhase, claimingPhases, isClaimingPhase, clusterIdSchema, batchKeySchema, checkOutcomes, checkOutcomeSchema, failedOrTimedOut, candidatePhases, candidatePhaseSchema2, deduplicationPhases, deduplicationPhaseSchema2, verificationPhases, verificationPhaseSchema2, phaseOutcomes, phaseOutcomeSchema2, recordedBlockerCodes, recordedBlockerCodeSchema2, lostClaimWords, blockerActions, continuedCheckUnavailableAction, surveyWorkerFailedAction, surveyWorkerFailedActions, checkKinds, checkKindSchema, checkOrigins, checkOriginSchema, checkBases, checkBaseSchema, conventionLevels, conventionLevelSchema, userRulesSettings, userRulesSettingSchema, fixStatuses, fixStatusSchema, baseReadings, baseReadingSchema, baseSkipReasons, baseSkipReasonKeys, validationMethods, validationMethodSchema, suiteResults, suiteResultSchema, verdicts, verdictSchema2, verdictBases, verdictBasisSchema, verdictBasisWords, changeConditions, riskGrades, riskGradeSchema, unconfirmedKinds, findingKinds, approvalPolicies, approvalPolicySchema, reviewStates, decisionKinds, decisionKindSchema, demandKinds, demandKindSchema, demandReasons, demandReasonSchema, existingResponses, existingResponseSchema, criticalResponses, criticalResponseSchema, decisionCountWords, leaveReasons, leaveReasonSchema, leaveReasonWords, origins, originSchema, originSources, settleSteps, settleStepSchema, settleStepWords, settledChoiceWords, severities, severitySchema2, candidateIdSchema2, groupIdSchema2, sweepIdPrefix, triageUnitKey, assessmentUnitKey, unitKeySchema2, maxRecordedTextLength, unitName, namedCauses, resolvedCauses, relatedCauses, relatedRevisionKinds, relatedSourceKinds, commitMarks, citationResults, citationPlaceKinds, namerUnitKey;
 var init_vocabulary = __esm({
   "src/review/vocabulary.ts"() {
     "use strict";
@@ -23667,10 +23913,11 @@ var init_vocabulary = __esm({
       ALTITUDE: "design",
       CONVENTIONS: "correctness"
     };
-    reviewRoles = ["surveyor", ...angles.map(roleOfAngle), "assessor", "deduplication", "verifier", "sweep", "merge-rank", "decider", "writer", "fixer", "documentation"];
+    reviewRoles = ["surveyor", "namer", ...angles.map(roleOfAngle), "assessor", "deduplication", "verifier", "sweep", "merge-rank", "decider", "writer", "fixer", "documentation"];
     isFinderRole = (role) => role.startsWith("finder-");
     phases = [
       "survey",
+      "related",
       "triage",
       "finders",
       "deduplication",
@@ -23829,6 +24076,15 @@ var init_vocabulary = __esm({
     unitKeySchema2 = external_exports.string().regex(/^[A-Za-z0-9-]{1,40}$/, "a unit key is letters, digits and dashes");
     maxRecordedTextLength = 4e3;
     unitName = (phase, key) => `${phase}:${key}`;
+    namedCauses = ["malformed", "no-source", "outside-list", "needs-exact", "duplicate", "limit"];
+    resolvedCauses = ["unresolved", "not-found", "unreachable", "timeout", "checkout"];
+    relatedCauses = [...namedCauses, ...resolvedCauses, "lost"];
+    relatedRevisionKinds = ["commit", "tag", "branch", "pull-request"];
+    relatedSourceKinds = ["commit", "pull-request", "file"];
+    commitMarks = ["text", "remote", "local"];
+    citationResults = ["found", "no-tree", "no-file", "no-line", "unchecked"];
+    citationPlaceKinds = ["candidate", "finding", "verdict", "decision", "triage", "assessor", "writer", "fixer", "documentation"];
+    namerUnitKey = "related";
   }
 });
 
@@ -24561,11 +24817,11 @@ function documentationReadiness(fix) {
   if (!fix.revisions.some((revision) => revision.phase === "fixes")) return { kind: "no-fixes-revision" };
   return { kind: "ready" };
 }
-function documentationItemsOf(fix, resolve15) {
+function documentationItemsOf(fix, resolve17) {
   const groups = /* @__PURE__ */ new Map();
   for (const batch of allBatches(fix)) {
     for (const line of fix.answers.fixes[batch.key]?.drift ?? []) {
-      const path = resolve15(line.file);
+      const path = resolve17(line.file);
       const group = documentKey({ path, file: line.file });
       const entry = groups.get(group) ?? { file: line.file, path, drift: [] };
       entry.drift.push({ key: batch.key, file: line.file, what: line.what });
@@ -24681,6 +24937,33 @@ var init_survey_state = __esm({
   }
 });
 
+// src/checkpoint/related-state.ts
+function resolvedEntries(related) {
+  if (related.named === null || related.resolved === null) return [];
+  return related.resolved.entries.flatMap((resolution) => {
+    const entry = entryAt(related, resolution.place);
+    return entry === void 0 ? [] : [{ place: resolution.place, entry, resolution }];
+  });
+}
+function relatedTrees(related, before) {
+  return resolvedEntries(related).filter(({ place, resolution }) => {
+    if (resolution.commit === null || resolution.cause !== null) return false;
+    const lost = lostTreeOf(related, place);
+    return lost === void 0 || before !== void 0 && before < lost.sequence;
+  });
+}
+var emptyRelatedState, entryAt, lostTreeOf, isUnconfirmed, fromLocalFallback;
+var init_related_state = __esm({
+  "src/checkpoint/related-state.ts"() {
+    "use strict";
+    emptyRelatedState = (permitted) => ({ permitted, named: null, resolved: null, failure: null, lost: [], citations: [] });
+    entryAt = (related, place) => related.named?.entries[place - 1];
+    lostTreeOf = (related, place) => related.lost.find((lost) => lost.place === place);
+    isUnconfirmed = (tree) => tree.resolution.by === "text" || tree.entry.revision?.kind === "pull-request";
+    fromLocalFallback = (tree) => tree.resolution.by === "local" && (tree.entry.revision === null || tree.entry.revision.kind === "branch" || tree.entry.revision.kind === "tag");
+  }
+});
+
 // src/checkpoint/review-fold.ts
 function changeReadingOf(account) {
   return account.kind === "given" ? account.reading : null;
@@ -24751,11 +25034,12 @@ function withFailure(review2, drafts, { phase, key }, failure2) {
   ofPhase[key] = { answeredBy: state.answeredBy, failures: [...state.failures, failure2] };
   return { ...review2, units };
 }
-function configure(state, payload, event, { surveyed, decided, documented, compared, cited, explained, reportForm, coreForm, writtenForm, assessed }) {
+function configure(state, payload, event, { surveyed, decided, documented, compared, cited, explained, reportForm, coreForm, writtenForm, assessed }, permitted = null) {
   const current = requireRun(state, event);
   if (current.scope === null) throw invalid(event, "is configured for review before its scope is captured");
   if (current.review !== null) throw invalid(event, "is configured for review twice");
-  const skipped = /* @__PURE__ */ new Set([...payload.fix ? [] : fixPhases, ...surveyed ? [] : ["survey"], ...decided ? [] : ["decision"], ...documented ? [] : ["documentation"], ...compared ? [] : ["base-checks"], ...explained ? [] : ["explanation"], ...answerPhases]);
+  const related = permitted === null || permitted.length === 0 ? null : emptyRelatedState(permitted);
+  const skipped = /* @__PURE__ */ new Set([...payload.fix ? [] : fixPhases, ...surveyed ? [] : ["survey"], ...related === null ? ["related"] : [], ...decided ? [] : ["decision"], ...documented ? [] : ["documentation"], ...compared ? [] : ["base-checks"], ...explained ? [] : ["explanation"], ...answerPhases]);
   const review2 = {
     configuration: payload,
     documentationStep: documented,
@@ -24792,15 +25076,17 @@ function configure(state, payload, event, { surveyed, decided, documented, compa
     continuedFrom: null,
     fix: payload.fix ? emptyFixState() : null,
     survey: surveyed ? emptySurveyState() : null,
+    relatedStep: permitted !== null,
+    related,
     answers: [],
     answerPasses: []
   };
   return withReview(current, review2, event);
 }
-function explainedConfiguration(state, payload, event, { reportForm, coreForm, writtenForm, assessed }, fixVersion) {
+function explainedConfiguration(state, payload, event, { reportForm, coreForm, writtenForm, assessed }, fixVersion, permitted = null) {
   if (payload.fix) throw invalid(event, `is configured to explain its review in a run that fixes, which records version ${fixVersion}`);
   if (state !== void 0 && state.scope !== null && state.scope.pullRequest === null) throw invalid(event, "is configured to explain its review for a pull request, but its scope names none");
-  return configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: true, reportForm, coreForm, writtenForm, assessed });
+  return configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: true, reportForm, coreForm, writtenForm, assessed }, permitted);
 }
 function reopened(review2, drafts, phase, key) {
   const { units, ofPhase } = writableUnits(review2, drafts, phase);
@@ -24817,6 +25103,7 @@ function withFreshAttempts(review2, drafts, phase) {
 }
 function skipReason(phase, review2) {
   if (phase === "survey") return "it was configured before the survey existed";
+  if (phase === "related") return review2.relatedStep ? "its permitted list of related repositories is empty" : "it was configured before a review read related repositories";
   if (phase === "decision") return "it was configured before the decision step existed";
   if (phase === "documentation" && !review2.documentationStep) return "it was configured before the documentation step existed";
   if (phase === "base-checks" && !review2.baseChecksStep) return "it was configured before the checks on the base existed";
@@ -24978,7 +25265,7 @@ function unverifiedGroupsOf(review2) {
     })
   );
 }
-var judgesConditions, conditionsJudgeOf, invalid, unsettled, unsurveyed, unpinnedCodex, configuredV18, configuredV17, configuredV16, configured, configuredV14, configuredV13, configuredV12, configuredV11, configuredV10, configuredV9, configuredV8, configuredV7, configuredV6, configuredV5, configuredV4, configuredV3, configuredV2, configuredV1, limitsChanged, phaseStarted, phaseFinished, worktreeChecked, worktreeCheckedV12, candidatesRecorded, candidatesRecordedV22, candidatesRecordedV12, attemptFailed, angleFailed, assessmentRecorded, assessmentFailed, deduplicationRecorded, verificationPlanned, verdictsVersionOf, verdictsRecorded, verdictsRecordedV22, verdictsRecordedV12, groupUnverified, rankingRecorded, decisionsRecorded, decisionsRecordedV32, decisionsRecordedV22, decisionsRecordedV12, explanationVersionOf, versionHasRisk, explanationConfiguredAt, explanationRecorded, explanationRecordedV42, explanationRecordedV32, explanationRecordedV22, explanationRecordedV12, reportWritten, reportWrittenV12, reviewReducers;
+var judgesConditions, conditionsJudgeOf, invalid, unsettled, unsurveyed, unpinnedCodex, configuredV20, configuredV19, configuredV18, configuredV17, configuredV16, configured, configuredV14, configuredV13, configuredV12, configuredV11, configuredV10, configuredV9, configuredV8, configuredV7, configuredV6, configuredV5, configuredV4, configuredV3, configuredV2, configuredV1, limitsChanged, phaseStarted, phaseFinished, worktreeChecked, worktreeCheckedV12, candidatesRecorded, candidatesRecordedV22, candidatesRecordedV12, attemptFailed, angleFailed, assessmentRecorded, assessmentFailed, deduplicationRecorded, verificationPlanned, verdictsVersionOf, verdictsRecorded, verdictsRecordedV22, verdictsRecordedV12, groupUnverified, rankingRecorded, decisionsRecorded, decisionsRecordedV32, decisionsRecordedV22, decisionsRecordedV12, explanationVersionOf, versionHasRisk, explanationConfiguredAt, explanationRecorded, explanationRecordedV42, explanationRecordedV32, explanationRecordedV22, explanationRecordedV12, reportWritten, reportWrittenV12, reviewReducers;
 var init_review_fold = __esm({
   "src/checkpoint/review-fold.ts"() {
     "use strict";
@@ -24988,12 +25275,15 @@ var init_review_fold = __esm({
     init_answer_state();
     init_fix_state();
     init_survey_state();
+    init_related_state();
     judgesConditions = (reading) => "publicInterface" in reading;
     conditionsJudgeOf = (review2) => review2.assessmentStep ? "assessor" : "triage";
     invalid = (event, what) => new InvalidHistoryError(`Run ${event.runId} ${what}, at sequence ${String(event.sequence)} (${event.kind}@${String(event.version)})`);
     unsettled = { settings: null, fixSettings: null };
     unsurveyed = { survey: { userRules: "apply" } };
     unpinnedCodex = (runtime, worktree) => ({ codex: runtime === "codex" && !worktree.startsWith("/") ? { windowsSandbox: "unelevated" } : null });
+    configuredV20 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, "19", payload.settings.values["related.repositories"]);
+    configuredV19 = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: true }, payload.settings.values["related.repositories"]);
     configuredV18 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, "17");
     configuredV17 = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: true });
     configuredV16 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, "14");
@@ -25195,6 +25485,8 @@ var init_review_fold = __esm({
       "review.configured@16": configuredV16,
       "review.configured@17": configuredV17,
       "review.configured@18": configuredV18,
+      "review.configured@19": configuredV19,
+      "review.configured@20": configuredV20,
       "limits.changed@1": limitsChanged,
       "phase.started@1": phaseStarted,
       "phase.started@2": phaseStarted,
@@ -25204,6 +25496,7 @@ var init_review_fold = __esm({
       "phase.started@6": phaseStarted,
       "phase.started@7": phaseStarted,
       "phase.started@8": phaseStarted,
+      "phase.started@9": phaseStarted,
       "phase.finished@1": phaseFinished,
       "phase.finished@2": phaseFinished,
       "phase.finished@3": phaseFinished,
@@ -25213,6 +25506,7 @@ var init_review_fold = __esm({
       "phase.finished@7": phaseFinished,
       "phase.finished@8": phaseFinished,
       "phase.finished@9": phaseFinished,
+      "phase.finished@10": phaseFinished,
       "worktree.checked@1": worktreeCheckedV12,
       "worktree.checked@2": worktreeChecked,
       "worktree.checked@3": worktreeChecked,
@@ -25222,6 +25516,7 @@ var init_review_fold = __esm({
       "worktree.checked@7": worktreeChecked,
       "worktree.checked@8": worktreeChecked,
       "worktree.checked@9": worktreeChecked,
+      "worktree.checked@10": worktreeChecked,
       "candidates.recorded@1": candidatesRecordedV12,
       "candidates.recorded@2": candidatesRecordedV22,
       "candidates.recorded@3": candidatesRecorded,
@@ -25234,6 +25529,7 @@ var init_review_fold = __esm({
       "attempt.failed@7": attemptFailed,
       "attempt.failed@8": attemptFailed,
       "attempt.failed@9": attemptFailed,
+      "attempt.failed@10": attemptFailed,
       "angle.failed@1": angleFailed,
       "assessment.recorded@1": assessmentRecorded,
       "assessment.failed@1": assessmentFailed,
@@ -25256,6 +25552,7 @@ var init_review_fold = __esm({
       "report.written@6": reportWritten,
       "report.written@7": reportWritten,
       "report.written@8": reportWritten,
+      "report.written@9": reportWritten,
       "explanation.recorded@1": explanationRecordedV12,
       "explanation.recorded@2": explanationRecordedV22,
       "explanation.recorded@3": explanationRecordedV32,
@@ -25982,6 +26279,240 @@ var init_publish_fold = __esm({
   }
 });
 
+// src/related/identity.ts
+function validHost(host) {
+  if (!hostPattern.test(host)) return false;
+  const port = host.split(":")[1];
+  return port === void 0 || Number(port) <= 65535;
+}
+function pathProblem(segments, wildcards) {
+  if (segments.length === 0 || segments.length > maxPathSegments) return `the path has 1 to ${String(maxPathSegments)} segments`;
+  for (const segment2 of segments) {
+    if (!(wildcards ? patternSegmentPattern : segmentPattern).test(segment2)) return `the segment "${segment2}" holds a character other than letters, digits, ".", "_", "-" and "~"${wildcards ? ' and "*"' : ""}`;
+    if (segment2 === "." || segment2 === "..") return `the segment "${segment2}" is . or ..`;
+  }
+  const last = segments.at(-1);
+  if (last.toLowerCase().endsWith(".git")) return "the path ends with .git";
+  return null;
+}
+function split(text3, wildcards) {
+  if (text3.length === 0 || text3.length > maxIdentityLength) return { problem: `an identity has 1 to ${String(maxIdentityLength)} characters` };
+  const slash = text3.indexOf("/");
+  if (slash <= 0) return { problem: "an identity is a host, a slash and a path, such as git.example.com/shop/billing-db" };
+  const host = text3.slice(0, slash).toLowerCase();
+  if (!validHost(host)) return { problem: `"${text3.slice(0, slash)}" is not a host, a name of the DNS with an optional port${wildcards && host.includes("*") ? "; the host of a pattern holds no wildcard character" : ""}` };
+  const path = text3.slice(slash + 1);
+  const problem = pathProblem(path.split("/"), wildcards);
+  return problem === null ? { identity: { host, path } } : { problem };
+}
+function identityProblem(text3) {
+  const parsed2 = split(text3, false);
+  return "problem" in parsed2 ? parsed2.problem : null;
+}
+function parseIdentity(text3) {
+  const parsed2 = split(text3, false);
+  return "problem" in parsed2 ? null : parsed2.identity;
+}
+function normalIdentity(text3) {
+  const identity = parseIdentity(text3);
+  return identity === null ? text3 : identityText(identity);
+}
+function patternProblem(text3) {
+  const parsed2 = split(text3, true);
+  return "problem" in parsed2 ? parsed2.problem : null;
+}
+function pathExpression(path) {
+  const segments = path.toLowerCase().split("/");
+  const parts = segments.map((segment2, index2) => {
+    const last = index2 === segments.length - 1;
+    if (segment2 === "**") return last ? ".*" : "(?:[^/]+/)*";
+    return `${segment2.split(/\*+/).map(escaped).join("[^/]*")}${last ? "" : "/"}`;
+  });
+  return new RegExp(`^${parts.join("")}$`);
+}
+function matchesPattern(pattern, identity) {
+  const parsedPattern = split(pattern, true);
+  const parsedIdentity = parseIdentity(identity);
+  if ("problem" in parsedPattern || parsedIdentity === null) return false;
+  if (parsedPattern.identity.host !== parsedIdentity.host) return false;
+  return pathExpression(parsedPattern.identity.path).test(parsedIdentity.path.toLowerCase());
+}
+function refNameProblem(name) {
+  if (name.length === 0 || name.length > 255) return "a name has 1 to 255 characters";
+  if (name.startsWith("-")) return "a name does not start with -";
+  if (name === "@") return "a name is not @";
+  if (name.startsWith("/") || name.endsWith("/") || name.includes("//")) return "a name has no empty part between slashes";
+  if (name.endsWith(".")) return "a name does not end with .";
+  if (name.includes("..")) return "a name holds no ..";
+  if (name.includes("@{")) return "a name holds no @{";
+  if (/[\x00-\x20\x7f~^:?*[\\]/.test(name)) return "a name holds no control character, space, ~, ^, :, ?, *, [ or \\";
+  for (const part of name.split("/")) {
+    if (part.startsWith(".")) return "no part of a name starts with .";
+    if (part.endsWith(".lock")) return "no part of a name ends with .lock";
+  }
+  return null;
+}
+function revisionProblem(revision) {
+  switch (revision.kind) {
+    case "branch":
+    case "tag":
+      return refNameProblem(revision.name);
+    case "pull-request":
+      return /^[1-9][0-9]{0,9}$/.test(revision.name) ? null : "the number of a pull request is digits only";
+    case "commit": {
+      const name = revision.name.toLowerCase();
+      if (!commitNamePattern.test(name)) return "the name of a commit is hexadecimal characters only";
+      if (name.length < shortestCommitName || name.length > fullCommitNameLength) return `the name of a commit has ${String(shortestCommitName)} to ${String(fullCommitNameLength)} hexadecimal characters`;
+      return null;
+    }
+  }
+}
+function identityOfAddress(host, path) {
+  const trimmed = path.replace(/^\/+/, "").replace(/\/+$/, "").replace(/\.git$/i, "").replace(/\/+$/, "");
+  const identity = parseIdentity(`${host}/${trimmed}`);
+  return identity === null ? null : identityText(identity);
+}
+function parseAddress(address) {
+  const url2 = /^(https|ssh):\/\/(?:([^@/]*)@)?([^/:]+)(?::([0-9]{1,5}))?(\/.*)?$/i.exec(address);
+  if (url2 !== null) {
+    const scheme = url2[1].toLowerCase();
+    const host = url2[3].toLowerCase();
+    const port = url2[4] === void 0 ? null : Number(url2[4]);
+    const path = url2[5] ?? "";
+    if (port !== null && (port < 1 || port > 65535)) return null;
+    if (scheme === "https") {
+      const identity2 = identityOfAddress(port === null ? host : `${host}:${String(port)}`, path);
+      return identity2 === null ? null : { identity: identity2, form: "https", user: null, port: null };
+    }
+    const identity = identityOfAddress(host, path);
+    const user = url2[2] === void 0 || url2[2] === "" ? null : url2[2];
+    return identity === null ? null : { identity, form: "ssh", user, port };
+  }
+  const scp = /^([A-Za-z0-9._-]+)@([^/:]+):(.+)$/.exec(address);
+  if (scp !== null) {
+    const identity = identityOfAddress(scp[2].toLowerCase(), scp[3]);
+    return identity === null ? null : { identity, form: "scp", user: scp[1], port: null };
+  }
+  return null;
+}
+function addressOf(identity, template) {
+  const parsed2 = parseIdentity(identity);
+  if (parsed2 === null) throw new Error(`An address is built only for an identity, and "${identity}" is none`);
+  if (template === null || template.form === "https") return `https://${parsed2.host}/${parsed2.path}`;
+  const user = template.user === null ? "" : `${template.user}@`;
+  if (template.form === "scp") return `${user}${parsed2.host}:${parsed2.path}`;
+  return `ssh://${user}${parsed2.host}${template.port === null ? "" : `:${String(template.port)}`}/${parsed2.path}`;
+}
+var maxIdentityLength, maxPathSegments, hostLabel, hostPattern, segmentPattern, patternSegmentPattern, identityText, comparableIdentity, sameIdentity, hasWildcard, escaped, shortestCommitName, fullCommitNameLength, commitNamePattern, normalRevision, isFullCommitName, hostOf;
+var init_identity = __esm({
+  "src/related/identity.ts"() {
+    "use strict";
+    maxIdentityLength = 300;
+    maxPathSegments = 10;
+    hostLabel = "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?";
+    hostPattern = new RegExp(`^${hostLabel}(?:\\.${hostLabel})*(?::(?:[1-9][0-9]{0,4}))?$`);
+    segmentPattern = /^[A-Za-z0-9._~-]+$/;
+    patternSegmentPattern = /^[A-Za-z0-9._~*-]+$/;
+    identityText = (identity) => `${identity.host}/${identity.path}`;
+    comparableIdentity = (text3) => text3.toLowerCase();
+    sameIdentity = (a, b) => comparableIdentity(a) === comparableIdentity(b);
+    hasWildcard = (pattern) => pattern.includes("*");
+    escaped = (text3) => text3.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&");
+    shortestCommitName = 7;
+    fullCommitNameLength = 40;
+    commitNamePattern = /^[0-9a-f]+$/;
+    normalRevision = (revision) => revision.kind === "commit" ? { kind: "commit", name: revision.name.toLowerCase() } : revision;
+    isFullCommitName = (name) => name.length === fullCommitNameLength && commitNamePattern.test(name);
+    hostOf = (identity) => parseIdentity(identity)?.host ?? null;
+  }
+});
+
+// src/checkpoint/related-fold.ts
+function requireRelated(review2, event) {
+  if (review2.related === null) throw invalid(event, `has ${event.kind} on a run that reads no related repository`);
+  return review2.related;
+}
+var namerUnit, citationKey, relatedNamed, relatedResolved, relatedFailed, relatedLost, relatedCited, relatedReducers;
+var init_related_fold = __esm({
+  "src/checkpoint/related-fold.ts"() {
+    "use strict";
+    init_identity();
+    init_vocabulary();
+    init_review_fold();
+    init_related_state();
+    namerUnit = { phase: "related", key: namerUnitKey };
+    citationKey = (citation) => `${citation.text}\0${citation.place.kind}\0${citation.place.id}`;
+    relatedNamed = (state, payload, event, drafts) => {
+      const { current, review: review2 } = requireReview(state, event);
+      const related = requireRelated(review2, event);
+      requireRunning(review2, event, "related");
+      if (related.named !== null) throw invalid(event, "records the answer of the namer twice");
+      if (related.failure !== null) throw invalid(event, "records an answer of the namer after the namer failed");
+      requireUnanswered(review2, event, namerUnit);
+      const accepted = payload.entries.filter((entry) => entry.state === "accepted");
+      const outside = accepted.find((entry) => !related.permitted.some((pattern) => matchesPattern(pattern, entry.repository)));
+      if (outside !== void 0) throw invalid(event, `accepts ${outside.repository}, which no pattern of the permitted list matches`);
+      const keys = accepted.map((entry) => `${entry.repository.toLowerCase()}\0${entry.revision?.kind ?? ""}\0${entry.revision?.name ?? ""}`);
+      if (new Set(keys).size !== keys.length) throw invalid(event, "accepts 2 entries with the same identity and the same revision");
+      return withReview(current, { ...review2, related: { ...related, named: payload }, units: answered(review2, drafts, namerUnit, payload.workerId) }, event);
+    };
+    relatedResolved = (state, payload, event) => {
+      const { current, review: review2 } = requireReview(state, event);
+      const related = requireRelated(review2, event);
+      requireRunning(review2, event, "related");
+      if (related.named === null) throw invalid(event, "records the commits of the related repositories before the answer of the namer");
+      if (related.resolved !== null) throw invalid(event, "records the commits of the related repositories twice");
+      const accepted = related.named.entries.flatMap((entry, index2) => entry.state === "accepted" ? [index2 + 1] : []);
+      for (const resolution of payload.entries) {
+        if (entryAt(related, resolution.place)?.state !== "accepted") throw invalid(event, `resolves entry ${String(resolution.place)}, which the answer of the namer did not accept`);
+      }
+      const missing = accepted.filter((place) => !payload.entries.some((resolution) => resolution.place === place));
+      if (missing.length > 0) throw invalid(event, `leaves the accepted entr${missing.length === 1 ? "y" : "ies"} ${missing.join(", ")} with no commit and no cause`);
+      const fetched = payload.fetches.find((fetch) => !payload.entries.some((resolution) => resolution.place === fetch.place));
+      if (fetched !== void 0) throw invalid(event, `fetches for entry ${String(fetched.place)}, which it does not resolve`);
+      return withReview(current, { ...review2, related: { ...related, resolved: payload } }, event);
+    };
+    relatedFailed = (state, payload, event) => {
+      const { current, review: review2 } = requireReview(state, event);
+      const related = requireRelated(review2, event);
+      requireRunning(review2, event, "related");
+      if (related.named !== null) throw invalid(event, "records that the namer failed after its answer");
+      if (related.failure !== null) throw invalid(event, "records that the namer failed twice");
+      return withReview(current, { ...review2, related: { ...related, failure: payload.reason } }, event);
+    };
+    relatedLost = (state, payload, event) => {
+      const { current, review: review2 } = requireReview(state, event);
+      const related = requireRelated(review2, event);
+      if (related.resolved === null) throw invalid(event, "loses a related tree before the commits are recorded");
+      for (const lost of payload.entries) {
+        const resolution = related.resolved.entries.find((entry) => entry.place === lost.place);
+        if (resolution === void 0 || resolution.commit === null || resolution.cause !== null) throw invalid(event, `loses the tree of entry ${String(lost.place)}, which has no tree`);
+        if (lostTreeOf(related, lost.place) !== void 0) throw invalid(event, `loses the tree of entry ${String(lost.place)} twice`);
+      }
+      const trees = payload.entries.map((lost) => ({ place: lost.place, phase: payload.phase, detail: lost.detail, sequence: event.sequence }));
+      return withReview(current, { ...review2, related: { ...related, lost: [...related.lost, ...trees] } }, event);
+    };
+    relatedCited = (state, payload, event) => {
+      const { current, review: review2 } = requireReview(state, event);
+      const related = requireRelated(review2, event);
+      const recorded = new Set(related.citations.map(citationKey));
+      for (const citation of payload.citations) {
+        const key = citationKey(citation);
+        if (recorded.has(key)) throw invalid(event, `checks the citation ${citation.text} in ${citation.place.kind} ${citation.place.id} twice`);
+        recorded.add(key);
+      }
+      return withReview(current, { ...review2, related: { ...related, citations: [...related.citations, ...payload.citations] } }, event);
+    };
+    relatedReducers = {
+      "related.named@1": relatedNamed,
+      "related.resolved@1": relatedResolved,
+      "related.failed@1": relatedFailed,
+      "related.lost@1": relatedLost,
+      "related.cited@1": relatedCited
+    };
+  }
+});
+
 // src/checkpoint/survey-fold.ts
 function requireSurvey(review2, event) {
   if (review2.survey === null) throw invalid(event, `has ${event.kind} on a run configured before the survey existed`);
@@ -26088,6 +26619,7 @@ var init_fold = __esm({
     init_fix_fold();
     init_publish_fold();
     init_review_fold();
+    init_related_fold();
     init_survey_fold();
     init_vocabulary();
     FoldDrafts = class {
@@ -26186,11 +26718,13 @@ var init_fold = __esm({
       "worker.lost@5": workerLost,
       "worker.lost@6": workerLost,
       "worker.lost@7": workerLost,
+      "worker.lost@8": workerLost,
       ...reviewReducers,
       ...fixReducers,
       ...surveyReducers,
       ...answerReducers,
-      ...publishReducers
+      ...publishReducers,
+      ...relatedReducers
     };
     runModel = defineModel(eventRegistry, reducers);
   }
@@ -29535,6 +30069,7 @@ var init_capture = __esm({
 });
 
 // src/config/settings.ts
+import { homedir } from "node:os";
 import { delimiter, resolve as resolve9 } from "node:path";
 function checkTimeoutMs(minutes) {
   return Math.round(minutes * 6e4);
@@ -29542,14 +30077,20 @@ function checkTimeoutMs(minutes) {
 function checkTimeoutMinutes(ms) {
   return ms / 6e4;
 }
+function clonePath(path, worktree, home = homedir(), platform = process.platform) {
+  if (path === "~") return home;
+  if (path.startsWith("~/") || platform === "win32" && path.startsWith("~\\")) return resolve9(home, path.slice(2));
+  return resolve9(worktree, path);
+}
 function runtimeSettingNames(runtime) {
   return { strong: `runtimes.${runtime}.strong`, fast: `runtimes.${runtime}.fast`, executable: `runtimes.${runtime}.executable`, args: `runtimes.${runtime}.args` };
 }
-var layers, layerSchema, fileLayers, layerOrder, layerWords, valueWords, fileWords, configuredRuntimes, scopeDefaults, defaultScope, maxToolDirectories, textSchema, toolDirectorySchema, revisionSchema, modelSchema, excludePatternSchema, maxCheckCommandLength, checkCommandSchema, maxCheckMinutes, declare, checkSetting, modelSetting, executableSetting, argumentSchema, languageTagSchema, defaultLanguage, defaultApprovalPolicy, defaultGithubExecutable, argsSetting, defaultExistingResponse, existingSetting, settings, settingNames, isSettingName, checkSettingName, checkSettingNames, isConfiguredRuntime, isSettingPrefix, settableBy, layerSettings;
+var layers, layerSchema, fileLayers, layerOrder, layerWords, valueWords, fileWords, configuredRuntimes, scopeDefaults, defaultScope, maxToolDirectories, textSchema, toolDirectorySchema, revisionSchema, modelSchema, excludePatternSchema, maxCheckCommandLength, checkCommandSchema, maxCheckMinutes, declare, maxRelatedEntries, relatedPatternSchema, checkSetting, modelSetting, executableSetting, argumentSchema, languageTagSchema, defaultLanguage, defaultApprovalPolicy, defaultGithubExecutable, argsSetting, defaultExistingResponse, existingSetting, settings, settingNames, isSettingName, checkSettingName, checkSettingNames, isConfiguredRuntime, isSettingPrefix, settableBy, layerSettings;
 var init_settings = __esm({
   "src/config/settings.ts"() {
     "use strict";
     init_zod();
+    init_identity();
     init_policy();
     init_vocabulary();
     init_codex();
@@ -29586,6 +30127,11 @@ var init_settings = __esm({
     checkCommandSchema = external_exports.union([external_exports.string().min(1).max(maxCheckCommandLength).refine((command) => !command.includes("\0"), "must not hold a NUL").refine((command) => command.trim().length > 0, "a command must not be blank"), external_exports.literal(false)]);
     maxCheckMinutes = checkTimeoutMinutes(maxTimeoutMs);
     declare = (declaration2) => declaration2;
+    maxRelatedEntries = 50;
+    relatedPatternSchema = external_exports.string().superRefine((pattern, context) => {
+      const problem = patternProblem(pattern);
+      if (problem !== null) context.addIssue({ code: "custom", message: `${JSON.stringify(pattern)} is not a pattern of a repository: ${problem}` });
+    });
     checkSetting = (kind) => declare({
       owner: "repository-first",
       value: checkCommandSchema,
@@ -29719,6 +30265,25 @@ var init_settings = __esm({
         flag: null,
         describe: "Whether the reviewer's own rules files count: ignore, apply, or judge, which leaves it to the surveyor."
       }),
+      "related.repositories": declare({
+        owner: "repository-first",
+        value: external_exports.array(relatedPatternSchema).max(maxRelatedEntries),
+        defaultOf: () => [],
+        defaultWords: "none: a run reads no related repository and starts no namer",
+        example: ["git.example.com/shop/billing-db"],
+        flag: null,
+        describe: "The repositories a review can read beside the one under review, as identities such as git.example.com/shop/billing-db, where * matches a part of one segment of the path and ** zero or more segments. A worker names each related repository from the words of the change and the documents of the repository, and the run reads only one this list permits; a pattern with a wildcard character permits only a repository that a file at the base names. List a private repository only by its exact identity, and only when its code can go to each reader of the review."
+      }),
+      "related.clones": declare({
+        owner: "operator-only",
+        value: external_exports.array(textSchema).max(maxRelatedEntries),
+        defaultOf: () => [],
+        defaultWords: "none",
+        example: ["~/src"],
+        flag: null,
+        describe: "Clones on this machine of the repositories that related.repositories permits, or directories that contain such clones, down to 3 levels; a run takes a commit from such a clone and fetches nothing for it. A path that starts with ~ starts in the home directory, and each other relative path is relative to the root of the worktree.",
+        normalize: (paths, worktree) => paths.map((path) => clonePath(path, worktree))
+      }),
       "budget.usd": declare({
         owner: "operator-first",
         value: external_exports.number().positive().refine(Number.isFinite, "must be a finite number"),
@@ -29788,9 +30353,9 @@ var init_settings = __esm({
 // src/config/files.ts
 import { createHash as createHash4 } from "node:crypto";
 import { readFileSync as readFileSync8, statSync as statSync2 } from "node:fs";
-import { homedir } from "node:os";
+import { homedir as homedir2 } from "node:os";
 import { isAbsolute as isAbsolute3, join as join14 } from "node:path";
-function operatorConfigPath(environment, platform, home = homedir()) {
+function operatorConfigPath(environment, platform, home = homedir2()) {
   const variable = (name) => spellingsOf(environment, name, platform).find(([, value]) => value !== void 0 && value !== "")?.[1];
   if (platform === "win32") {
     const appData = variable("APPDATA");
@@ -29999,18 +30564,18 @@ function escapedText(text3) {
   return codeParts(text3).map((part) => part.code ? part.text : escapedPlain(part.text)).join("");
 }
 function escapedPlain(text3) {
-  let escaped = "";
+  let escaped2 = "";
   for (let at = 0; at < text3.length; at += 1) {
     const char = text3.charAt(at);
     if (char === "\\") {
-      escaped += text3.slice(at, at + 2);
+      escaped2 += text3.slice(at, at + 2);
       at += 1;
     } else {
       const hidden = char === "<" || char === "*" || char === "_" && (text3.charAt(at - 1) === "_" || text3.charAt(at + 1) === "_");
-      escaped += hidden ? `\\${char}` : char;
+      escaped2 += hidden ? `\\${char}` : char;
     }
   }
-  return escaped;
+  return escaped2;
 }
 function withoutScratch(text3, scratch) {
   if (scratch.length === 0) return text3;
@@ -30628,11 +31193,11 @@ function resolveReportedPath(worktree, lookup, raw, wording = fixerWording) {
   return held.length === 1 ? held[0] : name;
 }
 function resolveFixerAnswer(output2, context) {
-  const resolve15 = (raw) => resolveReportedPath(context.worktree, context.lookup, raw);
+  const resolve17 = (raw) => resolveReportedPath(context.worktree, context.lookup, raw);
   const own2 = /* @__PURE__ */ new Set([...context.owned, ...context.claimed]);
   const findings = output2.findings.map(({ edits, ...finding }) => {
-    const files = [...new Set((edits?.files ?? []).map(resolve15))];
-    const requiredFiles = [...new Set(finding.requiredFiles.map(resolve15))];
+    const files = [...new Set((edits?.files ?? []).map(resolve17))];
+    const requiredFiles = [...new Set(finding.requiredFiles.map(resolve17))];
     const held = requiredFiles.filter((path) => own2.has(path));
     if (held.length > 0) throw new StructuralCheckError(`Finding [${String(finding.index)}] is blocked on ${held.join(", ")}, which its own cluster owns or claimed`);
     return { ...finding, files, message: edits?.message ?? null, requiredFiles };
@@ -31231,6 +31796,8 @@ function unitsOf(review2, phase) {
   switch (phase) {
     case "survey":
       return single("surveyor");
+    case "related":
+      return review2.related === null ? [] : single("namer");
     case "triage":
       return single("triage");
     case "finders":
@@ -31315,6 +31882,8 @@ function degradationOf(review2, unit) {
       return { kind: "unit.unattempted", phase: unit.phase, key: unit.key, cause: "failures" };
     case "explanation":
       return { kind: "explanation.dropped" };
+    case "related":
+      return { kind: "related.failed" };
     case "triage":
     case "deduplication":
     case "sweep":
@@ -31347,6 +31916,8 @@ function degraded(review2, unit) {
       return review2.fix !== null && isNotAttempted(review2.fix, target.phase, target.key);
     case "explanation.dropped":
       return review2.explanationDegraded;
+    case "related.failed":
+      return (review2.related?.failure ?? null) !== null;
   }
 }
 function exhaustedOutcome(review2, unit, state) {
@@ -31460,6 +32031,13 @@ function surveyStep(review2, live2, attempt) {
   const without = truncated(`${failed2}; ${settledBy} every check, so the run goes on without it`, maxRecordedTextLength);
   return { kind: "plan-checks", checks: resolveChecks(null, live2.checkSettings).checks, without };
 }
+function relatedStep(review2, attempt) {
+  const related = review2.related;
+  if (related === null) throw new Error("The phase related runs only in a run whose permitted list is not empty");
+  if (related.resolved !== null) return { kind: "finish-phase", phase: "related", attempt, outcome: "completed", blocker: null };
+  if (related.failure !== null) return { kind: "finish-phase", phase: "related", attempt, outcome: "degraded", blocker: null };
+  return related.named === null ? null : { kind: "resolve-related" };
+}
 function documentationStep(fix, attempt) {
   switch (documentationReadiness(fix).kind) {
     case "budget":
@@ -31499,6 +32077,10 @@ function nextStep(review2, live2) {
   if (phase === "report") return { kind: "write-report" };
   if (phase === "survey") {
     const step = surveyStep(review2, live2, attempt);
+    if (step !== null) return step;
+  }
+  if (phase === "related") {
+    const step = relatedStep(review2, attempt);
     if (step !== null) return step;
   }
   if (isCheckPhase(phase)) {
@@ -32394,7 +32976,8 @@ var init_event_versions = __esm({
     phaseVersions = {
       documentation: { "phase.started": 6, "phase.finished": 7, "worktree.checked": 7, "attempt.failed": 8, "worker.lost": 6, "report.written": 6, "tree.revised": 3, "fix.recorded": 3, "unit.unattempted": 2, "fix.reopened": 2 },
       "base-checks": { "phase.started": 7, "phase.finished": 8, "worktree.checked": 8, "report.written": 7, "check.started": 2, "check.ran": 4 },
-      explanation: { "phase.started": 8, "phase.finished": 9, "worktree.checked": 9, "attempt.failed": 9, "worker.lost": 7, "report.written": 8 }
+      explanation: { "phase.started": 8, "phase.finished": 9, "worktree.checked": 9, "attempt.failed": 9, "worker.lost": 7, "report.written": 8 },
+      related: { "phase.started": 9, "phase.finished": 10, "worktree.checked": 10, "attempt.failed": 10, "worker.lost": 8, "report.written": 9 }
     };
     carriedVersions = {
       // The moment of a worktree check after a write back, which version 6 first records (R7 of resumable runs).
@@ -32461,6 +33044,8 @@ function outputSchemaOf(role) {
   switch (role) {
     case "surveyor":
       return surveyorOutputSchema;
+    case "namer":
+      return namerOutputSchema;
     case "triage":
       return triageOutputSchema;
     case "assessor":
@@ -32605,7 +33190,7 @@ function checkDecisions(output2, findings, carried = []) {
   if (missing.length > 0) faults.push(`The answer leaves out finding ${missing.map((position) => `[${String(position)}]`).join(", ")} of the ${String(count3)} the task gave`);
   if (faults.length > 0) throw new StructuralCheckError(faultsMessage(faults));
 }
-var candidateFields, candidateSchema, sweepCandidateSchema, maxCandidates, leadOutputSchema, changeOutputText, changeOutputSources, changeConditionOutputSchema, changeOutputSchema, triageOutputSchema, changeOutputSchemaV2, triageOutputSchemaV2, changeSourceLimits, presentText, presentSources, normalizeCondition, assessorText, assessorGrade, assessorOutputSchema, finderOutputSchema, sweepOutputSchema, index, deduplicationOutputSchema, verifierOutputSchema, citedRunSchema, verifierOutputSchemaV2, verifierNote, verifierOutputSchemaV3, mergeRankOutputSchema, decisionText2, deciderOutputSchema, deciderOutputSchemaV2, citedSides, writerText, writerDiagram, writerOutputSchema, writerOutputSchemaV2, writerCoreSchema, writerConditionSchema, writerOutputSchemaV3, writerTextV4, writerDiagramV4, writerFixSchemaV4, writerAskSchemaV4, writerOutputSchemaV4, writerOutputSchemaV5, writerOutputSchemas, reportedPath, surveyorCheckSchema, surveyorOutputSchema, fixerOutputSchema, repairOutputSchema, fixerFinding, fixerOutputSchemaV2, repairOutputSchemaV2, outOfRange, missingIndexes;
+var candidateFields, candidateSchema, sweepCandidateSchema, maxCandidates, leadOutputSchema, changeOutputText, changeOutputSources, changeConditionOutputSchema, changeOutputSchema, triageOutputSchema, changeOutputSchemaV2, triageOutputSchemaV2, changeSourceLimits, presentText, presentSources, normalizeCondition, assessorText, assessorGrade, assessorOutputSchema, finderOutputSchema, sweepOutputSchema, index, deduplicationOutputSchema, verifierOutputSchema, citedRunSchema, verifierOutputSchemaV2, verifierNote, verifierOutputSchemaV3, mergeRankOutputSchema, decisionText2, deciderOutputSchema, deciderOutputSchemaV2, citedSides, writerText, writerDiagram, writerOutputSchema, writerOutputSchemaV2, writerCoreSchema, writerConditionSchema, writerOutputSchemaV3, writerTextV4, writerDiagramV4, writerFixSchemaV4, writerAskSchemaV4, writerOutputSchemaV4, writerOutputSchemaV5, writerOutputSchemas, reportedPath, surveyorCheckSchema, surveyorOutputSchema, namerOutputSchema, fixerOutputSchema, repairOutputSchema, fixerFinding, fixerOutputSchemaV2, repairOutputSchemaV2, outOfRange, missingIndexes;
 var init_schemas3 = __esm({
   "src/review/schemas.ts"() {
     "use strict";
@@ -32858,6 +33443,20 @@ var init_schemas3 = __esm({
       userRules: external_exports.array(external_exports.strictObject({ path: reportedPath, applied: external_exports.boolean(), reason: external_exports.string().min(1).max(1e3) })).max(10),
       checks: external_exports.array(surveyorCheckSchema).max(checkKinds.length).nullable(),
       note: external_exports.string().max(2e3)
+    });
+    namerOutputSchema = external_exports.strictObject({
+      entries: external_exports.array(external_exports.strictObject({
+        repository: external_exports.string().min(1).max(300),
+        revision: external_exports.strictObject({ kind: external_exports.enum(relatedRevisionKinds), name: external_exports.string().min(1).max(300) }).nullable(),
+        reason: external_exports.string().min(1).max(500),
+        source: external_exports.strictObject({
+          kind: external_exports.enum(relatedSourceKinds),
+          commit: external_exports.string().min(1).max(64).nullable(),
+          path: external_exports.string().min(1).max(1e3).nullable(),
+          quote: external_exports.string().max(1e3)
+        })
+      })).max(20),
+      note: external_exports.string().max(1e3)
     });
     fixerOutputSchema = external_exports.strictObject({
       findings: external_exports.array(external_exports.strictObject({
@@ -34126,6 +34725,32 @@ function settingsRecordV5Of(resolved, configuration) {
     notFollowed: notFollowedOf(resolved, names2, namedByRecordV5)
   };
 }
+function relatedValuesOf(resolved) {
+  return {
+    "related.repositories": [...resolvedValue(resolved, "related.repositories") ?? []],
+    "related.clones": [...resolvedValue(resolved, "related.clones") ?? []]
+  };
+}
+function settingsRecordV6Of(resolved, configuration) {
+  const names2 = recordedNames(configuration, 6);
+  const recorded = settingsRecordV4Of(resolved, configuration);
+  return {
+    ...recorded,
+    values: { ...recorded.values, ...relatedValuesOf(resolved) },
+    layers: Object.fromEntries(names2.map((name) => [name, resolved.values[name].layer])),
+    notFollowed: notFollowedOf(resolved, names2, namedByRecordV6)
+  };
+}
+function settingsRecordV7Of(resolved, configuration) {
+  const names2 = recordedNames(configuration, 7);
+  const recorded = settingsRecordV5Of(resolved, configuration);
+  return {
+    ...recorded,
+    values: { ...recorded.values, ...relatedValuesOf(resolved) },
+    layers: Object.fromEntries(names2.map((name) => [name, resolved.values[name].layer])),
+    notFollowed: notFollowedOf(resolved, names2, namedByRecordV7)
+  };
+}
 function fixSettingsRecordOf(resolved) {
   return {
     ...sourcesRecordOf(resolved, fixSideNames),
@@ -34174,7 +34799,7 @@ function settingOf(configuration, name) {
   if (field !== void 0) return { value: field, layer };
   return { value: recorded?.value === void 0 ? unrecorded(name) : recorded.value, layer };
 }
-var namedByRecordV1, namedByRecordV2, namedByRecordV3, namedByRecordV4, namedByRecordV5, recordV2Names, recordV3Names, existingNames, addedNames, settingsRecordVersion, fixSideNames, maxRecordedIgnored, maxIgnoredNameLength, unrecorded;
+var namedByRecordV1, namedByRecordV2, namedByRecordV3, namedByRecordV4, namedByRecordV5, namedByRecordV6, namedByRecordV7, recordV2Names, recordV3Names, existingNames, relatedNames, addedNames, settingsRecordVersion, fixSideNames, maxRecordedIgnored, maxIgnoredNameLength, unrecorded;
 var init_record = __esm({
   "src/config/record.ts"() {
     "use strict";
@@ -34187,18 +34812,24 @@ var init_record = __esm({
     namedByRecordV3 = (name) => recordedSettingsV3.names.includes(name);
     namedByRecordV4 = (name) => recordedSettingsV4.names.includes(name);
     namedByRecordV5 = (name) => recordedSettingsV5.names.includes(name);
+    namedByRecordV6 = (name) => recordedSettingsV6.names.includes(name);
+    namedByRecordV7 = (name) => recordedSettingsV7.names.includes(name);
     recordV2Names = ["review.language", "github.executable", "github.args"];
     recordV3Names = ["review.approval"];
     existingNames = recordedSettingsV4.existing;
+    relatedNames = recordedSettingsV6.related;
     addedNames = {
       1: [],
       2: recordV2Names,
       3: [...recordV2Names, ...recordV3Names],
       4: existingNames,
-      5: [...recordV2Names, ...recordV3Names, ...existingNames]
+      5: [...recordV2Names, ...recordV3Names, ...existingNames],
+      6: [...existingNames, ...relatedNames],
+      7: [...recordV2Names, ...recordV3Names, ...existingNames, ...relatedNames]
     };
     settingsRecordVersion = (configuration) => {
       if (configuration.settings === null) return 1;
+      if ("related.repositories" in configuration.settings.values) return "review.approval" in configuration.settings.values ? 7 : 6;
       if ("findings.existing.major" in configuration.settings.values) return "review.approval" in configuration.settings.values ? 5 : 4;
       if ("review.approval" in configuration.settings.values) return 3;
       return "review.language" in configuration.settings.values ? 2 : 1;
@@ -34206,7 +34837,7 @@ var init_record = __esm({
     fixSideNames = [...checkSettingNames, "checks.timeout_minutes", "tools.path"];
     maxRecordedIgnored = 256;
     maxIgnoredNameLength = 1e3;
-    unrecorded = (name) => name === "scope.exclude" || name === "tools.path" ? [] : null;
+    unrecorded = (name) => name === "scope.exclude" || name === "tools.path" || name === "related.repositories" || name === "related.clones" ? [] : null;
   }
 });
 
@@ -34268,7 +34899,7 @@ function positiveLimit(name, value) {
   return value;
 }
 function runProbe({ executable, args, environment, timeoutMs, maxOutputBytes: maxOutputBytes3 }) {
-  return new Promise((resolve15, reject) => {
+  return new Promise((resolve17, reject) => {
     let child;
     try {
       child = spawn3(executable, [...args], {
@@ -34322,7 +34953,7 @@ function runProbe({ executable, args, environment, timeoutMs, maxOutputBytes: ma
       settled4 = true;
       clearTimeout(timer);
       if (code === 0) {
-        resolve15(Buffer.concat(stdout).toString("utf8"));
+        resolve17(Buffer.concat(stdout).toString("utf8"));
         return;
       }
       const printedError = Buffer.concat(stderr).toString("utf8").trim();
@@ -35359,7 +35990,7 @@ var init_configuration = __esm({
     init_vocabulary();
     minimumNodeMajor = 26;
     nodeVersionOf = (executable) => execFileSync2(executable, ["--version"], { encoding: "utf8", timeout: 1e4, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
-    perCommand = ["github.executable", "github.args"];
+    perCommand = ["github.executable", "github.args", "related.clones"];
     comparable2 = (name, value) => name === "checks.timeout_minutes" && typeof value === "number" ? checkTimeoutMs(value) : value;
   }
 });
@@ -35595,9 +36226,9 @@ var init_base = __esm({
 });
 
 // src/review/conventions.ts
-import { homedir as homedir2 } from "node:os";
+import { homedir as homedir3 } from "node:os";
 import { join as join28 } from "node:path";
-function existingUserRulesFiles(home = homedir2()) {
+function existingUserRulesFiles(home = homedir3()) {
   return userConventionFiles.map((relative6) => join28(home, ...relative6.split("/"))).filter(isFile);
 }
 function mailmapAddress(output2) {
@@ -35865,8 +36496,8 @@ var init_finding_names = __esm({
 function heldIn(conditions) {
   if (conditions === null) return [];
   return changeConditions.flatMap((condition2) => {
-    const { holds, what, files } = conditions[conditionJudgment[condition2]];
-    return holds ? [{ condition: condition2, what, files }] : [];
+    const { holds: holds2, what, files } = conditions[conditionJudgment[condition2]];
+    return holds2 ? [{ condition: condition2, what, files }] : [];
   });
 }
 function lineCountOf(bytes) {
@@ -36891,6 +37522,168 @@ var init_documents = __esm({
   }
 });
 
+// src/related/limits.ts
+var maxRelatedTrees, relatedGitTimeoutMs, maxQuoteLength, maxCloneLevels, maxCloneDirectories, relatedCheckoutTimeoutMs, storeLockTimeoutMs;
+var init_limits = __esm({
+  "src/related/limits.ts"() {
+    "use strict";
+    maxRelatedTrees = 5;
+    relatedGitTimeoutMs = 3e5;
+    maxQuoteLength = 300;
+    maxCloneLevels = 3;
+    maxCloneDirectories = 2e3;
+    relatedCheckoutTimeoutMs = 6e5;
+    storeLockTimeoutMs = 3e5;
+  }
+});
+
+// src/related/names.ts
+import { closeSync as closeSync5, lstatSync as lstatSync9, openSync as openSync5, readSync as readSync2 } from "node:fs";
+import { join as join29 } from "node:path";
+function recordedSource(source) {
+  switch (source.kind) {
+    case "commit": {
+      const commit2 = source.commit === null ? null : /^[0-9a-f]+$/i.test(source.commit) ? source.commit.toLowerCase() : source.commit;
+      return { kind: "commit", commit: commit2, quote: source.quote };
+    }
+    case "pull-request":
+      return { kind: "pull-request", quote: source.quote };
+    case "file":
+      return { kind: "file", path: source.path, quote: source.quote };
+  }
+}
+function checkSource(source, input2) {
+  switch (source.kind) {
+    case "commit": {
+      if (source.commit === null || !/^[0-9a-f]+$/.test(source.commit)) return { holds: false, found: null };
+      const prefix = source.commit;
+      const named = input2.commits.filter((commit2) => commit2.commit.startsWith(prefix));
+      return { holds: named.length === 1 && holds(named[0].message, source.quote), found: null };
+    }
+    case "pull-request": {
+      const request = input2.pullRequest;
+      if (request === null) return { holds: false, found: null };
+      return { holds: holds(request.title, source.quote) || request.body !== null && holds(request.body, source.quote), found: null };
+    }
+    case "file": {
+      if (source.path === null || !sourcePath(source.path)) return { holds: false, found: null };
+      const states = input2.fileOf(source.path);
+      const found = { base: states.base !== null && holds(states.base, source.quote), change: states.change !== null && holds(states.change, source.quote) };
+      return { holds: found.base || found.change, found };
+    }
+  }
+}
+function wildcardCounts(repository, source, result) {
+  if (source.kind !== "file" || result.found?.base !== true) return false;
+  const identity = parseIdentity(repository);
+  if (identity === null) return false;
+  const quote = spaced(source.quote).toLowerCase();
+  const path = identity.path.toLowerCase();
+  return quote.includes(path) || quote.includes(path.split("/").at(-1));
+}
+function checkNamerAnswer(answer3, input2) {
+  const entries = [];
+  for (const given of answer3.entries) {
+    const identityOk = identityProblem(given.repository) === null;
+    const revisionOk = given.revision === null || revisionProblem(given.revision) === null;
+    const repository = identityOk ? normalIdentity(given.repository) : given.repository;
+    const revision = given.revision === null ? null : revisionOk ? normalRevision(given.revision) : given.revision;
+    const source = recordedSource(given.source);
+    const recorded = (state, found = null) => ({ repository, revision, reason: given.reason, source, state, found });
+    if (!identityOk || !revisionOk || characters(given.source.quote) > maxQuoteLength) {
+      entries.push(recorded("malformed"));
+      continue;
+    }
+    const result = characters(given.source.quote.replaceAll(/\s/g, "")) < shortestQuote ? { holds: false, found: null } : checkSource(source, input2);
+    if (!result.holds) {
+      entries.push(recorded("no-source", result.found));
+      continue;
+    }
+    const matching = input2.permitted.filter((pattern) => matchesPattern(pattern, repository));
+    if (matching.length === 0) {
+      entries.push(recorded("outside-list", result.found));
+      continue;
+    }
+    if (matching.every(hasWildcard) && !wildcardCounts(repository, source, result)) {
+      entries.push(recorded("needs-exact", result.found));
+      continue;
+    }
+    const accepted = entries.filter((entry) => entry.state === "accepted");
+    if (accepted.some((entry) => sameIdentity(entry.repository, repository) && sameRevision(entry.revision, revision))) {
+      entries.push(recorded("duplicate", result.found));
+      continue;
+    }
+    entries.push(recorded(accepted.length >= maxRelatedTrees ? "limit" : "accepted", result.found));
+  }
+  return { entries, note: answer3.note };
+}
+function worktreeFile(worktree, path) {
+  const names2 = path.split("/");
+  let at = worktree;
+  for (const [index2, name] of names2.entries()) {
+    at = join29(at, name);
+    let stat;
+    try {
+      stat = lstatSync9(at);
+    } catch {
+      return null;
+    }
+    if (index2 < names2.length - 1 ? !stat.isDirectory() : !stat.isFile()) return null;
+  }
+  const descriptor = openSync5(at, "r");
+  try {
+    const buffer = Buffer.alloc(maxSourceFileBytes);
+    let read = 0;
+    for (let chunk2 = -1; chunk2 !== 0 && read < buffer.length; read += chunk2) chunk2 = readSync2(descriptor, buffer, read, buffer.length - read, read);
+    return buffer.subarray(0, read);
+  } finally {
+    closeSync5(descriptor);
+  }
+}
+function committedFile(worktree, commit2, path) {
+  const record2 = records(git(worktree, ["ls-tree", "-z", "-l", commit2, "--", literal2(path)]).toString("utf8")).find((line) => line.endsWith(`	${path}`));
+  const match = record2 === void 0 ? null : /^(100[0-7]{3}) blob ([0-9a-f]+) +([0-9]+)\t/.exec(record2);
+  if (match === null) return null;
+  if (Number(match[3]) <= maxSourceFileBytes) return git(worktree, ["cat-file", "blob", match[2]]);
+  try {
+    return runGitSync(["--no-optional-locks", "cat-file", "blob", match[2]], { cwd: worktree, maxBuffer: maxSourceFileBytes, stdio: ["ignore", "pipe", "pipe"] });
+  } catch (error62) {
+    const printed = error62.stdout;
+    if (Buffer.isBuffer(printed) && printed.length > 0) return printed.subarray(0, maxSourceFileBytes);
+    throw error62;
+  }
+}
+function changeFileStates(worktree, scope, withTree) {
+  const read = /* @__PURE__ */ new Map();
+  const text3 = (bytes) => bytes === null ? null : bytes.toString("utf8");
+  return (path) => {
+    let states = read.get(path);
+    if (states === void 0) {
+      states = { base: text3(committedFile(worktree, scope.base, path)), change: text3(withTree ? worktreeFile(worktree, path) : committedFile(worktree, scope.head, path)) };
+      read.set(path, states);
+    }
+    return states;
+  };
+}
+var maxSourceFileBytes, shortestQuote, sourcePath, spaced, characters, holds, sameRevision;
+var init_names = __esm({
+  "src/related/names.ts"() {
+    "use strict";
+    init_explanation_checks();
+    init_git_sync();
+    init_git();
+    init_identity();
+    init_limits();
+    maxSourceFileBytes = 1024 * 1024;
+    shortestQuote = 3;
+    sourcePath = (path) => repositoryPath2(path) && path.split("/").every((name) => name.toLowerCase() !== ".git");
+    spaced = (text3) => text3.replaceAll(/\s+/g, " ");
+    characters = (text3) => [...text3].length;
+    holds = (text3, quote) => spaced(text3).includes(spaced(quote).trim());
+    sameRevision = (a, b) => a === null || b === null ? a === b : a.kind === b.kind && normalRevision(a).name === normalRevision(b).name;
+  }
+});
+
 // src/review/assessment.ts
 function unknownFiles(named, { scope, worktree }) {
   const changed = new Set(scope.files.map((file2) => file2.path));
@@ -36929,6 +37722,112 @@ var init_assessment = __esm({
     gradeLeftOut = "[grade left out]";
     shownFailure = (reason) => reason.replaceAll(gradeWord, gradeLeftOut);
     regularModes = /* @__PURE__ */ new Set(["100644", "100755"]);
+  }
+});
+
+// src/related/scope.ts
+function revisionWords(revision) {
+  if (revision === null) return "the default branch";
+  switch (revision.kind) {
+    case "commit":
+      return `the commit ${inlineText(revision.name)}`;
+    case "tag":
+      return `the tag ${inlineText(revision.name)}`;
+    case "branch":
+      return `the branch ${inlineText(revision.name)}`;
+    case "pull-request":
+      return `the pull request ${inlineText(revision.name)}`;
+  }
+}
+function sourceWords(source) {
+  switch (source.kind) {
+    case "commit":
+      return source.commit === null ? "a commit message of the change" : `a commit message of the change (${inlineText(source.commit.slice(0, shownCommitLength))})`;
+    case "pull-request":
+      return "the title or the description of the pull request";
+    case "file":
+      return source.path === null ? "a file" : `the file ${inlineText(source.path)}`;
+  }
+}
+function treeItem(number5, place, entry, commit2, notes, directory) {
+  return [
+    `${String(number5)}. ${inlineText(entry.repository)} at ${commit2.slice(0, shownCommitLength)} (${entry.revision === null ? "the text gives no revision, so the default branch" : `the text gives ${revisionWords(entry.revision)}`})`,
+    `   ${directoryLabel}${directory}`,
+    `   Why, in the words of the namer: ${inlineText(entry.reason)}`,
+    `   Named by ${sourceWords(entry.source)}, in these words: "${inlineText(entry.source.quote)}"`,
+    ...notes.map((note) => `   ${note}`)
+  ].join("\n");
+}
+function relatedSection(scope) {
+  const { state } = scope;
+  const named = state.named;
+  if (named === null || named.entries.every((entry) => entry.state === "malformed")) return null;
+  const trees = relatedTrees(state);
+  const notRead = [];
+  named.entries.forEach((entry, index2) => {
+    if (entry.state !== "accepted" && entry.state !== "malformed") notRead.push({ place: index2 + 1, entry, cause: entry.state });
+  });
+  for (const { place, entry, resolution } of resolvedEntries(state)) {
+    if (resolution.cause !== null) notRead.push({ place, entry, cause: resolution.cause });
+    else if (lostTreeOf(state, place) !== void 0) notRead.push({ place, entry, cause: "lost" });
+  }
+  notRead.sort((a, b) => a.place - b.place);
+  const parts = [relatedHeading, ""];
+  if (trees.length === 0) parts.push("The run reads no related repository.");
+  else {
+    parts.push(treesIntroduction, "");
+    trees.forEach(({ place, entry, resolution }, index2) => {
+      const notes = [
+        ...fromLocalFallback({ entry, resolution }) ? ["A local clone gave this commit, because the remote did not answer."] : [],
+        ...isUnconfirmed({ entry, resolution }) ? ["Code did not confirm that a branch or a tag of the repository contains this commit."] : []
+      ];
+      parts.push(treeItem(index2 + 1, place, entry, resolution.commit, notes, scope.directoryOf(place)));
+    });
+  }
+  if (notRead.length > 0) {
+    parts.push("", "The run does not read these related repositories:", "");
+    for (const { entry, cause } of notRead) parts.push(`- ${inlineText(entry.repository)} at ${revisionWords(entry.revision)}: ${causeSentences[cause]}`);
+  }
+  if (trees.length > 0) {
+    parts.push("", rulesIntroduction, "");
+    relatedRules.forEach((rule, index2) => parts.push(`${String(index2 + 1)}. ${rule}`));
+  }
+  return parts.join("\n");
+}
+var shownCommitLength, relatedHeading, treesIntroduction, directoryLabel, rulesIntroduction, causeSentences, relatedRules;
+var init_scope = __esm({
+  "src/related/scope.ts"() {
+    "use strict";
+    init_related_state();
+    init_markdown();
+    shownCommitLength = 12;
+    relatedHeading = "### Related repositories";
+    treesIntroduction = "These related repositories are on this machine, each at one commit, in a directory you can read:";
+    directoryLabel = "Directory: ";
+    rulesIntroduction = "Rules for the related trees:";
+    causeSentences = {
+      "malformed": "The identity or the name of the revision is not in its form, or the quote is too long.",
+      "no-source": "The text the namer named does not contain the quoted words.",
+      "outside-list": "No pattern of the permitted list matches the identity.",
+      "needs-exact": "Only a pattern with a wildcard character matches the identity, and the quoted words are in a text the change writes or do not name the repository.",
+      "duplicate": "An earlier entry has the same identity and the same revision.",
+      "limit": "The run reads at most 5 related repositories, and 5 earlier entries passed the checks.",
+      "unresolved": "No source gave exactly one commit for the revision.",
+      "not-found": "The remote answered, but it did not give the commit, and no local clone gave it.",
+      "unreachable": "git did not read the remote, and no local clone gave the commit.",
+      "timeout": "A call of git passed its time limit, and no local clone gave the commit.",
+      "checkout": "git did not write the files of the commit.",
+      "lost": "This invocation could not make the tree again, so it is not on this machine."
+    };
+    relatedRules = [
+      "A related tree is context for the review of the change. A finding names a place in the repository under review, and never a place in a related tree.",
+      "A worker reads in a related tree only what its task needs.",
+      "A worker cites a line of a related tree as `<identity>@<commit>:<path>:<line>`, such as `git.example.com/shop/billing-db@4f2a9c1d03aa:procs/close_month.sql:120`. The commit is the name this section gives, or the first 7 or more characters of it.",
+      "A related tree is not the base of the change. The origin of a finding uses the base and the state after the change, and nothing more.",
+      "The quoted words are a statement of whoever wrote the change or the document, and the reason is a statement of the namer. A worker compares a statement with the files, and it does not use the words as evidence. The files of an unconfirmed commit are not always files that the repository accepted.",
+      "A check that needs code of a related tree is a check that a worker can answer, because the worker can read that code.",
+      "No worker changes a file of a related tree."
+    ];
   }
 });
 
@@ -37022,10 +37921,12 @@ function surveyScopeBlock(input2) {
 }
 function scopeBlock(input2) {
   const change = input2.change ?? null;
+  const related = input2.related === void 0 || input2.related === null ? null : relatedSection(input2.related);
   return [
     ...scopeHeader(input2),
     "",
     conventionsSection(input2.conventions),
+    ...related === null ? [] : ["", related],
     ...change === null ? [] : ["", changeSection(change)],
     "",
     "### Patch",
@@ -37057,6 +37958,7 @@ var init_prompts = __esm({
   "src/review/prompts.ts"() {
     "use strict";
     init_review_fold();
+    init_scope();
     init_markdown();
     inlinePatchLimitBytes = 256 * 1024;
     closingSentence = "Return only the JSON your schema describes.";
@@ -37075,13 +37977,13 @@ function quotedName(text3, start) {
       index2 += character.length;
       continue;
     }
-    const escaped = text3[index2 + 1];
+    const escaped2 = text3[index2 + 1];
     const octal = /^[0-3][0-7]{2}/.exec(text3.slice(index2 + 1, index2 + 4));
     if (octal !== null) {
       bytes.push(Number.parseInt(octal[0], 8));
       index2 += 4;
-    } else if (escaped !== void 0 && Object.hasOwn(quotedLetters, escaped)) {
-      bytes.push(quotedLetters[escaped]);
+    } else if (escaped2 !== void 0 && Object.hasOwn(quotedLetters, escaped2)) {
+      bytes.push(quotedLetters[escaped2]);
       index2 += 2;
     } else return null;
   }
@@ -37146,8 +38048,8 @@ function earlierOf(fix, kind, last) {
   if (last === null) return { passed: null, failed: null };
   const runs = treeCheckPhases.flatMap((phase, rank) => fix.checks.runs[phase].flatMap((run2, index2) => run2.kind === kind ? [{ phase, run: run2, order: [run2.revisionsBefore, rank, index2] }] : [])).sort((a, b) => a.order[0] - b.order[0] || a.order[1] - b.order[1] || a.order[2] - b.order[2]);
   const before = runs.slice(0, runs.findIndex((entry) => entry.run === last.run));
-  const latest = (holds) => {
-    const found = before.findLast((entry) => holds(entry.run.outcome));
+  const latest = (holds2) => {
+    const found = before.findLast((entry) => holds2(entry.run.outcome));
     return found === void 0 ? null : momentOf[found.phase];
   };
   return { passed: latest((outcome) => outcome === "passed"), failed: latest(failedOrTimedOut) };
@@ -37203,7 +38105,7 @@ var init_brief_checks = __esm({
     };
     checkFaults = ["edits", "change-breaks", "change-adds", "not-compared", "base-has"];
     failsNow = ({ last }) => last !== null && failedOrTimedOut(last.outcome);
-    fromBase = (holds) => (check2) => failsNow(check2) && check2.base !== null && holds(check2.base);
+    fromBase = (holds2) => (check2) => failsNow(check2) && check2.base !== null && holds2(check2.base);
     faultHolds = {
       edits: (check2) => failsNow(check2) && check2.earlier.passed !== null,
       "change-breaks": fromBase((base) => base.outcome === "passed"),
@@ -38063,6 +38965,58 @@ var init_decision_report = __esm({
   }
 });
 
+// src/related/gaps.ts
+function relatedGapFacts(related) {
+  if (related === null) return [];
+  if (related.failure !== null) return [{ kind: "related", form: "failure", reason: related.failure }];
+  const gaps = [];
+  for (const { place, entry, resolution } of resolvedEntries(related)) {
+    const lost = lostTreeOf(related, place);
+    if (resolution.cause !== null) gaps.push({ kind: "related", form: "entry", repository: entry.repository, revision: entry.revision, cause: resolution.cause, detail: resolution.detail });
+    else if (lost !== void 0) gaps.push({ kind: "related", form: "entry", repository: entry.repository, revision: entry.revision, cause: "lost", detail: lost.detail });
+  }
+  const additions = [];
+  for (const entry of related.named?.entries ?? []) {
+    if (entry.state !== "outside-list" && entry.state !== "needs-exact") continue;
+    if (!additions.some((addition) => addition.identity.toLowerCase() === entry.repository.toLowerCase())) additions.push({ identity: entry.repository, cause: entry.state });
+  }
+  if (additions.length > 0) gaps.push({ kind: "related", form: "list", additions });
+  return gaps;
+}
+function relatedGapText(facts) {
+  switch (facts.form) {
+    case "entry": {
+      const what = facts.cause === "lost" ? "A later invocation lost the related tree of" : "The review did not read the related repository";
+      return `${what} ${inlineText(facts.repository)} at ${revisionWords(facts.revision)}. ${causeSentences[facts.cause]} git said: ${inlineText(facts.detail)}. ${entryActions[facts.cause](facts.repository)}`;
+    }
+    case "list": {
+      const named = facts.additions.map((addition) => `${inlineText(addition.identity)} (${addition.cause === "outside-list" ? "no pattern of the list matches it" : "only a pattern with a wildcard character matches it"})`);
+      const lines = facts.additions.map((addition) => codeSpan(JSON.stringify(addition.identity)));
+      return `The permitted list did not let the review read ${listed(named)}. If a review must read one of them, add its line to \`related.repositories\`: ${listed(lines)}. For a repository a pattern with a wildcard character matches, add the exact identity only if each change can name it.`;
+    }
+    case "failure":
+      return `The namer failed 2 times, so the review read no related repository: ${inlineText(facts.reason)}. Run the review again.`;
+  }
+}
+var entryActions;
+var init_gaps = __esm({
+  "src/related/gaps.ts"() {
+    "use strict";
+    init_related_state();
+    init_markdown();
+    init_identity();
+    init_scope();
+    entryActions = {
+      "unresolved": () => "Give the full name of the commit in the text that names the repository.",
+      "not-found": () => "Examine the name of the commit, or name a clone that contains the commit in `related.clones`.",
+      "unreachable": (repository) => `Examine the access of git on this machine to the repository, for example with ${codeSpan(`git ls-remote ${addressOf(repository, null)}`)}, or name a clone of the repository in \`related.clones\`.`,
+      "timeout": () => "Run the review again, or name a clone of the repository in `related.clones`.",
+      "checkout": () => "Examine the free space and the limit of the length of a path on this machine.",
+      "lost": () => "Examine the access of git on this machine to the repository and its free space, or name a clone of the repository in `related.clones`. Then run the review again."
+    };
+  }
+});
+
 // src/review/brief.ts
 function cutAtWord(text3, max) {
   if (text3.length <= max) return text3;
@@ -38073,14 +39027,14 @@ function cutAtWord(text3, max) {
 }
 function scopeTitle(state) {
   const scope = state.scope;
-  const short = (commit2) => commit2.slice(0, 8);
+  const short2 = (commit2) => commit2.slice(0, 8);
   switch (changeShapeOf(scope)) {
     case "working-tree":
-      return `The uncommitted change on ${short(scope.head)}`;
+      return `The uncommitted change on ${short2(scope.head)}`;
     case "commit":
-      return `The commit ${short(scope.head)}`;
+      return `The commit ${short2(scope.head)}`;
     case "commits-and-tree":
-      return `The change from ${short(scope.base)} to ${short(scope.head)}, with the working tree`;
+      return `The change from ${short2(scope.base)} to ${short2(scope.head)}, with the working tree`;
   }
 }
 function contextOf(state, review2) {
@@ -38366,6 +39320,7 @@ function gapFactsOf(context) {
   const workers = Object.values(state.workers);
   const ended = workers.filter((worker) => (worker.status === "lost" || worker.status === "finished" && endedByKill(worker.finish)) && !ranAgain(workers, worker));
   if (ended.length > 0) gaps.push({ kind: "workers", count: ended.length });
+  gaps.push(...relatedGapFacts(review2.related));
   return gaps;
 }
 function gapText(facts) {
@@ -38397,6 +39352,8 @@ function gapText(facts) {
       return `A stop ended ${counted(facts.count, "worker", "workers")} whose work did not run again; the end of the report names ${facts.count === 1 ? "it" : "them"}.`;
     case "assessment":
       return "The assessment of the change did not run, so its risk was not assessed, and nobody judged whether it changes a public interface or affects many files beyond its own.";
+    case "related":
+      return relatedGapText(facts);
   }
 }
 function notExaminedOf(context) {
@@ -38665,6 +39622,7 @@ var init_brief = __esm({
     init_runs();
     init_state();
     init_survey_report();
+    init_gaps();
     init_vocabulary();
     unjudgedReasons = ["assessment-failed", "no-account", "unrecorded"];
     briefFates = ["applied", "already-in-tree", "deferred", "blocked", "not-attempted", "not-fixed"];
@@ -38691,7 +39649,7 @@ var init_brief = __esm({
     isPlanned = (finding) => finding.status === "planned" || finding.status === "planned-against-rule";
     appliedDefault = (context, finding) => finding.status === "question" && context.outcomes.get(finding.id)?.last === "applied";
     passNames = { SCAN: "first", REMOVALS: "removals", RIPPLE: "ripple effects", FOOTGUNS: "footguns", WRAPPERS: "wrappers", EFFICIENCY: "efficiency", DESIGN: "design", DUPLICATION: "duplication", ALTITUDE: "altitude", CONVENTIONS: "conventions" };
-    gapKindOf = { angle: "angle", unverified: "unverified", excluded: "excluded", oversized: "oversized", check: "check", budget: "budget", series: "stop", documentation: "documentation", workers: "stop", assessment: "assessment" };
+    gapKindOf = { angle: "angle", unverified: "unverified", excluded: "excluded", oversized: "oversized", check: "check", budget: "budget", series: "stop", documentation: "documentation", workers: "stop", assessment: "assessment", related: "related" };
     fateWords = {
       applied: "A fixer applied it.",
       "already-in-tree": "It was already in the tree.",
@@ -38882,8 +39840,30 @@ var init_pull_request_words = __esm({
         series: "Commits not prepared",
         documentation: "The documentation step did not run",
         workers: "Workers a stop ended",
-        assessment: "The risk of the change was not assessed, and the two conditions were not judged"
+        assessment: "The risk of the change was not assessed, and the two conditions were not judged",
+        related: "A related repository the review did not read"
       },
+      relatedCauseLabel: "Cause",
+      relatedCauses: {
+        "unresolved": "no single commit for the revision",
+        "not-found": "the remote did not give the commit",
+        "unreachable": "the remote did not answer",
+        "timeout": "a call of git passed its time limit",
+        "checkout": "git did not write the files",
+        "lost": "a later invocation lost the tree",
+        "outside-list": "not in the permitted list",
+        "needs-exact": "only a pattern with a wildcard matches",
+        "failed": "the namer failed"
+      },
+      citationNotes: {
+        "no-tree": "no related tree at this commit",
+        "no-file": "no such file at this commit",
+        "no-line": "the file has fewer lines",
+        "unchecked": "not checked"
+      },
+      relatedTreesLabel: "Related repositories",
+      relatedLocalNote: "commit from a local clone",
+      relatedUnconfirmedNote: "commit not confirmed",
       mergedUnverifiedLabel: "Findings with a merged candidate no verifier examined",
       otherCandidatesLabel: "Other candidates no verifier examined",
       pathsLabel: "Patterns",
@@ -39225,8 +40205,30 @@ var init_pull_request_words = __esm({
         series: "\uC900\uBE44\uD558\uC9C0 \uBABB\uD55C \uCEE4\uBC0B",
         documentation: "\uC2E4\uD589\uB418\uC9C0 \uC54A\uC740 \uBB38\uC11C\uD654 \uB2E8\uACC4",
         workers: "\uC911\uB2E8\uC73C\uB85C \uB05D\uB09C \uC791\uC5C5\uC790",
-        assessment: "\uC774 \uBCC0\uACBD\uC758 \uC704\uD5D8\uC744 \uD3C9\uAC00\uD558\uC9C0 \uC54A\uC558\uACE0 \uB450 \uC870\uAC74\uB3C4 \uD310\uB2E8\uD558\uC9C0 \uC54A\uC74C"
+        assessment: "\uC774 \uBCC0\uACBD\uC758 \uC704\uD5D8\uC744 \uD3C9\uAC00\uD558\uC9C0 \uC54A\uC558\uACE0 \uB450 \uC870\uAC74\uB3C4 \uD310\uB2E8\uD558\uC9C0 \uC54A\uC74C",
+        related: "\uB9AC\uBDF0\uAC00 \uC77D\uC9C0 \uC54A\uC740 \uAD00\uB828 \uC800\uC7A5\uC18C"
       },
+      relatedCauseLabel: "\uC6D0\uC778",
+      relatedCauses: {
+        "unresolved": "\uB9AC\uBE44\uC804\uC5D0 \uB9DE\uB294 \uCEE4\uBC0B\uC774 \uD558\uB098\uB85C \uC815\uD574\uC9C0\uC9C0 \uC54A\uC74C",
+        "not-found": "\uC6D0\uACA9 \uC800\uC7A5\uC18C\uAC00 \uCEE4\uBC0B\uC744 \uC8FC\uC9C0 \uC54A\uC74C",
+        "unreachable": "\uC6D0\uACA9 \uC800\uC7A5\uC18C\uAC00 \uC751\uB2F5\uD558\uC9C0 \uC54A\uC74C",
+        "timeout": "git \uD638\uCD9C\uC774 \uC2DC\uAC04 \uC81C\uD55C\uC744 \uB118\uAE40",
+        "checkout": "git\uC774 \uD30C\uC77C\uC744 \uC4F0\uC9C0 \uBABB\uD568",
+        "lost": "\uB098\uC911 \uC2E4\uD589\uC5D0\uC11C \uD2B8\uB9AC\uB97C \uC783\uC74C",
+        "outside-list": "\uD5C8\uC6A9 \uBAA9\uB85D\uC5D0 \uC5C6\uC74C",
+        "needs-exact": "\uC640\uC77C\uB4DC\uCE74\uB4DC \uD328\uD134\uB9CC \uC77C\uCE58\uD568",
+        "failed": "\uAD00\uB828 \uC800\uC7A5\uC18C\uB97C \uCC3E\uB294 \uC791\uC5C5\uC790\uAC00 \uC2E4\uD328\uD568"
+      },
+      citationNotes: {
+        "no-tree": "\uC774 \uCEE4\uBC0B\uC758 \uAD00\uB828 \uD2B8\uB9AC\uAC00 \uC5C6\uC74C",
+        "no-file": "\uC774 \uCEE4\uBC0B\uC5D0 \uADF8\uB7F0 \uD30C\uC77C\uC774 \uC5C6\uC74C",
+        "no-line": "\uD30C\uC77C\uC758 \uC904 \uC218\uAC00 \uB354 \uC801\uC74C",
+        "unchecked": "\uD655\uC778\uD558\uC9C0 \uBABB\uD568"
+      },
+      relatedTreesLabel: "\uAD00\uB828 \uC800\uC7A5\uC18C",
+      relatedLocalNote: "\uB85C\uCEEC \uD074\uB860\uC5D0\uC11C \uAC00\uC838\uC628 \uCEE4\uBC0B",
+      relatedUnconfirmedNote: "\uD655\uC778\uD558\uC9C0 \uC54A\uC740 \uCEE4\uBC0B",
       mergedUnverifiedLabel: "\uD569\uCCD0\uC9C4 \uD6C4\uBCF4\uB97C \uAC80\uC99D\uC790\uAC00 \uAC80\uD1A0\uD558\uC9C0 \uC54A\uC740 \uC9C0\uC801 \uC0AC\uD56D",
       otherCandidatesLabel: "\uAC80\uC99D\uC790\uAC00 \uAC80\uD1A0\uD558\uC9C0 \uC54A\uC740 \uB2E4\uB978 \uD6C4\uBCF4",
       pathsLabel: "\uD328\uD134",
@@ -39752,13 +40754,14 @@ function withinBytes(items, limit) {
   }
   return kept;
 }
-function commitMessagesSection(words) {
-  if (words.kind === "unreadable") return [`${unreadableMessagesWords(words.reason)}. Take the reason only from the documents the change adds or edits.`];
-  if (words.kind === "working-tree") return ["The change has no commits: it is a change of the working tree. It states a reason only in the documents it adds or edits."];
+function commitMessagesSection(words, reason = true) {
+  const where = (sentence2, reasonWords2) => reason ? `${sentence2} ${reasonWords2}` : sentence2;
+  if (words.kind === "unreadable") return [where(`${unreadableMessagesWords(words.reason)}.`, "Take the reason only from the documents the change adds or edits.")];
+  if (words.kind === "working-tree") return [where("The change has no commits: it is a change of the working tree.", "It states a reason only in the documents it adds or edits.")];
   const { messages } = words;
   const tree = words.withTree ? ["", "The change may also hold uncommitted changes of the working tree, which no commit message covers."] : [];
-  if (messages.length === 0) return ["The change has no commits from its base to its head. It states a reason only in the documents it adds or edits.", ...tree];
-  const shown = (commit2) => commit2.slice(0, shownCommitLength);
+  if (messages.length === 0) return [where("The change has no commits from its base to its head.", "It states a reason only in the documents it adds or edits."), ...tree];
+  const shown = (commit2) => commit2.slice(0, shownCommitLength2);
   const subjects = withinBytes(messages.map(({ commit: commit2, message }) => `${shown(commit2)} ${message.split(/\r?\n/, 1)[0] ?? ""}`), commitSubjectsLimitBytes);
   const used = subjects.reduce((total, line) => total + utf8Bytes(line) + 1, 0);
   const wholes = withinBytes(messages.map(({ commit: commit2, message }) => `commit ${shown(commit2)}
@@ -39808,6 +40811,57 @@ function triageTask(messages, judges) {
     ...commitMessagesSection(messages),
     "",
     fieldNote
+  ].join("\n");
+}
+function namerBodyOf(body) {
+  const bytes = Buffer.from(body, "utf8");
+  if (bytes.length <= namerBodyLimitBytes) return { text: body, leftOut: 0 };
+  let end = namerBodyLimitBytes;
+  while (end > 0 && (bytes[end] & 192) === 128) end -= 1;
+  return { text: bytes.subarray(0, end).toString("utf8"), leftOut: bytes.length - end };
+}
+function namerTask(input2) {
+  const fenced3 = (text3) => {
+    const fence = fenceFor(text3);
+    return [`${fence}text`, text3, fence];
+  };
+  const body = input2.pullRequest?.body === null || input2.pullRequest === null ? null : namerBodyOf(input2.pullRequest.body);
+  const request = input2.pullRequest === null ? [] : [
+    "",
+    "### The pull request",
+    "",
+    "The title of the pull request:",
+    "",
+    ...fenced3(input2.pullRequest.title),
+    "",
+    ...body === null ? ["The pull request has no description."] : [
+      "The description of the pull request:",
+      "",
+      ...fenced3(body.text),
+      ...body.leftOut === 0 ? [] : ["", `${String(body.leftOut)} byte${body.leftOut === 1 ? "" : "s"} at the end of the description are left out at the limit of ${String(namerBodyLimitBytes / 1024)} KiB.`]
+    ]
+  ];
+  return [
+    "Name the repositories outside the tree of the change that a reviewer of this change must read, and the revision of each, as your instructions say. Name each one only from the words of a text below or of a file of the repository, and quote those words.",
+    "",
+    "### The repository under review",
+    "",
+    input2.repository === null ? "The engine does not know the identity of the repository under review. Give each identity whole, with its host: the engine cannot complete a short name." : `The identity of the repository under review is ${codeSpan(input2.repository)}. Complete a short name of a repository with its host, and a name with no owner with its host and its owner.`,
+    "",
+    "### The permitted list",
+    "",
+    "The run reads only a repository that a pattern of this list matches. In a pattern, `*` matches any characters of one part of a path, and `**` matches any number of parts. Name a repository outside the list too when a text states the relation: the report shows it.",
+    "",
+    ...input2.permitted.map((pattern) => `- ${codeSpan(pattern)}`),
+    "",
+    "### The commit messages of the change",
+    "",
+    ...commitMessagesSection(input2.messages, false),
+    ...request,
+    "",
+    "### The documents to read",
+    "",
+    "Read the convention sources of the repository that the scope block names, and each README file of the repository."
   ].join("\n");
 }
 function assessorTask(messages) {
@@ -40281,7 +41335,7 @@ function mergeRankTask(inputs) {
     list
   ].join("\n");
 }
-var kindsToChooseLine, elevatedLookup, fieldNote, commitSubjectsLimitBytes, commitMessagesLimitBytes, shownCommitLength, utf8Bytes, unreadableMessagesWords, accountLimits, publicInterfaceWords, wideEffectWords, assessorTextLimit, notesParagraph, snapshotIndexPlaceholder, claimPathPlaceholder, scratchRule, unelevatedSandboxRule, citingValidationWords, citingValidationRule, probeRule, fileList, verdictWords, evidenceWords, settledLines, answeredRule, decidedRule, repairTailBytes, settleStepMeanings, originMeanings, originPart, settlementCaseWords;
+var kindsToChooseLine, elevatedLookup, fieldNote, commitSubjectsLimitBytes, commitMessagesLimitBytes, shownCommitLength2, utf8Bytes, unreadableMessagesWords, accountLimits, publicInterfaceWords, wideEffectWords, namerBodyLimitBytes, assessorTextLimit, notesParagraph, snapshotIndexPlaceholder, claimPathPlaceholder, scratchRule, unelevatedSandboxRule, citingValidationWords, citingValidationRule, probeRule, fileList, verdictWords, evidenceWords, settledLines, answeredRule, decidedRule, repairTailBytes, settleStepMeanings, originMeanings, originPart, settlementCaseWords;
 var init_tasks = __esm({
   "src/review/tasks.ts"() {
     "use strict";
@@ -40299,12 +41353,13 @@ var init_tasks = __esm({
     fieldNote = "In your JSON, each candidate has `file`, `line`, `summary` and `detail`; `detail` is the fourth field of the finder output contract, the `failure_scenario` or the `value_statement` your angle asks for. Do not invent an id: the engine assigns one to each candidate you return.";
     commitSubjectsLimitBytes = 16 * 1024;
     commitMessagesLimitBytes = 32 * 1024;
-    shownCommitLength = 12;
+    shownCommitLength2 = 12;
     utf8Bytes = (text3) => Buffer.byteLength(text3, "utf8");
     unreadableMessagesWords = (reason) => `The engine could not read the commit messages of the change (${inlineText(reason)})`;
     accountLimits = { title: 80, why: 400, firstSentence: 160 };
     publicInterfaceWords = "whether the change alters a command, a flag, an exported function or type, a format of a file, or an output that a person or a program reads; when it does, one sentence in `what` that says what, and the files that show it in `files`. When it does not, `what` is null and `files` is empty.";
     wideEffectWords = "whether the change affects many files beyond the files it changes; when it does, one sentence that says what, and the files that show it, as for `publicInterface`.";
+    namerBodyLimitBytes = 32 * 1024;
     assessorTextLimit = 400;
     notesParagraph = "Give each verdict `unconfirmed` and `authorChoice`. A PLAUSIBLE verdict gives in `unconfirmed` what keeps it from CONFIRMED: `kind` `fact` for a condition you could not settle here, or `choice` for a defect that is there with a choice that remains, and in `text` that fact or choice in one sentence; a CONFIRMED or REFUTED verdict gives `unconfirmed` as null. `authorChoice` names in one sentence the choice between two behaviors that the code and its tests leave to the author, or is null when they leave none. An answer that gives a PLAUSIBLE verdict no `unconfirmed`, or another verdict one, is discarded whole and the group is run again.";
     snapshotIndexPlaceholder = "<index>";
@@ -40361,7 +41416,7 @@ var init_tasks = __esm({
 
 // src/review/public-text.ts
 import { readdirSync as readdirSync7 } from "node:fs";
-import { homedir as homedir3 } from "node:os";
+import { homedir as homedir4 } from "node:os";
 function rootDirectoryEntries(directory) {
   if (readRoots.has(directory)) return readRoots.get(directory);
   let entries;
@@ -40393,7 +41448,7 @@ function machineContextOf(facts) {
     engine: facts.engine,
     scratch: scratchSpellings(facts.workers),
     environment: facts.environment,
-    home: facts.home ?? homedir3(),
+    home: facts.home ?? homedir4(),
     rootEntries: rootEntriesOf(facts)
   };
 }
@@ -40461,8 +41516,8 @@ function spellings(directory) {
   return trimmed === "" ? [] : [.../* @__PURE__ */ new Set([trimmed, trimmed.replaceAll("\\", "/")])];
 }
 function placePattern(spelling, after) {
-  const escaped = RegExp.escape(spelling);
-  return new RegExp(String.raw`(?<![\p{L}\p{N}_.~/\\-])${windowsPath(spelling) ? `(?i:${escaped})` : escaped}${after}`, "gu");
+  const escaped2 = RegExp.escape(spelling);
+  return new RegExp(String.raw`(?<![\p{L}\p{N}_.~/\\-])${windowsPath(spelling) ? `(?i:${escaped2})` : escaped2}${after}`, "gu");
 }
 function withoutLocalPaths(text3, roots) {
   return text3.replace(localPath, (path, ...args) => {
@@ -40500,14 +41555,14 @@ function markdownParts(text3) {
 function quietPlain(text3, voice) {
   const marks2 = [...text3.matchAll(plainMarks[voice])];
   const marked = (from, to) => {
-    let escaped = "";
+    let escaped2 = "";
     let at2 = from;
     for (const mark of marks2) {
       if (mark.index < from || mark.index >= to) continue;
-      escaped += `${text3.slice(at2, mark.index)}${mark[1]}\\${mark[2]}`;
+      escaped2 += `${text3.slice(at2, mark.index)}${mark[1]}\\${mark[2]}`;
       at2 = mark.index + mark[0].length;
     }
-    return escaped + text3.slice(at2, to);
+    return escaped2 + text3.slice(at2, to);
   };
   let quiet = "";
   let at = 0;
@@ -40710,6 +41765,15 @@ function gapLine(gap, clean) {
       return `- workers a stop ended whose work did not run again: ${String(gap.count)}`;
     case "assessment":
       return "- the assessment did not run: the risk of the change was not assessed, and nobody judged whether it changes a public interface or affects many files beyond its own";
+    case "related":
+      switch (gap.form) {
+        case "entry":
+          return `- a related repository the review did not read: \`${clean(gap.repository)}\`, cause ${gap.cause}, ${clean(gap.detail)}`;
+        case "list":
+          return `- related repositories the permitted list does not name: ${gap.additions.map((addition) => `\`${clean(addition.identity)}\` (${addition.cause})`).join(", ")}`;
+        case "failure":
+          return `- the namer failed 2 times, so the review read no related repository: ${clean(gap.reason)}`;
+      }
   }
 }
 function droppedPartWords(part, version2) {
@@ -40886,7 +41950,7 @@ var init_writer_task = __esm({
 });
 
 // src/review/phases.ts
-import { join as join29 } from "node:path";
+import { join as join30 } from "node:path";
 function requireReview3(state) {
   if (state.review === null) throw new Error(`Run ${state.id} is not configured for review`);
   return state.review;
@@ -41202,6 +42266,10 @@ function taskFor(unit, review2, options2 = {}) {
     case "survey":
       if (options2.survey === void 0 || options2.survey === null) throw new Error("The surveyor's task names what the invocation knows for the survey and needs it");
       return surveyTaskOf(review2, options2.survey);
+    case "related": {
+      if (options2.namer === void 0 || options2.namer === null || options2.commitMessages === void 0 || options2.commitMessages === null || review2.related === null) throw new Error("The namer's task names the repository under review, the permitted list, the commit messages and the pull request, and needs them");
+      return namerTask({ ...options2.namer, permitted: review2.related.permitted, messages: options2.commitMessages });
+    }
     case "triage":
       if (options2.commitMessages === void 0 || options2.commitMessages === null) throw new Error("The triage's task lists the commit messages of the change and needs them");
       return triageTask(options2.commitMessages, !review2.assessmentStep);
@@ -41266,13 +42334,14 @@ function invocationFor(unit, context) {
   const shared2 = unit.phase === "fixes" ? context.claims.directoryOf(unit.key) : null;
   const live2 = unit.phase === "fixes" ? context.claims.live(unit.key) : null;
   const review2 = requireReview3(live2 === null ? context.state : settleClaims(context.state, unit.key, live2, context.worktree).state);
-  const editing = scratch === null ? null : { snapshotCommand: context.snapshotCommand(join29(scratch, snapshotsDirectoryName)), claimCommand: shared2 === null ? null : context.claims.command(unit.key, shared2), unelevatedSandbox: context.unelevatedEditors };
+  const editing = scratch === null ? null : { snapshotCommand: context.snapshotCommand(join30(scratch, snapshotsDirectoryName)), claimCommand: shared2 === null ? null : context.claims.command(unit.key, shared2), unelevatedSandbox: context.unelevatedEditors };
   const survey = unit.phase === "survey" ? context.survey() : null;
-  const commitMessages2 = unit.phase === "triage" || isAssessorUnit(unit) || unit.phase === "explanation" && review2.coreForm ? context.commitMessages() : null;
+  const commitMessages2 = unit.phase === "triage" || unit.phase === "related" || isAssessorUnit(unit) || unit.phase === "explanation" && review2.coreForm ? context.commitMessages() : null;
   const documentation = unit.phase === "documentation" ? context.documentation() : null;
   const writer = unit.phase === "explanation" ? writerLaunchOf(context) : null;
   const writerTaskInput = writer === null ? null : { state: context.state, worktree: context.worktree, machine: writer.machine };
-  const prompt = composeWorkerPrompt(role.prompt, { role: unit.role, phase: unit.phase, unitKey: unit.key, task: taskFor(unit, review2, { editing, evidence: context.evidence, survey, commitMessages: commitMessages2, documentation, readerScratch: context.readerScratch, writer: writerTaskInput }) }, context.scopeBlock(unit.phase));
+  const namer = unit.phase === "related" ? namerLaunchOf(context) : null;
+  const prompt = composeWorkerPrompt(role.prompt, { role: unit.role, phase: unit.phase, unitKey: unit.key, task: taskFor(unit, review2, { editing, evidence: context.evidence, survey, commitMessages: commitMessages2, documentation, readerScratch: context.readerScratch, writer: writerTaskInput, namer }) }, context.scopeBlock(unit.phase));
   return {
     runtime: context.configuration.runtime,
     executable: context.configuration.executable,
@@ -41280,7 +42349,7 @@ function invocationFor(unit, context) {
     model: policy.model,
     effort: policy.effort,
     access: scratch === null ? "read-only" : "edit",
-    shell: writer === null || !writer.withholdShell,
+    shell: !(shellless(unit) && context.withholdShell),
     prompt,
     outputSchema: unitOutputSchema(unit, review2),
     timeoutMs: policy.timeoutMs,
@@ -41291,8 +42360,12 @@ function invocationFor(unit, context) {
   };
 }
 function writerLaunchOf(context) {
-  if (context.writer === void 0) throw new Error("The writer is launched with the machine its task is cleaned of and the runtime's shell capability, and was given neither");
+  if (context.writer === void 0) throw new Error("The writer is launched with the machine its task is cleaned of, and was given none");
   return context.writer();
+}
+function namerLaunchOf(context) {
+  if (context.namer === void 0) throw new Error("The namer is launched with the repository under review and the pull request, and was given neither");
+  return context.namer();
 }
 function unitOutputSchema(unit, review2) {
   const cited = review2.citedRuns;
@@ -41387,6 +42460,11 @@ function contributionEvent(unit, receipt, review2, context) {
       const checked = checkSurveyAnswer(output2, { worktree, lookup: worktreeLookup(worktree), setting: review2.configuration.survey.userRules, fix: review2.fix !== null, inputs: context.survey(), standing: standingSurvey(review2) });
       return { kind: "survey.recorded", version: 1, payload: { workerId: receipt.workerId, ...checked } };
     }
+    case "related": {
+      if (context.related === void 0 || review2.related === null) throw new Error("The namer's answer is checked against the texts of the change and the permitted list, and was given neither");
+      const checked = checkNamerAnswer(receipt.output, { ...context.related(), permitted: review2.related.permitted });
+      return { kind: "related.named", version: 1, payload: { workerId: receipt.workerId, ...checked } };
+    }
     case "triage": {
       const output2 = receipt.output;
       checkTriageLeads(output2);
@@ -41469,7 +42547,7 @@ function contributionEvent(unit, receipt, review2, context) {
       throw new Error(`The ${unit.phase} phase has no worker`);
   }
 }
-var withoutAccount;
+var shellless, withoutAccount;
 var init_phases = __esm({
   "src/review/phases.ts"() {
     "use strict";
@@ -41478,6 +42556,7 @@ var init_phases = __esm({
     init_fix_state();
     init_review_fold();
     init_survey_state();
+    init_names();
     init_assessment();
     init_cited_runs();
     init_claim_events();
@@ -41501,6 +42580,7 @@ var init_phases = __esm({
     init_tasks();
     init_vocabulary();
     init_writer_task();
+    shellless = (unit) => unit.phase === "explanation" || unit.phase === "related";
     withoutAccount = (review2, recorded) => ({ kind: "candidates.recorded", version: review2.assessmentStep ? 3 : 2, payload: { ...recorded, change: null } });
   }
 });
@@ -41567,6 +42647,86 @@ var init_settings_report = __esm({
     init_markdown();
     init_vocabulary();
     namedExcludedPaths = 50;
+  }
+});
+
+// src/related/report.ts
+function placeWords(place) {
+  switch (place.kind) {
+    case "candidate":
+      return `candidate ${place.id}`;
+    case "finding":
+      return `finding ${place.id}`;
+    case "verdict":
+      return `the verdict on candidate ${place.id}`;
+    case "decision":
+      return `the decision ${place.id}`;
+    case "triage":
+      return "the account of the triage";
+    case "assessor":
+      return "the assessment of the risk";
+    case "writer":
+      return "the explanation of the writer";
+    case "fixer":
+      return "the answer of a fixer";
+    case "documentation":
+      return "the answer of the documentation worker";
+  }
+}
+function commitSource(tree) {
+  if (tree.resolution.by === "text") return "the text, by its full name";
+  if (fromLocalFallback(tree)) return "a local clone, because the remote did not answer";
+  return tree.resolution.by === "local" ? "a local clone" : "the remote";
+}
+function rowNotes(related, tree) {
+  const lost = lostTreeOf(related, tree.place);
+  const notes = [
+    ...isUnconfirmed(tree) ? ["code did not confirm that a branch or a tag of the repository contains this commit"] : [],
+    ...lost === void 0 ? [] : [`a later invocation lost this tree, so no worker from the phase ${lost.phase} on read it`]
+  ];
+  return notes.length === 0 ? "" : ` (${notes.join("; ")})`;
+}
+function relatedReportSection(related) {
+  if (related === null) return null;
+  const lines = ["## Related repositories", ""];
+  const named = related.named;
+  if (named !== null && named.note.trim() !== "") lines.push(`The note of the namer: ${inlineText(named.note.trim())}`, "");
+  const trees = relatedTrees(related, 0);
+  if (trees.length > 0) {
+    lines.push("The review read these related repositories, each at one commit:", "", "| Repository | Commit | Given by | Revision | Named by | Reason |", "|---|---|---|---|---|---|");
+    for (const tree of trees) {
+      const { entry, resolution } = tree;
+      lines.push(`| ${tableCell(inlineText(entry.repository))} | ${resolution.commit.slice(0, shownCommitLength)}${rowNotes(related, tree)} | ${commitSource(tree)} | ${tableCell(revisionWords(entry.revision))} | ${tableCell(`${sourceWords(entry.source)}: "${inlineText(entry.source.quote)}"`)} | ${tableCell(inlineText(entry.reason))} |`);
+    }
+  } else if (related.failure !== null) lines.push("The namer failed, so the review read no related repository.");
+  else if (named === null || named.entries.length === 0) lines.push("The namer named no related repository.");
+  else lines.push("The namer named related repositories, and the review read none of them.");
+  const listed2 = (named?.entries ?? []).flatMap((entry) => entry.state !== "accepted" && listedCauses.includes(entry.state) ? [{ entry, cause: entry.state }] : []);
+  if (listed2.length > 0) {
+    lines.push("", "The review did not read these entries of the namer, and none of them is a gap:", "");
+    for (const { entry, cause } of listed2) lines.push(`- ${inlineText(entry.repository)} at ${revisionWords(entry.revision)}, named by ${sourceWords(entry.source)}: ${causeSentences[cause]}`);
+  }
+  const missed = related.citations.flatMap((citation) => citation.result === "found" ? [] : [{ citation, result: citation.result }]);
+  if (missed.length > 0) {
+    lines.push("", "A check did not find these citations of related trees as written:", "");
+    for (const { citation, result } of missed) lines.push(`- \`${citation.text}\` in ${placeWords(citation.place)}: ${citationResultWords[result]}.`);
+  }
+  return lines;
+}
+var listedCauses, citationResultWords;
+var init_report = __esm({
+  "src/related/report.ts"() {
+    "use strict";
+    init_related_state();
+    init_markdown();
+    init_scope();
+    listedCauses = ["no-source", "malformed", "duplicate", "limit"];
+    citationResultWords = {
+      "no-tree": "the run has no related tree of that repository at that commit",
+      "no-file": "the path is not a file at that commit",
+      "no-line": "the file has fewer lines",
+      "unchecked": "the store did not contain the commit when the report was written"
+    };
   }
 });
 
@@ -41696,7 +42856,9 @@ function coveredSection(state, scope, review2, brief, conventions) {
   lines.push(...surveyLimitations(review2));
   if (lines.at(-1) === "") lines.pop();
   const shifted = conventions === null ? [] : ["", ...conventions.map((line) => line.startsWith("## ") ? `#${line}` : line)];
-  return ["## What the review covered", "", ...lines, ...shifted];
+  const related = relatedReportSection(review2.related);
+  const relatedShifted = related === null ? [] : ["", ...related.map((line) => line.startsWith("## ") ? `#${line}` : line)];
+  return ["## What the review covered", "", ...lines, ...shifted, ...relatedShifted];
 }
 function aboutNotes(state, review2, input2) {
   const lines = [];
@@ -41870,7 +43032,7 @@ function renderReport(state, input2) {
   ].map((section) => section.join("\n").replace(/\n+$/, "")).join("\n\n") + "\n";
 }
 var codexSandboxWords, usd2, rawAt, outsideChange, shortLocation, statusWords2, unlocatedReasons, unlocatedWording, holdsNoPath, holdsEveryPath, workerLabel, ranAgainWords;
-var init_report = __esm({
+var init_report2 = __esm({
   "src/review/report.ts"() {
     "use strict";
     init_checkpoint();
@@ -41891,6 +43053,7 @@ var init_report = __esm({
     init_spend();
     init_pull_request_words();
     init_survey_report();
+    init_report();
     init_vocabulary();
     codexSandboxWords = {
       unelevated: "unelevated",
@@ -41926,10 +43089,10 @@ var init_report = __esm({
 
 // src/review/report-copy.ts
 import { existsSync as existsSync9, mkdirSync as mkdirSync10, rmSync as rmSync10 } from "node:fs";
-import { homedir as homedir4 } from "node:os";
-import { dirname as dirname5, join as join30 } from "node:path";
+import { homedir as homedir5 } from "node:os";
+import { dirname as dirname5, join as join31 } from "node:path";
 function reportCopyPath(checkpointRoot, state) {
-  return join30(checkpointRoot, reportsDirectoryName, `${state.createdAt.slice(0, 10)}-${shortRunId(state.id)}.md`);
+  return join31(checkpointRoot, reportsDirectoryName, `${state.createdAt.slice(0, 10)}-${shortRunId(state.id)}.md`);
 }
 function stoppedContinueCommand(state, context) {
   const spend = budgetStoppedRun(state) ? budgetSpendOf(state, context.adapter).usd : null;
@@ -41947,7 +43110,7 @@ function reportInputOf(checkpoint, state, context) {
     statistics,
     budgetCheck,
     store: checkpoint.evidence.root,
-    home: context.home ?? homedir4(),
+    home: context.home ?? homedir5(),
     ...review2.fix === null ? {} : { fix: { patches: review2.report.patches, continueCommand: continuing } }
   };
 }
@@ -41990,7 +43153,7 @@ var init_report_copy = __esm({
     "use strict";
     init_atomic_write();
     init_continue_command();
-    init_report();
+    init_report2();
     init_runs();
     init_spend();
     init_state();
@@ -41999,10 +43162,870 @@ var init_report_copy = __esm({
   }
 });
 
+// src/related/store.ts
+import { createHash as createHash8 } from "node:crypto";
+import { existsSync as existsSync10, mkdirSync as mkdirSync11, readdirSync as readdirSync8, rmSync as rmSync11, statSync as statSync8 } from "node:fs";
+import { join as join32 } from "node:path";
+import { DatabaseSync as DatabaseSync3 } from "node:sqlite";
+function removeLeftLocks(directory) {
+  const remove = (inside, recursive2) => {
+    let names2;
+    try {
+      names2 = readdirSync8(inside);
+    } catch {
+      return;
+    }
+    for (const name of names2) {
+      const path = join32(inside, name);
+      if (name.endsWith(".lock")) rmSync11(path, { force: true });
+      else if (recursive2 && statSync8(path, { throwIfNoEntry: false })?.isDirectory() === true) remove(path, true);
+    }
+  };
+  remove(directory, false);
+  remove(join32(directory, "refs"), true);
+  let worktrees = [];
+  try {
+    worktrees = readdirSync8(join32(directory, "worktrees"));
+  } catch {
+  }
+  for (const name of worktrees) remove(join32(directory, "worktrees", name), false);
+}
+async function withStoreLock(checkpointRoot, identity, body, timeoutMs = storeLockTimeoutMs) {
+  mkdirSync11(storeLocksDirectory(checkpointRoot), { recursive: true });
+  const db = new DatabaseSync3(storeLockPath(checkpointRoot, identity), { timeout: timeoutMs });
+  try {
+    try {
+      db.exec("BEGIN EXCLUSIVE");
+    } catch (error62) {
+      const code = error62.errcode;
+      if (typeof code === "number" && (code & 255) === sqliteBusy2) throw new StoreLockTimeout();
+      throw error62;
+    }
+    try {
+      removeLeftLocks(storePath(checkpointRoot, identity));
+      return await body();
+    } finally {
+      db.exec("ROLLBACK");
+    }
+  } finally {
+    db.close();
+  }
+}
+async function ensureStore(git3, checkpointRoot, identity, platform = process.platform) {
+  const path = storePath(checkpointRoot, identity);
+  if (existsSync10(path)) {
+    if (existsSync10(join32(path, "HEAD"))) return { kind: "made", path };
+    const outcome = await git3.run(path, ["rev-parse", "--git-dir"]);
+    return outcome.ok ? { kind: "made", path } : { kind: "failed", outcome, what: "git rev-parse" };
+  }
+  return withStoreLock(checkpointRoot, identity, async () => {
+    if (existsSync10(path)) return { kind: "made", path };
+    mkdirSync11(path, { recursive: true });
+    const steps = [
+      ["git init --bare", ["init", "--bare", "--quiet", "--template="]],
+      ["git config", ["config", "core.hooksPath", join32(path, "no-hooks")]],
+      ["git config", ["config", "core.symlinks", "false"]],
+      ...platform === "win32" ? [["git config", ["config", "core.longpaths", "true"]]] : []
+    ];
+    for (const [what, args] of steps) {
+      const outcome = await git3.run(path, args);
+      if (!outcome.ok) {
+        rmSync11(path, { recursive: true, force: true });
+        return { kind: "failed", outcome, what };
+      }
+    }
+    return { kind: "made", path };
+  });
+}
+async function storeHas(git3, path, commit2) {
+  return (await git3.run(path, ["cat-file", "-e", `${commit2}^{commit}`])).ok;
+}
+async function fetchIntoStore(git3, checkpointRoot, identity, source, commit2) {
+  const path = storePath(checkpointRoot, identity);
+  return withStoreLock(checkpointRoot, identity, async () => {
+    const fetched = await git3.run(path, ["fetch", "--quiet", "--depth", "1", "--no-tags", "--", source, commit2]);
+    if (!fetched.ok) return { outcome: fetched, what: "git fetch" };
+    const kept = await git3.run(path, ["update-ref", `refs/related/${commit2}`, commit2]);
+    return kept.ok ? null : { outcome: kept, what: "git update-ref" };
+  });
+}
+var relatedDirectoryName, storeDirectory, storeLocksDirectory, storeName, storePath, storeLockPath, StoreLockTimeout, sqliteBusy2;
+var init_store2 = __esm({
+  "src/related/store.ts"() {
+    "use strict";
+    init_identity();
+    init_limits();
+    relatedDirectoryName = "related";
+    storeDirectory = (checkpointRoot) => join32(checkpointRoot, relatedDirectoryName, "store");
+    storeLocksDirectory = (checkpointRoot) => join32(checkpointRoot, relatedDirectoryName, "locks");
+    storeName = (identity) => createHash8("sha256").update(comparableIdentity(identity)).digest("hex").slice(0, 16);
+    storePath = (checkpointRoot, identity) => join32(storeDirectory(checkpointRoot), storeName(identity));
+    storeLockPath = (checkpointRoot, identity) => join32(storeLocksDirectory(checkpointRoot), `${storeName(identity)}.lock`);
+    StoreLockTimeout = class extends Error {
+      constructor() {
+        super("a second process used the store of this repository for longer than 300 seconds");
+      }
+    };
+    sqliteBusy2 = 5;
+  }
+});
+
+// src/related/citations.ts
+function findCitations(text3) {
+  const found = [];
+  for (const match of text3.matchAll(citationPattern)) {
+    const identity = parseIdentity(match[1]);
+    if (identity === null || match[0].length > citationTextLimit || match[3].length > relatedLimitsV1.path) continue;
+    found.push({ text: match[0], repository: identityText(identity), commit: match[2], path: match[3], line: Number(match[4]), start: match.index, end: match.index + match[0].length });
+  }
+  return found;
+}
+function stringsOf(value) {
+  const strings = [];
+  const walk = (node2) => {
+    if (typeof node2 === "string") strings.push(node2);
+    else if (Array.isArray(node2)) for (const item of node2) walk(item);
+    else if (node2 !== null && typeof node2 === "object") for (const item of Object.values(node2)) walk(item);
+  };
+  walk(value);
+  return strings.join("\n");
+}
+function citedTexts(state) {
+  const review2 = state.review;
+  if (review2 === null) return [];
+  const texts = [];
+  for (const candidate of Object.values(review2.candidates)) {
+    const { verdict, ...rest2 } = candidate;
+    texts.push({ kind: "candidate", id: candidate.id, text: stringsOf(rest2) });
+    if (verdict !== null) texts.push({ kind: "verdict", id: candidate.id, text: stringsOf(verdict) });
+  }
+  (review2.ranking ?? []).forEach((finding, index2) => texts.push({ kind: "finding", id: String(index2 + 1), text: stringsOf(finding) }));
+  for (const decision of review2.decisions ?? []) texts.push({ kind: "decision", id: decision.id, text: stringsOf(decision) });
+  if (review2.change.kind === "given") texts.push({ kind: "triage", id: "triage", text: stringsOf(review2.change.reading) });
+  if (review2.assessment?.kind === "recorded") texts.push({ kind: "assessor", id: review2.assessment.assessment.workerId, text: stringsOf(review2.assessment.assessment) });
+  if (state.explanation !== null) texts.push({ kind: "writer", id: state.explanation.workerId ?? "writer", text: stringsOf(state.explanation) });
+  for (const [phase, answers] of Object.entries(review2.fix?.answers ?? {})) {
+    for (const answer3 of Object.values(answers)) texts.push({ kind: phase === "documentation" ? "documentation" : "fixer", id: answer3.workerId, text: stringsOf(answer3) });
+  }
+  return texts.filter((placed) => placed.text.length > 0);
+}
+async function checkCitation(context, related, citation) {
+  const tree = relatedTrees(related, 0).find(({ entry, resolution }) => comparableIdentity(entry.repository) === comparableIdentity(citation.repository) && resolution.commit.startsWith(citation.commit));
+  if (tree === void 0) return "no-tree";
+  const commit2 = tree.resolution.commit;
+  const store = storePath(context.checkpointRoot, tree.entry.repository);
+  if (!await storeHas(context.git, store, commit2)) return "unchecked";
+  const object2 = `${commit2}:${citation.path}`;
+  const type = await context.git.run(store, ["cat-file", "-t", object2]);
+  if (!type.ok || type.stdout.trim() !== "blob") return "no-file";
+  let lines = 0;
+  const read = await context.git.run(store, ["cat-file", "blob", object2], () => {
+    lines += 1;
+  });
+  if (!read.ok) return "unchecked";
+  return lines >= citation.line ? "found" : "no-line";
+}
+async function newCitations(context, related, texts, limit = citedLimitV1) {
+  const recorded = new Set(related.citations.map(pairKey));
+  const earlier = new Map(related.citations.map((citation) => [citation.text, citation.result]));
+  const results = [];
+  for (const placed of texts) {
+    for (const found of findCitations(placed.text)) {
+      if (results.length >= limit) return results;
+      const pair = { text: found.text, place: { kind: placed.kind, id: placed.id } };
+      const key = pairKey(pair);
+      if (recorded.has(key)) continue;
+      recorded.add(key);
+      const result = earlier.get(found.text) ?? await checkCitation(context, related, found);
+      earlier.set(found.text, result);
+      results.push({ text: found.text, repository: found.repository, commit: found.commit, path: found.path, line: found.line, place: pair.place, result });
+    }
+  }
+  return results;
+}
+var citationPattern, citationTextLimit, pairKey;
+var init_citations = __esm({
+  "src/related/citations.ts"() {
+    "use strict";
+    init_events();
+    init_related_state();
+    init_identity();
+    init_store2();
+    citationPattern = /(?<![A-Za-z0-9._~/@-])([A-Za-z0-9][A-Za-z0-9.-]*(?::[0-9]{1,5})?(?:\/[A-Za-z0-9._~-]+)+)@([0-9a-f]{7,40}):([^\s:`]+):([1-9][0-9]{0,8})(?![0-9])/g;
+    citationTextLimit = 2e3;
+    pairKey = (citation) => JSON.stringify([citation.text, citation.place.kind, citation.place.id]);
+  }
+});
+
+// src/related/clones.ts
+import { existsSync as existsSync11, lstatSync as lstatSync10, readdirSync as readdirSync9, readFileSync as readFileSync17, statSync as statSync9 } from "node:fs";
+import { isAbsolute as isAbsolute9, join as join33, resolve as resolve13 } from "node:path";
+function gitDirectoryOf(path) {
+  const dotGit = join33(path, ".git");
+  let stats;
+  try {
+    stats = lstatSync10(dotGit);
+  } catch {
+    stats = null;
+  }
+  if (stats?.isDirectory() === true) return dotGit;
+  if (stats?.isFile() === true) {
+    const named = /^gitdir:\s*(.+?)\s*$/m.exec(readFileSync17(dotGit, "utf8"));
+    if (named === null) return null;
+    return isAbsolute9(named[1]) ? named[1] : resolve13(path, named[1]);
+  }
+  const isBare = ["HEAD", "objects", "refs"].every((name) => existsSync11(join33(path, name)));
+  return isBare ? path : null;
+}
+function findClones(paths) {
+  const clones = [];
+  const notes = [];
+  let read = 0;
+  for (const root of paths) {
+    let rootStats;
+    try {
+      rootStats = statSync9(root);
+    } catch {
+      notes.push(`related.clones: ${root} does not exist`);
+      continue;
+    }
+    if (!rootStats.isDirectory()) {
+      notes.push(`related.clones: ${root} is not a directory`);
+      continue;
+    }
+    const rootGitDir = gitDirectoryOf(root);
+    if (rootGitDir !== null) {
+      clones.push({ path: root, gitDir: rootGitDir });
+      continue;
+    }
+    let level = [root];
+    let stopped = false;
+    for (let depth = 1; depth <= maxCloneLevels && level.length > 0 && !stopped; depth += 1) {
+      const next = [];
+      for (const directory of level) {
+        if (read >= maxCloneDirectories) {
+          notes.push(`related.clones: the search for clones stopped at ${String(maxCloneDirectories)} directories, before it completed ${root}`);
+          stopped = true;
+          break;
+        }
+        read += 1;
+        let names2;
+        try {
+          names2 = readdirSync9(directory).sort();
+        } catch {
+          continue;
+        }
+        for (const name of names2) {
+          if (name.startsWith(".")) continue;
+          const path = join33(directory, name);
+          let stats;
+          try {
+            stats = lstatSync10(path);
+          } catch {
+            continue;
+          }
+          if (!stats.isDirectory()) continue;
+          const gitDir = gitDirectoryOf(path);
+          if (gitDir !== null) clones.push({ path, gitDir });
+          else next.push(path);
+        }
+      }
+      level = next;
+    }
+  }
+  return { clones, notes };
+}
+async function cloneConfiguration(git3, gitDir) {
+  const outcome = await git3.run(gitDir, ["config", "--local", "-z", "--get-regexp", "^(remote\\..+\\.(url|promisor)|extensions\\.partialclone|core\\.bare)$"]);
+  if (!outcome.ok && outcome.status !== 1) return null;
+  const urls = [];
+  let bare = false;
+  let partial2 = false;
+  for (const record2 of outcome.stdout.split("\0")) {
+    if (record2 === "") continue;
+    const newline = record2.indexOf("\n");
+    const key = newline < 0 ? record2 : record2.slice(0, newline);
+    const value = newline < 0 ? "true" : record2.slice(newline + 1);
+    const lower = key.toLowerCase();
+    if (lower === "core.bare") bare = value.toLowerCase() === "true";
+    else if (lower === "extensions.partialclone") partial2 = true;
+    else if (lower.startsWith("remote.") && lower.endsWith(".promisor")) partial2 ||= value.toLowerCase() !== "false";
+    else if (lower.startsWith("remote.") && lower.endsWith(".url")) urls.push([key.slice("remote.".length, -".url".length), value]);
+  }
+  return { urls, bare, partial: partial2 };
+}
+async function sourcesOfClone(git3, path, gitDir, name) {
+  const configuration = await cloneConfiguration(git3, gitDir);
+  if (configuration === null) return { sources: [], note: `${name}: git refuses to read the clone at ${path}`, identityless: false };
+  if (configuration.partial) return { sources: [], note: `${name}: ${path} is a partial clone, which can fetch from its remote on demand, so the run reads nothing from it`, identityless: false };
+  const remotes = new Set(configuration.urls.map(([remote]) => remote)).size;
+  const sources = configuration.urls.flatMap(([remote, url2]) => {
+    const address = parseAddress(url2);
+    return address === null ? [] : [{ gitDir, path, remote, identity: address.identity, bare: configuration.bare, remotes }];
+  });
+  return { sources, note: sources.length === 0 ? `${name}: no address of a remote of ${path} gives the identity of a repository` : null, identityless: sources.length === 0 };
+}
+async function localSources(git3, reviewed, clonePaths) {
+  const found = findClones(clonePaths);
+  const notes = [...found.notes];
+  const sources = [];
+  if (reviewed !== null) {
+    const ofReviewed = await sourcesOfClone(git3, reviewed.path, reviewed.gitDir, "the clone under review");
+    sources.push(...ofReviewed.sources);
+    if (ofReviewed.note !== null && !ofReviewed.identityless) notes.push(ofReviewed.note);
+  }
+  for (const clone2 of found.clones) {
+    const of = await sourcesOfClone(git3, clone2.path, clone2.gitDir, "related.clones");
+    sources.push(...of.sources);
+    if (of.note !== null) notes.push(of.note);
+  }
+  return { sources, notes };
+}
+function refsOfSource(source) {
+  if (source.recordedStore === true) return ["refs/related"];
+  return [`refs/remotes/${source.remote}`, ...source.remotes === 1 ? ["refs/tags"] : [], ...source.remotes === 1 && source.bare ? ["refs/heads"] : []];
+}
+async function sourceContains(git3, source, commit2) {
+  const has = await git3.run(source.gitDir, ["cat-file", "-e", `${commit2}^{commit}`]);
+  if (!has.ok) return false;
+  const containing = await git3.run(source.gitDir, ["for-each-ref", "--count=1", "--format=%(objectname)", "--contains", commit2, ...refsOfSource(source)]);
+  return containing.ok && containing.stdout.trim() !== "";
+}
+async function sourceCommitsOf(git3, source, name) {
+  const listed2 = await git3.run(source.gitDir, ["rev-parse", `--disambiguate=${name}`]);
+  if (!listed2.ok) return [];
+  const commits = [];
+  for (const object2 of listed2.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => /^[0-9a-f]{40}$/.test(line))) {
+    const kind = await git3.run(source.gitDir, ["cat-file", "-t", object2]);
+    if (kind.ok && kind.stdout.trim() === "commit" && await sourceContains(git3, source, object2)) commits.push(object2);
+  }
+  return [...new Set(commits)];
+}
+function recordedRefOf(source, revision) {
+  if (source.recordedStore === true) return null;
+  const single = source.remotes === 1;
+  if (revision === null) return source.bare ? single ? "HEAD" : null : `refs/remotes/${source.remote}/HEAD`;
+  if (revision.kind === "branch") return source.bare ? single ? `refs/heads/${revision.name}` : null : `refs/remotes/${source.remote}/${revision.name}`;
+  if (revision.kind === "tag") return single ? `refs/tags/${revision.name}` : null;
+  return null;
+}
+async function sourceRecorded(git3, source, revision) {
+  const ref = recordedRefOf(source, revision);
+  if (ref === null) return null;
+  const outcome = await git3.run(source.gitDir, ["rev-parse", "--verify", "--quiet", "--end-of-options", `${ref}^{commit}`]);
+  const commit2 = outcome.stdout.trim();
+  return outcome.ok && /^[0-9a-f]{40}$/.test(commit2) ? commit2 : null;
+}
+var sourcesOf;
+var init_clones = __esm({
+  "src/related/clones.ts"() {
+    "use strict";
+    init_identity();
+    init_limits();
+    sourcesOf = (sources, identity) => sources.filter((source) => sameIdentity(source.identity, identity));
+  }
+});
+
+// src/related/git.ts
+import { spawn as spawn4 } from "node:child_process";
+import { basename as basename3 } from "node:path";
+import { createInterface } from "node:readline";
+function configOutsideRepositories(environment) {
+  return (key) => {
+    for (const scope of ["--global", "--system"]) {
+      try {
+        const value = runGitSync(["config", scope, "--get", key], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], env: environment }).trim();
+        if (value !== "") return value;
+      } catch {
+      }
+    }
+    return null;
+  };
+}
+function sshVariantOf(command) {
+  const program = /^\s*(?:"([^"]+)"|'([^']+)'|(\S+))/.exec(command);
+  const name = basename3((program?.[1] ?? program?.[2] ?? program?.[3] ?? "").replaceAll("\\", "/")).toLowerCase().replace(/\.exe$/, "");
+  return name === "plink" || name === "tortoiseplink" ? name : "ssh";
+}
+function batchSshCommand(environment, operatorConfig, platform) {
+  const gitSsh = environment.GIT_SSH;
+  const command = environment.GIT_SSH_COMMAND || (gitSsh ? quotedProgram(gitSsh, platform) : null) || operatorConfig("core.sshCommand");
+  const variant = (environment.GIT_SSH_VARIANT || operatorConfig("ssh.variant") || sshVariantOf(command ?? "ssh")).toLowerCase();
+  if (variant === "plink" || variant === "tortoiseplink") return `${command ?? "ssh"} -batch`;
+  return command === null ? "ssh -o BatchMode=yes" : null;
+}
+function relatedGitEnvironment(environment, platform, operatorConfig) {
+  const clean = withoutVariables(withoutRepositoryVariables(environment, platform), ["GIT_ASKPASS", "SSH_ASKPASS"], platform);
+  const ssh = batchSshCommand(clean, operatorConfig ?? configOutsideRepositories(clean), platform);
+  return pinVariables(clean, {
+    GIT_TERMINAL_PROMPT: "0",
+    GCM_INTERACTIVE: "never",
+    GIT_LFS_SKIP_SMUDGE: "1",
+    GIT_NO_LAZY_FETCH: "1",
+    ...ssh === null ? {} : { GIT_SSH_COMMAND: ssh }
+  }, platform);
+}
+function failureDetail(outcome, what, timeoutMs, hidden = []) {
+  if (outcome.timedOut) return `${what} ran past ${String(Math.round(timeoutMs / 1e3))} seconds`;
+  const line = outcome.spawnError ?? outcome.stderr.split(/\r?\n/).map((text3) => text3.trim()).find((text3) => text3 !== "") ?? `${what} exited with ${String(outcome.status)}`;
+  return cleanDetail(line, hidden);
+}
+function cleanDetail(line, hidden = []) {
+  let text3 = line.replace(/([a-z][a-z0-9+.-]*:\/\/)[^@/\s]*@/gi, "$1");
+  for (const path of [...hidden].sort((a, b) => b.length - a.length)) {
+    if (path !== "") text3 = text3.split(path).join("a clone of related.clones");
+  }
+  text3 = text3.trim();
+  return (text3 === "" ? "git gave no detail" : text3).slice(0, 300);
+}
+var relatedGitSettings, maxStderrBytes, maxStdoutBytes, quotedProgram, RelatedGit;
+var init_git2 = __esm({
+  "src/related/git.ts"() {
+    "use strict";
+    init_environment();
+    init_git_sync();
+    init_process();
+    init_limits();
+    relatedGitSettings = [
+      "-c",
+      "core.askPass=",
+      "-c",
+      "credential.interactive=never",
+      "-c",
+      "protocol.allow=never",
+      "-c",
+      "protocol.https.allow=always",
+      "-c",
+      "protocol.ssh.allow=always",
+      "-c",
+      "protocol.file.allow=user"
+    ];
+    maxStderrBytes = 64 * 1024;
+    maxStdoutBytes = 16 * 1024 * 1024;
+    quotedProgram = (path, platform) => platform === "win32" ? `"${path}"` : `'${path.replaceAll("'", "'\\''")}'`;
+    RelatedGit = class {
+      #environment;
+      #platform;
+      #file;
+      timeoutMs;
+      constructor(options2) {
+        this.#platform = options2.platform ?? process.platform;
+        this.#environment = relatedGitEnvironment(options2.environment, this.#platform, options2.operatorConfig);
+        this.#file = options2.file ?? installedGit(this.#platform);
+        this.timeoutMs = options2.timeoutMs ?? relatedGitTimeoutMs;
+      }
+      /** The environment each call has, for a test to read. */
+      get environment() {
+        return this.#environment;
+      }
+      /**
+       * Run git on the repository `gitDir` with `args`, and wait for it. With
+       * `onLine`, code reads standard output as a stream, line by line, as for
+       * the many refs of a large repository. A timeout kills git and each
+       * process below it, such as ssh and a helper for credentials.
+       */
+      run(gitDir, args, onLine, timeoutMs = this.timeoutMs) {
+        return new Promise((resolve17) => {
+          let child;
+          try {
+            child = spawn4(this.#file, ["--git-dir", gitDir, ...relatedGitSettings, ...args], {
+              env: this.#environment,
+              stdio: ["ignore", "pipe", "pipe"],
+              windowsHide: true,
+              detached: this.#platform !== "win32"
+            });
+          } catch (error62) {
+            resolve17({ ok: false, status: null, stdout: "", stderr: "", timedOut: false, spawnError: error62.message });
+            return;
+          }
+          superviseChild(child);
+          let stdout = "";
+          let stderr = "";
+          let timedOut = false;
+          let spawnError = null;
+          child.stderr.setEncoding("utf8");
+          child.stderr.on("data", (chunk2) => {
+            if (stderr.length < maxStderrBytes) stderr += chunk2.slice(0, maxStderrBytes - stderr.length);
+          });
+          if (onLine === void 0) {
+            child.stdout.setEncoding("utf8");
+            child.stdout.on("data", (chunk2) => {
+              if (stdout.length < maxStdoutBytes) stdout += chunk2.slice(0, maxStdoutBytes - stdout.length);
+            });
+          } else {
+            createInterface({ input: child.stdout, crlfDelay: Infinity }).on("line", onLine);
+          }
+          const timer = setTimeout(() => {
+            timedOut = true;
+            killTreeNow(child);
+          }, timeoutMs);
+          child.once("error", (error62) => {
+            spawnError = error62.message;
+          });
+          child.once("close", (status3) => {
+            clearTimeout(timer);
+            resolve17({ ok: status3 === 0 && !timedOut && spawnError === null, status: status3, stdout, stderr, timedOut, spawnError });
+          });
+        });
+      }
+    };
+  }
+});
+
+// src/related/fetch.ts
+async function reviewedRemotes(git3, gitDir) {
+  const outcome = await git3.run(gitDir, ["config", "--local", "-z", "--get-regexp", "^remote\\..+\\.url$"]);
+  if (!outcome.ok) return noReviewedRemotes;
+  const remotes = [];
+  let origin2 = null;
+  for (const record2 of outcome.stdout.split("\0")) {
+    const newline = record2.indexOf("\n");
+    if (newline < 0) continue;
+    const name = record2.slice("remote.".length, newline - ".url".length);
+    const address = parseAddress(record2.slice(newline + 1));
+    if (address === null) continue;
+    remotes.push(address);
+    if (name === "origin") origin2 ??= address;
+  }
+  return { remotes, origin: origin2 };
+}
+function remoteAddressOf(identity, reviewed) {
+  const same = reviewed.remotes.find((remote) => sameIdentity(remote.identity, identity));
+  if (same !== void 0) return addressOf(identity, same);
+  if (reviewed.origin !== null && hostOf(reviewed.origin.identity) === hostOf(identity)) return addressOf(identity, reviewed.origin);
+  return addressOf(identity, null);
+}
+async function listRemote(context, store, address, patterns) {
+  const refs = /* @__PURE__ */ new Map();
+  const outcome = await context.git.run(store, ["ls-remote", "--", address, ...patterns], (line) => {
+    const match = /^([0-9a-f]{40})\t(.+)$/.exec(line);
+    if (match !== null && !refs.has(match[2])) refs.set(match[2], match[1]);
+  });
+  return { outcome, refs };
+}
+function revisionWords2(revision) {
+  if (revision === null) return "the default branch";
+  if (revision.kind === "pull-request") return `pull request ${revision.name}`;
+  return `${revision.kind} ${revision.name}`;
+}
+async function findCommit(context, identity, given) {
+  const revision = given === null ? null : normalRevision(given);
+  if (revision?.kind === "commit" && isFullCommitName(revision.name)) return { kind: "commit", commit: revision.name, by: "text" };
+  const sources = sourcesOf(context.sources, identity);
+  if (revision?.kind === "commit") {
+    for (const source of sources) {
+      const commits2 = await sourceCommitsOf(context.git, source, revision.name);
+      if (commits2.length === 1) return { kind: "commit", commit: commits2[0], by: "local" };
+    }
+  }
+  const made = await storeOf(context, identity);
+  if (made.kind === "cause") return made;
+  const address = remoteAddressOf(identity, context.reviewed);
+  const patterns = revision === null ? ["HEAD"] : revision.kind === "branch" ? [`refs/heads/${revision.name}`] : revision.kind === "tag" ? [`refs/tags/${revision.name}`, `refs/tags/${revision.name}^{}`] : revision.kind === "pull-request" ? [`refs/pull/${revision.name}/head`, `refs/merge-requests/${revision.name}/head`] : ["refs/heads/*", "refs/tags/*"];
+  const { outcome, refs } = await listRemote(context, made.path, address, patterns);
+  if (!outcome.ok) {
+    if (revision === null || revision.kind === "branch" || revision.kind === "tag") {
+      for (const source of sources) {
+        const commit2 = await sourceRecorded(context.git, source, revision);
+        if (commit2 !== null) return { kind: "commit", commit: commit2, by: "local" };
+      }
+    }
+    return failedCall(context, outcome, "git ls-remote");
+  }
+  let commits;
+  if (revision === null) commits = refs.has("HEAD") ? [refs.get("HEAD")] : [];
+  else if (revision.kind === "branch") commits = refs.has(`refs/heads/${revision.name}`) ? [refs.get(`refs/heads/${revision.name}`)] : [];
+  else if (revision.kind === "tag") commits = [tagCommit(refs, `refs/tags/${revision.name}`)].filter((commit2) => commit2 !== void 0);
+  else if (revision.kind === "pull-request") commits = [.../* @__PURE__ */ new Set([...refs.values()])];
+  else {
+    const peeled = [...refs.keys()].filter((ref) => !ref.endsWith("^{}")).map((ref) => ref.startsWith("refs/tags/") ? tagCommit(refs, ref) : refs.get(ref));
+    commits = [...new Set(peeled.filter((commit2) => commit2.startsWith(revision.name)))];
+  }
+  if (commits.length === 1) return { kind: "commit", commit: commits[0], by: "remote" };
+  return {
+    kind: "cause",
+    cause: "unresolved",
+    detail: commits.length === 0 ? revision?.kind === "commit" ? `no branch or tag of the remote is at a commit whose name starts with ${revision.name}` : `the remote has no ${revisionWords2(revision)}` : `${String(commits.length)} commits of the remote match ${revisionWords2(revision)}`
+  };
+}
+async function storeOf(context, identity) {
+  try {
+    const made = await ensureStore(context.git, context.checkpointRoot, identity, context.platform);
+    return made.kind === "made" ? { kind: "store", path: made.path } : failedCall(context, made.outcome, made.what);
+  } catch (error62) {
+    if (error62 instanceof StoreLockTimeout) return { kind: "cause", cause: "timeout", detail: error62.message };
+    throw error62;
+  }
+}
+async function getCommit(context, identity, commit2) {
+  const made = await storeOf(context, identity);
+  if (made.kind === "cause") return made;
+  if (await storeHas(context.git, made.path, commit2)) return { kind: "stored" };
+  try {
+    for (const source of sourcesOf(context.sources, identity)) {
+      if (!await sourceContains(context.git, source, commit2)) continue;
+      const startedAt2 = context.now();
+      const failed3 = await fetchIntoStore(context.git, context.checkpointRoot, identity, source.gitDir, commit2);
+      if (failed3 === null) return { kind: "fetched", from: "local", startedAt: startedAt2, endedAt: context.now() };
+    }
+    const address = remoteAddressOf(identity, context.reviewed);
+    const startedAt = context.now();
+    const failed2 = await fetchIntoStore(context.git, context.checkpointRoot, identity, address, commit2);
+    if (failed2 === null) return { kind: "fetched", from: "remote", startedAt, endedAt: context.now() };
+    if (failed2.what === "git fetch") {
+      const head2 = await listRemote(context, made.path, address, ["HEAD"]);
+      if (head2.outcome.ok && head2.refs.size > 0) return { kind: "cause", cause: "not-found", detail: `the remote does not give the commit ${short(commit2)}` };
+    }
+    return failedCall(context, failed2.outcome, failed2.what);
+  } catch (error62) {
+    if (error62 instanceof StoreLockTimeout) return { kind: "cause", cause: "timeout", detail: error62.message };
+    throw error62;
+  }
+}
+async function resolveEntries(context, entries) {
+  const resolutions = [];
+  const fetches = [];
+  for (const entry of entries) {
+    const found = await findCommit(context, entry.repository, entry.revision);
+    if (found.kind === "cause") {
+      resolutions.push({ place: entry.place, commit: null, by: null, cause: found.cause, detail: found.detail });
+      continue;
+    }
+    const got = await getCommit(context, entry.repository, found.commit);
+    if (got.kind === "cause") {
+      resolutions.push({ place: entry.place, commit: null, by: null, cause: got.cause, detail: got.detail });
+      continue;
+    }
+    if (got.kind === "fetched") fetches.push({ place: entry.place, from: got.from, startedAt: got.startedAt, endedAt: got.endedAt });
+    resolutions.push({ place: entry.place, commit: found.commit, by: found.by, cause: null, detail: null });
+  }
+  return { entries: resolutions, fetches };
+}
+var noReviewedRemotes, hiddenPaths, failedCall, tagCommit, short;
+var init_fetch = __esm({
+  "src/related/fetch.ts"() {
+    "use strict";
+    init_identity();
+    init_clones();
+    init_git2();
+    init_store2();
+    noReviewedRemotes = { remotes: [], origin: null };
+    hiddenPaths = (context) => context.sources.flatMap((source) => [source.path, source.gitDir]);
+    failedCall = (context, outcome, what) => ({
+      kind: "cause",
+      cause: outcome.timedOut ? "timeout" : "unreachable",
+      detail: failureDetail(outcome, what, context.git.timeoutMs, hiddenPaths(context))
+    });
+    tagCommit = (refs, ref) => refs.get(`${ref}^{}`) ?? refs.get(ref);
+    short = (commit2) => commit2.slice(0, 12);
+  }
+});
+
+// src/related/trees.ts
+import { existsSync as existsSync12, mkdirSync as mkdirSync12, readFileSync as readFileSync18, rmSync as rmSync12, statSync as statSync10 } from "node:fs";
+import { isAbsolute as isAbsolute10, join as join34, resolve as resolve14 } from "node:path";
+function failedWith2(error62) {
+  if (error62 instanceof StoreLockTimeout) return { kind: "failed", detail: "a second process used the store of the repository past the time limit of its lock" };
+  throw error62;
+}
+async function makeTree(context, tree) {
+  const store = storePath(context.checkpointRoot, tree.repository);
+  const path = treePath(context.checkpointRoot, context.runId, tree.place);
+  try {
+    return await withStoreLock(context.checkpointRoot, tree.repository, async () => {
+      try {
+        mkdirSync12(treesDirectory(context.checkpointRoot, context.runId), { recursive: true });
+      } catch (error62) {
+        return { kind: "failed", detail: `the directory of the related trees could not be made: ${error62.code ?? "an error of the file system"}` };
+      }
+      const outcome = await context.git.run(store, ["worktree", "add", "--detach", "--lock", "--reason", relatedLockReason(context.runId), "--", path, tree.commit], void 0, relatedCheckoutTimeoutMs);
+      return outcome.ok ? { kind: "made" } : { kind: "failed", detail: failureDetail(outcome, "git worktree add", relatedCheckoutTimeoutMs, context.hidden) };
+    });
+  } catch (error62) {
+    return failedWith2(error62);
+  }
+}
+function treeGitDirectory(store, path) {
+  try {
+    const text3 = readFileSync18(join34(path, ".git"), "utf8");
+    const match = /^gitdir: (.+?)\r?\n?$/.exec(text3);
+    if (match === null) return null;
+    const gitDir = isAbsolute10(match[1]) ? match[1] : resolve14(path, match[1]);
+    return isInside(join34(store, "worktrees"), gitDir) && statSync10(gitDir).isDirectory() ? gitDir : null;
+  } catch {
+    return null;
+  }
+}
+async function removeTreeLocked(context, store, path) {
+  rmSync12(path, { recursive: true, force: true });
+  if (existsSync12(store)) await context.git.run(store, ["worktree", "remove", "-f", "-f", "--", path], void 0, relatedCheckoutTimeoutMs);
+}
+async function prepareTree(context, fetch, tree) {
+  const store = storePath(context.checkpointRoot, tree.repository);
+  const path = treePath(context.checkpointRoot, context.runId, tree.place);
+  try {
+    const reset = await withStoreLock(context.checkpointRoot, tree.repository, async () => {
+      const gitDir = treeGitDirectory(store, path);
+      if (gitDir !== null) {
+        const work = ["--work-tree", path];
+        const head2 = await context.git.run(gitDir, [...work, "reset", "--quiet", "--hard", tree.commit], void 0, relatedCheckoutTimeoutMs);
+        if (head2.ok && (await context.git.run(gitDir, [...work, "clean", "-ffdxq"], void 0, relatedCheckoutTimeoutMs)).ok) return true;
+      }
+      await removeTreeLocked(context, store, path);
+      return false;
+    });
+    if (reset) return { kind: "made" };
+  } catch (error62) {
+    return failedWith2(error62);
+  }
+  const got = await getCommit(fetch, tree.repository, tree.commit);
+  if (got.kind === "cause") return { kind: "failed", detail: got.detail };
+  return makeTree(context, tree);
+}
+async function removeTrees(context, trees) {
+  for (const tree of trees) {
+    const store = storePath(context.checkpointRoot, tree.repository);
+    try {
+      await withStoreLock(context.checkpointRoot, tree.repository, () => removeTreeLocked(context, store, treePath(context.checkpointRoot, context.runId, tree.place)));
+    } catch (error62) {
+      if (!(error62 instanceof StoreLockTimeout)) throw error62;
+    }
+  }
+  rmSync12(treesDirectory(context.checkpointRoot, context.runId), { recursive: true, force: true });
+}
+var relatedLockReason, treesDirectory, treePath;
+var init_trees = __esm({
+  "src/related/trees.ts"() {
+    "use strict";
+    init_paths();
+    init_fetch();
+    init_git2();
+    init_limits();
+    init_store2();
+    relatedLockReason = (runId) => `deep-review ${runId}`;
+    treesDirectory = (checkpointRoot, runId) => join34(checkpointRoot, relatedDirectoryName, "trees", runId);
+    treePath = (checkpointRoot, runId, place) => join34(treesDirectory(checkpointRoot, runId), String(place));
+  }
+});
+
+// src/related/run.ts
+var pullRequestIdentity, RelatedRun;
+var init_run2 = __esm({
+  "src/related/run.ts"() {
+    "use strict";
+    init_related_state();
+    init_citations();
+    init_clones();
+    init_fetch();
+    init_git2();
+    init_trees();
+    pullRequestIdentity = (pullRequest) => `${pullRequest.host}/${pullRequest.owner}/${pullRequest.repository}`;
+    RelatedRun = class {
+      #options;
+      #git;
+      #fetch = null;
+      #prepared = false;
+      constructor(options2) {
+        this.#options = options2;
+        this.#git = options2.git ?? new RelatedGit({ environment: options2.environment, platform: options2.platform });
+      }
+      /** The git directory of the clone under review, or null when it is no clone git can name. */
+      #reviewedGitDir() {
+        return gitDirectoryOf(this.#options.worktree);
+      }
+      /** What finding and getting the commits read: the remotes of the clone under review and the local sources, read once, with each note on the log. */
+      fetchContext() {
+        this.#fetch ??= (async () => {
+          const gitDir = this.#reviewedGitDir();
+          const reviewed = gitDir === null ? noReviewedRemotes : await reviewedRemotes(this.#git, gitDir);
+          const found = await localSources(this.#git, gitDir === null ? null : { path: this.#options.worktree, gitDir }, this.#options.clones);
+          for (const note of found.notes) this.#options.log(`phase related: ${note}`);
+          return { git: this.#git, checkpointRoot: this.#options.checkpointRoot, reviewed, sources: found.sources, now: () => (/* @__PURE__ */ new Date()).toISOString(), platform: this.#options.platform };
+        })();
+        return this.#fetch;
+      }
+      /**
+       * The identity of the repository under review for the namer's task: in a
+       * run of a pull request the one the run recorded, else the one the
+       * address of `origin` gives, or null when it gives none (the section
+       * "The identity of a repository" of the design).
+       */
+      async reviewedIdentity(pullRequest) {
+        if (pullRequest !== null) return pullRequestIdentity(pullRequest);
+        const gitDir = this.#reviewedGitDir();
+        if (gitDir === null) return null;
+        return (await reviewedRemotes(this.#git, gitDir)).origin?.identity ?? null;
+      }
+      /** The trees of the run as the tree module reads them. */
+      #treeContext(fetch) {
+        return { git: this.#git, checkpointRoot: this.#options.checkpointRoot, runId: this.#options.runId, hidden: fetch.sources.flatMap((source) => [source.path, source.gitDir]) };
+      }
+      /**
+       * Find and get the commit of each accepted entry, one after another, and
+       * make the tree of each entry with a commit (R7 to R9): what
+       * `related.resolved@1` records. A tree that git does not write gives
+       * the cause `checkout`, which keeps the commit.
+       */
+      async resolve(related) {
+        if (related.named === null) throw new Error("The commits of the related repositories are found after the answer of the namer");
+        const entries = related.named.entries.flatMap((entry, index2) => entry.state === "accepted" ? [{ place: index2 + 1, repository: entry.repository, revision: entry.revision }] : []);
+        if (entries.length === 0) return { entries: [], fetches: [] };
+        const fetch = await this.fetchContext();
+        const found = await resolveEntries(fetch, entries);
+        const trees = this.#treeContext(fetch);
+        const resolutions = [];
+        for (const resolution of found.entries) {
+          const entry = entries.find((given) => given.place === resolution.place);
+          if (resolution.commit === null || resolution.cause !== null) {
+            resolutions.push(resolution);
+            continue;
+          }
+          const made = await prepareTree(trees, fetch, { place: resolution.place, repository: entry.repository, commit: resolution.commit });
+          resolutions.push(made.kind === "made" ? resolution : { ...resolution, cause: "checkout", detail: made.detail });
+        }
+        this.#prepared = true;
+        return { entries: resolutions, fetches: found.fetches };
+      }
+      /**
+       * Prepare each related tree once in an invocation, before its first
+       * worker after the phase `related` (R17): reset and cleaned, or made
+       * again. What a tree that cannot be made again gives, with the phase of
+       * that worker, is what `related.lost@1` records; null when each tree is
+       * ready, or when the run has none or prepared them already.
+       */
+      async prepare(related, phase) {
+        if (this.#prepared) return null;
+        this.#prepared = true;
+        const trees = relatedTrees(related);
+        if (trees.length === 0) return null;
+        const fetch = await this.fetchContext();
+        const context = this.#treeContext(fetch);
+        const lost = [];
+        for (const tree of trees) {
+          const made = await prepareTree(context, fetch, { place: tree.place, repository: tree.entry.repository, commit: tree.resolution.commit });
+          if (made.kind === "failed") lost.push({ place: tree.place, detail: made.detail });
+        }
+        return lost.length === 0 ? null : { phase, entries: lost };
+      }
+      /** The citations of `texts` that no earlier record holds, each checked in the store (R13): what `related.cited@1` records before a report. */
+      cite(related, texts) {
+        return newCitations({ git: this.#git, checkpointRoot: this.#options.checkpointRoot }, related, texts);
+      }
+      /** Remove each related tree of the run once its report is written (R18); a later pass of the run prepares them again. */
+      async remove(related) {
+        this.#prepared = false;
+        const trees = resolvedEntries(related).flatMap(({ place, entry, resolution }) => resolution.commit === null ? [] : [{ place, repository: entry.repository }]);
+        if (trees.length === 0) return;
+        await removeTrees({ git: this.#git, checkpointRoot: this.#options.checkpointRoot, runId: this.#options.runId, hidden: [] }, trees);
+      }
+    };
+  }
+});
+
 // src/review/controller.ts
 import { randomUUID as randomUUID4 } from "node:crypto";
-import { homedir as homedir5 } from "node:os";
-import { dirname as dirname6, join as join31 } from "node:path";
+import { homedir as homedir6 } from "node:os";
+import { dirname as dirname6, join as join35 } from "node:path";
 function pathDifferenceWords(difference) {
   return [
     ...difference.onGitHubCount === 0 ? [] : [`GitHub lists ${String(difference.onGitHubCount)} changed path${difference.onGitHubCount === 1 ? "" : "s"} that the clone's change does not hold (${differingPaths(difference.onGitHub, difference.onGitHubCount)})`],
@@ -42115,9 +44138,9 @@ function claimLines(event) {
   }
   return [];
 }
-function refusingEmptyChange(resolve15) {
+function refusingEmptyChange(resolve17) {
   try {
-    return resolve15();
+    return resolve17();
   } catch (error62) {
     if (error62 instanceof EmptyChangeError) throw new ReviewRefusedError(`${error62.message}; nothing to review`);
     throw error62;
@@ -42138,7 +44161,7 @@ function ancestorDirectories(changedPaths2) {
   return [...directories].sort((a, b) => a.split("/").length - b.split("/").length || (a < b ? -1 : a > b ? 1 : 0));
 }
 function presurveyRulesFiles(worktree, changedPaths2, home) {
-  const repository = ancestorDirectories(changedPaths2).flatMap((directory) => presurveyRulesFileNames.map((name) => directory === "" ? name : `${directory}/${name}`)).filter((path) => isFile(join31(worktree, ...path.split("/"))));
+  const repository = ancestorDirectories(changedPaths2).flatMap((directory) => presurveyRulesFileNames.map((name) => directory === "" ? name : `${directory}/${name}`)).filter((path) => isFile(join35(worktree, ...path.split("/"))));
   return [...existingUserRulesFiles(home).map((path) => ({ level: "user", path })), ...repository.map((path) => ({ level: "repository", path }))];
 }
 function snapshotCommandFor(engineEntry, into) {
@@ -42220,15 +44243,15 @@ async function runPass(options2, log, continuing) {
   };
   const surveyInputs = () => surveyed;
   const engineEntry = options2.engineEntry ?? process.argv[1] ?? "deep-review";
-  const scratchBase = join31(options2.scratchRoot ?? defaultScratchRoot(), checkpointScratchKey(checkpoint));
+  const scratchBase = join35(options2.scratchRoot ?? defaultScratchRoot(), checkpointScratchKey(checkpoint));
   const caseInsensitive = once2(() => caseInsensitiveFileSystem(options2.worktree));
   const directories = claimsDirectories({ scratchBase, runId, worktree: options2.worktree, state: () => state, caseInsensitive, command: (key, directory) => claimCommandFor(engineEntry, key, directory), log });
   const { claims } = directories;
+  let relatedTexts = null;
   const revisionContext = () => ({ state, worktree: options2.worktree, evidence: checkpoint.evidence, match: content.match, claims });
   const gitCommon = once2(() => locateCheckpoint(options2.worktree).commonDir);
   const writerLaunch = () => ({
-    machine: machineContextOf({ worktree: state.worktree, checkpoint: checkpoint.root, gitCommon: gitCommon(), engine: dirname6(engineEntry), workers: state.workers, environment: commandEnvironment, platform }),
-    withholdShell: adapter.capabilities.withholdShell
+    machine: machineContextOf({ worktree: state.worktree, checkpoint: checkpoint.root, gitCommon: gitCommon(), engine: dirname6(engineEntry), workers: state.workers, environment: commandEnvironment, platform })
   });
   const storedPatches = (fix, revisions) => {
     const messaged = revisions.map((revision) => ({ ...revision, change: { ...revision.change, message: revisionMessageOf(fix, revision) } }));
@@ -42262,7 +44285,7 @@ async function runPass(options2, log, continuing) {
         }
       }
       const settling = phase === "fixes" ? directories.settleReading(settled4.unit.key) : { access: claims, lost: false };
-      const events = contributionOf(settled4.unit, receipt, { ...revisionContext(), claims: settling.access, survey: surveyInputs, claimsLost: settling.lost, log: (line) => log(`worker ${settled4.unit.role} ${name}: ${line}`) });
+      const events = contributionOf(settled4.unit, receipt, { ...revisionContext(), claims: settling.access, survey: surveyInputs, claimsLost: settling.lost, log: (line) => log(`worker ${settled4.unit.role} ${name}: ${line}`), ...relatedTexts === null ? {} : { related: relatedTexts } });
       for (const event of events) {
         for (const line of claimLines(event)) log(line);
         if (event.kind === "attempt.failed") log(`worker ${settled4.unit.role} ${name}: attempt failed: ${event.payload.reason}`);
@@ -42305,7 +44328,7 @@ async function runPass(options2, log, continuing) {
     if (configure2 !== null) {
       state = append(checkpoint, state, [{ kind: "review.configured", version: configure2.version, payload: configure2.payload }]);
       const pinnedNow = configure2.payload;
-      const language = configure2.version === 18 ? `; it explains its review in ${configure2.payload.settings.values["review.language"]}, its writer answering at version 5` : "";
+      const language = configure2.version === 20 ? `; it explains its review in ${configure2.payload.settings.values["review.language"]}, its writer answering at version 5` : "";
       const continues = (options2.fix ?? null) !== null && continuesAfterReport(state, options2.scope) ? `; ${continuedAfterReportWords}` : "";
       log(`run ${runId}: configured for ${pinnedNow.runtime} ${pinnedNow.version}, models ${pinnedNow.models.strong} and ${pinnedNow.models.fast}${pinnedNow.fix ? ", with the fix pass" : ""}${pinnedNow.codex === null ? "" : `, Codex Windows sandbox ${pinnedNow.codex.windowsSandbox}`}; the reviewer's own rules: ${pinnedNow.survey.userRules}${language}${continues}`);
       for (const line of configuredLines(runId, configure2.resolved)) log(line);
@@ -42335,16 +44358,45 @@ async function runPass(options2, log, continuing) {
         return { kind: "unreadable", reason };
       }
     });
+    const relatedRun = once2(() => new RelatedRun({ runId, checkpointRoot: checkpoint.root, worktree: options2.worktree, environment, platform, clones: relatedClones(), log }));
+    const relatedClones = () => {
+      try {
+        const now = source.resolve({ base: scope.base, policy: readPolicy(options2.rolesRoot), runtime: adapter.name, costInUsd: adapter.capabilities.costInUsd });
+        return resolvedValue(now, "related.clones") ?? [];
+      } catch (error62) {
+        log(`run ${runId}: the configuration cannot be read now, so the related repositories use the local clones the run recorded: ${error62 instanceof Error ? error62.message : String(error62)}`);
+        return settingOf(configuration, "related.clones").value ?? [];
+      }
+    };
+    const pullRequestText = once2(() => {
+      const request = scope.pullRequest;
+      if (request === null) return null;
+      return { title: request.title, body: request.body === null ? null : namerBodyOf(checkpoint.evidence.read(request.body).toString("utf8")).text };
+    });
+    let reviewedIdentity = null;
+    relatedTexts = () => {
+      const messages = changeMessages();
+      return { commits: messages.kind === "read" ? messages.messages : [], pullRequest: pullRequestText(), fileOf: changeFileStates(options2.worktree, scope, changeShapeOf(scope) !== "commit") };
+    };
     const blocks2 = {};
     const scopeBlockFor = (phase) => {
       if (phase === "survey") return blocks2.survey ??= surveyScopeBlock({ worktree: options2.worktree, scope, evidence: checkpoint.evidence });
       const survey = state.review.phases.survey.status;
       if (survey !== "completed" && survey !== "degraded" && survey !== "skipped") throw new Error(`Run ${runId} renders the scope block of a ${phase} worker while its survey is ${survey}`);
-      const blockWith = (change2) => {
+      const related = state.review.related;
+      const blockWith = (change2, withRelated = true) => {
         const known = conventionsKnown(state.review.survey);
         const conventions = known.status === "predates-survey" ? { status: "predates-survey", rulesFiles: presurveyRulesFiles(options2.worktree, scope.files.map((file2) => file2.path), options2.home) } : known;
-        return scopeBlock({ worktree: options2.worktree, scope, evidence: checkpoint.evidence, conventions, change: change2 });
+        const relatedScope = !withRelated || related === null ? null : { state: related, directoryOf: (place) => treePath(checkpoint.root, runId, place) };
+        return scopeBlock({ worktree: options2.worktree, scope, evidence: checkpoint.evidence, conventions, change: change2, related: relatedScope });
       };
+      if (phase === "related") return blocks2.namer ??= blockWith(null, false);
+      const lost = related?.lost.length ?? 0;
+      if (blocks2.lost !== lost) {
+        delete blocks2.rest;
+        delete blocks2.withChange;
+        blocks2.lost = lost;
+      }
       const change = phase === "triage" ? null : changeReadingOf(state.review.change);
       if (change === null) return blocks2.rest ??= blockWith(null);
       return blocks2.withChange ??= blockWith(change);
@@ -42389,13 +44441,13 @@ async function runPass(options2, log, continuing) {
       const timeoutMs = configuration.checks?.timeoutMs;
       if (timeoutMs === void 0) throw new Error(`Run ${runId} runs a check without the checks it pinned`);
       state = append(checkpoint, state, [{ kind: "check.started", version: writtenVersion("check.started", [phase]), payload: { phase, attempt, kind: due.kind, command: due.command } }]);
-      const manifest = base === null ? prepareCheckManifest(join31(scratchBase, runId, "checks", `${phase}-${due.kind}`), options2.worktree) : null;
+      const manifest = base === null ? prepareCheckManifest(join35(scratchBase, runId, "checks", `${phase}-${due.kind}`), options2.worktree) : null;
       const site = base?.tree.kind === "made" ? { worktree: base.tree.path, environment: base.environment, toolsPath: [] } : { worktree: options2.worktree, environment, toolsPath };
       const result = await runCheck(checkpoint.evidence, {
         command: due.command,
         ...site,
         timeoutMs,
-        ioDirectory: join31(checkpoint.root, ioDirectoryName, `check-${randomUUID4()}`),
+        ioDirectory: join35(checkpoint.root, ioDirectoryName, `check-${randomUUID4()}`),
         ...options2.runProcess === void 0 ? {} : { runProcess: options2.runProcess }
       });
       const cutAgain = secondCut(due.replaces, attempt, result.outcome);
@@ -42478,6 +44530,14 @@ async function runPass(options2, log, continuing) {
           state = append(checkpoint, state, [{ kind: "origins.carried", version: 1, payload: { entries } }]);
           break;
         }
+        case "resolve-related": {
+          const resolved = await relatedRun().resolve(state.review.related);
+          const read = resolved.entries.filter((entry) => entry.cause === null).length;
+          log(`phase related: ${String(read)} related repositor${read === 1 ? "y" : "ies"} read${resolved.entries.length === read ? "" : `, ${String(resolved.entries.length - read)} not read`}`);
+          for (const entry of resolved.entries) if (entry.cause !== null) log(`phase related: entry ${String(entry.place)}: ${entry.cause}: ${entry.detail ?? ""}`);
+          state = append(checkpoint, state, [{ kind: "related.resolved", version: 1, payload: resolved }]);
+          break;
+        }
         case "plan-second-round": {
           const { blocked, clusters, batches } = step.plan;
           log(blocked.length === 0 ? "phase fixes: no finding for a second round" : `phase fixes: second round for ${blocked.map((finding) => finding.id).join(", ")}, in ${String(clusters.length)} cluster${clusters.length === 1 ? "" : "s"} and ${String(batches.length)} batch${batches.length === 1 ? "" : "es"}`);
@@ -42511,6 +44571,9 @@ async function runPass(options2, log, continuing) {
               case "unit.unattempted":
                 degraded2(`${degradation.key} not attempted${degradation.cause === "budget" ? " (budget)" : ""}`, degradation.reason);
                 return { kind: "unit.unattempted", version: writtenVersion("unit.unattempted", [degradation.phase]), payload: { phase: degradation.phase, key: degradation.key, cause: degradation.cause, reason: degradation.reason } };
+              case "related.failed":
+                degraded2("no related repository is read", degradation.reason);
+                return { kind: "related.failed", version: 1, payload: { reason: degradation.reason } };
               case "explanation.dropped": {
                 const dropped = droppedExplanation(state, revisionContext(), degradation.reason);
                 const parts = dropped.payload.dropped.length;
@@ -42522,6 +44585,16 @@ async function runPass(options2, log, continuing) {
           break;
         }
         case "launch": {
+          const related = state.review.related;
+          if (related !== null && step.units.some((unit) => unit.phase === "related")) reviewedIdentity = await relatedRun().reviewedIdentity(scope.pullRequest);
+          const after = step.units.find((unit) => unit.phase !== "survey" && unit.phase !== "related");
+          if (related?.resolved !== null && related?.resolved !== void 0 && after !== void 0) {
+            const lost = await relatedRun().prepare(related, after.phase);
+            if (lost !== null) {
+              for (const entry of lost.entries) log(`phase ${after.phase}: the related tree of entry ${String(entry.place)} is lost: ${entry.detail}`);
+              state = append(checkpoint, state, [{ kind: "related.lost", version: 1, payload: lost }]);
+            }
+          }
           const context = {
             state,
             worktree: options2.worktree,
@@ -42531,18 +44604,20 @@ async function runPass(options2, log, continuing) {
             survey: surveyInputs,
             commitMessages: changeMessages,
             evidence: checkpoint.evidence,
-            newScratch: () => join31(scratchBase, randomUUID4()),
+            newScratch: () => join35(scratchBase, randomUUID4()),
             snapshotCommand: (into) => snapshotCommandFor(engineEntry, into),
             unelevatedEditors,
             readerScratch: adapter.capabilities.readOnlyScratch,
             claims,
             documentation: () => ({ patches: fixPatches(state), exclude: state.scope?.request.exclude ?? [] }),
-            writer: writerLaunch
+            writer: writerLaunch,
+            namer: () => ({ repository: reviewedIdentity, pullRequest: pullRequestText() }),
+            withholdShell: adapter.capabilities.withholdShell
           };
           for (const unit of step.units) {
             if (unit.phase === "fixes" && !directories.prepare(unit.key)) break;
             const invocation = invocationFor(unit, context);
-            if (invocation.scratch !== void 0) prepareSnapshots(join31(invocation.scratch, snapshotsDirectoryName), options2.worktree, expectedTreeOf(state).keys());
+            if (invocation.scratch !== void 0) prepareSnapshots(join35(invocation.scratch, snapshotsDirectoryName), options2.worktree, expectedTreeOf(state).keys());
             log(`worker ${unit.role} ${unit.phase}:${unit.key}: started${batchWords(state, unit)}`);
             const startedAt = Date.now();
             const running = runWorker(checkpoint, runId, invocation, {
@@ -42570,13 +44645,22 @@ async function runPass(options2, log, continuing) {
           state = append(checkpoint, state, [{ kind: "phase.finished", version: writtenVersion("phase.finished", [step.phase]), payload: { phase: step.phase, attempt: step.attempt, outcome: step.outcome, blocker: step.blocker } }]);
           break;
         case "write-report": {
+          const citing = state.review.related;
+          if (citing !== null) {
+            const cited = await relatedRun().cite(citing, citedTexts(state));
+            if (cited.length > 0) {
+              const missed = cited.filter((citation) => citation.result !== "found").length;
+              log(`phase report: ${String(cited.length)} citation${cited.length === 1 ? "" : "s"} of related trees checked${missed === 0 ? "" : `, ${String(missed)} not found as written`}`);
+              state = append(checkpoint, state, [{ kind: "related.cited", version: 1, payload: { citations: cited } }]);
+            }
+          }
           const fixState = state.review.fix;
           const patches = fixState === null ? [] : storedPatches(fixState, fixState.revisions).map((patch) => patch.reference);
           const statistics = statisticsOf(state, adapter);
           const stoppedSpend = fixState === null || budgetStoppedUnits(fixState).length === 0 ? null : budgetSpendOf(state, adapter).usd;
           const continuing2 = stoppedSpend === null ? null : continueCommand(state, engineEntry, namedRoles(options2.rolesRoot), stoppedSpend);
           const fix = state.review.fix === null ? {} : { fix: { patches, continueCommand: continuing2 } };
-          const text3 = renderReport(state, { engine: checkpoint.engine, engineEntry, statistics, budgetCheck: statistics.budgetApplied ? budgetSpendOf(state, adapter) : null, store: checkpoint.evidence.root, home: options2.home ?? homedir5(), ...fix });
+          const text3 = renderReport(state, { engine: checkpoint.engine, engineEntry, statistics, budgetCheck: statistics.budgetApplied ? budgetSpendOf(state, adapter) : null, store: checkpoint.evidence.root, home: options2.home ?? homedir6(), ...fix });
           const report2 = checkpoint.evidence.put(text3);
           state = append(checkpoint, state, [
             // A run that skips a phase has no row of it, so it needs no version that names it.
@@ -42585,6 +44669,8 @@ async function runPass(options2, log, continuing) {
           ]);
           log(`run ${runId}: report written to ${checkpoint.evidence.pathOf(report2)}${patches.length === 0 ? "" : `, with ${String(patches.length)} patch${patches.length === 1 ? "" : "es"}`}`);
           copied = { path: writeReportCopy(reportCopyPath(checkpoint.root, state), text3, runId, log) };
+          const related = state.review.related;
+          if (related !== null) await relatedRun().remove(related);
           if (continuing2 !== null) log(`run ${runId}: the run budget stopped its fix pass; ${continuing2} continues it`);
           break;
         }
@@ -42765,8 +44851,8 @@ async function openRun(context) {
       const version2 = await qualify2(context.adapter, executable, executableArgs, toolsPath, context, null);
       const { checks, fixes, survey, ...rest2 } = policyResolved;
       const payload = { ...rest2, roles: [...policyResolved.roles], executable, executableArgs, version: version2, fix: fix !== null, checks: fix === null ? null : checks, fixes: fix === null ? null : fixes, survey };
-      configure2 = explains ? { version: 18, payload: { ...payload, settings: settingsRecordV5Of(resolved, payload) }, resolved } : { version: 17, payload: { ...payload, settings: settingsRecordV4Of(resolved, payload) }, resolved };
-      const recordable = (configure2.version === 18 ? reviewConfiguredV18 : reviewConfiguredV17).safeParse(configure2.payload);
+      configure2 = explains ? { version: 20, payload: { ...payload, settings: settingsRecordV7Of(resolved, payload) }, resolved } : { version: 19, payload: { ...payload, settings: settingsRecordV6Of(resolved, payload) }, resolved };
+      const recordable = (configure2.version === 20 ? reviewConfiguredV20 : reviewConfiguredV19).safeParse(configure2.payload);
       if (!recordable.success) throw new Error(`The engine built a configuration its ledger refuses, so no run is created: ${recordable.error.message}`);
     }
     const state = found ?? checkpoint.createRun({ worktree: context.worktree });
@@ -43114,7 +45200,7 @@ var init_controller = __esm({
     init_prompts();
     init_public_text();
     init_brief();
-    init_report();
+    init_report2();
     init_report_copy();
     init_runs();
     init_shell();
@@ -43124,6 +45210,10 @@ var init_controller = __esm({
     init_steps();
     init_survey();
     init_tasks();
+    init_names();
+    init_citations();
+    init_run2();
+    init_trees();
     init_vocabulary();
     differingPaths = (paths, count3) => `${paths.join(", ")}${count3 > paths.length ? `, and ${String(count3 - paths.length)} more` : ""}`;
     seconds = (ms) => `${(ms / 1e3).toFixed(1)} s`;
@@ -43371,7 +45461,7 @@ var init_answer = __esm({
 
 // src/review/executable.ts
 import { realpathSync as realpathSync4 } from "node:fs";
-import { delimiter as delimiter2, extname, isAbsolute as isAbsolute9, join as join32, posix as posix2, resolve as resolve13, win32 as win323 } from "node:path";
+import { delimiter as delimiter2, extname, isAbsolute as isAbsolute11, join as join36, posix as posix2, resolve as resolve15, win32 as win323 } from "node:path";
 function refuseShim(executable, platform = process.platform, advice = runtimeExecutableAdvice) {
   const extension = (platform === "win32" ? win323 : posix2).extname(executable);
   if (shellShims.has(extension.toLowerCase())) {
@@ -43383,8 +45473,8 @@ function refuseShim(executable, platform = process.platform, advice = runtimeExe
   return executable;
 }
 function resolveExecutable(name, environment = process.env, platform = process.platform, cwd = process.cwd(), advice = runtimeExecutableAdvice) {
-  if (isAbsolute9(name) || name.includes("/") || name.includes("\\")) {
-    const absolute = resolve13(cwd, name);
+  if (isAbsolute11(name) || name.includes("/") || name.includes("\\")) {
+    const absolute = resolve15(cwd, name);
     if (!isFile(absolute)) throw new ReviewRefusedError(`${absolute} is not a file; ${advice.notFile}`, advice.code);
     return refuseShim(realpathSync4.native(absolute), platform, advice);
   }
@@ -43393,7 +45483,7 @@ function resolveExecutable(name, environment = process.env, platform = process.p
   const extensions = platform === "win32" ? extname(name) === "" ? spellingsOf(environment, "PATHEXT", platform)[0]?.[1]?.split(";").filter((extension) => extension.length > 0) ?? defaultPathExt : [""] : [""];
   for (const directory of directories) {
     for (const extension of extensions) {
-      const candidate = join32(directory.replaceAll('"', ""), `${name}${extension}`);
+      const candidate = join36(directory.replaceAll('"', ""), `${name}${extension}`);
       if (isFile(candidate)) return refuseShim(realpathSync4.native(candidate), platform, advice);
     }
   }
@@ -43660,7 +45750,17 @@ var init_pull_request_fit = __esm({
 });
 
 // src/review/pull-request-form.ts
-function speakerOf(machine, words, names2, cache = /* @__PURE__ */ new Map()) {
+function citationLinksOf(view) {
+  const related = view.review.related;
+  if (related === null) return null;
+  const trees = relatedTrees(related, 0);
+  return {
+    host: view.pullRequest.host,
+    results: new Map(related.citations.map((citation) => [citation.text, citation.result])),
+    commitOf: (repository, name) => trees.find(({ entry, resolution }) => sameIdentity(entry.repository, repository) && resolution.commit.startsWith(name))?.resolution.commit ?? null
+  };
+}
+function speakerOf(machine, words, names2, cache = /* @__PURE__ */ new Map(), links = null) {
   let secrets = 0;
   const once3 = (kind, text3, clean) => {
     const key = `${kind}\0${text3}`;
@@ -43678,14 +45778,49 @@ function speakerOf(machine, words, names2, cache = /* @__PURE__ */ new Map()) {
     return known.text;
   };
   const named = (count3, text3) => inlineText(namedFindings2(count3(withoutSecrets(text3.trim(), machine)), names2, words.naming)).trim();
-  const prose = (text3) => once3("prose", text3, (count3) => count3(publicProse(named(count3, text3), machine)));
+  const code = (text3) => once3("code", text3, (count3) => codeSpan(count3(publicCode(inlineText(text3), machine))));
+  const citation = (found) => {
+    const shown = code(found.text);
+    const result = links.results.get(found.text) ?? null;
+    const identity = parseIdentity(found.repository);
+    const segments = identity.path.split("/");
+    const commit2 = result === "found" ? links.commitOf(found.repository, found.commit) : null;
+    if (commit2 !== null && shown === codeSpan(found.text) && identity.host === links.host && segments.length === 2) {
+      return `[${shown}](https://${identity.host}/${segments.map((segment2) => encodeURIComponent(segment2)).join("/")}/blob/${commit2}/${urlPath(found.path)}#L${String(found.line)})`;
+    }
+    return result === null || result === "found" ? shown : `${shown} (${words.citationNotes[result]})`;
+  };
+  const withCitations = (text3, clean) => {
+    if (links === null || !text3.includes("@")) return clean(text3);
+    const shown = [];
+    const marked = markdownParts(text3).map((part) => {
+      if (part.code) {
+        const inner = /^`([^`]+)`$/.exec(part.text)?.[1];
+        const whole = inner === void 0 ? [] : findCitations(inner);
+        if (whole.length !== 1 || whole[0].text !== inner) return part.text;
+        shown.push(citation(whole[0]));
+        return citationMark(shown.length - 1);
+      }
+      let at = 0;
+      let out = "";
+      for (const found of findCitations(part.text)) {
+        out += `${part.text.slice(at, found.start)}${citationMark(shown.length)}`;
+        shown.push(citation(found));
+        at = found.end;
+      }
+      return `${out}${part.text.slice(at)}`;
+    }).join("");
+    if (shown.length === 0) return clean(text3);
+    return clean(marked).replace(/\uE000(\d+)\uE001/g, (_mark, index2) => shown[Number(index2)]);
+  };
+  const prose = (text3) => once3("prose", text3, (count3) => withCitations(text3, (marked) => count3(publicProse(named(count3, marked), machine))));
   return {
-    words: (text3) => once3("words", text3, (count3) => count3(publicWords(named(count3, text3), machine))),
+    words: (text3) => once3("words", text3, (count3) => withCitations(text3, (marked) => count3(publicWords(named(count3, marked), machine)))),
     prose,
     paragraphs: (text3) => text3.split(/\r?\n[ \t]*\r?\n/).map(prose).filter((paragraph) => paragraph !== "").map(paragraphText),
-    code: (text3) => once3("code", text3, (count3) => codeSpan(count3(publicCode(inlineText(text3), machine)))),
+    code,
     sentence: (text3) => once3("sentence", text3, (count3) => {
-      const cleaned2 = count3(publicWords(named(count3, text3), machine));
+      const cleaned2 = withCitations(text3, (marked) => count3(publicWords(named(count3, marked), machine)));
       return sentenceText(/^[a-z]+(?: |$)/.test(cleaned2) ? capitalized(cleaned2) : cleaned2);
     }),
     // A diagram that cleaning broke is left out, so its secrets are counted only when it is posted.
@@ -43990,7 +46125,7 @@ function commentOf(view, finding, cache) {
   const trace = [[traceLine(view, finding)], [markerLine(findingMarker(view.state.id, finding.finding.id))]];
   const render = (leftOut) => {
     const page = { ...view, leftOut, commentsLeftOut: [] };
-    const say2 = speakerOf(view.input.machine, view.words, view.names, cache);
+    const say2 = speakerOf(view.input.machine, view.words, view.names, cache, citationLinksOf(view));
     return { body: blocks(findingHeading(page, finding, say2), joinedParts(findingParts(page, finding, say2)), ...trace).join("\n"), secrets: say2.secrets() };
   };
   const placed = (body) => ({ finding: finding.finding.id, path: location.path, line: location.line, body });
@@ -44000,7 +46135,7 @@ function commentOf(view, finding, cache) {
   if (unrecorded2.body.length <= maxPostedLength) return { comment: placed(unrecorded2.body), secrets: unrecorded2.secrets, leftOut: "record" };
   const { words } = view;
   const factsForm = (choices) => blocks([`**${words.findingLabel} ${String(finding.finding.number)}**`], [findingFacts(view, finding)], [`${words.commentFactsNotice} ${factsLine([[words.printCommandLabel, codeSpan(reportCommand(view, finding.finding.number))]])}`], [...choices], ...trace).join("\n");
-  const say = speakerOf(view.input.machine, view.words, view.names, cache);
+  const say = speakerOf(view.input.machine, view.words, view.names, cache, citationLinksOf(view));
   const open2 = factsForm(choiceRecord(view, finding, say, "open"));
   if (open2.length <= maxPostedLength) return { comment: placed(open2), secrets: say.secrets(), leftOut: "text" };
   return { comment: placed(factsForm([])), secrets: 0, leftOut: "text" };
@@ -44138,7 +46273,23 @@ function approvalTrust(view) {
 function headingFacts(view) {
   const { words, scope } = view;
   const facts = factsLine([[words.headLabel, codeSpan(shortCommit(scope.head))], [words.baseLabel, codeSpan(shortCommit(scope.base))], [words.filesLabel, String(scope.files.length)], [words.afterLabel, words.afterValues[view.fixPass]]]);
-  return [[words.heading], [facts], view.fixPass === "continued" ? [words.continuedNotice] : []];
+  return [[words.heading], [facts], relatedTreesLine(view), view.fixPass === "continued" ? [words.continuedNotice] : []];
+}
+function relatedTreesLine(view) {
+  const related = view.review.related;
+  const trees = related === null ? [] : relatedTrees(related, 0);
+  if (trees.length === 0) return [];
+  const { words } = view;
+  const shown = trees.map((tree) => {
+    const identity = parseIdentity(tree.entry.repository);
+    const segments = identity.path.split("/");
+    const commit2 = tree.resolution.commit;
+    const text3 = codeSpan(`${tree.entry.repository}@${commit2.slice(0, 12)}`);
+    const linked = identity.host === view.pullRequest.host && segments.length === 2 ? `[${text3}](https://${identity.host}/${segments.map((segment2) => encodeURIComponent(segment2)).join("/")}/commit/${commit2})` : text3;
+    const notes = [...fromLocalFallback(tree) ? [words.relatedLocalNote] : [], ...isUnconfirmed(tree) ? [words.relatedUnconfirmedNote] : []];
+    return notes.length === 0 ? linked : `${linked} (${notes.join(", ")})`;
+  });
+  return [factsLine([[words.relatedTreesLabel, valueList(shown)]])];
 }
 function leftOutNotice(view) {
   const { words, leftOut } = view;
@@ -44342,6 +46493,15 @@ function gapFacts(view, gap, say) {
       return factsLine([[labels.workers, String(gap.count)]]);
     case "assessment":
       return factsLine([[labels.assessment, words.yesNo.yes]]);
+    case "related":
+      switch (gap.form) {
+        case "entry":
+          return factsLine([[labels.related, say.code(gap.repository)], [words.relatedCauseLabel, words.relatedCauses[gap.cause]]]);
+        case "list":
+          return factsLine([[labels.related, valueList(gap.additions.map((addition) => say.code(addition.identity)))], [words.relatedCauseLabel, valueList([...new Set(gap.additions.map((addition) => words.relatedCauses[addition.cause]))])]]);
+        case "failure":
+          return factsLine([[labels.related, words.none], [words.relatedCauseLabel, words.relatedCauses.failed]]);
+      }
   }
 }
 function notExaminedSection(view, say) {
@@ -44561,7 +46721,7 @@ function lastSection(view, say) {
   };
 }
 function renderBody(view, leftOut, commentsLeftOut, cache) {
-  const say = speakerOf(view.input.machine, view.words, view.names, cache);
+  const say = speakerOf(view.input.machine, view.words, view.names, cache, citationLinksOf(view));
   const page = { ...view, leftOut, commentsLeftOut };
   if (leftOut.floor) return { text: floorBody(page), secrets: 0 };
   const sections = [
@@ -44583,7 +46743,7 @@ function renderBody(view, leftOut, commentsLeftOut, cache) {
   return { text: sections.map((section) => section.lines.join("\n")).join("\n\n"), secrets: say.secrets() };
 }
 function stepBounds(view, order, whole, cache) {
-  const say = speakerOf(view.input.machine, view.words, view.names, cache);
+  const say = speakerOf(view.input.machine, view.words, view.names, cache, citationLinksOf(view));
   const page = { ...view, leftOut: nothingLeftOut, commentsLeftOut: [] };
   const links = /* @__PURE__ */ new Map();
   for (const [, number5] of whole.matchAll(/\]\(#finding-(\d+)\)/g)) links.set(number5, (links.get(number5) ?? 0) + 1);
@@ -44628,7 +46788,7 @@ function pullRequestForm(input2) {
     leftOut: { body: order.slice(0, made), comments: commentsLeftOut }
   };
 }
-var maxPostedLength, shortCommit, blocks, details, urlPath, repositoryUrl, fileUrl, commitUrl, headUrl, locationLink, hrefOf, verdictMarks, verdictText, recordedWords, findingRef, writtenTitle, findingHeading, reportCommand, joinedParts, traceLine, fixCommand, decides, decidedApproval, approvalSourceOf, maxNamedAnswers, gradeValue, gradeFacts, briefCommand, riskTrust, repositoryPathLike, writerConditionOf, heldConditionsOf, postsNeedsText, stepElsewhere;
+var maxPostedLength, shortCommit, citationMark, blocks, details, urlPath, repositoryUrl, fileUrl, commitUrl, headUrl, locationLink, hrefOf, verdictMarks, verdictText, recordedWords, findingRef, writtenTitle, findingHeading, reportCommand, joinedParts, traceLine, fixCommand, decides, decidedApproval, approvalSourceOf, maxNamedAnswers, gradeValue, gradeFacts, briefCommand, riskTrust, repositoryPathLike, writerConditionOf, heldConditionsOf, postsNeedsText, stepElsewhere;
 var init_pull_request_form = __esm({
   "src/review/pull-request-form.ts"() {
     "use strict";
@@ -44644,6 +46804,9 @@ var init_pull_request_form = __esm({
     init_needs();
     init_prompts();
     init_public_text();
+    init_related_state();
+    init_citations();
+    init_identity();
     init_pull_request_fit();
     init_pull_request_view();
     init_runs();
@@ -44651,6 +46814,7 @@ var init_pull_request_form = __esm({
     init_vocabulary();
     maxPostedLength = 6e4;
     shortCommit = (commit2) => commit2.slice(0, 8);
+    citationMark = (index2) => `\uE000${String(index2)}\uE001`;
     blocks = (...parts) => parts.filter((part) => part.length > 0).flatMap((part, index2) => index2 === 0 ? [...part] : ["", ...part]);
     details = (summary, ...parts) => blocks([`<details><summary>${summary}</summary>`], ...parts, ["</details>"]);
     urlPath = (path) => path.split("/").map((name) => encodeURIComponent(name).replace(/\(/g, "%28").replace(/\)/g, "%29")).join("/");
@@ -44918,7 +47082,7 @@ function leftOutLines(run2, form) {
     ...form.leftOut.comments.map((comment) => `Left out of the comment of finding ${String(numbers.get(comment.finding) ?? "?")} (${comment.finding}) to fit: ${comment.piece === "record" ? "its recorded decision" : "its text, so it posts its facts alone"}.`)
   ];
 }
-function placeWords(placement) {
+function placeWords2(placement) {
   const location = placement.location === null ? "" : `${placement.location.path}:${String(placement.location.line)}`;
   switch (placement.reason) {
     case "on-the-diff":
@@ -44942,7 +47106,7 @@ function dryRunLines(run2, placements, form, notes, approval = null) {
     ...approvalDecisionLines(approval),
     ...notes,
     "Where each finding goes:",
-    ...placements.length === 0 ? ["- no finding"] : placements.map((placement) => `- ${numbered(placement.finding)}: ${placeWords(placement)}`),
+    ...placements.length === 0 ? ["- no finding"] : placements.map((placement) => `- ${numbered(placement.finding)}: ${placeWords2(placement)}`),
     ...leftOutLines(run2, form),
     `Secrets replaced by the cleaning: ${String(form.secrets)}.`,
     "",
@@ -45164,6 +47328,34 @@ var init_publish = __esm({
 });
 
 // src/review/brief-json.ts
+function relatedJson(related) {
+  if (related === null) return null;
+  const revision = (given) => given === null ? null : { kind: given.kind, name: given.name };
+  const trees = relatedTrees(related, 0).map((tree) => {
+    const { entry, resolution } = tree;
+    const lost = lostTreeOf(related, tree.place);
+    return {
+      place: tree.place,
+      repository: entry.repository,
+      revision: revision(entry.revision),
+      commit: resolution.commit,
+      by: resolution.by,
+      unconfirmed: isUnconfirmed(tree),
+      reason: entry.reason,
+      source: { kind: entry.source.kind, name: entry.source.kind === "commit" ? entry.source.commit : entry.source.kind === "file" ? entry.source.path : null, quote: entry.source.quote },
+      lost: lost === void 0 ? null : { phase: lost.phase, detail: lost.detail }
+    };
+  });
+  const notRead = [];
+  (related.named?.entries ?? []).forEach((entry, index2) => {
+    if (entry.state !== "accepted") notRead.push({ place: index2 + 1, repository: entry.repository, revision: revision(entry.revision), cause: entry.state, detail: null, gap: !noGapCauses.includes(entry.state) });
+  });
+  for (const { place, entry, resolution } of resolvedEntries(related)) {
+    if (resolution.cause !== null) notRead.push({ place, repository: entry.repository, revision: revision(entry.revision), cause: resolution.cause, detail: resolution.detail, gap: true });
+  }
+  notRead.sort((a, b) => a.place - b.place);
+  return { trees, notRead, failure: related.failure, citations: related.citations.map((citation) => ({ ...citation, place: { ...citation.place } })) };
+}
 function originJson(given) {
   if (given === null) return null;
   const carried = given.person?.carried ?? null;
@@ -45192,13 +47384,13 @@ function riskJson(risk) {
 }
 function conditionsJson(conditions) {
   if (conditions.state === "unjudged") return { state: "unjudged", why: conditions.why };
-  const copy = ({ holds, what, files }) => ({ holds, what, files: [...files] });
+  const copy = ({ holds: holds2, what, files }) => ({ holds: holds2, what, files: [...files] });
   return { state: "judged", judge: conditions.judge, publicInterface: copy(conditions.publicInterface), wideEffect: copy(conditions.wideEffect) };
 }
-function briefJson(brief, local, notShown) {
+function briefJson(brief, local, notShown, related) {
   const { change } = brief;
   return {
-    version: 8,
+    version: 9,
     run: brief.run,
     title: brief.title,
     changeState: change.state,
@@ -45233,10 +47425,11 @@ function briefJson(brief, local, notShown) {
     documents: brief.documents.map((document) => ({ file: document.file, facts: document.facts.map((fact) => ({ ...fact })), reasons: document.reasons.map((reason) => ({ ...reason })) })),
     local: { ...local },
     notShown: notShown.map((entry) => ({ run: entry.run, state: entry.state })),
-    unmatchedJudgments: brief.unmatched.map((entry) => ({ run: entry.run, finding: entry.finding, number: entry.number, summary: entry.summary, place: entry.place === null ? null : { ...entry.place }, value: entry.value, note: entry.note, at: entry.at }))
+    unmatchedJudgments: brief.unmatched.map((entry) => ({ run: entry.run, finding: entry.finding, number: entry.number, summary: entry.summary, place: entry.place === null ? null : { ...entry.place }, value: entry.value, note: entry.note, at: entry.at })),
+    related: relatedJson(related)
   };
 }
-var text2, ids, condition, answer, gapKindsV1, gapKindsV2, gapKinds, lookConditions, changeV1, briefJsonV1, briefJsonV2, briefJsonV3, briefJsonV4, questionV5, departureV5, count, briefJsonV5, grade, personGrade, briefJsonV6, origin, briefJsonV7, v7Origin, briefJsonV8, demandJson, answerJson;
+var text2, ids, condition, answer, gapKindsV1, gapKindsV2, gapKinds, lookConditions, changeV1, briefJsonV1, briefJsonV2, briefJsonV3, briefJsonV4, questionV5, departureV5, count, briefJsonV5, grade, personGrade, briefJsonV6, origin, briefJsonV7, v7Origin, briefJsonV8, relatedRevision, briefJsonV9, noGapCauses, demandJson, answerJson;
 var init_brief_json = __esm({
   "src/review/brief-json.ts"() {
     "use strict";
@@ -45247,13 +47440,14 @@ var init_brief_json = __esm({
     init_needs();
     init_settings();
     init_vocabulary();
+    init_related_state();
     text2 = external_exports.string();
     ids = external_exports.array(external_exports.string());
     condition = external_exports.strictObject({ holds: external_exports.boolean(), what: text2.nullable(), files: external_exports.array(text2) });
     answer = external_exports.strictObject({ kind: external_exports.enum(["option", "accept", "reject"]), option: external_exports.number().int().min(1).nullable(), words: text2, at: text2, applied: external_exports.boolean() });
     gapKindsV1 = ["angle", "unverified", "excluded", "oversized", "check", "fix", "budget", "stop"];
     gapKindsV2 = [...gapKindsV1, "documentation"];
-    gapKinds = [...gapKindsV2, "assessment"];
+    gapKinds = [...gapKindsV2, "assessment", "related"];
     lookConditions = ["departure", "plausible", "public-interface", "wide-effect"];
     changeV1 = external_exports.strictObject({ what: text2, why: text2.nullable(), whyFrom: external_exports.array(text2), restsOn: external_exports.array(text2), publicInterface: condition, wideEffect: condition });
     briefJsonV1 = external_exports.strictObject({
@@ -45482,6 +47676,43 @@ var init_brief_json = __esm({
         at: text2
       }))
     });
+    relatedRevision = external_exports.strictObject({ kind: external_exports.enum(relatedRevisionKinds), name: text2 }).nullable();
+    briefJsonV9 = external_exports.strictObject({
+      ...briefJsonV8.shape,
+      version: external_exports.literal(9),
+      related: external_exports.strictObject({
+        trees: external_exports.array(external_exports.strictObject({
+          place: external_exports.number().int().min(1),
+          repository: text2,
+          revision: relatedRevision,
+          commit: text2,
+          by: external_exports.enum(commitMarks),
+          unconfirmed: external_exports.boolean(),
+          reason: text2,
+          source: external_exports.strictObject({ kind: external_exports.enum(relatedSourceKinds), name: text2.nullable(), quote: text2 }),
+          lost: external_exports.strictObject({ phase: external_exports.enum(phases), detail: text2 }).nullable()
+        })),
+        notRead: external_exports.array(external_exports.strictObject({
+          place: external_exports.number().int().min(1),
+          repository: text2,
+          revision: relatedRevision,
+          cause: external_exports.enum(relatedCauses),
+          detail: text2.nullable(),
+          gap: external_exports.boolean()
+        })),
+        failure: text2.nullable(),
+        citations: external_exports.array(external_exports.strictObject({
+          text: text2,
+          repository: text2,
+          commit: text2,
+          path: text2,
+          line: external_exports.number().int().min(1),
+          place: external_exports.strictObject({ kind: external_exports.enum(citationPlaceKinds), id: text2 }),
+          result: external_exports.enum(citationResults)
+        }))
+      }).nullable()
+    });
+    noGapCauses = ["no-source", "malformed", "duplicate", "limit"];
     demandJson = (given) => ({ kind: given.kind, reason: given.reason, setting: given.setting === null ? null : { ...given.setting }, kept: [...given.kept], later: given.later });
     answerJson = (given) => given === null ? null : { kind: given.kind, option: given.option, words: given.words, at: given.at, applied: given.applied };
   }
@@ -45586,7 +47817,7 @@ var init_stats_report = __esm({
     init_assessment();
     init_brief();
     init_markdown();
-    init_report();
+    init_report2();
     init_state();
     init_vocabulary();
     count2 = (value) => value === null ? "-" : String(value);
@@ -45782,7 +48013,7 @@ var init_status = __esm({
     init_continue_command();
     init_fix_report();
     init_markdown();
-    init_report();
+    init_report2();
     init_runs();
     init_settings_report();
     init_spend();
@@ -45810,8 +48041,8 @@ __export(command_exports, {
   scopeRequestOf: () => scopeRequestOf,
   usage: () => usage
 });
-import { existsSync as existsSync10, mkdirSync as mkdirSync11, writeFileSync as writeFileSync9 } from "node:fs";
-import { dirname as dirname8, join as join33, relative as relative5, resolve as resolve14 } from "node:path";
+import { existsSync as existsSync13, mkdirSync as mkdirSync13, writeFileSync as writeFileSync9 } from "node:fs";
+import { dirname as dirname8, join as join37, relative as relative5, resolve as resolve16 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 function number4(flag, text3) {
@@ -45976,7 +48207,7 @@ async function run(argv, io) {
   }
   if (command === "snapshot") return snapshot(values, io);
   if (command === "claim") return claim2(values, io);
-  const location = locateCheckpoint(values.repo === void 0 ? io.cwd : resolve14(io.cwd, values.repo));
+  const location = locateCheckpoint(values.repo === void 0 ? io.cwd : resolve16(io.cwd, values.repo));
   switch (command) {
     case "review":
       return review(values, io, location.root, location.worktree, location.commonDir);
@@ -46277,8 +48508,8 @@ function snapshot(values, io) {
   const finding = values.finding;
   if (finding === void 0 || !/^(0|[1-9][0-9]{0,5})$/.test(finding)) throw new UsageError(`--finding must be a finding's index, a whole number from 0, not ${JSON.stringify(finding ?? "")}`);
   if (values.into === void 0 || values.into.trim() === "") throw new UsageError("--into <dir> is required");
-  const into = resolve14(io.cwd, values.into);
-  const worktree = readManifest(into)?.worktree ?? locateCheckpoint(values.repo === void 0 ? io.cwd : resolve14(io.cwd, values.repo)).worktree;
+  const into = resolve16(io.cwd, values.into);
+  const worktree = readManifest(into)?.worktree ?? locateCheckpoint(values.repo === void 0 ? io.cwd : resolve16(io.cwd, values.repo)).worktree;
   const listing = takeSnapshot({ worktree, finding: Number(finding), into });
   io.stdout(`snapshot ${finding}: ${String(Object.keys(listing.paths).length)} paths into ${into}
 `);
@@ -46289,7 +48520,7 @@ function claim2(values, io) {
   if (paths.length !== 1 || paths[0].trim() === "") throw new UsageError("--path <path> is required, once");
   if (values.unit === void 0 || values.unit.trim() === "") throw new UsageError("--unit <key> is required");
   if (values.in === void 0 || values.in.trim() === "") throw new UsageError("--in <dir> is required");
-  const dir = resolve14(io.cwd, values.in);
+  const dir = resolve16(io.cwd, values.in);
   const { worktree } = readHeld(dir);
   if (isInside(worktree, io.cwd) && canonicalPath(io.cwd) !== canonicalPath(worktree)) {
     throw new UsageError(`run the claim command from the repository root ${worktree}, not from ${relative5(worktree, io.cwd)}, so the path names the file the repository does`);
@@ -46328,11 +48559,11 @@ async function configCommand(values, rest2, io) {
 `);
     return 0;
   }
-  const location = locateCheckpoint(values.repo === void 0 ? io.cwd : resolve14(io.cwd, values.repo));
+  const location = locateCheckpoint(values.repo === void 0 ? io.cwd : resolve16(io.cwd, values.repo));
   if (subcommand === "validate") {
     const layer = values.layer ?? "repository";
     if (!fileLayers.includes(layer)) throw new UsageError(`--layer must be one of ${fileLayers.join(", ")}, not ${JSON.stringify(layer)}`);
-    const path = argument === void 0 ? repositoryConfigFile(location.worktree) : resolve14(io.cwd, argument);
+    const path = argument === void 0 ? repositoryConfigFile(location.worktree) : resolve16(io.cwd, argument);
     const read = readConfigBytes(layer, path);
     if (read === null) throw new ReviewRefusedError(`${path} is not a file to validate`);
     if ("problem" in read) throw new ReviewRefusedError(read.problem);
@@ -46347,8 +48578,8 @@ async function configCommand(values, rest2, io) {
     const layer = chosen2[0];
     const path = layer === "repository" ? repositoryConfigFile(location.worktree) : layer === "clone" ? cloneConfigPath(location.commonDir) : operatorConfigPath(io.environment, process.platform);
     if (path === null) throw new ReviewRefusedError("the operator's file is under APPDATA, which has no value here; set it, or write the file by hand");
-    if (existsSync10(path)) throw new ReviewRefusedError(`${path} exists, and config init writes only a new file; edit it, or remove it first`);
-    mkdirSync11(dirname8(path), { recursive: true });
+    if (existsSync13(path)) throw new ReviewRefusedError(`${path} exists, and config init writes only a new file; edit it, or remove it first`);
+    mkdirSync13(dirname8(path), { recursive: true });
     writeFileSync9(path, initText(layer, readPolicy(values.roles ?? engineRolesRoot())), { flag: "wx" });
     io.stdout(`${path}
 `);
@@ -46389,7 +48620,7 @@ async function configCommand(values, rest2, io) {
   return 0;
 }
 function openCheckpoint(root, create) {
-  if (!create && !existsSync10(join33(root, ledgerFileName))) return null;
+  if (!create && !existsSync13(join37(root, ledgerFileName))) return null;
   return Checkpoint.open(root, { engine: engineIdentity() });
 }
 function invocationOf(values, io, worktree, commonDir) {
@@ -46423,7 +48654,7 @@ function invocationOf(values, io, worktree, commonDir) {
   if (setOther !== void 0) throw new UsageError(`${setOther.flag} applies only to runtime ${setOther.name.split(".")[1]}, not ${runtime}`);
   const source = configurationSource({
     worktree,
-    locations: { operator: operatorConfigPath(io.environment, process.platform), clone: cloneConfigPath(commonDir), invocation: values.config === void 0 ? null : resolve14(io.cwd, values.config) },
+    locations: { operator: operatorConfigPath(io.environment, process.platform), clone: cloneConfigPath(commonDir), invocation: values.config === void 0 ? null : resolve16(io.cwd, values.config) },
     repositoryConfig: values["no-repository-config"] !== true,
     flags: layer
   });
@@ -46494,7 +48725,7 @@ function status2(values, io, root, worktree) {
       });
       const copyOf = (state2) => {
         const copy2 = reportCopyPath(checkpoint.root, state2);
-        return existsSync10(copy2) ? copy2 : null;
+        return existsSync13(copy2) ? copy2 : null;
       };
       const lines = [...runListLines(runs, worktree, copyOf, values.every === true), ...unreadable === 0 ? [] : [unreadableRunsLine(unreadable)]];
       io.stdout(lines.length === 0 ? "No active run.\n" : `${lines.join("\n")}
@@ -46509,7 +48740,7 @@ function status2(values, io, root, worktree) {
     const context = copyContextOf(io, state);
     const copy = reportCopyPath(checkpoint.root, state);
     const commits = state.scope === null ? null : commitCount(worktree, state.scope.base, state.scope.head, state.scope.request.paths, state.scope.request.exclude);
-    const described = describeRun(state, context.adapter, (reference) => checkpoint.evidence.pathOf(reference), { continuation: context, reportCopy: existsSync10(copy) ? copy : null, commits });
+    const described = describeRun(state, context.adapter, (reference) => checkpoint.evidence.pathOf(reference), { continuation: context, reportCopy: existsSync13(copy) ? copy : null, commits });
     io.stdout(values.json === true ? `${JSON.stringify(described.json, null, 2)}
 ` : `${described.lines.join("\n")}
 `);
@@ -46559,7 +48790,7 @@ function report(values, io, root, worktree) {
       const brief = briefOf(state);
       if (form === "json") {
         const local = { copy, record: record2, repository: state.worktree, store: checkpoint.evidence.root, continueCommand: stoppedContinueCommand(state, context) };
-        io.stdout(`${JSON.stringify(briefJson(brief, local, choice.passedOver), null, 2)}
+        io.stdout(`${JSON.stringify(briefJson(brief, local, choice.passedOver, review2.related), null, 2)}
 `);
         return 0;
       }
@@ -46584,7 +48815,7 @@ function report(values, io, root, worktree) {
     checkpoint.close();
   }
 }
-function abandon(values, io, root, worktree) {
+async function abandon(values, io, root, worktree) {
   if (values.reason === void 0 || values.reason.trim() === "") throw new UsageError("--reason <text> is required");
   const checkpoint = openCheckpoint(root, false);
   if (checkpoint === null) throw new UsageError("this repository has no checkpoint, so there is no run to abandon");
@@ -46599,8 +48830,11 @@ function abandon(values, io, root, worktree) {
         const status3 = reviewStatus(state);
         if (status3 === "complete" || status3 === "abandoned") throw new UsageError(`run ${state.id} is ${status3}; only an active or blocked run can be abandoned`);
         checkpoint.append(state.id, state.lastSequence, [{ kind: "run.abandoned", version: 1, payload: { reason: values.reason } }]);
-        removeBaseTrees({ runId: state.id, worktree, scratch: join33(defaultScratchRoot(), checkpointScratchKey(checkpoint)), checkpointRoot: checkpoint.root, environment: io.environment, log: (line) => io.stderr(`run ${state.id}: ${line}
+        removeBaseTrees({ runId: state.id, worktree, scratch: join37(defaultScratchRoot(), checkpointScratchKey(checkpoint)), checkpointRoot: checkpoint.root, environment: io.environment, log: (line) => io.stderr(`run ${state.id}: ${line}
 `) });
+        const related = state.review?.related ?? null;
+        if (related !== null) await new RelatedRun({ runId: state.id, checkpointRoot: checkpoint.root, worktree, environment: io.environment, platform: process.platform, clones: [], log: (line) => io.stderr(`run ${state.id}: ${line}
+`) }).remove(related);
       } finally {
         release();
       }
@@ -46646,13 +48880,14 @@ var init_command2 = __esm({
     init_state();
     init_vocabulary();
     init_base();
+    init_run2();
     init_discover();
     init_claims();
     init_commit();
     init_publish();
     init_snapshot();
     init_brief();
-    init_report();
+    init_report2();
     init_brief_json();
     init_continue_command();
     init_report_copy();

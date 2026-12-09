@@ -87,7 +87,9 @@
    before the path to the user in a code block, as printed, then show
    the path and say the report is theirs to read: it starts with the
    brief, and a block for each finding and the evidence follow. Put them
-   in the last message of the turn, after any other command you run. Do
+   in the last message of the turn, after any other command you run. The
+   report can name a related repository that the run did not read, and
+   it gives the action for it. Do
    not summarize, quote or interpret the findings beyond those lines.
    Answer the user in the language that the user writes, and quote ids,
    paths and commands as printed. After a run with `--fix` that ran its
