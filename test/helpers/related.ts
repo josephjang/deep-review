@@ -9,6 +9,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { RelatedGit } from '../../src/related/git.ts';
 import type { RelatedFetchContext, ReviewedRemotes } from '../../src/related/fetch.ts';
 import type { LocalSource } from '../../src/related/clones.ts';
@@ -30,6 +31,18 @@ export interface RelatedMachine {
   context(reviewed?: ReviewedRemotes, sources?: readonly LocalSource[]): RelatedFetchContext;
 }
 
+/**
+ * Writes `global.gitconfig` in `directory`, which maps the address
+ * `https://<host>/` of each of `hosts` to `remotes/<host>` through the
+ * transport `file`, followed by `extra`; its path.
+ */
+export function writeRemotesConfig(directory: string, remotes: string, hosts: readonly string[], extra = ''): string {
+  const global = join(directory, 'global.gitconfig');
+  mkdirSync(remotes, { recursive: true });
+  writeFileSync(global, `${hosts.map((host) => `[url "${pathToFileURL(join(remotes, host)).href}/"]\n\tinsteadOf = https://${host}/\n`).join('')}${extra}`);
+  return global;
+}
+
 /** A new machine of the related repositories for the test `t`. */
 export function relatedMachine(t: TestContext, extraGlobal = ''): RelatedMachine {
   const directory = temporaryDirectory(t, 'dr-related-');
@@ -37,9 +50,7 @@ export function relatedMachine(t: TestContext, extraGlobal = ''): RelatedMachine
   const checkpointRoot = join(directory, 'checkpoint');
   mkdirSync(remotes, { recursive: true });
   mkdirSync(checkpointRoot, { recursive: true });
-  const global = join(directory, 'global.gitconfig');
-  const toFile = (path: string): string => `file://${path.startsWith('/') ? '' : '/'}${path.replaceAll('\\', '/')}`;
-  writeFileSync(global, `${relatedHosts.map((host) => `[url "${toFile(join(remotes, host))}/"]\n\tinsteadOf = https://${host}/\n`).join('')}${extraGlobal}`);
+  const global = writeRemotesConfig(directory, remotes, relatedHosts, extraGlobal);
   const environment: NodeJS.ProcessEnv = { ...process.env, GIT_CONFIG_GLOBAL: global, GIT_CONFIG_NOSYSTEM: '1' };
   const relatedGit = new RelatedGit({ environment, timeoutMs: 60_000 });
   let tick = 0;

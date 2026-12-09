@@ -4,9 +4,9 @@
  * repository that the global configuration of git maps an address of
  * `https://git.example.com/` to, so no test uses the network.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Script } from './fake-runtime.ts';
+import { writeRemotesConfig } from './related.ts';
 import { commitAll, createRepository, git, write } from './repository.ts';
 import type { ReviewSandbox } from './review-sandbox.ts';
 
@@ -32,9 +32,7 @@ export function relatedSandbox(box: ReviewSandbox): { readonly environment: Reco
   write(remote, 'sql/close_month.sql', 'select close_month();\n');
   const commit = commitAll(remote, 'the procedure');
   git(remote, 'tag', 'v2.3.0');
-  const global = join(box.directory, 'global.gitconfig');
-  mkdirSync(remotes, { recursive: true });
-  writeFileSync(global, `[url "file://${join(remotes, 'git.example.com').replaceAll('\\', '/').replace(/^(?!\/)/, '/')}/"]\n\tinsteadOf = https://git.example.com/\n`);
+  const global = writeRemotesConfig(box.directory, remotes, ['git.example.com']);
   return { environment: { GIT_CONFIG_GLOBAL: global, GIT_CONFIG_NOSYSTEM: '1' }, commit, change: head };
 }
 
