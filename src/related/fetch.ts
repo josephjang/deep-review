@@ -11,6 +11,7 @@
 import { addressOf, hostOf, isFullCommitName, normalRevision, parseAddress, sameIdentity, type RemoteAddress, type Revision } from './identity.ts';
 import { sourceCommitsOf, sourceContains, sourceRecorded, sourcesOf, type LocalSource } from './clones.ts';
 import { failureDetail, type GitOutcome, type RelatedGit } from './git.ts';
+import { shownCommitLength } from './scope.ts';
 import { ensureStore, fetchIntoStore, StoreLockTimeout, storeHas } from './store.ts';
 import type { CommitMark, ResolvedCause } from '../review/vocabulary.ts';
 
@@ -100,7 +101,7 @@ async function listRemote(context: RelatedFetchContext, store: string, address: 
 const tagCommit = (refs: ReadonlyMap<string, string>, ref: string): string | undefined => refs.get(`${ref}^{}`) ?? refs.get(ref);
 
 /** A short name of a commit for a detail. */
-const short = (commit: string): string => commit.slice(0, 12);
+const short = (commit: string): string => commit.slice(0, shownCommitLength);
 
 /** What the revision is called in a detail. */
 function revisionWords(revision: Revision | null): string {
