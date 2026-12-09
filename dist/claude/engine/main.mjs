@@ -37840,7 +37840,7 @@ var init_scope = __esm({
     relatedRules = [
       "A related tree is context for the review of the change. A finding names a place in the repository under review, and never a place in a related tree.",
       "A worker reads in a related tree only what its task needs.",
-      "A worker cites a line of a related tree as `<identity>@<commit>:<path>:<line>`, such as `git.example.com/shop/billing-db@4f2a9c1d03aa:procs/close_month.sql:120`. The commit is the name this section gives, or the first 7 or more characters of it.",
+      "A worker cites a line of a related tree as `<identity>@<commit>:<path>:<line>`, such as `git.example.com/shop/billing-db@4f2a9c1d03aa:procs/close_month.sql:120`. The commit is the name this section gives, or the first 7 or more characters of it. The identity is the one this section gives, with its host.",
       "A related tree is not the base of the change. The origin of a finding uses the base and the state after the change, and nothing more.",
       "The quoted words are a statement of whoever wrote the change or the document, and the reason is a statement of the namer. A worker compares a statement with the files, and it does not use the words as evidence. The files of an unconfirmed commit are not always files that the repository accepted.",
       "A check that needs code of a related tree is a check that a worker can answer, because the worker can read that code.",
@@ -43376,6 +43376,18 @@ function citedTexts(state) {
   }
   return texts.filter((placed) => placed.text.length > 0);
 }
+function citedRepository(related, repository) {
+  const trees = treesAnyWorkerHad(related);
+  if (trees.some(({ entry }) => sameIdentity(entry.repository, repository))) return repository;
+  const first = repository.slice(0, repository.indexOf("/"));
+  if (first.includes(".") || first.includes(":")) return repository;
+  const identities = /* @__PURE__ */ new Map();
+  for (const { entry } of trees) {
+    const identity = parseIdentity(entry.repository);
+    if (identity !== null && sameIdentity(identity.path, repository)) identities.set(comparableIdentity(entry.repository), entry.repository);
+  }
+  return identities.size === 1 ? [...identities.values()][0] : repository;
+}
 async function checkCitation(context, related, citation, stored = (store, commit2) => storeHas(context.git, store, commit2)) {
   const tree = treesAnyWorkerHad(related).find(({ entry, resolution }) => sameIdentity(entry.repository, citation.repository) && resolution.commit.startsWith(citation.commit));
   if (tree === void 0) return "no-tree";
@@ -43395,7 +43407,7 @@ async function checkCitation(context, related, citation, stored = (store, commit
 }
 async function newCitations(context, related, texts, limit = citedLimitV1) {
   const recorded = new Set(related.citations.map(citationPairKey));
-  const earlier = new Map(related.citations.map((citation) => [citation.text, citation.result]));
+  const earlier = new Map(related.citations.map((citation) => [citation.text, { repository: citation.repository, result: citation.result }]));
   const storeAnswers = /* @__PURE__ */ new Map();
   const stored = (store, commit2) => {
     const key = JSON.stringify([store, commit2]);
@@ -43414,9 +43426,13 @@ async function newCitations(context, related, texts, limit = citedLimitV1) {
       const key = citationPairKey(pair);
       if (recorded.has(key)) continue;
       recorded.add(key);
-      const result = earlier.get(found.text) ?? await checkCitation(context, related, found, stored);
-      earlier.set(found.text, result);
-      results.push({ text: found.text, repository: found.repository, commit: found.commit, path: found.path, line: found.line, place: pair.place, result });
+      let checked = earlier.get(found.text);
+      if (checked === void 0) {
+        const repository = citedRepository(related, found.repository);
+        checked = { repository, result: await checkCitation(context, related, { ...found, repository }, stored) };
+        earlier.set(found.text, checked);
+      }
+      results.push({ text: found.text, repository: checked.repository, commit: found.commit, path: found.path, line: found.line, place: pair.place, result: checked.result });
     }
   }
   return results;
@@ -45962,7 +45978,7 @@ function citationLinksOf(view) {
   const trees = treesAnyWorkerHad(related);
   return {
     host: view.pullRequest.host,
-    results: new Map(related.citations.map((citation) => [citation.text, citation.result])),
+    checked: new Map(related.citations.map((citation) => [citation.text, { repository: citation.repository, result: citation.result }])),
     commitOf: (repository, name) => trees.find(({ entry, resolution }) => sameIdentity(entry.repository, repository) && resolution.commit.startsWith(name))?.resolution.commit ?? null
   };
 }
@@ -45997,9 +46013,11 @@ function speakerOf(machine, words, names2, cache = /* @__PURE__ */ new Map(), li
   const code = (text3) => posted(codeOf(text3));
   const citation = (count3, found) => {
     const shown = count3(codeOf(found.text));
-    const result = links.results.get(found.text) ?? null;
-    const base = repositoryWebBase(found.repository, links.host);
-    const commit2 = result === "found" ? links.commitOf(found.repository, found.commit) : null;
+    const checked = links.checked.get(found.text);
+    const result = checked?.result ?? null;
+    const repository = checked?.repository ?? found.repository;
+    const base = parseIdentity(repository) === null ? null : repositoryWebBase(repository, links.host);
+    const commit2 = result === "found" ? links.commitOf(repository, found.commit) : null;
     if (commit2 !== null && shown === codeSpan(found.text) && base !== null) {
       return `[${shown}](${base}/blob/${commit2}/${urlPath(found.path)}#L${String(found.line)})`;
     }
