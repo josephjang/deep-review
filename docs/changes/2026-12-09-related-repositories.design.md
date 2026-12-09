@@ -219,7 +219,7 @@ Table 3 gives the causes. The first 6 come from this check. The next 5 come from
 | `unreachable` | git did not read the remote, for each reason other than a time limit, and no local clone gave the commit |
 | `timeout` | a call of git passed its time limit, and no local clone gave the commit |
 | `checkout` | code got the commit, but `git worktree add` did not write its files within its time limit |
-| `lost` | a later invocation cannot make the tree again: no source gives its recorded commit, or git cannot write its files |
+| `lost` | a later invocation cannot make the tree again: no source gives its recorded commit, code cannot remove the directory of the tree, or git cannot write its files |
 
 Table 3. The causes for which the run does not read an entry.
 
@@ -378,7 +378,7 @@ To prepare a tree, code runs `git reset --hard <commit>` and `git clean -ffdx` i
 
 When the directory is not there or a command fails, code removes the directory of the tree. Then it runs `git worktree remove -f -f`, which removes the entry of a tree whose directory is not there, also a locked entry. Then it makes the tree again. The command `git worktree remove` refuses a directory with no valid `.git` file, so code removes the directory first.
 
-If the store does not contain the commit, code gets it again by its recorded name, from a local source or from the remote. If that fails, or if git cannot write the files of the tree, code records `related.lost@1` before the next worker starts. The section of the scope block then says that the tree is not on this machine. The report gives the entry as a gap, because the later workers did not read the tree.
+If the store does not contain the commit, code gets it again by its recorded name, from a local source or from the remote. If that fails, if code cannot remove the directory of the tree, such as one with a file that a second process holds open, or if git cannot write the files of the tree, code records `related.lost@1` before the next worker starts. The section of the scope block then says that the tree is not on this machine. The report gives the entry as a gap, because the later workers did not read the tree.
 
 A lost tree stays lost until the run ends, and code does not make it again. Thus the fold gives the state of each tree for each worker by the order of the events. A worker before `related.lost@1` had the tree, and a worker after it did not. The replays of the decider and of the writer then write the same section as the recorded prompt.
 
