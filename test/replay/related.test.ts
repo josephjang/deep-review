@@ -51,7 +51,7 @@ describe('the related trees of a replay', { timeout: 600_000 }, () => {
     git(clone, 'remote', 'set-url', 'origin', `https://${identity}`);
     rmSync(join(box.directory, 'remotes'), { recursive: true, force: true });
     // The files of the operator are in the sandbox, so a configuration of the machine that runs the test is never read.
-    environment = { ...baseEnvironment, ...related.environment, XDG_CONFIG_HOME: join(box.directory, 'xdg'), FAKE_SCRIPT: box.scriptFile };
+    environment = { ...baseEnvironment, ...related.environment, XDG_CONFIG_HOME: join(box.directory, 'xdg'), APPDATA: join(box.directory, 'xdg'), FAKE_SCRIPT: box.scriptFile };
   });
 
   after(() => {
