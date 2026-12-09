@@ -11,7 +11,7 @@
  * the lock ends with its process, also after a hard kill.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { comparableIdentity } from './identity.ts';
@@ -104,13 +104,22 @@ export async function withStoreLock<T>(checkpointRoot: string, identity: string,
 /** What making the bare repository of an identity gave: its path, or the failed call of git. */
 export type StoreMade = { readonly kind: 'made'; readonly path: string } | { readonly kind: 'failed'; readonly outcome: GitOutcome; readonly what: string };
 
+/** The infix of the directory in which a make of a store runs, `<name>.making-<pid>` beside the store, until a rename makes it the store. */
+const makingInfix = '.making-';
+
 /**
- * The bare repository of `identity`, made the first time with
- * `git init --bare` under the lock, with no hook, symbolic links written
- * as text files, and long paths on Windows. A make that fails leaves no
- * directory, so the next run makes it again. A directory that exists is
- * used as it is: a call on a directory that is no repository fails,
- * because `--git-dir` stops the search of git in the directories above.
+ * The bare repository of `identity`, made the first time under the lock:
+ * `git init --bare` and each setting (no hook, symbolic links written as
+ * text files, and long paths on Windows) run in the directory
+ * `<name>.making-<pid>` beside it, and only a make whose every step
+ * succeeded renames that directory to the store. So the store's directory
+ * exists only as a whole store: a second process never sees a store in
+ * the making, and a make that fails or is killed leaves no store, so the
+ * next run makes it again. The next make removes each directory in the
+ * making a killed make left. A directory that exists is used as it is: a
+ * call on a directory that is no repository, which this code does not
+ * make, fails, because `--git-dir` stops the search of git in the
+ * directories above.
  */
 export async function ensureStore(git: RelatedGit, checkpointRoot: string, identity: string, platform: NodeJS.Platform = process.platform): Promise<StoreMade> {
   const path = storePath(checkpointRoot, identity);
@@ -121,21 +130,29 @@ export async function ensureStore(git: RelatedGit, checkpointRoot: string, ident
     return outcome.ok ? { kind: 'made', path } : { kind: 'failed', outcome, what: 'git rev-parse' };
   }
   return withStoreLock(checkpointRoot, identity, async (): Promise<StoreMade> => {
-      if (existsSync(path)) return { kind: 'made', path };
-    mkdirSync(path, { recursive: true });
+    if (existsSync(path)) return { kind: 'made', path };
+    const directory = storeDirectory(checkpointRoot);
+    const prefix = `${storeName(identity)}${makingInfix}`;
+    mkdirSync(directory, { recursive: true });
+    // Only the holder of the lock makes this store, so each directory in the making is from a make that was killed.
+    for (const name of readdirSync(directory)) if (name.startsWith(prefix)) rmSync(join(directory, name), { recursive: true, force: true });
+    const making = join(directory, `${prefix}${String(process.pid)}`);
+    mkdirSync(making);
     const steps: [string, readonly string[]][] = [
       ['git init --bare', ['init', '--bare', '--quiet', '--template=']],
+      // The path the store has once it is made, not the path of its making.
       ['git config', ['config', 'core.hooksPath', join(path, 'no-hooks')]],
       ['git config', ['config', 'core.symlinks', 'false']],
       ...(platform === 'win32' ? [['git config', ['config', 'core.longpaths', 'true']] as [string, readonly string[]]] : []),
     ];
     for (const [what, args] of steps) {
-      const outcome = await git.run(path, args);
+      const outcome = await git.run(making, args);
       if (!outcome.ok) {
-        rmSync(path, { recursive: true, force: true });
+        rmSync(making, { recursive: true, force: true });
         return { kind: 'failed', outcome, what };
       }
     }
+    renameSync(making, path);
     return { kind: 'made', path };
   });
 }

@@ -319,7 +319,7 @@ The record of each commit says what gave it. `text` is a full commit name of the
 
 ### The fetch and the store (R8, R9, R18)
 
-The store is the directory `related/store/` of the checkpoint. It contains one bare repository for each identity. The name of its directory is the first 16 characters of the SHA-256 of the identity in lower case. The scratch directory of a checkpoint gets its name in the same way. Code makes the repository with `git init --bare` the first time.
+The store is the directory `related/store/` of the checkpoint. It contains one bare repository for each identity. The name of its directory is the first 16 characters of the SHA-256 of the identity in lower case. The scratch directory of a checkpoint gets its name in the same way. Code makes the repository with `git init --bare` the first time, under the lock of the store. It runs `git init --bare` and writes each value of the configuration in the directory `<name>.making-<pid>` beside the store, and only when each step succeeded does it rename that directory to the store. Thus the directory of the store exists only as a whole store, and a second process never sees one in the making. A make that fails or that a kill stops leaves no store, and the next make first removes each directory in the making of that name.
 
 After each fetch, code writes the ref `refs/related/<commit>`. Thus a later fetch gives git the commits that the store contains, and the collection of garbage of git keeps them.
 
