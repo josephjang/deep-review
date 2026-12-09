@@ -13,7 +13,7 @@ import { namerUnitKey } from '../review/vocabulary.ts';
 import type { RelatedCited, RelatedFailed, RelatedLost, RelatedNamed, RelatedResolved } from './events.ts';
 import type { DecodedEvent, FoldDrafts, Reducer } from './fold.ts';
 import { answered, invalid, requireReview, requireRunning, requireUnanswered, withReview, type ReviewState, type UnitRef } from './review-fold.ts';
-import { entryAt, lostTreeOf, type RelatedState } from './related-state.ts';
+import { citationPairKey, entryAt, lostTreeOf, type RelatedState } from './related-state.ts';
 
 /** The namer's one unit. */
 export const namerUnit: UnitRef = { phase: 'related', key: namerUnitKey };
@@ -23,9 +23,6 @@ function requireRelated(review: ReviewState, event: DecodedEvent): RelatedState 
   if (review.related === null) throw invalid(event, `has ${event.kind} on a run that reads no related repository`);
   return review.related;
 }
-
-/** The pair of a citation and its place, as one key. */
-const citationKey = (citation: RelatedCited['citations'][number]): string => `${citation.text}\0${citation.place.kind}\0${citation.place.id}`;
 
 const relatedNamed: Reducer<RelatedNamed> = (state, payload, event, drafts: FoldDrafts) => {
   const { current, review } = requireReview(state, event);
@@ -84,9 +81,9 @@ const relatedLost: Reducer<RelatedLost> = (state, payload, event) => {
 const relatedCited: Reducer<RelatedCited> = (state, payload, event) => {
   const { current, review } = requireReview(state, event);
   const related = requireRelated(review, event);
-  const recorded = new Set(related.citations.map(citationKey));
+  const recorded = new Set(related.citations.map(citationPairKey));
   for (const citation of payload.citations) {
-    const key = citationKey(citation);
+    const key = citationPairKey(citation);
     if (recorded.has(key)) throw invalid(event, `checks the citation ${citation.text} in ${citation.place.kind} ${citation.place.id} twice`);
     recorded.add(key);
   }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { InvalidHistoryError } from '../../src/checkpoint/errors.ts';
-import { relatedTrees, resolvedEntries, treesAnyWorkerHad } from '../../src/checkpoint/related-state.ts';
+import { citationPairKey, relatedTrees, resolvedEntries, treesAnyWorkerHad } from '../../src/checkpoint/related-state.ts';
 import { decidedOf, History, launch, mergeRanked, namedEntry, permittedList, pin, reference, relatedConfigured, resolvedEntry, respondingPullRequest, statistics, surveyAnswer, withAssessment, withBaseChecks, withCitedRuns, withDocumentationStep, withOrigins, withRelated, withResponses, worker } from '../helpers/review-history.ts';
 
 const namer = worker(31);
@@ -98,6 +98,17 @@ describe('the fold of the related repositories', () => {
     refuses(() => resolved().add('related.lost', { phase: 'triage', entries: [{ place: 1, detail: 'd' }] }).add('related.lost', { phase: 'finders', entries: [{ place: 1, detail: 'd' }] }), /twice/);
     const citation = { text: 't', repository: 'github.com/acme/api', commit: '2222222', path: 'a', line: 1, place: { kind: 'finding', id: 'RIPPLE-1' }, result: 'found' };
     refuses(() => resolved().add('related.cited', { citations: [citation] }).add('related.cited', { citations: [{ ...citation, result: 'no-line' }] }), /twice/);
+  });
+
+  it('refuses only the pairs of a citation and its place that the check of citations would skip', () => {
+    const citation = { text: 't', repository: 'github.com/acme/api', commit: '2222222', path: 'a', line: 1, place: { kind: 'finding', id: 'RIPPLE-1' }, result: 'found' } as const;
+    const joined = { ...citation, text: 't\0finding\0RIPPLE-1', place: { kind: 'verdict', id: 'X' } } as const;
+    const split = { ...citation, place: { kind: 'finding', id: 'RIPPLE-1\0verdict\0X' } } as const;
+    assert.notEqual(citationPairKey(joined), citationPairKey(split));
+    const again = { ...citation, result: 'no-line' } as const;
+    assert.equal(citationPairKey(citation), citationPairKey(again), 'the result is no part of the pair');
+    const related = resolved().add('related.cited', { citations: [joined, split, { ...citation, place: { kind: 'verdict', id: 'RIPPLE-1' } }] }).review().related!;
+    assert.equal(related.citations.length, 3);
   });
 });
 
