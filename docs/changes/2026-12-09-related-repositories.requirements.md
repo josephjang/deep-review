@@ -536,7 +536,7 @@ Whoever wrote a change writes its commit messages and its description, and that 
 
 Thus a pattern with a wildcard character permits only an entry whose quoted words are in a file at the base. The persons who merge to the base accepted such a file, as they accepted the permitted list itself (R2). A local list follows the same rule, because a text of the change reaches each run, also a run with a local list. An entry that only a text of the change names needs the exact identity in the list. The persons of the repository then decide each repository that a change can name.
 
-The quoted words must also name the repository of the entry: they contain the path of the identity or the last segment of that path. The namer selects the identity, and a text of the change can tell it what to give. Without this check, such a text gives a private repository and any sentence of a base file as its quote. Code compares 2 strings, so this check is no parser of fixed lines (PD3).
+The quoted words must also name the repository of the entry: they contain the path of the identity or the last segment of that path as a whole word. Letters of the name inside a longer word name nothing, so "rapid builds" does not name `github.com/org/api`. The namer selects the identity, and a text of the change can tell it what to give. Without this check, such a text gives a private repository and any sentence of a base file as its quote. Code compares 2 strings, so this check is no parser of fixed lines (PD3).
 
 For example, the sentence "Lib/ is a copy of files of CPython" names `github.com/python/cpython` by its last segment.
 
