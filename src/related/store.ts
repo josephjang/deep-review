@@ -46,8 +46,8 @@ const sqliteBusy = 5;
  * The lock files git leaves when it stops before its end, in the bare
  * repository and in its directory `worktrees/`, such as `shallow.lock` and
  * `index.lock`. Each command that writes there runs under the lock of the
- * store, the automatic maintenance of a fetch included, which runs in the
- * foreground of the fetch (`maintenanceInForeground`), so such a file is
+ * store, and a fetch starts no automatic maintenance (`fetchIntoStore`),
+ * which could outlive the lock in a process of its own, so such a file is
  * from a git that stopped, and without this step each later fetch fails.
  */
 function removeLeftLocks(directory: string): void {
@@ -164,24 +164,21 @@ export async function storeHas(git: RelatedGit, path: string, commit: string): P
 }
 
 /**
- * The settings that keep the automatic maintenance a fetch starts, such as
- * the collection of garbage, in the foreground of the fetch, so it runs
- * and ends under the lock of the store, as `removeLeftLocks` needs.
- */
-const maintenanceInForeground: readonly string[] = ['-c', 'maintenance.autoDetach=false', '-c', 'gc.autoDetach=false'];
-
-/**
  * Fetch `commit` from `source`, a local clone's git directory or the
  * address of the remote, into the bare repository of `identity` with the
  * depth 1 and no tag, and keep it with `refs/related/<commit>`, under the
- * lock of the store. The automatic maintenance of the fetch runs in its
- * foreground, under the same lock. The source comes after `--`, so git
- * cannot read it as an option. Gives the failed call, or null.
+ * lock of the store. The fetch starts no automatic maintenance: in the
+ * background it could outlive the lock, and in the foreground the
+ * collection of garbage of a large repository could pass the time limit of
+ * the fetch. A store holds only commits fetched with the depth 1, so it
+ * grows by one pack or a few objects for each commit. The source comes
+ * after `--`, so git cannot read it as an option. Gives the failed call,
+ * or null.
  */
 export async function fetchIntoStore(git: RelatedGit, checkpointRoot: string, identity: string, source: string, commit: string): Promise<{ readonly outcome: GitOutcome; readonly what: string } | null> {
   const path = storePath(checkpointRoot, identity);
   return withStoreLock(checkpointRoot, identity, async () => {
-    const fetched = await git.run(path, [...maintenanceInForeground, 'fetch', '--quiet', '--depth', '1', '--no-tags', '--', source, commit]);
+    const fetched = await git.run(path, ['fetch', '--quiet', '--no-auto-maintenance', '--depth', '1', '--no-tags', '--', source, commit]);
     if (!fetched.ok) return { outcome: fetched, what: 'git fetch' };
     const kept = await git.run(path, ['update-ref', `refs/related/${commit}`, commit]);
     return kept.ok ? null : { outcome: kept, what: 'git update-ref' };
