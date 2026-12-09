@@ -2,14 +2,16 @@
  * The prompt a replayed worker receives, made from the bytes a recorded
  * worker's launch froze: the same text, less the launcher's scratch note
  * (the replay's own launch adds one for its own scratch directory), with
- * the repository the scope block names and the directory its frozen blobs
- * are read from replaced by where the replay has them, the sentence on how
+ * the repository the scope block names, the directory its frozen blobs
+ * are read from and the directory of each related tree replaced by where
+ * the replay has them, the sentence on how
  * to run a probe made the one for the scratch directory the replayed
  * worker has or lacks, and, on request, with the role prompt replaced by
  * another. Nothing else changes, so a replayed verifier judges exactly
  * what the recorded one was asked.
  */
 import { posix, win32 } from 'node:path';
+import { directoryLabel, relatedHeading, rulesIntroduction, treesIntroduction } from '../related/scope.ts';
 import { probeSentence } from '../review/tasks.ts';
 import { composePrompt } from '../runtime/launcher.ts';
 import { ReplayRefusedError } from './errors.ts';
@@ -32,6 +34,8 @@ export interface PromptRewrite {
   readonly roleText: string | null;
   /** Whether the replayed worker has a scratch directory, which the probe sentence of a verifier's task follows (`probeSentence`); null for a task that asks for no probe, a run configured before runs on the record. */
   readonly probeScratch: boolean | null;
+  /** The directory of the replay's related tree of each place, for a prompt whose scope block names related trees; none for a prompt that names none. */
+  readonly relatedDirectoryOf?: (place: number) => string;
 }
 
 /**
@@ -153,6 +157,53 @@ export function withStore(prompt: string, blobs: readonly FrozenBlob[]): string 
   });
 }
 
+/** Where the list of related trees of a scope block starts (`relatedSection` of `src/related/scope.ts`), and the line after its last tree. */
+const relatedTreesAnchor = `\n${relatedHeading}\n\n${treesIntroduction}\n`;
+const relatedRulesAnchor = `\n${rulesIntroduction}\n`;
+
+/** One directory of a related tree in the list: the indent of an item, the label and the path. */
+const directoryLine = new RegExp(`^( {3}${RegExp.escape(directoryLabel)})(.*)$`, 'gm');
+
+/**
+ * The span of the list of related trees in a prompt's scope block, from
+ * its heading to the line before its rules, or null when the scope block
+ * names no related tree. Each text of the namer in the list is on one
+ * line, so only the list's own lines start with the label of a directory.
+ */
+function relatedTreesSpan(prompt: string): { readonly start: number; readonly end: number } | null {
+  const start = prompt.indexOf(relatedTreesAnchor, scopeStart(prompt));
+  if (start === -1) return null;
+  const end = prompt.indexOf(relatedRulesAnchor, start + relatedTreesAnchor.length);
+  if (end === -1) throw new ReplayRefusedError('The recorded prompt lists related trees with no rules after them, so their directories cannot be read from it');
+  return { start, end };
+}
+
+/** The place of the related tree a recorded directory names: its last segment, after a separator of either system, so a prompt of Windows reads on Linux. */
+function placeOfDirectory(directory: string): number {
+  const place = directory.split(/[\\/]/).at(-1) ?? '';
+  if (!isRecordedAbsolute(directory) || !/^[1-9][0-9]*$/.test(place)) throw new ReplayRefusedError(`The recorded prompt names a related tree at ${JSON.stringify(directory)}, which is not the directory of a place`);
+  return Number(place);
+}
+
+/** The places of the related trees a prompt's scope block names, in its order. */
+export function treePlacesOf(prompt: string): number[] {
+  const span = relatedTreesSpan(prompt);
+  if (span === null) return [];
+  return [...prompt.slice(span.start, span.end).matchAll(directoryLine)].map((match) => placeOfDirectory(match[2]!));
+}
+
+/** The prompt with the directory of each related tree its scope block names replaced by the one `directoryOf` gives for its place. */
+export function withRelatedTrees(prompt: string, directoryOf: (place: number) => string): string {
+  const span = relatedTreesSpan(prompt);
+  if (span === null) return prompt;
+  const list = prompt.slice(span.start, span.end).replace(directoryLine, (_line, label: string, recorded: string) => {
+    const directory = directoryOf(placeOfDirectory(recorded));
+    if (directory.length === 0 || hasLineBreak(directory)) throw new ReplayRefusedError(`A replay's related tree must be a path on one line, not ${JSON.stringify(directory)}`);
+    return `${label}${directory}`;
+  });
+  return `${prompt.slice(0, span.start)}${list}${prompt.slice(span.end)}`;
+}
+
 /** A composed prompt's role prompt, and the rest of it from the line before its task section. */
 export function splitRoleText(prompt: string): { readonly roleText: string; readonly task: string } {
   const at = prompt.indexOf(taskAnchor);
@@ -187,7 +238,8 @@ export function withProbeSentence(prompt: string, scratch: boolean): string {
 
 /** The prompt of a replayed worker's invocation, from the bytes a recorded launch froze. */
 export function replayPrompt(recorded: string, rewrite: PromptRewrite): string {
-  const located = withStore(withRepository(withoutScratchNote(recorded, rewrite.scratch), rewrite.tree), rewrite.blobs);
+  const stored = withStore(withRepository(withoutScratchNote(recorded, rewrite.scratch), rewrite.tree), rewrite.blobs);
+  const located = rewrite.relatedDirectoryOf === undefined ? stored : withRelatedTrees(stored, rewrite.relatedDirectoryOf);
   const probed = rewrite.probeScratch === null ? located : withProbeSentence(located, rewrite.probeScratch);
   return rewrite.roleText === null ? probed : withRoleText(probed, rewrite.roleText);
 }

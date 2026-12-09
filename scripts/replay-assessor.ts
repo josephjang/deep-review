@@ -16,6 +16,11 @@
 // roles/ by default, gives the policy on another runtime than the run's;
 // the role prompt is the recorded one. The exit code is 1 when a sample
 // gave no answer that the checks passed.
+// A run that read related repositories gets its related trees made again
+// under <output>/related, from the run's store, which is only read, from a
+// clone that related.clones of this machine names, or else from the
+// remote, so the replay can use the network; a tree that cannot be made
+// refuses the replay.
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { engineVersion } from '../src/engine.ts';

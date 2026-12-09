@@ -38,7 +38,8 @@ import { defaultRuntimes, type PinnedRuntimeOptions } from '../runtime/runtimes.
 import { compareWorktree } from '../scope/compare.ts';
 import { head } from '../scope/git.ts';
 import { ReplayRefusedError } from './errors.ts';
-import { replayPrompt, splitRoleText, type FrozenBlob } from './prompt.ts';
+import { replayPrompt, splitRoleText, treePlacesOf, type FrozenBlob } from './prompt.ts';
+import { makeReplayTrees, replayClones, replayTreePath } from './related.ts';
 import { groupKey, isReplayable, recordedGroups, verifierRole, type ReplayableGroup } from './recorded.ts';
 import { countsOf, nextSampleName, parseResults, recordedResults, renderSummary, sampledVerdict, withSample, withSpend, withVerdicts, type ReplayResults, type RoleTextChoice, type SampledVerdict, type SampleSpend } from './samples.ts';
 
@@ -460,7 +461,20 @@ export async function replayVerifier(options: ReplayOptions): Promise<ReplayOutc
   const blobs: FrozenBlob[] = collectArtifactReferences(scope).map((reference) => ({ sha256: reference.sha256, path: source.evidence.pathOf(reference) }));
   // A replayed verifier is a reading worker launched with no scratch directory of its own, so it gets one exactly when its runtime can allow a reading worker one (`chooseScratch`); a run with runs on the record asks it for a probe to match.
   const probeScratch = state.review?.citedRuns === true ? adapter.capabilities.readOnlyScratch : null;
-  const prompted: PromptedGroup[] = groups.map((group) => ({ group, prompt: replayPrompt(source.evidence.read(group.launch.prompt).toString('utf8'), { scratch: group.launch.scratch, tree, blobs, roleText, probeScratch }) }));
+  const prompted: PromptedGroup[] = groups.map((group) => ({ group, prompt: replayPrompt(source.evidence.read(group.launch.prompt).toString('utf8'), { scratch: group.launch.scratch, tree, blobs, roleText, probeScratch, relatedDirectoryOf: (place) => replayTreePath(output, state.id, place) }) }));
+  /** Make the related trees the prompts name, in the output directory, before any prompt is written or sent. */
+  const makeTrees = (): Promise<void> => makeReplayTrees({
+    runId: state.id,
+    related: state.review?.related ?? null,
+    places: [...new Set(prompted.flatMap(({ prompt }) => treePlacesOf(prompt)))].sort((a, b) => a - b),
+    recordedRoot: source.root,
+    output,
+    tree,
+    clones: replayClones({ tree, base: scope.base, rolesRoot: options.rolesRoot, adapter, environment: options.environment ?? process.env, platform, log }),
+    environment: options.environment ?? process.env,
+    platform,
+    log,
+  });
 
   const sourceVerifiers = new Set(Object.values(state.workers).filter((worker) => parseUnitLabel(worker.launch.label)?.role === verifierRole).map((worker) => worker.launch.workerId));
   /** The SHA-256 of the role prompt a composed prompt opens with. */
@@ -481,6 +495,7 @@ export async function replayVerifier(options: ReplayOptions): Promise<ReplayOutc
     const results = startingResults();
     const directory = join(output, promptsDirectoryName);
     mkdirSync(directory, { recursive: true });
+    await makeTrees();
     for (const { group, prompt } of prompted) {
       const path = join(directory, `${group.phase}-${group.id}.md`);
       writeWhole(path, prompt);
@@ -494,6 +509,7 @@ export async function replayVerifier(options: ReplayOptions): Promise<ReplayOutc
   const release = holdOutput(output);
   try {
     const results = startingResults();
+    await makeTrees();
     const replay = Checkpoint.open(join(output, replayCheckpointDirectoryName), { engine: options.engine });
     try {
       return { unreplayable, ...(await takeSamples({ options, state, tree, output, platform, runtimes, adapter, settings, groups: prompted, rolePromptSha256: rolePromptHash(prompted[0]!.prompt), results, replay })) };

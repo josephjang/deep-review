@@ -53,6 +53,7 @@ import type { WindowsSandbox } from '../runtime/codex.ts';
 import type { RuntimeRegistry } from '../runtime/registry.ts';
 import { defaultRuntimes } from '../runtime/runtimes.ts';
 import { ReplayRefusedError } from './errors.ts';
+import { foldedTreePlaces, makeReplayTrees, replayClones, replayRelatedScope } from './related.ts';
 import { replayCheckpointDirectoryName, treeDifferences, writeWhole } from './run.ts';
 
 /** The deciders a replay launches at most, as the decision phase gives its unit: one and one more after a failure. */
@@ -150,13 +151,13 @@ export function foldBeforeDecisions(run: RecordedRun): RunState {
   return state;
 }
 
-/** The scope block the decision phase's worker receives (`scopeBlockFor` of the controller): the conventions the survey recorded, the triage's account of the change, and the patch. */
-function scopeBlockOf(state: RunState, scope: ScopeState, tree: string, evidence: EvidenceStore): string {
+/** The scope block the decision phase's worker receives (`scopeBlockFor` of the controller): the conventions the survey recorded, the related trees at the replay's directories under `output`, the triage's account of the change, and the patch. */
+function scopeBlockOf(state: RunState, scope: ScopeState, tree: string, evidence: EvidenceStore, output: string): string {
   const review = state.review!;
   const conventions = conventionsKnown(review.survey);
   // A run with the decision step is surveyed, so its conventions never predate the survey.
   if (conventions.status === 'predates-survey') throw new Error(`Run ${state.id} has a decision phase and predates the survey`);
-  return scopeBlock({ worktree: tree, scope, evidence, conventions, change: changeReadingOf(review.change) });
+  return scopeBlock({ worktree: tree, scope, evidence, conventions, change: changeReadingOf(review.change), related: replayRelatedScope(review.related, output, state.id) });
 }
 
 /** What became of an attempt's answer: accepted with its decisions, refused by the check with what it said, or failed with no answer to check. */
@@ -401,12 +402,24 @@ export async function replayDecider(options: DeciderReplayOptions): Promise<Deci
   if (assembled === undefined) throw new ReplayRefusedError(`The roles directory ${options.rolesRoot} assembles no ${role} role`);
   const settings = deciderSettings(resolvePolicy(readPolicy(options.rolesRoot), roles, adapter, {}, platform), adapter, state);
   const findings = rankedFindings(state.review!);
-  const block = scopeBlockOf(state, scope, tree, evidence);
+  const block = scopeBlockOf(state, scope, tree, evidence, output);
   const promptOf = (refused: readonly string[]): string => composeWorkerPrompt(assembled.prompt, { role, phase: 'decision', unitKey, task: deciderTask(deciderFindings(state.review!), refused, state.review!.carried ?? []) }, block);
 
   log(`replaying the decider of run ${state.id}: ${String(findings.length)} findings, read up to sequence ${String(state.lastSequence)}, before the decision phase recorded anything`);
   log(`the decider runs with this engine and the roles in ${options.rolesRoot}, not the roles the run pinned, on ${adapter.name} ${settings.model} at effort ${settings.effort}, ${settings.from === 'recorded' ? 'as the run\'s decider ran' : 'as the roles\' policy has it, since the run recorded no decider launch on this runtime'}`);
   mkdirSync(output, { recursive: true });
+  await makeReplayTrees({
+    runId: state.id,
+    related: state.review!.related,
+    places: foldedTreePlaces(state.review!.related),
+    recordedRoot: root,
+    output,
+    tree,
+    clones: replayClones({ tree, base: scope.base, rolesRoot: options.rolesRoot, adapter, environment: options.environment ?? process.env, platform, log }),
+    environment: options.environment ?? process.env,
+    platform,
+    log,
+  });
   const write = (name: string, text: string): string => {
     const path = join(output, name);
     writeWhole(path, text);

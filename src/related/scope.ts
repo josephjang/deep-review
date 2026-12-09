@@ -14,6 +14,12 @@ import type { RelatedCause } from '../review/vocabulary.ts';
 /** The characters of a commit name the section shows. */
 export const shownCommitLength = 12;
 
+/** The heading of the section, the sentence before its list of trees, the label of the directory of a tree and the line before the rules: a replay reads the directories of a recorded prompt between the second and the last (`src/replay/prompt.ts`). */
+export const relatedHeading = '### Related repositories';
+export const treesIntroduction = 'These related repositories are on this machine, each at one commit, in a directory you can read:';
+export const directoryLabel = 'Directory: ';
+export const rulesIntroduction = 'Rules for the related trees:';
+
 /** What the section is written from: the related part of the fold, and the directory of the tree of each entry by its place. */
 export interface RelatedScope {
   readonly state: RelatedState;
@@ -78,7 +84,7 @@ export const relatedRules: readonly string[] = [
 function treeItem(number: number, place: number, entry: RelatedEntry, commit: string, notes: readonly string[], directory: string): string {
   return [
     `${String(number)}. ${inlineText(entry.repository)} at ${commit.slice(0, shownCommitLength)} (${entry.revision === null ? 'the text gives no revision, so the default branch' : `the text gives ${revisionWords(entry.revision)}`})`,
-    `   Directory: ${directory}`,
+    `   ${directoryLabel}${directory}`,
     `   Why, in the words of the namer: ${inlineText(entry.reason)}`,
     `   Named by ${sourceWords(entry.source)}, in these words: "${inlineText(entry.source.quote)}"`,
     ...notes.map((note) => `   ${note}`),
@@ -100,10 +106,10 @@ export function relatedSection(scope: RelatedScope): string | null {
     else if (lostTreeOf(state, place) !== undefined) notRead.push({ place, entry, cause: 'lost' });
   }
   notRead.sort((a, b) => a.place - b.place);
-  const parts: string[] = ['### Related repositories', ''];
+  const parts: string[] = [relatedHeading, ''];
   if (trees.length === 0) parts.push('The run reads no related repository.');
   else {
-    parts.push('These related repositories are on this machine, each at one commit, in a directory you can read:', '');
+    parts.push(treesIntroduction, '');
     trees.forEach(({ place, entry, resolution }, index) => {
       const notes = [
         ...(fromLocalFallback({ entry, resolution }) ? ['A local clone gave this commit, because the remote did not answer.'] : []),
@@ -117,7 +123,7 @@ export function relatedSection(scope: RelatedScope): string | null {
     for (const { entry, cause } of notRead) parts.push(`- ${inlineText(entry.repository)} at ${revisionWords(entry.revision)}: ${causeSentences[cause]}`);
   }
   if (trees.length > 0) {
-    parts.push('', 'Rules for the related trees:', '');
+    parts.push('', rulesIntroduction, '');
     relatedRules.forEach((rule, index) => parts.push(`${String(index + 1)}. ${rule}`));
   }
   return parts.join('\n');

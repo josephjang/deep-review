@@ -27,6 +27,8 @@ export interface LocalSource {
   readonly bare: boolean;
   /** How many remotes the clone has: with 2 or more, a tag or a branch of a bare clone can come from each, and does not count. */
   readonly remotes: number;
+  /** Whether the source is the store of a recorded run, which a replay reads (the section "A resumed run, a continued run and a replay" of the design): it keeps each commit at `refs/related/<commit>` and records no revision. */
+  readonly recordedStore?: true;
 }
 
 /** The local sources of a run, and a line for standard error for each path that gave none or that the search did not complete. */
@@ -199,9 +201,11 @@ export const sourcesOf = (sources: readonly LocalSource[], identity: string): Lo
  * The refs of a source: those of its remote; with one remote, its tags
  * too, and in a bare clone its branches too. A commit of a second remote,
  * of a local branch of a clone with a worktree or of no ref is not a
- * commit of the identity.
+ * commit of the identity. The store of a recorded run has the refs it
+ * keeps its commits with.
  */
 export function refsOfSource(source: LocalSource): string[] {
+  if (source.recordedStore === true) return ['refs/related'];
   return [`refs/remotes/${source.remote}`, ...(source.remotes === 1 ? ['refs/tags'] : []), ...(source.remotes === 1 && source.bare ? ['refs/heads'] : [])];
 }
 
@@ -231,8 +235,10 @@ export async function sourceCommitsOf(git: RelatedGit, source: LocalSource, name
  * one remote; the default branch of its remote, or `HEAD` of such a bare
  * clone; a tag of a clone with one remote. Code never reads a local branch
  * of a clone with a worktree (TD15), and a pull request has no such ref.
+ * The store of a recorded run records no revision.
  */
 export function recordedRefOf(source: LocalSource, revision: Revision | null): string | null {
+  if (source.recordedStore === true) return null;
   const single = source.remotes === 1;
   if (revision === null) return source.bare ? (single ? 'HEAD' : null) : `refs/remotes/${source.remote}/HEAD`;
   if (revision.kind === 'branch') return source.bare ? (single ? `refs/heads/${revision.name}` : null) : `refs/remotes/${source.remote}/${revision.name}`;
