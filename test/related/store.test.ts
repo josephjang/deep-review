@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import type { GitOutcome } from '../../src/related/git.ts';
 import { RelatedGit } from '../../src/related/git.ts';
-import { ensureStore, storeDirectory, storeName, storePath } from '../../src/related/store.ts';
+import { ensureStore, fetchIntoStore, storeDirectory, storeName, storePath } from '../../src/related/store.ts';
 import { relatedMachine } from '../helpers/related.ts';
-import { git } from '../helpers/repository.ts';
+import { commitAll, git, write } from '../helpers/repository.ts';
 
 const identity = 'git.example.com/shop/api';
 
@@ -68,5 +68,31 @@ describe('the making of a store', () => {
     assert.deepEqual(await ensureStore(machine.git, machine.checkpointRoot, identity, 'linux'), { kind: 'made', path });
     assert.deepEqual(settingsOf(path), { hooksPath: join(path, 'no-hooks'), symlinks: 'false' });
     assert.deepEqual(readdirSync(directory).sort(), [storeName(identity), `${storeName('git.example.com/shop/other')}.making-3`].sort(), 'the making of another store, under its own lock, stays');
+  });
+});
+
+describe('the fetch into a store', () => {
+  it('runs the automatic maintenance of a fetch in its foreground, so it ends under the lock of the store', async (t) => {
+    const machine = relatedMachine(t);
+    const remote = machine.remote(identity);
+    const path = storePath(machine.checkpointRoot, identity);
+    assert.equal((await ensureStore(machine.git, machine.checkpointRoot, identity, 'linux')).kind, 'made');
+    // Each fetch keeps its pack, and a second pack starts the collection of garbage, which leaves one pack of what a ref keeps.
+    git(path, 'config', 'transfer.unpackLimit', '1');
+    git(path, 'config', 'gc.autoPackLimit', '1');
+    const pack = join(path, 'objects', 'pack');
+    // A cruft pack, which has a file `.mtimes`, holds what no ref kept when the collection ran, such as the commit of the running fetch.
+    const packs = (): number => readdirSync(pack).filter((name) => name.endsWith('.pack') && !existsSync(join(pack, name.replace(/\.pack$/, '.mtimes')))).length;
+    const locks = (): string[] => readdirSync(path).filter((name) => name.endsWith('.lock'));
+    for (const n of [1, 2, 3]) {
+      if (n > 1) {
+        write(remote, `f${String(n)}.txt`, `${String(n)}\n`);
+        commitAll(remote, `commit ${String(n)}`);
+      }
+      const commit = git(remote, 'rev-parse', 'HEAD');
+      assert.equal(await fetchIntoStore(machine.git, machine.checkpointRoot, identity, join(remote, '.git'), commit), null);
+      assert.deepEqual({ packs: packs(), locks: locks() }, { packs: 1, locks: [] }, `the maintenance of fetch ${String(n)} ended before the fetch returned`);
+      assert.equal(git(path, 'rev-parse', `refs/related/${commit}`), commit);
+    }
   });
 });
