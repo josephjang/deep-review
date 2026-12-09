@@ -160,8 +160,8 @@ const citationMark = (index: number): string => `\uE000${String(index)}\uE001`;
  */
 function speakerOf(machine: MachineContext, words: PullRequestWords, names: ReadonlyMap<string, NamedId>, cache: Map<string, Cleaned> = new Map(), links: CitationLinks | null = null): Speaker {
   let secrets = 0;
-  /** A text cleaned once for the form, its secrets counted each time it is posted (OQ1 of the review that always posts). */
-  const once = (kind: string, text: string, clean: (count: (cleaned: Cleaned) => string) => string): string => {
+  /** A text cleaned once for the form, with every secret its cleaning replaced, those of the parts cleaned inside it included. */
+  const cleanedOnce = (kind: string, text: string, clean: (count: (cleaned: Cleaned) => string) => string): Cleaned => {
     const key = `${kind}\u0000${text}`;
     let known = cache.get(key);
     if (known === undefined) {
@@ -173,22 +173,29 @@ function speakerOf(machine: MachineContext, words: PullRequestWords, names: Read
       known = { text: cleaned, secrets: found };
       cache.set(key, known);
     }
-    secrets += known.secrets;
-    return known.text;
+    return known;
   };
+  /** A cleaned text as it is posted, its secrets counted each time it is posted (OQ1 of the review that always posts). */
+  const posted = (cleaned: Cleaned): string => {
+    secrets += cleaned.secrets;
+    return cleaned.text;
+  };
+  const once = (kind: string, text: string, clean: (count: (cleaned: Cleaned) => string) => string): string => posted(cleanedOnce(kind, text, clean));
   // Named before its lines are joined, so a name that starts a paragraph or a list item reads as the start of a sentence.
   const named = (count: (cleaned: Cleaned) => string, text: string): string => inlineText(namedFindings(count(withoutSecrets(text.trim(), machine)), names, words.naming)).trim();
-  const code = (text: string): string => once('code', text, (count) => codeSpan(count(publicCode(inlineText(text), machine))));
+  const codeOf = (text: string): Cleaned => cleanedOnce('code', text, (count) => codeSpan(count(publicCode(inlineText(text), machine))));
+  const code = (text: string): string => posted(codeOf(text));
   /**
    * A citation of a related tree as the form shows it (R13, R14 of a review
    * that reads related repositories): a link to its line when the check
    * found it, its identity is on the host of the pull request with 2
    * segments in its path, and the cleaning of code leaves it unchanged, as
    * `sourceLink` requires of a file of the change; else as code, with the
-   * note of a result other than found.
+   * note of a result other than found. Its secrets are given to `count` of
+   * the text it is in, so they are counted each time that text is posted.
    */
-  const citation = (found: FoundCitation): string => {
-    const shown = code(found.text);
+  const citation = (count: (cleaned: Cleaned) => string, found: FoundCitation): string => {
+    const shown = count(codeOf(found.text));
     const result = links!.results.get(found.text) ?? null;
     const identity = parseIdentity(found.repository)!;
     const segments = identity.path.split('/');
@@ -207,7 +214,7 @@ function speakerOf(machine: MachineContext, words: PullRequestWords, names: Read
    * the worker wrote is replaced first, so the only marks are the
    * citations'.
    */
-  const withCitations = (text: string, clean: (marked: string) => string): string => {
+  const withCitations = (text: string, count: (cleaned: Cleaned) => string, clean: (marked: string) => string): string => {
     if (links === null || !text.includes('@')) return clean(text);
     const shown: string[] = [];
     const marked = markdownParts(text.replace(/[\uE000\uE001]/g, '\uFFFD')).map((part) => {
@@ -215,14 +222,14 @@ function speakerOf(machine: MachineContext, words: PullRequestWords, names: Read
         const inner = /^`([^`]+)`$/.exec(part.text)?.[1];
         const whole = inner === undefined ? [] : findCitations(inner);
         if (whole.length !== 1 || whole[0]!.text !== inner) return part.text;
-        shown.push(citation(whole[0]!));
+        shown.push(citation(count, whole[0]!));
         return citationMark(shown.length - 1);
       }
       let at = 0;
       let out = '';
       for (const found of findCitations(part.text)) {
         out += `${part.text.slice(at, found.start)}${citationMark(shown.length)}`;
-        shown.push(citation(found));
+        shown.push(citation(count, found));
         at = found.end;
       }
       return `${out}${part.text.slice(at)}`;
@@ -230,14 +237,14 @@ function speakerOf(machine: MachineContext, words: PullRequestWords, names: Read
     if (shown.length === 0) return clean(text);
     return clean(marked).replace(/\uE000(\d+)\uE001/g, (mark, index: string) => shown[Number(index)] ?? mark);
   };
-  const prose = (text: string): string => once('prose', text, (count) => withCitations(text, (marked) => count(publicProse(named(count, marked), machine))));
+  const prose = (text: string): string => once('prose', text, (count) => withCitations(text, count, (marked) => count(publicProse(named(count, marked), machine))));
   return {
-    words: (text) => once('words', text, (count) => withCitations(text, (marked) => count(publicWords(named(count, marked), machine)))),
+    words: (text) => once('words', text, (count) => withCitations(text, count, (marked) => count(publicWords(named(count, marked), machine)))),
     prose,
     paragraphs: (text) => text.split(/\r?\n[ \t]*\r?\n/).map(prose).filter((paragraph) => paragraph !== '').map(paragraphText),
     code,
     sentence: (text) => once('sentence', text, (count) => {
-      const cleaned = withCitations(text, (marked) => count(publicWords(named(count, marked), machine)));
+      const cleaned = withCitations(text, count, (marked) => count(publicWords(named(count, marked), machine)));
       return sentenceText(/^[a-z]+(?: |$)/.test(cleaned) ? capitalized(cleaned) : cleaned);
     }),
     // A diagram that cleaning broke is left out, so its secrets are counted only when it is posted.
