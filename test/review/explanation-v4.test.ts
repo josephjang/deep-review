@@ -3,6 +3,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
+import type { RelatedEntry } from '../../src/checkpoint/events.ts';
+import { emptyRelatedState, type RelatedState } from '../../src/checkpoint/related-state.ts';
 import type { ReviewState } from '../../src/checkpoint/review-fold.ts';
 import { EvidenceStore } from '../../src/evidence/store.ts';
 import { checkWrittenAnswer, type AnswerCheckInput, type CheckedWrittenAnswer, type DecisionFacts, type WrittenAnswerCheckInput } from '../../src/review/explanation-checks.ts';
@@ -363,6 +365,21 @@ describe('the writer\'s task of an answer of version 4 (R2, R6, TD6 of the revie
     assert.match(task, /^### The commit messages of the change$/m, 'version 4 keeps the core of version 3');
     assert.match(task, /Return `core`, `conditions`, `summary`, `areas`, `findings`, `left`, `refuted` and `notExamined` as your role prompt defines them\.$/);
     assert.doesNotMatch(task, /an action of the conclusion/);
+  });
+
+  it('gives a related tree a later invocation lost as one the workers before the loss read, and an entry with no commit as one the review did not read', () => {
+    const entry = (repository: string): RelatedEntry => ({ repository, revision: { kind: 'tag', name: 'v2.3.0' }, reason: 'r', source: { kind: 'pull-request', quote: 'q' }, state: 'accepted', found: null });
+    const related: RelatedState = {
+      ...emptyRelatedState(['github.com/acme/**']),
+      named: { workerId: '00000000-0000-4000-8000-000000000031', entries: [entry('github.com/acme/api'), entry('github.com/acme/web')], note: '' },
+      resolved: { entries: [{ place: 1, commit: null, by: null, cause: 'unreachable', detail: 'Could not resolve host: github.com' }, { place: 2, commit: '2'.repeat(40), by: 'remote', cause: null, detail: null }], fetches: [] },
+      lost: [{ place: 2, phase: 'explanation', detail: 'the store has no commit 2222222', sequence: 80 }],
+    };
+    const state = running().fold();
+    const task = writerTask({ ...state, review: { ...state.review!, related } }, input);
+    assert.match(task, /^- a related repository the review did not read: `github\.com\/acme\/api`, cause unreachable, Could not resolve host: github\.com$/m);
+    assert.match(task, /^- a related tree a later invocation lost, which the workers before the loss read: `github\.com\/acme\/web`, the store has no commit 2222222$/m);
+    assert.doesNotMatch(task, /did not read: `github\.com\/acme\/web`/, 'the lost tree is not one the review did not read');
   });
 
   it('asks a run configured at version 12 for version 3 unless the replay asks for version 4', () => {

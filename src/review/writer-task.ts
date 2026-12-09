@@ -215,7 +215,10 @@ function gapLine(gap: GapFacts, clean: (text: string) => string): string {
     case 'related':
       switch (gap.form) {
         case 'entry':
-          return `- a related repository the review did not read: \`${clean(gap.repository)}\`, cause ${gap.cause}, ${clean(gap.detail)}`;
+          // A tree a later invocation lost is still one the workers before the loss read.
+          return gap.cause === 'lost'
+            ? `- a related tree a later invocation lost, which the workers before the loss read: \`${clean(gap.repository)}\`, ${clean(gap.detail)}`
+            : `- a related repository the review did not read: \`${clean(gap.repository)}\`, cause ${gap.cause}, ${clean(gap.detail)}`;
         case 'list':
           return `- related repositories the permitted list does not name: ${gap.additions.map((addition) => `\`${clean(addition.identity)}\` (${addition.cause})`).join(', ')}`;
         case 'failure':
