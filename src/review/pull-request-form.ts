@@ -203,12 +203,14 @@ function speakerOf(machine: MachineContext, words: PullRequestWords, names: Read
    * cleaning and each kept as one part: a citation in plain text, or one
    * that is the whole content of a code span, takes a mark the cleaning
    * leaves, and the mark then takes the citation as the form shows it. A
-   * citation inside a longer code span stays code.
+   * citation inside a longer code span stays code. Each character of a mark
+   * the worker wrote is replaced first, so the only marks are the
+   * citations'.
    */
   const withCitations = (text: string, clean: (marked: string) => string): string => {
     if (links === null || !text.includes('@')) return clean(text);
     const shown: string[] = [];
-    const marked = markdownParts(text).map((part) => {
+    const marked = markdownParts(text.replace(/[\uE000\uE001]/g, '\uFFFD')).map((part) => {
       if (part.code) {
         const inner = /^`([^`]+)`$/.exec(part.text)?.[1];
         const whole = inner === undefined ? [] : findCitations(inner);
@@ -226,7 +228,7 @@ function speakerOf(machine: MachineContext, words: PullRequestWords, names: Read
       return `${out}${part.text.slice(at)}`;
     }).join('');
     if (shown.length === 0) return clean(text);
-    return clean(marked).replace(/\uE000(\d+)\uE001/g, (_mark, index: string) => shown[Number(index)]!);
+    return clean(marked).replace(/\uE000(\d+)\uE001/g, (mark, index: string) => shown[Number(index)] ?? mark);
   };
   const prose = (text: string): string => once('prose', text, (count) => withCitations(text, (marked) => count(publicProse(named(count, marked), machine))));
   return {
