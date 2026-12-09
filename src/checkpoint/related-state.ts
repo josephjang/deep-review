@@ -57,6 +57,9 @@ export function resolvedEntries(related: Pick<RelatedState, 'named' | 'resolved'
 /** The lost tree of an entry, or undefined for a tree no invocation lost. */
 export const lostTreeOf = (related: Pick<RelatedState, 'lost'>, place: number): LostTree | undefined => related.lost.find((lost) => lost.place === place);
 
+/** Each accepted entry with a commit and no cause, so code wrote its files at some time, a tree a later invocation lost included. */
+const writtenTrees = (related: Pick<RelatedState, 'named' | 'resolved'>): RelatedTree[] => resolvedEntries(related).filter(({ resolution }) => resolution.commit !== null && resolution.cause === null);
+
 /**
  * The related trees of a run: each accepted entry with a commit and no
  * cause, so code wrote its files. `before`, a sequence, keeps a tree a
@@ -65,12 +68,19 @@ export const lostTreeOf = (related: Pick<RelatedState, 'lost'>, place: number): 
  * sequence is left out, as is any lost tree when no sequence is given.
  */
 export function relatedTrees(related: Pick<RelatedState, 'named' | 'resolved' | 'lost'>, before?: number): RelatedTree[] {
-  return resolvedEntries(related).filter(({ place, resolution }) => {
-    if (resolution.commit === null || resolution.cause !== null) return false;
+  return writtenTrees(related).filter(({ place }) => {
     const lost = lostTreeOf(related, place);
     return lost === undefined || (before !== undefined && before < lost.sequence);
   });
 }
+
+/**
+ * The related trees some worker of the run had: each tree of
+ * `relatedTrees`, and each tree a later invocation lost, which the workers
+ * before the loss read and cited (R17). The report, its JSON form, the
+ * check of a citation and the review on a pull request show these.
+ */
+export const treesAnyWorkerHad = (related: Pick<RelatedState, 'named' | 'resolved'>): RelatedTree[] => writtenTrees(related);
 
 /**
  * Whether the commit of a tree is unconfirmed (R7): the commit of a full

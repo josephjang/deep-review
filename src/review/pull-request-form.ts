@@ -38,7 +38,7 @@ import { findingMarker, markerLine, publicationMarker } from './markers.ts';
 import { answerArguments, answerCommand } from './needs.ts';
 import { fenceFor } from './prompts.ts';
 import { markdownParts, publicCode, publicProse, publicWords, withoutSecrets, type MachineContext } from './public-text.ts';
-import { relatedTrees, fromLocalFallback, isUnconfirmed } from '../checkpoint/related-state.ts';
+import { treesAnyWorkerHad, fromLocalFallback, isUnconfirmed } from '../checkpoint/related-state.ts';
 import { findCitations, type FoundCitation } from '../related/citations.ts';
 import { parseIdentity, sameIdentity } from '../related/identity.ts';
 import { shownCommitLength } from '../related/scope.ts';
@@ -139,8 +139,7 @@ interface CitationLinks {
 function citationLinksOf(view: FormView): CitationLinks | null {
   const related = view.review.related;
   if (related === null) return null;
-  // A tree a later invocation lost is still one the earlier workers read and cited.
-  const trees = relatedTrees(related, 0);
+  const trees = treesAnyWorkerHad(related);
   return {
     host: view.pullRequest.host,
     results: new Map(related.citations.map((citation) => [citation.text, citation.result])),
@@ -1080,7 +1079,7 @@ function headingFacts(view: FormView): string[][] {
  */
 function relatedTreesLine(view: FormView): string[] {
   const related = view.review.related;
-  const trees = related === null ? [] : relatedTrees(related, 0);
+  const trees = related === null ? [] : treesAnyWorkerHad(related);
   if (trees.length === 0) return [];
   const { words } = view;
   const shown = trees.map((tree) => {
