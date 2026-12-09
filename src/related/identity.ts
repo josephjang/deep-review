@@ -212,8 +212,9 @@ function identityOfAddress(host: string, path: string): string | null {
  * any other form or one whose host and path are not an identity. Three
  * forms are known: `https://host/path`, `ssh://user@host/path` and
  * `user@host:path`. The user and the password of an address of HTTPS are
- * ignored; the port of an SSH address is left out of the identity, since
- * the port of SSH is not the port of HTTPS on one host.
+ * ignored, as is the password of an `ssh://` address, whose user is the
+ * text before its first `:`; the port of an SSH address is left out of
+ * the identity, since the port of SSH is not the port of HTTPS on one host.
  */
 export function parseAddress(address: string): RemoteAddress | null {
   const url = /^(https|ssh):\/\/(?:([^@/]*)@)?([^/:]+)(?::([0-9]{1,5}))?(\/.*)?$/i.exec(address);
@@ -228,7 +229,8 @@ export function parseAddress(address: string): RemoteAddress | null {
       return identity === null ? null : { identity, form: 'https', user: null, port: null };
     }
     const identity = identityOfAddress(host, path);
-    const user = url[2] === undefined || url[2] === '' ? null : url[2];
+    const userName = (url[2] ?? '').split(':', 1)[0] ?? '';
+    const user = userName === '' ? null : userName;
     return identity === null ? null : { identity, form: 'ssh', user, port };
   }
   const scp = /^([A-Za-z0-9._-]+)@([^/:]+):(.+)$/.exec(address);
