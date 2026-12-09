@@ -9,6 +9,7 @@
  * their removal once the report is written. The local sources are listed
  * once, before the first call for an entry.
  */
+import { existsSync } from 'node:fs';
 import type { PullRequestFacts, RelatedLost, RelatedResolved } from '../checkpoint/events.ts';
 import { relatedTrees, type RelatedState } from '../checkpoint/related-state.ts';
 import type { Phase } from '../review/vocabulary.ts';
@@ -16,7 +17,8 @@ import { newCitations, type CheckedCitation, type PlacedText } from './citations
 import { gitDirectoryOf, localSources } from './clones.ts';
 import { noReviewedRemotes, resolveEntries, reviewedRemotes, type RelatedFetchContext } from './fetch.ts';
 import { RelatedGit } from './git.ts';
-import { prepareTree, removeTrees, type TreesOfRun } from './trees.ts';
+import { storePath } from './store.ts';
+import { prepareTree, removeTrees, treePath, type TreesOfRun } from './trees.ts';
 
 /** What the related repositories of an invocation read. */
 export interface RelatedRunOptions {
@@ -151,7 +153,10 @@ export class RelatedRun {
    */
   async remove(related: RelatedState): Promise<void> {
     this.#prepared = false;
-    const trees = (related.named?.entries ?? []).flatMap((entry, index) => (entry.state === 'accepted' ? [{ place: index + 1, repository: entry.repository }] : []));
+    const { checkpointRoot, runId } = this.#options;
+    // An entry with neither a tree nor a store has nothing to remove, so its removal takes no lock, which a fetch of a second run into the same store can hold for long.
+    const trees = (related.named?.entries ?? []).flatMap((entry, index) => (entry.state === 'accepted' ? [{ place: index + 1, repository: entry.repository }] : []))
+      .filter((tree) => existsSync(treePath(checkpointRoot, runId, tree.place)) || existsSync(storePath(checkpointRoot, tree.repository)));
     await removeTrees(this.#trees(), trees);
   }
 }
