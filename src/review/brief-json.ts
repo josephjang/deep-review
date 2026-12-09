@@ -18,7 +18,7 @@ import { leftReasonKinds } from './documents.ts';
 import type { PassedOver } from './report-choice.ts';
 import { needConditions } from './needs.ts';
 import { layers } from '../config/settings.ts';
-import { baseReadings, checkKinds, citationPlaceKinds, citationResults, commitMarks, demandKinds, demandReasons, existingResponses, origins, originSources, phases, relatedCauses, relatedRevisionKinds, relatedSourceKinds, riskGrades, severities, validationMethods } from './vocabulary.ts';
+import { baseReadings, checkKinds, citationPlaceKinds, citationResults, commitMarks, demandKinds, demandReasons, existingResponses, namedCauses, origins, originSources, phases, relatedRevisionKinds, relatedSourceKinds, resolvedCauses, riskGrades, severities, validationMethods } from './vocabulary.ts';
 import { isUnconfirmed, lostTreeOf, relatedTrees, resolvedEntries, type RelatedState } from '../checkpoint/related-state.ts';
 
 const text = z.string();
@@ -370,6 +370,13 @@ const relatedRevision = z.strictObject({ kind: z.enum(relatedRevisionKinds), nam
 type JsonRevision = z.infer<typeof relatedRevision>;
 
 /**
+ * The causes an entry the run did not read can hold: each cause of Table 3
+ * of the design but `lost`. The earlier workers read a lost tree, so it
+ * stays a related tree whose field `lost` says so, never an entry not read.
+ */
+const notReadCauses = [...namedCauses, ...resolvedCauses] as const;
+
+/**
  * Version 9 of the JSON form of the brief (R14, TD13 of a review that
  * reads related repositories), a schema of its own: the fields of version
  * 8, with `related`, null for a run that skips the phase `related`, else
@@ -399,7 +406,7 @@ export const briefJsonV9 = z.strictObject({
       place: z.number().int().min(1),
       repository: text,
       revision: relatedRevision,
-      cause: z.enum(relatedCauses),
+      cause: z.enum(notReadCauses),
       detail: text.nullable(),
       gap: z.boolean(),
     })),
