@@ -10,7 +10,7 @@
  * once, before the first call for an entry.
  */
 import type { PullRequestFacts, RelatedLost, RelatedResolved } from '../checkpoint/events.ts';
-import { relatedTrees, resolvedEntries, type RelatedState } from '../checkpoint/related-state.ts';
+import { relatedTrees, type RelatedState } from '../checkpoint/related-state.ts';
 import type { Phase } from '../review/vocabulary.ts';
 import { newCitations, type CheckedCitation, type PlacedText } from './citations.ts';
 import { gitDirectoryOf, localSources } from './clones.ts';
@@ -139,11 +139,18 @@ export class RelatedRun {
     return newCitations({ git: this.#git, checkpointRoot: this.#options.checkpointRoot }, related, texts);
   }
 
-  /** Remove each related tree of the run once its report is written (R18); a later pass of the run prepares them again. */
+  /**
+   * Remove each related tree of the run once its report is written, or
+   * when the run is abandoned (R18); a later pass of the run prepares them
+   * again. The trees are those of every accepted entry, not only those
+   * `related.resolved@1` records, since the step that finds the commits
+   * makes each tree before that record and a stop between the two leaves
+   * trees it does not name; removing a tree that was never made does
+   * nothing. The directory of the run's trees is removed in every case.
+   */
   async remove(related: RelatedState): Promise<void> {
     this.#prepared = false;
-    const trees = resolvedEntries(related).flatMap(({ place, entry, resolution }) => (resolution.commit === null ? [] : [{ place, repository: entry.repository }]));
-    if (trees.length === 0) return;
+    const trees = (related.named?.entries ?? []).flatMap((entry, index) => (entry.state === 'accepted' ? [{ place: index + 1, repository: entry.repository }] : []));
     await removeTrees({ git: this.#git, checkpointRoot: this.#options.checkpointRoot, runId: this.#options.runId, hidden: [] }, trees);
   }
 }
