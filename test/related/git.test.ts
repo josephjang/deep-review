@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync, chmodSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, it } from 'node:test';
+import { batchSshCommand, cleanDetail, failureDetail, RelatedGit, relatedGitEnvironment, sshVariantOf } from '../../src/related/git.ts';
+import { temporaryDirectory } from '../helpers/repository.ts';
+
+const noConfig = (): string | null => null;
+const configOf = (values: Record<string, string>) => (key: string): string | null => values[key] ?? null;
+
+describe('the git of the related repositories', () => {
+  it('puts ssh in batch mode, gives a plink command -batch, and keeps any other command of the operator', () => {
+    assert.equal(batchSshCommand({}, noConfig, 'linux'), 'ssh -o BatchMode=yes', 'no command: ssh never asks');
+    assert.equal(batchSshCommand({ GIT_SSH_COMMAND: 'ssh -i key' }, noConfig, 'linux'), null, 'the operator\'s command stays');
+    assert.equal(batchSshCommand({}, configOf({ 'core.sshCommand': 'ssh -F cfg' }), 'linux'), null);
+    assert.equal(batchSshCommand({ GIT_SSH_COMMAND: '/opt/fake-ssh' }, configOf({ 'ssh.variant': 'plink' }), 'linux'), '/opt/fake-ssh -batch', 'the global ssh.variant names plink');
+    assert.equal(batchSshCommand({ GIT_SSH: 'C:\\Program Files\\PuTTY\\plink.exe' }, noConfig, 'win32'), '"C:\\Program Files\\PuTTY\\plink.exe" -batch', 'the name of the program names plink');
+    assert.equal(batchSshCommand({}, configOf({ 'core.sshCommand': 'TortoisePlink.exe -l git' }), 'win32'), 'TortoisePlink.exe -l git -batch');
+    assert.equal(batchSshCommand({ GIT_SSH_COMMAND: 'plink', GIT_SSH_VARIANT: 'ssh' }, noConfig, 'linux'), null, 'GIT_SSH_VARIANT wins over the name, as in git');
+    assert.equal(sshVariantOf('"/opt/a b/plink" -v'), 'plink');
+    assert.equal(sshVariantOf('/usr/bin/ssh'), 'ssh');
+  });
+
+  it('runs git with no repository variable, no program that asks, and no prompt', () => {
+    const environment = relatedGitEnvironment({
+      PATH: '/usr/bin', GIT_DIR: '/elsewhere/.git', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'http.extraheader', GIT_CONFIG_VALUE_0: 'AUTHORIZATION: basic x',
+      GIT_ASKPASS: '/bin/askpass', SSH_ASKPASS: '/bin/askpass', GIT_CONFIG_GLOBAL: '/home/me/.gitconfig',
+    }, 'linux', noConfig);
+    for (const name of ['GIT_DIR', 'GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0', 'GIT_ASKPASS', 'SSH_ASKPASS']) assert.equal(environment[name], undefined, name);
+    assert.equal(environment.GIT_CONFIG_GLOBAL, '/home/me/.gitconfig', 'the global configuration of the operator still applies');
+    assert.deepEqual([environment.GIT_TERMINAL_PROMPT, environment.GCM_INTERACTIVE, environment.GIT_LFS_SKIP_SMUDGE, environment.GIT_NO_LAZY_FETCH, environment.GIT_SSH_COMMAND], ['0', 'never', '1', '1', 'ssh -o BatchMode=yes']);
+  });
+
+  it('removes a user and a password from a detail, and names the setting in place of the path of a local clone', () => {
+    assert.equal(cleanDetail('fatal: unable to access \'https://bot:ghp_secret@git.example.com/shop/api/\': 403'), 'fatal: unable to access \'https://git.example.com/shop/api/\': 403');
+    assert.equal(cleanDetail('fatal: \'/home/me/src/api/.git\' is not a repository', ['/home/me/src/api', '/home/me/src/api/.git']), 'fatal: \'a clone of related.clones\' is not a repository');
+    assert.equal(cleanDetail('x'.repeat(400)).length, 300);
+    assert.equal(failureDetail({ ok: false, status: null, stdout: '', stderr: '', timedOut: true, spawnError: null }, 'git fetch', 300_000), 'git fetch ran past 300 seconds');
+    assert.equal(failureDetail({ ok: false, status: 128, stdout: '', stderr: '\nfatal: no\nmore\n', timedOut: false, spawnError: null }, 'git fetch', 300_000), 'fatal: no');
+  });
+
+  it('gives the command of the global ssh.variant plink the option -batch, and a local core.sshCommand of a repository does not reach the call', async (t) => {
+    const directory = temporaryDirectory(t, 'dr-related-ssh-');
+    const recorded = join(directory, 'args');
+    const fake = join(directory, 'fake-ssh');
+    writeFileSync(fake, `#!/bin/sh\nprintf '%s\\n' "$@" > '${recorded}'\nexit 1\n`);
+    chmodSync(fake, 0o755);
+    const global = join(directory, 'global.gitconfig');
+    writeFileSync(global, '[ssh]\n\tvariant = plink\n');
+    const store = join(directory, 'store');
+    const git = new RelatedGit({ environment: { ...process.env, GIT_CONFIG_GLOBAL: global, GIT_CONFIG_NOSYSTEM: '1', GIT_SSH_COMMAND: fake } });
+    assert.equal(git.environment.GIT_SSH_COMMAND, `${fake} -batch`);
+    await git.run(store, ['init', '--bare', '--quiet', '--template=']);
+    await git.run(store, ['config', 'core.sshCommand', '/bin/false-local']);
+    const outcome = await git.run(store, ['ls-remote', '--', 'ssh://git@git.example.com/shop/api', 'HEAD']);
+    assert.equal(outcome.ok, false);
+    if (process.platform === 'win32') return;
+    assert.ok(existsSync(recorded), 'the fake ssh ran, not the local core.sshCommand');
+    assert.ok(readFileSync(recorded, 'utf8').split('\n').includes('-batch'), readFileSync(recorded, 'utf8'));
+  });
+
+  it('kills git and each process below it at the time limit', { skip: process.platform === 'win32' ? 'the tree kill of Windows is tested with the workers' : false }, async (t) => {
+    const directory = temporaryDirectory(t, 'dr-related-timeout-');
+    const pidFile = join(directory, 'pid');
+    const fake = join(directory, 'slow-ssh');
+    writeFileSync(fake, `#!/bin/sh\necho $$ > '${pidFile}'\nexec sleep 30\n`);
+    chmodSync(fake, 0o755);
+    const git = new RelatedGit({ environment: { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(directory, 'none'), GIT_SSH_COMMAND: fake }, timeoutMs: 1000 });
+    const store = join(directory, 'store');
+    await git.run(store, ['init', '--bare', '--quiet', '--template=']);
+    const outcome = await git.run(store, ['ls-remote', '--', 'ssh://git.example.com/shop/api', 'HEAD']);
+    assert.equal(outcome.timedOut, true);
+    assert.equal(failureDetail(outcome, 'git ls-remote', git.timeoutMs), 'git ls-remote ran past 1 seconds');
+    const pid = Number(readFileSync(pidFile, 'utf8').trim());
+    const alive = (): boolean => {
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    for (let wait = 0; wait < 50 && alive(); wait += 1) await new Promise((done) => setTimeout(done, 20));
+    assert.equal(alive(), false, 'the ssh below git is gone too');
+  });
+});
