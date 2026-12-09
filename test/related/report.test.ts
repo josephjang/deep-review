@@ -54,6 +54,7 @@ describe('the part of the related repositories in the report', () => {
       citations: [
         { text: 'github.com/acme/api@aaaaaaa:a.ts:3', repository: 'github.com/acme/api', commit: 'aaaaaaa', path: 'a.ts', line: 3, place: { kind: 'finding', id: '2' }, result: 'no-tree' },
         { text: 'github.com/acme/api@aaaaaaa:a.ts:4', repository: 'github.com/acme/api', commit: 'aaaaaaa', path: 'a.ts', line: 4, place: { kind: 'triage', id: 'triage' }, result: 'found' },
+        { text: 'github.com/acme/api@aaaaaaa:a.ts:5', repository: 'github.com/acme/api', commit: 'aaaaaaa', path: 'a.ts', line: 5, place: { kind: 'decision', id: 'd1' }, result: 'unchecked' },
       ],
     });
     assert.deepEqual(relatedReportSection(related), [
@@ -69,6 +70,8 @@ describe('the part of the related repositories in the report', () => {
       'A check did not find these citations of related trees as written:',
       '',
       '- `github.com/acme/api@aaaaaaa:a.ts:3` in finding 2: the run has no related tree of that repository at that commit.',
+      // An earlier result is reused at a later place, so the words name the time of the check, not of the report.
+      '- `github.com/acme/api@aaaaaaa:a.ts:5` in the decision d1: the store did not contain the commit when the citation was checked.',
     ]);
   });
 });
