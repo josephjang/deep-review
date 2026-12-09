@@ -6,7 +6,7 @@ import type { RelatedEntry, RelatedNamed } from '../../src/checkpoint/events.ts'
 import { emptyRelatedState, type RelatedState } from '../../src/checkpoint/related-state.ts';
 import { RelatedRun } from '../../src/related/run.ts';
 import { storePath } from '../../src/related/store.ts';
-import { makeTree, relatedLockReason, treePath, treesDirectory } from '../../src/related/trees.ts';
+import { makeTree, relatedLockReason, removeTrees, treePath, treesDirectory } from '../../src/related/trees.ts';
 import { relatedMachine, type RelatedMachine } from '../helpers/related.ts';
 import { commitAll, createRepository, git, write } from '../helpers/repository.ts';
 
@@ -136,6 +136,28 @@ describe('the related trees of a run', () => {
     await run.remove(resolved);
     assert.equal(existsSync(treesDirectory(machine.checkpointRoot, runId)), false);
     assert.doesNotMatch(git(storePath(machine.checkpointRoot, identity), 'worktree', 'list', '--porcelain'), /locked/, 'no entry of a tree is left in the store');
+  });
+
+  it('leaves a tree it cannot remove to the next removal, without failing the command that removes', async (t) => {
+    if (process.platform === 'win32' || process.getuid?.() === 0) return t.skip('file modes do not deny removing here');
+    const machine = relatedMachine(t);
+    const remote = machine.remote(identity, { 'sql/close_month.sql': 'select 1;\n' });
+    const commit = git(remote, 'rev-parse', 'HEAD');
+    const { run } = relatedRun(machine);
+    const related = named([accepted(identity, { kind: 'commit', name: commit })]);
+    const resolved = { ...related, resolved: await run.resolve(related) };
+    const tree = treePath(machine.checkpointRoot, runId, 1);
+    // A directory with no write permission stands in for a file that a second process holds open on Windows.
+    chmodSync(join(tree, 'sql'), 0o555);
+    try {
+      await run.remove(resolved);
+    } finally {
+      chmodSync(join(tree, 'sql'), 0o755);
+    }
+    assert.equal(existsSync(join(tree, 'sql', 'close_month.sql')), true, 'the tree it could not remove is left');
+    await removeTrees({ git: machine.git, checkpointRoot: machine.checkpointRoot, runId, hidden: [] }, [{ place: 1, repository: identity }]);
+    assert.equal(existsSync(treesDirectory(machine.checkpointRoot, runId)), false, 'the next removal converges');
+    assert.doesNotMatch(git(storePath(machine.checkpointRoot, identity), 'worktree', 'list', '--porcelain'), /locked/);
   });
 
   it('gives the identity under review from the pull request, else from origin, else none', async (t) => {
