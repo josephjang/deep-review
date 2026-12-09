@@ -7,7 +7,7 @@
  */
 import { citedLimitV1, relatedLimitsV1, type RelatedCited } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
-import { treesAnyWorkerHad, type RelatedState } from '../checkpoint/related-state.ts';
+import { citationPairKey, treesAnyWorkerHad, type RelatedState } from '../checkpoint/related-state.ts';
 import type { CitationPlaceKind, CitationResult } from '../review/vocabulary.ts';
 import type { RelatedGit } from './git.ts';
 import { comparableIdentity, identityText, parseIdentity } from './identity.ts';
@@ -100,9 +100,6 @@ export function citedTexts(state: RunState): PlacedText[] {
 /** One citation of `related.cited@1`. */
 export type CheckedCitation = RelatedCited['citations'][number];
 
-/** The key of a pair of a citation and its place. */
-const pairKey = (citation: Pick<CheckedCitation, 'text' | 'place'>): string => JSON.stringify([citation.text, citation.place.kind, citation.place.id]);
-
 /** Whether the store at a path contains a commit. */
 type StoreCheck = (store: string, commit: string) => Promise<boolean>;
 
@@ -169,7 +166,7 @@ export class LineCount {
  * store contains a commit is asked once for the call.
  */
 export async function newCitations(context: CitationContext, related: RelatedState, texts: readonly PlacedText[], limit: number = citedLimitV1): Promise<CheckedCitation[]> {
-  const recorded = new Set<string>(related.citations.map(pairKey));
+  const recorded = new Set<string>(related.citations.map(citationPairKey));
   const earlier = new Map(related.citations.map((citation) => [citation.text, citation.result]));
   const storeAnswers = new Map<string, Promise<boolean>>();
   const stored: StoreCheck = (store, commit) => {
@@ -186,7 +183,7 @@ export async function newCitations(context: CitationContext, related: RelatedSta
     for (const found of findCitations(placed.text)) {
       if (results.length >= limit) return results;
       const pair = { text: found.text, place: { kind: placed.kind, id: placed.id } };
-      const key = pairKey(pair);
+      const key = citationPairKey(pair);
       if (recorded.has(key)) continue;
       recorded.add(key);
       const result = earlier.get(found.text) ?? (await checkCitation(context, related, found, stored));

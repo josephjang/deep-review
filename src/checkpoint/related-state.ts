@@ -35,6 +35,14 @@ export interface RelatedState {
 /** The empty related part of a run configured with a permitted list. */
 export const emptyRelatedState = (permitted: readonly string[]): RelatedState => ({ permitted, named: null, resolved: null, failure: null, lost: [], citations: [] });
 
+/**
+ * The pair of a citation and its place as one key: the same citation at
+ * the same place. The check of citations skips a pair an earlier record
+ * holds by it, and the fold refuses a pair recorded twice by it, so the
+ * two cannot disagree.
+ */
+export const citationPairKey = (citation: Pick<RelatedCited['citations'][number], 'text' | 'place'>): string => JSON.stringify([citation.text, citation.place.kind, citation.place.id]);
+
 /** An accepted entry with its place in the answer from 1 and what the step that finds and gets the commits gave it. */
 export interface RelatedTree {
   readonly place: number;
