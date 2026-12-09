@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import type { GitOutcome } from '../../src/related/git.ts';
@@ -52,6 +52,25 @@ describe('the making of a store', () => {
     assert.deepEqual(readdirSync(storeDirectory(machine.checkpointRoot)), []);
     assert.deepEqual(await ensureStore(machine.git, machine.checkpointRoot, identity, 'linux'), { kind: 'made', path });
     assert.deepEqual(settingsOf(path), { hooksPath: join(path, 'no-hooks'), symlinks: 'false' });
+  });
+
+  it('tries a rename that a second process refuses as busy again, and fails with the code and no path once the time is out', async (t) => {
+    const machine = relatedMachine(t);
+    const path = storePath(machine.checkpointRoot, identity);
+    const busy = (): never => {
+      throw Object.assign(new Error(`EPERM: operation not permitted, rename '${path}'`), { code: 'EPERM' });
+    };
+    let refusals = 2;
+    const busyTwice = (from: string, to: string): void => {
+      if (refusals-- > 0) busy();
+      renameSync(from, to);
+    };
+    assert.deepEqual(await ensureStore(machine.git, machine.checkpointRoot, identity, 'win32', busyTwice), { kind: 'made', path });
+    rmSync(path, { recursive: true, force: true });
+    const failed = await ensureStore(machine.git, machine.checkpointRoot, identity, 'win32', busy);
+    assert.equal(failed.kind, 'failed');
+    assert.equal(failed.kind === 'failed' ? failed.outcome.spawnError : null, 'the new store could not be renamed into place (EPERM)');
+    assert.deepEqual(readdirSync(storeDirectory(machine.checkpointRoot)), [], 'neither the store nor its making is left');
   });
 
   it('removes the directories in the making that killed makes left, and makes the store with every setting', async (t) => {

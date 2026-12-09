@@ -105,6 +105,33 @@ export async function withStoreLock<T>(checkpointRoot: string, identity: string,
 /** What making the bare repository of an identity gave: its path, or the failed call of git. */
 export type StoreMade = { readonly kind: 'made'; readonly path: string } | { readonly kind: 'failed'; readonly outcome: GitOutcome; readonly what: string };
 
+/** The codes Windows gives for a rename of a directory that a second process, such as antivirus or the indexer, holds open; the rename goes through once that handle closes. */
+const busyRename = new Set(['EPERM', 'EBUSY', 'EACCES']);
+
+/** How long a rename refused as busy is tried again, and the longest wait between 2 tries. */
+const renameBudgetMs = 2000;
+const longestRenameWaitMs = 100;
+
+/**
+ * Rename the directory `from` to `to`, and try again a rename that a
+ * second process refused as busy, for a bounded time. Gives null, or the
+ * code of the last refusal, with no path, since the detail of a failure
+ * goes to the record and the report.
+ */
+async function renameWhenFree(from: string, to: string, rename: (from: string, to: string) => void): Promise<string | null> {
+  const deadline = Date.now() + renameBudgetMs;
+  for (let wait = 5; ; wait = Math.min(wait * 2, longestRenameWaitMs)) {
+    try {
+      rename(from, to);
+      return null;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code ?? 'an error with no code';
+      if (!busyRename.has(code) || Date.now() >= deadline) return code;
+    }
+    await new Promise((resolve) => setTimeout(resolve, wait));
+  }
+}
+
 /** The infix of the directory in which a make of a store runs, `<name>.making-<pid>` beside the store, until a rename makes it the store. */
 const makingInfix = '.making-';
 
@@ -117,12 +144,14 @@ const makingInfix = '.making-';
  * exists only as a whole store: a second process never sees a store in
  * the making, and a make that fails or is killed leaves no store, so the
  * next run makes it again. The next make removes each directory in the
- * making a killed make left. A directory that exists is used as it is: a
- * call on a directory that is no repository, which this code does not
- * make, fails, because `--git-dir` stops the search of git in the
- * directories above.
+ * making a killed make left. A rename that a second process refuses on
+ * Windows is tried again for a short time, and then the make fails with
+ * the code of the refusal, so the entry gets a cause and the run goes on.
+ * A directory that exists is used as it is: a call on a directory that is
+ * no repository, which this code does not make, fails, because `--git-dir`
+ * stops the search of git in the directories above.
  */
-export async function ensureStore(git: RelatedGit, checkpointRoot: string, identity: string, platform: NodeJS.Platform = process.platform): Promise<StoreMade> {
+export async function ensureStore(git: RelatedGit, checkpointRoot: string, identity: string, platform: NodeJS.Platform = process.platform, rename: (from: string, to: string) => void = renameSync): Promise<StoreMade> {
   const path = storePath(checkpointRoot, identity);
   if (existsSync(path)) {
     if (existsSync(join(path, 'HEAD'))) return { kind: 'made', path };
@@ -153,8 +182,14 @@ export async function ensureStore(git: RelatedGit, checkpointRoot: string, ident
         return { kind: 'failed', outcome, what };
       }
     }
-    renameSync(making, path);
-    return { kind: 'made', path };
+    const refused = await renameWhenFree(making, path, rename);
+    if (refused === null) return { kind: 'made', path };
+    try {
+      rmSync(making, { recursive: true, force: true });
+    } catch {
+      // The next make removes it.
+    }
+    return { kind: 'failed', outcome: { ok: false, status: null, stdout: '', stderr: '', timedOut: false, stdoutOverflow: false, spawnError: `the new store could not be renamed into place (${refused})` }, what: 'the rename of the new store' };
   });
 }
 
