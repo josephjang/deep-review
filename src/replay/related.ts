@@ -19,7 +19,7 @@ import { locateCheckpoint } from '../checkpoint/locate.ts';
 import { gitDirectoryOf, localSources, type LocalSource } from '../related/clones.ts';
 import { noReviewedRemotes, reviewedRemotes, type RelatedFetchContext } from '../related/fetch.ts';
 import { RelatedGit } from '../related/git.ts';
-import type { RelatedScope } from '../related/scope.ts';
+import { shownCommitLength, type RelatedScope } from '../related/scope.ts';
 import { storePath } from '../related/store.ts';
 import { prepareTree, treePath, treesDirectory } from '../related/trees.ts';
 import { readPolicy } from '../review/policy.ts';
@@ -124,5 +124,5 @@ export async function makeReplayTrees(options: ReplayTreesOptions): Promise<void
     const made = await prepareTree(context, () => Promise.resolve(fetch), tree);
     if (made.kind === 'failed') throw new ReplayRefusedError(`The replay cannot make the related tree of ${tree.repository} at ${tree.commit}: ${made.detail}`);
   }
-  options.log(`related trees: ${trees.map((tree) => `${tree.repository} at ${tree.commit.slice(0, 12)}`).join(', ')}, in ${treesDirectory(options.output, options.runId)}`);
+  options.log(`related trees: ${trees.map((tree) => `${tree.repository} at ${tree.commit.slice(0, shownCommitLength)}`).join(', ')}, in ${treesDirectory(options.output, options.runId)}`);
 }
