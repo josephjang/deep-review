@@ -1,0 +1,215 @@
+/**
+ * The one runner of git for the related repositories (the design's section
+ * "The fetch and the store" of a review that reads related repositories).
+ * Each call names its repository with `--git-dir`, so git never finds the
+ * clone under review from the directory it runs in, and each call has the
+ * same environment and the same limits: no repository variable of the
+ * engine's environment, no program that asks for a password, ssh in batch
+ * mode, only the transports https, ssh and a local path, a time limit after
+ * which code kills git and each process below it, and closed standard
+ * input. On POSIX git starts in a session of its own with no terminal, so
+ * ssh cannot ask on one.
+ */
+import { spawn } from 'node:child_process';
+import { basename } from 'node:path';
+import { createInterface } from 'node:readline';
+import { pinVariables, withoutVariables } from '../runtime/environment.ts';
+import { installedGit, runGitSync, withoutRepositoryVariables } from '../runtime/git-sync.ts';
+import { killTreeNow, superviseChild } from '../runtime/process.ts';
+import { relatedGitTimeoutMs } from './limits.ts';
+
+/** What one call of git gave. */
+export interface GitOutcome {
+  /** Whether git exited with 0. */
+  readonly ok: boolean;
+  /** The exit code, or null for a git that a signal ended or that never started. */
+  readonly status: number | null;
+  /** What git wrote on standard output, or the empty text when a reader took it line by line. */
+  readonly stdout: string;
+  readonly stderr: string;
+  /** Whether code killed git at its time limit. */
+  readonly timedOut: boolean;
+  /** Why git did not start, or null. */
+  readonly spawnError: string | null;
+}
+
+/** What the runner reads of the machine: the engine's environment, and the configuration of git outside each repository. */
+export interface RelatedGitOptions {
+  readonly environment: NodeJS.ProcessEnv;
+  readonly platform?: NodeJS.Platform;
+  /** The time limit of each call; 300 seconds unless a test gives a shorter one. */
+  readonly timeoutMs?: number;
+  /** The program to start: the git `installedGit` names unless a test gives another. */
+  readonly file?: string;
+  /** The value of a key of the system or the global configuration of git, or null; read once, by `git config --global` and then `--system` unless a test gives its own. */
+  readonly operatorConfig?: (key: string) => string | null;
+}
+
+/** The settings of each call: no program that asks for a password, and only the transports https, ssh and a local path (`file` only when the user names it, which a local path and an address the operator's `insteadOf` gives are). */
+export const relatedGitSettings: readonly string[] = [
+  '-c', 'core.askPass=',
+  '-c', 'credential.interactive=never',
+  '-c', 'protocol.allow=never',
+  '-c', 'protocol.https.allow=always',
+  '-c', 'protocol.ssh.allow=always',
+  '-c', 'protocol.file.allow=user',
+];
+
+/** The most bytes of standard error a call keeps, and of standard output when no reader takes it line by line. */
+const maxStderrBytes = 64 * 1024;
+const maxStdoutBytes = 16 * 1024 * 1024;
+
+/** The value of `key` in the global and then the system configuration of git, or null; it reads no repository. */
+function configOutsideRepositories(environment: NodeJS.ProcessEnv): (key: string) => string | null {
+  return (key) => {
+    for (const scope of ['--global', '--system']) {
+      try {
+        const value = runGitSync(['config', scope, '--get', key], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: environment }).trim();
+        if (value !== '') return value;
+      } catch {
+        // No such key in this scope, or no such file: the next scope.
+      }
+    }
+    return null;
+  };
+}
+
+/** The variant of ssh a command names by its program, as git finds it: plink and tortoiseplink by their names, with or without `.exe`, and ssh for each other program. */
+export function sshVariantOf(command: string): string {
+  const program = /^\s*(?:"([^"]+)"|'([^']+)'|(\S+))/.exec(command);
+  const name = basename((program?.[1] ?? program?.[2] ?? program?.[3] ?? '').replaceAll('\\', '/')).toLowerCase().replace(/\.exe$/, '');
+  return name === 'plink' || name === 'tortoiseplink' ? name : 'ssh';
+}
+
+/** A path quoted for the shell that git runs `GIT_SSH_COMMAND` in. */
+const quotedProgram = (path: string, platform: NodeJS.Platform): string => (platform === 'win32' ? `"${path}"` : `'${path.replaceAll("'", "'\\''")}'`);
+
+/**
+ * The value of `GIT_SSH_COMMAND` that keeps ssh from asking anything, or
+ * null to keep the command of the operator as it is. A command for SSH is
+ * `GIT_SSH_COMMAND`, `GIT_SSH` or `core.sshCommand`, in the order in which
+ * git takes them. A command of the variant plink or tortoiseplink gets
+ * `-batch`; with no command, ssh gets `-o BatchMode=yes`. The variant
+ * comes from `GIT_SSH_VARIANT` or `ssh.variant`, or from the name of the
+ * program. `core.sshCommand` and `ssh.variant` are read outside each
+ * repository, so the clone under review cannot set them for a fetch.
+ */
+export function batchSshCommand(environment: NodeJS.ProcessEnv, operatorConfig: (key: string) => string | null, platform: NodeJS.Platform): string | null {
+  const gitSsh = environment.GIT_SSH;
+  const command = environment.GIT_SSH_COMMAND || (gitSsh ? quotedProgram(gitSsh, platform) : null) || operatorConfig('core.sshCommand');
+  const variant = (environment.GIT_SSH_VARIANT || operatorConfig('ssh.variant') || sshVariantOf(command ?? 'ssh')).toLowerCase();
+  if (variant === 'plink' || variant === 'tortoiseplink') return `${command ?? 'ssh'} -batch`;
+  return command === null ? 'ssh -o BatchMode=yes' : null;
+}
+
+/**
+ * The environment of each call: the engine's without its repository
+ * variables (including `GIT_CONFIG_COUNT` and its pairs) and without a
+ * program that asks for a password, with no prompt on a terminal, no
+ * download of a large file of Git LFS, no object fetched on demand into a
+ * partial clone, and ssh in batch mode.
+ */
+export function relatedGitEnvironment(environment: NodeJS.ProcessEnv, platform: NodeJS.Platform, operatorConfig?: (key: string) => string | null): NodeJS.ProcessEnv {
+  const clean = withoutVariables(withoutRepositoryVariables(environment, platform), ['GIT_ASKPASS', 'SSH_ASKPASS'], platform);
+  const ssh = batchSshCommand(clean, operatorConfig ?? configOutsideRepositories(clean), platform);
+  return pinVariables(clean, {
+    GIT_TERMINAL_PROMPT: '0',
+    GCM_INTERACTIVE: 'never',
+    GIT_LFS_SKIP_SMUDGE: '1',
+    GIT_NO_LAZY_FETCH: '1',
+    ...(ssh === null ? {} : { GIT_SSH_COMMAND: ssh }),
+  }, platform);
+}
+
+/** The runner of git for the related repositories of one invocation. */
+export class RelatedGit {
+  readonly #environment: NodeJS.ProcessEnv;
+  readonly #platform: NodeJS.Platform;
+  readonly #file: string;
+  readonly timeoutMs: number;
+
+  constructor(options: RelatedGitOptions) {
+    this.#platform = options.platform ?? process.platform;
+    this.#environment = relatedGitEnvironment(options.environment, this.#platform, options.operatorConfig);
+    this.#file = options.file ?? installedGit(this.#platform);
+    this.timeoutMs = options.timeoutMs ?? relatedGitTimeoutMs;
+  }
+
+  /** The environment each call has, for a test to read. */
+  get environment(): NodeJS.ProcessEnv {
+    return this.#environment;
+  }
+
+  /**
+   * Run git on the repository `gitDir` with `args`, and wait for it. With
+   * `onLine`, code reads standard output as a stream, line by line, as for
+   * the many refs of a large repository. A timeout kills git and each
+   * process below it, such as ssh and a helper for credentials.
+   */
+  run(gitDir: string, args: readonly string[], onLine?: (line: string) => void, timeoutMs = this.timeoutMs): Promise<GitOutcome> {
+    return new Promise((resolve) => {
+      let child;
+      try {
+        child = spawn(this.#file, ['--git-dir', gitDir, ...relatedGitSettings, ...args], {
+          env: this.#environment,
+          stdio: ['ignore', 'pipe', 'pipe'],
+          windowsHide: true,
+          detached: this.#platform !== 'win32',
+        });
+      } catch (error) {
+        resolve({ ok: false, status: null, stdout: '', stderr: '', timedOut: false, spawnError: (error as Error).message });
+        return;
+      }
+      superviseChild(child);
+      let stdout = '';
+      let stderr = '';
+      let timedOut = false;
+      let spawnError: string | null = null;
+      child.stderr.setEncoding('utf8');
+      child.stderr.on('data', (chunk: string) => {
+        if (stderr.length < maxStderrBytes) stderr += chunk.slice(0, maxStderrBytes - stderr.length);
+      });
+      if (onLine === undefined) {
+        child.stdout.setEncoding('utf8');
+        child.stdout.on('data', (chunk: string) => {
+          if (stdout.length < maxStdoutBytes) stdout += chunk.slice(0, maxStdoutBytes - stdout.length);
+        });
+      } else {
+        createInterface({ input: child.stdout, crlfDelay: Infinity }).on('line', onLine);
+      }
+      const timer = setTimeout(() => {
+        timedOut = true;
+        killTreeNow(child);
+      }, timeoutMs);
+      child.once('error', (error) => {
+        spawnError = error.message;
+      });
+      child.once('close', (status) => {
+        clearTimeout(timer);
+        resolve({ ok: status === 0 && !timedOut && spawnError === null, status, stdout, stderr, timedOut, spawnError });
+      });
+    });
+  }
+}
+
+/**
+ * One line of detail of a failed call, for the record: the first line of
+ * the error of git, or the time limit, with no user or password of an
+ * address and with each path in `hidden` (the path of a local clone)
+ * replaced by the name of the setting, at most 300 characters.
+ */
+export function failureDetail(outcome: GitOutcome, what: string, timeoutMs: number, hidden: readonly string[] = []): string {
+  if (outcome.timedOut) return `${what} ran past ${String(Math.round(timeoutMs / 1000))} seconds`;
+  const line = (outcome.spawnError ?? outcome.stderr.split(/\r?\n/).map((text) => text.trim()).find((text) => text !== '') ?? `${what} exited with ${String(outcome.status)}`);
+  return cleanDetail(line, hidden);
+}
+
+/** A line with no user or password of an address and no hidden path, at most 300 characters. */
+export function cleanDetail(line: string, hidden: readonly string[] = []): string {
+  let text = line.replace(/([a-z][a-z0-9+.-]*:\/\/)[^@/\s]*@/gi, '$1');
+  for (const path of [...hidden].sort((a, b) => b.length - a.length)) {
+    if (path !== '') text = text.split(path).join('a clone of related.clones');
+  }
+  text = text.trim();
+  return (text === '' ? 'git gave no detail' : text).slice(0, 300);
+}
