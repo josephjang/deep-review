@@ -14,7 +14,7 @@ import { relatedTrees, type RelatedState } from '../checkpoint/related-state.ts'
 import type { Phase } from '../review/vocabulary.ts';
 import { newCitations, type CheckedCitation, type PlacedText } from './citations.ts';
 import { gitDirectoryOf, localSources } from './clones.ts';
-import { noReviewedRemotes, resolveEntries, reviewedRemotes, type RelatedFetchContext } from './fetch.ts';
+import { hiddenPaths, noReviewedRemotes, resolveEntries, reviewedRemotes, type RelatedFetchContext } from './fetch.ts';
 import { RelatedGit } from './git.ts';
 import { prepareTree, removeTrees, type TreeContext } from './trees.ts';
 
@@ -81,7 +81,7 @@ export class RelatedRun {
 
   /** The trees of the run as the tree module reads them. */
   #treeContext(fetch: RelatedFetchContext): TreeContext {
-    return { git: this.#git, checkpointRoot: this.#options.checkpointRoot, runId: this.#options.runId, hidden: fetch.sources.flatMap((source) => [source.path, source.gitDir]) };
+    return { git: this.#git, checkpointRoot: this.#options.checkpointRoot, runId: this.#options.runId, hidden: hiddenPaths(fetch) };
   }
 
   /**
