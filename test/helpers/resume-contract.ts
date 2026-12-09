@@ -49,6 +49,7 @@ import { deciderAnswer, fixerAnswer, type Script } from './fake-runtime.ts';
 import { fixedA, fixedB, reviewScript } from './fix-pass-fixture.ts';
 import { git } from './git.ts';
 import { baseEnvironment, fakeClaude, isAlive, sleep } from './launcher.ts';
+import { writeRemotesConfig } from './related.ts';
 import { commitAll, createRepository, write } from './repository.ts';
 import { cliEntry, fakeCheckCommand, ReviewSandbox } from './review-sandbox.ts';
 
@@ -436,8 +437,7 @@ export class ContractSandbox {
         write(this.relatedRemote, 'sql/close_month.sql', 'select close_month();\n');
         commitAll(this.relatedRemote, 'the procedure');
         git(this.relatedRemote, 'tag', 'v2.3.0');
-        this.relatedConfig = join(this.box.directory, 'global.gitconfig');
-        writeFileSync(this.relatedConfig, `[url "${pathToFileURL(join(remotes, 'git.example.com')).href}/"]\n\tinsteadOf = https://git.example.com/\n`);
+        this.relatedConfig = writeRemotesConfig(this.box.directory, remotes, ['git.example.com']);
         this.box.script({ ...scenario.script, namer: namerSteps(scenario.related, head) });
       } finally {
         for (const [name, value] of [['GIT_AUTHOR_DATE', restore.author], ['GIT_COMMITTER_DATE', restore.committer]] as const) {
