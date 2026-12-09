@@ -764,7 +764,7 @@ The run used Claude Code on Windows, with no person at the machine. The fetch of
 
 The review reported case 2, the dropped `encoding="utf-8"`, as a confirmed finding to fix. The finding cites line 135 of `Lib/zoneinfo/_tzpath.py` of the related tree as the line of the original. The review did not report case 1, the signed index of an abbreviation and the unchecked `charcnt`. A finding at the same lines reports a different defect, the reads that a truncated file makes, and cites the related tree to show that the original has the same code. The decision left that finding as is, because `AGENTS.md` permits a change of `Lib/` only for a limit of RustPython. The review did not report case 3, the false statement of the description about the C module of CPython.
 
-Five of the 6 citations of the run had no host, such as `python/cpython@323c59a5e348:Lib/zoneinfo/_tzpath.py:135`, and got `no-tree`, although the lines are in the tree. This result made the change "Read a citation without the host as the one tree of its path" (R13). A recorded citation keeps its recorded result, so the record of this run does not change.
+Five of the 6 citations of the run had no host, such as `python/cpython@323c59a5e348:Lib/zoneinfo/_tzpath.py:135`, and got `no-tree`, although the lines are in the tree. The sixth, a citation with its host in a verdict, got `found`. This result made the change "Read a citation without the host as the one tree of its path" (R13). A recorded citation keeps its recorded result, so the record of this run does not change.
 
 ### Part 5: A commit of a different branch, with Codex
 
@@ -784,7 +784,7 @@ M2: Each of parts 2, 3 and 5 contains one stated relation. The namer named each 
 
 M3: Of the 3 prepared cases of part 4, the review reported 1, case 2, and cited the line of the original for it. It did not report cases 1 and 3.
 
-M4: The runs made 12 citations of a related tree: 1 in part 2, 2 in part 3, 6 in part 4 and 3 in part 6c. The 5 of parts 3 and 6c got `found`. 6 failed the check with `no-tree`, so the target of 0 is not met. 5 of them are the citations of part 4 with no host, and 1 is the fixture of a test in part 2. The sixth citation of part 4 had its host, and this record does not give its result: the checkpoint of that run is on the Windows machine, which did not answer when this section was written. After the change of R13, a citation with no host of the form of part 4 gets `found` when its line exists, and the tests of the citation module prove it.
+M4: The runs made 12 citations of a related tree: 1 in part 2, 2 in part 3, 6 in part 4 and 3 in part 6c. 6 got `found`: the 2 of part 3, the 3 of part 6c, and the one citation of part 4 with its host. 6 failed the check with `no-tree`, so the target of 0 is not met. 5 of them are the citations of part 4 with no host, and 1 is the fixture of a test in part 2. After the change of R13, a citation with no host of the form of part 4 gets `found` when its line exists, and the tests of the citation module prove it.
 
 M5: The namer took 5.8 s to 11.7 s and 0.05 USD to 0.35 USD with Claude Code, and 68.6 s with Codex. A fetch of CPython at the depth 1 took about 8 s to 13 s, and the phase `related` ended within 20 s of its start in each run with Claude Code on Linux.
 
