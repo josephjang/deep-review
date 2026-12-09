@@ -35,8 +35,9 @@ describe('the git of the related repositories', () => {
     assert.equal(cleanDetail('fatal: unable to access \'https://bot:ghp_secret@git.example.com/shop/api/\': 403'), 'fatal: unable to access \'https://git.example.com/shop/api/\': 403');
     assert.equal(cleanDetail('fatal: \'/home/me/src/api/.git\' is not a repository', ['/home/me/src/api', '/home/me/src/api/.git']), 'fatal: \'a clone of related.clones\' is not a repository');
     assert.equal(cleanDetail('x'.repeat(400)).length, 300);
-    assert.equal(failureDetail({ ok: false, status: null, stdout: '', stderr: '', timedOut: true, spawnError: null }, 'git fetch', 300_000), 'git fetch ran past 300 seconds');
-    assert.equal(failureDetail({ ok: false, status: 128, stdout: '', stderr: '\nfatal: no\nmore\n', timedOut: false, spawnError: null }, 'git fetch', 300_000), 'fatal: no');
+    assert.equal(failureDetail({ ok: false, status: null, stdout: '', stderr: '', timedOut: true, stdoutOverflow: false, spawnError: null }, 'git fetch', 300_000), 'git fetch ran past 300 seconds');
+    assert.equal(failureDetail({ ok: false, status: 128, stdout: '', stderr: '\nfatal: no\nmore\n', timedOut: false, stdoutOverflow: false, spawnError: null }, 'git fetch', 300_000), 'fatal: no');
+    assert.equal(failureDetail({ ok: false, status: 0, stdout: 'x', stderr: '', timedOut: false, stdoutOverflow: true, spawnError: null }, 'git config', 300_000), 'git config wrote more than 16 MiB on standard output');
   });
 
   it('gives the command of the global ssh.variant plink the option -batch, and a local core.sshCommand of a repository does not reach the call', async (t) => {
@@ -129,5 +130,27 @@ describe('the git of the related repositories', () => {
     const pid = Number(readFileSync(pidFile, 'utf8').trim());
     for (let wait = 0; wait < 50 && isAlive(pid); wait += 1) await new Promise((done) => setTimeout(done, 20));
     assert.equal(isAlive(pid), false, 'the process git left is gone');
+  });
+
+  /** A git that writes `bytes` bytes of `character` (one or two bytes of UTF-8) on standard output and exits 0. */
+  const gitWriting = (directory: string, character: string, bytes: number): string => {
+    const fake = join(directory, 'fake-git');
+    writeFileSync(fake, `#!/bin/sh\nyes '${character}' | tr -d '\\n' | head -c ${String(bytes)}\n`);
+    chmodSync(fake, 0o755);
+    return fake;
+  };
+  const limit = 16 * 1024 * 1024;
+
+  it('fails a call whose standard output passes its limit in bytes, so no caller parses a cut output', posixOnly, async (t) => {
+    const directory = temporaryDirectory(t, 'dr-related-overflow-');
+    const runOf = (character: string, bytes: number) => new RelatedGit({ environment: process.env, operatorConfig: noConfig, file: gitWriting(directory, character, bytes) }).run(join(directory, 'store'), ['config']);
+    const whole = await runOf('a', limit);
+    assert.deepEqual([whole.ok, whole.stdoutOverflow, whole.stdout.length], [true, false, limit], 'exactly the limit is whole');
+    const over = await runOf('a', limit + 1);
+    assert.deepEqual([over.ok, over.status, over.stdoutOverflow], [false, 0, true]);
+    assert.equal(failureDetail(over, 'git config', 300_000), 'git config wrote more than 16 MiB on standard output');
+    const wide = await runOf('é', limit + 2);
+    assert.deepEqual([wide.ok, wide.stdoutOverflow], [false, true], 'the limit counts bytes, not characters: half as many characters of two bytes pass it');
+    assert.equal(wide.stdout, 'é'.repeat(limit / 2), 'the bytes kept are decoded whole');
   });
 });
