@@ -8,7 +8,7 @@ import { describe, it } from 'node:test';
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import type { RelatedEntry } from '../../src/checkpoint/events.ts';
 import { emptyRelatedState, type RelatedState } from '../../src/checkpoint/related-state.ts';
-import { formOf, pullRequestRun as run, writerAnswer } from '../helpers/pull-request-review.ts';
+import { formOf, pullRequestRun as run, writerAnswer, type WrittenFinding } from '../helpers/pull-request-review.ts';
 
 const commitA = 'a'.repeat(40);
 const commitB = 'b'.repeat(40);
@@ -48,6 +48,21 @@ describe('the related repositories in the review on a pull request', () => {
   it('takes a mark the worker wrote beside a citation for no citation', () => {
     const marked = formOf(withRelated(run().fold()), { ...said, summary: 'It ports github.com/acme/billing@aaaaaaa:src/close_month.sql:3, and the tool printed \uE0009\uE001 and \uE0000\uE001 here.' }).body;
     assert.ok(marked.includes(`It ports [\`github.com/acme/billing@aaaaaaa:src/close_month.sql:3\`](https://github.com/acme/billing/blob/${commitA}/src/close_month.sql#L3), and the tool printed \uFFFD9\uFFFD and \uFFFD0\uFFFD here.`), marked);
+  });
+
+  it('counts a secret in a citation each time the text that holds it is posted, as one in plain text', () => {
+    const token = `ghp_${'Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2'}`;
+    const cited = `github.com/acme/billing@aaaaaaa:config/${token}.env:3`;
+    const state = withRelated(run().fold());
+    const related = { ...state.review!.related!, citations: [citation(cited, 'found')] };
+    const fix = said.findings[0] as WrittenFinding;
+    // A finding's title is posted in its comment and in the body.
+    const titled = (title: string) => formOf({ ...state, review: { ...state.review!, related } }, { ...said, findings: [{ ...fix, title }, ...said.findings.slice(1)] });
+    const posted = titled(`It reads ${cited} here.`);
+    const redacted = [posted.body, ...posted.comments.map((comment) => comment.body)].join('\n').match(/\[redacted GitHub token\]/g) ?? [];
+    assert.equal(redacted.length, 2);
+    assert.equal(posted.secrets, 2);
+    assert.equal(titled(`It reads config/${token}.env here.`).secrets, 2);
   });
 
   it('gives the repository outside the list as a gap with its cause', () => {
