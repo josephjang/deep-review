@@ -29,7 +29,8 @@ export type RelatedGapFacts =
 const entryActions: Readonly<Record<RelatedEntryGapCause, (repository: string) => string>> = {
   'unresolved': () => 'Give the full name of the commit in the text that names the repository.',
   'not-found': () => 'Examine the name of the commit, or name a clone that contains the commit in `related.clones`.',
-  'unreachable': (repository) => `Examine the access of git on this machine to the repository, for example with ${codeSpan(`git ls-remote ${addressOf(repository, null)}`)}, or name a clone of the repository in \`related.clones\`.`,
+  // The run called the address `remoteAddressOf` gave, whose form follows a remote of the clone under review, and the gap holds no address: the example names no one transport as the one the run used.
+  'unreachable': (repository) => `Examine the access of git on this machine to the repository, or name a clone of the repository in \`related.clones\`. The run called the repository at the form of the address of a remote of the clone under review on the same host, when it has one, else over https: examine it at that form, for example with ${codeSpan(`git ls-remote ${addressOf(repository, null)}`)}, or with the SSH address when the clone under review reaches that host over SSH.`,
   'timeout': () => 'Run the review again, or name a clone of the repository in `related.clones`.',
   'checkout': () => 'Examine the free space and the limit of the length of a path on this machine.',
   'lost': () => 'Examine the access of git on this machine to the repository and its free space, or name a clone of the repository in `related.clones`. Then run the review again.',
