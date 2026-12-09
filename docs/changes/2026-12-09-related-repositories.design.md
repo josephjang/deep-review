@@ -723,7 +723,7 @@ The checks ran on 2026-12-09. This section gives what ran for each part of R20, 
 
 ### Part 1: The tests
 
-`npm run check` and `npm run test:contract` pass at the head of the branch, the commit "chore(build): Build dist/ for the citation without the host". The check runs 4577 tests: 4564 pass, 0 fail, and 13 are skipped. The contract test runs 158 tests, and all pass. `npm run verify` proves that `dist/` is what `skill/` gives.
+`npm run check` and `npm run test:contract` pass at the head of the branch on Linux, macOS and Windows, in the CI of the pull request. On Linux the check runs 4577 tests: 4564 pass, 0 fail, and 13 are skipped. The contract test runs 158 tests, and all pass. `npm run verify` proves that `dist/` is what `skill/` gives. Before the commit "test(related): Make 3 tests of related repositories hold on each system", the check failed in CI on macOS and on Windows. The 3 tests expected a path of the operator's file and a code of a refused removal that only Linux gives, and the engine did what the design intends on each system.
 
 ### The engine of the runs
 
