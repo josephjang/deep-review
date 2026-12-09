@@ -78,7 +78,7 @@ export type GotCommit =
   | { readonly kind: 'cause'; readonly cause: ResolvedCause; readonly detail: string };
 
 /** The paths of the local sources, which a detail never names: the one rule of what a detail hides, for each call and each related tree. */
-export const hiddenPaths =(context: RelatedFetchContext): string[] => context.sources.flatMap((source) => [source.path, source.gitDir]);
+export const hiddenPaths = (context: RelatedFetchContext): string[] => context.sources.flatMap((source) => [source.path, source.gitDir]);
 
 /** The cause and detail of a failed call: `timeout` at the time limit, else `unreachable`. */
 const failedCall = (context: RelatedFetchContext, outcome: GitOutcome, what: string): FoundCommit & { kind: 'cause' } => ({
