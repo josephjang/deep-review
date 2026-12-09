@@ -19,7 +19,8 @@ import { riskMeanings, riskNotAssessed, riskOlder, type FindingStatus, type GapF
 import { koreanParticle, type FindingNaming, type IdName } from './finding-names.ts';
 import { capitalized } from './markdown.ts';
 import type { FixPass } from './pull-request-view.ts';
-import { leaveReasonWords, settleStepWords, type ApprovalReason, type ApprovingPolicy, type ChangeConditionName, type FindingKind, type LeaveReason, type SettleStep, type VerdictBasis } from './vocabulary.ts';
+import type { RelatedEntryGapCause, RelatedListCause } from '../related/gaps.ts';
+import { leaveReasonWords, settleStepWords, type ApprovalReason, type CitationResult, type ApprovingPolicy, type ChangeConditionName, type FindingKind, type LeaveReason, type SettleStep, type VerdictBasis } from './vocabulary.ts';
 
 /** The kinds of a gap of what the review did not examine, as the form labels each. */
 export type GapKind = GapFacts['kind'];
@@ -145,6 +146,15 @@ export interface PullRequestWords {
   readonly checksRunLabel: string;
   readonly noCheckContinued: string;
   readonly gapLabels: Readonly<Record<GapKind, string>>;
+  /** The label of the cause of a gap of a related repository, and a fixed label for each cause (R14 of a review that reads related repositories). */
+  readonly relatedCauseLabel: string;
+  readonly relatedCauses: Readonly<Record<RelatedEntryGapCause | RelatedListCause | 'failed', string>>;
+  /** The short note after a citation of a related tree that a check did not find as written (R13 of a review that reads related repositories). */
+  readonly citationNotes: Readonly<Record<Exclude<CitationResult, 'found'>, string>>;
+  /** The label of the line of the related trees among the facts of the top, and the notes of a commit from a local clone and of an unconfirmed commit (R14 of a review that reads related repositories). */
+  readonly relatedTreesLabel: string;
+  readonly relatedLocalNote: string;
+  readonly relatedUnconfirmedNote: string;
   readonly mergedUnverifiedLabel: string;
   readonly otherCandidatesLabel: string;
   readonly pathsLabel: string;
@@ -512,7 +522,29 @@ const english: PullRequestWords = {
     documentation: 'The documentation step did not run',
     workers: 'Workers a stop ended',
     assessment: 'The risk of the change was not assessed, and the two conditions were not judged',
+    related: 'A related repository the review did not read',
   },
+  relatedCauseLabel: 'Cause',
+  relatedCauses: {
+    'unresolved': 'no single commit for the revision',
+    'not-found': 'the remote did not give the commit',
+    'unreachable': 'the remote did not answer',
+    'timeout': 'a call of git passed its time limit',
+    'checkout': 'git did not write the files',
+    'lost': 'a later invocation lost the tree',
+    'outside-list': 'not in the permitted list',
+    'needs-exact': 'only a pattern with a wildcard matches',
+    'failed': 'the namer failed',
+  },
+  citationNotes: {
+    'no-tree': 'no related tree at this commit',
+    'no-file': 'no such file at this commit',
+    'no-line': 'the file has fewer lines',
+    'unchecked': 'not checked',
+  },
+  relatedTreesLabel: 'Related repositories',
+  relatedLocalNote: 'commit from a local clone',
+  relatedUnconfirmedNote: 'commit not confirmed',
   mergedUnverifiedLabel: 'Findings with a merged candidate no verifier examined',
   otherCandidatesLabel: 'Other candidates no verifier examined',
   pathsLabel: 'Patterns',
@@ -889,7 +921,29 @@ const korean: PullRequestWords = {
     documentation: '실행되지 않은 문서화 단계',
     workers: '중단으로 끝난 작업자',
     assessment: '이 변경의 위험을 평가하지 않았고 두 조건도 판단하지 않음',
+    related: '리뷰가 읽지 않은 관련 저장소',
   },
+  relatedCauseLabel: '원인',
+  relatedCauses: {
+    'unresolved': '리비전에 맞는 커밋이 하나로 정해지지 않음',
+    'not-found': '원격 저장소가 커밋을 주지 않음',
+    'unreachable': '원격 저장소가 응답하지 않음',
+    'timeout': 'git 호출이 시간 제한을 넘김',
+    'checkout': 'git이 파일을 쓰지 못함',
+    'lost': '나중 실행에서 트리를 잃음',
+    'outside-list': '허용 목록에 없음',
+    'needs-exact': '와일드카드 패턴만 일치함',
+    'failed': '관련 저장소를 찾는 작업자가 실패함',
+  },
+  citationNotes: {
+    'no-tree': '이 커밋의 관련 트리가 없음',
+    'no-file': '이 커밋에 그런 파일이 없음',
+    'no-line': '파일의 줄 수가 더 적음',
+    'unchecked': '확인하지 못함',
+  },
+  relatedTreesLabel: '관련 저장소',
+  relatedLocalNote: '로컬 클론에서 가져온 커밋',
+  relatedUnconfirmedNote: '확인하지 않은 커밋',
   mergedUnverifiedLabel: '합쳐진 후보를 검증자가 검토하지 않은 지적 사항',
   otherCandidatesLabel: '검증자가 검토하지 않은 다른 후보',
   pathsLabel: '패턴',

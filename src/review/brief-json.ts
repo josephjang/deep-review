@@ -43,8 +43,8 @@ export const gapKindsV1 = ['angle', 'unverified', 'excluded', 'oversized', 'chec
  */
 export const gapKindsV2 = [...gapKindsV1, 'documentation'] as const;
 
-/** The kinds of gap that the brief types its gaps by, an assessment that failed among them (R13 of the risk of a change). Versions 5 and 6 carry their words alone. */
-export const gapKinds = [...gapKindsV2, 'assessment'] as const;
+/** The kinds of gap that the brief types its gaps by, an assessment that failed among them (R13 of the risk of a change) and a related repository the run did not read (R14 of a review that reads related repositories). Versions 5 to 9 carry their words alone. */
+export const gapKinds = [...gapKindsV2, 'assessment', 'related'] as const;
 export type GapKind = (typeof gapKinds)[number];
 
 /** The conditions of principle 8 that versions 1 to 4 name where to look (R11 of the brief of a run). */

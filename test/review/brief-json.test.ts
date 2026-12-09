@@ -229,8 +229,8 @@ describe('briefJson (R13, TD8 of the report for the person; R16, TD8 of the brie
   });
 
   it('keeps version 1 as it was: its headline, no documents, and its frozen kinds of gaps, which leave out the documentation step\'s', () => {
-    assert.deepEqual([...gapKindsV1], gapKinds.filter((kind) => kind !== 'documentation' && kind !== 'assessment'));
-    assert.deepEqual([...gapKindsV2], gapKinds.filter((kind) => kind !== 'assessment'), 'versions 2 to 4 know no assessment that failed');
+    assert.deepEqual([...gapKindsV1], gapKinds.filter((kind) => kind !== 'documentation' && kind !== 'assessment' && kind !== 'related'));
+    assert.deepEqual([...gapKindsV2], gapKinds.filter((kind) => kind !== 'assessment' && kind !== 'related'), 'versions 2 to 4 know no assessment that failed and no related repository');
     const json = asV2(asV3(v4Samples['read-only']!)) as { headline: { questions: number; departures: number; text: string } };
     const withoutDocuments = Object.fromEntries(Object.entries(json).filter(([key]) => key !== 'documents'));
     const v1 = { ...withoutDocuments, version: 1, headline: { questions: json.headline.questions, departures: json.headline.departures, text: json.headline.text } };
