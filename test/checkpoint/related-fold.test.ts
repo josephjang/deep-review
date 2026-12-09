@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { InvalidHistoryError } from '../../src/checkpoint/errors.ts';
+import { relatedTrees, resolvedEntries } from '../../src/checkpoint/related-state.ts';
+import { launch, namedEntry, permittedList, relatedConfigured, resolvedEntry, respondingPullRequest, surveyAnswer, worker } from '../helpers/review-history.ts';
+import type { History } from '../helpers/review-history.ts';
+
+const namer = worker(31);
+
+/** A run configured with the permitted list, its survey done and the phase `related` started. */
+const relatedStarted = (pullRequest = true): History =>
+  relatedConfigured(permittedList, pullRequest)
+    .start('survey').worker(30, 'survey').add('survey.recorded', surveyAnswer(worker(30))).finish('survey')
+    .start('related').add('worker.launched', launch(namer, 'related:related'));
+
+/** The same, with the answer of the namer: 2 accepted entries and one outside the list. */
+const named = (): History =>
+  relatedStarted().add('related.named', {
+    workerId: namer,
+    entries: [namedEntry('git.example.com/shop/billing-db'), namedEntry('github.com/acme/api', { revision: null }), namedEntry('gitlab.com/other/lib', { state: 'outside-list' })],
+    note: '',
+  });
+
+/** The same, with the commits of the 2 accepted entries. */
+const resolved = (): History => named().add('related.resolved', { entries: [resolvedEntry(1), resolvedEntry(2, { by: 'local' })], fetches: [{ place: 1, from: 'remote', startedAt: '2026-09-27T00:00:01.000Z', endedAt: '2026-09-27T00:00:02.000Z' }] });
+
+const refuses = (history: () => History, message: RegExp): void => {
+  assert.throws(() => history().fold(), (error: unknown) => error instanceof InvalidHistoryError && message.test(error.message));
+};
+
+describe('the fold of the related repositories', () => {
+  it('reads a run configured before this change, at version 18, as one with the empty list: no related part, its phase skipped (R21)', () => {
+    const review = respondingPullRequest().review();
+    assert.equal(review.relatedStep, false);
+    assert.equal(review.related, null);
+    assert.equal(review.phases.related.status, 'skipped');
+  });
+
+  it('gives a run at version 19 or 20 with the empty list no related part and skips its phase, and one with a list the phase and the list (R3, TD9)', () => {
+    for (const pullRequest of [true, false]) {
+      const empty = relatedConfigured([], pullRequest).review();
+      assert.equal(empty.relatedStep, true, `the list is recorded, pull request ${String(pullRequest)}`);
+      assert.equal(empty.related, null);
+      assert.equal(empty.phases.related.status, 'skipped');
+      const listed = relatedConfigured(permittedList, pullRequest).review();
+      assert.equal(listed.relatedStep, true);
+      assert.deepEqual(listed.related, { permitted: permittedList, named: null, resolved: null, failure: null, lost: [], citations: [] });
+      assert.equal(listed.phases.related.status, 'pending');
+    }
+  });
+
+  it('folds the answer, the commits, a lost tree and the citations, and gives the related trees in the order of the answer', () => {
+    const history = resolved().finish('related');
+    const lostAt = history.events.length + 1;
+    history.add('related.lost', { phase: 'triage', entries: [{ place: 2, detail: 'the store has no commit 2222222' }] });
+    history.add('related.cited', { citations: [{ text: 'git.example.com/shop/billing-db@1111111:src/close.sql:12', repository: 'git.example.com/shop/billing-db', commit: '1111111', path: 'src/close.sql', line: 12, place: { kind: 'finding', id: 'RIPPLE-1' }, result: 'found' }] });
+    const review = history.review();
+    const related = review.related!;
+    assert.equal(review.phases.related.status, 'completed');
+    assert.equal(related.named?.entries.length, 3);
+    assert.deepEqual(resolvedEntries(related).map((tree) => [tree.place, tree.entry.repository, tree.resolution.by]), [[1, 'git.example.com/shop/billing-db', 'remote'], [2, 'github.com/acme/api', 'local']]);
+    assert.deepEqual(related.lost, [{ place: 2, phase: 'triage', detail: 'the store has no commit 2222222', sequence: lostAt }]);
+    assert.deepEqual(relatedTrees(related).map((tree) => tree.place), [1], 'a lost tree is no tree of a later worker');
+    assert.deepEqual(relatedTrees(related, lostAt - 1).map((tree) => tree.place), [1, 2], 'a worker that started before the loss had it');
+    assert.equal(related.citations.length, 1);
+    assert.equal(review.units.related.related?.answeredBy, namer, 'the answer settles the namer\'s unit');
+  });
+
+  it('keeps no tree of an entry with a cause, and the commit of a checkout that failed', () => {
+    const history = named().add('related.resolved', { entries: [resolvedEntry(1, { commit: null, by: null, cause: 'not-found', detail: 'no tag v2.3.0' }), resolvedEntry(2, { cause: 'checkout', detail: 'a path is too long' })], fetches: [] });
+    const related = history.review().related!;
+    assert.deepEqual(relatedTrees(related), []);
+    assert.equal(resolvedEntries(related)[1]!.resolution.commit, '2'.repeat(40));
+  });
+
+  it('folds the failure of the namer, after which no answer comes', () => {
+    const history = relatedStarted().add('related.failed', { reason: 'the namer gave no JSON 2 times' });
+    assert.equal(history.review().related?.failure, 'the namer gave no JSON 2 times');
+    refuses(() => history.clone().add('related.named', { workerId: namer, entries: [], note: '' }), /after the namer failed/);
+    refuses(() => history.clone().add('related.failed', { reason: 'again' }), /failed twice/);
+  });
+
+  it('refuses a history the engine could not have written', () => {
+    refuses(() => relatedConfigured([]).start('survey').worker(30, 'survey').add('survey.recorded', surveyAnswer(worker(30))).finish('survey').add('related.failed', { reason: 'r' }), /reads no related repository/);
+    refuses(() => relatedConfigured().add('related.failed', { reason: 'r' }), /related/);
+    refuses(() => relatedStarted().add('related.named', { workerId: namer, entries: [namedEntry('gitlab.com/other/lib')], note: '' }), /no pattern of the permitted list matches/);
+    refuses(() => relatedStarted().add('related.named', { workerId: namer, entries: [namedEntry('github.com/acme/api'), namedEntry('GitHub.com/acme/API')], note: '' }), /same identity and the same revision/);
+    refuses(() => named().add('related.named', { workerId: namer, entries: [], note: '' }), /twice/);
+    refuses(() => relatedStarted().add('related.resolved', { entries: [], fetches: [] }), /before the answer of the namer/);
+    refuses(() => named().add('related.resolved', { entries: [resolvedEntry(1)], fetches: [] }), /leaves the accepted entry 2/);
+    refuses(() => named().add('related.resolved', { entries: [resolvedEntry(1), resolvedEntry(2), resolvedEntry(3)], fetches: [] }), /entry 3, which the answer of the namer did not accept/);
+    refuses(() => named().add('related.resolved', { entries: [resolvedEntry(1), resolvedEntry(2)], fetches: [{ place: 3, from: 'remote', startedAt: '2026-09-27T00:00:01.000Z', endedAt: '2026-09-27T00:00:02.000Z' }] }), /fetches for entry 3/);
+    refuses(() => resolved().add('related.resolved', { entries: [resolvedEntry(1), resolvedEntry(2)], fetches: [] }), /twice/);
+    refuses(() => named().add('related.lost', { phase: 'triage', entries: [{ place: 1, detail: 'd' }] }), /before the commits are recorded/);
+    refuses(() => named().add('related.resolved', { entries: [resolvedEntry(1, { commit: null, by: null, cause: 'timeout', detail: 'd' }), resolvedEntry(2)], fetches: [] }).add('related.lost', { phase: 'triage', entries: [{ place: 1, detail: 'd' }] }), /which has no tree/);
+    refuses(() => resolved().add('related.lost', { phase: 'triage', entries: [{ place: 1, detail: 'd' }] }).add('related.lost', { phase: 'finders', entries: [{ place: 1, detail: 'd' }] }), /twice/);
+    const citation = { text: 't', repository: 'github.com/acme/api', commit: '2222222', path: 'a', line: 1, place: { kind: 'finding', id: 'RIPPLE-1' }, result: 'found' };
+    refuses(() => resolved().add('related.cited', { citations: [citation] }).add('related.cited', { citations: [{ ...citation, result: 'no-line' }] }), /twice/);
+  });
+});

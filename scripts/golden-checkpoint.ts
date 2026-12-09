@@ -8,7 +8,7 @@ import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Checkpoint, type NewEvent } from '../src/checkpoint/checkpoint.ts';
-import { reviewVocabularyV1, reviewVocabularyV2, reviewVocabularyV3, reviewVocabularyV4, reviewVocabularyV6, reviewVocabularyV8, reviewVocabularyV9, reviewVocabularyV11, type RecordedCandidate, type ReviewConfigurationV1, type ScopeStateV1, type WorkerFinish, type WorkerLaunch } from '../src/checkpoint/events.ts';
+import { reviewVocabularyV1, reviewVocabularyV2, reviewVocabularyV3, reviewVocabularyV4, reviewVocabularyV6, reviewVocabularyV8, reviewVocabularyV9, reviewVocabularyV11, reviewVocabularyV19, type RecordedCandidate, type ReviewConfigurationV1, type ScopeStateV1, type WorkerFinish, type WorkerLaunch } from '../src/checkpoint/events.ts';
 import { checkpointIdentity } from '../src/checkpoint/identity.ts';
 import { ledgerFileName } from '../src/checkpoint/ledger.ts';
 import { finderAngles, type Angle, type Phase } from '../src/review/vocabulary.ts';
@@ -2998,13 +2998,14 @@ try {
       layers: Object.fromEntries(Object.entries(assessingConfiguration.settings.layers).filter(([name]) => !['review.language', 'github.executable', 'github.args'].includes(name))),
     },
   };
-  /** The phases of such a run up to the sweep, each worker tagged from `prefix`: the survey, the triage with `candidates`, and the finders with the assessor first, whose end `assess` records. */
-  const assessedToFinders = (history: ReviewHistory, prefix: string, candidates: readonly RecordedCandidate[], assess: () => void, finders: 'completed' | 'degraded'): void => {
+  /** The phases of such a run up to the sweep, each worker tagged from `prefix`: the survey, then what `relate` records between the survey and the triage, the triage with `candidates`, and the finders with the assessor first, whose end `assess` records. */
+  const assessedToFinders = (history: ReviewHistory, prefix: string, candidates: readonly RecordedCandidate[], assess: () => void, finders: 'completed' | 'degraded', relate: () => void = () => {}): void => {
     history.phaseV6('survey', () => {
       history.launch(`${prefix}01`, 'surveyor survey:survey');
       history.finishWorker(`${prefix}01`);
       history.add('survey.recorded', { workerId: history.id(`${prefix}01`), conventions: [], userRules: [], checks: null, note: '' });
     });
+    relate();
     history.phaseV6('triage', () => {
       history.launch(`${prefix}02`, 'triage triage:SCAN');
       history.finishWorker(`${prefix}02`);
@@ -3311,16 +3312,24 @@ try {
   const respondingConfiguration = { ...approvingConfiguration, settings: responseSettings(approvingConfiguration.settings) };
   const scanFix = { id: 'SCAN-1', decision: 'fix', grounds: 'an empty input reaches the dereference', fix: { approach: 'guard the null in changed() before it is read', rejected: [] }, leave: null, ask: null, departure: null, settled: [], origin: { value: 'introduced', basis: 'The change adds the read at src/changed.ts:1, and no path of the base reads the null.' } };
   const scanRanked = { id: 'SCAN-1', members: [], severity: 'major', summary: 'changed() dereferences a null', reason: 'a crash on reachable input' };
-  /** A read-only run of the pull request at version 18 with one finding, SCAN-1, to its report; `decide` records its decision phase\'s events after the decider\'s launch. */
-  const respondingRun = (worktree: string, prefix: string, decide: (history: ReviewHistory) => void): { readonly history: ReviewHistory; readonly id: string } => {
+  /**
+   * A read-only run of the pull request at version 18 with one finding,
+   * SCAN-1, to its report; `decide` records its decision phase\'s events
+   * after the decider\'s launch. A run of the related repositories gives
+   * `related`: its configuration at version 20, what `relate` records
+   * between the survey and the triage, and its report, which `report`
+   * records in place of the one here.
+   */
+  const respondingRun = (worktree: string, prefix: string, decide: (history: ReviewHistory) => void, related: { readonly configuration: object; readonly relate: (history: ReviewHistory) => void; readonly report: (history: ReviewHistory) => void } | null = null): { readonly history: ReviewHistory; readonly id: string } => {
     const created = checkpoint.createRun({ worktree });
     const history = new ReviewHistory(checkpoint, created.id, checkpoint.append(created.id, created.lastSequence, [{ kind: 'scope.captured', version: 3, payload: { ...pullRequestScope, pullRequest: { ...pullRequestScope.pullRequest, body: null } } }]).lastSequence);
-    history.add('review.configured', respondingConfiguration, 18);
+    if (related === null) history.add('review.configured', respondingConfiguration, 18);
+    else history.add('review.configured', related.configuration, 20);
     assessedToFinders(history, prefix, [history.candidate('SCAN-1', 'SCAN', 1)], () => {
       history.launch(`${prefix}05`, 'assessor finders:assessment');
       history.finishWorker(`${prefix}05`);
       history.add('assessment.recorded', { workerId: history.id(`${prefix}05`), ...lowAnswer });
-    }, 'completed');
+    }, 'completed', () => related?.relate(history));
     history.phaseV6('deduplication', () => {});
     history.phaseV6('verification', () => {
       history.add('verification.planned', { phase: 'verification', groups: [{ id: 'g1', candidateIds: ['SCAN-1'] }] });
@@ -3347,6 +3356,10 @@ try {
     history.finishWorker(`${prefix}40`);
     history.add('explanation.recorded', { workerId: history.id(`${prefix}40`), answer: checkpoint.evidence.put(`${JSON.stringify(assessedWriting)}\n`), dropped: [], unexplained: [] }, 5);
     history.add('phase.finished', { phase: 'explanation', attempt: 1, outcome: 'completed', blocker: null }, 9);
+    if (related !== null) {
+      related.report(history);
+      return { history, id: created.id };
+    }
     history.phaseV6('report', () => {
       history.add('report.written', {
         report: checkpoint.evidence.put('# Deep review report\n\nfixture report of a run of a pull request that records the 3 settings of the response\n'),
@@ -3498,6 +3511,184 @@ try {
     ] }, 2);
     respondingFix.add('fixes.replanned', { blocked: [], clusters: [], batches: [] });
   }, 'completed', { end: true });
+  // Four runs that read related repositories (R15 of a review that reads
+  // related repositories), since the check accepts at most 5 entries in one
+  // run. The first is a read-only run of the pull request at version 20 to
+  // its report: its namer fails once and is lost once, and the third
+  // answers with 5 accepted entries and one entry of each cause of the
+  // check; the commits come from the text, a remote and a local clone, and
+  // the report checks 2 citations. The second has 5 accepted entries and
+  // one entry of each cause of the step that finds the commits. The third,
+  // a fix run of no pull request at version 19, records that the namer
+  // failed. The fourth has one related tree, which the next invocation
+  // loses before the triage.
+  const permitted = ['git.example.com/shop/billing-db', 'git.example.com/shop/*', 'github.com/fixture/**'];
+  const namerRole = { role: 'namer', model: 'opus', effort: 'medium', budgetUsd: 8, timeoutMs: 600_000 };
+  const withRelatedSettings = <T extends { readonly roles: readonly object[]; readonly settings: { readonly values: object; readonly layers: object } }>(configuration: T, clones: readonly string[]) => ({
+    ...configuration,
+    roles: [...configuration.roles, namerRole],
+    settings: {
+      ...configuration.settings,
+      values: { ...configuration.settings.values, 'related.repositories': permitted, 'related.clones': clones },
+      layers: { ...configuration.settings.layers, 'related.repositories': 'repository', 'related.clones': clones.length === 0 ? 'default' : 'operator' },
+    },
+  });
+  const relatedReadConfiguration = withRelatedSettings(respondingConfiguration, ['/fixture/clones']);
+  /** The phase `related` at `attempt`, at versions 9 and 10 of the kinds that name it, with `body` after its start, and its finish unless the engine exited first (null). */
+  const relatedPhase = (history: ReviewHistory, attempt: number, body: () => void, outcome: 'completed' | 'degraded' | null = 'completed'): void => {
+    history.add('phase.started', { phase: 'related', attempt }, 9);
+    history.add('worktree.checked', { phase: 'related', attempt, moment: 'start', drifted: false, head: null, files: [], strays: [] }, 10);
+    body();
+    if (outcome !== null) history.add('phase.finished', { phase: 'related', attempt, outcome, blocker: null }, 10);
+  };
+  const entry = (repository: string, revision: { kind: string; name: string } | null, source: object, state = 'accepted', found: object | null = null) => ({
+    repository, revision, reason: `A reviewer of the change reads the code of ${repository} that the change ports or calls.`, source, state, found,
+  });
+  const commitSource = (quote: string) => ({ kind: 'commit', commit: fixScope.head, quote });
+  const pullSource = (quote: string) => ({ kind: 'pull-request', quote });
+  const fileSource = (quote: string) => ({ kind: 'file', path: 'README.md', quote });
+  const accepted = [
+    entry('git.example.com/shop/billing-db', { kind: 'tag', name: 'v2.3.0' }, commitSource('Port close_month from shop/billing-db v2.3.0')),
+    entry('github.com/fixture/client', { kind: 'branch', name: 'main' }, pullSource('the client in fixture/client calls changed()')),
+    entry('github.com/fixture/schema', { kind: 'commit', name: '5'.repeat(40) }, pullSource(`Depends-On: fixture/schema ${'5'.repeat(40)}`)),
+    entry('git.example.com/shop/api', null, fileSource('The API lives in shop/api.'), 'accepted', { base: true, change: true }),
+    entry('github.com/fixture/tools', { kind: 'pull-request', name: '17' }, commitSource('Needs fixture/tools#17')),
+  ];
+  const time = (second: number): string => `2026-09-27T02:00:${String(second).padStart(2, '0')}.000Z`;
+  respondingRun('/fixture/related', '27', (history) => {
+    history.add('decisions.recorded', { workerId: history.id('2732'), decisions: [scanFix], addedLines: [] }, 3);
+  }, {
+    configuration: relatedReadConfiguration,
+    relate: (history) => {
+      relatedPhase(history, 1, () => {
+        history.launch('2750', 'namer related:related');
+        history.finishWorker('2750');
+        history.add('attempt.failed', { phase: 'related', key: 'related', workerId: history.id('2750'), reason: 'the answer does not match the output schema', fault: 'unit' }, 10);
+        history.launch('2751', 'namer related:related');
+        history.add('worker.lost', { workerId: history.id('2751'), phase: 'related', key: 'related', reason: 'the engine exited while the worker ran' }, 8);
+      }, null);
+      relatedPhase(history, 2, () => {
+        history.launch('2752', 'namer related:related');
+        history.finishWorker('2752');
+        history.add('related.named', {
+          workerId: history.id('2752'),
+          entries: [
+            ...accepted,
+            entry('https://github.com/fixture/other', null, pullSource('see https://github.com/fixture/other'), 'malformed'),
+            entry('github.com/fixture/ghost', null, commitSource('Ports the parser of fixture/ghost'), 'no-source'),
+            entry('gitlab.com/other/lib', { kind: 'tag', name: 'v1.0.0' }, pullSource('Port the parser from other/lib v1.0.0'), 'outside-list'),
+            entry('git.example.com/shop/ledger', null, pullSource('the ledger in shop/ledger reads the same table'), 'needs-exact'),
+            entry('git.example.com/shop/billing-db', { kind: 'tag', name: 'v2.3.0' }, commitSource('Port close_month from shop/billing-db v2.3.0'), 'duplicate'),
+            entry('github.com/fixture/extra', null, pullSource('fixture/extra uses the same format'), 'limit'),
+          ],
+          note: 'The description also names "the billing service", which no text turns into an identity.',
+        });
+        history.add('related.resolved', {
+          entries: [
+            { place: 1, commit: '1'.repeat(40), by: 'remote', cause: null, detail: null },
+            { place: 2, commit: '2'.repeat(40), by: 'remote', cause: null, detail: null },
+            { place: 3, commit: '5'.repeat(40), by: 'text', cause: null, detail: null },
+            { place: 4, commit: '4'.repeat(40), by: 'local', cause: null, detail: null },
+            { place: 5, commit: '6'.repeat(40), by: 'remote', cause: null, detail: null },
+          ],
+          fetches: [
+            { place: 1, from: 'remote', startedAt: time(1), endedAt: time(2) },
+            { place: 2, from: 'remote', startedAt: time(2), endedAt: time(3) },
+            { place: 3, from: 'remote', startedAt: time(3), endedAt: time(4) },
+            { place: 4, from: 'local', startedAt: time(4), endedAt: time(5) },
+            { place: 5, from: 'remote', startedAt: time(5), endedAt: time(6) },
+          ],
+        });
+      });
+    },
+    report: (history) => {
+      history.phaseV6('report', () => {
+        history.add('related.cited', { citations: [
+          { text: `git.example.com/shop/billing-db@1111111:sql/close_month.sql:12`, repository: 'git.example.com/shop/billing-db', commit: '1111111', path: 'sql/close_month.sql', line: 12, place: { kind: 'finding', id: 'SCAN-1' }, result: 'found' },
+          { text: `github.com/fixture/client@2222222:src/missing.ts:3`, repository: 'github.com/fixture/client', commit: '2222222', path: 'src/missing.ts', line: 3, place: { kind: 'decision', id: 'SCAN-1' }, result: 'no-file' },
+        ] });
+        history.add('report.written', {
+          report: checkpoint.evidence.put('# Deep review report\n\nfixture report of a run of a pull request that read 5 related repositories\n'),
+          statistics: { phases: [...reviewVocabularyV19.phases.slice(0, reviewVocabularyV19.phases.indexOf('explanation') + 1), 'report' as const].map((phase) => ({ phase, ...documentedSpend(({ survey: 1, related: 3, triage: 1, finders: 10, verification: 1, sweep: 1, 'merge-rank': 1, decision: 1, explanation: 1 } as Partial<Record<Phase, number>>)[phase] ?? 0) })), total: documentedSpend(20), budgetApplied: true },
+          patches: [],
+        }, 9);
+      });
+    },
+  });
+  /** A read-only run of the pull request at version 20 to the end of its phase `related`, whose events `relate` records, each worker tagged from `prefix`. */
+  const relatedOnly = (worktree: string, prefix: string, relate: (history: ReviewHistory) => void): ReviewHistory => {
+    const created = checkpoint.createRun({ worktree });
+    const history = new ReviewHistory(checkpoint, created.id, checkpoint.append(created.id, created.lastSequence, [{ kind: 'scope.captured', version: 3, payload: { ...pullRequestScope, pullRequest: { ...pullRequestScope.pullRequest, body: null } } }]).lastSequence);
+    history.add('review.configured', relatedReadConfiguration, 20);
+    history.phaseV6('survey', () => {
+      history.launch(`${prefix}01`, 'surveyor survey:survey');
+      history.finishWorker(`${prefix}01`);
+      history.add('survey.recorded', { workerId: history.id(`${prefix}01`), conventions: [], userRules: [], checks: null, note: '' });
+    });
+    relate(history);
+    return history;
+  };
+  relatedOnly('/fixture/related-unresolved', '28', (history) => {
+    relatedPhase(history, 1, () => {
+      history.launch('2840', 'namer related:related');
+      history.finishWorker('2840');
+      history.add('related.named', { workerId: history.id('2840'), entries: accepted, note: '' });
+      history.add('related.resolved', {
+        entries: [
+          { place: 1, commit: null, by: null, cause: 'not-found', detail: 'the remote has no tag v2.3.0' },
+          { place: 2, commit: null, by: null, cause: 'unreachable', detail: 'fatal: could not read Username for https://github.com' },
+          { place: 3, commit: null, by: null, cause: 'unresolved', detail: 'no ref of the remote contains the commit, and the remote does not give it by its name' },
+          { place: 4, commit: null, by: null, cause: 'timeout', detail: 'git fetch ran past 300 seconds' },
+          { place: 5, commit: '6'.repeat(40), by: 'remote', cause: 'checkout', detail: 'a path of the tree is too long for this file system' },
+        ],
+        fetches: [{ place: 5, from: 'remote', startedAt: time(1), endedAt: time(2) }],
+      });
+    });
+  });
+  const failedRun = checkpoint.createRun({ worktree: '/fixture/related-failed' });
+  const failed = new ReviewHistory(checkpoint, failedRun.id, checkpoint.append(failedRun.id, failedRun.lastSequence, [{ kind: 'scope.captured', version: 2, payload: { ...fixScope, request: { paths: [], exclude: [] }, excluded: { paths: [], count: 0 } } }]).lastSequence);
+  failed.add('review.configured', withRelatedSettings({ ...documentedConfiguration, roles: [...documentedConfiguration.roles, assessorRole], settings: responseSettings(documentedConfiguration.settings) }, []), 19);
+  failed.phaseV6('survey', () => {
+    failed.launch('2901', 'surveyor survey:survey');
+    failed.finishWorker('2901');
+    failed.add('survey.recorded', {
+      workerId: failed.id('2901'),
+      conventions: [],
+      userRules: [],
+      checks: [
+        { kind: 'build', command: comparedChecks.build, basis: 'stated', source: { path: 'package.json', quote: '"build"' }, missingTool: null, reason: null },
+        { kind: 'typecheck', command: null, basis: null, source: null, missingTool: null, reason: 'the project has no type checker' },
+        { kind: 'lint', command: null, basis: null, source: null, missingTool: null, reason: 'the project has no linter' },
+        { kind: 'test', command: comparedChecks.test, basis: 'stated', source: { path: 'package.json', quote: '"test"' }, missingTool: null, reason: null },
+      ],
+      note: '',
+    });
+    failed.add('checks.planned', { checks: [
+      { kind: 'build', command: comparedChecks.build, origin: 'survey', layer: null, reason: null, source: { path: 'package.json', quote: '"build"', basis: 'stated' } },
+      { kind: 'typecheck', command: null, origin: 'none', layer: null, reason: 'the project has no type checker', source: null },
+      { kind: 'lint', command: null, origin: 'none', layer: null, reason: 'the project has no linter', source: null },
+      { kind: 'test', command: comparedChecks.test, origin: 'survey', layer: null, reason: null, source: { path: 'package.json', quote: '"test"', basis: 'stated' } },
+    ] }, 3);
+  });
+  relatedPhase(failed, 1, () => {
+    for (const tag of ['2940', '2941']) {
+      failed.launch(tag, 'namer related:related');
+      failed.finishWorker(tag, 'failed');
+      failed.add('attempt.failed', { phase: 'related', key: 'related', workerId: failed.id(tag), reason: 'failed: The answer does not match the output schema', fault: 'unit' }, 10);
+    }
+    failed.add('related.failed', { reason: 'failed: The answer does not match the output schema' });
+  }, 'degraded');
+  const lost = relatedOnly('/fixture/related-lost', '30', (history) => {
+    relatedPhase(history, 1, () => {
+      history.launch('3040', 'namer related:related');
+      history.finishWorker('3040');
+      history.add('related.named', { workerId: history.id('3040'), entries: [accepted[0]!], note: '' });
+      history.add('related.resolved', { entries: [{ place: 1, commit: '1'.repeat(40), by: 'remote', cause: null, detail: null }], fetches: [{ place: 1, from: 'remote', startedAt: time(1), endedAt: time(2) }] });
+    });
+  });
+  // A later invocation finds no tree and cannot make it again, so it records the loss before the triage's worker starts (R17).
+  lost.startedAt('triage', 1);
+  lost.add('related.lost', { phase: 'triage', entries: [{ place: 1, detail: 'the store has no commit 1111111, and git fetch could not read the remote' }] });
   const evidence = checkpoint.evidence.put('fixture evidence\r\nwith two lines\n');
   const expected = { runs: checkpoint.listRuns(), evidence: [evidence, scope.patch, finish.stdout, finish.stderr] };
   writeFileSync(join(output, 'expected.json'), `${JSON.stringify(expected, null, 2)}\n`);

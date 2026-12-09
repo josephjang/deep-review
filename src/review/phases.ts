@@ -610,6 +610,8 @@ export function taskFor(unit: Unit, review: ReviewState, options: TaskOptions = 
     case 'survey':
       if (options.survey === undefined || options.survey === null) throw new Error('The surveyor\'s task names what the invocation knows for the survey and needs it');
       return surveyTaskOf(review, options.survey);
+    case 'related':
+      throw new Error('The phase related has no unit yet, so no namer is launched');
     case 'triage':
       if (options.commitMessages === undefined || options.commitMessages === null) throw new Error('The triage\'s task lists the commit messages of the change and needs them');
       return triageTask(options.commitMessages, !review.assessmentStep);
@@ -900,6 +902,8 @@ function contributionEvent(unit: Unit, receipt: WorkerReceipt, review: ReviewSta
       const checked = checkSurveyAnswer(output, { worktree, lookup: worktreeLookup(worktree), setting: review.configuration.survey.userRules, fix: review.fix !== null, inputs: context.survey(), standing: standingSurvey(review) });
       return { kind: 'survey.recorded', version: 1, payload: { workerId: receipt.workerId, ...checked } };
     }
+    case 'related':
+      throw new Error('The phase related has no unit yet, so no namer answers');
     case 'triage': {
       // The launcher held the answer to the schema of the run's triage (`unitOutputSchema`).
       const output = receipt.output as TriageOutput | TriageOutputV2;

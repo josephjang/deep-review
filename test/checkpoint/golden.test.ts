@@ -14,6 +14,7 @@ import { demandOf } from '../../src/checkpoint/demand-state.ts';
 import { recordedResponse, recordsResponses } from '../../src/checkpoint/settings-state.ts';
 import { postedReviewOf, recordedPolicyOf } from '../../src/checkpoint/publish-fold.ts';
 import { conditionsOf } from '../../src/checkpoint/review-fold.ts';
+import { relatedTrees } from '../../src/checkpoint/related-state.ts';
 import type { ArtifactReference } from '../../src/evidence/store.ts';
 import { frozenWrittenAnswerOf, recordedAnswerOf } from '../../src/review/explanation.ts';
 import { answerPhases, fixPhases } from '../../src/review/vocabulary.ts';
@@ -218,6 +219,12 @@ describe('golden checkpoints', () => {
           if (review !== null && recordedConfiguration !== undefined && !('codex' in recordedConfiguration)) {
             const onWindows = !runs[index]!.worktree.startsWith('/');
             assert.deepEqual(review.configuration.codex, review.configuration.runtime === 'codex' && onWindows ? { windowsSandbox: 'unelevated' } : null, `${name} run ${String(index)} configuration.codex`);
+          }
+          // A review recorded before the related repositories existed reads as one that permitted none: no related state, its phase skipped (R3 and R21 of a review that reads related repositories).
+          if (review !== null && !('relatedStep' in ((recorded as { review?: object | null }).review ?? {}))) {
+            assert.equal(review.relatedStep, false, `${name} run ${String(index)} relatedStep`);
+            assert.equal(review.related, null, `${name} run ${String(index)} related`);
+            assert.equal(review.phases.related.status, 'skipped', `${name} run ${String(index)} related phase`);
           }
         }
       }
@@ -652,6 +659,40 @@ describe('golden checkpoints', () => {
       assert.equal(fixing.run.scope?.pullRequest ?? null, null);
       assert.deepEqual(fixing.review.fix?.plan?.routes, [{ id: 'SCAN-1', route: 'held' }, { id: 'SCAN-2', route: 'fixer' }]);
       assert.equal(recordsResponses(runOf('/fixture/approved').review.configuration), false, 'a run configured at version 16 records no response');
+    });
+  }
+
+  // The runs that read related repositories, which every fixture from schema-1-27 on holds (R15, R17, R21 of a review that reads related repositories).
+  for (const name of fixtures.filter((fixture) => Number(fixturePattern.exec(fixture)![2]) >= 27)) {
+    it(`folds ${name}'s four runs that read related repositories: the causes of the check and of the commits, a failed namer and a lost tree`, () => {
+      const copy = join(sandbox, name);
+      cpSync(join(fixturesRoot, name), copy, { recursive: true });
+      const checkpoint = Checkpoint.open(copy, { engine: 'golden-test' });
+      opened.push(checkpoint);
+      const runs = checkpoint.foldRuns();
+      const reviewOf = (worktree: string) => {
+        const review = runs.find((candidate) => candidate.worktree === worktree)?.review;
+        assert.ok(review !== null && review !== undefined && review.related !== null, `the fixture holds ${worktree} with its related repositories`);
+        return { review, related: review.related };
+      };
+      const read = reviewOf('/fixture/related');
+      assert.deepEqual(read.related.permitted, ['git.example.com/shop/billing-db', 'git.example.com/shop/*', 'github.com/fixture/**']);
+      assert.deepEqual(read.related.named?.entries.map((entry) => entry.state), ['accepted', 'accepted', 'accepted', 'accepted', 'accepted', 'malformed', 'no-source', 'outside-list', 'needs-exact', 'duplicate', 'limit']);
+      assert.deepEqual(relatedTrees(read.related).map((tree) => [tree.place, tree.resolution.by]), [[1, 'remote'], [2, 'remote'], [3, 'text'], [4, 'local'], [5, 'remote']]);
+      assert.deepEqual(read.related.citations.map((citation) => citation.result), ['found', 'no-file']);
+      assert.deepEqual(read.review.phases.related, { status: 'completed', attempt: 2 }, 'the namer failed once and was lost once');
+      assert.notEqual(read.review.report, null);
+      const unresolved = reviewOf('/fixture/related-unresolved');
+      assert.deepEqual(unresolved.related.resolved?.entries.map((entry) => entry.cause), ['not-found', 'unreachable', 'unresolved', 'timeout', 'checkout']);
+      assert.deepEqual(relatedTrees(unresolved.related), [], 'no entry has a tree');
+      const failed = reviewOf('/fixture/related-failed');
+      assert.equal(failed.review.configuration.fix, true);
+      assert.equal(failed.related.failure, 'failed: The answer does not match the output schema');
+      assert.deepEqual(failed.review.phases.related, { status: 'degraded', attempt: 1 });
+      const lost = reviewOf('/fixture/related-lost');
+      assert.deepEqual(lost.related.lost.map((tree) => [tree.place, tree.phase]), [[1, 'triage']]);
+      assert.deepEqual(relatedTrees(lost.related), [], 'a worker after the loss has no tree');
+      assert.deepEqual(relatedTrees(lost.related, lost.related.lost[0]!.sequence - 1).map((tree) => tree.place), [1], 'a worker before it had the tree');
     });
   }
 

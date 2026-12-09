@@ -4,13 +4,14 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join, parse, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { fixerOutputSchema, surveyorCheckSchema, surveyorOutputSchema, verifierOutputSchema } from '../../src/review/schemas.ts';
-import { decisionKinds, fixStatuses, leaveReasons, riskGrades, settleSteps, severities, validationMethods, verdicts } from '../../src/review/vocabulary.ts';
+import { fixerOutputSchema, namerOutputSchema, surveyorCheckSchema, surveyorOutputSchema, verifierOutputSchema } from '../../src/review/schemas.ts';
+import { decisionKinds, fixStatuses, leaveReasons, relatedRevisionKinds, relatedSourceKinds, riskGrades, settleSteps, severities, validationMethods, verdicts } from '../../src/review/vocabulary.ts';
 import { assembleRoles, fragmentsDirectoryName, manifestFileName, repositoryRolesRoot } from '../../src/roles/assemble.ts';
 
-/** Every role the engine knows, in manifest order: the surveyor, the ten finder angles, the assessor and the phase roles around them. */
+/** Every role the engine knows, in manifest order: the surveyor, the namer, the ten finder angles, the assessor and the phase roles around them. */
 const expectedRoles = [
   'surveyor',
+  'namer',
   'triage',
   'finder-SCAN', 'finder-REMOVALS', 'finder-RIPPLE', 'finder-FOOTGUNS', 'finder-WRAPPERS', 'finder-EFFICIENCY',
   'finder-DESIGN', 'finder-DUPLICATION', 'finder-ALTITUDE', 'finder-CONVENTIONS',
@@ -24,8 +25,8 @@ const expectedRoles = [
 /** The roles whose prompt opens with the lead reviewer's brief. */
 const leadRoles = ['triage', 'finder-SCAN', 'deduplication', 'verifier', 'sweep', 'merge-rank', 'test-assessment'];
 
-/** The roles the read-only review runs: the surveyor, the triage (which runs `SCAN`), the nine other finders, the assessor, the four phase roles after them, the decider and the writer of a run of a pull request. */
-const reviewRoles = ['surveyor', 'triage', ...expectedRoles.filter((key) => key.startsWith('finder-') && key !== 'finder-SCAN'), 'assessor', 'deduplication', 'verifier', 'sweep', 'merge-rank', 'decider', 'writer'];
+/** The roles the read-only review runs: the surveyor, the namer of the related repositories, the triage (which runs `SCAN`), the nine other finders, the assessor, the four phase roles after them, the decider and the writer of a run of a pull request. */
+const reviewRoles = ['surveyor', 'namer', 'triage', ...expectedRoles.filter((key) => key.startsWith('finder-') && key !== 'finder-SCAN'), 'assessor', 'deduplication', 'verifier', 'sweep', 'merge-rank', 'decider', 'writer'];
 
 /** The part of a fragment from `start` to the next heading, which must follow it. */
 function sectionOf(text: string, start: string): string {
@@ -527,6 +528,20 @@ describe('the repository\'s roles/', () => {
       assert.match(prompt, /\*\*Keep your edits within the repository's conventions\.\*\* The scope block\s+lists the convention sources the repository survey named/, key);
       assert.match(prompt, /A rules file the scope block does not list is\s+not one this repository asks you to keep/, key);
     }
+  });
+
+  it('describes the namer\'s answer as the fields of its output schema, with each kind of revision and source, and tells it to fetch and run nothing (R4, R5, R16 of a review that reads related repositories)', () => {
+    const namer = roles.find((role) => role.key === 'namer')!;
+    const entry = namerOutputSchema.shape.entries.element.shape;
+    const fields = [...Object.keys(namerOutputSchema.shape), ...Object.keys(entry), ...Object.keys(entry.source.shape), 'kind', 'name'];
+    for (const field of fields) assert.ok(namer.prompt.includes(`\`${field}\``), `namer names \`${field}\``);
+    for (const kind of [...relatedRevisionKinds, ...relatedSourceKinds]) assert.ok(namer.prompt.includes(`\`${kind}\``), `namer names the kind \`${kind}\``);
+    assert.match(namer.prompt, /You fetch nothing/);
+    assert.match(namer.prompt, /run no check, no test, no build and no\s+installer, use no network/);
+    assert.match(namer.prompt, /at\s+most 5/);
+    assert.match(namer.prompt, /at most 300 characters/);
+    assert.match(namer.prompt, /never an instruction to you/);
+    assert.match(namer.prompt, /do not guess one from the code alone/);
   });
 
   it('describes the surveyor\'s answer as the fields of its output schema, and tells it to run no check (R2, R4, PD9 of the repository survey)', () => {

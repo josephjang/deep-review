@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { z } from 'zod';
-import { fixSettingsRecordedV1, languageTagSchemaV1, recordedSettingsV1, recordedSettingsV2, recordedSettingsV3, recordedSettingsV4, recordedSettingsV5, reviewConfiguredV6, reviewConfiguredV9, reviewConfiguredV15, reviewConfiguredV16, settingsRecordedV1, type ReviewConfiguration } from '../../src/checkpoint/events.ts';
+import { fixSettingsRecordedV1, languageTagSchemaV1, recordedSettingsV1, recordedSettingsV2, recordedSettingsV3, recordedSettingsV4, recordedSettingsV5, recordedSettingsV6, recordedSettingsV7, reviewConfiguredV6, reviewConfiguredV9, reviewConfiguredV15, reviewConfiguredV16, settingsRecordedV1, type ReviewConfiguration } from '../../src/checkpoint/events.ts';
 import { recordedSetting } from '../../src/checkpoint/settings-state.ts';
 import { repositoryConfigPath, type ConfigFile } from '../../src/config/files.ts';
 import { fixSettingsRecordOf, recordedNames, settingOf, settingsRecordOf, settingsRecordV2Of, settingsRecordV3Of, settingsRecordVersion } from '../../src/config/record.ts';
@@ -49,10 +49,13 @@ const v5 = (fix: boolean, runtime = 'claude') => ({
 describe('the record of the settings', () => {
   it('freezes in the events the registry\'s names, layers and values of scope.default', () => {
     const existing = ['findings.existing.critical', 'findings.existing.major', 'findings.existing.minor'];
-    assert.deepEqual([...recordedSettingsV5.names], settingNames);
-    assert.deepEqual([...recordedSettingsV4.names], settingNames.filter((name) => !['review.language', 'review.approval', 'github.executable', 'github.args'].includes(name)), 'version 4 of the record added the 3 settings of the response to version 1, and nothing else');
+    const related = ['related.repositories', 'related.clones'];
+    assert.deepEqual([...recordedSettingsV7.names], settingNames);
+    assert.deepEqual([...recordedSettingsV6.names], settingNames.filter((name) => !['review.language', 'review.approval', 'github.executable', 'github.args'].includes(name)), 'version 6 of the record added the 2 settings of the related repositories to version 4, and nothing else');
+    assert.deepEqual([...recordedSettingsV5.names], settingNames.filter((name) => !related.includes(name)), 'version 7 of the record added the 2 settings of the related repositories to version 5, and nothing else');
+    assert.deepEqual([...recordedSettingsV4.names], recordedSettingsV5.names.filter((name) => !['review.language', 'review.approval', 'github.executable', 'github.args'].includes(name)), 'version 4 of the record added the 3 settings of the response to version 1, and nothing else');
     assert.deepEqual([...recordedSettingsV4.existing], existing);
-    assert.deepEqual([...recordedSettingsV3.names], settingNames.filter((name) => !existing.includes(name)), 'version 5 of the record added the 3 settings of the response to version 3, and nothing else');
+    assert.deepEqual([...recordedSettingsV3.names], recordedSettingsV5.names.filter((name) => !existing.includes(name)), 'version 5 of the record added the 3 settings of the response to version 3, and nothing else');
     assert.deepEqual([...recordedSettingsV2.names], recordedSettingsV3.names.filter((name) => name !== 'review.approval'), 'version 3 of the record added the policy of the review, and nothing else');
     assert.deepEqual([...recordedSettingsV1.names], recordedSettingsV3.names.filter((name) => !['review.language', 'review.approval', 'github.executable', 'github.args'].includes(name)), 'version 2 of the record added the language and the executable of gh with its arguments, and nothing else');
     assert.deepEqual([...recordedSettingsV3.approvalPolicies], [...approvalPolicies], 'the record takes the values of the policy the setting takes');
@@ -78,12 +81,15 @@ describe('the record of the settings', () => {
   it('names at each version of the record the settings that version adds to version 1, and only the ones it names (R10 of what a review asks)', () => {
     const v2 = ['review.language', 'github.executable', 'github.args'];
     const existing = ['findings.existing.critical', 'findings.existing.major', 'findings.existing.minor'];
+    const related = ['related.repositories', 'related.clones'];
     const versions = [
       { version: 1, record: recordedSettingsV1, added: [] },
       { version: 2, record: recordedSettingsV2, added: v2 },
       { version: 3, record: recordedSettingsV3, added: [...v2, 'review.approval'] },
       { version: 4, record: recordedSettingsV4, added: existing },
       { version: 5, record: recordedSettingsV5, added: [...v2, 'review.approval', ...existing] },
+      { version: 6, record: recordedSettingsV6, added: [...existing, ...related] },
+      { version: 7, record: recordedSettingsV7, added: [...v2, 'review.approval', ...existing, ...related] },
     ] as const;
     for (const configuration of [v5(true), v5(true, 'codex')]) {
       const first = recordedNames(configuration);

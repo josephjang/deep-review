@@ -21,8 +21,11 @@ const before = {
   checkRan: (): number => 3,
 };
 
-/** The phases the engine wrote before the checks on the base and the explanation, which the expressions above covered. */
-const earlierPhases = phases.filter((phase) => phase !== 'base-checks' && phase !== 'explanation');
+/** The phases the engine wrote before the checks on the base, the explanation and the related repositories, which the expressions above covered. */
+const earlierPhases = phases.filter((phase) => phase !== 'base-checks' && phase !== 'explanation' && phase !== 'related');
+
+/** Today's phases less the related repositories', which version 19 of the vocabulary added. */
+const phasesBeforeRelated = phases.filter((phase) => phase !== 'related');
 
 /** Every list of the phases in `of`, the empty one among them. */
 const subsets = (of: readonly Phase[]): Phase[][] => of.reduce<Phase[][]>((lists, phase) => [...lists, ...lists.map((list) => [...list, phase])], [[]]);
@@ -58,7 +61,7 @@ describe('the version each event that names a phase is written at', () => {
     assert.equal(writtenVersion('check.started', ['base-checks']), 2);
     assert.equal(writtenVersion('check.ran', ['base-checks']), 4);
     assert.equal(writtenVersion('report.written', ['base-checks']), 7);
-    assert.equal(writtenVersion('report.written', phases.filter((phase) => phase !== 'explanation')), 7, 'a report with a row for every phase but the explanation, documentation among them');
+    assert.equal(writtenVersion('report.written', phasesBeforeRelated.filter((phase) => phase !== 'explanation')), 7, 'a report with a row for every phase but the explanation, documentation among them');
     assert.equal(writtenVersion('tree.revised', ['base-checks']), 2, 'no run on the base revises the tree, so no version names it');
     assert.equal(writtenVersion('worker.lost', ['base-checks']), 5, 'the phase has no worker');
     assert.equal(writtenVersion('fix.recorded', ['repair'], { comparisons: true, cites: false }), 4);
@@ -76,14 +79,35 @@ describe('the version each event that names a phase is written at', () => {
     for (const fault of attemptFaults) assert.equal(writtenVersion('attempt.failed', ['explanation'], { fault }), 9, fault);
     assert.equal(writtenVersion('worker.lost', ['explanation']), 7);
     assert.equal(writtenVersion('report.written', ['explanation']), 8);
-    assert.equal(writtenVersion('report.written', phases), 8, 'a report with a row for every phase, the explanation among them');
+    assert.equal(writtenVersion('report.written', phasesBeforeRelated), 8, 'a report with a row for every phase but the related repositories\', the explanation among them');
     assert.equal(writtenVersion('tree.revised', ['explanation']), 2, 'the writer edits nothing, so no version names it');
     assert.equal(writtenVersion('check.started', ['explanation']), 1, 'the phase runs no check');
-    for (const phase of phases.filter((candidate) => candidate !== 'explanation')) {
+    for (const phase of phasesBeforeRelated.filter((candidate) => candidate !== 'explanation')) {
       assert.ok(writtenVersion('phase.started', [phase]) < 8, `phase.started ${phase}`);
       assert.ok(writtenVersion('phase.finished', [phase]) < 9, `phase.finished ${phase}`);
       assert.ok(writtenVersion('worker.lost', [phase]) < 7, `worker.lost ${phase}`);
       for (const fault of attemptFaults) assert.ok(writtenVersion('attempt.failed', [phase], { fault }) < 9, `attempt.failed ${phase} ${fault}`);
+    }
+  });
+
+  // The versions the design of a review that reads related repositories names: each of the six kinds that name its phase, and nothing else.
+  it('names the related repositories\' phase only at the versions that first hold it, and leaves every other run\'s events at their versions', () => {
+    assert.equal(writtenVersion('phase.started', ['related']), 9);
+    assert.equal(writtenVersion('phase.finished', ['related']), 10);
+    for (const moment of worktreeMoments) assert.equal(writtenVersion('worktree.checked', ['related'], { moment }), 10, moment);
+    for (const fault of attemptFaults) assert.equal(writtenVersion('attempt.failed', ['related'], { fault }), 10, fault);
+    assert.equal(writtenVersion('worker.lost', ['related']), 8);
+    assert.equal(writtenVersion('report.written', ['related']), 9);
+    assert.equal(writtenVersion('report.written', phases), 9, 'a report with a row for every phase, the related repositories\' among them');
+    assert.equal(writtenVersion('tree.revised', ['related']), 2, 'the namer edits nothing, so no version names it');
+    assert.equal(writtenVersion('check.started', ['related']), 1, 'the phase runs no check');
+    for (const phase of phasesBeforeRelated) {
+      assert.ok(writtenVersion('phase.started', [phase]) < 9, `phase.started ${phase}`);
+      assert.ok(writtenVersion('phase.finished', [phase]) < 10, `phase.finished ${phase}`);
+      assert.ok(writtenVersion('worker.lost', [phase]) < 8, `worker.lost ${phase}`);
+      assert.ok(writtenVersion('report.written', [phase]) < 9, `report.written ${phase}`);
+      for (const moment of worktreeMoments) assert.ok(writtenVersion('worktree.checked', [phase], { moment }) < 10, `worktree.checked ${phase} ${moment}`);
+      for (const fault of attemptFaults) assert.ok(writtenVersion('attempt.failed', [phase], { fault }) < 10, `attempt.failed ${phase} ${fault}`);
     }
   });
 

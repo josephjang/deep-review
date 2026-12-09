@@ -17,6 +17,7 @@ import {
   attemptFailedV7,
   attemptFailedV8,
   attemptFailedV9,
+  attemptFailedV10,
   blockerSchema,
   blockerSchemaV3,
   blockerSchemaV5,
@@ -62,6 +63,7 @@ import {
   phaseFinishedV7,
   phaseFinishedV8,
   phaseFinishedV9,
+  phaseFinishedV10,
   phaseStartedV1,
   phaseStartedV2,
   phaseStartedV3,
@@ -70,6 +72,7 @@ import {
   phaseStartedV6,
   phaseStartedV7,
   phaseStartedV8,
+  phaseStartedV9,
   publishDroppedV1,
   publishPostedV1,
   publishPreparedV1,
@@ -82,6 +85,7 @@ import {
   reportWrittenV6,
   reportWrittenV7,
   reportWrittenV8,
+  reportWrittenV9,
   reviewConfiguredV4,
   reviewConfiguredV5,
   reviewConfiguredV6,
@@ -113,6 +117,7 @@ import {
   reviewVocabularyV16,
   reviewVocabularyV17,
   reviewVocabularyV18,
+  reviewVocabularyV19,
   decisionsRecordedV3,
   originJudgedV1,
   approvalVocabularyV1,
@@ -140,6 +145,7 @@ import {
   workerLostV5,
   workerLostV6,
   workerLostV7,
+  workerLostV8,
   worktreeCheckedV2,
   worktreeCheckedV3,
   worktreeCheckedV4,
@@ -148,6 +154,7 @@ import {
   worktreeCheckedV7,
   worktreeCheckedV8,
   worktreeCheckedV9,
+  worktreeCheckedV10,
 } from '../../src/checkpoint/events.ts';
 import { hintRules } from '../../src/review/checks/discover.ts';
 import { normalizeClaimPath } from '../../src/review/claims.ts';
@@ -207,6 +214,13 @@ import {
   demandKinds,
   demandReasons,
   existingResponses,
+  citationPlaceKinds,
+  citationResults,
+  commitMarks,
+  namedCauses,
+  relatedRevisionKinds,
+  relatedSourceKinds,
+  resolvedCauses,
 } from '../../src/review/vocabulary.ts';
 
 // The review events freeze the vocabulary they record. If a test against
@@ -214,8 +228,10 @@ import {
 // as they are, declare a new version of every event that carries the
 // changed words, and point the test at that version's lists.
 
-/** Today's phases less the explanation, which version 11 added and every earlier version lacks. */
-const phasesBeforeExplanation = phases.filter((phase) => phase !== 'explanation');
+/** Today's phases less the related repositories', which version 19 added and every earlier version lacks. */
+const phasesBeforeRelated = phases.filter((phase) => phase !== 'related');
+/** Today's phases less the related repositories' and the explanation, which version 11 added and every earlier version lacks. */
+const phasesBeforeExplanation = phasesBeforeRelated.filter((phase) => phase !== 'explanation');
 /** Today's phases less the explanation and the checks on the base, which version 9 added and every earlier version lacks. */
 const phasesBeforeBase = phasesBeforeExplanation.filter((phase) => phase !== 'base-checks');
 /** Today's check phases less the checks on the base. */
@@ -997,7 +1013,7 @@ describe('the review vocabulary frozen by the v11 events', () => {
   const item = (id: number): Record<string, unknown> => ({ id, url: `https://github.com/octo/parse/pull/42#discussion_r${String(id)}` });
 
   it('is today\'s vocabulary, word for word and in order', () => {
-    assert.deepEqual(reviewVocabularyV11, { phases, explanationParts: ['conclusion', 'account', 'finding'], findingPlaces, placeReasons, publicationDropReasons });
+    assert.deepEqual(reviewVocabularyV11, { phases: phasesBeforeRelated, explanationParts: ['conclusion', 'account', 'finding'], findingPlaces, placeReasons, publicationDropReasons });
   });
 
   it('refuses the explanation in the last version of each of the six kinds that name it, and accepts it in the new one', () => {
@@ -1514,5 +1530,43 @@ describe('the review vocabulary frozen by the v17 events', () => {
 describe('the review vocabulary frozen by the v18 events', () => {
   it('is today\'s vocabulary, word for word and in order', () => {
     assert.deepEqual(reviewVocabularyV18, { ...reviewVocabularyV17, demandKinds, demandReasons, existingResponses, criticalResponses });
+  });
+});
+
+// Version 19 of the review events records the phase of the related
+// repositories and the words of its events (TD3 of a review that reads
+// related repositories); the same rule holds them to today's.
+describe('the review vocabulary frozen by the v19 events', () => {
+  const workerId = '00000000-0000-4000-8000-000000000001';
+  const spend = { workers: 1, seconds: 1, costUsd: null, costUnreported: null, inputTokens: null, cachedInputTokens: null, outputTokens: null };
+  const blob = { sha256: 'a'.repeat(64), bytes: 1 };
+
+  it('is today\'s vocabulary, word for word and in order', () => {
+    assert.deepEqual(reviewVocabularyV19, {
+      ...reviewVocabularyV18,
+      phases,
+      namedCauses,
+      resolvedCauses,
+      commitMarks,
+      revisionKinds: relatedRevisionKinds,
+      sourceKinds: relatedSourceKinds,
+      citationResults,
+      citationPlaceKinds,
+    });
+  });
+
+  it('refuses the related repositories\' phase in the last version of each of the six kinds that name it, and accepts it in the new one', () => {
+    const cases: [string, z.ZodType, z.ZodType, unknown][] = [
+      ['phase.started', phaseStartedV8, phaseStartedV9, { phase: 'related', attempt: 1 }],
+      ['phase.finished', phaseFinishedV9, phaseFinishedV10, { phase: 'related', attempt: 1, outcome: 'degraded', blocker: null }],
+      ['worktree.checked', worktreeCheckedV9, worktreeCheckedV10, { phase: 'related', attempt: 1, moment: 'start', drifted: false, head: null, files: [], strays: [] }],
+      ['attempt.failed', attemptFailedV9, attemptFailedV10, { phase: 'related', key: 'related', workerId, reason: 'r', fault: 'unit' }],
+      ['worker.lost', workerLostV7, workerLostV8, { workerId, phase: 'related', key: 'related', reason: 'r' }],
+      ['report.written', reportWrittenV8, reportWrittenV9, { report: blob, statistics: { phases: [{ phase: 'related', ...spend }], total: spend, budgetApplied: false }, patches: [] }],
+    ];
+    for (const [kind, older, newer, payload] of cases) {
+      assert.equal(older.safeParse(payload).success, false, `${kind}'s last version refuses the related phase`);
+      assert.equal(newer.safeParse(payload).success, true, `${kind}'s new version accepts it`);
+    }
   });
 });
