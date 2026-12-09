@@ -15,10 +15,11 @@ import { ledgerFileName } from '../../src/checkpoint/ledger.ts';
 import { assessorPromptFileName, replayAssessor, type AssessorReplayOptions } from '../../src/replay/assessor.ts';
 import { promptFileName, replayDecider } from '../../src/replay/decider.ts';
 import { ReplayRefusedError } from '../../src/replay/errors.ts';
-import { promptsDirectoryName, replayVerifier } from '../../src/replay/run.ts';
+import { promptsDirectoryName, replayCheckpointDirectoryName, replayVerifier } from '../../src/replay/run.ts';
 import { replayWriter, writerPromptFileName } from '../../src/replay/writer.ts';
 import { storePath } from '../../src/related/store.ts';
 import { treePath, treesDirectory } from '../../src/related/trees.ts';
+import { acquireStartLock } from '../../src/review/lock.ts';
 import { assessorAnswer } from '../helpers/fake-runtime.ts';
 import { reviewScript } from '../helpers/fix-pass-fixture.ts';
 import { baseEnvironment, fakeClaude } from '../helpers/launcher.ts';
@@ -99,6 +100,26 @@ describe('the related trees of a replay', { timeout: 600_000 }, () => {
     assert.deepEqual(readFileSync(join(box.checkpoint.root, ledgerFileName)), ledger);
     assert.deepEqual(readdirSync(storePath(box.checkpoint.root, identity), { recursive: true }).sort(), store, 'the recorded store is only read');
     assert.equal(existsSync(treesDirectory(box.checkpoint.root, runId)), false);
+  });
+
+  it('refuses a dry run of the verifiers into an output directory another replay holds, before it makes a tree or writes a prompt, and releases the directory once its trees are made', async () => {
+    const output = newOutput('held');
+    const dryRun = (): Promise<unknown> => replayVerifier({ ...common, source: box.checkpoint, runId, tree: box.repo, output, rolesRoot: box.rolesRoot, roleText: 'recorded', repeat: 1, dryRun: true, environment });
+    const release = acquireStartLock(join(output, replayCheckpointDirectoryName));
+    try {
+      await assert.rejects(dryRun(), (error: unknown) => {
+        assert.ok(error instanceof ReplayRefusedError, String(error));
+        assert.match(error.message, /^Another replay is writing to .*; wait for it to end, or give this one another output directory$/);
+        return true;
+      });
+      assert.equal(existsSync(treesDirectory(output, runId)), false, 'no tree is made under the replay that holds the directory');
+      assert.equal(existsSync(join(output, promptsDirectoryName)), false, 'no prompt is written');
+    } finally {
+      release();
+    }
+    await dryRun();
+    for (const name of readdirSync(join(output, promptsDirectoryName))) assertTree(readFileSync(join(output, promptsDirectoryName, name), 'utf8'), output);
+    acquireStartLock(join(output, replayCheckpointDirectoryName))();
   });
 
   it('refuses with the identity and the commit when no source gives the commit, and takes it from a clone that the configuration of this machine names', async () => {
