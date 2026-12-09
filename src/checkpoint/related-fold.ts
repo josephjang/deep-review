@@ -8,7 +8,7 @@
  * answer did not accept, a lost tree with no commit or lost twice, and a
  * pair of a citation and its place recorded twice.
  */
-import { matchesPattern } from '../related/identity.ts';
+import { comparableIdentity, matchesPattern } from '../related/identity.ts';
 import { namerUnitKey } from '../review/vocabulary.ts';
 import type { RelatedCited, RelatedFailed, RelatedLost, RelatedNamed, RelatedResolved } from './events.ts';
 import type { DecodedEvent, FoldDrafts, Reducer } from './fold.ts';
@@ -37,7 +37,7 @@ const relatedNamed: Reducer<RelatedNamed> = (state, payload, event, drafts: Fold
   const accepted = payload.entries.filter((entry) => entry.state === 'accepted');
   const outside = accepted.find((entry) => !related.permitted.some((pattern) => matchesPattern(pattern, entry.repository)));
   if (outside !== undefined) throw invalid(event, `accepts ${outside.repository}, which no pattern of the permitted list matches`);
-  const keys = accepted.map((entry) => `${entry.repository.toLowerCase()}\0${entry.revision?.kind ?? ''}\0${entry.revision?.name ?? ''}`);
+  const keys = accepted.map((entry) => `${comparableIdentity(entry.repository)}\0${entry.revision?.kind ?? ''}\0${entry.revision?.name ?? ''}`);
   if (new Set(keys).size !== keys.length) throw invalid(event, 'accepts 2 entries with the same identity and the same revision');
   return withReview(current, { ...review, related: { ...related, named: payload }, units: answered(review, drafts, namerUnit, payload.workerId) }, event);
 };
