@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { appendFileSync, chmodSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { findClones, localSources, recordedRefOf, refsOfSource, sourceCommitsOf, sourceContains, sourceRecorded, type LocalSource } from '../../src/related/clones.ts';
+import { findClones, gitBoolean, localSources, recordedRefOf, refsOfSource, sourceCommitsOf, sourceContains, sourceRecorded, type LocalSource } from '../../src/related/clones.ts';
 import { maxCloneDirectories } from '../../src/related/limits.ts';
 import { relatedMachine, repositoryState } from '../helpers/related.ts';
 import { commitAll, createRepository, git, write } from '../helpers/repository.ts';
@@ -138,6 +138,29 @@ describe('the local sources', () => {
     assert.equal(await sourceRecorded(machine.git, ofApi, { kind: 'tag', name: 'v1' }), null);
     assert.equal(await sourceRecorded(machine.git, ofApi, { kind: 'branch', name: 'main' }), null);
     assert.equal(await sourceRecorded(machine.git, ofApi, null), null);
+  });
+
+  it('reads core.bare and a promisor as git reads a boolean, so a bare clone of `yes` is bare and a clone of promisor `no` is no partial clone', async (t) => {
+    const machine = relatedMachine(t);
+    const upstream = machine.remote('git.example.com/shop/api');
+    const pushed = git(upstream, 'rev-parse', 'HEAD');
+    const bare = join(machine.directory, 'clones', 'api.git');
+    git(machine.directory, 'clone', '-q', '--bare', upstream, bare);
+    git(bare, 'remote', 'set-url', 'origin', 'https://git.example.com/shop/api.git');
+    git(bare, 'config', 'core.bare', 'yes');
+    const unpromised = cloneAt(join(machine.directory, 'clones', 'unpromised'), 'https://git.example.com/shop/web.git');
+    git(unpromised, 'config', 'remote.origin.promisor', 'no');
+    const { sources, notes } = await localSources(machine.git, null, [bare, unpromised]);
+    assert.deepEqual(notes, []);
+    assert.deepEqual(sources.map((source) => [source.identity, source.bare]), [['git.example.com/shop/api', true], ['git.example.com/shop/web', false]]);
+    assert.deepEqual(refsOfSource(sources[0]!), ['refs/remotes/origin', 'refs/tags', 'refs/heads']);
+    assert.equal(await sourceRecorded(machine.git, sources[0]!, { kind: 'branch', name: 'main' }), pushed);
+  });
+
+  it('reads the words, the integers, the empty text and the missing value of a git boolean, and calls any other text no boolean', () => {
+    for (const value of [null, 'true', 'YES', 'On', '1', '-2', '+7']) assert.equal(gitBoolean(value), true, String(value));
+    for (const value of ['', 'false', 'No', 'OFF', '0', '-0']) assert.equal(gitBoolean(value), false, value);
+    for (const value of ['maybe', '1.5', 'truthy', ' ']) assert.equal(gitBoolean(value), null, value);
   });
 
   it('gives the clone under review a source only through a remote whose address gives an identity, so a fork alone gives none for the repository under review', async (t) => {
