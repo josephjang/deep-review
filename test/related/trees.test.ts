@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import type { RelatedEntry, RelatedNamed } from '../../src/checkpoint/events.ts';
@@ -88,6 +88,26 @@ describe('the related trees of a run', () => {
     assert.equal(lost?.phase, 'decision');
     assert.deepEqual(lost?.entries.map((entry) => entry.place), [1]);
     assert.ok(lost!.entries[0]!.detail.length > 0);
+  });
+
+  it('gives a changed tree that it can neither reset nor remove as lost, with the code of the removal', async (t) => {
+    if (process.platform === 'win32' || process.getuid?.() === 0) return t.skip('file modes do not deny removing here');
+    const machine = relatedMachine(t);
+    const remote = machine.remote(identity, { 'sql/close_month.sql': 'select 1;\n' });
+    const commit = git(remote, 'rev-parse', 'HEAD');
+    const related = named([accepted(identity, { kind: 'commit', name: commit })]);
+    const resolved = { ...related, resolved: await relatedRun(machine).run.resolve(related) };
+    const tree = treePath(machine.checkpointRoot, runId, 1);
+    // A directory with no write permission stands in for a file that a second process holds open on Windows: git cannot reset the file, and the removal cannot unlink it.
+    writeFileSync(join(tree, 'sql', 'close_month.sql'), 'changed\n');
+    chmodSync(join(tree, 'sql'), 0o555);
+    let lost;
+    try {
+      lost = await relatedRun(machine).run.prepare(resolved, 'triage');
+    } finally {
+      chmodSync(join(tree, 'sql'), 0o755);
+    }
+    assert.deepEqual(lost, { phase: 'triage', entries: [{ place: 1, detail: 'the related tree could not be removed: EACCES' }] });
   });
 
   it('gets a commit from a local clone of related.clones, and names no path of it in a detail', async (t) => {
