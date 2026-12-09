@@ -895,8 +895,6 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
       if (request === null) return null;
       return { title: request.title, body: request.body === null ? null : namerBodyOf(checkpoint.evidence.read(request.body).toString('utf8')).text };
     });
-    /** The identity of the repository under review for the namer's task, read before the namer launches. */
-    let reviewedIdentity: string | null = null;
     /** The texts the check of the namer's answer reads (R5 of a review that reads related repositories): the commits of the change, the pull request as its task gave it, and the 2 states of each file. */
     relatedTexts = (): Omit<NamerCheckInput, 'permitted'> => {
       const messages = changeMessages();
@@ -1186,7 +1184,7 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
         case 'launch': {
           const related = state.review!.related;
           // The identity of the repository under review, for the namer's task, which reads git and so is read before the launch.
-          if (related !== null && step.units.some((unit) => unit.phase === 'related')) reviewedIdentity = await relatedRun().reviewedIdentity(scope.pullRequest);
+          const reviewedIdentity = related !== null && step.units.some((unit) => unit.phase === 'related') ? await relatedRun().reviewedIdentity(scope.pullRequest) : null;
           // The trees are prepared before the first worker after the phase related in each invocation, and a tree that cannot be made again is recorded lost before that worker starts (R17 of a review that reads related repositories).
           const after = step.units.find((unit) => unit.phase !== 'survey' && unit.phase !== 'related');
           if (related?.resolved !== null && related?.resolved !== undefined && after !== undefined) {
