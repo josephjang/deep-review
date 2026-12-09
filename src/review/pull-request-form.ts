@@ -41,6 +41,7 @@ import { markdownParts, publicCode, publicProse, publicWords, withoutSecrets, ty
 import { relatedTrees, fromLocalFallback, isUnconfirmed } from '../checkpoint/related-state.ts';
 import { findCitations, type FoundCitation } from '../related/citations.ts';
 import { parseIdentity, sameIdentity } from '../related/identity.ts';
+import { shownCommitLength } from '../related/scope.ts';
 import type { CitationResult } from './vocabulary.ts';
 import { firstFit, fitOrder, leftOutOf, nothingLeftOut, takes, unsettledChoices, type FitStep, type LeftOut } from './pull-request-fit.ts';
 import type { ApprovalSource, DecisionValue, LeftOutKind, LineNote, PullRequestWords, RecordedSpeaker, WholePiece, WriterPart } from './pull-request-words.ts';
@@ -147,6 +148,18 @@ function citationLinksOf(view: FormView): CitationLinks | null {
   };
 }
 
+/**
+ * The web address of the repository `repository` names, to which the path
+ * of a commit or of a line is added, when its identity is on `host`, the
+ * host of the pull request, with 2 segments in its path (R13, R14 of a
+ * review that reads related repositories); else null, and it gets no link.
+ */
+function repositoryWebBase(repository: string, host: string): string | null {
+  const identity = parseIdentity(repository)!;
+  const segments = identity.path.split('/');
+  return identity.host === host && segments.length === 2 ? `https://${identity.host}/${segments.map((segment) => encodeURIComponent(segment)).join('/')}` : null;
+}
+
 /** The mark that holds the place of the `index`th citation of a text while the rest of it is cleaned: characters of the private use area, which no cleaning changes. */
 const citationMark = (index: number): string => `\uE000${String(index)}\uE001`;
 
@@ -197,11 +210,10 @@ function speakerOf(machine: MachineContext, words: PullRequestWords, names: Read
   const citation = (count: (cleaned: Cleaned) => string, found: FoundCitation): string => {
     const shown = count(codeOf(found.text));
     const result = links!.results.get(found.text) ?? null;
-    const identity = parseIdentity(found.repository)!;
-    const segments = identity.path.split('/');
+    const base = repositoryWebBase(found.repository, links!.host);
     const commit = result === 'found' ? links!.commitOf(found.repository, found.commit) : null;
-    if (commit !== null && shown === codeSpan(found.text) && identity.host === links!.host && segments.length === 2) {
-      return `[${shown}](https://${identity.host}/${segments.map((segment) => encodeURIComponent(segment)).join('/')}/blob/${commit}/${urlPath(found.path)}#L${String(found.line)})`;
+    if (commit !== null && shown === codeSpan(found.text) && base !== null) {
+      return `[${shown}](${base}/blob/${commit}/${urlPath(found.path)}#L${String(found.line)})`;
     }
     return result === null || result === 'found' ? shown : `${shown} (${words.citationNotes[result]})`;
   };
@@ -1072,11 +1084,10 @@ function relatedTreesLine(view: FormView): string[] {
   if (trees.length === 0) return [];
   const { words } = view;
   const shown = trees.map((tree) => {
-    const identity = parseIdentity(tree.entry.repository)!;
-    const segments = identity.path.split('/');
+    const base = repositoryWebBase(tree.entry.repository, view.pullRequest.host);
     const commit = tree.resolution.commit!;
-    const text = codeSpan(`${tree.entry.repository}@${commit.slice(0, 12)}`);
-    const linked = identity.host === view.pullRequest.host && segments.length === 2 ? `[${text}](https://${identity.host}/${segments.map((segment) => encodeURIComponent(segment)).join('/')}/commit/${commit})` : text;
+    const text = codeSpan(`${tree.entry.repository}@${commit.slice(0, shownCommitLength)}`);
+    const linked = base === null ? text : `[${text}](${base}/commit/${commit})`;
     const notes = [...(fromLocalFallback(tree) ? [words.relatedLocalNote] : []), ...(isUnconfirmed(tree) ? [words.relatedUnconfirmedNote] : [])];
     return notes.length === 0 ? linked : `${linked} (${notes.join(', ')})`;
   });
