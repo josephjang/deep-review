@@ -8,7 +8,7 @@
  */
 import type { RelatedEntry } from '../checkpoint/events.ts';
 import { lostTreeOf, resolvedEntries, type RelatedState } from '../checkpoint/related-state.ts';
-import { codeSpan, inlineText, listed } from '../review/markdown.ts';
+import { codeSpan, inlineText, listed, sentenceText } from '../review/markdown.ts';
 import { addressOf } from './identity.ts';
 import { causeSentences, revisionWords } from './scope.ts';
 
@@ -65,7 +65,8 @@ export function relatedGapText(facts: RelatedGapFacts): string {
   switch (facts.form) {
     case 'entry': {
       const what = facts.cause === 'lost' ? 'A later invocation lost the related tree of' : 'The review did not read the related repository';
-      return `${what} ${inlineText(facts.repository)} at ${revisionWords(facts.revision)}. ${causeSentences[facts.cause]} git said: ${inlineText(facts.detail)}. ${entryActions[facts.cause](facts.repository)}`;
+      // The detail is the error of git or the engine's own words (an unresolved revision, the lock of the store, a directory it could not make), so no source is named; a detail that ends a sentence keeps its own stop.
+      return `${what} ${inlineText(facts.repository)} at ${revisionWords(facts.revision)}. ${causeSentences[facts.cause]} The detail: ${sentenceText(facts.detail)} ${entryActions[facts.cause](facts.repository)}`;
     }
     case 'list': {
       const named = facts.additions.map((addition) => `${inlineText(addition.identity)} (${addition.cause === 'outside-list' ? 'no pattern of the list matches it' : 'only a pattern with a wildcard character matches it'})`);

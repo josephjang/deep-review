@@ -33,9 +33,17 @@ describe('the gaps of the related repositories', () => {
       { kind: 'related', form: 'entry', repository: 'github.com/acme/web', revision: { kind: 'tag', name: 'v2.3.0' }, cause: 'lost', detail: 'the store has no commit 2222222' },
       { kind: 'related', form: 'list', additions: [{ identity: 'gitlab.com/other/lib', cause: 'outside-list' }, { identity: 'github.com/acme/tools', cause: 'needs-exact' }] },
     ]);
-    assert.equal(relatedGapText(gaps[0]!), 'The review did not read the related repository github.com/acme/api at the branch main. git did not read the remote, and no local clone gave the commit. git said: Could not resolve host: github.com. Examine the access of git on this machine to the repository, for example with `git ls-remote https://github.com/acme/api`, or name a clone of the repository in `related.clones`.');
+    assert.equal(relatedGapText(gaps[0]!), 'The review did not read the related repository github.com/acme/api at the branch main. git did not read the remote, and no local clone gave the commit. The detail: Could not resolve host: github.com. Examine the access of git on this machine to the repository, for example with `git ls-remote https://github.com/acme/api`, or name a clone of the repository in `related.clones`.');
     assert.match(relatedGapText(gaps[1]!), /^A later invocation lost the related tree of github\.com\/acme\/web at the tag v2\.3\.0\. .* Then run the review again\.$/);
     assert.equal(relatedGapText(gaps[2]!), 'The permitted list did not let the review read gitlab.com/other/lib (no pattern of the list matches it) and github.com/acme/tools (only a pattern with a wildcard character matches it). If a review must read one of them, add its line to `related.repositories`: `"gitlab.com/other/lib"` and `"github.com/acme/tools"`. For a repository a pattern with a wildcard character matches, add the exact identity only if each change can name it.');
+  });
+
+  it('credits no detail to git, since the engine writes some, and adds no second stop to a detail that ends a sentence', () => {
+    const unresolved = relatedGapText({ kind: 'related', form: 'entry', repository: 'github.com/acme/api', revision: { kind: 'branch', name: 'feature/x' }, cause: 'unresolved', detail: 'the remote has no branch feature/x' });
+    assert.equal(unresolved, 'The review did not read the related repository github.com/acme/api at the branch feature/x. No source gave exactly one commit for the revision. The detail: the remote has no branch feature/x. Give the full name of the commit in the text that names the repository.');
+    const timeout = relatedGapText({ kind: 'related', form: 'entry', repository: 'github.com/acme/api', revision: null, cause: 'timeout', detail: 'a second process used the store of this repository for longer than 300 seconds.' });
+    assert.doesNotMatch(timeout, /git said/);
+    assert.match(timeout, / The detail: a second process used the store of this repository for longer than 300 seconds\. Run the review again/);
   });
 
   it('gives the failure of the namer as its one gap, and none for a run with no part or with nothing missing', () => {
