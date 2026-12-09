@@ -60,8 +60,9 @@ export const lostTreeOf = (related: Pick<RelatedState, 'lost'>, place: number): 
 /**
  * The related trees of a run: each accepted entry with a commit and no
  * cause, so code wrote its files. `before`, a sequence, keeps a tree a
- * later invocation lost at or after it, as a worker that started before
- * `related.lost@1` had it (R17); with no sequence, a lost tree is left out.
+ * later invocation lost after it, at a greater sequence, as a worker that
+ * started before `related.lost@1` had it (R17); a tree lost at that very
+ * sequence is left out, as is any lost tree when no sequence is given.
  */
 export function relatedTrees(related: Pick<RelatedState, 'named' | 'resolved' | 'lost'>, before?: number): RelatedTree[] {
   return resolvedEntries(related).filter(({ place, resolution }) => {
