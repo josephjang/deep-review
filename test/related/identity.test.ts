@@ -138,4 +138,12 @@ describe('parseAddress and addressOf', () => {
     assert.equal(addressOf('git.example.com/shop/db', parseAddress('ssh://git@git.example.com:2222/shop/a')), 'ssh://git@git.example.com:2222/shop/db');
     assert.equal(addressOf('github.com/python/cpython', parseAddress('git@github.com:shop/a.git')), 'git@github.com:python/cpython');
   });
+
+  it('drops the password of an ssh:// address, so it never reaches the address it builds', () => {
+    const template = parseAddress('ssh://deploy:s3cret@git.example.com/o/r.git');
+    assert.deepEqual(template, { identity: 'git.example.com/o/r', form: 'ssh', user: 'deploy', port: null });
+    assert.equal(addressOf('git.example.com/o/r', template), 'ssh://deploy@git.example.com/o/r');
+    assert.deepEqual(parseAddress('ssh://:s3cret@git.example.com/o/r'), { identity: 'git.example.com/o/r', form: 'ssh', user: null, port: null });
+    assert.equal(addressOf('git.example.com/o/r', parseAddress('ssh://:s3cret@git.example.com/o/r')), 'ssh://git.example.com/o/r');
+  });
 });
