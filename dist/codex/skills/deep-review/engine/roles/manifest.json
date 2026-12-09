@@ -8,6 +8,11 @@
       "survey-checks.md",
       "survey-output.md"
     ],
+    "namer": [
+      "namer-brief.md",
+      "worker-scope.md",
+      "namer-output.md"
+    ],
     "triage": [
       "lead-brief.md",
       "worker-scope.md",
