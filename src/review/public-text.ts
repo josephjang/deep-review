@@ -330,7 +330,7 @@ const localPathMark = (path: string): string => `<local path>${/[.!]*$/.exec(pat
  * and a fence that does not close is plain, so a doubt reads as plain text,
  * where a mention is then written as code.
  */
-function markdownParts(text: string): { readonly code: boolean; readonly text: string }[] {
+export function markdownParts(text: string): { readonly code: boolean; readonly text: string }[] {
   const lines = text.split(/(?<=\n)/);
   const parts: { readonly code: boolean; readonly text: string }[] = [];
   let plain = '';

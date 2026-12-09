@@ -1,0 +1,58 @@
+// The related repositories in the review on a pull request (R13, R14 of a
+// review that reads related repositories): the line of the related trees
+// among the facts of the top, a citation found on the host of the pull
+// request as a link to its line, each other citation as code with the note
+// of its result, and the gap of a related repository with its cause.
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import type { RunState } from '../../src/checkpoint/fold.ts';
+import type { RelatedEntry } from '../../src/checkpoint/events.ts';
+import { emptyRelatedState, type RelatedState } from '../../src/checkpoint/related-state.ts';
+import { formOf, pullRequestRun as run, writerAnswer } from '../helpers/pull-request-review.ts';
+
+const commitA = 'a'.repeat(40);
+const commitB = 'b'.repeat(40);
+
+const entry = (repository: string, change: Partial<RelatedEntry> = {}): RelatedEntry => ({ repository, revision: { kind: 'tag', name: 'v2.3.0' }, reason: 'r', source: { kind: 'pull-request', quote: 'q' }, state: 'accepted', found: null, ...change });
+
+const citation = (text: string, result: RelatedState['citations'][number]['result']): RelatedState['citations'][number] => {
+  const [, repository, commit, path, line] = /^(.+)@([0-9a-f]+):(.+):(\d+)$/.exec(text)!;
+  return { text, repository: repository!, commit: commit!, path: path!, line: Number(line), place: { kind: 'writer', id: 'w' }, result };
+};
+
+/** The run of the pull request with 2 related trees, one on its host, and 3 checked citations, and a repository outside the list. */
+function withRelated(state: RunState): RunState {
+  const related: RelatedState = {
+    ...emptyRelatedState(['github.com/acme/**', 'git.example.com/shop/billing-db']),
+    named: { workerId: '00000000-0000-4000-8000-000000000031', note: '', entries: [entry('github.com/acme/billing'), entry('git.example.com/shop/billing-db'), entry('gitlab.com/other/lib', { state: 'outside-list' })] },
+    resolved: { entries: [{ place: 1, commit: commitA, by: 'remote', cause: null, detail: null }, { place: 2, commit: commitB, by: 'local', cause: null, detail: null }], fetches: [] },
+    citations: [citation('github.com/acme/billing@aaaaaaa:src/close_month.sql:3', 'found'), citation('github.com/acme/billing@aaaaaaa:b.sql:9', 'no-line'), citation('git.example.com/shop/billing-db@bbbbbbb:c.sql:1', 'found')],
+  };
+  return { ...state, review: { ...state.review!, related } };
+}
+
+describe('the related repositories in the review on a pull request', () => {
+  const said = writerAnswer();
+  const answer = { ...said, summary: 'It ports github.com/acme/billing@aaaaaaa:src/close_month.sql:3, unlike `github.com/acme/billing@aaaaaaa:b.sql:9`, as git.example.com/shop/billing-db@bbbbbbb:c.sql:1 does.' };
+  const body = formOf(withRelated(run().fold()), answer).body;
+
+  it('names the related trees among the facts of the top, the one on the host as a link to its commit, with the note of a commit from a local clone', () => {
+    assert.ok(body.includes(`[\`github.com/acme/billing@aaaaaaaaaaaa\`](https://github.com/acme/billing/commit/${commitA})`), body);
+    assert.ok(body.includes('`git.example.com/shop/billing-db@bbbbbbbbbbbb` (commit from a local clone)'), body);
+  });
+
+  it('links a citation found on the host to its line, and gives each other citation as code, with the note of its result', () => {
+    assert.ok(body.includes(`It ports [\`github.com/acme/billing@aaaaaaa:src/close_month.sql:3\`](https://github.com/acme/billing/blob/${commitA}/src/close_month.sql#L3), unlike \`github.com/acme/billing@aaaaaaa:b.sql:9\` (the file has fewer lines), as \`git.example.com/shop/billing-db@bbbbbbb:c.sql:1\` does.`), body);
+  });
+
+  it('gives the repository outside the list as a gap with its cause', () => {
+    assert.match(body, /A related repository the review did not read: `gitlab\.com\/other\/lib`/);
+    assert.match(body, /Cause: not in the permitted list/);
+  });
+
+  it('shows none of it for a run with no related part', () => {
+    const plain = formOf(run().fold(), answer).body;
+    assert.doesNotMatch(plain, /Related repositories/);
+    assert.doesNotMatch(plain, /\]\(https:\/\/github\.com\/acme\/billing/);
+  });
+});

@@ -212,6 +212,15 @@ function gapLine(gap: GapFacts, clean: (text: string) => string): string {
       return `- workers a stop ended whose work did not run again: ${String(gap.count)}`;
     case 'assessment':
       return '- the assessment did not run: the risk of the change was not assessed, and nobody judged whether it changes a public interface or affects many files beyond its own';
+    case 'related':
+      switch (gap.form) {
+        case 'entry':
+          return `- a related repository the review did not read: \`${clean(gap.repository)}\`, cause ${gap.cause}, ${clean(gap.detail)}`;
+        case 'list':
+          return `- related repositories the permitted list does not name: ${gap.additions.map((addition) => `\`${clean(addition.identity)}\` (${addition.cause})`).join(', ')}`;
+        case 'failure':
+          return `- the namer failed 2 times, so the review read no related repository: ${clean(gap.reason)}`;
+      }
   }
 }
 

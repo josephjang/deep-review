@@ -30,6 +30,7 @@ import { answerCommand, lastMomentWords, needsCountLine, needsOf, shownDecisions
 import { shortRunId } from './runs.ts';
 import { findingNumbers, ranAgain, rankedFindings, type ReportFinding } from './state.ts';
 import { droppedByOperator } from './survey-report.ts';
+import { relatedGapFacts, relatedGapText, type RelatedGapFacts } from '../related/gaps.ts';
 import { documentationUnitKey, triageUnitKey, type Angle, type CheckOutcome, type EditingPhase, type Severity, type ValidationMethod } from './vocabulary.ts';
 
 /** The core of the change: the triage's whole account, uncut (R3), or why the run has none. */
@@ -234,7 +235,8 @@ export type GapFacts =
   | { readonly kind: 'series' }
   | { readonly kind: 'documentation'; readonly cause: StepNotRunCause }
   | { readonly kind: 'workers'; readonly count: number }
-  | { readonly kind: 'assessment' };
+  | { readonly kind: 'assessment' }
+  | RelatedGapFacts;
 
 /** A gap of what the run did not examine (R10 of the brief of a run), with its kind, so a reader of the brief tells gaps apart without reading their words, its words, and its facts. */
 export interface BriefGap {
@@ -736,11 +738,13 @@ function gapFactsOf(context: BriefContext): GapFacts[] {
   const workers = Object.values(state.workers);
   const ended = workers.filter((worker) => (worker.status === 'lost' || (worker.status === 'finished' && endedByKill(worker.finish))) && !ranAgain(workers, worker));
   if (ended.length > 0) gaps.push({ kind: 'workers', count: ended.length });
+  // What the run did not read of its related repositories (R14 of a review that reads related repositories).
+  gaps.push(...relatedGapFacts(review.related));
   return gaps;
 }
 
 /** The kind of the brief that each gap's facts have: a stop of the commits and the workers a stop ended are both a stop. */
-const gapKindOf: Readonly<Record<GapFacts['kind'], GapKind>> = { angle: 'angle', unverified: 'unverified', excluded: 'excluded', oversized: 'oversized', check: 'check', budget: 'budget', series: 'stop', documentation: 'documentation', workers: 'stop', assessment: 'assessment' };
+const gapKindOf: Readonly<Record<GapFacts['kind'], GapKind>> = { angle: 'angle', unverified: 'unverified', excluded: 'excluded', oversized: 'oversized', check: 'check', budget: 'budget', series: 'stop', documentation: 'documentation', workers: 'stop', assessment: 'assessment', related: 'related' };
 
 /** A gap in the plain words of the brief and the report. */
 function gapText(facts: GapFacts): string {
@@ -772,6 +776,8 @@ function gapText(facts: GapFacts): string {
       return `A stop ended ${counted(facts.count, 'worker', 'workers')} whose work did not run again; the end of the report names ${facts.count === 1 ? 'it' : 'them'}.`;
     case 'assessment':
       return 'The assessment of the change did not run, so its risk was not assessed, and nobody judged whether it changes a public interface or affects many files beyond its own.';
+    case 'related':
+      return relatedGapText(facts);
   }
 }
 

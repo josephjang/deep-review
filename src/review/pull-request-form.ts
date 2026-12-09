@@ -37,7 +37,11 @@ import { capitalized, codeSpan, factsLine, factsTable, findingAnchor, inlineText
 import { findingMarker, markerLine, publicationMarker } from './markers.ts';
 import { answerArguments, answerCommand } from './needs.ts';
 import { fenceFor } from './prompts.ts';
-import { publicCode, publicProse, publicWords, withoutSecrets, type MachineContext } from './public-text.ts';
+import { markdownParts, publicCode, publicProse, publicWords, withoutSecrets, type MachineContext } from './public-text.ts';
+import { relatedTrees, fromLocalFallback, isUnconfirmed } from '../checkpoint/related-state.ts';
+import { findCitations, type FoundCitation } from '../related/citations.ts';
+import { parseIdentity, sameIdentity } from '../related/identity.ts';
+import type { CitationResult } from './vocabulary.ts';
 import { firstFit, fitOrder, leftOutOf, nothingLeftOut, takes, unsettledChoices, type FitStep, type LeftOut } from './pull-request-fit.ts';
 import type { ApprovalSource, DecisionValue, LeftOutKind, LineNote, PullRequestWords, RecordedSpeaker, WholePiece, WriterPart } from './pull-request-words.ts';
 import { acts, areaDiagramsShown, coreDiagramShown, findingDiagramShown, formViewOf, hasRecord, inFull, isMinor, leftAsIs, leftNoticeOf, listedLater, majorActing, minorActing, openDeparture, openQuestion, plausibleFix, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type PullRequestFormInput } from './pull-request-view.ts';
@@ -119,6 +123,34 @@ interface Speaker {
 }
 
 /**
+ * What the form needs to show a citation of a related tree (R13, R14 of a
+ * review that reads related repositories): the host of the pull request,
+ * the result of each checked citation by its text, and the full commit of
+ * a tree of the run by its identity and a name the commit starts with.
+ */
+interface CitationLinks {
+  readonly host: string;
+  readonly results: ReadonlyMap<string, CitationResult>;
+  readonly commitOf: (repository: string, name: string) => string | null;
+}
+
+/** What the form needs to show the citations of related trees of the run of `view`, or null for a run with no related part. */
+function citationLinksOf(view: FormView): CitationLinks | null {
+  const related = view.review.related;
+  if (related === null) return null;
+  // A tree a later invocation lost is still one the earlier workers read and cited.
+  const trees = relatedTrees(related, 0);
+  return {
+    host: view.pullRequest.host,
+    results: new Map(related.citations.map((citation) => [citation.text, citation.result])),
+    commitOf: (repository, name) => trees.find(({ entry, resolution }) => sameIdentity(entry.repository, repository) && resolution.commit!.startsWith(name))?.resolution.commit ?? null,
+  };
+}
+
+/** The mark that holds the place of the `index`th citation of a text while the rest of it is cleaned: characters of the private use area, which no cleaning changes. */
+const citationMark = (index: number): string => `\uE000${String(index)}\uE001`;
+
+/**
  * The speaker of a review: each worker's text cleaned as it is posted,
  * each id of the run in `names` given the finding's name in the review's
  * language (R1 to R5 of the finding names in the review), in prose and in
@@ -126,7 +158,7 @@ interface Speaker {
  * splits no secret, and before the rest of the cleaning. Code a worker
  * quotes as code, given to `code`, keeps its ids.
  */
-function speakerOf(machine: MachineContext, words: PullRequestWords, names: ReadonlyMap<string, NamedId>, cache: Map<string, Cleaned> = new Map()): Speaker {
+function speakerOf(machine: MachineContext, words: PullRequestWords, names: ReadonlyMap<string, NamedId>, cache: Map<string, Cleaned> = new Map(), links: CitationLinks | null = null): Speaker {
   let secrets = 0;
   /** A text cleaned once for the form, its secrets counted each time it is posted (OQ1 of the review that always posts). */
   const once = (kind: string, text: string, clean: (count: (cleaned: Cleaned) => string) => string): string => {
@@ -146,14 +178,64 @@ function speakerOf(machine: MachineContext, words: PullRequestWords, names: Read
   };
   // Named before its lines are joined, so a name that starts a paragraph or a list item reads as the start of a sentence.
   const named = (count: (cleaned: Cleaned) => string, text: string): string => inlineText(namedFindings(count(withoutSecrets(text.trim(), machine)), names, words.naming)).trim();
-  const prose = (text: string): string => once('prose', text, (count) => count(publicProse(named(count, text), machine)));
+  const code = (text: string): string => once('code', text, (count) => codeSpan(count(publicCode(inlineText(text), machine))));
+  /**
+   * A citation of a related tree as the form shows it (R13, R14 of a review
+   * that reads related repositories): a link to its line when the check
+   * found it, its identity is on the host of the pull request with 2
+   * segments in its path, and the cleaning of code leaves it unchanged, as
+   * `sourceLink` requires of a file of the change; else as code, with the
+   * note of a result other than found.
+   */
+  const citation = (found: FoundCitation): string => {
+    const shown = code(found.text);
+    const result = links!.results.get(found.text) ?? null;
+    const identity = parseIdentity(found.repository)!;
+    const segments = identity.path.split('/');
+    const commit = result === 'found' ? links!.commitOf(found.repository, found.commit) : null;
+    if (commit !== null && shown === codeSpan(found.text) && identity.host === links!.host && segments.length === 2) {
+      return `[${shown}](https://${identity.host}/${segments.map((segment) => encodeURIComponent(segment)).join('/')}/blob/${commit}/${urlPath(found.path)}#L${String(found.line)})`;
+    }
+    return result === null || result === 'found' ? shown : `${shown} (${words.citationNotes[result]})`;
+  };
+  /**
+   * `clean` of a text whose citations of related trees are found before the
+   * cleaning and each kept as one part: a citation in plain text, or one
+   * that is the whole content of a code span, takes a mark the cleaning
+   * leaves, and the mark then takes the citation as the form shows it. A
+   * citation inside a longer code span stays code.
+   */
+  const withCitations = (text: string, clean: (marked: string) => string): string => {
+    if (links === null || !text.includes('@')) return clean(text);
+    const shown: string[] = [];
+    const marked = markdownParts(text).map((part) => {
+      if (part.code) {
+        const inner = /^`([^`]+)`$/.exec(part.text)?.[1];
+        const whole = inner === undefined ? [] : findCitations(inner);
+        if (whole.length !== 1 || whole[0]!.text !== inner) return part.text;
+        shown.push(citation(whole[0]!));
+        return citationMark(shown.length - 1);
+      }
+      let at = 0;
+      let out = '';
+      for (const found of findCitations(part.text)) {
+        out += `${part.text.slice(at, found.start)}${citationMark(shown.length)}`;
+        shown.push(citation(found));
+        at = found.end;
+      }
+      return `${out}${part.text.slice(at)}`;
+    }).join('');
+    if (shown.length === 0) return clean(text);
+    return clean(marked).replace(/\uE000(\d+)\uE001/g, (_mark, index: string) => shown[Number(index)]!);
+  };
+  const prose = (text: string): string => once('prose', text, (count) => withCitations(text, (marked) => count(publicProse(named(count, marked), machine))));
   return {
-    words: (text) => once('words', text, (count) => count(publicWords(named(count, text), machine))),
+    words: (text) => once('words', text, (count) => withCitations(text, (marked) => count(publicWords(named(count, marked), machine)))),
     prose,
     paragraphs: (text) => text.split(/\r?\n[ \t]*\r?\n/).map(prose).filter((paragraph) => paragraph !== '').map(paragraphText),
-    code: (text) => once('code', text, (count) => codeSpan(count(publicCode(inlineText(text), machine)))),
+    code,
     sentence: (text) => once('sentence', text, (count) => {
-      const cleaned = count(publicWords(named(count, text), machine));
+      const cleaned = withCitations(text, (marked) => count(publicWords(named(count, marked), machine)));
       return sentenceText(/^[a-z]+(?: |$)/.test(cleaned) ? capitalized(cleaned) : cleaned);
     }),
     // A diagram that cleaning broke is left out, so its secrets are counted only when it is posted.
@@ -687,7 +769,7 @@ function commentOf(view: FormView, finding: FindingView & { readonly placement: 
   const trace = [[traceLine(view, finding)], [markerLine(findingMarker(view.state.id, finding.finding.id))]];
   const render = (leftOut: LeftOut): { readonly body: string; readonly secrets: number } => {
     const page: Page = { ...view, leftOut, commentsLeftOut: [] };
-    const say = speakerOf(view.input.machine, view.words, view.names, cache);
+    const say = speakerOf(view.input.machine, view.words, view.names, cache, citationLinksOf(view));
     return { body: blocks(findingHeading(page, finding, say), joinedParts(findingParts(page, finding, say)), ...trace).join('\n'), secrets: say.secrets() };
   };
   const placed = (body: string): FormComment => ({ finding: finding.finding.id, path: location.path, line: location.line, body });
@@ -697,7 +779,7 @@ function commentOf(view: FormView, finding: FindingView & { readonly placement: 
   if (unrecorded.body.length <= maxPostedLength) return { comment: placed(unrecorded.body), secrets: unrecorded.secrets, leftOut: 'record' };
   const { words } = view;
   const factsForm = (choices: readonly string[]): string => blocks([`**${words.findingLabel} ${String(finding.finding.number)}**`], [findingFacts(view, finding)], [`${words.commentFactsNotice} ${factsLine([[words.printCommandLabel, codeSpan(reportCommand(view, finding.finding.number))]])}`], [...choices], ...trace).join('\n');
-  const say = speakerOf(view.input.machine, view.words, view.names, cache);
+  const say = speakerOf(view.input.machine, view.words, view.names, cache, citationLinksOf(view));
   const open = factsForm(choiceRecord(view, finding, say, 'open'));
   if (open.length <= maxPostedLength) return { comment: placed(open), secrets: say.secrets(), leftOut: 'text' };
   return { comment: placed(factsForm([])), secrets: 0, leftOut: 'text' };
@@ -963,7 +1045,33 @@ function approvalTrust(view: FormView): string[] {
 function headingFacts(view: FormView): string[][] {
   const { words, scope } = view;
   const facts = factsLine([[words.headLabel, codeSpan(shortCommit(scope.head))], [words.baseLabel, codeSpan(shortCommit(scope.base))], [words.filesLabel, String(scope.files.length)], [words.afterLabel, words.afterValues[view.fixPass]]]);
-  return [[words.heading], [facts], view.fixPass === 'continued' ? [words.continuedNotice] : []];
+  return [[words.heading], [facts], relatedTreesLine(view), view.fixPass === 'continued' ? [words.continuedNotice] : []];
+}
+
+/**
+ * The line of the related trees among the facts of the top (R14 of a
+ * review that reads related repositories): each tree by its identity and
+ * commit, a link to the commit when its identity is on the host of the
+ * pull request with 2 segments in its path, with a note for a commit a
+ * local clone gave because the remote did not answer and for an
+ * unconfirmed commit; none for a run with no tree. An identity holds only
+ * the characters of its form, so it is shown as code as it is.
+ */
+function relatedTreesLine(view: FormView): string[] {
+  const related = view.review.related;
+  const trees = related === null ? [] : relatedTrees(related, 0);
+  if (trees.length === 0) return [];
+  const { words } = view;
+  const shown = trees.map((tree) => {
+    const identity = parseIdentity(tree.entry.repository)!;
+    const segments = identity.path.split('/');
+    const commit = tree.resolution.commit!;
+    const text = codeSpan(`${tree.entry.repository}@${commit.slice(0, 12)}`);
+    const linked = identity.host === view.pullRequest.host && segments.length === 2 ? `[${text}](https://${identity.host}/${segments.map((segment) => encodeURIComponent(segment)).join('/')}/commit/${commit})` : text;
+    const notes = [...(fromLocalFallback(tree) ? [words.relatedLocalNote] : []), ...(isUnconfirmed(tree) ? [words.relatedUnconfirmedNote] : [])];
+    return notes.length === 0 ? linked : `${linked} (${notes.join(', ')})`;
+  });
+  return [factsLine([[words.relatedTreesLabel, valueList(shown)]])];
 }
 
 /**
@@ -1290,6 +1398,15 @@ function gapFacts(view: Page, gap: GapFacts, say: Speaker): string {
       return factsLine([[labels.workers, String(gap.count)]]);
     case 'assessment':
       return factsLine([[labels.assessment, words.yesNo.yes]]);
+    case 'related':
+      switch (gap.form) {
+        case 'entry':
+          return factsLine([[labels.related, say.code(gap.repository)], [words.relatedCauseLabel, words.relatedCauses[gap.cause]]]);
+        case 'list':
+          return factsLine([[labels.related, valueList(gap.additions.map((addition) => say.code(addition.identity)))], [words.relatedCauseLabel, valueList([...new Set(gap.additions.map((addition) => words.relatedCauses[addition.cause]))])]]);
+        case 'failure':
+          return factsLine([[labels.related, words.none], [words.relatedCauseLabel, words.relatedCauses.failed]]);
+      }
   }
 }
 
@@ -1650,7 +1767,7 @@ function lastSection(view: Page, say: Speaker): Section {
  * how far to trust the review and the last line.
  */
 function renderBody(view: FormView, leftOut: LeftOut, commentsLeftOut: readonly CommentLeftOut[], cache: Map<string, Cleaned>): { readonly text: string; readonly secrets: number } {
-  const say = speakerOf(view.input.machine, view.words, view.names, cache);
+  const say = speakerOf(view.input.machine, view.words, view.names, cache, citationLinksOf(view));
   const page: Page = { ...view, leftOut, commentsLeftOut };
   if (leftOut.floor) return { text: floorBody(page), secrets: 0 };
   const sections = [
@@ -1684,7 +1801,7 @@ function renderBody(view: FormView, leftOut: LeftOut, commentsLeftOut: readonly 
  * body is rendered after it.
  */
 function stepBounds(view: FormView, order: readonly FitStep[], whole: string, cache: Map<string, Cleaned>): (step: number) => number {
-  const say = speakerOf(view.input.machine, view.words, view.names, cache);
+  const say = speakerOf(view.input.machine, view.words, view.names, cache, citationLinksOf(view));
   const page: Page = { ...view, leftOut: nothingLeftOut, commentsLeftOut: [] };
   const links = new Map<string, number>();
   for (const [, number] of whole.matchAll(/\]\(#finding-(\d+)\)/g)) links.set(number!, (links.get(number!) ?? 0) + 1);

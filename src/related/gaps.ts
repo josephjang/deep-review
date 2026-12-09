@@ -1,0 +1,78 @@
+/**
+ * The gaps of a run that reads related repositories (R10, R14 of a review
+ * that reads related repositories, the section "The gaps, the report and
+ * the JSON form" of its design): the kind `related` of `GapFacts` in its 3
+ * forms, an entry the run could not read, the entries the permitted list
+ * does not let it read, and the failure of the namer, each with its words
+ * and the action of Table 4 of the requirements.
+ */
+import type { RelatedEntry } from '../checkpoint/events.ts';
+import { lostTreeOf, resolvedEntries, type RelatedState } from '../checkpoint/related-state.ts';
+import { codeSpan, inlineText, listed } from '../review/markdown.ts';
+import { addressOf } from './identity.ts';
+import { causeSentences, revisionWords } from './scope.ts';
+
+/** The causes of an entry that is a gap of its own. */
+export const relatedEntryGapCauses = ['unresolved', 'not-found', 'unreachable', 'timeout', 'checkout', 'lost'] as const;
+export type RelatedEntryGapCause = (typeof relatedEntryGapCauses)[number];
+
+/** The causes of an entry the permitted list does not let the run read, which make one gap together. */
+export type RelatedListCause = 'outside-list' | 'needs-exact';
+
+/** The kind `related` of the facts of a gap, in its 3 forms. */
+export type RelatedGapFacts =
+  | { readonly kind: 'related'; readonly form: 'entry'; readonly repository: string; readonly revision: RelatedEntry['revision']; readonly cause: RelatedEntryGapCause; readonly detail: string }
+  | { readonly kind: 'related'; readonly form: 'list'; readonly additions: readonly { readonly identity: string; readonly cause: RelatedListCause }[] }
+  | { readonly kind: 'related'; readonly form: 'failure'; readonly reason: string };
+
+/** The action of Table 4 for each cause of an entry that is a gap of its own. */
+const entryActions: Readonly<Record<RelatedEntryGapCause, (repository: string) => string>> = {
+  'unresolved': () => 'Give the full name of the commit in the text that names the repository.',
+  'not-found': () => 'Examine the name of the commit, or name a clone that contains the commit in `related.clones`.',
+  'unreachable': (repository) => `Examine the access of git on this machine to the repository, for example with ${codeSpan(`git ls-remote ${addressOf(repository, null)}`)}, or name a clone of the repository in \`related.clones\`.`,
+  'timeout': () => 'Run the review again, or name a clone of the repository in `related.clones`.',
+  'checkout': () => 'Examine the free space and the limit of the length of a path on this machine.',
+  'lost': () => 'Examine the access of git on this machine to the repository and its free space, or name a clone of the repository in `related.clones`. Then run the review again.',
+};
+
+/**
+ * The gaps of the related part of a run, in the order of the answer of the
+ * namer: each entry with no commit from a source and each lost tree, then
+ * the entries outside the list as one gap with one line to add for each
+ * identity, or the failure of the namer. None for a run with no part.
+ */
+export function relatedGapFacts(related: RelatedState | null): RelatedGapFacts[] {
+  if (related === null) return [];
+  if (related.failure !== null) return [{ kind: 'related', form: 'failure', reason: related.failure }];
+  const gaps: RelatedGapFacts[] = [];
+  for (const { place, entry, resolution } of resolvedEntries(related)) {
+    const lost = lostTreeOf(related, place);
+    if (resolution.cause !== null) gaps.push({ kind: 'related', form: 'entry', repository: entry.repository, revision: entry.revision, cause: resolution.cause, detail: resolution.detail! });
+    else if (lost !== undefined) gaps.push({ kind: 'related', form: 'entry', repository: entry.repository, revision: entry.revision, cause: 'lost', detail: lost.detail });
+  }
+  const additions: { identity: string; cause: RelatedListCause }[] = [];
+  for (const entry of related.named?.entries ?? []) {
+    if (entry.state !== 'outside-list' && entry.state !== 'needs-exact') continue;
+    // One line to add for each identity, also when the namer names it at 2 revisions.
+    if (!additions.some((addition) => addition.identity.toLowerCase() === entry.repository.toLowerCase())) additions.push({ identity: entry.repository, cause: entry.state });
+  }
+  if (additions.length > 0) gaps.push({ kind: 'related', form: 'list', additions });
+  return gaps;
+}
+
+/** A gap of the related repositories in the plain words of the brief and the report, with its action. */
+export function relatedGapText(facts: RelatedGapFacts): string {
+  switch (facts.form) {
+    case 'entry': {
+      const what = facts.cause === 'lost' ? 'A later invocation lost the related tree of' : 'The review did not read the related repository';
+      return `${what} ${inlineText(facts.repository)} at ${revisionWords(facts.revision)}. ${causeSentences[facts.cause]} git said: ${inlineText(facts.detail)}. ${entryActions[facts.cause](facts.repository)}`;
+    }
+    case 'list': {
+      const named = facts.additions.map((addition) => `${inlineText(addition.identity)} (${addition.cause === 'outside-list' ? 'no pattern of the list matches it' : 'only a pattern with a wildcard character matches it'})`);
+      const lines = facts.additions.map((addition) => codeSpan(JSON.stringify(addition.identity)));
+      return `The permitted list did not let the review read ${listed(named)}. If a review must read one of them, add its line to \`related.repositories\`: ${listed(lines)}. For a repository a pattern with a wildcard character matches, add the exact identity only if each change can name it.`;
+    }
+    case 'failure':
+      return `The namer failed 2 times, so the review read no related repository: ${inlineText(facts.reason)}. Run the review again.`;
+  }
+}
