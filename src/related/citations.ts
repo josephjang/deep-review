@@ -103,6 +103,9 @@ export type CheckedCitation = RelatedCited['citations'][number];
 /** The key of a pair of a citation and its place. */
 const pairKey = (citation: Pick<CheckedCitation, 'text' | 'place'>): string => JSON.stringify([citation.text, citation.place.kind, citation.place.id]);
 
+/** Whether the store at a path contains a commit. */
+type StoreCheck = (store: string, commit: string) => Promise<boolean>;
+
 /** What the check of a citation reads. */
 export interface CitationContext {
   readonly git: RelatedGit;
@@ -114,20 +117,23 @@ export interface CitationContext {
  * tree of the run has its identity at a commit its name starts, a tree
  * lost later included, since the workers before the loss read it;
  * `unchecked` when the store does not contain the commit; else
- * `no-file`, `no-line` or `found` by the file at the commit.
+ * `no-file`, `no-line` or `found` by the file at the commit, read only
+ * up to the cited line. `stored` answers whether a store contains a
+ * commit, so a caller that checks many citations asks git once for each.
  */
-export async function checkCitation(context: CitationContext, related: RelatedState, citation: Pick<CheckedCitation, 'repository' | 'commit' | 'path' | 'line'>): Promise<CitationResult> {
+export async function checkCitation(context: CitationContext, related: RelatedState, citation: Pick<CheckedCitation, 'repository' | 'commit' | 'path' | 'line'>, stored: StoreCheck = (store, commit) => storeHas(context.git, store, commit)): Promise<CitationResult> {
   const tree = relatedTrees(related, 0).find(({ entry, resolution }) => comparableIdentity(entry.repository) === comparableIdentity(citation.repository) && resolution.commit!.startsWith(citation.commit));
   if (tree === undefined) return 'no-tree';
   const commit = tree.resolution.commit!;
   const store = storePath(context.checkpointRoot, tree.entry.repository);
-  if (!(await storeHas(context.git, store, commit))) return 'unchecked';
+  if (!(await stored(store, commit))) return 'unchecked';
   const object = `${commit}:${citation.path}`;
   const type = await context.git.run(store, ['cat-file', '-t', object]);
   if (!type.ok || type.stdout.trim() !== 'blob') return 'no-file';
   const lines = new LineCount();
   const read = await context.git.stream(store, ['cat-file', 'blob', object], (chunk) => {
     lines.add(chunk);
+    return lines.lines >= citation.line;
   });
   if (!read.ok) return 'unchecked';
   return lines.lines >= citation.line ? 'found' : 'no-line';
@@ -159,11 +165,22 @@ export class LineCount {
  * result: a pair of a citation and its place that an earlier record
  * holds is left out, and a citation an earlier record checked at another
  * place takes the earlier result (the section "The citations" of the
- * design). At most `limit` pairs, in the order of the texts.
+ * design). At most `limit` pairs, in the order of the texts. Whether a
+ * store contains a commit is asked once for the call.
  */
 export async function newCitations(context: CitationContext, related: RelatedState, texts: readonly PlacedText[], limit: number = citedLimitV1): Promise<CheckedCitation[]> {
   const recorded = new Set<string>(related.citations.map(pairKey));
   const earlier = new Map(related.citations.map((citation) => [citation.text, citation.result]));
+  const storeAnswers = new Map<string, Promise<boolean>>();
+  const stored: StoreCheck = (store, commit) => {
+    const key = JSON.stringify([store, commit]);
+    let answer = storeAnswers.get(key);
+    if (answer === undefined) {
+      answer = storeHas(context.git, store, commit);
+      storeAnswers.set(key, answer);
+    }
+    return answer;
+  };
   const results: CheckedCitation[] = [];
   for (const placed of texts) {
     for (const found of findCitations(placed.text)) {
@@ -172,7 +189,7 @@ export async function newCitations(context: CitationContext, related: RelatedSta
       const key = pairKey(pair);
       if (recorded.has(key)) continue;
       recorded.add(key);
-      const result = earlier.get(found.text) ?? (await checkCitation(context, related, found));
+      const result = earlier.get(found.text) ?? (await checkCitation(context, related, found, stored));
       earlier.set(found.text, result);
       results.push({ text: found.text, repository: found.repository, commit: found.commit, path: found.path, line: found.line, place: pair.place, result });
     }

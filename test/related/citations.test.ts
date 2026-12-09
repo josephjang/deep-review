@@ -10,6 +10,7 @@ import { describe, it } from 'node:test';
 import type { RelatedEntry } from '../../src/checkpoint/events.ts';
 import { emptyRelatedState, type RelatedState } from '../../src/checkpoint/related-state.ts';
 import { checkCitation, findCitations, LineCount, newCitations } from '../../src/related/citations.ts';
+import { RelatedGit, type GitOutcome } from '../../src/related/git.ts';
 import { fetchIntoStore, ensureStore, storePath } from '../../src/related/store.ts';
 import { relatedMachine } from '../helpers/related.ts';
 import { git } from '../helpers/repository.ts';
@@ -25,6 +26,26 @@ const withTree = (commit: string, change: Partial<RelatedState> = {}): RelatedSt
   resolved: { entries: [{ place: 1, commit, by: 'remote', cause: null, detail: null }], fetches: [] },
   ...change,
 });
+
+/** A runner that counts the checks of a store for a commit, and the bytes each stream reads. */
+class CountingGit extends RelatedGit {
+  storeChecks = 0;
+  readonly streamed: number[] = [];
+  constructor(environment: NodeJS.ProcessEnv) {
+    super({ environment, timeoutMs: 60_000 });
+  }
+  override run(gitDir: string, args: readonly string[], onLine?: (line: string) => void, timeoutMs?: number): Promise<GitOutcome> {
+    if (args[0] === 'cat-file' && args[1] === '-e') this.storeChecks += 1;
+    return super.run(gitDir, args, onLine, timeoutMs);
+  }
+  override stream(gitDir: string, args: readonly string[], onChunk: (chunk: Buffer) => boolean, timeoutMs?: number): Promise<GitOutcome> {
+    const call = this.streamed.push(0) - 1;
+    return super.stream(gitDir, args, (chunk) => {
+      this.streamed[call]! += chunk.length;
+      return onChunk(chunk);
+    }, timeoutMs);
+  }
+}
 
 describe('finding a citation of a related tree', () => {
   it('finds each citation in the form, with its parts and its place in the text', () => {
@@ -83,6 +104,23 @@ describe('checking a citation of a related tree', () => {
     assert.equal(await check('windows.txt', 2), 'found');
     assert.equal(await check('windows.txt', 3), 'no-line');
     assert.equal(await check('empty.txt', 1), 'no-line');
+  });
+
+  it('asks once whether the store holds a commit, and reads a file only up to the cited line', async (t) => {
+    const machine = relatedMachine(t);
+    const big = 'a line of a generated file\n'.repeat(200_000);
+    const remote = machine.remote(identity, { 'big.txt': big });
+    const commit = git(remote, 'rev-parse', 'HEAD');
+    await ensureStore(machine.git, machine.checkpointRoot, identity);
+    assert.equal(await fetchIntoStore(machine.git, machine.checkpointRoot, identity, remote, commit), null);
+    const counting = new CountingGit(machine.environment);
+    const context = { git: counting, checkpointRoot: machine.checkpointRoot };
+    const texts = [{ kind: 'finding' as const, id: '1', text: `${identity}@${commit.slice(0, 7)}:big.txt:1 ${identity}@${commit.slice(0, 9)}:big.txt:2 ${identity}@${commit}:big.txt:200000 ${identity}@${commit.slice(0, 8)}:big.txt:200001` }];
+    const cited = await newCitations(context, withTree(commit), texts);
+    assert.deepEqual(cited.map((entry) => entry.result), ['found', 'found', 'found', 'no-line']);
+    assert.equal(counting.storeChecks, 1, 'one check of the store for the 4 citations of one commit');
+    assert.ok(counting.streamed.slice(0, 2).every((bytes) => bytes < big.length / 2), `a low line reads little of the file: ${counting.streamed.join(', ')}`);
+    assert.equal(counting.streamed[3], big.length, 'a line past the end reads the whole file');
   });
 
   it('counts a last line with no newline, and a newline at the end of a chunk once, across chunks', () => {
