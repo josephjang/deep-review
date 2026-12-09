@@ -110,7 +110,8 @@ function checkSource(source: RelatedSource, input: NamerCheckInput): SourceResul
  * Whether a pattern with a wildcard character counts for an entry (PD21 of
  * the requirements): its source is a file, the state at the base holds the
  * quote, and the quote names the path of the identity or the last segment
- * of that path, with no difference of case.
+ * of that path as a whole word, with no difference of case. Letters of
+ * the name inside a longer word name nothing: "rapid" does not name `api`.
  */
 function wildcardCounts(repository: string, source: RelatedSource, result: SourceResult): boolean {
   if (source.kind !== 'file' || result.found?.base !== true) return false;
@@ -118,7 +119,29 @@ function wildcardCounts(repository: string, source: RelatedSource, result: Sourc
   if (identity === null) return false;
   const quote = spaced(source.quote).toLowerCase();
   const path = identity.path.toLowerCase();
-  return quote.includes(path) || quote.includes(path.split('/').at(-1)!);
+  return namesWhole(quote, path) || namesWhole(quote, path.split('/').at(-1)!);
+}
+
+/** A letter, a digit, `-` or `_`: a character that continues a word of a name. */
+const nameCharacter = /^[\p{L}\p{N}_-]$/u;
+
+/**
+ * Whether `text` holds `name` as a whole word: the character before it and
+ * the character after it, where there is one, are no character of a name.
+ * A `.` is a character of a name only when a letter or a digit follows it,
+ * so a name at the end of a sentence, as in "a copy of CPython.", counts.
+ */
+function namesWhole(text: string, name: string): boolean {
+  const continues = (at: number): boolean => {
+    const character = text[at];
+    if (character === undefined) return false;
+    if (character === '.') return /^[\p{L}\p{N}]$/u.test(text[at + 1] ?? '');
+    return nameCharacter.test(character);
+  };
+  for (let at = text.indexOf(name); at !== -1; at = text.indexOf(name, at + 1)) {
+    if (!continues(at - 1) && !continues(at + name.length)) return true;
+  }
+  return false;
 }
 
 /**

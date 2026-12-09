@@ -202,7 +202,7 @@ For a change in the worktree with no commit, the state after the change is the f
 
 Code changes each run of white space to one space, in the text and in the quote. Then it looks for the quote in the text. A quote with fewer than 3 characters that are not white space gives the cause `no-source`, because a short quote is in nearly each text.
 
-Code then compares the identity with the recorded list. A pattern with a wildcard character counts only when the source is a file and the state at the base contains the quote. The quote must also contain the path of the identity or the last segment of that path, with no difference of case. Each other source needs a pattern with no wildcard character (PD21 of the requirements).
+Code then compares the identity with the recorded list. A pattern with a wildcard character counts only when the source is a file and the state at the base contains the quote. The quote must also name the path of the identity or the last segment of that path as a whole word, with no difference of case. The character before the name and the character after it, where there is one, are no letter, digit, `-` or `_`, and no `.` that a letter or a digit follows. Each other source needs a pattern with no wildcard character (PD21 of the requirements).
 
 Table 3 gives the causes. The first 6 come from this check. The next 5 come from the step that finds and gets the commits. The last comes from a later invocation of the run.
 
@@ -642,7 +642,7 @@ A test of the controller runs a review with the empty list. It compares the prom
 
 A table test of `checkNamerAnswer` gives each cause of the check. Its rows are a wrong identity, an identity outside the list, a quote that the text does not contain, and a sixth entry. It also has one row for each kind of source. One more row has a quote that only the state of a file at the base contains. One more has a quote that both states of a file contain, under a wildcard pattern, and code accepts it.
 
-Four more rows give a pattern with a wildcard character. In the first, the quote is in a commit message. In the second, the quote is in a file at the base and contains the last segment of the identity. In the third, the quote is in a file at the base and does not name the repository. In the fourth, the quote has 2 characters. Three more rows give a file source with the path `../x`, the path `.git/config` and a symbolic link, and each gets `no-source`.
+Four more rows give a pattern with a wildcard character. In the first, the quote is in a commit message. In the second, the quote is in a file at the base and names the last segment of the identity as a word at the end of a sentence. In the third, the quote is in a file at the base and does not name the repository, or holds the last segment only inside a longer word. In the fourth, the quote has 2 characters. Three more rows give a file source with the path `../x`, the path `.git/config` and a symbolic link, and each gets `no-source`.
 
 A test of `namerTask` compares the task of a run of a pull request and of a run with none. It proves that the task of no other worker contains the title or the body.
 
