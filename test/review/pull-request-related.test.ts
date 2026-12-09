@@ -45,6 +45,11 @@ describe('the related repositories in the review on a pull request', () => {
     assert.ok(body.includes(`It ports [\`github.com/acme/billing@aaaaaaa:src/close_month.sql:3\`](https://github.com/acme/billing/blob/${commitA}/src/close_month.sql#L3), unlike \`github.com/acme/billing@aaaaaaa:b.sql:9\` (the file has fewer lines), as \`git.example.com/shop/billing-db@bbbbbbb:c.sql:1\` does.`), body);
   });
 
+  it('takes a mark the worker wrote beside a citation for no citation', () => {
+    const marked = formOf(withRelated(run().fold()), { ...said, summary: 'It ports github.com/acme/billing@aaaaaaa:src/close_month.sql:3, and the tool printed \uE0009\uE001 and \uE0000\uE001 here.' }).body;
+    assert.ok(marked.includes(`It ports [\`github.com/acme/billing@aaaaaaa:src/close_month.sql:3\`](https://github.com/acme/billing/blob/${commitA}/src/close_month.sql#L3), and the tool printed \uFFFD9\uFFFD and \uFFFD0\uFFFD here.`), marked);
+  });
+
   it('gives the repository outside the list as a gap with its cause', () => {
     assert.match(body, /A related repository the review did not read: `gitlab\.com\/other\/lib`/);
     assert.match(body, /Cause: not in the permitted list/);
