@@ -21,7 +21,7 @@ import { relatedGitTimeoutMs } from './limits.ts';
 
 /** What one call of git gave. */
 export interface GitOutcome {
-  /** Whether git exited with 0. */
+  /** Whether git exited with 0, or a reader stopped it once it had read enough. */
   readonly ok: boolean;
   /** The exit code, or null for a git that a signal ended or that never started. */
   readonly status: number | null;
@@ -212,16 +212,20 @@ export class RelatedGit {
    * Run git as `run` does, and give each chunk of standard output to
    * `onChunk` as bytes, keeping none of it, for a reader that counts what
    * git wrote by bytes (a newline, where readline also ends a line at a
-   * lone carriage return).
+   * lone carriage return). Once `onChunk` gives true, it has read enough:
+   * code stops reading, kills git and each process below it, and the call
+   * succeeds, so a large output is never read to its end for nothing.
    */
-  stream(gitDir: string, args: readonly string[], onChunk: (chunk: Buffer) => void, timeoutMs = this.timeoutMs): Promise<GitOutcome> {
-    return this.#call(gitDir, args, (output) => {
-      output.on('data', onChunk);
+  stream(gitDir: string, args: readonly string[], onChunk: (chunk: Buffer) => boolean, timeoutMs = this.timeoutMs): Promise<GitOutcome> {
+    return this.#call(gitDir, args, (output, stop) => {
+      output.on('data', (chunk: Buffer) => {
+        if (onChunk(chunk)) stop();
+      });
     }, timeoutMs);
   }
 
-  /** One call of git; `read` takes standard output, or null to keep it, capped, in `stdout`. */
-  #call(gitDir: string, args: readonly string[], read: ((output: Readable) => void) | null, timeoutMs: number): Promise<GitOutcome> {
+  /** One call of git; `read` takes standard output and may stop git once it has read enough, or is null to keep the output, capped, in `stdout`. */
+  #call(gitDir: string, args: readonly string[], read: ((output: Readable, stop: () => void) => void) | null, timeoutMs: number): Promise<GitOutcome> {
     const ownGroup = this.#platform !== 'win32';
     return new Promise((resolve) => {
       let child;
@@ -241,6 +245,8 @@ export class RelatedGit {
       // Only the first line of the error is used, so a cut standard error stays silent.
       const stderr = new CappedOutput(maxStderrBytes);
       let timedOut = false;
+      let stopped = false;
+      let settled = false;
       let spawnError: string | null = null;
       child.stderr.on('data', (chunk: Buffer) => {
         stderr.add(chunk);
@@ -250,10 +256,14 @@ export class RelatedGit {
           stdout.add(chunk);
         });
       } else {
-        read(child.stdout);
+        read(child.stdout, () => {
+          if (stopped || settled) return;
+          stopped = true;
+          child.stdout.destroy();
+          killTreeNow(child);
+        });
       }
       let grace: NodeJS.Timeout | undefined;
-      let settled = false;
       const finish = (status: number | null): void => {
         if (settled) return;
         settled = true;
@@ -262,9 +272,9 @@ export class RelatedGit {
         // A process below git may still hold the pipes: let go of them, which also lets the child close.
         child.stdout.destroy();
         child.stderr.destroy();
-        // A cut standard output fails the call, so no caller parses half of a record.
+        // A cut standard output fails the call, so no caller parses half of a record; a reader that stopped git had read what it needed.
         const stdoutOverflow = stdout.overflowed;
-        resolve({ ok: status === 0 && !timedOut && !stdoutOverflow && spawnError === null, status, stdout: stdout.text(), stderr: stderr.text(), timedOut, stdoutOverflow, spawnError });
+        resolve({ ok: (status === 0 || stopped) && !timedOut && !stdoutOverflow && spawnError === null, status, stdout: stdout.text(), stderr: stderr.text(), timedOut, stdoutOverflow, spawnError });
       };
       const timer = setTimeout(() => {
         timedOut = true;

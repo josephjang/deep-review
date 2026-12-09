@@ -153,4 +153,24 @@ describe('the git of the related repositories', () => {
     assert.deepEqual([wide.ok, wide.stdoutOverflow], [false, true], 'the limit counts bytes, not characters: half as many characters of two bytes pass it');
     assert.equal(wide.stdout, 'é'.repeat(limit / 2), 'the bytes kept are decoded whole');
   });
+
+  it('gives a stream its bytes as git wrote them, and stops git with a success once the reader has read enough', posixOnly, async (t) => {
+    const directory = temporaryDirectory(t, 'dr-related-stream-');
+    const total = limit + 1024;
+    const git = new RelatedGit({ environment: process.env, operatorConfig: noConfig, file: gitWriting(directory, '\r', total), timeoutMs: 60_000 });
+    let read = 0;
+    const whole = await git.stream(join(directory, 'store'), ['cat-file'], (chunk) => {
+      assert.ok(chunk.every((byte) => byte === 0x0d), 'a carriage return comes through as a byte');
+      read += chunk.length;
+      return false;
+    });
+    assert.deepEqual([whole.ok, whole.status, whole.stdout, read], [true, 0, '', total], 'a reader that never has enough reads all, past the limit of a kept output');
+    read = 0;
+    const stopped = await git.stream(join(directory, 'store'), ['cat-file'], (chunk) => {
+      read += chunk.length;
+      return true;
+    });
+    assert.deepEqual([stopped.ok, stopped.timedOut, stopped.stdoutOverflow], [true, false, false]);
+    assert.ok(read < limit, `the reader stopped git after ${String(read)} bytes`);
+  });
 });
