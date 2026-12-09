@@ -1,0 +1,90 @@
+// The citations of related trees (R13 of a review that reads related
+// repositories): the form a text writes, which a mail address never takes,
+// and the check of each citation against the store, which records a result
+// and refuses nothing: found, no tree, no file, no line, and unchecked when
+// the store lacks the commit. A pair a record holds is not checked again,
+// and a citation an earlier record checked keeps its result at a new place.
+import assert from 'node:assert/strict';
+import { rmSync } from 'node:fs';
+import { describe, it } from 'node:test';
+import type { RelatedEntry } from '../../src/checkpoint/events.ts';
+import { emptyRelatedState, type RelatedState } from '../../src/checkpoint/related-state.ts';
+import { checkCitation, findCitations, newCitations } from '../../src/related/citations.ts';
+import { fetchIntoStore, ensureStore, storePath } from '../../src/related/store.ts';
+import { relatedMachine } from '../helpers/related.ts';
+import { git } from '../helpers/repository.ts';
+
+const identity = 'git.example.com/shop/billing-db';
+
+const accepted = (repository: string): RelatedEntry => ({ repository, revision: { kind: 'tag', name: 'v2.3.0' }, reason: 'r', source: { kind: 'pull-request', quote: 'q' }, state: 'accepted', found: null });
+
+/** A related part with one tree of `identity` at `commit`. */
+const withTree = (commit: string, change: Partial<RelatedState> = {}): RelatedState => ({
+  ...emptyRelatedState([identity]),
+  named: { workerId: '00000000-0000-4000-8000-000000000031', entries: [accepted(identity), { ...accepted('github.com/acme/api'), state: 'outside-list' }], note: '' },
+  resolved: { entries: [{ place: 1, commit, by: 'remote', cause: null, detail: null }], fetches: [] },
+  ...change,
+});
+
+describe('finding a citation of a related tree', () => {
+  it('finds each citation in the form, with its parts and its place in the text', () => {
+    const text = 'See git.example.com/shop/billing-db@4f2a9c1:procs/close_month.sql:120, and `GitHub.com/acme/api@abcdef0123:src/a.ts:7`.';
+    const found = findCitations(text);
+    assert.deepEqual(found.map(({ text: written, repository, commit, path, line }) => [written, repository, commit, path, line]), [
+      ['git.example.com/shop/billing-db@4f2a9c1:procs/close_month.sql:120', identity, '4f2a9c1', 'procs/close_month.sql', 120],
+      ['GitHub.com/acme/api@abcdef0123:src/a.ts:7', 'github.com/acme/api', 'abcdef0123', 'src/a.ts', 7],
+    ]);
+    assert.equal(text.slice(found[0]!.start, found[0]!.end), found[0]!.text);
+  });
+
+  it('finds none in a mail address, a short or upper-case commit name, a line 0, or an identity not in its form', () => {
+    for (const text of ['mail person@example.com:a:1', 'git.example.com/shop/db@4f2a9c:a.sql:1', 'git.example.com/shop/db@4F2A9C1D:a.sql:1', 'git.example.com/shop/db@4f2a9c1:a.sql:0', 'git.example.com/shop/db.git@4f2a9c1:a.sql:1', 'x.y/a/b/c/d/e/f/g/h/i/j/k@4f2a9c1:a:1']) {
+      assert.deepEqual(findCitations(text), [], text);
+    }
+  });
+});
+
+describe('checking a citation of a related tree', () => {
+  it('gives found, no-tree, no-file, no-line and unchecked by the store', async (t) => {
+    const machine = relatedMachine(t);
+    const remote = machine.remote(identity, { 'sql/close.sql': 'one\ntwo\nthree' });
+    const commit = git(remote, 'rev-parse', 'HEAD');
+    const made = await ensureStore(machine.git, machine.checkpointRoot, identity);
+    assert.equal(made.kind, 'made');
+    assert.equal(await fetchIntoStore(machine.git, machine.checkpointRoot, identity, remote, commit), null);
+    const context = { git: machine.git, checkpointRoot: machine.checkpointRoot };
+    const related = withTree(commit);
+    const check = (citation: { repository: string; commit: string; path: string; line: number }) => checkCitation(context, related, citation);
+    assert.equal(await check({ repository: identity, commit: commit.slice(0, 7), path: 'sql/close.sql', line: 3 }), 'found');
+    assert.equal(await check({ repository: 'GIT.example.com/shop/billing-db', commit, path: 'sql/close.sql', line: 1 }), 'found');
+    assert.equal(await check({ repository: identity, commit: commit.slice(0, 7), path: 'sql/close.sql', line: 4 }), 'no-line');
+    assert.equal(await check({ repository: identity, commit: commit.slice(0, 7), path: 'sql', line: 1 }), 'no-file');
+    assert.equal(await check({ repository: identity, commit: commit.slice(0, 7), path: 'sql/gone.sql', line: 1 }), 'no-file');
+    assert.equal(await check({ repository: identity, commit: '0000000', path: 'sql/close.sql', line: 1 }), 'no-tree');
+    assert.equal(await check({ repository: 'github.com/acme/api', commit: commit.slice(0, 7), path: 'sql/close.sql', line: 1 }), 'no-tree');
+    // A tree lost later is still a tree the earlier workers read.
+    const lost = withTree(commit, { lost: [{ place: 1, phase: 'fixes', detail: 'd', sequence: 50 }] });
+    assert.equal(await checkCitation(context, lost, { repository: identity, commit, path: 'sql/close.sql', line: 1 }), 'found');
+    rmSync(storePath(machine.checkpointRoot, identity), { recursive: true, force: true });
+    assert.equal(await check({ repository: identity, commit, path: 'sql/close.sql', line: 1 }), 'unchecked');
+  });
+
+  it('checks each new pair of a citation and its place once, and gives a citation an earlier record checked its result again', async (t) => {
+    const machine = relatedMachine(t);
+    const commit = 'a'.repeat(40);
+    const citation = `${identity}@aaaaaaa:x.sql:1`;
+    const related = withTree(commit, { citations: [{ text: citation, repository: identity, commit: 'aaaaaaa', path: 'x.sql', line: 1, place: { kind: 'finding', id: '1' }, result: 'found' }] });
+    const context = { git: machine.git, checkpointRoot: machine.checkpointRoot };
+    const texts = [
+      { kind: 'finding' as const, id: '1', text: `cites ${citation}` },
+      { kind: 'decision' as const, id: 'RIPPLE-1', text: `again ${citation} and ${identity}@bbbbbbb:y.sql:2 twice ${identity}@bbbbbbb:y.sql:2` },
+    ];
+    const cited = await newCitations(context, related, texts);
+    // The store holds no commit, so the new citation is unchecked; the one the record checked keeps found.
+    assert.deepEqual(cited.map((entry) => [entry.text, entry.place.kind, entry.place.id, entry.result]), [
+      [citation, 'decision', 'RIPPLE-1', 'found'],
+      [`${identity}@bbbbbbb:y.sql:2`, 'decision', 'RIPPLE-1', 'no-tree'],
+    ]);
+    assert.equal((await newCitations(context, related, texts, 1)).length, 1);
+  });
+});

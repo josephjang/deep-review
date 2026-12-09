@@ -1,0 +1,160 @@
+/**
+ * The citations of related trees (R13 of a review that reads related
+ * repositories, the section "The citations" of its design): finding each
+ * citation `<identity>@<commit>:<path>:<line>` in a text, and checking its
+ * 3 facts in the bare repository of its identity. A check records a
+ * result; it refuses no answer (TD8).
+ */
+import { citedLimitV1, relatedLimitsV1, type RelatedCited } from '../checkpoint/events.ts';
+import type { RunState } from '../checkpoint/fold.ts';
+import { relatedTrees, type RelatedState } from '../checkpoint/related-state.ts';
+import type { CitationPlaceKind, CitationResult } from '../review/vocabulary.ts';
+import type { RelatedGit } from './git.ts';
+import { comparableIdentity, identityText, parseIdentity } from './identity.ts';
+import { storeHas, storePath } from './store.ts';
+
+/** One citation as a text writes it, with its parts. */
+export interface FoundCitation {
+  readonly text: string;
+  readonly repository: string;
+  readonly commit: string;
+  readonly path: string;
+  readonly line: number;
+  /** Where the citation starts in its text, and where it ends. */
+  readonly start: number;
+  readonly end: number;
+}
+
+/**
+ * A citation: an identity whose path has at least one `/`, so a mail
+ * address is never one, then `@`, 7 to 40 hexadecimal characters in lower
+ * case, `:`, a path with no white space, no `:` and no backtick, `:` and a
+ * line number from 1. No character of an identity comes right before it,
+ * and no digit right after it.
+ */
+const citationPattern = /(?<![A-Za-z0-9._~/@-])([A-Za-z0-9][A-Za-z0-9.-]*(?::[0-9]{1,5})?(?:\/[A-Za-z0-9._~-]+)+)@([0-9a-f]{7,40}):([^\s:`]+):([1-9][0-9]{0,8})(?![0-9])/g;
+
+/** The most characters of a citation the record holds. */
+const citationTextLimit = 2000;
+
+/** Each citation in `text`, in order, whose identity is in the form of R1 and whose parts fit the record. */
+export function findCitations(text: string): FoundCitation[] {
+  const found: FoundCitation[] = [];
+  for (const match of text.matchAll(citationPattern)) {
+    const identity = parseIdentity(match[1]!);
+    if (identity === null || match[0].length > citationTextLimit || match[3]!.length > relatedLimitsV1.path) continue;
+    found.push({ text: match[0], repository: identityText(identity), commit: match[2]!, path: match[3]!, line: Number(match[4]), start: match.index, end: match.index + match[0].length });
+  }
+  return found;
+}
+
+/** Each string a value holds, at any depth, one per line. */
+function stringsOf(value: unknown): string {
+  const strings: string[] = [];
+  const walk = (node: unknown): void => {
+    if (typeof node === 'string') strings.push(node);
+    else if (Array.isArray(node)) for (const item of node) walk(item);
+    else if (node !== null && typeof node === 'object') for (const item of Object.values(node)) walk(item);
+  };
+  walk(value);
+  return strings.join('\n');
+}
+
+/** A text of a worker the report or the review shows, by its place. */
+export interface PlacedText {
+  readonly kind: CitationPlaceKind;
+  readonly id: string;
+  readonly text: string;
+}
+
+/**
+ * Each text of a worker that the report or the review on a pull request
+ * shows, with its place (the section "The citations" of the design): each
+ * candidate and its verdict by the candidate's id, each finding by its
+ * number, each decision by its id, the account of the triage, the
+ * assessment, the explanation of the writer and the answer of each fixer
+ * and of the documentation worker by the id of its worker, or by the name
+ * of its kind when the record names none. Each string of a record counts,
+ * so a field added later is read too.
+ */
+export function citedTexts(state: RunState): PlacedText[] {
+  const review = state.review;
+  if (review === null) return [];
+  const texts: PlacedText[] = [];
+  for (const candidate of Object.values(review.candidates)) {
+    const { verdict, ...rest } = candidate;
+    texts.push({ kind: 'candidate', id: candidate.id, text: stringsOf(rest) });
+    if (verdict !== null) texts.push({ kind: 'verdict', id: candidate.id, text: stringsOf(verdict) });
+  }
+  (review.ranking ?? []).forEach((finding, index) => texts.push({ kind: 'finding', id: String(index + 1), text: stringsOf(finding) }));
+  for (const decision of review.decisions ?? []) texts.push({ kind: 'decision', id: decision.id, text: stringsOf(decision) });
+  if (review.change.kind === 'given') texts.push({ kind: 'triage', id: 'triage', text: stringsOf(review.change.reading) });
+  if (review.assessment?.kind === 'recorded') texts.push({ kind: 'assessor', id: review.assessment.assessment.workerId, text: stringsOf(review.assessment.assessment) });
+  if (state.explanation !== null) texts.push({ kind: 'writer', id: state.explanation.workerId ?? 'writer', text: stringsOf(state.explanation) });
+  for (const [phase, answers] of Object.entries(review.fix?.answers ?? {})) {
+    for (const answer of Object.values(answers)) texts.push({ kind: phase === 'documentation' ? 'documentation' : 'fixer', id: answer.workerId, text: stringsOf(answer) });
+  }
+  return texts.filter((placed) => placed.text.length > 0);
+}
+
+/** One citation of `related.cited@1`. */
+export type CheckedCitation = RelatedCited['citations'][number];
+
+/** The key of a pair of a citation and its place. */
+const pairKey = (citation: Pick<CheckedCitation, 'text' | 'place'>): string => JSON.stringify([citation.text, citation.place.kind, citation.place.id]);
+
+/** What the check of a citation reads. */
+export interface CitationContext {
+  readonly git: RelatedGit;
+  readonly checkpointRoot: string;
+}
+
+/**
+ * The result of one citation (Table 6 of the design): `no-tree` when no
+ * tree of the run has its identity at a commit its name starts, a tree
+ * lost later included, since the workers before the loss read it;
+ * `unchecked` when the store does not contain the commit; else
+ * `no-file`, `no-line` or `found` by the file at the commit.
+ */
+export async function checkCitation(context: CitationContext, related: RelatedState, citation: Pick<CheckedCitation, 'repository' | 'commit' | 'path' | 'line'>): Promise<CitationResult> {
+  const tree = relatedTrees(related, 0).find(({ entry, resolution }) => comparableIdentity(entry.repository) === comparableIdentity(citation.repository) && resolution.commit!.startsWith(citation.commit));
+  if (tree === undefined) return 'no-tree';
+  const commit = tree.resolution.commit!;
+  const store = storePath(context.checkpointRoot, tree.entry.repository);
+  if (!(await storeHas(context.git, store, commit))) return 'unchecked';
+  const object = `${commit}:${citation.path}`;
+  const type = await context.git.run(store, ['cat-file', '-t', object]);
+  if (!type.ok || type.stdout.trim() !== 'blob') return 'no-file';
+  let lines = 0;
+  const read = await context.git.run(store, ['cat-file', 'blob', object], () => {
+    lines += 1;
+  });
+  if (!read.ok) return 'unchecked';
+  return lines >= citation.line ? 'found' : 'no-line';
+}
+
+/**
+ * The citations of `texts` that no earlier record holds, each with its
+ * result: a pair of a citation and its place that an earlier record
+ * holds is left out, and a citation an earlier record checked at another
+ * place takes the earlier result (the section "The citations" of the
+ * design). At most `limit` pairs, in the order of the texts.
+ */
+export async function newCitations(context: CitationContext, related: RelatedState, texts: readonly PlacedText[], limit: number = citedLimitV1): Promise<CheckedCitation[]> {
+  const recorded = new Set<string>(related.citations.map(pairKey));
+  const earlier = new Map(related.citations.map((citation) => [citation.text, citation.result]));
+  const results: CheckedCitation[] = [];
+  for (const placed of texts) {
+    for (const found of findCitations(placed.text)) {
+      if (results.length >= limit) return results;
+      const pair = { text: found.text, place: { kind: placed.kind, id: placed.id } };
+      const key = pairKey(pair);
+      if (recorded.has(key)) continue;
+      recorded.add(key);
+      const result = earlier.get(found.text) ?? (await checkCitation(context, related, found));
+      earlier.set(found.text, result);
+      results.push({ text: found.text, repository: found.repository, commit: found.commit, path: found.path, line: found.line, place: pair.place, result });
+    }
+  }
+  return results;
+}

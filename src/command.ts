@@ -1185,7 +1185,7 @@ function report(values: Values, io: CommandIo, root: string, worktree: string): 
       if (form === 'json') {
         // The command that continues a fix pass the run budget stopped, by the rule the copy's facts name it with; only it reads the engine's own roles.
         const local = { copy, record, repository: state.worktree, store: checkpoint.evidence.root, continueCommand: stoppedContinueCommand(state, context) };
-        io.stdout(`${JSON.stringify(briefJson(brief, local, choice.passedOver), null, 2)}\n`);
+        io.stdout(`${JSON.stringify(briefJson(brief, local, choice.passedOver, review.related), null, 2)}\n`);
         return 0;
       }
       let body: readonly string[];
