@@ -10,7 +10,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { isInside } from '../paths.ts';
-import { getCommit, type RelatedFetchContext } from './fetch.ts';
+import { getCommit, hiddenPaths, type RelatedFetchContext } from './fetch.ts';
 import { failureDetail, type RelatedGit } from './git.ts';
 import { relatedCheckoutTimeoutMs } from './limits.ts';
 import { relatedDirectoryName, StoreLockTimeout, storePath, withStoreLock } from './store.ts';
@@ -35,13 +35,23 @@ export interface TreeOfEntry {
 export type TreeOutcome = { readonly kind: 'made' } | { readonly kind: 'failed'; readonly detail: string };
 
 /** What the trees of a run read: git, the checkpoint and the run. */
-export interface TreeContext {
+export interface TreesOfRun {
   readonly git: RelatedGit;
   readonly checkpointRoot: string;
   readonly runId: string;
-  /** The paths a detail never names, the local clones. */
+}
+
+/** What making a tree reads: the trees of the run, and the paths a detail never names, the local clones. */
+export interface TreeContext extends TreesOfRun {
   readonly hidden: readonly string[];
 }
+
+/**
+ * What finding and getting the commits read, made on its first call: a
+ * tree that resets needs none, so an invocation whose trees all reset
+ * lists no local source.
+ */
+export type LazyFetchContext = () => Promise<RelatedFetchContext>;
 
 /** The detail of a failed command of a tree, or of a wait for the lock of the store that ended. */
 function failedWith(error: unknown): TreeOutcome {
@@ -102,7 +112,7 @@ function treeGitDirectory(store: string, path: string): string | null {
  * process holds open, gives its detail, and its entry is left with it;
  * null when the tree is gone.
  */
-async function removeTreeLocked(context: TreeContext, store: string, path: string): Promise<string | null> {
+async function removeTreeLocked(context: TreesOfRun, store: string, path: string): Promise<string | null> {
   const failed = removeDirectory(path, 'the related tree');
   if (failed !== null) return failed;
   if (existsSync(store)) await context.git.run(store, ['worktree', 'remove', '-f', '-f', '--', path], undefined, relatedCheckoutTimeoutMs);
@@ -126,11 +136,11 @@ function removeDirectory(path: string, what: string): string | null {
  * commit and remove each other file, an ignored one included. When the
  * directory is not there or a command fails, the tree is removed and made
  * again, after the commit is got again by its recorded name from a local
- * source or from the remote when the store does not hold it. A failure,
- * a tree that cannot be removed included, gives the detail that
- * `related.lost@1` records.
+ * source or from the remote when the store does not hold it; only then is
+ * `fetchContext` called. A failure, a tree that cannot be removed
+ * included, gives the detail that `related.lost@1` records.
  */
-export async function prepareTree(context: TreeContext, fetch: RelatedFetchContext, tree: TreeOfEntry): Promise<TreeOutcome> {
+export async function prepareTree(context: TreesOfRun, fetchContext: LazyFetchContext, tree: TreeOfEntry): Promise<TreeOutcome> {
   const store = storePath(context.checkpointRoot, tree.repository);
   const path = treePath(context.checkpointRoot, context.runId, tree.place);
   try {
@@ -148,9 +158,10 @@ export async function prepareTree(context: TreeContext, fetch: RelatedFetchConte
   } catch (error) {
     return failedWith(error);
   }
+  const fetch = await fetchContext();
   const got = await getCommit(fetch, tree.repository, tree.commit);
   if (got.kind === 'cause') return { kind: 'failed', detail: got.detail };
-  return makeTree(context, tree);
+  return makeTree({ ...context, hidden: hiddenPaths(fetch) }, tree);
 }
 
 /**
@@ -161,7 +172,7 @@ export async function prepareTree(context: TreeContext, fetch: RelatedFetchConte
  * the next command and never fails the command that removes, so this
  * converges however often it runs.
  */
-export async function removeTrees(context: TreeContext, trees: readonly Pick<TreeOfEntry, 'place' | 'repository'>[]): Promise<void> {
+export async function removeTrees(context: TreesOfRun, trees: readonly Pick<TreeOfEntry, 'place' | 'repository'>[]): Promise<void> {
   for (const tree of trees) {
     const store = storePath(context.checkpointRoot, tree.repository);
     try {

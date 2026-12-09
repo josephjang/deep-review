@@ -90,6 +90,30 @@ describe('the related trees of a run', () => {
     assert.ok(lost!.entries[0]!.detail.length > 0);
   });
 
+  it('lists the local sources in a later invocation only when a tree must be made again', async (t) => {
+    const machine = relatedMachine(t);
+    const remote = machine.remote(identity, { 'sql/close_month.sql': 'select 1;\n' });
+    const commit = git(remote, 'rev-parse', 'HEAD');
+    const related = named([accepted(identity, { kind: 'commit', name: commit })]);
+    const resolved = { ...related, resolved: await relatedRun(machine).run.resolve(related) };
+    const missing = join(machine.directory, 'no-clones');
+    const tree = treePath(machine.checkpointRoot, runId, 1);
+
+    // Each tree resets, so the invocation reads no path of related.clones and logs no note of it.
+    writeFileSync(join(tree, 'sql', 'close_month.sql'), 'changed\n');
+    const resumed = relatedRun(machine, [missing]);
+    assert.equal(await resumed.run.prepare(resolved, 'triage'), null);
+    assert.equal(readFileSync(join(tree, 'sql', 'close_month.sql'), 'utf8'), 'select 1;\n');
+    assert.deepEqual(resumed.logs, [], 'no search of the clones');
+
+    // A tree that is gone needs its commit, so the invocation lists the local sources, once.
+    rmSync(tree, { recursive: true, force: true });
+    const remade = relatedRun(machine, [missing]);
+    assert.equal(await remade.run.prepare(resolved, 'triage'), null);
+    assert.equal(readFileSync(join(tree, 'sql', 'close_month.sql'), 'utf8'), 'select 1;\n');
+    assert.deepEqual(remade.logs, [`phase related: related.clones: ${missing} does not exist`]);
+  });
+
   it('gives a changed tree that it can neither reset nor remove as lost, with the code of the removal', async (t) => {
     if (process.platform === 'win32' || process.getuid?.() === 0) return t.skip('file modes do not deny removing here');
     const machine = relatedMachine(t);
@@ -155,7 +179,7 @@ describe('the related trees of a run', () => {
       chmodSync(join(tree, 'sql'), 0o755);
     }
     assert.equal(existsSync(join(tree, 'sql', 'close_month.sql')), true, 'the tree it could not remove is left');
-    await removeTrees({ git: machine.git, checkpointRoot: machine.checkpointRoot, runId, hidden: [] }, [{ place: 1, repository: identity }]);
+    await removeTrees({ git: machine.git, checkpointRoot: machine.checkpointRoot, runId }, [{ place: 1, repository: identity }]);
     assert.equal(existsSync(treesDirectory(machine.checkpointRoot, runId)), false, 'the next removal converges');
     assert.doesNotMatch(git(storePath(machine.checkpointRoot, identity), 'worktree', 'list', '--porcelain'), /locked/);
   });
