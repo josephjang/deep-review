@@ -22,7 +22,7 @@ class WatchingGit extends RelatedGit {
   }
   override run(gitDir: string, args: readonly string[], onLine?: (line: string) => void, timeoutMs?: number): Promise<GitOutcome> {
     this.seen.push({ args, storeExists: existsSync(this.store) });
-    if (this.fails(args)) return Promise.resolve({ ok: false, status: 1, stdout: '', stderr: 'error: a test failure', timedOut: false, spawnError: null });
+    if (this.fails(args)) return Promise.resolve({ ok: false, status: 1, stdout: '', stderr: 'error: a test failure', timedOut: false, stdoutOverflow: false, spawnError: null });
     return super.run(gitDir, args, onLine, timeoutMs);
   }
 }

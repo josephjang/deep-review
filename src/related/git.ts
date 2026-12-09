@@ -29,6 +29,8 @@ export interface GitOutcome {
   readonly stderr: string;
   /** Whether code killed git at its time limit. */
   readonly timedOut: boolean;
+  /** Whether git wrote more than the limit on standard output, so `stdout` is cut short and `ok` is false. */
+  readonly stdoutOverflow: boolean;
   /** Why git did not start, or null. */
   readonly spawnError: string | null;
 }
@@ -63,6 +65,32 @@ const maxStdoutBytes = 16 * 1024 * 1024;
 
 /** How long a call waits, once git has exited, for each pipe to close before it gives what it read. */
 const defaultExitGraceMs = 2000;
+
+/** The bytes of one output of git, at most `limit` of them, decoded once at the end so no chunk cuts a character in two. */
+class CappedOutput {
+  readonly #limit: number;
+  readonly #chunks: Buffer[] = [];
+  #kept = 0;
+  /** Whether git wrote more than the limit. */
+  overflowed = false;
+
+  constructor(limit: number) {
+    this.#limit = limit;
+  }
+
+  add(chunk: Buffer): void {
+    const room = this.#limit - this.#kept;
+    if (chunk.length > room) this.overflowed = true;
+    if (room <= 0) return;
+    const kept = chunk.length > room ? chunk.subarray(0, room) : chunk;
+    this.#chunks.push(kept);
+    this.#kept += kept.length;
+  }
+
+  text(): string {
+    return Buffer.concat(this.#chunks).toString('utf8');
+  }
+}
 
 /**
  * Kill the process group of a git that has already exited, on POSIX, where
@@ -184,22 +212,21 @@ export class RelatedGit {
           detached: ownGroup,
         });
       } catch (error) {
-        resolve({ ok: false, status: null, stdout: '', stderr: '', timedOut: false, spawnError: (error as Error).message });
+        resolve({ ok: false, status: null, stdout: '', stderr: '', timedOut: false, stdoutOverflow: false, spawnError: (error as Error).message });
         return;
       }
       superviseChild(child);
-      let stdout = '';
-      let stderr = '';
+      const stdout = new CappedOutput(maxStdoutBytes);
+      // Only the first line of the error is used, so a cut standard error stays silent.
+      const stderr = new CappedOutput(maxStderrBytes);
       let timedOut = false;
       let spawnError: string | null = null;
-      child.stderr.setEncoding('utf8');
-      child.stderr.on('data', (chunk: string) => {
-        if (stderr.length < maxStderrBytes) stderr += chunk.slice(0, maxStderrBytes - stderr.length);
+      child.stderr.on('data', (chunk: Buffer) => {
+        stderr.add(chunk);
       });
       if (onLine === undefined) {
-        child.stdout.setEncoding('utf8');
-        child.stdout.on('data', (chunk: string) => {
-          if (stdout.length < maxStdoutBytes) stdout += chunk.slice(0, maxStdoutBytes - stdout.length);
+        child.stdout.on('data', (chunk: Buffer) => {
+          stdout.add(chunk);
         });
       } else {
         createInterface({ input: child.stdout, crlfDelay: Infinity }).on('line', onLine);
@@ -214,7 +241,9 @@ export class RelatedGit {
         // A process below git may still hold the pipes: let go of them, which also lets the child close.
         child.stdout.destroy();
         child.stderr.destroy();
-        resolve({ ok: status === 0 && !timedOut && spawnError === null, status, stdout, stderr, timedOut, spawnError });
+        // A cut standard output fails the call, so no caller parses half of a record.
+        const stdoutOverflow = stdout.overflowed;
+        resolve({ ok: status === 0 && !timedOut && !stdoutOverflow && spawnError === null, status, stdout: stdout.text(), stderr: stderr.text(), timedOut, stdoutOverflow, spawnError });
       };
       const timer = setTimeout(() => {
         timedOut = true;
@@ -240,12 +269,14 @@ export class RelatedGit {
 
 /**
  * One line of detail of a failed call, for the record: the first line of
- * the error of git, or the time limit, with no user or password of an
+ * the error of git, the time limit, or the limit of standard output, with
+ * no user or password of an
  * address and with each path in `hidden` (the path of a local clone)
  * replaced by the name of the setting, at most 300 characters.
  */
 export function failureDetail(outcome: GitOutcome, what: string, timeoutMs: number, hidden: readonly string[] = []): string {
   if (outcome.timedOut) return `${what} ran past ${String(Math.round(timeoutMs / 1000))} seconds`;
+  if (outcome.stdoutOverflow) return `${what} wrote more than ${String(maxStdoutBytes / (1024 * 1024))} MiB on standard output`;
   const line = (outcome.spawnError ?? outcome.stderr.split(/\r?\n/).map((text) => text.trim()).find((text) => text !== '') ?? `${what} exited with ${String(outcome.status)}`);
   return cleanDetail(line, hidden);
 }
