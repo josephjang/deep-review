@@ -147,9 +147,9 @@ caller builds the runtimes with. See
 
 ## The role prompts
 
-A worker runs in a role: the surveyor, the `SCAN` triage, the assessor,
-one of the ten finder angles, the verifier, the sweep, the decider, the
-writer, the fixer and the rest, twenty-two in all. Each role's prompt
+A worker runs in a role: the surveyor, the namer, the `SCAN` triage,
+the assessor, one of the ten finder angles, the verifier, the sweep, the
+decider, the writer, the fixer and the rest, twenty-three in all. Each role's prompt
 is assembled from the fragments
 under `roles/fragments/` in the order `roles/manifest.json` lists for
 it, joined with one blank line. The manifest is the only place
@@ -182,7 +182,9 @@ writes every assembled prompt for reading to a new directory outside
 foreground, and is resumable. It creates a run, captures the scope, and
 runs the phases in a fixed order: the survey, which names the
 convention sources every later worker is given (see The repository
-survey); the `SCAN` triage, which also returns
+survey); in a run whose permitted list is not empty, the related
+repositories, whose namer names the other repositories the change
+depends on (see Related repositories); the `SCAN` triage, which also returns
 one lead per other angle; the assessor, which grades the risk of the
 change (see The risk of a change), and the nine other finder angles in
 parallel, each angle given its lead; deduplication; one verifier per
@@ -286,9 +288,11 @@ shows the top of the brief of the run of this worktree with a report
 whose last event is the latest, after a `Not shown:` line for each later
 run it passed over that says why that run has no report; `--run` names
 another run by its id or its first eight characters. With `--json` it
-prints the JSON form, version 8, which names those runs in `notShown`,
-gives each finding its `origin` and its `demand`, and lists in
-`unmatchedJudgments` each earlier judgment that no finding matched;
+prints the JSON form, version 9, which names those runs in `notShown`,
+gives each finding its `origin` and its `demand`, lists in
+`unmatchedJudgments` each earlier judgment that no finding matched,
+and gives in `related` the related trees, the entries the run did not
+read, the failure of the namer and the result of each citation;
 with `--brief`, the whole brief as a chat shows it; with `--finding
 <number>`, the block of any finding, by its number or its id; with
 `--fixes`, a line for each fix with the subject of its commit message;
@@ -940,6 +944,44 @@ with `--codex-windows-sandbox unelevated` or `elevated`, or not fix. See
 `docs/changes/2026-10-03-repository-survey.requirements.md` and its
 design.
 
+## Related repositories
+
+A run reads one repository, but many changes depend on code in a second one: a change ports a procedure from the repository of a database, or edits an interface that a client in another repository calls. The setting `related.repositories`, the permitted list, names the repositories a run can read beside the one under review. Its default is the empty list, and with it a run is the same as before: it starts no namer and reads no second repository. A repository selects the method in its file, `.deep-review/config.toml`, which the engine reads at the base of the change, so a change cannot extend the list:
+
+```toml
+[related]
+repositories = ["git.example.com/shop/billing-db", "git.example.com/shop/api-*"]
+```
+
+Each entry is an identity, the host and the path of a repository with no scheme, where `*` matches a part of one segment of the path and `**` zero or more segments. With this list, a review of a change in `git.example.com/shop/storefront` whose commit message says "Port close_month from shop/billing-db v2.3.0" goes as follows. After the survey and before the triage, the phase `related` runs one read-only `namer` worker. It reads the commit messages of the change, the title and the description of the pull request in a run of one, the change itself and the documents of the repository, and it names `git.example.com/shop/billing-db` at the tag `v2.3.0`, with a reason and the words it quotes. Code checks each entry before it uses one: the quoted words must be in the text the entry names, a pattern of the list must match the identity, a pattern with a wildcard character permits only a repository that a file at the base names, and the run reads at most 5 related repositories. The namer's answer is on the ledger before code calls a remote, and a namer that fails twice degrades the phase: the run goes on with no related tree and says so.
+
+Code then finds one commit for each permitted entry, from its full commit name, its tag, its branch, its pull request or the default branch, and records the commit and what gave it before a later worker starts. It fetches that one commit with the depth 1 into a bare repository of its own for each identity, the store, at `related/store/` in the checkpoint directory, and writes its files as a detached, locked worktree at `related/trees/<run>/<place>`. Code builds the address from the identity, in the form of the address of a remote of the clone under review on the same host, else `https://`; no text of a change chooses a scheme, a user or an option of git. Each call runs with the global and the system configuration of git and their credential helpers, with no prompt on a terminal and ssh in batch mode, so a mirror, a proxy or a credential is set there: a workflow gives the fetch a credential in the global configuration of git or with a credential helper, as for any `git fetch` of that machine. A related repository never stops a run: an entry whose commit no source gives, or whose files git cannot write, is recorded with its cause, and the run goes on without it.
+
+`related.clones` belongs to the operator alone. It names clones on this machine, or directories that contain clones down to 3 levels, such as `["~/src"]`. The clone under review and each such clone whose remote gives the identity of an entry is a local source: when one contains the commit, code takes it from there and fetches nothing. Only the local configuration of a clone gives it an identity. Each invocation reads `related.clones` again, since a path is a fact of the machine, but a later value can only give a commit the run recorded.
+
+Each worker after the namer gets the section "Related repositories" in its scope block: each related tree with its commit, its directory, the namer's reason and the words that name it, then each entry the run did not read with its cause, and the rules for the trees. A related tree is context: a finding names a place in the repository under review, never in a related tree, and no worker writes to one. A worker cites a line of a related tree as `<identity>@<commit>:<path>:<line>`, such as `git.example.com/shop/billing-db@4f2a9c1d03aa:procs/close_month.sql:120`, with 7 or more characters of the commit. Before each report, code checks each citation the report shows in the store, and records whether the commit, the file and the line are there.
+
+The report gets the part "Related repositories" in What the review covered: the namer's note, one row per related tree with the identity, the commit, what gave it, the revision, the words that named it and the reason, each entry that is not a gap with its cause, and each citation that code did not find. A related repository the run did not read is a gap, at the top of the report, in the brief and in the review on a pull request, with the action:
+
+| Cause | The action the report gives |
+|---|---|
+| The permitted list does not contain the identity | Add a pattern to `related.repositories` if a review must read this repository; the report gives the line to add. |
+| Only a pattern with a wildcard character matches, and a text of the change names the repository, or the quoted words at the base do not | Add the exact identity to `related.repositories` if each change can name this repository; the report gives the line to add. |
+| Code did not find the quoted words, the identity or the revision is not in its form, the run already reads 5, or the entry repeats an earlier one | None: the part lists the entry, and it is no gap. |
+| The remote does not give the revision | Give the full name of the commit in the text that names the repository. |
+| The remote answered, but did not give the commit of a full commit name | Examine the name of the commit, or name a clone that contains it in `related.clones`. |
+| The remote did not answer, or refused the credentials of this machine, and no local clone gave the commit | Examine the access of git on this machine to the repository, or name a clone of it in `related.clones`; the report gives the command. |
+| The fetch passed its time limit | Run the review again, or name a clone of the repository in `related.clones`. |
+| Code got the commit, but git could not write its files | Examine the free space and the limit of the length of a path on this machine; the report gives the line of git. |
+| A later invocation cannot make the tree again | Examine the access of git and the free space, or name a clone in `related.clones`, then run the review again. |
+| The namer failed twice | Run the review again. |
+
+The review on a pull request names the related trees in a line of the facts of its top, with the commits a local clone gave because the remote did not answer and the commits code did not confirm a branch or a tag contains. A tree or a citation on the host of the pull request is a link to its commit or its line there, and a citation code did not find is code with a short note. `report --json` gives the same in `related`, in version 9 of the JSON form.
+
+A resumed run, and a run that `--fix` continues, keeps the commits it recorded and never names again: before its first worker after the namer, each invocation resets and cleans each tree, or makes it again from the store, a local clone or the remote, and records a tree it cannot make as lost, a gap until the run ends. The trees are removed once the report is written, and by `deep-review abandon`; the store stays, so a later run fetches only what it lacks, and an operator can delete it when no run is active. The replays of the decider, the writer, the assessor and the verifier make the trees of the run under their own output directory, from the recorded store, which they only read, from a clone `related.clones` names on their machine, or from the remote, so a replay can use the network.
+
+A review can show code of a related repository to each reader of the review: its workers quote it, and the review on a pull request links to it. List a private repository only by its exact identity, and only when its code can go to each reader of the review. An operator who wants related repositories for a clone that the repository does not configure gives the list in the clone's file, which no commit contains, and not in the operator's file, which every repository reads. An operator who reviews a repository of other persons, whose file can name repositories the operator's credentials can read, runs with `--set related.repositories=[]`. See `docs/changes/2026-12-09-related-repositories.requirements.md` and its design.
+
 ## Configuration
 
 A run can take its values from up to four TOML files, each optional and
@@ -970,12 +1012,13 @@ highest:
 A rule or fact of the repository, such as `scope.exclude`, a check
 command, `checks.timeout_minutes`, `review.language`, the policy of
 the review that `publish` posts, `review.approval`, or the response to
-an `existing` finding, `findings.existing.<severity>`, is
+an `existing` finding, `findings.existing.<severity>`, or the
+permitted list of related repositories, `related.repositories`, is
 repository-first: an operator's
 general preference only fills a gap. The money and taste of the
 operator, `budget.usd` and the models, are operator-first: the
 repository's value is a suggestion. A fact of the operator's machine,
-such as `tools.path`, a runtime's executable or `github.executable`, is operator-only, and
+such as `tools.path`, a runtime's executable, `github.executable` or `related.clones`, is operator-only, and
 so are `scope.default` and `review.base`, which choose the change. The
 defaults are the role policy's, so with no file and no new flag a run
 pins what it pinned before. `deep-review config explain` lists every
