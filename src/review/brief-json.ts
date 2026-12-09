@@ -20,6 +20,7 @@ import { needConditions } from './needs.ts';
 import { layers } from '../config/settings.ts';
 import { baseReadings, checkKinds, citationPlaceKinds, citationResults, commitMarks, demandKinds, demandReasons, existingResponses, namedCauses, origins, originSources, phases, relatedRevisionKinds, relatedSourceKinds, resolvedCauses, riskGrades, severities, validationMethods } from './vocabulary.ts';
 import { isUnconfirmed, lostTreeOf, resolvedEntries, treesAnyWorkerHad, type RelatedState } from '../checkpoint/related-state.ts';
+import { isRelatedGapCause } from '../related/gaps.ts';
 
 const text = z.string();
 const ids = z.array(z.string());
@@ -424,9 +425,6 @@ export const briefJsonV9 = z.strictObject({
 });
 export type BriefJsonV9 = z.infer<typeof briefJsonV9>;
 
-/** The causes of an entry the run did not read that are no gap of the review (R14 of a review that reads related repositories). */
-const noGapCauses: readonly string[] = ['no-source', 'malformed', 'duplicate', 'limit'];
-
 /** The related part of a run as version 9 holds it, or null for a run with none. */
 export function relatedJson(related: RelatedState | null): BriefJsonV9['related'] {
   if (related === null) return null;
@@ -448,10 +446,10 @@ export function relatedJson(related: RelatedState | null): BriefJsonV9['related'
   });
   const notRead: NonNullable<BriefJsonV9['related']>['notRead'] = [];
   (related.named?.entries ?? []).forEach((entry, index) => {
-    if (entry.state !== 'accepted') notRead.push({ place: index + 1, repository: entry.repository, revision: revision(entry.revision), cause: entry.state, detail: null, gap: !noGapCauses.includes(entry.state) });
+    if (entry.state !== 'accepted') notRead.push({ place: index + 1, repository: entry.repository, revision: revision(entry.revision), cause: entry.state, detail: null, gap: isRelatedGapCause(entry.state) });
   });
   for (const { place, entry, resolution } of resolvedEntries(related)) {
-    if (resolution.cause !== null) notRead.push({ place, repository: entry.repository, revision: revision(entry.revision), cause: resolution.cause, detail: resolution.detail, gap: true });
+    if (resolution.cause !== null) notRead.push({ place, repository: entry.repository, revision: revision(entry.revision), cause: resolution.cause, detail: resolution.detail, gap: isRelatedGapCause(resolution.cause) });
   }
   notRead.sort((a, b) => a.place - b.place);
   return { trees, notRead, failure: related.failure, citations: related.citations.map((citation) => ({ ...citation, place: { ...citation.place } })) };

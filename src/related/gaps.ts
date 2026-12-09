@@ -9,15 +9,50 @@
 import type { RelatedEntry } from '../checkpoint/events.ts';
 import { lostTreeOf, resolvedEntries, type RelatedState } from '../checkpoint/related-state.ts';
 import { codeSpan, inlineText, listed, sentenceText } from '../review/markdown.ts';
+import { relatedCauses, type RelatedCause } from '../review/vocabulary.ts';
 import { addressOf } from './identity.ts';
 import { causeSentences, revisionWords } from './scope.ts';
 
+/**
+ * How each cause of an entry the run did not read counts (R14): `entry`,
+ * a gap of its own; `list`, an entry the permitted list does not let the
+ * run read, which makes one gap with the others of its kind; `none`, no
+ * gap, which the report lists. The report, the gaps and the flag `gap` of
+ * the JSON form all read it, and a cause added to the vocabulary does not
+ * compile until it has its place here.
+ */
+export const relatedCauseGaps = {
+  'malformed': 'none',
+  'no-source': 'none',
+  'outside-list': 'list',
+  'needs-exact': 'list',
+  'duplicate': 'none',
+  'limit': 'none',
+  'unresolved': 'entry',
+  'not-found': 'entry',
+  'unreachable': 'entry',
+  'timeout': 'entry',
+  'checkout': 'entry',
+  'lost': 'entry',
+} as const satisfies Readonly<Record<RelatedCause, 'entry' | 'list' | 'none'>>;
+
+/** The causes `relatedCauseGaps` counts as `gap`. */
+type CausesCounted<Gap extends 'entry' | 'list' | 'none'> = { [Cause in RelatedCause]: (typeof relatedCauseGaps)[Cause] extends Gap ? Cause : never }[RelatedCause];
+
 /** The causes of an entry that is a gap of its own. */
-export const relatedEntryGapCauses = ['unresolved', 'not-found', 'unreachable', 'timeout', 'checkout', 'lost'] as const;
-export type RelatedEntryGapCause = (typeof relatedEntryGapCauses)[number];
+export type RelatedEntryGapCause = CausesCounted<'entry'>;
+export const relatedEntryGapCauses: readonly RelatedEntryGapCause[] = relatedCauses.filter((cause): cause is RelatedEntryGapCause => relatedCauseGaps[cause] === 'entry');
 
 /** The causes of an entry the permitted list does not let the run read, which make one gap together. */
-export type RelatedListCause = 'outside-list' | 'needs-exact';
+export type RelatedListCause = CausesCounted<'list'>;
+export const isRelatedListCause = (cause: RelatedCause): cause is RelatedListCause => relatedCauseGaps[cause] === 'list';
+
+/** The causes of an entry that is no gap, which the report lists. */
+export type RelatedListedCause = CausesCounted<'none'>;
+export const isRelatedListedCause = (cause: RelatedCause): cause is RelatedListedCause => relatedCauseGaps[cause] === 'none';
+
+/** Whether an entry the run did not read for `cause` is a gap of the review, the flag `gap` of the JSON form. */
+export const isRelatedGapCause = (cause: RelatedCause): boolean => !isRelatedListedCause(cause);
 
 /** The kind `related` of the facts of a gap, in its 3 forms. */
 export type RelatedGapFacts =
@@ -53,7 +88,7 @@ export function relatedGapFacts(related: RelatedState | null): RelatedGapFacts[]
   }
   const additions: { identity: string; cause: RelatedListCause }[] = [];
   for (const entry of related.named?.entries ?? []) {
-    if (entry.state !== 'outside-list' && entry.state !== 'needs-exact') continue;
+    if (entry.state === 'accepted' || !isRelatedListCause(entry.state)) continue;
     // One line to add for each identity, also when the namer names it at 2 revisions.
     if (!additions.some((addition) => addition.identity.toLowerCase() === entry.repository.toLowerCase())) additions.push({ identity: entry.repository, cause: entry.state });
   }

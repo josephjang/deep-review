@@ -4,7 +4,11 @@ import type { RunState } from '../../src/checkpoint/fold.ts';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { briefOf } from '../../src/review/brief.ts';
-import { emptyRelatedState } from '../../src/checkpoint/related-state.ts';
+import type { RelatedEntry } from '../../src/checkpoint/events.ts';
+import { emptyRelatedState, type RelatedState } from '../../src/checkpoint/related-state.ts';
+import { relatedGapFacts } from '../../src/related/gaps.ts';
+import { relatedReportSection } from '../../src/related/report.ts';
+import { namedCauses, resolvedCauses } from '../../src/review/vocabulary.ts';
 import { briefJson, relatedJson, briefJsonV1, briefJsonV2, briefJsonV3, briefJsonV4, briefJsonV5, briefJsonV6, briefJsonV7, briefJsonV8, briefJsonV9, gapKinds, gapKindsV1, gapKindsV2, type BriefJsonV4, type BriefJsonV5 } from '../../src/review/brief-json.ts';
 import { answeredRun, checkedRun, onBranch } from '../helpers/base-checks-history.ts';
 import { answer, answerableDecisions, assessedReported, assessment, assessorFails, changeReading, decidedFixRun, readOnlyReported } from '../helpers/review-history.ts';
@@ -104,6 +108,23 @@ describe('briefJson (R13, TD8 of the report for the person; R16, TD8 of the brie
     const notRead = { place: 2, repository: 'github.com/acme/gone', revision: null, detail: 'the store has no commit', gap: true };
     assert.equal(briefJsonV9.safeParse({ ...json, related: { ...json.related, notRead: [{ ...notRead, cause: 'unreachable' }] } }).success, true);
     assert.equal(briefJsonV9.safeParse({ ...json, related: { ...json.related, notRead: [{ ...notRead, cause: 'lost' }] } }).success, false, 'a lost tree is a tree with its field lost, never an entry not read');
+  });
+
+  it('agrees with the gaps and the report on whether each cause of an entry not read is a gap', () => {
+    const repositoryOf = (cause: string): string => `github.com/acme/${cause}`;
+    const entryOf = (state: RelatedEntry['state'], repository: string): RelatedEntry => ({ repository, revision: null, reason: 'r', source: { kind: 'pull-request', quote: 'q' }, state, found: null });
+    const named = { workerId: '00000000-0000-4000-8000-000000000031', note: '', entries: [...namedCauses.map((cause) => entryOf(cause, repositoryOf(cause))), ...resolvedCauses.map((cause) => entryOf('accepted', repositoryOf(cause)))] };
+    const resolved = { fetches: [], entries: resolvedCauses.map((cause, index) => ({ place: namedCauses.length + index + 1, commit: null, by: null, cause, detail: 'd' })) };
+    const related: RelatedState = { ...emptyRelatedState(['github.com/acme/**']), named, resolved };
+    const gapRepositories = new Set(relatedGapFacts(related).flatMap((gap) => (gap.form === 'entry' ? [gap.repository] : gap.form === 'list' ? gap.additions.map((addition) => addition.identity) : [])));
+    const report = relatedReportSection(related)!.join('\n');
+    const notRead = relatedJson(related)!.notRead;
+    assert.deepEqual(notRead.map((entry) => entry.cause), [...namedCauses, ...resolvedCauses]);
+    for (const entry of notRead) {
+      assert.equal(gapRepositories.has(entry.repository), entry.gap, `the gaps and the flag agree on ${entry.cause}`);
+      assert.equal(report.includes(`- ${entry.repository} at`), !entry.gap, `the report lists ${entry.cause} only when it is no gap`);
+    }
+    assert.deepEqual(notRead.filter((entry) => !entry.gap).map((entry) => entry.cause), ['malformed', 'no-source', 'duplicate', 'limit']);
   });
 
   it('gives each item of what needs you its rank, its condition, its finding or check and its lines, and the count line', () => {

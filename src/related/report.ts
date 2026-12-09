@@ -9,11 +9,9 @@
 import type { RelatedCited } from '../checkpoint/events.ts';
 import { fromLocalFallback, isUnconfirmed, lostTreeOf, treesAnyWorkerHad, type RelatedState, type RelatedTree } from '../checkpoint/related-state.ts';
 import { inlineText, tableCell } from '../review/markdown.ts';
-import type { CitationResult, NamedCause } from '../review/vocabulary.ts';
+import type { CitationResult } from '../review/vocabulary.ts';
+import { isRelatedListedCause } from './gaps.ts';
 import { causeSentences, revisionWords, shownCommitLength, sourceWords } from './scope.ts';
-
-/** The causes of an entry that is not a gap, which the part lists (R14). */
-export const listedCauses: readonly NamedCause[] = ['no-source', 'malformed', 'duplicate', 'limit'];
 
 /** Why a check did not find a citation as written (Table 6 of the design). */
 export const citationResultWords: Readonly<Record<Exclude<CitationResult, 'found'>, string>> = {
@@ -80,7 +78,7 @@ export function relatedReportSection(related: RelatedState | null): string[] | n
   } else if (related.failure !== null) lines.push('The namer failed, so the review read no related repository.');
   else if (named === null || named.entries.length === 0) lines.push('The namer named no related repository.');
   else lines.push('The namer named related repositories, and the review read none of them.');
-  const listed = (named?.entries ?? []).flatMap((entry) => (entry.state !== 'accepted' && listedCauses.includes(entry.state) ? [{ entry, cause: entry.state }] : []));
+  const listed = (named?.entries ?? []).flatMap((entry) => (entry.state !== 'accepted' && isRelatedListedCause(entry.state) ? [{ entry, cause: entry.state }] : []));
   if (listed.length > 0) {
     lines.push('', 'The review did not read these entries of the namer, and none of them is a gap:', '');
     for (const { entry, cause } of listed) lines.push(`- ${inlineText(entry.repository)} at ${revisionWords(entry.revision)}, named by ${sourceWords(entry.source)}: ${causeSentences[cause]}`);
