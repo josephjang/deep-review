@@ -74,6 +74,16 @@ describe('a run with a permitted list', { concurrency: sandboxConcurrency }, () 
     assert.match(prompt, /### The permitted list\n\nThe run reads only/);
     assert.ok(prompt.includes(`- \`${identity}\``));
     assert.ok(prompt.includes(quote));
+    // The triage, in the same invocation as the namer, gets the section of the related repositories with the tree and the entry not read; the surveyor and the namer get none (R11).
+    assert.doesNotMatch(prompt, /^### Related repositories$/m);
+    const labelOf = (role: string): string => Object.values(state.workers).flatMap((launched) => (launched.launch.label?.startsWith(`${role} `) === true ? [launched.launch.label] : []))[0]!;
+    assert.doesNotMatch(box.promptOf(state, labelOf('surveyor')), /^### Related repositories$/m);
+    const triage = box.promptOf(state, labelOf('triage'));
+    assert.match(triage, /^### Related repositories$/m);
+    assert.match(triage, new RegExp(`^1\\. ${identity.replaceAll('.', '\\.')} at ${commit.slice(0, 12)} \\(the text gives the tag v2\\.3\\.0\\)$`, 'm'));
+    assert.ok(triage.includes(`   Directory: ${join(treesDirectory(box.checkpoint.root, state.id), '1')}`), triage);
+    assert.match(triage, /^- gitlab\.com\/other\/lib at the default branch: No pattern of the permitted list matches the identity\.$/m);
+    assert.match(triage, /^Rules for the related trees:$/m);
     // The survey comes before the namer, and the namer before the triage.
     const events = box.events(state.id);
     const started = (phase: string): number => events.findIndex(([kind, payload]) => kind === 'phase.started' && payload.phase === phase);

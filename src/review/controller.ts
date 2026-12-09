@@ -88,6 +88,7 @@ import { checkSettingWords, resolveChecks, surveyFailure, type SurveyInputs } fr
 import { claimPathPlaceholder, namerBodyOf, snapshotIndexPlaceholder, type ChangeMessages } from './tasks.ts';
 import { changeFileStates, type NamerCheckInput } from '../related/names.ts';
 import { RelatedRun } from '../related/run.ts';
+import { treePath } from '../related/trees.ts';
 import type { ExpectedMatch } from './tree.ts';
 import { blockerActions, checkKinds, decisionCounts, decisionCountWords, isEditingPhase, isTreeCheckPhase, lostClaimWords, maxRecordedTextLength, pinnedRuntimeAction, unitName, wayOut, type CheckKind, type CheckPhase, type Phase, type PinnedUse, type TreeCheckPhase } from './vocabulary.ts';
 
@@ -900,7 +901,7 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
       const messages = changeMessages();
       return { commits: messages.kind === 'read' ? messages.messages : [], pullRequest: pullRequestText(), fileOf: changeFileStates(options.worktree, scope, changeShapeOf(scope) !== 'commit') };
     };
-    const blocks: { survey?: string; rest?: string; withChange?: string } = {};
+    const blocks: { survey?: string; namer?: string; rest?: string; withChange?: string; lost?: number } = {};
     /**
      * The scope block a phase's workers receive, each rendered once: the
      * surveyor's has neither the convention sources, which the survey is
@@ -910,18 +911,32 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
      * repository survey). Every worker after the triage also gets the
      * triage's account of the change once the triage gave one; the triage
      * itself, and a run whose triage gave none or recorded none, get the
-     * block without it (R5, TD4 of the brief of a run).
+     * block without it (R5, TD4 of the brief of a run). Every worker after
+     * the namer gets the related repositories of a run that has them, the
+     * namer its own block with none; a tree recorded lost in the
+     * invocation renders the later blocks again, as the fix pass of a run
+     * of a pull request continued in one process can lose one (R11, R17 of
+     * a review that reads related repositories).
      */
     const scopeBlockFor = (phase: Phase): string => {
       if (phase === 'survey') return (blocks.survey ??= surveyScopeBlock({ worktree: options.worktree, scope, evidence: checkpoint.evidence }));
       const survey = state.review!.phases.survey.status;
       if (survey !== 'completed' && survey !== 'degraded' && survey !== 'skipped') throw new Error(`Run ${runId} renders the scope block of a ${phase} worker while its survey is ${survey}`);
-      const blockWith = (change: TriageReading | null): string => {
+      const related = state.review!.related;
+      const blockWith = (change: TriageReading | null, withRelated = true): string => {
         const known = conventionsKnown(state.review!.survey);
         // A run that predates the survey gets the rules files the engine listed when it was configured, which its pinned role prompts expect.
         const conventions: ScopeConventions = known.status === 'predates-survey' ? { status: 'predates-survey', rulesFiles: presurveyRulesFiles(options.worktree, scope.files.map((file) => file.path), options.home) } : known;
-        return scopeBlock({ worktree: options.worktree, scope, evidence: checkpoint.evidence, conventions, change });
+        const relatedScope = !withRelated || related === null ? null : { state: related, directoryOf: (place: number) => treePath(checkpoint.root, runId, place) };
+        return scopeBlock({ worktree: options.worktree, scope, evidence: checkpoint.evidence, conventions, change, related: relatedScope });
       };
+      if (phase === 'related') return (blocks.namer ??= blockWith(null, false));
+      const lost = related?.lost.length ?? 0;
+      if (blocks.lost !== lost) {
+        delete blocks.rest;
+        delete blocks.withChange;
+        blocks.lost = lost;
+      }
       const change = phase === 'triage' ? null : changeReadingOf(state.review!.change);
       if (change === null) return (blocks.rest ??= blockWith(null));
       return (blocks.withChange ??= blockWith(change));

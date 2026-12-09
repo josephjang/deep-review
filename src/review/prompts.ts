@@ -9,6 +9,7 @@ import type { ChangeCondition, ConventionSource, FrozenFile, ScopeState } from '
 import { judgesConditions, type TriageReading } from '../checkpoint/review-fold.ts';
 import type { ConventionsKnown } from '../checkpoint/survey-state.ts';
 import type { EvidenceStore } from '../evidence/store.ts';
+import { relatedSection, type RelatedScope } from '../related/scope.ts';
 import { inlineText, tableCell } from './markdown.ts';
 import type { Phase } from './vocabulary.ts';
 
@@ -51,6 +52,12 @@ export interface ScopeBlockInput extends ScopeBlockBase {
    * none.
    */
   readonly change?: TriageReading | null;
+  /**
+   * The related repositories of the run, for every worker after the namer
+   * (R11 of a review that reads related repositories); null or absent for
+   * a run with none, and for the surveyor and the namer.
+   */
+  readonly related?: RelatedScope | null;
 }
 
 /**
@@ -198,15 +205,18 @@ export function surveyScopeBlock(input: ScopeBlockBase): string {
 /**
  * The scope block every worker after the survey receives: the shared
  * opening, the convention sources the run knows of (for a run that
- * predates the survey, the rules files the engine found), for a worker
- * after the triage its account of the change, and the patch.
+ * predates the survey, the rules files the engine found), the related
+ * repositories of a worker after the namer, for a worker after the triage
+ * its account of the change, and the patch.
  */
 export function scopeBlock(input: ScopeBlockInput): string {
   const change = input.change ?? null;
+  const related = input.related === undefined || input.related === null ? null : relatedSection(input.related);
   return [
     ...scopeHeader(input),
     '',
     conventionsSection(input.conventions),
+    ...(related === null ? [] : ['', related]),
     ...(change === null ? [] : ['', changeSection(change)]),
     '',
     '### Patch',
