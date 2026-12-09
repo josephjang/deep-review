@@ -21,6 +21,7 @@ import { locateCheckpoint } from '../checkpoint/locate.ts';
 import { collectArtifactReferences } from '../evidence/references.ts';
 import { sha256Hex } from '../evidence/store.ts';
 import { ghTokenVariables } from '../github/gh.ts';
+import { treePath } from '../related/trees.ts';
 import { ReviewRefusedError, StructuralCheckError, structuralCheckPrefix } from '../review/errors.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
 import { acquireStartLock, type ReleaseLock } from '../review/lock.ts';
@@ -39,7 +40,7 @@ import { compareWorktree } from '../scope/compare.ts';
 import { head } from '../scope/git.ts';
 import { ReplayRefusedError } from './errors.ts';
 import { replayPrompt, splitRoleText, treePlacesOf, type FrozenBlob } from './prompt.ts';
-import { makeReplayTrees, replayClones, replayTreePath } from './related.ts';
+import { makeReplayTrees, replayClones } from './related.ts';
 import { groupKey, isReplayable, recordedGroups, verifierRole, type ReplayableGroup } from './recorded.ts';
 import { countsOf, nextSampleName, parseResults, recordedResults, renderSummary, sampledVerdict, withSample, withSpend, withVerdicts, type ReplayResults, type RoleTextChoice, type SampledVerdict, type SampleSpend } from './samples.ts';
 
@@ -465,7 +466,7 @@ export async function replayVerifier(options: ReplayOptions): Promise<ReplayOutc
   const blobs: FrozenBlob[] = collectArtifactReferences(scope).map((reference) => ({ sha256: reference.sha256, path: source.evidence.pathOf(reference) }));
   // A replayed verifier is a reading worker launched with no scratch directory of its own, so it gets one exactly when its runtime can allow a reading worker one (`chooseScratch`); a run with runs on the record asks it for a probe to match.
   const probeScratch = state.review?.citedRuns === true ? adapter.capabilities.readOnlyScratch : null;
-  const prompted: PromptedGroup[] = groups.map((group) => ({ group, prompt: replayPrompt(source.evidence.read(group.launch.prompt).toString('utf8'), { scratch: group.launch.scratch, tree, blobs, roleText, probeScratch, relatedDirectoryOf: (place) => replayTreePath(output, state.id, place) }) }));
+  const prompted: PromptedGroup[] = groups.map((group) => ({ group, prompt: replayPrompt(source.evidence.read(group.launch.prompt).toString('utf8'), { scratch: group.launch.scratch, tree, blobs, roleText, probeScratch, relatedDirectoryOf: (place) => treePath(output, state.id, place) }) }));
   const places = [...new Set(prompted.flatMap(({ prompt }) => treePlacesOf(prompt)))].sort((a, b) => a - b);
   /** Make the related trees the prompts name, in the output directory, before any prompt is written or sent. */
   const makeTrees = (): Promise<void> => makeReplayTrees({
