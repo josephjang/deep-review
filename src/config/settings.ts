@@ -8,8 +8,10 @@
  * file, and the schema of each layer comes from the owners rather than
  * from a list written by hand.
  */
+import { homedir } from 'node:os';
 import { delimiter, resolve } from 'node:path';
 import { z } from 'zod';
+import { patternProblem } from '../related/identity.ts';
 import { maxConcurrency, type PolicyFile } from '../review/policy.ts';
 import { approvalPolicySchema, checkKinds, criticalResponseSchema, existingResponseSchema, userRulesSettingSchema, type ApprovalPolicy, type CheckKind, type ExistingResponse, type Severity } from '../review/vocabulary.ts';
 import { windowsSandboxes } from '../runtime/codex.ts';
@@ -151,6 +153,27 @@ export interface SettingDeclaration<V extends z.ZodType = z.ZodType> {
 }
 
 const declare = <V extends z.ZodType>(declaration: SettingDeclaration<V>): SettingDeclaration<V> => declaration;
+
+/** The most patterns `related.repositories` holds, and the most paths `related.clones` holds (R1, R9 of a review that reads related repositories). */
+export const maxRelatedEntries = 50;
+
+/** A pattern of `related.repositories` (R1 of a review that reads related repositories): an identity, such as git.example.com/shop/billing-db, whose path can hold `*` and `**`. */
+export const relatedPatternSchema = z.string().superRefine((pattern, context) => {
+  const problem = patternProblem(pattern);
+  if (problem !== null) context.addIssue({ code: 'custom', message: `${JSON.stringify(pattern)} is not a pattern of a repository: ${problem}` });
+});
+
+/**
+ * A path of `related.clones` made whole (R9 of a review that reads related
+ * repositories): a `~` alone, or followed by `/` (or `\` on Windows), starts
+ * in the home directory of the operator, and each other relative path is
+ * relative to the root of the worktree, as for `tools.path`.
+ */
+export function clonePath(path: string, worktree: string, home: string = homedir(), platform: NodeJS.Platform = process.platform): string {
+  if (path === '~') return home;
+  if (path.startsWith('~/') || (platform === 'win32' && path.startsWith('~\\'))) return resolve(home, path.slice(2));
+  return resolve(worktree, path);
+}
 
 /** The check of one kind (R11). */
 const checkSetting = (kind: CheckKind): SettingDeclaration<typeof checkCommandSchema> =>
@@ -316,6 +339,25 @@ export const settings = {
     example: 'judge',
     flag: null,
     describe: "Whether the reviewer's own rules files count: ignore, apply, or judge, which leaves it to the surveyor.",
+  }),
+  'related.repositories': declare({
+    owner: 'repository-first',
+    value: z.array(relatedPatternSchema).max(maxRelatedEntries),
+    defaultOf: () => [],
+    defaultWords: 'none: a run reads no related repository and starts no namer',
+    example: ['git.example.com/shop/billing-db'],
+    flag: null,
+    describe: 'The repositories a review can read beside the one under review, as identities such as git.example.com/shop/billing-db, where * matches a part of one segment of the path and ** zero or more segments. A worker names each related repository from the words of the change and the documents of the repository, and the run reads only one this list permits; a pattern with a wildcard character permits only a repository that a file at the base names. List a private repository only by its exact identity, and only when its code can go to each reader of the review.',
+  }),
+  'related.clones': declare({
+    owner: 'operator-only',
+    value: z.array(textSchema).max(maxRelatedEntries),
+    defaultOf: () => [],
+    defaultWords: 'none',
+    example: ['~/src'],
+    flag: null,
+    describe: 'Clones on this machine of the repositories that related.repositories permits, or directories that contain such clones, down to 3 levels; a run takes a commit from such a clone and fetches nothing for it. A path that starts with ~ starts in the home directory, and each other relative path is relative to the root of the worktree.',
+    normalize: (paths, worktree) => paths.map((path) => clonePath(path, worktree)),
   }),
   'budget.usd': declare({
     owner: 'operator-first',

@@ -48,15 +48,16 @@ export function roleOfAngle(angle: Angle): 'triage' | FinderRole {
 }
 
 /**
- * The roles a review runs, in phase order: the survey's `surveyor`, every
- * angle's role, the `assessor`, which runs beside the finders (R1 of the
+ * The roles a review runs, in phase order: the survey's `surveyor`, the
+ * `namer` of the related repositories (R4 of a review that reads related
+ * repositories), every angle's role, the `assessor`, which runs beside the finders (R1 of the
  * risk of a change), the later read-only phases', the decision step's
  * `decider`, the explanation's `writer` (TD8 of the review on the pull
  * request), the fix pass's `fixer`, which runs the fixes, the repair and
  * an answer pass, and the documentation step's `documentation` (PD8 of
  * the documentation step). The role policy must name exactly these.
  */
-export const reviewRoles = ['surveyor', ...angles.map(roleOfAngle), 'assessor', 'deduplication', 'verifier', 'sweep', 'merge-rank', 'decider', 'writer', 'fixer', 'documentation'] as const;
+export const reviewRoles = ['surveyor', 'namer', ...angles.map(roleOfAngle), 'assessor', 'deduplication', 'verifier', 'sweep', 'merge-rank', 'decider', 'writer', 'fixer', 'documentation'] as const;
 export type ReviewRole = (typeof reviewRoles)[number];
 
 /** Whether a review role is one of the nine finders'. */
@@ -68,7 +69,9 @@ export const isFinderRole = (role: ReviewRole): role is FinderRole => role.start
  * decision step, R9 of answers, R1 of the documentation step, R1 of the
  * facts before a merge, R18 of the review on the pull request): the
  * survey, which a run configured before it existed records as skipped,
- * the read-only phases, the decision, which a run configured before it
+ * the related repositories, which a run with no permitted list records as
+ * skipped (R3, R4 of a review that reads related repositories), the
+ * read-only phases, the decision, which a run configured before it
  * existed records as skipped and every later run runs, `--fix` or not,
  * then the explanation, which only a read-only run of a pull request runs
  * and every other run records as skipped (TD8 of the review on the pull
@@ -83,6 +86,7 @@ export const isFinderRole = (role: ReviewRole): role is FinderRole => role.start
  */
 export const phases = [
   'survey',
+  'related',
   'triage', 'finders', 'deduplication', 'verification', 'sweep', 'sweep-deduplication', 'sweep-verification', 'merge-rank',
   'decision',
   'explanation',
@@ -740,3 +744,36 @@ export const maxRecordedTextLength = 4000;
 
 /** `phase:key`, the name of a unit in progress lines, blockers, the fold's refusals and the controller's set of workers in flight. The fold keeps units by phase and key, never by this name. */
 export const unitName = (phase: Phase, key: string): string => `${phase}:${key}`;
+
+/**
+ * The causes for which a run does not read an entry of the namer (Table 3
+ * of the design of a review that reads related repositories): the first 6
+ * from the check of the answer, the next 5 from the step that finds and
+ * gets the commits, and `lost` from a later invocation of the run.
+ */
+export const namedCauses = ['malformed', 'no-source', 'outside-list', 'needs-exact', 'duplicate', 'limit'] as const;
+export type NamedCause = (typeof namedCauses)[number];
+export const resolvedCauses = ['unresolved', 'not-found', 'unreachable', 'timeout', 'checkout'] as const;
+export type ResolvedCause = (typeof resolvedCauses)[number];
+export const relatedCauses = [...namedCauses, ...resolvedCauses, 'lost'] as const;
+export type RelatedCause = (typeof relatedCauses)[number];
+
+/** The kinds of a revision an entry gives, and of the text that states the relation (Table 2 of the design). */
+export const relatedRevisionKinds = ['commit', 'tag', 'branch', 'pull-request'] as const;
+export const relatedSourceKinds = ['commit', 'pull-request', 'file'] as const;
+export type RelatedSourceKind = (typeof relatedSourceKinds)[number];
+
+/** What gave the commit of an entry: a full commit name of the text, an answer of the remote, or an answer of a local clone. */
+export const commitMarks = ['text', 'remote', 'local'] as const;
+export type CommitMark = (typeof commitMarks)[number];
+
+/** The results of the check of a citation of a related tree (Table 6 of the design). */
+export const citationResults = ['found', 'no-tree', 'no-file', 'no-line', 'unchecked'] as const;
+export type CitationResult = (typeof citationResults)[number];
+
+/** The kinds of text a citation is in, which its place names (the design's section "The citations"). */
+export const citationPlaceKinds = ['candidate', 'finding', 'verdict', 'decision', 'triage', 'assessor', 'writer', 'fixer', 'documentation'] as const;
+export type CitationPlaceKind = (typeof citationPlaceKinds)[number];
+
+/** The unit key of the one namer, its phase's name as `singleUnitKey` gives it. */
+export const namerUnitKey = 'related';

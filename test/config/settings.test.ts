@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { delimiter, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
-import { configuredRuntimes, fileWords, isSettingName, isSettingPrefix, layerOrder, layerSettings, layers, owners, settableBy, settingNames, settings, toolDirectorySchema, valueWords, type Owner, type SettingName } from '../../src/config/settings.ts';
+import { clonePath, configuredRuntimes, fileWords, maxRelatedEntries, isSettingName, isSettingPrefix, layerOrder, layerSettings, layers, owners, settableBy, settingNames, settings, toolDirectorySchema, valueWords, type Owner, type SettingName } from '../../src/config/settings.ts';
 import { repositoryRolesRoot } from '../../src/roles/assemble.ts';
 import { readPolicy } from '../../src/review/policy.ts';
 import { defaultRuntimes } from '../../src/runtime/runtimes.ts';
@@ -12,7 +12,7 @@ import { InvalidScopeRequestError } from '../../src/scope/errors.ts';
 
 const policy = readPolicy(repositoryRolesRoot());
 
-/** The table of R12, the settings of R15 and R20 of the review on the pull request, and the setting of R1 of the review that approves, and the 3 settings of R5 of what a review asks, one row per setting name the registry declares, with its owner and dedicated flag. */
+/** The table of R12, the settings of R15 and R20 of the review on the pull request, and the setting of R1 of the review that approves, the 3 settings of R5 of what a review asks, and the 2 settings of R1 and R9 of a review that reads related repositories, one row per setting name the registry declares, with its owner and dedicated flag. */
 const expected: Readonly<Record<string, { owner: Owner; flag: string | null }>> = {
   'review.base': { owner: 'operator-only', flag: '--base' },
   'review.language': { owner: 'repository-first', flag: null },
@@ -42,6 +42,8 @@ const expected: Readonly<Record<string, { owner: Owner; flag: string | null }>> 
   'runtimes.codex.windows_sandbox': { owner: 'operator-only', flag: '--codex-windows-sandbox' },
   'github.executable': { owner: 'operator-only', flag: null },
   'github.args': { owner: 'operator-only', flag: null },
+  'related.repositories': { owner: 'repository-first', flag: null },
+  'related.clones': { owner: 'operator-only', flag: null },
 };
 
 describe('the settings registry', () => {
@@ -68,7 +70,7 @@ describe('the settings registry', () => {
 
   it('gives the repository\'s layer every setting but the operator-only ones, and every other layer all of them', () => {
     const operatorOnly = settingNames.filter((name) => settings[name].owner === 'operator-only');
-    assert.deepEqual(operatorOnly, ['review.base', 'scope.default', 'tools.path', 'run.concurrency', 'runtimes.claude.executable', 'runtimes.claude.args', 'runtimes.codex.executable', 'runtimes.codex.args', 'runtimes.codex.windows_sandbox', 'github.executable', 'github.args']);
+    assert.deepEqual(operatorOnly, ['review.base', 'scope.default', 'tools.path', 'related.clones', 'run.concurrency', 'runtimes.claude.executable', 'runtimes.claude.args', 'runtimes.codex.executable', 'runtimes.codex.args', 'runtimes.codex.windows_sandbox', 'github.executable', 'github.args']);
     assert.deepEqual(layerSettings('repository'), settingNames.filter((name) => !operatorOnly.includes(name)));
     for (const name of operatorOnly) assert.equal(settableBy(name, 'repository'), false, name);
     for (const layer of layers.filter((candidate) => candidate !== 'repository')) assert.deepEqual(layerSettings(layer), settingNames, layer);
@@ -179,6 +181,37 @@ describe('the settings registry', () => {
     const tools = settings['tools.path'].value;
     assert.ok(!tools.safeParse(['.venv/bin', `/opt/tools${delimiter}v2`]).success, 'the registry joins with the delimiter of the platform the engine runs on');
     assert.ok(tools.safeParse(['.venv/bin', `/opt/tools${delimiter === ':' ? ';' : ':'}v2`]).success);
+  });
+
+  it('takes a list of at most 50 patterns as related.repositories, each an identity whose path can hold a wildcard, and nothing else (R1 of a review that reads related repositories)', () => {
+    const list = settings['related.repositories'].value;
+    assert.ok(list.safeParse([]).success);
+    assert.ok(list.safeParse(['git.example.com/shop/billing-db', 'github.com/acme/*', 'github.com/acme/**', 'ghe.example.com:8443/team/api-*']).success);
+    for (const pattern of ['https://github.com/acme/api', 'github.com/acme/api.git', 'acme', '*.example.com/acme/api', 'github.com/acme/../api', '', 'github.com//api']) {
+      const parsed = list.safeParse([pattern]);
+      assert.ok(!parsed.success, JSON.stringify(pattern));
+      assert.match(parsed.error.issues[0]!.message, /is not a pattern of a repository/, JSON.stringify(pattern));
+    }
+    assert.ok(list.safeParse(Array.from({ length: maxRelatedEntries }, (_, index) => `github.com/acme/r${String(index)}`)).success);
+    assert.ok(!list.safeParse(Array.from({ length: maxRelatedEntries + 1 }, (_, index) => `github.com/acme/r${String(index)}`)).success);
+    assert.deepEqual(settings['related.repositories'].defaultOf(policy, 'claude'), [], 'an empty list: the run reads no related repository (R3)');
+  });
+
+  it('starts a path of related.clones at ~ in the home directory, and each other relative path at the root of the worktree (R9 of a review that reads related repositories)', () => {
+    const home = resolve('/home/operator');
+    const worktree = resolve('/work/tree');
+    assert.equal(clonePath('~', worktree, home, 'linux'), home);
+    assert.equal(clonePath('~/src', worktree, home, 'linux'), join(home, 'src'));
+    assert.equal(clonePath('src', worktree, home, 'linux'), join(worktree, 'src'));
+    assert.equal(clonePath('~other/src', worktree, home, 'linux'), join(worktree, '~other/src'), 'only ~ alone or with a separator is the home directory');
+    assert.equal(clonePath(resolve('/opt/clones'), worktree, home, 'linux'), resolve('/opt/clones'));
+    assert.equal(clonePath('~\\src', worktree, home, 'win32'), join(home, 'src'), 'a backslash after ~ on Windows');
+    assert.notEqual(clonePath('~\\src', worktree, home, 'linux'), join(home, 'src'), 'but not elsewhere, where it is a character of a name');
+    const declared = settings['related.clones'];
+    assert.deepEqual(declared.normalize?.(['src'], worktree), [join(worktree, 'src')]);
+    assert.ok(!declared.value.safeParse(['']).success, 'a path has 1 to 1000 characters');
+    assert.ok(!declared.value.safeParse(Array.from({ length: maxRelatedEntries + 1 }, () => 'src')).success);
+    assert.deepEqual(declared.defaultOf(policy, 'claude'), []);
   });
 
   it('takes a check\'s command or false, and refuses true or a blank command', () => {

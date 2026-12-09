@@ -13,7 +13,7 @@ import { explanationVersionOf, type ExplanationVersion, type ReviewState } from 
 import { isBlankCitedLine } from './cited-runs.ts';
 import { StructuralCheckError, structuralCheckPrefix } from './errors.ts';
 import { truncated } from './steps.ts';
-import { angleSchema, baseReadingSchema, changeConditions, checkBaseSchema, checkKinds, checkKindSchema, conventionLevelSchema, decisionKinds, decisionKindSchema, finderAngles, finderAngleSchema, findingKinds, fixStatusSchema, isFinderRole, leaveReasonSchema, maxRecordedTextLength, originSchema, riskGrades, settleStepSchema, severitySchema, suiteResultSchema, unconfirmedKinds, validationMethodSchema, verdictBasisSchema, verdictSchema, type DecisionKind, type ReviewRole } from './vocabulary.ts';
+import { angleSchema, baseReadingSchema, changeConditions, checkBaseSchema, checkKinds, checkKindSchema, conventionLevelSchema, decisionKinds, decisionKindSchema, finderAngles, finderAngleSchema, findingKinds, fixStatusSchema, isFinderRole, leaveReasonSchema, maxRecordedTextLength, originSchema, relatedRevisionKinds, relatedSourceKinds, riskGrades, settleStepSchema, severitySchema, suiteResultSchema, unconfirmedKinds, validationMethodSchema, verdictBasisSchema, verdictSchema, type DecisionKind, type ReviewRole } from './vocabulary.ts';
 
 /** Every field of a candidate is required, as the runtime contract demands; the fourth field is one name whatever the angle calls it. */
 const candidateFields = {
@@ -576,6 +576,33 @@ export const surveyorOutputSchema = z.strictObject({
 export type SurveyorOutput = z.infer<typeof surveyorOutputSchema>;
 
 /**
+ * What the namer returns (R4, R5 of a review that reads related
+ * repositories; Table 2 of its design): the entries, the most important
+ * first, each with the identity, the revision or null, one sentence of
+ * the reason, and the source with the words that state the relation; and
+ * a note for a reader of the report. The schema permits 20 entries, so
+ * an answer with more than the 5 a run reads is no refused answer (TD11);
+ * `checkNamerAnswer` gives each entry a cause and refuses no entry. The
+ * source is one flat object, its `commit` given for a commit message and
+ * its `path` for a file, so each runtime can hold an answer to it.
+ */
+export const namerOutputSchema = z.strictObject({
+  entries: z.array(z.strictObject({
+    repository: z.string().min(1).max(300),
+    revision: z.strictObject({ kind: z.enum(relatedRevisionKinds), name: z.string().min(1).max(300) }).nullable(),
+    reason: z.string().min(1).max(500),
+    source: z.strictObject({
+      kind: z.enum(relatedSourceKinds),
+      commit: z.string().min(1).max(64).nullable(),
+      path: z.string().min(1).max(1000).nullable(),
+      quote: z.string().max(1000),
+    }),
+  })).max(20),
+  note: z.string().max(1000),
+});
+export type NamerOutput = z.infer<typeof namerOutputSchema>;
+
+/**
  * What a fixer returns (R5 of the fix pass), per finding by the index the
  * task gave it and once for the whole answer. The prose return format of
  * the proof of concept is gone: every field is named, so nothing is parsed
@@ -699,6 +726,8 @@ export function outputSchemaOf(role: ReviewRole): z.ZodType {
   switch (role) {
     case 'surveyor':
       return surveyorOutputSchema;
+    case 'namer':
+      return namerOutputSchema;
     case 'triage':
       return triageOutputSchema;
     case 'assessor':

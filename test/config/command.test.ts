@@ -63,6 +63,20 @@ describe('the config command\'s text', () => {
     assert.equal(baseNameOf('last-commit', {}), 'the parent of HEAD');
   });
 
+  it('explains, writes and validates the 2 settings of the related repositories, related.clones only in a layer that can set it (R1, R9 of a review that reads related repositories)', () => {
+    assert.deepEqual(explainLines('related.clones')!.slice(0, 3), ['related.clones', '  owner: operator-only: the repository\'s file cannot set it', '  default: none']);
+    assert.deepEqual(explainLines('related.repositories')!.slice(0, 3), ['related.repositories', '  owner: repository-first: the repository\'s file wins over the operator\'s file', '  default: none: a run reads no related repository and starts no namer']);
+    assert.match(initText('repository', policy), /^# related\.repositories = \[\]$/m);
+    assert.doesNotMatch(initText('repository', policy), /related\.clones =/, 'the repository\'s file gets no line of related.clones');
+    for (const layer of ['operator', 'clone'] as const) assert.match(initText(layer, policy), /^# related\.clones = \[\]$/m, layer);
+    assert.deepEqual(validateBytes('repository', 'c.toml', Buffer.from('schema = 1\nrelated.repositories = ["git.example.com/shop/billing-db", "github.com/acme/**"]\n')), { valid: true, lines: ['valid: c.toml as the repository\'s file, setting related.repositories'] });
+    const bad = validateBytes('repository', 'c.toml', Buffer.from('schema = 1\nrelated.repositories = ["https://git.example.com/shop/billing-db"]\nrelated.clones = ["~/src"]\n'));
+    assert.equal(bad.valid, false);
+    assert.match(bad.lines.join('\n'), /related\.repositories: \[0\] "https:\/\/git\.example\.com\/shop\/billing-db" is not a pattern of a repository/);
+    assert.match(bad.lines.join('\n'), /related\.clones: the repository's file cannot set it, since it is operator-only/);
+    assert.equal(validateBytes('operator', 'o.toml', Buffer.from('schema = 1\nrelated.clones = ["~/src", "clones"]\n')).valid, true);
+  });
+
   it('writes a value as TOML takes it back', () => {
     assert.equal(tomlValue(['dist/**', 'a "b"']), '[ "dist/**", "a \\"b\\"" ]');
     assert.equal(tomlValue(false), 'false');
@@ -122,6 +136,33 @@ describe('deep-review config', () => {
     assert.deepEqual(json.scope, { mode: 'last-commit', pullRequest: null, base, baseName: 'the parent of HEAD', target: head, commits: 1, fileCount: 1, excludedCount: 1, uncommitted: null, empty: null, files: ['src/b.ts'], excluded: ['dist/b.js'] });
     assert.equal(json.repository.state, 'read');
     assert.equal(existsSync(join(locateCheckpoint(repo).root, 'ledger.sqlite')), false, 'no checkpoint, so no run');
+  });
+
+  it('shows the list of the clone\'s file over the repository\'s, and a list of the operator\'s file when no other file gives one, each with its layer (R1 of a review that reads related repositories)', async () => {
+    write(repo, repositoryConfigPath, 'schema = 1\nrelated.repositories = ["git.example.com/shop/billing-db"]\n');
+    commitAll(repo, 'the list');
+    write(repo, 'src/b.ts', 'b\n');
+    commitAll(repo, 'a change under the list');
+    writeFileSync(join(locateCheckpoint(repo).commonDir, cloneConfigName), 'schema = 1\nrelated.repositories = ["git.example.com/shop/api"]\nrelated.clones = ["~/src", "clones"]\n');
+    assert.equal(await config('show', '--runtime', 'claude', '--json'), 0, err.join(''));
+    const json = JSON.parse(out.join('')) as { values: Record<string, { value: unknown; layer: string }> };
+    assert.deepEqual(json.values['related.repositories'], { value: ['git.example.com/shop/api'], layer: 'clone' });
+    assert.equal(json.values['related.clones']!.layer, 'clone');
+    const [home, clones] = json.values['related.clones']!.value as string[];
+    assert.ok(!home!.startsWith('~') && home!.endsWith('src'), 'a ~ starts in the home directory');
+    assert.equal(clones, join(repo, 'clones'), 'a relative path starts at the root of the worktree');
+    rmSync(join(locateCheckpoint(repo).commonDir, cloneConfigName));
+    write(repo, repositoryConfigPath, 'schema = 1\n');
+    commitAll(repo, 'no list');
+    write(repo, 'src/c.ts', 'c\n');
+    commitAll(repo, 'a change under no list');
+    mkdirSync(join(root, 'xdg', 'deep-review'), { recursive: true });
+    writeFileSync(join(root, 'xdg', 'deep-review', 'config.toml'), 'schema = 1\nrelated.repositories = ["github.com/acme/*"]\n');
+    out.length = 0;
+    assert.equal(await config('show', '--runtime', 'claude', '--json'), 0, err.join(''));
+    const operator = JSON.parse(out.join('')) as { values: Record<string, { value: unknown; layer: string }> };
+    assert.deepEqual(operator.values['related.repositories'], { value: ['github.com/acme/*'], layer: 'operator' });
+    assert.deepEqual(operator.values['related.clones'], { value: [], layer: 'default' });
   });
 
   it('shows auto and the base git status gives with no scope flag, and says when the change is empty', async () => {

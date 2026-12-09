@@ -1289,7 +1289,7 @@ export type ReviewConfigurationV5 = z.infer<typeof reviewConfiguredV5>;
  * of the fix side, or null for a run not continued at that version (R6,
  * R17 of the configuration).
  */
-export type ReviewConfiguration = ReviewConfigurationV5 & { readonly settings: SettingsRecorded | SettingsRecordedV2 | SettingsRecordedV3 | SettingsRecordedV4 | SettingsRecordedV5 | null; readonly fixSettings: FixSettingsRecorded | null };
+export type ReviewConfiguration = ReviewConfigurationV5 & { readonly settings: SettingsRecorded | SettingsRecordedV2 | SettingsRecordedV3 | SettingsRecordedV4 | SettingsRecordedV5 | SettingsRecordedV6 | SettingsRecordedV7 | null; readonly fixSettings: FixSettingsRecorded | null };
 
 /** `phase.started` over the sixteen phases. */
 export const phaseStartedV4 = z.strictObject({
@@ -2482,7 +2482,7 @@ export const phaseStartedV8 = z.strictObject({
   phase: phaseSchemaV11,
   attempt: z.number().int().min(1),
 });
-export type PhaseStarted = z.infer<typeof phaseStartedV8>;
+export type PhaseStarted = z.infer<typeof phaseStartedV9>;
 
 /** `phase.finished` over the twenty-one phases, with the blocker codes of version 5. */
 export const phaseFinishedV9 = z.strictObject({
@@ -2494,7 +2494,7 @@ export const phaseFinishedV9 = z.strictObject({
   message: 'a blocker is present exactly when the outcome is blocked',
   path: ['blocker'],
 });
-export type PhaseFinished = z.infer<typeof phaseFinishedV9>;
+export type PhaseFinished = z.infer<typeof phaseFinishedV10>;
 
 /** `worktree.checked` over the twenty-one phases, with the moments of version 6. */
 export const worktreeCheckedV9 = z.strictObject({
@@ -2505,14 +2505,14 @@ export const worktreeCheckedV9 = z.strictObject({
   path: ['drifted'],
 });
 /** A worktree check as the fold holds it, whichever version recorded it. */
-export type WorktreeCheckV9 = z.infer<typeof worktreeCheckedV9>;
+export type WorktreeCheckV9 = z.infer<typeof worktreeCheckedV10>;
 
 /** `attempt.failed` over the twenty-one phases, with the faults of version 7, so a failed attempt of the writer can name its phase. */
 export const attemptFailedV9 = z.strictObject({
   ...attemptFailedV7.shape,
   phase: phaseSchemaV11,
 });
-export type AttemptFailed = z.infer<typeof attemptFailedV9>;
+export type AttemptFailed = z.infer<typeof attemptFailedV10>;
 
 /** `worker.lost` over the twenty-one phases, so a writer lost with its engine can name its unit. */
 export const workerLostV7 = z.strictObject({
@@ -2524,7 +2524,7 @@ export const workerLostV7 = z.strictObject({
   message: 'a lost worker names both its phase and its unit key, or neither',
   path: ['key'],
 });
-export type WorkerLost = z.infer<typeof workerLostV7>;
+export type WorkerLost = z.infer<typeof workerLostV8>;
 
 /** `report.written` over the twenty-one phases: the statistics gain the row of the explanation. */
 export const reportWrittenV8 = z.strictObject({
@@ -2537,7 +2537,7 @@ export const reportWrittenV8 = z.strictObject({
   patches: z.array(artifactReferenceSchema).max(2000),
 });
 /** The report as the fold holds it: version 1 reads as a report with no patch. */
-export type ReportWritten = z.infer<typeof reportWrittenV8>;
+export type ReportWritten = z.infer<typeof reportWrittenV9>;
 
 /** A host as GitHub's URL of a pull request names it, with a port when it has one. */
 const githubHostSchemaV1 = z.string().max(253).regex(/^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::[0-9]{1,5})?$/, 'a host is a name with an optional port');
@@ -3965,6 +3965,350 @@ export const publishPreparedV3 = z.strictObject({
 });
 export type PublishPreparedV3 = z.infer<typeof publishPreparedV3>;
 
+/**
+ * The vocabulary version 19 of the review events records (the section "The
+ * events and the fold" of the design of a review that reads related
+ * repositories): version 18's words, with the phase `related` after the
+ * survey, the causes for which a run does not read an entry (Table 3), the
+ * marks of what gave a commit, the kinds of a revision and of a source, the
+ * results of the check of a citation (Table 6) and the kinds of text a
+ * citation is in. Frozen here for the reason `reviewVocabularyV1` is: a
+ * test holds it equal to today's vocabulary. The engine writes a version
+ * over these phases only for an event that names the phase `related`, so a
+ * run with no permitted list holds none of them (R3).
+ */
+export const reviewVocabularyV19 = {
+  ...reviewVocabularyV18,
+  phases: [
+    'survey',
+    'related',
+    'triage', 'finders', 'deduplication', 'verification', 'sweep', 'sweep-deduplication', 'sweep-verification', 'merge-rank',
+    'decision',
+    'explanation',
+    'baseline-checks', 'fixes', 'documentation', 'checks', 'base-checks', 'repair', 'repair-checks',
+    'answer', 'answer-checks',
+    'report',
+  ],
+  namedCauses: ['malformed', 'no-source', 'outside-list', 'needs-exact', 'duplicate', 'limit'],
+  resolvedCauses: ['unresolved', 'not-found', 'unreachable', 'timeout', 'checkout'],
+  commitMarks: ['text', 'remote', 'local'],
+  revisionKinds: ['commit', 'tag', 'branch', 'pull-request'],
+  sourceKinds: ['commit', 'pull-request', 'file'],
+  citationResults: ['found', 'no-tree', 'no-file', 'no-line', 'unchecked'],
+  citationPlaceKinds: ['candidate', 'finding', 'verdict', 'decision', 'triage', 'assessor', 'writer', 'fixer', 'documentation'],
+} as const;
+
+const vocabularyV19 = reviewVocabularyV19;
+const phaseSchemaV19 = z.enum(vocabularyV19.phases);
+
+/** `phase.started` over the twenty-two phases, so the phase `related` can start. */
+export const phaseStartedV9 = z.strictObject({
+  phase: phaseSchemaV19,
+  attempt: z.number().int().min(1),
+});
+
+/** `phase.finished` over the twenty-two phases, with the blocker codes of version 5. */
+export const phaseFinishedV10 = z.strictObject({
+  phase: phaseSchemaV19,
+  attempt: z.number().int().min(1),
+  outcome: z.enum(vocabularyV3.phaseOutcomes),
+  blocker: blockerSchemaV5.nullable(),
+}).refine((finish) => (finish.outcome === 'blocked') === (finish.blocker !== null), {
+  message: 'a blocker is present exactly when the outcome is blocked',
+  path: ['blocker'],
+});
+
+/** `worktree.checked` over the twenty-two phases, with the moments of version 6. */
+export const worktreeCheckedV10 = z.strictObject({
+  ...worktreeCheckedV6.shape,
+  phase: phaseSchemaV19,
+}).refine((check) => check.drifted === (check.files.length > 0 || check.head !== null), {
+  message: 'drifted exactly when some file differs or HEAD moved',
+  path: ['drifted'],
+});
+
+/** `attempt.failed` over the twenty-two phases, so a failed attempt of the namer can name its phase. */
+export const attemptFailedV10 = z.strictObject({
+  ...attemptFailedV7.shape,
+  phase: phaseSchemaV19,
+});
+
+/** `worker.lost` over the twenty-two phases, so a namer lost with its engine can name its unit. */
+export const workerLostV8 = z.strictObject({
+  workerId: z.uuid(),
+  phase: phaseSchemaV19.nullable(),
+  key: unitKeySchema.nullable(),
+  reason: z.string().min(1).max(1000),
+}).refine((lost) => (lost.phase === null) === (lost.key === null), {
+  message: 'a lost worker names both its phase and its unit key, or neither',
+  path: ['key'],
+});
+
+/** `report.written` over the twenty-two phases: the statistics gain the row of the phase `related`. */
+export const reportWrittenV9 = z.strictObject({
+  report: artifactReferenceSchema,
+  statistics: z.strictObject({
+    phases: z.array(spendSchema.extend({ phase: phaseSchemaV19 })),
+    total: spendSchema,
+    budgetApplied: z.boolean(),
+  }),
+  patches: z.array(artifactReferenceSchema).max(2000),
+});
+
+/** The most patterns `related.repositories` and the most paths `related.clones` hold (R1, R9 of a review that reads related repositories). */
+export const relatedListLimitV1 = 50;
+
+/** The 2 settings of a review that reads related repositories, as versions 6 and 7 of the record name them. */
+const relatedSettingNamesV1 = ['related.repositories', 'related.clones'] as const;
+
+/**
+ * The settings version 6 of the record holds (TD9 of the design of a
+ * review that reads related repositories): version 4's names with the 2
+ * settings of the related repositories, in the registry's order, which a
+ * run that fixes and a run whose scope names no pull request record.
+ * Frozen here for the reason `recordedSettingsV1` is.
+ */
+export const recordedSettingsV6 = {
+  names: [
+    'review.base', ...existingSettingNamesV1, 'scope.default', 'scope.exclude',
+    'checks.build', 'checks.typecheck', 'checks.lint', 'checks.test', 'checks.timeout_minutes',
+    'tools.path', 'conventions.user_rules', ...relatedSettingNamesV1, 'budget.usd', 'run.concurrency',
+    'runtimes.claude.strong', 'runtimes.claude.fast', 'runtimes.claude.executable', 'runtimes.claude.args',
+    'runtimes.codex.strong', 'runtimes.codex.fast', 'runtimes.codex.executable', 'runtimes.codex.args', 'runtimes.codex.windows_sandbox',
+  ],
+  related: relatedSettingNamesV1,
+} as const;
+
+/**
+ * The settings version 7 of the record holds: version 5's names with the 2
+ * settings of the related repositories, in the registry's order, which a
+ * read-only run of a pull request records. Frozen here for the reason
+ * `recordedSettingsV1` is: a test holds it equal to the settings registry.
+ */
+export const recordedSettingsV7 = {
+  names: [
+    'review.base', 'review.language', 'review.approval', ...existingSettingNamesV1, 'scope.default', 'scope.exclude',
+    'checks.build', 'checks.typecheck', 'checks.lint', 'checks.test', 'checks.timeout_minutes',
+    'tools.path', 'conventions.user_rules', ...relatedSettingNamesV1, 'budget.usd', 'run.concurrency',
+    'runtimes.claude.strong', 'runtimes.claude.fast', 'runtimes.claude.executable', 'runtimes.claude.args',
+    'runtimes.codex.strong', 'runtimes.codex.fast', 'runtimes.codex.executable', 'runtimes.codex.args', 'runtimes.codex.windows_sandbox',
+    'github.executable', 'github.args',
+  ],
+} as const;
+
+const settingNameSchemaV6 = z.enum(recordedSettingsV6.names);
+const settingNameSchemaV7 = z.enum(recordedSettingsV7.names);
+
+/** The values of the 2 settings of the related repositories as a record holds them: the patterns and the paths as the settings resolved them. */
+const relatedValuesShapeV1 = {
+  'related.repositories': z.array(z.string().min(1).max(300)).max(relatedListLimitV1),
+  'related.clones': z.array(settingTextSchemaV1).max(relatedListLimitV1),
+};
+
+/** Whether a record names the layer of each of the 2 settings of the related repositories, which every run that records their values does. */
+const refineRelatedLayers = (recorded: { readonly layers: Readonly<Partial<Record<string, unknown>>> }, context: z.RefinementCtx): void => {
+  if (!relatedSettingNamesV1.every((name) => recorded.layers[name] !== undefined)) context.addIssue({ code: 'custom', message: 'the layer of each setting of the related repositories is recorded', path: ['layers'] });
+};
+
+/**
+ * Version 6 of the record of the settings: version 4's, with the values of
+ * the 2 settings of the related repositories and their names among the
+ * layers and the repository values not followed. A run that fixes and a
+ * run whose scope names no pull request record it, at
+ * `review.configured@19`.
+ */
+export const settingsRecordedV6 = z.strictObject({
+  files: settingsSourcesShapeV1.files,
+  repository: settingsSourcesShapeV1.repository,
+  values: z.strictObject({ ...settingsRecordedV4.shape.values.shape, ...relatedValuesShapeV1 }),
+  layers: z.partialRecord(settingNameSchemaV6, settingLayerSchemaV1),
+  notFollowed: z.array(z.strictObject({ name: settingNameSchemaV6, repository: z.json(), value: z.json(), layer: settingLayerSchemaV1 })).max(recordedSettingsV6.names.length),
+  ignored: settingsSourcesShapeV1.ignored,
+}).superRefine((recorded, context) => {
+  refineSources(recorded, context);
+  refineExistingLayers(recorded, context);
+  refineRelatedLayers(recorded, context);
+});
+export type SettingsRecordedV6 = z.infer<typeof settingsRecordedV6>;
+
+/**
+ * Version 7 of the record of the settings: version 5's, with the values of
+ * the 2 settings of the related repositories and their names among the
+ * layers and the repository values not followed. Only a read-only run of a
+ * pull request records it, at `review.configured@20`.
+ */
+export const settingsRecordedV7 = z.strictObject({
+  files: settingsSourcesShapeV1.files,
+  repository: settingsSourcesShapeV1.repository,
+  values: z.strictObject({ ...settingsRecordedV5.shape.values.shape, ...relatedValuesShapeV1 }),
+  layers: z.partialRecord(settingNameSchemaV7, settingLayerSchemaV1),
+  notFollowed: z.array(z.strictObject({ name: settingNameSchemaV7, repository: z.json(), value: z.json(), layer: settingLayerSchemaV1 })).max(recordedSettingsV7.names.length),
+  ignored: settingsSourcesShapeV1.ignored,
+}).superRefine((recorded, context) => {
+  refineSources(recorded, context);
+  refineExistingLayers(recorded, context);
+  refineRelatedLayers(recorded, context);
+});
+export type SettingsRecordedV7 = z.infer<typeof settingsRecordedV7>;
+
+/**
+ * `review.configured` of a run that fixes or whose scope names no pull
+ * request, with the 2 settings of the related repositories (TD9 of the
+ * design): version 17's payload with its settings at version 6 of the
+ * record. A run whose permitted list is not empty has the phase `related`;
+ * a run with the empty list skips it.
+ */
+export const reviewConfiguredV19 = z.strictObject({
+  ...reviewConfiguredV4.shape,
+  settings: settingsRecordedV6,
+}).superRefine(refineRecordedConfiguration);
+export type ReviewConfigurationV19 = z.infer<typeof reviewConfiguredV19>;
+
+/**
+ * `review.configured` of a read-only run of a pull request, with the 2
+ * settings of the related repositories (TD9 of the design): version 18's
+ * payload with its settings at version 7 of the record, held to the rules
+ * of version 18.
+ */
+export const reviewConfiguredV20 = z.strictObject({
+  ...reviewConfiguredV4.shape,
+  settings: settingsRecordedV7,
+}).superRefine(refineRecordedConfiguration);
+export type ReviewConfigurationV20 = z.infer<typeof reviewConfiguredV20>;
+
+/** The most entries the namer's answer holds, and the most a run reads (TD11, PD17 of a review that reads related repositories). */
+export const relatedLimitsV1 = { entries: 20, read: 5, repository: 300, revision: 300, reason: 500, quote: 1000, note: 1000, path: 1000, detail: 300 } as const;
+
+/** A revision as an entry gives it: its kind and its name, as the namer wrote them. */
+const relatedRevisionSchemaV1 = z.strictObject({ kind: z.enum(vocabularyV19.revisionKinds), name: z.string().min(1).max(relatedLimitsV1.revision) });
+
+/**
+ * The text that states the relation of an entry, with the words the namer
+ * quotes from it: a commit message of the change by its name, the title or
+ * the description of the pull request, or a file by its path. The name or
+ * the path is null when the answer gave none, an entry the check gives the
+ * cause `no-source`.
+ */
+const relatedSourceSchemaV1 = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('commit'), commit: z.string().min(1).max(64).nullable(), quote: z.string().max(relatedLimitsV1.quote) }),
+  z.strictObject({ kind: z.literal('pull-request'), quote: z.string().max(relatedLimitsV1.quote) }),
+  z.strictObject({ kind: z.literal('file'), path: z.string().min(1).max(relatedLimitsV1.path).nullable(), quote: z.string().max(relatedLimitsV1.quote) }),
+]);
+export type RelatedSource = z.infer<typeof relatedSourceSchemaV1>;
+
+/**
+ * One entry of the namer as the check recorded it (R5, R6): the identity,
+ * the revision, the reason and the source as the namer gave them, with the
+ * identity's host and a commit's name in lower case when they are in their
+ * form; `accepted` or the cause the check gave; and for a source of the
+ * kind `file` that code read, whether the state at the base and the state
+ * after the change contain the quote, else null.
+ */
+const relatedEntrySchemaV1 = z.strictObject({
+  repository: z.string().min(1).max(relatedLimitsV1.repository),
+  revision: relatedRevisionSchemaV1.nullable(),
+  reason: z.string().min(1).max(relatedLimitsV1.reason),
+  source: relatedSourceSchemaV1,
+  state: z.union([z.literal('accepted'), z.enum(vocabularyV19.namedCauses)]),
+  found: z.strictObject({ base: z.boolean(), change: z.boolean() }).nullable(),
+}).refine((entry) => entry.found === null || entry.source.kind === 'file', { message: 'only a file source records where the quote is', path: ['found'] });
+export type RelatedEntry = z.infer<typeof relatedEntrySchemaV1>;
+
+/**
+ * The answer of the namer and the result of its check (R4 to R6, R15),
+ * recorded before code talks to a remote: the worker, each entry in the
+ * order of the answer, and the note for a reader of the report. At most 5
+ * entries are accepted.
+ */
+export const relatedNamedV1 = z.strictObject({
+  workerId: z.uuid(),
+  entries: z.array(relatedEntrySchemaV1).max(relatedLimitsV1.entries),
+  note: z.string().max(relatedLimitsV1.note),
+}).refine((named) => named.entries.filter((entry) => entry.state === 'accepted').length <= relatedLimitsV1.read, { message: `at most ${String(relatedLimitsV1.read)} entries are accepted`, path: ['entries'] });
+export type RelatedNamed = z.infer<typeof relatedNamedV1>;
+
+/** The full name of a commit of SHA-1, in lower case. */
+const relatedCommitSchemaV1 = z.string().regex(/^[0-9a-f]{40}$/);
+
+/** One line of detail of a failure: the first line of the error of git, with no user, password or path of a local clone. */
+const relatedDetailSchemaV1 = z.string().min(1).max(relatedLimitsV1.detail);
+
+/**
+ * What the step that finds and gets the commits gave one accepted entry
+ * (R7 to R9): its place in the answer from 1, the full name of the commit
+ * with what gave it, and a cause with one line of detail. An entry has a
+ * commit, a cause or both: the cause `checkout` keeps the commit, and each
+ * other cause has none.
+ */
+const relatedResolutionSchemaV1 = z.strictObject({
+  place: z.number().int().min(1).max(relatedLimitsV1.entries),
+  commit: relatedCommitSchemaV1.nullable(),
+  by: z.enum(vocabularyV19.commitMarks).nullable(),
+  cause: z.enum(vocabularyV19.resolvedCauses).nullable(),
+  detail: relatedDetailSchemaV1.nullable(),
+}).superRefine((entry, context) => {
+  if ((entry.commit === null) !== (entry.by === null)) context.addIssue({ code: 'custom', message: 'a commit is recorded exactly with what gave it', path: ['by'] });
+  if ((entry.cause === null) !== (entry.detail === null)) context.addIssue({ code: 'custom', message: 'a cause is recorded exactly with its detail', path: ['detail'] });
+  if (entry.cause === null && entry.commit === null) context.addIssue({ code: 'custom', message: 'an entry has a commit, a cause or both', path: ['cause'] });
+  if (entry.cause !== null && (entry.cause === 'checkout') !== (entry.commit !== null)) context.addIssue({ code: 'custom', message: 'only the cause checkout keeps the commit', path: ['commit'] });
+});
+export type RelatedResolution = z.infer<typeof relatedResolutionSchemaV1>;
+
+/** One fetch of a commit into the store: the entry, where the objects came from, and its start and its end. */
+const relatedFetchSchemaV1 = z.strictObject({
+  place: z.number().int().min(1).max(relatedLimitsV1.entries),
+  from: z.enum(['local', 'remote']),
+  startedAt: z.iso.datetime(),
+  endedAt: z.iso.datetime(),
+});
+
+/**
+ * The commits of the accepted entries (R7, R15), recorded after each fetch
+ * ended and before the triage starts: one resolution for each accepted
+ * entry, each once, and each fetch with its times.
+ */
+export const relatedResolvedV1 = z.strictObject({
+  entries: z.array(relatedResolutionSchemaV1).max(relatedLimitsV1.read),
+  fetches: z.array(relatedFetchSchemaV1).max(relatedLimitsV1.read),
+}).refine((resolved) => new Set(resolved.entries.map((entry) => entry.place)).size === resolved.entries.length, { message: 'each entry is resolved once', path: ['entries'] });
+export type RelatedResolved = z.infer<typeof relatedResolvedV1>;
+
+/** The namer failed 2 times, and the run goes on with no related tree (R10). */
+export const relatedFailedV1 = z.strictObject({ reason: recordedTextSchema });
+export type RelatedFailed = z.infer<typeof relatedFailedV1>;
+
+/**
+ * The related trees a later invocation cannot make again (R17), recorded
+ * before the next worker starts: the phase of that worker, and the place of
+ * each entry with one line of detail.
+ */
+export const relatedLostV1 = z.strictObject({
+  phase: phaseSchemaV19,
+  entries: z.array(z.strictObject({ place: z.number().int().min(1).max(relatedLimitsV1.entries), detail: relatedDetailSchemaV1 })).min(1).max(relatedLimitsV1.read),
+}).refine((lost) => new Set(lost.entries.map((entry) => entry.place)).size === lost.entries.length, { message: 'each tree is lost once', path: ['entries'] });
+export type RelatedLost = z.infer<typeof relatedLostV1>;
+
+/** The most citations one `related.cited@1` records. */
+export const citedLimitV1 = 2000;
+
+/**
+ * The citations of related trees in the texts a report shows, with the
+ * result of each check (R13): the citation as it is written, its parts,
+ * the place of the text, the kind of text and its id, and the result.
+ */
+export const relatedCitedV1 = z.strictObject({
+  citations: z.array(z.strictObject({
+    text: z.string().min(1).max(2000),
+    repository: z.string().min(1).max(relatedLimitsV1.repository),
+    commit: z.string().regex(/^[0-9a-f]{7,40}$/),
+    path: z.string().min(1).max(relatedLimitsV1.path),
+    line: z.number().int().min(1),
+    place: z.strictObject({ kind: z.enum(vocabularyV19.citationPlaceKinds), id: z.string().min(1).max(200) }),
+    result: z.enum(vocabularyV19.citationResults),
+  })).min(1).max(citedLimitV1),
+});
+export type RelatedCited = z.infer<typeof relatedCitedV1>;
+
 /** Every event kind this engine can write or read. Later elements add theirs here. */
 export const eventRegistry = defineRegistry({
   'run.created': { 1: { schema: runCreatedV1 } },
@@ -3972,14 +4316,14 @@ export const eventRegistry = defineRegistry({
   'scope.captured': { 1: { schema: scopeCapturedV1 }, 2: { schema: scopeCapturedV2 }, 3: { schema: scopeCapturedV3 } },
   'worker.launched': { 1: { schema: workerLaunchedV1 } },
   'worker.finished': { 1: { schema: workerFinishedV1 } },
-  'worker.lost': { 1: { schema: workerLostV1 }, 2: { schema: workerLostV2 }, 3: { schema: workerLostV3 }, 4: { schema: workerLostV4 }, 5: { schema: workerLostV5 }, 6: { schema: workerLostV6 }, 7: { schema: workerLostV7 } },
-  'review.configured': { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 }, 16: { schema: reviewConfiguredV16 }, 17: { schema: reviewConfiguredV17 }, 18: { schema: reviewConfiguredV18 } },
+  'worker.lost': { 1: { schema: workerLostV1 }, 2: { schema: workerLostV2 }, 3: { schema: workerLostV3 }, 4: { schema: workerLostV4 }, 5: { schema: workerLostV5 }, 6: { schema: workerLostV6 }, 7: { schema: workerLostV7 }, 8: { schema: workerLostV8 } },
+  'review.configured': { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 }, 16: { schema: reviewConfiguredV16 }, 17: { schema: reviewConfiguredV17 }, 18: { schema: reviewConfiguredV18 }, 19: { schema: reviewConfiguredV19 }, 20: { schema: reviewConfiguredV20 } },
   'limits.changed': { 1: { schema: limitsChangedV1 } },
-  'phase.started': { 1: { schema: phaseStartedV1 }, 2: { schema: phaseStartedV2 }, 3: { schema: phaseStartedV3 }, 4: { schema: phaseStartedV4 }, 5: { schema: phaseStartedV5 }, 6: { schema: phaseStartedV6 }, 7: { schema: phaseStartedV7 }, 8: { schema: phaseStartedV8 } },
-  'phase.finished': { 1: { schema: phaseFinishedV1 }, 2: { schema: phaseFinishedV2 }, 3: { schema: phaseFinishedV3 }, 4: { schema: phaseFinishedV4 }, 5: { schema: phaseFinishedV5 }, 6: { schema: phaseFinishedV6 }, 7: { schema: phaseFinishedV7 }, 8: { schema: phaseFinishedV8 }, 9: { schema: phaseFinishedV9 } },
-  'worktree.checked': { 1: { schema: worktreeCheckedV1 }, 2: { schema: worktreeCheckedV2 }, 3: { schema: worktreeCheckedV3 }, 4: { schema: worktreeCheckedV4 }, 5: { schema: worktreeCheckedV5 }, 6: { schema: worktreeCheckedV6 }, 7: { schema: worktreeCheckedV7 }, 8: { schema: worktreeCheckedV8 }, 9: { schema: worktreeCheckedV9 } },
+  'phase.started': { 1: { schema: phaseStartedV1 }, 2: { schema: phaseStartedV2 }, 3: { schema: phaseStartedV3 }, 4: { schema: phaseStartedV4 }, 5: { schema: phaseStartedV5 }, 6: { schema: phaseStartedV6 }, 7: { schema: phaseStartedV7 }, 8: { schema: phaseStartedV8 }, 9: { schema: phaseStartedV9 } },
+  'phase.finished': { 1: { schema: phaseFinishedV1 }, 2: { schema: phaseFinishedV2 }, 3: { schema: phaseFinishedV3 }, 4: { schema: phaseFinishedV4 }, 5: { schema: phaseFinishedV5 }, 6: { schema: phaseFinishedV6 }, 7: { schema: phaseFinishedV7 }, 8: { schema: phaseFinishedV8 }, 9: { schema: phaseFinishedV9 }, 10: { schema: phaseFinishedV10 } },
+  'worktree.checked': { 1: { schema: worktreeCheckedV1 }, 2: { schema: worktreeCheckedV2 }, 3: { schema: worktreeCheckedV3 }, 4: { schema: worktreeCheckedV4 }, 5: { schema: worktreeCheckedV5 }, 6: { schema: worktreeCheckedV6 }, 7: { schema: worktreeCheckedV7 }, 8: { schema: worktreeCheckedV8 }, 9: { schema: worktreeCheckedV9 }, 10: { schema: worktreeCheckedV10 } },
   'candidates.recorded': { 1: { schema: candidatesRecordedV1 }, 2: { schema: candidatesRecordedV2 }, 3: { schema: candidatesRecordedV3 } },
-  'attempt.failed': { 1: { schema: attemptFailedV1 }, 2: { schema: attemptFailedV2 }, 3: { schema: attemptFailedV3 }, 4: { schema: attemptFailedV4 }, 5: { schema: attemptFailedV5 }, 6: { schema: attemptFailedV6 }, 7: { schema: attemptFailedV7 }, 8: { schema: attemptFailedV8 }, 9: { schema: attemptFailedV9 } },
+  'attempt.failed': { 1: { schema: attemptFailedV1 }, 2: { schema: attemptFailedV2 }, 3: { schema: attemptFailedV3 }, 4: { schema: attemptFailedV4 }, 5: { schema: attemptFailedV5 }, 6: { schema: attemptFailedV6 }, 7: { schema: attemptFailedV7 }, 8: { schema: attemptFailedV8 }, 9: { schema: attemptFailedV9 }, 10: { schema: attemptFailedV10 } },
   'angle.failed': { 1: { schema: angleFailedV1 } },
   'assessment.recorded': { 1: { schema: assessmentRecordedV1 } },
   'assessment.failed': { 1: { schema: assessmentFailedV1 } },
@@ -3988,7 +4332,7 @@ export const eventRegistry = defineRegistry({
   'verdicts.recorded': { 1: { schema: verdictsRecordedV1 }, 2: { schema: verdictsRecordedV2 }, 3: { schema: verdictsRecordedV3 } },
   'group.unverified': { 1: { schema: groupUnverifiedV1 } },
   'ranking.recorded': { 1: { schema: rankingRecordedV1 } },
-  'report.written': { 1: { schema: reportWrittenV1 }, 2: { schema: reportWrittenV2 }, 3: { schema: reportWrittenV3 }, 4: { schema: reportWrittenV4 }, 5: { schema: reportWrittenV5 }, 6: { schema: reportWrittenV6 }, 7: { schema: reportWrittenV7 }, 8: { schema: reportWrittenV8 } },
+  'report.written': { 1: { schema: reportWrittenV1 }, 2: { schema: reportWrittenV2 }, 3: { schema: reportWrittenV3 }, 4: { schema: reportWrittenV4 }, 5: { schema: reportWrittenV5 }, 6: { schema: reportWrittenV6 }, 7: { schema: reportWrittenV7 }, 8: { schema: reportWrittenV8 }, 9: { schema: reportWrittenV9 } },
   'fixes.planned': { 1: { schema: fixesPlannedV1 } },
   'fixes.replanned': { 1: { schema: fixesReplannedV1 } },
   'checks.planned': { 1: { schema: checksPlannedV1 }, 2: { schema: checksPlannedV2 }, 3: { schema: checksPlannedV3 } },
@@ -4018,6 +4362,11 @@ export const eventRegistry = defineRegistry({
   'publish.prepared': { 1: { schema: publishPreparedV1 }, 2: { schema: publishPreparedV2 }, 3: { schema: publishPreparedV3 } },
   'publish.posted': { 1: { schema: publishPostedV1 }, 2: { schema: publishPostedV2 } },
   'publish.dropped': { 1: { schema: publishDroppedV1 } },
+  'related.named': { 1: { schema: relatedNamedV1 } },
+  'related.resolved': { 1: { schema: relatedResolvedV1 } },
+  'related.failed': { 1: { schema: relatedFailedV1 } },
+  'related.lost': { 1: { schema: relatedLostV1 } },
+  'related.cited': { 1: { schema: relatedCitedV1 } },
 });
 
 export type EventRegistry = typeof eventRegistry;

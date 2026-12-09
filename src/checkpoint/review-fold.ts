@@ -78,6 +78,8 @@ import type {
   ReviewConfigurationV16,
   ReviewConfigurationV17,
   ReviewConfigurationV18,
+  ReviewConfigurationV19,
+  ReviewConfigurationV20,
   ReviewLimits,
   RiskGraded,
   Unconfirmed,
@@ -94,6 +96,7 @@ import { matchedEntry, type AnswerState, type OriginState } from './answer-state
 import { emptyFixState, type FixState } from './fix-state.ts';
 import type { DecodedEvent, FoldDrafts, Reducer, RunState } from './fold.ts';
 import { emptySurveyState, surveyBlocker, type SurveyState } from './survey-state.ts';
+import { emptyRelatedState, type RelatedState } from './related-state.ts';
 
 /**
  * A phase's status; `skipped` is set at configuration and never started:
@@ -374,6 +377,10 @@ export interface ReviewState extends AnswerState, OriginState {
   readonly fix: FixState | null;
   /** The survey's state, or null for a run configured before the survey existed, whose survey phase is skipped. */
   readonly survey: SurveyState | null;
+  /** Whether the run recorded the permitted list (R15 of a review that reads related repositories): configured at `review.configured@19` or `@20`; false for every run an engine before them configured, which reads as the empty list (R21). */
+  readonly relatedStep: boolean;
+  /** The related repositories of the run, or null for a run that skips the phase `related`: one with the empty permitted list, or configured before the list existed (R3, R21). */
+  readonly related: RelatedState | null;
 }
 
 /**
@@ -500,11 +507,13 @@ interface ConfiguredSteps {
  * review on the pull request); a run with the fix pass or the survey
  * starts its state of it empty, and every run starts with no answer.
  */
-function configure(state: RunState | undefined, payload: ReviewConfiguration, event: DecodedEvent, { surveyed, decided, documented, compared, cited, explained, reportForm, coreForm, writtenForm, assessed }: ConfiguredSteps): RunState {
+function configure(state: RunState | undefined, payload: ReviewConfiguration, event: DecodedEvent, { surveyed, decided, documented, compared, cited, explained, reportForm, coreForm, writtenForm, assessed }: ConfiguredSteps, permitted: readonly string[] | null = null): RunState {
   const current = requireRun(state, event);
   if (current.scope === null) throw invalid(event, 'is configured for review before its scope is captured');
   if (current.review !== null) throw invalid(event, 'is configured for review twice');
-  const skipped = new Set<Phase>([...(payload.fix ? [] : fixPhases), ...(surveyed ? [] : ['survey' as const]), ...(decided ? [] : ['decision' as const]), ...(documented ? [] : ['documentation' as const]), ...(compared ? [] : ['base-checks' as const]), ...(explained ? [] : ['explanation' as const]), ...answerPhases]);
+  // A run with the empty permitted list, or one configured before the list existed, starts no namer (R3, R21 of a review that reads related repositories).
+  const related = permitted === null || permitted.length === 0 ? null : emptyRelatedState(permitted);
+  const skipped = new Set<Phase>([...(payload.fix ? [] : fixPhases), ...(surveyed ? [] : ['survey' as const]), ...(related === null ? ['related' as const] : []), ...(decided ? [] : ['decision' as const]), ...(documented ? [] : ['documentation' as const]), ...(compared ? [] : ['base-checks' as const]), ...(explained ? [] : ['explanation' as const]), ...answerPhases]);
   const review: ReviewState = {
     configuration: payload,
     documentationStep: documented,
@@ -541,6 +550,8 @@ function configure(state: RunState | undefined, payload: ReviewConfiguration, ev
     continuedFrom: null,
     fix: payload.fix ? emptyFixState() : null,
     survey: surveyed ? emptySurveyState() : null,
+    relatedStep: permitted !== null,
+    related,
     answers: [],
     answerPasses: [],
   };
@@ -568,6 +579,22 @@ const unsurveyed = { survey: { userRules: 'apply' as const } };
  * unelevated too.
  */
 const unpinnedCodex = (runtime: string, worktree: string): Pick<ReviewConfiguration, 'codex'> => ({ codex: runtime === 'codex' && !worktree.startsWith('/') ? { windowsSandbox: 'unelevated' } : null });
+
+/**
+ * Version 20 of the configuration: version 18's payload with its settings
+ * at version 7 of the record, which holds the permitted list and the local
+ * clones (TD9 of the design of a review that reads related repositories),
+ * held to the rules of version 18. A run whose list is not empty has the
+ * phase `related`.
+ */
+const configuredV20: Reducer<ReviewConfigurationV20> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, '19', payload.settings.values['related.repositories']);
+
+/**
+ * Version 19 of the configuration: version 17's payload with its settings
+ * at version 6 of the record, which holds the permitted list and the local
+ * clones, on a run that fixes or whose scope names no pull request.
+ */
+const configuredV19: Reducer<ReviewConfigurationV19> = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: true }, payload.settings.values['related.repositories']);
 
 /**
  * Version 18 of the configuration: version 16's payload with its settings
@@ -643,10 +670,10 @@ const configuredV10: Reducer<ReviewConfigurationV10> = (state, payload, event) =
  * whose scope names no pull request. `fixVersion` is the version a run that
  * fixes records in its place, which the refusal names.
  */
-function explainedConfiguration(state: RunState | undefined, payload: ReviewConfigurationV10 | ReviewConfigurationV16 | ReviewConfigurationV18, event: DecodedEvent, { reportForm, coreForm, writtenForm, assessed }: Pick<ConfiguredSteps, 'reportForm' | 'coreForm' | 'writtenForm' | 'assessed'>, fixVersion: '9' | '14' | '17'): RunState {
+function explainedConfiguration(state: RunState | undefined, payload: ReviewConfigurationV10 | ReviewConfigurationV16 | ReviewConfigurationV18 | ReviewConfigurationV20, event: DecodedEvent, { reportForm, coreForm, writtenForm, assessed }: Pick<ConfiguredSteps, 'reportForm' | 'coreForm' | 'writtenForm' | 'assessed'>, fixVersion: '9' | '14' | '17' | '19', permitted: readonly string[] | null = null): RunState {
   if (payload.fix) throw invalid(event, `is configured to explain its review in a run that fixes, which records version ${fixVersion}`);
   if (state !== undefined && state.scope !== null && state.scope.pullRequest === null) throw invalid(event, 'is configured to explain its review for a pull request, but its scope names none');
-  return configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: true, reportForm, coreForm, writtenForm, assessed });
+  return configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: true, reportForm, coreForm, writtenForm, assessed }, permitted);
 }
 
 /** Version 9 of the configuration, recorded before the risk of a change: version 8's payload, on a run whose verdicts give their basis and cite their runs (TD6 of runs on the record). */
@@ -701,8 +728,9 @@ export function withFreshAttempts(review: ReviewState, drafts: FoldDrafts, phase
 }
 
 /** Why a run skips a phase (`configure`): its configuration, which `fix.pinned` changes for the fix phases but the documentation of a run with no step and the checks on the base of a run without them, or for an answer phase that no answer pass has opened it. */
-function skipReason(phase: Phase, review: Pick<ReviewState, 'documentationStep' | 'baseChecksStep'>): string {
+function skipReason(phase: Phase, review: Pick<ReviewState, 'documentationStep' | 'baseChecksStep' | 'relatedStep'>): string {
   if (phase === 'survey') return 'it was configured before the survey existed';
+  if (phase === 'related') return review.relatedStep ? 'its permitted list of related repositories is empty' : 'it was configured before a review read related repositories';
   if (phase === 'decision') return 'it was configured before the decision step existed';
   if (phase === 'documentation' && !review.documentationStep) return 'it was configured before the documentation step existed';
   if (phase === 'base-checks' && !review.baseChecksStep) return 'it was configured before the checks on the base existed';
@@ -1186,6 +1214,8 @@ export const reviewReducers = {
   'review.configured@16': configuredV16,
   'review.configured@17': configuredV17,
   'review.configured@18': configuredV18,
+  'review.configured@19': configuredV19,
+  'review.configured@20': configuredV20,
   'limits.changed@1': limitsChanged,
   'phase.started@1': phaseStarted,
   'phase.started@2': phaseStarted,
@@ -1195,6 +1225,7 @@ export const reviewReducers = {
   'phase.started@6': phaseStarted,
   'phase.started@7': phaseStarted,
   'phase.started@8': phaseStarted,
+  'phase.started@9': phaseStarted,
   'phase.finished@1': phaseFinished,
   'phase.finished@2': phaseFinished,
   'phase.finished@3': phaseFinished,
@@ -1204,6 +1235,7 @@ export const reviewReducers = {
   'phase.finished@7': phaseFinished,
   'phase.finished@8': phaseFinished,
   'phase.finished@9': phaseFinished,
+  'phase.finished@10': phaseFinished,
   'worktree.checked@1': worktreeCheckedV1,
   'worktree.checked@2': worktreeChecked,
   'worktree.checked@3': worktreeChecked,
@@ -1213,6 +1245,7 @@ export const reviewReducers = {
   'worktree.checked@7': worktreeChecked,
   'worktree.checked@8': worktreeChecked,
   'worktree.checked@9': worktreeChecked,
+  'worktree.checked@10': worktreeChecked,
   'candidates.recorded@1': candidatesRecordedV1,
   'candidates.recorded@2': candidatesRecordedV2,
   'candidates.recorded@3': candidatesRecorded,
@@ -1225,6 +1258,7 @@ export const reviewReducers = {
   'attempt.failed@7': attemptFailed,
   'attempt.failed@8': attemptFailed,
   'attempt.failed@9': attemptFailed,
+  'attempt.failed@10': attemptFailed,
   'angle.failed@1': angleFailed,
   'assessment.recorded@1': assessmentRecorded,
   'assessment.failed@1': assessmentFailed,
@@ -1247,6 +1281,7 @@ export const reviewReducers = {
   'report.written@6': reportWritten,
   'report.written@7': reportWritten,
   'report.written@8': reportWritten,
+  'report.written@9': reportWritten,
   'explanation.recorded@1': explanationRecordedV1,
   'explanation.recorded@2': explanationRecordedV2,
   'explanation.recorded@3': explanationRecordedV3,

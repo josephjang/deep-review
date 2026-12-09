@@ -112,7 +112,7 @@ export const changeReading = {
 const phaseVersion = (phase: string): 1 | 2 | 3 | 4 | 5 => ((answerPhases as readonly string[]).includes(phase) ? 5 : phase === 'decision' ? 4 : phase === 'survey' ? 3 : (fixPhases as readonly string[]).includes(phase) ? 2 : 1);
 
 /** The lowest version of `phase.finished` that can name a phase: 8 for the checks on the base, 7 for the documentation step's, 6 for the answer pass's, where it is a version past the start's, and the start's for the rest. */
-const finishVersion = (phase: string): number => (phase === 'explanation' ? 9 : phase === 'base-checks' ? 8 : phase === 'documentation' ? 7 : (answerPhases as readonly string[]).includes(phase) ? 6 : phaseVersion(phase));
+const finishVersion = (phase: string): number => (phase === 'related' ? 10 : phase === 'explanation' ? 9 : phase === 'base-checks' ? 8 : phase === 'documentation' ? 7 : (answerPhases as readonly string[]).includes(phase) ? 6 : phaseVersion(phase));
 
 /** A history builder that numbers events as it goes, so a scenario reads as its event list. */
 export class History {
@@ -132,6 +132,7 @@ export class History {
    */
   start(phase: string, attempt = 1, strays: readonly string[] = []): this {
     // The documentation phase, the checks on the base and the explanation are the phases whose start and check need versions apart, the only ones that name each.
+    if (phase === 'related') return this.add('phase.started', { phase, attempt }, 9).add('worktree.checked', { phase, attempt, moment: 'start', drifted: false, head: null, files: [], strays }, 10);
     if (phase === 'explanation') return this.add('phase.started', { phase, attempt }, 8).add('worktree.checked', { phase, attempt, moment: 'start', drifted: false, head: null, files: [], strays }, 9);
     if (phase === 'documentation') return this.add('phase.started', { phase, attempt }, 6).add('worktree.checked', { phase, attempt, moment: 'start', drifted: false, head: null, files: [], strays }, 7);
     if (phase === 'base-checks') return this.add('phase.started', { phase, attempt }, 7).add('worktree.checked', { phase, attempt, moment: 'start', drifted: false, head: null, files: [], strays }, 8);
@@ -1202,3 +1203,63 @@ export function respondingFixRun(responses: Responses, decided: readonly Record<
     .add('report.written', { report: reference('9', 4096), statistics, patches: [] }, 4)
     .finish('report');
 }
+
+/** `block` with the 2 settings of the related repositories (R1, R9 of a review that reads related repositories): the permitted list from the repository's file, or the default when it is empty, and the local clones from the operator's file, or the default. */
+export const withRelatedSettings = (block: Record<string, unknown>, permitted: readonly string[], clones: readonly string[] = []): Record<string, unknown> => {
+  const { values, layers } = block as { values: Record<string, unknown>; layers: Record<string, unknown> };
+  return {
+    ...block,
+    values: { ...values, 'related.repositories': permitted, 'related.clones': clones },
+    layers: { ...layers, 'related.repositories': permitted.length === 0 ? 'default' : 'repository', 'related.clones': clones.length === 0 ? 'default' : 'operator' },
+  };
+};
+
+/**
+ * The same history as a run that records the related repositories (TD9 of
+ * a review that reads related repositories): a configuration at version 17
+ * recorded at version 19, one at version 18 at version 20, each with
+ * `permitted` and `clones`.
+ */
+export function withRelated(history: History, permitted: readonly string[], clones: readonly string[] = []): History {
+  const result = new History();
+  for (const event of history.events) {
+    if (event.kind !== 'review.configured') {
+      result.add(event.kind, event.payload, event.version);
+      continue;
+    }
+    const payload = event.payload as { readonly settings: Record<string, unknown> };
+    assert.ok(event.version === 17 || event.version === 18, 'a run that records the related repositories was configured at version 17 or 18 before');
+    result.add(event.kind, { ...payload, settings: withRelatedSettings(payload.settings, permitted, clones) }, event.version + 2);
+  }
+  return result;
+}
+
+/** The permitted list of the histories of the related repositories. */
+export const permittedList = ['git.example.com/shop/billing-db', 'github.com/acme/**'];
+
+/**
+ * A run configured with `permitted`, up to the configuration: a read-only
+ * run of a pull request at version 20, or a fix run at version 19, and
+ * before its first phase.
+ */
+export function relatedConfigured(permitted: readonly string[] = permittedList, pullRequest = true): History {
+  const source = pullRequest ? respondingPullRequest() : respondingFixRun({}, originDecisions);
+  const upTo = source.events.findIndex((event) => event.kind === 'review.configured');
+  const configuredOnly = new History();
+  for (const event of source.events.slice(0, upTo + 1)) configuredOnly.add(event.kind, event.payload, event.version);
+  return withRelated(configuredOnly, permitted);
+}
+
+/** An entry of the answer of the namer as `related.named@1` records it: accepted unless `change` says otherwise, from a commit message of the change. */
+export const namedEntry = (repository: string, change: Record<string, unknown> = {}): Record<string, unknown> => ({
+  repository,
+  revision: { kind: 'tag', name: 'v2.3.0' },
+  reason: `The change ports code from ${repository}.`,
+  source: { kind: 'commit', commit: 'c'.repeat(40), quote: `Port close_month from ${repository} v2.3.0` },
+  state: 'accepted',
+  found: null,
+  ...change,
+});
+
+/** The commit of a resolved entry at `place`, from the remote unless `change` says otherwise. */
+export const resolvedEntry = (place: number, change: Record<string, unknown> = {}): Record<string, unknown> => ({ place, commit: String(place).repeat(40), by: 'remote', cause: null, detail: null, ...change });

@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "roles": {
     "surveyor": { "tier": "strong", "effort": "medium", "budgetUsd": 8, "timeoutMs": 600000 },
+    "namer": { "tier": "strong", "effort": "medium", "budgetUsd": 8, "timeoutMs": 600000 },
     "triage": { "tier": "strong", "effort": "high", "budgetUsd": 8, "timeoutMs": 600000 },
     "finder-REMOVALS": { "tier": "strong", "effort": "high", "budgetUsd": 8, "timeoutMs": 600000 },
     "finder-RIPPLE": { "tier": "fast", "effort": "high", "budgetUsd": 8, "timeoutMs": 600000 },

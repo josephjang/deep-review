@@ -167,6 +167,9 @@ export function unitsOf(review: ReviewState, phase: Phase): Unit[] {
   switch (phase) {
     case 'survey':
       return single('surveyor');
+    case 'related':
+      // No run starts the namer yet: the phase has no unit until its step function plans one.
+      return [];
     case 'triage':
       return single('triage');
     case 'finders':
@@ -299,6 +302,7 @@ function degradationOf(review: ReviewState, unit: Unit): DegradationTarget | nul
       return { kind: 'unit.unattempted', phase: unit.phase, key: unit.key, cause: 'failures' };
     case 'explanation':
       return { kind: 'explanation.dropped' };
+    case 'related':
     case 'triage':
     case 'deduplication':
     case 'sweep':

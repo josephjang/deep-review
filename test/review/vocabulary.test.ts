@@ -27,14 +27,14 @@ describe('roleOfAngle', () => {
 });
 
 describe('the review roles', () => {
-  it('are the surveyor, the triage, the nine finders in launch order, the assessor, then the roles of the later phases, the decider, the fix pass\'s fixer and the documentation step\'s worker, each once', () => {
-    assert.deepEqual(reviewRoles, ['surveyor', 'triage', ...finderAngles.map((angle) => `finder-${angle}`), 'assessor', 'deduplication', 'verifier', 'sweep', 'merge-rank', 'decider', 'writer', 'fixer', 'documentation']);
+  it('are the surveyor, the namer, the triage, the nine finders in launch order, the assessor, then the roles of the later phases, the decider, the fix pass\'s fixer and the documentation step\'s worker, each once', () => {
+    assert.deepEqual(reviewRoles, ['surveyor', 'namer', 'triage', ...finderAngles.map((angle) => `finder-${angle}`), 'assessor', 'deduplication', 'verifier', 'sweep', 'merge-rank', 'decider', 'writer', 'fixer', 'documentation']);
     assert.equal(new Set(reviewRoles).size, reviewRoles.length, 'no role is listed twice');
   });
 
   it('name the nine finders, and only them, as finder roles', () => {
     assert.deepEqual(reviewRoles.filter(isFinderRole), finderAngles.map((angle) => `finder-${angle}`));
-    assert.deepEqual(reviewRoles.filter((role) => !isFinderRole(role)), ['surveyor', 'triage', 'assessor', 'deduplication', 'verifier', 'sweep', 'merge-rank', 'decider', 'writer', 'fixer', 'documentation']);
+    assert.deepEqual(reviewRoles.filter((role) => !isFinderRole(role)), ['surveyor', 'namer', 'triage', 'assessor', 'deduplication', 'verifier', 'sweep', 'merge-rank', 'decider', 'writer', 'fixer', 'documentation']);
   });
 });
 
@@ -94,10 +94,15 @@ describe('lostClaimWords', () => {
 });
 
 describe('the phases', () => {
-  it('are the survey, the read-only phases, the decision, the explanation, the seven of the fix pass, the two of the answer pass, then the report', () => {
-    assert.deepEqual(phases, ['survey', 'triage', 'finders', 'deduplication', 'verification', 'sweep', 'sweep-deduplication', 'sweep-verification', 'merge-rank', 'decision', 'explanation', 'baseline-checks', 'fixes', 'documentation', 'checks', 'base-checks', 'repair', 'repair-checks', 'answer', 'answer-checks', 'report']);
-    assert.deepEqual(fixPhases, phases.slice(11, 18));
-    assert.deepEqual(answerPhases, phases.slice(18, 20));
+  it('are the survey, the related repositories\', the read-only phases, the decision, the explanation, the seven of the fix pass, the two of the answer pass, then the report', () => {
+    assert.deepEqual(phases, ['survey', 'related', 'triage', 'finders', 'deduplication', 'verification', 'sweep', 'sweep-deduplication', 'sweep-verification', 'merge-rank', 'decision', 'explanation', 'baseline-checks', 'fixes', 'documentation', 'checks', 'base-checks', 'repair', 'repair-checks', 'answer', 'answer-checks', 'report']);
+    assert.deepEqual(fixPhases, phases.slice(12, 19));
+    assert.deepEqual(answerPhases, phases.slice(19, 21));
+  });
+
+  it('put the related repositories\' phase right after the survey and before the triage, so every later worker can read the related trees (TD1 of a review that reads related repositories)', () => {
+    assert.equal(phases.indexOf('related'), phases.indexOf('survey') + 1);
+    assert.equal(phases.indexOf('related'), phases.indexOf('triage') - 1);
   });
 
   it('put the explanation right after the decision and before the fix pass, in no group of phases, so in a run that does not fix it is the last before the report (TD8 of the review on the pull request)', () => {
