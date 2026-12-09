@@ -131,7 +131,10 @@ describe('the related trees of a run', () => {
     } finally {
       chmodSync(join(tree, 'sql'), 0o755);
     }
-    assert.deepEqual(lost, { phase: 'triage', entries: [{ place: 1, detail: 'the related tree could not be removed: EACCES' }] });
+    // The code of the refused removal depends on the system: EACCES on Linux, ENOTEMPTY on macOS.
+    assert.equal(lost?.phase, 'triage');
+    assert.deepEqual(lost.entries.map((entry) => entry.place), [1]);
+    assert.match(lost.entries[0]!.detail, /^the related tree could not be removed: (EACCES|EPERM|ENOTEMPTY)$/);
   });
 
   it('gets a commit from a local clone of related.clones, and names no path of it in a detail', async (t) => {

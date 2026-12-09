@@ -156,8 +156,10 @@ describe('deep-review config', () => {
     commitAll(repo, 'no list');
     write(repo, 'src/c.ts', 'c\n');
     commitAll(repo, 'a change under no list');
-    mkdirSync(join(root, 'xdg', 'deep-review'), { recursive: true });
-    writeFileSync(join(root, 'xdg', 'deep-review', 'config.toml'), 'schema = 1\nrelated.repositories = ["github.com/acme/*"]\n');
+    // The operator's file is under APPDATA on Windows and under XDG_CONFIG_HOME elsewhere (R2 of the settings).
+    const operatorDirectory = join(root, process.platform === 'win32' ? 'appdata' : 'xdg', 'deep-review');
+    mkdirSync(operatorDirectory, { recursive: true });
+    writeFileSync(join(operatorDirectory, 'config.toml'), 'schema = 1\nrelated.repositories = ["github.com/acme/*"]\n');
     out.length = 0;
     assert.equal(await config('show', '--runtime', 'claude', '--json'), 0, err.join(''));
     const operator = JSON.parse(out.join('')) as { values: Record<string, { value: unknown; layer: string }> };
