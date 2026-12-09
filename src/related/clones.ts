@@ -11,7 +11,7 @@
  */
 import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
-import { parseAddress, sameIdentity, type Revision } from './identity.ts';
+import { isFullCommitName, parseAddress, sameIdentity, type Revision } from './identity.ts';
 import type { RelatedGit } from './git.ts';
 import { maxCloneDirectories, maxCloneLevels } from './limits.ts';
 
@@ -244,7 +244,7 @@ export async function sourceCommitsOf(git: RelatedGit, source: LocalSource, name
   const listed = await git.run(source.gitDir, ['rev-parse', `--disambiguate=${name}`]);
   if (!listed.ok) return [];
   const commits: string[] = [];
-  for (const object of listed.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => /^[0-9a-f]{40}$/.test(line))) {
+  for (const object of listed.stdout.split(/\r?\n/).map((line) => line.trim()).filter(isFullCommitName)) {
     const kind = await git.run(source.gitDir, ['cat-file', '-t', object]);
     if (kind.ok && kind.stdout.trim() === 'commit' && (await sourceContains(git, source, object))) commits.push(object);
   }
@@ -274,5 +274,5 @@ export async function sourceRecorded(git: RelatedGit, source: LocalSource, revis
   if (ref === null) return null;
   const outcome = await git.run(source.gitDir, ['rev-parse', '--verify', '--quiet', '--end-of-options', `${ref}^{commit}`]);
   const commit = outcome.stdout.trim();
-  return outcome.ok && /^[0-9a-f]{40}$/.test(commit) ? commit : null;
+  return outcome.ok && isFullCommitName(commit) ? commit : null;
 }
