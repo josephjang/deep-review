@@ -39,6 +39,8 @@ export interface RelatedGitOptions {
   readonly platform?: NodeJS.Platform;
   /** The time limit of each call; 300 seconds unless a test gives a shorter one. */
   readonly timeoutMs?: number;
+  /** How long a call waits, once git has exited, for a process below it to let go of the output; 2 seconds unless a test gives another. */
+  readonly exitGraceMs?: number;
   /** The program to start: the git `installedGit` names unless a test gives another. */
   readonly file?: string;
   /** The value of a key of the system or the global configuration of git, or null; read once, by `git config --global` and then `--system` unless a test gives its own. */
@@ -58,6 +60,24 @@ export const relatedGitSettings: readonly string[] = [
 /** The most bytes of standard error a call keeps, and of standard output when no reader takes it line by line. */
 const maxStderrBytes = 64 * 1024;
 const maxStdoutBytes = 16 * 1024 * 1024;
+
+/** How long a call waits, once git has exited, for each pipe to close before it gives what it read. */
+const defaultExitGraceMs = 2000;
+
+/**
+ * Kill the process group of a git that has already exited, on POSIX, where
+ * git leads a group of its own. A process below git that still holds a pipe
+ * keeps the group, and so its number, from being reused; a group that has
+ * emptied gives ESRCH, which is what this wants anyway.
+ */
+function killLeftGroup(pid: number | undefined): void {
+  if (pid === undefined) return;
+  try {
+    process.kill(-pid, 'SIGKILL');
+  } catch {
+    // The group is gone.
+  }
+}
 
 /** The value of `key` in the global and then the system configuration of git, or null; it reads no repository. */
 function configOutsideRepositories(environment: NodeJS.ProcessEnv): (key: string) => string | null {
@@ -127,12 +147,14 @@ export class RelatedGit {
   readonly #platform: NodeJS.Platform;
   readonly #file: string;
   readonly timeoutMs: number;
+  readonly #exitGraceMs: number;
 
   constructor(options: RelatedGitOptions) {
     this.#platform = options.platform ?? process.platform;
     this.#environment = relatedGitEnvironment(options.environment, this.#platform, options.operatorConfig);
     this.#file = options.file ?? installedGit(this.#platform);
     this.timeoutMs = options.timeoutMs ?? relatedGitTimeoutMs;
+    this.#exitGraceMs = options.exitGraceMs ?? defaultExitGraceMs;
   }
 
   /** The environment each call has, for a test to read. */
@@ -144,9 +166,14 @@ export class RelatedGit {
    * Run git on the repository `gitDir` with `args`, and wait for it. With
    * `onLine`, code reads standard output as a stream, line by line, as for
    * the many refs of a large repository. A timeout kills git and each
-   * process below it, such as ssh and a helper for credentials.
+   * process below it, such as ssh and a helper for credentials. A process
+   * below git that outlives it and keeps its output open, such as an ssh
+   * master, does not hold the call: once git has exited the call waits the
+   * grace and then gives what it read, and a time limit that comes before
+   * kills the group git led even though git itself is gone.
    */
   run(gitDir: string, args: readonly string[], onLine?: (line: string) => void, timeoutMs = this.timeoutMs): Promise<GitOutcome> {
+    const ownGroup = this.#platform !== 'win32';
     return new Promise((resolve) => {
       let child;
       try {
@@ -154,7 +181,7 @@ export class RelatedGit {
           env: this.#environment,
           stdio: ['ignore', 'pipe', 'pipe'],
           windowsHide: true,
-          detached: this.#platform !== 'win32',
+          detached: ownGroup,
         });
       } catch (error) {
         resolve({ ok: false, status: null, stdout: '', stderr: '', timedOut: false, spawnError: (error as Error).message });
@@ -177,16 +204,35 @@ export class RelatedGit {
       } else {
         createInterface({ input: child.stdout, crlfDelay: Infinity }).on('line', onLine);
       }
+      let grace: NodeJS.Timeout | undefined;
+      let settled = false;
+      const finish = (status: number | null): void => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        clearTimeout(grace);
+        // A process below git may still hold the pipes: let go of them, which also lets the child close.
+        child.stdout.destroy();
+        child.stderr.destroy();
+        resolve({ ok: status === 0 && !timedOut && spawnError === null, status, stdout, stderr, timedOut, spawnError });
+      };
       const timer = setTimeout(() => {
         timedOut = true;
-        killTreeNow(child);
+        if (killTreeNow(child).status !== 'not-running') return;
+        // Git has exited, yet a process below it holds a pipe, or the call would have ended.
+        if (ownGroup) killLeftGroup(child.pid);
+        finish(child.exitCode);
       }, timeoutMs);
       child.once('error', (error) => {
         spawnError = error.message;
       });
+      child.once('exit', (status) => {
+        grace = setTimeout(() => {
+          finish(status);
+        }, this.#exitGraceMs);
+      });
       child.once('close', (status) => {
-        clearTimeout(timer);
-        resolve({ ok: status === 0 && !timedOut && spawnError === null, status, stdout, stderr, timedOut, spawnError });
+        finish(status);
       });
     });
   }
