@@ -10,7 +10,7 @@ import type { RelatedEntry } from '../checkpoint/events.ts';
 import { lostTreeOf, resolvedEntries, type RelatedState } from '../checkpoint/related-state.ts';
 import { codeSpan, inlineText, listed, sentenceText } from '../review/markdown.ts';
 import { relatedCauses, type RelatedCause } from '../review/vocabulary.ts';
-import { addressOf } from './identity.ts';
+import { addressOf, sameIdentity } from './identity.ts';
 import { causeSentences, revisionWords } from './scope.ts';
 
 /**
@@ -90,7 +90,7 @@ export function relatedGapFacts(related: RelatedState | null): RelatedGapFacts[]
   for (const entry of related.named?.entries ?? []) {
     if (entry.state === 'accepted' || !isRelatedListCause(entry.state)) continue;
     // One line to add for each identity, also when the namer names it at 2 revisions.
-    if (!additions.some((addition) => addition.identity.toLowerCase() === entry.repository.toLowerCase())) additions.push({ identity: entry.repository, cause: entry.state });
+    if (!additions.some((addition) => sameIdentity(addition.identity, entry.repository))) additions.push({ identity: entry.repository, cause: entry.state });
   }
   if (additions.length > 0) gaps.push({ kind: 'related', form: 'list', additions });
   return gaps;
