@@ -19,7 +19,7 @@ import type { PassedOver } from './report-choice.ts';
 import { needConditions } from './needs.ts';
 import { layers } from '../config/settings.ts';
 import { baseReadings, checkKinds, citationPlaceKinds, citationResults, commitMarks, demandKinds, demandReasons, existingResponses, namedCauses, origins, originSources, phases, relatedRevisionKinds, relatedSourceKinds, resolvedCauses, riskGrades, severities, validationMethods } from './vocabulary.ts';
-import { isUnconfirmed, lostTreeOf, relatedTrees, resolvedEntries, type RelatedState } from '../checkpoint/related-state.ts';
+import { isUnconfirmed, lostTreeOf, resolvedEntries, treesAnyWorkerHad, type RelatedState } from '../checkpoint/related-state.ts';
 
 const text = z.string();
 const ids = z.array(z.string());
@@ -431,7 +431,7 @@ const noGapCauses: readonly string[] = ['no-source', 'malformed', 'duplicate', '
 export function relatedJson(related: RelatedState | null): BriefJsonV9['related'] {
   if (related === null) return null;
   const revision = (given: JsonRevision): JsonRevision => (given === null ? null : { kind: given.kind, name: given.name });
-  const trees = relatedTrees(related, 0).map((tree) => {
+  const trees = treesAnyWorkerHad(related).map((tree) => {
     const { entry, resolution } = tree;
     const lost = lostTreeOf(related, tree.place);
     return {

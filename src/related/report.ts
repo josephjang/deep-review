@@ -7,7 +7,7 @@
  * citation whose check did not find it as written, with its place.
  */
 import type { RelatedCited } from '../checkpoint/events.ts';
-import { fromLocalFallback, isUnconfirmed, lostTreeOf, relatedTrees, type RelatedState, type RelatedTree } from '../checkpoint/related-state.ts';
+import { fromLocalFallback, isUnconfirmed, lostTreeOf, treesAnyWorkerHad, type RelatedState, type RelatedTree } from '../checkpoint/related-state.ts';
 import { inlineText, tableCell } from '../review/markdown.ts';
 import type { CitationResult, NamedCause } from '../review/vocabulary.ts';
 import { causeSentences, revisionWords, shownCommitLength, sourceWords } from './scope.ts';
@@ -70,8 +70,7 @@ export function relatedReportSection(related: RelatedState | null): string[] | n
   const lines = ['## Related repositories', ''];
   const named = related.named;
   if (named !== null && named.note.trim() !== '') lines.push(`The note of the namer: ${inlineText(named.note.trim())}`, '');
-  // A tree a later invocation lost is still one the earlier workers read.
-  const trees = relatedTrees(related, 0);
+  const trees = treesAnyWorkerHad(related);
   if (trees.length > 0) {
     lines.push('The review read these related repositories, each at one commit:', '', '| Repository | Commit | Given by | Revision | Named by | Reason |', '|---|---|---|---|---|---|');
     for (const tree of trees) {

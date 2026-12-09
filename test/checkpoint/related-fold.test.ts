@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { InvalidHistoryError } from '../../src/checkpoint/errors.ts';
-import { relatedTrees, resolvedEntries } from '../../src/checkpoint/related-state.ts';
+import { relatedTrees, resolvedEntries, treesAnyWorkerHad } from '../../src/checkpoint/related-state.ts';
 import { decidedOf, History, launch, mergeRanked, namedEntry, permittedList, pin, reference, relatedConfigured, resolvedEntry, respondingPullRequest, statistics, surveyAnswer, withAssessment, withBaseChecks, withCitedRuns, withDocumentationStep, withOrigins, withRelated, withResponses, worker } from '../helpers/review-history.ts';
 
 const namer = worker(31);
@@ -61,6 +61,8 @@ describe('the fold of the related repositories', () => {
     assert.deepEqual(related.lost, [{ place: 2, phase: 'triage', detail: 'the store has no commit 2222222', sequence: lostAt }]);
     assert.deepEqual(relatedTrees(related).map((tree) => tree.place), [1], 'a lost tree is no tree of a later worker');
     assert.deepEqual(relatedTrees(related, lostAt - 1).map((tree) => tree.place), [1, 2], 'a worker that started before the loss had it');
+    assert.deepEqual(relatedTrees(related, lostAt).map((tree) => tree.place), [1], 'a worker that started at the loss did not');
+    assert.deepEqual(treesAnyWorkerHad(related).map((tree) => tree.place), [1, 2], 'some worker had the lost tree');
     assert.equal(related.citations.length, 1);
     assert.equal(review.units.related.related?.answeredBy, namer, 'the answer settles the namer\'s unit');
   });
@@ -69,6 +71,7 @@ describe('the fold of the related repositories', () => {
     const history = named().add('related.resolved', { entries: [resolvedEntry(1, { commit: null, by: null, cause: 'not-found', detail: 'no tag v2.3.0' }), resolvedEntry(2, { cause: 'checkout', detail: 'a path is too long' })], fetches: [] });
     const related = history.review().related!;
     assert.deepEqual(relatedTrees(related), []);
+    assert.deepEqual(treesAnyWorkerHad(related), [], 'no worker had the tree of an entry with a cause');
     assert.equal(resolvedEntries(related)[1]!.resolution.commit, '2'.repeat(40));
   });
 
