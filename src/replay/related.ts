@@ -26,12 +26,13 @@ import { readPolicy } from '../review/policy.ts';
 import type { RuntimeAdapter } from '../runtime/adapter.ts';
 import { ReplayRefusedError } from './errors.ts';
 
-/** The directory of the replay's tree of the entry at `place`, under the output directory. */
-export const replayTreePath = (output: string, runId: string, place: number): string => treePath(output, runId, place);
-
-/** The related part of the scope block a replay writes again from the fold, with the directories of the replay's trees; null for a run with no related part. */
+/**
+ * The related part of the scope block a replay writes again from the fold,
+ * with the directories of the replay's trees: a run's paths, with the output
+ * directory as the root; null for a run with no related part.
+ */
 export function replayRelatedScope(related: RelatedState | null, output: string, runId: string): RelatedScope | null {
-  return related === null ? null : { state: related, directoryOf: (place) => replayTreePath(output, runId, place) };
+  return related === null ? null : { state: related, directoryOf: (place) => treePath(output, runId, place) };
 }
 
 /** The places of the trees that the section of a scope block written from `related` names. */
