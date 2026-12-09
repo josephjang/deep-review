@@ -248,14 +248,19 @@ const unreadableMessagesWords = (reason: string): string => `The engine could no
  * subject ends at the first line break, CRLF or LF. Each list is fenced, so
  * a line of a message cannot open a section of the prompt. The words for a
  * history git could not read are the triage's and the writer's alone: the
- * assessor's task has its own (`assessorTask`).
+ * assessor's task has its own (`assessorTask`). The namer's task takes the
+ * section with `reason` false: the same lists and counts, with no sentence
+ * that says where the change states its reason, which the namer does not
+ * look for (the section "The task of the namer" of the design of a review
+ * that reads related repositories).
  */
-export function commitMessagesSection(words: ChangeMessages): string[] {
-  if (words.kind === 'unreadable') return [`${unreadableMessagesWords(words.reason)}. Take the reason only from the documents the change adds or edits.`];
-  if (words.kind === 'working-tree') return ['The change has no commits: it is a change of the working tree. It states a reason only in the documents it adds or edits.'];
+export function commitMessagesSection(words: ChangeMessages, reason = true): string[] {
+  const where = (sentence: string, reasonWords: string): string => (reason ? `${sentence} ${reasonWords}` : sentence);
+  if (words.kind === 'unreadable') return [where(`${unreadableMessagesWords(words.reason)}.`, 'Take the reason only from the documents the change adds or edits.')];
+  if (words.kind === 'working-tree') return [where('The change has no commits: it is a change of the working tree.', 'It states a reason only in the documents it adds or edits.')];
   const { messages } = words;
   const tree = words.withTree ? ['', 'The change may also hold uncommitted changes of the working tree, which no commit message covers.'] : [];
-  if (messages.length === 0) return ['The change has no commits from its base to its head. It states a reason only in the documents it adds or edits.', ...tree];
+  if (messages.length === 0) return [where('The change has no commits from its base to its head.', 'It states a reason only in the documents it adds or edits.'), ...tree];
   const shown = (commit: string): string => commit.slice(0, shownCommitLength);
   const subjects = withinBytes(messages.map(({ commit, message }) => `${shown(commit)} ${message.split(/\r?\n/, 1)[0] ?? ''}`), commitSubjectsLimitBytes);
   const used = subjects.reduce((total, line) => total + utf8Bytes(line) + 1, 0);
@@ -320,6 +325,93 @@ export function triageTask(messages: ChangeMessages, judges: boolean): string {
     ...commitMessagesSection(messages),
     '',
     fieldNote,
+  ].join('\n');
+}
+
+/** The most bytes of the description of a pull request that the namer's task gives (the section "The task of the namer" of the design of a review that reads related repositories). */
+export const namerBodyLimitBytes = 32 * 1024;
+
+/**
+ * The description of a pull request as the namer's task gives it, and as
+ * the check of a quote from it reads it: at most `namerBodyLimitBytes`,
+ * cut at the end of a character of UTF-8, with the count of the bytes
+ * left out. Its words are not changed.
+ */
+export function namerBodyOf(body: string): { readonly text: string; readonly leftOut: number } {
+  const bytes = Buffer.from(body, 'utf8');
+  if (bytes.length <= namerBodyLimitBytes) return { text: body, leftOut: 0 };
+  let end = namerBodyLimitBytes;
+  // A byte 10xxxxxx continues a character, so the cut moves back to the first byte of the character it would split.
+  while (end > 0 && (bytes[end]! & 0xc0) === 0x80) end -= 1;
+  return { text: bytes.subarray(0, end).toString('utf8'), leftOut: bytes.length - end };
+}
+
+/** What the namer's task names that the namer cannot see (R4, R5, R16 of a review that reads related repositories). */
+export interface NamerTaskInput {
+  /** The identity of the repository under review, or null when the engine does not know it. */
+  readonly repository: string | null;
+  /** The permitted list as the run recorded it. */
+  readonly permitted: readonly string[];
+  /** The commit messages of the change, as the triage's task lists them. */
+  readonly messages: ChangeMessages;
+  /** In a run of a pull request, its title and its description, null for an empty one; null in each other run. */
+  readonly pullRequest: { readonly title: string; readonly body: string | null } | null;
+}
+
+/**
+ * The namer's task (the section "The task of the namer" of the design of
+ * a review that reads related repositories): the identity of the
+ * repository under review, or that the engine does not know it; the
+ * permitted list as the run recorded it; the commit messages of the
+ * change, with no sentence about the reason of the change; in a run of a
+ * pull request its title and its description, fenced and with their words
+ * as they are, the description cut at `namerBodyLimitBytes`; and the
+ * documents to read.
+ */
+export function namerTask(input: NamerTaskInput): string {
+  const fenced = (text: string): string[] => {
+    const fence = fenceFor(text);
+    return [`${fence}text`, text, fence];
+  };
+  const body = input.pullRequest?.body === null || input.pullRequest === null ? null : namerBodyOf(input.pullRequest.body);
+  const request = input.pullRequest === null ? [] : [
+    '',
+    '### The pull request',
+    '',
+    'The title of the pull request:',
+    '',
+    ...fenced(input.pullRequest.title),
+    '',
+    ...(body === null ? ['The pull request has no description.'] : [
+      'The description of the pull request:',
+      '',
+      ...fenced(body.text),
+      ...(body.leftOut === 0 ? [] : ['', `${String(body.leftOut)} byte${body.leftOut === 1 ? '' : 's'} at the end of the description are left out at the limit of ${String(namerBodyLimitBytes / 1024)} KiB.`]),
+    ]),
+  ];
+  return [
+    'Name the repositories outside the tree of the change that a reviewer of this change must read, and the revision of each, as your instructions say. Name each one only from the words of a text below or of a file of the repository, and quote those words.',
+    '',
+    '### The repository under review',
+    '',
+    input.repository === null
+      ? 'The engine does not know the identity of the repository under review. Give each identity whole, with its host: the engine cannot complete a short name.'
+      : `The identity of the repository under review is ${codeSpan(input.repository)}. Complete a short name of a repository with its host, and a name with no owner with its host and its owner.`,
+    '',
+    '### The permitted list',
+    '',
+    'The run reads only a repository that a pattern of this list matches. In a pattern, `*` matches any characters of one part of a path, and `**` matches any number of parts. Name a repository outside the list too when a text states the relation: the report shows it.',
+    '',
+    ...input.permitted.map((pattern) => `- ${codeSpan(pattern)}`),
+    '',
+    '### The commit messages of the change',
+    '',
+    ...commitMessagesSection(input.messages, false),
+    ...request,
+    '',
+    '### The documents to read',
+    '',
+    'Read the convention sources of the repository that the scope block names, and each README file of the repository.',
   ].join('\n');
 }
 
