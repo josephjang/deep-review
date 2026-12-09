@@ -4,12 +4,14 @@
 // and refuses nothing: found, no tree, no file, no line, and unchecked when
 // the store lacks the commit. A pair a record holds is not checked again,
 // and a citation an earlier record checked keeps its result at a new place.
+// A citation without the host names the one related repository whose path
+// it gives, and no tree when 0 or 2 or more repositories have that path.
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import type { RelatedEntry } from '../../src/checkpoint/events.ts';
 import { emptyRelatedState, type RelatedState } from '../../src/checkpoint/related-state.ts';
-import { checkCitation, findCitations, LineCount, newCitations } from '../../src/related/citations.ts';
+import { checkCitation, citedRepository, findCitations, LineCount, newCitations } from '../../src/related/citations.ts';
 import { RelatedGit, type GitOutcome } from '../../src/related/git.ts';
 import { fetchIntoStore, ensureStore, storePath } from '../../src/related/store.ts';
 import { relatedMachine } from '../helpers/related.ts';
@@ -25,6 +27,13 @@ const withTree = (commit: string, change: Partial<RelatedState> = {}): RelatedSt
   named: { workerId: '00000000-0000-4000-8000-000000000031', entries: [accepted(identity), { ...accepted('github.com/acme/api'), state: 'outside-list' }], note: '' },
   resolved: { entries: [{ place: 1, commit, by: 'remote', cause: null, detail: null }], fetches: [] },
   ...change,
+});
+
+/** A related part with one tree of each identity at its commit, in order. */
+const withTrees = (trees: readonly { identity: string; commit: string }[]): RelatedState => ({
+  ...emptyRelatedState(trees.map((tree) => tree.identity)),
+  named: { workerId: '00000000-0000-4000-8000-000000000031', entries: trees.map((tree) => accepted(tree.identity)), note: '' },
+  resolved: { entries: trees.map((tree, index) => ({ place: index + 1, commit: tree.commit, by: 'remote' as const, cause: null, detail: null })), fetches: [] },
 });
 
 /** A runner that counts the checks of a store for a commit, and the bytes each stream reads. */
@@ -88,6 +97,51 @@ describe('checking a citation of a related tree', () => {
     assert.equal(await checkCitation(context, lost, { repository: identity, commit, path: 'sql/close.sql', line: 1 }), 'found');
     rmSync(storePath(machine.checkpointRoot, identity), { recursive: true, force: true });
     assert.equal(await check({ repository: identity, commit, path: 'sql/close.sql', line: 1 }), 'unchecked');
+  });
+
+  it('checks a citation without the host against the one tree of its path, and records the identity of the tree', async (t) => {
+    const machine = relatedMachine(t);
+    const remote = machine.remote(identity, { 'sql/close.sql': 'one\ntwo\nthree' });
+    const commit = git(remote, 'rev-parse', 'HEAD');
+    await ensureStore(machine.git, machine.checkpointRoot, identity);
+    assert.equal(await fetchIntoStore(machine.git, machine.checkpointRoot, identity, remote, commit), null);
+    const context = { git: machine.git, checkpointRoot: machine.checkpointRoot };
+    const short = commit.slice(0, 7);
+    const written = [`shop/billing-db@${short}:sql/close.sql:3`, `Shop/Billing-DB@${short}:sql/close.sql:1`, `shop/billing-db@${short}:sql/gone.sql:1`, `shop/billing-db@${short}:sql/close.sql:4`, `shop/billing-db@0000000:sql/close.sql:1`, `${identity}@${short}:sql/close.sql:2`, `github.com/acme/api@${short}:sql/close.sql:1`];
+    const texts = [{ kind: 'writer' as const, id: 'w', text: written.join(' and ') }];
+    const cited = await newCitations(context, withTree(commit), texts);
+    assert.deepEqual(cited.map((entry) => [entry.text, entry.repository, entry.result]), [
+      [written[0], identity, 'found'],
+      [written[1], identity, 'found'],
+      [written[2], identity, 'no-file'],
+      [written[3], identity, 'no-line'],
+      [written[4], identity, 'no-tree'],
+      [written[5], identity, 'found'],
+      [written[6], 'github.com/acme/api', 'no-tree'],
+    ]);
+    // 2 related repositories with the path on 2 hosts: the citation names neither, and keeps its identity.
+    const two = withTrees([{ identity, commit }, { identity: 'github.com/shop/billing-db', commit }]);
+    const ambiguous = await newCitations(context, two, [{ kind: 'writer', id: 'w', text: written[0]! }]);
+    assert.deepEqual(ambiguous.map((entry) => [entry.repository, entry.result]), [['shop/billing-db', 'no-tree']]);
+  });
+
+  it('gives a citation the identity of a tree only when it has no host and exactly one repository of the run has its path', () => {
+    const commit = 'a'.repeat(40);
+    const one = withTree(commit);
+    assert.equal(citedRepository(one, 'shop/billing-db'), identity);
+    assert.equal(citedRepository(one, 'SHOP/billing-DB'), identity);
+    assert.equal(citedRepository(one, 'GIT.example.com/shop/billing-db'), 'GIT.example.com/shop/billing-db', 'a citation with its host is the same');
+    assert.equal(citedRepository(one, 'shop.example/billing-db'), 'shop.example/billing-db', 'a first segment with a dot is a host');
+    assert.equal(citedRepository(one, 'shop:8080/billing-db'), 'shop:8080/billing-db', 'a first segment with a port is a host');
+    assert.equal(citedRepository(one, 'example.com/shop/billing-db'), 'example.com/shop/billing-db');
+    assert.equal(citedRepository(one, 'billing-db/x'), 'billing-db/x', 'no tree has the path');
+    // 2 trees of one identity at 2 commits are one repository; the commit of the citation then selects the tree.
+    assert.equal(citedRepository(withTrees([{ identity, commit }, { identity, commit: 'b'.repeat(40) }]), 'shop/billing-db'), identity);
+    // A one-label host that is the identity of a tree stays that identity.
+    const local = withTrees([{ identity: 'gitserver/shop/billing-db', commit }, { identity: 'git.example.com/gitserver/shop/billing-db', commit }]);
+    assert.equal(citedRepository(local, 'gitserver/shop/billing-db'), 'gitserver/shop/billing-db');
+    assert.equal(citedRepository(withTrees([{ identity, commit }, { identity: 'github.com/shop/billing-db', commit }]), 'shop/billing-db'), 'shop/billing-db');
+    assert.equal(citedRepository(emptyRelatedState([]), 'shop/billing-db'), 'shop/billing-db', 'a run with no tree');
   });
 
   it('counts the lines of a file by its newlines only, as git and the link of a line number them', async (t) => {

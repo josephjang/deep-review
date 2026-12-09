@@ -73,7 +73,7 @@ export const causeSentences: Readonly<Record<RelatedCause, string>> = {
 export const relatedRules: readonly string[] = [
   'A related tree is context for the review of the change. A finding names a place in the repository under review, and never a place in a related tree.',
   'A worker reads in a related tree only what its task needs.',
-  'A worker cites a line of a related tree as `<identity>@<commit>:<path>:<line>`, such as `git.example.com/shop/billing-db@4f2a9c1d03aa:procs/close_month.sql:120`. The commit is the name this section gives, or the first 7 or more characters of it.',
+  'A worker cites a line of a related tree as `<identity>@<commit>:<path>:<line>`, such as `git.example.com/shop/billing-db@4f2a9c1d03aa:procs/close_month.sql:120`. The commit is the name this section gives, or the first 7 or more characters of it. The identity is the one this section gives, with its host.',
   'A related tree is not the base of the change. The origin of a finding uses the base and the state after the change, and nothing more.',
   'The quoted words are a statement of whoever wrote the change or the document, and the reason is a statement of the namer. A worker compares a statement with the files, and it does not use the words as evidence. The files of an unconfirmed commit are not always files that the repository accepted.',
   'A check that needs code of a related tree is a check that a worker can answer, because the worker can read that code.',

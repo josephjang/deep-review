@@ -126,12 +126,14 @@ interface Speaker {
 /**
  * What the form needs to show a citation of a related tree (R13, R14 of a
  * review that reads related repositories): the host of the pull request,
- * the result of each checked citation by its text, and the full commit of
- * a tree of the run by its identity and a name the commit starts with.
+ * the result of each checked citation by its text with the identity the
+ * record gives it, which for a citation without the host is the identity
+ * of its tree, and the full commit of a tree of the run by its identity
+ * and a name the commit starts with.
  */
 interface CitationLinks {
   readonly host: string;
-  readonly results: ReadonlyMap<string, CitationResult>;
+  readonly checked: ReadonlyMap<string, { readonly repository: string; readonly result: CitationResult }>;
   readonly commitOf: (repository: string, name: string) => string | null;
 }
 
@@ -142,7 +144,7 @@ function citationLinksOf(view: FormView): CitationLinks | null {
   const trees = treesAnyWorkerHad(related);
   return {
     host: view.pullRequest.host,
-    results: new Map(related.citations.map((citation) => [citation.text, citation.result])),
+    checked: new Map(related.citations.map((citation) => [citation.text, { repository: citation.repository, result: citation.result }])),
     commitOf: (repository, name) => trees.find(({ entry, resolution }) => sameIdentity(entry.repository, repository) && resolution.commit!.startsWith(name))?.resolution.commit ?? null,
   };
 }
@@ -200,7 +202,8 @@ function speakerOf(machine: MachineContext, words: PullRequestWords, names: Read
   /**
    * A citation of a related tree as the form shows it (R13, R14 of a review
    * that reads related repositories): a link to its line when the check
-   * found it, its identity is on the host of the pull request with 2
+   * found it, the identity of its record, the identity of its tree for a
+   * citation without the host, is on the host of the pull request with 2
    * segments in its path, and the cleaning of code leaves it unchanged, as
    * `sourceLink` requires of a file of the change; else as code, with the
    * note of a result other than found. Its secrets are given to `count` of
@@ -208,9 +211,11 @@ function speakerOf(machine: MachineContext, words: PullRequestWords, names: Read
    */
   const citation = (count: (cleaned: Cleaned) => string, found: FoundCitation): string => {
     const shown = count(codeOf(found.text));
-    const result = links!.results.get(found.text) ?? null;
-    const base = repositoryWebBase(found.repository, links!.host);
-    const commit = result === 'found' ? links!.commitOf(found.repository, found.commit) : null;
+    const checked = links!.checked.get(found.text);
+    const result = checked?.result ?? null;
+    const repository = checked?.repository ?? found.repository;
+    const base = parseIdentity(repository) === null ? null : repositoryWebBase(repository, links!.host);
+    const commit = result === 'found' ? links!.commitOf(repository, found.commit) : null;
     if (commit !== null && shown === codeSpan(found.text) && base !== null) {
       return `[${shown}](${base}/blob/${commit}/${urlPath(found.path)}#L${String(found.line)})`;
     }
