@@ -9,7 +9,7 @@ import { rmSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import type { RelatedEntry } from '../../src/checkpoint/events.ts';
 import { emptyRelatedState, type RelatedState } from '../../src/checkpoint/related-state.ts';
-import { checkCitation, findCitations, newCitations } from '../../src/related/citations.ts';
+import { checkCitation, findCitations, LineCount, newCitations } from '../../src/related/citations.ts';
 import { fetchIntoStore, ensureStore, storePath } from '../../src/related/store.ts';
 import { relatedMachine } from '../helpers/related.ts';
 import { git } from '../helpers/repository.ts';
@@ -67,6 +67,37 @@ describe('checking a citation of a related tree', () => {
     assert.equal(await checkCitation(context, lost, { repository: identity, commit, path: 'sql/close.sql', line: 1 }), 'found');
     rmSync(storePath(machine.checkpointRoot, identity), { recursive: true, force: true });
     assert.equal(await check({ repository: identity, commit, path: 'sql/close.sql', line: 1 }), 'unchecked');
+  });
+
+  it('counts the lines of a file by its newlines only, as git and the link of a line number them', async (t) => {
+    const machine = relatedMachine(t);
+    const remote = machine.remote(identity, { 'old-mac.txt': 'a\rb\rc\rd\n', 'windows.txt': 'a\r\nb\r\n', 'empty.txt': '' });
+    const commit = git(remote, 'rev-parse', 'HEAD');
+    await ensureStore(machine.git, machine.checkpointRoot, identity);
+    assert.equal(await fetchIntoStore(machine.git, machine.checkpointRoot, identity, remote, commit), null);
+    const context = { git: machine.git, checkpointRoot: machine.checkpointRoot };
+    const check = (path: string, line: number) => checkCitation(context, withTree(commit), { repository: identity, commit, path, line });
+    assert.equal(await check('old-mac.txt', 1), 'found');
+    assert.equal(await check('old-mac.txt', 2), 'no-line', 'a lone carriage return ends no line');
+    assert.equal(await check('old-mac.txt', 4), 'no-line');
+    assert.equal(await check('windows.txt', 2), 'found');
+    assert.equal(await check('windows.txt', 3), 'no-line');
+    assert.equal(await check('empty.txt', 1), 'no-line');
+  });
+
+  it('counts a last line with no newline, and a newline at the end of a chunk once, across chunks', () => {
+    const count = (...chunks: string[]): number => {
+      const lines = new LineCount();
+      for (const chunk of chunks) lines.add(Buffer.from(chunk));
+      return lines.lines;
+    };
+    assert.equal(count(), 0);
+    assert.equal(count('a'), 1);
+    assert.equal(count('a\n'), 1);
+    assert.equal(count('a\n', ''), 1, 'an empty chunk changes nothing');
+    assert.equal(count('a\nb', 'c\n', 'd'), 3);
+    assert.equal(count('a\n', '\n'), 2, 'an empty line counts');
+    assert.equal(count('a\rb\r\n'), 1);
   });
 
   it('checks each new pair of a citation and its place once, and gives a citation an earlier record checked its result again', async (t) => {

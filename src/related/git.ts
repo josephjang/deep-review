@@ -13,6 +13,7 @@
 import { spawn } from 'node:child_process';
 import { basename } from 'node:path';
 import { createInterface } from 'node:readline';
+import type { Readable } from 'node:stream';
 import { pinVariables, withoutVariables } from '../runtime/environment.ts';
 import { installedGit, runGitSync, withoutRepositoryVariables } from '../runtime/git-sync.ts';
 import { killTreeNow, superviseChild } from '../runtime/process.ts';
@@ -24,7 +25,7 @@ export interface GitOutcome {
   readonly ok: boolean;
   /** The exit code, or null for a git that a signal ended or that never started. */
   readonly status: number | null;
-  /** What git wrote on standard output, or the empty text when a reader took it line by line. */
+  /** What git wrote on standard output, or the empty text when a reader took it as it came. */
   readonly stdout: string;
   readonly stderr: string;
   /** Whether code killed git at its time limit. */
@@ -59,7 +60,7 @@ export const relatedGitSettings: readonly string[] = [
   '-c', 'protocol.file.allow=user',
 ];
 
-/** The most bytes of standard error a call keeps, and of standard output when no reader takes it line by line. */
+/** The most bytes of standard error a call keeps, and of standard output when no reader takes it as it comes. */
 const maxStderrBytes = 64 * 1024;
 const maxStdoutBytes = 16 * 1024 * 1024;
 
@@ -201,6 +202,26 @@ export class RelatedGit {
    * kills the group git led even though git itself is gone.
    */
   run(gitDir: string, args: readonly string[], onLine?: (line: string) => void, timeoutMs = this.timeoutMs): Promise<GitOutcome> {
+    if (onLine === undefined) return this.#call(gitDir, args, null, timeoutMs);
+    return this.#call(gitDir, args, (output) => {
+      createInterface({ input: output, crlfDelay: Infinity }).on('line', onLine);
+    }, timeoutMs);
+  }
+
+  /**
+   * Run git as `run` does, and give each chunk of standard output to
+   * `onChunk` as bytes, keeping none of it, for a reader that counts what
+   * git wrote by bytes (a newline, where readline also ends a line at a
+   * lone carriage return).
+   */
+  stream(gitDir: string, args: readonly string[], onChunk: (chunk: Buffer) => void, timeoutMs = this.timeoutMs): Promise<GitOutcome> {
+    return this.#call(gitDir, args, (output) => {
+      output.on('data', onChunk);
+    }, timeoutMs);
+  }
+
+  /** One call of git; `read` takes standard output, or null to keep it, capped, in `stdout`. */
+  #call(gitDir: string, args: readonly string[], read: ((output: Readable) => void) | null, timeoutMs: number): Promise<GitOutcome> {
     const ownGroup = this.#platform !== 'win32';
     return new Promise((resolve) => {
       let child;
@@ -224,12 +245,12 @@ export class RelatedGit {
       child.stderr.on('data', (chunk: Buffer) => {
         stderr.add(chunk);
       });
-      if (onLine === undefined) {
+      if (read === null) {
         child.stdout.on('data', (chunk: Buffer) => {
           stdout.add(chunk);
         });
       } else {
-        createInterface({ input: child.stdout, crlfDelay: Infinity }).on('line', onLine);
+        read(child.stdout);
       }
       let grace: NodeJS.Timeout | undefined;
       let settled = false;
