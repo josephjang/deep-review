@@ -12,7 +12,7 @@ import { flagCheckSettings, noCheckSettings } from '../../src/review/checks/disc
 import { lastSurvey } from '../../src/checkpoint/survey-state.ts';
 import { contributionOf, groupCandidates, invocationFor, standingSurvey, taskFor, type PhaseContext } from '../../src/review/phases.ts';
 import type { SurveyInputs } from '../../src/review/survey.ts';
-import { fixerOutputSchema, outputSchemaOf, repairOutputSchema, verifierOutputSchemaV2, verifierOutputSchemaV3 } from '../../src/review/schemas.ts';
+import { fixerOutputSchema, namerOutputSchema, outputSchemaOf, repairOutputSchema, verifierOutputSchemaV2, verifierOutputSchemaV3 } from '../../src/review/schemas.ts';
 import { fixPlanOf, type Unit } from '../../src/review/steps.ts';
 import { reviewRoles, type ReviewRole } from '../../src/review/vocabulary.ts';
 import type { ShellRun } from '../../src/runtime/adapter.ts';
@@ -22,7 +22,7 @@ import type { RunState } from '../../src/checkpoint/fold.ts';
 import type { ReviewState } from '../../src/checkpoint/review-fold.ts';
 import { deciderAnswer, fixerAnswer } from '../helpers/fake-runtime.ts';
 import { LauncherSandbox } from '../helpers/launcher.ts';
-import { answer, askDecision, baselined, checkRun, decidedFixRun, documentationAnswer, documentationAnswered, documentationItems, endCheck, fixAnswer, fixRevision, noSecondRound, passToReport, ranOnBase, withBaseChecks, withCitedRuns, withDocumentationStep, withPullRequest, withReportForm, type History, finish, launch, checksPhase, configuration, configured, continuedRun, continuedSurvey, decidedOf, decisions, fixPlan, fixRun, found, mergeRanked, pin, ranked, ranking, readOnlyReported, reported, surveyConfigured, surveyConfiguredFix, swept, triaged, verified, withDecisions, withFixPass, withSurvey, worker } from '../helpers/review-history.ts';
+import { answer, askDecision, permittedList, relatedConfigured, surveyAnswer, baselined, checkRun, decidedFixRun, documentationAnswer, documentationAnswered, documentationItems, endCheck, fixAnswer, fixRevision, noSecondRound, passToReport, ranOnBase, withBaseChecks, withCitedRuns, withDocumentationStep, withPullRequest, withReportForm, type History, finish, launch, checksPhase, configuration, configured, continuedRun, continuedSurvey, decidedOf, decisions, fixPlan, fixRun, found, mergeRanked, pin, ranked, ranking, readOnlyReported, reported, surveyConfigured, surveyConfiguredFix, swept, triaged, verified, withDecisions, withFixPass, withSurvey, worker } from '../helpers/review-history.ts';
 import { markerHash } from '../../src/review/claims.ts';
 
 const reference = { sha256: 'a'.repeat(64), bytes: 1 };
@@ -139,8 +139,24 @@ describe('invocationFor', () => {
     snapshotCommand: (into) => `node "/engine/main.mjs" snapshot --finding <index> --into "${into}"`,
     unelevatedEditors: false,
     readerScratch: true,
+    withholdShell: true,
     claims: { directoryOf: () => '/scratch/claims/run/round-1', command: (key, directory) => `node "/engine/main.mjs" claim --path '<path>' --unit ${key} --in "${directory}"`, live: () => null, caseInsensitive: () => false },
     documentation: () => ({ patches: [], exclude: [] }),
+  });
+
+  it('launches the namer read-only, without a shell where the runtime can withhold one, with its task and its schema (the section "The phase and the role" of a review that reads related repositories)', () => {
+    const state = relatedConfigured(permittedList, true).start('survey').worker(30, 'survey').add('survey.recorded', surveyAnswer(worker(30))).finish('survey').start('related').fold();
+    const namer: Unit = { phase: 'related', key: 'related', role: 'namer' };
+    const withNamer = (withholdShell: boolean): PhaseContext => ({ ...context(state), withholdShell, namer: () => ({ repository: 'git.example.com/shop/storefront', pullRequest: null }) });
+    const invocation = invocationFor(namer, withNamer(true));
+    assert.equal(invocation.access, 'read-only');
+    assert.equal(invocation.shell, false);
+    assert.equal(invocation.outputSchema, namerOutputSchema);
+    assert.equal(invocation.label, 'namer related:related');
+    assert.match(invocation.prompt, /The identity of the repository under review is `git\.example\.com\/shop\/storefront`\./);
+    assert.match(invocation.prompt, /feat: Parse the input/);
+    assert.equal(invocationFor(namer, withNamer(false)).shell, true, 'the read-only sandbox of a verifier elsewhere');
+    assert.throws(() => invocationFor(namer, context(state)), /The namer is launched with the repository under review and the pull request/);
   });
 
   it('builds a read-only invocation with a shell from the pinned role, labelled with its unit, prompt composed from the role and task', () => {
@@ -589,7 +605,7 @@ describe('the repair of a run with the checks on the base', () => {
     state, worktree: '/w', roles,
     configuration: { ...configuration, roles: reviewRoles.map((role) => ({ role, model: 'opus', effort: 'high' as const, budgetUsd: 8, timeoutMs: 600_000 })) },
     scopeBlock: () => '## Scope', survey: () => noSurveyInputs, commitMessages: () => ({ kind: 'read', messages: [], withTree: false }), evidence,
-    newScratch: () => '/scratch/new', snapshotCommand: (into) => `node "/engine/main.mjs" snapshot --finding <index> --into "${into}"`, unelevatedEditors: false, readerScratch: true,
+    newScratch: () => '/scratch/new', snapshotCommand: (into) => `node "/engine/main.mjs" snapshot --finding <index> --into "${into}"`, unelevatedEditors: false, readerScratch: true, withholdShell: true,
     claims: { directoryOf: () => '/scratch/claims/run/round-1', command: () => 'claim', live: () => null, caseInsensitive: () => false },
     documentation: () => ({ patches: [], exclude: [] }),
   });
@@ -681,7 +697,7 @@ describe('the verifier of a run with runs on the record', () => {
     state, worktree: '/w', roles,
     configuration: { ...configuration, roles: reviewRoles.map((role) => ({ role, model: 'opus', effort: 'high' as const, budgetUsd: 8, timeoutMs: 600_000 })) },
     scopeBlock: () => '## Scope', survey: () => noSurveyInputs, commitMessages: () => ({ kind: 'read', messages: [], withTree: false }), evidence: { read: () => Buffer.alloc(0), pathOf: () => '/evidence' },
-    newScratch: () => '/scratch/new', snapshotCommand: () => 'snapshot', unelevatedEditors: false, readerScratch,
+    newScratch: () => '/scratch/new', snapshotCommand: () => 'snapshot', unelevatedEditors: false, readerScratch, withholdShell: true,
     claims: { directoryOf: () => '/scratch/claims', command: () => 'claim', live: () => null, caseInsensitive: () => false },
     documentation: () => ({ patches: [], exclude: [] }),
   });

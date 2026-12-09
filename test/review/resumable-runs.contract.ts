@@ -28,10 +28,17 @@
 // earlier judgments of the pull request and before its decider starts, in
 // a run that carries a person's origin and in one that carries none while
 // a person records one at the stop (R22, R23 of what a review asks).
+// The fixed set of a run with a permitted list holds the point after the
+// namer's answer is recorded and the point after the related commits are
+// recorded with their trees made; a run whose namer fails 2 times is
+// stopped after it records the failure, and a fix run of a pull request
+// with a permitted list between its two passes. A run that loses its
+// related tree is stopped twice by name (R10, R17 of a review that reads
+// related repositories).
 // `npm run resume-test` runs every point of the first three.
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
-import { approvingScenario, baseScenario, brokenParts, carryingScenario, fixScenario, hasPoint, judgedAtStopScenario, pointOf, postingAccount, pullRequestFixScenario, pullRequestScenario, reference, stopAndResume, waysAt, type Reference, type Scenario } from '../helpers/resume-contract.ts';
+import { approvingScenario, baseScenario, brokenParts, carryingScenario, fixScenario, hasPoint, judgedAtStopScenario, loseRelatedTree, pointOf, postingAccount, pullRequestFixScenario, pullRequestScenario, reference, relatedFailingScenario, relatedPullRequestFixScenario, relatedScenario, stopAndResume, waysAt, type Reference, type Scenario } from '../helpers/resume-contract.ts';
 import { marksOf, unexpected } from '../helpers/resume-marks.ts';
 import { sandboxConcurrency } from '../helpers/review-sandbox.ts';
 
@@ -110,6 +117,12 @@ const pullRequestFixPoints = ['before fix.pinned'] as const;
 
 /** The point the suite stops the engine at in a later run of a pull request: after it records the earlier judgments of the pull request and before its decider starts (R22 of what a review asks). */
 const carryPoints = ['origins.carried'] as const;
+
+/** The points the suite stops the engine at in a run with a permitted list: after the namer's answer is recorded, before code talks to a remote, and after the related commits are recorded with the tree made (R17 of a review that reads related repositories). */
+const relatedPoints = ['worker.finished namer related:related', 'related.resolved'] as const;
+
+/** The point the suite stops the engine at in a run whose namer fails 2 times: after it records the failure (R10 of a review that reads related repositories). */
+const relatedFailingPoints = ['related.failed'] as const;
 
 /** Stop the run of `scenario` at each of `points` in each way that applies there, against its run with no stop, which it gives. */
 function contractOf(scenario: Scenario, points: readonly string[]): () => Reference {
@@ -224,5 +237,51 @@ describe('the contract of resumable runs, in a later run of a pull request whose
   it('records the earlier judgments with no entry and the decisions at version 3 in the run with no stop, which the run resumed after the person judged is held to (R22, R29 of what a review asks)', () => {
     const { outcome } = expected();
     assert.deepEqual([outcome.carried, outcome.decisions], [[''], ['3 SCAN-1, SCAN-2, SWEEP-1']]);
+  });
+});
+
+describe('the contract of resumable runs, with a permitted list', { timeout: 1_800_000, concurrency: sandboxConcurrency }, () => {
+  const expected = contractOf(relatedScenario, relatedPoints);
+
+  it('names the related repository once, reads it at the tag and removes its tree once the report is written in the run with no stop (R17, R18 of a review that reads related repositories)', () => {
+    const { outcome, children } = expected();
+    assert.deepEqual(outcome.related, ['named accepted', 'resolved 1 read']);
+    assert.deepEqual(children.filter((child) => child.startsWith('child namer ')), ['child namer related:related#1']);
+    assert.deepEqual(outcome.relatedTrees, []);
+    assert.equal(outcome.ran.status, 0);
+  });
+
+  it('records the lost tree of a resumed run that finds no tree, no store and no remote, reaches its report, and does not make the tree again when the remote is back (R10, R17 of a review that reads related repositories)', async () => {
+    const lost = await loseRelatedTree(relatedScenario);
+    assert.deepEqual(lost.related, [['named accepted', 'resolved 1 read', 'lost triage 1'], ['named accepted', 'resolved 1 read', 'lost triage 1']]);
+    assert.equal(lost.ran.at(-1)!.status, 0, lost.ran.at(-1)!.stderr);
+    assert.notEqual(lost.outcome.state.review!.report, null, 'the run wrote its report');
+    assert.equal(lost.storeHasCommit, false, 'no invocation after the loss fetched the commit again');
+    assert.deepEqual(lost.outcome.relatedTrees, []);
+  });
+});
+
+describe('the contract of resumable runs, with a permitted list whose namer fails', { timeout: 1_800_000, concurrency: sandboxConcurrency }, () => {
+  const expected = contractOf(relatedFailingScenario, relatedFailingPoints);
+
+  it('records the failure of the namer after its second attempt and reaches its report with no related tree in the run with no stop (R10 of a review that reads related repositories)', () => {
+    const { outcome, children } = expected();
+    assert.deepEqual(outcome.related, ['failed']);
+    assert.deepEqual(children.filter((child) => child.startsWith('child namer ')), ['child namer related:related#1', 'child namer related:related#2']);
+    assert.notEqual(outcome.state.review!.report, null);
+    assert.equal(outcome.ran.status, 0);
+  });
+});
+
+describe('the contract of resumable runs, in a fix run of a pull request with a permitted list', { timeout: 1_800_000, concurrency: sandboxConcurrency }, () => {
+  const expected = contractOf(relatedPullRequestFixScenario, pullRequestFixPoints);
+
+  it('reads the related tree at the same commit in its read-only pass and in its fix pass, with one namer and one record of the commits, in the run with no stop (R17 of a review that reads related repositories)', () => {
+    const { outcome, children } = expected();
+    assert.notEqual(outcome.state.review!.continuedFrom, null, 'the run was continued');
+    assert.deepEqual(outcome.related, ['named accepted', 'resolved 1 read']);
+    assert.deepEqual(children.filter((child) => child.startsWith('child namer ')), ['child namer related:related#1']);
+    assert.deepEqual(outcome.relatedTrees, []);
+    assert.equal(outcome.ran.status, 0);
   });
 });

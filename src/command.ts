@@ -51,6 +51,7 @@ import { codexWindowsSandboxFlagProblem, invocationFlagProblem, maxConcurrency, 
 import { findingIdOf, findingNumberPattern, findingNumbers, noFindingPastTheLast, reviewStatus } from './review/state.ts';
 import { candidateIdSchema, checkKinds, checkKindSchema, origins, originSchema, riskGrades, riskGradeSchema, type CheckKind } from './review/vocabulary.ts';
 import { removeBaseTrees } from './review/checks/base.ts';
+import { RelatedRun } from './related/run.ts';
 import { flagCheckSettings, noCheckSettings, type CheckSettings } from './review/checks/discover.ts';
 import { claimFile, readHeld } from './review/claims.ts';
 import { commitRun } from './review/commit.ts';
@@ -1209,7 +1210,7 @@ function report(values: Values, io: CommandIo, root: string, worktree: string): 
   }
 }
 
-function abandon(values: Values, io: CommandIo, root: string, worktree: string): number {
+async function abandon(values: Values, io: CommandIo, root: string, worktree: string): Promise<number> {
   if (values.reason === undefined || values.reason.trim() === '') throw new UsageError('--reason <text> is required');
   const checkpoint = openCheckpoint(root, false);
   if (checkpoint === null) throw new UsageError('this repository has no checkpoint, so there is no run to abandon');
@@ -1229,6 +1230,9 @@ function abandon(values: Values, io: CommandIo, root: string, worktree: string):
         checkpoint.append(state.id, state.lastSequence, [{ kind: 'run.abandoned', version: 1, payload: { reason: values.reason } }]);
         // The run never resumes, so no later command of it removes the worktrees of the base a stop or a crash left (R1, R11 of the facts before a merge).
         removeBaseTrees({ runId: state.id, worktree, scratch: join(defaultScratchRoot(), checkpointScratchKey(checkpoint)), checkpointRoot: checkpoint.root, environment: io.environment, log: (line) => io.stderr(`run ${state.id}: ${line}\n`) });
+        // Nor its related trees, under the lock of each store (R18 of a review that reads related repositories).
+        const related = state.review?.related ?? null;
+        if (related !== null) await new RelatedRun({ runId: state.id, checkpointRoot: checkpoint.root, worktree, environment: io.environment, platform: process.platform, clones: [], log: (line) => io.stderr(`run ${state.id}: ${line}\n`) }).remove(related);
       } finally {
         release();
       }

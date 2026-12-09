@@ -1,0 +1,143 @@
+/**
+ * The related repositories of one invocation of a run, as the controller
+ * uses them (the sections "The phase and the role", "The fetch and the
+ * store" and "The related trees" of the design of a review that reads
+ * related repositories): the identity of the repository under review for
+ * the namer's task, the step that finds and gets the commits of the
+ * accepted entries and makes their trees, the preparation of the trees
+ * before the first worker after the phase `related` in an invocation, and
+ * their removal once the report is written. The local sources are listed
+ * once, before the first call for an entry.
+ */
+import type { PullRequestFacts, RelatedLost, RelatedResolved } from '../checkpoint/events.ts';
+import { relatedTrees, resolvedEntries, type RelatedState } from '../checkpoint/related-state.ts';
+import type { Phase } from '../review/vocabulary.ts';
+import { gitDirectoryOf, localSources } from './clones.ts';
+import { noReviewedRemotes, resolveEntries, reviewedRemotes, type RelatedFetchContext } from './fetch.ts';
+import { RelatedGit } from './git.ts';
+import { prepareTree, removeTrees, type TreeContext } from './trees.ts';
+
+/** What the related repositories of an invocation read. */
+export interface RelatedRunOptions {
+  readonly runId: string;
+  readonly checkpointRoot: string;
+  /** The clone under review. */
+  readonly worktree: string;
+  /** The environment of the engine, which each call of git has less the variables `relatedGitEnvironment` takes out. */
+  readonly environment: NodeJS.ProcessEnv;
+  readonly platform: NodeJS.Platform;
+  /** The paths of `related.clones` as the run recorded them. */
+  readonly clones: readonly string[];
+  readonly log: (line: string) => void;
+  /** The runner of git, for a test; else one made from the environment. */
+  readonly git?: RelatedGit;
+}
+
+/** The identity of the repository of a pull request as the run recorded it. */
+export const pullRequestIdentity = (pullRequest: Pick<PullRequestFacts, 'host' | 'owner' | 'repository'>): string => `${pullRequest.host}/${pullRequest.owner}/${pullRequest.repository}`;
+
+/** The related repositories of one invocation of a run. */
+export class RelatedRun {
+  readonly #options: RelatedRunOptions;
+  readonly #git: RelatedGit;
+  #fetch: Promise<RelatedFetchContext> | null = null;
+  #prepared = false;
+
+  constructor(options: RelatedRunOptions) {
+    this.#options = options;
+    this.#git = options.git ?? new RelatedGit({ environment: options.environment, platform: options.platform });
+  }
+
+  /** The git directory of the clone under review, or null when it is no clone git can name. */
+  #reviewedGitDir(): string | null {
+    return gitDirectoryOf(this.#options.worktree);
+  }
+
+  /** What finding and getting the commits read: the remotes of the clone under review and the local sources, read once, with each note on the log. */
+  fetchContext(): Promise<RelatedFetchContext> {
+    this.#fetch ??= (async () => {
+      const gitDir = this.#reviewedGitDir();
+      const reviewed = gitDir === null ? noReviewedRemotes : await reviewedRemotes(this.#git, gitDir);
+      const found = await localSources(this.#git, gitDir === null ? null : { path: this.#options.worktree, gitDir }, this.#options.clones);
+      for (const note of found.notes) this.#options.log(`phase related: ${note}`);
+      return { git: this.#git, checkpointRoot: this.#options.checkpointRoot, reviewed, sources: found.sources, now: () => new Date().toISOString(), platform: this.#options.platform };
+    })();
+    return this.#fetch;
+  }
+
+  /**
+   * The identity of the repository under review for the namer's task: in a
+   * run of a pull request the one the run recorded, else the one the
+   * address of `origin` gives, or null when it gives none (the section
+   * "The identity of a repository" of the design).
+   */
+  async reviewedIdentity(pullRequest: Pick<PullRequestFacts, 'host' | 'owner' | 'repository'> | null): Promise<string | null> {
+    if (pullRequest !== null) return pullRequestIdentity(pullRequest);
+    const gitDir = this.#reviewedGitDir();
+    if (gitDir === null) return null;
+    return (await reviewedRemotes(this.#git, gitDir)).origin?.identity ?? null;
+  }
+
+  /** The trees of the run as the tree module reads them. */
+  #treeContext(fetch: RelatedFetchContext): TreeContext {
+    return { git: this.#git, checkpointRoot: this.#options.checkpointRoot, runId: this.#options.runId, hidden: fetch.sources.flatMap((source) => [source.path, source.gitDir]) };
+  }
+
+  /**
+   * Find and get the commit of each accepted entry, one after another, and
+   * make the tree of each entry with a commit (R7 to R9): what
+   * `related.resolved@1` records. A tree that git does not write gives
+   * the cause `checkout`, which keeps the commit.
+   */
+  async resolve(related: RelatedState): Promise<RelatedResolved> {
+    if (related.named === null) throw new Error('The commits of the related repositories are found after the answer of the namer');
+    const entries = related.named.entries.flatMap((entry, index) => (entry.state === 'accepted' ? [{ place: index + 1, repository: entry.repository, revision: entry.revision }] : []));
+    if (entries.length === 0) return { entries: [], fetches: [] };
+    const fetch = await this.fetchContext();
+    const found = await resolveEntries(fetch, entries);
+    const trees = this.#treeContext(fetch);
+    const resolutions: RelatedResolved['entries'] = [];
+    for (const resolution of found.entries) {
+      const entry = entries.find((given) => given.place === resolution.place)!;
+      if (resolution.commit === null || resolution.cause !== null) {
+        resolutions.push(resolution);
+        continue;
+      }
+      // A tree that an invocation stopped before this record left is reset or made again, as at each later invocation.
+      const made = await prepareTree(trees, fetch, { place: resolution.place, repository: entry.repository, commit: resolution.commit });
+      resolutions.push(made.kind === 'made' ? resolution : { ...resolution, cause: 'checkout' as const, detail: made.detail });
+    }
+    this.#prepared = true;
+    return { entries: resolutions, fetches: found.fetches };
+  }
+
+  /**
+   * Prepare each related tree once in an invocation, before its first
+   * worker after the phase `related` (R17): reset and cleaned, or made
+   * again. What a tree that cannot be made again gives, with the phase of
+   * that worker, is what `related.lost@1` records; null when each tree is
+   * ready, or when the run has none or prepared them already.
+   */
+  async prepare(related: RelatedState, phase: Phase): Promise<RelatedLost | null> {
+    if (this.#prepared) return null;
+    this.#prepared = true;
+    const trees = relatedTrees(related);
+    if (trees.length === 0) return null;
+    const fetch = await this.fetchContext();
+    const context = this.#treeContext(fetch);
+    const lost = [];
+    for (const tree of trees) {
+      const made = await prepareTree(context, fetch, { place: tree.place, repository: tree.entry.repository, commit: tree.resolution.commit! });
+      if (made.kind === 'failed') lost.push({ place: tree.place, detail: made.detail });
+    }
+    return lost.length === 0 ? null : { phase, entries: lost };
+  }
+
+  /** Remove each related tree of the run once its report is written (R18); a later pass of the run prepares them again. */
+  async remove(related: RelatedState): Promise<void> {
+    this.#prepared = false;
+    const trees = resolvedEntries(related).flatMap(({ place, entry, resolution }) => (resolution.commit === null ? [] : [{ place, repository: entry.repository }]));
+    if (trees.length === 0) return;
+    await removeTrees({ git: this.#git, checkpointRoot: this.#options.checkpointRoot, runId: this.#options.runId, hidden: [] }, trees);
+  }
+}

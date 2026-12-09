@@ -82,7 +82,8 @@ type DegradationTarget =
   | { readonly kind: 'assessment.failed' }
   | { readonly kind: 'group.unverified'; readonly phase: VerificationPhase; readonly groupId: string }
   | { readonly kind: 'unit.unattempted'; readonly phase: EditingPhase; readonly key: string; readonly cause: 'failures' | 'budget' }
-  | { readonly kind: 'explanation.dropped' };
+  | { readonly kind: 'explanation.dropped' }
+  | { readonly kind: 'related.failed' };
 
 /** A degradation the planner asks for: the event that records a unit exhausted under a degrading role, or one the run budget stopped, with the reason. The controller builds each event; the explanation's from the evidence store and the commits of the run (`droppedExplanation`). */
 export type Degradation = DegradationTarget & { readonly reason: string };
@@ -119,6 +120,8 @@ export type Step =
   | { readonly kind: 'plan-documentation' }
   /** Record the earlier judgments of the run's pull request before its decider starts, which the controller reads from the checkpoint's other runs (R22, TD7 of what a review asks). */
   | { readonly kind: 'carry-judgments' }
+  /** Find and get the commit of each entry the namer's answer passed, and make its tree, which code does and no worker (R7 to R9 of a review that reads related repositories). */
+  | { readonly kind: 'resolve-related' }
   /** The checks the run executes, and for a fix run going on without its survey the reason, recorded with them in one append. */
   | { readonly kind: 'plan-checks'; readonly checks: readonly PlannedCheckV3[]; readonly without: string | null }
   | { readonly kind: 'run-check'; readonly phase: CheckPhase; readonly attempt: number; readonly check: DueCheck }
@@ -168,8 +171,8 @@ export function unitsOf(review: ReviewState, phase: Phase): Unit[] {
     case 'survey':
       return single('surveyor');
     case 'related':
-      // No run starts the namer yet: the phase has no unit until its step function plans one.
-      return [];
+      // The namer, in a run whose permitted list is not empty, the only run that has the phase (R4 of a review that reads related repositories).
+      return review.related === null ? [] : single('namer');
     case 'triage':
       return single('triage');
     case 'finders':
@@ -303,6 +306,7 @@ function degradationOf(review: ReviewState, unit: Unit): DegradationTarget | nul
     case 'explanation':
       return { kind: 'explanation.dropped' };
     case 'related':
+      return { kind: 'related.failed' };
     case 'triage':
     case 'deduplication':
     case 'sweep':
@@ -344,6 +348,8 @@ function degraded(review: ReviewState, unit: Unit): boolean {
       return review.fix !== null && isNotAttempted(review.fix, target.phase, target.key);
     case 'explanation.dropped':
       return review.explanationDegraded;
+    case 'related.failed':
+      return (review.related?.failure ?? null) !== null;
   }
 }
 
@@ -641,6 +647,23 @@ function surveyStep(review: ReviewState, live: Live, attempt: number): Step | nu
 }
 
 /**
+ * The phase `related` once its namer settled (the section "The phase and
+ * the role" of the design of a review that reads related repositories):
+ * complete once the commits are recorded, also when entries got a cause,
+ * which the gaps of the report carry; degraded once the namer failed 2
+ * times; and with the answer on the record and no commits, the step that
+ * finds and gets them. Null while the namer has neither answered nor
+ * failed, so its unit is planned as each other.
+ */
+function relatedStep(review: ReviewState, attempt: number): Step | null {
+  const related = review.related;
+  if (related === null) throw new Error('The phase related runs only in a run whose permitted list is not empty');
+  if (related.resolved !== null) return { kind: 'finish-phase', phase: 'related', attempt, outcome: 'completed', blocker: null };
+  if (related.failure !== null) return { kind: 'finish-phase', phase: 'related', attempt, outcome: 'degraded', blocker: null };
+  return related.named === null ? null : { kind: 'resolve-related' };
+}
+
+/**
  * The documentation step before its plan (R1, TD12 of the documentation
  * step): the phase finishes `degraded` with no unit while the run budget
  * leaves a unit of the fixes not attempted, since a reopened fix pass
@@ -707,6 +730,10 @@ export function nextStep(review: ReviewState, live: Live): Step {
   if (phase === 'report') return { kind: 'write-report' };
   if (phase === 'survey') {
     const step = surveyStep(review, live, attempt);
+    if (step !== null) return step;
+  }
+  if (phase === 'related') {
+    const step = relatedStep(review, attempt);
     if (step !== null) return step;
   }
   if (isCheckPhase(phase)) {

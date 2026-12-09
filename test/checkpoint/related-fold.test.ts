@@ -2,8 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { InvalidHistoryError } from '../../src/checkpoint/errors.ts';
 import { relatedTrees, resolvedEntries } from '../../src/checkpoint/related-state.ts';
-import { launch, namedEntry, permittedList, relatedConfigured, resolvedEntry, respondingPullRequest, surveyAnswer, worker } from '../helpers/review-history.ts';
-import type { History } from '../helpers/review-history.ts';
+import { decidedOf, History, launch, mergeRanked, namedEntry, permittedList, pin, reference, relatedConfigured, resolvedEntry, respondingPullRequest, statistics, surveyAnswer, withAssessment, withBaseChecks, withCitedRuns, withDocumentationStep, withOrigins, withRelated, withResponses, worker } from '../helpers/review-history.ts';
 
 const namer = worker(31);
 
@@ -96,5 +95,54 @@ describe('the fold of the related repositories', () => {
     refuses(() => resolved().add('related.lost', { phase: 'triage', entries: [{ place: 1, detail: 'd' }] }).add('related.lost', { phase: 'finders', entries: [{ place: 1, detail: 'd' }] }), /twice/);
     const citation = { text: 't', repository: 'github.com/acme/api', commit: '2222222', path: 'a', line: 1, place: { kind: 'finding', id: 'RIPPLE-1' }, result: 'found' };
     refuses(() => resolved().add('related.cited', { citations: [citation] }).add('related.cited', { citations: [{ ...citation, result: 'no-line' }] }), /twice/);
+  });
+});
+
+// TD9 and the test strategy of R17 of a review that reads related repositories: a run that `--fix` continues keeps its configuration, its list and its commits.
+describe('the fold of a continued run with a related tree', () => {
+  /** The namer of these histories, a worker no other unit of them launches. */
+  const continuedNamer = worker(97);
+
+  /** The fix side of the settings that `fix.pinned@2` records. */
+  const fixSide = {
+    values: { 'checks.build': 'npm run build', 'checks.typecheck': false, 'checks.lint': null, 'checks.test': 'npm test', 'tools.path': [] },
+    layers: { 'checks.build': 'repository', 'checks.typecheck': 'flag', 'checks.lint': 'default', 'checks.test': 'repository', 'checks.timeout_minutes': 'default', 'tools.path': 'default' },
+    files: [], repository: { state: 'absent', commit: '1'.repeat(40), edited: false }, notFollowed: [], ignored: [],
+  };
+
+  /** `history` with the phase `related` after its survey: the namer's answer of one accepted entry, and its commit. */
+  const withRelatedPhase = (history: History): History => {
+    const result = new History();
+    for (const event of history.events) {
+      result.add(event.kind, event.payload, event.version);
+      const finished = event.payload as { phase?: string };
+      if (event.kind !== 'phase.finished' || finished.phase !== 'survey') continue;
+      result.start('related').add('worker.launched', launch(continuedNamer, 'namer related:related'))
+        .add('related.named', { workerId: continuedNamer, entries: [namedEntry('git.example.com/shop/billing-db')], note: '' })
+        .add('related.resolved', { entries: [resolvedEntry(1)], fetches: [{ place: 1, from: 'remote', startedAt: '2026-09-27T00:00:01.000Z', endedAt: '2026-09-27T00:00:02.000Z' }] })
+        .finish('related');
+    }
+    return result;
+  };
+
+  /** A read-only run with no pull request configured at version 19, to its report. */
+  const readOnlyAt19 = (): History =>
+    withRelatedPhase(withRelated(withResponses(withAssessment(withCitedRuns(withBaseChecks(withDocumentationStep(withOrigins(decidedOf(mergeRanked())), null))))), permittedList))
+      .start('report').add('report.written', { report: reference('9', 4096), statistics, patches: [] }, 4).finish('report');
+
+  /** A read-only run of a pull request configured at version 20, to its report. */
+  const pullRequestAt20 = (): History => withRelatedPhase(withRelated(respondingPullRequest(), permittedList));
+
+  it('keeps the related part, its phase completed and its tree when fix.pinned@2 follows review.configured@19 or @20', () => {
+    for (const [version, history] of [[19, readOnlyAt19()], [20, pullRequestAt20()]] as const) {
+      assert.equal(history.events.find((event) => event.kind === 'review.configured')?.version, version);
+      const before = history.review();
+      const continued = history.add('fix.pinned', { ...pin(), settings: fixSide }, 2).review();
+      assert.notEqual(continued.continuedFrom, null, `the run at version ${String(version)} is continued`);
+      assert.equal(continued.relatedStep, true);
+      assert.deepEqual(continued.related, before.related, `the run at version ${String(version)} keeps its list, its answer and its commits`);
+      assert.deepEqual(continued.phases.related, { status: 'completed', attempt: 1 });
+      assert.deepEqual(relatedTrees(continued.related!).map((tree) => [tree.place, tree.resolution.commit]), [[1, '1'.repeat(40)]]);
+    }
   });
 });

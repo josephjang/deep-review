@@ -109,7 +109,7 @@ describe('runReview', { timeout: 600_000, concurrency: sandboxConcurrency }, () 
     const text = reportText(outcome);
     const state = box.run();
     assert.equal(state.review?.report !== null, true);
-    // A run without --fix surveys first, skips the related repositories of a run with a permitted list, decides its findings, skips the explanation of a run of a pull request and the seven phases of the fix pass, and has no fix state.
+    // A run without --fix surveys first, skips the related repositories of a run with the empty permitted list, decides its findings, skips the explanation of a run of a pull request and the seven phases of the fix pass, and has no fix state.
     assert.deepEqual(Object.values(state.review!.phases).map((phase) => phase.status), ['completed', 'skipped', 'completed', 'completed', 'completed', 'completed', 'completed', 'completed', 'completed', 'completed', 'completed', 'skipped', 'skipped', 'skipped', 'skipped', 'skipped', 'skipped', 'skipped', 'skipped', 'skipped', 'skipped', 'completed']);
     assert.equal(state.review!.fix, null);
     assert.equal(state.review!.configuration.fix, false);
@@ -129,7 +129,7 @@ describe('runReview', { timeout: 600_000, concurrency: sandboxConcurrency }, () 
     assert.ok(!events.some(([kind, payload]) => kind === 'phase.started' && [...fixPhases, ...answerPhases].includes(payload.phase as never)), 'no phase of the fix pass or of an answer pass started');
     assert.equal(kinds.filter((kind) => kind === 'worktree.checked').length, 11);
     // The engine writes the version of each kind that carries a phase that can name the answer pass's phases, since none of its events names the documentation phase (TD5 of the documentation step), the ninth of the configuration, which says the run has the documentation step, the checks on the base and runs on the record, the second of the verdicts, which give their basis, and the second of the scope.
-    const written: Record<string, number> = { 'review.configured': 17, 'scope.captured': 2, 'phase.started': 5, 'phase.finished': 6, 'worktree.checked': 5, 'attempt.failed': 6, 'report.written': 5, 'candidates.recorded': 3, 'verdicts.recorded': 2 };
+    const written: Record<string, number> = { 'review.configured': 19, 'scope.captured': 2, 'phase.started': 5, 'phase.finished': 6, 'worktree.checked': 5, 'attempt.failed': 6, 'report.written': 5, 'candidates.recorded': 3, 'verdicts.recorded': 2 };
     assert.deepEqual(box.checkpoint.ledger.events(state.id).filter((event) => event.kind in written && event.version !== written[event.kind]).map((event) => `${event.kind}@${String(event.version)}`), []);
     assert.ok(kinds.includes('review.configured'));
     // The survey is recorded once, and a read-only run plans no check.

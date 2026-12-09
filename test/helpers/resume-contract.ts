@@ -32,7 +32,7 @@
  */
 import assert from 'node:assert/strict';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { RunState } from '../../src/checkpoint/fold.ts';
@@ -42,12 +42,14 @@ import { withoutVariables } from '../../src/runtime/environment.ts';
 import { checkpointScratchKey } from '../../src/runtime/scratch.ts';
 import { checkKinds, repairUnitKey } from '../../src/review/vocabulary.ts';
 import { lastLineMarker } from '../../src/review/markers.ts';
+import { storePath } from '../../src/related/store.ts';
+import { relatedLockReason, treesDirectory } from '../../src/related/trees.ts';
 import { fakeGh, fakeGhHeld, writeFakeGhScript, type FakeGhStep } from './fake-gh.ts';
 import { deciderAnswer, fixerAnswer, type Script } from './fake-runtime.ts';
 import { fixedA, fixedB, reviewScript } from './fix-pass-fixture.ts';
 import { git } from './git.ts';
 import { baseEnvironment, fakeClaude, isAlive, sleep } from './launcher.ts';
-import { write } from './repository.ts';
+import { commitAll, createRepository, write } from './repository.ts';
 import { cliEntry, fakeCheckCommand, ReviewSandbox } from './review-sandbox.ts';
 
 /** The preload that stops the engine (TD1 of resumable runs). */
@@ -155,6 +157,32 @@ export interface Scenario {
   readonly fix?: boolean;
   readonly approval?: 'clean';
   readonly earlier?: EarlierRun;
+  readonly related?: RelatedScenario;
+}
+
+/**
+ * A scenario with a permitted list (R10, R17 of a review that reads related
+ * repositories): the base records the list in the file of the repository,
+ * the message of the change names the related repository, and its remote
+ * is a local repository that the global configuration of git of every
+ * command maps the address of its host to, so no fetch uses the network.
+ * The namer names it at a tag of the remote, or fails 2 times.
+ */
+export interface RelatedScenario {
+  readonly namer: 'answers' | 'fails';
+}
+
+/** The related repository of a scenario with a permitted list, and the words of the change that name it. */
+export const relatedIdentity = 'git.example.com/shop/billing-db';
+const relatedQuote = 'Port close_month from shop/billing-db v2.3.0';
+
+/** The date of each commit a scenario with a permitted list makes. */
+const relatedCommitDate = '2026-09-27T00:00:00Z';
+
+/** The steps of the namer of a scenario with a permitted list, for the change `change`. */
+function namerSteps(related: RelatedScenario, change: string): Script[string] {
+  if (related.namer === 'fails') return [{ exit: 1 }, { exit: 1 }];
+  return { output: { entries: [{ repository: relatedIdentity, revision: { kind: 'tag', name: 'v2.3.0' }, reason: 'The change ports close_month from it.', source: { kind: 'commit', commit: change.slice(0, 12), path: null, quote: relatedQuote } }], note: '' } };
 }
 
 /** The scenario of the fix pass: every check passes before the fixes, so no check runs on the base. */
@@ -192,6 +220,15 @@ export const pullRequestScenario: Scenario = { name: 'pull-request', script: rev
  * scenarios it joins; the contract stops it between the two passes.
  */
 export const pullRequestFixScenario: Scenario = { name: 'pull-request-fix', script: contractScript, checks: contractChecks, pullRequest: true, fix: true };
+
+/** The scenario of the fix pass with a permitted list, whose namer names the related repository at a tag (R17 of a review that reads related repositories). */
+export const relatedScenario: Scenario = { name: 'related', script: contractScript, checks: contractChecks, related: { namer: 'answers' } };
+
+/** The scenario of the fix pass with a permitted list, whose namer fails 2 times, so the run continues with no related tree (R10 of a review that reads related repositories). */
+export const relatedFailingScenario: Scenario = { name: 'related-failing', script: contractScript, checks: contractChecks, related: { namer: 'fails' } };
+
+/** The scenario of a fix run of a pull request with a permitted list, which reads the related tree in its read-only pass and again in its fix pass, at the same commit (R17 of a review that reads related repositories). */
+export const relatedPullRequestFixScenario: Scenario = { ...pullRequestFixScenario, name: 'related-pull-request-fix', related: { namer: 'answers' } };
 
 /**
  * The scenario of a pull request whose review approves (R8 of the review
@@ -332,6 +369,26 @@ export interface Outcome {
   readonly reviews: { readonly held: readonly number[]; readonly posted: readonly number[]; readonly heldApprovals: readonly number[]; readonly postedApprovals: readonly number[] };
   /** The bytes of each file of the change and of each file a fixer writes. */
   readonly files: Readonly<Record<string, string | null>>;
+  /** What the run recorded of its related repositories, in order, with no commit, since the commits of each sandbox differ: the state of each entry of the namer, the cause of each entry it resolved, its failure, and each tree it lost with the phase of the worker that found it lost. */
+  readonly related: readonly string[];
+  /** The related trees the run left: each entry git lists in the store locked with the run's reason, and each directory of one. */
+  readonly relatedTrees: readonly string[];
+}
+
+/** One line of `Outcome.related` for an event of the run, or none for an event of another kind. */
+function relatedLine(kind: string, payload: Record<string, unknown>): string[] {
+  switch (kind) {
+    case 'related.named':
+      return [`named ${(payload.entries as { state: string }[]).map((entry) => entry.state).join(', ')}`];
+    case 'related.resolved':
+      return [`resolved ${(payload.entries as { place: number; cause: string | null }[]).map((entry) => `${String(entry.place)} ${entry.cause ?? 'read'}`).join(', ')}`];
+    case 'related.failed':
+      return ['failed'];
+    case 'related.lost':
+      return [`lost ${String(payload.phase)} ${(payload.entries as { place: number }[]).map((entry) => String(entry.place)).join(', ')}`];
+    default:
+      return [];
+  }
 }
 
 /** The sandbox of one run of the contract: a ReviewSandbox with the change, the script and the checks of its scenario, and the directories of the helper. */
@@ -346,6 +403,10 @@ export class ContractSandbox {
   /** The script of the stand-in for `gh`, for the scenario of a pull request; null for the others. */
   readonly ghScript: string | null;
   readonly scenario: Scenario;
+  /** The global configuration of git that maps the host of the related repository to its local remote, for a scenario with a permitted list; null for the others. */
+  readonly relatedConfig: string | null;
+  /** The local remote of the related repository, for a scenario with a permitted list; null for the others. */
+  readonly relatedRemote: string | null;
 
   constructor(scenario: Scenario) {
     this.scenario = scenario;
@@ -354,7 +415,37 @@ export class ContractSandbox {
     write(this.box.repo, personFile, personFileText);
     git(this.box.repo, 'add', '-A');
     git(this.box.repo, 'commit', '-q', '--amend', '-m', 'the change under review');
-    this.box.script(scenario.script);
+    if (scenario.related === undefined) {
+      this.relatedConfig = null;
+      this.relatedRemote = null;
+      this.box.script(scenario.script);
+    } else {
+      // The base gets the permitted list, and the change the words that name the related repository, each commit at a fixed date, so every sandbox of the scenario has the same commits, as the copies of the template of the sandbox do.
+      const restore = { author: process.env.GIT_AUTHOR_DATE, committer: process.env.GIT_COMMITTER_DATE };
+      process.env.GIT_AUTHOR_DATE = relatedCommitDate;
+      process.env.GIT_COMMITTER_DATE = relatedCommitDate;
+      try {
+        const change = git(this.box.repo, 'rev-parse', 'HEAD');
+        git(this.box.repo, 'reset', '-q', '--hard', 'HEAD~1');
+        write(this.box.repo, '.deep-review/config.toml', `schema = 1\n\n[related]\nrepositories = ["${relatedIdentity}"]\n`);
+        commitAll(this.box.repo, 'Read the billing database beside a change');
+        git(this.box.repo, 'cherry-pick', '-n', change);
+        const head = commitAll(this.box.repo, `the change under review\n\n${relatedQuote}.`);
+        const remotes = join(this.box.directory, 'remotes');
+        this.relatedRemote = createRepository(join(remotes, ...relatedIdentity.split('/')));
+        write(this.relatedRemote, 'sql/close_month.sql', 'select close_month();\n');
+        commitAll(this.relatedRemote, 'the procedure');
+        git(this.relatedRemote, 'tag', 'v2.3.0');
+        this.relatedConfig = join(this.box.directory, 'global.gitconfig');
+        writeFileSync(this.relatedConfig, `[url "${pathToFileURL(join(remotes, 'git.example.com')).href}/"]\n\tinsteadOf = https://git.example.com/\n`);
+        this.box.script({ ...scenario.script, namer: namerSteps(scenario.related, head) });
+      } finally {
+        for (const [name, value] of [['GIT_AUTHOR_DATE', restore.author], ['GIT_COMMITTER_DATE', restore.committer]] as const) {
+          if (value === undefined) Reflect.deleteProperty(process.env, name);
+          else process.env[name] = value;
+        }
+      }
+    }
     this.box.checks(scenario.checks);
     this.stopDirectory = join(this.box.directory, 'stop');
     this.startDirectory = join(this.box.directory, 'start');
@@ -421,6 +512,7 @@ export class ContractSandbox {
       FAKE_CHECKS: this.box.checksFile,
       FAKE_START_DIR: this.startDirectory,
       ...(this.ghScript === null ? {} : { FAKE_GH_SCRIPT: this.ghScript }),
+      ...(this.relatedConfig === null ? {} : { GIT_CONFIG_GLOBAL: this.relatedConfig, GIT_CONFIG_NOSYSTEM: '1' }),
       ...more,
     };
   }
@@ -491,7 +583,17 @@ export class ContractSandbox {
     const postedPublications = state.publications.flatMap((publication) => (publication.status === 'posted' ? [publication] : []));
     const posted = postedPublications.map((publication) => publication.posted.review.id);
     const postedApprovals = postedPublications.filter((publication) => ('event' in publication.prepared && publication.prepared.event === 'APPROVE') || ('state' in publication.posted && publication.posted.state === 'APPROVED')).map((publication) => publication.posted.review.id);
-    return { ran, state, events, report, revised, checks, degraded, comparisons, cited, baseTrees: this.baseTrees(state.id), assessments, carried, decisions, explanation, reviews: { held, posted, heldApprovals, postedApprovals }, files };
+    const related = events.flatMap(([kind, payload]) => relatedLine(kind, payload));
+    return { ran, state, events, report, revised, checks, degraded, comparisons, cited, baseTrees: this.baseTrees(state.id), assessments, carried, decisions, explanation, reviews: { held, posted, heldApprovals, postedApprovals }, files, related, relatedTrees: this.relatedTrees(state.id) };
+  }
+
+  /** The related trees the run `runId` left: the entries of `git worktree list` of the store locked with its reason, and the directories of its trees. */
+  relatedTrees(runId: string): string[] {
+    const store = storePath(this.box.checkpoint.root, relatedIdentity);
+    const entries = this.relatedRemote === null || !existsSync(store) ? [] : git(this.box.repo, '--git-dir', store, 'worktree', 'list', '--porcelain').split(/\n\n/).filter((entry) => entry.split('\n').includes(`locked ${relatedLockReason(runId)}`));
+    const trees = treesDirectory(this.box.checkpoint.root, runId);
+    const directories = existsSync(trees) ? readdirSync(trees) : [];
+    return [...entries.map((entry) => entry.split('\n')[0]!), ...directories.map((name) => `directory ${name}`)];
   }
 
   /** The worktrees of the base the run `runId` left: the entries of `git worktree list` locked with its reason, and the directories of its worktrees of the base under the engine's scratch directory. */
@@ -719,6 +821,62 @@ export async function stopAndResume(point: Point, way: StopWay, scenario: Scenar
   }
 }
 
+/** What each command of a run that loses its related tree came to (R17 of a review that reads related repositories). */
+export interface LostTree {
+  /** The command that stopped after the record of the related commits, the one that found no tree, no store and no remote, and the one after it, which finds the remote again. */
+  readonly ran: readonly Ran[];
+  /** The related events after the second command and after the third. */
+  readonly related: readonly (readonly string[])[];
+  /** Whether the store holds the related commit after the third command. */
+  readonly storeHasCommit: boolean;
+  readonly outcome: Outcome;
+}
+
+/**
+ * Stop a run of `scenario` after it records the related commits, remove
+ * its related tree, the store and the remote, run the command again until
+ * it records the lost tree, then restore the remote and run the command to
+ * its end, in a new sandbox.
+ */
+export async function loseRelatedTree(scenario: Scenario): Promise<LostTree> {
+  const sandbox = new ContractSandbox(scenario);
+  try {
+    writeFileSync(join(sandbox.startDirectory, 'release'), '');
+    const review = sandbox.reviewArgs();
+    const stopAt = async (name: string): Promise<Ran> => {
+      rmSync(join(sandbox.stopDirectory, 'stopped'), { force: true });
+      const ran = await finished(sandbox.start(review, { RESUME_STOP_AT: name, RESUME_STOP_WAY: 'signal' }));
+      assert.ok(existsSync(join(sandbox.stopDirectory, 'stopped')), `the run reached ${name}: ${ran.stderr}`);
+      return ran;
+    };
+    const first = await stopAt('related.resolved');
+    const runId = sandbox.contractRun().id;
+    const remote = sandbox.relatedRemote!;
+    const moved = `${remote}.away`;
+    rmSync(treesDirectory(sandbox.box.checkpoint.root, runId), { recursive: true, force: true });
+    rmSync(storePath(sandbox.box.checkpoint.root, relatedIdentity), { recursive: true, force: true });
+    renameSync(remote, moved);
+    const second = await stopAt('related.lost triage');
+    const afterSecond = sandbox.box.events(runId).flatMap(([kind, payload]) => relatedLine(kind, payload));
+    renameSync(moved, remote);
+    const third = await sandbox.run(review);
+    const outcome = sandbox.outcome(third);
+    const store = storePath(sandbox.box.checkpoint.root, relatedIdentity);
+    const commit = git(remote, 'rev-parse', 'v2.3.0^{commit}');
+    let storeHasCommit = existsSync(store);
+    if (storeHasCommit) {
+      try {
+        git(sandbox.box.repo, '--git-dir', store, 'cat-file', '-e', `${commit}^{commit}`);
+      } catch {
+        storeHasCommit = false;
+      }
+    }
+    return { ran: [first, second, third], related: [afterSecond, outcome.related], storeHasCommit, outcome };
+  } finally {
+    sandbox.close();
+  }
+}
+
 /** The reference: the same run with no stop, the names of its steps and of its children's starts in order, and its `commit` or its `publish`. */
 export interface Reference {
   readonly outcome: Outcome;
@@ -816,6 +974,8 @@ export function brokenParts(stopped: Stopped, expected: Reference): Map<Contract
   // A stop never drops a part of the explanation nor marks a finding unexplained that the run with no stop explains (R18 of the review on the pull request).
   if (JSON.stringify(outcome.explanation) !== JSON.stringify(expected.outcome.explanation)) falsehoods.push(`the explanation ${outcome.explanation.join(', ')} where the run with no stop has ${expected.outcome.explanation.join(', ')}`);
   const cited = outcome.cited.filter((run) => !expected.outcome.cited.includes(run));
+  // A stop never names or resolves the related repositories twice, nor loses a tree the run with no stop reads (R17 of a review that reads related repositories).
+  if (JSON.stringify(outcome.related) !== JSON.stringify(expected.outcome.related)) falsehoods.push(`the related repositories ${JSON.stringify(outcome.related)} where the run with no stop has ${JSON.stringify(expected.outcome.related)}`);
   if (cited.length > 0 || outcome.cited.length !== expected.outcome.cited.length) falsehoods.push(`cited runs ${outcome.cited.join(', ')} where the run with no stop cites ${expected.outcome.cited.join(', ')}`);
   const fix = outcome.state.review?.fix ?? null;
   for (const revision of fix?.revisions ?? []) {
@@ -833,7 +993,7 @@ export function brokenParts(stopped: Stopped, expected: Reference): Map<Contract
   for (const [path, text] of Object.entries(expected.outcome.files)) if (outcome.files[path] !== text) differences.push(`file ${path}`);
   if (differences.length > 0) broken.set('report', differences.join('; '));
   // Fifth: no process of the stopped engine outlives it, and no worktree of the base outlives the run (R11 of the facts before a merge).
-  const orphans = [...(stopped.orphans.length === 0 ? [] : [`alive after the stop: ${stopped.orphans.join(', ')}`]), ...(outcome.baseTrees.length === 0 ? [] : [`worktrees of the base left: ${outcome.baseTrees.join(', ')}`])];
+  const orphans = [...(stopped.orphans.length === 0 ? [] : [`alive after the stop: ${stopped.orphans.join(', ')}`]), ...(outcome.baseTrees.length === 0 ? [] : [`worktrees of the base left: ${outcome.baseTrees.join(', ')}`]), ...(outcome.relatedTrees.length === 0 ? [] : [`related trees left: ${outcome.relatedTrees.join(', ')}`])];
   if (orphans.length > 0) broken.set('no orphan', orphans.join('; '));
   return broken;
 }

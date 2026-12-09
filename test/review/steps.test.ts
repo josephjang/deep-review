@@ -6,7 +6,7 @@ import type { ReviewState, UnitState } from '../../src/checkpoint/review-fold.ts
 import { noCheckSettings } from '../../src/review/checks/discover.ts';
 import { budgetBlocker, driftBlocker, dueCheck, groupsOf, maxAttempts, nextStep, truncated, unitsOf, workerFailedBlocker, type Live, type Step, type Unit } from '../../src/review/steps.ts';
 import { finderAngles, phases, unitName, type Phase } from '../../src/review/vocabulary.ts';
-import { baselined, candidate, checkRun, checksPhase, configured, decidedOf, documentationAnswer, documentationItems, endCheck, type History, finding, fixAnswer, fixPlan, fixRevision, found, launch, leads, mergeRanked, noSecondRound, withDocumentationStep, withFixPass, ranked, ranking, reference, reported, statistics, swept, triaged, unlocated, verified, worker } from '../helpers/review-history.ts';
+import { baselined, candidate, checkRun, checksPhase, configured, decidedOf, namedEntry, permittedList, relatedConfigured, resolvedEntry, surveyAnswer, documentationAnswer, documentationItems, endCheck, type History, finding, fixAnswer, fixPlan, fixRevision, found, launch, leads, mergeRanked, noSecondRound, withDocumentationStep, withFixPass, ranked, ranking, reference, reported, statistics, swept, triaged, unlocated, verified, worker } from '../helpers/review-history.ts';
 
 /** What the budget check counted: `usd`, with `charged` workers at their caps and `lost` ones named. */
 const counted = (usd: number, charged = 0, lost = 0): { usd: number; charged: number; lost: number } => ({ usd, charged, lost });
@@ -731,5 +731,38 @@ describe('the documentation step in the planner', () => {
     const stepRevision = { ...fix.revisions[0]!, phase: 'documentation' as const, source: { kind: 'fix' as const, key: 'documentation', workerId: worker(55) }, change: { findings: ['doc-1'], message: { subject: 'docs: Bring a.md in line', body: '' } } };
     assert.equal(dueCheck({ ...review, fix: { ...fix, revisions: [] } }, 'checks'), null);
     assert.equal(dueCheck({ ...review, fix: { ...fix, revisions: [stepRevision] } }, 'checks')?.kind, 'build');
+  });
+});
+
+describe('the phase related (the section "The phase and the role" of a review that reads related repositories)', () => {
+  const namerUnit: Unit = { phase: 'related', key: 'related', role: 'namer' };
+  const started = (): History => relatedConfigured(permittedList, true).start('survey').worker(30, 'survey').add('survey.recorded', surveyAnswer(worker(30))).finish('survey').start('related');
+  const failedOnce = (history: History, n: number): History => history.add('worker.launched', launch(worker(n), 'namer related:related')).add('attempt.failed', { phase: 'related', key: 'related', workerId: worker(n), reason: 'malformed answer', fault: 'unit' }, 10);
+  const answered = (): History => started().add('worker.launched', launch(worker(31), 'namer related:related')).add('related.named', { workerId: worker(31), entries: [namedEntry('git.example.com/shop/billing-db')], note: '' });
+
+  it('gives the phase the namer in a run with a permitted list, and no unit in a run that skips it', () => {
+    assert.deepEqual(unitsOf(started().review(), 'related'), [namerUnit]);
+    assert.deepEqual(unitsOf(configured().review(), 'related'), []);
+  });
+
+  it('launches the namer, then plans the fetch after its answer, and completes the phase once the commits are recorded', () => {
+    const history = started();
+    assert.deepEqual(nextStep(history.review(), idle), { kind: 'launch', units: [namerUnit] });
+    const named = answered();
+    assert.deepEqual(nextStep(named.review(), idle), { kind: 'resolve-related' });
+    named.add('related.resolved', { entries: [resolvedEntry(1)], fetches: [] });
+    assert.deepEqual(nextStep(named.review(), idle), { kind: 'finish-phase', phase: 'related', attempt: 1, outcome: 'completed', blocker: null });
+  });
+
+  it('plans the namer a second time after a refused answer, records related.failed after the second, and then degrades the phase (R10)', () => {
+    const history = started();
+    failedOnce(history, 31);
+    assert.deepEqual(nextStep(history.review(), idle), { kind: 'launch', units: [namerUnit] });
+    failedOnce(history, 32);
+    const step = nextStep(history.review(), idle);
+    assert.equal(step.kind, 'degrade');
+    assert.deepEqual(step.kind === 'degrade' ? step.degradations.map((degradation) => degradation.kind) : [], ['related.failed']);
+    history.add('related.failed', { reason: '2 attempts did not complete' });
+    assert.deepEqual(nextStep(history.review(), idle), { kind: 'finish-phase', phase: 'related', attempt: 1, outcome: 'degraded', blocker: null });
   });
 });

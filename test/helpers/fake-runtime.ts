@@ -312,6 +312,8 @@ export function defaultOutput(role: string, prompt: string): unknown {
   // The documentation worker finds every document already in line, so it edits nothing unless a script says it does.
   if (role === 'documentation') return fixerAnswer(Array.from({ length: numberedCount(prompt) }, () => ({ status: 'already-applied' as const })));
   if (role === 'writer') return writerAnswer(findingsToExplainOf(prompt));
+  // The namer names no related repository unless a script says it does.
+  if (role === 'namer') return { entries: [], note: '' };
   return { answer: 'ok' };
 }
 
