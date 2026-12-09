@@ -24946,19 +24946,21 @@ function resolvedEntries(related) {
   });
 }
 function relatedTrees(related, before) {
-  return resolvedEntries(related).filter(({ place, resolution }) => {
-    if (resolution.commit === null || resolution.cause !== null) return false;
+  return writtenTrees(related).filter(({ place }) => {
     const lost = lostTreeOf(related, place);
     return lost === void 0 || before !== void 0 && before < lost.sequence;
   });
 }
-var emptyRelatedState, entryAt, lostTreeOf, isUnconfirmed, fromLocalFallback;
+var emptyRelatedState, citationPairKey, entryAt, lostTreeOf, writtenTrees, treesAnyWorkerHad, isUnconfirmed, fromLocalFallback;
 var init_related_state = __esm({
   "src/checkpoint/related-state.ts"() {
     "use strict";
     emptyRelatedState = (permitted) => ({ permitted, named: null, resolved: null, failure: null, lost: [], citations: [] });
+    citationPairKey = (citation) => JSON.stringify([citation.text, citation.place.kind, citation.place.id]);
     entryAt = (related, place) => related.named?.entries[place - 1];
     lostTreeOf = (related, place) => related.lost.find((lost) => lost.place === place);
+    writtenTrees = (related) => resolvedEntries(related).filter(({ resolution }) => resolution.commit !== null && resolution.cause === null);
+    treesAnyWorkerHad = (related) => writtenTrees(related);
     isUnconfirmed = (tree) => tree.resolution.by === "text" || tree.entry.revision?.kind === "pull-request";
     fromLocalFallback = (tree) => tree.resolution.by === "local" && (tree.entry.revision === null || tree.entry.revision.kind === "branch" || tree.entry.revision.kind === "tag");
   }
@@ -26385,7 +26387,8 @@ function parseAddress(address) {
       return identity2 === null ? null : { identity: identity2, form: "https", user: null, port: null };
     }
     const identity = identityOfAddress(host, path);
-    const user = url2[2] === void 0 || url2[2] === "" ? null : url2[2];
+    const userName = (url2[2] ?? "").split(":", 1)[0] ?? "";
+    const user = userName === "" ? null : userName;
     return identity === null ? null : { identity, form: "ssh", user, port };
   }
   const scp = /^([A-Za-z0-9._-]+)@([^/:]+):(.+)$/.exec(address);
@@ -26432,7 +26435,7 @@ function requireRelated(review2, event) {
   if (review2.related === null) throw invalid(event, `has ${event.kind} on a run that reads no related repository`);
   return review2.related;
 }
-var namerUnit, citationKey, relatedNamed, relatedResolved, relatedFailed, relatedLost, relatedCited, relatedReducers;
+var namerUnit, relatedNamed, relatedResolved, relatedFailed, relatedLost, relatedCited, relatedReducers;
 var init_related_fold = __esm({
   "src/checkpoint/related-fold.ts"() {
     "use strict";
@@ -26441,7 +26444,6 @@ var init_related_fold = __esm({
     init_review_fold();
     init_related_state();
     namerUnit = { phase: "related", key: namerUnitKey };
-    citationKey = (citation) => `${citation.text}\0${citation.place.kind}\0${citation.place.id}`;
     relatedNamed = (state, payload, event, drafts) => {
       const { current, review: review2 } = requireReview(state, event);
       const related = requireRelated(review2, event);
@@ -26452,7 +26454,7 @@ var init_related_fold = __esm({
       const accepted = payload.entries.filter((entry) => entry.state === "accepted");
       const outside = accepted.find((entry) => !related.permitted.some((pattern) => matchesPattern(pattern, entry.repository)));
       if (outside !== void 0) throw invalid(event, `accepts ${outside.repository}, which no pattern of the permitted list matches`);
-      const keys = accepted.map((entry) => `${entry.repository.toLowerCase()}\0${entry.revision?.kind ?? ""}\0${entry.revision?.name ?? ""}`);
+      const keys = accepted.map((entry) => `${comparableIdentity(entry.repository)}\0${entry.revision?.kind ?? ""}\0${entry.revision?.name ?? ""}`);
       if (new Set(keys).size !== keys.length) throw invalid(event, "accepts 2 entries with the same identity and the same revision");
       return withReview(current, { ...review2, related: { ...related, named: payload }, units: answered(review2, drafts, namerUnit, payload.workerId) }, event);
     };
@@ -26495,9 +26497,9 @@ var init_related_fold = __esm({
     relatedCited = (state, payload, event) => {
       const { current, review: review2 } = requireReview(state, event);
       const related = requireRelated(review2, event);
-      const recorded = new Set(related.citations.map(citationKey));
+      const recorded = new Set(related.citations.map(citationPairKey));
       for (const citation of payload.citations) {
-        const key = citationKey(citation);
+        const key = citationPairKey(citation);
         if (recorded.has(key)) throw invalid(event, `checks the citation ${citation.text} in ${citation.place.kind} ${citation.place.id} twice`);
         recorded.add(key);
       }
@@ -37579,7 +37581,22 @@ function wildcardCounts(repository, source, result) {
   if (identity === null) return false;
   const quote = spaced(source.quote).toLowerCase();
   const path = identity.path.toLowerCase();
-  return quote.includes(path) || quote.includes(path.split("/").at(-1));
+  return namesWhole(quote, path) || namesWhole(quote, path.split("/").at(-1));
+}
+function namesWhole(text3, name) {
+  const continues = (at) => {
+    const character = text3[at];
+    if (character === void 0) return false;
+    if (character === ".") {
+      if (text3.startsWith(".git", at) && !continues(at + ".git".length)) return false;
+      return /^[\p{L}\p{N}]$/u.test(text3[at + 1] ?? "");
+    }
+    return nameCharacter.test(character);
+  };
+  for (let at = text3.indexOf(name); at !== -1; at = text3.indexOf(name, at + 1)) {
+    if (!continues(at - 1) && !continues(at + name.length)) return true;
+  }
+  return false;
 }
 function checkNamerAnswer(answer3, input2) {
   const entries = [];
@@ -37665,7 +37682,7 @@ function changeFileStates(worktree, scope, withTree) {
     return states;
   };
 }
-var maxSourceFileBytes, shortestQuote, sourcePath, spaced, characters, holds, sameRevision;
+var maxSourceFileBytes, shortestQuote, sourcePath, spaced, characters, holds, sameRevision, nameCharacter;
 var init_names = __esm({
   "src/related/names.ts"() {
     "use strict";
@@ -37681,6 +37698,7 @@ var init_names = __esm({
     characters = (text3) => [...text3].length;
     holds = (text3, quote) => spaced(text3).includes(spaced(quote).trim());
     sameRevision = (a, b) => a === null || b === null ? a === b : a.kind === b.kind && normalRevision(a).name === normalRevision(b).name;
+    nameCharacter = /^[\p{L}\p{N}_-]$/u;
   }
 });
 
@@ -38977,8 +38995,8 @@ function relatedGapFacts(related) {
   }
   const additions = [];
   for (const entry of related.named?.entries ?? []) {
-    if (entry.state !== "outside-list" && entry.state !== "needs-exact") continue;
-    if (!additions.some((addition) => addition.identity.toLowerCase() === entry.repository.toLowerCase())) additions.push({ identity: entry.repository, cause: entry.state });
+    if (entry.state === "accepted" || !isRelatedListCause(entry.state)) continue;
+    if (!additions.some((addition) => sameIdentity(addition.identity, entry.repository))) additions.push({ identity: entry.repository, cause: entry.state });
   }
   if (additions.length > 0) gaps.push({ kind: "related", form: "list", additions });
   return gaps;
@@ -38987,7 +39005,7 @@ function relatedGapText(facts) {
   switch (facts.form) {
     case "entry": {
       const what = facts.cause === "lost" ? "A later invocation lost the related tree of" : "The review did not read the related repository";
-      return `${what} ${inlineText(facts.repository)} at ${revisionWords(facts.revision)}. ${causeSentences[facts.cause]} git said: ${inlineText(facts.detail)}. ${entryActions[facts.cause](facts.repository)}`;
+      return `${what} ${inlineText(facts.repository)} at ${revisionWords(facts.revision)}. ${causeSentences[facts.cause]} The detail: ${sentenceText(facts.detail)} ${entryActions[facts.cause](facts.repository)}`;
     }
     case "list": {
       const named = facts.additions.map((addition) => `${inlineText(addition.identity)} (${addition.cause === "outside-list" ? "no pattern of the list matches it" : "only a pattern with a wildcard character matches it"})`);
@@ -38998,18 +39016,38 @@ function relatedGapText(facts) {
       return `The namer failed 2 times, so the review read no related repository: ${inlineText(facts.reason)}. Run the review again.`;
   }
 }
-var entryActions;
+var relatedCauseGaps, relatedEntryGapCauses, isRelatedListCause, isRelatedListedCause, isRelatedGapCause, entryActions;
 var init_gaps = __esm({
   "src/related/gaps.ts"() {
     "use strict";
     init_related_state();
     init_markdown();
+    init_vocabulary();
     init_identity();
     init_scope();
+    relatedCauseGaps = {
+      "malformed": "none",
+      "no-source": "none",
+      "outside-list": "list",
+      "needs-exact": "list",
+      "duplicate": "none",
+      "limit": "none",
+      "unresolved": "entry",
+      "not-found": "entry",
+      "unreachable": "entry",
+      "timeout": "entry",
+      "checkout": "entry",
+      "lost": "entry"
+    };
+    relatedEntryGapCauses = relatedCauses.filter((cause) => relatedCauseGaps[cause] === "entry");
+    isRelatedListCause = (cause) => relatedCauseGaps[cause] === "list";
+    isRelatedListedCause = (cause) => relatedCauseGaps[cause] === "none";
+    isRelatedGapCause = (cause) => !isRelatedListedCause(cause);
     entryActions = {
       "unresolved": () => "Give the full name of the commit in the text that names the repository.",
       "not-found": () => "Examine the name of the commit, or name a clone that contains the commit in `related.clones`.",
-      "unreachable": (repository) => `Examine the access of git on this machine to the repository, for example with ${codeSpan(`git ls-remote ${addressOf(repository, null)}`)}, or name a clone of the repository in \`related.clones\`.`,
+      // The run called the address `remoteAddressOf` gave, whose form follows a remote of the clone under review, and the gap holds no address: the example names no one transport as the one the run used.
+      "unreachable": (repository) => `Examine the access of git on this machine to the repository, or name a clone of the repository in \`related.clones\`. The run called the repository at the form of the address of a remote of the clone under review on the same host, when it has one, else over https: examine it at that form, for example with ${codeSpan(`git ls-remote ${addressOf(repository, null)}`)}, or with the SSH address when the clone under review reaches that host over SSH.`,
       "timeout": () => "Run the review again, or name a clone of the repository in `related.clones`.",
       "checkout": () => "Examine the free space and the limit of the length of a path on this machine.",
       "lost": () => "Examine the access of git on this machine to the repository and its free space, or name a clone of the repository in `related.clones`. Then run the review again."
@@ -41768,7 +41806,7 @@ function gapLine(gap, clean) {
     case "related":
       switch (gap.form) {
         case "entry":
-          return `- a related repository the review did not read: \`${clean(gap.repository)}\`, cause ${gap.cause}, ${clean(gap.detail)}`;
+          return gap.cause === "lost" ? `- a related tree a later invocation lost, which the workers before the loss read: \`${clean(gap.repository)}\`, ${clean(gap.detail)}` : `- a related repository the review did not read: \`${clean(gap.repository)}\`, cause ${gap.cause}, ${clean(gap.detail)}`;
         case "list":
           return `- related repositories the permitted list does not name: ${gap.additions.map((addition) => `\`${clean(addition.identity)}\` (${addition.cause})`).join(", ")}`;
         case "failure":
@@ -42691,7 +42729,7 @@ function relatedReportSection(related) {
   const lines = ["## Related repositories", ""];
   const named = related.named;
   if (named !== null && named.note.trim() !== "") lines.push(`The note of the namer: ${inlineText(named.note.trim())}`, "");
-  const trees = relatedTrees(related, 0);
+  const trees = treesAnyWorkerHad(related);
   if (trees.length > 0) {
     lines.push("The review read these related repositories, each at one commit:", "", "| Repository | Commit | Given by | Revision | Named by | Reason |", "|---|---|---|---|---|---|");
     for (const tree of trees) {
@@ -42701,7 +42739,7 @@ function relatedReportSection(related) {
   } else if (related.failure !== null) lines.push("The namer failed, so the review read no related repository.");
   else if (named === null || named.entries.length === 0) lines.push("The namer named no related repository.");
   else lines.push("The namer named related repositories, and the review read none of them.");
-  const listed2 = (named?.entries ?? []).flatMap((entry) => entry.state !== "accepted" && listedCauses.includes(entry.state) ? [{ entry, cause: entry.state }] : []);
+  const listed2 = (named?.entries ?? []).flatMap((entry) => entry.state !== "accepted" && isRelatedListedCause(entry.state) ? [{ entry, cause: entry.state }] : []);
   if (listed2.length > 0) {
     lines.push("", "The review did not read these entries of the namer, and none of them is a gap:", "");
     for (const { entry, cause } of listed2) lines.push(`- ${inlineText(entry.repository)} at ${revisionWords(entry.revision)}, named by ${sourceWords(entry.source)}: ${causeSentences[cause]}`);
@@ -42713,19 +42751,19 @@ function relatedReportSection(related) {
   }
   return lines;
 }
-var listedCauses, citationResultWords;
+var citationResultWords;
 var init_report = __esm({
   "src/related/report.ts"() {
     "use strict";
     init_related_state();
     init_markdown();
+    init_gaps();
     init_scope();
-    listedCauses = ["no-source", "malformed", "duplicate", "limit"];
     citationResultWords = {
       "no-tree": "the run has no related tree of that repository at that commit",
       "no-file": "the path is not a file at that commit",
       "no-line": "the file has fewer lines",
-      "unchecked": "the store did not contain the commit when the report was written"
+      "unchecked": "the store did not contain the commit when the citation was checked"
     };
   }
 });
@@ -43164,7 +43202,7 @@ var init_report_copy = __esm({
 
 // src/related/store.ts
 import { createHash as createHash8 } from "node:crypto";
-import { existsSync as existsSync10, mkdirSync as mkdirSync11, readdirSync as readdirSync8, rmSync as rmSync11, statSync as statSync8 } from "node:fs";
+import { existsSync as existsSync10, mkdirSync as mkdirSync11, readdirSync as readdirSync8, renameSync as renameSync5, rmSync as rmSync11, statSync as statSync8 } from "node:fs";
 import { join as join32 } from "node:path";
 import { DatabaseSync as DatabaseSync3 } from "node:sqlite";
 function removeLeftLocks(directory) {
@@ -43211,7 +43249,20 @@ async function withStoreLock(checkpointRoot, identity, body, timeoutMs = storeLo
     db.close();
   }
 }
-async function ensureStore(git3, checkpointRoot, identity, platform = process.platform) {
+async function renameWhenFree(from, to, rename) {
+  const deadline = Date.now() + renameBudgetMs;
+  for (let wait = 5; ; wait = Math.min(wait * 2, longestRenameWaitMs)) {
+    try {
+      rename(from, to);
+      return null;
+    } catch (error62) {
+      const code = error62.code ?? "an error with no code";
+      if (!busyRename.has(code) || Date.now() >= deadline) return code;
+    }
+    await new Promise((resolve17) => setTimeout(resolve17, wait));
+  }
+}
+async function ensureStore(git3, checkpointRoot, identity, platform = process.platform, rename = renameSync5) {
   const path = storePath(checkpointRoot, identity);
   if (existsSync10(path)) {
     if (existsSync10(join32(path, "HEAD"))) return { kind: "made", path };
@@ -43220,21 +43271,33 @@ async function ensureStore(git3, checkpointRoot, identity, platform = process.pl
   }
   return withStoreLock(checkpointRoot, identity, async () => {
     if (existsSync10(path)) return { kind: "made", path };
-    mkdirSync11(path, { recursive: true });
+    const directory = storeDirectory(checkpointRoot);
+    const prefix = `${storeName(identity)}${makingInfix}`;
+    mkdirSync11(directory, { recursive: true });
+    for (const name of readdirSync8(directory)) if (name.startsWith(prefix)) rmSync11(join32(directory, name), { recursive: true, force: true });
+    const making = join32(directory, `${prefix}${String(process.pid)}`);
+    mkdirSync11(making);
     const steps = [
       ["git init --bare", ["init", "--bare", "--quiet", "--template="]],
+      // The path the store has once it is made, not the path of its making.
       ["git config", ["config", "core.hooksPath", join32(path, "no-hooks")]],
       ["git config", ["config", "core.symlinks", "false"]],
       ...platform === "win32" ? [["git config", ["config", "core.longpaths", "true"]]] : []
     ];
     for (const [what, args] of steps) {
-      const outcome = await git3.run(path, args);
+      const outcome = await git3.run(making, args);
       if (!outcome.ok) {
-        rmSync11(path, { recursive: true, force: true });
+        rmSync11(making, { recursive: true, force: true });
         return { kind: "failed", outcome, what };
       }
     }
-    return { kind: "made", path };
+    const refused = await renameWhenFree(making, path, rename);
+    if (refused === null) return { kind: "made", path };
+    try {
+      rmSync11(making, { recursive: true, force: true });
+    } catch {
+    }
+    return { kind: "failed", outcome: { ok: false, status: null, stdout: "", stderr: "", timedOut: false, stdoutOverflow: false, spawnError: `the new store could not be renamed into place (${refused})` }, what: "the rename of the new store" };
   });
 }
 async function storeHas(git3, path, commit2) {
@@ -43243,13 +43306,13 @@ async function storeHas(git3, path, commit2) {
 async function fetchIntoStore(git3, checkpointRoot, identity, source, commit2) {
   const path = storePath(checkpointRoot, identity);
   return withStoreLock(checkpointRoot, identity, async () => {
-    const fetched = await git3.run(path, ["fetch", "--quiet", "--depth", "1", "--no-tags", "--", source, commit2]);
+    const fetched = await git3.run(path, ["fetch", "--quiet", "--no-auto-maintenance", "--depth", "1", "--no-tags", "--", source, commit2]);
     if (!fetched.ok) return { outcome: fetched, what: "git fetch" };
     const kept = await git3.run(path, ["update-ref", `refs/related/${commit2}`, commit2]);
     return kept.ok ? null : { outcome: kept, what: "git update-ref" };
   });
 }
-var relatedDirectoryName, storeDirectory, storeLocksDirectory, storeName, storePath, storeLockPath, StoreLockTimeout, sqliteBusy2;
+var relatedDirectoryName, storeDirectory, storeLocksDirectory, storeName, storePath, storeLockPath, StoreLockTimeout, sqliteBusy2, busyRename, renameBudgetMs, longestRenameWaitMs, makingInfix;
 var init_store2 = __esm({
   "src/related/store.ts"() {
     "use strict";
@@ -43267,6 +43330,10 @@ var init_store2 = __esm({
       }
     };
     sqliteBusy2 = 5;
+    busyRename = /* @__PURE__ */ new Set(["EPERM", "EBUSY", "EACCES"]);
+    renameBudgetMs = 2e3;
+    longestRenameWaitMs = 100;
+    makingInfix = ".making-";
   }
 });
 
@@ -43309,41 +43376,52 @@ function citedTexts(state) {
   }
   return texts.filter((placed) => placed.text.length > 0);
 }
-async function checkCitation(context, related, citation) {
-  const tree = relatedTrees(related, 0).find(({ entry, resolution }) => comparableIdentity(entry.repository) === comparableIdentity(citation.repository) && resolution.commit.startsWith(citation.commit));
+async function checkCitation(context, related, citation, stored = (store, commit2) => storeHas(context.git, store, commit2)) {
+  const tree = treesAnyWorkerHad(related).find(({ entry, resolution }) => sameIdentity(entry.repository, citation.repository) && resolution.commit.startsWith(citation.commit));
   if (tree === void 0) return "no-tree";
   const commit2 = tree.resolution.commit;
   const store = storePath(context.checkpointRoot, tree.entry.repository);
-  if (!await storeHas(context.git, store, commit2)) return "unchecked";
+  if (!await stored(store, commit2)) return "unchecked";
   const object2 = `${commit2}:${citation.path}`;
   const type = await context.git.run(store, ["cat-file", "-t", object2]);
   if (!type.ok || type.stdout.trim() !== "blob") return "no-file";
-  let lines = 0;
-  const read = await context.git.run(store, ["cat-file", "blob", object2], () => {
-    lines += 1;
+  const lines = new LineCount();
+  const read = await context.git.stream(store, ["cat-file", "blob", object2], (chunk2) => {
+    lines.add(chunk2);
+    return lines.lines >= citation.line;
   });
   if (!read.ok) return "unchecked";
-  return lines >= citation.line ? "found" : "no-line";
+  return lines.lines >= citation.line ? "found" : "no-line";
 }
 async function newCitations(context, related, texts, limit = citedLimitV1) {
-  const recorded = new Set(related.citations.map(pairKey));
+  const recorded = new Set(related.citations.map(citationPairKey));
   const earlier = new Map(related.citations.map((citation) => [citation.text, citation.result]));
+  const storeAnswers = /* @__PURE__ */ new Map();
+  const stored = (store, commit2) => {
+    const key = JSON.stringify([store, commit2]);
+    let answer3 = storeAnswers.get(key);
+    if (answer3 === void 0) {
+      answer3 = storeHas(context.git, store, commit2);
+      storeAnswers.set(key, answer3);
+    }
+    return answer3;
+  };
   const results = [];
   for (const placed of texts) {
     for (const found of findCitations(placed.text)) {
       if (results.length >= limit) return results;
       const pair = { text: found.text, place: { kind: placed.kind, id: placed.id } };
-      const key = pairKey(pair);
+      const key = citationPairKey(pair);
       if (recorded.has(key)) continue;
       recorded.add(key);
-      const result = earlier.get(found.text) ?? await checkCitation(context, related, found);
+      const result = earlier.get(found.text) ?? await checkCitation(context, related, found, stored);
       earlier.set(found.text, result);
       results.push({ text: found.text, repository: found.repository, commit: found.commit, path: found.path, line: found.line, place: pair.place, result });
     }
   }
   return results;
 }
-var citationPattern, citationTextLimit, pairKey;
+var citationPattern, citationTextLimit, LineCount;
 var init_citations = __esm({
   "src/related/citations.ts"() {
     "use strict";
@@ -43353,7 +43431,18 @@ var init_citations = __esm({
     init_store2();
     citationPattern = /(?<![A-Za-z0-9._~/@-])([A-Za-z0-9][A-Za-z0-9.-]*(?::[0-9]{1,5})?(?:\/[A-Za-z0-9._~-]+)+)@([0-9a-f]{7,40}):([^\s:`]+):([1-9][0-9]{0,8})(?![0-9])/g;
     citationTextLimit = 2e3;
-    pairKey = (citation) => JSON.stringify([citation.text, citation.place.kind, citation.place.id]);
+    LineCount = class {
+      #newlines = 0;
+      #open = false;
+      add(chunk2) {
+        if (chunk2.length === 0) return;
+        for (let at = chunk2.indexOf(10); at !== -1; at = chunk2.indexOf(10, at + 1)) this.#newlines += 1;
+        this.#open = chunk2[chunk2.length - 1] !== 10;
+      }
+      get lines() {
+        return this.#newlines + (this.#open ? 1 : 0);
+      }
+    };
   }
 });
 
@@ -43370,7 +43459,13 @@ function gitDirectoryOf(path) {
   }
   if (stats?.isDirectory() === true) return dotGit;
   if (stats?.isFile() === true) {
-    const named = /^gitdir:\s*(.+?)\s*$/m.exec(readFileSync17(dotGit, "utf8"));
+    let text3;
+    try {
+      text3 = readFileSync17(dotGit, "utf8");
+    } catch {
+      return null;
+    }
+    const named = /^gitdir:\s*(.+?)\s*$/m.exec(text3);
     if (named === null) return null;
     return isAbsolute9(named[1]) ? named[1] : resolve13(path, named[1]);
   }
@@ -43435,6 +43530,13 @@ function findClones(paths) {
   }
   return { clones, notes };
 }
+function gitBoolean(value) {
+  if (value === null) return true;
+  const lower = value.toLowerCase();
+  if (lower === "" || lower === "false" || lower === "no" || lower === "off") return false;
+  if (lower === "true" || lower === "yes" || lower === "on") return true;
+  return /^[+-]?[0-9]+$/.test(lower) ? Number(lower) !== 0 : null;
+}
 async function cloneConfiguration(git3, gitDir) {
   const outcome = await git3.run(gitDir, ["config", "--local", "-z", "--get-regexp", "^(remote\\..+\\.(url|promisor)|extensions\\.partialclone|core\\.bare)$"]);
   if (!outcome.ok && outcome.status !== 1) return null;
@@ -43445,12 +43547,12 @@ async function cloneConfiguration(git3, gitDir) {
     if (record2 === "") continue;
     const newline = record2.indexOf("\n");
     const key = newline < 0 ? record2 : record2.slice(0, newline);
-    const value = newline < 0 ? "true" : record2.slice(newline + 1);
+    const value = newline < 0 ? null : record2.slice(newline + 1);
     const lower = key.toLowerCase();
-    if (lower === "core.bare") bare = value.toLowerCase() === "true";
+    if (lower === "core.bare") bare = gitBoolean(value) === true;
     else if (lower === "extensions.partialclone") partial2 = true;
-    else if (lower.startsWith("remote.") && lower.endsWith(".promisor")) partial2 ||= value.toLowerCase() !== "false";
-    else if (lower.startsWith("remote.") && lower.endsWith(".url")) urls.push([key.slice("remote.".length, -".url".length), value]);
+    else if (lower.startsWith("remote.") && lower.endsWith(".promisor")) partial2 ||= gitBoolean(value) !== false;
+    else if (lower.startsWith("remote.") && lower.endsWith(".url")) urls.push([key.slice("remote.".length, -".url".length), value ?? ""]);
   }
   return { urls, bare, partial: partial2 };
 }
@@ -43495,7 +43597,7 @@ async function sourceCommitsOf(git3, source, name) {
   const listed2 = await git3.run(source.gitDir, ["rev-parse", `--disambiguate=${name}`]);
   if (!listed2.ok) return [];
   const commits = [];
-  for (const object2 of listed2.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => /^[0-9a-f]{40}$/.test(line))) {
+  for (const object2 of listed2.stdout.split(/\r?\n/).map((line) => line.trim()).filter(isFullCommitName)) {
     const kind = await git3.run(source.gitDir, ["cat-file", "-t", object2]);
     if (kind.ok && kind.stdout.trim() === "commit" && await sourceContains(git3, source, object2)) commits.push(object2);
   }
@@ -43514,7 +43616,7 @@ async function sourceRecorded(git3, source, revision) {
   if (ref === null) return null;
   const outcome = await git3.run(source.gitDir, ["rev-parse", "--verify", "--quiet", "--end-of-options", `${ref}^{commit}`]);
   const commit2 = outcome.stdout.trim();
-  return outcome.ok && /^[0-9a-f]{40}$/.test(commit2) ? commit2 : null;
+  return outcome.ok && isFullCommitName(commit2) ? commit2 : null;
 }
 var sourcesOf;
 var init_clones = __esm({
@@ -43530,6 +43632,13 @@ var init_clones = __esm({
 import { spawn as spawn4 } from "node:child_process";
 import { basename as basename3 } from "node:path";
 import { createInterface } from "node:readline";
+function killLeftGroup(pid) {
+  if (pid === void 0) return;
+  try {
+    process.kill(-pid, "SIGKILL");
+  } catch {
+  }
+}
 function configOutsideRepositories(environment) {
   return (key) => {
     for (const scope of ["--global", "--system"]) {
@@ -43567,6 +43676,7 @@ function relatedGitEnvironment(environment, platform, operatorConfig) {
 }
 function failureDetail(outcome, what, timeoutMs, hidden = []) {
   if (outcome.timedOut) return `${what} ran past ${String(Math.round(timeoutMs / 1e3))} seconds`;
+  if (outcome.stdoutOverflow) return `${what} wrote more than ${String(maxStdoutBytes / (1024 * 1024))} MiB on standard output`;
   const line = outcome.spawnError ?? outcome.stderr.split(/\r?\n/).map((text3) => text3.trim()).find((text3) => text3 !== "") ?? `${what} exited with ${String(outcome.status)}`;
   return cleanDetail(line, hidden);
 }
@@ -43578,7 +43688,7 @@ function cleanDetail(line, hidden = []) {
   text3 = text3.trim();
   return (text3 === "" ? "git gave no detail" : text3).slice(0, 300);
 }
-var relatedGitSettings, maxStderrBytes, maxStdoutBytes, quotedProgram, RelatedGit;
+var relatedGitSettings, maxStderrBytes, maxStdoutBytes, defaultExitGraceMs, CappedOutput, quotedProgram, RelatedGit;
 var init_git2 = __esm({
   "src/related/git.ts"() {
     "use strict";
@@ -43602,17 +43712,41 @@ var init_git2 = __esm({
     ];
     maxStderrBytes = 64 * 1024;
     maxStdoutBytes = 16 * 1024 * 1024;
+    defaultExitGraceMs = 2e3;
+    CappedOutput = class {
+      #limit;
+      #chunks = [];
+      #kept = 0;
+      /** Whether git wrote more than the limit. */
+      overflowed = false;
+      constructor(limit) {
+        this.#limit = limit;
+      }
+      add(chunk2) {
+        const room = this.#limit - this.#kept;
+        if (chunk2.length > room) this.overflowed = true;
+        if (room <= 0) return;
+        const kept = chunk2.length > room ? chunk2.subarray(0, room) : chunk2;
+        this.#chunks.push(kept);
+        this.#kept += kept.length;
+      }
+      text() {
+        return Buffer.concat(this.#chunks).toString("utf8");
+      }
+    };
     quotedProgram = (path, platform) => platform === "win32" ? `"${path}"` : `'${path.replaceAll("'", "'\\''")}'`;
     RelatedGit = class {
       #environment;
       #platform;
       #file;
       timeoutMs;
+      #exitGraceMs;
       constructor(options2) {
         this.#platform = options2.platform ?? process.platform;
         this.#environment = relatedGitEnvironment(options2.environment, this.#platform, options2.operatorConfig);
         this.#file = options2.file ?? installedGit(this.#platform);
         this.timeoutMs = options2.timeoutMs ?? relatedGitTimeoutMs;
+        this.#exitGraceMs = options2.exitGraceMs ?? defaultExitGraceMs;
       }
       /** The environment each call has, for a test to read. */
       get environment() {
@@ -43622,9 +43756,36 @@ var init_git2 = __esm({
        * Run git on the repository `gitDir` with `args`, and wait for it. With
        * `onLine`, code reads standard output as a stream, line by line, as for
        * the many refs of a large repository. A timeout kills git and each
-       * process below it, such as ssh and a helper for credentials.
+       * process below it, such as ssh and a helper for credentials. A process
+       * below git that outlives it and keeps its output open, such as an ssh
+       * master, does not hold the call: once git has exited the call waits the
+       * grace and then gives what it read, and a time limit that comes before
+       * kills the group git led even though git itself is gone.
        */
       run(gitDir, args, onLine, timeoutMs = this.timeoutMs) {
+        if (onLine === void 0) return this.#call(gitDir, args, null, timeoutMs);
+        return this.#call(gitDir, args, (output2) => {
+          createInterface({ input: output2, crlfDelay: Infinity }).on("line", onLine);
+        }, timeoutMs);
+      }
+      /**
+       * Run git as `run` does, and give each chunk of standard output to
+       * `onChunk` as bytes, keeping none of it, for a reader that counts what
+       * git wrote by bytes (a newline, where readline also ends a line at a
+       * lone carriage return). Once `onChunk` gives true, it has read enough:
+       * code stops reading, kills git and each process below it, and the call
+       * succeeds, so a large output is never read to its end for nothing.
+       */
+      stream(gitDir, args, onChunk, timeoutMs = this.timeoutMs) {
+        return this.#call(gitDir, args, (output2, stop) => {
+          output2.on("data", (chunk2) => {
+            if (onChunk(chunk2)) stop();
+          });
+        }, timeoutMs);
+      }
+      /** One call of git; `read` takes standard output and may stop git once it has read enough, or is null to keep the output, capped, in `stdout`. */
+      #call(gitDir, args, read, timeoutMs) {
+        const ownGroup = this.#platform !== "win32";
         return new Promise((resolve17) => {
           let child;
           try {
@@ -43632,39 +43793,63 @@ var init_git2 = __esm({
               env: this.#environment,
               stdio: ["ignore", "pipe", "pipe"],
               windowsHide: true,
-              detached: this.#platform !== "win32"
+              detached: ownGroup
             });
           } catch (error62) {
-            resolve17({ ok: false, status: null, stdout: "", stderr: "", timedOut: false, spawnError: error62.message });
+            resolve17({ ok: false, status: null, stdout: "", stderr: "", timedOut: false, stdoutOverflow: false, spawnError: error62.message });
             return;
           }
           superviseChild(child);
-          let stdout = "";
-          let stderr = "";
+          const stdout = new CappedOutput(maxStdoutBytes);
+          const stderr = new CappedOutput(maxStderrBytes);
           let timedOut = false;
+          let stopped = false;
+          let settled4 = false;
           let spawnError = null;
-          child.stderr.setEncoding("utf8");
           child.stderr.on("data", (chunk2) => {
-            if (stderr.length < maxStderrBytes) stderr += chunk2.slice(0, maxStderrBytes - stderr.length);
+            stderr.add(chunk2);
           });
-          if (onLine === void 0) {
-            child.stdout.setEncoding("utf8");
+          if (read === null) {
             child.stdout.on("data", (chunk2) => {
-              if (stdout.length < maxStdoutBytes) stdout += chunk2.slice(0, maxStdoutBytes - stdout.length);
+              stdout.add(chunk2);
             });
           } else {
-            createInterface({ input: child.stdout, crlfDelay: Infinity }).on("line", onLine);
+            read(child.stdout, () => {
+              if (stopped || settled4) return;
+              stopped = true;
+              child.stdout.destroy();
+              killTreeNow(child);
+            });
           }
+          let grace;
+          const finish = (status3) => {
+            if (settled4) return;
+            settled4 = true;
+            clearTimeout(timer);
+            clearTimeout(grace);
+            child.stdout.destroy();
+            child.stderr.destroy();
+            const stdoutOverflow = stdout.overflowed;
+            resolve17({ ok: (status3 === 0 || stopped) && !timedOut && !stdoutOverflow && spawnError === null, status: status3, stdout: stdout.text(), stderr: stderr.text(), timedOut, stdoutOverflow, spawnError });
+          };
           const timer = setTimeout(() => {
             timedOut = true;
-            killTreeNow(child);
+            if (killTreeNow(child).status !== "not-running") return;
+            if (ownGroup) killLeftGroup(child.pid);
+            finish(child.exitCode);
           }, timeoutMs);
           child.once("error", (error62) => {
             spawnError = error62.message;
           });
+          child.once("exit", (status3) => {
+            grace = setTimeout(() => {
+              setImmediate(() => {
+                finish(status3);
+              });
+            }, this.#exitGraceMs);
+          });
           child.once("close", (status3) => {
-            clearTimeout(timer);
-            resolve17({ ok: status3 === 0 && !timedOut && spawnError === null, status: status3, stdout, stderr, timedOut, spawnError });
+            finish(status3);
           });
         });
       }
@@ -43808,6 +43993,7 @@ var init_fetch = __esm({
     init_identity();
     init_clones();
     init_git2();
+    init_scope();
     init_store2();
     noReviewedRemotes = { remotes: [], origin: null };
     hiddenPaths = (context) => context.sources.flatMap((source) => [source.path, source.gitDir]);
@@ -43817,7 +44003,7 @@ var init_fetch = __esm({
       detail: failureDetail(outcome, what, context.git.timeoutMs, hiddenPaths(context))
     });
     tagCommit = (refs, ref) => refs.get(`${ref}^{}`) ?? refs.get(ref);
-    short = (commit2) => commit2.slice(0, 12);
+    short = (commit2) => commit2.slice(0, shownCommitLength);
   }
 });
 
@@ -43857,10 +44043,20 @@ function treeGitDirectory(store, path) {
   }
 }
 async function removeTreeLocked(context, store, path) {
-  rmSync12(path, { recursive: true, force: true });
+  const failed2 = removeDirectory(path, "the related tree");
+  if (failed2 !== null) return failed2;
   if (existsSync12(store)) await context.git.run(store, ["worktree", "remove", "-f", "-f", "--", path], void 0, relatedCheckoutTimeoutMs);
+  return null;
 }
-async function prepareTree(context, fetch, tree) {
+function removeDirectory(path, what) {
+  try {
+    rmSync12(path, { recursive: true, force: true });
+    return null;
+  } catch (error62) {
+    return `${what} could not be removed: ${error62.code ?? "an error of the file system"}`;
+  }
+}
+async function prepareTree(context, fetchContext, tree) {
   const store = storePath(context.checkpointRoot, tree.repository);
   const path = treePath(context.checkpointRoot, context.runId, tree.place);
   try {
@@ -43869,29 +44065,29 @@ async function prepareTree(context, fetch, tree) {
       if (gitDir !== null) {
         const work = ["--work-tree", path];
         const head2 = await context.git.run(gitDir, [...work, "reset", "--quiet", "--hard", tree.commit], void 0, relatedCheckoutTimeoutMs);
-        if (head2.ok && (await context.git.run(gitDir, [...work, "clean", "-ffdxq"], void 0, relatedCheckoutTimeoutMs)).ok) return true;
+        if (head2.ok && (await context.git.run(gitDir, [...work, "clean", "-ffdxq"], void 0, relatedCheckoutTimeoutMs)).ok) return { kind: "made" };
       }
-      await removeTreeLocked(context, store, path);
-      return false;
+      const failed2 = await removeTreeLocked(context, store, path);
+      return failed2 === null ? null : { kind: "failed", detail: failed2 };
     });
-    if (reset) return { kind: "made" };
+    if (reset !== null) return reset;
   } catch (error62) {
     return failedWith2(error62);
   }
+  const fetch = await fetchContext();
   const got = await getCommit(fetch, tree.repository, tree.commit);
   if (got.kind === "cause") return { kind: "failed", detail: got.detail };
-  return makeTree(context, tree);
+  return makeTree({ ...context, hidden: hiddenPaths(fetch) }, tree);
 }
 async function removeTrees(context, trees) {
   for (const tree of trees) {
     const store = storePath(context.checkpointRoot, tree.repository);
     try {
       await withStoreLock(context.checkpointRoot, tree.repository, () => removeTreeLocked(context, store, treePath(context.checkpointRoot, context.runId, tree.place)));
-    } catch (error62) {
-      if (!(error62 instanceof StoreLockTimeout)) throw error62;
+    } catch {
     }
   }
-  rmSync12(treesDirectory(context.checkpointRoot, context.runId), { recursive: true, force: true });
+  removeDirectory(treesDirectory(context.checkpointRoot, context.runId), "the directory of the related trees");
 }
 var relatedLockReason, treesDirectory, treePath;
 var init_trees = __esm({
@@ -43909,6 +44105,7 @@ var init_trees = __esm({
 });
 
 // src/related/run.ts
+import { existsSync as existsSync13 } from "node:fs";
 var pullRequestIdentity, RelatedRun;
 var init_run2 = __esm({
   "src/related/run.ts"() {
@@ -43918,6 +44115,7 @@ var init_run2 = __esm({
     init_clones();
     init_fetch();
     init_git2();
+    init_store2();
     init_trees();
     pullRequestIdentity = (pullRequest) => `${pullRequest.host}/${pullRequest.owner}/${pullRequest.repository}`;
     RelatedRun = class {
@@ -43957,8 +44155,8 @@ var init_run2 = __esm({
         return (await reviewedRemotes(this.#git, gitDir)).origin?.identity ?? null;
       }
       /** The trees of the run as the tree module reads them. */
-      #treeContext(fetch) {
-        return { git: this.#git, checkpointRoot: this.#options.checkpointRoot, runId: this.#options.runId, hidden: fetch.sources.flatMap((source) => [source.path, source.gitDir]) };
+      #trees() {
+        return { git: this.#git, checkpointRoot: this.#options.checkpointRoot, runId: this.#options.runId };
       }
       /**
        * Find and get the commit of each accepted entry, one after another, and
@@ -43972,7 +44170,7 @@ var init_run2 = __esm({
         if (entries.length === 0) return { entries: [], fetches: [] };
         const fetch = await this.fetchContext();
         const found = await resolveEntries(fetch, entries);
-        const trees = this.#treeContext(fetch);
+        const trees = this.#trees();
         const resolutions = [];
         for (const resolution of found.entries) {
           const entry = entries.find((given) => given.place === resolution.place);
@@ -43980,7 +44178,7 @@ var init_run2 = __esm({
             resolutions.push(resolution);
             continue;
           }
-          const made = await prepareTree(trees, fetch, { place: resolution.place, repository: entry.repository, commit: resolution.commit });
+          const made = await prepareTree(trees, () => this.fetchContext(), { place: resolution.place, repository: entry.repository, commit: resolution.commit });
           resolutions.push(made.kind === "made" ? resolution : { ...resolution, cause: "checkout", detail: made.detail });
         }
         this.#prepared = true;
@@ -43989,8 +44187,10 @@ var init_run2 = __esm({
       /**
        * Prepare each related tree once in an invocation, before its first
        * worker after the phase `related` (R17): reset and cleaned, or made
-       * again. What a tree that cannot be made again gives, with the phase of
-       * that worker, is what `related.lost@1` records; null when each tree is
+       * again. The local sources are listed only when a tree is made again,
+       * so an invocation whose trees all reset runs no search of the clones.
+       * What a tree that cannot be made again gives, with the phase of that
+       * worker, is what `related.lost@1` records; null when each tree is
        * ready, or when the run has none or prepared them already.
        */
       async prepare(related, phase) {
@@ -43998,11 +44198,10 @@ var init_run2 = __esm({
         this.#prepared = true;
         const trees = relatedTrees(related);
         if (trees.length === 0) return null;
-        const fetch = await this.fetchContext();
-        const context = this.#treeContext(fetch);
+        const context = this.#trees();
         const lost = [];
         for (const tree of trees) {
-          const made = await prepareTree(context, fetch, { place: tree.place, repository: tree.entry.repository, commit: tree.resolution.commit });
+          const made = await prepareTree(context, () => this.fetchContext(), { place: tree.place, repository: tree.entry.repository, commit: tree.resolution.commit });
           if (made.kind === "failed") lost.push({ place: tree.place, detail: made.detail });
         }
         return lost.length === 0 ? null : { phase, entries: lost };
@@ -44011,12 +44210,20 @@ var init_run2 = __esm({
       cite(related, texts) {
         return newCitations({ git: this.#git, checkpointRoot: this.#options.checkpointRoot }, related, texts);
       }
-      /** Remove each related tree of the run once its report is written (R18); a later pass of the run prepares them again. */
+      /**
+       * Remove each related tree of the run once its report is written, or
+       * when the run is abandoned (R18); a later pass of the run prepares them
+       * again. The trees are those of every accepted entry, not only those
+       * `related.resolved@1` records, since the step that finds the commits
+       * makes each tree before that record and a stop between the two leaves
+       * trees it does not name; removing a tree that was never made does
+       * nothing. The directory of the run's trees is removed in every case.
+       */
       async remove(related) {
         this.#prepared = false;
-        const trees = resolvedEntries(related).flatMap(({ place, entry, resolution }) => resolution.commit === null ? [] : [{ place, repository: entry.repository }]);
-        if (trees.length === 0) return;
-        await removeTrees({ git: this.#git, checkpointRoot: this.#options.checkpointRoot, runId: this.#options.runId, hidden: [] }, trees);
+        const { checkpointRoot, runId } = this.#options;
+        const trees = (related.named?.entries ?? []).flatMap((entry, index2) => entry.state === "accepted" ? [{ place: index2 + 1, repository: entry.repository }] : []).filter((tree) => existsSync13(treePath(checkpointRoot, runId, tree.place)) || existsSync13(storePath(checkpointRoot, tree.repository)));
+        await removeTrees(this.#trees(), trees);
       }
     };
   }
@@ -44373,7 +44580,6 @@ async function runPass(options2, log, continuing) {
       if (request === null) return null;
       return { title: request.title, body: request.body === null ? null : namerBodyOf(checkpoint.evidence.read(request.body).toString("utf8")).text };
     });
-    let reviewedIdentity = null;
     relatedTexts = () => {
       const messages = changeMessages();
       return { commits: messages.kind === "read" ? messages.messages : [], pullRequest: pullRequestText(), fileOf: changeFileStates(options2.worktree, scope, changeShapeOf(scope) !== "commit") };
@@ -44586,7 +44792,7 @@ async function runPass(options2, log, continuing) {
         }
         case "launch": {
           const related = state.review.related;
-          if (related !== null && step.units.some((unit) => unit.phase === "related")) reviewedIdentity = await relatedRun().reviewedIdentity(scope.pullRequest);
+          const reviewedIdentity = related !== null && step.units.some((unit) => unit.phase === "related") ? await relatedRun().reviewedIdentity(scope.pullRequest) : null;
           const after = step.units.find((unit) => unit.phase !== "survey" && unit.phase !== "related");
           if (related?.resolved !== null && related?.resolved !== void 0 && after !== void 0) {
             const lost = await relatedRun().prepare(related, after.phase);
@@ -45753,16 +45959,21 @@ var init_pull_request_fit = __esm({
 function citationLinksOf(view) {
   const related = view.review.related;
   if (related === null) return null;
-  const trees = relatedTrees(related, 0);
+  const trees = treesAnyWorkerHad(related);
   return {
     host: view.pullRequest.host,
     results: new Map(related.citations.map((citation) => [citation.text, citation.result])),
     commitOf: (repository, name) => trees.find(({ entry, resolution }) => sameIdentity(entry.repository, repository) && resolution.commit.startsWith(name))?.resolution.commit ?? null
   };
 }
+function repositoryWebBase(repository, host) {
+  const identity = parseIdentity(repository);
+  const segments = identity.path.split("/");
+  return identity.host === host && segments.length === 2 ? `https://${identity.host}/${segments.map((segment2) => encodeURIComponent(segment2)).join("/")}` : null;
+}
 function speakerOf(machine, words, names2, cache = /* @__PURE__ */ new Map(), links = null) {
   let secrets = 0;
-  const once3 = (kind, text3, clean) => {
+  const cleanedOnce = (kind, text3, clean) => {
     const key = `${kind}\0${text3}`;
     let known = cache.get(key);
     if (known === void 0) {
@@ -45774,53 +45985,57 @@ function speakerOf(machine, words, names2, cache = /* @__PURE__ */ new Map(), li
       known = { text: cleaned2, secrets: found };
       cache.set(key, known);
     }
-    secrets += known.secrets;
-    return known.text;
+    return known;
   };
+  const posted = (cleaned2) => {
+    secrets += cleaned2.secrets;
+    return cleaned2.text;
+  };
+  const once3 = (kind, text3, clean) => posted(cleanedOnce(kind, text3, clean));
   const named = (count3, text3) => inlineText(namedFindings2(count3(withoutSecrets(text3.trim(), machine)), names2, words.naming)).trim();
-  const code = (text3) => once3("code", text3, (count3) => codeSpan(count3(publicCode(inlineText(text3), machine))));
-  const citation = (found) => {
-    const shown = code(found.text);
+  const codeOf = (text3) => cleanedOnce("code", text3, (count3) => codeSpan(count3(publicCode(inlineText(text3), machine))));
+  const code = (text3) => posted(codeOf(text3));
+  const citation = (count3, found) => {
+    const shown = count3(codeOf(found.text));
     const result = links.results.get(found.text) ?? null;
-    const identity = parseIdentity(found.repository);
-    const segments = identity.path.split("/");
+    const base = repositoryWebBase(found.repository, links.host);
     const commit2 = result === "found" ? links.commitOf(found.repository, found.commit) : null;
-    if (commit2 !== null && shown === codeSpan(found.text) && identity.host === links.host && segments.length === 2) {
-      return `[${shown}](https://${identity.host}/${segments.map((segment2) => encodeURIComponent(segment2)).join("/")}/blob/${commit2}/${urlPath(found.path)}#L${String(found.line)})`;
+    if (commit2 !== null && shown === codeSpan(found.text) && base !== null) {
+      return `[${shown}](${base}/blob/${commit2}/${urlPath(found.path)}#L${String(found.line)})`;
     }
     return result === null || result === "found" ? shown : `${shown} (${words.citationNotes[result]})`;
   };
-  const withCitations = (text3, clean) => {
+  const withCitations = (text3, count3, clean) => {
     if (links === null || !text3.includes("@")) return clean(text3);
     const shown = [];
-    const marked = markdownParts(text3).map((part) => {
+    const marked = markdownParts(text3.replace(/[\uE000\uE001]/g, "\uFFFD")).map((part) => {
       if (part.code) {
         const inner = /^`([^`]+)`$/.exec(part.text)?.[1];
         const whole = inner === void 0 ? [] : findCitations(inner);
         if (whole.length !== 1 || whole[0].text !== inner) return part.text;
-        shown.push(citation(whole[0]));
+        shown.push(citation(count3, whole[0]));
         return citationMark(shown.length - 1);
       }
       let at = 0;
       let out = "";
       for (const found of findCitations(part.text)) {
         out += `${part.text.slice(at, found.start)}${citationMark(shown.length)}`;
-        shown.push(citation(found));
+        shown.push(citation(count3, found));
         at = found.end;
       }
       return `${out}${part.text.slice(at)}`;
     }).join("");
     if (shown.length === 0) return clean(text3);
-    return clean(marked).replace(/\uE000(\d+)\uE001/g, (_mark, index2) => shown[Number(index2)]);
+    return clean(marked).replace(/\uE000(\d+)\uE001/g, (mark, index2) => shown[Number(index2)] ?? mark);
   };
-  const prose = (text3) => once3("prose", text3, (count3) => withCitations(text3, (marked) => count3(publicProse(named(count3, marked), machine))));
+  const prose = (text3) => once3("prose", text3, (count3) => withCitations(text3, count3, (marked) => count3(publicProse(named(count3, marked), machine))));
   return {
-    words: (text3) => once3("words", text3, (count3) => withCitations(text3, (marked) => count3(publicWords(named(count3, marked), machine)))),
+    words: (text3) => once3("words", text3, (count3) => withCitations(text3, count3, (marked) => count3(publicWords(named(count3, marked), machine)))),
     prose,
     paragraphs: (text3) => text3.split(/\r?\n[ \t]*\r?\n/).map(prose).filter((paragraph) => paragraph !== "").map(paragraphText),
     code,
     sentence: (text3) => once3("sentence", text3, (count3) => {
-      const cleaned2 = withCitations(text3, (marked) => count3(publicWords(named(count3, marked), machine)));
+      const cleaned2 = withCitations(text3, count3, (marked) => count3(publicWords(named(count3, marked), machine)));
       return sentenceText(/^[a-z]+(?: |$)/.test(cleaned2) ? capitalized(cleaned2) : cleaned2);
     }),
     // A diagram that cleaning broke is left out, so its secrets are counted only when it is posted.
@@ -46277,15 +46492,14 @@ function headingFacts(view) {
 }
 function relatedTreesLine(view) {
   const related = view.review.related;
-  const trees = related === null ? [] : relatedTrees(related, 0);
+  const trees = related === null ? [] : treesAnyWorkerHad(related);
   if (trees.length === 0) return [];
   const { words } = view;
   const shown = trees.map((tree) => {
-    const identity = parseIdentity(tree.entry.repository);
-    const segments = identity.path.split("/");
+    const base = repositoryWebBase(tree.entry.repository, view.pullRequest.host);
     const commit2 = tree.resolution.commit;
-    const text3 = codeSpan(`${tree.entry.repository}@${commit2.slice(0, 12)}`);
-    const linked = identity.host === view.pullRequest.host && segments.length === 2 ? `[${text3}](https://${identity.host}/${segments.map((segment2) => encodeURIComponent(segment2)).join("/")}/commit/${commit2})` : text3;
+    const text3 = codeSpan(`${tree.entry.repository}@${commit2.slice(0, shownCommitLength)}`);
+    const linked = base === null ? text3 : `[${text3}](${base}/commit/${commit2})`;
     const notes = [...fromLocalFallback(tree) ? [words.relatedLocalNote] : [], ...isUnconfirmed(tree) ? [words.relatedUnconfirmedNote] : []];
     return notes.length === 0 ? linked : `${linked} (${notes.join(", ")})`;
   });
@@ -46807,6 +47021,7 @@ var init_pull_request_form = __esm({
     init_related_state();
     init_citations();
     init_identity();
+    init_scope();
     init_pull_request_fit();
     init_pull_request_view();
     init_runs();
@@ -47331,7 +47546,7 @@ var init_publish = __esm({
 function relatedJson(related) {
   if (related === null) return null;
   const revision = (given) => given === null ? null : { kind: given.kind, name: given.name };
-  const trees = relatedTrees(related, 0).map((tree) => {
+  const trees = treesAnyWorkerHad(related).map((tree) => {
     const { entry, resolution } = tree;
     const lost = lostTreeOf(related, tree.place);
     return {
@@ -47348,10 +47563,10 @@ function relatedJson(related) {
   });
   const notRead = [];
   (related.named?.entries ?? []).forEach((entry, index2) => {
-    if (entry.state !== "accepted") notRead.push({ place: index2 + 1, repository: entry.repository, revision: revision(entry.revision), cause: entry.state, detail: null, gap: !noGapCauses.includes(entry.state) });
+    if (entry.state !== "accepted") notRead.push({ place: index2 + 1, repository: entry.repository, revision: revision(entry.revision), cause: entry.state, detail: null, gap: isRelatedGapCause(entry.state) });
   });
   for (const { place, entry, resolution } of resolvedEntries(related)) {
-    if (resolution.cause !== null) notRead.push({ place, repository: entry.repository, revision: revision(entry.revision), cause: resolution.cause, detail: resolution.detail, gap: true });
+    if (resolution.cause !== null) notRead.push({ place, repository: entry.repository, revision: revision(entry.revision), cause: resolution.cause, detail: resolution.detail, gap: isRelatedGapCause(resolution.cause) });
   }
   notRead.sort((a, b) => a.place - b.place);
   return { trees, notRead, failure: related.failure, citations: related.citations.map((citation) => ({ ...citation, place: { ...citation.place } })) };
@@ -47429,7 +47644,7 @@ function briefJson(brief, local, notShown, related) {
     related: relatedJson(related)
   };
 }
-var text2, ids, condition, answer, gapKindsV1, gapKindsV2, gapKinds, lookConditions, changeV1, briefJsonV1, briefJsonV2, briefJsonV3, briefJsonV4, questionV5, departureV5, count, briefJsonV5, grade, personGrade, briefJsonV6, origin, briefJsonV7, v7Origin, briefJsonV8, relatedRevision, briefJsonV9, noGapCauses, demandJson, answerJson;
+var text2, ids, condition, answer, gapKindsV1, gapKindsV2, gapKinds, lookConditions, changeV1, briefJsonV1, briefJsonV2, briefJsonV3, briefJsonV4, questionV5, departureV5, count, briefJsonV5, grade, personGrade, briefJsonV6, origin, briefJsonV7, v7Origin, briefJsonV8, relatedRevision, notReadCauses, briefJsonV9, demandJson, answerJson;
 var init_brief_json = __esm({
   "src/review/brief-json.ts"() {
     "use strict";
@@ -47441,6 +47656,7 @@ var init_brief_json = __esm({
     init_settings();
     init_vocabulary();
     init_related_state();
+    init_gaps();
     text2 = external_exports.string();
     ids = external_exports.array(external_exports.string());
     condition = external_exports.strictObject({ holds: external_exports.boolean(), what: text2.nullable(), files: external_exports.array(text2) });
@@ -47677,6 +47893,7 @@ var init_brief_json = __esm({
       }))
     });
     relatedRevision = external_exports.strictObject({ kind: external_exports.enum(relatedRevisionKinds), name: text2 }).nullable();
+    notReadCauses = [...namedCauses, ...resolvedCauses];
     briefJsonV9 = external_exports.strictObject({
       ...briefJsonV8.shape,
       version: external_exports.literal(9),
@@ -47696,7 +47913,7 @@ var init_brief_json = __esm({
           place: external_exports.number().int().min(1),
           repository: text2,
           revision: relatedRevision,
-          cause: external_exports.enum(relatedCauses),
+          cause: external_exports.enum(notReadCauses),
           detail: text2.nullable(),
           gap: external_exports.boolean()
         })),
@@ -47712,7 +47929,6 @@ var init_brief_json = __esm({
         }))
       }).nullable()
     });
-    noGapCauses = ["no-source", "malformed", "duplicate", "limit"];
     demandJson = (given) => ({ kind: given.kind, reason: given.reason, setting: given.setting === null ? null : { ...given.setting }, kept: [...given.kept], later: given.later });
     answerJson = (given) => given === null ? null : { kind: given.kind, option: given.option, words: given.words, at: given.at, applied: given.applied };
   }
@@ -48041,7 +48257,7 @@ __export(command_exports, {
   scopeRequestOf: () => scopeRequestOf,
   usage: () => usage
 });
-import { existsSync as existsSync13, mkdirSync as mkdirSync13, writeFileSync as writeFileSync9 } from "node:fs";
+import { existsSync as existsSync14, mkdirSync as mkdirSync13, writeFileSync as writeFileSync9 } from "node:fs";
 import { dirname as dirname8, join as join37, relative as relative5, resolve as resolve16 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -48578,7 +48794,7 @@ async function configCommand(values, rest2, io) {
     const layer = chosen2[0];
     const path = layer === "repository" ? repositoryConfigFile(location.worktree) : layer === "clone" ? cloneConfigPath(location.commonDir) : operatorConfigPath(io.environment, process.platform);
     if (path === null) throw new ReviewRefusedError("the operator's file is under APPDATA, which has no value here; set it, or write the file by hand");
-    if (existsSync13(path)) throw new ReviewRefusedError(`${path} exists, and config init writes only a new file; edit it, or remove it first`);
+    if (existsSync14(path)) throw new ReviewRefusedError(`${path} exists, and config init writes only a new file; edit it, or remove it first`);
     mkdirSync13(dirname8(path), { recursive: true });
     writeFileSync9(path, initText(layer, readPolicy(values.roles ?? engineRolesRoot())), { flag: "wx" });
     io.stdout(`${path}
@@ -48620,7 +48836,7 @@ async function configCommand(values, rest2, io) {
   return 0;
 }
 function openCheckpoint(root, create) {
-  if (!create && !existsSync13(join37(root, ledgerFileName))) return null;
+  if (!create && !existsSync14(join37(root, ledgerFileName))) return null;
   return Checkpoint.open(root, { engine: engineIdentity() });
 }
 function invocationOf(values, io, worktree, commonDir) {
@@ -48725,7 +48941,7 @@ function status2(values, io, root, worktree) {
       });
       const copyOf = (state2) => {
         const copy2 = reportCopyPath(checkpoint.root, state2);
-        return existsSync13(copy2) ? copy2 : null;
+        return existsSync14(copy2) ? copy2 : null;
       };
       const lines = [...runListLines(runs, worktree, copyOf, values.every === true), ...unreadable === 0 ? [] : [unreadableRunsLine(unreadable)]];
       io.stdout(lines.length === 0 ? "No active run.\n" : `${lines.join("\n")}
@@ -48740,7 +48956,7 @@ function status2(values, io, root, worktree) {
     const context = copyContextOf(io, state);
     const copy = reportCopyPath(checkpoint.root, state);
     const commits = state.scope === null ? null : commitCount(worktree, state.scope.base, state.scope.head, state.scope.request.paths, state.scope.request.exclude);
-    const described = describeRun(state, context.adapter, (reference) => checkpoint.evidence.pathOf(reference), { continuation: context, reportCopy: existsSync13(copy) ? copy : null, commits });
+    const described = describeRun(state, context.adapter, (reference) => checkpoint.evidence.pathOf(reference), { continuation: context, reportCopy: existsSync14(copy) ? copy : null, commits });
     io.stdout(values.json === true ? `${JSON.stringify(described.json, null, 2)}
 ` : `${described.lines.join("\n")}
 `);
