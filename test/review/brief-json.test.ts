@@ -101,6 +101,9 @@ describe('briefJson (R13, TD8 of the report for the person; R16, TD8 of the brie
     assert.deepEqual(json.related, { trees: [], notRead: [], failure: 'the namer gave no JSON 2 times', citations: [] });
     assert.equal(briefJsonV9.safeParse(json).success, true);
     assert.equal(briefJsonV9.safeParse({ ...json, related: { ...json.related, note: '' } }).success, false, 'the related part holds its 4 parts alone');
+    const notRead = { place: 2, repository: 'github.com/acme/gone', revision: null, detail: 'the store has no commit', gap: true };
+    assert.equal(briefJsonV9.safeParse({ ...json, related: { ...json.related, notRead: [{ ...notRead, cause: 'unreachable' }] } }).success, true);
+    assert.equal(briefJsonV9.safeParse({ ...json, related: { ...json.related, notRead: [{ ...notRead, cause: 'lost' }] } }).success, false, 'a lost tree is a tree with its field lost, never an entry not read');
   });
 
   it('gives each item of what needs you its rank, its condition, its finding or check and its lines, and the count line', () => {
