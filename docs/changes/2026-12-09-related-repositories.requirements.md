@@ -306,7 +306,9 @@ A worker that edits gets the section of R11 too, so a fixer can read the origina
 
 ### R13: A citation of a related tree has one form, and code checks it
 
-A worker cites a line of a related tree as `<identity>@<commit>:<path>:<line>`, such as `git.example.com/shop/billing-db@4f2a9c1d03aa:procs/close_month.sql:120`. The commit is the name that the section of R11 gives, or the first 7 or more characters of it.
+A worker cites a line of a related tree as `<identity>@<commit>:<path>:<line>`, such as `git.example.com/shop/billing-db@4f2a9c1d03aa:procs/close_month.sql:120`. The commit is the name that the section of R11 gives, or the first 7 or more characters of it. The identity is the identity that the section of R11 gives, with its host.
+
+A worker can write a citation without the host, such as `shop/billing-db@4f2a9c1d03aa:procs/close_month.sql:120`. In the acceptance run of part 4, the workers wrote 5 of 6 citations in this form. A citation without the host can name one related tree, so code reads it as follows. The rule applies when no related tree of the run has the cited identity, and the first segment of the cited identity has no `.` and no port, so it is not a host. Code then compares the cited text with the path of the identity of each related tree, with no difference of case. When exactly one related repository has that path, the citation names that repository, and code checks the citation as usual. With 0 or 2 or more such repositories, the citation names no related tree, as before. The record keeps the text of the citation as the worker wrote it, and it gives the identity of the repository that the citation names. Thus a worker that leaves out the host gets no false failure, and a citation whose repository is not clear still fails.
 
 Before each report, code looks for citations of this form in each text of a worker that the report or the review shows. It finds a citation of each identity in the form of R1, also of a repository that the run did not read.
 
