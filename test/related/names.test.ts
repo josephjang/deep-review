@@ -17,6 +17,7 @@ const files: Record<string, FileStates> = {
   'docs/added.md': { base: null, change: 'The mobile client in acme/mobile calls this API.' },
   'README.md': { base: 'The mobile client in acme/mobile calls this API.', change: 'The mobile client in acme/mobile calls this API.' },
   'NOTES.md': { base: 'We have rapid builds. Lib/ is a copy of files of CPython. The mobile-app and mobile.js folders.', change: null },
+  '.gitmodules': { base: '[submodule "cpython"]\n\turl = https://github.com/acme/cpython.git\n[submodule "mobile"]\n\turl = git@github.com:acme/mobile.git\n[submodule "web"]\n\turl = https://github.com/acme/web.github.io', change: null },
 };
 const asked: string[] = [];
 const input: NamerCheckInput = {
@@ -79,6 +80,9 @@ describe('the check of the namer\'s answer', () => {
     { name: 'gives needs-exact to a wildcard match whose quote holds the last segment only inside a longer word', entry: entry({ repository: 'github.com/acme/api', revision: null }, { kind: 'file', commit: null, path: 'NOTES.md', quote: 'We have rapid builds.' }), state: 'needs-exact' },
     { name: 'gives needs-exact to a wildcard match whose quote holds the last segment only before - or a . and a letter', entry: entry({ repository: 'github.com/acme/mobile', revision: null }, { kind: 'file', commit: null, path: 'NOTES.md', quote: 'The mobile-app and mobile.js folders.' }), state: 'needs-exact' },
     { name: 'accepts a wildcard match whose quote names the last segment as a word at the end of a sentence', entry: entry({ repository: 'github.com/acme/cpython', revision: null }, { kind: 'file', commit: null, path: 'NOTES.md', quote: 'Lib/ is a copy of files of CPython.' }), state: 'accepted' },
+    { name: 'accepts a wildcard match whose quote names the repository in an https clone address that ends in .git', entry: entry({ repository: 'github.com/acme/cpython', revision: null }, { kind: 'file', commit: null, path: '.gitmodules', quote: 'url = https://github.com/acme/cpython.git' }), state: 'accepted' },
+    { name: 'accepts a wildcard match whose quote names the repository in an scp-like clone address that ends in .git', entry: entry({ repository: 'github.com/acme/mobile', revision: null }, { kind: 'file', commit: null, path: '.gitmodules', quote: 'url = git@github.com:acme/mobile.git' }), state: 'accepted' },
+    { name: 'gives needs-exact to a wildcard match whose quote holds the last segment only before .git and more letters', entry: entry({ repository: 'github.com/acme/web', revision: null }, { kind: 'file', commit: null, path: '.gitmodules', quote: 'url = https://github.com/acme/web.github.io' }), state: 'needs-exact' },
     { name: 'accepts an exact pattern from a file whose base holds the quote with other white space', entry: entry({ repository: 'github.com/josephjang/change-proposal', revision: null }, { kind: 'file', commit: null, path: 'AGENTS.md', quote: 'the practice at github.com/josephjang/change-proposal' }), state: 'accepted' },
   ];
   for (const { name, entry: given, state, input: check } of cases) {

@@ -130,12 +130,17 @@ const nameCharacter = /^[\p{L}\p{N}_-]$/u;
  * the character after it, where there is one, are no character of a name.
  * A `.` is a character of a name only when a letter or a digit follows it,
  * so a name at the end of a sentence, as in "a copy of CPython.", counts.
+ * The suffix `.git` of a clone address ends a name, as in
+ * `https://github.com/python/cpython.git` and in a file `.gitmodules`.
  */
 function namesWhole(text: string, name: string): boolean {
   const continues = (at: number): boolean => {
     const character = text[at];
     if (character === undefined) return false;
-    if (character === '.') return /^[\p{L}\p{N}]$/u.test(text[at + 1] ?? '');
+    if (character === '.') {
+      if (text.startsWith('.git', at) && !continues(at + '.git'.length)) return false;
+      return /^[\p{L}\p{N}]$/u.test(text[at + 1] ?? '');
+    }
     return nameCharacter.test(character);
   };
   for (let at = text.indexOf(name); at !== -1; at = text.indexOf(name, at + 1)) {
