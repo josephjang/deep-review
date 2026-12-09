@@ -19,7 +19,7 @@ describe('the gaps of the related repositories', () => {
       entry('github.com/acme/api', { revision: { kind: 'branch', name: 'main' } }),
       entry('github.com/acme/web'),
       entry('gitlab.com/other/lib', { state: 'outside-list' }),
-      entry('gitlab.com/other/lib', { state: 'outside-list', revision: null }),
+      entry('gitlab.com/Other/Lib', { state: 'outside-list', revision: null }),
       entry('github.com/acme/tools', { state: 'needs-exact' }),
       entry('github.com/acme/docs', { state: 'no-source' }),
       entry('github.com/acme/same', { state: 'duplicate' }),

@@ -10,7 +10,7 @@ import type { RunState } from '../checkpoint/fold.ts';
 import { citationPairKey, treesAnyWorkerHad, type RelatedState } from '../checkpoint/related-state.ts';
 import type { CitationPlaceKind, CitationResult } from '../review/vocabulary.ts';
 import type { RelatedGit } from './git.ts';
-import { comparableIdentity, identityText, parseIdentity } from './identity.ts';
+import { identityText, parseIdentity, sameIdentity } from './identity.ts';
 import { storeHas, storePath } from './store.ts';
 
 /** One citation as a text writes it, with its parts. */
@@ -119,7 +119,7 @@ export interface CitationContext {
  * commit, so a caller that checks many citations asks git once for each.
  */
 export async function checkCitation(context: CitationContext, related: RelatedState, citation: Pick<CheckedCitation, 'repository' | 'commit' | 'path' | 'line'>, stored: StoreCheck = (store, commit) => storeHas(context.git, store, commit)): Promise<CitationResult> {
-  const tree = treesAnyWorkerHad(related).find(({ entry, resolution }) => comparableIdentity(entry.repository) === comparableIdentity(citation.repository) && resolution.commit!.startsWith(citation.commit));
+  const tree = treesAnyWorkerHad(related).find(({ entry, resolution }) => sameIdentity(entry.repository, citation.repository) && resolution.commit!.startsWith(citation.commit));
   if (tree === undefined) return 'no-tree';
   const commit = tree.resolution.commit!;
   const store = storePath(context.checkpointRoot, tree.entry.repository);
