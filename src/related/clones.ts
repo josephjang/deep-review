@@ -37,7 +37,7 @@ export interface LocalSources {
   readonly notes: readonly string[];
 }
 
-/** The git directory of the clone at `path`, or null when the path is no clone: `.git` as a directory or as a file that names one, or the path itself for a bare clone. */
+/** The git directory of the clone at `path`, or null when the path is no clone: `.git` as a directory or as a file that names one, or the path itself for a bare clone. A `.git` file that cannot be read makes the path no clone, so it ends no search. */
 export function gitDirectoryOf(path: string): string | null {
   const dotGit = join(path, '.git');
   let stats;
@@ -48,7 +48,13 @@ export function gitDirectoryOf(path: string): string | null {
   }
   if (stats?.isDirectory() === true) return dotGit;
   if (stats?.isFile() === true) {
-    const named = /^gitdir:\s*(.+?)\s*$/m.exec(readFileSync(dotGit, 'utf8'));
+    let text;
+    try {
+      text = readFileSync(dotGit, 'utf8');
+    } catch {
+      return null;
+    }
+    const named = /^gitdir:\s*(.+?)\s*$/m.exec(text);
     if (named === null) return null;
     return isAbsolute(named[1]!) ? named[1]! : resolve(path, named[1]!);
   }
