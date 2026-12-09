@@ -97,11 +97,26 @@ function treeGitDirectory(store: string, path: string): string | null {
  * directory is not there, also a locked one. The caller holds the lock of
  * the store. A failure of git is left: the entry of a missing directory
  * harms no later command, and `git worktree add` of the same path refuses
- * only a registered one, which `-f -f` of the next removal clears.
+ * only a registered one, which `-f -f` of the next removal clears. A
+ * directory that cannot be removed, such as one with a file that a second
+ * process holds open, gives its detail, and its entry is left with it;
+ * null when the tree is gone.
  */
-async function removeTreeLocked(context: TreeContext, store: string, path: string): Promise<void> {
-  rmSync(path, { recursive: true, force: true });
+async function removeTreeLocked(context: TreeContext, store: string, path: string): Promise<string | null> {
+  const failed = removeDirectory(path, 'the related tree');
+  if (failed !== null) return failed;
   if (existsSync(store)) await context.git.run(store, ['worktree', 'remove', '-f', '-f', '--', path], undefined, relatedCheckoutTimeoutMs);
+  return null;
+}
+
+/** Remove the directory `path`, `what` naming it in the detail of a failure; null when it is gone. */
+function removeDirectory(path: string, what: string): string | null {
+  try {
+    rmSync(path, { recursive: true, force: true });
+    return null;
+  } catch (error) {
+    return `${what} could not be removed: ${(error as NodeJS.ErrnoException).code ?? 'an error of the file system'}`;
+  }
 }
 
 /**
@@ -111,24 +126,25 @@ async function removeTreeLocked(context: TreeContext, store: string, path: strin
  * commit and remove each other file, an ignored one included. When the
  * directory is not there or a command fails, the tree is removed and made
  * again, after the commit is got again by its recorded name from a local
- * source or from the remote when the store does not hold it. A failure
- * gives the detail that `related.lost@1` records.
+ * source or from the remote when the store does not hold it. A failure,
+ * a tree that cannot be removed included, gives the detail that
+ * `related.lost@1` records.
  */
 export async function prepareTree(context: TreeContext, fetch: RelatedFetchContext, tree: TreeOfEntry): Promise<TreeOutcome> {
   const store = storePath(context.checkpointRoot, tree.repository);
   const path = treePath(context.checkpointRoot, context.runId, tree.place);
   try {
-    const reset = await withStoreLock(context.checkpointRoot, tree.repository, async () => {
+    const reset = await withStoreLock(context.checkpointRoot, tree.repository, async (): Promise<TreeOutcome | null> => {
       const gitDir = treeGitDirectory(store, path);
       if (gitDir !== null) {
         const work = ['--work-tree', path];
         const head = await context.git.run(gitDir, [...work, 'reset', '--quiet', '--hard', tree.commit], undefined, relatedCheckoutTimeoutMs);
-        if (head.ok && (await context.git.run(gitDir, [...work, 'clean', '-ffdxq'], undefined, relatedCheckoutTimeoutMs)).ok) return true;
+        if (head.ok && (await context.git.run(gitDir, [...work, 'clean', '-ffdxq'], undefined, relatedCheckoutTimeoutMs)).ok) return { kind: 'made' };
       }
-      await removeTreeLocked(context, store, path);
-      return false;
+      const failed = await removeTreeLocked(context, store, path);
+      return failed === null ? null : { kind: 'failed', detail: failed };
     });
-    if (reset) return { kind: 'made' };
+    if (reset !== null) return reset;
   } catch (error) {
     return failedWith(error);
   }
