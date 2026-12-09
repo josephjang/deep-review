@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { appendFileSync, mkdirSync, symlinkSync } from 'node:fs';
+import { appendFileSync, chmodSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { findClones, localSources, recordedRefOf, refsOfSource, sourceCommitsOf, sourceContains, sourceRecorded, type LocalSource } from '../../src/related/clones.ts';
@@ -39,6 +39,23 @@ describe('the search for local clones', () => {
     assert.ok(linked || process.platform === 'win32', 'the link exists, so the search had to skip it');
     assert.deepEqual(findClones([one]).clones.map((clone) => clone.path), [one], 'a path that is a clone is a source itself');
     assert.deepEqual(findClones([join(root, 'none')]).notes, [`related.clones: ${join(root, 'none')} does not exist`]);
+  });
+
+  it('takes a directory whose .git file cannot be read for no clone, and still finds the clone beside it', (t) => {
+    if (process.platform === 'win32' || process.getuid?.() === 0) {
+      t.skip('a mode of 000 keeps no reader out here');
+      return;
+    }
+    const machine = relatedMachine(t);
+    const root = join(machine.directory, 'src');
+    const good = cloneAt(join(root, 'a-good'));
+    const dotGit = join(root, 'b-worktree', '.git');
+    mkdirSync(join(root, 'b-worktree'));
+    writeFileSync(dotGit, `gitdir: ${join(good, '.git')}\n`);
+    chmodSync(dotGit, 0o000);
+    const found = findClones([root]);
+    assert.deepEqual(found.clones.map((clone) => clone.path), [good]);
+    assert.deepEqual(found.notes, []);
   });
 
   it('stops at 2000 directories and names the path it did not complete', (t) => {
