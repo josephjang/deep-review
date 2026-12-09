@@ -125,12 +125,33 @@ export async function checkCitation(context: CitationContext, related: RelatedSt
   const object = `${commit}:${citation.path}`;
   const type = await context.git.run(store, ['cat-file', '-t', object]);
   if (!type.ok || type.stdout.trim() !== 'blob') return 'no-file';
-  let lines = 0;
-  const read = await context.git.run(store, ['cat-file', 'blob', object], () => {
-    lines += 1;
+  const lines = new LineCount();
+  const read = await context.git.stream(store, ['cat-file', 'blob', object], (chunk) => {
+    lines.add(chunk);
   });
   if (!read.ok) return 'unchecked';
-  return lines >= citation.line ? 'found' : 'no-line';
+  return lines.lines >= citation.line ? 'found' : 'no-line';
+}
+
+/**
+ * The lines of a file read in chunks of bytes, numbered as git and the
+ * `#L` anchor of a link number them: only a newline ends a line, so a lone
+ * carriage return does not, and bytes after the last newline make one more
+ * line.
+ */
+export class LineCount {
+  #newlines = 0;
+  #open = false;
+
+  add(chunk: Uint8Array): void {
+    if (chunk.length === 0) return;
+    for (let at = chunk.indexOf(0x0a); at !== -1; at = chunk.indexOf(0x0a, at + 1)) this.#newlines += 1;
+    this.#open = chunk[chunk.length - 1] !== 0x0a;
+  }
+
+  get lines(): number {
+    return this.#newlines + (this.#open ? 1 : 0);
+  }
 }
 
 /**
