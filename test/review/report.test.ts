@@ -672,6 +672,6 @@ describe('the runs on the record in the report', () => {
     const without = briefOf(validated(checkedRun().fold(), []));
     assert.deepEqual(withRuns, without);
     assert.deepEqual(briefMarkdown(withRuns, 'chat'), briefMarkdown(without, 'chat'));
-    assert.deepEqual(briefJson(withRuns, local, []), briefJson(without, local, []));
+    assert.deepEqual(briefJson(withRuns, local, [], null), briefJson(without, local, [], null));
   });
 });

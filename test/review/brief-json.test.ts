@@ -4,7 +4,8 @@ import type { RunState } from '../../src/checkpoint/fold.ts';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { briefOf } from '../../src/review/brief.ts';
-import { briefJson, briefJsonV1, briefJsonV2, briefJsonV3, briefJsonV4, briefJsonV5, briefJsonV6, briefJsonV7, briefJsonV8, gapKinds, gapKindsV1, gapKindsV2, type BriefJsonV4, type BriefJsonV5 } from '../../src/review/brief-json.ts';
+import { emptyRelatedState } from '../../src/checkpoint/related-state.ts';
+import { briefJson, relatedJson, briefJsonV1, briefJsonV2, briefJsonV3, briefJsonV4, briefJsonV5, briefJsonV6, briefJsonV7, briefJsonV8, briefJsonV9, gapKinds, gapKindsV1, gapKindsV2, type BriefJsonV4, type BriefJsonV5 } from '../../src/review/brief-json.ts';
 import { answeredRun, checkedRun, onBranch } from '../helpers/base-checks-history.ts';
 import { answer, answerableDecisions, assessedReported, assessment, assessorFails, changeReading, decidedFixRun, readOnlyReported } from '../helpers/review-history.ts';
 
@@ -56,18 +57,19 @@ const asV2 = (json: Record<string, unknown>): Record<string, unknown> => {
 
 describe('briefJson (R13, TD8 of the report for the person; R16, TD8 of the brief of a run)', () => {
   for (const [name, state] of runs()) {
-    it(`matches version 8 of its schema for ${name}`, () => {
-      const json = briefJson(briefOf(state), local, []);
-      const parsed = briefJsonV8.safeParse(json);
+    it(`matches version 9 of its schema for ${name}`, () => {
+      const json = briefJson(briefOf(state), local, [], null);
+      const parsed = briefJsonV9.safeParse(json);
       assert.ok(parsed.success, JSON.stringify(parsed.error?.issues));
       assert.deepEqual(JSON.parse(JSON.stringify(json)), json, 'it is plain JSON, with nothing lost in a round trip');
     });
   }
 
   it('keeps the names of its fields, which a program reads, and those that version 4 kept', () => {
-    const json = briefJson(briefOf(runs()[4]![1]), local, []);
-    assert.deepEqual(Object.keys(json), ['version', 'run', 'title', 'changeState', 'change', 'risk', 'conditions', 'status', 'findings', 'needs', 'needsLine', 'checks', 'baseChecks', 'base', 'fixes', 'notExamined', 'leftAs', 'questions', 'departures', 'documents', 'local', 'notShown', 'unmatchedJudgments']);
-    assert.equal(json.version, 8);
+    const json = briefJson(briefOf(runs()[4]![1]), local, [], null);
+    assert.deepEqual(Object.keys(json), ['version', 'run', 'title', 'changeState', 'change', 'risk', 'conditions', 'status', 'findings', 'needs', 'needsLine', 'checks', 'baseChecks', 'base', 'fixes', 'notExamined', 'leftAs', 'questions', 'departures', 'documents', 'local', 'notShown', 'unmatchedJudgments', 'related']);
+    assert.equal(json.related, null, 'a run that skips the phase related has none');
+    assert.equal(json.version, 9);
     assert.deepEqual(Object.keys(json.change!), ['what', 'why', 'whyFrom', 'restsOn', 'beforeEdits'], 'the change holds no condition');
     assert.deepEqual(Object.keys(json.questions[0]!), ['id', 'finding', 'question', 'default', 'defaultApplied', 'choice', 'options', 'lookedIn', 'grounds', 'answer', 'command']);
     assert.deepEqual(Object.keys(json.departures[0]!), ['id', 'rule', 'source', 'fact', 'fix', 'fate', 'review', 'accept', 'reject', 'finding']);
@@ -76,15 +78,40 @@ describe('briefJson (R13, TD8 of the report for the person; R16, TD8 of the brie
     assert.deepEqual(json.local, local);
   });
 
+  it('gives the related repositories of a run in their 4 parts: the trees, the entries not read, the failure of the namer and the citations (R14 of a review that reads related repositories)', () => {
+    const named = { workerId: '00000000-0000-4000-8000-000000000031', note: '', entries: [
+      { repository: 'git.example.com/shop/billing-db', revision: { kind: 'tag' as const, name: 'v2.3.0' }, reason: 'ported', source: { kind: 'commit' as const, commit: 'c'.repeat(12), quote: 'Port close_month' }, state: 'accepted' as const, found: null },
+      { repository: 'github.com/acme/api', revision: { kind: 'commit' as const, name: 'd'.repeat(40) }, reason: 'same fix', source: { kind: 'pull-request' as const, quote: 'acme/api' }, state: 'accepted' as const, found: null },
+      { repository: 'gitlab.com/other/lib', revision: null, reason: 'a library', source: { kind: 'file' as const, path: 'docs/a.md', quote: 'other/lib' }, state: 'outside-list' as const, found: { base: true, change: true } },
+      { repository: 'github.com/acme/web', revision: null, reason: 'r', source: { kind: 'file' as const, path: null, quote: 'q' }, state: 'no-source' as const, found: null },
+      { repository: 'github.com/acme/gone', revision: { kind: 'branch' as const, name: 'main' }, reason: 'r', source: { kind: 'pull-request' as const, quote: 'acme/gone' }, state: 'accepted' as const, found: null },
+    ] };
+    const resolved = { fetches: [], entries: [
+      { place: 1, commit: '1'.repeat(40), by: 'remote' as const, cause: null, detail: null },
+      { place: 2, commit: 'd'.repeat(40), by: 'text' as const, cause: null, detail: null },
+      { place: 5, commit: null, by: null, cause: 'unreachable' as const, detail: 'could not read from remote' },
+    ] };
+    const citation = { text: 'git.example.com/shop/billing-db@1111111:a.sql:3', repository: 'git.example.com/shop/billing-db', commit: '1111111', path: 'a.sql', line: 3, place: { kind: 'finding' as const, id: '1' }, result: 'no-line' as const };
+    const related = relatedJson({ ...emptyRelatedState(['git.example.com/shop/billing-db', 'github.com/acme/**']), named, resolved, lost: [{ place: 2, phase: 'fixes', detail: 'the store has no commit', sequence: 90 }], citations: [citation] })!;
+    assert.deepEqual(related.trees.map((tree) => [tree.place, tree.by, tree.unconfirmed, tree.source.name, tree.lost?.phase ?? null]), [[1, 'remote', false, 'c'.repeat(12), null], [2, 'text', true, null, 'fixes']]);
+    assert.deepEqual(related.notRead.map((entry) => [entry.place, entry.cause, entry.detail, entry.gap]), [[3, 'outside-list', null, true], [4, 'no-source', null, false], [5, 'unreachable', 'could not read from remote', true]]);
+    assert.deepEqual([related.failure, related.citations], [null, [citation]]);
+    assert.equal(relatedJson(null), null);
+    const json = briefJson(briefOf(runs()[0]![1]), local, [], { ...emptyRelatedState(['github.com/acme/**']), failure: 'the namer gave no JSON 2 times' });
+    assert.deepEqual(json.related, { trees: [], notRead: [], failure: 'the namer gave no JSON 2 times', citations: [] });
+    assert.equal(briefJsonV9.safeParse(json).success, true);
+    assert.equal(briefJsonV9.safeParse({ ...json, related: { ...json.related, note: '' } }).success, false, 'the related part holds its 4 parts alone');
+  });
+
   it('gives each item of what needs you its rank, its condition, its finding or check and its lines, and the count line', () => {
-    const json = briefJson(briefOf(runs()[0]![1]), local, []);
+    const json = briefJson(briefOf(runs()[0]![1]), local, [], null);
     assert.deepEqual(json.needs.map((need) => [need.rank, need.condition, need.finding, need.check]), [[5, 'departure', 1, null], [6, 'question-other', 2, null], [8, 'uncommitted', null, null]]);
     assert.equal(json.needsLine, briefOf(runs()[0]![1]).needsLine);
     assert.deepEqual(Object.keys(json.status), ['kind', 'findings', 'fixed', 'againstRule', 'alreadyInTree', 'notFixed', 'questions', 'answered', 'left', 'toFix', 'committed', 'text']);
   });
 
   it('gives each check its results, what its base says, its fault, its meaning and who compared it', () => {
-    const json = briefJson(briefOf(onTheBase()), local, []);
+    const json = briefJson(briefOf(onTheBase()), local, [], null);
     for (const check of json.checks) assert.deepEqual(Object.keys(check), ['kind', 'before', 'last', 'base', 'fault', 'meaning', 'comparedBy'], check.kind);
     assert.deepEqual(json.checks.find((check) => check.kind === 'lint'), {
       kind: 'lint', before: 'failed', last: { outcome: 'failed', when: 'answers' },
@@ -96,52 +123,56 @@ describe('briefJson (R13, TD8 of the report for the person; R16, TD8 of the brie
   });
 
   it('gives each fix the kinds of its validations and its patches, and a run that only reviewed what it would fix', () => {
-    assert.deepEqual(briefJson(briefOf(decidedFixRun().fold()), local, []).fixes, [{ finding: 1, severity: 'major', plausible: false, againstRule: true, subject: 'fix: Guard the null', kinds: [], patches: [1] }]);
-    assert.deepEqual(briefJson(briefOf(runs()[0]![1]), local, []).fixes.map((fix) => [fix.finding, fix.patches]), [[1, []]]);
+    assert.deepEqual(briefJson(briefOf(decidedFixRun().fold()), local, [], null).fixes, [{ finding: 1, severity: 'major', plausible: false, againstRule: true, subject: 'fix: Guard the null', kinds: [], patches: [1] }]);
+    assert.deepEqual(briefJson(briefOf(runs()[0]![1]), local, [], null).fixes.map((fix) => [fix.finding, fix.patches]), [[1, []]]);
   });
 
   it('holds each document the run left out of date, with its facts and who reported each, and its reasons, and an item for it', () => {
-    const json = briefJson(briefOf(leftStale()), local, []);
+    const json = briefJson(briefOf(leftStale()), local, [], null);
     assert.deepEqual(json.documents, [{ file: 'docs/a.md', facts: [{ what: 'parse throws on a null', by: 'a fixer' }], reasons: [{ kind: 'not-run', text: 'The documentation step did not run: an engine before the documentation step configured this run.' }] }]);
     assert.deepEqual(json.needs.filter((need) => need.condition === 'document').map((need) => need.document), ['docs/a.md']);
-    assert.deepEqual(briefJson(briefOf(runs()[0]![1]), local, []).documents, [], 'a run that only reviewed left none');
+    assert.deepEqual(briefJson(briefOf(runs()[0]![1]), local, [], null).documents, [], 'a run that only reviewed left none');
   });
 
   it('marks the account written before the fixes and the answers of the run, as the text forms do (R5 of the questions in the chat)', () => {
     const fixed = decidedFixRun().fold();
     const account = { kind: 'given', reading: changeReading as never } as const;
-    const marked = briefJson(briefOf({ ...fixed, review: { ...fixed.review!, change: account } }), local, []);
+    const marked = briefJson(briefOf({ ...fixed, review: { ...fixed.review!, change: account } }), local, [], null);
     assert.equal(marked.change?.beforeEdits, true, 'a fix run with an applied fix');
-    assert.equal(briefJson(briefOf(runs()[4]![1]), local, []).change?.beforeEdits, false, 'a run that only reviewed');
-    assert.equal(briefJsonV8.safeParse({ ...marked, change: { ...marked.change, beforeEdits: undefined } }).success, false, 'version 8 holds the mark');
+    assert.equal(briefJson(briefOf(runs()[4]![1]), local, [], null).change?.beforeEdits, false, 'a run that only reviewed');
+    assert.equal(briefJsonV9.safeParse({ ...marked, change: { ...marked.change, beforeEdits: undefined } }).success, false, 'version 9 holds the mark');
   });
 
   it('gives no change, and says why, for a run whose triage recorded none', () => {
-    const json = briefJson(briefOf(runs()[0]![1]), local, []);
+    const json = briefJson(briefOf(runs()[0]![1]), local, [], null);
     assert.equal(json.change, null);
     assert.equal(json.changeState, 'unrecorded');
   });
 
   it('names each later run that report passed over, with its id and why it has no report', () => {
     const notShown = [{ run: '171fd810-0000-4000-8000-000000000000', state: 'was abandoned: wrong scope' }, { run: '9f8e7d6c-0000-4000-8000-000000000000', state: 'is in progress' }];
-    const json = briefJson(briefOf(runs()[0]![1]), local, notShown);
+    const json = briefJson(briefOf(runs()[0]![1]), local, notShown, null);
     assert.deepEqual(json.notShown, notShown);
     assert.notEqual(json.notShown[0], notShown[0], 'a copy, not the caller\'s object');
-    assert.deepEqual(briefJson(briefOf(runs()[0]![1]), local, []).notShown, [], 'none when report passed over no run');
-    assert.equal(briefJsonV8.safeParse({ ...json, notShown: [{ run: 'r' }] }).success, false, 'each run has its state');
+    assert.deepEqual(briefJson(briefOf(runs()[0]![1]), local, [], null).notShown, [], 'none when report passed over no run');
+    assert.equal(briefJsonV9.safeParse({ ...json, notShown: [{ run: 'r' }] }).success, false, 'each run has its state');
   });
 
   it('refuses a field the version does not hold, so a change of the shape is a new version', () => {
-    const json = briefJson(briefOf(runs()[0]![1]), local, []);
-    assert.equal(briefJsonV8.safeParse({ ...json, extra: true }).success, false);
-    assert.equal(briefJsonV8.safeParse({ ...json, headline: v4Samples['read-only']!.headline }).success, false, 'version 8 holds no headline');
-    assert.equal(briefJsonV8.safeParse({ ...json, version: 7 }).success, false);
-    assert.equal(briefJsonV8.safeParse({ ...json, risk: { ...json.risk, extra: true } }).success, false, 'nor a field the risk does not hold');
-    assert.equal(briefJsonV7.safeParse(json).success, false, 'version 7 refuses version 8');
-    const v7 = { ...Object.fromEntries(Object.entries(json).filter(([name]) => name !== 'unmatchedJudgments')), version: 7, findings: json.findings.map(({ demand: _demand, origin, ...finding }) => ({ ...finding, origin: origin === null ? null : Object.fromEntries(Object.entries(origin).filter(([name]) => name !== 'carried')) })) };
+    const json = briefJson(briefOf(runs()[0]![1]), local, [], null);
+    assert.equal(briefJsonV9.safeParse({ ...json, extra: true }).success, false);
+    assert.equal(briefJsonV9.safeParse({ ...json, headline: v4Samples['read-only']!.headline }).success, false, 'version 9 holds no headline');
+    assert.equal(briefJsonV9.safeParse({ ...json, version: 8 }).success, false);
+    assert.equal(briefJsonV9.safeParse({ ...json, risk: { ...json.risk, extra: true } }).success, false, 'nor a field the risk does not hold');
+    assert.equal(briefJsonV8.safeParse(json).success, false, 'version 8 refuses version 9');
+    const v8 = { ...(Object.fromEntries(Object.entries(json).filter(([name]) => name !== 'related')) as Omit<typeof json, 'related'>), version: 8 };
+    assert.equal(briefJsonV8.safeParse(v8).success, true, 'version 8 is version 9 less the related repositories');
+    assert.equal(briefJsonV9.safeParse(v8).success, false, 'version 9 refuses version 8');
+    assert.equal(briefJsonV7.safeParse(v8).success, false, 'version 7 refuses version 8');
+    const v7 = { ...Object.fromEntries(Object.entries(v8).filter(([name]) => name !== 'unmatchedJudgments')), version: 7, findings: v8.findings.map(({ demand: _demand, origin, ...finding }) => ({ ...finding, origin: origin === null ? null : Object.fromEntries(Object.entries(origin).filter(([name]) => name !== 'carried')) })) };
     assert.equal(briefJsonV7.safeParse(v7).success, true, 'version 7 is version 8 less the demand, the carried origin and the judgments not matched');
     assert.equal(briefJsonV8.safeParse(v7).success, false, 'version 8 refuses version 7');
-    assert.equal(briefJsonV6.safeParse(json).success, false, 'version 6 refuses version 8');
+    assert.equal(briefJsonV6.safeParse(v8).success, false, 'version 6 refuses version 8');
     const v6 = { ...v7, version: 6, findings: v7.findings.map(({ origin: _origin, ...finding }) => finding) };
     assert.equal(briefJsonV6.safeParse(v6).success, true, 'version 6 is version 7 less the origin of each finding');
     assert.equal(briefJsonV7.safeParse(v6).success, false, 'version 7 refuses version 6');
@@ -159,18 +190,18 @@ describe('briefJson (R13, TD8 of the report for the person; R16, TD8 of the brie
 
   it('gives the risk and the conditions of each state apart from the change, with deep-review\'s grades and the person\'s grade apart (R12, TD8 of the risk of a change)', () => {
     const graded = assessedReported().add('risk.graded', { grade: 'high', note: 'readers elsewhere' });
-    const json = briefJson(briefOf(graded.fold()), local, []);
+    const json = briefJson(briefOf(graded.fold()), local, [], null);
     assert.deepEqual(json.risk, {
       state: 'assessed', grade: 'medium', worstCase: 'high', summary: assessment('').summary, reasons: assessment('').reasons, unconfirmed: assessment('').unconfirmed,
       person: { grade: 'high', note: 'readers elsewhere', at: graded.events.at(-1)!.recordedAt },
     });
     assert.deepEqual(json.conditions, { state: 'judged', judge: 'assessor', publicInterface: assessment('').publicInterface, wideEffect: assessment('').wideEffect });
-    const failed = briefJson(briefOf(assessedReported(assessorFails).add('risk.graded', { grade: 'low', note: null }).fold()), local, []);
+    const failed = briefJson(briefOf(assessedReported(assessorFails).add('risk.graded', { grade: 'low', note: null }).fold()), local, [], null);
     assert.deepEqual([failed.risk.state, failed.risk.state === 'failed' ? failed.risk.person?.grade : null, failed.conditions], ['failed', 'low', { state: 'unjudged', why: 'assessment-failed' }]);
-    const older = briefJson(briefOf(runs()[4]![1]), local, []);
+    const older = briefJson(briefOf(runs()[4]![1]), local, [], null);
     assert.deepEqual([older.risk, older.conditions.state === 'judged' ? older.conditions.judge : null], [{ state: 'older' }, 'triage']);
-    assert.deepEqual(briefJson(briefOf(runs()[0]![1]), local, []).conditions, { state: 'unjudged', why: 'unrecorded' });
-    for (const one of [json, failed, older]) assert.equal(briefJsonV8.safeParse(one).success, true);
+    assert.deepEqual(briefJson(briefOf(runs()[0]![1]), local, [], null).conditions, { state: 'unjudged', why: 'unrecorded' });
+    for (const one of [json, failed, older]) assert.equal(briefJsonV9.safeParse(one).success, true);
   });
 
   it('keeps version 4 as it was, for the outputs an engine before version 5 wrote', () => {

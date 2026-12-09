@@ -210,7 +210,7 @@ describe('the fault of each check, and the item it gives (R4, R5 of the facts be
   it('names no local path from the error of git in any form of the brief (R5; R15 of the brief of a run)', () => {
     const state = run({ ...failing, base: [['lint', 'skipped', 'no-worktree', 'fatal: could not create work tree dir \'/home/me/.cache/x\': Permission denied']] });
     const brief = briefOf(state);
-    const json = { ...briefJson(brief, { copy: null, record: '/r', repository: '/w', store: '/s', continueCommand: null }, []), local: null };
+    const json = { ...briefJson(brief, { copy: null, record: '/r', repository: '/w', store: '/s', continueCommand: null }, [], null), local: null };
     for (const text of [briefMarkdown(brief, 'report').join('\n'), briefMarkdown(brief, 'chat').join('\n'), briefChatForm(brief).join('\n'), JSON.stringify(json)]) {
       assert.doesNotMatch(text, /\/home\/me|Permission denied|fatal/);
     }

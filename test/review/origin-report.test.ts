@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import { approvalOf } from '../../src/review/approval.ts';
 import { briefOf } from '../../src/review/brief.ts';
-import { briefJson, briefJsonV8 } from '../../src/review/brief-json.ts';
+import { briefJson, briefJsonV9 } from '../../src/review/brief-json.ts';
 import { planFixes } from '../../src/review/fixes.ts';
 import { placeFindings } from '../../src/review/pull-request-view.ts';
 import { findingBlockOf } from '../../src/review/report.ts';
@@ -66,10 +66,10 @@ describe('the origin in the report (R7, R10 of the origin of a finding)', () => 
   });
 });
 
-describe('the origin in the JSON form (R11 of the origin of a finding; version 8 since R16 of what a review asks)', () => {
+describe('the origin in the JSON form (R11 of the origin of a finding; version 9 since a review that reads related repositories)', () => {
   it('gives the origin of deep-review, with no person, and the note of an added line', () => {
-    const json = briefJson(briefOf(withOrigins(readOnlyReported(), originDecisions, ['SWEEP-1']).fold()), local, []);
-    assert.equal(briefJsonV8.safeParse(json).success, true);
+    const json = briefJson(briefOf(withOrigins(readOnlyReported(), originDecisions, ['SWEEP-1']).fold()), local, [], null);
+    assert.equal(briefJsonV9.safeParse(json).success, true);
     assert.deepEqual(json.findings.map((finding) => [finding.id, finding.origin]), [
       ['RIPPLE-1', { value: 'introduced', by: 'decider', decider: originOfValue('introduced'), person: null, addedLine: false, carried: null }],
       ['SWEEP-1', { value: 'existing', by: 'decider', decider: originOfValue('existing'), person: null, addedLine: true, carried: null }],
@@ -78,14 +78,14 @@ describe('the origin in the JSON form (R11 of the origin of a finding; version 8
 
   it('gives the origin of a person over the origin of deep-review, with both', () => {
     const history = withOrigins(readOnlyReported(), originDecisions, ['SWEEP-1']).add('origin.judged', { id: 'SWEEP-1', value: 'worsened', note: 'a new path' });
-    const json = briefJson(briefOf(history.fold()), local, []);
-    assert.equal(briefJsonV8.safeParse(json).success, true);
+    const json = briefJson(briefOf(history.fold()), local, [], null);
+    assert.equal(briefJsonV9.safeParse(json).success, true);
     assert.deepEqual(json.findings[1]!.origin, { value: 'worsened', by: 'person', decider: originOfValue('existing'), person: { value: 'worsened', note: 'a new path', at: history.events.at(-1)!.recordedAt }, addedLine: false, carried: null });
   });
 
   it('gives null for each finding of an older run', () => {
-    const json = briefJson(briefOf(readOnlyReported().fold()), local, []);
-    assert.equal(briefJsonV8.safeParse(json).success, true);
+    const json = briefJson(briefOf(readOnlyReported().fold()), local, [], null);
+    assert.equal(briefJsonV9.safeParse(json).success, true);
     assert.deepEqual(json.findings.map((finding) => finding.origin), [null, null]);
   });
 });

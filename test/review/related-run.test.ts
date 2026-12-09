@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { storePath } from '../../src/related/store.ts';
+import { finderAngles } from '../../src/review/vocabulary.ts';
 import { treesDirectory } from '../../src/related/trees.ts';
 import type { Script } from '../helpers/fake-runtime.ts';
 import { commitAll, createRepository, git, write } from '../helpers/repository.ts';
@@ -59,7 +60,9 @@ describe('a run with a permitted list', { concurrency: sandboxConcurrency }, () 
   it('names the related repository after the survey, fetches its commit, makes its tree, and removes it once the report is written', async (t) => {
     const box = ReviewSandbox.forTest(t);
     const { environment, commit, change } = relatedSandbox(box);
-    box.script(namerScript(change));
+    // The triage's account cites the tree twice: a line the file holds, and one it does not.
+    const cited = `${identity}@${commit.slice(0, 7)}:sql/close_month.sql`;
+    box.script({ ...namerScript(change), triage: { output: { candidates: [], leads: finderAngles.map((angle) => ({ angle, lead: null })), change: { title: 'Port close_month', what: `It ports ${cited}:1, not ${cited}:9.`, why: null, whyFrom: [], restsOn: [] } } } });
     const outcome = await box.review('claude', {}, environment);
     assert.equal(outcome.kind, 'report', box.logs.join('\n'));
     const state = box.run();
@@ -90,6 +93,14 @@ describe('a run with a permitted list', { concurrency: sandboxConcurrency }, () 
     assert.ok(started('survey') < started('related') && started('related') < started('triage'));
     const resolvedAt = events.findIndex(([kind]) => kind === 'related.resolved');
     assert.ok(resolvedAt > 0 && resolvedAt < started('triage'), 'the commits are recorded before the triage starts');
+    // Each citation is checked before the report, which gives the tree and the citation not found (R13, R14).
+    assert.deepEqual(review.related!.citations.map((citation) => [citation.text, citation.place.kind, citation.result]), [[`${cited}:1`, 'triage', 'found'], [`${cited}:9`, 'triage', 'no-line']]);
+    const citedAt = events.findIndex(([kind]) => kind === 'related.cited');
+    assert.ok(citedAt > 0 && citedAt < events.findIndex(([kind]) => kind === 'report.written'), 'the citations are recorded before the report');
+    const report = box.checkpoint.evidence.read(review.report!.report).toString('utf8');
+    assert.match(report, /^### Related repositories$/m);
+    assert.ok(report.includes(`| ${identity} | ${commit.slice(0, 12)} | the remote | the tag v2.3.0 |`), report);
+    assert.ok(report.includes(`- \`${cited}:9\` in the account of the triage: the file has fewer lines.`), report);
     // The store keeps the commit; the trees are gone with the report.
     assert.equal(git(storePath(box.checkpoint.root, identity), 'rev-parse', `refs/related/${commit}`), commit);
     assert.equal(existsSync(treesDirectory(box.checkpoint.root, state.id)), false);

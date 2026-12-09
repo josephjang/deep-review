@@ -12,6 +12,7 @@
 import type { PullRequestFacts, RelatedLost, RelatedResolved } from '../checkpoint/events.ts';
 import { relatedTrees, resolvedEntries, type RelatedState } from '../checkpoint/related-state.ts';
 import type { Phase } from '../review/vocabulary.ts';
+import { newCitations, type CheckedCitation, type PlacedText } from './citations.ts';
 import { gitDirectoryOf, localSources } from './clones.ts';
 import { noReviewedRemotes, resolveEntries, reviewedRemotes, type RelatedFetchContext } from './fetch.ts';
 import { RelatedGit } from './git.ts';
@@ -131,6 +132,11 @@ export class RelatedRun {
       if (made.kind === 'failed') lost.push({ place: tree.place, detail: made.detail });
     }
     return lost.length === 0 ? null : { phase, entries: lost };
+  }
+
+  /** The citations of `texts` that no earlier record holds, each checked in the store (R13): what `related.cited@1` records before a report. */
+  cite(related: RelatedState, texts: readonly PlacedText[]): Promise<CheckedCitation[]> {
+    return newCitations({ git: this.#git, checkpointRoot: this.#options.checkpointRoot }, related, texts);
   }
 
   /** Remove each related tree of the run once its report is written (R18); a later pass of the run prepares them again. */

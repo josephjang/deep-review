@@ -33,6 +33,7 @@ import { excludedLines, settingsHeaderLine, settingsNotes } from './settings-rep
 import { budgetSpendNote, type BudgetSpend } from './spend.ts';
 import { pullRequestWordTables } from './pull-request-words.ts';
 import { conventionsReportSection, surveyLimitations } from './survey-report.ts';
+import { relatedReportSection } from '../related/report.ts';
 import { angles, verdictBasisWords, type Angle, type Phase, type VerdictBasis } from './vocabulary.ts';
 
 /** A Codex Windows sandbox as the ledger records it, which the report renders from rather than from the adapter's vocabulary. */
@@ -327,7 +328,10 @@ function coveredSection(state: RunState, scope: ScopeState, review: ReviewState,
   lines.push(...surveyLimitations(review));
   if (lines.at(-1) === '') lines.pop();
   const shifted = conventions === null ? [] : ['', ...conventions.map((line) => (line.startsWith('## ') ? `#${line}` : line))];
-  return ['## What the review covered', '', ...lines, ...shifted];
+  // The related repositories follow the conventions (R14 of a review that reads related repositories).
+  const related = relatedReportSection(review.related);
+  const relatedShifted = related === null ? [] : ['', ...related.map((line) => (line.startsWith('## ') ? `#${line}` : line))];
+  return ['## What the review covered', '', ...lines, ...shifted, ...relatedShifted];
 }
 
 /**

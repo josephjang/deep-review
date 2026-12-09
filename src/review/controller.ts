@@ -87,6 +87,7 @@ import { budgetBlocker, nextStep, truncated, type DueCheck, type Live, type Unit
 import { checkSettingWords, resolveChecks, surveyFailure, type SurveyInputs } from './survey.ts';
 import { claimPathPlaceholder, namerBodyOf, snapshotIndexPlaceholder, type ChangeMessages } from './tasks.ts';
 import { changeFileStates, type NamerCheckInput } from '../related/names.ts';
+import { citedTexts } from '../related/citations.ts';
 import { RelatedRun } from '../related/run.ts';
 import { treePath } from '../related/trees.ts';
 import type { ExpectedMatch } from './tree.ts';
@@ -1249,6 +1250,16 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
           state = append(checkpoint, state, [{ kind: 'phase.finished', version: writtenVersion('phase.finished', [step.phase]), payload: { phase: step.phase, attempt: step.attempt, outcome: step.outcome, blocker: step.blocker } }]);
           break;
         case 'write-report': {
+          // Each new citation of a related tree in a text the report or the review shows is checked and recorded before the report (R13, R15 of a review that reads related repositories).
+          const citing = state.review!.related;
+          if (citing !== null) {
+            const cited = await relatedRun().cite(citing, citedTexts(state));
+            if (cited.length > 0) {
+              const missed = cited.filter((citation) => citation.result !== 'found').length;
+              log(`phase report: ${String(cited.length)} citation${cited.length === 1 ? '' : 's'} of related trees checked${missed === 0 ? '' : `, ${String(missed)} not found as written`}`);
+              state = append(checkpoint, state, [{ kind: 'related.cited', version: 1, payload: { citations: cited } }]);
+            }
+          }
           // One patch per revision of the run (R13 of the fix pass).
           const fixState = state.review!.fix;
           const patches = fixState === null ? [] : storedPatches(fixState, fixState.revisions).map((patch) => patch.reference);
