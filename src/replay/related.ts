@@ -119,9 +119,9 @@ export async function makeReplayTrees(options: ReplayTreesOptions): Promise<void
   });
   const sources = [...recorded, ...found.sources];
   const fetch: RelatedFetchContext = { git, checkpointRoot: options.output, reviewed, sources, now: () => new Date().toISOString(), platform: options.platform };
-  const context = { git, checkpointRoot: options.output, runId: options.runId, hidden: sources.flatMap((source) => [source.path, source.gitDir]) };
+  const context = { git, checkpointRoot: options.output, runId: options.runId };
   for (const tree of trees) {
-    const made = await prepareTree(context, fetch, tree);
+    const made = await prepareTree(context, () => Promise.resolve(fetch), tree);
     if (made.kind === 'failed') throw new ReplayRefusedError(`The replay cannot make the related tree of ${tree.repository} at ${tree.commit}: ${made.detail}`);
   }
   options.log(`related trees: ${trees.map((tree) => `${tree.repository} at ${tree.commit.slice(0, 12)}`).join(', ')}, in ${treesDirectory(options.output, options.runId)}`);

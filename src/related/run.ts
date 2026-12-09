@@ -14,9 +14,9 @@ import { relatedTrees, type RelatedState } from '../checkpoint/related-state.ts'
 import type { Phase } from '../review/vocabulary.ts';
 import { newCitations, type CheckedCitation, type PlacedText } from './citations.ts';
 import { gitDirectoryOf, localSources } from './clones.ts';
-import { hiddenPaths, noReviewedRemotes, resolveEntries, reviewedRemotes, type RelatedFetchContext } from './fetch.ts';
+import { noReviewedRemotes, resolveEntries, reviewedRemotes, type RelatedFetchContext } from './fetch.ts';
 import { RelatedGit } from './git.ts';
-import { prepareTree, removeTrees, type TreeContext } from './trees.ts';
+import { prepareTree, removeTrees, type TreesOfRun } from './trees.ts';
 
 /** What the related repositories of an invocation read. */
 export interface RelatedRunOptions {
@@ -80,8 +80,8 @@ export class RelatedRun {
   }
 
   /** The trees of the run as the tree module reads them. */
-  #treeContext(fetch: RelatedFetchContext): TreeContext {
-    return { git: this.#git, checkpointRoot: this.#options.checkpointRoot, runId: this.#options.runId, hidden: hiddenPaths(fetch) };
+  #trees(): TreesOfRun {
+    return { git: this.#git, checkpointRoot: this.#options.checkpointRoot, runId: this.#options.runId };
   }
 
   /**
@@ -96,7 +96,7 @@ export class RelatedRun {
     if (entries.length === 0) return { entries: [], fetches: [] };
     const fetch = await this.fetchContext();
     const found = await resolveEntries(fetch, entries);
-    const trees = this.#treeContext(fetch);
+    const trees = this.#trees();
     const resolutions: RelatedResolved['entries'] = [];
     for (const resolution of found.entries) {
       const entry = entries.find((given) => given.place === resolution.place)!;
@@ -105,7 +105,7 @@ export class RelatedRun {
         continue;
       }
       // A tree that an invocation stopped before this record left is reset or made again, as at each later invocation.
-      const made = await prepareTree(trees, fetch, { place: resolution.place, repository: entry.repository, commit: resolution.commit });
+      const made = await prepareTree(trees, () => this.fetchContext(), { place: resolution.place, repository: entry.repository, commit: resolution.commit });
       resolutions.push(made.kind === 'made' ? resolution : { ...resolution, cause: 'checkout' as const, detail: made.detail });
     }
     this.#prepared = true;
@@ -115,8 +115,10 @@ export class RelatedRun {
   /**
    * Prepare each related tree once in an invocation, before its first
    * worker after the phase `related` (R17): reset and cleaned, or made
-   * again. What a tree that cannot be made again gives, with the phase of
-   * that worker, is what `related.lost@1` records; null when each tree is
+   * again. The local sources are listed only when a tree is made again,
+   * so an invocation whose trees all reset runs no search of the clones.
+   * What a tree that cannot be made again gives, with the phase of that
+   * worker, is what `related.lost@1` records; null when each tree is
    * ready, or when the run has none or prepared them already.
    */
   async prepare(related: RelatedState, phase: Phase): Promise<RelatedLost | null> {
@@ -124,11 +126,10 @@ export class RelatedRun {
     this.#prepared = true;
     const trees = relatedTrees(related);
     if (trees.length === 0) return null;
-    const fetch = await this.fetchContext();
-    const context = this.#treeContext(fetch);
+    const context = this.#trees();
     const lost = [];
     for (const tree of trees) {
-      const made = await prepareTree(context, fetch, { place: tree.place, repository: tree.entry.repository, commit: tree.resolution.commit! });
+      const made = await prepareTree(context, () => this.fetchContext(), { place: tree.place, repository: tree.entry.repository, commit: tree.resolution.commit! });
       if (made.kind === 'failed') lost.push({ place: tree.place, detail: made.detail });
     }
     return lost.length === 0 ? null : { phase, entries: lost };
@@ -151,6 +152,6 @@ export class RelatedRun {
   async remove(related: RelatedState): Promise<void> {
     this.#prepared = false;
     const trees = (related.named?.entries ?? []).flatMap((entry, index) => (entry.state === 'accepted' ? [{ place: index + 1, repository: entry.repository }] : []));
-    await removeTrees({ git: this.#git, checkpointRoot: this.#options.checkpointRoot, runId: this.#options.runId, hidden: [] }, trees);
+    await removeTrees(this.#trees(), trees);
   }
 }
