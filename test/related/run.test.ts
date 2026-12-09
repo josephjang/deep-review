@@ -5,7 +5,7 @@ import { describe, it } from 'node:test';
 import type { RelatedEntry, RelatedNamed } from '../../src/checkpoint/events.ts';
 import { emptyRelatedState, type RelatedState } from '../../src/checkpoint/related-state.ts';
 import { RelatedRun } from '../../src/related/run.ts';
-import { storePath } from '../../src/related/store.ts';
+import { storeLockPath, storePath } from '../../src/related/store.ts';
 import { treePath, treesDirectory } from '../../src/related/trees.ts';
 import { relatedMachine, type RelatedMachine } from '../helpers/related.ts';
 import { commitAll, createRepository, git, write } from '../helpers/repository.ts';
@@ -61,5 +61,12 @@ describe('the removal of the related trees of a run', () => {
     assert.equal(existsSync(treesDirectory(machine.checkpointRoot, runId)), false);
     await relatedRun(machine).remove(named([{ ...accepted(identity, null), state: 'outside-list' }]));
     assert.equal(existsSync(treesDirectory(machine.checkpointRoot, runId)), false, 'a second removal converges');
+  });
+
+  it('takes no lock for an accepted entry that has neither a tree nor a store', async (t) => {
+    const machine = relatedMachine(t);
+    const never = 'github.com/fixture/never-fetched';
+    await relatedRun(machine).remove(named([accepted(never, null)]));
+    assert.equal(existsSync(storeLockPath(machine.checkpointRoot, never)), false);
   });
 });
