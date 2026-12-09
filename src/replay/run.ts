@@ -208,6 +208,8 @@ export function writeWhole(path: string, text: string): void {
  * own checkpoint there, which a second replay into the same directory is
  * refused while this one runs. Two at once would each write the results
  * from what it read, and the later write would drop the other's samples.
+ * A dry run holds it while it makes the related trees, which it would
+ * otherwise reset or remake under the workers of the replay that holds it.
  */
 function holdOutput(output: string): ReleaseLock {
   try {
@@ -425,11 +427,13 @@ async function takeSamples(plan: SamplingPlan): Promise<Pick<ReplayOutcome, 'res
  * Replay the verifiers of a recorded run and return what the samples say.
  * In order: read the run and the groups it launched a verifier for; refuse
  * a tree that is not the reviewed commit, unchanged, and an output
- * directory inside that tree; build every group's prompt; then, unless
- * this is a dry run, hold the output directory and take `repeat` samples
- * (`takeSamples`), added to the results the directory already holds.
- * Nothing is written before the tree, the output directory and every
- * prompt have passed.
+ * directory inside that tree; build every group's prompt; then hold the
+ * output directory and make the related trees the prompts name. A dry run
+ * releases the directory and writes the prompts; any other replay keeps
+ * it and takes `repeat` samples (`takeSamples`), added to the results the
+ * directory already holds. A dry run that names no related tree takes no
+ * hold, since it writes nothing but its prompts. Nothing is written before
+ * the tree, the output directory and every prompt have passed.
  */
 export async function replayVerifier(options: ReplayOptions): Promise<ReplayOutcome> {
   const { source, log } = options;
@@ -462,11 +466,12 @@ export async function replayVerifier(options: ReplayOptions): Promise<ReplayOutc
   // A replayed verifier is a reading worker launched with no scratch directory of its own, so it gets one exactly when its runtime can allow a reading worker one (`chooseScratch`); a run with runs on the record asks it for a probe to match.
   const probeScratch = state.review?.citedRuns === true ? adapter.capabilities.readOnlyScratch : null;
   const prompted: PromptedGroup[] = groups.map((group) => ({ group, prompt: replayPrompt(source.evidence.read(group.launch.prompt).toString('utf8'), { scratch: group.launch.scratch, tree, blobs, roleText, probeScratch, relatedDirectoryOf: (place) => replayTreePath(output, state.id, place) }) }));
+  const places = [...new Set(prompted.flatMap(({ prompt }) => treePlacesOf(prompt)))].sort((a, b) => a - b);
   /** Make the related trees the prompts name, in the output directory, before any prompt is written or sent. */
   const makeTrees = (): Promise<void> => makeReplayTrees({
     runId: state.id,
     related: state.review?.related ?? null,
-    places: [...new Set(prompted.flatMap(({ prompt }) => treePlacesOf(prompt)))].sort((a, b) => a - b),
+    places,
     recordedRoot: source.root,
     output,
     tree,
@@ -493,9 +498,17 @@ export async function replayVerifier(options: ReplayOptions): Promise<ReplayOutc
   if (options.dryRun === true) {
     // Read first, so results a replay would refuse are refused before any prompt is written.
     const results = startingResults();
+    // Making the trees resets or remakes them under any replay that holds this directory, so a dry run holds it while it makes them, and only then; one that names no tree writes nothing but its prompts.
+    if (places.length > 0) {
+      const release = holdOutput(output);
+      try {
+        await makeTrees();
+      } finally {
+        release();
+      }
+    }
     const directory = join(output, promptsDirectoryName);
     mkdirSync(directory, { recursive: true });
-    await makeTrees();
     for (const { group, prompt } of prompted) {
       const path = join(directory, `${group.phase}-${group.id}.md`);
       writeWhole(path, prompt);
