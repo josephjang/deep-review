@@ -137,6 +137,20 @@ interface CloneConfiguration {
   readonly partial: boolean;
 }
 
+/**
+ * A boolean of git configuration as git reads it, or null when git would
+ * call it no boolean: a key with no value (null) is true, the empty text is
+ * false, `true`, `yes` and `on` are true and `false`, `no` and `off` are
+ * false in any case, and an integer is true unless it is 0.
+ */
+export function gitBoolean(value: string | null): boolean | null {
+  if (value === null) return true;
+  const lower = value.toLowerCase();
+  if (lower === '' || lower === 'false' || lower === 'no' || lower === 'off') return false;
+  if (lower === 'true' || lower === 'yes' || lower === 'on') return true;
+  return /^[+-]?[0-9]+$/.test(lower) ? Number(lower) !== 0 : null;
+}
+
 /** Read the local configuration of the clone at `gitDir`, or null when git refuses to read it. */
 async function cloneConfiguration(git: RelatedGit, gitDir: string): Promise<CloneConfiguration | null> {
   const outcome = await git.run(gitDir, ['config', '--local', '-z', '--get-regexp', '^(remote\\..+\\.(url|promisor)|extensions\\.partialclone|core\\.bare)$']);
@@ -149,12 +163,14 @@ async function cloneConfiguration(git: RelatedGit, gitDir: string): Promise<Clon
     if (record === '') continue;
     const newline = record.indexOf('\n');
     const key = newline < 0 ? record : record.slice(0, newline);
-    const value = newline < 0 ? 'true' : record.slice(newline + 1);
+    // A key with no value, which git reads as the boolean true, comes with no newline.
+    const value = newline < 0 ? null : record.slice(newline + 1);
     const lower = key.toLowerCase();
-    if (lower === 'core.bare') bare = value.toLowerCase() === 'true';
+    if (lower === 'core.bare') bare = gitBoolean(value) === true;
     else if (lower === 'extensions.partialclone') partial = true;
-    else if (lower.startsWith('remote.') && lower.endsWith('.promisor')) partial ||= value.toLowerCase() !== 'false';
-    else if (lower.startsWith('remote.') && lower.endsWith('.url')) urls.push([key.slice('remote.'.length, -'.url'.length), value]);
+    // A promisor that is no boolean counts as one that is set, so a clone that may fetch on demand is never read.
+    else if (lower.startsWith('remote.') && lower.endsWith('.promisor')) partial ||= gitBoolean(value) !== false;
+    else if (lower.startsWith('remote.') && lower.endsWith('.url')) urls.push([key.slice('remote.'.length, -'.url'.length), value ?? '']);
   }
   return { urls, bare, partial };
 }
