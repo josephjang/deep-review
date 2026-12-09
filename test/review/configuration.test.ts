@@ -75,7 +75,7 @@ describe('the settings in a run (R1, R4 to R6, R10, R11 of the configuration)', 
     assert.deepEqual(settings.files, []);
     assert.equal((settings.repository as { state: string }).state, 'absent');
     for (const [name, layer] of Object.entries(settings.layers)) assert.equal(layer, name === 'runtimes.claude.executable' || name === 'runtimes.claude.args' ? 'flag' : 'default', name);
-    assert.deepEqual(settings.values, { 'review.base': null, 'scope.default': 'auto', 'scope.exclude': [], 'tools.path': [], 'findings.existing.critical': 'act', 'findings.existing.major': 'act', 'findings.existing.minor': 'act' });
+    assert.deepEqual(settings.values, { 'review.base': null, 'scope.default': 'auto', 'scope.exclude': [], 'tools.path': [], 'findings.existing.critical': 'act', 'findings.existing.major': 'act', 'findings.existing.minor': 'act', 'related.repositories': [], 'related.clones': [] });
     assert.ok(box.logs.includes(`run ${box.run().id}: settings from the defaults and the flags; no configuration file`), box.logs.join('\n'));
     assert.deepEqual(box.run().scope?.excluded, { paths: [], count: 0 });
   });
@@ -122,7 +122,7 @@ describe('the settings in a run (R1, R4 to R6, R10, R11 of the configuration)', 
       const checks = fixes ? { checks: flagCheckSettings({}, []) } : {};
       const source = sourceFor(box, { operator: 'schema = 1\nfindings.existing.major = "leave"\nfindings.existing.minor = "leave"\n', sets: ['findings.existing.critical="follow-up"'], ...checks });
       await box.review('claude', { configuration: source, ...(fixes ? { fix: flagCheckSettings({}, []) } : {}) });
-      assert.equal(box.checkpoint.ledger.events(box.run().id).find((event) => event.kind === 'review.configured')!.version, 17, fixes ? 'a run that fixes' : 'a run that only reviews');
+      assert.equal(box.checkpoint.ledger.events(box.run().id).find((event) => event.kind === 'review.configured')!.version, 19, fixes ? 'a run that fixes' : 'a run that only reviews');
       const { settings } = configuredPayload(box);
       assert.deepEqual(names.map((name) => [settings.values[name], settings.layers[name]]), [['follow-up', 'flag'], ['follow-up', 'repository'], ['leave', 'operator']], 'repository-first: the repository\'s file over the operator\'s');
     }

@@ -433,9 +433,9 @@ describe('the explanation phase of a run whose writer writes the review', () => 
       state: writing().fold(), worktree: fixture.repo, roles,
       configuration: { ...configuration, roles: reviewRoles.map((role) => ({ role, model: 'opus', effort: 'high' as const, budgetUsd: 8, timeoutMs: 1_800_000 })) },
       scopeBlock: () => '## Scope', survey: () => { throw new Error('no survey'); }, commitMessages: () => messages, evidence: fixture.evidence,
-      newScratch: () => { throw new Error('the writer has no scratch'); }, snapshotCommand: () => 'snapshot', unelevatedEditors: false, readerScratch: true,
+      newScratch: () => { throw new Error('the writer has no scratch'); }, snapshotCommand: () => 'snapshot', unelevatedEditors: false, readerScratch: true, withholdShell: true,
       claims: { directoryOf: () => '/claims', command: () => 'claim', live: () => null, caseInsensitive: () => false }, documentation: () => ({ patches: [], exclude: [] }),
-      writer: () => ({ machine: machine(fixture.repo), withholdShell: true }),
+      writer: () => ({ machine: machine(fixture.repo) }),
     };
     const invocation = invocationFor(writerUnit, context);
     assert.equal(invocation.outputSchema, writerOutputSchemaV4);
@@ -726,9 +726,10 @@ describe('the explanation phase (R18, R19, TD8)', () => {
       snapshotCommand: () => 'snapshot',
       unelevatedEditors: false,
       readerScratch: true,
+      withholdShell: withholdShell ?? true,
       claims: { directoryOf: () => '/claims', command: () => 'claim', live: () => null, caseInsensitive: () => false },
       documentation: () => ({ patches: [], exclude: [] }),
-      ...(withholdShell === null ? {} : { writer: () => ({ machine: machine(fixture.repo), withholdShell }) }),
+      ...(withholdShell === null ? {} : { writer: () => ({ machine: machine(fixture.repo) }) }),
     });
     const claude = invocationFor(writerUnit, context(true));
     assert.equal(claude.shell, false);
@@ -974,9 +975,9 @@ describe('the explanation phase of a run whose review reads as a report (R4, R10
       state: history.fold(), worktree: fixture.repo, roles,
       configuration: { ...configuration, roles: reviewRoles.map((role) => ({ role, model: 'opus', effort: 'high' as const, budgetUsd: 8, timeoutMs: 1_800_000 })) },
       scopeBlock: () => '## Scope', survey: () => { throw new Error('no survey'); }, commitMessages: () => { throw new Error('no commit message'); }, evidence: fixture.evidence,
-      newScratch: () => { throw new Error('the writer has no scratch'); }, snapshotCommand: () => 'snapshot', unelevatedEditors: false, readerScratch: true,
+      newScratch: () => { throw new Error('the writer has no scratch'); }, snapshotCommand: () => 'snapshot', unelevatedEditors: false, readerScratch: true, withholdShell: true,
       claims: { directoryOf: () => '/claims', command: () => 'claim', live: () => null, caseInsensitive: () => false }, documentation: () => ({ patches: [], exclude: [] }),
-      writer: () => ({ machine: machine(fixture.repo), withholdShell: true }),
+      writer: () => ({ machine: machine(fixture.repo) }),
     };
     assert.equal(invocationFor(writerUnit, context).outputSchema, writerOutputSchemaV2);
     const [event] = contribution(history, fixture, receipt(goodReport()));
@@ -1189,9 +1190,9 @@ describe('the explanation phase of a run whose review opens with the core of the
       state, worktree: fixture.repo, roles,
       configuration: { ...configuration, roles: reviewRoles.map((role) => ({ role, model: 'opus', effort: 'high' as const, budgetUsd: 8, timeoutMs: 1_800_000 })) },
       scopeBlock: () => '## Scope', survey: () => { throw new Error('no survey'); }, commitMessages: () => { seen.push('read'); return messages; }, evidence: fixture.evidence,
-      newScratch: () => { throw new Error('the writer has no scratch'); }, snapshotCommand: () => 'snapshot', unelevatedEditors: false, readerScratch: true,
+      newScratch: () => { throw new Error('the writer has no scratch'); }, snapshotCommand: () => 'snapshot', unelevatedEditors: false, readerScratch: true, withholdShell: true,
       claims: { directoryOf: () => '/claims', command: () => 'claim', live: () => null, caseInsensitive: () => false }, documentation: () => ({ patches: [], exclude: [] }),
-      writer: () => ({ machine: machine(fixture.repo), withholdShell: true }),
+      writer: () => ({ machine: machine(fixture.repo) }),
     };
     const invocation = invocationFor(writerUnit, context);
     assert.equal(invocation.outputSchema, writerOutputSchemaV3);

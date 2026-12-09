@@ -211,8 +211,8 @@ function missingWords(layer: FileLayer, now: ResolvedSettings): string {
   return 'is gone since the run recorded it';
 }
 
-/** The settings a run records but does not keep: each command that calls gh resolves them again (R15 of the review on the pull request). */
-const perCommand: readonly SettingName[] = ['github.executable', 'github.args'];
+/** The settings a run records but does not keep: each command that calls gh resolves them again (R15 of the review on the pull request), and each invocation reads the local clones again (the section "A resumed run, a continued run and a replay" of the design of a review that reads related repositories). */
+const perCommand: readonly SettingName[] = ['github.executable', 'github.args', 'related.clones'];
 
 /** A setting's value as a run pins it: the check timeout in whole milliseconds, so a value the pin rounded reads as unchanged. */
 const comparable = (name: SettingName, value: unknown): unknown => (name === 'checks.timeout_minutes' && typeof value === 'number' ? checkTimeoutMs(value) : value);

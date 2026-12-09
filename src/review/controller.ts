@@ -19,10 +19,10 @@ import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { Checkpoint, NewEvent } from '../checkpoint/checkpoint.ts';
-import type { Blocker, CheckRan, CheckStarted, ClaimsLost, DecisionsRecorded, ExplanationRecorded, FilesClaimed, FixPinnedV2, FixReopened, PlannedCheckV3, PullRequestFacts, ReviewConfiguration, ReviewConfigurationV17, ReviewConfigurationV18, ReviewLimits, ScopeRequest, SurveyRecorded, TreeRestored, TreeRevised } from '../checkpoint/events.ts';
-import { carriedEntriesLimitV1, isDocumentItem, reviewConfiguredV17, reviewConfiguredV18 } from '../checkpoint/events.ts';
+import type { Blocker, CheckRan, CheckStarted, ClaimsLost, DecisionsRecorded, ExplanationRecorded, FilesClaimed, FixPinnedV2, FixReopened, PlannedCheckV3, PullRequestFacts, ReviewConfiguration, ReviewConfigurationV19, ReviewConfigurationV20, ReviewLimits, ScopeRequest, SurveyRecorded, TreeRestored, TreeRevised } from '../checkpoint/events.ts';
+import { carriedEntriesLimitV1, isDocumentItem, reviewConfiguredV19, reviewConfiguredV20 } from '../checkpoint/events.ts';
 import { locateCheckpoint } from '../checkpoint/locate.ts';
-import { fixSettingsRecordOf, settingOf, settingsRecordV4Of, settingsRecordV5Of } from '../config/record.ts';
+import { fixSettingsRecordOf, settingOf, settingsRecordV6Of, settingsRecordV7Of } from '../config/record.ts';
 import { earlierJudgments } from './earlier-judgments.ts';
 import { resolvedValue, withChangedPaths, type ResolvedSettings } from '../config/resolve.ts';
 import { isConfiguredRuntime, runtimeSettingNames } from '../config/settings.ts';
@@ -85,7 +85,9 @@ import { budgetSpendOf, progressWords, spendWords, statisticsOf, type BudgetSpen
 import { budgetStoppedRun, currentPhase, reviewStatus } from './state.ts';
 import { budgetBlocker, nextStep, truncated, type DueCheck, type Live, type Unit } from './steps.ts';
 import { checkSettingWords, resolveChecks, surveyFailure, type SurveyInputs } from './survey.ts';
-import { claimPathPlaceholder, snapshotIndexPlaceholder, type ChangeMessages } from './tasks.ts';
+import { claimPathPlaceholder, namerBodyOf, snapshotIndexPlaceholder, type ChangeMessages } from './tasks.ts';
+import { changeFileStates, type NamerCheckInput } from '../related/names.ts';
+import { RelatedRun } from '../related/run.ts';
 import type { ExpectedMatch } from './tree.ts';
 import { blockerActions, checkKinds, decisionCounts, decisionCountWords, isEditingPhase, isTreeCheckPhase, lostClaimWords, maxRecordedTextLength, pinnedRuntimeAction, unitName, wayOut, type CheckKind, type CheckPhase, type Phase, type PinnedUse, type TreeCheckPhase } from './vocabulary.ts';
 
@@ -686,6 +688,8 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
   const caseInsensitive = once(() => caseInsensitiveFileSystem(options.worktree));
   const directories = claimsDirectories({ scratchBase, runId, worktree: options.worktree, state: () => state, caseInsensitive, command: (key, directory) => claimCommandFor(engineEntry, key, directory), log });
   const { claims } = directories;
+  /** The texts the check of the namer's answer reads, given once the run's scope is known. */
+  let relatedTexts: (() => Omit<NamerCheckInput, 'permitted'>) | null = null;
   /** What turning a worker's work into events reads, from the fold as it is now. */
   const revisionContext = (): RevisionContext => ({ state, worktree: options.worktree, evidence: checkpoint.evidence, match: content.match, claims });
   // The git common directory, which the writer's task is cleaned of with the other places of the run, asked of git once, when a writer first launches (R11 of the review on the pull request).
@@ -694,11 +698,10 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
    * What a writer launches with (R11, R18 of the review on the pull
    * request): the machine its task is cleaned of, from the run as it is
    * now, so the scratch directories of every worker launched so far are
-   * among its places, and whether the runtime can run it without a shell.
+   * among its places.
    */
   const writerLaunch = (): WriterLaunch => ({
     machine: machineContextOf({ worktree: state.worktree, checkpoint: checkpoint.root, gitCommon: gitCommon(), engine: dirname(engineEntry), workers: state.workers, environment: commandEnvironment, platform }),
-    withholdShell: adapter.capabilities.withholdShell,
   });
   /** The patch series of `revisions`, put in the evidence store: one patch per revision, rendered from the frozen bytes in ledger order, each with the message its commit would carry, whose subject it is given with (R13, R20, TD12 of the fix pass). */
   const storedPatches = (fix: FixState, revisions: readonly TreeRevised[]): DocumentationPatch[] => {
@@ -754,7 +757,7 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
         }
       }
       const settling = phase === 'fixes' ? directories.settleReading(settled.unit.key) : { access: claims, lost: false };
-      const events = contributionOf(settled.unit, receipt, { ...revisionContext(), claims: settling.access, survey: surveyInputs, claimsLost: settling.lost, log: (line) => log(`worker ${settled.unit.role} ${name}: ${line}`) });
+      const events = contributionOf(settled.unit, receipt, { ...revisionContext(), claims: settling.access, survey: surveyInputs, claimsLost: settling.lost, log: (line) => log(`worker ${settled.unit.role} ${name}: ${line}`), ...(relatedTexts === null ? {} : { related: relatedTexts }) });
       for (const event of events) {
         for (const line of claimLines(event)) log(line);
         if (event.kind === 'attempt.failed') log(`worker ${settled.unit.role} ${name}: attempt failed: ${(event.payload as { reason: string }).reason}`);
@@ -812,7 +815,7 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
       // The checks are planned when the survey completes, not here (R6 of the repository survey); the settings are recorded with the configuration, before the first worker (R6 of the configuration), the language of the review among them for a run that explains it (R20 of the review on the pull request). Version 14 says the run assesses the risk of its change (TD2 of the risk of a change) and has the documentation step (TD4 of the documentation step), the checks on the base (TD8 of the facts before a merge) and runs on the record (TD6 of runs on the record); version 15 also says it explains its review (TD8 of the review on the pull request), that its review reads as a report (TD1, TD2 of the review that reads as a report), that it opens with the core of the change (TD1 of the core of the change on the pull request) and that its writer writes every sentence of the review (TD1 of the review in the writer's words); version 16 also records the policy of the review that publish posts (TD1 of the review that approves); versions 17 and 18, the ones written, are versions 14 and 16 with the 3 settings of the response (TD4 of what a review asks).
       state = append(checkpoint, state, [{ kind: 'review.configured', version: configure.version, payload: configure.payload }]);
       const pinnedNow = configure.payload;
-      const language = configure.version === 18 ? `; it explains its review in ${configure.payload.settings.values['review.language']}, its writer answering at version 5` : '';
+      const language = configure.version === 20 ? `; it explains its review in ${configure.payload.settings.values['review.language']}, its writer answering at version 5` : '';
       // A run of a pull request is configured read-only with --fix too, and this command continues it once its report is written (R1 of the review of a fix run): said by the rule runReview continues it by, not by the version of its configuration.
       const continues = (options.fix ?? null) !== null && continuesAfterReport(state, options.scope) ? `; ${continuedAfterReportWords}` : '';
       log(`run ${runId}: configured for ${pinnedNow.runtime} ${pinnedNow.version}, models ${pinnedNow.models.strong} and ${pinnedNow.models.fast}${pinnedNow.fix ? ', with the fix pass' : ''}${pinnedNow.codex === null ? '' : `, Codex Windows sandbox ${pinnedNow.codex.windowsSandbox}`}; the reviewer's own rules: ${pinnedNow.survey.userRules}${language}${continues}`);
@@ -860,6 +863,43 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
         return { kind: 'unreadable', reason };
       }
     });
+    /**
+     * The related repositories of this invocation (the sections "The fetch
+     * and the store" and "The related trees" of the design of a review that
+     * reads related repositories), made when first asked for, in a run with
+     * the phase related alone.
+     */
+    const relatedRun = once(() => new RelatedRun({ runId, checkpointRoot: checkpoint.root, worktree: options.worktree, environment, platform, clones: relatedClones(), log }));
+    /**
+     * The paths of `related.clones` as the settings give them now: each
+     * invocation reads them again, since a path is a fact of the machine of
+     * the invocation and a later value can only give a recorded commit (the
+     * section "A resumed run, a continued run and a replay" of the design of
+     * a review that reads related repositories). A configuration that cannot
+     * be read now gives the recorded value.
+     */
+    const relatedClones = (): readonly string[] => {
+      try {
+        const now = source.resolve({ base: scope.base, policy: readPolicy(options.rolesRoot), runtime: adapter.name, costInUsd: adapter.capabilities.costInUsd });
+        return resolvedValue(now, 'related.clones') ?? [];
+      } catch (error) {
+        log(`run ${runId}: the configuration cannot be read now, so the related repositories use the local clones the run recorded: ${error instanceof Error ? error.message : String(error)}`);
+        return settingOf(configuration, 'related.clones').value ?? [];
+      }
+    };
+    /** The description of the pull request as the namer's task gives it and its check reads it, cut at its limit; null for an empty one. */
+    const pullRequestText = once((): { readonly title: string; readonly body: string | null } | null => {
+      const request = scope.pullRequest;
+      if (request === null) return null;
+      return { title: request.title, body: request.body === null ? null : namerBodyOf(checkpoint.evidence.read(request.body).toString('utf8')).text };
+    });
+    /** The identity of the repository under review for the namer's task, read before the namer launches. */
+    let reviewedIdentity: string | null = null;
+    /** The texts the check of the namer's answer reads (R5 of a review that reads related repositories): the commits of the change, the pull request as its task gave it, and the 2 states of each file. */
+    relatedTexts = (): Omit<NamerCheckInput, 'permitted'> => {
+      const messages = changeMessages();
+      return { commits: messages.kind === 'read' ? messages.messages : [], pullRequest: pullRequestText(), fileOf: changeFileStates(options.worktree, scope, changeShapeOf(scope) !== 'commit') };
+    };
     const blocks: { survey?: string; rest?: string; withChange?: string } = {};
     /**
      * The scope block a phase's workers receive, each rendered once: the
@@ -1067,6 +1107,15 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
           state = append(checkpoint, state, [{ kind: 'origins.carried', version: 1, payload: { entries } }]);
           break;
         }
+        case 'resolve-related': {
+          // Code finds and gets the commit of each accepted entry and makes its tree, after each fetch, before the triage starts (R7 to R9, TD3 of a review that reads related repositories).
+          const resolved = await relatedRun().resolve(state.review!.related!);
+          const read = resolved.entries.filter((entry) => entry.cause === null).length;
+          log(`phase related: ${String(read)} related repositor${read === 1 ? 'y' : 'ies'} read${resolved.entries.length === read ? '' : `, ${String(resolved.entries.length - read)} not read`}`);
+          for (const entry of resolved.entries) if (entry.cause !== null) log(`phase related: entry ${String(entry.place)}: ${entry.cause}: ${entry.detail ?? ''}`);
+          state = append(checkpoint, state, [{ kind: 'related.resolved', version: 1, payload: resolved }]);
+          break;
+        }
         case 'plan-second-round': {
           const { blocked, clusters, batches } = step.plan;
           log(blocked.length === 0 ? 'phase fixes: no finding for a second round' : `phase fixes: second round for ${blocked.map((finding) => finding.id).join(', ')}, in ${String(clusters.length)} cluster${clusters.length === 1 ? '' : 's'} and ${String(batches.length)} batch${batches.length === 1 ? '' : 'es'}`);
@@ -1103,6 +1152,10 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
                 degraded(`${degradation.key} not attempted${degradation.cause === 'budget' ? ' (budget)' : ''}`, degradation.reason);
                 // What failed workers left is already recorded, with each failure (R20 of the fix pass).
                 return { kind: 'unit.unattempted', version: writtenVersion('unit.unattempted', [degradation.phase]), payload: { phase: degradation.phase, key: degradation.key, cause: degradation.cause, reason: degradation.reason } };
+              case 'related.failed':
+                // The run goes on with no related tree, and the report says so (R10 of a review that reads related repositories).
+                degraded('no related repository is read', degradation.reason);
+                return { kind: 'related.failed', version: 1, payload: { reason: degradation.reason } };
               case 'explanation.dropped': {
                 // The parts an earlier answer of the writer passed are kept, and every other is dropped with the reason, so the run writes its report (R18 of the review on the pull request).
                 const dropped = droppedExplanation(state, revisionContext(), degradation.reason);
@@ -1115,6 +1168,18 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
           break;
         }
         case 'launch': {
+          const related = state.review!.related;
+          // The identity of the repository under review, for the namer's task, which reads git and so is read before the launch.
+          if (related !== null && step.units.some((unit) => unit.phase === 'related')) reviewedIdentity = await relatedRun().reviewedIdentity(scope.pullRequest);
+          // The trees are prepared before the first worker after the phase related in each invocation, and a tree that cannot be made again is recorded lost before that worker starts (R17 of a review that reads related repositories).
+          const after = step.units.find((unit) => unit.phase !== 'survey' && unit.phase !== 'related');
+          if (related?.resolved !== null && related?.resolved !== undefined && after !== undefined) {
+            const lost = await relatedRun().prepare(related, after.phase);
+            if (lost !== null) {
+              for (const entry of lost.entries) log(`phase ${after.phase}: the related tree of entry ${String(entry.place)} is lost: ${entry.detail}`);
+              state = append(checkpoint, state, [{ kind: 'related.lost', version: 1, payload: lost }]);
+            }
+          }
           const context: PhaseContext = {
             state,
             worktree: options.worktree,
@@ -1131,6 +1196,8 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
             claims,
             documentation: () => ({ patches: fixPatches(state), exclude: state.scope?.request.exclude ?? [] }),
             writer: writerLaunch,
+            namer: () => ({ repository: reviewedIdentity, pullRequest: pullRequestText() }),
+            withholdShell: adapter.capabilities.withholdShell,
           };
           for (const unit of step.units) {
             // A fixer's claims directory is ready before its task reads the live markers and before the fixer can run the claim command into it; one this engine prepared and finds gone launches nothing more (R12).
@@ -1185,6 +1252,9 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
           log(`run ${runId}: report written to ${checkpoint.evidence.pathOf(report)}${patches.length === 0 ? '' : `, with ${String(patches.length)} patch${patches.length === 1 ? '' : 'es'}`}`);
           // The copy is the string the store holds, after the record, so the copy that review writes equals its record (R14 of the brief of a run).
           copied = { path: writeReportCopy(reportCopyPath(checkpoint.root, state), text, runId, log) };
+          // The trees go once the report is complete; a later pass of the run makes them again (R18 of a review that reads related repositories).
+          const related = state.review!.related;
+          if (related !== null) await relatedRun().remove(related);
           if (continuing !== null) log(`run ${runId}: the run budget stopped its fix pass; ${continuing} continues it`);
           break;
         }
@@ -1335,7 +1405,7 @@ interface OpenedRun {
   /** The scope to capture, for a run that has none yet, with the patterns `scope.exclude` leaves out, the base its configuration was read at and the pull request whose change it is, if any; null for one that captured it. */
   readonly capture: { readonly request: ScopeRequest; readonly exclude: readonly string[]; readonly base: string; readonly pullRequest: CapturedPullRequest | null } | null;
   /** The configuration to pin, for a run not yet configured, at the version that says what the run plans, with the settings it was resolved from; null for one whose configuration is pinned. */
-  readonly configure: ({ readonly version: 17; readonly payload: ReviewConfigurationV17 } | { readonly version: 18; readonly payload: ReviewConfigurationV18 }) & { readonly resolved: ResolvedSettings } | null;
+  readonly configure: ({ readonly version: 19; readonly payload: ReviewConfigurationV19 } | { readonly version: 20; readonly payload: ReviewConfigurationV20 }) & { readonly resolved: ResolvedSettings } | null;
   /** The continuation to pin, for a finished read-only run this command continues into the fix pass, with where its read-only report is; null otherwise (R1 of fix pass continuation). */
   readonly continuation: { readonly pin: FixPinnedV2; readonly report: string } | null;
 }
@@ -1561,10 +1631,10 @@ async function openRun(context: OpenContext): Promise<OpenedRun> {
       const version = await qualify(context.adapter, executable, executableArgs, toolsPath, context, null);
       const { checks, fixes, survey, ...rest } = policyResolved;
       const payload = { ...rest, roles: [...policyResolved.roles], executable, executableArgs, version, fix: fix !== null, checks: fix === null ? null : checks, fixes: fix === null ? null : fixes, survey };
-      // Version 18 and version 17 also record the 3 settings of the response, which the demand of each finding reads from the record alone, a continued run as well (R10, TD4 of what a review asks).
-      configure = explains ? { version: 18, payload: { ...payload, settings: settingsRecordV5Of(resolved, payload) }, resolved } : { version: 17, payload: { ...payload, settings: settingsRecordV4Of(resolved, payload) }, resolved };
+      // Version 18 and version 17 also record the 3 settings of the response, which the demand of each finding reads from the record alone, a continued run as well (R10, TD4 of what a review asks); versions 20 and 19, the ones written, are them with the 2 settings of the related repositories, whose permitted list gives a run the phase related (TD9 of a review that reads related repositories).
+      configure = explains ? { version: 20, payload: { ...payload, settings: settingsRecordV7Of(resolved, payload) }, resolved } : { version: 19, payload: { ...payload, settings: settingsRecordV6Of(resolved, payload) }, resolved };
       // Checked before the run exists: a configuration the ledger would refuse must not leave a run with its scope and no configuration behind.
-      const recordable = (configure.version === 18 ? reviewConfiguredV18 : reviewConfiguredV17).safeParse(configure.payload);
+      const recordable = (configure.version === 20 ? reviewConfiguredV20 : reviewConfiguredV19).safeParse(configure.payload);
       if (!recordable.success) throw new Error(`The engine built a configuration its ledger refuses, so no run is created: ${recordable.error.message}`);
     }
     const state = found ?? checkpoint.createRun({ worktree: context.worktree });

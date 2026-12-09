@@ -9,13 +9,14 @@
  */
 import { join } from 'node:path';
 import type { NewEvent } from '../checkpoint/checkpoint.ts';
-import { isDocumentItem, recordedDecisionSchemaV3, type AssessmentRecorded, type CandidatesRecorded, type CandidatesRecordedV2, type DecisionsRecordedV3, type DecisionsRecordedV4, type DeduplicationRecorded, type Lead, type PinnedRole, type RankedFinding, type RankingRecorded, type RecordedCandidate, type RecordedDecision, type RecordedDecisionV3, type RecordedDecisionV4, type CarriedEntry, type ReviewConfiguration, type SurveyRecorded, type TreeRevised, type VerdictsRecorded, type VerdictsRecordedV2, type VerdictsRecordedV3 } from '../checkpoint/events.ts';
+import { isDocumentItem, recordedDecisionSchemaV3, type AssessmentRecorded, type CandidatesRecorded, type CandidatesRecordedV2, type DecisionsRecordedV3, type DecisionsRecordedV4, type DeduplicationRecorded, type Lead, type PinnedRole, type RankedFinding, type RankingRecorded, type RecordedCandidate, type RecordedDecision, type RecordedDecisionV3, type RecordedDecisionV4, type CarriedEntry, type RelatedNamed, type ReviewConfiguration, type SurveyRecorded, type TreeRevised, type VerdictsRecorded, type VerdictsRecordedV2, type VerdictsRecordedV3 } from '../checkpoint/events.ts';
 import { decisionOf, decisionsVersionOf, passOf, standingAnswer } from '../checkpoint/answer-state.ts';
 import { allBatches, clusterClaims, exactPath, failedAtBaseline, failingBaselineRun, fixPassRevisedPaths, heldByOthers, kindsTakenToBase, lastAnswerOf, lastClaimOf, lastFreshRun, ownedFiles, repairTargets, roundOf, unitRevisions, type CheckRunState, type SpelledHolder } from '../checkpoint/fix-state.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { poolCandidates, type CandidateState, type ReviewState } from '../checkpoint/review-fold.ts';
 import { lastSurvey } from '../checkpoint/survey-state.ts';
 import type { ArtifactReference, EvidenceStore } from '../evidence/store.ts';
+import { checkNamerAnswer, type NamerCheckInput } from '../related/names.ts';
 import type { AssembledRole } from '../roles/assemble.ts';
 import type { InvocationInput } from '../runtime/contract.ts';
 import type { WorkerReceipt } from '../runtime/launcher.ts';
@@ -58,6 +59,7 @@ import {
   type DeduplicationOutput,
   type FinderOutput,
   type MergeRankOutput,
+  type NamerOutput,
   type SurveyorOutput,
   type SweepOutput,
   type TriageOutput,
@@ -71,7 +73,7 @@ import { checkSurveyAnswer, offeredUserFiles, type SurveyInputs } from './survey
 import { mergeRankInput, rankedFindings, refutedIn, resolutionOf, survivors, type ReportFinding, type Resolved } from './state.ts';
 import type { PlannedBatch } from './fixes.ts';
 import { fixPlanOf, isAssessorUnit, truncated, type Unit } from './steps.ts';
-import { assessorTask, deciderTask, deduplicationTask, describeLocation, documentationTask, finderTask, fixerTask, mergeRankTask, repairTailBytes, repairTask, surveyTask, sweepTask, triageTask, verifierTask, type AnsweredFinding, type BaselineFailure, type ChangeMessages, type DeciderTaskFinding, type DocumentationTaskDecided, type DocumentationTaskFix, type FixerDecision, type FixerTaskEarlier, type FixerTaskFinding, type RepairTaskBase, type RepairTaskCheck, type TaskCandidate } from './tasks.ts';
+import { assessorTask, deciderTask, deduplicationTask, describeLocation, documentationTask, finderTask, fixerTask, mergeRankTask, namerTask, repairTailBytes, repairTask, surveyTask, sweepTask, triageTask, verifierTask, type AnsweredFinding, type BaselineFailure, type ChangeMessages, type DeciderTaskFinding, type DocumentationTaskDecided, type DocumentationTaskFix, type FixerDecision, type FixerTaskEarlier, type FixerTaskFinding, type NamerTaskInput, type RepairTaskBase, type RepairTaskCheck, type TaskCandidate } from './tasks.ts';
 import { candidateIdPrefix, documentationUnitKey, finderAngles, isEditingPhase, maxRecordedTextLength, repairUnitKey, singleUnitKey, type Angle, type AttemptFault, type CandidatePhase, type EditingPhase, type FinderAngle, type VerificationPhase } from './vocabulary.ts';
 import { writerTask } from './writer-task.ts';
 
@@ -115,21 +117,34 @@ export interface PhaseContext {
   readonly documentation: () => DocumentationTaskOptions;
   /** What the writer's launch needs beyond the fold, asked for when it launches; a run that explains its review is given it, and the launch of a writer without it is refused. */
   readonly writer?: () => WriterLaunch;
+  /** What the namer's task names beyond the fold and the commit messages, asked for when it launches; a run with the phase `related` is given it, and the launch of a namer without it is refused. */
+  readonly namer?: () => NamerLaunch;
+  /**
+   * Whether the runtime can run a worker without a shell
+   * (`Capabilities.withholdShell`), so the writer, which cites lines and
+   * runs no code, and the namer, which reads the words of the change, get
+   * none where it can, and elsewhere the read-only sandbox of a verifier
+   * (TD8 of the review on the pull request; the section "The phase and the
+   * role" of the design of a review that reads related repositories).
+   */
+  readonly withholdShell: boolean;
 }
 
 /**
  * What the writer's launch needs beyond the fold (R18, TD8 of the review
  * on the pull request): the machine whose places and secrets each text of
  * a worker its task quotes is cleaned of, as the review cleans what it
- * posts; and whether the runtime can run a worker without a shell
- * (`Capabilities.withholdShell`), so the writer, which cites lines and
- * runs no code, gets none where it can, and elsewhere the read-only
- * sandbox of a verifier.
+ * posts.
  */
 export interface WriterLaunch {
   readonly machine: MachineContext;
-  readonly withholdShell: boolean;
 }
+
+/** What the namer's task names beyond the fold and the commit messages: the identity of the repository under review, and the title and the description of the pull request (`NamerTaskInput`). */
+export type NamerLaunch = Pick<NamerTaskInput, 'repository' | 'pullRequest'>;
+
+/** The roles that read and run no code, and so get no shell where the runtime can withhold one. */
+const shellless = (unit: Unit): boolean => unit.phase === 'explanation' || unit.phase === 'related';
 
 function requireReview(state: RunState): ReviewState {
   if (state.review === null) throw new Error(`Run ${state.id} is not configured for review`);
@@ -553,6 +568,8 @@ export interface TaskOptions {
   readonly documentation?: DocumentationTaskOptions | null;
   /** The writer's: the fold as a whole, which its brief is rendered from, the worktree its earlier answer is checked in, and the machine its quotes are cleaned of. */
   readonly writer?: { readonly state: RunState; readonly worktree: string; readonly machine: MachineContext } | null;
+  /** The namer's: the identity of the repository under review, and the title and the description of the pull request. */
+  readonly namer?: NamerLaunch | null;
 }
 
 /**
@@ -610,8 +627,10 @@ export function taskFor(unit: Unit, review: ReviewState, options: TaskOptions = 
     case 'survey':
       if (options.survey === undefined || options.survey === null) throw new Error('The surveyor\'s task names what the invocation knows for the survey and needs it');
       return surveyTaskOf(review, options.survey);
-    case 'related':
-      throw new Error('The phase related has no unit yet, so no namer is launched');
+    case 'related': {
+      if (options.namer === undefined || options.namer === null || options.commitMessages === undefined || options.commitMessages === null || review.related === null) throw new Error('The namer\'s task names the repository under review, the permitted list, the commit messages and the pull request, and needs them');
+      return namerTask({ ...options.namer, permitted: review.related.permitted, messages: options.commitMessages });
+    }
     case 'triage':
       if (options.commitMessages === undefined || options.commitMessages === null) throw new Error('The triage\'s task lists the commit messages of the change and needs them');
       return triageTask(options.commitMessages, !review.assessmentStep);
@@ -692,11 +711,12 @@ export function invocationFor(unit: Unit, context: PhaseContext): InvocationInpu
   const editing = scratch === null ? null : { snapshotCommand: context.snapshotCommand(join(scratch, snapshotsDirectoryName)), claimCommand: shared === null ? null : context.claims.command(unit.key, shared), unelevatedSandbox: context.unelevatedEditors };
   const survey = unit.phase === 'survey' ? context.survey() : null;
   // The triage, the assessor (PD8 of the risk of a change), and a writer that gives the core of the change, read the same commit messages (TD7 of the core of the change on the pull request).
-  const commitMessages = unit.phase === 'triage' || isAssessorUnit(unit) || (unit.phase === 'explanation' && review.coreForm) ? context.commitMessages() : null;
+  const commitMessages = unit.phase === 'triage' || unit.phase === 'related' || isAssessorUnit(unit) || (unit.phase === 'explanation' && review.coreForm) ? context.commitMessages() : null;
   const documentation = unit.phase === 'documentation' ? context.documentation() : null;
   const writer = unit.phase === 'explanation' ? writerLaunchOf(context) : null;
   const writerTaskInput = writer === null ? null : { state: context.state, worktree: context.worktree, machine: writer.machine };
-  const prompt = composeWorkerPrompt(role.prompt, { role: unit.role, phase: unit.phase, unitKey: unit.key, task: taskFor(unit, review, { editing, evidence: context.evidence, survey, commitMessages, documentation, readerScratch: context.readerScratch, writer: writerTaskInput }) }, context.scopeBlock(unit.phase));
+  const namer = unit.phase === 'related' ? namerLaunchOf(context) : null;
+  const prompt = composeWorkerPrompt(role.prompt, { role: unit.role, phase: unit.phase, unitKey: unit.key, task: taskFor(unit, review, { editing, evidence: context.evidence, survey, commitMessages, documentation, readerScratch: context.readerScratch, writer: writerTaskInput, namer }) }, context.scopeBlock(unit.phase));
   return {
     runtime: context.configuration.runtime,
     executable: context.configuration.executable,
@@ -704,7 +724,7 @@ export function invocationFor(unit: Unit, context: PhaseContext): InvocationInpu
     model: policy.model,
     effort: policy.effort,
     access: scratch === null ? 'read-only' : 'edit',
-    shell: writer === null || !writer.withholdShell,
+    shell: !(shellless(unit) && context.withholdShell),
     prompt,
     outputSchema: unitOutputSchema(unit, review),
     timeoutMs: policy.timeoutMs,
@@ -717,8 +737,14 @@ export function invocationFor(unit: Unit, context: PhaseContext): InvocationInpu
 
 /** What the writer's launch needs, which the controller gives a run that explains its review. */
 function writerLaunchOf(context: PhaseContext): WriterLaunch {
-  if (context.writer === undefined) throw new Error('The writer is launched with the machine its task is cleaned of and the runtime\'s shell capability, and was given neither');
+  if (context.writer === undefined) throw new Error('The writer is launched with the machine its task is cleaned of, and was given none');
   return context.writer();
+}
+
+/** What the namer's launch needs, which the controller gives a run with the phase `related`. */
+function namerLaunchOf(context: PhaseContext): NamerLaunch {
+  if (context.namer === undefined) throw new Error('The namer is launched with the repository under review and the pull request, and was given neither');
+  return context.namer();
 }
 
 /**
@@ -827,10 +853,11 @@ export function matchedDecisions(output: DeciderOutput | DeciderOutputV2, findin
   });
 }
 
-/** What recording a contribution needs: the answer context, for the survey what the invocation knew when it launched the surveyor, and whether a fixes-phase unit's claims directory was removed while it ran. */
+/** What recording a contribution needs: the answer context, for the survey what the invocation knew when it launched the surveyor, whether a fixes-phase unit's claims directory was removed while it ran, and for the namer the texts its check reads. */
 export interface ContributionContext extends AnswerContext {
   readonly survey: () => SurveyInputs;
   readonly claimsLost: boolean;
+  readonly related?: () => Omit<NamerCheckInput, 'permitted'>;
 }
 
 /**
@@ -881,6 +908,7 @@ type ContributionEvent =
   | { readonly kind: 'ranking.recorded'; readonly version: 1; readonly payload: RankingRecorded }
   | { readonly kind: 'decisions.recorded'; readonly version: 3; readonly payload: DecisionsRecordedV3 }
   | { readonly kind: 'decisions.recorded'; readonly version: 4; readonly payload: DecisionsRecordedV4 }
+  | { readonly kind: 'related.named'; readonly version: 1; readonly payload: RelatedNamed }
   | ExplanationEvent;
 
 /** The candidates of a finder or of the sweep, which give no account of the change, at the one version a run records its candidates at: 3 in a run that assesses the risk of its change, and 2 before (TD5 of the risk of a change). */
@@ -902,8 +930,12 @@ function contributionEvent(unit: Unit, receipt: WorkerReceipt, review: ReviewSta
       const checked = checkSurveyAnswer(output, { worktree, lookup: worktreeLookup(worktree), setting: review.configuration.survey.userRules, fix: review.fix !== null, inputs: context.survey(), standing: standingSurvey(review) });
       return { kind: 'survey.recorded', version: 1, payload: { workerId: receipt.workerId, ...checked } };
     }
-    case 'related':
-      throw new Error('The phase related has no unit yet, so no namer answers');
+    case 'related': {
+      // The check gives each entry a cause and refuses no entry; the schema alone refuses an answer (R5, R6 of a review that reads related repositories).
+      if (context.related === undefined || review.related === null) throw new Error('The namer\'s answer is checked against the texts of the change and the permitted list, and was given neither');
+      const checked = checkNamerAnswer(receipt.output as NamerOutput, { ...context.related(), permitted: review.related.permitted });
+      return { kind: 'related.named', version: 1, payload: { workerId: receipt.workerId, ...checked } };
+    }
     case 'triage': {
       // The launcher held the answer to the schema of the run's triage (`unitOutputSchema`).
       const output = receipt.output as TriageOutput | TriageOutputV2;

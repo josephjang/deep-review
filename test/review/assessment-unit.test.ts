@@ -93,6 +93,7 @@ describe('what a run that assesses asks of its workers (R1, R7, PD8, TD5, TD6 of
     snapshotCommand: () => '',
     unelevatedEditors: false,
     readerScratch: true,
+    withholdShell: true,
     claims: { directoryOf: () => '/claims', command: () => '', live: () => null, caseInsensitive: () => false },
     documentation: () => ({ patches: [], exclude: [] }),
   });
