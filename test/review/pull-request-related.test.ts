@@ -1,7 +1,8 @@
 // The related repositories in the review on a pull request (R13, R14 of a
 // review that reads related repositories): the line of the related trees
 // among the facts of the top, a citation found on the host of the pull
-// request as a link to its line, each other citation as code with the note
+// request as a link to its line, a found citation without the host as a
+// link on the host of its tree, each other citation as code with the note
 // of its result, and the gap of a related repository with its cause.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -43,6 +44,15 @@ describe('the related repositories in the review on a pull request', () => {
 
   it('links a citation found on the host to its line, and gives each other citation as code, with the note of its result', () => {
     assert.ok(body.includes(`It ports [\`github.com/acme/billing@aaaaaaa:src/close_month.sql:3\`](https://github.com/acme/billing/blob/${commitA}/src/close_month.sql#L3), unlike \`github.com/acme/billing@aaaaaaa:b.sql:9\` (the file has fewer lines), as \`git.example.com/shop/billing-db@bbbbbbb:c.sql:1\` does.`), body);
+  });
+
+  it('links a found citation without the host to its line on the host of the tree its record names', () => {
+    const state = withRelated(run().fold());
+    const written = ['acme/billing@aaaaaaa:src/close_month.sql:3', 'shop/billing-db@bbbbbbb:c.sql:1'];
+    const recorded = [{ ...citation(written[0]!, 'found'), repository: 'github.com/acme/billing' }, { ...citation(written[1]!, 'found'), repository: 'git.example.com/shop/billing-db' }];
+    const related = { ...state.review!.related!, citations: [...state.review!.related!.citations, ...recorded] };
+    const cited = formOf({ ...state, review: { ...state.review!, related } }, { ...said, summary: `It ports ${written[0]!}, as ${written[1]!} does.` }).body;
+    assert.ok(cited.includes(`It ports [\`${written[0]!}\`](https://github.com/acme/billing/blob/${commitA}/src/close_month.sql#L3), as \`${written[1]!}\` does.`), cited);
   });
 
   it('takes a mark the worker wrote beside a citation for no citation', () => {

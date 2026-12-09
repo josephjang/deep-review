@@ -10,7 +10,7 @@ import type { RunState } from '../checkpoint/fold.ts';
 import { citationPairKey, treesAnyWorkerHad, type RelatedState } from '../checkpoint/related-state.ts';
 import type { CitationPlaceKind, CitationResult } from '../review/vocabulary.ts';
 import type { RelatedGit } from './git.ts';
-import { identityText, parseIdentity, sameIdentity } from './identity.ts';
+import { comparableIdentity, identityText, parseIdentity, sameIdentity } from './identity.ts';
 import { storeHas, storePath } from './store.ts';
 
 /** One citation as a text writes it, with its parts. */
@@ -97,6 +97,28 @@ export function citedTexts(state: RunState): PlacedText[] {
   return texts.filter((placed) => placed.text.length > 0);
 }
 
+/**
+ * The identity a citation names (R13, the section "The citations" of the
+ * design): its own identity when a tree of the run has it. Else, when its
+ * first segment has no `.` and no port, so the rule reads it as no host,
+ * the one identity of the trees whose path is the cited identity with no
+ * difference of case; 2 trees of one identity at 2 commits count once,
+ * and the commit of the citation then selects the tree. Else, with 0 or 2
+ * or more such identities, its own identity, which names no tree.
+ */
+export function citedRepository(related: Pick<RelatedState, 'named' | 'resolved'>, repository: string): string {
+  const trees = treesAnyWorkerHad(related);
+  if (trees.some(({ entry }) => sameIdentity(entry.repository, repository))) return repository;
+  const first = repository.slice(0, repository.indexOf('/'));
+  if (first.includes('.') || first.includes(':')) return repository;
+  const identities = new Map<string, string>();
+  for (const { entry } of trees) {
+    const identity = parseIdentity(entry.repository);
+    if (identity !== null && sameIdentity(identity.path, repository)) identities.set(comparableIdentity(entry.repository), entry.repository);
+  }
+  return identities.size === 1 ? [...identities.values()][0]! : repository;
+}
+
 /** One citation of `related.cited@1`. */
 export type CheckedCitation = RelatedCited['citations'][number];
 
@@ -161,13 +183,15 @@ export class LineCount {
  * The citations of `texts` that no earlier record holds, each with its
  * result: a pair of a citation and its place that an earlier record
  * holds is left out, and a citation an earlier record checked at another
- * place takes the earlier result (the section "The citations" of the
- * design). At most `limit` pairs, in the order of the texts. Whether a
- * store contains a commit is asked once for the call.
+ * place takes the earlier result and identity (the section "The
+ * citations" of the design). Each citation keeps its text as written, and
+ * its identity is the one `citedRepository` gives, which the check uses.
+ * At most `limit` pairs, in the order of the texts. Whether a store
+ * contains a commit is asked once for the call.
  */
 export async function newCitations(context: CitationContext, related: RelatedState, texts: readonly PlacedText[], limit: number = citedLimitV1): Promise<CheckedCitation[]> {
   const recorded = new Set<string>(related.citations.map(citationPairKey));
-  const earlier = new Map(related.citations.map((citation) => [citation.text, citation.result]));
+  const earlier = new Map(related.citations.map((citation) => [citation.text, { repository: citation.repository, result: citation.result }]));
   const storeAnswers = new Map<string, Promise<boolean>>();
   const stored: StoreCheck = (store, commit) => {
     const key = JSON.stringify([store, commit]);
@@ -186,9 +210,13 @@ export async function newCitations(context: CitationContext, related: RelatedSta
       const key = citationPairKey(pair);
       if (recorded.has(key)) continue;
       recorded.add(key);
-      const result = earlier.get(found.text) ?? (await checkCitation(context, related, found, stored));
-      earlier.set(found.text, result);
-      results.push({ text: found.text, repository: found.repository, commit: found.commit, path: found.path, line: found.line, place: pair.place, result });
+      let checked = earlier.get(found.text);
+      if (checked === undefined) {
+        const repository = citedRepository(related, found.repository);
+        checked = { repository, result: await checkCitation(context, related, { ...found, repository }, stored) };
+        earlier.set(found.text, checked);
+      }
+      results.push({ text: found.text, repository: checked.repository, commit: found.commit, path: found.path, line: found.line, place: pair.place, result: checked.result });
     }
   }
   return results;
