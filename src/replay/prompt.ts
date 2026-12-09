@@ -161,14 +161,20 @@ export function withStore(prompt: string, blobs: readonly FrozenBlob[]): string 
 const relatedTreesAnchor = `\n${relatedHeading}\n\n${treesIntroduction}\n`;
 const relatedRulesAnchor = `\n${rulesIntroduction}\n`;
 
-/** One directory of a related tree in the list: the indent of an item, the label and the path. */
-const directoryLine = new RegExp(`^( {3}${RegExp.escape(directoryLabel)})(.*)$`, 'gm');
+/**
+ * One directory of a related tree in the list: the indent of an item, the
+ * label and the path. A line starts only after a newline, not after the
+ * line or paragraph separator (U+2028, U+2029) that `^` and `.` of a
+ * multiline expression also break at, since `inlineText` folds only CR and LF.
+ */
+const directoryLine = new RegExp(`(?<=^|\\n)( {3}${RegExp.escape(directoryLabel)})([^\\r\\n]*)`, 'g');
 
 /**
  * The span of the list of related trees in a prompt's scope block, from
  * its heading to the line before its rules, or null when the scope block
- * names no related tree. Each text of the namer in the list is on one
- * line, so only the list's own lines start with the label of a directory.
+ * names no related tree. Each text of the namer in the list holds no
+ * newline, and lines are split at newlines only, so only the list's own
+ * lines start with the label of a directory.
  */
 function relatedTreesSpan(prompt: string): { readonly start: number; readonly end: number } | null {
   const start = prompt.indexOf(relatedTreesAnchor, scopeStart(prompt));
