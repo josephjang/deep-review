@@ -83,4 +83,51 @@ describe('the git of the related repositories', () => {
     for (let wait = 0; wait < 50 && alive(); wait += 1) await new Promise((done) => setTimeout(done, 20));
     assert.equal(alive(), false, 'the ssh below git is gone too');
   });
+
+  /** A git that writes `done`, leaves a process below it holding standard output and standard error, and exits 0; the process writes its pid in `pidFile`. */
+  const gitLeavingAProcess = (directory: string, pidFile: string): string => {
+    const fake = join(directory, 'fake-git');
+    writeFileSync(fake, `#!/bin/sh\nsleep 30 &\necho $! > '${pidFile}'\necho done\nexit 0\n`);
+    chmodSync(fake, 0o755);
+    return fake;
+  };
+  const isAlive = (pid: number): boolean => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const posixOnly = { skip: process.platform === 'win32' ? 'a fake git here is a shell script' : false };
+
+  it('gives what git wrote once git has exited, though a process below it still holds the output', posixOnly, async (t) => {
+    const directory = temporaryDirectory(t, 'dr-related-left-');
+    const pidFile = join(directory, 'pid');
+    const git = new RelatedGit({ environment: process.env, operatorConfig: noConfig, file: gitLeavingAProcess(directory, pidFile), timeoutMs: 20_000, exitGraceMs: 200 });
+    t.after(() => {
+      try {
+        process.kill(Number(readFileSync(pidFile, 'utf8').trim()), 'SIGKILL');
+      } catch {
+        // Already gone.
+      }
+    });
+    const started = Date.now();
+    const outcome = await git.run(join(directory, 'store'), ['fetch']);
+    assert.ok(Date.now() - started < 10_000, `the call ended ${String(Date.now() - started)} ms after it started`);
+    assert.deepEqual([outcome.ok, outcome.status, outcome.stdout, outcome.timedOut], [true, 0, 'done\n', false]);
+  });
+
+  it('kills the processes git left at the time limit, though git itself has exited', posixOnly, async (t) => {
+    const directory = temporaryDirectory(t, 'dr-related-left-timeout-');
+    const pidFile = join(directory, 'pid');
+    const git = new RelatedGit({ environment: process.env, operatorConfig: noConfig, file: gitLeavingAProcess(directory, pidFile), timeoutMs: 500, exitGraceMs: 20_000 });
+    const started = Date.now();
+    const outcome = await git.run(join(directory, 'store'), ['fetch']);
+    assert.ok(Date.now() - started < 10_000, `the call ended ${String(Date.now() - started)} ms after it started`);
+    assert.deepEqual([outcome.ok, outcome.timedOut], [false, true]);
+    const pid = Number(readFileSync(pidFile, 'utf8').trim());
+    for (let wait = 0; wait < 50 && isAlive(pid); wait += 1) await new Promise((done) => setTimeout(done, 20));
+    assert.equal(isAlive(pid), false, 'the process git left is gone');
+  });
 });
