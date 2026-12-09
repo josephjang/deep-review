@@ -156,7 +156,9 @@ export async function prepareTree(context: TreeContext, fetch: RelatedFetchConte
 /**
  * Remove each related tree of a run (R18): its directory, and its entry
  * in its store, under the lock of the store; then the directory of the
- * run's trees. A removal that fails is left to the next command, so this
+ * run's trees. A removal that fails, such as one of a file that a second
+ * process holds open or one past the time limit of the lock, is left to
+ * the next command and never fails the command that removes, so this
  * converges however often it runs.
  */
 export async function removeTrees(context: TreeContext, trees: readonly Pick<TreeOfEntry, 'place' | 'repository'>[]): Promise<void> {
@@ -164,9 +166,9 @@ export async function removeTrees(context: TreeContext, trees: readonly Pick<Tre
     const store = storePath(context.checkpointRoot, tree.repository);
     try {
       await withStoreLock(context.checkpointRoot, tree.repository, () => removeTreeLocked(context, store, treePath(context.checkpointRoot, context.runId, tree.place)));
-    } catch (error) {
-      if (!(error instanceof StoreLockTimeout)) throw error;
+    } catch {
+      // The lock, or git, failed: the next command removes the tree.
     }
   }
-  rmSync(treesDirectory(context.checkpointRoot, context.runId), { recursive: true, force: true });
+  removeDirectory(treesDirectory(context.checkpointRoot, context.runId), 'the directory of the related trees');
 }
