@@ -719,4 +719,73 @@ The second pull request changes 4 files. The copied commit is a commit of the br
 
 ## Verification
 
-No checks have run yet.
+The checks ran on 2026-12-09. This section gives what ran for each part of R20, and the counts of M1 to M6. It names each run by its repository and its pull request. The pull requests of parts 3 to 6 are in copies of open source repositories in the GitHub organization `deep-review`. The pull requests of parts 3 and 5 have the same commits, title and description as the original. The pull request of part 4 is the prepared form of part 3. The 4 pull requests of part 6 are prepared changes in a copy of `pallets/click`, and each ports a function of `pallets/jinja`.
+
+### Part 1: The tests
+
+`npm run check` and `npm run test:contract` pass at the head of the branch, the commit "chore(build): Build dist/ for the citation without the host". The check runs 4577 tests: 4564 pass, 0 fail, and 13 are skipped. The contract test runs 158 tests, and all pass. `npm run verify` proves that `dist/` is what `skill/` gives.
+
+### The engine of the runs
+
+Part 2 used the engine of the branch before the fixes of its own review. Parts 3 to 6 used the engine at the commit "chore(build): Build dist/ for the fixes of the review", which contains those fixes. The change "Read a citation without the host as the one tree of its path" came after part 4 showed the defect, and no acceptance run used it. It changes only the check of a citation (R13), so the other results of the runs stay valid for the head of the branch.
+
+### The runs
+
+Table 8 gives each run. The time and the cost are the values at the start of the report phase. The namer column gives the time and the cost of the namer. The fetch column gives the time from the end of the namer to the end of the phase `related`.
+
+| Part | Pull request | Runtime and machine | Time, cost | Findings | Namer | Entry and result | Fetch |
+|---|---|---|---|---|---|---|---|
+| 2 | josephjang/deep-review#156 | Claude Code, Linux | 42 min, 37.61 USD; the fix pass 25.95 USD more | 42; 35 to fix, 1 question, 6 left as is; 36 fixed | 11.7 s, 0.30 USD | `github.com/josephjang/change-proposal` at the default branch, from `AGENTS.md`; read, given by the remote | about 5 s |
+| 3 | deep-review/RustPython#1 | Claude Code, Linux | 9 min, 12.46 USD | 6; 1 to fix, 5 left as is | 5.8 s, 0.35 USD | `github.com/python/cpython` at the tag `v3.14.3`, from the title; read, given by the remote | about 13 s |
+| 4 | deep-review/RustPython#2 | Claude Code, Windows | 13.49 USD in all | 8; 2 to fix, 6 left as is | 6.1 s, 0.35 USD | `github.com/python/cpython` at the tag `v3.14.3`; read, given by the remote through ssh | about 8 s |
+| 5 | deep-review/cpython#1 | Codex, Linux | 21 min; Codex reports no cost | 14; 7 to fix, 7 left as is | 68.6 s | `github.com/deep-review/cpython` at the full commit name of the line "(cherry picked from commit ...)" of the commit message; read, given by the text, not confirmed | about 10 s |
+| 6a | deep-review/click#2 | Claude Code, Linux | 12 min, 5.14 USD | 10; 6 to fix, 2 questions, 2 left as is | 7.0 s, 0.09 USD | `github.com/pallets/jinja` at the tag `3.1.4`; not read, cause `outside-list` | none |
+| 6b | deep-review/click#3 | Claude Code, Linux | 13 min, 4.55 USD | 7; 5 to fix, 1 question, 1 left as is | 7.2 s, 0.05 USD | `github.com/deep-review/jinja-internal` at the branch `main`; not read, cause `unreachable` | none |
+| 6c | deep-review/click#4 | Claude Code, Linux | 10 min, 3.90 USD | 8; 4 to fix, 4 questions | 7.0 s, 0.06 USD | `github.com/pallets/jinja` at the tag `3.1.4`; read, given by a local clone | about 0 s, in the 1 s steps of the log |
+| 6d | deep-review/click#5 | Claude Code, Linux | 11 min, 3.98 USD | 9; 7 to fix, 2 questions | 6.9 s, 0.06 USD | `github.com/pallets/jinja` at the short commit name `0ee5eb41d1`; not read, cause `unresolved` | none |
+
+Table 8. The acceptance runs.
+
+Each run completed, and each was published as a review on its pull request. A second `deep-review publish` of each run posted nothing. The dry runs of the publications of parts 2, 3, 5 and 6 contained no path of the machine.
+
+### Part 2: The pull request of this change
+
+The namer named the practice of proposals that `AGENTS.md` names, at the default branch, and its note says why it named no other repository. No worker cited a line of the related tree. The one citation of the run is a text that a fixer wrote in the account of a test that it added. The text is the fixture of that test, and it is not evidence. It got `no-tree`, which is the correct result for a repository that the run did not read.
+
+The verification of one group of candidates degraded after 2 failures of the check of a verdict. The verifier printed a line of its command output with U+2028 replaced by a space, so the line was not in the recorded output. This is the existing check of the verdicts, and the run did what its design intends. It is not a result of this change.
+
+### Part 3: A port from a second repository
+
+The namer named CPython at `v3.14.3` from the title, with the identity `github.com/python/cpython` ([OQ6](#oq6-does-the-namer-give-the-identity-for-the-name-of-a-project)). Two verdicts cited lines of the related tree, and both citations got `found`. The decider referred to the tree 3 more times with a path and no line. Those references are not in the form of a citation, so the check did not read them and the review did not link them.
+
+### Part 4: The 3 prepared cases, on Windows
+
+The run used Claude Code on Windows, with no person at the machine. The fetch of CPython ran through `ssh` with `BatchMode=yes` and asked for nothing. The run stopped once at the usage limit of the account during the finders, and the next invocation resumed it to its report. Nothing degraded.
+
+The review reported case 2, the dropped `encoding="utf-8"`, as a confirmed finding to fix. The finding cites line 135 of `Lib/zoneinfo/_tzpath.py` of the related tree as the line of the original. The review did not report case 1, the signed index of an abbreviation and the unchecked `charcnt`. A finding at the same lines reports a different defect, the reads that a truncated file makes, and cites the related tree to show that the original has the same code. The decision left that finding as is, because `AGENTS.md` permits a change of `Lib/` only for a limit of RustPython. The review did not report case 3, the false statement of the description about the C module of CPython.
+
+Five of the 6 citations of the run had no host, such as `python/cpython@323c59a5e348:Lib/zoneinfo/_tzpath.py:135`, and got `no-tree`, although the lines are in the tree. This result made the change "Read a citation without the host as the one tree of its path" (R13). A recorded citation keeps its recorded result, so the record of this run does not change.
+
+### Part 5: A commit of a different branch, with Codex
+
+The clone under review contains only the branch of the pull request, and not the copied commit. The namer named the repository under review at the full commit name of the commit message. The commit came from the remote, and the review says that code did not confirm that a branch or a tag contains it. The run cited no line of the tree.
+
+The explanation of the review degraded. The Codex writer called a tool of an MCP server 2 times, and the existing check of the writer refused its answer. The Codex of this machine has MCP servers. This is not a result of this change.
+
+### Part 6: The 4 prepared failures
+
+In run (a), the permitted list contained only `github.com/pallets/werkzeug`. The namer named `github.com/pallets/jinja` from the commit message, and the entry got `outside-list`. The report and the review give the line to add to the list. In run (b), the namer named a repository that does not exist, and the entry got `unreachable` with the message of git. In run (c), `GIT_CONFIG_GLOBAL` sent each address of `github.com/pallets/` to a host that does not exist, and `related.clones` named a clone of Jinja. The commit of the tag came from that clone, and the review says that a local clone gave it. In run (d), the description names a commit by a short name that is not the head of a branch or of a tag, and no local clone is in `related.clones`. The entry got `unresolved` (TD16), and the report asks for the full name of the commit in the text that names the repository. The reviews of these runs are in Korean, because the repository's file sets `review.language`, and each gives the cause with its Korean label.
+
+### The metrics
+
+M1: The entries of parts 2 to 5 are 4, and 0 of them are wrong. Each names the repository and the revision that the words of its change name. The agent that ran the runs made this judgment, and the author of this change has not yet read each entry.
+
+M2: Each of parts 2, 3 and 5 contains one stated relation. The namer named each one, at the revision of the text.
+
+M3: Of the 3 prepared cases of part 4, the review reported 1, case 2, and cited the line of the original for it. It did not report cases 1 and 3.
+
+M4: The runs made 12 citations of a related tree: 1 in part 2, 2 in part 3, 6 in part 4 and 3 in part 6c. The 5 of parts 3 and 6c got `found`. 6 failed the check with `no-tree`, so the target of 0 is not met. 5 of them are the citations of part 4 with no host, and 1 is the fixture of a test in part 2. The sixth citation of part 4 had its host, and this record does not give its result: the checkpoint of that run is on the Windows machine, which did not answer when this section was written. After the change of R13, a citation with no host of the form of part 4 gets `found` when its line exists, and the tests of the citation module prove it.
+
+M5: The namer took 5.8 s to 11.7 s and 0.05 USD to 0.35 USD with Claude Code, and 68.6 s with Codex. A fetch of CPython at the depth 1 took about 8 s to 13 s, and the phase `related` ended within 20 s of its start in each run with Claude Code on Linux.
+
+M6: No related repository stopped a run.
