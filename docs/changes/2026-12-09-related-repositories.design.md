@@ -356,7 +356,7 @@ The lock of a run refuses at once when a second process has it. The lock of the 
 
 Code takes the lock before each command of git that writes in the bare repository or in one of its trees. These are `git init --bare`, the fetch, `git update-ref`, `git worktree add`, `git reset --hard`, `git clean` and `git worktree remove`, also in `deep-review abandon`. The command `git worktree prune` does not prune a tree that code made with `--lock`. Code never runs it, as for the worktree of the base.
 
-When code has the lock, it removes each lock file of git in that bare repository and in its directory `worktrees/`. Examples are `shallow.lock` and `index.lock`. Each command that writes there runs under the lock, so such a file is from a git that stopped before its end. Without this step, a fetch that stopped leaves a file that makes each later fetch fail.
+When code has the lock, it removes each lock file of git in that bare repository and in its directory `worktrees/`. Examples are `shallow.lock` and `index.lock`. Each command that writes there runs under the lock, so such a file is from a git that stopped before its end. The automatic maintenance that a fetch starts, such as the collection of garbage, is such a command: the fetch runs with `-c maintenance.autoDetach=false -c gc.autoDetach=false`, so the maintenance runs in its foreground and ends under the lock, not in a process that outlives it. Without this step, a fetch that stopped leaves a file that makes each later fetch fail.
 
 ### The related trees (R8, R12, R17, R18)
 
