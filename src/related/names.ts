@@ -85,11 +85,11 @@ interface SourceResult {
 }
 
 /** The result of the check of a source: the text it names, and whether that text holds the quote. */
-function checkSource(source: RelatedSource, input: NamerCheckInput): SourceResult {
+function checkSource(source: RelatedSource, input: NamerCheckInput, normalizedDocument: (number: string) => string | null): SourceResult {
   switch (source.kind) {
     case 'context': {
-      const text = source.document === null ? null : input.documentText?.(source.document);
-      return { holds: text !== null && text !== undefined && holds(text, source.quote), found: null };
+      const text = source.document === null ? null : normalizedDocument(source.document);
+      return { holds: text !== null && text.includes(spaced(source.quote).trim()), found: null };
     }
     case 'commit': {
       if (source.commit === null || !/^[0-9a-f]+$/.test(source.commit)) return { holds: false, found: null };
@@ -163,6 +163,15 @@ function namesWhole(text: string, name: string): boolean {
  */
 export function checkNamerAnswer(answer: NamerOutput | IndexedNamerOutput, input: NamerCheckInput): Omit<RelatedNamed, 'workerId'> {
   const entries: RelatedEntry[] = [];
+  const documents = new Map<string, string | null>();
+  // Verification, decoding and normalization are shared only by this answer.
+  const normalizedDocument = (number: string): string | null => {
+    if (!documents.has(number)) {
+      const text = input.documentText?.(number) ?? null;
+      documents.set(number, text === null ? null : spaced(text));
+    }
+    return documents.get(number) ?? null;
+  };
   for (const given of answer.entries) {
     const identityOk = identityProblem(given.repository) === null;
     const revisionOk = given.revision === null || revisionProblem(given.revision) === null;
@@ -179,7 +188,7 @@ export function checkNamerAnswer(answer: NamerOutput | IndexedNamerOutput, input
       entries.push(recorded('malformed'));
       continue;
     }
-    const result = contradictory || characters(given.source.quote.replaceAll(/\s/g, '')) < shortestQuote ? { holds: false, found: null } : checkSource(source, input);
+    const result = contradictory || characters(given.source.quote.replaceAll(/\s/g, '')) < shortestQuote ? { holds: false, found: null } : checkSource(source, input, normalizedDocument);
     if (!result.holds) {
       entries.push(recorded('no-source', result.found));
       continue;
