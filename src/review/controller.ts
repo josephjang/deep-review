@@ -88,7 +88,6 @@ import { checkSettingWords, resolveChecks, surveyFailure, type SurveyInputs } fr
 import { claimPathPlaceholder, namerBodyOf, snapshotIndexPlaceholder, type ChangeMessages } from './tasks.ts';
 import { changeFileStates, type NamerCheckInput } from '../related/names.ts';
 import { citedTexts } from '../related/citations.ts';
-import { removeContextIndex, writeContextIndex } from '../related/context.ts';
 import { documentOf, hasDocuments } from '../checkpoint/related-state.ts';
 import { RelatedRun } from '../related/run.ts';
 import { treePath } from '../related/trees.ts';
@@ -1067,13 +1066,11 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
 
     // The copy the step write-report wrote in this invocation, which the outcome names (R14 of the brief of a run).
     let copied: { readonly path: string | null } | null = null;
-    let indexRemoved = false;
     for (;;) {
       const review = state.review!;
       const prepared = review.related;
-      if (!indexRemoved && prepared && hasDocuments(prepared) && (prepared.named !== null || prepared.failure !== null)) {
-        removeContextIndex(checkpoint.root, runId);
-        indexRemoved = true;
+      if (prepared && hasDocuments(prepared) && (prepared.named !== null || prepared.failure !== null)) {
+        relatedRun().removeContextIndex();
       }
       const live: Live = { running: new Set(inFlight.keys()), spend: budgetSpendOf(state, adapter), evidencePath: (reference) => checkpoint.evidence.pathOf(reference), checkSettings: runCheckSettings(), claimsLost: directories.lost() };
       const step = nextStep(review, live);
@@ -1233,7 +1230,7 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
             writer: writerLaunch,
             namer: () => ({
               repository: reviewedIdentity, pullRequest: pullRequestText(),
-              index: related && hasDocuments(related) ? writeContextIndex(checkpoint.root, runId, related, checkpoint.evidence) : null,
+              index: related && hasDocuments(related) ? relatedRun().writeContextIndex(related, checkpoint.evidence) : null,
             }),
             withholdShell: adapter.capabilities.withholdShell,
           };

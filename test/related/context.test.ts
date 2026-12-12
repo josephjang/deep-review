@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import fs, { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { contextLimitsV1 as limits, relatedContextV1 } from '../../src/checkpoint/events.ts';
@@ -20,6 +21,69 @@ const outcome: GitOutcome = { ok: true, status: 0, stderr: '', stdout: '', timed
 const record = (path: string, mode = '100644') => `${mode} blob ${commit}\t${path}\0`;
 
 describe('context preparation from Git objects', () => {
+  it('keeps cleanup best effort, attempts both index files and logs only operation codes', async (t) => {
+    const machine = relatedMachine(t);
+    const path = join(machine.checkpointRoot, 'related', 'indexes', 'run.jsonl');
+    const attempts: string[] = [];
+    const logs: string[] = [];
+    const original = fs.rmSync;
+    const remove = t.mock.method(fs, 'rmSync', (target: fs.PathLike, options?: fs.RmOptions) => {
+      if (target === path || target === path + '.tmp') {
+        attempts.push(String(target));
+        throw Object.assign(new Error('secret /private/path'), { code: target === path ? 'EPERM' : 'EBUSY' });
+      }
+      return original(target, options);
+    });
+    syncBuiltinESMExports();
+    t.after(() => { remove.mock.restore(); syncBuiltinESMExports(); });
+    const related = new RelatedRun({
+      worktree: machine.directory, runId: 'run', checkpointRoot: machine.checkpointRoot,
+      git: machine.git, environment: machine.environment, platform: process.platform, log: (line) => logs.push(line), clones: [],
+    });
+    await assert.doesNotReject(related.remove(emptyRelatedState([], [identity])));
+    assert.deepEqual(attempts, [path, path + '.tmp']);
+    assert.deepEqual(logs, ['phase related: context index removal failed (EPERM)', 'phase related: temporary context index removal failed (EBUSY)']);
+  });
+
+  it('retries incomplete retirement and rechecks evidence when publishing again', async (t) => {
+    const machine = relatedMachine(t);
+    const evidence = new EvidenceStore(join(machine.checkpointRoot, 'artifacts'));
+    machine.remote(identity);
+    const prepared = await prepareContext(machine.context(), identity, 1, evidence);
+    const state = { ...emptyRelatedState([], [identity]), context: [prepared] };
+    const logs: string[] = [];
+    const related = new RelatedRun({
+      worktree: machine.directory, runId: 'run', checkpointRoot: machine.checkpointRoot,
+      git: machine.git, environment: machine.environment, platform: process.platform, log: (line) => logs.push(line), clones: [],
+    });
+    const path = related.writeContextIndex(state, evidence);
+    writeFileSync(path + '.tmp', 'stopped writer');
+    let locked = true;
+    const original = fs.rmSync;
+    const remove = t.mock.method(fs, 'rmSync', (target: fs.PathLike, options?: fs.RmOptions) => {
+      if (locked && target === path) throw Object.assign(new Error('private'), { code: 'secret/path' });
+      return original(target, options);
+    });
+    syncBuiltinESMExports();
+    t.after(() => { remove.mock.restore(); syncBuiltinESMExports(); });
+    related.removeContextIndex();
+    assert.equal(existsSync(path), true);
+    assert.equal(existsSync(path + '.tmp'), false);
+    assert.deepEqual(logs, ['phase related: context index removal failed (filesystem error)']);
+    locked = false;
+    related.removeContextIndex();
+    assert.equal(existsSync(path), false);
+    const calls = remove.mock.callCount();
+    related.removeContextIndex();
+    assert.equal(remove.mock.callCount(), calls, 'completed retirement does no further filesystem work');
+    related.writeContextIndex(state, evidence);
+    await related.remove(state);
+    assert.equal(existsSync(path), false, 'publication resets retirement bookkeeping');
+    writeFileSync(evidence.pathOf(prepared.documents[0]!.blob), 'corrupt');
+    assert.throws(() => related.writeContextIndex(state, evidence), /Evidence/);
+    assert.equal(existsSync(path), false);
+  });
+
   it('requests sizes only for distinct selected Markdown objects before any content', async (t) => {
     const machine = relatedMachine(t);
     const evidence = new EvidenceStore(join(machine.checkpointRoot, 'artifacts'));

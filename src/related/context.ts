@@ -151,8 +151,18 @@ export function writeContextIndex(root: string, runId: string, state: RelatedSta
   return path;
 }
 
-export function removeContextIndex(root: string, runId: string): void {
+/** Retirement is best effort; publication and evidence errors remain fatal. */
+export function removeContextIndex(root: string, runId: string): string[] {
   const path = indexPath(root, runId);
-  rmSync(path, { force: true });
-  rmSync(path + '.tmp', { force: true });
+  const failures: string[] = [];
+  for (const [target, operation] of [[path, 'context index'], [path + '.tmp', 'temporary context index']] as const) {
+    try {
+      rmSync(target, { force: true });
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      const safe = typeof code === 'string' && /^E[A-Z0-9]{1,39}$/.test(code) ? code : 'filesystem error';
+      failures.push(`${operation} removal failed (${safe})`);
+    }
+  }
+  return failures;
 }

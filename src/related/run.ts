@@ -10,7 +10,7 @@
  * once, before the first call for an entry.
  */
 import type { EvidenceStore } from '../evidence/store.ts';
-import { prepareContext, removeContextIndex } from './context.ts';
+import { prepareContext, removeContextIndex, writeContextIndex } from './context.ts';
 import { existsSync } from 'node:fs';
 import type { PullRequestFacts, RelatedLost, RelatedResolved } from '../checkpoint/events.ts';
 import { relatedTrees, type RelatedState } from '../checkpoint/related-state.ts';
@@ -47,6 +47,7 @@ export class RelatedRun {
   readonly #git: RelatedGit;
   #fetch: Promise<RelatedFetchContext> | null = null;
   #prepared = false;
+  #indexRemoved = false;
 
   constructor(options: RelatedRunOptions) {
     this.#options = options;
@@ -88,6 +89,20 @@ export class RelatedRun {
   async prepareContext(repository: string, position: number, evidence: EvidenceStore) {
     const startedAt = new Date().toISOString();
     return prepareContext(await this.fetchContext(), repository, position, evidence, startedAt);
+  }
+
+  /** Rebuild and verify the index on every namer attempt. */
+  writeContextIndex(related: RelatedState, evidence: EvidenceStore): string {
+    this.#indexRemoved = false;
+    return writeContextIndex(this.#options.checkpointRoot, this.#options.runId, related, evidence);
+  }
+
+  /** Mark retirement complete only after both files have been removed. */
+  removeContextIndex(): void {
+    if (this.#indexRemoved) return;
+    const failures = removeContextIndex(this.#options.checkpointRoot, this.#options.runId);
+    for (const failure of failures) this.#options.log(`phase related: ${failure}`);
+    this.#indexRemoved = failures.length === 0;
   }
 
   /** The trees of the run as the tree module reads them. */
@@ -163,7 +178,7 @@ export class RelatedRun {
   async remove(related: RelatedState): Promise<void> {
     this.#prepared = false;
     const { checkpointRoot, runId } = this.#options;
-    if (related.requested.length > 0) removeContextIndex(checkpointRoot, runId);
+    if (related.requested.length > 0) this.removeContextIndex();
     // An entry with neither a tree nor a store has nothing to remove, so its removal takes no lock, which a fetch of a second run into the same store can hold for long.
     const trees = (related.named?.entries ?? []).flatMap((entry, index) => (entry.state === 'accepted' ? [{ place: index + 1, repository: entry.repository }] : []))
       .filter((tree) => existsSync(treePath(checkpointRoot, runId, tree.place)) || existsSync(storePath(checkpointRoot, tree.repository)));
