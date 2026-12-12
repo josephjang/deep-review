@@ -7,7 +7,8 @@ import { contextLimitsV1 as limits, relatedContextV1 } from '../../src/checkpoin
 import { emptyRelatedState } from '../../src/checkpoint/related-state.ts';
 import { EvidenceStore } from '../../src/evidence/store.ts';
 import { localSources } from '../../src/related/clones.ts';
-import { freezeDocuments, prepareContext, removeContextIndex, writeContextIndex } from '../../src/related/context.ts';
+import { freezeDocuments, prepareContext } from '../../src/related/context.ts';
+import { removeContextIndex, writeContextIndex } from '../../src/related/context-index.ts';
 import { relatedGapFacts, relatedGapText } from '../../src/related/gaps.ts';
 import { RelatedGit, type GitOutcome } from '../../src/related/git.ts';
 import { RelatedRun } from '../../src/related/run.ts';
