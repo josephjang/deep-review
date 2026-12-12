@@ -4312,27 +4312,46 @@ export const contextLimitsV1 = { documents: 128, bytes: 1024 * 1024, listing: 16
 export const contextCausesV1 = ['unresolved', 'not-found', 'unreachable', 'timeout', 'no-documents', 'document-limit', 'invalid-document', 'read-failed'] as const;
 export type ContextCause = (typeof contextCausesV1)[number];
 
-/** Each preparation keeps what was known at the first failed step. */
-export const relatedContextV1 = z.strictObject({
+const contextPreparationFieldsV1 = {
   position: z.number().int().min(1).max(5),
   repository: contextIdentityV1,
   startedAt: z.iso.datetime(),
   endedAt: z.iso.datetime(),
-  commit: relatedCommitSchemaV1.nullable(),
-  by: z.enum(['remote', 'local']).nullable(),
-  from: z.enum(['store', 'local', 'remote']).nullable(),
-  documents: z.array(z.strictObject({ path: z.string().refine(documentPath), blob: artifactReferenceSchema })).max(contextLimitsV1.documents),
-  cause: z.enum(contextCausesV1).nullable(),
-  detail: relatedDetailSchemaV1.nullable(),
-}).refine(({ commit, by, from, documents, cause, detail }) => {
-  if ((commit === null) !== (by === null) || (cause === null) !== (detail === null)) return false;
-  if ((documents.length === 0) !== (cause !== null)) return false;
-  if (commit === null) return from === null && (cause === 'unresolved' || cause === 'unreachable' || cause === 'timeout');
-  if (from === null) return cause === 'not-found' || cause === 'unreachable' || cause === 'timeout';
-  if (cause !== null) return cause === 'timeout' || cause === 'no-documents' || cause === 'document-limit' || cause === 'invalid-document' || cause === 'read-failed';
-  return documents.every((doc, i) => i === 0 || comparePaths(documents[i - 1]!.path, doc.path) < 0)
-    && documents.reduce((sum, doc) => sum + doc.blob.bytes, 0) <= contextLimitsV1.bytes;
-}, 'context preparation must keep the facts of each completed step and a complete ordered set of documents on success');
+};
+const contextCommitFieldsV1 = {
+  commit: relatedCommitSchemaV1,
+  by: z.enum(['remote', 'local']),
+};
+const contextObjectSourceV1 = z.enum(['store', 'local', 'remote']);
+const contextDocumentsV1 = z.array(z.strictObject({ path: z.string().refine(documentPath), blob: artifactReferenceSchema }))
+  .min(1).max(contextLimitsV1.documents)
+  .refine((documents) => documents.every((doc, i) => i === 0 || comparePaths(documents[i - 1]!.path, doc.path) < 0)
+    && documents.reduce((sum, doc) => sum + doc.blob.bytes, 0) <= contextLimitsV1.bytes,
+  'context preparation must keep a complete ordered set of documents on success');
+
+/** Four preparation stages retain the same wire fields and completed facts. */
+export const relatedContextV1 = z.union([
+  z.strictObject({
+    ...contextPreparationFieldsV1,
+    commit: z.null(), by: z.null(), from: z.null(), documents: z.array(z.never()),
+    cause: z.enum(['unresolved', 'unreachable', 'timeout']), detail: relatedDetailSchemaV1,
+  }),
+  z.strictObject({
+    ...contextPreparationFieldsV1, ...contextCommitFieldsV1,
+    from: z.null(), documents: z.array(z.never()),
+    cause: z.enum(['not-found', 'unreachable', 'timeout']), detail: relatedDetailSchemaV1,
+  }),
+  z.strictObject({
+    ...contextPreparationFieldsV1, ...contextCommitFieldsV1,
+    from: contextObjectSourceV1, documents: z.array(z.never()),
+    cause: z.enum(['timeout', 'no-documents', 'document-limit', 'invalid-document', 'read-failed']), detail: relatedDetailSchemaV1,
+  }),
+  z.strictObject({
+    ...contextPreparationFieldsV1, ...contextCommitFieldsV1,
+    from: contextObjectSourceV1, documents: contextDocumentsV1,
+    cause: z.null(), detail: z.null(),
+  }),
+]);
 export type RelatedContext = z.infer<typeof relatedContextV1>;
 
 /**

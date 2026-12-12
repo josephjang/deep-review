@@ -107,9 +107,13 @@ export const fromLocalFallback = (tree: Pick<RelatedTree, 'entry' | 'resolution'
 export const hasDocuments = (state: RelatedState): boolean => state.context.some((result) => result.documents.length > 0);
 
 export function contextDocuments(state: RelatedState) {
-  return state.context.flatMap(({ repository, commit, position, documents }) => documents.map(({ path, blob }, index) => ({
-    document: `C${String(position)}D${String(index + 1)}`, repository, commit: commit!, path, blob,
-  })));
+  return state.context.flatMap((result) => {
+    if (result.cause !== null) return [];
+    const { repository, commit, position, documents } = result;
+    return documents.map(({ path, blob }, index) => ({
+      document: `C${String(position)}D${String(index + 1)}`, repository, commit, path, blob,
+    }));
+  });
 }
 
 export const documentOf = (state: RelatedState, number: string | null) => contextDocuments(state).find((doc) => doc.document === number);
