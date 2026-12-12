@@ -5,6 +5,6 @@ export const sourcePath = (path: string): boolean => repositoryPath(path) && pat
 
 export const markdownPath = (path: string): boolean => /\.(md|markdown)$/i.test(path);
 export const documentPath = (path: string): boolean =>
-  sourcePath(path) && markdownPath(path) && path.isWellFormed() && path.length <= 1000 && !/\p{Cc}/u.test(path);
+  sourcePath(path) && markdownPath(path) && path.isWellFormed() && [...path].length <= 1000 && !/\p{Cc}/u.test(path);
 
 export const comparePaths = (left: string, right: string): number => Buffer.compare(Buffer.from(left), Buffer.from(right));
