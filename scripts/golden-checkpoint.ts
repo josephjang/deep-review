@@ -3533,6 +3533,14 @@ try {
       layers: { ...configuration.settings.layers, 'related.repositories': 'repository', 'related.clones': clones.length === 0 ? 'default' : 'operator' },
     },
   });
+  const guidelines = ['docs/policies', 'docs/missing'];
+  const withContext = <T extends { settings: { values: object; layers: object } }>(configuration: T) => ({
+    ...configuration, settings: {
+      ...configuration.settings,
+      values: { ...configuration.settings.values, 'related.context': guidelines },
+      layers: { ...configuration.settings.layers, 'related.context': 'operator' },
+    },
+  });
   const relatedReadConfiguration = withRelatedSettings(respondingConfiguration, ['/fixture/clones']);
   /** The phase `related` at `attempt`, at versions 9 and 10 of the kinds that name it, with `body` after its start, and its finish unless the engine exited first (null). */
   const relatedPhase = (history: ReviewHistory, attempt: number, body: () => void, outcome: 'completed' | 'degraded' | null = 'completed'): void => {
@@ -3615,11 +3623,12 @@ try {
       });
     },
   });
-  /** A read-only run of the pull request at version 20 to the end of its phase `related`, whose events `relate` records, each worker tagged from `prefix`. */
-  const relatedOnly = (worktree: string, prefix: string, relate: (history: ReviewHistory) => void): ReviewHistory => {
+  /** A read-only pull request run configured at version 20 or, with context, 22. Each worker through the related phase uses the given prefix. */
+  const relatedOnly = (worktree: string, prefix: string, relate: (history: ReviewHistory) => void, context = false): ReviewHistory => {
     const created = checkpoint.createRun({ worktree });
     const history = new ReviewHistory(checkpoint, created.id, checkpoint.append(created.id, created.lastSequence, [{ kind: 'scope.captured', version: 3, payload: { ...pullRequestScope, pullRequest: { ...pullRequestScope.pullRequest, body: null } } }]).lastSequence);
-    history.add('review.configured', relatedReadConfiguration, 20);
+    if (context) history.add('review.configured', withContext(relatedReadConfiguration), 22);
+    else history.add('review.configured', relatedReadConfiguration, 20);
     history.phaseV6('survey', () => {
       history.launch(`${prefix}01`, 'surveyor survey:survey');
       history.finishWorker(`${prefix}01`);
@@ -3689,6 +3698,20 @@ try {
   // A later invocation finds no tree and cannot make it again, so it records the loss before the triage's worker starts (R17).
   lost.startedAt('triage', 1);
   lost.add('related.lost', { phase: 'triage', entries: [{ place: 1, detail: 'the store has no commit 1111111, and git fetch could not read the remote' }] });
+  const configured = checkpoint.createRun({ worktree: '/fixture/context-fix' });
+  const captured = checkpoint.append(configured.id, configured.lastSequence, [{ kind: 'scope.captured', version: 2, payload: { ...fixScope, request: { paths: [], exclude: [] }, excluded: { paths: [], count: 0 } } }]);
+  new ReviewHistory(checkpoint, configured.id, captured.lastSequence).add('review.configured', withContext(withRelatedSettings({ ...documentedConfiguration, roles: [...documentedConfiguration.roles, assessorRole], settings: responseSettings(documentedConfiguration.settings) }, [])), 21);
+  relatedOnly('/fixture/context', '31', (history) => {
+    relatedPhase(history, 1, () => {
+      const quote = 'The original is in git.example.com/shop/billing-db.';
+      history.add('related.context', { position: 1, repository: guidelines[0], startedAt: time(1), endedAt: time(2), commit: 'a'.repeat(40), by: 'remote', from: 'local', documents: [{ path: 'rules/db.md', blob: checkpoint.evidence.put(quote) }], cause: null, detail: null });
+      history.add('related.context', { position: 2, repository: guidelines[1], startedAt: time(3), endedAt: time(4), commit: null, by: null, from: null, documents: [], cause: 'unresolved', detail: 'No default HEAD' });
+      history.launch('3140', 'namer related:related');
+      history.finishWorker('3140');
+      history.add('related.named', { workerId: history.id('3140'), entries: [entry(permitted[0]!, null, { kind: 'context', document: 'C1D1', quote })], note: '' }, 2);
+      history.add('related.resolved', { entries: [{ place: 1, commit: '1'.repeat(40), by: 'remote', cause: null, detail: null }], fetches: [] });
+    });
+  }, true);
   const evidence = checkpoint.evidence.put('fixture evidence\r\nwith two lines\n');
   const expected = { runs: checkpoint.listRuns(), evidence: [evidence, scope.patch, finish.stdout, finish.stderr] };
   writeFileSync(join(output, 'expected.json'), `${JSON.stringify(expected, null, 2)}\n`);

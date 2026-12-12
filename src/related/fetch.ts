@@ -12,7 +12,7 @@ import { addressOf, hostOf, isFullCommitName, normalRevision, parseAddress, same
 import { sourceCommitsOf, sourceContains, sourceRecorded, sourcesOf, type LocalSource } from './clones.ts';
 import { failureDetail, type GitOutcome, type RelatedGit } from './git.ts';
 import { shownCommitLength } from './scope.ts';
-import { ensureStore, fetchIntoStore, StoreLockTimeout, storeHas } from './store.ts';
+import { ensureStore, fetchIntoStore, StoreLockTimeout, storeHas, storePath } from './store.ts';
 import type { CommitMark, ResolvedCause } from '../review/vocabulary.ts';
 
 /** The addresses of the remotes of the clone under review, as its local configuration gives them, and its `origin`. */
@@ -81,10 +81,10 @@ export type GotCommit =
 export const hiddenPaths = (context: RelatedFetchContext): string[] => context.sources.flatMap((source) => [source.path, source.gitDir]);
 
 /** The cause and detail of a failed call: `timeout` at the time limit, else `unreachable`. */
-const failedCall = (context: RelatedFetchContext, outcome: GitOutcome, what: string): FoundCommit & { kind: 'cause' } => ({
+const failedCall = (context: RelatedFetchContext, identity: string, outcome: GitOutcome, what: string): FoundCommit & { kind: 'cause' } => ({
   kind: 'cause',
   cause: outcome.timedOut ? 'timeout' : 'unreachable',
-  detail: failureDetail(outcome, what, context.git.timeoutMs, hiddenPaths(context)),
+  detail: failureDetail(outcome, what, context.git.timeoutMs, [...hiddenPaths(context), storePath(context.checkpointRoot, identity), context.checkpointRoot]),
 });
 
 /** The refs `git ls-remote` gives, by name, each with its object, read as a stream. */
@@ -144,7 +144,7 @@ export async function findCommit(context: RelatedFetchContext, identity: string,
         if (commit !== null) return { kind: 'commit', commit, by: 'local' };
       }
     }
-    return failedCall(context, outcome, 'git ls-remote');
+    return failedCall(context, identity, outcome, 'git ls-remote');
   }
   let commits: string[];
   if (revision === null) commits = refs.has('HEAD') ? [refs.get('HEAD')!] : [];
@@ -169,7 +169,7 @@ export async function findCommit(context: RelatedFetchContext, identity: string,
 async function storeOf(context: RelatedFetchContext, identity: string): Promise<{ readonly kind: 'store'; readonly path: string } | (FoundCommit & { kind: 'cause' })> {
   try {
     const made = await ensureStore(context.git, context.checkpointRoot, identity, context.platform);
-    return made.kind === 'made' ? { kind: 'store', path: made.path } : failedCall(context, made.outcome, made.what);
+    return made.kind === 'made' ? { kind: 'store', path: made.path } : failedCall(context, identity, made.outcome, made.what);
   } catch (error) {
     if (error instanceof StoreLockTimeout) return { kind: 'cause', cause: 'timeout', detail: error.message };
     throw error;
@@ -202,7 +202,7 @@ export async function getCommit(context: RelatedFetchContext, identity: string, 
       const head = await listRemote(context, made.path, address, ['HEAD']);
       if (head.outcome.ok && head.refs.size > 0) return { kind: 'cause', cause: 'not-found', detail: `the remote does not give the commit ${short(commit)}` };
     }
-    return failedCall(context, failed.outcome, failed.what);
+    return failedCall(context, identity, failed.outcome, failed.what);
   } catch (error) {
     if (error instanceof StoreLockTimeout) return { kind: 'cause', cause: 'timeout', detail: error.message };
     throw error;

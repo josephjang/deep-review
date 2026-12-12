@@ -1,3 +1,5 @@
+import { comparePaths, documentPath } from '../related/paths.ts';
+import { comparableIdentity, identityProblem, normalIdentity } from '../related/identity.ts';
 import { z } from 'zod';
 import { artifactReferenceSchema } from '../evidence/store.ts';
 import { defineRegistry } from './registry.ts';
@@ -1289,7 +1291,7 @@ export type ReviewConfigurationV5 = z.infer<typeof reviewConfiguredV5>;
  * of the fix side, or null for a run not continued at that version (R6,
  * R17 of the configuration).
  */
-export type ReviewConfiguration = ReviewConfigurationV5 & { readonly settings: SettingsRecorded | SettingsRecordedV2 | SettingsRecordedV3 | SettingsRecordedV4 | SettingsRecordedV5 | SettingsRecordedV6 | SettingsRecordedV7 | null; readonly fixSettings: FixSettingsRecorded | null };
+export type ReviewConfiguration = ReviewConfigurationV5 & { readonly settings: SettingsRecorded | SettingsRecordedV2 | SettingsRecordedV3 | SettingsRecordedV4 | SettingsRecordedV5 | SettingsRecordedV6 | SettingsRecordedV7 | SettingsRecordedV8 | SettingsRecordedV9 | null; readonly fixSettings: FixSettingsRecorded | null };
 
 /** `phase.started` over the sixteen phases. */
 export const phaseStartedV4 = z.strictObject({
@@ -4176,6 +4178,73 @@ export const reviewConfiguredV20 = z.strictObject({
 }).superRefine(refineRecordedConfiguration);
 export type ReviewConfigurationV20 = z.infer<typeof reviewConfiguredV20>;
 
+/** The settings of a run with context permissions, frozen in registry order. */
+export const recordedSettingsV8 = {
+  names: [
+    'review.base', ...existingSettingNamesV1, 'scope.default', 'scope.exclude',
+    'checks.build', 'checks.typecheck', 'checks.lint', 'checks.test', 'checks.timeout_minutes',
+    'tools.path', 'conventions.user_rules', ...relatedSettingNamesV1, 'related.context', 'budget.usd', 'run.concurrency',
+    'runtimes.claude.strong', 'runtimes.claude.fast', 'runtimes.claude.executable', 'runtimes.claude.args',
+    'runtimes.codex.strong', 'runtimes.codex.fast', 'runtimes.codex.executable', 'runtimes.codex.args', 'runtimes.codex.windows_sandbox',
+  ],
+  related: [...relatedSettingNamesV1, 'related.context'],
+} as const;
+
+export const recordedSettingsV9 = {
+  names: [
+    'review.base', 'review.language', 'review.approval', ...existingSettingNamesV1, 'scope.default', 'scope.exclude',
+    'checks.build', 'checks.typecheck', 'checks.lint', 'checks.test', 'checks.timeout_minutes',
+    'tools.path', 'conventions.user_rules', ...relatedSettingNamesV1, 'related.context', 'budget.usd', 'run.concurrency',
+    'runtimes.claude.strong', 'runtimes.claude.fast', 'runtimes.claude.executable', 'runtimes.claude.args',
+    'runtimes.codex.strong', 'runtimes.codex.fast', 'runtimes.codex.executable', 'runtimes.codex.args', 'runtimes.codex.windows_sandbox',
+    'github.executable', 'github.args',
+  ],
+} as const;
+
+const settingNameSchemaV8 = z.enum(recordedSettingsV8.names);
+const settingNameSchemaV9 = z.enum(recordedSettingsV9.names);
+const contextIdentityV1 = z.string().refine((name) => identityProblem(name) === null && normalIdentity(name) === name);
+const contextListV1 = z.array(contextIdentityV1).max(5).refine((names) => new Set(names.map(comparableIdentity)).size === names.length);
+function refineContextLayer(record: { layers: { 'related.context'?: string | undefined } }, ctx: z.RefinementCtx): void {
+  const layer = record.layers['related.context'];
+  if (layer === undefined || layer === 'repository') ctx.addIssue({ code: 'custom', message: 'record the operator layer of related.context' });
+}
+
+export const settingsRecordedV8 = z.strictObject({
+  files: settingsSourcesShapeV1.files,
+  repository: settingsSourcesShapeV1.repository,
+  values: z.strictObject({ ...settingsRecordedV4.shape.values.shape, ...relatedValuesShapeV1, 'related.context': contextListV1 }),
+  layers: z.partialRecord(settingNameSchemaV8, settingLayerSchemaV1),
+  notFollowed: z.array(z.strictObject({ name: settingNameSchemaV8, repository: z.json(), value: z.json(), layer: settingLayerSchemaV1 })).max(recordedSettingsV8.names.length),
+  ignored: settingsSourcesShapeV1.ignored,
+}).superRefine((recorded, context) => {
+  refineSources(recorded, context);
+  refineExistingLayers(recorded, context);
+  refineRelatedLayers(recorded, context);
+  refineContextLayer(recorded, context);
+});
+export type SettingsRecordedV8 = z.infer<typeof settingsRecordedV8>;
+
+export const settingsRecordedV9 = z.strictObject({
+  files: settingsSourcesShapeV1.files,
+  repository: settingsSourcesShapeV1.repository,
+  values: z.strictObject({ ...settingsRecordedV5.shape.values.shape, ...relatedValuesShapeV1, 'related.context': contextListV1 }),
+  layers: z.partialRecord(settingNameSchemaV9, settingLayerSchemaV1),
+  notFollowed: z.array(z.strictObject({ name: settingNameSchemaV9, repository: z.json(), value: z.json(), layer: settingLayerSchemaV1 })).max(recordedSettingsV9.names.length),
+  ignored: settingsSourcesShapeV1.ignored,
+}).superRefine((recorded, context) => {
+  refineSources(recorded, context);
+  refineExistingLayers(recorded, context);
+  refineRelatedLayers(recorded, context);
+  refineContextLayer(recorded, context);
+});
+export type SettingsRecordedV9 = z.infer<typeof settingsRecordedV9>;
+
+export const reviewConfiguredV21 = z.strictObject({ ...reviewConfiguredV4.shape, settings: settingsRecordedV8 }).superRefine(refineRecordedConfiguration);
+export type ReviewConfigurationV21 = z.infer<typeof reviewConfiguredV21>;
+export const reviewConfiguredV22 = z.strictObject({ ...reviewConfiguredV4.shape, settings: settingsRecordedV9 }).superRefine(refineRecordedConfiguration);
+export type ReviewConfigurationV22 = z.infer<typeof reviewConfiguredV22>;
+
 /** The most entries the namer's answer holds, and the most a run reads (TD11, PD17 of a review that reads related repositories). */
 export const relatedLimitsV1 = { entries: 20, read: 5, repository: 300, revision: 300, reason: 500, quote: 1000, note: 1000, path: 1000, detail: 300 } as const;
 
@@ -4194,7 +4263,11 @@ const relatedSourceSchemaV1 = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('pull-request'), quote: z.string().max(relatedLimitsV1.quote) }),
   z.strictObject({ kind: z.literal('file'), path: z.string().min(1).max(relatedLimitsV1.path).nullable(), quote: z.string().max(relatedLimitsV1.quote) }),
 ]);
-export type RelatedSource = z.infer<typeof relatedSourceSchemaV1>;
+const relatedSourceSchemaV2 = z.discriminatedUnion('kind', [
+  ...relatedSourceSchemaV1.options,
+  z.strictObject({ kind: z.literal('context'), document: z.string().max(64).nullable(), quote: z.string().max(relatedLimitsV1.quote) }),
+]);
+export type RelatedSource = z.infer<typeof relatedSourceSchemaV2>;
 
 /**
  * One entry of the namer as the check recorded it (R5, R6): the identity,
@@ -4212,7 +4285,9 @@ const relatedEntrySchemaV1 = z.strictObject({
   state: z.union([z.literal('accepted'), z.enum(vocabularyV19.namedCauses)]),
   found: z.strictObject({ base: z.boolean(), change: z.boolean() }).nullable(),
 }).refine((entry) => entry.found === null || entry.source.kind === 'file', { message: 'only a file source records where the quote is', path: ['found'] });
-export type RelatedEntry = z.infer<typeof relatedEntrySchemaV1>;
+const relatedEntrySchemaV2 = z.strictObject({ ...relatedEntrySchemaV1.shape, source: relatedSourceSchemaV2 })
+  .refine((entry) => entry.found === null || entry.source.kind === 'file');
+export type RelatedEntry = z.infer<typeof relatedEntrySchemaV2>;
 
 /**
  * The answer of the namer and the result of its check (R4 to R6, R15),
@@ -4225,13 +4300,44 @@ export const relatedNamedV1 = z.strictObject({
   entries: z.array(relatedEntrySchemaV1).max(relatedLimitsV1.entries),
   note: z.string().max(relatedLimitsV1.note),
 }).refine((named) => named.entries.filter((entry) => entry.state === 'accepted').length <= relatedLimitsV1.read, { message: `at most ${String(relatedLimitsV1.read)} entries are accepted`, path: ['entries'] });
-export type RelatedNamed = z.infer<typeof relatedNamedV1>;
+export const relatedNamedV2 = z.strictObject({
+  ...relatedNamedV1.shape,
+  entries: z.array(relatedEntrySchemaV2).max(relatedLimitsV1.entries),
+}).refine((named) => named.entries.filter((entry) => entry.state === 'accepted').length <= relatedLimitsV1.read);
+export type RelatedNamed = z.infer<typeof relatedNamedV2>;
 
 /** The full name of a commit of SHA-1, in lower case. */
 const relatedCommitSchemaV1 = z.string().regex(/^[0-9a-f]{40}$/);
 
 /** One line of detail of a failure: the first line of the error of git, with no user, password or path of a local clone. */
 const relatedDetailSchemaV1 = z.string().min(1).max(relatedLimitsV1.detail);
+
+export const contextLimitsV1 = { documents: 128, bytes: 1024 * 1024, listing: 16 * 1024 * 1024 } as const;
+export const contextCausesV1 = ['unresolved', 'not-found', 'unreachable', 'timeout', 'no-documents', 'document-limit', 'invalid-document', 'read-failed'] as const;
+export type ContextCause = (typeof contextCausesV1)[number];
+
+/** Each preparation keeps what was known at the first failed step. */
+export const relatedContextV1 = z.strictObject({
+  position: z.number().int().min(1).max(5),
+  repository: contextIdentityV1,
+  startedAt: z.iso.datetime(),
+  endedAt: z.iso.datetime(),
+  commit: relatedCommitSchemaV1.nullable(),
+  by: z.enum(['remote', 'local']).nullable(),
+  from: z.enum(['store', 'local', 'remote']).nullable(),
+  documents: z.array(z.strictObject({ path: z.string().refine(documentPath), blob: artifactReferenceSchema })).max(contextLimitsV1.documents),
+  cause: z.enum(contextCausesV1).nullable(),
+  detail: relatedDetailSchemaV1.nullable(),
+}).refine(({ commit, by, from, documents, cause, detail }) => {
+  if ((commit === null) !== (by === null) || (cause === null) !== (detail === null)) return false;
+  if ((documents.length === 0) !== (cause !== null)) return false;
+  if (commit === null) return from === null && (cause === 'unresolved' || cause === 'unreachable' || cause === 'timeout');
+  if (from === null) return cause === 'not-found' || cause === 'unreachable' || cause === 'timeout';
+  if (cause !== null) return cause === 'timeout' || cause === 'no-documents' || cause === 'document-limit' || cause === 'invalid-document' || cause === 'read-failed';
+  return documents.every((doc, i) => i === 0 || comparePaths(documents[i - 1]!.path, doc.path) < 0)
+    && documents.reduce((sum, doc) => sum + doc.blob.bytes, 0) <= contextLimitsV1.bytes;
+}, 'context preparation must keep the facts of each completed step and a complete ordered set of documents on success');
+export type RelatedContext = z.infer<typeof relatedContextV1>;
 
 /**
  * What the step that finds and gets the commits gave one accepted entry
@@ -4317,7 +4423,7 @@ export const eventRegistry = defineRegistry({
   'worker.launched': { 1: { schema: workerLaunchedV1 } },
   'worker.finished': { 1: { schema: workerFinishedV1 } },
   'worker.lost': { 1: { schema: workerLostV1 }, 2: { schema: workerLostV2 }, 3: { schema: workerLostV3 }, 4: { schema: workerLostV4 }, 5: { schema: workerLostV5 }, 6: { schema: workerLostV6 }, 7: { schema: workerLostV7 }, 8: { schema: workerLostV8 } },
-  'review.configured': { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 }, 16: { schema: reviewConfiguredV16 }, 17: { schema: reviewConfiguredV17 }, 18: { schema: reviewConfiguredV18 }, 19: { schema: reviewConfiguredV19 }, 20: { schema: reviewConfiguredV20 } },
+  'review.configured': { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 }, 16: { schema: reviewConfiguredV16 }, 17: { schema: reviewConfiguredV17 }, 18: { schema: reviewConfiguredV18 }, 19: { schema: reviewConfiguredV19 }, 20: { schema: reviewConfiguredV20 }, 21: { schema: reviewConfiguredV21 }, 22: { schema: reviewConfiguredV22 } },
   'limits.changed': { 1: { schema: limitsChangedV1 } },
   'phase.started': { 1: { schema: phaseStartedV1 }, 2: { schema: phaseStartedV2 }, 3: { schema: phaseStartedV3 }, 4: { schema: phaseStartedV4 }, 5: { schema: phaseStartedV5 }, 6: { schema: phaseStartedV6 }, 7: { schema: phaseStartedV7 }, 8: { schema: phaseStartedV8 }, 9: { schema: phaseStartedV9 } },
   'phase.finished': { 1: { schema: phaseFinishedV1 }, 2: { schema: phaseFinishedV2 }, 3: { schema: phaseFinishedV3 }, 4: { schema: phaseFinishedV4 }, 5: { schema: phaseFinishedV5 }, 6: { schema: phaseFinishedV6 }, 7: { schema: phaseFinishedV7 }, 8: { schema: phaseFinishedV8 }, 9: { schema: phaseFinishedV9 }, 10: { schema: phaseFinishedV10 } },
@@ -4362,7 +4468,8 @@ export const eventRegistry = defineRegistry({
   'publish.prepared': { 1: { schema: publishPreparedV1 }, 2: { schema: publishPreparedV2 }, 3: { schema: publishPreparedV3 } },
   'publish.posted': { 1: { schema: publishPostedV1 }, 2: { schema: publishPostedV2 } },
   'publish.dropped': { 1: { schema: publishDroppedV1 } },
-  'related.named': { 1: { schema: relatedNamedV1 } },
+  'related.context': { 1: { schema: relatedContextV1 } },
+  'related.named': { 1: { schema: relatedNamedV1 }, 2: { schema: relatedNamedV2 } },
   'related.resolved': { 1: { schema: relatedResolvedV1 } },
   'related.failed': { 1: { schema: relatedFailedV1 } },
   'related.lost': { 1: { schema: relatedLostV1 } },

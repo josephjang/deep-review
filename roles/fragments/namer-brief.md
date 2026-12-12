@@ -18,7 +18,8 @@ installer, use no network, start no other worker, and change nothing.
 Name a repository only when a text states the relation, and quote the
 words of that text that state it. A text is a commit message of the
 change, the title or the description of the pull request, or a file of
-the repository. The relations you look for include these, and others of
+the repository. Use any additional sources only as specified by your
+task. The relations you look for include these, and others of
 the same kind:
 
 - the change moves or ports code from a different repository, such as

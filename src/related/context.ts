@@ -1,0 +1,145 @@
+/** The namer alone gets a temporary index. The durable inputs are the
+ * documents in evidence and their ordered references in related.context. */
+import { isUtf8 } from 'node:buffer';
+import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { contextLimitsV1 as limits, type ContextCause, type RelatedContext } from '../checkpoint/events.ts';
+import { contextDocuments, type RelatedState } from '../checkpoint/related-state.ts';
+import type { EvidenceStore } from '../evidence/store.ts';
+import { findCommit, getCommit, type RelatedFetchContext } from './fetch.ts';
+import type { RelatedGit } from './git.ts';
+import { comparePaths, documentPath, markdownPath } from './paths.ts';
+import { storePath } from './store.ts';
+
+type Failure = { cause: ContextCause; detail: string };
+type Selection = Failure | { documents: RelatedContext['documents'] };
+
+const overflow = (unit: string, limit: number, observed: number): Failure => ({
+  cause: 'document-limit', detail: `Limit of ${String(limit)} ${unit} exceeded (at least ${String(observed)})`,
+});
+
+/** A reader that stops git early gets a successful outcome. Keep the
+ * overflow separately so a prefix can never pass for a whole listing. */
+async function read(git: RelatedGit, store: string, args: string[], limit: number): Promise<Buffer | Failure> {
+  const chunks: Buffer[] = [];
+  let bytes = 0;
+  const outcome = await git.stream(store, args, (chunk) => {
+    bytes += chunk.length;
+    if (bytes > limit) return true;
+    chunks.push(chunk);
+    return false;
+  });
+  if (bytes > limit) return overflow(args[0] === 'ls-tree' ? 'tree listing bytes' : 'blob bytes', limit, bytes);
+  if (outcome.timedOut) return { cause: 'timeout', detail: `git ${args[0]!} timed out` };
+  if (!outcome.ok) return { cause: 'read-failed', detail: `git ${args[0]!} failed` };
+  return Buffer.concat(chunks);
+}
+
+interface Selected {
+  path: string;
+  id: string;
+  size: number;
+  number: number;
+}
+
+function select(listing: Buffer): Selected[] | Failure {
+  const files: Selected[] = [];
+  let bytes = 0;
+  let number = 0;
+  for (let start = 0; start < listing.length;) {
+    number++;
+    const end = listing.indexOf(0, start);
+    const record = listing.subarray(start, end);
+    const tab = record.indexOf(9);
+    if (end < 0 || tab < 0) return { cause: 'read-failed', detail: 'git ls-tree returned an incomplete record' };
+    start = end + 1;
+    const header = record.subarray(0, tab).toString('latin1');
+    if (!header.startsWith('100')) continue;
+    const raw = record.subarray(tab + 1);
+    if (!markdownPath(raw.toString('latin1'))) continue;
+    const path = raw.toString('utf8');
+    if (!isUtf8(raw) || !documentPath(path)) return { cause: 'invalid-document', detail: `Invalid path at tree entry ${String(number)}` };
+    const match = /^100[0-7]{3} blob ([0-9a-f]{40}) +([0-9]+)$/.exec(header);
+    if (!match) return { cause: 'read-failed', detail: 'git ls-tree did not give the blob and its size' };
+    const size = Number(match[2]);
+    files.push({ path, id: match[1]!, size, number });
+    if (files.length > limits.documents) return overflow('documents', limits.documents, files.length);
+    bytes += size;
+    if (bytes > limits.bytes) return overflow('document bytes', limits.bytes, bytes);
+  }
+  if (!files.length) return { cause: 'no-documents', detail: 'No tracked Markdown files' };
+  return files.sort((a, b) => comparePaths(a.path, b.path));
+}
+
+export async function freezeDocuments(git: RelatedGit, store: string, commit: string, evidence: EvidenceStore): Promise<Selection> {
+  const listing = await read(git, store, ['ls-tree', '-r', '-z', '-l', commit], limits.listing);
+  if (!Buffer.isBuffer(listing)) return listing;
+  const files = select(listing);
+  if (!Array.isArray(files)) return files;
+  const blobs = new Map<string, Buffer>();
+  for (const { path, id, size, number } of files) {
+    if (blobs.has(id)) continue;
+    const bytes = await read(git, store, ['cat-file', 'blob', id], size);
+    if (!Buffer.isBuffer(bytes)) return bytes;
+    if (bytes.length !== size) return { cause: 'read-failed', detail: 'git cat-file returned an incomplete blob' };
+    const invalid = !isUtf8(bytes) || bytes.includes(0) ? 'Expected UTF-8 text without NUL'
+      : /^version https:\/\/(?:git-lfs\.github\.com|hawser\.github\.com)\/spec\/v1\r?\n(?:ext-[^\n]+\n)*oid sha256:/i.test(bytes.toString('utf8')) ? 'Git LFS pointer' : null;
+    if (invalid !== null) {
+      const where = path.length <= 240 && /^[\p{L}\p{N}._ /-]+$/u.test(path) ? path : `tree entry ${String(number)}`;
+      return { cause: 'invalid-document', detail: `${invalid} in ${where}` };
+    }
+    blobs.set(id, bytes);
+  }
+  return { documents: files.map(({ path, id }) => ({ path, blob: evidence.put(blobs.get(id)!) })) };
+}
+
+export async function prepareContext(context: RelatedFetchContext, repository: string, position: number, evidence: EvidenceStore, startedAt = context.now()): Promise<RelatedContext> {
+  const result: RelatedContext = { repository, position, startedAt, endedAt: '', commit: null, by: null, from: null, documents: [], cause: null, detail: null };
+  const finish = (fields: Selection): RelatedContext => ({ ...result, ...fields, endedAt: context.now() });
+  // Diagnostics of helpers and mirrors can include paths and credentials
+  // in arbitrary forms. Only record the operation and the cause here.
+  const found = await findCommit(context, repository, null);
+  if (found.kind === 'cause') {
+    const cause = found.cause === 'timeout' || found.cause === 'unresolved' ? found.cause : 'unreachable';
+    return finish({ cause, detail: cause === 'unresolved' ? 'The remote gave no default HEAD' : `Default branch lookup failed (${cause})` });
+  }
+  result.commit = found.commit;
+  result.by = found.by === 'local' ? 'local' : 'remote';
+  const got = await getCommit(context, repository, found.commit);
+  if (got.kind === 'cause') {
+    const cause = got.cause === 'timeout' || got.cause === 'not-found' ? got.cause : 'unreachable';
+    return finish({ cause, detail: `Could not obtain the resolved HEAD (${cause})` });
+  }
+  result.from = got.kind === 'stored' ? 'store' : got.from;
+  return finish(await freezeDocuments(context.git, storePath(context.checkpointRoot, repository), found.commit, evidence));
+}
+
+const indexPath = (root: string, runId: string): string => join(root, 'related', 'indexes', runId + '.jsonl');
+
+export function writeContextIndex(root: string, runId: string, state: RelatedState, evidence: EvidenceStore): string {
+  const lines = contextDocuments(state).map(({ blob, ...doc }) => {
+    const bytes = evidence.read(blob);
+    let end = Math.min(512, bytes.length);
+    while (end < bytes.length && (bytes[end]! & 0xc0) === 0x80) end--;
+    return JSON.stringify({ ...doc, bytes: bytes.length, evidence: evidence.pathOf(blob), preview: bytes.toString('utf8', 0, end), truncated: end < bytes.length });
+  });
+  const path = indexPath(root, runId);
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  // The run lock excludes a second writer. A stopped writer may have
+  // left its temporary file, even when it never published an index.
+  const temporary = path + '.tmp';
+  rmSync(temporary, { force: true });
+  try {
+    writeFileSync(temporary, lines.join('\n') + '\n', { flag: 'wx', mode: 0o600 });
+    renameSync(temporary, path);
+  } finally {
+    rmSync(temporary, { force: true });
+  }
+  return path;
+}
+
+export function removeContextIndex(root: string, runId: string): void {
+  const path = indexPath(root, runId);
+  rmSync(path, { force: true });
+  rmSync(path + '.tmp', { force: true });
+}

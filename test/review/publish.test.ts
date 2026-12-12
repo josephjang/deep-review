@@ -503,7 +503,7 @@ function copiedAt15(box: ReviewSandbox, runId: string): string {
   const events: NewEvent[] = box.checkpoint.ledger.events(runId).slice(1).map((row) => {
     const payload = JSON.parse(row.payload) as Record<string, unknown>;
     if (row.kind !== 'review.configured') return { kind: row.kind, version: row.version, payload };
-    assert.equal(row.version, 20);
+    assert.equal(row.version, 22);
     const settings = (withoutResponses(payload) as { settings: { values: Record<string, unknown>; layers: Record<string, unknown> } }).settings;
     const values = { ...settings.values };
     const layers = { ...settings.layers };

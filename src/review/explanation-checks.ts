@@ -6,6 +6,7 @@
  * run holds it to. `explanation.ts` merges the checked answers and
  * records them, and `writer-task.ts` tells the next writer what failed.
  */
+import { repositoryPath } from '../related/paths.ts';
 import type { ScopeState } from '../checkpoint/events.ts';
 import { conditionsOf, type ExplanationVersion, type JudgedConditions, type ReviewState } from '../checkpoint/review-fold.ts';
 import { blobsRaw, treeEntries, type TreeEntry } from '../scope/git.ts';
@@ -117,7 +118,7 @@ export function lineCountOf(bytes: Uint8Array): number {
 }
 
 /** A path from the root of the repository, as git names a file: no root, no drive, no backslash, no NUL, which git cannot be given and no file name holds, and no empty, `.` or `..` name. */
-export const repositoryPath = (path: string): boolean => path !== '' && !path.includes('\\') && !path.includes('\0') && !/^[A-Za-z]:/.test(path) && path.split('/').every((name) => name !== '' && name !== '.' && name !== '..');
+export { repositoryPath };
 
 /** The most characters of paths one `git ls-tree` of `gitLineCounts` is given, well inside the shortest command line a platform takes. */
 const maxPathCharacters = 8000;

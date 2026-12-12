@@ -16,6 +16,7 @@ import type { RunState } from '../checkpoint/fold.ts';
 import { poolCandidates, type CandidateState, type ReviewState } from '../checkpoint/review-fold.ts';
 import { lastSurvey } from '../checkpoint/survey-state.ts';
 import type { ArtifactReference, EvidenceStore } from '../evidence/store.ts';
+import { hasDocuments } from '../checkpoint/related-state.ts';
 import { checkNamerAnswer, type NamerCheckInput } from '../related/names.ts';
 import type { AssembledRole } from '../roles/assemble.ts';
 import type { InvocationInput } from '../runtime/contract.ts';
@@ -59,6 +60,8 @@ import {
   type DeduplicationOutput,
   type FinderOutput,
   type MergeRankOutput,
+  indexedNamerOutputSchema,
+  type IndexedNamerOutput,
   type NamerOutput,
   type SurveyorOutput,
   type SweepOutput,
@@ -141,7 +144,7 @@ export interface WriterLaunch {
 }
 
 /** What the namer's task names beyond the fold and the commit messages: the identity of the repository under review, and the title and the description of the pull request (`NamerTaskInput`). */
-export type NamerLaunch = Pick<NamerTaskInput, 'repository' | 'pullRequest'>;
+export type NamerLaunch = Pick<NamerTaskInput, 'repository' | 'pullRequest' | 'index'>;
 
 /** The roles that read and run no code, and so get no shell where the runtime can withhold one. */
 const shellless = (unit: Unit): boolean => unit.phase === 'explanation' || unit.phase === 'related';
@@ -761,6 +764,7 @@ function namerLaunchOf(context: PhaseContext): NamerLaunch {
  * schema it was configured with, also when this engine resumes it.
  */
 function unitOutputSchema(unit: Unit, review: ReviewState): InvocationInput['outputSchema'] {
+  if (unit.role === 'namer' && review.related && hasDocuments(review.related)) return indexedNamerOutputSchema;
   const cited = review.citedRuns;
   if (comparesWithBase(review, unit.phase)) return cited ? repairOutputSchemaV2 : repairOutputSchema;
   if (!cited) return outputSchemaOf(unit.role);
@@ -908,7 +912,7 @@ type ContributionEvent =
   | { readonly kind: 'ranking.recorded'; readonly version: 1; readonly payload: RankingRecorded }
   | { readonly kind: 'decisions.recorded'; readonly version: 3; readonly payload: DecisionsRecordedV3 }
   | { readonly kind: 'decisions.recorded'; readonly version: 4; readonly payload: DecisionsRecordedV4 }
-  | { readonly kind: 'related.named'; readonly version: 1; readonly payload: RelatedNamed }
+  | { readonly kind: 'related.named'; readonly version: 1 | 2; readonly payload: RelatedNamed }
   | ExplanationEvent;
 
 /** The candidates of a finder or of the sweep, which give no account of the change, at the one version a run records its candidates at: 3 in a run that assesses the risk of its change, and 2 before (TD5 of the risk of a change). */
@@ -933,8 +937,8 @@ function contributionEvent(unit: Unit, receipt: WorkerReceipt, review: ReviewSta
     case 'related': {
       // The check gives each entry a cause and refuses no entry; the schema alone refuses an answer (R5, R6 of a review that reads related repositories).
       if (context.related === undefined || review.related === null) throw new Error('The namer\'s answer is checked against the texts of the change and the permitted list, and was given neither');
-      const checked = checkNamerAnswer(receipt.output as NamerOutput, { ...context.related(), permitted: review.related.permitted });
-      return { kind: 'related.named', version: 1, payload: { workerId: receipt.workerId, ...checked } };
+      const checked = checkNamerAnswer(receipt.output as NamerOutput | IndexedNamerOutput, { ...context.related(), permitted: review.related.permitted });
+      return { kind: 'related.named', version: hasDocuments(review.related) ? 2 : 1, payload: { workerId: receipt.workerId, ...checked } };
     }
     case 'triage': {
       // The launcher held the answer to the schema of the run's triage (`unitOutputSchema`).

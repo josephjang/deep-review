@@ -120,6 +120,7 @@ export type Step =
   | { readonly kind: 'plan-documentation' }
   /** Record the earlier judgments of the run's pull request before its decider starts, which the controller reads from the checkpoint's other runs (R22, TD7 of what a review asks). */
   | { readonly kind: 'carry-judgments' }
+  | { readonly kind: 'prepare-context'; readonly position: number; readonly repository: string }
   /** Find and get the commit of each entry the namer's answer passed, and make its tree, which code does and no worker (R7 to R9 of a review that reads related repositories). */
   | { readonly kind: 'resolve-related' }
   /** The checks the run executes, and for a fix run going on without its survey the reason, recorded with them in one append. */
@@ -647,7 +648,7 @@ function surveyStep(review: ReviewState, live: Live, attempt: number): Step | nu
 }
 
 /**
- * The phase `related` once its namer settled (the section "The phase and
+ * Prepare one context repository at a time, then run the namer (the section "The phase and
  * the role" of the design of a review that reads related repositories):
  * complete once the commits are recorded, also when entries got a cause,
  * which the gaps of the report carry; degraded once the namer failed 2
@@ -658,6 +659,8 @@ function surveyStep(review: ReviewState, live: Live, attempt: number): Step | nu
 function relatedStep(review: ReviewState, attempt: number): Step | null {
   const related = review.related;
   if (related === null) throw new Error('The phase related runs only in a run whose permitted list is not empty');
+  const repository = related.requested[related.context.length];
+  if (repository !== undefined) return { kind: 'prepare-context', repository, position: related.context.length + 1 };
   if (related.resolved !== null) return { kind: 'finish-phase', phase: 'related', attempt, outcome: 'completed', blocker: null };
   if (related.failure !== null) return { kind: 'finish-phase', phase: 'related', attempt, outcome: 'degraded', blocker: null };
   return related.named === null ? null : { kind: 'resolve-related' };

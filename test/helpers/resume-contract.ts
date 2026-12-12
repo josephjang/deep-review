@@ -170,7 +170,7 @@ export interface Scenario {
  * The namer names it at a tag of the remote, or fails 2 times.
  */
 export interface RelatedScenario {
-  readonly namer: 'answers' | 'fails';
+  readonly namer: 'answers' | 'fails' | 'context';
 }
 
 /** The related repository of a scenario with a permitted list, and the words of the change that name it. */
@@ -182,6 +182,7 @@ const relatedCommitDate = '2026-09-27T00:00:00Z';
 
 /** The steps of the namer of a scenario with a permitted list, for the change `change`. */
 function namerSteps(related: RelatedScenario, change: string): Script[string] {
+  if (related.namer === 'context') return { output: { entries: [{ repository: relatedIdentity, revision: null, reason: 'The policy names the original.', source: { kind: 'context', document: 'C1D1', commit: null, path: null, quote: relatedQuote } }], note: '' } };
   if (related.namer === 'fails') return [{ exit: 1 }, { exit: 1 }];
   return { output: { entries: [{ repository: relatedIdentity, revision: { kind: 'tag', name: 'v2.3.0' }, reason: 'The change ports close_month from it.', source: { kind: 'commit', commit: change.slice(0, 12), path: null, quote: relatedQuote } }], note: '' } };
 }
@@ -230,6 +231,9 @@ export const relatedFailingScenario: Scenario = { name: 'related-failing', scrip
 
 /** The scenario of a fix run of a pull request with a permitted list, which reads the related tree in its read-only pass and again in its fix pass, at the same commit (R17 of a review that reads related repositories). */
 export const relatedPullRequestFixScenario: Scenario = { ...pullRequestFixScenario, name: 'related-pull-request-fix', related: { namer: 'answers' } };
+
+const policies = ['git.example.com/team/policies', 'git.example.com/team/missing'];
+export const contextScenario: Scenario = { ...relatedPullRequestFixScenario, name: 'context', related: { namer: 'context' } };
 
 /**
  * The scenario of a pull request whose review approves (R8 of the review
@@ -379,6 +383,8 @@ export interface Outcome {
 /** One line of `Outcome.related` for an event of the run, or none for an event of another kind. */
 function relatedLine(kind: string, payload: Record<string, unknown>): string[] {
   switch (kind) {
+    case 'related.context':
+      return [`context ${String(payload.position)} ${String(payload.cause ?? payload.commit)}`];
     case 'related.named':
       return [`named ${(payload.entries as { state: string }[]).map((entry) => entry.state).join(', ')}`];
     case 'related.resolved':
@@ -437,6 +443,11 @@ export class ContractSandbox {
         write(this.relatedRemote, 'sql/close_month.sql', 'select close_month();\n');
         commitAll(this.relatedRemote, 'the procedure');
         git(this.relatedRemote, 'tag', 'v2.3.0');
+        if (scenario.related.namer === 'context') {
+          const policy = createRepository(join(remotes, policies[0]!));
+          write(policy, 'docs/db.md', relatedQuote);
+          commitAll(policy, 'guidelines');
+        }
         this.relatedConfig = writeRemotesConfig(this.box.directory, remotes, ['git.example.com']);
         this.box.script({ ...scenario.script, namer: namerSteps(scenario.related, head) });
       } finally {
@@ -524,6 +535,7 @@ export class ContractSandbox {
     const approval = this.scenario.approval === undefined ? [] : ['--set', `review.approval=${this.scenario.approval}`];
     const scope = this.scenario.pullRequest === true ? ['--pr', String(pullRequestNumber), ...(this.scenario.fix === true ? fix : []), ...approval] : ['--last-commit', ...fix];
     // One worker at a time, so a stop meets the same workers in flight in every run, and they end in the same order.
+    if (this.scenario.related?.namer === 'context') scope.push('--set', 'related.context=' + JSON.stringify(policies));
     return ['review', '--runtime', 'claude', '--executable', process.execPath, '--executable-arg', fakeClaude, '--roles', this.box.rolesRoot, '--concurrency', '1', ...scope];
   }
 
@@ -805,6 +817,20 @@ export async function stopAndResume(point: Point, way: StopWay, scenario: Scenar
     }
     writeFileSync(join(sandbox.startDirectory, 'release'), '');
     if (!reached) return { point, way, reached, atStop, orphans, after: [stopped], outcome: null };
+    if (scenario.related?.namer === 'context') {
+      // No recorded position, including a failure, may be looked up again.
+      const remotes = join(sandbox.box.directory, 'remotes');
+      const policy = join(remotes, policies[0]!);
+      write(policy, 'docs/db.md', 'The original moved.');
+      commitAll(policy, 'move the default branch');
+      if (sandbox.contractRun().review!.related!.context.length === 2) {
+        const missing = createRepository(join(remotes, policies[1]!));
+        write(missing, 'README.md', 'Now available');
+        commitAll(missing, 'available');
+      }
+      for (const name of policies) rmSync(storePath(sandbox.box.checkpoint.root, name), { recursive: true, force: true });
+      args[args.length - 1] = 'related.context=[]';
+    }
     if (point.name === personEditPoint) write(sandbox.box.repo, personFile, personEdit);
     if (scenario.earlier?.judged === 'at-stop') await sandbox.judgeEarlier();
     const after: Ran[] = [];
@@ -814,6 +840,11 @@ export async function stopAndResume(point: Point, way: StopWay, scenario: Scenar
       // The run blocked on the person's edit, as a person's change blocks it (R10); the person restores the file and runs the command again.
       write(sandbox.box.repo, personFile, personFileText);
       after.push(await next());
+    }
+    if (scenario.related?.namer === 'context') {
+      const state = sandbox.contractRun();
+      for (const name of policies.slice(0, atStop.filter(([kind]) => kind === 'related.context').length)) assert.equal(existsSync(storePath(sandbox.box.checkpoint.root, name)), false);
+      assert.equal(sandbox.box.checkpoint.evidence.read(state.review!.related!.context[0]!.documents[0]!.blob).toString(), relatedQuote);
     }
     return { point, way, reached, atStop, orphans, after, outcome: sandbox.outcome(after.at(-1)!) };
   } finally {

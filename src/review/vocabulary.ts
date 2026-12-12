@@ -761,6 +761,7 @@ export type RelatedCause = (typeof relatedCauses)[number];
 /** The kinds of a revision an entry gives, and of the text that states the relation (Table 2 of the design). */
 export const relatedRevisionKinds = ['commit', 'tag', 'branch', 'pull-request'] as const;
 export const relatedSourceKinds = ['commit', 'pull-request', 'file'] as const;
+export const indexedSourceKinds = [...relatedSourceKinds, 'context'] as const;
 export type RelatedSourceKind = (typeof relatedSourceKinds)[number];
 
 /** What gave the commit of an entry: a full commit name of the text, an answer of the remote, or an answer of a local clone. */

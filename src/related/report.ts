@@ -7,11 +7,11 @@
  * citation whose check did not find it as written, with its place.
  */
 import type { RelatedCited } from '../checkpoint/events.ts';
-import { fromLocalFallback, isUnconfirmed, lostTreeOf, treesAnyWorkerHad, type RelatedState, type RelatedTree } from '../checkpoint/related-state.ts';
+import { rejectedEntries, fromLocalFallback, isUnconfirmed, lostTreeOf, treesAnyWorkerHad, type RelatedState, type RelatedTree } from '../checkpoint/related-state.ts';
 import { inlineText, tableCell } from '../review/markdown.ts';
 import type { CitationResult } from '../review/vocabulary.ts';
 import { isRelatedListedCause } from './gaps.ts';
-import { causeSentences, revisionWords, shownCommitLength, sourceWords } from './scope.ts';
+import { causeSentences, revisionWords, shownCommitLength, selectionWords, sourceWords } from './scope.ts';
 
 /** Why a check did not find a citation as written (Table 6 of the design). */
 export const citationResultWords: Readonly<Record<Exclude<CitationResult, 'found'>, string>> = {
@@ -66,6 +66,14 @@ function rowNotes(related: RelatedState, tree: RelatedTree): string {
 export function relatedReportSection(related: RelatedState | null): string[] | null {
   if (related === null) return null;
   const lines = ['## Related repositories', ''];
+  if (related.context.length > 0) {
+    lines.push('Guidelines for the namer', '', '| Repository | Default HEAD | Resolved by | Objects from | Documents available | Failure |', '|---|---|---|---|---|---|');
+    for (const result of related.context) {
+      const failure = result.cause === null ? '-' : tableCell(`${result.cause} (${inlineText(result.detail!)})`);
+      lines.push(`| ${result.repository} | ${result.commit ?? '-'} | ${result.by === 'local' ? 'local fallback' : result.by ?? '-'} | ${result.from ?? '-'} | ${String(result.documents.length)} | ${failure} |`);
+    }
+    lines.push('');
+  }
   const named = related.named;
   if (named !== null && named.note.trim() !== '') lines.push(`The note of the namer: ${inlineText(named.note.trim())}`, '');
   const trees = treesAnyWorkerHad(related);
@@ -73,15 +81,15 @@ export function relatedReportSection(related: RelatedState | null): string[] | n
     lines.push('The review read these related repositories, each at one commit:', '', '| Repository | Commit | Given by | Revision | Named by | Reason |', '|---|---|---|---|---|---|');
     for (const tree of trees) {
       const { entry, resolution } = tree;
-      lines.push(`| ${tableCell(inlineText(entry.repository))} | ${resolution.commit!.slice(0, shownCommitLength)}${rowNotes(related, tree)} | ${commitSource(tree)} | ${tableCell(revisionWords(entry.revision))} | ${tableCell(`${sourceWords(entry.source)}: "${inlineText(entry.source.quote)}"`)} | ${tableCell(inlineText(entry.reason))} |`);
+      lines.push(`| ${tableCell(inlineText(entry.repository))} | ${resolution.commit!.slice(0, shownCommitLength)}${rowNotes(related, tree)} | ${commitSource(tree)} | ${tableCell(revisionWords(entry.revision))} | ${tableCell(selectionWords(entry.source, related, ': '))} | ${tableCell(inlineText(entry.reason))} |`);
     }
   } else if (related.failure !== null) lines.push('The namer failed, so the review read no related repository.');
   else if (named === null || named.entries.length === 0) lines.push('The namer named no related repository.');
   else lines.push('The namer named related repositories, and the review read none of them.');
-  const listed = (named?.entries ?? []).flatMap((entry) => (entry.state !== 'accepted' && isRelatedListedCause(entry.state) ? [{ entry, cause: entry.state }] : []));
+  const listed = rejectedEntries(related).filter(({ cause }) => isRelatedListedCause(cause));
   if (listed.length > 0) {
     lines.push('', 'The review did not read these entries of the namer, and none of them is a gap:', '');
-    for (const { entry, cause } of listed) lines.push(`- ${inlineText(entry.repository)} at ${revisionWords(entry.revision)}, named by ${sourceWords(entry.source)}: ${causeSentences[cause]}`);
+    for (const { entry, cause } of listed) lines.push(`- ${inlineText(entry.repository)} at ${revisionWords(entry.revision)}, named by ${sourceWords(entry.source, related)}: ${causeSentences[cause]}`);
   }
   const missed = related.citations.flatMap((citation) => (citation.result === 'found' ? [] : [{ citation, result: citation.result }]));
   if (missed.length > 0) {

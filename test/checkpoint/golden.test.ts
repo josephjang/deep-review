@@ -696,6 +696,23 @@ describe('golden checkpoints', () => {
     });
   }
 
+  for (const name of fixtures.filter((fixture) => Number(fixturePattern.exec(fixture)![2]) >= 28)) {
+    it(`folds ${name}'s context permissions, frozen document, failure and policy quote`, () => {
+      const copy = join(sandbox, name);
+      cpSync(join(fixturesRoot, name), copy, { recursive: true });
+      const checkpoint = Checkpoint.open(copy, { engine: 'golden-test' });
+      opened.push(checkpoint);
+      const runs = checkpoint.foldRuns();
+      const related = (worktree: string) => runs.find((run) => run.worktree === worktree)!.review!.related!;
+      assert.deepEqual(related('/fixture/related').requested, []);
+      assert.deepEqual(related('/fixture/context-fix').requested, ['docs/policies', 'docs/missing']);
+      const state = related('/fixture/context');
+      assert.deepEqual(state.context.map((result) => result.cause), [null, 'unresolved']);
+      const original = checkpoint.evidence.read(state.context[0]!.documents[0]!.blob).toString();
+      assert.deepEqual(state.named!.entries[0]!.source, { kind: 'context', document: 'C1D1', quote: original });
+    });
+  }
+
   it('matches the newest fixture\'s identity, so a schema or registry change needs a new fixture', () => {
     const newest = fixtures.at(-1)!;
     const recorded = JSON.parse(readFileSync(join(fixturesRoot, newest, 'identity.json'), 'utf8')) as CheckpointIdentity;

@@ -44,6 +44,7 @@ const expected: Readonly<Record<string, { owner: Owner; flag: string | null }>> 
   'github.args': { owner: 'operator-only', flag: null },
   'related.repositories': { owner: 'repository-first', flag: null },
   'related.clones': { owner: 'operator-only', flag: null },
+  'related.context': { owner: 'operator-only', flag: null },
 };
 
 describe('the settings registry', () => {
@@ -70,7 +71,7 @@ describe('the settings registry', () => {
 
   it('gives the repository\'s layer every setting but the operator-only ones, and every other layer all of them', () => {
     const operatorOnly = settingNames.filter((name) => settings[name].owner === 'operator-only');
-    assert.deepEqual(operatorOnly, ['review.base', 'scope.default', 'tools.path', 'related.clones', 'run.concurrency', 'runtimes.claude.executable', 'runtimes.claude.args', 'runtimes.codex.executable', 'runtimes.codex.args', 'runtimes.codex.windows_sandbox', 'github.executable', 'github.args']);
+    assert.deepEqual(operatorOnly, ['review.base', 'scope.default', 'tools.path', 'related.clones', 'related.context', 'run.concurrency', 'runtimes.claude.executable', 'runtimes.claude.args', 'runtimes.codex.executable', 'runtimes.codex.args', 'runtimes.codex.windows_sandbox', 'github.executable', 'github.args']);
     assert.deepEqual(layerSettings('repository'), settingNames.filter((name) => !operatorOnly.includes(name)));
     for (const name of operatorOnly) assert.equal(settableBy(name, 'repository'), false, name);
     for (const layer of layers.filter((candidate) => candidate !== 'repository')) assert.deepEqual(layerSettings(layer), settingNames, layer);

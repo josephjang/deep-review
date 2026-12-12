@@ -12,6 +12,16 @@
    its configuration names. Add `--path <path>` for each path the
    user limited the review to. `--budget-usd` does not apply to Codex,
    which reports no cost; do not pass it.
+   When the user supplies guidelines for the namer, use the operator-only
+   setting `related.context` for up to 5 exact host/path names. It reads
+   Markdown on their default branches when `related.repositories` is
+   nonempty. Keep the lists separate. Only the latter permits code, and
+   a policy quote requires an exact target. Do not grant code access to
+   read guidelines. For a new run, `--set 'related.context=[]'` disables
+   guidelines and `--set 'related.repositories=[]'` disables both reads.
+   A clone in `related.clones` can supply committed objects. A fetch can
+   transfer a whole commit. The checkpoint retains private material and
+   readers can see quotes. A resume keeps recorded inputs and failures.
 2. Decide whether to fix. When the user asks for the findings to be
    fixed or applied, add `--fix`. When a read-only run of the same
    change has finished and the change is unchanged since, the same
@@ -89,7 +99,13 @@
    brief, and a block for each finding and the evidence follow. Put them
    in the last message of the turn, after any other command you run. The
    report can name a related repository that the run did not read, and
-   it gives the action for it. Do
+   it gives the action for it. Missing guidelines are a separate gap.
+   The full report gives policy quotes with the chosen code. For all runs,
+   `report --json` now requires a version 10 reader. A skipped phase has
+   `related: null`. Otherwise `related.context` lists the inputs (empty
+   for older runs), and a tree source of kind `context` names the policy
+   repository, commit, path and quote. Older runs need their matching
+   `--roles` if the role digest differs. Do
    not summarize, quote or interpret the findings beyond those lines.
    Answer the user in the language that the user writes, and quote ids,
    paths and commands as printed. After a run with `--fix` that ran its

@@ -6,8 +6,8 @@
  * does not let it read, and the failure of the namer, each with its words
  * and the action of Table 4 of the requirements.
  */
-import type { RelatedEntry } from '../checkpoint/events.ts';
-import { lostTreeOf, resolvedEntries, type RelatedState } from '../checkpoint/related-state.ts';
+import type { ContextCause, RelatedEntry } from '../checkpoint/events.ts';
+import { rejectedEntries, lostTreeOf, resolvedEntries, type RelatedState } from '../checkpoint/related-state.ts';
 import { codeSpan, inlineText, listed, sentenceText } from '../review/markdown.ts';
 import { relatedCauses, type RelatedCause } from '../review/vocabulary.ts';
 import { addressOf, sameIdentity } from './identity.ts';
@@ -54,8 +54,9 @@ export const isRelatedListedCause = (cause: RelatedCause): cause is RelatedListe
 /** Whether an entry the run did not read for `cause` is a gap of the review, the flag `gap` of the JSON form. */
 export const isRelatedGapCause = (cause: RelatedCause): boolean => !isRelatedListedCause(cause);
 
-/** The kind `related` of the facts of a gap, in its 3 forms. */
+/** The kind `related` of the facts of a gap, in its 4 forms. */
 export type RelatedGapFacts =
+  | { readonly kind: 'related'; readonly form: 'context'; readonly repository: string; readonly cause: ContextCause; readonly detail: string }
   | { readonly kind: 'related'; readonly form: 'entry'; readonly repository: string; readonly revision: RelatedEntry['revision']; readonly cause: RelatedEntryGapCause; readonly detail: string }
   | { readonly kind: 'related'; readonly form: 'list'; readonly additions: readonly { readonly identity: string; readonly cause: RelatedListCause }[] }
   | { readonly kind: 'related'; readonly form: 'failure'; readonly reason: string };
@@ -79,15 +80,18 @@ const entryActions: Readonly<Record<RelatedEntryGapCause, (repository: string) =
  */
 export function relatedGapFacts(related: RelatedState | null): RelatedGapFacts[] {
   if (related === null) return [];
-  if (related.failure !== null) return [{ kind: 'related', form: 'failure', reason: related.failure }];
   const gaps: RelatedGapFacts[] = [];
+  for (const result of related.context) {
+    if (result.cause !== null) gaps.push({ kind: 'related', form: 'context', repository: result.repository, cause: result.cause, detail: result.detail! });
+  }
+  if (related.failure !== null) return [...gaps, { kind: 'related', form: 'failure', reason: related.failure }];
   for (const { place, entry, resolution } of resolvedEntries(related)) {
     const lost = lostTreeOf(related, place);
     if (resolution.cause !== null) gaps.push({ kind: 'related', form: 'entry', repository: entry.repository, revision: entry.revision, cause: resolution.cause, detail: resolution.detail! });
     else if (lost !== undefined) gaps.push({ kind: 'related', form: 'entry', repository: entry.repository, revision: entry.revision, cause: 'lost', detail: lost.detail });
   }
   const additions: { identity: string; cause: RelatedListCause }[] = [];
-  for (const entry of related.named?.entries ?? []) {
+  for (const { entry } of rejectedEntries(related)) {
     if (entry.state === 'accepted' || !isRelatedListCause(entry.state)) continue;
     // One line to add for each identity, also when the namer names it at 2 revisions.
     if (!additions.some((addition) => sameIdentity(addition.identity, entry.repository))) additions.push({ identity: entry.repository, cause: entry.state });
@@ -99,6 +103,8 @@ export function relatedGapFacts(related: RelatedState | null): RelatedGapFacts[]
 /** A gap of the related repositories in the plain words of the brief and the report, with its action. */
 export function relatedGapText(facts: RelatedGapFacts): string {
   switch (facts.form) {
+    case 'context':
+      return `The namer could not use guidelines from ${inlineText(facts.repository)}. ${sentenceText(facts.detail)} ${contextActions[facts.cause]} Start a new review after repair. Resuming keeps this failure.`;
     case 'entry': {
       const what = facts.cause === 'lost' ? 'A later invocation lost the related tree of' : 'The review did not read the related repository';
       // The detail is the error of git or the engine's own words (an unresolved revision, the lock of the store, a directory it could not make), so no source is named; a detail that ends a sentence keeps its own stop.
@@ -113,3 +119,14 @@ export function relatedGapText(facts: RelatedGapFacts): string {
       return `The namer failed 2 times, so the review read no related repository: ${inlineText(facts.reason)}. Run the review again.`;
   }
 }
+
+export const contextActions: Record<ContextCause, string> = {
+  'unresolved': 'Check the default branch and git access to its HEAD.',
+  'not-found': 'Check that the remote still serves the resolved HEAD or supply a clone containing that commit through `related.clones`.',
+  'unreachable': 'Check git access to the default HEAD or supply a clone through `related.clones`.',
+  'timeout': 'Check the time to read the default HEAD or supply a clone through `related.clones`.',
+  'no-documents': 'Check for tracked Markdown files on the default branch.',
+  'document-limit': 'Select a smaller guidelines repository.',
+  'invalid-document': 'Check Markdown paths and contents on the default branch.',
+  'read-failed': 'Check that git can read the Markdown files on the default branch.',
+};

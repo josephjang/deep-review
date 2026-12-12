@@ -64,7 +64,7 @@ describe('a run with a permitted list', { concurrency: sandboxConcurrency }, () 
     assert.equal(git(storePath(box.checkpoint.root, identity), 'rev-parse', `refs/related/${commit}`), commit);
     assert.equal(existsSync(treesDirectory(box.checkpoint.root, state.id)), false);
     const versions = box.checkpoint.ledger.events(state.id).filter((event) => event.kind === 'phase.started' || event.kind === 'review.configured').map((event) => `${event.kind}@${String(event.version)}`);
-    assert.ok(versions.includes('review.configured@19') && versions.includes('phase.started@9'), versions.join(', '));
+    assert.ok(versions.includes('review.configured@21') && versions.includes('phase.started@9'), versions.join(', '));
   });
 
   it('goes on with no related tree after the namer fails 2 times, and says so (R10)', async (t) => {

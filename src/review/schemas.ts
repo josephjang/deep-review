@@ -13,7 +13,7 @@ import { explanationVersionOf, type ExplanationVersion, type ReviewState } from 
 import { isBlankCitedLine } from './cited-runs.ts';
 import { StructuralCheckError, structuralCheckPrefix } from './errors.ts';
 import { truncated } from './steps.ts';
-import { angleSchema, baseReadingSchema, changeConditions, checkBaseSchema, checkKinds, checkKindSchema, conventionLevelSchema, decisionKinds, decisionKindSchema, finderAngles, finderAngleSchema, findingKinds, fixStatusSchema, isFinderRole, leaveReasonSchema, maxRecordedTextLength, originSchema, relatedRevisionKinds, relatedSourceKinds, riskGrades, settleStepSchema, severitySchema, suiteResultSchema, unconfirmedKinds, validationMethodSchema, verdictBasisSchema, verdictSchema, type DecisionKind, type ReviewRole } from './vocabulary.ts';
+import { angleSchema, baseReadingSchema, changeConditions, checkBaseSchema, checkKinds, checkKindSchema, conventionLevelSchema, decisionKinds, decisionKindSchema, finderAngles, finderAngleSchema, findingKinds, fixStatusSchema, isFinderRole, leaveReasonSchema, maxRecordedTextLength, originSchema, relatedRevisionKinds, indexedSourceKinds, relatedSourceKinds, riskGrades, settleStepSchema, severitySchema, suiteResultSchema, unconfirmedKinds, validationMethodSchema, verdictBasisSchema, verdictSchema, type DecisionKind, type ReviewRole } from './vocabulary.ts';
 
 /** Every field of a candidate is required, as the runtime contract demands; the fourth field is one name whatever the angle calls it. */
 const candidateFields = {
@@ -600,7 +600,14 @@ export const namerOutputSchema = z.strictObject({
   })).max(20),
   note: z.string().max(1000),
 });
+const ordinaryEntry = namerOutputSchema.shape.entries.element;
+export const indexedNamerOutputSchema = namerOutputSchema.extend({
+  entries: z.array(ordinaryEntry.extend({
+    source: ordinaryEntry.shape.source.extend({ kind: z.enum(indexedSourceKinds), document: z.string().max(64).nullable() }),
+  })).max(20),
+});
 export type NamerOutput = z.infer<typeof namerOutputSchema>;
+export type IndexedNamerOutput = z.infer<typeof indexedNamerOutputSchema>;
 
 /**
  * What a fixer returns (R5 of the fix pass), per finding by the index the

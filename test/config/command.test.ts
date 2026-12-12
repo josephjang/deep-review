@@ -63,6 +63,21 @@ describe('the config command\'s text', () => {
     assert.equal(baseNameOf('last-commit', {}), 'the parent of HEAD');
   });
 
+  it('explains and validates operator-only exact context identities', () => {
+    assert.match(explainLines('related.context')!.join('\n'), /operator-only/);
+    assert.match(initText('operator', policy), /^# related\.context = \[\]$/m);
+    assert.doesNotMatch(initText('repository', policy), /related\.context =/);
+    const config = (names: string[]) => Buffer.from('schema = 1\nrelated.context = ' + JSON.stringify(names));
+    assert.equal(validateBytes('repository', 'c.toml', config([])).valid, false);
+    assert.equal(validateBytes('operator', 'o.toml', config(['docs/guidelines', 'd/a', 'd/b', 'd/c', 'd/d'])).valid, true);
+    for (const bad of ['docs/*', 'docs/**', 'https://docs/a', './docs', '/tmp/path', 'docs/a@main', 'DOCS/Guidelines']) {
+      const result = validateBytes('invocation', 'i.toml', config(['docs/guidelines', bad]));
+      assert.equal(result.valid, false);
+      assert.ok(result.lines.join('\n').includes(bad));
+    }
+    assert.equal(validateBytes('clone', 'c.toml', config(['d/a', 'd/b', 'd/c', 'd/d', 'd/e', 'd/f'])).valid, false);
+  });
+
   it('explains, writes and validates the 2 settings of the related repositories, related.clones only in a layer that can set it (R1, R9 of a review that reads related repositories)', () => {
     assert.deepEqual(explainLines('related.clones')!.slice(0, 3), ['related.clones', '  owner: operator-only: the repository\'s file cannot set it', '  default: none']);
     assert.deepEqual(explainLines('related.repositories')!.slice(0, 3), ['related.repositories', '  owner: repository-first: the repository\'s file wins over the operator\'s file', '  default: none: a run reads no related repository and starts no namer']);
@@ -143,10 +158,11 @@ describe('deep-review config', () => {
     commitAll(repo, 'the list');
     write(repo, 'src/b.ts', 'b\n');
     commitAll(repo, 'a change under the list');
-    writeFileSync(join(locateCheckpoint(repo).commonDir, cloneConfigName), 'schema = 1\nrelated.repositories = ["git.example.com/shop/api"]\nrelated.clones = ["~/src", "clones"]\n');
+    writeFileSync(join(locateCheckpoint(repo).commonDir, cloneConfigName), 'schema = 1\nrelated.repositories = ["git.example.com/shop/api"]\nrelated.clones = ["~/src", "clones"]\nrelated.context = ["DOCS/Guidelines"]\n');
     assert.equal(await config('show', '--runtime', 'claude', '--json'), 0, err.join(''));
     const json = JSON.parse(out.join('')) as { values: Record<string, { value: unknown; layer: string }> };
     assert.deepEqual(json.values['related.repositories'], { value: ['git.example.com/shop/api'], layer: 'clone' });
+    assert.deepEqual(json.values['related.context'], { value: ['docs/Guidelines'], layer: 'clone' });
     assert.equal(json.values['related.clones']!.layer, 'clone');
     const [home, clones] = json.values['related.clones']!.value as string[];
     assert.ok(!home!.startsWith('~') && home!.endsWith('src'), 'a ~ starts in the home directory');

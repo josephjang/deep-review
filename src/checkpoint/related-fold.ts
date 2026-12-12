@@ -8,12 +8,12 @@
  * answer did not accept, a lost tree with no commit or lost twice, and a
  * pair of a citation and its place recorded twice.
  */
-import { comparableIdentity, matchesPattern } from '../related/identity.ts';
+import { hasWildcard, matchesPattern } from '../related/identity.ts';
 import { namerUnitKey } from '../review/vocabulary.ts';
-import type { RelatedCited, RelatedFailed, RelatedLost, RelatedNamed, RelatedResolved } from './events.ts';
+import type { RelatedCited, RelatedContext, RelatedFailed, RelatedLost, RelatedNamed, RelatedResolved } from './events.ts';
 import type { DecodedEvent, FoldDrafts, Reducer } from './fold.ts';
 import { answered, invalid, requireReview, requireRunning, requireUnanswered, withReview, type ReviewState, type UnitRef } from './review-fold.ts';
-import { citationPairKey, entryAt, lostTreeOf, type RelatedState } from './related-state.ts';
+import { citationPairKey, documentOf, hasDocuments, sameTarget, entryAt, lostTreeOf, type RelatedState } from './related-state.ts';
 
 /** The namer's one unit. */
 export const namerUnit: UnitRef = { phase: 'related', key: namerUnitKey };
@@ -24,6 +24,17 @@ function requireRelated(review: ReviewState, event: DecodedEvent): RelatedState 
   return review.related;
 }
 
+const prepared: Reducer<RelatedContext> = (state, payload, event) => {
+  const { current, review } = requireReview(state, event);
+  const related = requireRelated(review, event);
+  requireRunning(review, event, 'related');
+  const next = related.context.length;
+  if (related.namerId !== null || related.named !== null || related.failure !== null || payload.position !== next + 1 || payload.repository !== related.requested[next]) {
+    throw invalid(event, 'records a late or out-of-order context repository');
+  }
+  return withReview(current, { ...review, related: { ...related, context: [...related.context, payload] } }, event);
+};
+
 const relatedNamed: Reducer<RelatedNamed> = (state, payload, event, drafts: FoldDrafts) => {
   const { current, review } = requireReview(state, event);
   const related = requireRelated(review, event);
@@ -31,11 +42,20 @@ const relatedNamed: Reducer<RelatedNamed> = (state, payload, event, drafts: Fold
   if (related.named !== null) throw invalid(event, 'records the answer of the namer twice');
   if (related.failure !== null) throw invalid(event, 'records an answer of the namer after the namer failed');
   requireUnanswered(review, event, namerUnit);
+  if (related.context.length !== related.requested.length || event.version !== (hasDocuments(related) ? 2 : 1)) throw invalid(event, 'answer does not match the prepared documents');
+  if (related.requested.length > 0) {
+    const worker = current.workers[payload.workerId];
+    if (payload.workerId !== related.namerId || worker?.status !== 'finished' || worker.finish.outcome !== 'completed') throw invalid(event, 'answer requires the completed namer of this attempt');
+  }
+  for (const entry of payload.entries) {
+    if (entry.source.kind !== 'context') continue;
+    if (entry.found !== null) throw invalid(event, 'a policy is never a file of the change');
+    if (entry.state === 'accepted' && (!documentOf(related, entry.source.document) || !related.permitted.some((pattern) => !hasWildcard(pattern) && matchesPattern(pattern, entry.repository)))) throw invalid(event, 'accepts a policy without a known document and an exact target permission');
+  }
   const accepted = payload.entries.filter((entry) => entry.state === 'accepted');
   const outside = accepted.find((entry) => !related.permitted.some((pattern) => matchesPattern(pattern, entry.repository)));
   if (outside !== undefined) throw invalid(event, `accepts ${outside.repository}, which no pattern of the permitted list matches`);
-  const keys = accepted.map((entry) => `${comparableIdentity(entry.repository)}\0${entry.revision?.kind ?? ''}\0${entry.revision?.name ?? ''}`);
-  if (new Set(keys).size !== keys.length) throw invalid(event, 'accepts 2 entries with the same identity and the same revision');
+  if (accepted.some((entry, i) => accepted.slice(0, i).some((other) => sameTarget(entry, other)))) throw invalid(event, 'accepts 2 entries with the same identity and the same revision');
   return withReview(current, { ...review, related: { ...related, named: payload }, units: answered(review, drafts, namerUnit, payload.workerId) }, event);
 };
 
@@ -60,6 +80,7 @@ const relatedFailed: Reducer<RelatedFailed> = (state, payload, event) => {
   const { current, review } = requireReview(state, event);
   const related = requireRelated(review, event);
   requireRunning(review, event, 'related');
+  if (related.context.length !== related.requested.length) throw invalid(event, 'namer failed before preparation');
   if (related.named !== null) throw invalid(event, 'records that the namer failed after its answer');
   if (related.failure !== null) throw invalid(event, 'records that the namer failed twice');
   return withReview(current, { ...review, related: { ...related, failure: payload.reason } }, event);
@@ -92,6 +113,8 @@ const relatedCited: Reducer<RelatedCited> = (state, payload, event) => {
 
 /** The reducers of the related repositories, registered by `fold.ts` beside the review's. */
 export const relatedReducers = {
+  'related.context@1': prepared,
+  'related.named@2': relatedNamed,
   'related.named@1': relatedNamed,
   'related.resolved@1': relatedResolved,
   'related.failed@1': relatedFailed,

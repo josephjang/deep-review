@@ -10,11 +10,12 @@
 import { closeSync, lstatSync, openSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RelatedEntry, RelatedNamed, RelatedSource } from '../checkpoint/events.ts';
-import { repositoryPath } from '../review/explanation-checks.ts';
-import type { NamerOutput } from '../review/schemas.ts';
+import { sameTarget } from '../checkpoint/related-state.ts';
+import { sourcePath } from './paths.ts';
+import type { IndexedNamerOutput, NamerOutput } from '../review/schemas.ts';
 import { runGitSync } from '../runtime/git-sync.ts';
 import { git, literal, records, type CommitMessage } from '../scope/git.ts';
-import { hasWildcard, identityProblem, matchesPattern, normalIdentity, normalRevision, parseIdentity, revisionProblem, sameIdentity, type Revision } from './identity.ts';
+import { hasWildcard, identityProblem, matchesPattern, normalIdentity, normalRevision, parseIdentity, revisionProblem } from './identity.ts';
 import { maxQuoteLength, maxRelatedTrees } from './limits.ts';
 
 /** The most bytes of a file that the check reads. */
@@ -31,6 +32,8 @@ export interface FileStates {
 
 /** What the check reads beyond the answer. */
 export interface NamerCheckInput {
+  /** Look up one numbered document in verified evidence, only on indexed attempts. */
+  readonly documentText?: (number: string) => string | null;
   /** The permitted list as the run recorded it. */
   readonly permitted: readonly string[];
   /** The commits of the change from the base to the head, with their messages; none for a change with no commit or a history git could not read. */
@@ -48,7 +51,7 @@ export interface NamerCheckInput {
  * NUL, and no empty, `.` or `..` name), and no name `.git`, with no
  * difference of case, so no source is a file of git itself.
  */
-export const sourcePath = (path: string): boolean => repositoryPath(path) && path.split('/').every((name) => name.toLowerCase() !== '.git');
+export { sourcePath };
 
 /** A text with each run of white space changed to one space, as the check compares a quote with its text. */
 export const spaced = (text: string): string => text.replaceAll(/\s+/g, ' ');
@@ -60,8 +63,10 @@ const characters = (text: string): number => [...text].length;
 const holds = (text: string, quote: string): boolean => spaced(text).includes(spaced(quote).trim());
 
 /** One entry of the answer as the record keeps its source: the field of its kind alone, and the name of a commit in lower case when it is hexadecimal. */
-function recordedSource(source: NamerOutput['entries'][number]['source']): RelatedSource {
+function recordedSource(source: (NamerOutput | IndexedNamerOutput)['entries'][number]['source']): RelatedSource {
   switch (source.kind) {
+    case 'context':
+      return { kind: 'context', document: source.document, quote: source.quote };
     case 'commit': {
       const commit = source.commit === null ? null : /^[0-9a-f]+$/i.test(source.commit) ? source.commit.toLowerCase() : source.commit;
       return { kind: 'commit', commit, quote: source.quote };
@@ -73,10 +78,6 @@ function recordedSource(source: NamerOutput['entries'][number]['source']): Relat
   }
 }
 
-/** Whether 2 revisions are the same: both none, or the same kind and the same name, the name of a commit with no difference of case. */
-const sameRevision = (a: Revision | null, b: Revision | null): boolean =>
-  a === null || b === null ? a === b : a.kind === b.kind && normalRevision(a).name === normalRevision(b).name;
-
 /** What the check of a source found: whether its text holds the quote, and for a file what each state holds, else null. */
 interface SourceResult {
   readonly holds: boolean;
@@ -86,6 +87,10 @@ interface SourceResult {
 /** The result of the check of a source: the text it names, and whether that text holds the quote. */
 function checkSource(source: RelatedSource, input: NamerCheckInput): SourceResult {
   switch (source.kind) {
+    case 'context': {
+      const text = source.document === null ? null : input.documentText?.(source.document);
+      return { holds: text !== null && text !== undefined && holds(text, source.quote), found: null };
+    }
     case 'commit': {
       if (source.commit === null || !/^[0-9a-f]+$/.test(source.commit)) return { holds: false, found: null };
       const prefix = source.commit;
@@ -156,20 +161,23 @@ function namesWhole(text: string, name: string): boolean {
  * case, and a revision in its form with the name of a commit in lower
  * case; each other field is recorded as the answer gave it.
  */
-export function checkNamerAnswer(answer: NamerOutput, input: NamerCheckInput): Omit<RelatedNamed, 'workerId'> {
+export function checkNamerAnswer(answer: NamerOutput | IndexedNamerOutput, input: NamerCheckInput): Omit<RelatedNamed, 'workerId'> {
   const entries: RelatedEntry[] = [];
   for (const given of answer.entries) {
     const identityOk = identityProblem(given.repository) === null;
     const revisionOk = given.revision === null || revisionProblem(given.revision) === null;
     const repository = identityOk ? normalIdentity(given.repository) : given.repository;
     const revision = given.revision === null ? null : revisionOk ? normalRevision(given.revision) : given.revision;
+    const contradictory = given.source.kind === 'context'
+      ? given.source.path !== null || given.source.commit !== null
+      : 'document' in given.source && given.source.document !== null;
     const source = recordedSource(given.source);
     const recorded = (state: RelatedEntry['state'], found: RelatedEntry['found'] = null): RelatedEntry => ({ repository, revision, reason: given.reason, source, state, found });
     if (!identityOk || !revisionOk || characters(given.source.quote) > maxQuoteLength) {
       entries.push(recorded('malformed'));
       continue;
     }
-    const result = characters(given.source.quote.replaceAll(/\s/g, '')) < shortestQuote ? { holds: false, found: null } : checkSource(source, input);
+    const result = contradictory || characters(given.source.quote.replaceAll(/\s/g, '')) < shortestQuote ? { holds: false, found: null } : checkSource(source, input);
     if (!result.holds) {
       entries.push(recorded('no-source', result.found));
       continue;
@@ -184,7 +192,7 @@ export function checkNamerAnswer(answer: NamerOutput, input: NamerCheckInput): O
       continue;
     }
     const accepted = entries.filter((entry) => entry.state === 'accepted');
-    if (accepted.some((entry) => sameIdentity(entry.repository, repository) && sameRevision(entry.revision, revision))) {
+    if (accepted.some((entry) => sameTarget(entry, { repository, revision }))) {
       entries.push(recorded('duplicate', result.found));
       continue;
     }

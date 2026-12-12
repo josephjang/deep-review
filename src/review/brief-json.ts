@@ -4,8 +4,7 @@
  * agent, or a check a pull request must pass. Its shape is a contract, so
  * `briefJsonV1` states it as a schema with a version, and a change of the
  * shape is a new version, as for an event of the ledger, and the engine
- * writes the newest alone, version 9 since a review that reads related
- * repositories.
+ * writes the newest alone, version 10 since context repositories.
  * Beside the brief it carries the local facts of the run, which the brief
  * itself never names: the paths of the copy and of the record, the
  * repository, the evidence store, and the command that continues a
@@ -19,7 +18,8 @@ import type { PassedOver } from './report-choice.ts';
 import { needConditions } from './needs.ts';
 import { layers } from '../config/settings.ts';
 import { baseReadings, checkKinds, citationPlaceKinds, citationResults, commitMarks, demandKinds, demandReasons, existingResponses, namedCauses, origins, originSources, phases, relatedRevisionKinds, relatedSourceKinds, resolvedCauses, riskGrades, severities, validationMethods } from './vocabulary.ts';
-import { isUnconfirmed, lostTreeOf, resolvedEntries, treesAnyWorkerHad, type RelatedState } from '../checkpoint/related-state.ts';
+import { contextCausesV1 } from '../checkpoint/events.ts';
+import { documentOf, rejectedEntries, isUnconfirmed, lostTreeOf, resolvedEntries, treesAnyWorkerHad, type RelatedState } from '../checkpoint/related-state.ts';
 import { isRelatedGapCause } from '../related/gaps.ts';
 
 const text = z.string();
@@ -425,8 +425,30 @@ export const briefJsonV9 = z.strictObject({
 });
 export type BriefJsonV9 = z.infer<typeof briefJsonV9>;
 
-/** The related part of a run as version 9 holds it, or null for a run with none. */
-export function relatedJson(related: RelatedState | null): BriefJsonV9['related'] {
+const previousRelated = briefJsonV9.shape.related.unwrap();
+const previousTree = previousRelated.shape.trees.element;
+export const briefJsonV10 = briefJsonV9.extend({
+  version: z.literal(10),
+  related: previousRelated.extend({
+    context: z.array(z.strictObject({
+      repository: text, commit: text.nullable(), by: z.enum(['local', 'remote']).nullable(),
+      from: z.enum(['store', 'local', 'remote']).nullable(),
+      documents: z.number().int().nonnegative(), bytes: z.number().int().nonnegative(),
+      cause: z.enum(contextCausesV1).nullable(), detail: text.nullable(),
+    })),
+    trees: z.array(previousTree.extend({
+      source: z.union([previousTree.shape.source, z.strictObject({ kind: z.literal('context'), repository: text, commit: text, path: text, quote: text })]),
+    })),
+  }).nullable(),
+});
+export type BriefJsonV10 = z.infer<typeof briefJsonV10>;
+
+function policySource(related: RelatedState, source: { document: string | null; quote: string }) {
+  const { repository, commit, path } = documentOf(related, source.document)!;
+  return { kind: 'context' as const, repository, commit, path, quote: source.quote };
+}
+
+export function relatedJson(related: RelatedState | null): BriefJsonV10['related'] {
   if (related === null) return null;
   const revision = (given: JsonRevision): JsonRevision => (given === null ? null : { kind: given.kind, name: given.name });
   const trees = treesAnyWorkerHad(related).map((tree) => {
@@ -440,19 +462,22 @@ export function relatedJson(related: RelatedState | null): BriefJsonV9['related'
       by: resolution.by!,
       unconfirmed: isUnconfirmed(tree),
       reason: entry.reason,
-      source: { kind: entry.source.kind, name: entry.source.kind === 'commit' ? entry.source.commit : entry.source.kind === 'file' ? entry.source.path : null, quote: entry.source.quote },
+      source: entry.source.kind === 'context' ? policySource(related, entry.source) : { kind: entry.source.kind, name: entry.source.kind === 'commit' ? entry.source.commit : entry.source.kind === 'file' ? entry.source.path : null, quote: entry.source.quote },
       lost: lost === undefined ? null : { phase: lost.phase, detail: lost.detail },
     };
   });
-  const notRead: NonNullable<BriefJsonV9['related']>['notRead'] = [];
-  (related.named?.entries ?? []).forEach((entry, index) => {
-    if (entry.state !== 'accepted') notRead.push({ place: index + 1, repository: entry.repository, revision: revision(entry.revision), cause: entry.state, detail: null, gap: isRelatedGapCause(entry.state) });
-  });
+  const context = related.context.map(({ repository, commit, by, from, documents, cause, detail }) => ({
+    repository, commit, by, from, documents: documents.length, bytes: documents.reduce((sum, doc) => sum + doc.blob.bytes, 0), cause, detail,
+  }));
+  const notRead: NonNullable<BriefJsonV10['related']>['notRead'] = [];
+  for (const { place, entry, cause } of rejectedEntries(related)) {
+    notRead.push({ place, repository: entry.repository, revision: revision(entry.revision), cause, detail: null, gap: isRelatedGapCause(cause) });
+  }
   for (const { place, entry, resolution } of resolvedEntries(related)) {
     if (resolution.cause !== null) notRead.push({ place, repository: entry.repository, revision: revision(entry.revision), cause: resolution.cause, detail: resolution.detail, gap: isRelatedGapCause(resolution.cause) });
   }
   notRead.sort((a, b) => a.place - b.place);
-  return { trees, notRead, failure: related.failure, citations: related.citations.map((citation) => ({ ...citation, place: { ...citation.place } })) };
+  return { context, trees, notRead, failure: related.failure, citations: related.citations.map((citation) => ({ ...citation, place: { ...citation.place } })) };
 }
 
 /** The local facts the JSON form carries beside the brief: the copy's path, or null when it could not be written, the record's, the repository, the store and the continue command or null. */
@@ -500,11 +525,11 @@ function conditionsJson(conditions: Brief['conditions']): BriefJsonV6['condition
 
 const answerJson = (given: BriefAnswer | null): BriefJsonV6['questions'][number]['answer'] => (given === null ? null : { kind: given.kind, option: given.option, words: given.words, at: given.at, applied: given.applied });
 
-/** The brief as version 9 of its JSON form, with the run's local facts, the later runs `report` passed over (R13 of the report for the person) and the related repositories of the run (R14 of a review that reads related repositories). */
-export function briefJson(brief: Brief, local: BriefLocal, notShown: readonly PassedOver[], related: RelatedState | null): BriefJsonV9 {
+/** The brief as version 10 of its JSON form, with the run's local facts, the later runs `report` passed over (R13 of the report for the person) and the related repositories of the run (R14 of a review that reads related repositories). */
+export function briefJson(brief: Brief, local: BriefLocal, notShown: readonly PassedOver[], related: RelatedState | null): BriefJsonV10 {
   const { change } = brief;
   return {
-    version: 9,
+    version: 10,
     run: brief.run,
     title: brief.title,
     changeState: change.state,

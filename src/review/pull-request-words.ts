@@ -14,6 +14,7 @@
  * identifiers, paths and commands are shown as they are and never
  * translated.
  */
+import type { ContextCause } from '../checkpoint/events.ts';
 import type { Layer } from '../config/settings.ts';
 import { riskMeanings, riskNotAssessed, riskOlder, type FindingStatus, type GapFacts } from './brief.ts';
 import { koreanParticle, type FindingNaming, type IdName } from './finding-names.ts';
@@ -147,6 +148,9 @@ export interface PullRequestWords {
   readonly noCheckContinued: string;
   readonly gapLabels: Readonly<Record<GapKind, string>>;
   /** The label of the cause of a gap of a related repository, and a fixed label for each cause (R14 of a review that reads related repositories). */
+  readonly contextRepair: string;
+  readonly contextLabel: string;
+  readonly contextCauses: Readonly<Record<ContextCause, string>>;
   readonly relatedCauseLabel: string;
   readonly relatedCauses: Readonly<Record<RelatedEntryGapCause | RelatedListCause | 'failed', string>>;
   /** The short note after a citation of a related tree that a check did not find as written (R13 of a review that reads related repositories). */
@@ -523,6 +527,18 @@ const english: PullRequestWords = {
     workers: 'Workers a stop ended',
     assessment: 'The risk of the change was not assessed, and the two conditions were not judged',
     related: 'A related repository the review did not read',
+  },
+  contextRepair: 'Start a new review after repair. Resuming keeps this failure.',
+  contextLabel: 'Guidelines unavailable to the namer',
+  contextCauses: {
+    'unresolved': 'default HEAD missing. Check the default branch and git access',
+    'not-found': 'objects missing. Check the resolved HEAD or supply a clone in related.clones',
+    'unreachable': 'access failed. Check git access to HEAD or supply a clone in related.clones',
+    'timeout': 'timeout. Check access to HEAD or supply a clone in related.clones',
+    'no-documents': 'no tracked Markdown. Check the default branch',
+    'document-limit': 'input too large. Choose a smaller repository',
+    'invalid-document': 'invalid Markdown input. Check paths and contents',
+    'read-failed': 'read failed. Check git access to the Markdown files',
   },
   relatedCauseLabel: 'Cause',
   relatedCauses: {
@@ -922,6 +938,18 @@ const korean: PullRequestWords = {
     workers: '중단으로 끝난 작업자',
     assessment: '이 변경의 위험을 평가하지 않았고 두 조건도 판단하지 않음',
     related: '리뷰가 읽지 않은 관련 저장소',
+  },
+  contextRepair: '문제를 해결한 뒤 새 리뷰를 시작하세요. 재개하면 이 실패 기록이 유지됩니다.',
+  contextLabel: '저장소를 선택할 때 사용하지 못한 지침',
+  contextCauses: {
+    'unresolved': '기본 HEAD 없음. 기본 브랜치와 Git 접근 권한을 확인하세요',
+    'not-found': '객체 없음. 확인된 HEAD를 점검하거나 related.clones에 해당 커밋이 있는 클론을 지정하세요',
+    'unreachable': '접근 실패. HEAD 접근 권한을 확인하거나 related.clones에 클론을 지정하세요',
+    'timeout': '시간 초과. HEAD 접근을 확인하거나 related.clones에 클론을 지정하세요',
+    'no-documents': '추적하는 Markdown 파일 없음. 기본 브랜치를 확인하세요',
+    'document-limit': '입력 한도 초과. 더 작은 저장소를 선택하세요',
+    'invalid-document': '잘못된 Markdown 입력. 경로와 내용을 확인하세요',
+    'read-failed': '읽기 실패. Git에서 Markdown 파일을 읽을 수 있는지 확인하세요',
   },
   relatedCauseLabel: '원인',
   relatedCauses: {

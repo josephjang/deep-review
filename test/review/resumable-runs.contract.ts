@@ -38,7 +38,7 @@
 // `npm run resume-test` runs every point of the first three.
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
-import { approvingScenario, baseScenario, brokenParts, carryingScenario, fixScenario, hasPoint, judgedAtStopScenario, loseRelatedTree, pointOf, postingAccount, pullRequestFixScenario, pullRequestScenario, reference, relatedFailingScenario, relatedPullRequestFixScenario, relatedScenario, stopAndResume, waysAt, type Reference, type Scenario } from '../helpers/resume-contract.ts';
+import { approvingScenario, baseScenario, contextScenario, brokenParts, carryingScenario, fixScenario, hasPoint, judgedAtStopScenario, loseRelatedTree, pointOf, postingAccount, pullRequestFixScenario, pullRequestScenario, reference, relatedFailingScenario, relatedPullRequestFixScenario, relatedScenario, stopAndResume, waysAt, type Reference, type Scenario } from '../helpers/resume-contract.ts';
 import { marksOf, unexpected } from '../helpers/resume-marks.ts';
 import { sandboxConcurrency } from '../helpers/review-sandbox.ts';
 
@@ -283,5 +283,15 @@ describe('the contract of resumable runs, in a fix run of a pull request with a 
     assert.deepEqual(children.filter((child) => child.startsWith('child namer ')), ['child namer related:related#1']);
     assert.deepEqual(outcome.relatedTrees, []);
     assert.equal(outcome.ran.status, 0);
+  });
+});
+
+describe('the contract of a pull request continued into fixes with recorded guidelines', { timeout: 1_800_000, concurrency: sandboxConcurrency }, () => {
+  const expected = contractOf(contextScenario, ['related.context 1', 'related.context 2', 'child namer related:related#1', 'worker.finished namer related:related']);
+  it('retains one answer, its policy and the unavailable repository', () => {
+    const { outcome, children } = expected();
+    assert.deepEqual(outcome.related.slice(1), ['context 2 unreachable', 'named accepted', 'resolved 1 read']);
+    assert.deepEqual(children.filter((child) => child.startsWith('child namer ')), ['child namer related:related#1']);
+    assert.ok(outcome.state.review!.fix);
   });
 });

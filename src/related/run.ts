@@ -9,6 +9,8 @@
  * their removal once the report is written. The local sources are listed
  * once, before the first call for an entry.
  */
+import type { EvidenceStore } from '../evidence/store.ts';
+import { prepareContext, removeContextIndex } from './context.ts';
 import { existsSync } from 'node:fs';
 import type { PullRequestFacts, RelatedLost, RelatedResolved } from '../checkpoint/events.ts';
 import { relatedTrees, type RelatedState } from '../checkpoint/related-state.ts';
@@ -79,6 +81,13 @@ export class RelatedRun {
     const gitDir = this.#reviewedGitDir();
     if (gitDir === null) return null;
     return (await reviewedRemotes(this.#git, gitDir)).origin?.identity ?? null;
+  }
+
+  /** Include the first scan of local clones in preparation time. Reading
+   * these objects never marks the later target trees as prepared. */
+  async prepareContext(repository: string, position: number, evidence: EvidenceStore) {
+    const startedAt = new Date().toISOString();
+    return prepareContext(await this.fetchContext(), repository, position, evidence, startedAt);
   }
 
   /** The trees of the run as the tree module reads them. */
@@ -154,6 +163,7 @@ export class RelatedRun {
   async remove(related: RelatedState): Promise<void> {
     this.#prepared = false;
     const { checkpointRoot, runId } = this.#options;
+    if (related.requested.length > 0) removeContextIndex(checkpointRoot, runId);
     // An entry with neither a tree nor a store has nothing to remove, so its removal takes no lock, which a fetch of a second run into the same store can hold for long.
     const trees = (related.named?.entries ?? []).flatMap((entry, index) => (entry.state === 'accepted' ? [{ place: index + 1, repository: entry.repository }] : []))
       .filter((tree) => existsSync(treePath(checkpointRoot, runId, tree.place)) || existsSync(storePath(checkpointRoot, tree.repository)));
