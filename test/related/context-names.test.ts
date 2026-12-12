@@ -23,6 +23,30 @@ function check(entries: Entry[], permitted = [identity]) {
 }
 
 describe('a policy as the fourth namer source', () => {
+  it('reads each context document once per answer, including missing documents, and verifies again on retry', () => {
+    const answer = indexedNamerOutputSchema.parse({ entries: Array<Entry>(20).fill(policyEntry), note: '' });
+    const text = (policyQuote + ' \n').repeat(Math.ceil(1024 * 1024 / policyQuote.length));
+    let reads = 0;
+    let available = true;
+    let corrupt = false;
+    const input = {
+      permitted: [identity], commits: [], pullRequest: null, fileOf: () => assert.fail('unexpected file'),
+      documentText: () => {
+        reads++;
+        if (corrupt) throw new Error('Evidence corruption');
+        return available ? text : null;
+      },
+    };
+    assert.deepEqual(checkNamerAnswer(answer, input).entries.map((entry) => entry.state), ['accepted', ...Array<string>(19).fill('duplicate')]);
+    assert.equal(reads, 1, 'one verified read per document in an answer');
+    available = false;
+    assert.ok(checkNamerAnswer(answer, input).entries.every((entry) => entry.state === 'no-source'));
+    assert.equal(reads, 2, 'missing lookups are also cached within the next answer');
+    corrupt = true;
+    assert.throws(() => checkNamerAnswer(answer, input), /Evidence corruption/);
+    assert.equal(reads, 3, 'later attempts must verify evidence again');
+  });
+
   const conflicts: { name: string; source: Entry['source']; extra: Partial<Entry['source']> }[] = [
     { name: 'file with a commit', source: file.source, extra: { commit } },
     { name: 'commit with a path', source: { ...file.source, kind: 'commit', commit, path: null }, extra: { path: 'README.md' } },
