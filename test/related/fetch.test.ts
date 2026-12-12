@@ -88,6 +88,24 @@ describe('the commit of an entry and its fetch', () => {
     assert.equal(listed.kind === 'cause' ? listed.cause : null, 'unreachable');
   });
 
+  it('preserves a transfer timeout when the remote HEAD serves the requested commit', async (t) => {
+    const machine = relatedMachine(t);
+    const identity = 'git.example.com/shop/api';
+    const remote = machine.remote(identity);
+    const head = git(remote, 'rev-parse', 'HEAD');
+    const context = machine.context();
+    const run = machine.git.run.bind(machine.git);
+    t.mock.method(machine.git, 'run', (path: string, args: readonly string[], onLine?: (line: string) => void) => {
+      if (args[0] === 'fetch') return Promise.resolve({ ok: false, status: null, stdout: '', stderr: '', timedOut: true, stdoutOverflow: false, spawnError: null });
+      return run(path, args, onLine);
+    });
+    assert.deepEqual(await findCommit(context, identity, null), { kind: 'commit', commit: head, by: 'remote' });
+    const detail = 'git fetch ran past 60 seconds';
+    assert.deepEqual(await getCommit(context, identity, head), { kind: 'cause', cause: 'timeout', detail });
+    const resolved = await resolveEntries(context, [{ place: 1, repository: identity, revision: { kind: 'commit', name: head } }]);
+    assert.deepEqual(resolved, { entries: [{ place: 1, commit: null, by: null, cause: 'timeout', detail }], fetches: [] });
+  });
+
   it('reads the commits of the repository under review from its second remote when origin is a fork, and writes nothing in the clone under review', async (t) => {
     const machine = relatedMachine(t);
     const upstream = machine.remote('git.example.com/shop/app', { 'a.txt': 'upstream\n' });

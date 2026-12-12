@@ -179,9 +179,10 @@ async function storeOf(context: RelatedFetchContext, identity: string): Promise<
 /**
  * Get `commit` of `identity` into the store: nothing when the store holds
  * it; else from the first local source that contains it, with no call to
- * the network; else from the remote. A fetch from the remote that fails
- * asks `git ls-remote <address> HEAD`: a remote that answers does not give
- * the commit (`not-found`), and each other failure is the fetch's.
+ * the network; else from the remote. A fetch timeout keeps its cause.
+ * Other failed remote fetches ask `git ls-remote <address> HEAD`: a remote
+ * that answers does not give the commit (`not-found`), and each other
+ * failure is the fetch's.
  */
 export async function getCommit(context: RelatedFetchContext, identity: string, commit: string): Promise<GotCommit> {
   const made = await storeOf(context, identity);
@@ -198,7 +199,7 @@ export async function getCommit(context: RelatedFetchContext, identity: string, 
     const startedAt = context.now();
     const failed = await fetchIntoStore(context.git, context.checkpointRoot, identity, address, commit);
     if (failed === null) return { kind: 'fetched', from: 'remote', startedAt, endedAt: context.now() };
-    if (failed.what === 'git fetch') {
+    if (failed.what === 'git fetch' && !failed.outcome.timedOut) {
       const head = await listRemote(context, made.path, address, ['HEAD']);
       if (head.outcome.ok && head.refs.size > 0) return { kind: 'cause', cause: 'not-found', detail: `the remote does not give the commit ${short(commit)}` };
     }
