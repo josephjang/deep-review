@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { settingOf } from '../../src/config/record.ts';
+import { assembleRoles } from '../../src/roles/assemble.ts';
 import { storePath } from '../../src/related/store.ts';
 import { namerTask } from '../../src/review/tasks.ts';
 import { commitMessages } from '../../src/scope/git.ts';
@@ -82,6 +83,7 @@ describe('the context permissions in a run', { concurrency: sandboxConcurrency }
   it('changes only the task and schema for a usable index, leaving the whole prompt unchanged after all preparations fail', async (t) => {
     const box = ReviewSandbox.forTest(t);
     const { environment } = relatedSandbox(box);
+    const role = assembleRoles(box.rolesRoot).find((item) => item.key === 'namer')!;
     const prompts = [];
     for (const context of [[], [guidelines]]) {
       const outcome = await box.review('claude', { fresh: true, configuration: contextConfig(box, 'claude', context) }, environment);
@@ -91,7 +93,8 @@ describe('the context permissions in a run', { concurrency: sandboxConcurrency }
       const namer = Object.values(state.workers).find((w) => w.launch.label === 'namer related:related')!;
       assert.equal(box.checkpoint.evidence.read(namer.launch.schema).toString(), compileOutputSchema(namerOutputSchema).text);
       const prompt = box.checkpoint.evidence.read(namer.launch.prompt).toString();
-      assert.doesNotMatch(prompt, /"document"|\.jsonl/);
+      assert.ok(prompt.startsWith(role.prompt));
+      assert.doesNotMatch(prompt, /context\s+document|document\s+index|"document"|\.jsonl/i);
       prompts.push(prompt.replaceAll(namer.launch.scratch ?? 'unused', '<scratch>'));
     }
     assert.equal(prompts[0], prompts[1]);
@@ -107,6 +110,9 @@ describe('the context permissions in a run', { concurrency: sandboxConcurrency }
     };
     const index = join(box.checkpoint.root, 'related', 'indexes', state.id + '.jsonl');
     assert.ok(prompts[0]!.includes(namerTask(input)));
+    assert.ok(prompt.startsWith(role.prompt));
+    assert.match(prompt, /For a quote from context, complete a short name using the repository recorded for that document in the index, even when the reviewed repository identity is unknown\./);
+    assert.ok(prompt.includes('For a document in `git.example.com/team/guidelines`, `team/billing-db` and `billing-db` both mean `git.example.com/team/billing-db`.'));
     assert.equal(prompt.replaceAll(namer.launch.scratch ?? 'unused', '<scratch>'), prompts[0]!.replace(namerTask(input), () => namerTask({ ...input, index })));
     assert.equal(box.checkpoint.evidence.read(namer.launch.schema).toString(), compileOutputSchema(indexedNamerOutputSchema).text);
   });
@@ -159,12 +165,11 @@ describe('the context permissions in a run', { concurrency: sandboxConcurrency }
     it(`resumes configuration ${String(version)} with the original roles, no policies and a version 1 answer`, async (t) => {
       const box = ReviewSandbox.forTest(t);
       const { environment } = relatedSandbox(box);
-      for (const name of ['brief', 'output']) {
-        const path = join(box.rolesRoot, 'fragments', 'namer-' + name + '.md');
-        writeFileSync(path, readFileSync(path, 'utf8')
-          .replace(' Use any additional sources only as specified by your\ntask.', '')
-          .replace('from it. Use these fields and only the additional fields and kinds\nyour task specifies:', 'from it, an object with four fields:'));
-      }
+      // Restore all three historical fragments independently of edits to today's prompts.
+      cpSync(join(import.meta.dirname, '../fixtures/roles/pre-context-namer'), join(box.rolesRoot, 'fragments'), { recursive: true });
+      const original = assembleRoles(box.rolesRoot).find((role) => role.key === 'namer')!;
+      assert.equal(original.sha256, '87f9554e7588c009219c01e2f682e5d844c0fcc9f4baef67c014398bd9f7edfa');
+      assert.equal(original.fragments.find((fragment) => fragment.name === 'namer-output.md')!.sha256, '6aeecf6bb2864fc5f3b30f05e0fe7efefaf74bb366e331eff490157e3faa2401');
       const initial = await box.review('claude', version === 20 ? { scope: pullRequestSource(box, pullRequestGh(box)) } : {}, environment);
       const rows = box.checkpoint.ledger.events(initial.runId);
       const stop = rows.findIndex((e) => e.kind === 'worker.launched' && e.payload.includes('namer related:related'));
@@ -184,6 +189,7 @@ describe('the context permissions in a run', { concurrency: sandboxConcurrency }
       assert.deepEqual(settingOf(state.review!.configuration, 'related.context').value, []);
       const namer = Object.values(state.workers).find((w) => w.launch.label === 'namer related:related')!;
       assert.equal(box.checkpoint.evidence.read(namer.launch.schema).toString(), compileOutputSchema(namerOutputSchema).text);
+      assert.ok(box.checkpoint.evidence.read(namer.launch.prompt).toString().startsWith(original.prompt));
       assert.equal(existsSync(storePath(box.checkpoint.root, guidelines)), false);
       assert.deepEqual(state.review!.related!.permitted, [identity]);
     });

@@ -446,10 +446,20 @@ describe('the namer\'s task (the section "The task of the namer" of a review tha
     }
   });
 
+  it('mentions no context documents or index in the shared role or the ordinary task', () => {
+    const role = assembleRoles(repositoryRolesRoot()).find((role) => role.key === 'namer')!;
+    for (const repository of [base.repository, null]) {
+      const task = namerTask({ ...base, repository });
+      assert.equal(namerTask({ ...base, repository, index: null }), task);
+      for (const text of [role.prompt, task]) assert.doesNotMatch(text, /context\s+document|document\s+index|"document"|\.jsonl/i);
+    }
+  });
+
   it('uses the indexed source repository even when the reviewed identity is unknown', () => {
     for (const repository of ['github.com/app/client', null]) {
       const task = namerTask({ ...base, repository, index: '/evidence/documents.jsonl' });
       assert.match(task, /For a quote from context, complete a short name using the repository recorded for that document in the index, even when the reviewed repository identity is unknown\./);
+      assert.ok(task.includes("Use the indexed repository's host and fill in its owner only if the short name omits one."));
       assert.match(task, /in `git\.example\.com\/team\/guidelines`, `team\/billing-db` and `billing-db` both mean `git\.example\.com\/team\/billing-db`/);
       assert.match(task, /An explicit identity such as `github\.com\/other\/billing-db` stays unchanged\./);
     }
