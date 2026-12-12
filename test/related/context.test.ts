@@ -58,6 +58,10 @@ describe('context preparation from Git objects', () => {
       git: machine.git, environment: machine.environment, platform: process.platform, log: (line) => logs.push(line), clones: [],
     });
     const path = related.writeContextIndex(state, evidence);
+    assert.ok(path);
+    related.retireContextIndex(state);
+    assert.equal(existsSync(path), true, 'a pending answer retains the index');
+    const terminal = { ...state, named: { entries: [], note: '', workerId: 'namer' } };
     writeFileSync(path + '.tmp', 'stopped writer');
     let locked = true;
     const original = fs.rmSync;
@@ -67,19 +71,23 @@ describe('context preparation from Git objects', () => {
     });
     syncBuiltinESMExports();
     t.after(() => { remove.mock.restore(); syncBuiltinESMExports(); });
-    related.removeContextIndex();
+    related.retireContextIndex(terminal);
     assert.equal(existsSync(path), true);
     assert.equal(existsSync(path + '.tmp'), false);
     assert.deepEqual(logs, ['phase related: context index removal failed (filesystem error)']);
     locked = false;
-    related.removeContextIndex();
+    related.retireContextIndex(terminal);
     assert.equal(existsSync(path), false);
     const calls = remove.mock.callCount();
-    related.removeContextIndex();
+    related.retireContextIndex(terminal);
     assert.equal(remove.mock.callCount(), calls, 'completed retirement does no further filesystem work');
+    related.writeContextIndex(state, evidence);
+    related.retireContextIndex({ ...state, failure: 'namer failed' });
+    assert.equal(existsSync(path), false, 'terminal failure retires the index');
     related.writeContextIndex(state, evidence);
     await related.remove(state);
     assert.equal(existsSync(path), false, 'publication resets retirement bookkeeping');
+    assert.equal(related.writeContextIndex(emptyRelatedState([], [identity]), evidence), null);
     writeFileSync(evidence.pathOf(prepared.documents[0]!.blob), 'corrupt');
     assert.throws(() => related.writeContextIndex(state, evidence), /Evidence/);
     assert.equal(existsSync(path), false);
