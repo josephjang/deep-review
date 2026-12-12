@@ -132,6 +132,27 @@ describe('context preparation from Git objects', () => {
     }
   });
 
+  it('stores each distinct blob once while preserving every path and its byte count', async (t) => {
+    const machine = relatedMachine(t);
+    const evidence = new EvidenceStore(join(machine.checkpointRoot, 'artifacts'));
+    const put = t.mock.method(evidence, 'put');
+    const text = 'x'.repeat(limits.bytes / limits.documents);
+    const paths = Array.from({ length: limits.documents }, (_, i) => String(i).padStart(3, '0') + '.md');
+    const remote = machine.remote(identity, Object.fromEntries(paths.map((path) => [path, text])));
+    const result = await freezeDocuments(machine.git, join(remote, '.git'), git(remote, 'rev-parse', 'HEAD'), evidence);
+    assert.ok('documents' in result);
+    assert.deepEqual(result.documents.map((doc) => doc.path), paths);
+    assert.equal(result.documents.reduce((sum, doc) => sum + doc.blob.bytes, 0), limits.bytes);
+    for (const doc of result.documents) assert.equal(evidence.read(doc.blob).toString(), text);
+    assert.equal(put.mock.callCount(), 1, 'duplicate paths must share one evidence put');
+
+    const invalid = machine.remote(identity + '-invalid', { 'a.md': 'valid', 'z.md': '\0' });
+    assert.deepEqual(await freezeDocuments(machine.git, join(invalid, '.git'), git(invalid, 'rev-parse', 'HEAD'), evidence), {
+      cause: 'invalid-document', detail: 'Expected UTF-8 text without NUL in z.md',
+    });
+    assert.equal(put.mock.callCount(), 1, 'validate the complete set before storing any blob');
+  });
+
   it('keeps prose describing LFS fields and rejects complete pointers as a whole set', async (t) => {
     const machine = relatedMachine(t);
     const evidence = new EvidenceStore(join(machine.checkpointRoot, 'artifacts'));
