@@ -597,8 +597,7 @@ const configuredV22: Reducer<ReviewConfigurationV22> = (state, payload, event) =
  * at version 6 of the record, which holds the permitted list and the local
  * clones, on a run that fixes or whose scope names no pull request.
  */
-const configuredV19: Reducer<ReviewConfigurationV19> = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: true }, payload.settings.values['related.repositories']);
-const configuredV21: Reducer<ReviewConfigurationV21> = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: true }, payload.settings.values['related.repositories']);
+const configuredV19: Reducer<ReviewConfigurationV19 | ReviewConfigurationV21> = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: true }, payload.settings.values['related.repositories']);
 
 /**
  * Version 18 of the configuration: version 16's payload with its settings
@@ -1225,7 +1224,7 @@ export const reviewReducers = {
   'review.configured@18': configuredV18,
   'review.configured@19': configuredV19,
   'review.configured@20': configuredV20,
-  'review.configured@21': configuredV21,
+  'review.configured@21': configuredV19,
   'review.configured@22': configuredV22,
   'limits.changed@1': limitsChanged,
   'phase.started@1': phaseStarted,
