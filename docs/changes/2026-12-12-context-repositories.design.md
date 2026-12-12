@@ -34,6 +34,8 @@ The table gives the next action when there is no worker in flight and the run is
 
 In `src/related/run.ts` share `fetchContext()` with target resolution. Use `findCommit(context, identity, null)` and `getCommit` from `src/related/fetch.ts`. The remote gives the default head when available. On a failed lookup the existing local fallback can give the recorded head. Independently, the bare store, a matching clone or the remote can supply the objects. Preserve both facts. Reuse the transport, credential, timeout, redaction and locking rules of [the related store](2026-12-09-related-repositories.design.md#the-fetch-and-the-store-r8-r9-r18).
 
+A timed-out commit fetch retains the `timeout` cause; only other fetch failures may be classified as `not-found` by a subsequent remote HEAD check. The author chose to preserve the transfer timeout when asked whether a successful reachability check should instead classify the commit as unavailable. A reachable HEAD does not establish that a timed-out transfer's commit is missing. This rule applies to both context and target fetches and replaces the earlier successful-HEAD heuristic for timeouts.
+
 Preparing context does not set the flag that marks the target trees prepared. If the same identity is later selected as code, resolve its requested revision under the ordinary rules. Reuse stored objects by commit. An earlier context lookup never supplies authority or an implicit revision for that entry.
 
 ### TD3: Select documents from the recorded commit
