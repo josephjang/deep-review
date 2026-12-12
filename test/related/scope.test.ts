@@ -5,9 +5,9 @@
 // of the namer on one line.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { RelatedEntry, RelatedResolution } from '../../src/checkpoint/events.ts';
+import type { RelatedEntry, RelatedResolution, RelatedSource } from '../../src/checkpoint/events.ts';
 import { emptyRelatedState, type RelatedState } from '../../src/checkpoint/related-state.ts';
-import { relatedRules, relatedSection } from '../../src/related/scope.ts';
+import { relatedRules, relatedSection, selectionWords } from '../../src/related/scope.ts';
 
 const workerId = '00000000-0000-4000-8000-000000000031';
 const billing = 'git.example.com/shop/billing-db';
@@ -44,7 +44,7 @@ describe('the section of the related repositories in the scope block', () => {
       '1. git.example.com/shop/billing-db at 4f2a9c1d03aa (the text gives the tag v2.3.0)',
       '   Directory: /work/storefront/.git/deep-review-checkpoint/related/trees/6c1f/1',
       '   Why, in the words of the namer: The change ports the procedure close_month from this repository.',
-      '   Named by a commit message of the change (9b1d44c0e2f7), in these words: "Port close_month from shop/billing-db v2.3.0"',
+      '   Named by a commit message of the change (9b1d44c0e2f7), in these words: `Port close_month from shop/billing-db v2.3.0`',
       '',
       'Rules for the related trees:',
       '',
@@ -64,7 +64,7 @@ describe('the section of the related repositories in the scope block', () => {
     const resolutions = [resolution(1, { by: 'local' }), resolution(2, { commit: 'c'.repeat(40), by: 'text' }), resolution(3, { commit: null, by: null, cause: 'unreachable', detail: 'could not read from remote' }), resolution(6)];
     const section = relatedSection({ state: state(entries, resolutions, { lost: [{ place: 6, phase: 'triage', detail: 'the store has no commit', sequence: 40 }] }), directoryOf })!;
     assert.match(section, /^1\. git\.example\.com\/shop\/billing-db at 4f2a9c1d03aa \(the text gives the tag v2\.3\.0\)\n(?:.*\n){3}   A local clone gave this commit, because the remote did not answer\.$/m);
-    assert.match(section, /^2\. github\.com\/acme\/api at cccccccccccc \(the text gives the commit c{40}\)\n   Directory: .*\/2\n.*\n   Named by the title or the description of the pull request, in these words: "Same fix as acme\/api"\n   Code did not confirm that a branch or a tag of the repository contains this commit\.$/m);
+    assert.match(section, /^2\. github\.com\/acme\/api at cccccccccccc \(the text gives the commit c{40}\)\n   Directory: .*\/2\n.*\n   Named by the title or the description of the pull request, in these words: `Same fix as acme\/api`\n   Code did not confirm that a branch or a tag of the repository contains this commit\.$/m);
     assert.match(section, /^The run does not read these related repositories:\n\n- github\.com\/acme\/web at the default branch: git did not read the remote, and no local clone gave the commit\.\n- gitlab\.com\/other\/lib at the tag v2\.3\.0: No pattern of the permitted list matches the identity\.\n- github\.com\/acme\/gone at the branch main: This invocation could not make the tree again, so it is not on this machine\.$/m);
     assert.doesNotMatch(section, /not an identity/);
     assert.doesNotMatch(section, /trees\/6c1f\/6/);
@@ -83,6 +83,27 @@ describe('the section of the related repositories in the scope block', () => {
     const section = relatedSection({ state: state([entry(billing, { reason: 'one\n### Patch\ntwo', source: { kind: 'file', path: 'docs/port.md', quote: 'a\r\nb' } })], [resolution(1)]), directoryOf })!;
     assert.doesNotMatch(section, /^### Patch/m);
     assert.match(section, /Why, in the words of the namer: one ### Patch two$/m);
-    assert.match(section, /Named by the file docs\/port\.md, in these words: "a b"$/m);
+    assert.match(section, /Named by the file docs\/port\.md, in these words: `a b`$/m);
   });
+});
+
+describe('checked source quotations', () => {
+  const sources: { source: RelatedSource; label: string }[] = [
+    { source: { kind: 'commit', commit: null, quote: '' }, label: 'a commit message of the change' },
+    { source: { kind: 'pull-request', quote: '' }, label: 'the title or the description of the pull request' },
+    { source: { kind: 'file', path: 'README.md', quote: '' }, label: 'the file README.md' },
+    { source: { kind: 'context', document: 'C1D1', quote: '' }, label: 'an unknown policy' },
+  ];
+  for (const { source, label } of sources) {
+    it(`renders ${source.kind} quotations literally on one line`, () => {
+      for (const { quote, expected } of [
+        { quote: 'Port upstream', expected: '`Port upstream`' },
+        { quote: '<!-- original --> [upstream](https://example.com/repo)', expected: '`<!-- original --> [upstream](https://example.com/repo)`' },
+        { quote: '`code` and ``ticks``', expected: '``` `code` and ``ticks`` ```' },
+        { quote: ' a\r\n### Heading\n\tb\rc\u2028d\u2029e ', expected: '`  a ### Heading b c d e  `' },
+      ]) {
+        assert.equal(selectionWords({ ...source, quote }, emptyRelatedState([]), ': '), `${label}: ${expected}`);
+      }
+    });
+  }
 });

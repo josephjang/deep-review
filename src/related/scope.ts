@@ -84,10 +84,10 @@ export const relatedRules: readonly string[] = [
   'No worker changes a file of a related tree.',
 ];
 
-/** Give the same checked policy attribution to readers and later workers. */
+/** Give readers and later workers the same attribution, with every checked quotation rendered literally on one line. */
 export function selectionWords(source: RelatedSource, state: RelatedState, separator: string): string {
   const quote = inlineText(source.quote);
-  const words = source.kind === 'context' ? codeSpan(quote.replaceAll(/[\u2028\u2029]/g, ' ')) : `"${quote}"`;
+  const words = codeSpan(quote.replaceAll(/[\u2028\u2029]/g, ' '));
   return sourceWords(source, state) + separator + words;
 }
 
