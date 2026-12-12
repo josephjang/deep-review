@@ -1068,10 +1068,7 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
     let copied: { readonly path: string | null } | null = null;
     for (;;) {
       const review = state.review!;
-      const prepared = review.related;
-      if (prepared && hasDocuments(prepared) && (prepared.named !== null || prepared.failure !== null)) {
-        relatedRun().removeContextIndex();
-      }
+      if (review.related !== null) relatedRun().retireContextIndex(review.related);
       const live: Live = { running: new Set(inFlight.keys()), spend: budgetSpendOf(state, adapter), evidencePath: (reference) => checkpoint.evidence.pathOf(reference), checkSettings: runCheckSettings(), claimsLost: directories.lost() };
       const step = nextStep(review, live);
       switch (step.kind) {
@@ -1230,7 +1227,7 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
             writer: writerLaunch,
             namer: () => ({
               repository: reviewedIdentity, pullRequest: pullRequestText(),
-              index: related && hasDocuments(related) ? relatedRun().writeContextIndex(related, checkpoint.evidence) : null,
+              index: related ? relatedRun().writeContextIndex(related, checkpoint.evidence) : null,
             }),
             withholdShell: adapter.capabilities.withholdShell,
           };
