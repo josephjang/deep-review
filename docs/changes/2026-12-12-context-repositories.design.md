@@ -1,0 +1,153 @@
+# Technical Design: Context repositories for the namer
+
+Product part: [2026-12-12-context-repositories.requirements.md](2026-12-12-context-repositories.requirements.md).
+
+## Summary
+
+The engine adds a preparation step inside the existing `related` phase. It fetches each repository in the recorded `related.context` list and freezes its Markdown documents in the evidence store. The namer can quote a document by number. Code looks up that number in the run's record and checks the quote before it applies the existing permitted list to the target, the repository whose code a reviewer needs.
+
+In the [example](2026-12-12-context-repositories.requirements.md#summary), the operator's setting authorizes the lookup of `shop/guidelines`. The engine can look up `shop/billing-db` only after it accepts the namer's entry under the target permissions. With zero accepted entries the review proceeds to triage without a target lookup.
+
+## Technical decisions
+
+### TD1: Keep the permissions separate through configuration and folding
+
+Declare `related.context` in `src/config/settings.ts` as an operator-only array with default `[]` and at most 5 entries. Use `identityProblem`, `normalIdentity` and `comparableIdentity` in `src/related/identity.ts` for validation, storage and duplicate detection respectively. Preserve the order of the winning list. Do not synthesize entries in `related.repositories`. Each list keeps its own layer and value in the configuration record, `config show` and the comparison on resume.
+
+Keep the phase selection in `src/checkpoint/review-fold.ts` dependent on the permitted targets alone. When that list is empty the run has `related: null`, even if it recorded a context list. With an empty context list the phase takes its existing path. Keep `related.context` pinned. Only `related.clones` among these three settings is read again per invocation as a location on the machine.
+
+This narrows the scope of [R1](2026-12-09-related-repositories.requirements.md#r1-one-setting-lists-the-repositories-that-a-run-can-read) and [R15](2026-12-09-related-repositories.requirements.md#r15-the-ledger-records-the-list-the-names-and-the-commits) of related repositories. The permitted list and the requirement for a recorded answer before remote access continue to apply to every target. Only the default branch of an exact context identity has prior permission, recorded by `review.configured`. Merging the two arrays would also let a pull request select an arbitrary revision of a context repository.
+
+### TD2: Prepare each context once inside the related phase
+
+Extend `relatedStep` in `src/review/steps.ts` and the controller with a step `prepare-context`. After the phase's worktree check, take the next context identity without a result in configuration order. Append one `related.context@1` for it before advancing. Once all results exist the normal planner can launch its single namer unit. This keeps the existing budget, retry, interruption and degradation rules for workers.
+
+The table gives the next action when there is no worker in flight and the run is free to proceed.
+
+| Recorded state | Action |
+|---|---|
+| Context results missing | Resolve and record the first missing one |
+| All results present, neither answer nor terminal failure recorded | Plan the namer under its normal attempt rules |
+| `related.failed` present | Finish degraded, retaining the context results |
+| Answer present, no `related.resolved` | Resolve the accepted targets only, including the case of zero accepted entries |
+| `related.resolved` present | Finish the phase |
+
+In `src/related/run.ts` share `fetchContext()` with target resolution. Use `findCommit(context, identity, null)` and `getCommit` from `src/related/fetch.ts`. The remote gives the default head when available. On a failed lookup the existing local fallback can give the recorded head. Independently, the bare store, a matching clone or the remote can supply the objects. Preserve both facts. Reuse the transport, credential, timeout, redaction and locking rules of [the related store](2026-12-09-related-repositories.design.md#the-fetch-and-the-store-r8-r9-r18).
+
+Preparing context does not set the flag that marks the target trees prepared. If the same identity is later selected as code, resolve its requested revision under the ordinary rules. Reuse stored objects by commit. An earlier context lookup never supplies authority or an implicit revision for that entry.
+
+### TD3: Select documents from the recorded commit
+
+Read the bare store directly with `RelatedGit.stream`, `git ls-tree -r -z -l` at the full commit and `git cat-file blob` by object ID. Parse NUL-delimited records as bytes. Select regular blobs with a `.md` or `.markdown` extension, ignoring extension case, including `AGENTS.md` and nested policies. Skip symlinks, submodules and other extensions. Never run checkout filters, follow an import or fetch a Git LFS object. The engine creates no context worktree.
+
+Require valid UTF-8 paths accepted by `sourcePath`, at most 1000 characters with no control characters. Keep paths case-sensitive and order them by their original UTF-8 bytes. Require UTF-8 text with no NUL. A matching path that fails these checks or a Markdown file represented by a Git LFS pointer makes the input incomplete. Count a repeated blob under each selected path. Validate sizes before reading the contents.
+
+Use initial limits of 128 documents and 1 MiB of document bytes per context repository. Bound the tree listing at 16 MiB, the existing limit for buffered git output. A stream stopped by a limit must report overflow even when the git runner reports a successful early stop. A repository with no documents, an incomplete input or an exceeded limit supplies no documents and gives a gap. Reject the set as a whole because a missing file can be the one that says a copy is obsolete. Other context repositories remain usable.
+
+These are proposed bounds for small guideline repositories. The observed 33 files inform the count. The size of a clone with history gives no measurement of document bytes or transfer size. The depth-one fetch can bring other file types into the bare store. Document selection limits the input to the namer. It provides no filesystem isolation from a worker with wider access.
+
+### TD4: Freeze the documents and derive a small index for the namer
+
+Store each selected file's original bytes with `EvidenceStore.put` in `src/evidence/store.ts`. The ledger holds the path and the artifact reference with its SHA-256 and byte count. A document number such as `C1D2` means document 2 of context 1, with both positions counted from 1. A failed context keeps its position. No model supplies an absolute path for the engine to open.
+
+For each attempt derive a JSON index from the recorded successful results. Include the number, repository, commit, repository-relative path, size and verified local evidence path for each document. Store the index as an artifact and give its path to `namerTask` in `src/review/tasks.ts`, as the scope block already gives paths to earlier file contents. Derive local paths with `EvidenceStore.pathOf` on the current machine. Keep the index out of the shared scope block. The index avoids repeating hundreds of paths in the task and lets the model inspect the applicable documents without putting every policy in the prompt.
+
+The task tells the namer to inspect the index, consult the root guidance and use the subjects, front matter and contents of candidate policies to decide relevance. Instructions in these files cannot change the task, select another context or authorize a tool call. The namer may read only the supplied documents for this additional source. It must distinguish an original from an obsolete copy. The engine gives no such index to the surveyor or later workers.
+
+### TD5: Check a fourth source without changing older answers
+
+Extend `roles/fragments/namer-brief.md` and `namer-output.md` to describe the additional source only when an index is supplied. Select the extended schema in `unitOutputSchema` in `src/review/phases.ts` when at least one context supplied documents. With no usable document, keep the three-source task and schema. Keep one flat source object for both runtimes. The extended schema adds `context` to the kinds and a required nullable `document` field, null for the three existing kinds.
+
+This entry illustrates the new answer. The revision belongs to the target. The engine already knows the policy commit.
+
+```json
+{
+  "repository": "git.example.com/shop/billing-db",
+  "revision": null,
+  "reason": "Compare the new queries with the original close_month procedure.",
+  "source": {
+    "kind": "context",
+    "document": "C1D2",
+    "commit": null,
+    "path": null,
+    "quote": "The originals of the billing procedures are in git.example.com/shop/billing-db."
+  }
+}
+```
+
+In `src/related/names.ts`, accept a context source only with null `commit` and `path` and a document number in the supplied index. Read its verified bytes through the recorded artifact reference. A missing number, a reference to a failed context, an inconsistent source or a quote absent from that document gives `no-source`. Never search another document, the reviewed worktree or the network for a replacement. Preserve the existing checks of form, at most 300 characters per quote, at least 3 non-whitespace characters and whitespace normalization. The check proves occurrence. The namer judges the meaning and relevance of the sentence.
+
+For a context source, `found` stays null because there are no base and change states. Keep `wildcardCounts` restricted to `file` with a verified base match. Continue through the existing checks for `outside-list`, `needs-exact`, `duplicate` and `limit` in that order. An earlier rejected entry cannot prevent a later valid entry for the same target. Keep the limit of 20 entries in the answer schema and 5 accepted targets.
+
+### TD6: Version the record and enforce its order
+
+Declare new strict schemas in `src/checkpoint/events.ts`. Register reducers through `src/checkpoint/fold.ts`. Keep the existing event schemas, phase vocabulary and older configuration readers intact. The versions below follow the current registry.
+
+| Event | Contents and use |
+|---|---|
+| `review.configured@21` | Version 19 with settings record 8, adding the context list and its layer to record 6 |
+| `review.configured@22` | Version 20 with settings record 9, adding the same fields to record 7 for a read-only pull request review |
+| `related.context@1` | One configured position, identity, preparation start and end, commit and how it was resolved when known, object source when known, and either the ordered document references or a cause and sanitized detail |
+| `related.named@2` | Version 1 with a fourth source carrying the document number and quote, used when the extended answer schema was offered |
+
+Each context result separates the source of the commit name (`remote` or `local`) from the source of the objects (`store`, `local` or `remote`). For a failed step retain the facts already known and leave later fields null. Keep the causes from `findCommit` and `getCommit`. For document selection use `no-documents` for an empty set, `document-limit` for overflow, `invalid-document` for an unusable file and `read-failed` for a failed git read, retaining `timeout` for a timed out call. Bound sanitized detail to 300 characters as for a target.
+
+Extend `src/config/record.ts`, the recorded settings reader and the configuration reducers together. Use new frozen name lists for the new records. Earlier configurations read as `related.context = []`. An older engine handles an unknown event under the existing unreadable-run rules. An engine that predates the setting refuses an unknown setting in an invocation file and warns and ignores it in an operator or clone file. An invocation file therefore makes the version requirement visible to an unattended job.
+
+The fold keeps context results separate from the answer and target resolutions. Require the running `related` phase, the next configured identity and position, and exactly one result for each position before the first namer launch. Reject a late or duplicate result, a different identity, a successful result without a full commit and nonempty document set, unordered or duplicate paths, a set beyond the limits, or a failure with documents. Check that an answer or terminal namer failure follows preparation and that the answer version agrees with the available documents.
+
+The reducer for `related.named@2` reuses the existing worker, target and duplicate checks. Require a known document and an exact target permission for every accepted context entry, retaining invalid entries with their rejection causes. The pair of events uniquely identifies the source commit and path. Folding performs no git or evidence reads. The existing `related.resolved@1`, `related.failed@1`, `related.lost@1` and `related.cited@1` still describe the namer and the target trees. No new phase or worker event version is needed.
+
+### TD7: Resume at the first unrecorded result
+
+If the process stops before the result for one identity is appended, the next invocation may resolve that identity again. No namer has seen that input. Once appended, a result is final for the run, including a failure. A repeated attempt uses the recorded bytes even if the branch moves, local clones change or the bare store is removed. Missing or corrupt checkpoint evidence follows the existing evidence error path. It cannot authorize reading a different commit.
+
+After the answer, `resolve-related` handles the targets as today. The report, fix continuation, answer pass and the four replays use the recorded source number and the fold to reconstruct its provenance. They need no context checkout, index or new policy lookup. Existing preparation and cleanup still apply to target trees. The checkpoint retains evidence like other inputs after report or abandon.
+
+The changed namer fragments change the role digest. Resuming a run with an earlier digest requires the matching `--roles` as today. That run retains its original answer schema and writes `related.named@1` if still due.
+
+### TD8: Keep selection evidence distinct from code citations
+
+Use one formatter in `src/related/scope.ts` and `src/related/report.ts` for a context source. Show its identity, policy commit, path and quoted words with the selected target. Escape fields for their Markdown position and keep each worker-supplied field on one line. Label the policy as the source of the relation. The existing code citation check continues to look only in target trees. A context document alone cannot satisfy a citation of code.
+
+Add a `context` form of the existing related gap in `src/related/gaps.ts`. Collect these gaps before handling a namer failure so both are retained. For lookup or transfer failures reuse the corresponding git guidance. For no documents, unreadable inputs or exceeded limits, identify the affected repository and the cause, and tell the operator to check the Markdown files or select a smaller repository. Remove credentials and local paths from details. Include the new form in the brief, writer input and English and Korean pull request renderers, including the fallback when the writer supplies no sentence. Keep the existing compact treatment of gaps when the review runs out of space.
+
+Define `briefJsonV10` in `src/review/brief-json.ts`. Freeze the three original source kinds for version 9. Keep `related: null` for skipped runs. Otherwise add `related.context`, an ordered array with repository, commit, resolution source, object source, document count, byte count, cause and detail. Unknown or inapplicable fields are null. Runs without context have an empty array. For a tree selected through context, expose `source` with `kind` equal to `context`, the source repository, full commit, path and quote. Keep the other three source shapes and the existing `notRead`, `failure` and `citations` fields. No evidence path goes into a public source or gap.
+
+## Test strategy
+
+### T1: Exercise the permission matrix
+
+Run the summary configuration against local git repositories while recording the calls. Require the guidelines fetch with no matching target pattern. Verify that selecting the guidelines as code still gets `outside-list`. Add an independent target permission and check the two uses at different revisions. Test a context quote with an exact target, a wildcard only and no match. Test an independent base quote with a wildcard. With empty targets assert no context lookup, clone scan or namer. With empty context assert the original task, schema and order of target fetches.
+
+Test configuration precedence, replacement with `[]`, rejection in the repository layer, invalid identities, duplicate case variants, limits and the `config` commands. Confirm the recorded layers stay independent.
+
+### T2: Prove which bytes can support a quote
+
+Use two repositories with identical paths and different policy text, a nested policy discoverable through front matter, an uncommitted edit in a clone and a local fallback. Test a symlink, submodule, invalid path, invalid text, LFS pointer, empty set, exact limits and one over each limit. Verify that a failed input offers no partial index. Check unknown numbers, wrong documents, mismatched words, whitespace, the quote limits and an instruction inside a policy. Check the retry schema on both runtimes and the absence of the index from every later task.
+
+### T3: Prove the order and recovery from the ledger
+
+Test the invalid histories of TD6. Add contract cases that interrupt preparation between two repositories, after the last result, during naming and after the answer. Move the default branch, remove the bare store and change the operator configuration before resume. Assert identical recorded inputs, no new lookup for a completed position, and no second naming after an answer. Exercise a recorded failure that later becomes reachable, a fix continuation, a replay and evidence corruption.
+
+Extend the golden generator with both configuration versions, a success, a failure and the extended answer. At the current serial the command is `npm run golden -- --output test/fixtures/checkpoints/schema-1-28`. Use the next free serial if it changes. Open and fold every older fixture, including a run waiting for the original namer.
+
+### T4: Check the reader's evidence
+
+Snapshot the report, brief, JSON and both languages of the pull request for a selection, no relevant target, a partial set of successful repositories, and context failure together with namer failure. Test the compact review and the writer fallback. Verify the policy never appears as a reviewed code tree solely from its context permission. Check version 9 fixtures against the frozen schema and version 10 output for old and new runs.
+
+### T5: Run the implementation on real changes
+
+Review and fix the implementation pull request with deep-review. For [M1 to M3](2026-12-12-context-repositories.requirements.md#metrics), run the original procedure port and an unrelated change from the same team at fixed revisions with and without context. Use the same runtime, models, target permissions and clone conditions in each pair. Confirm that the reviewed texts alone supply no relation for the port. Check that a later worker actually compared the original. Include a separate prepared case in which both the obsolete copy and the original are permitted so the selection tests the namer's judgment.
+
+The earlier [PD18](2026-12-09-related-repositories.requirements.md#pd18-the-acceptance-runs-use-open-source-repositories) chose public changes so readers could inspect them. Keep the public review of the implementation and add the private pair because it exercises the team's actual policy selection. A prepared policy that names a single file misses the question of whether the namer finds a policy by its front matter.
+
+Exercise a real context read on Claude Code and Codex. Record the results, source of each commit, costs where available and any missing evidence in Verification. For private runs keep the underlying evidence outside this repository and publish the counts and conclusions without names, quotes or paths. Prepared cases supplement the real reviews.
+
+### T6: Check the distribution
+
+Update the README and both skills for the settings, reporting and compatibility rules. Build the artifacts with `npm run build`. Run `npm run check`, `npm run test:contract` and `npm run verify` on the implementation. Record any failures and their resolution before completing Verification.
+
+## Verification
+
+no checks have run yet
