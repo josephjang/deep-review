@@ -15,10 +15,17 @@ Each entry has four fields.
 `repository` is the identity of the repository: its host and its path
 on that host, such as `git.example.com/shop/billing-db`, with no scheme,
 no user name and no `.git` at the end. Give the identity in this form,
-also when the text gives an address. Complete a short name such as
-`shop/billing-db` with the host of the repository under review, and a
-name with no owner with the host and the owner of the repository under
-review. When a text gives the name of a project and no path, such as
+also when the text gives an address.
+Complete a short name using the host and owner of the
+repository containing its quoted source; an explicit identity takes
+precedence. An owner-qualified name such as `shop/billing-db` inherits
+only the host; a name with no owner inherits both missing parts.
+For commit messages, pull-request text and files of the reviewed
+repository, use its identity from the task. For a supplied context
+document, use its repository from the document index. If the source
+repository's identity is unknown, do not guess the missing parts;
+explain the unresolved name in `note`.
+When a text gives the name of a project and no path, such as
 CPython, give the identity that the name means, and prefer an identity
 that a pattern of the permitted list matches. Name a repository inside
 the permitted list or outside it: the engine decides which ones the run
