@@ -1,10 +1,10 @@
 /**
  * The gaps of a run that reads related repositories (R10, R14 of a review
  * that reads related repositories, the section "The gaps, the report and
- * the JSON form" of its design): the kind `related` of `GapFacts` in its 3
- * forms, an entry the run could not read, the entries the permitted list
- * does not let it read, and the failure of the namer, each with its words
- * and the action of Table 4 of the requirements.
+ * the JSON form" of its design): the kind `related` of `GapFacts` covers
+ * unavailable context guidelines, an entry the run could not read, the
+ * entries the permitted list does not let it read, and the failure of the
+ * namer, each with its words and action.
  */
 import type { ContextCause, RelatedEntry } from '../checkpoint/events.ts';
 import { rejectedEntries, lostTreeOf, resolvedEntries, type RelatedState } from '../checkpoint/related-state.ts';
