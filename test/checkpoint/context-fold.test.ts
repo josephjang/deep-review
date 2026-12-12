@@ -31,6 +31,25 @@ const answer = (history: History, document = 'C1D1', target = permittedList[0]!)
   history.add('related.named', { workerId: worker(31), entries: [namedEntry(target, { source: { kind: 'context', document, quote: 'original' }, found: null })], note: '' }, 2);
 
 describe('the context record', () => {
+  it('types completed provenance and rejects incomplete stages at construction', () => {
+    // @ts-expect-error: success always has a commit
+    const missingCommit: RelatedContext = { ...ready, commit: null };
+    // @ts-expect-error: a failed lookup cannot have an object source
+    const prematureSource: RelatedContext = { ...ready, commit: null, by: null, documents: [], cause: 'unresolved', detail: 'missing' };
+    // @ts-expect-error: a transfer failure cannot retain documents
+    const prematureDocuments: RelatedContext = { ...ready, from: null, cause: 'not-found', detail: 'missing' };
+    // @ts-expect-error: success cannot have a failure detail
+    const unexpectedDetail: RelatedContext = { ...ready, detail: 'failed' };
+    for (const invalid of [missingCommit, prematureSource, prematureDocuments, unexpectedDetail]) {
+      assert.equal(relatedContextV1.safeParse(invalid).success, false);
+    }
+    const parsed = relatedContextV1.parse(ready);
+    if (parsed.cause !== null) assert.fail('expected successful preparation');
+    assert.equal(parsed.commit.toUpperCase(), ready.commit.toUpperCase());
+    assert.equal(parsed.by.toUpperCase(), 'REMOTE');
+    assert.equal(parsed.from.toUpperCase(), 'STORE');
+  });
+
   it('accepts only the facts known at each step and whole ordered inputs', () => {
     for (const result of [ready, failure, { ...failure, from: null, cause: 'not-found' }, { ...failure, from: null, by: null, commit: null, cause: 'unresolved' }]) {
       assert.deepEqual(relatedContextV1.parse(result), result);

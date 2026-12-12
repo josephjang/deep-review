@@ -1,13 +1,13 @@
 /** Prepare Git documents and freeze their complete validated bytes in evidence. */
 import { isUtf8 } from 'node:buffer';
-import { contextLimitsV1 as limits, type ContextCause, type RelatedContext } from '../checkpoint/events.ts';
+import { contextLimitsV1 as limits, type RelatedContext } from '../checkpoint/events.ts';
 import type { EvidenceStore } from '../evidence/store.ts';
 import { findCommit, getCommit, type RelatedFetchContext } from './fetch.ts';
 import type { RelatedGit } from './git.ts';
 import { comparePaths, documentPath, markdownPath } from './paths.ts';
 import { storePath } from './store.ts';
 
-type Failure = { cause: ContextCause; detail: string };
+type Failure = Pick<Extract<RelatedContext, { from: string; cause: string }>, 'cause' | 'detail'>;
 type Selection = Failure | { documents: RelatedContext['documents'] };
 
 const overflow = (unit: string, limit: number, observed: number): Failure => ({
@@ -104,22 +104,24 @@ export async function freezeDocuments(git: RelatedGit, store: string, commit: st
 }
 
 export async function prepareContext(context: RelatedFetchContext, repository: string, position: number, evidence: EvidenceStore, startedAt = context.now()): Promise<RelatedContext> {
-  const result: RelatedContext = { repository, position, startedAt, endedAt: '', commit: null, by: null, from: null, documents: [], cause: null, detail: null };
-  const finish = (fields: Selection): RelatedContext => ({ ...result, ...fields, endedAt: context.now() });
+  const preparation = { repository, position, startedAt };
   // Diagnostics of helpers and mirrors can include paths and credentials
   // in arbitrary forms. Only record the operation and the cause here.
   const found = await findCommit(context, repository, null);
   if (found.kind === 'cause') {
     const cause = found.cause === 'timeout' || found.cause === 'unresolved' ? found.cause : 'unreachable';
-    return finish({ cause, detail: cause === 'unresolved' ? 'The remote gave no default HEAD' : `Default branch lookup failed (${cause})` });
+    return { ...preparation, endedAt: context.now(), commit: null, by: null, from: null, documents: [],
+      cause, detail: cause === 'unresolved' ? 'The remote gave no default HEAD' : `Default branch lookup failed (${cause})` };
   }
-  result.commit = found.commit;
-  result.by = found.by === 'local' ? 'local' : 'remote';
+  const resolved = { ...preparation, commit: found.commit, by: found.by === 'local' ? 'local' as const : 'remote' as const };
   const got = await getCommit(context, repository, found.commit);
   if (got.kind === 'cause') {
     const cause = got.cause === 'timeout' || got.cause === 'not-found' ? got.cause : 'unreachable';
-    return finish({ cause, detail: `Could not obtain the resolved HEAD (${cause})` });
+    return { ...resolved, endedAt: context.now(), from: null, documents: [], cause, detail: `Could not obtain the resolved HEAD (${cause})` };
   }
-  result.from = got.kind === 'stored' ? 'store' : got.from;
-  return finish(await freezeDocuments(context.git, storePath(context.checkpointRoot, repository), found.commit, evidence));
+  const from: RelatedContext['from'] = got.kind === 'stored' ? 'store' : got.from;
+  const selected = await freezeDocuments(context.git, storePath(context.checkpointRoot, repository), found.commit, evidence);
+  const complete = { ...resolved, from, endedAt: context.now() };
+  return 'cause' in selected ? { ...complete, ...selected, documents: [] }
+    : { ...complete, ...selected, cause: null, detail: null };
 }
