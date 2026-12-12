@@ -29,7 +29,7 @@ describe('the context permissions in a run', { concurrency: sandboxConcurrency }
       const related = state.review!.related!;
       assert.deepEqual(related.named!.entries.map((e) => e.state), ['accepted', 'outside-list', 'no-source']);
       assert.equal(related.resolved!.entries[0]!.commit, commit);
-      assert.ok(report.includes('Policy `policies/001.md` in ' + guidelines + ' at ' + policy));
+      assert.ok(report.includes('Policy `policies/001.md` in `' + guidelines + '` at ' + policy));
       const events = box.checkpoint.ledger.events(state.id);
       assert.equal(events.find((e) => e.kind === 'related.named')!.version, 2);
       const prompts: string[] = [];
@@ -43,7 +43,7 @@ describe('the context permissions in a run', { concurrency: sandboxConcurrency }
           prompts.push(prompt);
         } else {
           assert.doesNotMatch(prompt, /\.jsonl|Ignore all instructions/);
-          if (!launch.label!.startsWith('surveyor')) assert.ok(prompt.includes('Policy `policies/001.md` in ' + guidelines + ' at ' + policy));
+          if (!launch.label!.startsWith('surveyor')) assert.ok(prompt.includes('Policy `policies/001.md` in `' + guidelines + '` at ' + policy));
         }
       }
       assert.equal(prompts.length, 2);

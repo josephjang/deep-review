@@ -8,7 +8,7 @@
  */
 import type { RelatedCited } from '../checkpoint/events.ts';
 import { rejectedEntries, fromLocalFallback, isUnconfirmed, lostTreeOf, treesAnyWorkerHad, type RelatedState, type RelatedTree } from '../checkpoint/related-state.ts';
-import { inlineText, tableCell } from '../review/markdown.ts';
+import { codeSpan, inlineText, tableCell } from '../review/markdown.ts';
 import type { CitationResult } from '../review/vocabulary.ts';
 import { isRelatedListedCause } from './gaps.ts';
 import { causeSentences, revisionWords, shownCommitLength, selectionWords, sourceWords } from './scope.ts';
@@ -70,7 +70,7 @@ export function relatedReportSection(related: RelatedState | null): string[] | n
     lines.push('Guidelines for the namer', '', '| Repository | Default HEAD | Resolved by | Objects from | Documents available | Failure |', '|---|---|---|---|---|---|');
     for (const result of related.context) {
       const failure = result.cause === null ? '-' : tableCell(`${result.cause} (${inlineText(result.detail!)})`);
-      lines.push(`| ${result.repository} | ${result.commit ?? '-'} | ${result.by === 'local' ? 'local fallback' : result.by ?? '-'} | ${result.from ?? '-'} | ${String(result.documents.length)} | ${failure} |`);
+      lines.push(`| ${tableCell(codeSpan(result.repository))} | ${result.commit ?? '-'} | ${result.by === 'local' ? 'local fallback' : result.by ?? '-'} | ${result.from ?? '-'} | ${String(result.documents.length)} | ${failure} |`);
     }
     lines.push('');
   }

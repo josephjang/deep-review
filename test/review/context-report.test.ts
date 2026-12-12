@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import type { RelatedContext } from '../../src/checkpoint/events.ts';
 import { emptyRelatedState, type RelatedState } from '../../src/checkpoint/related-state.ts';
+import { identityProblem } from '../../src/related/identity.ts';
+import { sourceWords } from '../../src/related/scope.ts';
 import { approvalOf } from '../../src/review/approval.ts';
 import { briefJson, briefJsonV9, briefJsonV10 } from '../../src/review/brief-json.ts';
 import { briefChatForm, briefLineLimit, briefMarkdown, briefOf, chatLineLimit } from '../../src/review/brief.ts';
@@ -43,6 +45,25 @@ function run(related: RelatedState, language = 'en') {
 }
 
 describe('selection evidence and coverage', () => {
+  it('renders context identities literally in successful and failed coverage rows', () => {
+    for (const repository of ['docs/__guidelines__', 'docs/_guidelines_', 'git.example.com/team/~~guidelines~~']) {
+      assert.equal(identityProblem(repository), null);
+      for (const context of [success, failed(1)]) {
+        const related = { ...selected, context: [{ ...context, repository }] };
+        const report = renderReport(run(related), reportInput);
+        assert.ok(report.includes('| `' + repository + '` |'), report);
+      }
+    }
+  });
+
+  it('renders context identities literally in policy attribution', () => {
+    const repository = 'docs/__guidelines__';
+    assert.equal(identityProblem(repository), null);
+    const related = { ...selected, context: [{ ...success, repository }] };
+    assert.equal(sourceWords(named.entries[0]!.source, related), 'Policy `rules/db|v2.md` in `docs/__guidelines__` at ' + 'a'.repeat(40));
+    assert.ok(renderReport(run(related), reportInput).includes('Policy `rules/db\\|v2.md` in `docs/__guidelines__` at '));
+  });
+
   it('matches the coverage snapshots of the report, brief, public record and both pull request languages', () => {
     const snapshots = [];
     for (const related of [selected, { ...selected, named: { ...named, entries: [] }, resolved: { entries: [], fetches: [] } }, { ...selected, context: [success, failed(2)] }, allFailed]) {
