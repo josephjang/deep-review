@@ -111,7 +111,51 @@ describe('context preparation from Git objects', () => {
     assert.equal(calls[0]!.includes('-l'), false, 'tree listing must not request sizes of unrelated blobs');
     assert.equal(calls.filter((args) => args.includes('--batch-check')).length, 1);
     assert.ok(calls[1]!.includes('--batch-check'), 'all sizes precede content reads');
-    assert.deepEqual(batches, [[git(remote, 'rev-parse', 'HEAD:a.md'), git(remote, 'rev-parse', 'HEAD:c.md')].join('\n') + '\n']);
+    assert.equal(calls.filter((args) => args[0] === 'cat-file' && !args.includes('--batch-check')).length, 1, 'distinct contents share one Git process');
+    assert.ok(calls[2]!.includes('--batch'));
+    const requested = [git(remote, 'rev-parse', 'HEAD:a.md'), git(remote, 'rev-parse', 'HEAD:c.md')].join('\n') + '\n';
+    assert.deepEqual(batches, [requested, requested]);
+    assert.deepEqual(result.documents.map((doc) => evidence.read(doc.blob).toString()), ['shared', 'other', 'shared']);
+  });
+
+  it('checks every batch frame across chunks and rejects incomplete, mismatched or failed batches', async (t) => {
+    const machine = relatedMachine(t);
+    const evidence = new EvidenceStore(join(machine.checkpointRoot, 'artifacts'));
+    const second = 'b'.repeat(40);
+    const firstFrame = `${commit} blob 0\n\n`;
+    const secondFrame = `${second} blob 2\nx\n\n`;
+    const valid = firstFrame + secondFrame;
+    const freeze = (batch: string, result = outcome) => {
+      machine.git.stream = (_dir, args, send, _timeout, input) => {
+        if (args[0] === 'ls-tree') send(Buffer.from(record('a.md') + `100644 blob ${second}\tb.md\0`));
+        else if (args.includes('--batch-check')) send(Buffer.from(`${commit} blob 0\n${second} blob 2\n`));
+        else {
+          assert.deepEqual(args, ['cat-file', '--batch']);
+          assert.equal(input?.toString(), `${commit}\n${second}\n`);
+          for (const byte of Buffer.from(batch)) if (send(Buffer.from([byte]))) break;
+          return Promise.resolve(result);
+        }
+        return Promise.resolve(outcome);
+      };
+      return freezeDocuments(machine.git, '', commit, evidence);
+    };
+    const success = await freeze(valid);
+    assert.ok('documents' in success);
+    assert.deepEqual(success.documents.map((doc) => evidence.read(doc.blob).toString()), ['', 'x\n']);
+    for (const batch of [
+      '', firstFrame, valid.slice(0, -1), valid.slice(0, -2),
+      valid.replace(second, commit), valid.replace('blob', 'tree'),
+      valid.replace('blob 2', 'blob 1'), valid.replace('blob 2', 'blob 3'),
+      valid.replace('blob 0\n\n', 'blob 0\nx'), secondFrame + firstFrame,
+    ]) {
+      assert.deepEqual(await freeze(batch), { cause: 'read-failed', detail: 'git cat-file returned an invalid blob frame' });
+    }
+    assert.match(JSON.stringify(await freeze(valid + 'x')), /document-limit/);
+    for (const timedOut of [false, true]) {
+      assert.deepEqual(await freeze(valid, { ...outcome, ok: false, timedOut, stderr: 'secret /private/path' }), {
+        cause: timedOut ? 'timeout' : 'read-failed', detail: timedOut ? 'git cat-file timed out' : 'git cat-file failed',
+      });
+    }
   });
 
   it('contacts only the authorized default head before naming and only the checked exact target after naming', async (t) => {
@@ -164,7 +208,7 @@ describe('context preparation from Git objects', () => {
           return Promise.resolve(result);
         } else {
           bodies++;
-          send(Buffer.alloc(0));
+          send(Buffer.from(`${commit} blob 0\n\n`));
         }
         return Promise.resolve(outcome);
       };
@@ -227,7 +271,7 @@ describe('context preparation from Git objects', () => {
         else if (args.includes('--batch-check')) send(Buffer.from(`${commit} blob ${String(size)}\n`));
         else {
           reads++;
-          send(bytes);
+          send(Buffer.concat([Buffer.from(`${commit} blob ${String(bytes.length)}\n`), bytes, Buffer.from('\n')]));
         }
         return Promise.resolve(outcome);
       };
@@ -320,7 +364,8 @@ describe('context preparation from Git objects', () => {
       const bytes = Buffer.from(text);
       machine.git.stream = (_dir, args, send) => {
         send(args[0] === 'ls-tree' ? Buffer.from(record('a.md') + record('b.md'))
-          : args.includes('--batch-check') ? Buffer.from(`${commit} blob ${String(bytes.length)}\n`) : bytes);
+          : args.includes('--batch-check') ? Buffer.from(`${commit} blob ${String(bytes.length)}\n`)
+            : Buffer.concat([Buffer.from(`${commit} blob ${String(bytes.length)}\n`), bytes, Buffer.from('\n')]));
         return Promise.resolve(outcome);
       };
       return freezeDocuments(machine.git, '', commit, evidence);

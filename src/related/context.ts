@@ -62,6 +62,28 @@ function select(listing: Buffer): Selected[] | Failure {
   return files.sort((a, b) => comparePaths(a.path, b.path));
 }
 
+/** One bounded raw batch, with the identity, type and size of every frame checked. */
+async function readBlobs(git: RelatedGit, store: string, sizes: ReadonlyMap<string, number>): Promise<Map<string, Buffer> | Failure> {
+  const headers = [...sizes].map(([id, size]) => Buffer.from(`${id} blob ${String(size)}\n`));
+  const limit = [...sizes.values()].reduce((sum, size, index) => sum + headers[index]!.length + size + 1, 0);
+  const batch = await read(git, store, ['cat-file', '--batch'], limit, Buffer.from([...sizes.keys()].join('\n') + '\n'));
+  if (!Buffer.isBuffer(batch)) return batch;
+  const blobs = new Map<string, Buffer>();
+  let offset = 0;
+  for (const [index, [id, size]] of [...sizes].entries()) {
+    const header = headers[index]!;
+    const start = offset + header.length;
+    const end = start + size;
+    if (!batch.subarray(offset, start).equals(header) || batch[end] !== 10) {
+      return { cause: 'read-failed', detail: 'git cat-file returned an invalid blob frame' };
+    }
+    blobs.set(id, batch.subarray(start, end));
+    offset = end + 1;
+  }
+  if (offset !== batch.length) return { cause: 'read-failed', detail: 'git cat-file returned trailing blob data' };
+  return blobs;
+}
+
 export async function freezeDocuments(git: RelatedGit, store: string, commit: string, evidence: EvidenceStore): Promise<Selection> {
   const listing = await read(git, store, ['ls-tree', '-r', '-z', commit], limits.listing);
   if (!Buffer.isBuffer(listing)) return listing;
@@ -84,20 +106,19 @@ export async function freezeDocuments(git: RelatedGit, store: string, commit: st
     total += sizes.get(id)!;
     if (total > limits.bytes) return overflow('document bytes', limits.bytes, total);
   }
-  const blobs = new Map<string, Buffer>();
+  const blobs = await readBlobs(git, store, sizes);
+  if (!(blobs instanceof Map)) return blobs;
+  const validated = new Set<string>();
   for (const { path, id, number } of files) {
-    if (blobs.has(id)) continue;
-    const size = sizes.get(id)!;
-    const bytes = await read(git, store, ['cat-file', 'blob', id], size);
-    if (!Buffer.isBuffer(bytes)) return bytes;
-    if (bytes.length !== size) return { cause: 'read-failed', detail: 'git cat-file returned an incomplete blob' };
+    if (validated.has(id)) continue;
+    const bytes = blobs.get(id)!;
     const invalid = !isUtf8(bytes) || bytes.includes(0) ? 'Expected UTF-8 text without NUL'
       : /^version https:\/\/(?:git-lfs\.github\.com\/spec\/v1|hawser\.github\.com\/spec\/v1|git-media\.io\/v\/2)\r?\n(?:ext-[0-9]+-[a-zA-Z0-9.-]+ sha256:[0-9a-f]{64}\r?\n)*oid sha256:[0-9a-f]{64}\r?\nsize [0-9]+(?:\r?\n)?$/.test(bytes.toString('utf8')) ? 'Git LFS pointer' : null;
     if (invalid !== null) {
       const where = path.length <= 240 && /^[\p{L}\p{N}._ /-]+$/u.test(path) ? path : `tree entry ${String(number)}`;
       return { cause: 'invalid-document', detail: `${invalid} in ${where}` };
     }
-    blobs.set(id, bytes);
+    validated.add(id);
   }
   const artifacts = new Map([...blobs].map(([id, bytes]) => [id, evidence.put(bytes)]));
   return { documents: files.map(({ path, id }) => ({ path, blob: artifacts.get(id)! })) };
