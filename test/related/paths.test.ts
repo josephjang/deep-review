@@ -26,10 +26,12 @@ describe('document paths', () => {
     assert.equal([...path].length, 626);
     assert.equal(path.length, 1226);
     const commit = 'a'.repeat(40);
-    const listing = Buffer.from(['ok.md', path].map((name) => `100644 blob ${commit} 1\t${name}\0`).join(''));
+    const listing = Buffer.from(['ok.md', path].map((name) => `100644 blob ${commit}\t${name}\0`).join(''));
     const git = new RelatedGit({ environment: process.env });
     git.stream = (_store, args, send) => {
-      send(args[0] === 'ls-tree' ? listing : Buffer.from('x'));
+      if (args[0] === 'ls-tree') send(listing);
+      else if (args[1] === '--batch-check') send(Buffer.from(commit + ' blob 1\n'));
+      else send(Buffer.from('x'));
       return Promise.resolve({ ok: true, status: 0, stdout: '', stderr: '', timedOut: false, stdoutOverflow: false, spawnError: null });
     };
     const evidence = new EvidenceStore(temporaryDirectory(t, 'deep-review-document-paths-'));

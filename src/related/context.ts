@@ -20,7 +20,7 @@ const overflow = (unit: string, limit: number, observed: number): Failure => ({
 
 /** A reader that stops git early gets a successful outcome. Keep the
  * overflow separately so a prefix can never pass for a whole listing. */
-async function read(git: RelatedGit, store: string, args: string[], limit: number): Promise<Buffer | Failure> {
+async function read(git: RelatedGit, store: string, args: string[], limit: number, input?: Buffer): Promise<Buffer | Failure> {
   const chunks: Buffer[] = [];
   let bytes = 0;
   const outcome = await git.stream(store, args, (chunk) => {
@@ -28,7 +28,7 @@ async function read(git: RelatedGit, store: string, args: string[], limit: numbe
     if (bytes > limit) return true;
     chunks.push(chunk);
     return false;
-  });
+  }, undefined, input);
   if (bytes > limit) return overflow(args[0] === 'ls-tree' ? 'tree listing bytes' : 'blob bytes', limit, bytes);
   if (outcome.timedOut) return { cause: 'timeout', detail: `git ${args[0]!} timed out` };
   if (!outcome.ok) return { cause: 'read-failed', detail: `git ${args[0]!} failed` };
@@ -38,13 +38,11 @@ async function read(git: RelatedGit, store: string, args: string[], limit: numbe
 interface Selected {
   path: string;
   id: string;
-  size: number;
   number: number;
 }
 
 function select(listing: Buffer): Selected[] | Failure {
   const files: Selected[] = [];
-  let bytes = 0;
   let number = 0;
   for (let start = 0; start < listing.length;) {
     number++;
@@ -59,26 +57,41 @@ function select(listing: Buffer): Selected[] | Failure {
     if (!markdownPath(raw.toString('latin1'))) continue;
     const path = raw.toString('utf8');
     if (!isUtf8(raw) || !documentPath(path)) return { cause: 'invalid-document', detail: `Invalid path at tree entry ${String(number)}` };
-    const match = /^100[0-7]{3} blob ([0-9a-f]{40}) +([0-9]+)$/.exec(header);
-    if (!match) return { cause: 'read-failed', detail: 'git ls-tree did not give the blob and its size' };
-    const size = Number(match[2]);
-    files.push({ path, id: match[1]!, size, number });
+    const match = /^100[0-7]{3} blob ([0-9a-f]{40})$/.exec(header);
+    if (!match) return { cause: 'read-failed', detail: 'git ls-tree did not give the blob' };
+    files.push({ path, id: match[1]!, number });
     if (files.length > limits.documents) return overflow('documents', limits.documents, files.length);
-    bytes += size;
-    if (bytes > limits.bytes) return overflow('document bytes', limits.bytes, bytes);
   }
   if (!files.length) return { cause: 'no-documents', detail: 'No tracked Markdown files' };
   return files.sort((a, b) => comparePaths(a.path, b.path));
 }
 
 export async function freezeDocuments(git: RelatedGit, store: string, commit: string, evidence: EvidenceStore): Promise<Selection> {
-  const listing = await read(git, store, ['ls-tree', '-r', '-z', '-l', commit], limits.listing);
+  const listing = await read(git, store, ['ls-tree', '-r', '-z', commit], limits.listing);
   if (!Buffer.isBuffer(listing)) return listing;
   const files = select(listing);
   if (!Array.isArray(files)) return files;
+  const ids = [...new Set(files.map(({ id }) => id))];
+  const metadata = await read(git, store, ['cat-file', '--batch-check'], ids.length * 80, Buffer.from(ids.join('\n') + '\n'));
+  if (!Buffer.isBuffer(metadata)) return metadata;
+  const records = metadata.toString('latin1').split('\n');
+  if (records.pop() !== '' || records.length !== ids.length) return { cause: 'read-failed', detail: 'git cat-file returned incomplete sizes' };
+  const sizes = new Map<string, number>();
+  for (const [index, record] of records.entries()) {
+    const match = /^([0-9a-f]{40}) blob ([0-9]+)$/.exec(record);
+    const size = Number(match?.[2]);
+    if (match?.[1] !== ids[index] || !Number.isSafeInteger(size)) return { cause: 'read-failed', detail: 'git cat-file returned an invalid size' };
+    sizes.set(ids[index]!, size);
+  }
+  let total = 0;
+  for (const { id } of files) {
+    total += sizes.get(id)!;
+    if (total > limits.bytes) return overflow('document bytes', limits.bytes, total);
+  }
   const blobs = new Map<string, Buffer>();
-  for (const { path, id, size, number } of files) {
+  for (const { path, id, number } of files) {
     if (blobs.has(id)) continue;
+    const size = sizes.get(id)!;
     const bytes = await read(git, store, ['cat-file', 'blob', id], size);
     if (!Buffer.isBuffer(bytes)) return bytes;
     if (bytes.length !== size) return { cause: 'read-failed', detail: 'git cat-file returned an incomplete blob' };

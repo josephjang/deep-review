@@ -17,9 +17,30 @@ import { git, write } from '../helpers/repository.ts';
 const identity = 'git.example.com/shop/guidelines';
 const commit = 'a'.repeat(40);
 const outcome: GitOutcome = { ok: true, status: 0, stderr: '', stdout: '', timedOut: false, stdoutOverflow: false, spawnError: null };
-const record = (path: string, size: number, mode = '100644') => `${mode} blob ${commit} ${String(size)}\t${path}\0`;
+const record = (path: string, mode = '100644') => `${mode} blob ${commit}\t${path}\0`;
 
 describe('context preparation from Git objects', () => {
+  it('requests sizes only for distinct selected Markdown objects before any content', async (t) => {
+    const machine = relatedMachine(t);
+    const evidence = new EvidenceStore(join(machine.checkpointRoot, 'artifacts'));
+    const remote = machine.remote(identity, { 'a.md': 'shared', 'nested/b.MARKDOWN': 'shared', 'c.md': 'other', 'asset.bin': 'ignored' });
+    const calls: string[][] = [];
+    const batches: string[] = [];
+    const stream = machine.git.stream.bind(machine.git);
+    machine.git.stream = (dir, args, ...rest) => {
+      calls.push([...args]);
+      if (rest[2] !== undefined) batches.push(rest[2].toString());
+      return stream(dir, args, ...rest);
+    };
+    const result = await freezeDocuments(machine.git, join(remote, '.git'), git(remote, 'rev-parse', 'HEAD'), evidence);
+    assert.ok('documents' in result);
+    assert.deepEqual(result.documents.map((doc) => doc.path), ['a.md', 'c.md', 'nested/b.MARKDOWN']);
+    assert.equal(calls[0]!.includes('-l'), false, 'tree listing must not request sizes of unrelated blobs');
+    assert.equal(calls.filter((args) => args.includes('--batch-check')).length, 1);
+    assert.ok(calls[1]!.includes('--batch-check'), 'all sizes precede content reads');
+    assert.deepEqual(batches, [[git(remote, 'rev-parse', 'HEAD:a.md'), git(remote, 'rev-parse', 'HEAD:c.md')].join('\n') + '\n']);
+  });
+
   it('contacts only the authorized default head before naming and only the checked exact target after naming', async (t) => {
     const machine = relatedMachine(t);
     const target = 'git.example.com/shop/billing-db';
@@ -56,6 +77,38 @@ describe('context preparation from Git objects', () => {
     assert.equal(calls.length, 4);
     assert.ok(calls.slice(2).every((call) => call.includes('https://' + target)));
     await related.remove({ ...state, resolved });
+  });
+
+  it('rejects invalid size batches and over-budget repeated paths before reading content', async (t) => {
+    const machine = relatedMachine(t);
+    const evidence = new EvidenceStore(join(machine.checkpointRoot, 'artifacts'));
+    let bodies = 0;
+    const freeze = (metadata: Buffer, result = outcome) => {
+      machine.git.stream = (_dir, args, send) => {
+        if (args[0] === 'ls-tree') send(Buffer.from(record('a.md') + record('b.md')));
+        else if (args.includes('--batch-check')) {
+          send(metadata);
+          return Promise.resolve(result);
+        } else {
+          bodies++;
+          send(Buffer.alloc(0));
+        }
+        return Promise.resolve(outcome);
+      };
+      return freezeDocuments(machine.git, '', commit, evidence);
+    };
+    for (const metadata of ['', `${commit} blob 1`, `${commit} missing\n`, `${commit} tree 1\n`, `${'b'.repeat(40)} blob 1\n`, `${commit} blob -1\n`, `${commit} blob 9007199254740992\n`, `${commit} blob 1\nextra\n`]) {
+      assert.match(JSON.stringify(await freeze(Buffer.from(metadata))), /read-failed/);
+    }
+    assert.match(JSON.stringify(await freeze(Buffer.from(`${commit} blob ${String(limits.bytes)}\n`))), /document-limit/);
+    assert.match(JSON.stringify(await freeze(Buffer.alloc(81))), /document-limit/);
+    assert.match(JSON.stringify(await freeze(Buffer.alloc(0), { ...outcome, ok: false, timedOut: true })), /timeout/);
+    assert.match(JSON.stringify(await freeze(Buffer.alloc(0), { ...outcome, ok: false })), /read-failed/);
+    assert.equal(bodies, 0);
+    const empty = await freeze(Buffer.from(`${commit} blob 0\n`));
+    assert.ok('documents' in empty);
+    assert.equal(empty.documents.length, 2);
+    assert.equal(bodies, 1);
   });
 
   it('reads a recorded local HEAD without uncommitted edits, keeps a failed position and verifies each evidence file on retry', async (t) => {
@@ -95,9 +148,10 @@ describe('context preparation from Git objects', () => {
     const machine = relatedMachine(t);
     const evidence = new EvidenceStore(join(machine.checkpointRoot, 'artifacts'));
     let reads = 0;
-    const freeze = (listing: string | Buffer, bytes = Buffer.from('x')) => {
+    const freeze = (listing: string | Buffer, bytes = Buffer.from('x'), size = bytes.length) => {
       machine.git.stream = (_store, args, send) => {
         if (args[0] === 'ls-tree') send(Buffer.from(listing));
+        else if (args.includes('--batch-check')) send(Buffer.from(`${commit} blob ${String(size)}\n`));
         else {
           reads++;
           send(bytes);
@@ -106,29 +160,30 @@ describe('context preparation from Git objects', () => {
       };
       return freezeDocuments(machine.git, '', commit, evidence);
     };
-    const ordered = await freeze(record('𐀀.md', 1) + record('가.MD', 1) + record('skip.md', 1, '120000') + `160000 commit ${commit} -\tsub.md\0`);
+    const ordered = await freeze(record('𐀀.md') + record('가.MD') + record('skip.md', '120000') + `160000 commit ${commit} -\tsub.md\0`);
     assert.ok('documents' in ordered);
     assert.deepEqual(ordered.documents.map((doc) => doc.path), ['가.MD', '𐀀.md']);
     assert.equal(reads, 1);
-    const many = Array.from({ length: limits.documents }, (_, i) => record(String(i) + '.md', 1)).join('');
+    const many = Array.from({ length: limits.documents }, (_, i) => record(String(i) + '.md')).join('');
     assert.ok('documents' in await freeze(many));
-    assert.ok('documents' in await freeze(record('a.md', limits.bytes), Buffer.alloc(limits.bytes, 65)));
+    assert.ok('documents' in await freeze(record('a.md'), Buffer.alloc(limits.bytes, 65)));
     reads = 0;
-    const invalid = Buffer.from(record('x.md', 1));
+    const invalid = Buffer.from(record('x.md'));
     invalid[invalid.length - 5] = 255;
-    for (const listing of [invalid, record('.GIT/p.md', 1), record('x'.repeat(998) + '.md', 1), record('bad\t.md', 1), record('../a.md', 1)]) {
-      assert.match(JSON.stringify(await freeze(Buffer.concat([Buffer.from(record('ok.md', 1)), Buffer.from(listing)]))), /invalid-document.*tree entry 2/);
+    for (const listing of [invalid, record('.GIT/p.md'), record('x'.repeat(998) + '.md'), record('bad\t.md'), record('../a.md')]) {
+      assert.match(JSON.stringify(await freeze(Buffer.concat([Buffer.from(record('ok.md')), Buffer.from(listing)]))), /invalid-document.*tree entry 2/);
     }
-    for (const listing of [many + record('extra.md', 1), record('a.md', limits.bytes) + record('b.md', 1), Buffer.alloc(limits.listing + 1)]) {
+    assert.match(JSON.stringify(await freeze(record('a.md') + record('b.md'), Buffer.from('x'), limits.bytes)), /document-limit.*at least/);
+    for (const listing of [many + record('extra.md'), Buffer.alloc(limits.listing + 1)]) {
       assert.match(JSON.stringify(await freeze(listing)), /document-limit.*at least/);
     }
-    const prefix = record('file.md', 1);
-    const tail = record('ignore.txt', 1);
+    const prefix = record('file.md');
+    const tail = record('ignore.txt');
     assert.ok('documents' in await freeze(prefix + tail.replace('ignore', 'x'.repeat(limits.listing - prefix.length - tail.length + 6))));
     assert.equal(reads, 1);
-    assert.match(JSON.stringify(await freeze(record('a.md', 1, '120000'))), /no-documents/);
+    assert.match(JSON.stringify(await freeze(record('a.md', '120000'))), /no-documents/);
     for (const bytes of [Buffer.from([0xff]), Buffer.from([0]), Buffer.from('version https://git-lfs.github.com/spec/v1\noid sha256:' + 'a'.repeat(64) + '\nsize 123\n')]) {
-      assert.match(JSON.stringify(await freeze(record('bad.md', bytes.length), bytes)), /invalid-document/);
+      assert.match(JSON.stringify(await freeze(record('bad.md'), bytes)), /invalid-document/);
     }
   });
 
@@ -161,7 +216,8 @@ describe('context preparation from Git objects', () => {
     const freeze = async (text: string) => {
       const bytes = Buffer.from(text);
       machine.git.stream = (_dir, args, send) => {
-        send(args[0] === 'ls-tree' ? Buffer.from(record('a.md', bytes.length) + record('b.md', bytes.length)) : bytes);
+        send(args[0] === 'ls-tree' ? Buffer.from(record('a.md') + record('b.md'))
+          : args.includes('--batch-check') ? Buffer.from(`${commit} blob ${String(bytes.length)}\n`) : bytes);
         return Promise.resolve(outcome);
       };
       return freezeDocuments(machine.git, '', commit, evidence);

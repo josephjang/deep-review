@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, chmodSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -9,6 +10,27 @@ const noConfig = (): string | null => null;
 const configOf = (values: Record<string, string>) => (key: string): string | null => values[key] ?? null;
 
 describe('the git of the related repositories', () => {
+  it('writes a bounded batch, closes input, and handles a child refusing it', async (t) => {
+    const directory = temporaryDirectory(t, 'dr-related-input-');
+    const git = new RelatedGit({ environment: process.env, operatorConfig: noConfig });
+    const store = join(directory, 'store');
+    assert.equal((await git.run(store, ['init', '--bare', '--quiet', '--template='])).ok, true);
+    for (const input of [Buffer.alloc(0), Buffer.from('가\n'), Buffer.alloc(16 * 1024 * 1024, 65)]) {
+      const chunks: Buffer[] = [];
+      const outcome = await git.stream(store, ['hash-object', '--stdin'], (chunk) => {
+        chunks.push(chunk);
+        return false;
+      }, undefined, input);
+      assert.equal(outcome.ok, true);
+      const hash = createHash('sha1').update(`blob ${String(input.length)}\0`).update(input).digest('hex');
+      assert.equal(Buffer.concat(chunks).toString(), hash + '\n');
+    }
+    assert.throws(() => git.stream(store, ['hash-object', '--stdin'], () => false, undefined, Buffer.alloc(16 * 1024 * 1024 + 1)), /batch input exceeds/);
+    const refused = await git.stream(store, ['not-a-git-command'], () => false, undefined, Buffer.alloc(1024 * 1024));
+    assert.equal(refused.ok, false);
+    assert.equal(refused.timedOut, false);
+  });
+
   it('puts ssh in batch mode, gives a plink command -batch, and keeps any other command of the operator', () => {
     assert.equal(batchSshCommand({}, noConfig, 'linux'), 'ssh -o BatchMode=yes', 'no command: ssh never asks');
     assert.equal(batchSshCommand({ GIT_SSH_COMMAND: 'ssh -i key' }, noConfig, 'linux'), null, 'the operator\'s command stays');
