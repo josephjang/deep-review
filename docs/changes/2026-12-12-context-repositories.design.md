@@ -77,7 +77,9 @@ This entry illustrates the new answer. The revision belongs to the target. The e
 }
 ```
 
-In `src/related/names.ts`, accept a context source only with null `commit` and `path` and a document number in the supplied index. Read its verified bytes through the recorded artifact reference. A missing number, a reference to a failed context, an inconsistent source or a quote absent from that document gives `no-source`. Never search another document, the reviewed worktree or the network for a replacement. Preserve the existing checks of form, at most 300 characters per quote, at least 3 non-whitespace characters and whitespace normalization. The check proves occurrence. The namer judges the meaning and relevance of the sentence.
+In `src/related/names.ts`, check the raw `given.source` before `recordedSource` drops fields. For a context source require null `commit` and `path` and a document number in the supplied index. In the extended schema each of the three ordinary sources must have null `document`. A contradictory combination gets `no-source` even when the remaining fields would have matched. Keep the original schema's behavior on runs without an index.
+
+Read the selected document through its verified artifact reference. A null or unknown number, a reference to a failed context or a quote absent from that document gives `no-source`. Never search another document, the reviewed worktree or the network for a replacement. Preserve the existing checks of form, at most 300 characters per quote, at least 3 non-whitespace characters and whitespace normalization. The check proves occurrence. The namer judges the meaning and relevance of the sentence.
 
 For a context source, `found` stays null because there are no base and change states. Keep `wildcardCounts` restricted to `file` with a verified base match. Continue through the existing checks for `outside-list`, `needs-exact`, `duplicate` and `limit` in that order. An earlier rejected entry cannot prevent a later valid entry for the same target. Keep the limit of 20 entries in the answer schema and 5 accepted targets.
 
