@@ -735,9 +735,11 @@ export function nextStep(review: ReviewState, live: Live): Step {
     const step = surveyStep(review, live, attempt);
     if (step !== null) return step;
   }
+  let preparation: Step | null = null;
   if (phase === 'related') {
     const step = relatedStep(review, attempt);
-    if (step !== null) return step;
+    if (step?.kind === 'prepare-context') preparation = step;
+    else if (step !== null) return step;
   }
   if (isCheckPhase(phase)) {
     const due = dueCheck(review, phase);
@@ -771,6 +773,9 @@ export function nextStep(review: ReviewState, live: Live): Step {
       if (isBudgetDegradingPhase(phase)) return { kind: 'degrade', phase, degradations: budgetDegradations(review, units, live, budgetBlocker(spend, runBudgetUsd).detail) };
       return running.length > 0 ? { kind: 'await' } : { kind: 'finish-phase', phase, attempt, outcome: 'blocked', blocker: budgetBlocker(spend, runBudgetUsd) };
     }
+    // Context is input for a new namer attempt: prepare it only once the
+    // attempt and budget rules let that worker proceed, retaining prior results.
+    if (preparation !== null) return preparation;
     const capacity = concurrency - live.running.size;
     return capacity > 0 ? { kind: 'launch', units: launchable.slice(0, capacity) } : { kind: 'await' };
   }

@@ -740,6 +740,53 @@ describe('the phase related (the section "The phase and the role" of a review th
   const failedOnce = (history: History, n: number): History => history.add('worker.launched', launch(worker(n), 'namer related:related')).add('attempt.failed', { phase: 'related', key: 'related', workerId: worker(n), reason: 'malformed answer', fault: 'unit' }, 10);
   const answered = (): History => started().add('worker.launched', launch(worker(31), 'namer related:related')).add('related.named', { workerId: worker(31), entries: [namedEntry('git.example.com/shop/billing-db')], note: '' });
 
+  const contextReview = (): ReviewState => {
+    const review = started().review();
+    return { ...review, related: { ...review.related!, requested: Array.from({ length: 5 }, (_, i) => `docs/team${String(i)}`) } };
+  };
+  const prepareNext = (review: ReviewState): ReviewState => {
+    const related = review.related!;
+    return { ...review, related: { ...related, context: [...related.context, {
+      position: related.context.length + 1, repository: related.requested[related.context.length]!,
+      startedAt: '2026-12-12T01:01:00Z', endedAt: '2026-12-12T01:01:01Z',
+      commit: null, by: null, from: null, documents: [], cause: 'unresolved', detail: 'No default HEAD',
+    }] } };
+  };
+
+  it('blocks before context preparation at an exhausted budget and retains preparations for resume', () => {
+    let review = contextReview();
+    for (let prepared = 0; prepared < 5; prepared++) {
+      const recorded = structuredClone(review.related!.context);
+      for (const usd of [30, 31]) {
+        assert.deepEqual(nextStep(review, live(spent(usd))), {
+          kind: 'finish-phase', phase: 'related', attempt: 1, outcome: 'blocked', blocker: budgetBlocker(counted(usd), 30),
+        });
+        assert.deepEqual(review.related!.context, recorded);
+      }
+      assert.deepEqual(nextStep(limited(review, { runBudgetUsd: 60 }), live(spent(30))), {
+        kind: 'prepare-context', repository: `docs/team${String(prepared)}`, position: prepared + 1,
+      });
+      review = prepareNext(review);
+    }
+    assert.deepEqual(nextStep(limited(review, { runBudgetUsd: 60 }), live(spent(30))), { kind: 'launch', units: [namerUnit] });
+    assert.deepEqual(nextStep(limited(contextReview(), { runBudgetUsd: 0 }), idle), {
+      kind: 'finish-phase', phase: 'related', attempt: 1, outcome: 'blocked', blocker: budgetBlocker(counted(0), 0),
+    });
+  });
+
+  it('prepares all contexts before launching with budget available, unlimited or unreported', () => {
+    for (const [budget, usd] of [[30, 29.99], [null, 100], [30, null]] as const) {
+      let review = limited(contextReview(), { runBudgetUsd: budget });
+      for (let position = 1; position <= 5; position++) {
+        assert.deepEqual(nextStep(review, live(spent(usd))), {
+          kind: 'prepare-context', repository: `docs/team${String(position - 1)}`, position,
+        });
+        review = prepareNext(review);
+      }
+      assert.deepEqual(nextStep(review, live(spent(usd))), { kind: 'launch', units: [namerUnit] });
+    }
+  });
+
   it('gives the phase the namer in a run with a permitted list, and no unit in a run that skips it', () => {
     assert.deepEqual(unitsOf(started().review(), 'related'), [namerUnit]);
     assert.deepEqual(unitsOf(configured().review(), 'related'), []);
@@ -750,8 +797,10 @@ describe('the phase related (the section "The phase and the role" of a review th
     assert.deepEqual(nextStep(history.review(), idle), { kind: 'launch', units: [namerUnit] });
     const named = answered();
     assert.deepEqual(nextStep(named.review(), idle), { kind: 'resolve-related' });
+    assert.deepEqual(nextStep(named.review(), live(spent(30))), { kind: 'resolve-related' });
     named.add('related.resolved', { entries: [resolvedEntry(1)], fetches: [] });
     assert.deepEqual(nextStep(named.review(), idle), { kind: 'finish-phase', phase: 'related', attempt: 1, outcome: 'completed', blocker: null });
+    assert.deepEqual(nextStep(named.review(), live(spent(30))), { kind: 'finish-phase', phase: 'related', attempt: 1, outcome: 'completed', blocker: null });
   });
 
   it('plans the namer a second time after a refused answer, records related.failed after the second, and then degrades the phase (R10)', () => {
@@ -762,7 +811,9 @@ describe('the phase related (the section "The phase and the role" of a review th
     const step = nextStep(history.review(), idle);
     assert.equal(step.kind, 'degrade');
     assert.deepEqual(step.kind === 'degrade' ? step.degradations.map((degradation) => degradation.kind) : [], ['related.failed']);
+    assert.deepEqual(nextStep(history.review(), live(spent(30))), step);
     history.add('related.failed', { reason: '2 attempts did not complete' });
     assert.deepEqual(nextStep(history.review(), idle), { kind: 'finish-phase', phase: 'related', attempt: 1, outcome: 'degraded', blocker: null });
+    assert.deepEqual(nextStep(history.review(), live(spent(30))), { kind: 'finish-phase', phase: 'related', attempt: 1, outcome: 'degraded', blocker: null });
   });
 });
