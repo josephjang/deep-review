@@ -90,7 +90,8 @@ export async function freezeDocuments(git: RelatedGit, store: string, commit: st
     }
     blobs.set(id, bytes);
   }
-  return { documents: files.map(({ path, id }) => ({ path, blob: evidence.put(blobs.get(id)!) })) };
+  const artifacts = new Map([...blobs].map(([id, bytes]) => [id, evidence.put(bytes)]));
+  return { documents: files.map(({ path, id }) => ({ path, blob: artifacts.get(id)! })) };
 }
 
 export async function prepareContext(context: RelatedFetchContext, repository: string, position: number, evidence: EvidenceStore, startedAt = context.now()): Promise<RelatedContext> {
