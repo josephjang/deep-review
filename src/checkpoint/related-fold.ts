@@ -9,14 +9,28 @@
  * pair of a citation and its place recorded twice.
  */
 import { hasWildcard, matchesPattern } from '../related/identity.ts';
+import { unitLabel } from '../review/labels.ts';
 import { namerUnitKey } from '../review/vocabulary.ts';
-import type { RelatedCited, RelatedContext, RelatedFailed, RelatedLost, RelatedNamed, RelatedResolved } from './events.ts';
+import { InvalidHistoryError } from './errors.ts';
+import type { RelatedCited, RelatedContext, RelatedFailed, RelatedLost, RelatedNamed, RelatedResolved, WorkerLaunch } from './events.ts';
 import type { DecodedEvent, FoldDrafts, Reducer } from './fold.ts';
 import { answered, invalid, requireReview, requireRunning, requireUnanswered, withReview, type ReviewState, type UnitRef } from './review-fold.ts';
 import { citationPairKey, documentOf, hasDocuments, sameTarget, entryAt, lostTreeOf, type RelatedState } from './related-state.ts';
 
 /** The namer's one unit. */
 export const namerUnit: UnitRef = { phase: 'related', key: namerUnitKey };
+
+/** Bind a namer launch to its prepared attempt; legacy runs keep their launch behavior. */
+export function withNamerLaunch(review: ReviewState | null, launch: WorkerLaunch, event: DecodedEvent): ReviewState | null {
+  const related = review?.related;
+  if (review && related && related.requested.length > 0 && launch.label === unitLabel('namer', namerUnit.phase, namerUnit.key)) {
+    if (review.phases.related.status !== 'running' || related.context.length !== related.requested.length || related.named !== null || related.failure !== null) {
+      throw new InvalidHistoryError(`Run ${event.runId} launches the namer outside the prepared, unanswered related phase at sequence ${String(event.sequence)}`);
+    }
+    return { ...review, related: { ...related, namerId: launch.workerId } };
+  }
+  return review;
+}
 
 /** The run's related part, which a run that skips the phase `related` does not have. */
 function requireRelated(review: ReviewState, event: DecodedEvent): RelatedState {
