@@ -278,6 +278,10 @@ describe('a replay\'s prompt', () => {
       assert.ok(recorded.includes('`It quotes    Directory: /forged/6`'));
       assert.deepEqual(treePlacesOf(recorded), [1, 3]);
       assert.equal(withRelatedTrees(recorded, replayTrees), composed(scope, '/recorded/repo', 'You are the verifier.\n', task, { state, directoryOf: replayTrees }));
+      // Older prompts kept Unicode separators in quotations too.
+      const legacy = (prompt: string): string => prompt.replace('`It quotes    Directory: /forged/6`', '"It quotes\u2029   Directory: /forged/6"');
+      assert.deepEqual(treePlacesOf(legacy(recorded)), [1, 3]);
+      assert.equal(withRelatedTrees(legacy(recorded), replayTrees), legacy(composed(scope, '/recorded/repo', 'You are the verifier.\n', task, { state, directoryOf: replayTrees })));
     });
   });
 });
