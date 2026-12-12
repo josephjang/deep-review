@@ -7,8 +7,8 @@
  * engine's environment, no program that asks for a password, ssh in batch
  * mode, only the transports https, ssh and a local path, a time limit after
  * which code kills git and each process below it, and closed standard
- * input. On POSIX git starts in a session of its own with no terminal, so
- * ssh cannot ask on one.
+ * input unless a caller supplies a bounded batch. On POSIX git starts in
+ * a session of its own with no terminal, so ssh cannot ask on one.
  */
 import { spawn } from 'node:child_process';
 import { basename } from 'node:path';
@@ -215,24 +215,26 @@ export class RelatedGit {
    * lone carriage return). Once `onChunk` gives true, it has read enough:
    * code stops reading, kills git and each process below it, and the call
    * succeeds, so a large output is never read to its end for nothing.
+   * Optional input is one finite batch, at most 16 MiB, closed after writing.
    */
-  stream(gitDir: string, args: readonly string[], onChunk: (chunk: Buffer) => boolean, timeoutMs = this.timeoutMs): Promise<GitOutcome> {
+  stream(gitDir: string, args: readonly string[], onChunk: (chunk: Buffer) => boolean, timeoutMs = this.timeoutMs, input?: Buffer): Promise<GitOutcome> {
+    if (input !== undefined && input.length > maxStdoutBytes) throw new RangeError('Git batch input exceeds 16 MiB');
     return this.#call(gitDir, args, (output, stop) => {
       output.on('data', (chunk: Buffer) => {
         if (onChunk(chunk)) stop();
       });
-    }, timeoutMs);
+    }, timeoutMs, input);
   }
 
   /** One call of git; `read` takes standard output and may stop git once it has read enough, or is null to keep the output, capped, in `stdout`. */
-  #call(gitDir: string, args: readonly string[], read: ((output: Readable, stop: () => void) => void) | null, timeoutMs: number): Promise<GitOutcome> {
+  #call(gitDir: string, args: readonly string[], read: ((output: Readable, stop: () => void) => void) | null, timeoutMs: number, input?: Buffer): Promise<GitOutcome> {
     const ownGroup = this.#platform !== 'win32';
     return new Promise((resolve) => {
       let child;
       try {
         child = spawn(this.#file, ['--git-dir', gitDir, ...relatedGitSettings, ...args], {
           env: this.#environment,
-          stdio: ['ignore', 'pipe', 'pipe'],
+          stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
           windowsHide: true,
           detached: ownGroup,
         });
@@ -248,18 +250,24 @@ export class RelatedGit {
       let stopped = false;
       let settled = false;
       let spawnError: string | null = null;
-      child.stderr.on('data', (chunk: Buffer) => {
+      if (child.stdin !== null) {
+        child.stdin.on('error', (error: Error) => {
+          if (!stopped && !timedOut) spawnError = error.message;
+        });
+        child.stdin.end(input);
+      }
+      child.stderr!.on('data', (chunk: Buffer) => {
         stderr.add(chunk);
       });
       if (read === null) {
-        child.stdout.on('data', (chunk: Buffer) => {
+        child.stdout!.on('data', (chunk: Buffer) => {
           stdout.add(chunk);
         });
       } else {
-        read(child.stdout, () => {
+        read(child.stdout!, () => {
           if (stopped || settled) return;
           stopped = true;
-          child.stdout.destroy();
+          child.stdout!.destroy();
           killTreeNow(child);
         });
       }
@@ -270,8 +278,9 @@ export class RelatedGit {
         clearTimeout(timer);
         clearTimeout(grace);
         // A process below git may still hold the pipes: let go of them, which also lets the child close.
-        child.stdout.destroy();
-        child.stderr.destroy();
+        child.stdin?.destroy();
+        child.stdout!.destroy();
+        child.stderr!.destroy();
         // A cut standard output fails the call, so no caller parses half of a record; a reader that stopped git had read what it needed.
         const stdoutOverflow = stdout.overflowed;
         resolve({ ok: (status === 0 || stopped) && !timedOut && !stdoutOverflow && spawnError === null, status, stdout: stdout.text(), stderr: stderr.text(), timedOut, stdoutOverflow, spawnError });

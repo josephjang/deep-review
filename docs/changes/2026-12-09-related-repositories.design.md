@@ -336,7 +336,7 @@ Each call of git in this module has the same environment and the same limits:
 - for a command for SSH of the variant `plink` or `tortoiseplink`, `GIT_SSH_COMMAND` with that command and the option `-batch`. The variant comes from `ssh.variant`, or from the name of the program as git finds it.
 - on POSIX, a new session with no terminal, so ssh cannot ask on a terminal. The module starts git with `spawn` and the option `detached`, and it waits for each call.
 - `-c protocol.allow=never -c protocol.https.allow=always -c protocol.ssh.allow=always -c protocol.file.allow=user`, so git uses no other transport
-- a time limit of 300 seconds, and closed standard input.
+- a time limit of 300 seconds, and closed standard input unless a caller supplies a finite batch of at most 16 MiB, closed after writing. Context preparation uses this bounded input for selected-object size checks.
 
 Code reads `core.sshCommand` and `ssh.variant` with `git config --system` and `git config --global` only. Thus the clone under review cannot set them for a fetch.
 
