@@ -39332,7 +39332,7 @@ function relatedGapFacts(related) {
 function relatedGapText(facts) {
   switch (facts.form) {
     case "context":
-      return `The namer could not use guidelines from ${inlineText(facts.repository)}. ${sentenceText(facts.detail)} ${contextActions[facts.cause]} Start a new review after repair. Resuming keeps this failure.`;
+      return `The namer could not use guidelines from ${codeSpan(facts.repository)}. ${sentenceText(facts.detail)} ${contextActions[facts.cause]} Start a new review after repair. Resuming keeps this failure.`;
     case "entry": {
       const what = facts.cause === "lost" ? "A later invocation lost the related tree of" : "The review did not read the related repository";
       return `${what} ${inlineText(facts.repository)} at ${revisionWords(facts.revision)}. ${causeSentences[facts.cause]} The detail: ${sentenceText(facts.detail)} ${entryActions[facts.cause](facts.repository)}`;
