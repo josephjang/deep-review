@@ -30,8 +30,7 @@ describe('document paths', () => {
     const git = new RelatedGit({ environment: process.env });
     git.stream = (_store, args, send) => {
       if (args[0] === 'ls-tree') send(listing);
-      else if (args[1] === '--batch-check') send(Buffer.from(commit + ' blob 1\n'));
-      else send(Buffer.from('x'));
+      else send(Buffer.from(commit + ' blob 1\n' + (args[1] === '--batch' ? 'x\n' : '')));
       return Promise.resolve({ ok: true, status: 0, stdout: '', stderr: '', timedOut: false, stdoutOverflow: false, spawnError: null });
     };
     const evidence = new EvidenceStore(temporaryDirectory(t, 'deep-review-document-paths-'));
