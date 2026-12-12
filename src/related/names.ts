@@ -168,9 +168,11 @@ export function checkNamerAnswer(answer: NamerOutput | IndexedNamerOutput, input
     const revisionOk = given.revision === null || revisionProblem(given.revision) === null;
     const repository = identityOk ? normalIdentity(given.repository) : given.repository;
     const revision = given.revision === null ? null : revisionOk ? normalRevision(given.revision) : given.revision;
-    const contradictory = given.source.kind === 'context'
-      ? given.source.path !== null || given.source.commit !== null
-      : 'document' in given.source && given.source.document !== null;
+    const contradictory = 'document' in given.source && (
+      (given.source.kind !== 'context' && given.source.document !== null)
+      || (given.source.kind !== 'file' && given.source.path !== null)
+      || (given.source.kind !== 'commit' && given.source.commit !== null)
+    );
     const source = recordedSource(given.source);
     const recorded = (state: RelatedEntry['state'], found: RelatedEntry['found'] = null): RelatedEntry => ({ repository, revision, reason: given.reason, source, state, found });
     if (!identityOk || !revisionOk || characters(given.source.quote) > maxQuoteLength) {

@@ -11,17 +11,41 @@ import { guidelines, identity, policyEntry, policyQuote } from '../helpers/relat
 
 const wildcard = 'git.example.com/shop/*';
 const workerId = '00000000-0000-4000-8000-000000000001';
+const commit = 'a'.repeat(40);
 type Entry = IndexedNamerOutput['entries'][number];
 const file: Entry = { ...policyEntry, source: { ...policyEntry.source, kind: 'file', path: 'README.md', document: null } };
 function check(entries: Entry[], permitted = [identity]) {
   return checkNamerAnswer({ entries, note: '' }, {
-    permitted, commits: [], pullRequest: { title: policyQuote, body: null },
+    permitted, commits: [{ commit, message: policyQuote }], pullRequest: { title: policyQuote, body: null },
     fileOf: () => ({ base: policyQuote, change: null }),
     documentText: (number) => number === 'C1D2' ? policyQuote + ' ' + 'x'.repeat(301) : null,
   });
 }
 
 describe('a policy as the fourth namer source', () => {
+  const conflicts: { name: string; source: Entry['source']; extra: Partial<Entry['source']> }[] = [
+    { name: 'file with a commit', source: file.source, extra: { commit } },
+    { name: 'commit with a path', source: { ...file.source, kind: 'commit', commit, path: null }, extra: { path: 'README.md' } },
+    { name: 'pull request with a commit', source: { ...file.source, kind: 'pull-request', path: null }, extra: { commit } },
+    { name: 'pull request with a path', source: { ...file.source, kind: 'pull-request', path: null }, extra: { path: 'README.md' } },
+  ];
+  for (const { name, source, extra } of conflicts) {
+    it(`rejects an indexed ${name} before normalizing its source`, () => {
+      const valid = { ...policyEntry, source };
+      const conflicting = { ...valid, source: { ...source, ...extra } };
+      const answer = indexedNamerOutputSchema.parse({ entries: [conflicting, valid], note: '' });
+      assert.deepEqual(check(answer.entries).entries.map((entry) => entry.state), ['no-source', 'accepted']);
+      assert.equal(check([conflicting]).entries[0]!.found, null);
+      assert.equal(check([conflicting], []).entries[0]!.state, 'no-source');
+      const malformed: Entry[] = [
+        { ...conflicting, repository: 'not a repository' },
+        { ...conflicting, revision: { kind: 'commit', name: 'invalid' } },
+        { ...conflicting, source: { ...conflicting.source, quote: 'x'.repeat(301) } },
+      ];
+      assert.deepEqual(check(malformed).entries.map((entry) => entry.state), ['malformed', 'malformed', 'malformed']);
+    });
+  }
+
   it('keeps the ordinary schema frozen and checks the raw fields before discarding any', () => {
     const answer = { entries: [policyEntry], note: '' };
     assert.ok(indexedNamerOutputSchema.safeParse(answer).success);
