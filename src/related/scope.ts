@@ -92,7 +92,7 @@ export function selectionWords(source: RelatedSource, state: RelatedState, separ
 }
 
 /** One item of the first part: a related tree. */
-function treeItem(state: RelatedState, number: number, place: number, entry: RelatedEntry, commit: string, notes: readonly string[], directory: string): string {
+function treeItem(state: RelatedState, number: number, entry: RelatedEntry, commit: string, notes: readonly string[], directory: string): string {
   return [
     `${String(number)}. ${inlineText(entry.repository)} at ${commit.slice(0, shownCommitLength)} (${entry.revision === null ? 'the text gives no revision, so the default branch' : `the text gives ${revisionWords(entry.revision)}`})`,
     `   ${directoryLabel}${directory}`,
@@ -124,7 +124,7 @@ export function relatedSection(scope: RelatedScope): string | null {
         ...(fromLocalFallback({ entry, resolution }) ? ['A local clone gave this commit, because the remote did not answer.'] : []),
         ...(isUnconfirmed({ entry, resolution }) ? ['Code did not confirm that a branch or a tag of the repository contains this commit.'] : []),
       ];
-      parts.push(treeItem(state, index + 1, place, entry, resolution.commit!, notes, scope.directoryOf(place)));
+      parts.push(treeItem(state, index + 1, entry, resolution.commit!, notes, scope.directoryOf(place)));
     });
   }
   if (notRead.length > 0) {
