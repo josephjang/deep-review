@@ -12,7 +12,7 @@ Render checked quotations from every source as literal text so Markdown and HTML
 
 ### R2: Preserve the surrounding structure
 
-Keep quotations on one line and retain report table escaping. Embedded backticks must not close the quotation's code span. Source validation, target selection and recorded quote bytes remain unchanged.
+Keep the source path and quotation on one line and retain report table escaping. Embedded backticks must not open or close a code span in the adjacent field. Source validation, target selection and the recorded path and quote bytes remain unchanged.
 
 ## Decisions
 
@@ -24,6 +24,10 @@ Use the existing code-span formatter in `selectionWords` for every source. Norma
 
 Preserving their earlier Markdown interpretation was the default while the question awaited an answer. The author's answer replaces that default: quoted syntax is evidence a reader must see, even when it was intended as formatted prose in its original source.
 
+### D3: Give the path and quotation separate code spans
+
+A Git path may contain an unmatched backtick. Left unprotected, that backtick can pair with the opening delimiter of a checked quote and expose the quote to Markdown interpretation. Render the file path and the quote as separate code spans, choosing each delimiter from its own contents. Normalize line breaks and Unicode line separators in both fields before escaping table pipes in the report.
+
 ## Non-goals
 
 ### N1: Change selection or other report fields
@@ -34,7 +38,7 @@ Do not change quote matching, permission checks, provenance labels or the format
 
 ### T1: Exercise each source and Markdown boundary
 
-Check ordinary and context sources with plain text, HTML comments, links, backticks, spaces and line separators. Check report rows with pipes and newlines. Run the new assertions against the old formatter, then verify the fixed scope, report, context-report and replay tests alongside typechecking and focused linting.
+Check ordinary and context sources with plain text, HTML comments, links, backticks, spaces and line separators. Check report rows with pipes and newlines. Put a path with an unmatched backtick before a quote containing an HTML comment and a link in both the scope and the report. Run the new assertions against the old formatter, then verify the fixed scope, report, context-report and replay tests alongside typechecking and focused linting.
 
 ## Against the vision note
 
@@ -44,6 +48,8 @@ Principles 1, 6 and 9 of the [vision note](../2026-11-05-vision.md) call for ins
 
 ## Verification
 
-The updated scope and report tests failed eight assertions against the old formatter, including a report row that emitted its HTML comment and link outside a code span. All 11 scope and report tests pass with the fix, as do the four context-report tests. Typechecking and typed linting of the edited TypeScript files pass.
+The updated scope and report tests failed eight assertions against the old formatter, including a report row that emitted its HTML comment and link outside a code span. At that point all 11 scope and report tests and the four context-report tests passed, as did typechecking and typed linting of the edited TypeScript files.
 
-The broader replay check could not reach the formatter: its setup timed out after 120 seconds while invoking the fake GitHub CLI to read pull request 42, canceling its three tests. The engine's final checks and real review remain required; no replay success or release validation is claimed here.
+The first broader replay check timed out after 120 seconds during setup when the fake GitHub CLI read pull request 42. All three related-tree replay tests were canceled before reaching the formatter.
+
+Two later regression tests reproduced the unmatched backtick in the scope block and report table. With independent code spans, all 43 focused tests passed, including 13 scope and report tests, seven context-report tests, 20 replay prompt tests and the three previously canceled related-tree replay tests. The replay checks used scripted workers. Acceptance still depends on the real reviews specified in [T5 of context repositories](2026-12-12-context-repositories.design.md#t5-run-the-implementation-on-real-changes).

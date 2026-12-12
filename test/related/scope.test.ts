@@ -79,11 +79,20 @@ describe('the section of the related repositories in the scope block', () => {
     assert.equal(relatedSection({ state: emptyRelatedState([billing]), directoryOf }), null);
   });
 
+  it('keeps a backtick in a source path separate from a literal HTML comment and link', () => {
+    const quote = '<!-- original --> [upstream](https://example.com/repo)';
+    const source = { kind: 'file' as const, path: 'docs/a`b.md', quote };
+    const section = relatedSection({ state: state([entry(billing, { source })], [resolution(1)]), directoryOf })!;
+    assert.ok(section.includes('   Named by the file ``docs/a`b.md``, in these words: `<!-- original --> [upstream](https://example.com/repo)`\n'), section);
+    const multiline = { ...source, path: 'docs/a\r\n\tb\u2028c\u2029d|e.md' };
+    assert.equal(selectionWords(multiline, emptyRelatedState([]), ': '), 'the file `docs/a b c d|e.md`: `' + quote + '`');
+  });
+
   it('keeps each text of the namer on one line, so it cannot open a heading', () => {
     const section = relatedSection({ state: state([entry(billing, { reason: 'one\n### Patch\ntwo', source: { kind: 'file', path: 'docs/port.md', quote: 'a\r\nb' } })], [resolution(1)]), directoryOf })!;
     assert.doesNotMatch(section, /^### Patch/m);
     assert.match(section, /Why, in the words of the namer: one ### Patch two$/m);
-    assert.match(section, /Named by the file docs\/port\.md, in these words: `a b`$/m);
+    assert.match(section, /Named by the file `docs\/port\.md`, in these words: `a b`$/m);
   });
 });
 
@@ -91,7 +100,7 @@ describe('checked source quotations', () => {
   const sources: { source: RelatedSource; label: string }[] = [
     { source: { kind: 'commit', commit: null, quote: '' }, label: 'a commit message of the change' },
     { source: { kind: 'pull-request', quote: '' }, label: 'the title or the description of the pull request' },
-    { source: { kind: 'file', path: 'README.md', quote: '' }, label: 'the file README.md' },
+    { source: { kind: 'file', path: 'README.md', quote: '' }, label: 'the file `README.md`' },
     { source: { kind: 'context', document: 'C1D1', quote: '' }, label: 'an unknown policy' },
   ];
   for (const { source, label } of sources) {

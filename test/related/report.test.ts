@@ -45,6 +45,16 @@ describe('the part of the related repositories in the report', () => {
     ]);
   });
 
+  it('escapes table pipes after delimiting the source path and checked quote independently', () => {
+    const source = { kind: 'file' as const, path: 'docs/a`b|c\r\nd\u2028e\u2029f.md', quote: '<!-- original --> [upstream](https://example.com/repo) | text' };
+    const related = state([entry('github.com/acme/api', { source })], {
+      resolved: { entries: [{ place: 1, commit: '1'.repeat(40), by: 'remote', cause: null, detail: null }], fetches: [] },
+    });
+    const row = relatedReportSection(related)!.find((line) => line.startsWith('| github.com/acme/api |'))!;
+    assert.ok(row.includes('| the file ``docs/a`b\\|c d e f.md``: `<!-- original --> [upstream](https://example.com/repo) \\| text` |'), row);
+    assert.doesNotMatch(row, /[\r\n\u2028\u2029]/);
+  });
+
   it('keeps ordinary checked markup visible inside a single table cell', () => {
     const quote = '<!-- original -->\n[upstream](https://example.com/repo) | `code`';
     const sources: RelatedEntry['source'][] = [

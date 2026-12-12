@@ -41,19 +41,22 @@ export function revisionWords(revision: RelatedEntry['revision']): string {
   }
 }
 
+/** Give each path and quote its own delimiter, even when a Git path contains backticks. */
+const sourceSpan = (value: string): string => codeSpan(inlineText(value).replaceAll(/[\u2028\u2029]/g, ' '));
+
 /** Where the words of an entry are, as the section names the text. */
 export function sourceWords(source: RelatedSource, state: RelatedState): string {
   switch (source.kind) {
     case 'context': {
       const doc = documentOf(state, source.document);
-      return doc ? `Policy ${codeSpan(doc.path)} in ${codeSpan(doc.repository)} at ${doc.commit}` : 'an unknown policy';
+      return doc ? `Policy ${sourceSpan(doc.path)} in ${codeSpan(doc.repository)} at ${doc.commit}` : 'an unknown policy';
     }
     case 'commit':
       return source.commit === null ? 'a commit message of the change' : `a commit message of the change (${inlineText(source.commit.slice(0, shownCommitLength))})`;
     case 'pull-request':
       return 'the title or the description of the pull request';
     case 'file':
-      return source.path === null ? 'a file' : `the file ${inlineText(source.path)}`;
+      return source.path === null ? 'a file' : `the file ${sourceSpan(source.path)}`;
   }
 }
 
@@ -86,9 +89,7 @@ export const relatedRules: readonly string[] = [
 
 /** Give readers and later workers the same attribution, with every checked quotation rendered literally on one line. */
 export function selectionWords(source: RelatedSource, state: RelatedState, separator: string): string {
-  const quote = inlineText(source.quote);
-  const words = codeSpan(quote.replaceAll(/[\u2028\u2029]/g, ' '));
-  return sourceWords(source, state) + separator + words;
+  return sourceWords(source, state) + separator + sourceSpan(source.quote);
 }
 
 /** One item of the first part: a related tree. */
