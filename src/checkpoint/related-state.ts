@@ -125,7 +125,7 @@ export function rejectedEntries(state: RelatedState) {
   const entries = state.named?.entries ?? [];
   return entries.flatMap((entry, index) => {
     if (entry.state === 'accepted') return [];
-    if (entry.state === 'needs-exact' && entry.source.kind === 'context' && entries.some((other) => other.state === 'accepted' && sameTarget(entry, other))) return [];
+    if (entry.state === 'needs-exact' && entries.some((other) => other.state === 'accepted' && sameTarget(entry, other))) return [];
     return [{ place: index + 1, entry, cause: entry.state }];
   });
 }
