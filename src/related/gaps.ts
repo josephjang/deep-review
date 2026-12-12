@@ -104,7 +104,7 @@ export function relatedGapFacts(related: RelatedState | null): RelatedGapFacts[]
 export function relatedGapText(facts: RelatedGapFacts): string {
   switch (facts.form) {
     case 'context':
-      return `The namer could not use guidelines from ${inlineText(facts.repository)}. ${sentenceText(facts.detail)} ${contextActions[facts.cause]} Start a new review after repair. Resuming keeps this failure.`;
+      return `The namer could not use guidelines from ${codeSpan(facts.repository)}. ${sentenceText(facts.detail)} ${contextActions[facts.cause]} Start a new review after repair. Resuming keeps this failure.`;
     case 'entry': {
       const what = facts.cause === 'lost' ? 'A later invocation lost the related tree of' : 'The review did not read the related repository';
       // The detail is the error of git or the engine's own words (an unresolved revision, the lock of the store, a directory it could not make), so no source is named; a detail that ends a sentence keeps its own stop.

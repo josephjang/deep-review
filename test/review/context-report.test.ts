@@ -56,6 +56,28 @@ describe('selection evidence and coverage', () => {
     }
   });
 
+  it('keeps the exact failed identity and the repair action in coverage, with Markdown delimiters only for display', () => {
+    const repository = 'docs/__guidelines__';
+    const related = {
+      ...emptyRelatedState([identity], [repository]), context: [{ ...failed(1), repository }],
+      named: { ...named, entries: [] }, resolved: { entries: [], fetches: [] },
+    };
+    const state = run(related);
+    const brief = briefOf(state);
+    const text = 'The namer could not use guidelines from `docs/__guidelines__`. The remote gave no default HEAD. Check the default branch and git access to its HEAD. Start a new review after repair. Resuming keeps this failure.';
+    for (const output of [briefMarkdown(brief).join('\n'), briefChatForm(brief).join('\n'), renderReport(state, reportInput)]) {
+      assert.ok(output.includes(text), output);
+    }
+    const json = briefJson(brief, local, [], related);
+    assert.equal(json.related!.context[0]!.repository, repository);
+    assert.ok(json.notExamined.includes(text));
+    for (const language of ['en', 'ko'] as const) {
+      const body = formOf(run(related, language), null).body;
+      assert.ok(body.includes('`docs/__guidelines__`'), body);
+      assert.ok(body.includes(pullRequestWordTables[language].contextRepair));
+    }
+  });
+
   it('renders context identities literally in policy attribution', () => {
     const repository = 'docs/__guidelines__';
     assert.equal(identityProblem(repository), null);
@@ -106,7 +128,7 @@ describe('selection evidence and coverage', () => {
       worktree: box.repo, evidence: box.checkpoint.evidence, machine,
       commitMessages: { kind: 'read', messages: [], withTree: false },
     });
-    assert.match(task, /guidelines \(unresolved\).*docs\/team2.*default branch/);
+    assert.match(task, /guidelines \(unresolved\).*`docs\/team2`.*default branch/);
     assert.match(task, /shop\/billing-db.*cause timeout/);
     const brief = briefOf(state);
     const report = renderReport(state, reportInput);

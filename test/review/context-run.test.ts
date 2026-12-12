@@ -149,7 +149,7 @@ describe('the context permissions in a run', { concurrency: sandboxConcurrency }
     assert.equal(state.review!.phases.related.status, 'degraded');
     assert.equal(state.review!.related!.context.length, 5);
     assert.ok(report.includes('The namer failed 2 times'));
-    for (const name of context) assert.ok(report.includes('The namer could not use guidelines from ' + name));
+    for (const name of context) assert.ok(report.includes('The namer could not use guidelines from `' + name + '`'));
     for (const { launch } of Object.values(state.workers)) {
       if (launch.label === 'namer related:related') assert.equal(box.checkpoint.evidence.read(launch.schema).toString(), compileOutputSchema(namerOutputSchema).text);
     }
