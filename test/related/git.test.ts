@@ -40,6 +40,25 @@ describe('the git of the related repositories', () => {
     assert.equal(failureDetail({ ok: false, status: 0, stdout: 'x', stderr: '', timedOut: false, stdoutOverflow: true, spawnError: null }, 'git config', 300_000), 'git config wrote more than 16 MiB on standard output');
   });
 
+  it('hides Windows paths with either separator and case, longest first, without rewriting other text', () => {
+    const root = String.raw`C:\Users\Reviewer\checkpoint`;
+    const store = `${root}\\related\\store\\abc`;
+    for (const spelling of [store, store.replaceAll('\\', '/'), String.raw`c:/users\REVIEWER/checkpoint\related/STORE\ABC`]) {
+      assert.equal(cleanDetail(`fatal: '${spelling}/config' denied; D:/Public/README unchanged`, ['', root, store]), "fatal: 'a clone of related.clones/config' denied; D:/Public/README unchanged");
+    }
+    assert.equal(cleanDetail(String.raw`C:\USERS\reviewer\checkpoint/config`, [root.replaceAll('\\', '/')]), 'a clone of related.clones/config');
+    assert.equal(cleanDetail('//SERVER/Share/Checkpoint/config', [String.raw`\\server\share\checkpoint`]), 'a clone of related.clones/config');
+    assert.equal(cleanDetail('C:/Private/[review]+(1)/config C:/Private/review1/config', [String.raw`C:\Private\[review]+(1)`]), 'a clone of related.clones/config C:/Private/review1/config');
+    const outcome = { ok: false, status: 128, stdout: '', stderr: 'fatal: c:/users/reviewer/checkpoint/related/store/abc/config denied', timedOut: false, stdoutOverflow: false, spawnError: null };
+    assert.equal(failureDetail(outcome, 'git fetch', 300_000, [root, store]), 'fatal: a clone of related.clones/config denied');
+  });
+
+  it('keeps POSIX hidden paths literal and case-sensitive', () => {
+    const hidden = String.raw`/home/Reviewer/with\backslash`;
+    assert.equal(cleanDetail(`${hidden}/config /home/reviewer/with/backslash/config`, [hidden]), 'a clone of related.clones/config /home/reviewer/with/backslash/config');
+    assert.equal(cleanDetail('/home/Reviewer/config /home/reviewer/config', ['/home/Reviewer']), 'a clone of related.clones/config /home/reviewer/config');
+  });
+
   it('gives the command of the global ssh.variant plink the option -batch, and a local core.sshCommand of a repository does not reach the call', async (t) => {
     const directory = temporaryDirectory(t, 'dr-related-ssh-');
     const recorded = join(directory, 'args');
