@@ -81,6 +81,8 @@ In `src/related/names.ts`, accept a context source only with null `commit` and `
 
 For a context source, `found` stays null because there are no base and change states. Keep `wildcardCounts` restricted to `file` with a verified base match. Continue through the existing checks for `outside-list`, `needs-exact`, `duplicate` and `limit` in that order. An earlier rejected entry cannot prevent a later valid entry for the same target. Keep the limit of 20 entries in the answer schema and 5 accepted targets.
 
+Keep every rejected quote on the ledger. When a context entry gets `needs-exact` and an independent entry is accepted for the same identity and revision in either order, omit the rejected entry from the list of unread targets and the requests to add permissions. Use the duplicate comparison of the namer across the complete answer. Apply this rule in one shared projection for the scope, gaps, report and JSON `notRead`. A different revision remains a separate request. A failed fetch or lost tree for the accepted entry still gives its own gap.
+
 ### TD6: Version the record and enforce its order
 
 Declare new strict schemas in `src/checkpoint/events.ts`. Register reducers through `src/checkpoint/fold.ts`. Keep the existing event schemas, phase vocabulary and older configuration readers intact. The versions below follow the current registry.
@@ -124,7 +126,7 @@ Define `briefJsonV10` in `src/review/brief-json.ts`. Freeze the three original s
 
 ### T1: Exercise the permission matrix
 
-Run the summary configuration against local git repositories while recording the calls. Require the guidelines fetch with no matching target pattern. Verify that selecting the guidelines as code still gets `outside-list`. Add an independent target permission and check the two uses at different revisions. Test a context quote with an exact target, a wildcard only and no match. Test an independent base quote with a wildcard. With empty targets assert no context lookup, clone scan or namer. With empty context assert the original task, schema and order of target fetches.
+Run the summary configuration against local git repositories while recording the calls. Require the guidelines fetch with no matching target pattern. Verify that selecting the guidelines as code still gets `outside-list`. Add an independent target permission and check the two uses at different revisions. Test a context quote with an exact target, a wildcard only and no match. Test an independent base quote with a wildcard. With empty targets assert no context lookup, clone scan or namer. With empty context assert the original task, schema and order of target fetches. Test both orders of a context rejection and a base acceptance for the same target, then change one revision.
 
 Test configuration precedence, replacement with `[]`, rejection in the repository layer, invalid identities, duplicate case variants, limits and the `config` commands. Confirm the recorded layers stay independent.
 
@@ -140,7 +142,7 @@ Extend the golden generator with both configuration versions, a success, a failu
 
 ### T4: Check the reader's evidence
 
-Snapshot the report, brief, JSON and both languages of the pull request for a selection, no relevant target, a partial set of successful repositories, and context failure together with namer failure. Test the compact review and the writer fallback. Verify the policy never appears as a reviewed code tree solely from its context permission. Check version 9 fixtures against the frozen schema and version 10 output for old and new runs. Test missing default `HEAD` and missing objects separately. Check the actions and both gap labels when a policy and a code tree are unavailable together. Inject errors containing clone, store and checkpoint paths and a credential in a URL. Assert their absence from event details and every rendered gap.
+Snapshot the report, brief, JSON and both languages of the pull request for a selection, no relevant target, a partial set of successful repositories, and context failure together with namer failure. Test the compact review and the writer fallback. Verify the policy never appears as a reviewed code tree solely from its context permission. Check version 9 fixtures against the frozen schema and version 10 output for old and new runs. Test missing default `HEAD` and missing objects separately. Check the actions and both gap labels when a policy and a code tree are unavailable together. Inject errors containing clone, store and checkpoint paths and a credential in a URL. Assert their absence from event details and every rendered gap. For an independently authorized target, check that the scope and all forms omit the redundant permission request even when the fetch itself fails.
 
 ### T5: Run the implementation on real changes
 
