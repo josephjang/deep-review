@@ -133,9 +133,8 @@ const indexPath = (root: string, runId: string): string => join(root, 'related',
 export function writeContextIndex(root: string, runId: string, state: RelatedState, evidence: EvidenceStore): string {
   const lines = contextDocuments(state).map(({ blob, ...doc }) => {
     const bytes = evidence.read(blob);
-    let end = Math.min(512, bytes.length);
-    while (end < bytes.length && (bytes[end]! & 0xc0) === 0x80) end--;
-    return JSON.stringify({ ...doc, bytes: bytes.length, evidence: evidence.pathOf(blob), preview: bytes.toString('utf8', 0, end), truncated: end < bytes.length });
+    const preview = new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes.subarray(0, 512), { stream: true });
+    return JSON.stringify({ ...doc, bytes: bytes.length, evidence: evidence.pathOf(blob), preview, truncated: bytes.length > 512 });
   });
   const path = indexPath(root, runId);
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
