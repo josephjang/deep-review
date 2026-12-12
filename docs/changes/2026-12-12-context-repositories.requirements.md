@@ -48,7 +48,9 @@ The proposal supplies input. It adds no presumption that two implementations agr
 
 ### R1: An exact identity grants the context read
 
-`related.context` defaults to `[]`. It holds up to 5 distinct repository identities in the existing `host/path` form. The engine refuses wildcards, URLs, local paths, revisions and duplicates under the existing case-insensitive comparison. It names the invalid value and how to correct it before starting a new run.
+`related.context` defaults to `[]`. It holds up to 5 distinct repository identities in the existing `host/path` form. The engine refuses wildcards, URLs, revisions, explicit filesystem paths such as `./guidelines` and duplicates under the existing case-insensitive comparison. It names the invalid value and how to correct it before starting a new run.
+
+A single label is a valid host. For example, `docs/guidelines` names the repository `guidelines` on host `docs`. The engine interprets no value as a local directory. Operators can put local clone paths in `related.clones`.
 
 The setting is operator-only. From lowest to highest priority the sources are the default, the operator's file, the clone's file, the invocation file and `--set`. A higher layer replaces the whole list. The repository's own `.deep-review/config.toml` cannot set it. The operator can keep a single invocation file for the team's scheduled work. The `config` commands describe, validate and show the setting and its origin under the same rules as [the configuration](2026-10-16-configuration.requirements.md).
 
