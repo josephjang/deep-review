@@ -168,4 +168,4 @@ As with the permitted list, a person still writes the permission by hand. This p
 
 ### V4: Principles 11 and 12 require real evidence
 
-The change reuses the existing recovery for a failed fetch. It adds no new retry policy. Acceptance requires real reviews of a port and a control as well as a review of the implementation. The [test strategy](2026-12-12-context-repositories.design.md#test-strategy) separates those runs from prepared failure cases.
+The change reuses the existing recovery for a failed fetch. It adds no new retry policy. Acceptance requires real reviews of a public procedure port and a control from the same project as well as a review of the implementation. The [test strategy](2026-12-12-context-repositories.design.md#test-strategy) separates those runs from prepared failure cases and the original team's follow-up.
