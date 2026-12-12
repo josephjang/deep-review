@@ -30,7 +30,7 @@ The table gives the next action when there is no worker in flight and the run is
 | All results present, neither answer nor terminal failure recorded | Plan the namer under its normal attempt rules |
 | `related.failed` present | Finish degraded, retaining the context results |
 | Answer present, no `related.resolved` | Resolve the accepted targets only, including the case of zero accepted entries |
-| `related.resolved` present | Finish the phase |
+| `related.resolved` present | Finish with `completed` even when context or target failures left gaps |
 
 In `src/related/run.ts` share `fetchContext()` with target resolution. Use `findCommit(context, identity, null)` and `getCommit` from `src/related/fetch.ts`. The remote gives the default head when available. On a failed lookup the existing local fallback can give the recorded head. Independently, the bare store, a matching clone or the remote can supply the objects. Preserve both facts. Reuse the transport, credential, timeout, redaction and locking rules of [the related store](2026-12-09-related-repositories.design.md#the-fetch-and-the-store-r8-r9-r18).
 
@@ -98,6 +98,15 @@ Declare new strict schemas in `src/checkpoint/events.ts`. Register reducers thro
 
 Each context result separates the source of the commit name (`remote` or `local`) from the source of the objects (`store`, `local` or `remote`). For a failed step retain the facts already known and leave later fields null. Keep the causes from `findCommit` and `getCommit`. For document selection use `no-documents` for an empty set, `document-limit` for overflow, `invalid-document` for an unusable file and `read-failed` for a failed git read, retaining `timeout` for a timed out call. Bound sanitized detail to 300 characters as for a target.
 
+The strict schema for `related.context@1` accepts the following combinations. A failure records its cause and detail. A success leaves both null. A timeout can occur at any step.
+
+| Last step | Commit and its source | Object source | Documents |
+|---|---|---|---|
+| Default branch lookup failed | Both null | Null | Empty |
+| Transfer failed | Both present | Null | Empty |
+| Document selection failed | Both present | Present | Empty |
+| Documents frozen | Both present | Present | Nonempty |
+
 Sanitize before appending `related.context@1`. For context lookups and transfers extend the paths hidden by `failureDetail` beyond `hiddenPaths(context)` to include the bare store directory and checkpoint root. For `ls-tree` and `cat-file` failures generate detail from the operation and failure type alone. Discard raw stderr in these fields. Use a fixed explanation whenever redaction is uncertain.
 
 Keep the source kinds of `namerOutputSchema` and `briefJsonV9` pinned to the original three values in `src/review/vocabulary.ts`. Declare an extended list for the new schemas. Test that both older schemas reject `context`. In `src/review/controller.ts` update the configuration type, construction, validation and log together. Use version 22 for new read-only pull request runs, including the writer language line, and 21 for other new runs.
@@ -140,7 +149,7 @@ Use two repositories with identical paths and different policy text, a nested po
 
 ### T3: Prove the order and recovery from the ledger
 
-Reject a premature launch, an answer from an unknown, unrelated, stale or unfinished worker, and completion or degradation without its required record. Allow interruption and a blocked phase to resume under TD7. Add contract cases that interrupt preparation between two repositories, after the last result, during naming and after the answer. Move the default branch, remove the bare store and change the operator configuration before resume. Assert identical recorded inputs, no new lookup for a completed position, and no second naming after an answer. Exercise a recorded failure that later becomes reachable, a fix continuation, a replay and evidence corruption.
+Reject a premature launch, an answer from an unknown, unrelated, stale or unfinished worker, and completion or degradation without its required record. Allow interruption and a blocked phase to resume under TD7. Add contract cases that interrupt preparation between two repositories, after the last result, during naming and after the answer. Move the default branch, remove the bare store and change the operator configuration before resume. Assert identical recorded inputs, no new lookup for a completed position, and no second naming after an answer. Exercise a recorded failure that later becomes reachable, a fix continuation, a replay and evidence corruption. Exercise all four context result shapes and reject inconsistent fields. Verify completion with a gap after a successful answer even if every preparation failed.
 
 Extend the golden generator with both configuration versions, a success, a failure and the extended answer. At the current serial the command is `npm run golden -- --output test/fixtures/checkpoints/schema-1-28`. Use the next free serial if it changes. Open and fold every older fixture, including a run waiting for the original namer.
 
