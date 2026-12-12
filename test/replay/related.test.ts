@@ -70,7 +70,7 @@ describe('the related trees of a replay', { timeout: 600_000 }, () => {
   /** Whether `prompt` gives the related tree at the replay's directory, and the tree holds the file of the commit. */
   function assertTree(prompt: string, output: string): void {
     const directory = treePath(output, runId, 1);
-    assert.ok(prompt.includes('Policy `policies/001.md` in ' + guidelines));
+    assert.ok(prompt.includes('Policy `policies/001.md` in `' + guidelines + '`'));
     assert.doesNotMatch(prompt, /\.jsonl/);
     assert.match(prompt, /^### Related repositories$/m);
     assert.ok(prompt.includes(`   Directory: ${directory}\n`), prompt);

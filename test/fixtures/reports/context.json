@@ -1,6 +1,6 @@
 [
   {
-    "report": "Guidelines for the namer\n\n| Repository | Default HEAD | Resolved by | Objects from | Documents available | Failure |\n|---|---|---|---|---|---|\n| git.example.com/shop/guidelines | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | local fallback | store | 1 | - |\n\nThe review read these related repositories, each at one commit:\n\n| Repository | Commit | Given by | Revision | Named by | Reason |\n|---|---|---|---|---|---|\n| git.example.com/shop/billing-db | bbbbbbbbbbbb | the remote | the default branch | Policy `rules/db\\|v2.md` in git.example.com/shop/guidelines at aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: `Originals are in git.example.com/shop/billing-db.` | Check the original. |",
+    "report": "Guidelines for the namer\n\n| Repository | Default HEAD | Resolved by | Objects from | Documents available | Failure |\n|---|---|---|---|---|---|\n| `git.example.com/shop/guidelines` | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | local fallback | store | 1 | - |\n\nThe review read these related repositories, each at one commit:\n\n| Repository | Commit | Given by | Revision | Named by | Reason |\n|---|---|---|---|---|---|\n| git.example.com/shop/billing-db | bbbbbbbbbbbb | the remote | the default branch | Policy `rules/db\\|v2.md` in `git.example.com/shop/guidelines` at aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: `Originals are in git.example.com/shop/billing-db.` | Check the original. |",
     "gaps": [],
     "json": {
       "context": [
@@ -48,7 +48,7 @@
     ]
   },
   {
-    "report": "Guidelines for the namer\n\n| Repository | Default HEAD | Resolved by | Objects from | Documents available | Failure |\n|---|---|---|---|---|---|\n| git.example.com/shop/guidelines | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | local fallback | store | 1 | - |\n\nThe namer named no related repository.",
+    "report": "Guidelines for the namer\n\n| Repository | Default HEAD | Resolved by | Objects from | Documents available | Failure |\n|---|---|---|---|---|---|\n| `git.example.com/shop/guidelines` | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | local fallback | store | 1 | - |\n\nThe namer named no related repository.",
     "gaps": [],
     "json": {
       "context": [
@@ -74,7 +74,7 @@
     ]
   },
   {
-    "report": "Guidelines for the namer\n\n| Repository | Default HEAD | Resolved by | Objects from | Documents available | Failure |\n|---|---|---|---|---|---|\n| git.example.com/shop/guidelines | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | local fallback | store | 1 | - |\n| docs/team2 | - | - | - | 0 | unresolved (The remote gave no default HEAD) |\n\nThe review read these related repositories, each at one commit:\n\n| Repository | Commit | Given by | Revision | Named by | Reason |\n|---|---|---|---|---|---|\n| git.example.com/shop/billing-db | bbbbbbbbbbbb | the remote | the default branch | Policy `rules/db\\|v2.md` in git.example.com/shop/guidelines at aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: `Originals are in git.example.com/shop/billing-db.` | Check the original. |",
+    "report": "Guidelines for the namer\n\n| Repository | Default HEAD | Resolved by | Objects from | Documents available | Failure |\n|---|---|---|---|---|---|\n| `git.example.com/shop/guidelines` | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | local fallback | store | 1 | - |\n| `docs/team2` | - | - | - | 0 | unresolved (The remote gave no default HEAD) |\n\nThe review read these related repositories, each at one commit:\n\n| Repository | Commit | Given by | Revision | Named by | Reason |\n|---|---|---|---|---|---|\n| git.example.com/shop/billing-db | bbbbbbbbbbbb | the remote | the default branch | Policy `rules/db\\|v2.md` in `git.example.com/shop/guidelines` at aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: `Originals are in git.example.com/shop/billing-db.` | Check the original. |",
     "gaps": [
       "The namer could not use guidelines from docs/team2. The remote gave no default HEAD. Check the default branch and git access to its HEAD. Start a new review after repair. Resuming keeps this failure."
     ],
@@ -136,7 +136,7 @@
     ]
   },
   {
-    "report": "Guidelines for the namer\n\n| Repository | Default HEAD | Resolved by | Objects from | Documents available | Failure |\n|---|---|---|---|---|---|\n| docs/team1 | - | - | - | 0 | unresolved (The remote gave no default HEAD) |\n| docs/team2 | - | - | - | 0 | unresolved (The remote gave no default HEAD) |\n| docs/team3 | - | - | - | 0 | unresolved (The remote gave no default HEAD) |\n| docs/team4 | - | - | - | 0 | unresolved (The remote gave no default HEAD) |\n| docs/team5 | - | - | - | 0 | unresolved (The remote gave no default HEAD) |\n\nThe namer failed, so the review read no related repository.",
+    "report": "Guidelines for the namer\n\n| Repository | Default HEAD | Resolved by | Objects from | Documents available | Failure |\n|---|---|---|---|---|---|\n| `docs/team1` | - | - | - | 0 | unresolved (The remote gave no default HEAD) |\n| `docs/team2` | - | - | - | 0 | unresolved (The remote gave no default HEAD) |\n| `docs/team3` | - | - | - | 0 | unresolved (The remote gave no default HEAD) |\n| `docs/team4` | - | - | - | 0 | unresolved (The remote gave no default HEAD) |\n| `docs/team5` | - | - | - | 0 | unresolved (The remote gave no default HEAD) |\n\nThe namer failed, so the review read no related repository.",
     "gaps": [
       "The namer could not use guidelines from docs/team1. The remote gave no default HEAD. Check the default branch and git access to its HEAD. Start a new review after repair. Resuming keeps this failure.",
       "The namer could not use guidelines from docs/team2. The remote gave no default HEAD. Check the default branch and git access to its HEAD. Start a new review after repair. Resuming keeps this failure.",

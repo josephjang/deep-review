@@ -46,7 +46,7 @@ export function sourceWords(source: RelatedSource, state: RelatedState): string 
   switch (source.kind) {
     case 'context': {
       const doc = documentOf(state, source.document);
-      return doc ? `Policy ${codeSpan(doc.path)} in ${doc.repository} at ${doc.commit}` : 'an unknown policy';
+      return doc ? `Policy ${codeSpan(doc.path)} in ${codeSpan(doc.repository)} at ${doc.commit}` : 'an unknown policy';
     }
     case 'commit':
       return source.commit === null ? 'a commit message of the change' : `a commit message of the change (${inlineText(source.commit.slice(0, shownCommitLength))})`;
