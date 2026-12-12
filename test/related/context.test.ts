@@ -132,6 +132,44 @@ describe('context preparation from Git objects', () => {
     }
   });
 
+  it('keeps prose describing LFS fields and rejects complete pointers as a whole set', async (t) => {
+    const machine = relatedMachine(t);
+    const evidence = new EvidenceStore(join(machine.checkpointRoot, 'artifacts'));
+    const version = 'version https://git-lfs.github.com/spec/v1';
+    const oid = 'oid sha256:' + 'a'.repeat(64);
+    const freeze = async (text: string) => {
+      const bytes = Buffer.from(text);
+      machine.git.stream = (_dir, args, send) => {
+        send(args[0] === 'ls-tree' ? Buffer.from(record('a.md', bytes.length) + record('b.md', bytes.length)) : bytes);
+        return Promise.resolve(outcome);
+      };
+      return freezeDocuments(machine.git, '', commit, evidence);
+    };
+    for (const text of [
+      version + '\noid sha256: is the field containing the object hash.\n',
+      version + '\n' + oid + '\n',
+      version + '\n' + oid + '\nsize many\n',
+      version + '\n' + oid + '\nsize -1\n',
+      version + '\n' + oid + '\nsize 1\nThis describes a pointer.\n',
+    ]) {
+      const result = await freeze(text);
+      assert.ok('documents' in result, 'ordinary Markdown must remain available');
+      assert.equal(result.documents.length, 2);
+      assert.equal(evidence.read(result.documents[0]!.blob).toString(), text);
+    }
+    for (const url of ['git-lfs.github.com/spec/v1', 'hawser.github.com/spec/v1', 'git-media.io/v/2']) {
+      for (const newline of ['\n', '\r\n']) {
+        for (const extension of ['', 'ext-0-example sha256:' + 'b'.repeat(64) + newline]) {
+          const pointer = 'version https://' + url + newline + extension + oid + newline + 'size 0';
+          for (const ending of ['', newline]) {
+            const result = await freeze(pointer + ending);
+            assert.deepEqual(result, { cause: 'invalid-document', detail: 'Git LFS pointer in a.md' });
+          }
+        }
+      }
+    }
+  });
+
   it('retains each completed step and discards stderr of lookups, transfers and reads', async (t) => {
     const machine = relatedMachine(t);
     machine.remote(identity);

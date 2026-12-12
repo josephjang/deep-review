@@ -83,7 +83,7 @@ export async function freezeDocuments(git: RelatedGit, store: string, commit: st
     if (!Buffer.isBuffer(bytes)) return bytes;
     if (bytes.length !== size) return { cause: 'read-failed', detail: 'git cat-file returned an incomplete blob' };
     const invalid = !isUtf8(bytes) || bytes.includes(0) ? 'Expected UTF-8 text without NUL'
-      : /^version https:\/\/(?:git-lfs\.github\.com|hawser\.github\.com)\/spec\/v1\r?\n(?:ext-[^\n]+\n)*oid sha256:/i.test(bytes.toString('utf8')) ? 'Git LFS pointer' : null;
+      : /^version https:\/\/(?:git-lfs\.github\.com\/spec\/v1|hawser\.github\.com\/spec\/v1|git-media\.io\/v\/2)\r?\n(?:ext-[0-9]+-[a-zA-Z0-9.-]+ sha256:[0-9a-f]{64}\r?\n)*oid sha256:[0-9a-f]{64}\r?\nsize [0-9]+(?:\r?\n)?$/.test(bytes.toString('utf8')) ? 'Git LFS pointer' : null;
     if (invalid !== null) {
       const where = path.length <= 240 && /^[\p{L}\p{N}._ /-]+$/u.test(path) ? path : `tree entry ${String(number)}`;
       return { cause: 'invalid-document', detail: `${invalid} in ${where}` };
