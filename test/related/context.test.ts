@@ -187,6 +187,36 @@ describe('context preparation from Git objects', () => {
     }
   });
 
+  it('preserves BOMs and complete UTF-8 characters within the 512-byte preview', async (t) => {
+    const machine = relatedMachine(t);
+    const evidence = new EvidenceStore(join(machine.checkpointRoot, 'artifacts'));
+    const cases = ['', 'a'.repeat(511), 'a'.repeat(512), '\uFEFFpolicy'].map((text) => ({ text, preview: text }));
+    cases.push({ text: 'a'.repeat(513), preview: 'a'.repeat(512) });
+    for (const character of ['é', '가', '😀']) {
+      const width = Buffer.byteLength(character);
+      const exact = 'x'.repeat(512 - width) + character;
+      cases.push({ text: exact, preview: exact }, { text: exact + 'tail', preview: exact });
+      for (let included = 0; included < width; included++) {
+        const prefix = '\uFEFF' + 'x'.repeat(509 - included);
+        cases.push({ text: prefix + character + 'tail', preview: prefix });
+      }
+    }
+    machine.remote(identity, Object.fromEntries(cases.map(({ text }, i) => [String(i).padStart(2, '0') + '.md', text])));
+    const result = await prepareContext(machine.context(), identity, 1, evidence);
+    assert.equal(result.cause, null);
+    const state = { ...emptyRelatedState([], [identity]), context: [result] };
+    const path = writeContextIndex(machine.checkpointRoot, 'run', state, evidence);
+    const lines = readFileSync(path, 'utf8').trim().split('\n').map((line) => JSON.parse(line) as { preview: string; bytes: number; truncated: boolean });
+    assert.equal(lines.length, cases.length);
+    for (const [index, { text, preview }] of cases.entries()) {
+      assert.equal(lines[index]!.preview, preview);
+      assert.equal(lines[index]!.bytes, Buffer.byteLength(text));
+      assert.equal(lines[index]!.truncated, text !== preview);
+      assert.ok(Buffer.byteLength(lines[index]!.preview) <= 512);
+      assert.ok(!lines[index]!.preview.includes('\uFFFD'));
+    }
+  });
+
   it('stores each distinct blob once while preserving every path and its byte count', async (t) => {
     const machine = relatedMachine(t);
     const evidence = new EvidenceStore(join(machine.checkpointRoot, 'artifacts'));
