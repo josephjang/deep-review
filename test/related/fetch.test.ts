@@ -61,19 +61,24 @@ describe('the commit of an entry and its fetch', () => {
     git(remote, 'tag', '-a', 'v1', '-m', 'release');
     const context = machine.context();
     assert.deepEqual(await findCommit(context, 'github.com/fixture/schema', { kind: 'commit', name: head.slice(0, 9).toUpperCase() }), { kind: 'commit', commit: head, by: 'remote' });
-    // Two heads whose names share a first character: a name of 1 character is no revision of the grammar, so the test gives the prefix both share.
-    let other = '';
-    for (let n = 0; n < 64 && (other === '' || other[0] !== head[0]); n += 1) {
-      git(remote, 'checkout', '-q', '-B', `b${String(n)}`, 'main');
-      write(remote, 'n.txt', `${String(n)}\n`);
-      other = commitAll(remote, `try ${String(n)}`);
+    // Among 17 commits two must share a leading hex digit. Pass that
+    // digit directly to the lookup, below the revision grammar.
+    const byPrefix = new Map([[head.slice(0, 1), head]]);
+    for (let n = 1; n <= 16; n += 1) {
+      const commit = git(remote, 'commit-tree', 'HEAD^{tree}', '-p', head, '-m', `candidate ${String(n)}`);
+      const prefix = commit.slice(0, 1);
+      const first = byPrefix.get(prefix);
+      if (first === undefined) {
+        byPrefix.set(prefix, commit);
+        continue;
+      }
+      git(remote, 'branch', 'first', first);
+      git(remote, 'branch', 'second', commit);
+      const found = await findCommit(context, 'github.com/fixture/schema', { kind: 'commit', name: prefix });
+      assert.deepEqual(found, { kind: 'cause', cause: 'unresolved', detail: `2 commits of the remote match commit ${prefix}` });
+      return;
     }
-    assert.equal(other[0], head[0]);
-    let shared = 0;
-    while (other[shared] === head[shared]) shared += 1;
-    const found = await findCommit(context, 'github.com/fixture/schema', { kind: 'commit', name: head.slice(0, Math.max(shared, 1)) });
-    assert.equal(found.kind, 'cause');
-    assert.equal(found.kind === 'cause' ? found.cause : null, 'unresolved');
+    assert.fail('at least two of 17 commit names must start with the same hex digit');
   });
 
   it('gives not-found for a full name the remote does not give, and unreachable for a remote that does not exist', async (t) => {
