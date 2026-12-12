@@ -206,9 +206,17 @@ Focused tests also needed a complete blocker record, a finding long enough to ex
 
 `npm run check` passed lint and type checking. Of 4,620 tests in 712 suites, 4,607 passed and 13 Windows-specific tests were skipped. There were no failures or cancellations. `npm run test:contract` passed all 173 tests in 11 suites, including the 13 interruptions at the four new stop points. `npm run build` generated both distributions. `npm run verify` matched all 47 Claude Code files and 51 Codex files byte for byte.
 
-### V5: Real runs outstanding at the first local check
+### V5: Review of the implementation
 
-At the first local check, T5 still required a review and fix pass on the implementation pull request, paired reviews of the public procedure port and control with and without guidelines, a separate choice between the obsolete copy and the original, and real context reads on Claude Code and Codex. The local checks provided no real review run IDs, usage figures or measurements of M1 to M3. The private team's follow-up remains separate.
+Codex run `458b6d08-5088-40af-9fdb-8cfbf312ff6e` reviewed [pull request 159](https://github.com/josephjang/deep-review/pull/159) with its own engine before the fixes. Of 34 findings, 15 were confirmed and 19 plausible. The reviewers refuted another seven. The run proposed 23 fixes, left eight findings alone and asked three questions. The author chose the quoted repository as the basis for short names, retained timeouts as the cause of failed transfers and requested literal quotations from every source. The author also approved two changes to the design. The reader now checks sizes for selected Markdown paths and reads the selected bodies in a batch per repository.
+
+The preview placed 23 findings on changed lines and 11 in the body. The [posted review](https://github.com/josephjang/deep-review/pull/159#pullrequestreview-6312410682) included all five decisions. A second publish recognized the existing review and posted nothing. Six findings lacked a verifier's answer after a sandbox refusal or a mismatch between cited output and the command record. The writer used a tool outside its role, so the review used the recorded evidence in place of its explanations.
+
+The same run continued with fixes. It recorded 17 fixes and eight decisions to leave the code alone. Nine findings still lacked a completed fix in the ledger after command refusals. The run preserved their edits. Independent review and follow-up checks covered all 26 requested fixes, including the nine incomplete attempts. A separate check with 128 Markdown paths and 64 distinct blobs observed two `git cat-file` calls and 64 evidence writes. A document discussing Git LFS without a complete pointer remained readable. The regression checks below cover the wording, quoting and resume fixes.
+
+The read-only pass used 47 workers over 3,106.2 seconds of worker activity. Both passes together used 75 workers over 7,073.1 seconds, with 65,531,847 input tokens including 60,334,720 cached and 426,032 output tokens. Codex reported no dollar amount.
+
+The fix run's lint check picked up an extra copy of the engine in the checkout. The automatic base comparison could not build without its dependencies. With the copy outside the checkout and the locked dependencies available, lint passed on both the base and the branch. A build also confirmed that the two generated role fragments flagged by the review matched their sources.
 
 ### V6: Local follow-up after review
 
@@ -218,4 +226,57 @@ Four assertions caught index instructions in the shared namer and an incorrect h
 
 All 198 focused role, task, run and replay tests passed. The complete prompts with an empty list and with only failed preparations agreed after substitution of the scratch directory. Only the indexed task identified the document repository as the source of the host and any missing owner. Both plugins contained the same 23 assembled roles as the updated sources.
 
-The follow-up `npm run check` passed lint and type checking. Of 4,668 tests in 715 suites, 4,655 passed and 13 Windows-specific tests were skipped. There were no failures or cancellations. `npm run test:contract` passed all 173 tests in 11 suites. `npm run build` rebuilt both plugins and `npm run verify` matched all 47 Claude Code files and 51 Codex files. No golden checkpoint changed. These local results leave T5 and its measurements to the separate real-run record.
+The follow-up `npm run check` passed lint and type checking. Of 4,668 tests in 715 suites, 4,655 passed and 13 Windows-specific tests were skipped. There were no failures or cancellations. `npm run test:contract` passed all 173 tests in 11 suites. `npm run build` rebuilt both plugins and `npm run verify` matched all 47 Claude Code files and 51 Codex files. No golden checkpoint changed.
+
+### V7: Repeatable remote lookup
+
+On macOS and Linux, a test of ambiguous remote commit names failed before it reached the lookup. None of the 64 candidate commits shared the first hex digit of a fixed commit. The revised test takes the first pair with a matching digit among at most 17 commits and exposes both as remote branch heads. It checks that the lookup reports exactly two distinct matches. The focused test passed 32 times with different commit dates and all ten tests in the file passed. Only the test changed. Both distributed engines matched the copies used for the paired reviews and the prepared case byte for byte.
+
+### V8: The paired reviews
+
+The control and port used the ranges in T5. Counting both names of each rename gave 13 paths in four commits for the control and 59 in 16 commits for the port. The names matched GitHub. The titles, descriptions and normal review inputs gave no location for the original clinical loading procedure. Each run started with a separate clean clone. The only configuration change within each pair was the addition of `example.invalid/team/guide` to `related.context`. Only `github.com/thehyve/tranSMART-ETL` was permitted for code. No review was posted to either project.
+
+The guidelines came from a separate Git remote served locally. Its default branch at `34d1c2d96024d91c892b0c1fae73008c31dcb662` held four Markdown files totaling 507 bytes. Root instructions directed readers to policy headers. The three policies covered web copy, stored procedure replacement and data exports. The third document in the index, `handbook/data/04.md`, identified its subject as `Reference code` and its application as `replacing a database stored procedure with application code`. The port selected the original with this checked quote.
+
+> The original clinical loading procedures live in github.com/thehyve/tranSMART-ETL at commit 6cbd8d9c53fe6fab1e9eb5623ed4d37c3818d846.
+
+The namer proposed no repository on the control with guidelines. It explained that a change to bean scope and job execution did not replace a stored procedure. Both control runs without guidelines proposed `github.com/critsk/Groovy-Spring-Batch-Template` from the README's account of the initial implementation. This was a wrong selection in both runs. The engine rejected each as `outside-list` and made no fetch.
+
+The first control without guidelines stopped after verification. A verifier returned evidence ending in a NUL character. The runtime refused the prompt for merging and ranking findings. The same command resumed at that phase with the same recorded evidence and stopped again. Both invocations exited 1. The run has no full review time or report. A separate clean clone of the same revisions with the same settings completed the measurement. The first run remains on record.
+
+The port without guidelines proposed `github.com/thehyve/transmart-data` from a comment in `TransmartAppConfig.groovy` about creating batch tables. The engine rejected it as `outside-list`. The namer explicitly reported that it could not identify the migrated procedure's source. With guidelines the sole proposal was the original. The engine read the exact commit named in the policy from a local clone.
+
+### V9: What the original established
+
+Both reviews found that patients at different sites could share a patient number. Without guidelines, the reviewer traced the lookup and storage in the new code. With guidelines, the triage worker also compared [the lookup on line 46 and the key on lines 96 to 97](https://github.com/thehyve/transmart-batch/blob/2654223622f6006062110e9a54ed7b30711f79b6/src/main/groovy/org/transmartproject/batch/clinical/RowToFactRowSetConverter.groovy#L46-L106) with [the Oracle procedure on lines 256 to 257](https://github.com/thehyve/tranSMART-ETL/blob/6cbd8d9c53fe6fab1e9eb5623ed4d37c3818d846/Oracle/I2B2_LOAD_CLINICAL_DATA.sql#L256-L257). The procedure includes the trial, site and subject in the identifier. The port looks up the patient by subject before copying the site to the result. The comparison supplied evidence of a change from the original behavior.
+
+The sweep and its verifier also compared [the two-component check in the port](https://github.com/thehyve/transmart-batch/blob/2654223622f6006062110e9a54ed7b30711f79b6/src/main/groovy/org/transmartproject/batch/model/ConceptTree.groovy#L11-L16) with [the PostgreSQL procedure on lines 114 to 125](https://github.com/thehyve/tranSMART-ETL/blob/6cbd8d9c53fe6fab1e9eb5623ed4d37c3818d846/Postgres/GPL%201.0/TM_CZ/I2B2_LOAD_CLINICAL_DATA.sql#L114-L125). The procedure explicitly illustrates a study under an intermediate folder and accepts that depth. The port rejects it. The review without guidelines did not report this difference. Both risk assessments remained high and listed no unconfirmed facts. These comparisons establish differences in the source code. They leave the behavior of a deployed database untested.
+
+### V10: The original and an obsolete copy
+
+The Claude Code case replaced a call to a billing procedure with an inline query. Its four guidelines files totaled 515 bytes. The remote default branch was `f2ba5666eb75bf4f03cbc91c6a4482a45d59911d` in `example.invalid/team/demo`. Both `example.invalid/team/archive` and `example.invalid/team/current` were permitted for code. The namer identified the archive as a copy from before refunds and proposed only the current repository. It quoted "The originals for billing procedures are in example.invalid/team/current." from `handbook/data/04.md`. The review obtained `210d5c143a28557fb90f4098f31b61a758b9272e` from the target's remote default branch. Both remotes pointed to local repositories.
+
+The verifier compared line 2 of `sql/open_balance.sql` with line 2 of `billing.mjs`. With an open invoice of 10,000 cents and a refund of 2,500 cents, the original subtracts the refund and returns 7,500. The new query returns 10,000. All 12 code citations in the report resolved. The first decision failed a structural check and the second passed.
+
+### V11: Measurements and limits
+
+The public reviews used Codex with the same model settings within each pair. Each run made one namer call. Preparation covers the recorded start and end of the document read. A dash means the review requested no guidelines. Elapsed time runs from creation to the recorded report. Worker time counts the intervals in which at least one worker was running, including retries. The author keeps the run records outside the repository.
+
+| Case | Run ID | Preparation | Namer (s) | Workers | Worker time (s) | Elapsed (s) |
+|---|---|---:|---:|---:|---:|---:|
+| Control without guidelines, first attempt | `7cefc992-8212-4b7f-9219-f39784e762d4` | - | 16.758 | 22 | 641.4 | Unavailable |
+| Control with guidelines | `4a19c487-4d9f-4948-9c5d-2fa107fb514a` | 69 ms | 20.893 | 26 | 1,039.4 | 1,040.351 |
+| Port without guidelines | `25e64017-6c21-4c51-a1d2-d1438174348c` | - | 19.007 | 60 | 2,933.2 | 2,934.467 |
+| Port with guidelines | `25c6c376-01cc-4f61-a76f-97415db85333` | 60 ms | 21.045 | 62 | 5,703.5 | Unavailable |
+| Control without guidelines, separate clone | `60789e75-9d3d-4445-b583-4c81074fe79a` | - | 19.342 | 27 | 940.5 | 941.389 |
+| Billing with both targets permitted | `9f1d63d6-b387-4668-af0c-a37060ce40f6` | 58 ms | 6.771 | 19 | 137.1 | 138.181 |
+
+The five Codex runs used 52,329,106 input tokens including 42,087,424 cached, and 653,030 output tokens. Neither the namer nor the complete runs reported a dollar cost. Claude Code reported USD 2.17 for the billing case, including USD 0.10 for the namer. This is the engine's cost estimate under a subscription. The billing case used 678,944 input tokens including 437,270 cached, and 19,308 output tokens.
+
+After the comparisons in V9 the port with guidelines stopped in the decision phase. Across four invocations of the same run, the engine refused eight answers that put candidate IDs in `settled[].for` without a matching structured `authorChoice`. Some verifiers discussed choices in prose, but this range review recorded no structured choices. The [rule for retrying a refusal](2026-11-06-choice-settled-on-the-record.requirements.md#r9-a-refused-answer-is-named-to-the-next-attempt) passed the reasons to the second attempt in each invocation. The run remains blocked. It has no final report, final citation checks or completion time. The 5,703.5 seconds include the failed decisions. No total duration comparison is available for the port.
+
+Sandbox refusals and incomplete or inconsistent tool records also limited coverage. The control with guidelines missed the removals review and one verification group. The port missed two verification groups in each condition. The checks of the code cited in V9 ran. Four of the six runs produced reports. The two completed control reviews differed by 98.962 seconds, with the longer time in the run with guidelines. The amount of work and the retries differed too, so the time difference cannot be attributed to document preparation alone.
+
+### V12: Acceptance against the agreed metrics
+
+The reviews with guidelines met M1. The port selected the original with a checked quote, the control named no repository and the billing case omitted the obsolete copy. Both control runs without guidelines made the wrong selection described in V8. The comparisons in V9 and V10 met M2. For M3 the measurements above include the unavailable durations as the metric requires. It sets no performance threshold. The real runs therefore establish the selection and comparison behavior on both runtimes, with the limits on reporting and timing in V11. The original team's private port and control remain a separate follow-up.
