@@ -5,6 +5,7 @@
  * writer is given to explain the review, at the version of the run's
  * answer, and, after a refused answer, what still fails.
  */
+import { relatedGapText } from '../related/gaps.ts';
 import type { CandidateChoice, DroppedPart, RecordedDecision } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { conditionsJudgeOf, conditionsOf, explanationVersionOf, versionHasRisk, type CandidateState, type ExplanationVersion, type ReviewState } from '../checkpoint/review-fold.ts';
@@ -214,6 +215,8 @@ function gapLine(gap: GapFacts, clean: (text: string) => string): string {
       return '- the assessment did not run: the risk of the change was not assessed, and nobody judged whether it changes a public interface or affects many files beyond its own';
     case 'related':
       switch (gap.form) {
+        case 'context':
+          return `- guidelines (${gap.cause}). ${clean(relatedGapText(gap))}`;
         case 'entry':
           // A tree a later invocation lost is still one the workers before the loss read.
           return gap.cause === 'lost'

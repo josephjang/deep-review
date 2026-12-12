@@ -52,6 +52,7 @@ export function eventName(event: NewEvent, state: RunState): string {
   const workerId = typeof payload.workerId === 'string' ? payload.workerId : null;
   const label = workerId === null ? null : (state.workers[workerId]?.launch.label ?? null);
   const launched = event.kind === 'worker.launched' && typeof payload.label === 'string' ? payload.label : null;
+  if (event.kind === 'related.context') return `related.context ${String(payload.position)}`;
   const parts = [event.kind];
   if (launched !== null || label !== null) parts.push((launched ?? label)!);
   else {

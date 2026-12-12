@@ -978,12 +978,19 @@ function notUsedLine(view: FormView, policy: ApprovingPolicy, approval: Approval
   return factsLine([[words.notUsedLabels.left, bySeverity(left)], ...minorFacts, ...assessor]);
 }
 
+/** Context and missing code share a gap kind but need distinct labels. */
+function gapLabels(view: FormView): string[] {
+  const { words } = view;
+  return [...new Set(view.brief.notExamined.map(({ facts }) =>
+    facts.kind === 'related' && facts.form === 'context' ? words.contextLabel : words.gapLabels[facts.kind]))];
+}
+
 /** The reasons to look and what the review did not examine, as the approval block gives them (R9 of the review that approves): each condition that holds by its label, with the fixes on a PLAUSIBLE verdict, or that none holds or none was judged; that no check ran; each kind of gap by its label, or none; and the changed paths `scope.exclude` excluded, with the layer that set it. */
 function looksLine(view: FormView): string {
   const { words } = view;
   const held = heldConditionsOf(view).map(({ condition }) => words.conditionLabels[condition]);
   const plausible = view.findings.filter(plausibleFix).length;
-  const kinds = [...new Set(view.brief.notExamined.map((gap) => gap.facts.kind))];
+  const kinds = gapLabels(view);
   const excluded = view.scope.excluded.count;
   const layer = view.review.configuration.settings?.layers['scope.exclude'] ?? null;
   // A label of a condition is a sentence in bold, which ends the fact, so it takes no period of its own.
@@ -991,7 +998,7 @@ function looksLine(view: FormView): string {
   return `${looks} ${factsLine([
     ...(plausible === 0 ? [] : [[words.plausibleFixesLabel, String(plausible)] as const]),
     [words.checksRunLabel, words.none],
-    [words.gapsLabel, kinds.length === 0 ? words.none : valueList(kinds.map((kind) => words.gapLabels[kind]))],
+    [words.gapsLabel, kinds.length === 0 ? words.none : valueList(kinds)],
     ...(excluded === 0 ? [] : [[words.gapLabels.excluded, String(excluded)] as const, ...(layer === null ? [] : [[words.setByLabel, words.layers[layer]] as const])]),
   ])}`;
 }
@@ -1169,10 +1176,10 @@ function floorBody(view: Page): string {
   // With no condition listed, the fixed label says that none holds or that none was judged, as the full body says it, so a run whose conditions were never judged does not read as one where none hold.
   const conditions = held.length > 0 ? [] : [factsLine([[words.conditionsLabel, view.brief.conditions.state === 'judged' ? words.none : words.notJudged]])];
   const looks = [...held.map(({ condition }) => words.conditionLabels[condition]), ...(plausible === 0 ? [] : [factsLine([[words.plausibleFixesLabel, String(plausible)]])])].map((item) => `- ${item}`);
-  const kinds = [...new Set(view.brief.notExamined.map((gap) => gap.facts.kind))];
+  const kinds = gapLabels(view);
   // The fixed line that no check ran, or that the fix pass runs them, first, as the full body gives it, so the floor claims no coverage the run did not have.
   const checks = view.fixPass === 'continued' ? words.noCheckContinued : factsLine([[words.checksRunLabel, words.none]]);
-  const gaps = [checks, ...(kinds.length === 0 ? [factsLine([[words.gapsLabel, words.none]])] : kinds.map((kind) => words.gapLabels[kind]))].map((item) => `- ${item}`);
+  const gaps = [checks, ...(kinds.length === 0 ? [factsLine([[words.gapsLabel, words.none]])] : kinds)].map((item) => `- ${item}`);
   const labels = words.lastLabels;
   const { configuration } = view.review;
   const last = factsLine([[labels.engine, `deep-review ${inlineText(view.input.engine)}`], [labels.runtime, configuration.runtime], [labels.run, codeSpan(shortRunId(view.state.id))], [labels.commits, `${shortCommit(view.scope.base)}..${shortCommit(view.scope.head)}`]]);
@@ -1424,6 +1431,8 @@ function gapFacts(view: Page, gap: GapFacts, say: Speaker): string {
       return factsLine([[labels.assessment, words.yesNo.yes]]);
     case 'related':
       switch (gap.form) {
+        case 'context':
+          return factsLine([[words.contextLabel, say.code(gap.repository)], [words.relatedCauseLabel, words.contextCauses[gap.cause]]]) + ' ' + words.contextRepair;
         case 'entry':
           return factsLine([[labels.related, say.code(gap.repository)], [words.relatedCauseLabel, words.relatedCauses[gap.cause]]]);
         case 'list':

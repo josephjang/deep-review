@@ -5,6 +5,10 @@
  * `https://git.example.com/` to, so no test uses the network.
  */
 import { join } from 'node:path';
+import { dedicatedFlagValues } from '../../src/config/flags.ts';
+import { flagLayerOf, parseSetFlag } from '../../src/config/resolve.ts';
+import { configurationSource } from '../../src/config/source.ts';
+import { fakeClaude, fakeCodex } from './launcher.ts';
 import type { Script } from './fake-runtime.ts';
 import { writeRemotesConfig } from './related.ts';
 import { commitAll, createRepository, git, write } from './repository.ts';
@@ -48,3 +52,25 @@ export const namerScript = (change: string): Script => ({
     },
   },
 });
+
+export const guidelines = 'git.example.com/shop/guidelines';
+export const policyQuote = 'Originals are in git.example.com/shop/billing-db.';
+export const policyEntry = {
+  repository: identity, revision: null, reason: 'Compare the original procedure.',
+  source: { kind: 'context' as const, document: 'C1D2', commit: null, path: null, quote: policyQuote },
+};
+
+export function policyRemote(box: ReviewSandbox, repository = guidelines, text = policyQuote): string {
+  const root = createRepository(join(box.directory, 'remotes', repository));
+  write(root, 'AGENTS.md', 'Consult the policy headers.');
+  write(root, 'policies/001.md', '---\nsubject: database\n---\n' + text);
+  return commitAll(root, 'guidelines');
+}
+
+export function contextConfig(box: ReviewSandbox, runtime: 'claude' | 'codex', context = [guidelines], sets: string[] = []) {
+  const flags = dedicatedFlagValues({ runtime, policy: {}, checks: null, executableArgs: [runtime === 'claude' ? fakeClaude : fakeCodex] });
+  return configurationSource({
+    worktree: box.repo, locations: null, repositoryConfig: true,
+    flags: flagLayerOf([...flags, parseSetFlag('related.context=' + JSON.stringify(context)), ...sets.map(parseSetFlag)]),
+  });
+}

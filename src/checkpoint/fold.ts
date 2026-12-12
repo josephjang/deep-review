@@ -21,7 +21,8 @@ import { answerReducers } from './answer-fold.ts';
 import { fixReducers } from './fix-fold.ts';
 import { publishReducers, type Publication } from './publish-fold.ts';
 import { reviewReducers, unitOfLostWorker, withFailure, type ReviewState } from './review-fold.ts';
-import { relatedReducers } from './related-fold.ts';
+import { unitLabel } from '../review/labels.ts';
+import { namerUnit, relatedReducers } from './related-fold.ts';
 import { surveyReducers } from './survey-fold.ts';
 import { unitName } from '../review/vocabulary.ts';
 
@@ -171,9 +172,17 @@ const workerLaunched: Reducer<z.infer<typeof workerLaunchedV1>> = (state, payloa
   if (Object.hasOwn(current.workers, payload.workerId)) {
     throw new InvalidHistoryError(`Run ${event.runId} launches worker ${payload.workerId} twice, at sequence ${String(event.sequence)}`);
   }
+  let review = current.review;
+  const related = review?.related;
+  if (review && related && related.requested.length > 0 && payload.label === unitLabel('namer', namerUnit.phase, namerUnit.key)) {
+    if (review.phases.related.status !== 'running' || related.context.length !== related.requested.length || related.named !== null || related.failure !== null) {
+      throw new InvalidHistoryError(`Run ${event.runId} launches the namer outside the prepared, unanswered related phase at sequence ${String(event.sequence)}`);
+    }
+    review = { ...review, related: { ...related, namerId: payload.workerId } };
+  }
   const workers = drafts.writable(current.workers);
   workers[payload.workerId] = { status: 'running', launch: payload, launchedAt: event.recordedAt };
-  return { ...current, workers, lastSequence: event.sequence };
+  return { ...current, review, workers, lastSequence: event.sequence };
 };
 
 const workerFinished: Reducer<z.infer<typeof workerFinishedV1>> = (state, payload, event, drafts) => {

@@ -6,7 +6,7 @@ import { delimiter, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { Checkpoint, isUnreadable } from '../src/checkpoint/checkpoint.ts';
 import { locateCheckpoint } from '../src/checkpoint/locate.ts';
-import { briefJsonV9 } from '../src/review/brief-json.ts';
+import { briefJsonV10 } from '../src/review/brief-json.ts';
 import { acquireRunLock, acquireStartLock } from '../src/review/lock.ts';
 import { shortRunId } from '../src/review/runs.ts';
 import { maxConcurrency, policyFileName } from '../src/review/policy.ts';
@@ -17,7 +17,8 @@ import { assessmentUnitKey, checkKinds, finderAngles } from '../src/review/vocab
 import { fixerAnswer } from './helpers/fake-runtime.ts';
 import { baseEnvironment, fakeClaude, fakeCodex, type Finished, node, until } from './helpers/launcher.ts';
 import { commitAll, git, write } from './helpers/repository.ts';
-import { fakeCheckCommand, otherEngine, ReviewSandbox, sandboxConcurrency } from './helpers/review-sandbox.ts';
+import { appending, fakeCheckCommand, otherEngine, ReviewSandbox, sandboxConcurrency } from './helpers/review-sandbox.ts';
+import { contextConfig, policyRemote, relatedSandbox } from './helpers/related-sandbox.ts';
 
 const cli = resolve(import.meta.dirname, '../src/cli.ts');
 
@@ -290,12 +291,12 @@ describe('the deep-review command', { timeout: 900_000, concurrency: sandboxConc
       release();
     }
 
-    // --run names an older run, by the first 8 characters of its id (R11 of the questions in the chat); --json gives version 9 of the JSON form, the one it writes since a review that reads related repositories, with the local facts.
+    // --run names an older run, by the first 8 characters of its id (R11 of the questions in the chat); --json gives version 10 of the JSON form, the one it writes since a review that reads related repositories, with the local facts.
     const named = await run(box, 'report', '--run', shortRunId(firstId), '--json');
     assert.equal(named.status, 0, named.stderr);
-    const json = briefJsonV9.parse(JSON.parse(named.stdout));
+    const json = briefJsonV10.parse(JSON.parse(named.stdout));
     assert.equal(json.run, firstId);
-    assert.equal(json.version, 9);
+    assert.equal(json.version, 10);
     assert.deepEqual(json.notShown, [], 'a run --run names passes no run over');
 
     // --brief prints the brief as a chat shows it, from its title, and then the path of the copy (R7 of the questions in the chat).
@@ -354,7 +355,7 @@ describe('the deep-review command', { timeout: 900_000, concurrency: sandboxConc
       // With --json, stdout holds the JSON form alone, which names the later run in notShown.
       const pastJson = await run(box, 'report', '--json');
       assert.equal(pastJson.status, 0, pastJson.stderr);
-      const parsed = briefJsonV9.parse(JSON.parse(pastJson.stdout));
+      const parsed = briefJsonV10.parse(JSON.parse(pastJson.stdout));
       assert.equal(parsed.run, secondId);
       assert.deepEqual(parsed.notShown, [{ run: active.id, state: 'never started its review' }]);
 
@@ -397,7 +398,7 @@ describe('the deep-review command', { timeout: 900_000, concurrency: sandboxConc
     assert.equal(fallback.status, 0, fallback.stderr);
     assert.match(fallback.stdout.trim().split('\n').at(-1)!, /[\\/]artifacts[\\/][0-9a-f]{64}$/);
     assert.match(fallback.stderr, new RegExp(`run ${firstId}: could not write the copy of the report to `));
-    const fallbackJson = briefJsonV9.parse(JSON.parse((await run(box, 'report', '--run', firstId, '--json')).stdout));
+    const fallbackJson = briefJsonV10.parse(JSON.parse((await run(box, 'report', '--run', firstId, '--json')).stdout));
     assert.equal(fallbackJson.local.copy, null);
   });
 
@@ -567,6 +568,23 @@ describe('the deep-review command', { timeout: 900_000, concurrency: sandboxConc
     assert.doesNotMatch(scoped.stderr, /scope flags are ignored/);
     assert.equal(box.checkpoint.foldRuns().length, 1, 'the scopeless run continued');
     assert.deepEqual(box.checkpoint.fold(runId).scope?.request, { ref: 'HEAD~1', paths: ['src'], exclude: [] }, 'the scope asked for, not an automatic one');
+  });
+
+  it('removes the namer index and keeps the recorded documents when abandoning an interrupted launch', async (t) => {
+    const box = ReviewSandbox.forTest(t);
+    const { environment } = relatedSandbox(box);
+    policyRemote(box);
+    const checkpoint = appending(box.checkpoint, (events) => {
+      if (events.some((event) => event.kind === 'worker.launched' && (event.payload as { label: string }).label === 'namer related:related')) throw new Error('interrupted');
+    });
+    await assert.rejects(box.review('claude', { configuration: contextConfig(box, 'claude'), checkpoint }, environment), /interrupted/);
+    const state = box.run();
+    const index = join(checkpoint.root, 'related', 'indexes', state.id + '.jsonl');
+    assert.ok(existsSync(index));
+    const abandoned = await run(box, 'abandon', '--run', state.id, '--reason', 'wrong target');
+    assert.equal(abandoned.status, 0, abandoned.stderr);
+    assert.ok(!existsSync(index));
+    for (const doc of state.review!.related!.context[0]!.documents) checkpoint.evidence.verify(doc.blob);
   });
 
   it('refuses to abandon a run another engine holds, abandons it once released, then starts a new run, and with --fix --fresh one more beside the finished one', async (t) => {

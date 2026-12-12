@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { demandOf } from '../../src/checkpoint/demand-state.ts';
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import { briefOf } from '../../src/review/brief.ts';
-import { briefJson, briefJsonV9 } from '../../src/review/brief-json.ts';
+import { briefJson, briefJsonV10 } from '../../src/review/brief-json.ts';
 import { findingBlockOf, renderReport } from '../../src/review/report.ts';
 import { settingsNotes } from '../../src/review/settings-report.ts';
 import { describeRun } from '../../src/review/status.ts';
@@ -106,13 +106,13 @@ describe('a carried origin in the report and the JSON form', () => {
     assert.match(render(carried()), /\n## For a later change\n\n.+\n\n- \[Finding 1\]\(#finding-1\), major, src\/a\.ts:4: null dereference\. Origin: `existing`, recorded by a person on 2026-12-05T00:00:00\.000Z for finding 1 of run run-0; deep-review's basis: /);
   });
 
-  it('lists each earlier judgment no decision matched, after the findings of the report and in version 9 of the JSON form', () => {
+  it('lists each earlier judgment no decision matched, after the findings of the report and in version 10 of the JSON form', () => {
     const state = carried();
     const report = render(state);
     assert.match(report, /^## Earlier judgments not matched\n\n.+\n\n- Finding 2 of run run-0, src\/a\.ts:4: a bound is off by one\. A person recorded `introduced` on 2026-12-05T00:00:00\.000Z\.$/m);
     assert.ok(report.indexOf('\n## Earlier judgments not matched\n') > report.indexOf('\n## Findings\n'), 'after the findings');
     const json = briefJson(briefOf(state), local, [], null);
-    assert.equal(briefJsonV9.safeParse(json).success, true);
+    assert.equal(briefJsonV10.safeParse(json).success, true);
     assert.deepEqual(json.unmatchedJudgments.map((entry) => [entry.run, entry.finding, entry.value]), [['run-0', 'OLD-1', 'introduced']]);
     assert.deepEqual(json.findings[0]!.origin?.carried, { run: 'run-0', finding: 'RIPPLE-1', number: 1, at: '2026-12-05T00:00:00.000Z', reason: 'the same read of the null' });
     assert.deepEqual(json.findings[0]!.demand, { kind: 'nothing', reason: 'setting', setting: { name: 'findings.existing.major', value: 'follow-up', layer: 'repository' }, kept: [], later: true });
@@ -155,14 +155,14 @@ describe('the findings a setting leaves in the report, status and the JSON form'
     assert.match(renderReport(history.fold(), { ...reportInput, statistics: fixStatistics, fix: { patches: [], continueCommand: null } }), /1 left by decision, 0 asked, kept as is, 1 left by a setting;/);
   });
 
-  it('gives each finding its demand in version 9 of the JSON form, and an older run the demand of its record with no setting', () => {
+  it('gives each finding its demand in version 10 of the JSON form, and an older run the demand of its record with no setting', () => {
     const json = briefJson(briefOf(respondingPullRequest({ minor: 'follow-up' }, [ripple(), sweepLeft]).fold()), local, [], null);
     assert.deepEqual(json.findings.map((finding) => finding.demand), [
       { kind: 'edit', reason: 'fix', setting: null, kept: [], later: false },
       { kind: 'nothing', reason: 'left', setting: null, kept: [], later: true },
     ]);
     const older = briefJson(briefOf(readOnlyReported().fold()), local, [], null);
-    assert.equal(briefJsonV9.safeParse(older).success, true);
+    assert.equal(briefJsonV10.safeParse(older).success, true);
     assert.deepEqual(older.findings.map((finding) => [finding.demand.reason, finding.demand.setting, finding.origin]), [['fix', null, null], ['left', null, null]]);
     assert.deepEqual(older.unmatchedJudgments, []);
   });

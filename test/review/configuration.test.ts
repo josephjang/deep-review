@@ -59,6 +59,28 @@ const configuredPayload = (box: ReviewSandbox): Record<string, unknown> & { sett
   box.events(box.run().id).find(([kind]) => kind === 'review.configured')![1] as never;
 
 describe('the settings in a run (R1, R4 to R6, R10, R11 of the configuration)', () => {
+  it('replaces the whole context list at each operator layer and compares normalized hosts on resume', async (t) => {
+    const box = ReviewSandbox.forTest(t, { triage: { exit: 2 } });
+    const file = (host: string) => `schema = 1\nrelated.context = ["${host}/Team", "docs/Other"]\n`;
+    const base = policyAtBase(box, 'schema = 1\nrelated.repositories = []\n');
+    const at = { base, policy: readPolicy(box.rolesRoot), runtime: 'claude', costInUsd: true };
+    const operator = file('operator');
+    const clone = file('clone');
+    const invocation = file('HOST');
+    assert.deepEqual(sourceFor(box, { operator }).resolve(at).values['related.context'].value, ['operator/Team', 'docs/Other']);
+    assert.deepEqual(sourceFor(box, { operator, clone }).resolve(at).values['related.context'].value, ['clone/Team', 'docs/Other']);
+    assert.deepEqual(sourceFor(box, { operator, clone, invocation, sets: ['related.context=[]'] }).resolve(at).values['related.context'].value, []);
+    const configuration = sourceFor(box, { operator, clone, invocation });
+    await box.review('claude', { configuration });
+    const { settings } = configuredPayload(box);
+    assert.deepEqual(settings.values['related.context'], ['host/Team', 'docs/Other']);
+    assert.equal(settings.layers['related.context'], 'invocation');
+    assert.equal(settings.layers['related.repositories'], 'repository');
+    const state = box.run();
+    const changed = sourceFor(box, { operator, clone, invocation: file('host') });
+    assert.ok(!unappliedLines(state.id, state.review!.configuration, changed.resolve(at), changed.flags, process.execPath).some((line) => line.includes('related.context')));
+  });
+
   it('pins with no file what the role policy and the flags give, every recorded setting at its default or a flag (R1)', async (t) => {
     const box = ReviewSandbox.forTest(t, { triage: { exit: 2 } });
     const outcome = await box.review('claude');
@@ -75,7 +97,7 @@ describe('the settings in a run (R1, R4 to R6, R10, R11 of the configuration)', 
     assert.deepEqual(settings.files, []);
     assert.equal((settings.repository as { state: string }).state, 'absent');
     for (const [name, layer] of Object.entries(settings.layers)) assert.equal(layer, name === 'runtimes.claude.executable' || name === 'runtimes.claude.args' ? 'flag' : 'default', name);
-    assert.deepEqual(settings.values, { 'review.base': null, 'scope.default': 'auto', 'scope.exclude': [], 'tools.path': [], 'findings.existing.critical': 'act', 'findings.existing.major': 'act', 'findings.existing.minor': 'act', 'related.repositories': [], 'related.clones': [] });
+    assert.deepEqual(settings.values, { 'review.base': null, 'scope.default': 'auto', 'scope.exclude': [], 'tools.path': [], 'findings.existing.critical': 'act', 'findings.existing.major': 'act', 'findings.existing.minor': 'act', 'related.repositories': [], 'related.clones': [], 'related.context': [] });
     assert.ok(box.logs.includes(`run ${box.run().id}: settings from the defaults and the flags; no configuration file`), box.logs.join('\n'));
     assert.deepEqual(box.run().scope?.excluded, { paths: [], count: 0 });
   });
@@ -122,7 +144,7 @@ describe('the settings in a run (R1, R4 to R6, R10, R11 of the configuration)', 
       const checks = fixes ? { checks: flagCheckSettings({}, []) } : {};
       const source = sourceFor(box, { operator: 'schema = 1\nfindings.existing.major = "leave"\nfindings.existing.minor = "leave"\n', sets: ['findings.existing.critical="follow-up"'], ...checks });
       await box.review('claude', { configuration: source, ...(fixes ? { fix: flagCheckSettings({}, []) } : {}) });
-      assert.equal(box.checkpoint.ledger.events(box.run().id).find((event) => event.kind === 'review.configured')!.version, 19, fixes ? 'a run that fixes' : 'a run that only reviews');
+      assert.equal(box.checkpoint.ledger.events(box.run().id).find((event) => event.kind === 'review.configured')!.version, 21, fixes ? 'a run that fixes' : 'a run that only reviews');
       const { settings } = configuredPayload(box);
       assert.deepEqual(names.map((name) => [settings.values[name], settings.layers[name]]), [['follow-up', 'flag'], ['follow-up', 'repository'], ['leave', 'operator']], 'repository-first: the repository\'s file over the operator\'s');
     }

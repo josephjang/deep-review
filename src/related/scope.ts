@@ -7,8 +7,8 @@
  * for their use. Each text of the namer is on one line.
  */
 import type { RelatedEntry, RelatedSource } from '../checkpoint/events.ts';
-import { fromLocalFallback, isUnconfirmed, lostTreeOf, relatedTrees, resolvedEntries, type RelatedState } from '../checkpoint/related-state.ts';
-import { inlineText } from '../review/markdown.ts';
+import { documentOf, rejectedEntries, fromLocalFallback, isUnconfirmed, lostTreeOf, relatedTrees, resolvedEntries, type RelatedState } from '../checkpoint/related-state.ts';
+import { codeSpan, inlineText } from '../review/markdown.ts';
 import type { RelatedCause } from '../review/vocabulary.ts';
 
 /** The characters of a commit name the section shows. */
@@ -42,8 +42,12 @@ export function revisionWords(revision: RelatedEntry['revision']): string {
 }
 
 /** Where the words of an entry are, as the section names the text. */
-export function sourceWords(source: RelatedSource): string {
+export function sourceWords(source: RelatedSource, state: RelatedState): string {
   switch (source.kind) {
+    case 'context': {
+      const doc = documentOf(state, source.document);
+      return doc ? `Policy ${codeSpan(doc.path)} in ${doc.repository} at ${doc.commit}` : 'an unknown policy';
+    }
     case 'commit':
       return source.commit === null ? 'a commit message of the change' : `a commit message of the change (${inlineText(source.commit.slice(0, shownCommitLength))})`;
     case 'pull-request':
@@ -58,7 +62,7 @@ export const causeSentences: Readonly<Record<RelatedCause, string>> = {
   'malformed': 'The identity or the name of the revision is not in its form, or the quote is too long.',
   'no-source': 'The text the namer named does not contain the quoted words.',
   'outside-list': 'No pattern of the permitted list matches the identity.',
-  'needs-exact': 'Only a pattern with a wildcard character matches the identity, and the quoted words are in a text the change writes or do not name the repository.',
+  'needs-exact': 'Only a pattern with a wildcard character matches the identity, and the source is not a quote naming the repository in a file at the reviewed base.',
   'duplicate': 'An earlier entry has the same identity and the same revision.',
   'limit': 'The run reads at most 5 related repositories, and 5 earlier entries passed the checks.',
   'unresolved': 'No source gave exactly one commit for the revision.',
@@ -80,13 +84,20 @@ export const relatedRules: readonly string[] = [
   'No worker changes a file of a related tree.',
 ];
 
+/** Give the same checked policy attribution to readers and later workers. */
+export function selectionWords(source: RelatedSource, state: RelatedState, separator: string): string {
+  const quote = inlineText(source.quote);
+  const words = source.kind === 'context' ? codeSpan(quote.replaceAll(/[\u2028\u2029]/g, ' ')) : `"${quote}"`;
+  return sourceWords(source, state) + separator + words;
+}
+
 /** One item of the first part: a related tree. */
-function treeItem(number: number, place: number, entry: RelatedEntry, commit: string, notes: readonly string[], directory: string): string {
+function treeItem(state: RelatedState, number: number, place: number, entry: RelatedEntry, commit: string, notes: readonly string[], directory: string): string {
   return [
     `${String(number)}. ${inlineText(entry.repository)} at ${commit.slice(0, shownCommitLength)} (${entry.revision === null ? 'the text gives no revision, so the default branch' : `the text gives ${revisionWords(entry.revision)}`})`,
     `   ${directoryLabel}${directory}`,
     `   Why, in the words of the namer: ${inlineText(entry.reason)}`,
-    `   Named by ${sourceWords(entry.source)}, in these words: "${inlineText(entry.source.quote)}"`,
+    `   Named by ${selectionWords(entry.source, state, ', in these words: ')}`,
     ...notes.map((note) => `   ${note}`),
   ].join('\n');
 }
@@ -98,9 +109,7 @@ export function relatedSection(scope: RelatedScope): string | null {
   if (named === null || named.entries.every((entry) => entry.state === 'malformed')) return null;
   const trees = relatedTrees(state);
   const notRead: { place: number; entry: RelatedEntry; cause: RelatedCause }[] = [];
-  named.entries.forEach((entry, index) => {
-    if (entry.state !== 'accepted' && entry.state !== 'malformed') notRead.push({ place: index + 1, entry, cause: entry.state });
-  });
+  for (const rejected of rejectedEntries(state)) if (rejected.cause !== 'malformed') notRead.push(rejected);
   for (const { place, entry, resolution } of resolvedEntries(state)) {
     if (resolution.cause !== null) notRead.push({ place, entry, cause: resolution.cause });
     else if (lostTreeOf(state, place) !== undefined) notRead.push({ place, entry, cause: 'lost' });
@@ -115,7 +124,7 @@ export function relatedSection(scope: RelatedScope): string | null {
         ...(fromLocalFallback({ entry, resolution }) ? ['A local clone gave this commit, because the remote did not answer.'] : []),
         ...(isUnconfirmed({ entry, resolution }) ? ['Code did not confirm that a branch or a tag of the repository contains this commit.'] : []),
       ];
-      parts.push(treeItem(index + 1, place, entry, resolution.commit!, notes, scope.directoryOf(place)));
+      parts.push(treeItem(state, index + 1, place, entry, resolution.commit!, notes, scope.directoryOf(place)));
     });
   }
   if (notRead.length > 0) {

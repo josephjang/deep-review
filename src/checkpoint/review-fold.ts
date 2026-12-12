@@ -80,6 +80,8 @@ import type {
   ReviewConfigurationV18,
   ReviewConfigurationV19,
   ReviewConfigurationV20,
+  ReviewConfigurationV21,
+  ReviewConfigurationV22,
   ReviewLimits,
   RiskGraded,
   Unconfirmed,
@@ -377,7 +379,7 @@ export interface ReviewState extends AnswerState, OriginState {
   readonly fix: FixState | null;
   /** The survey's state, or null for a run configured before the survey existed, whose survey phase is skipped. */
   readonly survey: SurveyState | null;
-  /** Whether the run recorded the permitted list (R15 of a review that reads related repositories): configured at `review.configured@19` or `@20`; false for every run an engine before them configured, which reads as the empty list (R21). */
+  /** Whether the run recorded the permitted list (R15 of a review that reads related repositories): configured at `review.configured@19` or later; false for every run an engine before them configured, which reads as the empty list (R21). */
   readonly relatedStep: boolean;
   /** The related repositories of the run, or null for a run that skips the phase `related`: one with the empty permitted list, or configured before the list existed (R3, R21). */
   readonly related: RelatedState | null;
@@ -512,7 +514,7 @@ function configure(state: RunState | undefined, payload: ReviewConfiguration, ev
   if (current.scope === null) throw invalid(event, 'is configured for review before its scope is captured');
   if (current.review !== null) throw invalid(event, 'is configured for review twice');
   // A run with the empty permitted list, or one configured before the list existed, starts no namer (R3, R21 of a review that reads related repositories).
-  const related = permitted === null || permitted.length === 0 ? null : emptyRelatedState(permitted);
+  const related = permitted === null || permitted.length === 0 ? null : emptyRelatedState(permitted, payload.settings !== null && 'related.context' in payload.settings.values ? payload.settings.values['related.context'] : []);
   const skipped = new Set<Phase>([...(payload.fix ? [] : fixPhases), ...(surveyed ? [] : ['survey' as const]), ...(related === null ? ['related' as const] : []), ...(decided ? [] : ['decision' as const]), ...(documented ? [] : ['documentation' as const]), ...(compared ? [] : ['base-checks' as const]), ...(explained ? [] : ['explanation' as const]), ...answerPhases]);
   const review: ReviewState = {
     configuration: payload,
@@ -588,6 +590,7 @@ const unpinnedCodex = (runtime: string, worktree: string): Pick<ReviewConfigurat
  * phase `related`.
  */
 const configuredV20: Reducer<ReviewConfigurationV20> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, '19', payload.settings.values['related.repositories']);
+const configuredV22: Reducer<ReviewConfigurationV22> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, '21', payload.settings.values['related.repositories']);
 
 /**
  * Version 19 of the configuration: version 17's payload with its settings
@@ -595,6 +598,7 @@ const configuredV20: Reducer<ReviewConfigurationV20> = (state, payload, event) =
  * clones, on a run that fixes or whose scope names no pull request.
  */
 const configuredV19: Reducer<ReviewConfigurationV19> = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: true }, payload.settings.values['related.repositories']);
+const configuredV21: Reducer<ReviewConfigurationV21> = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: true }, payload.settings.values['related.repositories']);
 
 /**
  * Version 18 of the configuration: version 16's payload with its settings
@@ -666,11 +670,11 @@ const configuredV10: Reducer<ReviewConfigurationV10> = (state, payload, event) =
 
 /**
  * A configuration that explains its review, at version 10 to 13, 15, 16 or
- * 18, with the forms its version says: refused on a run that fixes, or
+ * 18, 20 or 22, with the forms its version says: refused on a run that fixes, or
  * whose scope names no pull request. `fixVersion` is the version a run that
  * fixes records in its place, which the refusal names.
  */
-function explainedConfiguration(state: RunState | undefined, payload: ReviewConfigurationV10 | ReviewConfigurationV16 | ReviewConfigurationV18 | ReviewConfigurationV20, event: DecodedEvent, { reportForm, coreForm, writtenForm, assessed }: Pick<ConfiguredSteps, 'reportForm' | 'coreForm' | 'writtenForm' | 'assessed'>, fixVersion: '9' | '14' | '17' | '19', permitted: readonly string[] | null = null): RunState {
+function explainedConfiguration(state: RunState | undefined, payload: ReviewConfigurationV10 | ReviewConfigurationV16 | ReviewConfigurationV18 | ReviewConfigurationV20 | ReviewConfigurationV22, event: DecodedEvent, { reportForm, coreForm, writtenForm, assessed }: Pick<ConfiguredSteps, 'reportForm' | 'coreForm' | 'writtenForm' | 'assessed'>, fixVersion: '9' | '14' | '17' | '19' | '21', permitted: readonly string[] | null = null): RunState {
   if (payload.fix) throw invalid(event, `is configured to explain its review in a run that fixes, which records version ${fixVersion}`);
   if (state !== undefined && state.scope !== null && state.scope.pullRequest === null) throw invalid(event, 'is configured to explain its review for a pull request, but its scope names none');
   return configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: true, reportForm, coreForm, writtenForm, assessed }, permitted);
@@ -759,12 +763,17 @@ const phaseStarted: Reducer<PhaseStarted> = (state, payload, event, drafts) => {
   // A re-entered survey opens its unit again, so its unit is answered only by a surveyor of the invocation that started the attempt, whose flags it was told (R6, R15, TD6, TD7 of the repository survey). Its last answer stays the run's survey, and the planner surveys again only when that answer does not settle this invocation's checks.
   if (payload.phase === 'survey' && payload.attempt > 1 && (review.fix?.checks.planned ?? null) === null) units = reopened({ ...review, units }, drafts, payload.phase, singleUnitKey(payload.phase));
   const phaseStates = { ...review.phases, [payload.phase]: { status: 'running' as const, attempt: payload.attempt } };
-  return withReview(current, { ...review, phases: phaseStates, blocker: null, limitBlocks, units }, event);
+  const related = payload.phase === 'related' && review.related !== null ? { ...review.related, namerId: null } : review.related;
+  return withReview(current, { ...review, related, phases: phaseStates, blocker: null, limitBlocks, units }, event);
 };
 
 const phaseFinished: Reducer<PhaseFinished> = (state, payload, event) => {
   const { current, review } = requireReview(state, event);
   requireRunning(review, event, payload.phase, payload.attempt);
+  if (payload.phase === 'related' && review.related !== null && review.related.requested.length > 0) {
+    if (payload.outcome === 'completed' && review.related.resolved === null) throw invalid(event, 'completes related before resolution');
+    if (payload.outcome === 'degraded' && review.related.failure === null) throw invalid(event, 'degrades related without a namer failure');
+  }
   if (payload.blocker?.code === 'check-unavailable' && payload.phase !== 'survey') throw invalid(event, `blocks phase ${payload.phase} on a check that cannot run, which only the survey finds`);
   if (payload.blocker?.code === 'claims-lost' && payload.phase !== 'fixes') throw invalid(event, `blocks phase ${payload.phase} on a lost claims directory, which only the fixes phase has`);
   const phaseStates = { ...review.phases, [payload.phase]: { status: payload.outcome, attempt: payload.attempt } };
@@ -1216,6 +1225,8 @@ export const reviewReducers = {
   'review.configured@18': configuredV18,
   'review.configured@19': configuredV19,
   'review.configured@20': configuredV20,
+  'review.configured@21': configuredV21,
+  'review.configured@22': configuredV22,
   'limits.changed@1': limitsChanged,
   'phase.started@1': phaseStarted,
   'phase.started@2': phaseStarted,

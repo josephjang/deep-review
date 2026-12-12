@@ -43,7 +43,7 @@ describe('the fold of the related repositories', () => {
       assert.equal(empty.phases.related.status, 'skipped');
       const listed = relatedConfigured(permittedList, pullRequest).review();
       assert.equal(listed.relatedStep, true);
-      assert.deepEqual(listed.related, { permitted: permittedList, named: null, resolved: null, failure: null, lost: [], citations: [] });
+      assert.deepEqual(listed.related, { permitted: permittedList, requested: [], context: [], namerId: null, named: null, resolved: null, failure: null, lost: [], citations: [] });
       assert.equal(listed.phases.related.status, 'pending');
     }
   });

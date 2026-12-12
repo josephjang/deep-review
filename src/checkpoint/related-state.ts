@@ -5,7 +5,8 @@
  * the phase `related` has none, so every reader here takes the state of a
  * run that has the phase.
  */
-import type { RelatedCited, RelatedEntry, RelatedNamed, RelatedResolution, RelatedResolved } from './events.ts';
+import { sameIdentity, normalRevision } from '../related/identity.ts';
+import type { RelatedContext, RelatedCited, RelatedEntry, RelatedNamed, RelatedResolution, RelatedResolved } from './events.ts';
 import type { Phase } from '../review/vocabulary.ts';
 
 /** A tree a later invocation could not make again (R17): the entry, the phase of the next worker, the detail, and the sequence of the event, before which every worker had the tree. */
@@ -20,7 +21,10 @@ export interface LostTree {
 export interface RelatedState {
   /** The permitted list as the run recorded it, never empty. */
   readonly permitted: readonly string[];
-  /** The answer of the namer and its check, or null until `related.named@1`. */
+  readonly requested: readonly string[];
+  readonly context: readonly RelatedContext[];
+  readonly namerId: string | null;
+  /** The answer of the namer and its check, or null until `related.named`. */
   readonly named: RelatedNamed | null;
   /** The commits of the accepted entries, or null until `related.resolved@1`. */
   readonly resolved: RelatedResolved | null;
@@ -33,7 +37,7 @@ export interface RelatedState {
 }
 
 /** The empty related part of a run configured with a permitted list. */
-export const emptyRelatedState = (permitted: readonly string[]): RelatedState => ({ permitted, named: null, resolved: null, failure: null, lost: [], citations: [] });
+export const emptyRelatedState = (permitted: readonly string[], requested: readonly string[] = []): RelatedState => ({ permitted, requested, context: [], namerId: null, named: null, resolved: null, failure: null, lost: [], citations: [] });
 
 /**
  * The pair of a citation and its place as one key: the same citation at
@@ -99,3 +103,29 @@ export const isUnconfirmed = (tree: Pick<RelatedTree, 'entry' | 'resolution'>): 
 
 /** Whether a local clone gave the commit of a branch, a tag or the default branch because the remote did not answer (R9 case 3). */
 export const fromLocalFallback = (tree: Pick<RelatedTree, 'entry' | 'resolution'>): boolean => tree.resolution.by === 'local' && (tree.entry.revision === null || tree.entry.revision.kind === 'branch' || tree.entry.revision.kind === 'tag');
+
+export const hasDocuments = (state: RelatedState): boolean => state.context.some((result) => result.documents.length > 0);
+
+export function contextDocuments(state: RelatedState) {
+  return state.context.flatMap(({ repository, commit, position, documents }) => documents.map(({ path, blob }, index) => ({
+    document: `C${String(position)}D${String(index + 1)}`, repository, commit: commit!, path, blob,
+  })));
+}
+
+export const documentOf = (state: RelatedState, number: string | null) => contextDocuments(state).find((doc) => doc.document === number);
+
+export function sameTarget(a: Pick<RelatedEntry, 'repository' | 'revision'>, b: Pick<RelatedEntry, 'repository' | 'revision'>): boolean {
+  if (!sameIdentity(a.repository, b.repository)) return false;
+  if (a.revision === null || b.revision === null) return a.revision === b.revision;
+  return a.revision.kind === b.revision.kind && normalRevision(a.revision).name === normalRevision(b.revision).name;
+}
+
+/** Keep the original places even when a separate base quote covers a request. */
+export function rejectedEntries(state: RelatedState) {
+  const entries = state.named?.entries ?? [];
+  return entries.flatMap((entry, index) => {
+    if (entry.state === 'accepted') return [];
+    if (entry.state === 'needs-exact' && entry.source.kind === 'context' && entries.some((other) => other.state === 'accepted' && sameTarget(entry, other))) return [];
+    return [{ place: index + 1, entry, cause: entry.state }];
+  });
+}

@@ -34,7 +34,8 @@ Give the revision of the text, not one you infer.
 the repository.
 
 `source` is the text that states the relation and the words you quote
-from it, an object with four fields:
+from it. Use these fields and only the additional fields and kinds
+your task specifies:
 
 - `kind`: `commit` for a commit message of the change, `pull-request`
   for the title or the description of the pull request, `file` for a

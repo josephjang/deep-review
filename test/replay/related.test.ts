@@ -23,7 +23,7 @@ import { acquireStartLock } from '../../src/review/lock.ts';
 import { assessorAnswer } from '../helpers/fake-runtime.ts';
 import { reviewScript } from '../helpers/fix-pass-fixture.ts';
 import { baseEnvironment, fakeClaude } from '../helpers/launcher.ts';
-import { identity, namerScript, relatedSandbox } from '../helpers/related-sandbox.ts';
+import { contextConfig, guidelines, identity, policyEntry, policyRemote, relatedSandbox } from '../helpers/related-sandbox.ts';
 import { pullRequestGh, pullRequestSource } from '../helpers/replay-pull-request.ts';
 import { git } from '../helpers/repository.ts';
 import { reportText, ReviewSandbox } from '../helpers/review-sandbox.ts';
@@ -41,10 +41,12 @@ describe('the related trees of a replay', { timeout: 600_000 }, () => {
     box = new ReviewSandbox();
     const related = relatedSandbox(box);
     commit = related.commit;
-    box.script({ ...reviewScript, ...namerScript(related.change), assessor: { output: assessorAnswer(['src/a.ts']) } });
-    reportText(await box.review('claude', { scope: pullRequestSource(box, pullRequestGh(box)) }, related.environment));
+    policyRemote(box);
+    box.script({ ...reviewScript, namer: { output: { entries: [policyEntry], note: '' } }, assessor: { output: assessorAnswer(['src/a.ts']) } });
+    reportText(await box.review('claude', { scope: pullRequestSource(box, pullRequestGh(box)), configuration: contextConfig(box, 'claude') }, related.environment));
     runId = box.run().id;
     assert.deepEqual(box.run().review!.related!.resolved!.entries.map((entry) => [entry.place, entry.commit, entry.cause]), [[1, commit, null]]);
+    rmSync(storePath(box.checkpoint.root, guidelines), { recursive: true });
     const remote = join(box.directory, 'remotes', ...identity.split('/'));
     clone = join(box.directory, 'clones', 'billing-db');
     git(box.directory, 'clone', '--quiet', '--', remote, clone);
@@ -68,6 +70,8 @@ describe('the related trees of a replay', { timeout: 600_000 }, () => {
   /** Whether `prompt` gives the related tree at the replay's directory, and the tree holds the file of the commit. */
   function assertTree(prompt: string, output: string): void {
     const directory = treePath(output, runId, 1);
+    assert.ok(prompt.includes('Policy `policies/001.md` in ' + guidelines));
+    assert.doesNotMatch(prompt, /\.jsonl/);
     assert.match(prompt, /^### Related repositories$/m);
     assert.ok(prompt.includes(`   Directory: ${directory}\n`), prompt);
     assert.ok(!prompt.includes(treesDirectory(box.checkpoint.root, runId)), 'no directory of the recorded checkpoint is left');

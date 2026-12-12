@@ -178,4 +178,28 @@ Update the README and both skills for the settings, reporting and compatibility 
 
 ## Verification
 
-no checks have run yet
+### V1: Local repositories and scripted workers
+
+Local Git tests recorded a default HEAD lookup and a fetch of the guidelines without a matching target permission. The checked answer selected the separately permitted target and rejected the guidelines as code. A separate case read one repository at two different commits under the two permissions. Tests covered local fallback, byte and count limits, invalid documents, repeated blobs, preview boundaries, evidence corruption, quote checks and suppression of a redundant permission request even when the permitted target could not be fetched.
+
+The Claude Code and Codex adapters ran with scripted workers. Tests checked the indexed schema on retry, compared the complete namer prompts with and without an index, and found no index in the other workers' prompts. The report snapshots cover the full report's related section, brief gaps, JSON and pull request text in English and Korean. Tests also checked the writer's input, approval facts and the compact and shortest forms. These tests check what the workers receive and what the engine accepts. They do not measure a model's judgment.
+
+### V2: Checkpoints and recovery
+
+`npm run golden -- --output test/fixtures/checkpoints/schema-1-28` generated the next checkpoint. It includes both configuration versions, a successful and a failed preparation and the version 2 answer. Every earlier fixture opened and folded unchanged. Tests resumed versions 19 and 20 before naming with their earlier roles and recorded version 1 answers. All four replays used recorded policy provenance after removal of the policy store. Abandoning an interrupted launch removed the index and retained the evidence.
+
+The local contract interrupted a pull request review after each of two preparations, while the namer ran and after it answered. It changed the operator setting, moved the branch and removed the stores before resuming. A recorded failure stayed a failure even after the repository became reachable. The run continued into fixes with the original evidence and one answer.
+
+### V3: Failures found during implementation
+
+The first golden generation tried to replace a field of a refined schema. The new schema now takes the original fields and applies the file-source check explicitly. An early test run had 24 failures and 5 cancellations. The registry, settings and report expectations needed the new versions, and tests constructing earlier runs needed to omit the new field. A later replay check caught normalization of Unicode separators in an ordinary quote. The formatter now applies that change only to policy quotes.
+
+Focused tests also needed a complete blocker record, a finding long enough to exercise the shortest pull request form, normalization of the per-attempt scratch directory in prompt comparisons and a run configured for the current writer. Those cases passed after correcting the test inputs. The new fixture contains the same intentional CRLF evidence as its predecessor. Git flags that carriage return in its default whitespace check. The check with `core.whitespace=cr-at-eol` passed, as did the default check outside the generated evidence.
+
+### V4: Local checks and distribution
+
+`npm run check` passed lint and type checking. Of 4,620 tests in 712 suites, 4,607 passed and 13 Windows-specific tests were skipped. There were no failures or cancellations. `npm run test:contract` passed all 173 tests in 11 suites, including the 13 interruptions at the four new stop points. `npm run build` generated both distributions. `npm run verify` matched all 47 Claude Code files and 51 Codex files byte for byte.
+
+### V5: Real runs still required
+
+T5 remains open. The implementation pull request still needs its review and fix pass. The public procedure port and control each need paired reviews with and without guidelines, the separate choice between the obsolete copy and the original, and real context reads on Claude Code and Codex. Selection, later code comparisons and the measurements for M1 to M3, including costs, remain unverified. There are no real review run IDs or usage figures from these local checks. The private team's follow-up remains separate.
