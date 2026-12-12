@@ -165,6 +165,14 @@ function notFollowedOf<N extends SettingName>(resolved: ResolvedSettings, names:
   return resolved.notFollowed.flatMap(({ name, repository, value, layer }) => (names.includes(name) && named(name) ? [{ name, repository: repository as JsonValue, value: value as JsonValue, layer }] : []));
 }
 
+/** The layers and replaced repository values of the settings a record's version names. */
+function recordMetadataOf<N extends SettingName>(resolved: ResolvedSettings, names: readonly SettingName[], named: (name: SettingName) => name is N): { layers: Record<string, Layer>; notFollowed: ReturnType<typeof notFollowedOf<N>> } {
+  return {
+    layers: Object.fromEntries(names.map((name) => [name, resolved.values[name].layer])),
+    notFollowed: notFollowedOf(resolved, names, named),
+  };
+}
+
 /**
  * The block `review.configured@6` records for a run of this configuration
  * (R6): the files, the state of the repository's file, the values version
@@ -325,8 +333,7 @@ export function settingsRecordV8Of(resolved: ResolvedSettings, configuration: Pi
   return {
     ...recorded,
     values: { ...recorded.values, 'related.context': [...(resolvedValue(resolved, 'related.context') ?? [])] },
-    layers: Object.fromEntries(names.map((name) => [name, resolved.values[name].layer])),
-    notFollowed: notFollowedOf(resolved, names, namedByRecordV8),
+    ...recordMetadataOf(resolved, names, namedByRecordV8),
   };
 }
 
@@ -336,8 +343,7 @@ export function settingsRecordV9Of(resolved: ResolvedSettings, configuration: Pi
   return {
     ...recorded,
     values: { ...recorded.values, 'related.context': [...(resolvedValue(resolved, 'related.context') ?? [])] },
-    layers: Object.fromEntries(names.map((name) => [name, resolved.values[name].layer])),
-    notFollowed: notFollowedOf(resolved, names, namedByRecordV9),
+    ...recordMetadataOf(resolved, names, namedByRecordV9),
   };
 }
 
