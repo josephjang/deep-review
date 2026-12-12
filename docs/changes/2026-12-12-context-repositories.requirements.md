@@ -124,6 +124,12 @@ The old empty-list rule protects operators reviewing unfamiliar repositories. Wi
 
 Adding the operator's home files as sources would expose private quotes in a shared report and still leave the policy in another repository. A second namer could read the first round's results, at the cost of another session and a second selection step on routine work. The team already knows where its guidelines live. Fetching those documents directly preserves one round and leaves the relation in one place.
 
+### PD5: Complete short names relative to their quoted source
+
+The author answered the cross-host naming question by choosing the guidelines repository's host for names quoted from it. Complete a short name using the host and owner of the repository containing its quoted source; an explicit identity takes precedence. An owner-qualified name inherits only the host, while a bare repository name inherits both missing parts. For context quotes, the supplied document index identifies that repository. Commit messages, pull-request text and files of the reviewed repository continue to use the reviewed repository's identity. An unknown reviewed identity prevents completion from those sources, but does not prevent completion from an identified context document.
+
+For a review of `github.com/app/client` using `git.example.com/team/guidelines`, a policy naming `team/billing-db` or `billing-db` therefore selects `git.example.com/team/billing-db`. A policy explicitly naming `github.com/other/billing-db` keeps that identity. Using the reviewed host for every source could silently select unrelated code or request the wrong permission. Requiring full identities in every external document would avoid completion but unnecessarily reject ordinary team guidelines. The exact target-permission requirement stays unchanged. This records the author's answer as a reusable rule, following principles 4 and 9 of the vision note.
+
 ## Risks
 
 ### RK1: A reader can see a private statement

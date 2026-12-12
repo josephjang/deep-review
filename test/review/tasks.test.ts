@@ -6,6 +6,7 @@ import { changeLineLimit } from '../../src/review/brief.ts';
 import { accountLimits, assessorTask, claimPathPlaceholder, commitMessagesLimitBytes, commitMessagesSection, commitSubjectsLimitBytes, deciderTask, deduplicationTask, describeLocation, documentationTask, finderTask, fixerTask, mergeRankTask, namerBodyLimitBytes, namerBodyOf, namerTask, repairTask, snapshotIndexPlaceholder, surveyTask, sweepTask, triageTask, unelevatedSandboxRule, verifierTask, type AnsweredFinding, type AnswerPassTaskInput, type ChangeMessages, type DocumentationTaskDecided, type DocumentationTaskInput, type FixerBatchTaskInput, type FixerDecision, type FixerTaskFinding, type RepairTaskBase, type RepairTaskCheck, type SurveyTaskInput } from '../../src/review/tasks.ts';
 import type { CommitMessage } from '../../src/scope/git.ts';
 import { finderAngles } from '../../src/review/vocabulary.ts';
+import { assembleRoles, repositoryRolesRoot } from '../../src/roles/assemble.ts';
 
 const candidate = (id: string, angle: CandidateState['angle'], change: Partial<CandidateState> = {}): CandidateState => ({
   id,
@@ -434,7 +435,31 @@ describe('the namer\'s task (the section "The task of the namer" of a review tha
   });
 
   it('says when the engine does not know the repository under review', () => {
-    assert.match(namerTask({ ...base, repository: null }), /^The engine does not know the identity of the repository under review\. Give each identity whole, with its host/m);
+    assert.match(namerTask({ ...base, repository: null }), /The engine does not know the identity of the repository under review\. Do not complete short names quoted from its commit messages, pull-request text or files\./);
+  });
+
+  it('limits reviewed-repository completion to quotes from that repository', () => {
+    for (const index of [null, '/evidence/documents.jsonl']) {
+      const task = namerTask({ ...base, repository: 'github.com/app/client', index });
+      assert.match(task, /The identity of the repository under review is `github\.com\/app\/client`\. Use its host and owner only to complete short names quoted from its commit messages, pull-request text or files\./);
+      assert.doesNotMatch(task, /Complete a short name of a repository with its host/);
+    }
+  });
+
+  it('uses the indexed source repository even when the reviewed identity is unknown', () => {
+    for (const repository of ['github.com/app/client', null]) {
+      const task = namerTask({ ...base, repository, index: '/evidence/documents.jsonl' });
+      assert.match(task, /For a quote from context, complete a short name using the repository recorded for that document in the index, even when the reviewed repository identity is unknown\./);
+      assert.match(task, /in `git\.example\.com\/team\/guidelines`, `team\/billing-db` and `billing-db` both mean `git\.example\.com\/team\/billing-db`/);
+      assert.match(task, /An explicit identity such as `github\.com\/other\/billing-db` stays unchanged\./);
+    }
+  });
+
+  it('gives the role the same source-relative rule with explicit identities taking precedence', () => {
+    const prompt = assembleRoles(repositoryRolesRoot()).find((role) => role.key === 'namer')!.prompt;
+    assert.match(prompt, /Complete a short name using the host and owner of the\s+repository containing its quoted source; an explicit identity takes\s+precedence\./);
+    assert.match(prompt, /An owner-qualified name such as `shop\/billing-db` inherits\s+only the host; a name with no owner inherits both missing parts\./);
+    assert.doesNotMatch(prompt, /with the host of the repository under review/);
   });
 
   it('gives the commit messages with no sentence about the reason of the change, and the same lists as the triage', () => {

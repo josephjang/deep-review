@@ -156,7 +156,7 @@ Four failures stop this unit as they stop each other unit. They are a usage limi
 The prompt of the role states the question of R4 and these rules:
 
 - Name a repository only when a text states the relation, and quote the words.
-- Give the identity in the form that the task shows. Complete a short name with the host and the owner of the repository under review.
+- Give the identity in the form that the task shows. Complete a short name using the host and owner of the repository containing its quoted source; an explicit identity takes precedence. Commit messages, pull-request text and files of the reviewed repository use its identity. Supplied context documents use their indexed repository, as [PD5 of repository guidelines](2026-12-12-context-repositories.requirements.md#pd5-complete-short-names-relative-to-their-quoted-source) specifies.
 - When a text gives the name of a project and no path, give the identity that the name means. Prefer an identity that a pattern of the permitted list matches.
 - Give the revision that the text gives, and none when the text gives none.
 - Name a repository inside the permitted list or outside it.
