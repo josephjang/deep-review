@@ -38079,20 +38079,18 @@ function sourceWords(source, state) {
   switch (source.kind) {
     case "context": {
       const doc = documentOf(state, source.document);
-      return doc ? `Policy ${codeSpan(doc.path)} in ${codeSpan(doc.repository)} at ${doc.commit}` : "an unknown policy";
+      return doc ? `Policy ${sourceSpan(doc.path)} in ${codeSpan(doc.repository)} at ${doc.commit}` : "an unknown policy";
     }
     case "commit":
       return source.commit === null ? "a commit message of the change" : `a commit message of the change (${inlineText(source.commit.slice(0, shownCommitLength))})`;
     case "pull-request":
       return "the title or the description of the pull request";
     case "file":
-      return source.path === null ? "a file" : `the file ${inlineText(source.path)}`;
+      return source.path === null ? "a file" : `the file ${sourceSpan(source.path)}`;
   }
 }
 function selectionWords(source, state, separator) {
-  const quote = inlineText(source.quote);
-  const words = codeSpan(quote.replaceAll(/[\u2028\u2029]/g, " "));
-  return sourceWords(source, state) + separator + words;
+  return sourceWords(source, state) + separator + sourceSpan(source.quote);
 }
 function treeItem(state, number5, entry, commit2, notes, directory) {
   return [
@@ -38137,7 +38135,7 @@ function relatedSection(scope) {
   }
   return parts.join("\n");
 }
-var shownCommitLength, relatedHeading, treesIntroduction, directoryLabel, rulesIntroduction, causeSentences, relatedRules;
+var shownCommitLength, relatedHeading, treesIntroduction, directoryLabel, rulesIntroduction, sourceSpan, causeSentences, relatedRules;
 var init_scope = __esm({
   "src/related/scope.ts"() {
     "use strict";
@@ -38148,6 +38146,7 @@ var init_scope = __esm({
     treesIntroduction = "These related repositories are on this machine, each at one commit, in a directory you can read:";
     directoryLabel = "Directory: ";
     rulesIntroduction = "Rules for the related trees:";
+    sourceSpan = (value) => codeSpan(inlineText(value).replaceAll(/[\u2028\u2029]/g, " "));
     causeSentences = {
       "malformed": "The identity or the name of the revision is not in its form, or the quote is too long.",
       "no-source": "The text the namer named does not contain the quoted words.",
