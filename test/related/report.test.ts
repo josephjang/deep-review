@@ -39,10 +39,27 @@ describe('the part of the related repositories in the report', () => {
       '',
       '| Repository | Commit | Given by | Revision | Named by | Reason |',
       '|---|---|---|---|---|---|',
-      '| git.example.com/shop/billing-db | 111111111111 | a local clone, because the remote did not answer | the tag v2.3.0 | a commit message of the change (9b1d44c0e2f7): "Port close_month" | The change ports close_month. |',
-      `| github.com/acme/api | dddddddddddd (code did not confirm that a branch or a tag of the repository contains this commit) | the text, by its full name | the commit ${'d'.repeat(40)} | the title or the description of the pull request: "Same \\| fix" | The change ports close_month. |`,
-      '| github.com/acme/web | 333333333333 (a later invocation lost this tree, so no worker from the phase fixes on read it) | the remote | the default branch | a commit message of the change (9b1d44c0e2f7): "Port close_month" | The change ports close_month. |',
+      '| git.example.com/shop/billing-db | 111111111111 | a local clone, because the remote did not answer | the tag v2.3.0 | a commit message of the change (9b1d44c0e2f7): `Port close_month` | The change ports close_month. |',
+      `| github.com/acme/api | dddddddddddd (code did not confirm that a branch or a tag of the repository contains this commit) | the text, by its full name | the commit ${'d'.repeat(40)} | the title or the description of the pull request: \`Same \\| fix\` | The change ports close_month. |`,
+      '| github.com/acme/web | 333333333333 (a later invocation lost this tree, so no worker from the phase fixes on read it) | the remote | the default branch | a commit message of the change (9b1d44c0e2f7): `Port close_month` | The change ports close_month. |',
     ]);
+  });
+
+  it('keeps ordinary checked markup visible inside a single table cell', () => {
+    const quote = '<!-- original -->\n[upstream](https://example.com/repo) | `code`';
+    const sources: RelatedEntry['source'][] = [
+      { kind: 'commit', commit: null, quote },
+      { kind: 'pull-request', quote },
+      { kind: 'file', path: 'README.md', quote },
+    ];
+    for (const source of sources) {
+      const related = state([entry('github.com/acme/api', { source })], {
+        resolved: { entries: [{ place: 1, commit: '1'.repeat(40), by: 'remote', cause: null, detail: null }], fetches: [] },
+      });
+      const row = relatedReportSection(related)!.find((line) => line.startsWith('| github.com/acme/api |'))!;
+      assert.ok(row.includes(': `` <!-- original --> [upstream](https://example.com/repo) \\| `code` `` |'), row);
+      assert.doesNotMatch(row, /[\r\n\u2028\u2029]/);
+    }
   });
 
   it('says why no tree was read, and lists the entries that are not a gap and the citations not found', () => {
