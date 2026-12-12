@@ -159,11 +159,18 @@ Snapshot the report, brief, JSON and both languages of the pull request for a se
 
 ### T5: Run the implementation on real changes
 
-Review and fix the implementation pull request with deep-review. For [M1 to M3](2026-12-12-context-repositories.requirements.md#metrics), run the original procedure port and an unrelated change from the same team at fixed revisions with and without context. Use the same runtime, models, target permissions and clone conditions in each pair. Confirm that the reviewed texts alone supply no relation for the port. Check that a later worker actually compared the original. Include a separate prepared case in which both the obsolete copy and the original are permitted so the selection tests the namer's judgment.
+Review and fix the implementation pull request with deep-review. For [M1 to M3](2026-12-12-context-repositories.requirements.md#metrics), follow the [public review precedent](2026-12-09-related-repositories.requirements.md#pd18-the-acceptance-runs-use-open-source-repositories) and use two real changes from the same application. [The procedure port](https://github.com/thehyve/transmart-batch/pull/1) moves clinical data loading into a Spring Batch job. [The control](https://github.com/thehyve/transmart-batch/pull/2) changes how Spring scopes its beans and needs no other repository.
 
-The earlier [PD18](2026-12-09-related-repositories.requirements.md#pd18-the-acceptance-runs-use-open-source-repositories) chose public changes so readers could inspect them. Keep the public review of the implementation and add the private pair because it exercises the team's actual policy selection. A prepared policy that names a single file misses the question of whether the namer finds a policy by its front matter.
+Both pull requests have merged. Since `--pr` requires an open pull request, check the titles and descriptions separately and review the complete changes read-only with `--from` and `--to` at the following revisions. Confirm that the changed paths match GitHub and that none of the usual inputs identifies the source of the procedure. The port mentions `transmart-data` in a comment about Spring Batch tables. That comment gives no location for the procedure.
 
-Exercise a real context read on Claude Code and Codex. Record the results, source of each commit, costs where available and any missing evidence in Verification. For private runs keep the underlying evidence outside this repository and publish the counts and conclusions without names, quotes or paths. Prepared cases supplement the real reviews.
+| Change | From | To |
+|---|---|---|
+| Port | `52e9cbb5dedec4648b2918f5f990b227d6394b58` | `2654223622f6006062110e9a54ed7b30711f79b6` |
+| Control | `9a54099d90ee0087c2fe0f962ac46a2a55416dbf` | `a23dda745d0dae63d384c1782b0360ae236f7d2a` |
+
+Use the team's [I2B2_LOAD_CLINICAL_DATA procedure](https://github.com/thehyve/tranSMART-ETL/blob/6cbd8d9c53fe6fab1e9eb5623ed4d37c3818d846/Oracle/I2B2_LOAD_CLINICAL_DATA.sql) from before the port as the comparison source. Prepare a separate guidelines repository with several policies. A nested document selected by its front matter must identify `github.com/thehyve/tranSMART-ETL` and that commit. Keep the guidelines out of `related.repositories`. Run each change with and without context, keeping the runtime, models, target permissions and clone conditions the same within each pair. Check the quote, the resolved target commit and the later worker's comparison. Include a separate prepared case permitting both an obsolete copy and the original to test the namer's judgment.
+
+Exercise a real context read on Claude Code and Codex. Record the policy setup, results, source of each commit, costs where available and any missing evidence in Verification. The original team's private port and control remain a separate follow-up to test its actual guidelines. Acceptance here depends on the public pair. Keep the private evidence outside this repository.
 
 ### T6: Check the distribution
 
