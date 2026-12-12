@@ -84,7 +84,7 @@ Each such quote resolves to one context identity, its full recorded commit and a
 
 The engine checks the quote in the frozen document under the existing length and whitespace rules. A missing or mismatched source gets `no-source`. A valid quote with no matching permission gets `outside-list`. A wildcard alone gets `needs-exact`. Each result prevents the target fetch for that entry. A quote from context never counts as a file at the base, even if another repository contains the same words.
 
-The existing wildcard rule for a separate quote from the reviewed base still applies. An accepted entry consumes one of the 5 related trees under the existing ordering and duplicate rules. Preparing a context repository consumes none of those 5 places. If a separate source authorizes the same target and revision, a rejected context quote creates no permission gap. The report still shows any failure to obtain that target.
+The existing wildcard rule for a separate quote from the reviewed base still applies. An accepted entry consumes one of the 5 related trees under the existing ordering and duplicate rules. Preparing a context repository consumes none of those 5 places. If a separate entry is accepted for the same target and revision, a quote rejected as `needs-exact` creates no permission gap, regardless of its source kind or position in the answer. The ledger retains every entry, and the report still shows any failure to obtain that target or loss of its tree. A different revision remains a separate request.
 
 ### R6: Give later workers the grounds for selection
 
