@@ -10,7 +10,8 @@
  * once, before the first call for an entry.
  */
 import type { EvidenceStore } from '../evidence/store.ts';
-import { prepareContext, removeContextIndex, writeContextIndex } from './context.ts';
+import { prepareContext } from './context.ts';
+import { removeContextIndex, writeContextIndex } from './context-index.ts';
 import { existsSync } from 'node:fs';
 import type { PullRequestFacts, RelatedLost, RelatedResolved } from '../checkpoint/events.ts';
 import { relatedTrees, type RelatedState } from '../checkpoint/related-state.ts';
