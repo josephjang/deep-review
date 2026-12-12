@@ -215,7 +215,7 @@ Table 3 gives the causes. The first 6 come from this check. The next 5 come from
 | `duplicate` | an earlier entry has the same identity and the same revision, and the run reads that entry |
 | `limit` | 5 earlier entries passed the checks above |
 | `unresolved` | no source gives exactly one commit for the revision |
-| `not-found` | the remote answers, but the fetch of a full commit name fails, and no local clone gave the commit |
+| `not-found` | the remote answers, but the fetch of a full commit name fails without timing out, and no local clone gave the commit |
 | `unreachable` | git did not read the remote, for each reason other than a time limit, and no local clone gave the commit |
 | `timeout` | a call of git passed its time limit, and no local clone gave the commit |
 | `checkout` | code got the commit, but `git worktree add` did not write its files within its time limit |
@@ -325,7 +325,7 @@ After each fetch, code writes the ref `refs/related/<commit>`. Thus a later fetc
 
 For each entry with a commit, code first asks the store if it contains the commit. If it does not, code asks each local source of the identity. When a local clone contains the commit, code runs `git fetch --depth 1 --no-tags <path> <commit>` in the bare repository, and no call to the network occurs. In each other case, code runs the same command with the address of the remote.
 
-The fetch of a full commit name fails in 2 cases. The remote refuses a commit that no ref names or does not contain it, or git cannot read the remote. Only after such a failure, code runs `git ls-remote <address> HEAD` with the same limits. When that call gives a commit, the remote answered, and the entry gets `not-found`. In each other case, it gets `unreachable` or `timeout`, from the failure of the fetch.
+The fetch of a full commit name fails in 2 cases. The remote refuses a commit that no ref names or does not contain it, or git cannot read the remote. A fetch that times out keeps the cause `timeout`. Only after a fetch failure without a timeout, code runs `git ls-remote <address> HEAD` with the same limits. When that call gives a commit, the remote answered, and the entry gets `not-found`. Otherwise, it keeps the cause of the fetch failure.
 
 Each call of git in this module has the same environment and the same limits:
 
@@ -394,7 +394,7 @@ The first part has one item for each related tree. An example:
 1. git.example.com/shop/billing-db at 4f2a9c1d03aa (the text gives the tag v2.3.0)
    Directory: /work/storefront/.git/deep-review-checkpoint/related/trees/6c1f/1
    Why, in the words of the namer: The change ports the procedure close_month from this repository.
-   Named by a commit message of the change (9b1d44c0e2f7), in these words: "Port close_month from shop/billing-db v2.3.0"
+   Named by a commit message of the change (9b1d44c0e2f7), in these words: `Port close_month from shop/billing-db v2.3.0`
 ```
 
 The second part lists each entry that the run did not read, with the identity, the revision and the sentence of its cause. An entry with the cause `malformed` is not in this part, because its identity and its revision are free text of the namer. The report gives it.
