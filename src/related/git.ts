@@ -319,7 +319,13 @@ export function failureDetail(outcome: GitOutcome, what: string, timeoutMs: numb
 export function cleanDetail(line: string, hidden: readonly string[] = []): string {
   let text = line.replace(/([a-z][a-z0-9+.-]*:\/\/)[^@/\s]*@/gi, '$1');
   for (const path of [...hidden].sort((a, b) => b.length - a.length)) {
-    if (path !== '') text = text.split(path).join('a clone of related.clones');
+    if (path === '') continue;
+    // Git can print a native Windows path with different separators or case.
+    // POSIX paths stay literal, including any backslashes in their names.
+    if (/^(?:[A-Za-z]:[/\\]|\\\\)/.test(path)) {
+      const pattern = path.split(/[/\\]/).map((part) => RegExp.escape(part)).join(String.raw`[/\\]`);
+      text = text.replace(new RegExp(pattern, 'gi'), 'a clone of related.clones');
+    } else text = text.split(path).join('a clone of related.clones');
   }
   text = text.trim();
   return (text === '' ? 'git gave no detail' : text).slice(0, 300);
