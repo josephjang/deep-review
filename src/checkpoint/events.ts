@@ -4201,42 +4201,38 @@ export const recordedSettingsV9 = {
   ],
 } as const;
 
-const settingNameSchemaV8 = z.enum(recordedSettingsV8.names);
-const settingNameSchemaV9 = z.enum(recordedSettingsV9.names);
 const contextIdentityV1 = z.string().refine((name) => identityProblem(name) === null && normalIdentity(name) === name);
 const contextListV1 = z.array(contextIdentityV1).max(5).refine((names) => new Set(names.map(comparableIdentity)).size === names.length);
-function refineContextLayer(record: { layers: { 'related.context'?: string | undefined } }, ctx: z.RefinementCtx): void {
+function refineContextLayer(record: { readonly layers: Readonly<Partial<Record<string, unknown>>> }, ctx: z.RefinementCtx): void {
   const layer = record.layers['related.context'];
   if (layer === undefined || layer === 'repository') ctx.addIssue({ code: 'custom', message: 'record the operator layer of related.context' });
 }
 
-export const settingsRecordedV8 = z.strictObject({
-  files: settingsSourcesShapeV1.files,
-  repository: settingsSourcesShapeV1.repository,
-  values: z.strictObject({ ...settingsRecordedV4.shape.values.shape, ...relatedValuesShapeV1, 'related.context': contextListV1 }),
-  layers: z.partialRecord(settingNameSchemaV8, settingLayerSchemaV1),
-  notFollowed: z.array(z.strictObject({ name: settingNameSchemaV8, repository: z.json(), value: z.json(), layer: settingLayerSchemaV1 })).max(recordedSettingsV8.names.length),
-  ignored: settingsSourcesShapeV1.ignored,
-}).superRefine((recorded, context) => {
-  refineSources(recorded, context);
-  refineExistingLayers(recorded, context);
-  refineRelatedLayers(recorded, context);
-  refineContextLayer(recorded, context);
+/** Assemble the context settings without widening either frozen version. */
+function contextSettingsSchema<Names extends readonly [string, ...string[]], Values extends z.ZodRawShape>(names: Names, valuesShape: Values) {
+  const nameSchema = z.enum(names);
+  return z.strictObject({
+    files: settingsSourcesShapeV1.files,
+    repository: settingsSourcesShapeV1.repository,
+    values: z.strictObject(valuesShape),
+    layers: z.partialRecord(nameSchema, settingLayerSchemaV1),
+    notFollowed: z.array(z.strictObject({ name: nameSchema, repository: z.json(), value: z.json(), layer: settingLayerSchemaV1 })).max(names.length),
+    ignored: settingsSourcesShapeV1.ignored,
+  }).superRefine((recorded, context) => {
+    refineSources(recorded, context);
+    refineExistingLayers(recorded, context);
+    refineRelatedLayers(recorded, context);
+    refineContextLayer(recorded, context);
+  });
+}
+
+export const settingsRecordedV8 = contextSettingsSchema(recordedSettingsV8.names, {
+  ...settingsRecordedV4.shape.values.shape, ...relatedValuesShapeV1, 'related.context': contextListV1,
 });
 export type SettingsRecordedV8 = z.infer<typeof settingsRecordedV8>;
 
-export const settingsRecordedV9 = z.strictObject({
-  files: settingsSourcesShapeV1.files,
-  repository: settingsSourcesShapeV1.repository,
-  values: z.strictObject({ ...settingsRecordedV5.shape.values.shape, ...relatedValuesShapeV1, 'related.context': contextListV1 }),
-  layers: z.partialRecord(settingNameSchemaV9, settingLayerSchemaV1),
-  notFollowed: z.array(z.strictObject({ name: settingNameSchemaV9, repository: z.json(), value: z.json(), layer: settingLayerSchemaV1 })).max(recordedSettingsV9.names.length),
-  ignored: settingsSourcesShapeV1.ignored,
-}).superRefine((recorded, context) => {
-  refineSources(recorded, context);
-  refineExistingLayers(recorded, context);
-  refineRelatedLayers(recorded, context);
-  refineContextLayer(recorded, context);
+export const settingsRecordedV9 = contextSettingsSchema(recordedSettingsV9.names, {
+  ...settingsRecordedV5.shape.values.shape, ...relatedValuesShapeV1, 'related.context': contextListV1,
 });
 export type SettingsRecordedV9 = z.infer<typeof settingsRecordedV9>;
 
