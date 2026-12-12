@@ -596,6 +596,8 @@ const configuredV22: Reducer<ReviewConfigurationV22> = (state, payload, event) =
  * Version 19 of the configuration: version 17's payload with its settings
  * at version 6 of the record, which holds the permitted list and the local
  * clones, on a run that fixes or whose scope names no pull request.
+ * Version 21 shares this reducer with settings record 8, which also holds
+ * the context repositories.
  */
 const configuredV19: Reducer<ReviewConfigurationV19 | ReviewConfigurationV21> = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: true }, payload.settings.values['related.repositories']);
 
