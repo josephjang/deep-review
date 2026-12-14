@@ -4,7 +4,7 @@
 
 `deep-review publish` renders a pull request review body and inline comments from the run's ledger and the writer's explanation (`src/review/pull-request-form.ts`). The report [Readability and noise in `deep-review publish` reviews](../reports/2026-12-14-publish-review-readability.md) separated three tracks of work. Track 0 collects six objective consistency and accuracy defects in the rendered review where the review contradicts itself, marks answered work as still open, collides labels across distinct concepts or defines terminology the pull request review never shows.
 
-None of these defects require changing the ledger schema, the worker prompts, the GitHub API flow or the overall section order of the body. Each is a defect inside the pure pull request renderer (`src/review/pull-request-form.ts`, `src/review/pull-request-view.ts` and `src/review/pull-request-words.ts`) and can land safely before the larger layout and workflow changes of Track 1 and Track 2.
+None of these defects require changing the ledger schema, the worker prompts, the GitHub API flow or the overall section order of the body. Each is a defect inside the pure pull request renderer (`src/review/pull-request-form.ts`, `src/review/pull-request-view.ts`, `src/review/pull-request-fit.ts` and `src/review/pull-request-words.ts`) and can land safely before the larger layout and workflow changes of Track 1 and Track 2.
 
 After this change, a review posted after a late origin judgment or a recorded answer gives next-step guidance consistent with the run's current demand and surfaces late demand changes in the summary and major-findings sections; answered questions and reviewed departures never render as open or print answer commands; finding status, question status and departure review carry distinct labels; Korean decision labels no longer share past-tense wording with applied fixes; the code-references heading is accurate for both head and merge-base links; the `severityValues` glossary moves out of the posted review while staying in the run report; and critical findings are visible in `The major findings` with consistent `Critical or major` labels in the trust table.
 
@@ -82,7 +82,7 @@ The table below gives the `PullRequestWords` keys and plain strings added for R1
 
 `minorSection` computes `Need a person` from minor findings satisfying `openQuestion(finding) || openDeparture(finding)`, rather than `finding.question !== null || finding.departure !== null`.
 
-`needsSection` computes `hasOpenQuestions = view.findings.some(openQuestion)` and `hasOpenDepartures = view.findings.some(openDeparture)` and passes those booleans to `answerLine`, so `--option <k>` is listed only when an open question exists and `--accept`, `--reject` are listed only when an open departure exists.
+`answerLine` computes `view.findings.some(openQuestion)` and `view.findings.some(openDeparture)` itself and gives no line when neither holds, so `--option <k>` is listed only when an open question exists and `--accept`, `--reject` are listed only when an open departure exists, in `needsSection` and in `floorBody` alike.
 
 ### R3: Distinct labels for finding status, question status and departure review
 
