@@ -119,9 +119,9 @@ In the Korean word table (`pull-request-words.ts`), `decisionValues.fix` changes
 
 ### R8: Documentation and acceptance gate
 
-`README.md` is updated where it describes `How the review worked` (removing the claim that the posted review defines the three severity values, while keeping that description for the run report), the summary's current-demand handling, and the `areas` lines.
+`README.md` is updated where it describes `How the review worked` (removing the claim that the posted review defines the three severity values, while keeping that description for the run report), the summary's current-demand handling, the `areas` lines (which now show severity and surface late critical or major findings), the `trust` table columns (`Critical or major`) and reviewed departures (which show accept/reject commands only while unreviewed).
 
-The change is verified by the full test suite (`npm run check`, `npm run verify`) and by real-run dry-run renders (principle 12) in English and Korean of this change's pull request, plus deterministic renders of runs covering a late `origin` change in both directions, a contradicted `origin`, an answered departure, an answered minor question, a `critical` finding and a merge-base case link.
+The change is verified by the full test suite (`npm run check`, `npm run verify`) and by real runs (principle 12): an English review of this change's pull request printed with `publish --dry-run` and posted, a Korean dry-run render of the same pull request, and deterministic renders covering a late `origin` change in both directions, a contradicted `origin`, an answered departure, an answered minor question, a `critical` finding and a merge-base case link.
 
 ## Metrics
 
@@ -191,7 +191,7 @@ The change reduces what a person must read on ordinary runs (dropping ~600 chara
 
 ### RK1: Existing tests and downstream scripts matching old label strings
 
-Tests in `test/review/pull-request-form.test.ts`, `test/review/pull-request-words.test.ts` and `test/review/pull-request-responses.test.ts` assert exact strings for `Status:`, `Code at the reviewed head`, `Of them major` and `severityValues`. Updating those assertions is straightforward and proves every call site moved cleanly; no JSON schema or machine-parsed contract changes.
+Tests in `test/review/pull-request-form.test.ts`, `test/review/pull-request-words.test.ts` (including Korean `고침`), `test/review/pull-request-responses.test.ts` and `test/review/pull-request-left-out.test.ts` assert exact strings for `Status:`, `Code at the reviewed head`, `Of them major`, `findingLine` without `Severity:`, Korean decision labels and `severityValues`. Updating those assertions is straightforward and proves every call site moved cleanly; no JSON schema or machine-parsed contract changes.
 
 ### RK2: A late `origin` changing a finding's demand in a run already continued into `--fix`
 
@@ -199,7 +199,7 @@ When `fixPass === 'continued'`, `publish` renders the run as it stood before con
 
 ### RK3: Floor body length when adding the current-demand line
 
-`floorBody` must stay bounded regardless of run size (`pull-request-form.ts:1900`). In `floorBody`, the current-demand line includes only the three bounded integer counts (`To fix now`, `Open questions`, `Needs a new review`) and no per-finding link list, keeping `floorBody` strictly bounded.
+`floorBody` must stay bounded regardless of run size (enforced in `pullRequestForm`). In `floorBody`, the current-demand line includes only the three bounded integer counts (`To fix now`, `Open questions`, `Needs a new review`) and no per-finding link list, keeping `floorBody` strictly bounded.
 
 ### RK4: `severityValues` rubric-sync test drift
 
