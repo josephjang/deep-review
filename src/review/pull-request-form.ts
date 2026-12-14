@@ -1197,7 +1197,7 @@ function floorBody(view: Page): string {
     ...(view.findings.some(listedLater) ? [[factsLine([[words.laterLabel, String(view.findings.filter(listedLater).length)]])]] : []),
     [words.needsHeading],
     [waiting],
-    questions + departures === 0 ? [] : answerLine(view, questions > 0, departures > 0),
+    answerLine(view),
     conditions,
     // The fixed notice before the reasons to look, as the full body gives it, so that right under the command that answers they do not read as items it answers.
     ...(looks.length === 0 ? [] : [[words.looksNotice], looks]),
@@ -1410,17 +1410,23 @@ function needsSection(view: Page, say: Speaker): Section {
   });
   const items = [...questions, ...departures];
   const looks = reasonsToLook(view, say);
-  // The flags of a kind only while one of its items is still open, so an answered question or a reviewed departure lists no flag (R2 of the consistency fixes of the review on a pull request).
-  const openQuestions = view.findings.some(openQuestion);
-  const openDepartures = view.findings.some(openDeparture);
-  const answer = items.length === 0 || !(openQuestions || openDepartures) ? [] : [answerLine(view, openQuestions, openDepartures)];
+  const answer = items.length === 0 ? [] : [answerLine(view)];
   const none = items.length === 0 ? [[factsLine([[words.questionsLabel, words.none], [words.departuresLabel, words.none], ...(looks.length > 0 ? [] : [[words.conditionsLabel, view.brief.conditions.state === 'judged' ? words.none : words.notJudged] as const])])]] : [];
   return { lines: blocks([words.needsHeading], ...none, items, ...answer, ...(looks.length === 0 ? [] : [[words.looksNotice], looks])) };
 }
 
-/** The notice of who answers a question or a departure and how, with the command and the flags of the kinds that still have an open item. */
-function answerLine(view: FormView, questions: boolean, departures: boolean): string[] {
+/**
+ * The notice of who answers a question or a departure and how, with the
+ * command and the flags of the kinds that still have an open item, so an
+ * answered question or a reviewed departure lists no flag; none when no
+ * item is open (R2 of the consistency fixes of the review on a pull
+ * request). The full body and the floor give it.
+ */
+function answerLine(view: FormView): string[] {
   const { words } = view;
+  const questions = view.findings.some(openQuestion);
+  const departures = view.findings.some(openDeparture);
+  if (!questions && !departures) return [];
   const flags = [...(questions ? ['--option <k>'] : []), ...(departures ? ['--accept', '--reject'] : [])].map(codeSpan);
   return [`${words.answerNotices[view.fixPass]} ${factsLine([[words.commandLabel, codeSpan(`deep-review ${answerArguments(view.state.id, '<n>', '').trimEnd()}`)], [words.flagsLabel, valueList(flags)]])}`];
 }
