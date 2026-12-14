@@ -117,7 +117,7 @@ export interface PullRequestWords {
   readonly fixCommandLabel: string;
   /** The labels of the line below the summary table that gives the demand as it stands, when an answer or an origin of a person changed it after the writer wrote (R1 of the consistency fixes of the review on a pull request). */
   readonly currentDemandLabels: Readonly<Record<'fixNow' | 'openQuestions' | 'needsNewReview' | 'changedByOrigin', string>>;
-  /** The notice of what happens next for a finding whose decision an origin of a person contradicts, which names no fix pass (R1 of the consistency fixes; R20 of what a review asks). */
+  /** The notice of what happens next for a finding whose decision an origin of a person contradicts, which gives no `--fix` command (R1 of the consistency fixes; R20 of what a review asks). */
   readonly contradictedNextNotice: string;
 
   readonly needsHeading: string;
