@@ -46,7 +46,7 @@ A late `origin` or `answer` still does not move a finding between inline comment
 
 ### NG4: Broad Korean terminology cleanup
 
-Unifying Korean worker role names and rewriting literal translations (`닿음`, `빠진 곳`, `함께 붙일 것 중 하나`) belong to Track 1. This change fixes only the Korean labels directly tied to Track 0's defects (the three `Status` labels, the `고침` tense collision, the `codeLabel` heading and the `Critical or major` trust column labels).
+Unifying Korean worker role names and rewriting literal translations (`닿음`, `빠진 곳`, `함께 붙일 것 중 하나`) belong to Track 1. This change updates or adds only the Korean strings directly required by Track 0 (R1's current-demand, contradicted-origin and late-major strings, the three `Status` labels, the `고침` tense collision, the `codeLabel` heading and the `Critical or major` trust column labels).
 
 ### NG5: Changing the local run report or JSON form
 
@@ -61,6 +61,18 @@ The summary table in `summaryFacts` (which takes `view: Page` so it can build tr
 The next-step notice in `summaryFacts` (and `floorBody`) reads `current` demand rather than `decided` demand. If at least one finding has `current` demand `edit` (with `reason !== 'removed-by-fix'`) or `answer`, it shows `nextNotices['to-come']` with `fixCommand` (or `nextNotices.continued` when `fixPass === 'continued'`). If at least one finding has `current.reason === 'contradicted'`, it also shows a fixed notice stating that a recorded origin contradicts a decision on at least one finding, which receives no fix from the fix pass and needs a new review of the pull request, without naming `--fix` so it neither contradicts the fix command on a mixed read-only run nor violates the no-`--fix` invariant of [R6 of the review of a fix run](2026-11-08-review-of-a-fix-run.requirements.md#r6-the-posted-review-says-that-the-run-went-on-to-fix) when `fixPass === 'continued'`; when no finding asks for an edit or an answer, this notice stands in place of `nextNotices.nothing`. `nextNotices.nothing` is shown only when zero findings have `current` demand `edit` (non-superseded), `answer` or `reason === 'contradicted'`. Legacy pre-decision runs (`review.decisions === null`, where both `decided` and `current` have `reason === 'no-decision'`) therefore keep their existing `nextNotices.nothing` and `words.noMajor` behavior rather than triggering a contradicted-origin notice.
 
 In `areasSection`, compute the late critical or major findings unconditionally: every finding with `!isMinor(finding) && !acts(finding)` whose `current` demand is `edit` (`reason !== 'removed-by-fix'`), `answer` or `reason === 'contradicted'`. When `majorActing(view).length === 0` and that list is non-empty, the section replaces `words.noMajor` ("No major finding asks for a fix or a question.") with a fixed notice stating that no critical or major finding asked for a fix or a question when the review was written, followed by a labeled fact linking those findings (which reside in `For a later change` or `The findings left as is`). When `majorActing(view).length > 0` and that list is non-empty, `areasSection` appends the same labeled fact after the areas so newly promoted or contradicted critical or major findings are never hidden by unrelated acting major findings. In addition, `findingLine` appends `[words.currentStatusLabel, words.statusValues[finding.finding.status]]` whenever `finding.finding.status !== decidedStatus(finding)` (matching `findingFacts`), so a major finding in `areasSection` demoted by a late origin or a keep-code answer displays `Current status: left as is.` while ordinary runs are unchanged.
+
+The table below gives the `PullRequestWords` keys and plain strings added for R1 in English and Korean, keeping every entry a fixed string with no interpolated sentence per [R1 of the review in the writer's words](2026-11-12-review-in-the-writers-words.requirements.md#r1-code-writes-no-sentence-of-the-run).
+
+| Key | English | Korean |
+|---|---|---|
+| `currentDemandLabels.fixNow` | `To fix now` | `지금 고칠 것` |
+| `currentDemandLabels.openQuestions` | `Open questions` | `답하지 않은 질문` |
+| `currentDemandLabels.needsNewReview` | `Needs a new review` | `새 리뷰가 필요함` |
+| `currentDemandLabels.changedByOrigin` | `Changed by a recorded origin` | `기록된 발생 시점으로 바뀐 지적 사항` |
+| `contradictedNextNotice` | `A recorded origin contradicts a decision on at least one finding; that finding receives no fix from the fix pass and needs a new review of the pull request.` | `기록된 결함 발생 시점이 결정과 맞지 않는 지적 사항이 있습니다. 그 지적 사항은 수정 단계가 고치지 않으며, 이 풀 리퀘스트를 새로 리뷰해야 합니다.` |
+| `noMajorDecided` | `No critical or major finding asked for a fix or a question when this review was written.` | `이 리뷰를 쓸 때 고치거나 물을 critical 또는 major 지적 사항은 없었습니다.` |
+| `lateMajorLabel` | `Critical or major findings asking after a recorded origin` | `기록된 발생 시점으로 새로 요구하는 critical 또는 major 지적 사항` |
 
 ### R2: Answered questions and reviewed departures never render as open or show answer commands
 
