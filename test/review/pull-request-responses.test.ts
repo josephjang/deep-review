@@ -282,6 +282,14 @@ describe('the next step after an origin a person records after the writer wrote 
     includes(areas(after), `${en.noMajorDecided} ${en.lateMajorLabel}: [Finding 2](#finding-2).`);
   });
 
+  it('links a major fix an answer brought back under a label that names an answer or an origin, while the summary links no finding an origin changed', () => {
+    const after = renderedOf(respondingPullRequest({ major: 'leave', minor: 'leave' }, [{ ...ripple(), departure }, sweepLeft]).add('answer.recorded', answer('RIPPLE-1', 'accept')).fold(), null);
+    includes(areas(after), `${en.noMajorDecided} ${en.lateMajorLabel}: [Finding 1](#finding-1).`);
+    includes(summary(after), `${en.currentDemandLabels.fixNow}: 1. ${en.currentDemandLabels.openQuestions}: 0. ${en.currentDemandLabels.needsNewReview}: 0.\n`);
+    excludes(summary(after), en.currentDemandLabels.changedByOrigin);
+    assert.deepEqual([en.lateMajorLabel, ko.lateMajorLabel], ['Critical or major findings asking after a recorded answer or origin', '기록된 답이나 발생 시점으로 새로 요구하는 critical 또는 major 지적 사항']);
+  });
+
   it('keeps the floor bounded: the counts of the demand as it stands, and no link', () => {
     const floor = renderedOf(promoted().fold(), { ...writerAnswer(), summary: 's'.repeat(70_000) });
     assert.equal(stepsOf(floor).at(-1), 'floor');

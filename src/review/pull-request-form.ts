@@ -1555,8 +1555,8 @@ function findingLine(view: Page, finding: FindingView, say: Speaker): string {
  * less what a cut takes, and one line for each of its findings; then the
  * critical or major findings that did not act as decided and, as their
  * demand stands, ask for a fix, a question or a new review, as links, so
- * an origin of a person recorded after the writer wrote hides none of
- * them in a fold (R1 of the consistency fixes of the review on a pull
+ * an answer or an origin of a person recorded after the writer wrote
+ * hides none of them in a fold (R1 of the consistency fixes of the review on a pull
  * request). With no major finding that acts, the fixed notice that none
  * did when the review was written stands before those links, or the
  * notice that none asks when there are none.

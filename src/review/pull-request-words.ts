@@ -193,7 +193,7 @@ export interface PullRequestWords {
   readonly areasHeading: string;
   readonly findingsArea: string;
   readonly noMajor: string;
-  /** In place of `noMajor` when a critical or major finding that did not act as decided asks for a fix, a question or a new review as it stands, and the label of those findings (R1 of the consistency fixes). */
+  /** In place of `noMajor` when a critical or major finding that did not act as decided asks for a fix, a question or a new review as it stands, and the label of those findings, which names both an answer and an origin of a person, since either can bring one back (R1 of the consistency fixes). */
   readonly noMajorDecided: string;
   readonly lateMajorLabel: string;
   readonly areaDiagramsCut: string;
@@ -611,7 +611,7 @@ const english: PullRequestWords = {
   findingsArea: 'The major findings that deep-review would fix or asks about',
   noMajor: 'No major finding asks for a fix or a question.',
   noMajorDecided: 'No critical or major finding asked for a fix or a question when this review was written.',
-  lateMajorLabel: 'Critical or major findings asking after a recorded origin',
+  lateMajorLabel: 'Critical or major findings asking after a recorded answer or origin',
   areaDiagramsCut: 'To fit the length GitHub takes, the diagrams of the areas are left out; the writer\'s answer on the machine that holds the run keeps them.',
 
   severityLabel: 'Severity',
@@ -1027,7 +1027,7 @@ const korean: PullRequestWords = {
   findingsArea: 'deep-review가 고치거나 묻는 major 지적 사항',
   noMajor: '고치거나 물을 major 지적 사항은 없습니다.',
   noMajorDecided: '이 리뷰를 쓸 때 고치거나 물을 critical 또는 major 지적 사항은 없었습니다.',
-  lateMajorLabel: '기록된 발생 시점으로 새로 요구하는 critical 또는 major 지적 사항',
+  lateMajorLabel: '기록된 답이나 발생 시점으로 새로 요구하는 critical 또는 major 지적 사항',
   areaDiagramsCut: 'GitHub가 받는 길이에 맞추느라 영역의 다이어그램은 뺐습니다. 설명 모델의 원래 답은 실행 기록이 있는 컴퓨터에 남아 있습니다.',
 
   severityLabel: '심각도',
