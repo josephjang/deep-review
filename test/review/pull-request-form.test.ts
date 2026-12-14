@@ -10,7 +10,7 @@ import { maxPostedLength, type PullRequestForm } from '../../src/review/pull-req
 import { placeFindings } from '../../src/review/pull-request-view.ts';
 import { pullRequestWordTables } from '../../src/review/pull-request-words.ts';
 import type { History } from '../helpers/review-history.ts';
-import { filesWith, formOf, pullRequestRun as run, pullRequestRunBeforeExplanation as runBeforeExplanation, renderedOf, rewritten, withSettings, writerAnswer, answerWithArea, sampleBoundaries, stepsOf, type Boundary, longFindingHistory, paddedAnswer, type WrittenFinding } from '../helpers/pull-request-review.ts';
+import { filesWith, formOf, pullRequestRun as run, pullRequestRunBeforeExplanation as runBeforeExplanation, renderedOf, reranked, rewritten, withSettings, writerAnswer, answerWithArea, sampleBoundaries, stepsOf, type Boundary, longFindingHistory, paddedAnswer, type WrittenFinding } from '../helpers/pull-request-review.ts';
 import { answer, answerableDecisions, askDecision, candidate, decisions, explanation, withReportForm, worker } from '../helpers/review-history.ts';
 
 const head = '2'.repeat(40);
@@ -33,13 +33,6 @@ const section = (body: string, heading: string): string => {
   const ends = ['\n### ', '\n<a id="', '\nReviewed by: ', '\n리뷰한 엔진: '].map((end) => body.indexOf(end, from + heading.length)).filter((at) => at !== -1);
   return body.slice(from, ends.length === 0 ? undefined : Math.min(...ends));
 };
-
-/** The history with the ranking's findings and verdicts changed: `ranked` gives each finding of the ranking anew, `verdicts` each verdict of the first verification. */
-const reranked = (history: History, ranked: (finding: Record<string, unknown>) => Record<string, unknown>, verdicts: (verdict: Record<string, unknown>) => Record<string, unknown> = (verdict) => verdict): History => rewritten(history, (kind, payload) => {
-  if (kind === 'ranking.recorded') return { ...payload, findings: (payload.findings as Record<string, unknown>[]).map(ranked) };
-  if (kind === 'verdicts.recorded' && payload.phase === 'verification') return { ...payload, verdicts: (payload.verdicts as Record<string, unknown>[]).map(verdicts) };
-  return undefined;
-});
 
 /** An answer that kept no part. */
 const empty: WriterAnswer = { core: null, conditions: null, summary: null, areas: null, findings: [], left: null, refuted: null, notExamined: null, risk: null };

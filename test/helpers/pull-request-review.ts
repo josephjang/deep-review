@@ -27,6 +27,13 @@ export function rewritten(history: History, change: (kind: string, payload: Reco
   return result;
 }
 
+/** The history with the ranking's findings and verdicts changed: `ranked` gives each finding of the ranking anew, `verdicts` each verdict of the first verification. */
+export const reranked = (history: History, ranked: (finding: Record<string, unknown>) => Record<string, unknown>, verdicts: (verdict: Record<string, unknown>) => Record<string, unknown> = (verdict) => verdict): History => rewritten(history, (kind, payload) => {
+  if (kind === 'ranking.recorded') return { ...payload, findings: (payload.findings as Record<string, unknown>[]).map(ranked) };
+  if (kind === 'verdicts.recorded' && payload.phase === 'verification') return { ...payload, verdicts: (payload.verdicts as Record<string, unknown>[]).map(verdicts) };
+  return undefined;
+});
+
 /** A run with a refuted candidate beside the findings: RIPPLE-2 at `src/a.ts:9`, which the verifier of RIPPLE-1 refuted. */
 const withRefuted = (history: History): History => rewritten(history, (kind, payload) => {
   if (kind === 'candidates.recorded' && payload.key === 'RIPPLE') return { ...payload, candidates: [...(payload.candidates as unknown[]), candidate('RIPPLE-2', 'RIPPLE', { line: 9, rawLine: 9, summary: 'a stale cache entry after logout' })] };
