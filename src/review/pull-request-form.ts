@@ -1314,7 +1314,7 @@ function summarySection(view: Page, say: Speaker): Section {
  * the demand as it stands, with the findings an origin changed as links
  * except at the floor; then the notice of what happens next, by the
  * demand as it stands, with the command that applies the fixes, and the
- * notice of a contradicted decision, which names no fix pass (R1 of the
+ * notice of a contradicted decision, which gives no `--fix` command (R1 of the
  * consistency fixes of the review on a pull request). The summary and the
  * floor give them.
  */
