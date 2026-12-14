@@ -491,7 +491,7 @@ const english: PullRequestWords = {
   },
   fixCommandLabel: 'Command that applies the fixes',
   currentDemandLabels: { fixNow: 'To fix now', openQuestions: 'Open questions', needsNewReview: 'Needs a new review', changedByOrigin: 'Changed by a recorded origin' },
-  contradictedNextNotice: 'A recorded origin contradicts a decision on at least one finding; that finding receives no fix from the fix pass and needs a new review of the pull request.',
+  contradictedNextNotice: 'A recorded origin contradicts the decision on at least one finding; each such finding receives no fix from the fix pass and needs a new review of the pull request.',
 
   needsHeading: '### What needs a person',
   findingLabel: 'Finding',
@@ -907,7 +907,7 @@ const korean: PullRequestWords = {
   },
   fixCommandLabel: '수정을 적용하는 명령',
   currentDemandLabels: { fixNow: '지금 고칠 것', openQuestions: '답하지 않은 질문', needsNewReview: '새 리뷰가 필요함', changedByOrigin: '기록된 발생 시점으로 바뀐 지적 사항' },
-  contradictedNextNotice: '기록된 결함 발생 시점이 결정과 맞지 않는 지적 사항이 있습니다. 그 지적 사항은 수정 단계가 고치지 않으며, 이 풀 리퀘스트를 새로 리뷰해야 합니다.',
+  contradictedNextNotice: '기록된 결함 발생 시점이 결정과 맞지 않는 지적 사항이 있습니다. 그런 지적 사항은 수정 단계가 고치지 않으며, 이 풀 리퀘스트를 새로 리뷰해야 합니다.',
 
   needsHeading: '### 사람이 해야 할 일',
   findingLabel: '지적 사항',
