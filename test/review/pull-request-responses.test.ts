@@ -10,7 +10,7 @@ import type { PullRequestFile } from '../../src/github/pull-request.ts';
 import type { PullRequestForm } from '../../src/review/pull-request-form.ts';
 import { pullRequestWordTables } from '../../src/review/pull-request-words.ts';
 import { writerTask, type WriterTaskInput } from '../../src/review/writer-task.ts';
-import { renderedOf, rewritten, stepsOf, writerAnswer } from '../helpers/pull-request-review.ts';
+import { renderedOf, reranked, rewritten, stepsOf, writerAnswer } from '../helpers/pull-request-review.ts';
 import { answer, askDecision, carriedEntry, departure, originDecisions, originOfValue, respondingPullRequest, withCarried, type History } from '../helpers/review-history.ts';
 
 // R12 to R15 and R18 to R20 of what a review asks: the review on a pull request.
@@ -212,12 +212,6 @@ describe('an origin a person records after the writer wrote (R2, R19, R20)', () 
   });
 });
 
-/** The history with finding `id` ranked at `severity`, its other events as they are. */
-const withSeverity = (history: History, id: string, severity: string): History => rewritten(history, (kind, payload) => {
-  if (kind !== 'ranking.recorded') return undefined;
-  return { ...payload, findings: (payload.findings as Record<string, unknown>[]).map((finding) => (finding.id === id ? { ...finding, severity } : finding)) };
-});
-
 describe('the next step after an origin a person records after the writer wrote (R1 of the consistency fixes of the review on a pull request)', () => {
   const summary = (form: PullRequestForm): string => sectionOf(form.body, en.summaryHeading);
   const areas = (form: PullRequestForm): string => sectionOf(form.body, en.areasHeading);
@@ -244,7 +238,7 @@ describe('the next step after an origin a person records after the writer wrote 
   });
 
   it('links a promoted major finding after the areas when another critical finding acts', () => {
-    const history = withSeverity(respondingPullRequest({ major: 'follow-up' }, [ripple(), sweepFix('introduced')]), 'SWEEP-1', 'critical');
+    const history = reranked(respondingPullRequest({ major: 'follow-up' }, [ripple(), sweepFix('introduced')]), (finding) => (finding.id === 'SWEEP-1' ? { ...finding, severity: 'critical' } : finding));
     const after = renderedOf(history.add('origin.judged', { id: 'RIPPLE-1', value: 'introduced', note: null }).fold(), null);
     const given = areas(after);
     includes(given, '**[Finding 1](');
@@ -283,7 +277,7 @@ describe('the next step after an origin a person records after the writer wrote 
   });
 
   it('links a contradicted major finding from the major findings', () => {
-    const history = withSeverity(respondingPullRequest({ major: 'leave' }, [ripple(), sweepLeft]), 'SWEEP-1', 'major');
+    const history = reranked(respondingPullRequest({ major: 'leave' }, [ripple(), sweepLeft]), (finding) => (finding.id === 'SWEEP-1' ? { ...finding, severity: 'major' } : finding));
     const after = renderedOf(history.add('origin.judged', { id: 'SWEEP-1', value: 'introduced', note: null }).fold(), null);
     includes(areas(after), `${en.noMajorDecided} ${en.lateMajorLabel}: [Finding 2](#finding-2).`);
   });
