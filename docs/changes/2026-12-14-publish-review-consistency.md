@@ -225,4 +225,18 @@ Verify `howSection` no longer prints `severityValues` in English or Korean while
 
 ## Verification
 
-No checks have run yet.
+### Implementation
+
+The implementation covers R1 through R8 across six commits: `fix(review): align pull request next-step guidance with current demand`, `fix(review): hide commands and open marks for answered items`, `fix(review): disambiguate PR status, Korean fix and code labels`, `fix(review): drop severityValues from PR review, align major labels`, `docs(readme): update pull request review description for Track 0` and `chore(dist): rebuild plugins for Track 0 pull request consistency fixes`. All changes stay in the pure pull request renderer (`src/review/pull-request-form.ts` and `src/review/pull-request-words.ts`), the run report's `severityValuesParagraph` constant (`src/review/report.ts`), `README.md`, tests and the rebuilt plugin bundles under `dist/`.
+
+### Changes of the proposal during the work
+
+An independent read-only design review found one high-severity, four medium-severity and one low-severity issue, each amended in its own commit for high and medium findings and one shared commit for low findings: keeping `--fix` out of the contradicted-origin notice so mixed read-only runs and continued fix runs remain consistent (`docs(changes): keep --fix out of the contradicted-origin notice`), scoping the new-review notice and counts strictly to `current.reason === 'contradicted'` so legacy pre-decision runs stay unchanged (`docs(changes): scope R1 undecided notice to contradicted origins only`), surfacing late critical or major findings in `areasSection` even when other major findings already act and showing `Current status` on `findingLine` (`docs(changes): surface late major changes when majorActing is non-empty`), specifying `summaryFacts(view: Page)` and the exact divergence and link-omission rules (`docs(changes): specify summaryFacts Page parameter and divergence rule`), declaring the exact `PullRequestWords` keys and English/Korean strings for R1 (`docs(changes): declare PullRequestWords keys and strings for R1`), and tightening README, RK1, RK3 and gate wording (`docs(changes): tighten README, test and gate notes from design review`).
+
+### Checks
+
+At the implementation head, `npm run check` passed (`eslint`, `tsc --noEmit` and 4,682 tests: 4,669 passed, 0 failed, 13 skipped), `npm run verify` confirmed `dist/claude` (47 files) and `dist/codex` (51 files) match `skill/` byte for byte, and `npm run typecheck && npm run lint` passed at every implementation commit.
+
+### The gate (R8)
+
+Pending the real pull request review runs (English review dry-run and post, plus Korean dry-run) after opening the pull request.
