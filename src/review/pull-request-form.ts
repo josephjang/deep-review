@@ -390,7 +390,7 @@ function findingRefs(view: Page, numbers: readonly number[]): string {
   }));
 }
 
-/** The status the demand as decided gives a finding in a run that only reviewed, so a status that differs is one an answer gave (R6 of the review in the writer's words; Table 2 of what a review asks). */
+/** The status the demand as decided gives a finding in a run that only reviewed, so a status that differs is one an answer or an origin of a person gave (R6 of the review in the writer's words; Table 2 of what a review asks). */
 function decidedStatus(finding: FindingView): FindingStatus {
   const { decision } = finding;
   if (!acts(finding)) return 'left';
@@ -424,7 +424,7 @@ function lineNoteOf(placement: FindingPlacement): LineNote | null {
   }
 }
 
-/** The facts line of a finding (R5): its severity, its verdict with its marks, how its verifier checked it, its decision, what became of it when an answer changed it, and what the pull request does to its line, with `extra` facts after. */
+/** The facts line of a finding (R5): its severity, its verdict with its marks, how its verifier checked it, its decision, what became of it when an answer or an origin of a person changed it, and what the pull request does to its line, with `extra` facts after. */
 function findingFacts(view: FormView, finding: FindingView, extra: readonly (readonly [string, string])[] = []): string {
   const { words } = view;
   const { basis } = finding.entry.resolution;
@@ -490,7 +490,7 @@ function tiedOrigins(view: FormView, id: string): string[] {
 function lateChangeOf(view: FormView, finding: FindingView): 'left' | 'asked' | 'contradicted' | null {
   const { decided, current } = finding.demand;
   const id = finding.finding.id;
-  if (current.reason === 'contradicted') return 'contradicted';
+  if (contradictedNow(finding)) return 'contradicted';
   if ((current.reason === 'setting') === (decided.reason === 'setting')) return null;
   if (ownPersonOrigin(view.review, id) === null && tiedOrigins(view, id).length === 0) return null;
   if (current.reason === 'setting') return 'left';
@@ -520,6 +520,24 @@ function lateOriginLines(view: Page, finding: FindingView, say: Speaker): string
     facts = numbers.length === 0 ? [] : [[words.tiedOriginLabel, findingRefs(view, numbers)]];
   }
   return [[`${words.lateOriginNotices[change]}${facts.length === 0 ? '' : ` ${factsLine(facts)}`}`]];
+}
+
+/**
+ * The notice below a decided setting notice when a standing answer of a
+ * person, on the finding or on the finding whose fix removes it, lifted
+ * that setting after the writer wrote (R9 of what a review asks; R1 of
+ * the consistency fixes): keeps the finding's place and decided setting
+ * notice unchanged, and gives the fixed notice with the answer's time.
+ */
+function lateAnswerSettingLines(view: FormView, finding: FindingView): string[][] {
+  const { words } = view;
+  const id = finding.finding.id;
+  if (leftNoticeOf(view.review, id) === null || finding.demand.current.reason === 'setting') return [];
+  if (lateChangeOf(view, finding) !== null) return [];
+  const by = supersederOf(view, id);
+  const answer = standingAnswer(view.review, id) ?? (by === null ? null : standingAnswer(view.review, by));
+  if (answer === null) return [];
+  return [[`${words.lateAnswerSettingNotice} ${factsLine([[words.answeredOnLabel, answer.at]])}`]];
 }
 
 /** The writer's title of a finding, from its entry left as is before its entry that acts; none where the writer gave neither. */
@@ -1410,9 +1428,9 @@ function needsSection(view: Page, say: Speaker): Section {
   });
   const items = [...questions, ...departures];
   const looks = reasonsToLook(view, say);
-  const answer = items.length === 0 ? [] : [answerLine(view)];
+  const answer = answerLine(view);
   const none = items.length === 0 ? [[factsLine([[words.questionsLabel, words.none], [words.departuresLabel, words.none], ...(looks.length > 0 ? [] : [[words.conditionsLabel, view.brief.conditions.state === 'judged' ? words.none : words.notJudged] as const])])]] : [];
-  return { lines: blocks([words.needsHeading], ...none, items, ...answer, ...(looks.length === 0 ? [] : [[words.looksNotice], looks])) };
+  return { lines: blocks([words.needsHeading], ...none, items, answer, ...(looks.length === 0 ? [] : [[words.looksNotice], looks])) };
 }
 
 /**
@@ -1689,6 +1707,7 @@ function leftBlock(view: Page, finding: FindingView, say: Speaker): string[] {
     ...why,
     ...settingNoticeLines(view, finding, say),
     ...lateOriginLines(view, finding, say),
+    ...lateAnswerSettingLines(view, finding),
     ...settledFacts(view, finding),
     location === null ? [] : [factsLine([[words.codeLabel, locationLink(view, location)]])],
     finding.left === null ? choiceRecord(view, finding, say) : recordBlocks(view, finding, say),
