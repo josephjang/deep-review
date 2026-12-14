@@ -260,8 +260,8 @@ describe('the next step after an origin a person records after the writer wrote 
     includes(given, `${en.currentDemandLabels.fixNow}: 0. ${en.currentDemandLabels.openQuestions}: 0. ${en.currentDemandLabels.needsNewReview}: 0. ${en.currentDemandLabels.changedByOrigin}: [Finding 1](#finding-1).`);
     includes(given, en.nextNotices.nothing);
     excludes(given, '--fix');
-    includes(areas(after), `${en.statusLabel}: ${en.statusValues.left}.`);
-    excludes(areas(renderedOf(respondingPullRequest({ major: 'follow-up' }, [ripple('introduced'), sweepLeft]).fold(), null, noLine)), `${en.statusLabel}: `);
+    includes(areas(after), `${en.currentStatusLabel}: ${en.statusValues.left}.`);
+    excludes(areas(renderedOf(respondingPullRequest({ major: 'follow-up' }, [ripple('introduced'), sweepLeft]).fold(), null, noLine)), `${en.currentStatusLabel}: `);
   });
 
   it('says a contradicted decision needs a new review and names no fix pass, alone, beside another fix and on a run that went on into its fix pass', () => {

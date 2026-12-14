@@ -138,8 +138,8 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
     assert.equal(section(body, '### What needs a person'), [
       '### What needs a person',
       '',
-      '- **Question: [Finding 2](#finding-2).** In the words of deep-review\'s decider: Should parse accept an empty input? Recommended option: 2. Option that stands until an answer: 1. Edits the code: no. Status: not answered.',
-      `- **Fix against a written rule: [Finding 1](${blob(head, 'src/a.ts', '4')}).** The rule says each caller guards its own input; the fix guards it once in parse() instead, since every caller passes the same file. Status: stands.`,
+      '- **Question: [Finding 2](#finding-2).** In the words of deep-review\'s decider: Should parse accept an empty input? Recommended option: 2. Option that stands until an answer: 1. Edits the code: no. Question status: not answered.',
+      `- **Fix against a written rule: [Finding 1](${blob(head, 'src/a.ts', '4')}).** The rule says each caller guards its own input; the fix guards it once in parse() instead, since every caller passes the same file. Departure review: not reviewed, stands.`,
       '',
       'The person who ran the review answers on the machine that holds the run, with the command below, and the fix pass then applies the answer. A reply on this pull request is not read yet. Command: `deep-review answer --run run-1 --finding <n>`. With one of: `--option <k>`, `--accept`, `--reject`.',
       '',
@@ -154,15 +154,15 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
   it('gives the answered question and departure as answered, with when, and no command', () => {
     const answered = formOf(run().add('answer.recorded', answer('SWEEP-1', 1)).add('answer.recorded', answer('RIPPLE-1', 'reject')).fold());
     const needs = section(answered.body, '### What needs a person');
-    includes(needs, 'Recommended option: 2. Status: answered. Answered with option: 2. Answered on: ');
-    includes(needs, 'Status: rejected, so the fix follows the rule. Answered on: ');
+    includes(needs, 'Recommended option: 2. Question status: answered. Answered with option: 2. Answered on: ');
+    includes(needs, 'Departure review: rejected, so the fix follows the rule. Answered on: ');
     excludes(needs, 'Command:');
   });
 
   it('gives a reviewed departure its status with when, and no notice or command to accept or reject it (R2 of the consistency fixes of the review on a pull request)', () => {
     for (const given of ['accept', 'reject'] as const) {
       const comment = formOf(run().add('answer.recorded', answer('RIPPLE-1', given)).fold()).comments[0]!.body;
-      includes(comment, `Status: ${given === 'accept' ? 'accepted' : 'rejected, so the fix follows the rule'}. Answered on: `);
+      includes(comment, `Departure review: ${given === 'accept' ? 'accepted' : 'rejected, so the fix follows the rule'}. Answered on: `);
       includes(comment, 'The rule says each caller guards its own input');
       for (const gone of ['Command to accept', 'Command to reject', pullRequestWordTables.en.departureNotices['to-come']]) excludes(comment, gone);
     }
@@ -431,7 +431,7 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
   it('names the findings answered after the writer wrote', () => {
     const answered = formOf(run().add('answer.recorded', answer('SWEEP-1', 1)).add('answer.recorded', answer('RIPPLE-1', 'reject')).fold());
     includes(answered.body, `Answered after the writer wrote: [Finding 1](${blob(head, 'src/a.ts', '4')}), [Finding 2](#finding-2).`);
-    includes(answered.comments[0]!.body, 'Status: rejected, so the fix follows the rule. Answered on: ');
+    includes(answered.comments[0]!.body, 'Departure review: rejected, so the fix follows the rule. Answered on: ');
     excludes(answered.body, '--option <k>`');
   });
 });
@@ -534,7 +534,7 @@ describe('the parts of the writer\'s answer and of the verifiers\' notes (R2 to 
       '**What deep-review asks.** deep-review asks whether an empty input is an error, and recommends that it is not.',
       '**The question.** Is an empty file an error? The repository does not say.',
       '| Option | What it means | What it costs | The rule from then on | Edits the code |\n|---|---|---|---|---|\n| 1 | parse() throws. | Callers must catch it. | Empty input is an error. | no |\n| 2 | parse() returns an empty result. | An empty file passes unnoticed. | Empty input is valid. | yes |',
-      'Recommended option: 2. Option that stands until an answer: 1. Edits the code: no. Status: not answered.',
+      'Recommended option: 2. Option that stands until an answer: 1. Edits the code: no. Question status: not answered.',
       '**Why deep-review recommends it.** An empty file is common, and a throw breaks callers that never expected one.',
       'Command: `deep-review answer --run run-1 --finding 2 --option <k>`.',
       '<details><summary>The decision as deep-review recorded it</summary>',
@@ -560,7 +560,7 @@ describe('the parts of the writer\'s answer and of the verifiers\' notes (R2 to 
     const state = withVerdict(run([leftIntended, decisions[1]]).fold(), 'RIPPLE-1', { authorChoice: choice });
     const body = formOf(state).body;
     excludes(section(body, '### What needs a person'), 'Finding 1');
-    inOrder(leftOf(body), ['**Finding 1**', 'Reason: intended, as the repository states.', 'Code at the reviewed head: ', `- Choice its verifier left to the author: ${choice} Settled as: not settled by deep-review`]);
+    inOrder(leftOf(body), ['**Finding 1**', 'Reason: intended, as the repository states.', 'Referenced code: ', `- Choice its verifier left to the author: ${choice} Settled as: not settled by deep-review`]);
   });
 
   it('gives a finding left as is no text in full, since it asks no person to act (PD7 of the settled choice)', () => {
@@ -690,11 +690,11 @@ describe('the comment of a finding (R5, R7, R8, R10, R14)', () => {
       '```mermaid\nsequenceDiagram\n  Caller->>parse: an empty file\n  parse-->>Caller: crash\n```',
       '**What deep-review would do.** Guard the null before parse reads it.',
       '**Against a written rule.** The rule says each caller guards its own input; the fix guards it once in parse() instead, since every caller passes the same file.',
-      'Status: stands.',
+      'Departure review: not reviewed, stands.',
       'The person who ran the review accepts or rejects this departure on the machine that holds the run; `--fix` makes the fix as decided unless it is rejected first. Command to accept: `deep-review answer --run run-1 --finding 1 --accept`. Command to reject: `deep-review answer --run run-1 --finding 1 --reject`.',
       '<details><summary>The decision as deep-review recorded it</summary>\n\nThese are the words an answer and the fix pass apply.\n\n**The fix.** The fix guards the null once, so every caller is safe.\n\nIn the words of deep-review\'s decider:\n- Approach: Guard the null once, before parse reads it.\n- Rejected: Catch the throw in each caller. Why: Leaves the null in parse.\n- Rule: parse throws on a null input.\n- Source: docs/parse.md.\n- The decider\'s reason: Every caller passes the null on an empty input.\n- Grounds: ',
       '<details><summary>How the verifier checked it</summary>\n\nThe verifier traced the code to the result; the report of the run holds its evidence.\n\n</details>',
-      `Code at the reviewed head:\n- [\`src/a.ts:3-4\`](${blob(head, 'src/a.ts', '3-L4')}) An empty file reaches the read on line 4.\n- At the merge base: [\`src/gone.ts:2\`](${blob(base, 'src/gone.ts', '2')}) The removed guard stood here.`,
+      `Referenced code:\n- [\`src/a.ts:3-4\`](${blob(head, 'src/a.ts', '3-L4')}) An empty file reaches the read on line 4.\n- At the merge base: [\`src/gone.ts:2\`](${blob(base, 'src/gone.ts', '2')}) The removed guard stood here.`,
       '<sub>Finding: `RIPPLE-1`. Run: `run-1`.</sub>',
     ]);
     assert.equal(lastLine(comment), `<!-- ${findingMarker('run-1', 'RIPPLE-1')} -->`, 'the marker of a finding is the last line of its comment');
@@ -713,13 +713,13 @@ describe('the comment of a finding (R5, R7, R8, R10, R14)', () => {
       '**The question.** In the words of deep-review\'s decider: Should parse accept an empty input?',
       '| Option | In the words of deep-review\'s decider | What it costs | The rule from then on | Edits the code |',
       '| 1 | Keep accepting it. | Callers that pass one now see the change. | Parse rejects an empty input. | no |',
-      'Recommended option: 2. Option that stands until an answer: 1. Edits the code: no. Status: not answered.',
+      'Recommended option: 2. Option that stands until an answer: 1. Edits the code: no. Question status: not answered.',
       'Command: `deep-review answer --run run-1 --finding 1 --option <k>`.',
       '<details><summary>The decision as deep-review recorded it</summary>',
       '- Grounds: Nothing in the repository states which behavior is meant.',
       '</details>',
       '<details><summary>How the verifier checked it</summary>',
-      'Code at the reviewed head',
+      'Referenced code',
     ]);
   });
 
@@ -731,7 +731,7 @@ describe('the comment of a finding (R5, R7, R8, R10, R14)', () => {
       '**What deep-review would do.** Guard the null before parse reads it.',
       '**Against a written rule.**',
       '<details><summary>The decision as deep-review recorded it</summary>',
-      `Code at the reviewed head: [\`src/a.ts:4\`](${blob(head, 'src/a.ts', '4')}).\n\n<sub>Finding: \`RIPPLE-1\`. Run: \`run-1\`.</sub>`,
+      `Referenced code: [\`src/a.ts:4\`](${blob(head, 'src/a.ts', '4')}).\n\n<sub>Finding: \`RIPPLE-1\`. Run: \`run-1\`.</sub>`,
     ]);
     for (const gone of ['How the verifier checked it', 'sequenceDiagram', 'An empty file reaches the read']) excludes(minor, gone);
   });
@@ -762,7 +762,7 @@ describe('the comment of a finding (R5, R7, R8, R10, R14)', () => {
       '**What deep-review would do.** In the words of deep-review\'s decider: Guard the null once, before parse reads it.',
       '**Against a written rule.**\n\n- Rule: parse throws on a null input.',
       '<details><summary>The decision as deep-review recorded it</summary>',
-      `Code at the reviewed head: [\`src/a.ts:4\`](${blob(head, 'src/a.ts', '4')}).`,
+      `Referenced code: [\`src/a.ts:4\`](${blob(head, 'src/a.ts', '4')}).`,
     ]);
     excludes(fallback, '**The decision as deep-review recorded it**');
   });

@@ -425,7 +425,7 @@ function lineNoteOf(placement: FindingPlacement): LineNote | null {
 function findingFacts(view: FormView, finding: FindingView, extra: readonly (readonly [string, string])[] = []): string {
   const { words } = view;
   const { basis } = finding.entry.resolution;
-  const status = finding.finding.status === decidedStatus(finding) ? [] : [[words.statusLabel, words.statusValues[finding.finding.status]] as const];
+  const status = finding.finding.status === decidedStatus(finding) ? [] : [[words.currentStatusLabel, words.statusValues[finding.finding.status]] as const];
   const note = lineNoteOf(finding.placement);
   return factsLine([
     [words.severityLabel, finding.finding.severity],
@@ -555,8 +555,8 @@ function questionFacts(view: FormView, finding: FindingView): (readonly [string,
   if (question === null) return [];
   const given = question.answer;
   const answer = given !== null && given.option !== null
-    ? [[words.statusLabel, words.questionStatus.answered], [words.answeredLabel, String(given.option)], [words.answeredOnLabel, given.at]] as const
-    : [[words.standingLabel, String(question.default)], [words.editsLabel, question.options[question.default - 1]!.edits ? words.yesNo.yes : words.yesNo.no], [words.statusLabel, words.questionStatus.open]] as const;
+    ? [[words.questionStatusLabel, words.questionStatus.answered], [words.answeredLabel, String(given.option)], [words.answeredOnLabel, given.at]] as const
+    : [[words.standingLabel, String(question.default)], [words.editsLabel, question.options[question.default - 1]!.edits ? words.yesNo.yes : words.yesNo.no], [words.questionStatusLabel, words.questionStatus.open]] as const;
   return [[words.recommendedLabel, String(question.choice)], ...answer];
 }
 
@@ -564,8 +564,8 @@ function questionFacts(view: FormView, finding: FindingView): (readonly [string,
 function departureFacts(view: FormView, finding: FindingView): (readonly [string, string])[] {
   const { words } = view;
   const given = finding.departure?.review ?? null;
-  if (given === null) return [[words.statusLabel, words.departureStatus.stands]];
-  return [[words.statusLabel, given.kind === 'reject' ? words.departureStatus.rejected : words.departureStatus.accepted], [words.answeredOnLabel, given.at]];
+  if (given === null) return [[words.departureStatusLabel, words.departureStatus.stands]];
+  return [[words.departureStatusLabel, given.kind === 'reject' ? words.departureStatus.rejected : words.departureStatus.accepted], [words.answeredOnLabel, given.at]];
 }
 
 /** The mark of a finding the writer did not explain, with its reason (R19 of the review on the pull request); none for one it explained or a run with no explanation. */
@@ -1544,7 +1544,7 @@ function findingLine(view: Page, finding: FindingView, say: Speaker): string {
   const { words } = view;
   const action = actionText(view, finding, say);
   // What became of it when an answer or an origin of a person changed it, as its facts give it (R1 of the consistency fixes of the review on a pull request).
-  const status = finding.finding.status === decidedStatus(finding) ? [] : [[words.statusLabel, words.statusValues[finding.finding.status]] as const];
+  const status = finding.finding.status === decidedStatus(finding) ? [] : [[words.currentStatusLabel, words.statusValues[finding.finding.status]] as const];
   const facts = factsLine([[words.verdictLabel, verdictText(view, finding)], [words.decisionLabel, words.decisionValues[decisionValue(finding)]], ...(finding.question === null ? [] : [[words.recommendedLabel, String(finding.question.choice)] as const]), ...status]);
   // A finding whose text is left out gets the command that prints it after its line (R2, R6 of the review that always posts).
   const shown = shownAs(view, finding);

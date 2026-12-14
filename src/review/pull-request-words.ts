@@ -127,7 +127,10 @@ export interface PullRequestWords {
   readonly recommendedLabel: string;
   readonly standingLabel: string;
   readonly editsLabel: string;
-  readonly statusLabel: string;
+  /** Three labels, so no comment gives two meanings under one (R3 of the consistency fixes of the review on a pull request): what became of a finding once an answer or an origin of a person changed it, whether its question is answered, and whether a person reviewed its departure. */
+  readonly currentStatusLabel: string;
+  readonly questionStatusLabel: string;
+  readonly departureStatusLabel: string;
   readonly answeredLabel: string;
   readonly answeredOnLabel: string;
   readonly yesNo: Readonly<Record<'yes' | 'no', string>>;
@@ -498,12 +501,14 @@ const english: PullRequestWords = {
   recommendedLabel: 'Recommended option',
   standingLabel: 'Option that stands until an answer',
   editsLabel: 'Edits the code',
-  statusLabel: 'Status',
+  currentStatusLabel: 'Current status',
+  questionStatusLabel: 'Question status',
+  departureStatusLabel: 'Departure review',
   answeredLabel: 'Answered with option',
   answeredOnLabel: 'Answered on',
   yesNo: { yes: 'yes', no: 'no' },
   questionStatus: { open: 'not answered', answered: 'answered' },
-  departureStatus: { stands: 'stands', accepted: 'accepted', rejected: 'rejected, so the fix follows the rule' },
+  departureStatus: { stands: 'not reviewed, stands', accepted: 'accepted', rejected: 'rejected, so the fix follows the rule' },
   conditionLabels: { 'public-interface': '**It changes a public interface.**', 'wide-effect': '**It affects many files beyond the ones it changes.**' },
   writerUnexplainedLabel: 'deep-review\'s writer could not explain it from the code',
   filesShowLabel: 'Files that show it',
@@ -667,7 +672,7 @@ const english: PullRequestWords = {
   },
   noBasis: 'The verifier\'s record gives no basis; the report of the run holds its evidence.',
   notVerified: 'No verifier examined it, since its verifier failed twice.',
-  codeLabel: 'Code at the reviewed head',
+  codeLabel: 'Referenced code',
   atBaseLabel: 'At the merge base',
   recordSummary: 'The decision as deep-review recorded it',
   recordNotice: 'These are the words an answer and the fix pass apply.',
@@ -913,12 +918,14 @@ const korean: PullRequestWords = {
   recommendedLabel: '권하는 선택지',
   standingLabel: '답하기 전까지 유지되는 선택지',
   editsLabel: '코드를 고침',
-  statusLabel: '상태',
+  currentStatusLabel: '현재 상태',
+  questionStatusLabel: '질문 상태',
+  departureStatusLabel: '규칙과 다른 수정 검토',
   answeredLabel: '고른 선택지',
   answeredOnLabel: '답한 때',
   yesNo: { yes: '예', no: '아니오' },
   questionStatus: { open: '답하지 않음', answered: '답함' },
-  departureStatus: { stands: '유지됨', accepted: '받아들임', rejected: '거부함, 수정은 규칙을 따름' },
+  departureStatus: { stands: '검토 전, 결정대로 진행', accepted: '받아들임', rejected: '거부함, 수정은 규칙을 따름' },
   conditionLabels: { 'public-interface': '**공개 인터페이스를 바꿉니다.**', 'wide-effect': '**바꾼 파일 밖의 많은 파일에 영향을 줍니다.**' },
   writerUnexplainedLabel: 'deep-review 설명 모델이 코드에서 설명하지 못함',
   filesShowLabel: '이를 보여 주는 파일',
@@ -1033,7 +1040,7 @@ const korean: PullRequestWords = {
   lineLabel: '해당 줄',
   unverifiedMark: '검증 안 됨',
   basisValues: { ran: '실행해 재현함', traced: '코드를 따라가 확인함', read: '코드를 읽어 확인함' },
-  decisionValues: { fix: '고침', 'fix-against-rule': '명문화된 규칙과 다르게 고침', ask: '작성자에게 물음', leave: '그대로 둠' },
+  decisionValues: { fix: '고칠 것', 'fix-against-rule': '명문화된 규칙과 다르게 고칠 것', ask: '작성자에게 물음', leave: '그대로 둠' },
   statusValues: {
     question: '물음',
     fixed: '고침',
@@ -1090,7 +1097,7 @@ const korean: PullRequestWords = {
   },
   noBasis: '검증자의 기록에 확인 방법이 없습니다. 근거는 실행 보고서에 있습니다.',
   notVerified: '검증자가 두 번 실패해 아무도 검토하지 않았습니다.',
-  codeLabel: '리뷰한 head의 코드',
+  codeLabel: '근거 코드',
   atBaseLabel: 'merge base의 코드',
   recordSummary: 'deep-review가 기록한 결정',
   recordNotice: '답과 수정 단계가 적용하는 것은 이 원문입니다.',
