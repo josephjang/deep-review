@@ -23,6 +23,22 @@ const rowOf = (body: string): string => {
   return row;
 };
 
+describe('the counts of the demand as it stands after an answer (R1 of the consistency fixes)', () => {
+  /** Two questions, RIPPLE-1 answered with option `given` after the writer wrote, SWEEP-1 still open. */
+  const answered = (given: number): string => formOf(run([askDecision('RIPPLE-1', false), askDecision('SWEEP-1', false)]).add('answer.recorded', answer('RIPPLE-1', given)).fold(), null).body;
+
+  it('count an answer that keeps the code as nothing to fix, the question still open as open, and give the command, as the notice reads the same question', () => {
+    const body = answered(0);
+    includes(body, `${en.currentDemandLabels.fixNow}: 0. ${en.currentDemandLabels.openQuestions}: 1. ${en.currentDemandLabels.needsNewReview}: 0.\n`);
+    includes(body, en.nextNotices['to-come']);
+    excludes(body, en.nextNotices.nothing);
+  });
+
+  it('count an answer that edits the code as a fix now, beside the question still open', () => {
+    includes(answered(1), `${en.currentDemandLabels.fixNow}: 1. ${en.currentDemandLabels.openQuestions}: 1. ${en.currentDemandLabels.needsNewReview}: 0.\n`);
+  });
+});
+
 describe('the rows of the minor findings after an answer or an origin of a person', () => {
   it('give a minor fix that an origin lets a setting leave as left as is, beside the notice that nothing needs to change', () => {
     const history = respondingPullRequest({ major: 'leave', minor: 'leave' }, [rippleExisting, sweepFix]);

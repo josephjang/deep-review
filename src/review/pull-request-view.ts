@@ -425,11 +425,11 @@ export const openDeparture = (view: FindingView): boolean => view.departure !== 
 /** Whether a finding is minor; critical findings count with the major ones. */
 export const isMinor = (view: FindingView): boolean => view.finding.severity === 'minor';
 
-/** Whether the demand of a finding as it stands asks for a fix of its own, the edit an answer chose included, or for an answer: what the fix pass and the answers still owe (R1 of the consistency fixes of the review on a pull request). */
-export const asksNow = (view: FindingView): boolean => {
-  const { current } = view.demand;
-  return (current.kind === 'edit' && current.reason !== 'removed-by-fix') || current.kind === 'answer';
-};
+/** Whether the demand of a finding as it stands asks for a fix of its own, the edit an answer chose included, and not the fix of another finding that removes it: what the fix pass still owes (R1 of the consistency fixes of the review on a pull request). */
+export const editsNow = (view: FindingView): boolean => view.demand.current.kind === 'edit' && view.demand.current.reason !== 'removed-by-fix';
+
+/** Whether the demand of a finding as it stands asks for a fix of its own or for an answer to its open question: what the fix pass and the answers still owe (R1 of the consistency fixes of the review on a pull request). */
+export const asksNow = (view: FindingView): boolean => editsNow(view) || openQuestion(view);
 
 /** Whether an origin of a person contradicts the decision on a finding, which then needs a new review of the pull request (R20 of what a review asks). */
 export const contradictedNow = (view: FindingView): boolean => view.demand.current.reason === 'contradicted';
