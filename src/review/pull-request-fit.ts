@@ -7,7 +7,7 @@
  * prefix into what each section of the body reads. Pure: it renders
  * nothing.
  */
-import { diagramsShown, hasRecord, inFull, isMinor, leftAsIs, minorActing, openDeparture, openQuestion, riskReasonsShown, type FindingView, type FormView } from './pull-request-view.ts';
+import { asksLate, diagramsShown, hasRecord, inFull, isMinor, leftAsIs, minorActing, openDeparture, openQuestion, riskReasonsShown, type FindingView, type FormView } from './pull-request-view.ts';
 import { choicesShown } from './state.ts';
 
 /**
@@ -65,7 +65,10 @@ const lastRankedFirst = (findings: readonly FindingView[]): FindingView[] => [..
  * The order of R2 for a run, as its steps (TD1): only the steps that name
  * a piece the run has, each row's findings the last-ranked first, a
  * finding that waits on a person skipped by rows 2, 4, 6 and 7 and taken
- * by rows 8 and 9, and the floor last. The fold of the reasons for the
+ * by rows 8 and 9, and the floor last. A critical or major finding that
+ * asks after an answer or an origin of a person (`asksLate`) is kept as
+ * long as one that waits on a person, since the summary and the major
+ * findings link it. The fold of the reasons for the
  * grade is the first piece of row 2, whole, before the record of any
  * finding: like a record, it is a text that a reader opens to check a
  * statement that stays (R10 of the risk of a change).
@@ -73,7 +76,8 @@ const lastRankedFirst = (findings: readonly FindingView[]): FindingView[] => [..
 export function fitOrder(view: FormView): FitStep[] {
   const left = lastRankedFirst(leftAsIs(view));
   const full = lastRankedFirst(view.findings.filter(inFull));
-  const free = (finding: FindingView): boolean => !waitsOnPerson(finding);
+  const kept = (finding: FindingView): boolean => waitsOnPerson(finding) || asksLate(finding);
+  const free = (finding: FindingView): boolean => !kept(finding);
   const record = (finding: FindingView): FitStep => ({ piece: 'record', finding: finding.finding.id });
   const freeFull = full.filter(free);
   return [
@@ -86,8 +90,8 @@ export function fitOrder(view: FormView): FitStep[] {
     ...(diagramsShown(view) ? [{ piece: 'diagrams' } as const] : []),
     ...freeFull.map((finding): FitStep => ({ piece: 'text', finding: finding.finding.id })),
     ...freeFull.filter(isMinor).map((finding): FitStep => ({ piece: 'line', finding: finding.finding.id })),
-    ...lastRankedFirst([...left, ...full]).filter((finding) => waitsOnPerson(finding) && hasRecord(finding)).map(record),
-    ...left.filter(waitsOnPerson).map((finding): FitStep => ({ piece: 'left', finding: finding.finding.id })),
+    ...lastRankedFirst([...left, ...full]).filter((finding) => kept(finding) && hasRecord(finding)).map(record),
+    ...left.filter(kept).map((finding): FitStep => ({ piece: 'left', finding: finding.finding.id })),
     { piece: 'floor' },
   ];
 }

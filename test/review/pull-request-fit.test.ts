@@ -20,6 +20,8 @@ interface Built {
   readonly choice?: 'settled' | 'open';
   /** The writer drew a diagram of the finding. */
   readonly diagram?: boolean;
+  /** The demand as it stands, when an answer or an origin of a person changed it from the one decided. */
+  readonly current?: { readonly kind: string; readonly reason: string };
 }
 
 /** A finding as the order reads it, built from `built`, its id `F<number>`. */
@@ -30,7 +32,7 @@ function finding(built: Built): FindingView {
   const [kind, reason] = decision === null ? ['undecided', 'no-decision'] : decision === 'fix' ? ['edit', 'fix'] : decision === 'ask' ? ['answer', 'question'] : ['nothing', 'left'];
   const decided = { kind, reason, setting: null, kept: [], later: false };
   return {
-    demand: { decided, current: decided },
+    demand: { decided, current: built.current === undefined ? decided : { ...decided, ...built.current } },
     finding: { id, number: built.number, severity: built.severity ?? 'major', verdict: built.verdict ?? 'CONFIRMED' },
     decision: decision === null ? null : { id, decision, settled },
     placement: { finding: id, place: built.place ?? 'body', reason: 'outside-the-diff' },
@@ -126,6 +128,19 @@ describe('the order of what leaves a body that does not fit', () => {
       { number: 6 },
     ]);
     assert.deepEqual(order, ['minor-table', 'record:6', 'text:6', 'record:5', 'record:3', 'record:2', 'record:1', 'left:4', 'left:3', 'floor']);
+  });
+
+  it('keeps a critical or major finding left as decided that asks for a fix or a new review as its demand stands as long as one that waits on a person, so the links to it lead to it, and a minor one as any other (R1 of the consistency fixes of the review on a pull request)', () => {
+    const fix = { kind: 'edit', reason: 'fix' };
+    const order = orderOf([
+      { number: 1, decision: 'leave', leftText: true, current: fix },
+      { number: 2, decision: 'leave', leftText: true, severity: 'critical', current: { kind: 'nothing', reason: 'contradicted' } },
+      { number: 3, decision: 'leave', leftText: true, severity: 'minor', current: fix },
+      { number: 4, decision: 'leave', leftText: true },
+      { number: 5, severity: 'minor' },
+    ]);
+    assert.deepEqual(order, ['minor-table', 'record:4', 'record:3', 'record:5', 'left:4', 'left:3', 'text:5', 'line:5', 'record:2', 'record:1', 'left:2', 'left:1', 'floor']);
+    assert.deepEqual(orderOf([{ number: 1, decision: 'leave', leftText: true, current: { kind: 'edit', reason: 'removed-by-fix' } }]), ['record:1', 'left:1', 'floor'], 'a fix another fix removes asks for nothing of its own');
   });
 
   it('takes a finding left as is whose verifier named a choice the decision settled in rows 2 and 4, as any other (R4, PD8)', () => {
