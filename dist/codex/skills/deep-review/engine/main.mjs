@@ -40407,6 +40407,7 @@ var init_pull_request_words = __esm({
         asked: "After the writer wrote this review, a person recorded an origin, and this review now asks the change to correct this finding, as deep-review decided.",
         contradicted: "After the writer wrote this review, a person recorded an origin that contradicts the decision, so the decision no longer applies. A new review of the pull request gets this origin."
       },
+      lateAnswerSettingNotice: "After the writer wrote this review, a person recorded an answer that lifts the setting above, so what this review asks now follows that answer.",
       lateOriginLabel: "Origin a person recorded",
       recordedOnLabel: "Recorded on",
       noteLabel: "Note",
@@ -40807,6 +40808,7 @@ var init_pull_request_words = __esm({
         asked: "\uC124\uBA85 \uBAA8\uB378\uC774 \uC774 \uB9AC\uBDF0\uB97C \uC4F4 \uB4A4\uC5D0 \uC0AC\uB78C\uC774 \uACB0\uD568\uC774 \uC0DD\uAE34 \uC2DC\uC810\uC744 \uAE30\uB85D\uD588\uC2B5\uB2C8\uB2E4. \uC774\uC81C \uC774 \uB9AC\uBDF0\uB294 deep-review\uAC00 \uACB0\uC815\uD55C \uB300\uB85C \uC774 \uC9C0\uC801 \uC0AC\uD56D\uC744 \uC774 \uBCC0\uACBD\uC5D0\uC11C \uACE0\uCE58\uB77C\uACE0 \uC694\uAD6C\uD569\uB2C8\uB2E4.",
         contradicted: "\uC124\uBA85 \uBAA8\uB378\uC774 \uC774 \uB9AC\uBDF0\uB97C \uC4F4 \uB4A4\uC5D0 \uC0AC\uB78C\uC774 \uACB0\uC815\uACFC \uB9DE\uC9C0 \uC54A\uB294 \uACB0\uD568\uC774 \uC0DD\uAE34 \uC2DC\uC810\uC744 \uAE30\uB85D\uD588\uC73C\uBBC0\uB85C, \uC774 \uACB0\uC815\uC740 \uB354 \uC774\uC0C1 \uC801\uC6A9\uB418\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uC774 \uD480 \uB9AC\uD018\uC2A4\uD2B8\uB97C \uC0C8\uB85C \uB9AC\uBDF0\uD558\uBA74 \uC774 \uAE30\uB85D\uC744 \uBC18\uC601\uD569\uB2C8\uB2E4."
       },
+      lateAnswerSettingNotice: "\uC124\uBA85 \uBAA8\uB378\uC774 \uC774 \uB9AC\uBDF0\uB97C \uC4F4 \uB4A4\uC5D0 \uC0AC\uB78C\uC774 \uC704\uC758 \uC124\uC815\uC744 \uD478\uB294 \uB2F5\uC744 \uAE30\uB85D\uD588\uC2B5\uB2C8\uB2E4. \uC774\uC81C \uC774 \uB9AC\uBDF0\uAC00 \uC694\uAD6C\uD558\uB294 \uAC83\uC740 \uADF8 \uB2F5\uC744 \uB530\uB985\uB2C8\uB2E4.",
       lateOriginLabel: "\uC0AC\uB78C\uC774 \uAE30\uB85D\uD55C \uACB0\uD568\uC774 \uC0DD\uAE34 \uC2DC\uC810",
       recordedOnLabel: "\uAE30\uB85D\uD55C \uC2DC\uAC01",
       noteLabel: "\uBA54\uBAA8",
@@ -41058,7 +41060,7 @@ var init_pull_request_view = __esm({
     editsNow = (view) => view.demand.current.kind === "edit" && view.demand.current.reason !== "removed-by-fix";
     asksNow = (view) => editsNow(view) || openQuestion(view);
     contradictedNow = (view) => view.demand.current.reason === "contradicted";
-    asksLate = (view) => !isMinor(view) && !acts(view) && (asksNow(view) || contradictedNow(view));
+    asksLate = (view) => !isMinor(view) && !acts(view) && (asksNow(view) || view.demand.current.kind === "edit" && view.demand.decided.kind !== "edit" || contradictedNow(view));
     inFull = (view) => acts(view) && view.placement.place === "body";
     majorActing = (view) => view.findings.filter((finding) => !isMinor(finding) && acts(finding));
     areaDiagramsShown = (view) => majorActing(view).length > 0 && view.areas !== null && view.areas.some((area) => area.diagram !== null);
@@ -46813,7 +46815,7 @@ function tiedOrigins(view, id) {
 function lateChangeOf(view, finding) {
   const { decided, current } = finding.demand;
   const id = finding.finding.id;
-  if (current.reason === "contradicted") return "contradicted";
+  if (contradictedNow(finding)) return "contradicted";
   if (current.reason === "setting" === (decided.reason === "setting")) return null;
   if (ownPersonOrigin(view.review, id) === null && tiedOrigins(view, id).length === 0) return null;
   if (current.reason === "setting") return "left";
@@ -46837,6 +46839,16 @@ function lateOriginLines(view, finding, say) {
     facts = numbers.length === 0 ? [] : [[words.tiedOriginLabel, findingRefs(view, numbers)]];
   }
   return [[`${words.lateOriginNotices[change]}${facts.length === 0 ? "" : ` ${factsLine(facts)}`}`]];
+}
+function lateAnswerSettingLines(view, finding) {
+  const { words } = view;
+  const id = finding.finding.id;
+  if (leftNoticeOf(view.review, id) === null || finding.demand.current.reason === "setting") return [];
+  if (lateChangeOf(view, finding) !== null) return [];
+  const by = supersederOf(view, id);
+  const answer3 = standingAnswer(view.review, id) ?? (by === null ? null : standingAnswer(view.review, by));
+  if (answer3 === null) return [];
+  return [[`${words.lateAnswerSettingNotice} ${factsLine([[words.answeredOnLabel, answer3.at]])}`]];
 }
 function titleLine(view, finding, say) {
   const text3 = titleText(view, finding, say);
@@ -47343,9 +47355,9 @@ function needsSection(view, say) {
   });
   const items = [...questions, ...departures];
   const looks = reasonsToLook(view, say);
-  const answer3 = items.length === 0 ? [] : [answerLine2(view)];
+  const answer3 = answerLine2(view);
   const none = items.length === 0 ? [[factsLine([[words.questionsLabel, words.none], [words.departuresLabel, words.none], ...looks.length > 0 ? [] : [[words.conditionsLabel, view.brief.conditions.state === "judged" ? words.none : words.notJudged]]])]] : [];
-  return { lines: blocks([words.needsHeading], ...none, items, ...answer3, ...looks.length === 0 ? [] : [[words.looksNotice], looks]) };
+  return { lines: blocks([words.needsHeading], ...none, items, answer3, ...looks.length === 0 ? [] : [[words.looksNotice], looks]) };
 }
 function answerLine2(view) {
   const { words } = view;
@@ -47534,6 +47546,7 @@ function leftBlock(view, finding, say) {
     ...why,
     ...settingNoticeLines(view, finding, say),
     ...lateOriginLines(view, finding, say),
+    ...lateAnswerSettingLines(view, finding),
     ...settledFacts(view, finding),
     location === null ? [] : [factsLine([[words.codeLabel, locationLink(view, location)]])],
     finding.left === null ? choiceRecord(view, finding, say) : recordBlocks(view, finding, say)
