@@ -70,4 +70,17 @@ describe('shortening a long body with a critical or major finding that asks late
     includes(form.body, `${en.lateMajorLabel}: [Finding 1](#finding-1).`);
     includes(form.body, '<a id="finding-1"></a>');
   });
+
+  it('links a superseded major finding promoted late under lateMajorLabel without double-counting To fix now', () => {
+    const majorSuperseded = { ...originDecisions[1]!, id: 'RIPPLE-1', leave: { reason: 'superseded', supersededBy: 'SWEEP-1' }, origin: originOfValue('existing') };
+    const minorSuperseder = { ...sweepFix, origin: originOfValue('existing') };
+    const history = respondingPullRequest({ major: 'follow-up', minor: 'follow-up' }, [majorSuperseded, minorSuperseder]);
+    const before = renderedOf(history.fold(), null);
+    includes(before.body, en.noMajor);
+    excludes(before.body, en.lateMajorLabel);
+    const after = renderedOf(history.add('origin.judged', { id: 'RIPPLE-1', value: 'introduced', note: null }).fold(), null);
+    includes(after.body, `${en.currentDemandLabels.fixNow}: 1. ${en.currentDemandLabels.openQuestions}: 0. ${en.currentDemandLabels.needsNewReview}: 0.`);
+    includes(after.body, `${en.noMajorDecided} ${en.lateMajorLabel}: [Finding 1](#finding-1).`);
+    excludes(after.body, en.noMajor);
+  });
 });
