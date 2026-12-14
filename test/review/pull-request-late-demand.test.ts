@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { pullRequestWordTables } from '../../src/review/pull-request-words.ts';
+import { formOf, pullRequestRun as run, renderedOf } from '../helpers/pull-request-review.ts';
+import { answer, askDecision, decisions, originDecisions, originOfValue, respondingPullRequest } from '../helpers/review-history.ts';
+
+// R1 of the consistency fixes of the review on a pull request: what the body says of a finding whose demand changed after the writer wrote.
+
+const en = pullRequestWordTables.en;
+
+const includes = (text: string, part: string): void => assert.ok(text.includes(part), `${JSON.stringify(part)} in:\n${text}`);
+const excludes = (text: string, part: string): void => assert.ok(!text.includes(part), `no ${JSON.stringify(part)} in:\n${text}`);
+
+/** RIPPLE-1, a major fix, with the origin `existing`. */
+const rippleExisting = { ...originDecisions[0]!, origin: originOfValue('existing') };
+/** SWEEP-1 as a minor fix with the origin `introduced`. */
+const sweepFix = { ...originDecisions[1]!, decision: 'fix', fix: originDecisions[0]!.fix, leave: null, origin: originOfValue('introduced') };
+
+/** The row of the minor table that gives Finding 2. */
+const rowOf = (body: string): string => {
+  const row = body.split('\n').find((line) => line.startsWith('| [Finding 2](#finding-2) |'));
+  assert.ok(row !== undefined, body);
+  return row;
+};
+
+describe('the rows of the minor findings after an answer or an origin of a person', () => {
+  it('give a minor fix that an origin lets a setting leave as left as is, beside the notice that nothing needs to change', () => {
+    const history = respondingPullRequest({ major: 'leave', minor: 'leave' }, [rippleExisting, sweepFix]);
+    const after = renderedOf(history.add('origin.judged', { id: 'SWEEP-1', value: 'existing', note: null }).fold(), null);
+    includes(after.body, en.nextNotices.nothing);
+    includes(rowOf(after.body), `${en.currentStatusLabel}: ${en.statusValues.left}. |`);
+    excludes(rowOf(renderedOf(respondingPullRequest({ major: 'leave', minor: 'leave' }, [rippleExisting, sweepFix]).fold(), null).body), `${en.currentStatusLabel}: `);
+  });
+
+  it('give a minor question answered with an option that keeps the code as left as is, one answered with an edit as to fix, and one not answered no status', () => {
+    const asked = (): ReturnType<typeof run> => run([decisions[0], askDecision('SWEEP-1', false)]);
+    includes(rowOf(formOf(asked().add('answer.recorded', answer('SWEEP-1', 0)).fold(), null).body), `${en.currentStatusLabel}: ${en.statusValues.left}. |`);
+    includes(rowOf(formOf(asked().add('answer.recorded', answer('SWEEP-1', 1)).fold(), null).body), `${en.currentStatusLabel}: ${en.statusValues.planned}. |`);
+    excludes(rowOf(formOf(asked().fold(), null).body), `${en.currentStatusLabel}: `);
+  });
+});

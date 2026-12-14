@@ -398,6 +398,9 @@ function decidedStatus(finding: FindingView): FindingStatus {
   return 'question';
 }
 
+/** What became of a finding when an answer or an origin of a person changed it, as a fact; none when its status is the one its demand as decided gives (R1 of the consistency fixes of the review on a pull request). */
+const currentStatusFact = (view: FormView, finding: FindingView): (readonly [string, string])[] => (finding.finding.status === decidedStatus(finding) ? [] : [[view.words.currentStatusLabel, view.words.statusValues[finding.finding.status]]]);
+
 /** The decision on a finding as its facts name it. */
 function decisionValue(finding: FindingView): DecisionValue {
   const { decision } = finding;
@@ -1598,7 +1601,7 @@ function inFullSection(view: Page, say: Speaker): Section {
 }
 
 
-/** The minor findings (R13): their counts as facts, those whose reach is not given only when there are any, those whose question or departure still needs a person, then their table folded, or, cut, the notice in its place. */
+/** The minor findings (R13): their counts as facts, those whose reach is not given only when there are any, those whose question or departure still needs a person, then their table folded, each row with what became of its finding when an answer or an origin changed it, or, cut, the notice in its place. */
 function minorSection(view: Page, say: Speaker): Section {
   const { words } = view;
   const minor = minorActing(view);
@@ -1618,7 +1621,9 @@ function minorSection(view: Page, say: Speaker): Section {
     // The decision as data only where the row would otherwise hide a departure from a written rule, as the area lines show it.
     const decided = decisionValue(finding) === 'fix-against-rule' ? [[words.decisionLabel, words.decisionValues['fix-against-rule']] as const] : [];
     const asked = finding.question === null ? [] : [[words.recommendedLabel, String(finding.question.choice)] as const];
-    const facts = decided.length + asked.length === 0 ? [] : [factsLine([...decided, ...asked])];
+    // A row reads the demand as decided, so it gives what became of the finding when an answer or an origin of a person changed it, as an area's line does.
+    const status = currentStatusFact(view, finding);
+    const facts = decided.length + asked.length + status.length === 0 ? [] : [factsLine([...decided, ...asked, ...status])];
     return [findingRef(view, finding), titleText(view, finding, say), words.kindValues[finding.kind ?? 'none'], verdictText(view, finding), [...(action === null ? [] : [action]), ...facts].join(' ')];
   });
   return { lines: blocks([words.minorHeading], [counts], details(words.minorSummary, factsTable([columns.number, columns.finding, columns.kind, columns.verdict, columns.action], rows))) };
