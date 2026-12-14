@@ -45,7 +45,7 @@ import { shownCommitLength } from '../related/scope.ts';
 import type { CitationResult } from './vocabulary.ts';
 import { firstFit, fitOrder, leftOutOf, nothingLeftOut, takes, unsettledChoices, type FitStep, type LeftOut } from './pull-request-fit.ts';
 import type { ApprovalSource, DecisionValue, LeftOutKind, LineNote, PullRequestWords, RecordedSpeaker, WholePiece, WriterPart } from './pull-request-words.ts';
-import { acts, areaDiagramsShown, coreDiagramShown, findingDiagramShown, formViewOf, hasRecord, inFull, isMinor, leftAsIs, leftNoticeOf, listedLater, majorActing, minorActing, openDeparture, openQuestion, plausibleFix, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type PullRequestFormInput } from './pull-request-view.ts';
+import { acts, areaDiagramsShown, asksLate, asksNow, contradictedNow, coreDiagramShown, findingDiagramShown, formViewOf, hasRecord, inFull, isMinor, leftAsIs, leftNoticeOf, listedLater, majorActing, minorActing, openDeparture, openQuestion, plausibleFix, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type PullRequestFormInput } from './pull-request-view.ts';
 import { shortRunId } from './runs.ts';
 import { choicesShown } from './state.ts';
 import { approvalPolicies, severities, type ApprovingPolicy, type ChangeConditionName, type FindingPlace, type PlaceReason, type RiskGrade } from './vocabulary.ts';
@@ -1304,15 +1304,6 @@ function summarySection(view: Page, say: Speaker): Section {
   return { lines: blocks([view.words.summaryHeading], ...written, ...summaryFacts(view)) };
 }
 
-/** Whether the demand of a finding as it stands asks for a fix of its own, the edit an answer chose included, or for an answer: what the fix pass and the answers still owe (R1 of the consistency fixes of the review on a pull request). */
-const asksNow = (finding: FindingView): boolean => {
-  const { current } = finding.demand;
-  return (current.kind === 'edit' && current.reason !== 'removed-by-fix') || current.kind === 'answer';
-};
-
-/** Whether an origin of a person contradicts the decision on a finding, which then needs a new review of the pull request (R20 of what a review asks). */
-const contradictedNow = (finding: FindingView): boolean => finding.demand.current.reason === 'contradicted';
-
 /**
  * The table of the findings by severity and by decision, by the demand as
  * decided, which the writer's summary above it reads (R6 of the review in
@@ -1565,7 +1556,7 @@ function findingLine(view: Page, finding: FindingView, say: Speaker): string {
  */
 function areasSection(view: Page, say: Speaker): Section {
   const { words } = view;
-  const late = view.findings.filter((finding) => !isMinor(finding) && !acts(finding) && (asksNow(finding) || contradictedNow(finding)));
+  const late = view.findings.filter(asksLate);
   const lateLine = late.length === 0 ? '' : factsLine([[words.lateMajorLabel, findingRefs(view, late.map((finding) => finding.finding.number))]]);
   if (majorActing(view).length === 0) return { lines: [words.areasHeading, '', late.length === 0 ? words.noMajor : `${words.noMajorDecided} ${lateLine}`] };
   const diagrams = !view.leftOut.diagrams;
