@@ -5,6 +5,7 @@ import { describe, it } from 'node:test';
 import { layers } from '../../src/config/settings.ts';
 import { briefOf, findingStatuses } from '../../src/review/brief.ts';
 import { pullRequestLanguages, pullRequestWords, pullRequestWordTables, type PullRequestWords } from '../../src/review/pull-request-words.ts';
+import { severityValuesParagraph } from '../../src/review/report.ts';
 import { leaveReasons, settleSteps, verdictBases } from '../../src/review/vocabulary.ts';
 import { fragmentsDirectoryName, repositoryRolesRoot } from '../../src/roles/assemble.ts';
 import { formOf, pullRequestRun as run, withSettings } from '../helpers/pull-request-review.ts';
@@ -140,12 +141,18 @@ describe('a review in the language the run recorded (R15)', () => {
     assert.equal(french.body, english.body);
   });
 
-  it('define the three values a severity is read from, each one the rubric defines, in its order, in every language (finding 23 of the review of the severity rubric)', () => {
+  it('define the three values a severity is read from in the run report, each one the rubric defines, in its order (finding 23 of the review of the severity rubric; R6 of the consistency fixes of the review on a pull request)', () => {
     const list = readFileSync(join(repositoryRolesRoot(), fragmentsDirectoryName, 'phase4-list.md'), 'utf8');
     const values = [...list.matchAll(/^- `([a-z-]+)`: /gm)].map((match) => match[1]);
     assert.equal(values.length, 10, 'the rubric defines ten values');
-    for (const language of pullRequestLanguages) {
-      assert.deepEqual([...pullRequestWordTables[language].severityValues.matchAll(/`([a-z-]+)`/g)].map((match) => match[1]), values, language);
+    assert.deepEqual([...severityValuesParagraph.matchAll(/`([a-z-]+)`/g)].map((match) => match[1]), values);
+  });
+
+  it('leave the values a severity is read from out of how the review worked, in every language, since the review shows no reason (R6 of the consistency fixes)', () => {
+    for (const [form, words] of [[english, pullRequestWordTables.en], [korean, pullRequestWordTables.ko]] as const) {
+      const how = form.body.slice(form.body.indexOf(`${words.howHeading}\n`), form.body.indexOf(`${words.areasHeading}\n`));
+      assert.ok(how.includes(words.severityMeanings), how);
+      for (const value of ['`loss`', '`costly`', '`self-fixed`', '`unnoticed`', 'effect', 'recovery']) assert.ok(!how.includes(value), `${value} in:\n${how}`);
     }
   });
 });

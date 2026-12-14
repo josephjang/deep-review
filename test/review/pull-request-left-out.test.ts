@@ -81,7 +81,7 @@ describe('the pieces a body leaves out one finding at a time', () => {
     const body = at(samples(), order.slice(0, 7));
     excludes(body, '### Finding 1');
     excludes(body, '(#finding-1)');
-    includes(body, '- **Finding 1.** parse() reads the null before any guard. Verdict: CONFIRMED. Decision: fix. Guard the null before parse reads it. Command that prints it: `deep-review report --run run-1 --finding 1`.');
+    includes(body, '- **Finding 1.** parse() reads the null before any guard. Severity: major. Verdict: CONFIRMED. Decision: fix. Guard the null before parse reads it. Command that prints it: `deep-review report --run run-1 --finding 1`.');
     excludes(body, '- <a id="finding-1"></a>');
   });
 
