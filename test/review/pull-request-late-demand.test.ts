@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { pullRequestWordTables } from '../../src/review/pull-request-words.ts';
-import { formOf, pullRequestRun as run, renderedOf } from '../helpers/pull-request-review.ts';
+import { formOf, pullRequestRun as run, renderedOf, stepsOf, writerAnswer } from '../helpers/pull-request-review.ts';
 import { answer, askDecision, decisions, originDecisions, originOfValue, respondingPullRequest } from '../helpers/review-history.ts';
 
 // R1 of the consistency fixes of the review on a pull request: what the body says of a finding whose demand changed after the writer wrote.
@@ -53,5 +53,21 @@ describe('the rows of the minor findings after an answer or an origin of a perso
     includes(rowOf(formOf(asked().add('answer.recorded', answer('SWEEP-1', 0)).fold(), null).body), `${en.currentStatusLabel}: ${en.statusValues.left}. |`);
     includes(rowOf(formOf(asked().add('answer.recorded', answer('SWEEP-1', 1)).fold(), null).body), `${en.currentStatusLabel}: ${en.statusValues.planned}. |`);
     excludes(rowOf(formOf(asked().fold(), null).body), `${en.currentStatusLabel}: `);
+  });
+});
+
+describe('shortening a long body with a critical or major finding that asks late', () => {
+  it('drops an ordinary left finding before a late-asking major finding so links in the summary and major findings stay live', () => {
+    const history = respondingPullRequest({ major: 'follow-up' }, [rippleExisting, originDecisions[1]!]).add('origin.judged', { id: 'RIPPLE-1', value: 'introduced', note: null });
+    const left = [
+      { id: 'RIPPLE-1', title: 'parse() reads the null before any guard.', why: 'Left for a later change when written.' },
+      { id: 'SWEEP-1', title: 'Minor outside finding.', why: 'w'.repeat(58_000) },
+    ];
+    const form = renderedOf(history.fold(), { ...writerAnswer(), findings: [], left });
+    assert.ok(stepsOf(form).includes('left:SWEEP-1'), `expected left:SWEEP-1 in ${stepsOf(form).join(', ')}`);
+    assert.ok(!stepsOf(form).includes('left:RIPPLE-1'), `expected RIPPLE-1 kept in ${stepsOf(form).join(', ')}`);
+    includes(form.body, `${en.currentDemandLabels.changedByOrigin}: [Finding 1](#finding-1).`);
+    includes(form.body, `${en.lateMajorLabel}: [Finding 1](#finding-1).`);
+    includes(form.body, '<a id="finding-1"></a>');
   });
 });

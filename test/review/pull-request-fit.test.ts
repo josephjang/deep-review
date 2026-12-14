@@ -134,7 +134,7 @@ describe('the order of what leaves a body that does not fit', () => {
     const fix = { kind: 'edit', reason: 'fix' };
     const order = orderOf([
       { number: 1, decision: 'leave', leftText: true, current: fix },
-      { number: 2, decision: 'leave', leftText: true, severity: 'critical', current: { kind: 'nothing', reason: 'contradicted' } },
+      { number: 2, decision: 'leave', leftText: true, severity: 'critical', current: { kind: 'undecided', reason: 'contradicted' } },
       { number: 3, decision: 'leave', leftText: true, severity: 'minor', current: fix },
       { number: 4, decision: 'leave', leftText: true },
       { number: 5, severity: 'minor' },
