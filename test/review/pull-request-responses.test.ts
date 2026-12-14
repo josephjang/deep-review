@@ -258,7 +258,7 @@ describe('the next step after an origin a person records after the writer wrote 
     excludes(areas(renderedOf(respondingPullRequest({ major: 'follow-up' }, [ripple('introduced'), sweepLeft]).fold(), null, noLine)), `${en.currentStatusLabel}: `);
   });
 
-  it('says a contradicted decision needs a new review and names no fix pass, alone, beside another fix and on a run that went on into its fix pass', () => {
+  it('says a contradicted decision needs a new review and gives no --fix command, alone, beside another fix and on a run that went on into its fix pass', () => {
     const alone = renderedOf(respondingPullRequest({ major: 'leave' }, [ripple(), sweepLeft]).add('origin.judged', { id: 'SWEEP-1', value: 'introduced', note: null }).fold(), null);
     includes(summary(alone), `${en.currentDemandLabels.fixNow}: 0. ${en.currentDemandLabels.openQuestions}: 0. ${en.currentDemandLabels.needsNewReview}: 1. ${en.currentDemandLabels.changedByOrigin}: [Finding 2](#finding-2).`);
     includes(summary(alone), en.contradictedNextNotice);
