@@ -179,6 +179,21 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
     excludes(openDeparture, '`--option <k>`');
   });
 
+  it('gives at the floor, as in the full body, only the flags of a kind that still has an open item, and no command when none is open (R2 of the consistency fixes)', () => {
+    const floor = (history: History): string => {
+      const form = renderedOf(history.fold(), { ...writerAnswer(), summary: 's'.repeat(70_000) });
+      assert.equal(stepsOf(form).at(-1), 'floor');
+      return section(form.body, '### What needs a person');
+    };
+    const openQuestion = floor(run().add('answer.recorded', answer('RIPPLE-1', 'reject')));
+    includes(openQuestion, 'With one of: `--option <k>`.');
+    excludes(openQuestion, '`--accept`');
+    const openDeparture = floor(run().add('answer.recorded', answer('SWEEP-1', 1)));
+    includes(openDeparture, 'With one of: `--accept`, `--reject`.');
+    excludes(openDeparture, '`--option <k>`');
+    excludes(floor(run().add('answer.recorded', answer('SWEEP-1', 1)).add('answer.recorded', answer('RIPPLE-1', 'reject'))), 'Command:');
+  });
+
   it('gives the counts of how the review worked as a table, a diagram that passes the checks, and what each verdict and severity means', () => {
     const how = section(body, '### How the review worked');
     // Five candidates: RIPPLE-1 and RIPPLE-2 of the finders, a duplicate of the finders, SWEEP-1 and SWEEP-2 of the sweep; RIPPLE-2 refuted, SWEEP-2 merged into RIPPLE-1.
