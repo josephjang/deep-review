@@ -159,6 +159,33 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
     excludes(needs, 'Command:');
   });
 
+  it('gives a reviewed departure its status with when, and no notice or command to accept or reject it (R2 of the consistency fixes of the review on a pull request)', () => {
+    for (const given of ['accept', 'reject'] as const) {
+      const comment = formOf(run().add('answer.recorded', answer('RIPPLE-1', given)).fold()).comments[0]!.body;
+      includes(comment, `Status: ${given === 'accept' ? 'accepted' : 'rejected, so the fix follows the rule'}. Answered on: `);
+      includes(comment, 'The rule says each caller guards its own input');
+      for (const gone of ['Command to accept', 'Command to reject', pullRequestWordTables.en.departureNotices['to-come']]) excludes(comment, gone);
+    }
+    includes(formOf(run().fold()).comments[0]!.body, 'Command to accept: `deep-review answer --run run-1 --finding 1 --accept`.');
+  });
+
+  it('lists under need a person no minor finding whose question was answered (R2 of the consistency fixes)', () => {
+    const answered = formOf(run().add('answer.recorded', answer('SWEEP-1', 1)).fold());
+    const minorFacts = section(answered.body, '### The minor findings');
+    includes(minorFacts, 'In a comment on their line: 0.\n');
+    excludes(minorFacts, 'Need a person');
+  });
+
+  it('gives with the command only the flags of a kind that still has an open item (R2 of the consistency fixes)', () => {
+    const openQuestion = section(formOf(run().add('answer.recorded', answer('RIPPLE-1', 'reject')).fold()).body, '### What needs a person');
+    includes(openQuestion, 'With one of: `--option <k>`.');
+    excludes(openQuestion, '`--accept`');
+    excludes(openQuestion, '`--reject`');
+    const openDeparture = section(formOf(run().add('answer.recorded', answer('SWEEP-1', 1)).fold()).body, '### What needs a person');
+    includes(openDeparture, 'With one of: `--accept`, `--reject`.');
+    excludes(openDeparture, '`--option <k>`');
+  });
+
   it('gives the counts of how the review worked as a table, a diagram that passes the checks, and what each verdict and severity means', () => {
     const how = section(body, '### How the review worked');
     // Five candidates: RIPPLE-1 and RIPPLE-2 of the finders, a duplicate of the finders, SWEEP-1 and SWEEP-2 of the sweep; RIPPLE-2 refuted, SWEEP-2 merged into RIPPLE-1.

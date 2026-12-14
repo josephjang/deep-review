@@ -603,7 +603,7 @@ function settledFacts(view: FormView, finding: FindingView): string[][] {
   return [[factsLine([[view.words.settledByLabel, valueList([...new Set(settled.map((entry) => view.words.settleSteps[entry.by]))])]])]];
 }
 
-/** A fix against a written rule (R8): the writer's text of it, or the decider's rule, source and fact as its recorded words; then its status and how it is answered. */
+/** A fix against a written rule (R8): the writer's text of it, or the decider's rule, source and fact as its recorded words; then its status, and how it is answered only while no person has reviewed it, as a question gives its command only while it is open (R2 of the consistency fixes of the review on a pull request). */
 function departureBlocks(view: FormView, finding: FindingView, say: Speaker): string[][] {
   const { words } = view;
   const { departure } = finding;
@@ -611,7 +611,7 @@ function departureBlocks(view: FormView, finding: FindingView, say: Speaker): st
   const written = finding.written?.fix?.departure ?? null;
   const text = written !== null ? [[`${words.departureLabel} ${sentenceText(say.prose(written))}`]] : [[words.departureLabel], departureRecord(view, finding, say)];
   const commands = factsLine([[words.acceptLabel, codeSpan(departure.accept)], [words.rejectLabel, codeSpan(departure.reject)]]);
-  return [...text, [factsLine(departureFacts(view, finding))], [`${words.departureNotices[view.fixPass]} ${commands}`]];
+  return [...text, [factsLine(departureFacts(view, finding))], ...(openDeparture(finding) ? [[`${words.departureNotices[view.fixPass]} ${commands}`]] : [])];
 }
 
 /**
@@ -1417,13 +1417,15 @@ function needsSection(view: Page, say: Speaker): Section {
   });
   const items = [...questions, ...departures];
   const looks = reasonsToLook(view, say);
-  const open = view.findings.some((finding) => openQuestion(finding) || openDeparture(finding));
-  const answer = items.length === 0 || !open ? [] : [answerLine(view, questions.length > 0, departures.length > 0)];
+  // The flags of a kind only while one of its items is still open, so an answered question or a reviewed departure lists no flag (R2 of the consistency fixes of the review on a pull request).
+  const openQuestions = view.findings.some(openQuestion);
+  const openDepartures = view.findings.some(openDeparture);
+  const answer = items.length === 0 || !(openQuestions || openDepartures) ? [] : [answerLine(view, openQuestions, openDepartures)];
   const none = items.length === 0 ? [[factsLine([[words.questionsLabel, words.none], [words.departuresLabel, words.none], ...(looks.length > 0 ? [] : [[words.conditionsLabel, view.brief.conditions.state === 'judged' ? words.none : words.notJudged] as const])])]] : [];
   return { lines: blocks([words.needsHeading], ...none, items, ...answer, ...(looks.length === 0 ? [] : [[words.looksNotice], looks])) };
 }
 
-/** The notice of who answers a question or a departure and how, with the command and the flags of the kinds the review lists. */
+/** The notice of who answers a question or a departure and how, with the command and the flags of the kinds that still have an open item. */
 function answerLine(view: FormView, questions: boolean, departures: boolean): string[] {
   const { words } = view;
   const flags = [...(questions ? ['--option <k>'] : []), ...(departures ? ['--accept', '--reject'] : [])].map(codeSpan);
@@ -1605,7 +1607,7 @@ function inFullSection(view: Page, say: Speaker): Section {
 }
 
 
-/** The minor findings (R13): their counts as facts, those whose reach is not given only when there are any, those that need a person, then their table folded, or, cut, the notice in its place. */
+/** The minor findings (R13): their counts as facts, those whose reach is not given only when there are any, those whose question or departure still needs a person, then their table folded, or, cut, the notice in its place. */
 function minorSection(view: Page, say: Speaker): Section {
   const { words } = view;
   const minor = minorActing(view);
@@ -1614,7 +1616,8 @@ function minorSection(view: Page, say: Speaker): Section {
   const code = minor.filter((finding) => finding.kind === 'code').length;
   // A finding whose kind the writer did not give is counted apart, as its row says, not with the code.
   const none = minor.length - user - code;
-  const needing = minor.filter((finding) => finding.question !== null || finding.departure !== null).map((finding) => finding.finding.number);
+  // Only a question still open or a departure no person reviewed needs a person (R2 of the consistency fixes of the review on a pull request).
+  const needing = minor.filter((finding) => openQuestion(finding) || openDeparture(finding)).map((finding) => finding.finding.number);
   const labels = words.minorLabels;
   const counts = factsLine([[labels.total, String(minor.length)], [labels.user, String(user)], [labels.code, String(code)], ...(none === 0 ? [] : [[labels.none, String(none)] as const]), [labels.onLine, String(minor.filter((finding) => finding.placement.place === 'line').length)], ...(needing.length === 0 ? [] : [[labels.needs, findingRefs(view, needing)] as const])]);
   if (view.leftOut.minorTable) return { lines: blocks([words.minorHeading], [counts], [words.minorCut]) };
