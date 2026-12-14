@@ -40175,6 +40175,8 @@ var init_pull_request_words = __esm({
         nothing: "deep-review asks for no change, so nothing on this branch needs to change."
       },
       fixCommandLabel: "Command that applies the fixes",
+      currentDemandLabels: { fixNow: "To fix now", openQuestions: "Open questions", needsNewReview: "Needs a new review", changedByOrigin: "Changed by a recorded origin" },
+      contradictedNextNotice: "A recorded origin contradicts a decision on at least one finding; that finding receives no fix from the fix pass and needs a new review of the pull request.",
       needsHeading: "### What needs a person",
       findingLabel: "Finding",
       questionItem: "Question",
@@ -40182,12 +40184,14 @@ var init_pull_request_words = __esm({
       recommendedLabel: "Recommended option",
       standingLabel: "Option that stands until an answer",
       editsLabel: "Edits the code",
-      statusLabel: "Status",
+      currentStatusLabel: "Current status",
+      questionStatusLabel: "Question status",
+      departureStatusLabel: "Departure review",
       answeredLabel: "Answered with option",
       answeredOnLabel: "Answered on",
       yesNo: { yes: "yes", no: "no" },
       questionStatus: { open: "not answered", answered: "answered" },
-      departureStatus: { stands: "stands", accepted: "accepted", rejected: "rejected, so the fix follows the rule" },
+      departureStatus: { stands: "not reviewed, stands", accepted: "accepted", rejected: "rejected, so the fix follows the rule" },
       conditionLabels: { "public-interface": "**It changes a public interface.**", "wide-effect": "**It affects many files beyond the ones it changes.**" },
       writerUnexplainedLabel: "deep-review's writer could not explain it from the code",
       filesShowLabel: "Files that show it",
@@ -40284,10 +40288,11 @@ var init_pull_request_words = __esm({
       verdictMeanings: "CONFIRMED means a verifier reproduced the problem by running it or traced the code path to the wrong result. PLAUSIBLE means the claim holds as far as it was checked but was not confirmed, either because a fact could not be settled or because a choice remains; each such finding says which, or that its verdict was recorded before verifiers gave that reason on its own.",
       unverifiedMeaning: "A PLAUSIBLE finding marked unverified is one that no verifier examined, since its verifier failed twice.",
       severityMeanings: "The severity is a worker's judgment: a critical or major finding is what matters before the merge, and a minor one is smaller, such as a message that misleads its reader only a little or repeated code that the next change can let drift. A message that leads its reader into a serious mistake is graded by that mistake.",
-      severityValues: "A finding's severity is read from three values that its reason names, each with the fact that gives it. Its effect is `loss`, data lost or a secret exposed; `wrong`, a wrong result or a broken promise; `costly`, the right outcome reached at a cost; or `none`, a cost only to the next change. Its reach is `always`, every use; `common`, a use the documents or the code make; or `rare`, only an unusual input or a later change. Its recovery is `self-fixed`, the person who meets it sees it and can undo it; `needs-fix`, it is seen but needs a maintainer or a fix; or `unnoticed`, no one is told or it cannot be undone.",
       areasHeading: "### The major findings",
       findingsArea: "The major findings that deep-review would fix or asks about",
       noMajor: "No major finding asks for a fix or a question.",
+      noMajorDecided: "No critical or major finding asked for a fix or a question when this review was written.",
+      lateMajorLabel: "Critical or major findings asking after a recorded origin",
       areaDiagramsCut: "To fit the length GitHub takes, the diagrams of the areas are left out; the writer's answer on the machine that holds the run keeps them.",
       severityLabel: "Severity",
       verdictLabel: "Verdict",
@@ -40345,7 +40350,7 @@ var init_pull_request_words = __esm({
       },
       noBasis: "The verifier's record gives no basis; the report of the run holds its evidence.",
       notVerified: "No verifier examined it, since its verifier failed twice.",
-      codeLabel: "Code at the reviewed head",
+      codeLabel: "Referenced code",
       atBaseLabel: "At the merge base",
       recordSummary: "The decision as deep-review recorded it",
       recordNotice: "These are the words an answer and the fix pass apply.",
@@ -40407,7 +40412,7 @@ var init_pull_request_words = __esm({
       noteLabel: "Note",
       tiedOriginLabel: "Changed with the origin of",
       trustHeading: "### How far to trust this review",
-      verdictColumns: { verdict: "Verdict", findings: "Findings", major: "Of them major", majorRan: "Of the major, reproduced by running", unverified: "Of them unverified" },
+      verdictColumns: { verdict: "Verdict", findings: "Findings", major: "Critical or major", majorRan: "Critical or major, reproduced by running", unverified: "Of them unverified" },
       basisColumns: { basis: "Checked by", findings: "Findings" },
       noBasisValue: "no basis on record",
       modelNotice: "A model wrote the sentences of this review from the verifiers' evidence, which the report of the run holds, and from deep-review's decisions; only that evidence was verified. The tables and the labeled values are deep-review's own record, and where a sentence differs from them, the tables and values stand.",
@@ -40552,6 +40557,8 @@ var init_pull_request_words = __esm({
         nothing: "deep-review\uAC00 \uBC14\uAFB8\uC790\uB294 \uAC83\uC774 \uC5C6\uC73C\uBBC0\uB85C, \uC774 \uBE0C\uB79C\uCE58\uC5D0\uC11C \uBC14\uAFC0 \uAC83\uC740 \uC5C6\uC2B5\uB2C8\uB2E4."
       },
       fixCommandLabel: "\uC218\uC815\uC744 \uC801\uC6A9\uD558\uB294 \uBA85\uB839",
+      currentDemandLabels: { fixNow: "\uC9C0\uAE08 \uACE0\uCE60 \uAC83", openQuestions: "\uB2F5\uD558\uC9C0 \uC54A\uC740 \uC9C8\uBB38", needsNewReview: "\uC0C8 \uB9AC\uBDF0\uAC00 \uD544\uC694\uD568", changedByOrigin: "\uAE30\uB85D\uB41C \uBC1C\uC0DD \uC2DC\uC810\uC73C\uB85C \uBC14\uB010 \uC9C0\uC801 \uC0AC\uD56D" },
+      contradictedNextNotice: "\uAE30\uB85D\uB41C \uACB0\uD568 \uBC1C\uC0DD \uC2DC\uC810\uC774 \uACB0\uC815\uACFC \uB9DE\uC9C0 \uC54A\uB294 \uC9C0\uC801 \uC0AC\uD56D\uC774 \uC788\uC2B5\uB2C8\uB2E4. \uADF8 \uC9C0\uC801 \uC0AC\uD56D\uC740 \uC218\uC815 \uB2E8\uACC4\uAC00 \uACE0\uCE58\uC9C0 \uC54A\uC73C\uBA70, \uC774 \uD480 \uB9AC\uD018\uC2A4\uD2B8\uB97C \uC0C8\uB85C \uB9AC\uBDF0\uD574\uC57C \uD569\uB2C8\uB2E4.",
       needsHeading: "### \uC0AC\uB78C\uC774 \uD574\uC57C \uD560 \uC77C",
       findingLabel: "\uC9C0\uC801 \uC0AC\uD56D",
       questionItem: "\uC9C8\uBB38",
@@ -40559,12 +40566,14 @@ var init_pull_request_words = __esm({
       recommendedLabel: "\uAD8C\uD558\uB294 \uC120\uD0DD\uC9C0",
       standingLabel: "\uB2F5\uD558\uAE30 \uC804\uAE4C\uC9C0 \uC720\uC9C0\uB418\uB294 \uC120\uD0DD\uC9C0",
       editsLabel: "\uCF54\uB4DC\uB97C \uACE0\uCE68",
-      statusLabel: "\uC0C1\uD0DC",
+      currentStatusLabel: "\uD604\uC7AC \uC0C1\uD0DC",
+      questionStatusLabel: "\uC9C8\uBB38 \uC0C1\uD0DC",
+      departureStatusLabel: "\uADDC\uCE59\uACFC \uB2E4\uB978 \uC218\uC815 \uAC80\uD1A0",
       answeredLabel: "\uACE0\uB978 \uC120\uD0DD\uC9C0",
       answeredOnLabel: "\uB2F5\uD55C \uB54C",
       yesNo: { yes: "\uC608", no: "\uC544\uB2C8\uC624" },
       questionStatus: { open: "\uB2F5\uD558\uC9C0 \uC54A\uC74C", answered: "\uB2F5\uD568" },
-      departureStatus: { stands: "\uC720\uC9C0\uB428", accepted: "\uBC1B\uC544\uB4E4\uC784", rejected: "\uAC70\uBD80\uD568, \uC218\uC815\uC740 \uADDC\uCE59\uC744 \uB530\uB984" },
+      departureStatus: { stands: "\uAC80\uD1A0 \uC804, \uACB0\uC815\uB300\uB85C \uC9C4\uD589", accepted: "\uBC1B\uC544\uB4E4\uC784", rejected: "\uAC70\uBD80\uD568, \uC218\uC815\uC740 \uADDC\uCE59\uC744 \uB530\uB984" },
       conditionLabels: { "public-interface": "**\uACF5\uAC1C \uC778\uD130\uD398\uC774\uC2A4\uB97C \uBC14\uAFC9\uB2C8\uB2E4.**", "wide-effect": "**\uBC14\uAFBC \uD30C\uC77C \uBC16\uC758 \uB9CE\uC740 \uD30C\uC77C\uC5D0 \uC601\uD5A5\uC744 \uC90D\uB2C8\uB2E4.**" },
       writerUnexplainedLabel: "deep-review \uC124\uBA85 \uBAA8\uB378\uC774 \uCF54\uB4DC\uC5D0\uC11C \uC124\uBA85\uD558\uC9C0 \uBABB\uD568",
       filesShowLabel: "\uC774\uB97C \uBCF4\uC5EC \uC8FC\uB294 \uD30C\uC77C",
@@ -40661,10 +40670,11 @@ var init_pull_request_words = __esm({
       verdictMeanings: "CONFIRMED\uB294 \uAC80\uC99D\uC790\uAC00 \uBB38\uC81C\uB97C \uC2E4\uD589\uD574 \uC7AC\uD604\uD588\uAC70\uB098, \uCF54\uB4DC \uACBD\uB85C\uB97C \uB530\uB77C\uAC00 \uC798\uBABB\uB41C \uACB0\uACFC\uC5D0 \uC774\uB974\uB294 \uAC83\uC744 \uD655\uC778\uD588\uB2E4\uB294 \uB73B\uC785\uB2C8\uB2E4. PLAUSIBLE\uC740 \uD655\uC778\uD55C \uBC94\uC704\uC5D0\uC11C\uB294 \uC8FC\uC7A5\uC774 \uB9DE\uC9C0\uB9CC \uD655\uC815\uD558\uC9C0\uB294 \uBABB\uD588\uB2E4\uB294 \uB73B\uC774\uBA70, \uC0AC\uC2E4 \uD558\uB098\uB97C \uD655\uC778\uD558\uC9C0 \uBABB\uD588\uAC70\uB098 \uC120\uD0DD\uC774 \uB0A8\uC558\uAE30 \uB54C\uBB38\uC785\uB2C8\uB2E4. \uADF8\uB7F0 \uC9C0\uC801 \uC0AC\uD56D\uB9C8\uB2E4 \uC5B4\uB290 \uCABD\uC778\uC9C0, \uB610\uB294 \uADF8 \uD310\uC815\uC774 \uAC80\uC99D\uC790\uAC00 \uC774\uC720\uB97C \uB530\uB85C \uBC1D\uD788\uAE30 \uC804\uC5D0 \uAE30\uB85D\uB418\uC5C8\uB294\uC9C0 \uC801\uC5C8\uC2B5\uB2C8\uB2E4.",
       unverifiedMeaning: "\uAC80\uC99D \uC548 \uB428 \uD45C\uC2DC\uAC00 \uBD99\uC740 PLAUSIBLE \uC9C0\uC801 \uC0AC\uD56D\uC740 \uAC80\uC99D\uC790\uAC00 \uB450 \uBC88 \uC2E4\uD328\uD574 \uC544\uBB34\uB3C4 \uAC80\uD1A0\uD558\uC9C0 \uC54A\uC740 \uAC83\uC785\uB2C8\uB2E4.",
       severityMeanings: "\uC2EC\uAC01\uB3C4\uB294 \uC791\uC5C5\uC790\uC758 \uD310\uB2E8\uC785\uB2C8\uB2E4. critical\uC774\uB098 major \uC9C0\uC801 \uC0AC\uD56D\uC740 \uBCD1\uD569 \uC804\uC5D0 \uC0B4\uD3B4\uC57C \uD560 \uAC83\uC774\uACE0, minor \uC9C0\uC801 \uC0AC\uD56D\uC740 \uC77D\uB294 \uC0AC\uB78C\uC744 \uC870\uAE08 \uD5F7\uAC08\uB9AC\uAC8C \uD558\uB294 \uBA54\uC2DC\uC9C0\uB098 \uB2E4\uC74C \uBCC0\uACBD\uC5D0\uC11C \uC11C\uB85C \uC5B4\uAE0B\uB0A0 \uC218 \uC788\uB294 \uC911\uBCF5 \uCF54\uB4DC\uCC98\uB7FC \uADF8\uBCF4\uB2E4 \uAC00\uBCBC\uC6B4 \uAC83\uC785\uB2C8\uB2E4. \uC77D\uB294 \uC0AC\uB78C\uC744 \uD070 \uC2E4\uC218\uB85C \uC774\uB044\uB294 \uBA54\uC2DC\uC9C0\uB294 \uADF8 \uC2E4\uC218\uC5D0 \uB530\uB77C \uC2EC\uAC01\uB3C4\uAC00 \uB9E4\uACA8\uC9D1\uB2C8\uB2E4.",
-      severityValues: "\uC9C0\uC801 \uC0AC\uD56D\uC758 \uC2EC\uAC01\uB3C4\uB294 \uADF8 \uC774\uC720\uAC00 \uBC1D\uD788\uB294 \uC138 \uAC12\uC73C\uB85C \uC815\uD558\uBA70, \uC774\uC720\uB294 \uAC12\uB9C8\uB2E4 \uADF8 \uAC12\uC744 \uC900 \uC0AC\uC2E4\uC744 \uD568\uAED8 \uC801\uC2B5\uB2C8\uB2E4. \uACB0\uACFC(effect)\uB294 `loss`(\uB370\uC774\uD130\uB97C \uC783\uAC70\uB098 \uBE44\uBC00\uC774 \uB4DC\uB7EC\uB0A8), `wrong`(\uC798\uBABB\uB41C \uACB0\uACFC\uB098 \uAE68\uC9C4 \uC57D\uC18D), `costly`(\uB300\uAC00\uB97C \uCE58\uB974\uC9C0\uB9CC \uC62C\uBC14\uB978 \uACB0\uACFC\uC5D0 \uC774\uB984), `none`(\uB2E4\uC74C \uBCC0\uACBD\uC5D0\uB9CC \uBE44\uC6A9\uC774 \uB4E6) \uAC00\uC6B4\uB370 \uD558\uB098\uC785\uB2C8\uB2E4. \uBC94\uC704(reach)\uB294 `always`(\uBAA8\uB4E0 \uC0AC\uC6A9), `common`(\uBB38\uC11C\uB098 \uCF54\uB4DC\uAC00 \uD558\uB294 \uC0AC\uC6A9), `rare`(\uB4DC\uBB38 \uC785\uB825\uC774\uB098 \uC774\uD6C4\uC758 \uBCC0\uACBD\uC5D0\uC11C\uB9CC) \uAC00\uC6B4\uB370 \uD558\uB098\uC785\uB2C8\uB2E4. \uD68C\uBCF5(recovery)\uC740 `self-fixed`(\uB9C8\uC8FC\uCE5C \uC0AC\uB78C\uC774 \uBC14\uB85C \uC54C\uC544\uCC44\uACE0 \uB418\uB3CC\uB9B4 \uC218 \uC788\uC74C), `needs-fix`(\uBCF4\uC774\uC9C0\uB9CC \uAD00\uB9AC\uC790\uB098 \uC218\uC815\uC774 \uD544\uC694\uD568), `unnoticed`(\uC544\uBB34\uB3C4 \uC54C\uC9C0 \uBABB\uD558\uAC70\uB098 \uB418\uB3CC\uB9B4 \uC218 \uC5C6\uC74C) \uAC00\uC6B4\uB370 \uD558\uB098\uC785\uB2C8\uB2E4.",
       areasHeading: "### major \uC9C0\uC801 \uC0AC\uD56D",
       findingsArea: "deep-review\uAC00 \uACE0\uCE58\uAC70\uB098 \uBB3B\uB294 major \uC9C0\uC801 \uC0AC\uD56D",
       noMajor: "\uACE0\uCE58\uAC70\uB098 \uBB3C\uC744 major \uC9C0\uC801 \uC0AC\uD56D\uC740 \uC5C6\uC2B5\uB2C8\uB2E4.",
+      noMajorDecided: "\uC774 \uB9AC\uBDF0\uB97C \uC4F8 \uB54C \uACE0\uCE58\uAC70\uB098 \uBB3C\uC744 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D\uC740 \uC5C6\uC5C8\uC2B5\uB2C8\uB2E4.",
+      lateMajorLabel: "\uAE30\uB85D\uB41C \uBC1C\uC0DD \uC2DC\uC810\uC73C\uB85C \uC0C8\uB85C \uC694\uAD6C\uD558\uB294 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D",
       areaDiagramsCut: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C \uC601\uC5ED\uC758 \uB2E4\uC774\uC5B4\uADF8\uB7A8\uC740 \uBE90\uC2B5\uB2C8\uB2E4. \uC124\uBA85 \uBAA8\uB378\uC758 \uC6D0\uB798 \uB2F5\uC740 \uC2E4\uD589 \uAE30\uB85D\uC774 \uC788\uB294 \uCEF4\uD4E8\uD130\uC5D0 \uB0A8\uC544 \uC788\uC2B5\uB2C8\uB2E4.",
       severityLabel: "\uC2EC\uAC01\uB3C4",
       verdictLabel: "\uD310\uC815",
@@ -40673,7 +40683,7 @@ var init_pull_request_words = __esm({
       lineLabel: "\uD574\uB2F9 \uC904",
       unverifiedMark: "\uAC80\uC99D \uC548 \uB428",
       basisValues: { ran: "\uC2E4\uD589\uD574 \uC7AC\uD604\uD568", traced: "\uCF54\uB4DC\uB97C \uB530\uB77C\uAC00 \uD655\uC778\uD568", read: "\uCF54\uB4DC\uB97C \uC77D\uC5B4 \uD655\uC778\uD568" },
-      decisionValues: { fix: "\uACE0\uCE68", "fix-against-rule": "\uBA85\uBB38\uD654\uB41C \uADDC\uCE59\uACFC \uB2E4\uB974\uAC8C \uACE0\uCE68", ask: "\uC791\uC131\uC790\uC5D0\uAC8C \uBB3C\uC74C", leave: "\uADF8\uB300\uB85C \uB460" },
+      decisionValues: { fix: "\uACE0\uCE60 \uAC83", "fix-against-rule": "\uBA85\uBB38\uD654\uB41C \uADDC\uCE59\uACFC \uB2E4\uB974\uAC8C \uACE0\uCE60 \uAC83", ask: "\uC791\uC131\uC790\uC5D0\uAC8C \uBB3C\uC74C", leave: "\uADF8\uB300\uB85C \uB460" },
       statusValues: {
         question: "\uBB3C\uC74C",
         fixed: "\uACE0\uCE68",
@@ -40730,7 +40740,7 @@ var init_pull_request_words = __esm({
       },
       noBasis: "\uAC80\uC99D\uC790\uC758 \uAE30\uB85D\uC5D0 \uD655\uC778 \uBC29\uBC95\uC774 \uC5C6\uC2B5\uB2C8\uB2E4. \uADFC\uAC70\uB294 \uC2E4\uD589 \uBCF4\uACE0\uC11C\uC5D0 \uC788\uC2B5\uB2C8\uB2E4.",
       notVerified: "\uAC80\uC99D\uC790\uAC00 \uB450 \uBC88 \uC2E4\uD328\uD574 \uC544\uBB34\uB3C4 \uAC80\uD1A0\uD558\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.",
-      codeLabel: "\uB9AC\uBDF0\uD55C head\uC758 \uCF54\uB4DC",
+      codeLabel: "\uADFC\uAC70 \uCF54\uB4DC",
       atBaseLabel: "merge base\uC758 \uCF54\uB4DC",
       recordSummary: "deep-review\uAC00 \uAE30\uB85D\uD55C \uACB0\uC815",
       recordNotice: "\uB2F5\uACFC \uC218\uC815 \uB2E8\uACC4\uAC00 \uC801\uC6A9\uD558\uB294 \uAC83\uC740 \uC774 \uC6D0\uBB38\uC785\uB2C8\uB2E4.",
@@ -40802,7 +40812,7 @@ var init_pull_request_words = __esm({
       noteLabel: "\uBA54\uBAA8",
       tiedOriginLabel: "\uD568\uAED8 \uBC14\uB00C\uAC8C \uD55C \uAE30\uB85D\uC774 \uC788\uB294 \uC9C0\uC801 \uC0AC\uD56D",
       trustHeading: "### \uC774 \uB9AC\uBDF0\uB97C \uC5BC\uB9C8\uB098 \uBBFF\uC744 \uC218 \uC788\uB098",
-      verdictColumns: { verdict: "\uD310\uC815", findings: "\uC9C0\uC801 \uC0AC\uD56D", major: "\uADF8\uC911 major", majorRan: "major \uC911 \uC2E4\uD589\uD574 \uC7AC\uD604\uD568", unverified: "\uADF8\uC911 \uAC80\uC99D \uC548 \uB428" },
+      verdictColumns: { verdict: "\uD310\uC815", findings: "\uC9C0\uC801 \uC0AC\uD56D", major: "\uADF8\uC911 critical \uB610\uB294 major", majorRan: "critical \uB610\uB294 major \uC911 \uC2E4\uD589\uD574 \uC7AC\uD604\uD568", unverified: "\uADF8\uC911 \uAC80\uC99D \uC548 \uB428" },
       basisColumns: { basis: "\uD655\uC778 \uBC29\uBC95", findings: "\uC9C0\uC801 \uC0AC\uD56D" },
       noBasisValue: "\uAE30\uB85D\uB41C \uD655\uC778 \uBC29\uBC95 \uC5C6\uC74C",
       modelNotice: "\uC774 \uB9AC\uBDF0\uC758 \uBB38\uC7A5\uC740 \uBAA8\uB378\uC774 \uAC80\uC99D\uC790\uC758 \uADFC\uAC70\uC640 deep-review\uC758 \uACB0\uC815\uC744 \uBC14\uD0D5\uC73C\uB85C \uC37C\uC73C\uBA70, \uADF8 \uADFC\uAC70\uB294 \uC2E4\uD589 \uBCF4\uACE0\uC11C\uC5D0 \uC788\uC2B5\uB2C8\uB2E4. \uAC80\uC99D\uB41C \uAC83\uC740 \uADF8 \uADFC\uAC70\uBFD0\uC785\uB2C8\uB2E4. \uD45C\uC640 \uC774\uB984 \uBD99\uC740 \uAC12\uC740 deep-review \uC790\uC2E0\uC758 \uAE30\uB85D\uC774\uBA70, \uBB38\uC7A5\uC774 \uADF8\uC640 \uB2E4\uB97C \uB54C\uB294 \uD45C\uC640 \uAC12\uC774 \uAE30\uC900\uC785\uB2C8\uB2E4.",
@@ -43433,8 +43443,8 @@ function renderReport(state, input2) {
   const findingsSection = [
     "## Findings",
     "",
-    // The values a reason names are defined once before the first reason, in the words the posted review gives them in English (finding 23 of the review of the severity rubric).
-    ...brief.findings.length === 0 ? ["No finding survived verification."] : [pullRequestWordTables.en.severityValues, "", ...brief.findings.flatMap((finding) => [...findingBlock(state, finding, entries.get(finding.id), decidedFor2.get(finding.id) ?? null, numbers, scratch), ""])]
+    // The values a reason names are defined once before the first reason (finding 23 of the review of the severity rubric).
+    ...brief.findings.length === 0 ? ["No finding survived verification."] : [severityValuesParagraph, "", ...brief.findings.flatMap((finding) => [...findingBlock(state, finding, entries.get(finding.id), decidedFor2.get(finding.id) ?? null, numbers, scratch), ""])]
   ];
   const refutedSection = [
     "## Refuted at verification",
@@ -43455,7 +43465,7 @@ function renderReport(state, input2) {
     aboutSection(state, scope, review2, input2)
   ].map((section) => section.join("\n").replace(/\n+$/, "")).join("\n\n") + "\n";
 }
-var codexSandboxWords, usd2, rawAt, outsideChange, shortLocation, statusWords2, unlocatedReasons, unlocatedWording, holdsNoPath, holdsEveryPath, workerLabel, ranAgainWords;
+var severityValuesParagraph, codexSandboxWords, usd2, rawAt, outsideChange, shortLocation, statusWords2, unlocatedReasons, unlocatedWording, holdsNoPath, holdsEveryPath, workerLabel, ranAgainWords;
 var init_report2 = __esm({
   "src/review/report.ts"() {
     "use strict";
@@ -43475,10 +43485,10 @@ var init_report2 = __esm({
     init_settings();
     init_settings_report();
     init_spend();
-    init_pull_request_words();
     init_survey_report();
     init_report();
     init_vocabulary();
+    severityValuesParagraph = "A finding's severity is read from three values that its reason names, each with the fact that gives it. Its effect is `loss`, data lost or a secret exposed; `wrong`, a wrong result or a broken promise; `costly`, the right outcome reached at a cost; or `none`, a cost only to the next change. Its reach is `always`, every use; `common`, a use the documents or the code make; or `rare`, only an unusual input or a later change. Its recovery is `self-fixed`, the person who meets it sees it and can undo it; `needs-fix`, it is seen but needs a maintainer or a fix; or `unnoticed`, no one is told or it cannot be undone.";
     codexSandboxWords = {
       unelevated: "unelevated",
       elevated: "elevated",
@@ -46759,7 +46769,7 @@ function lineNoteOf(placement) {
 function findingFacts(view, finding, extra = []) {
   const { words } = view;
   const { basis } = finding.entry.resolution;
-  const status3 = finding.finding.status === decidedStatus(finding) ? [] : [[words.statusLabel, words.statusValues[finding.finding.status]]];
+  const status3 = finding.finding.status === decidedStatus(finding) ? [] : [[words.currentStatusLabel, words.statusValues[finding.finding.status]]];
   const note = lineNoteOf(finding.placement);
   return factsLine([
     [words.severityLabel, finding.finding.severity],
@@ -46845,14 +46855,14 @@ function questionFacts(view, finding) {
   const { question } = finding;
   if (question === null) return [];
   const given = question.answer;
-  const answer3 = given !== null && given.option !== null ? [[words.statusLabel, words.questionStatus.answered], [words.answeredLabel, String(given.option)], [words.answeredOnLabel, given.at]] : [[words.standingLabel, String(question.default)], [words.editsLabel, question.options[question.default - 1].edits ? words.yesNo.yes : words.yesNo.no], [words.statusLabel, words.questionStatus.open]];
+  const answer3 = given !== null && given.option !== null ? [[words.questionStatusLabel, words.questionStatus.answered], [words.answeredLabel, String(given.option)], [words.answeredOnLabel, given.at]] : [[words.standingLabel, String(question.default)], [words.editsLabel, question.options[question.default - 1].edits ? words.yesNo.yes : words.yesNo.no], [words.questionStatusLabel, words.questionStatus.open]];
   return [[words.recommendedLabel, String(question.choice)], ...answer3];
 }
 function departureFacts(view, finding) {
   const { words } = view;
   const given = finding.departure?.review ?? null;
-  if (given === null) return [[words.statusLabel, words.departureStatus.stands]];
-  return [[words.statusLabel, given.kind === "reject" ? words.departureStatus.rejected : words.departureStatus.accepted], [words.answeredOnLabel, given.at]];
+  if (given === null) return [[words.departureStatusLabel, words.departureStatus.stands]];
+  return [[words.departureStatusLabel, given.kind === "reject" ? words.departureStatus.rejected : words.departureStatus.accepted], [words.answeredOnLabel, given.at]];
 }
 function unexplainedBlocks(view, finding, say) {
   const { explained } = finding;
@@ -46888,7 +46898,7 @@ function departureBlocks(view, finding, say) {
   const written = finding.written?.fix?.departure ?? null;
   const text3 = written !== null ? [[`${words.departureLabel} ${sentenceText(say.prose(written))}`]] : [[words.departureLabel], departureRecord(view, finding, say)];
   const commands = factsLine([[words.acceptLabel, codeSpan(departure.accept)], [words.rejectLabel, codeSpan(departure.reject)]]);
-  return [...text3, [factsLine(departureFacts(view, finding))], [`${words.departureNotices[view.fixPass]} ${commands}`]];
+  return [...text3, [factsLine(departureFacts(view, finding))], ...openDeparture(finding) ? [[`${words.departureNotices[view.fixPass]} ${commands}`]] : []];
 }
 function departureRecord(view, finding, say) {
   const { words } = view;
@@ -47276,9 +47286,21 @@ function summaryFacts(view) {
   const { words, counts, decided } = view;
   const labels = words.counts;
   const table = factsTable([labels.findings, labels.critical, labels.major, labels.minor, labels.fix, labels.ask, labels.leave], [[counts.findings, counts.critical, counts.major - counts.critical, counts.minor, decided.fix, decided.ask, decided.leave].map(String)]);
-  const acting = decided.fix + decided.ask > 0;
-  const next = !acting ? [words.nextNotices.nothing] : view.fixPass === "continued" ? [words.nextNotices.continued] : [`${words.nextNotices["to-come"]} ${factsLine([[words.fixCommandLabel, fixCommand(view)]])}`];
-  return [table, ...view.findings.length === 0 ? [] : [next]];
+  if (view.findings.length === 0) return [table];
+  const changed = view.findings.filter((finding) => lateChangeOf(view, finding) !== null);
+  const diverges = changed.length > 0 || view.findings.some((finding) => finding.demand.current.kind !== finding.demand.decided.kind);
+  const current = words.currentDemandLabels;
+  const currentLine = !diverges ? [] : [[factsLine([
+    [current.fixNow, String(view.findings.filter((finding) => finding.demand.current.kind === "edit" && finding.demand.current.reason !== "removed-by-fix").length)],
+    [current.openQuestions, String(view.findings.filter((finding) => finding.demand.current.kind === "answer").length)],
+    [current.needsNewReview, String(view.findings.filter(contradictedNow).length)],
+    // The links leave at the floor, which holds no list whose length a run decides (RK3 of the consistency fixes).
+    ...view.leftOut.floor || changed.length === 0 ? [] : [[current.changedByOrigin, findingRefs(view, changed.map((finding) => finding.finding.number))]]
+  ])]];
+  const asking = view.findings.some(asksNow);
+  const contradicted2 = view.findings.some(contradictedNow);
+  const next = !asking ? [] : view.fixPass === "continued" ? [[words.nextNotices.continued]] : [[`${words.nextNotices["to-come"]} ${factsLine([[words.fixCommandLabel, fixCommand(view)]])}`]];
+  return [table, ...currentLine, ...next, ...contradicted2 ? [[words.contradictedNextNotice]] : [], ...asking || contradicted2 ? [] : [[words.nextNotices.nothing]]];
 }
 function fileLink(view, path, say) {
   const shown = say.code(path);
@@ -47317,8 +47339,9 @@ function needsSection(view, say) {
   });
   const items = [...questions, ...departures];
   const looks = reasonsToLook(view, say);
-  const open2 = view.findings.some((finding) => openQuestion(finding) || openDeparture(finding));
-  const answer3 = items.length === 0 || !open2 ? [] : [answerLine2(view, questions.length > 0, departures.length > 0)];
+  const openQuestions = view.findings.some(openQuestion);
+  const openDepartures = view.findings.some(openDeparture);
+  const answer3 = items.length === 0 || !(openQuestions || openDepartures) ? [] : [answerLine2(view, openQuestions, openDepartures)];
   const none = items.length === 0 ? [[factsLine([[words.questionsLabel, words.none], [words.departuresLabel, words.none], ...looks.length > 0 ? [] : [[words.conditionsLabel, view.brief.conditions.state === "judged" ? words.none : words.notJudged]]])]] : [];
   return { lines: blocks([words.needsHeading], ...none, items, ...answer3, ...looks.length === 0 ? [] : [[words.looksNotice], looks]) };
 }
@@ -47393,7 +47416,7 @@ function howSection(view) {
   const { words, counts } = view;
   const labels = words.counts;
   const table = factsTable([labels.candidates, labels.groups, labels.refuted, labels.kept, labels.merged, labels.findings], [[counts.candidates, counts.groups, counts.refuted, counts.kept, counts.merged, counts.findings].map(String)]);
-  const meanings = [words.verdictMeanings, ...counts.unverified === 0 ? [] : [words.unverifiedMeaning], words.severityMeanings, words.severityValues].join(" ");
+  const meanings = [words.verdictMeanings, ...counts.unverified === 0 ? [] : [words.unverifiedMeaning], words.severityMeanings].join(" ");
   return { lines: blocks([words.howHeading], [view.brief.risk.state === "older" ? words.rolesNoticeOlder : words.rolesNotice], table, [fenced2(howDiagram(view))], [meanings]) };
 }
 function howDiagram(view) {
@@ -47418,14 +47441,17 @@ function areasOf(view, say) {
 function findingLine(view, finding, say) {
   const { words } = view;
   const action = actionText(view, finding, say);
-  const facts = factsLine([[words.verdictLabel, verdictText(view, finding)], [words.decisionLabel, words.decisionValues[decisionValue(finding)]], ...finding.question === null ? [] : [[words.recommendedLabel, String(finding.question.choice)]]]);
+  const status3 = finding.finding.status === decidedStatus(finding) ? [] : [[words.currentStatusLabel, words.statusValues[finding.finding.status]]];
+  const facts = factsLine([[words.severityLabel, finding.finding.severity], [words.verdictLabel, verdictText(view, finding)], [words.decisionLabel, words.decisionValues[decisionValue(finding)]], ...finding.question === null ? [] : [[words.recommendedLabel, String(finding.question.choice)]], ...status3]);
   const shown = shownAs(view, finding);
   const command = shown === "item" || shown === "line" ? [factsLine([[words.printCommandLabel, codeSpan(reportCommand(view, finding.finding.number))]])] : [];
   return [`**${findingRef(view, finding)}.** ${sentenceText(titleText(view, finding, say))}`, facts, ...action === null ? [] : [action], ...command].join(" ");
 }
 function areasSection(view, say) {
   const { words } = view;
-  if (majorActing(view).length === 0) return { lines: [words.areasHeading, "", words.noMajor] };
+  const late = view.findings.filter((finding) => !isMinor(finding) && !acts(finding) && (asksNow(finding) || contradictedNow(finding)));
+  const lateLine = late.length === 0 ? "" : factsLine([[words.lateMajorLabel, findingRefs(view, late.map((finding) => finding.finding.number))]]);
+  if (majorActing(view).length === 0) return { lines: [words.areasHeading, "", late.length === 0 ? words.noMajor : `${words.noMajorDecided} ${lateLine}`] };
   const diagrams = !view.leftOut.diagrams;
   const given = areasOf(view, say);
   const areas = given.flatMap((area) => {
@@ -47434,7 +47460,7 @@ function areasSection(view, say) {
     return [[`**${sentenceText(area.title)}**${intro}`], ...area.diagram === null || !diagrams ? [] : [[say.diagram(area.diagram)]], lines];
   });
   const cut = !diagrams && areaDiagramsShown(view);
-  return { lines: blocks([words.areasHeading], ...areas, ...cut ? [[words.areaDiagramsCut]] : []) };
+  return { lines: blocks([words.areasHeading], ...areas, ...late.length === 0 ? [] : [[lateLine]], ...cut ? [[words.areaDiagramsCut]] : []) };
 }
 function inFullBlock(view, finding, say) {
   return [`<a id="${findingAnchor(finding.finding.number)}"></a>`, "", `### ${view.words.findingLabel} ${String(finding.finding.number)}`, "", titleLine(view, finding, say), "", ...joinedParts(findingParts(view, finding, say))];
@@ -47457,7 +47483,7 @@ function minorSection(view, say) {
   const user = minor.filter((finding) => finding.kind === "user").length;
   const code = minor.filter((finding) => finding.kind === "code").length;
   const none = minor.length - user - code;
-  const needing = minor.filter((finding) => finding.question !== null || finding.departure !== null).map((finding) => finding.finding.number);
+  const needing = minor.filter((finding) => openQuestion(finding) || openDeparture(finding)).map((finding) => finding.finding.number);
   const labels = words.minorLabels;
   const counts = factsLine([[labels.total, String(minor.length)], [labels.user, String(user)], [labels.code, String(code)], ...none === 0 ? [] : [[labels.none, String(none)]], [labels.onLine, String(minor.filter((finding) => finding.placement.place === "line").length)], ...needing.length === 0 ? [] : [[labels.needs, findingRefs(view, needing)]]]);
   if (view.leftOut.minorTable) return { lines: blocks([words.minorHeading], [counts], [words.minorCut]) };
@@ -47654,7 +47680,7 @@ function pullRequestForm(input2) {
     leftOut: { body: order.slice(0, made), comments: commentsLeftOut }
   };
 }
-var maxPostedLength, shortCommit, citationMark, blocks, details, urlPath, repositoryUrl, fileUrl, commitUrl, headUrl, locationLink, hrefOf, verdictMarks, verdictText, recordedWords, findingRef, writtenTitle, findingHeading, reportCommand, joinedParts, traceLine, fixCommand, decides, decidedApproval, approvalSourceOf, maxNamedAnswers, gradeValue, gradeFacts, briefCommand, riskTrust, repositoryPathLike, writerConditionOf, heldConditionsOf, postsNeedsText, stepElsewhere;
+var maxPostedLength, shortCommit, citationMark, blocks, details, urlPath, repositoryUrl, fileUrl, commitUrl, headUrl, locationLink, hrefOf, verdictMarks, verdictText, recordedWords, findingRef, writtenTitle, findingHeading, reportCommand, joinedParts, traceLine, fixCommand, decides, decidedApproval, approvalSourceOf, maxNamedAnswers, gradeValue, gradeFacts, briefCommand, riskTrust, asksNow, contradictedNow, repositoryPathLike, writerConditionOf, heldConditionsOf, postsNeedsText, stepElsewhere;
 var init_pull_request_form = __esm({
   "src/review/pull-request-form.ts"() {
     "use strict";
@@ -47720,6 +47746,11 @@ var init_pull_request_form = __esm({
     gradeFacts = (view, risk) => factsLine([[view.words.riskGradeLabel, risk.grade], ...risk.worstCase === risk.grade ? [] : [[view.words.riskWorstCaseLabel, risk.worstCase]]]);
     briefCommand = (view) => codeSpan(`deep-review report --run ${shortRunId(view.state.id)} --brief`);
     riskTrust = (view) => view.brief.risk.state === "assessed" ? [view.words.riskModelNotice] : [];
+    asksNow = (finding) => {
+      const { current } = finding.demand;
+      return current.kind === "edit" && current.reason !== "removed-by-fix" || current.kind === "answer";
+    };
+    contradictedNow = (finding) => finding.demand.current.reason === "contradicted";
     repositoryPathLike = (path) => path !== "" && !path.includes("\\") && !/^[A-Za-z]:/.test(path) && path.split("/").every((name) => name !== "" && name !== "." && name !== "..");
     writerConditionOf = (view, condition2) => view.conditions?.find((entry) => entry.condition === condition2) ?? null;
     heldConditionsOf = (view) => heldIn(view.brief.conditions.state === "judged" ? view.brief.conditions : null);
