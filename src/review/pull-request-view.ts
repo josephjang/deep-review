@@ -436,13 +436,16 @@ export const contradictedNow = (view: FindingView): boolean => view.demand.curre
 
 /**
  * Whether a critical or major finding that did not act as decided asks, as
- * its demand stands, for a fix, a question or a new review, after an
- * answer or an origin of a person changed it: the major findings link it
- * after the areas (R1 of the consistency fixes of the review on a pull
- * request), so a body that does not fit keeps its block as long as one
- * that waits on a person, and the links lead to it.
+ * its demand stands, for a fix (including a fix of another finding that
+ * removes it when its decided demand was not an edit, so a setting left it
+ * when written and a later answer or origin brought it back), a question or
+ * a new review: the major findings link it after the areas (R1 of the
+ * consistency fixes of the review on a pull request), so a body that does
+ * not fit keeps its block as long as one that waits on a person, and the
+ * links lead to it. A finding already superseded as decided is excluded so
+ * ordinary runs stay unchanged.
  */
-export const asksLate = (view: FindingView): boolean => !isMinor(view) && !acts(view) && (asksNow(view) || contradictedNow(view));
+export const asksLate = (view: FindingView): boolean => !isMinor(view) && !acts(view) && (asksNow(view) || (view.demand.current.kind === 'edit' && view.demand.decided.kind !== 'edit') || contradictedNow(view));
 
 /** Whether a finding is in full in the body: one that acts, with no comment on a line. */
 export const inFull = (view: FindingView): boolean => acts(view) && view.placement.place === 'body';
