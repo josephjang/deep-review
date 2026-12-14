@@ -1147,8 +1147,8 @@ function commentCounts(view: Page): (readonly [string, string])[] {
  * the run reviewed; the notice in its form for the floor, with the count
  * of the comments that lost a piece and the command that prints a
  * finding; the risk, as the two grades with what they mean or the fixed
- * line of a run with no grade (R10 of the risk of a change); the table of the findings by severity and by decision with the
- * notice of what happens next; how many questions, fixes against a
+ * line of a run with no grade (R10 of the risk of a change); the table of the findings by severity and by decision, the
+ * counts of the demand as it stands with no link, and the notice of what happens next; how many questions, fixes against a
  * written rule and choices that no one settled wait on a person, with the
  * command that answers a question or a fix; each condition that holds, as
  * its label, or, when none is listed, the fixed label that none holds or
@@ -1298,20 +1298,52 @@ function floorRisk(view: FormView): string[][] {
 /** The fixed sentence that a model chose the grade and no verifier examined it, where the review says how far to trust it, only for a review that shows a grade of deep-review's (R10 of the risk of a change). */
 const riskTrust = (view: FormView): string[] => (view.brief.risk.state === 'assessed' ? [view.words.riskModelNotice] : []);
 
-/** The summary (R1): the writer's summary, the table of the findings by severity and by decision, and the notice of what happens next with the command that applies the fixes. */
+/** The summary (R1): the writer's summary, the table of the findings by severity and by decision, the counts of the demand as it stands when it changed after the writer wrote, and the notice of what happens next with the command that applies the fixes. */
 function summarySection(view: Page, say: Speaker): Section {
   const written = view.summary === null ? [] : say.paragraphs(view.summary).map((paragraph) => [paragraph]);
   return { lines: blocks([view.words.summaryHeading], ...written, ...summaryFacts(view)) };
 }
 
-/** The table of the findings by severity and by decision, and the notice of what happens next with the command that applies the fixes, as the summary and the floor give them. */
-function summaryFacts(view: FormView): string[][] {
+/** Whether the demand of a finding as it stands asks for a fix of its own, the edit an answer chose included, or for an answer: what the fix pass and the answers still owe (R1 of the consistency fixes of the review on a pull request). */
+const asksNow = (finding: FindingView): boolean => {
+  const { current } = finding.demand;
+  return (current.kind === 'edit' && current.reason !== 'removed-by-fix') || current.kind === 'answer';
+};
+
+/** Whether an origin of a person contradicts the decision on a finding, which then needs a new review of the pull request (R20 of what a review asks). */
+const contradictedNow = (finding: FindingView): boolean => finding.demand.current.reason === 'contradicted';
+
+/**
+ * The table of the findings by severity and by decision, by the demand as
+ * decided, which the writer's summary above it reads (R6 of the review in
+ * the writer's words); below it, when an answer or an origin of a person
+ * changed the demand of a finding after the writer wrote, the counts of
+ * the demand as it stands, with the findings an origin changed as links
+ * except at the floor; then the notice of what happens next, by the
+ * demand as it stands, with the command that applies the fixes, and the
+ * notice of a contradicted decision, which names no fix pass (R1 of the
+ * consistency fixes of the review on a pull request). The summary and the
+ * floor give them.
+ */
+function summaryFacts(view: Page): string[][] {
   const { words, counts, decided } = view;
   const labels = words.counts;
   const table = factsTable([labels.findings, labels.critical, labels.major, labels.minor, labels.fix, labels.ask, labels.leave], [[counts.findings, counts.critical, counts.major - counts.critical, counts.minor, decided.fix, decided.ask, decided.leave].map(String)]);
-  const acting = decided.fix + decided.ask > 0;
-  const next = !acting ? [words.nextNotices.nothing] : view.fixPass === 'continued' ? [words.nextNotices.continued] : [`${words.nextNotices['to-come']} ${factsLine([[words.fixCommandLabel, fixCommand(view)]])}`];
-  return [table, ...(view.findings.length === 0 ? [] : [next])];
+  if (view.findings.length === 0) return [table];
+  const changed = view.findings.filter((finding) => lateChangeOf(view, finding) !== null);
+  const diverges = changed.length > 0 || view.findings.some((finding) => finding.demand.current.kind !== finding.demand.decided.kind);
+  const current = words.currentDemandLabels;
+  const currentLine = !diverges ? [] : [[factsLine([
+    [current.fixNow, String(view.findings.filter((finding) => finding.demand.current.kind === 'edit' && finding.demand.current.reason !== 'removed-by-fix').length)],
+    [current.openQuestions, String(view.findings.filter((finding) => finding.demand.current.kind === 'answer').length)],
+    [current.needsNewReview, String(view.findings.filter(contradictedNow).length)],
+    // The links leave at the floor, which holds no list whose length a run decides (RK3 of the consistency fixes).
+    ...(view.leftOut.floor || changed.length === 0 ? [] : [[current.changedByOrigin, findingRefs(view, changed.map((finding) => finding.finding.number))] as const]),
+  ])]];
+  const asking = view.findings.some(asksNow);
+  const contradicted = view.findings.some(contradictedNow);
+  const next = !asking ? [] : view.fixPass === 'continued' ? [[words.nextNotices.continued]] : [[`${words.nextNotices['to-come']} ${factsLine([[words.fixCommandLabel, fixCommand(view)]])}`]];
+  return [table, ...currentLine, ...next, ...(contradicted ? [[words.contradictedNextNotice]] : []), ...(asking || contradicted ? [] : [[words.nextNotices.nothing]])];
 }
 
 /** A path as the repository names a file: relative, with forward slashes and no empty, `.` or `..` name, and no drive. */
@@ -1505,21 +1537,35 @@ function areasOf(view: FormView, say: Speaker): { readonly title: string; readon
   return view.areas.map((area) => ({ title: say.prose(area.title), intro: say.prose(area.intro), diagram: area.diagram, findings: major.filter((finding) => area.findings.includes(finding.finding.id)) }));
 }
 
-/** A finding's line in an area or a row's text: its title, its facts, and what deep-review would do or asks. */
+/** A finding's line in an area or a row's text: its title, its facts with what became of it when an answer or an origin changed it, and what deep-review would do or asks. */
 function findingLine(view: Page, finding: FindingView, say: Speaker): string {
   const { words } = view;
   const action = actionText(view, finding, say);
-  const facts = factsLine([[words.verdictLabel, verdictText(view, finding)], [words.decisionLabel, words.decisionValues[decisionValue(finding)]], ...(finding.question === null ? [] : [[words.recommendedLabel, String(finding.question.choice)] as const])]);
+  // What became of it when an answer or an origin of a person changed it, as its facts give it (R1 of the consistency fixes of the review on a pull request).
+  const status = finding.finding.status === decidedStatus(finding) ? [] : [[words.statusLabel, words.statusValues[finding.finding.status]] as const];
+  const facts = factsLine([[words.verdictLabel, verdictText(view, finding)], [words.decisionLabel, words.decisionValues[decisionValue(finding)]], ...(finding.question === null ? [] : [[words.recommendedLabel, String(finding.question.choice)] as const]), ...status]);
   // A finding whose text is left out gets the command that prints it after its line (R2, R6 of the review that always posts).
   const shown = shownAs(view, finding);
   const command = shown === 'item' || shown === 'line' ? [factsLine([[words.printCommandLabel, codeSpan(reportCommand(view, finding.finding.number))]])] : [];
   return [`**${findingRef(view, finding)}.** ${sentenceText(titleText(view, finding, say))}`, facts, ...(action === null ? [] : [action]), ...command].join(' ');
 }
 
-/** The major findings by area (R4): each area's title, intro and diagram, less what a cut takes, and one line for each of its findings. */
+/**
+ * The major findings by area (R4): each area's title, intro and diagram,
+ * less what a cut takes, and one line for each of its findings; then the
+ * critical or major findings that did not act as decided and, as their
+ * demand stands, ask for a fix, a question or a new review, as links, so
+ * an origin of a person recorded after the writer wrote hides none of
+ * them in a fold (R1 of the consistency fixes of the review on a pull
+ * request). With no major finding that acts, the fixed notice that none
+ * did when the review was written stands before those links, or the
+ * notice that none asks when there are none.
+ */
 function areasSection(view: Page, say: Speaker): Section {
   const { words } = view;
-  if (majorActing(view).length === 0) return { lines: [words.areasHeading, '', words.noMajor] };
+  const late = view.findings.filter((finding) => !isMinor(finding) && !acts(finding) && (asksNow(finding) || contradictedNow(finding)));
+  const lateLine = late.length === 0 ? '' : factsLine([[words.lateMajorLabel, findingRefs(view, late.map((finding) => finding.finding.number))]]);
+  if (majorActing(view).length === 0) return { lines: [words.areasHeading, '', late.length === 0 ? words.noMajor : `${words.noMajorDecided} ${lateLine}`] };
   const diagrams = !view.leftOut.diagrams;
   // Once, since each call cleans the writer's titles and intros, and counts their secrets, again.
   const given = areasOf(view, say);
@@ -1529,7 +1575,7 @@ function areasSection(view: Page, say: Speaker): Section {
     return [[`**${sentenceText(area.title)}**${intro}`], ...(area.diagram === null || !diagrams ? [] : [[say.diagram(area.diagram)]]), lines];
   });
   const cut = !diagrams && areaDiagramsShown(view);
-  return { lines: blocks([words.areasHeading], ...areas, ...(cut ? [[words.areaDiagramsCut]] : [])) };
+  return { lines: blocks([words.areasHeading], ...areas, ...(late.length === 0 ? [] : [[lateLine]]), ...(cut ? [[words.areaDiagramsCut]] : [])) };
 }
 
 /** The block of a finding in full: its anchor, its heading, its title and the parts its comment would give (R1). */

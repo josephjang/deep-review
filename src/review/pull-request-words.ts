@@ -115,6 +115,10 @@ export interface PullRequestWords {
   readonly counts: CountLabels;
   readonly nextNotices: Readonly<Record<NextStep, string>>;
   readonly fixCommandLabel: string;
+  /** The labels of the line below the summary table that gives the demand as it stands, when an answer or an origin of a person changed it after the writer wrote (R1 of the consistency fixes of the review on a pull request). */
+  readonly currentDemandLabels: Readonly<Record<'fixNow' | 'openQuestions' | 'needsNewReview' | 'changedByOrigin', string>>;
+  /** The notice of what happens next for a finding whose decision an origin of a person contradicts, which names no fix pass (R1 of the consistency fixes; R20 of what a review asks). */
+  readonly contradictedNextNotice: string;
 
   readonly needsHeading: string;
   readonly findingLabel: string;
@@ -187,6 +191,9 @@ export interface PullRequestWords {
   readonly areasHeading: string;
   readonly findingsArea: string;
   readonly noMajor: string;
+  /** In place of `noMajor` when a critical or major finding that did not act as decided asks for a fix, a question or a new review as it stands, and the label of those findings (R1 of the consistency fixes). */
+  readonly noMajorDecided: string;
+  readonly lateMajorLabel: string;
   readonly areaDiagramsCut: string;
 
   readonly severityLabel: string;
@@ -481,6 +488,8 @@ const english: PullRequestWords = {
     nothing: 'deep-review asks for no change, so nothing on this branch needs to change.',
   },
   fixCommandLabel: 'Command that applies the fixes',
+  currentDemandLabels: { fixNow: 'To fix now', openQuestions: 'Open questions', needsNewReview: 'Needs a new review', changedByOrigin: 'Changed by a recorded origin' },
+  contradictedNextNotice: 'A recorded origin contradicts a decision on at least one finding; that finding receives no fix from the fix pass and needs a new review of the pull request.',
 
   needsHeading: '### What needs a person',
   findingLabel: 'Finding',
@@ -598,6 +607,8 @@ const english: PullRequestWords = {
   areasHeading: '### The major findings',
   findingsArea: 'The major findings that deep-review would fix or asks about',
   noMajor: 'No major finding asks for a fix or a question.',
+  noMajorDecided: 'No critical or major finding asked for a fix or a question when this review was written.',
+  lateMajorLabel: 'Critical or major findings asking after a recorded origin',
   areaDiagramsCut: 'To fit the length GitHub takes, the diagrams of the areas are left out; the writer\'s answer on the machine that holds the run keeps them.',
 
   severityLabel: 'Severity',
@@ -892,6 +903,8 @@ const korean: PullRequestWords = {
     nothing: 'deep-review가 바꾸자는 것이 없으므로, 이 브랜치에서 바꿀 것은 없습니다.',
   },
   fixCommandLabel: '수정을 적용하는 명령',
+  currentDemandLabels: { fixNow: '지금 고칠 것', openQuestions: '답하지 않은 질문', needsNewReview: '새 리뷰가 필요함', changedByOrigin: '기록된 발생 시점으로 바뀐 지적 사항' },
+  contradictedNextNotice: '기록된 결함 발생 시점이 결정과 맞지 않는 지적 사항이 있습니다. 그 지적 사항은 수정 단계가 고치지 않으며, 이 풀 리퀘스트를 새로 리뷰해야 합니다.',
 
   needsHeading: '### 사람이 해야 할 일',
   findingLabel: '지적 사항',
@@ -1009,6 +1022,8 @@ const korean: PullRequestWords = {
   areasHeading: '### major 지적 사항',
   findingsArea: 'deep-review가 고치거나 묻는 major 지적 사항',
   noMajor: '고치거나 물을 major 지적 사항은 없습니다.',
+  noMajorDecided: '이 리뷰를 쓸 때 고치거나 물을 critical 또는 major 지적 사항은 없었습니다.',
+  lateMajorLabel: '기록된 발생 시점으로 새로 요구하는 critical 또는 major 지적 사항',
   areaDiagramsCut: 'GitHub가 받는 길이에 맞추느라 영역의 다이어그램은 뺐습니다. 설명 모델의 원래 답은 실행 기록이 있는 컴퓨터에 남아 있습니다.',
 
   severityLabel: '심각도',
