@@ -284,6 +284,8 @@ export interface PullRequestWords {
   readonly matchLabel: string;
   readonly addedLineNotice: string;
   readonly lateOriginNotices: Readonly<Record<'left' | 'asked' | 'contradicted', string>>;
+  /** The notice below a decided setting notice when a standing answer of a person lifted that setting after the writer wrote (R9 of what a review asks; R1 of the consistency fixes). */
+  readonly lateAnswerSettingNotice: string;
   readonly lateOriginLabel: string;
   readonly recordedOnLabel: string;
   readonly noteLabel: string;
@@ -730,6 +732,7 @@ const english: PullRequestWords = {
     asked: 'After the writer wrote this review, a person recorded an origin, and this review now asks the change to correct this finding, as deep-review decided.',
     contradicted: 'After the writer wrote this review, a person recorded an origin that contradicts the decision, so the decision no longer applies. A new review of the pull request gets this origin.',
   },
+  lateAnswerSettingNotice: 'After the writer wrote this review, a person recorded an answer that lifts the setting above, so what this review asks now follows that answer.',
   lateOriginLabel: 'Origin a person recorded',
   recordedOnLabel: 'Recorded on',
   noteLabel: 'Note',
@@ -1164,6 +1167,7 @@ const korean: PullRequestWords = {
     asked: '설명 모델이 이 리뷰를 쓴 뒤에 사람이 결함이 생긴 시점을 기록했습니다. 이제 이 리뷰는 deep-review가 결정한 대로 이 지적 사항을 이 변경에서 고치라고 요구합니다.',
     contradicted: '설명 모델이 이 리뷰를 쓴 뒤에 사람이 결정과 맞지 않는 결함이 생긴 시점을 기록했으므로, 이 결정은 더 이상 적용되지 않습니다. 이 풀 리퀘스트를 새로 리뷰하면 이 기록을 반영합니다.',
   },
+  lateAnswerSettingNotice: '설명 모델이 이 리뷰를 쓴 뒤에 사람이 위의 설정을 푸는 답을 기록했습니다. 이제 이 리뷰가 요구하는 것은 그 답을 따릅니다.',
   lateOriginLabel: '사람이 기록한 결함이 생긴 시점',
   recordedOnLabel: '기록한 시각',
   noteLabel: '메모',
