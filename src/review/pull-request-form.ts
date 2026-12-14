@@ -45,7 +45,7 @@ import { shownCommitLength } from '../related/scope.ts';
 import type { CitationResult } from './vocabulary.ts';
 import { firstFit, fitOrder, leftOutOf, nothingLeftOut, takes, unsettledChoices, type FitStep, type LeftOut } from './pull-request-fit.ts';
 import type { ApprovalSource, DecisionValue, LeftOutKind, LineNote, PullRequestWords, RecordedSpeaker, WholePiece, WriterPart } from './pull-request-words.ts';
-import { acts, areaDiagramsShown, asksLate, asksNow, contradictedNow, coreDiagramShown, findingDiagramShown, formViewOf, hasRecord, inFull, isMinor, leftAsIs, leftNoticeOf, listedLater, majorActing, minorActing, openDeparture, openQuestion, plausibleFix, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type PullRequestFormInput } from './pull-request-view.ts';
+import { acts, areaDiagramsShown, asksLate, asksNow, contradictedNow, coreDiagramShown, editsNow, findingDiagramShown, formViewOf, hasRecord, inFull, isMinor, leftAsIs, leftNoticeOf, listedLater, majorActing, minorActing, openDeparture, openQuestion, plausibleFix, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type PullRequestFormInput } from './pull-request-view.ts';
 import { shortRunId } from './runs.ts';
 import { choicesShown } from './state.ts';
 import { approvalPolicies, severities, type ApprovingPolicy, type ChangeConditionName, type FindingPlace, type PlaceReason, type RiskGrade } from './vocabulary.ts';
@@ -1327,8 +1327,8 @@ function summaryFacts(view: Page): string[][] {
   const diverges = changed.length > 0 || view.findings.some((finding) => finding.demand.current.kind !== finding.demand.decided.kind);
   const current = words.currentDemandLabels;
   const currentLine = !diverges ? [] : [[factsLine([
-    [current.fixNow, String(view.findings.filter((finding) => finding.demand.current.kind === 'edit' && finding.demand.current.reason !== 'removed-by-fix').length)],
-    [current.openQuestions, String(view.findings.filter((finding) => finding.demand.current.kind === 'answer').length)],
+    [current.fixNow, String(view.findings.filter(editsNow).length)],
+    [current.openQuestions, String(view.findings.filter(openQuestion).length)],
     [current.needsNewReview, String(view.findings.filter(contradictedNow).length)],
     // The links leave at the floor, which holds no list whose length a run decides (RK3 of the consistency fixes).
     ...(view.leftOut.floor || changed.length === 0 ? [] : [[current.changedByOrigin, findingRefs(view, changed.map((finding) => finding.finding.number))] as const]),
