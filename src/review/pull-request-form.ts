@@ -1505,12 +1505,12 @@ function notExaminedSection(view: Page, say: Speaker): Section {
   return { lines: blocks([words.notExaminedHeading], ...written, items, details(words.refutedSummary, entries)) };
 }
 
-/** How the review worked (R3): what each role does, the counts of the run as a table, the fixed diagram, and what the verdicts, the severities and the values a severity is read from mean. */
+/** How the review worked (R3): what each role does, the counts of the run as a table, the fixed diagram, and what the verdicts and the severities mean; not the values a severity is read from, which only a finding's reason names and the review does not show (R6 of the consistency fixes of the review on a pull request). */
 function howSection(view: Page): Section {
   const { words, counts } = view;
   const labels = words.counts;
   const table = factsTable([labels.candidates, labels.groups, labels.refuted, labels.kept, labels.merged, labels.findings], [[counts.candidates, counts.groups, counts.refuted, counts.kept, counts.merged, counts.findings].map(String)]);
-  const meanings = [words.verdictMeanings, ...(counts.unverified === 0 ? [] : [words.unverifiedMeaning]), words.severityMeanings, words.severityValues].join(' ');
+  const meanings = [words.verdictMeanings, ...(counts.unverified === 0 ? [] : [words.unverifiedMeaning]), words.severityMeanings].join(' ');
   return { lines: blocks([words.howHeading], [view.brief.risk.state === 'older' ? words.rolesNoticeOlder : words.rolesNotice], table, [fenced(howDiagram(view))], [meanings]) };
 }
 
@@ -1539,13 +1539,13 @@ function areasOf(view: FormView, say: Speaker): { readonly title: string; readon
   return view.areas.map((area) => ({ title: say.prose(area.title), intro: say.prose(area.intro), diagram: area.diagram, findings: major.filter((finding) => area.findings.includes(finding.finding.id)) }));
 }
 
-/** A finding's line in an area or a row's text: its title, its facts with what became of it when an answer or an origin changed it, and what deep-review would do or asks. */
+/** A finding's line in an area or a row's text: its title, its facts, its severity first (R7 of the consistency fixes of the review on a pull request), with what became of it when an answer or an origin changed it, and what deep-review would do or asks. */
 function findingLine(view: Page, finding: FindingView, say: Speaker): string {
   const { words } = view;
   const action = actionText(view, finding, say);
   // What became of it when an answer or an origin of a person changed it, as its facts give it (R1 of the consistency fixes of the review on a pull request).
   const status = finding.finding.status === decidedStatus(finding) ? [] : [[words.currentStatusLabel, words.statusValues[finding.finding.status]] as const];
-  const facts = factsLine([[words.verdictLabel, verdictText(view, finding)], [words.decisionLabel, words.decisionValues[decisionValue(finding)]], ...(finding.question === null ? [] : [[words.recommendedLabel, String(finding.question.choice)] as const]), ...status]);
+  const facts = factsLine([[words.severityLabel, finding.finding.severity], [words.verdictLabel, verdictText(view, finding)], [words.decisionLabel, words.decisionValues[decisionValue(finding)]], ...(finding.question === null ? [] : [[words.recommendedLabel, String(finding.question.choice)] as const]), ...status]);
   // A finding whose text is left out gets the command that prints it after its line (R2, R6 of the review that always posts).
   const shown = shownAs(view, finding);
   const command = shown === 'item' || shown === 'line' ? [factsLine([[words.printCommandLabel, codeSpan(reportCommand(view, finding.finding.number))]])] : [];
@@ -1783,7 +1783,7 @@ function postsFindingText(view: Page, finding: FindingView): boolean {
 
 /**
  * How far to trust the review (R12; R7 of the review in the writer's
- * words): the verdicts, with how many of the major CONFIRMED ones were
+ * words): the verdicts, with how many of the critical or major CONFIRMED ones were
  * reproduced by running them, and how the findings were checked, as
  * tables; the candidates and the refuted ones; that a model chose the
  * grade of the risk, when one is shown; the notice that a model
@@ -1808,7 +1808,7 @@ function trustSection(view: Page): Section {
   return { lines: blocks([words.trustHeading], ...trustTables(view), [candidates], ...notes) };
 }
 
-/** The tables of the verdicts, with how many of the major CONFIRMED ones were reproduced by running, and of how the findings were checked, as how far to trust the review and the floor give them; none for a run with no finding. */
+/** The tables of the verdicts, with how many of the critical or major CONFIRMED ones were reproduced by running, and of how the findings were checked, as how far to trust the review and the floor give them; none for a run with no finding. */
 function trustTables(view: FormView): string[][] {
   const { words, counts } = view;
   if (counts.findings === 0) return [];

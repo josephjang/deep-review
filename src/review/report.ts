@@ -31,10 +31,19 @@ import { findingNumbers, ranAgain, rankedFindings, refuted, type ReportFinding }
 import { layerWords } from '../config/settings.ts';
 import { excludedLines, settingsHeaderLine, settingsNotes } from './settings-report.ts';
 import { budgetSpendNote, type BudgetSpend } from './spend.ts';
-import { pullRequestWordTables } from './pull-request-words.ts';
 import { conventionsReportSection, surveyLimitations } from './survey-report.ts';
 import { relatedReportSection } from '../related/report.ts';
 import { angles, verdictBasisWords, type Angle, type Phase, type VerdictBasis } from './vocabulary.ts';
+
+/**
+ * What the three values a finding's severity is read from mean, each of
+ * the ten values of the rubric (`roles/fragments/phase4-list.md`) in its
+ * order, defined once before the first reason of the report that names
+ * them (PD17 of the severity rubric). The review on a pull request shows
+ * no reason, so it does not define them (R6 of the consistency fixes of
+ * the review on a pull request).
+ */
+export const severityValuesParagraph = 'A finding\'s severity is read from three values that its reason names, each with the fact that gives it. Its effect is `loss`, data lost or a secret exposed; `wrong`, a wrong result or a broken promise; `costly`, the right outcome reached at a cost; or `none`, a cost only to the next change. Its reach is `always`, every use; `common`, a use the documents or the code make; or `rare`, only an unusual input or a later change. Its recovery is `self-fixed`, the person who meets it sees it and can undo it; `needs-fix`, it is seen but needs a maintainer or a fix; or `unnoticed`, no one is told or it cannot be undone.';
 
 /** A Codex Windows sandbox as the ledger records it, which the report renders from rather than from the adapter's vocabulary. */
 type PinnedWindowsSandbox = NonNullable<ReviewConfiguration['codex']>['windowsSandbox'];
@@ -566,8 +575,8 @@ export function renderReport(state: RunState, input: ReportInput): string {
   const findingsSection = [
     '## Findings',
     '',
-    // The values a reason names are defined once before the first reason, in the words the posted review gives them in English (finding 23 of the review of the severity rubric).
-    ...(brief.findings.length === 0 ? ['No finding survived verification.'] : [pullRequestWordTables.en.severityValues, '', ...brief.findings.flatMap((finding) => [...findingBlock(state, finding, entries.get(finding.id)!, decidedFor.get(finding.id) ?? null, numbers, scratch), ''])]),
+    // The values a reason names are defined once before the first reason (finding 23 of the review of the severity rubric).
+    ...(brief.findings.length === 0 ? ['No finding survived verification.'] : [severityValuesParagraph, '', ...brief.findings.flatMap((finding) => [...findingBlock(state, finding, entries.get(finding.id)!, decidedFor.get(finding.id) ?? null, numbers, scratch), ''])]),
   ];
   // The verifiers' prompt names this part, so it keeps its name and its form (R8 of the report for the person).
   const refutedSection = [

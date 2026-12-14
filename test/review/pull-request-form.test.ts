@@ -208,14 +208,14 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
       '',
       '**The major findings that deep-review would fix or asks about.**',
       '',
-      `- **[Finding 1](${blob(head, 'src/a.ts', '4')}).** parse() reads the null before any guard. Verdict: CONFIRMED. Decision: fix against a written rule. Guard the null before parse reads it.`,
+      `- **[Finding 1](${blob(head, 'src/a.ts', '4')}).** parse() reads the null before any guard. Severity: major. Verdict: CONFIRMED. Decision: fix against a written rule. Guard the null before parse reads it.`,
       '',
     ].join('\n'));
   });
 
   it('gives a major question\'s line with the option it recommends, and says when no major finding acts', () => {
     const asked = formOf(run([askDecision('RIPPLE-1', false), decisions[1]]).fold());
-    includes(section(asked.body, '### The major findings'), `- **[Finding 1](${blob(head, 'src/a.ts', '4')}).** parse() reads the null before any guard. Verdict: CONFIRMED. Decision: ask the author. Recommended option: 2.`);
+    includes(section(asked.body, '### The major findings'), `- **[Finding 1](${blob(head, 'src/a.ts', '4')}).** parse() reads the null before any guard. Severity: major. Verdict: CONFIRMED. Decision: ask the author. Recommended option: 2.`);
     const left = formOf(run([{ ...decisions[0], decision: 'leave', fix: null, leave: { reason: 'intended', supersededBy: null } }, decisions[1]]).fold(), null);
     assert.equal(section(left.body, '### The major findings'), '### The major findings\n\nNo major finding asks for a fix or a question.\n');
   });
@@ -227,9 +227,22 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
       return { ...said, findings: [{ ...(said.findings[0] as WrittenFinding), action: null, fix: null, ask: null }] };
     };
     const major = formOf(run([askDecision('RIPPLE-1', false), decisions[1]]).fold(), older());
-    includes(section(major.body, '### The major findings'), `- **[Finding 1](${blob(head, 'src/a.ts', '4')}).** parse() reads the null before any guard. Verdict: CONFIRMED. Decision: ask the author. Recommended option: 2. In the words of deep-review's decider: Accept it and return an empty result.\n`);
+    includes(section(major.body, '### The major findings'), `- **[Finding 1](${blob(head, 'src/a.ts', '4')}).** parse() reads the null before any guard. Severity: major. Verdict: CONFIRMED. Decision: ask the author. Recommended option: 2. In the words of deep-review's decider: Accept it and return an empty result.\n`);
     const minor = formOf(run([decisions[0], askDecision('SWEEP-1', false)]).fold(), { ...older(), findings: [writerAnswer().findings[0]!, { ...(older().findings[0] as WrittenFinding), id: 'SWEEP-1', title: 'An empty input has no defined meaning' }] });
     includes(section(minor.body, '### The minor findings'), '| [Finding 2](#finding-2) | An empty input has no defined meaning | not given | PLAUSIBLE, unverified | In the words of deep-review\'s decider: Accept it and return an empty result. Recommended option: 2. |');
+  });
+
+  it('gives the severity first on each line of the major findings, and counts critical and major findings together under that name in the table of the verdicts, in each language (R7 of the consistency fixes of the review on a pull request)', () => {
+    for (const language of ['en', 'ko'] as const) {
+      const words = pullRequestWordTables[language];
+      const history = withSettings(reranked(run(), (finding) => (finding.id === 'RIPPLE-1' ? { ...finding, severity: 'critical' } : finding)), { 'review.language': language }, { 'review.language': 'repository' });
+      const critical = formOf(history.fold()).body;
+      includes(section(critical, words.areasHeading), `).** parse() reads the null before any guard. ${words.severityLabel}: critical. ${words.verdictLabel}: CONFIRMED.`);
+      includes(section(critical, words.trustHeading), `| ${words.verdictColumns.verdict} | ${words.verdictColumns.findings} | ${words.verdictColumns.major} | ${words.verdictColumns.majorRan} |`);
+      includes(section(critical, words.trustHeading), '| CONFIRMED | 1 | 1 | 0 |');
+    }
+    assert.deepEqual([pullRequestWordTables.en.verdictColumns.major, pullRequestWordTables.en.verdictColumns.majorRan], ['Critical or major', 'Critical or major, reproduced by running']);
+    assert.deepEqual([pullRequestWordTables.ko.verdictColumns.major, pullRequestWordTables.ko.verdictColumns.majorRan], ['그중 critical 또는 major', 'critical 또는 major 중 실행해 재현함']);
   });
 
   it('gives in full a finding that acts and has no line in the diff, with its anchor and its facts, and links it by the anchor', () => {
@@ -338,7 +351,7 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
     assert.equal(section(body, '### How far to trust this review'), [
       '### How far to trust this review',
       '',
-      '| Verdict | Findings | Of them major | Of the major, reproduced by running | Of them unverified |',
+      '| Verdict | Findings | Critical or major | Critical or major, reproduced by running | Of them unverified |',
       '|---|---|---|---|---|',
       '| CONFIRMED | 1 | 1 | 0 | 0 |',
       '| PLAUSIBLE | 1 | 0 |  | 1 |',
@@ -384,7 +397,7 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
   it('gives the recorded words of the other workers for each part the writer dropped, names each part, and gives a run with no explanation its notice', () => {
     const dropped = run(answerableDecisions(), explanation(worker(60), { dropped: [{ part: 'conclusion', failures: ['x'] }, { part: 'finding', finding: 'RIPPLE-1', failures: ['x'] }], unexplained: ['SWEEP-1'] })).fold();
     const fallback = formOf(dropped, { ...empty, findings: [writerAnswer().findings[1]!] });
-    includes(fallback.body, `- **[Finding 1](${blob(head, 'src/a.ts', '4')}).** In the words of deep-review's ranking: null dereference. Verdict: CONFIRMED. Decision: fix against a written rule. In the words of deep-review's decider: Guard the null once, before parse reads it.`);
+    includes(fallback.body, `- **[Finding 1](${blob(head, 'src/a.ts', '4')}).** In the words of deep-review's ranking: null dereference. Severity: major. Verdict: CONFIRMED. Decision: fix against a written rule. In the words of deep-review's decider: Guard the null once, before parse reads it.`);
     includes(section(fallback.body, '### How far to trust this review'), `Parts of the writer's answer this review lacks: the core of the change, the summary, the areas, the refuted candidates, what the review did not examine, [Finding 1](${blob(head, 'src/a.ts', '4')}), [Finding 2](#finding-2).`);
     const none = formOf(runBeforeExplanation().fold(), null);
     includes(none.body, 'deep-review recorded no explanation by its writer for this run, so the review gives the record and the other workers\' own words.');
@@ -943,7 +956,7 @@ describe('the fit of the review (R2, R6 of the review that always posts)', () =>
     const text = at(forms, 'text:RIPPLE-1');
     excludes(text, '### Finding 1');
     excludes(text, '(#finding-1)');
-    includes(text, '- **Finding 1.** parse() reads the null before any guard. Verdict: CONFIRMED. Decision: fix. Guard the null before parse reads it. Command that prints it: `deep-review report --run run-1 --finding 1`.');
+    includes(text, '- **Finding 1.** parse() reads the null before any guard. Severity: major. Verdict: CONFIRMED. Decision: fix. Guard the null before parse reads it. Command that prints it: `deep-review report --run run-1 --finding 1`.');
     for (const form of [...forms, ...samples(false).forms]) {
       includes(form.body, '### What needs a person');
       includes(form.body, '### The major findings');
