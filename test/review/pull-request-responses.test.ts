@@ -212,6 +212,101 @@ describe('an origin a person records after the writer wrote (R2, R19, R20)', () 
   });
 });
 
+/** The history with finding `id` ranked at `severity`, its other events as they are. */
+const withSeverity = (history: History, id: string, severity: string): History => rewritten(history, (kind, payload) => {
+  if (kind !== 'ranking.recorded') return undefined;
+  return { ...payload, findings: (payload.findings as Record<string, unknown>[]).map((finding) => (finding.id === id ? { ...finding, severity } : finding)) };
+});
+
+describe('the next step after an origin a person records after the writer wrote (R1 of the consistency fixes of the review on a pull request)', () => {
+  const summary = (form: PullRequestForm): string => sectionOf(form.body, en.summaryHeading);
+  const areas = (form: PullRequestForm): string => sectionOf(form.body, en.areasHeading);
+  /** RIPPLE-1, left for a later change as decided, which a person's origin `introduced` makes a fix. */
+  const promoted = (): History => respondingPullRequest({ major: 'follow-up' }, [ripple(), sweepLeft]).add('origin.judged', { id: 'RIPPLE-1', value: 'introduced', note: null });
+
+  it('counts the demand as it stands below the summary table, links the finding the origin changed and gives the command that applies the fixes, and the major findings link it, with no approval', () => {
+    const state = promoted().fold();
+    const after = renderedOf(state, null, undefined, { approval: decisionOf(state) });
+    assert.equal(placeOf(after, 1, headings), en.laterHeading);
+    includes(after.body, 'Approval: not given.');
+    const given = summary(after);
+    includes(given, `${en.currentDemandLabels.fixNow}: 1. ${en.currentDemandLabels.openQuestions}: 0. ${en.currentDemandLabels.needsNewReview}: 0. ${en.currentDemandLabels.changedByOrigin}: [Finding 1](#finding-1).`);
+    includes(given, `${en.nextNotices['to-come']} ${en.fixCommandLabel}: \`deep-review review --pr 42 --fix\`.`);
+    excludes(given, en.nextNotices.nothing);
+    excludes(given, en.contradictedNextNotice);
+    assert.ok(given.indexOf(en.currentDemandLabels.fixNow) < given.indexOf(en.nextNotices['to-come']), given);
+    includes(areas(after), `${en.noMajorDecided} ${en.lateMajorLabel}: [Finding 1](#finding-1).`);
+    excludes(areas(after), en.noMajor);
+    const before = renderedOf(respondingPullRequest({ major: 'follow-up' }, [ripple(), sweepLeft]).fold(), null);
+    excludes(before.body, en.currentDemandLabels.fixNow);
+    includes(summary(before), en.nextNotices.nothing);
+    includes(areas(before), en.noMajor);
+  });
+
+  it('links a promoted major finding after the areas when another critical finding acts', () => {
+    const history = withSeverity(respondingPullRequest({ major: 'follow-up' }, [ripple(), sweepFix('introduced')]), 'SWEEP-1', 'critical');
+    const after = renderedOf(history.add('origin.judged', { id: 'RIPPLE-1', value: 'introduced', note: null }).fold(), null);
+    const given = areas(after);
+    includes(given, '**[Finding 1](');
+    includes(given, `${en.lateMajorLabel}: [Finding 2](#finding-2).`);
+    excludes(given, en.noMajorDecided);
+    includes(summary(after), `${en.currentDemandLabels.fixNow}: 2.`);
+  });
+
+  it('gives the notice that nothing needs to change and no command when an origin lets a setting leave the one fix, and the line of the finding says it is left as is', () => {
+    const history = respondingPullRequest({ major: 'follow-up' }, [ripple('introduced'), sweepLeft]).add('origin.judged', { id: 'RIPPLE-1', value: 'existing', note: null });
+    const after = renderedOf(history.fold(), null, noLine);
+    const given = summary(after);
+    includes(given, `${en.currentDemandLabels.fixNow}: 0. ${en.currentDemandLabels.openQuestions}: 0. ${en.currentDemandLabels.needsNewReview}: 0. ${en.currentDemandLabels.changedByOrigin}: [Finding 1](#finding-1).`);
+    includes(given, en.nextNotices.nothing);
+    excludes(given, '--fix');
+    includes(areas(after), `${en.statusLabel}: ${en.statusValues.left}.`);
+    excludes(areas(renderedOf(respondingPullRequest({ major: 'follow-up' }, [ripple('introduced'), sweepLeft]).fold(), null, noLine)), `${en.statusLabel}: `);
+  });
+
+  it('says a contradicted decision needs a new review and names no fix pass, alone, beside another fix and on a run that went on into its fix pass', () => {
+    const alone = renderedOf(respondingPullRequest({ major: 'leave' }, [ripple(), sweepLeft]).add('origin.judged', { id: 'SWEEP-1', value: 'introduced', note: null }).fold(), null);
+    includes(summary(alone), `${en.currentDemandLabels.fixNow}: 0. ${en.currentDemandLabels.openQuestions}: 0. ${en.currentDemandLabels.needsNewReview}: 1. ${en.currentDemandLabels.changedByOrigin}: [Finding 2](#finding-2).`);
+    includes(summary(alone), en.contradictedNextNotice);
+    excludes(summary(alone), en.nextNotices.nothing);
+    excludes(summary(alone), '--fix');
+    assert.doesNotMatch(en.contradictedNextNotice, /--fix/);
+    assert.doesNotMatch(ko.contradictedNextNotice, /--fix/);
+    const state = respondingPullRequest({}, originDecisions).add('origin.judged', { id: 'SWEEP-1', value: 'introduced', note: null }).fold();
+    const mixed = summary(renderedOf(state, null));
+    includes(mixed, `${en.nextNotices['to-come']} ${en.fixCommandLabel}: `);
+    includes(mixed, en.contradictedNextNotice);
+    const continued = summary(renderedOf(state, null, undefined, { fixPass: 'continued' }));
+    includes(continued, en.nextNotices.continued);
+    includes(continued, en.contradictedNextNotice);
+    excludes(continued, '--fix');
+  });
+
+  it('links a contradicted major finding from the major findings', () => {
+    const history = withSeverity(respondingPullRequest({ major: 'leave' }, [ripple(), sweepLeft]), 'SWEEP-1', 'major');
+    const after = renderedOf(history.add('origin.judged', { id: 'SWEEP-1', value: 'introduced', note: null }).fold(), null);
+    includes(areas(after), `${en.noMajorDecided} ${en.lateMajorLabel}: [Finding 2](#finding-2).`);
+  });
+
+  it('keeps the floor bounded: the counts of the demand as it stands, and no link', () => {
+    const floor = renderedOf(promoted().fold(), { ...writerAnswer(), summary: 's'.repeat(70_000) });
+    assert.equal(stepsOf(floor).at(-1), 'floor');
+    includes(floor.body, `${en.currentDemandLabels.fixNow}: 1. ${en.currentDemandLabels.openQuestions}: 0. ${en.currentDemandLabels.needsNewReview}: 0.\n`);
+    excludes(floor.body, en.currentDemandLabels.changedByOrigin);
+    includes(floor.body, en.nextNotices['to-come']);
+  });
+
+  it('takes the counts and the notices from the Korean table', () => {
+    const after = renderedOf(korean(promoted()).fold(), null);
+    const given = sectionOf(after.body, ko.summaryHeading);
+    includes(given, `${ko.currentDemandLabels.fixNow}: 1. ${ko.currentDemandLabels.openQuestions}: 0. ${ko.currentDemandLabels.needsNewReview}: 0. ${ko.currentDemandLabels.changedByOrigin}: [`);
+    includes(sectionOf(after.body, ko.areasHeading), `${ko.noMajorDecided} ${ko.lateMajorLabel}: [`);
+    const contradicted = renderedOf(korean(respondingPullRequest({ major: 'leave' }, [ripple(), sweepLeft])).add('origin.judged', { id: 'SWEEP-1', value: 'introduced', note: null }).fold(), null);
+    includes(sectionOf(contradicted.body, ko.summaryHeading), ko.contradictedNextNotice);
+    excludes(after.body, en.currentDemandLabels.fixNow);
+  });
+});
+
 describe('the findings a setting leaves, in the approval block (R15)', () => {
   it('gives the count by severity, the numbers, the settings with their layers and who recorded the origins, and turns a comment into an approval after one origin of a person', () => {
     const history = (): History => respondingPullRequest({ major: 'follow-up' }, [ripple('introduced'), sweepLeft]);
