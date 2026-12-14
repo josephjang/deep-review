@@ -40176,7 +40176,7 @@ var init_pull_request_words = __esm({
       },
       fixCommandLabel: "Command that applies the fixes",
       currentDemandLabels: { fixNow: "To fix now", openQuestions: "Open questions", needsNewReview: "Needs a new review", changedByOrigin: "Changed by a recorded origin" },
-      contradictedNextNotice: "A recorded origin contradicts a decision on at least one finding; that finding receives no fix from the fix pass and needs a new review of the pull request.",
+      contradictedNextNotice: "A recorded origin contradicts the decision on at least one finding; each such finding receives no fix from the fix pass and needs a new review of the pull request.",
       needsHeading: "### What needs a person",
       findingLabel: "Finding",
       questionItem: "Question",
@@ -40292,7 +40292,7 @@ var init_pull_request_words = __esm({
       findingsArea: "The major findings that deep-review would fix or asks about",
       noMajor: "No major finding asks for a fix or a question.",
       noMajorDecided: "No critical or major finding asked for a fix or a question when this review was written.",
-      lateMajorLabel: "Critical or major findings asking after a recorded origin",
+      lateMajorLabel: "Critical or major findings asking after a recorded answer or origin",
       areaDiagramsCut: "To fit the length GitHub takes, the diagrams of the areas are left out; the writer's answer on the machine that holds the run keeps them.",
       severityLabel: "Severity",
       verdictLabel: "Verdict",
@@ -40558,7 +40558,7 @@ var init_pull_request_words = __esm({
       },
       fixCommandLabel: "\uC218\uC815\uC744 \uC801\uC6A9\uD558\uB294 \uBA85\uB839",
       currentDemandLabels: { fixNow: "\uC9C0\uAE08 \uACE0\uCE60 \uAC83", openQuestions: "\uB2F5\uD558\uC9C0 \uC54A\uC740 \uC9C8\uBB38", needsNewReview: "\uC0C8 \uB9AC\uBDF0\uAC00 \uD544\uC694\uD568", changedByOrigin: "\uAE30\uB85D\uB41C \uBC1C\uC0DD \uC2DC\uC810\uC73C\uB85C \uBC14\uB010 \uC9C0\uC801 \uC0AC\uD56D" },
-      contradictedNextNotice: "\uAE30\uB85D\uB41C \uACB0\uD568 \uBC1C\uC0DD \uC2DC\uC810\uC774 \uACB0\uC815\uACFC \uB9DE\uC9C0 \uC54A\uB294 \uC9C0\uC801 \uC0AC\uD56D\uC774 \uC788\uC2B5\uB2C8\uB2E4. \uADF8 \uC9C0\uC801 \uC0AC\uD56D\uC740 \uC218\uC815 \uB2E8\uACC4\uAC00 \uACE0\uCE58\uC9C0 \uC54A\uC73C\uBA70, \uC774 \uD480 \uB9AC\uD018\uC2A4\uD2B8\uB97C \uC0C8\uB85C \uB9AC\uBDF0\uD574\uC57C \uD569\uB2C8\uB2E4.",
+      contradictedNextNotice: "\uAE30\uB85D\uB41C \uACB0\uD568 \uBC1C\uC0DD \uC2DC\uC810\uC774 \uACB0\uC815\uACFC \uB9DE\uC9C0 \uC54A\uB294 \uC9C0\uC801 \uC0AC\uD56D\uC774 \uC788\uC2B5\uB2C8\uB2E4. \uADF8\uB7F0 \uC9C0\uC801 \uC0AC\uD56D\uC740 \uC218\uC815 \uB2E8\uACC4\uAC00 \uACE0\uCE58\uC9C0 \uC54A\uC73C\uBA70, \uC774 \uD480 \uB9AC\uD018\uC2A4\uD2B8\uB97C \uC0C8\uB85C \uB9AC\uBDF0\uD574\uC57C \uD569\uB2C8\uB2E4.",
       needsHeading: "### \uC0AC\uB78C\uC774 \uD574\uC57C \uD560 \uC77C",
       findingLabel: "\uC9C0\uC801 \uC0AC\uD56D",
       questionItem: "\uC9C8\uBB38",
@@ -40674,7 +40674,7 @@ var init_pull_request_words = __esm({
       findingsArea: "deep-review\uAC00 \uACE0\uCE58\uAC70\uB098 \uBB3B\uB294 major \uC9C0\uC801 \uC0AC\uD56D",
       noMajor: "\uACE0\uCE58\uAC70\uB098 \uBB3C\uC744 major \uC9C0\uC801 \uC0AC\uD56D\uC740 \uC5C6\uC2B5\uB2C8\uB2E4.",
       noMajorDecided: "\uC774 \uB9AC\uBDF0\uB97C \uC4F8 \uB54C \uACE0\uCE58\uAC70\uB098 \uBB3C\uC744 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D\uC740 \uC5C6\uC5C8\uC2B5\uB2C8\uB2E4.",
-      lateMajorLabel: "\uAE30\uB85D\uB41C \uBC1C\uC0DD \uC2DC\uC810\uC73C\uB85C \uC0C8\uB85C \uC694\uAD6C\uD558\uB294 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D",
+      lateMajorLabel: "\uAE30\uB85D\uB41C \uB2F5\uC774\uB098 \uBC1C\uC0DD \uC2DC\uC810\uC73C\uB85C \uC0C8\uB85C \uC694\uAD6C\uD558\uB294 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D",
       areaDiagramsCut: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C \uC601\uC5ED\uC758 \uB2E4\uC774\uC5B4\uADF8\uB7A8\uC740 \uBE90\uC2B5\uB2C8\uB2E4. \uC124\uBA85 \uBAA8\uB378\uC758 \uC6D0\uB798 \uB2F5\uC740 \uC2E4\uD589 \uAE30\uB85D\uC774 \uC788\uB294 \uCEF4\uD4E8\uD130\uC5D0 \uB0A8\uC544 \uC788\uC2B5\uB2C8\uB2E4.",
       severityLabel: "\uC2EC\uAC01\uB3C4",
       verdictLabel: "\uD310\uC815",
@@ -41037,7 +41037,7 @@ function formViewOf(input2) {
     input: input2
   };
 }
-var acts, plausibleFix, openQuestion, openDeparture, isMinor, inFull, majorActing, areaDiagramsShown, coreDiagramShown, riskReasonsShown, findingDiagramShown, diagramsShown, hasRecord, minorActing, leftAsIs, listedLater2;
+var acts, plausibleFix, openQuestion, openDeparture, isMinor, editsNow, asksNow, contradictedNow, asksLate, inFull, majorActing, areaDiagramsShown, coreDiagramShown, riskReasonsShown, findingDiagramShown, diagramsShown, hasRecord, minorActing, leftAsIs, listedLater2;
 var init_pull_request_view = __esm({
   "src/review/pull-request-view.ts"() {
     "use strict";
@@ -41055,6 +41055,10 @@ var init_pull_request_view = __esm({
     openQuestion = (view) => view.question !== null && (view.question.answer === null || view.question.answer.option === null);
     openDeparture = (view) => view.departure !== null && view.departure.review === null;
     isMinor = (view) => view.finding.severity === "minor";
+    editsNow = (view) => view.demand.current.kind === "edit" && view.demand.current.reason !== "removed-by-fix";
+    asksNow = (view) => editsNow(view) || openQuestion(view);
+    contradictedNow = (view) => view.demand.current.reason === "contradicted";
+    asksLate = (view) => !isMinor(view) && !acts(view) && (asksNow(view) || contradictedNow(view));
     inFull = (view) => acts(view) && view.placement.place === "body";
     majorActing = (view) => view.findings.filter((finding) => !isMinor(finding) && acts(finding));
     areaDiagramsShown = (view) => majorActing(view).length > 0 && view.areas !== null && view.areas.some((area) => area.diagram !== null);
@@ -46531,7 +46535,8 @@ function unsettledChoices(finding) {
 function fitOrder(view) {
   const left = lastRankedFirst(leftAsIs(view));
   const full = lastRankedFirst(view.findings.filter(inFull));
-  const free = (finding) => !waitsOnPerson(finding);
+  const kept = (finding) => waitsOnPerson(finding) || asksLate(finding);
+  const free = (finding) => !kept(finding);
   const record2 = (finding) => ({ piece: "record", finding: finding.finding.id });
   const freeFull = full.filter(free);
   return [
@@ -46544,8 +46549,8 @@ function fitOrder(view) {
     ...diagramsShown(view) ? [{ piece: "diagrams" }] : [],
     ...freeFull.map((finding) => ({ piece: "text", finding: finding.finding.id })),
     ...freeFull.filter(isMinor).map((finding) => ({ piece: "line", finding: finding.finding.id })),
-    ...lastRankedFirst([...left, ...full]).filter((finding) => waitsOnPerson(finding) && hasRecord(finding)).map(record2),
-    ...left.filter(waitsOnPerson).map((finding) => ({ piece: "left", finding: finding.finding.id })),
+    ...lastRankedFirst([...left, ...full]).filter((finding) => kept(finding) && hasRecord(finding)).map(record2),
+    ...left.filter(kept).map((finding) => ({ piece: "left", finding: finding.finding.id })),
     { piece: "floor" }
   ];
 }
@@ -46769,14 +46774,13 @@ function lineNoteOf(placement) {
 function findingFacts(view, finding, extra = []) {
   const { words } = view;
   const { basis } = finding.entry.resolution;
-  const status3 = finding.finding.status === decidedStatus(finding) ? [] : [[words.currentStatusLabel, words.statusValues[finding.finding.status]]];
   const note = lineNoteOf(finding.placement);
   return factsLine([
     [words.severityLabel, finding.finding.severity],
     [words.verdictLabel, verdictText(view, finding)],
     ...basis === null ? [] : [[words.checkedByLabel, words.basisValues[basis]]],
     [words.decisionLabel, words.decisionValues[decisionValue(finding)]],
-    ...status3,
+    ...currentStatusFact(view, finding),
     ...extra,
     ...note === null ? [] : [[words.lineLabel, words.lineNotes[note]]]
   ]);
@@ -47218,7 +47222,7 @@ function floorBody(view) {
     ...view.findings.some(listedLater2) ? [[factsLine([[words.laterLabel, String(view.findings.filter(listedLater2).length)]])]] : [],
     [words.needsHeading],
     [waiting],
-    questions + departures === 0 ? [] : answerLine2(view, questions > 0, departures > 0),
+    answerLine2(view),
     conditions,
     ...looks.length === 0 ? [] : [[words.looksNotice], looks],
     [words.notExaminedHeading],
@@ -47291,8 +47295,8 @@ function summaryFacts(view) {
   const diverges = changed.length > 0 || view.findings.some((finding) => finding.demand.current.kind !== finding.demand.decided.kind);
   const current = words.currentDemandLabels;
   const currentLine = !diverges ? [] : [[factsLine([
-    [current.fixNow, String(view.findings.filter((finding) => finding.demand.current.kind === "edit" && finding.demand.current.reason !== "removed-by-fix").length)],
-    [current.openQuestions, String(view.findings.filter((finding) => finding.demand.current.kind === "answer").length)],
+    [current.fixNow, String(view.findings.filter(editsNow).length)],
+    [current.openQuestions, String(view.findings.filter(openQuestion).length)],
     [current.needsNewReview, String(view.findings.filter(contradictedNow).length)],
     // The links leave at the floor, which holds no list whose length a run decides (RK3 of the consistency fixes).
     ...view.leftOut.floor || changed.length === 0 ? [] : [[current.changedByOrigin, findingRefs(view, changed.map((finding) => finding.finding.number))]]
@@ -47339,14 +47343,15 @@ function needsSection(view, say) {
   });
   const items = [...questions, ...departures];
   const looks = reasonsToLook(view, say);
-  const openQuestions = view.findings.some(openQuestion);
-  const openDepartures = view.findings.some(openDeparture);
-  const answer3 = items.length === 0 || !(openQuestions || openDepartures) ? [] : [answerLine2(view, openQuestions, openDepartures)];
+  const answer3 = items.length === 0 ? [] : [answerLine2(view)];
   const none = items.length === 0 ? [[factsLine([[words.questionsLabel, words.none], [words.departuresLabel, words.none], ...looks.length > 0 ? [] : [[words.conditionsLabel, view.brief.conditions.state === "judged" ? words.none : words.notJudged]]])]] : [];
   return { lines: blocks([words.needsHeading], ...none, items, ...answer3, ...looks.length === 0 ? [] : [[words.looksNotice], looks]) };
 }
-function answerLine2(view, questions, departures) {
+function answerLine2(view) {
   const { words } = view;
+  const questions = view.findings.some(openQuestion);
+  const departures = view.findings.some(openDeparture);
+  if (!questions && !departures) return [];
   const flags = [...questions ? ["--option <k>"] : [], ...departures ? ["--accept", "--reject"] : []].map(codeSpan);
   return [`${words.answerNotices[view.fixPass]} ${factsLine([[words.commandLabel, codeSpan(`deep-review ${answerArguments(view.state.id, "<n>", "").trimEnd()}`)], [words.flagsLabel, valueList(flags)]])}`];
 }
@@ -47441,15 +47446,14 @@ function areasOf(view, say) {
 function findingLine(view, finding, say) {
   const { words } = view;
   const action = actionText(view, finding, say);
-  const status3 = finding.finding.status === decidedStatus(finding) ? [] : [[words.currentStatusLabel, words.statusValues[finding.finding.status]]];
-  const facts = factsLine([[words.severityLabel, finding.finding.severity], [words.verdictLabel, verdictText(view, finding)], [words.decisionLabel, words.decisionValues[decisionValue(finding)]], ...finding.question === null ? [] : [[words.recommendedLabel, String(finding.question.choice)]], ...status3]);
+  const facts = factsLine([[words.severityLabel, finding.finding.severity], [words.verdictLabel, verdictText(view, finding)], [words.decisionLabel, words.decisionValues[decisionValue(finding)]], ...finding.question === null ? [] : [[words.recommendedLabel, String(finding.question.choice)]], ...currentStatusFact(view, finding)]);
   const shown = shownAs(view, finding);
   const command = shown === "item" || shown === "line" ? [factsLine([[words.printCommandLabel, codeSpan(reportCommand(view, finding.finding.number))]])] : [];
   return [`**${findingRef(view, finding)}.** ${sentenceText(titleText(view, finding, say))}`, facts, ...action === null ? [] : [action], ...command].join(" ");
 }
 function areasSection(view, say) {
   const { words } = view;
-  const late = view.findings.filter((finding) => !isMinor(finding) && !acts(finding) && (asksNow(finding) || contradictedNow(finding)));
+  const late = view.findings.filter(asksLate);
   const lateLine = late.length === 0 ? "" : factsLine([[words.lateMajorLabel, findingRefs(view, late.map((finding) => finding.finding.number))]]);
   if (majorActing(view).length === 0) return { lines: [words.areasHeading, "", late.length === 0 ? words.noMajor : `${words.noMajorDecided} ${lateLine}`] };
   const diagrams = !view.leftOut.diagrams;
@@ -47492,7 +47496,8 @@ function minorSection(view, say) {
     const action = actionText(view, finding, say);
     const decided = decisionValue(finding) === "fix-against-rule" ? [[words.decisionLabel, words.decisionValues["fix-against-rule"]]] : [];
     const asked = finding.question === null ? [] : [[words.recommendedLabel, String(finding.question.choice)]];
-    const facts = decided.length + asked.length === 0 ? [] : [factsLine([...decided, ...asked])];
+    const status3 = currentStatusFact(view, finding);
+    const facts = decided.length + asked.length + status3.length === 0 ? [] : [factsLine([...decided, ...asked, ...status3])];
     return [findingRef(view, finding), titleText(view, finding, say), words.kindValues[finding.kind ?? "none"], verdictText(view, finding), [...action === null ? [] : [action], ...facts].join(" ")];
   });
   return { lines: blocks([words.minorHeading], [counts], details(words.minorSummary, factsTable([columns.number, columns.finding, columns.kind, columns.verdict, columns.action], rows))) };
@@ -47680,7 +47685,7 @@ function pullRequestForm(input2) {
     leftOut: { body: order.slice(0, made), comments: commentsLeftOut }
   };
 }
-var maxPostedLength, shortCommit, citationMark, blocks, details, urlPath, repositoryUrl, fileUrl, commitUrl, headUrl, locationLink, hrefOf, verdictMarks, verdictText, recordedWords, findingRef, writtenTitle, findingHeading, reportCommand, joinedParts, traceLine, fixCommand, decides, decidedApproval, approvalSourceOf, maxNamedAnswers, gradeValue, gradeFacts, briefCommand, riskTrust, asksNow, contradictedNow, repositoryPathLike, writerConditionOf, heldConditionsOf, postsNeedsText, stepElsewhere;
+var maxPostedLength, shortCommit, citationMark, blocks, details, urlPath, repositoryUrl, fileUrl, commitUrl, headUrl, locationLink, hrefOf, verdictMarks, verdictText, recordedWords, findingRef, currentStatusFact, writtenTitle, findingHeading, reportCommand, joinedParts, traceLine, fixCommand, decides, decidedApproval, approvalSourceOf, maxNamedAnswers, gradeValue, gradeFacts, briefCommand, riskTrust, repositoryPathLike, writerConditionOf, heldConditionsOf, postsNeedsText, stepElsewhere;
 var init_pull_request_form = __esm({
   "src/review/pull-request-form.ts"() {
     "use strict";
@@ -47729,6 +47734,7 @@ var init_pull_request_form = __esm({
       const said2 = `${view.words.findingLabel} ${String(finding.finding.number)}`;
       return href === null ? said2 : `[${said2}](${href})`;
     };
+    currentStatusFact = (view, finding) => finding.finding.status === decidedStatus(finding) ? [] : [[view.words.currentStatusLabel, view.words.statusValues[finding.finding.status]]];
     writtenTitle = (finding) => finding.left?.title ?? finding.written?.title;
     findingHeading = (view, finding, say) => [`**${view.words.findingLabel} ${String(finding.finding.number)}**`, "", titleLine(view, finding, say)];
     reportCommand = (view, finding) => `deep-review report --run ${shortRunId(view.state.id)} --finding ${String(finding)}`;
@@ -47746,11 +47752,6 @@ var init_pull_request_form = __esm({
     gradeFacts = (view, risk) => factsLine([[view.words.riskGradeLabel, risk.grade], ...risk.worstCase === risk.grade ? [] : [[view.words.riskWorstCaseLabel, risk.worstCase]]]);
     briefCommand = (view) => codeSpan(`deep-review report --run ${shortRunId(view.state.id)} --brief`);
     riskTrust = (view) => view.brief.risk.state === "assessed" ? [view.words.riskModelNotice] : [];
-    asksNow = (finding) => {
-      const { current } = finding.demand;
-      return current.kind === "edit" && current.reason !== "removed-by-fix" || current.kind === "answer";
-    };
-    contradictedNow = (finding) => finding.demand.current.reason === "contradicted";
     repositoryPathLike = (path) => path !== "" && !path.includes("\\") && !/^[A-Za-z]:/.test(path) && path.split("/").every((name) => name !== "" && name !== "." && name !== "..");
     writerConditionOf = (view, condition2) => view.conditions?.find((entry) => entry.condition === condition2) ?? null;
     heldConditionsOf = (view) => heldIn(view.brief.conditions.state === "judged" ? view.brief.conditions : null);
