@@ -72,7 +72,7 @@ The table below gives the `PullRequestWords` keys and plain strings added for R1
 | `currentDemandLabels.changedByOrigin` | `Changed by a recorded origin` | `기록된 발생 시점으로 바뀐 지적 사항` |
 | `contradictedNextNotice` | `A recorded origin contradicts a decision on at least one finding; that finding receives no fix from the fix pass and needs a new review of the pull request.` | `기록된 결함 발생 시점이 결정과 맞지 않는 지적 사항이 있습니다. 그 지적 사항은 수정 단계가 고치지 않으며, 이 풀 리퀘스트를 새로 리뷰해야 합니다.` |
 | `noMajorDecided` | `No critical or major finding asked for a fix or a question when this review was written.` | `이 리뷰를 쓸 때 고치거나 물을 critical 또는 major 지적 사항은 없었습니다.` |
-| `lateMajorLabel` | `Critical or major findings asking after a recorded origin` | `기록된 발생 시점으로 새로 요구하는 critical 또는 major 지적 사항` |
+| `lateMajorLabel` | `Critical or major findings asking after a recorded answer or origin` | `기록된 답이나 발생 시점으로 새로 요구하는 critical 또는 major 지적 사항` |
 
 ### R2: Answered questions and reviewed departures never render as open or show answer commands
 
