@@ -89,7 +89,7 @@ describe('a review in the language the run recorded (R15)', () => {
     assert.match(korean.body, /^Head: `22222222`\. Merge base: `11111111`\. 바뀐 파일: 1\. 리뷰 뒤: 바꾼 파일 없음\.$/m);
     assert.match(korean.body, /^\*\*deep-review가 고치거나 묻는 major 지적 사항\.\*\*$/m, 'the area of an answer with none, in Korean');
     assert.match(korean.body, /^### 지적 사항 2$/m);
-    assert.match(korean.comments[0]!.body, /^심각도: major\. 판정: CONFIRMED\. 확인 방법: 코드를 따라가 확인함\. 결정: 명문화된 규칙과 다르게 고침\.$/m);
+    assert.match(korean.comments[0]!.body, /^심각도: major\. 판정: CONFIRMED\. 확인 방법: 코드를 따라가 확인함\. 결정: 명문화된 규칙과 다르게 고칠 것\.$/m);
   });
 
   it('gives each gap of the brief as facts under the Korean label of its kind, and no English sentence of the brief', () => {
@@ -105,6 +105,34 @@ describe('a review in the language the run recorded (R15)', () => {
     const tokens = (form: typeof english): string[] => [...textOf(form).matchAll(/`[^`\n]*deep-review answer[^`\n]*`|\b(?:CONFIRMED|PLAUSIBLE|REFUTED|critical|major|minor|RIPPLE-\d|SWEEP-\d)\b|src\/[a-z]+\.ts(?::\d+(?:-\d+)?)?/g)].map((match) => match[0]);
     assert.deepEqual(new Set(tokens(korean)), new Set(tokens(english)));
     assert.deepEqual(korean.comments.map(({ finding, path, line }) => [finding, path, line]), english.comments.map(({ finding, path, line }) => [finding, path, line]));
+  });
+
+  it('gives a finding\'s status, a question\'s status and a departure\'s review distinct labels, and a decided fix none of the words of an applied one (R3, R4 of the consistency fixes of the review on a pull request)', () => {
+    for (const language of pullRequestLanguages) {
+      const table = pullRequestWordTables[language];
+      assert.equal(new Set([table.currentStatusLabel, table.questionStatusLabel, table.departureStatusLabel]).size, 3, language);
+      assert.equal(new Set(Object.values(table.departureStatus)).size, 3, language);
+      for (const decided of Object.values(table.decisionValues)) {
+        assert.ok(decided !== table.statusValues.fixed && decided !== table.statusValues['fixed-against-rule'], `${language} ${decided}`);
+      }
+    }
+    const { en, ko } = pullRequestWordTables;
+    assert.deepEqual([en.currentStatusLabel, en.questionStatusLabel, en.departureStatusLabel, en.departureStatus.stands], ['Current status', 'Question status', 'Departure review', 'not reviewed, stands']);
+    assert.deepEqual([ko.currentStatusLabel, ko.questionStatusLabel, ko.departureStatusLabel, ko.departureStatus.stands], ['현재 상태', '질문 상태', '규칙과 다른 수정 검토', '검토 전, 결정대로 진행']);
+    assert.deepEqual([ko.decisionValues.fix, ko.decisionValues['fix-against-rule'], ko.statusValues.fixed, ko.statusValues['fixed-against-rule']], ['고칠 것', '명문화된 규칙과 다르게 고칠 것', '고침', '명문화된 규칙과 다르게 고침']);
+    const comment = korean.comments[0]!.body;
+    assert.match(comment, /^규칙과 다른 수정 검토: 검토 전, 결정대로 진행\.$/m);
+    assert.ok(!/(?:^|\. )상태: /m.test(textOf(korean)), 'no bare status label in Korean');
+    assert.ok(!/(?:^|\. )Status: /m.test(textOf(english)), 'no bare status label in English');
+  });
+
+  it('heads the code a finding rests on as the code it references, over a link at the head and one at the merge base, in each language (R5 of the consistency fixes)', () => {
+    for (const [form, words] of [[english, pullRequestWordTables.en], [korean, pullRequestWordTables.ko]] as const) {
+      const comment = form.comments[0]!.body;
+      assert.ok(comment.includes(`${words.codeLabel}:\n- [\`src/a.ts:3-4\`](`), comment);
+      assert.ok(comment.includes(`- ${words.atBaseLabel}: [\`src/gone.ts:2\`](`), comment);
+    }
+    assert.deepEqual([pullRequestWordTables.en.codeLabel, pullRequestWordTables.ko.codeLabel], ['Referenced code', '근거 코드']);
   });
 
   it('keeps the engine\'s words in English for a language with no table', () => {
