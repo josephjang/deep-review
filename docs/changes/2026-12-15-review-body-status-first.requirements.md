@@ -395,6 +395,7 @@ One fold near the end of the body, below the heading of R11, takes the place of 
 - the counts of the run from the candidates to the findings, and the count of the findings by severity
 - the fixed diagram of how the review worked
 - what each verdict means, what the mark `unverified` means, what a severity means, and what `low`, `medium` and `high` mean
+- when a finding waits on a person, what each need means and what a person does for it
 - the table of the verdicts, the table of how the findings were checked, and the counts of the candidates
 - the notices about models: who chose the grade of the risk, who wrote the sentences, and for an approving review what the approval uses
 - for a run with no explanation of the writer, the notice that says so
@@ -438,7 +439,7 @@ These rules do not read the helper of R17. So the rows skip the same findings as
 
 | Order | What leaves | What stays in its place |
 |---:|---|---|
-| 1 | The fixed explanation: the notice of the workers, the fixed diagram, and the meanings of the verdicts, the severities and the grades | Nothing in its place. The notice at the top names the piece |
+| 1 | The fixed explanation: the notice of the workers, the fixed diagram, and the meanings of the verdicts, the severities, the grades and the needs | Nothing in its place. The notice at the top names the piece |
 | 2 | The reasons of the assessor for the grade | A notice and the command that prints them |
 | 3 | The recorded decision of each finding left as is, then of each finding that the body prints in full | The command that prints the finding |
 | 4 | The refuted candidates | Their count and a notice |
@@ -468,7 +469,7 @@ The shortest form is the body that the form posts when no longer body fits. It h
 - "Where a person should look": the label of each condition that is true, and the number of fixes on a `PLAUSIBLE` verdict
 - "What this review did not examine": the fixed line on the checks and the label of each kind of gap
 - the heading of R11
-- the fold "About this review": the count of the findings by severity, what the grades mean, the tables of trust and the notices about models
+- the fold "About this review": the counts by severity, the meanings of the grades and the needs, the tables of trust and the notices about models
 - the last lines of R3, without the version of the runtime and without the models.
 
 When no condition is true, or when the run judged none, a fixed value says so in place of the labels.
@@ -800,7 +801,9 @@ This proposal is written against [the vision note of 2026-11-05](../2026-11-05-v
 
 The proposal departs from this principle. Principle 5 says that the review starts with the core of the change. The note also counts against a proposal one that puts the core "after the evidence". After this change the status table is before the core, and the table counts the findings, which are the evidence.
 
-The reason is the reader who must act. The table is one row of 144 to 199 characters in the recorded runs, and the core starts directly below it. A reader learns from it what the review asks before the reader learns what the change does. For the same kind of reason, earlier proposals already put 2 texts before the core. They are the approval block and the notice of what was left out. The next note can say if a statement of what the review asks is a part of the order.
+The reason is the reader who must act. The table is one row of 144 to 199 characters in the recorded runs, and the core starts directly below it. A reader learns from it what the review asks before the reader learns what the change does.
+
+The line of the counts as they stand also moves above the core when it applies (R2). Its links lead to findings, which are evidence too. For the same kind of reason, earlier proposals already put 2 texts before the core. They are the approval block and the notice of what was left out. The next note can say if a statement of what the review asks is a part of the order.
 
 ### V2: Principle 5, what the review did not examine comes after the findings
 
@@ -816,9 +819,9 @@ Principle 8 starts with this sentence: "A review that is the only gate must say 
 
 ### V4: Principle 6, a term is explained where it first appears
 
-Principle 6 says that a term of deep-review is explained where it first appears, or left out. After this change a reader meets `medium` in the status table and `PLAUSIBLE` in a short line. The fixed texts that define them are in the fold "About this review". This is a departure for these 2 words and for `unverified`.
+Principle 6 says that a term of deep-review is explained where it first appears, or left out. After this change a reader meets `medium` in the status table and `PLAUSIBLE` in a short line. A reader also meets the column "Waiting on a person" and the values of a need, such as "a choice to settle" and "a new review". The fixed texts that define each of them are in the fold "About this review". This is a departure for these words and for `unverified`.
 
-The reason is that the definitions are the same in each review. The 3 grades are plain English words, and the short line names `PLAUSIBLE` only when a reader must notice it. Each definition is one fold from the word. When the body is too long, the definitions leave first (R15), and the notice at the top says so.
+The reason is that the definitions are the same in each review. The 3 grades are plain English words, and the short line names `PLAUSIBLE` only when a reader must notice it. The values of a need are short literal words, and their fixed text also says what a person does for each one. Each definition is one fold from the word. When the body is too long, the definitions leave first (R15), and the notice at the top says so.
 
 ### V5: Principle 6, the evidence is one step away
 
@@ -903,7 +906,7 @@ No open question stays. The first version of this proposal had 5 open questions.
 - **Finding that waits on a person**: a finding whose need is not `nothing`. The column "Waiting on a person" of the status table counts these findings.
 - **Reason to look**: a condition under which a person looks at the change, such as a change to a public interface. Nothing waits on it.
 - **Piece**: a text that the form can leave out as a whole when the body is too long.
-- **Fixed explanation**: the part of the body that is the same in each review. It is the notice of what each worker does, the fixed diagram, and the meanings of the verdicts, the severities and the grades.
+- **Fixed explanation**: the part of the body that is the same in each review. It is the notice of what each worker does, the fixed diagram, and the meanings of the verdicts, the severities, the grades and the needs.
 - **Sentence of the action**: the sentence of the writer that says what deep-review does about a finding, or what it asks.
 - **Shortest form**: the body that the form posts when no longer body fits. The review that always posts names it the floor.
 - **The person who ran the review**: the person whose machine holds the run. This person is not always the author of the pull request.
