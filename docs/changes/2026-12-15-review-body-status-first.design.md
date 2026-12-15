@@ -33,12 +33,12 @@ After this change `renderBody` joins the sections of Table 1. A section with no 
 | 5 | `outsideSection` | Renamed from `inFullSection`: a heading and a notice | R8 |
 | 6 | `looksSection` | New: takes the place of `riskSection`, and takes `reasonsToLook` from `needsSection` | R9 |
 | 7 | `notExaminedSection` | Changed: its place, and the title of its fold | R10 |
-| 8 | `othersSection` | New: the heading `othersHeading` | R11 |
-| 9 | `laterSection`, `leftSection` | Changed: one fold each, no heading of its own | R11 |
-| 10 | `aboutSection` | New: takes the place of `howSection` and `trustSection` | R12 |
+| 8 | `othersSection` | New: the heading `othersHeading` and the sections of rows 9 and 10 | R11 |
+| 9 | `laterSection`, `leftSection` | Changed: one fold each, no heading of its own, joined by `othersSection` | R11 |
+| 10 | `aboutSection` | New: takes the place of `howSection` and `trustSection`, joined by `othersSection` | R12 |
 | 11 | `lastSection` | Changed: more facts | R3 |
 
-Table 1. The sections that `renderBody` joins after this change.
+Table 1. The sections that `renderBody` joins after this change, those of rows 9 and 10 through `othersSection`.
 
 ## The parts of the design
 
@@ -186,7 +186,7 @@ The function moves in `renderBody` and changes in one place. The title of the fo
 
 ### The 2 folded lists: `listSection`, `leftBlock`
 
-`othersSection` returns one line, the heading `othersHeading`. `renderBody` joins it directly after `notExaminedSection`. It is in each body, because `aboutSection` always returns its fold. Without it, a reader reads the 3 folds at the end as a part of "What this review did not examine".
+`othersSection` returns the heading `othersHeading` with what it introduces, `laterSection`, `leftSection` and `aboutSection`, one blank line between each two. `renderBody` joins it directly after `notExaminedSection`. It is in each body, because `aboutSection` always returns its fold. Without the heading, a reader reads the 3 folds at the end as a part of "What this review did not examine".
 
 `listSection` writes no heading of its own. Its fold title is a line of facts with `leftSummary` or `laterSummary` and the count of the list. When each finding of a list is left out, the section has no fold. It is a line with the same label, the count of the findings that are not listed, and the notice of before this change.
 
