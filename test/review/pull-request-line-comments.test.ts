@@ -27,30 +27,38 @@ interface Example {
   unexplained?: boolean;
 }
 
-const examples: Record<string, Example> = {
-  'a minor fix on an added line': {},
-  'a minor fix on a context line': { context: true },
-  'a major fix with cases': { major: true, cases: true },
-  'a major fix without cases': { major: true },
-  'a reason from the writer': { reason: 'writer' },
-  'a recorded reason': { reason: 'verifier' },
-  'a verdict before the reason': { reason: 'older' },
-  'an unverified finding': { reason: 'unverified' },
-  'a choice to settle': { choice: true },
-  'an open departure': { departure: 'open' },
-  'an accepted departure': { departure: 'accept' },
-  'a rejected departure': { departure: 'reject' },
-  'an acceptance with a choice left': { departure: 'accept', choice: true },
-  'a rejection with a choice left': { departure: 'reject', choice: true },
-  'an open question': { question: 'open' },
-  'an answer that edits': { question: 'edits', reason: 'writer' },
-  'an answer that keeps the code': { question: 'keeps' },
-  'an answer without an option': { question: 'no option' },
-  'a question without a restatement': { question: 'recorded' },
-  'an unexplained finding': { unexplained: true },
-  'a fix now left by a setting': { left: true },
-  'a question now left by a setting': { left: true, question: 'open' },
-  'the same question without an action': { left: true, question: 'open', noAction: true },
+interface ExpectedNeed {
+  need: keyof PullRequestWords['needValues'];
+  notice: keyof PullRequestWords['needSentences'];
+  status: keyof PullRequestWords['statusValues'] | null;
+  departureStatus?: 'accepted' | 'rejected';
+  answeredOn?: boolean;
+}
+
+const examples: Record<string, Example & { expected: ExpectedNeed }> = {
+  'a minor fix on an added line': { expected: { need: 'nothing', notice: 'fix', status: null } },
+  'a minor fix on a context line': { context: true, expected: { need: 'nothing', notice: 'fix', status: null } },
+  'a major fix with cases': { major: true, cases: true, expected: { need: 'nothing', notice: 'fix', status: null } },
+  'a major fix without cases': { major: true, expected: { need: 'nothing', notice: 'fix', status: null } },
+  'a reason from the writer': { reason: 'writer', expected: { need: 'nothing', notice: 'fix', status: null } },
+  'a recorded reason': { reason: 'verifier', expected: { need: 'nothing', notice: 'fix', status: null } },
+  'a verdict before the reason': { reason: 'older', expected: { need: 'nothing', notice: 'fix', status: null } },
+  'an unverified finding': { reason: 'unverified', expected: { need: 'nothing', notice: 'fix', status: null } },
+  'a choice to settle': { choice: true, expected: { need: 'choice', notice: 'choice', status: null } },
+  'an open departure': { departure: 'open', expected: { need: 'accept-or-reject', notice: 'acceptOrReject', status: null } },
+  'an accepted departure': { departure: 'accept', expected: { need: 'nothing', notice: 'accepted', status: null, answeredOn: true } },
+  'a rejected departure': { departure: 'reject', expected: { need: 'nothing', notice: 'rejected', status: 'planned', answeredOn: true } },
+  'an acceptance with a choice left': { departure: 'accept', choice: true, expected: { need: 'choice', notice: 'choice', status: null, departureStatus: 'accepted', answeredOn: true } },
+  'a rejection with a choice left': { departure: 'reject', choice: true, expected: { need: 'choice', notice: 'choice', status: 'planned', departureStatus: 'rejected', answeredOn: true } },
+  'an open question': { question: 'open', expected: { need: 'answer', notice: 'answer', status: null } },
+  'an answer that edits': { question: 'edits', reason: 'writer', expected: { need: 'nothing', notice: 'answerEdits', status: 'planned', answeredOn: true } },
+  'an answer that keeps the code': { question: 'keeps', expected: { need: 'nothing', notice: 'answerKeeps', status: 'left', answeredOn: true } },
+  'an answer without an option': { question: 'no option', expected: { need: 'answer', notice: 'answer', status: null } },
+  'a question without a restatement': { question: 'recorded', expected: { need: 'answer', notice: 'answer', status: null } },
+  'an unexplained finding': { unexplained: true, expected: { need: 'nothing', notice: 'fix', status: null } },
+  'a fix now left by a setting': { left: true, expected: { need: 'nothing', notice: 'setting', status: 'left' } },
+  'a question now left by a setting': { left: true, question: 'open', expected: { need: 'nothing', notice: 'setting', status: 'left' } },
+  'the same question without an action': { left: true, question: 'open', noAction: true, expected: { need: 'nothing', notice: 'setting', status: 'left' } },
 };
 
 const restated = {
@@ -166,18 +174,13 @@ function expectedText(example: Example, time: string): string[] {
 }
 
 
-function secondLine(example: Example, words: PullRequestWords, time: string): string {
-  const { question, departure } = example;
-  const reviewed = departure === 'reject' || departure === 'accept';
-  const answered = question === 'edits' || question === 'keeps';
-  const need = example.choice ? 'choice' : departure === 'open' ? 'accept-or-reject' : question && !answered && !example.left ? 'answer' : 'nothing';
-  const key = example.choice ? 'choice' : example.left ? 'setting' : question === 'edits' ? 'answerEdits' : question === 'keeps' ? 'answerKeeps' : question ? 'answer' :
-    departure === 'accept' ? 'accepted' : departure === 'reject' ? 'rejected' : departure ? 'acceptOrReject' : 'fix';
-  const status = example.left || question === 'keeps' ? 'left' : question === 'edits' || departure === 'reject' ? 'planned' : null;
+function secondLine(expected: ExpectedNeed, words: PullRequestWords, time: string): string {
+  const { need, notice, status, departureStatus, answeredOn } = expected;
+  const departureWords = { accepted: words.departureStatus.accepted, rejected: words.rejectedShort };
   return [
-    `${words.needLabel}: ${words.needValues[need]}. ${words.needSentences[key]}`,
-    ...(reviewed && example.choice ? [`${words.departureStatusLabel}: ${departure === 'reject' ? words.rejectedShort : words.departureStatus.accepted}.`] : []),
-    ...(reviewed || answered ? [`${words.answeredOnLabel}: ${time}.`] : []),
+    `${words.needLabel}: ${words.needValues[need]}. ${words.needSentences[notice]}`,
+    ...(departureStatus ? [`${words.departureStatusLabel}: ${departureWords[departureStatus]}.`] : []),
+    ...(answeredOn ? [`${words.answeredOnLabel}: ${time}.`] : []),
     ...(status ? [`${words.currentStatusLabel}: ${words.statusValues[status]}.`] : []),
   ].join(' ');
 }
@@ -194,7 +197,7 @@ describe('a finding on a line and in full outside the diff', () => {
         const decision = example.question ? 'ask' : example.departure ? 'fix-against-rule' : 'fix';
         const marks = example.reason === 'unverified' ? `, PLAUSIBLE, ${words.unverifiedMark}` : example.reason ? ', PLAUSIBLE' : '';
         const first = `${words.findingLabel} 1 (${example.major ? 'major' : 'minor'}, ${words.decisionValues[decision]}${marks})${example.unexplained ? '' : ': ' + title}`;
-        const need = secondLine(example, words, time);
+        const need = secondLine(example.expected, words, time);
         const note = `${words.lineLabel}: ${words.lineNotes['line-not-changed']}.`;
         const place = `${words.codeLabel}: ${link}. ${note}`;
         const start = [`**${first}**`, need, ...(example.context ? [note] : [])];
