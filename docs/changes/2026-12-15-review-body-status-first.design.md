@@ -71,7 +71,7 @@ The table is made with `factsTable`, with 5 column heads from the table of words
 - The second cell is `decided.fix`. Its parentheses come from `severityCounts`, over the findings that `decisionCountsOf` counts as `fix`. Each such finding acts, and its decision is `fix`. A finding left as superseded is not among them, but its demand as decided is an edit (the reason `removed-by-fix`). It does not act, so `decisionCountsOf` counts it as left. Thus the counts by severity add up to the count of the cell.
 - The third cell is `decided.ask`. Its parentheses give the count of those findings that have an answer, when that count is above 0.
 - The fourth cell is `decided.leave`. Its parentheses give the count of `listedLater`, when that count is above 0.
-- The fifth cell is the grade of the risk. Its parentheses give the worst case when it is different, and the grade of a person when one is recorded. For a run with no grade of deep-review, the cell is one of 2 fixed values.
+- The fifth cell is the grade of the risk. Its parentheses give the worst case when it is different, and the grade of a person when one is recorded. For a run whose assessment failed, the cell is the fixed value `not assessed`, with the grade of a person in parentheses when one is recorded. For an older run, it is the fixed value `not assessed, older run`.
 
 `decided` is the result of `decisionCountsOf`, which `summaryFacts` reads before this change. Its 3 counts add up to the count of the findings.
 
@@ -382,7 +382,9 @@ GitHub gives no anchor to a heading in a review. The body already links a findin
 
 ### TD7: The status table is in the shortest form
 
-`statusLines` returns only bounded text: numbers, values of closed lists, and labels. The note of a person on a grade is not in the cell, because its length is not bounded. It stays in "Where a person should look", which the shortest form gives without the note, as before this change.
+`statusLines` returns only bounded text: numbers, values of closed lists, and labels. The grade of a person is a value of a closed list, so the cell gives it, also for a run whose assessment failed. An approval can use that grade (`usedGradesOf` in `src/review/approval.ts`). `floorRisk` showed it in the shortest form before this change, beside the fixed line of a failed assessment.
+
+The note of a person on a grade is not in the cell, because its length is not bounded. The full body gives the note in "Where a person should look". The shortest form does not give it, as before this change.
 
 The first cell counts findings, and the line that it replaces counted choices. A finding with 2 choices that no one settled counts as 1 finding. The body gives each such choice in the block or the comment of its finding.
 
@@ -420,6 +422,7 @@ The tests of the renderer under `test/review/` get the new expected texts. Each 
 
 - the order of the sections
 - the cells of the status table, for each value of `needOf`
+- the risk cell of a run whose assessment failed, with a grade of a person and without one
 - the cell "To fix" in a run with a finding left as superseded, whose counts by severity add up to the count of the cell
 - the last lines
 - the fold of the core, with 1 paragraph and with more

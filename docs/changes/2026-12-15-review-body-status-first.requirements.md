@@ -268,7 +268,9 @@ The columns "To fix", "To ask the author" and "Left as is" count the findings by
 
 "To fix" gives its count by severity, over the same findings. So the counts by severity add up to the count of the cell. A finding left as superseded, which the fix of another finding removes, counts as left, as before this change. "To ask the author" gives the number of questions that have an answer. "Left as is" gives the number of findings in the list for a later change.
 
-The column "Risk of the change" gives the grade. It gives the worst case if the worst case is different from the grade. It gives the grade of a person if a person recorded one. For a run with no grade of deep-review, it gives one of 2 fixed values. One value says that the assessment failed. The other says that the run is older than the assessment.
+The column "Risk of the change" gives the grade. In parentheses, it gives the worst case if the worst case is different from the grade. It gives the grade of a person there too, if a person recorded one.
+
+A run can have no grade of deep-review. If its assessment failed, the cell gives a fixed value that says so. The grade of a person follows in parentheses when a person recorded one, because an approval can use that grade. If the run is older than the assessment, the cell gives a second fixed value. A person cannot grade such a run.
 
 The table in "Summary" is removed, because the status table takes its place. That table also gave the count of all findings by severity. The fold "About this review" gives those counts after this change (R12). An answer or an origin of a person can change the demand after the writer ran. Then the line of the counts as they stand is directly below the status table. [The consistency fixes](2026-12-14-publish-review-consistency.md#r1-post-time-demand-governs-next-step-guidance-and-surfaces-late-demand-changes) define that line, and its content does not change. For a run that continued into its fix pass, the fixed notice of that fact is below the status table too.
 
