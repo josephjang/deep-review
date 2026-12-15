@@ -126,7 +126,7 @@ For a fix, `decisionBlocks` keeps its order: the sentence of the action under `a
 
 For a question, `decisionBlocks` no longer writes `askLabel` and the sentence of the action. It writes `questionBlocks` and the fold of `recordBlocks`.
 
-Only the fix path calls `actionText` after this change. Do not clean and count secrets in text that a comment omits. `needsSection` reads the action of the writer directly. With no writer, the card gives the whole recorded option and its marks. It needs no separate first sentence.
+The fix branch of `decisionBlocks` selects the writer's action or the first sentence of the recorded approach directly beside its label. Do not clean and count secrets in text that a comment omits. `needsSection` reads the action of the writer directly. With no writer, the card gives the whole recorded option and its marks. It needs no separate first sentence.
 
 When a late origin lets a setting leave the question, the brief has no question for this finding. Neither `questionBlocks` nor `needsSection` gives it a text. Keep the original question and options in `recordBlocks` as before. Omit the action even if the writer gave one (R6). The shortest body (`floorBody`) has no item for any question.
 

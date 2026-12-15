@@ -643,13 +643,6 @@ function firstLine(view: FormView, finding: FindingView, say: Speaker, form: 'bo
   return form === 'heading' ? `#### ${line.replace(/(\s)(#+)(\s*)$/, '$1\\$2$3')}` : `**${line}**`;
 }
 
-/** The writer's action for a fix, or the first sentence of the recorded approach. */
-function actionText(view: FormView, finding: FindingView, say: Speaker, approach: string): string {
-  const action = finding.written?.action ?? null;
-  if (action !== null) return sentenceText(say.prose(action));
-  return recordedWords(view, 'decider', say.sentence(firstSentence(approach)));
-}
-
 /** The facts beside a question in "What needs a person": the option recommended, and the answer or the option that stands until one. */
 function questionFacts(view: FormView, finding: FindingView): (readonly [string, string])[] {
   const { words } = view;
@@ -877,7 +870,10 @@ function decisionBlocks(view: Page, finding: FindingView, say: Speaker, surface:
   const { decision } = finding;
   const content = decisionContent(finding, 'writer-first');
   if (decision?.decision === 'fix') {
-    const action = actionText(view, finding, say, decision.fix.approach);
+    const writtenAction = finding.written?.action ?? null;
+    const action = writtenAction === null
+      ? recordedWords(view, 'decider', say.sentence(firstSentence(decision.fix.approach)))
+      : sentenceText(say.prose(writtenAction));
     return [[`${words.actionLabel} ${action}`], ...settledFacts(view, finding), ...departureBlocks(view, finding, say, surface, content), recordBlocks(view, finding, say, 'folded', content)];
   }
   if (decision?.decision === 'ask') return [...questionBlocks(view, finding, say, surface, content), recordBlocks(view, finding, say, 'folded', content)];
