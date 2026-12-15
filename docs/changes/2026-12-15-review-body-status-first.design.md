@@ -621,13 +621,30 @@ The Korean acceptance run reviewed the head after these fixes, run `9dc1e401`. I
 
 The other 11 fixes put a rule in one place or corrected a comment. The fix pass of that run made 15 commits, and `npm run typecheck` and `npm run lint` passed at each one. At the new head, `npm run check` ran 4,729 tests: 4,716 passed, 13 were skipped and none failed. `npm run verify` matched both plugins. The renders of the 6 recorded runs are again the same, byte for byte, as the renders of V2. The Korean run cost 30.67 USD: 23.07 USD for the review and 7.60 USD for the fix pass.
 
-### V4: What has not run
+### V4: The acceptance runs
 
-T7 has not run. It has these parts:
+The acceptance of T7 ran on 2026-12-15. The author keeps the records outside the repository, so this section gives the results.
 
-- the posted English review
-- the Korean body printed with `publish --dry-run`
-- the approving review on a test repository
-- the check of each diagram inside a fold on GitHub (TR2)
-- the reading of the first paragraph of the core (PD16)
-- the reader tests of M4.
+The English review of this pull request is the review of V5, run `92cd4298`, which `publish` posted on GitHub. In its body, "What needs a person" starts at 2,490 unfolded characters (M1).
+
+The Korean body is the body of run `9dc1e401`, which `publish --dry-run` printed. In it, "What needs a person" starts at 1,343 unfolded characters. The fourth column of the status table reads `그대로 둘 것`, the Korean entry `counts.leave` of before this change. The author read the body and accepted it.
+
+The approving review ran on a pull request of a public test repository with `review.approval = "clean"`. The pull request adds one docstring. The run found no finding, and the grade and the worst case were `low`. The run cost 1.22 USD.
+
+A GitHub App posted the review, and the account that opened the pull request is a different account. The approval decision was an approval, and each condition was true. GitHub then showed the pull request as approved, and its merge state as clean. A second `publish` posted nothing.
+
+The author read the 3 reviews on GitHub and in the file of the dry run. The author found no problem in the checks of R20:
+
+- The top says what the review asks.
+- The first paragraph of the core states alone what the change does (PD16).
+- Each link of the index goes where its label says.
+- Each fold opens on GitHub, the fold of the approval block included.
+- Each diagram inside a fold renders when the fold opens (TR2).
+- The fold "About this review" has what a reader looks for there.
+- No title of a finding in view uses a name from the code that no text in view explains.
+
+M4 ran with 4 new sessions of a model. Each session was permitted to read only one file with the questions and the text.
+
+In both languages, the session with the top answered 4 of the 5 questions correctly, from text in view. It did not answer if the review leaves pieces out. Nothing was left out, so no notice was in view, and the session did not conclude that nothing was left out. The session with the whole body answered 4 questions correctly. They are where to look, what the review did not examine, the meanings of `PLAUSIBLE` and `medium`, and who wrote the sentences. Each answer was in view or 1 fold away.
+
+Two questions of M4 had only part of an answer. No run of the acceptance had a question, so no notice of how to answer was in view. A finding left as is has no line comment, but its block does not say so. The later change for the line comments can state it (NG1).
