@@ -396,7 +396,9 @@ The shortest form of a comment starts with 4 lines. They are the first line with
 
 Each new line, label, mark, notice and fold title of this proposal has a Korean entry. The design gives the table of each entry in both languages. The 13 entries of Table 1 have 13 Korean entries, and no code joins a Korean particle to a value.
 
-The first line in Korean holds values with no labels. The second line has one label and one fixed notice. The line of the verdict has 2 labeled values. So after this change no line of a finding is a chain of 4 to 6 labeled values. This is true in a comment and in a block of the body. This closes what R18 of the review body's proposal left to this change.
+The first line in Korean gives the severity and the decision without labels. The second line starts with one labeled need and one fixed notice. The line of the place and the line of the verdict each have at most 2 labeled values. These lines replace the old line of 4 to 6 facts in a comment and in a block of the body. This closes what R18 of the review body's proposal left to this change.
+
+The number of labels in a record or a setting notice does not change. The second line also gives each applicable fact of R2 and R13. For example, the need, the reason, the finding that supersedes this one and the current status can take 4 labels.
 
 ```markdown
 **지적 사항 12 (minor, 수정 필요): <제목>**

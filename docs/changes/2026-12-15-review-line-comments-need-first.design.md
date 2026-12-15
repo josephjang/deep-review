@@ -408,7 +408,7 @@ One test renders each question of T1. It asserts that each card holds its 3 text
 
 The tests of the words assert that the Korean table has each key of the English table, which the compiler also checks. One test asserts that each of the 2 notices of how to answer quotes the words of `needsHeading` of its language. One test asserts that no entry of this design holds a placeholder of a value, so no code joins a value into a sentence.
 
-One test renders a Korean comment of each kind of T1 and asserts 2 things. The first line holds no label. No line of the text holds more than 3 labeled values.
+Render each case of T1 in Korean. Check the values without labels on the first line, the need and its facts on the second line, and the place and verdict separately. Count the labels of the form alone. The text of a worker, the record of a choice and the notice of a setting have no such limit. Test a superseded finding with a change of status in a folded list and check all 4 labels (R15).
 
 One test asserts the Korean value of each key of Table 3. One test asserts that the Korean table holds `답` only in `답변`, `답글` and `응답`. One test asserts that no entry of `needSentences` holds the words "fix pass" or `수정 단계`, and that `recordNotice` does not hold them.
 
