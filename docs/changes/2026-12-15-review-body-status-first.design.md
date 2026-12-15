@@ -439,6 +439,8 @@ For each fixture, each link to `#...` in the body has its anchor in the body. Th
 
 The 6 recorded runs are rendered with the new renderer. For each one, the acceptance records M1, M2, M3 and M6, and the comparison of M5. The author keeps the records of the runs outside the repository, so this part is not a test of CI. The numbers go into the section "Verification".
 
+For M5, the acceptance renders each run 2 times with nothing left out and no limit of length. The first render uses the renderer of `main` before this change, and the second uses the new renderer. Then it compares the 2 bodies piece by piece. What the bodies of #140 and #156 leave out to fit is the subject of M2, not of M5.
+
 ### T7: The acceptance runs
 
 deep-review reviews the pull request of this change and posts the review, in English. A person reads it in the Conversation tab and records the checks of R20. The same pull request is reviewed in Korean and printed with `publish --dry-run`, and the author reads the Korean body.

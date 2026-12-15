@@ -670,7 +670,11 @@ The author compares the answers with the run. The target is a correct answer to 
 
 ### M5: No fact of the run leaves the body
 
-For each of the 6 runs, each fact and each text of the body of before this change is in the body after this change. The only exceptions are these 5 values, which the body repeats from another place:
+For each of the 6 runs, each fact and each text of the body of before this change is in the body after this change. The comparison renders the 2 bodies of each run with nothing left out, as if no limit of length applied.
+
+The reason is the 2 long runs, #140 and #156. Their bodies leave out pieces to fit, before this change and after it, and they leave out different pieces. M2 measures what these bodies leave out. So M5 compares the bodies before any piece leaves.
+
+The only exceptions are these 5 values, which the body repeats from another place:
 
 - the verdict `CONFIRMED` in a line of the index
 - the sentence of the action in a line of the index
@@ -678,7 +682,9 @@ For each of the 6 runs, each fact and each text of the body of before this chang
 - the labels `Head` and `Merge base`
 - the count "In a comment on their line" of the minor findings.
 
-The count of all findings by severity moves from the table of the summary to the fold "About this review". The target is no other loss. A test compares the 2 bodies of each run piece by piece.
+The count of all findings by severity moves from the table of the summary to the fold "About this review". The target is no other loss.
+
+The acceptance compares the 2 bodies of each run piece by piece (T6 of the design). It is not a test of CI, because the author keeps the records of the runs outside the repository.
 
 ### M6: The start of the first line of the index
 
