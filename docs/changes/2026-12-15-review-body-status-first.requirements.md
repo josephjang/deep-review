@@ -4,11 +4,15 @@
 
 ## Summary
 
-deep-review reviews one change to a repository. The command `deep-review publish` posts the result on the pull request as one review. The review has a body, and a line comment for each finding that has a line in the diff. This proposal changes the layout of the body. It changes no line comment, no record of the ledger and no call to GitHub.
+deep-review reviews one change to a repository. The command `deep-review publish` posts the result on the pull request as one review. The review has a body, and a line comment for each finding that has a line in the diff. This proposal changes the layout of the body. It changes no line comment in English, and in Korean it changes only the words of R18. It changes no record of the ledger and no call to GitHub.
 
-The report [Readability and noise in `deep-review publish` reviews](../reports/2026-12-14-publish-review-readability.md) measured 5 posted reviews. In each one, a reader scrolls past 9,800 to 11,300 unfolded characters before the section "What needs a person". In 2 of the 5, the body was too long for GitHub, and it lost the table of the minor findings first. The report gives the work 3 tracks. Track 0 corrected the statements that did not agree, and it is merged ([the consistency fixes](2026-12-14-publish-review-consistency.md)). Track 1 changes the layout. The author splits Track 1 into 2 changes: this one for the body, and a later one for the line comments.
+The report [Readability and noise in `deep-review publish` reviews](../reports/2026-12-14-publish-review-readability.md) measured 5 posted reviews. In 2 of the 5, the body was too long for GitHub, and it lost the table of the minor findings first. This proposal renders 6 recorded runs again with the renderer of `main` (see "Problem"). In each render, a reader scrolls past 9,841 to 11,289 unfolded characters before the section "What needs a person".
 
-After this change, the body starts with a status table of one row. The table gives 4 counts and the risk of the change. The counts are the findings that wait on a person, that deep-review fixes, that it asks about, and that it leaves. The core of the change follows, with its title, its first paragraph and its reason in view. The section "What needs a person" follows the core, with the questions and the fixes against a written rule only. The findings follow as an index of short lines. The text that a reader opens only to check a statement is in folds.
+The report gives the work 3 tracks. Track 0 corrected the statements that did not agree, and it is merged ([the consistency fixes](2026-12-14-publish-review-consistency.md)). Track 1 changes the layout. The author splits Track 1 into 2 changes: this one for the body, and a later one for the line comments.
+
+After this change, the body starts with a status table of one row. The table gives 4 counts and the risk of the change. The counts are the findings that wait on a person, that deep-review fixes, that it asks about, and that it leaves.
+
+The core of the change follows, with its title, its first paragraph and its reason in view. The section "What needs a person" follows the core. It lists the questions and the fixes against a written rule, and it names the other findings that wait on a person. The findings follow as an index of short lines. The text that a reader opens only to check a statement is in folds.
 
 The proposal departs from principle 5 of [the vision note](../2026-11-05-vision.md) in 2 places, and the section "Against the vision note" names them. It amends requirements and decisions of 11 earlier proposals, and the section "The earlier requirements that this proposal amends" gives each amendment.
 
@@ -35,7 +39,9 @@ The numbers below come from the recorded runs of 6 pull requests of this reposit
 | #156 | 11,031 | 17,988 |
 | #161 | 11,040 | 18,149 |
 
-Before the questions, a reader passes 3 sections. The core of the change is 5,441 to 6,961 characters. The risk is 1,959 to 2,615 unfolded characters. The summary is 1,608 to 2,119 characters. In "What needs a person", the questions and the departures are 52 to 2,007 characters. The reasons to look, which wait for no answer, are 1,721 to 3,539 characters in the same section. In #149 and #150 the section has no question and no departure, and it is 1,800 and 2,933 characters long.
+Before the questions, a reader passes 3 sections. The core of the change is 5,441 to 6,961 characters. The risk is 1,959 to 2,615 unfolded characters. The section "Summary" is 1,608 to 2,119 characters.
+
+In "What needs a person", the questions and the fixes against a written rule are 52 to 2,007 characters. The reasons to look, which wait for no answer, are 1,721 to 3,539 characters in the same section. In #149 and #150 the section has no question and no fix against a written rule, and it is 1,800 and 2,933 characters long.
 
 ### The same explanation is in view in each review
 
@@ -47,11 +53,11 @@ A line of a major finding repeats 3 facts as labeled values. It also repeats the
 
 ### A body that is too long loses the index first
 
-When the body is over 60,000 characters, the form removes pieces in one order. The table of the minor findings is the first piece. In #140 and #156 the body lost that table, so 23 and 27 line comments of minor findings had no index. The same bodies kept 12,053 and 19,634 characters of folded findings left as is, and the explanation that is the same in each review. That explanation is in no step of the order before the shortest form.
+When the body is over 60,000 characters, the form removes pieces in one order. The table of the minor findings is the first piece. In #140 and #156 the body lost that table, so 23 and 27 line comments of minor findings had no index. The same bodies kept 19,634 and 12,053 characters of folded findings left as is, and the explanation that is the same in each review. That explanation is in no step of the order before the shortest form.
 
 ### An approving review puts 25 lines before the core
 
-The approval block of an approving review has 7 parts before the core of the change. One line joins the reasons to look, the checks and the gaps. The block names "the repository's file" and does not give its path.
+The approval block of an approving review has up to 9 parts before the core of the change. One line joins the reasons to look, the checks and the gaps. The block names "the repository's file" and does not give its path.
 
 ### The Korean words are not consistent
 
@@ -65,7 +71,9 @@ A reader who reads only the top of the body learns what the review asks and what
 
 ### NG1: The line comments and the form of a finding
 
-This proposal changes no line comment. The first line of a comment, the line "Needs from a person", the form of a question and the fold of the verdict belong to the later change. One function of the form gives the content of a finding to a line comment and to a finding that the body prints in full. So a finding under "Findings outside the diff" keeps the content that it has before this change. This proposal changes only the heading of that section and the level of the heading of each finding. The author wants the 2 changes apart, so that each one has its own proposal and its own acceptance run.
+This proposal changes no line comment in English. In Korean, a line comment gets only the new words of R18. The first line of a comment, the line "Needs from a person", the form of a question and the fold of the verdict belong to the later change.
+
+One function of the form gives the content of a finding to a line comment and to a finding that the body prints in full. So a finding under "Findings outside the diff" keeps the content that it has before this change. This proposal changes only the heading of that section and the level of the heading of each finding. The author wants the 2 changes apart, so that each one has its own proposal and its own acceptance run.
 
 ### NG2: The form of the options of a question
 
@@ -111,16 +119,16 @@ The body has the parts of Table 1, in that order. "In view" means that a reader 
 | Order | Part | In view or folded |
 |---:|---|---|
 | 1 | The heading | In view |
-| 2 | The status table (R2) | In view |
+| 2 | The status table, and below it the line of the counts as they stand and the notice of a continued run, each when it applies (R2, PD12) | In view |
 | 3 | The approval lines of an approving review, or the line of no approval (R14) | 3 lines in view, the other parts of the approval block folded |
 | 4 | The notice of what was left out, only in a body that is too long (R15) | In view |
 | 5 | "What this change does": the title, the first paragraph and the reason (R4) | In view |
 | 6 | The other paragraphs, the sources of the reason and the diagram (R4) | Folded |
 | 7 | "What needs a person": the questions and the fixes against a written rule, and how to answer (R5) | In view |
 | 8 | "Summary and findings": the summary of the writer, what happens next, and the critical and major findings as short lines by area (R6) | In view |
-| 9 | The minor findings as a list of one line each (R7) | Folded |
+| 9 | The list of the minor findings, one line for each finding (R7) | Folded |
 | 10 | "Findings outside the diff": each finding that the body prints in full (R8) | In view, with the folds that a finding has before this change |
-| 11 | "Where a person should look": the risk and the reasons to look (R9) | In view, the reasons of the assessor folded |
+| 11 | "Where a person should look": the risk and the reasons to look (R9) | In view, the reasons for the grade folded |
 | 12 | "What this review did not examine" (R10) | In view, the refuted candidates folded |
 | 13 | "Other parts of this review": the heading above the folds of R11 and R12 (R11) | In view |
 | 14 | The findings for a later change, and the findings left as is (R11) | Folded |
@@ -129,14 +137,14 @@ The body has the parts of Table 1, in that order. "In view" means that a reader 
 
 Table 1. The order of the body after this change.
 
-Example 1 shows this body with the content of the recorded run of pull request #140. The author of this proposal wrote it by hand from that content. It is not the output of a run. A mark `[...]` shows where the example leaves text out, and each link is shortened to `(...)`.
+Example 1 shows this body with the content of the recorded run of pull request #140. The author of this proposal wrote it by hand from that content. It is not the output of a run. A mark `[...]` shows where the example leaves text out, and each link is shortened to `(...)`. A text in angle brackets, such as `<commit 1>`, takes the place of a commit of the branch of that pull request.
 
 ```markdown
 ## deep-review's review of this pull request
 
 | Waiting on a person | To fix | To ask the author | Left as is | Risk of the change |
 |---|---|---|---|---|
-| 1 (an answer 1) | 27 (major 2, minor 25) | 1 | 10 | medium (worst case high) |
+| 1 (an answer: 1) | 27 (major 2, minor 25) | 1 | 10 | medium (worst case: high) |
 
 This review does not hold all of the run. To fit the length that GitHub takes, the pieces below are left out. Left out whole: the explanation that is the same in each review, the reasons for the grade of the risk. Findings whose recorded decision is left out: 10. Command that prints a finding: `deep-review report --run 096d289a --finding <n>`.
 
@@ -156,7 +164,7 @@ A model wrote this account from the code and the commit messages of the change. 
 
 <details><summary>More about this change. Paragraphs: 6. Sources: 5. Diagrams: 1.</summary>
 
-Sources: [`2840e9bb`](...), [`5399f4ae`](...), [`1e8112b0`](...), [...]
+Sources: [`<commit 1>`](...), [`<commit 2>`](...), [`<commit 3>`](...), [...]
 
 A new worker, the assessor, grades the change as submitted: `low`, `medium` or `high`. [...]
 
@@ -185,7 +193,7 @@ Nothing on this branch changes until the person who ran the review applies the f
 - **Finding 1** (major, fix): When one sample of the assessor's replay fails, the person who runs it loses the answers of the other samples they already paid for - [`src/replay/assessor.ts:265`](...) (comment on that line)
 - **Finding 2** (major, fix, PLAUSIBLE): Replaying the writer of an older run gives the model contradictory instructions, so its paid answer can be refused - [`src/replay/writer.ts:251`](...) (comment on that line)
 
-<details><summary>Minor findings: 26 (to fix 25, to ask 1)</summary>
+<details><summary>Minor findings: 26 (to fix: 25, to ask: 1)</summary>
 
 Reach what a user sees: 8.
 
@@ -243,40 +251,42 @@ The settings of the repository left 132 changed paths out of this review, under 
 - Checks run in this review: none.
 - Changed paths left out by `scope.exclude`: 132. Patterns: `dist/**`, `test/fixtures/checkpoints/**`. Set by: the repository's file.
 
-<details><summary>Refuted candidates: 19</summary>
+<details><summary>The refuted candidates: 19</summary>
 [...]
 </details>
 
 ### Other parts of this review
 
-<details><summary>Findings left as is: 10</summary>
+<details><summary>The findings left as is: 10</summary>
 [...]
 </details>
 
-<details><summary>About this review: how it worked, what its words mean, and how far to trust it</summary>
+<details><summary>About this review: how it worked, how far to trust it</summary>
 [...]
 </details>
 
-Reviewed by: deep-review 0.0.0+725602650a9d. Runtime: claude 2.1.332. Models: opus, sonnet. Run: `096d289a`. Commits: 679c208a..fef00639. Files changed: 86. After the review: no file changed.
+Reviewed by: deep-review 0.0.0+725602650a9d. Runtime: claude 2.1.332. Models: opus, sonnet. Run: `096d289a`. Commits: <merge base>..<head>. Files changed: 86. After the review: no file changed.
 ```
 
 Example 1. The body of the review of pull request #140 in the new order, shortened.
 
 ### R2: The status table says what the review asks
 
-The status table is the first text below the heading. It has one row and 5 columns. Each cell is a number or a value of a closed list, and a cell can give more counts in parentheses. A count of 0 is not written in the parentheses.
+The status table is the first text below the heading. It has one row and 5 columns. Each cell is a number or a value of a closed list, and a cell can give more counts in parentheses. A count of 0 is not written in the parentheses. In the parentheses, a count or a grade follows its word and a colon, such as "1 (an answer: 1)". The counts by severity keep the form of the approval block, such as "major 2".
 
 The column "Waiting on a person" gives the number of findings that need something from a person. Code computes what a finding needs with one helper, from the demand as it stands (R17). The parentheses give the number of findings for each of the 4 things that a finding can need (R17).
 
 The columns "To fix", "To ask the author" and "Left as is" count the findings by the demand as decided. These are the counts of the table in "Summary" before this change, which the summary of the writer also states.
 
-"To fix" gives its count by severity, over the same findings. So the counts by severity add up to the count of the cell. A finding left as superseded, which the fix of another finding removes, counts as left, as before this change. "To ask the author" gives the number of questions that have an answer. "Left as is" gives the number of findings in the list for a later change.
+"To fix" gives its count by severity, over the same findings. So the counts by severity add up to the count of the cell. A finding left as superseded, which the fix of another finding removes, counts as left, as before this change. "To ask the author" gives the number of questions that have an answer with an option. A question whose answer has no option still waits on a person (R17). "Left as is" gives the number of findings in the list for a later change.
 
 The column "Risk of the change" gives the grade. In parentheses, it gives the worst case if the worst case is different from the grade. It gives the grade of a person there too, if a person recorded one.
 
 A run can have no grade of deep-review. If its assessment failed, the cell gives a fixed value that says so. The grade of a person follows in parentheses when a person recorded one, because an approval can use that grade. If the run is older than the assessment, the cell gives a second fixed value. A person cannot grade such a run.
 
-The table in "Summary" is removed, because the status table takes its place. That table also gave the count of all findings by severity. The fold "About this review" gives those counts after this change (R12). An answer or an origin of a person can change the demand after the writer ran. Then the line of the counts as they stand is directly below the status table. [The consistency fixes](2026-12-14-publish-review-consistency.md#r1-post-time-demand-governs-next-step-guidance-and-surfaces-late-demand-changes) define that line, and its content does not change. For a run that continued into its fix pass, the fixed notice of that fact is below the status table too.
+The table in "Summary" is removed, because the status table takes its place. That table also gave the count of all findings by severity. The fold "About this review" gives those counts after this change (R12).
+
+An answer or an origin of a person can change the demand after the writer ran. Then the line of the counts as they stand is directly below the status table. [The consistency fixes](2026-12-14-publish-review-consistency.md#r1-post-time-demand-governs-next-step-guidance-and-surfaces-late-demand-changes) define that line, and its content does not change. For a run that continued into its fix pass, the fixed notice of that fact is below the status table too.
 
 The status table holds no sentence. Each column head is a label, and each cell is a fact of the run that code shows as data. So [R1 of the review in the writer's words](2026-11-12-review-in-the-writers-words.requirements.md#r1-code-writes-no-sentence-of-the-run), which says that code writes no sentence about the run, is true for the table.
 
@@ -300,7 +310,7 @@ The labels `Head` and `Merge base` are removed, because the fact "Commits" gives
 
 Under the heading "What this change does", these texts are in view: the title, the first paragraph of the text `what`, and the reason (`why`) under its label. When the change states no reason, the fixed fact that says so is in view.
 
-One fold directly below holds the other texts. Their order is the line of the sources of the reason, the other paragraphs of `what`, and the diagram. The summary of the fold is a fixed label with 3 counts: the paragraphs in the fold, the sources, and the diagrams. When the fold has no content, the form writes no fold.
+One fold directly below holds the other texts. Their order is the line of the sources of the reason, the other paragraphs of `what`, and the diagram. The fold title is a fixed label with up to 3 counts: the paragraphs in the fold, the sources, and the diagrams. A count of 0 is not written. When a body that is too long leaves out the diagram, the fold holds a notice and the title gives no count of diagrams. When the fold has no content, the form writes no fold.
 
 The same rule applies when the core is the account of the triage. That account has one paragraph, so the fold then holds only the sources.
 
@@ -311,6 +321,8 @@ Code cuts at the first paragraph. So this change adds one sentence to the guide 
 ### R5: "What needs a person" lists what waits for an answer and names each other finding that waits
 
 The section lists each question and each fix against a written rule. Each item starts with its kind and the name of the finding, as before this change. The item then gives the place of the finding as a link to the code. It also says where a reader finds the text of the finding: in a comment on that line, or in this body. The text of the writer and the facts of the item do not change.
+
+The name of the finding is a link only when the body holds the text of the finding, as in a short line (R6). An item of a finding with no place in the repository gives no place.
 
 The text of a finding can be left out of a body that is too long. Then the command that prints the finding takes the place of the part that says where the text is.
 
@@ -331,7 +343,7 @@ The line does not make such a finding an item, and it gives no command, because 
 
 When the section lists no item, it is one line of 3 or 4 facts. The first 2 facts say that the review has no question and no fix against a written rule. The third fact is about the reasons to look. The fourth fact is the line of the other findings that wait on a person, when such a finding exists.
 
-The value of the third fact is the number of reasons to look, as a link to "Where a person should look". If the run has none, the fact says so. If the run did not judge the conditions, the fact says that. Thus a reader never reads "none" above reasons to look that the section does not name.
+When the run has a reason to look, the third fact gives the number of reasons to look, as a link to "Where a person should look". This is true also when the run did not judge the conditions, because a fix on a `PLAUSIBLE` verdict is a reason to look. With no reason to look, the value is "none", or it says that the run did not judge the conditions. Thus a reader never reads "none" above reasons to look that the section does not name.
 
 ### R6: "Summary and findings" gives the critical and major findings as short lines
 
@@ -340,7 +352,7 @@ The heading "Summary and findings" takes the place of the headings "Summary" and
 - the summary of the writer
 - the fixed notice of what happens next, with the command that applies the fixes
 - the areas of the writer with their findings
-- the fold of the minor findings (R7).
+- the list of the minor findings, in a fold (R7).
 
 An area keeps its title, its sentences and its diagram. Each finding of an area is one short line with these parts, in this order:
 
@@ -360,9 +372,9 @@ Two notices of the consistency fixes stay in this section. One is the fixed line
 
 ### R7: The minor findings are a folded list of one line each
 
-A fold at the end of "Summary and findings" takes the place of the section "The minor findings" and of its table. The summary of the fold gives the number of minor findings that the review asks about. It also gives how many of them are to fix and to ask.
+A fold at the end of "Summary and findings" takes the place of the section "The minor findings" and of its table. The fold title gives the number of minor findings to fix or to ask about. It also gives how many of them are to fix and how many are to ask.
 
-The fold lists each such finding as one line in the form of R6. The lines are in groups by what the finding reaches: what a user sees, the code alone, or not given. Each group starts with its label and its count. The groups take the place of the column "Reaches" of the table, so the fact stays for each finding.
+The fold lists each such finding as one line in the form of R6. The lines are in groups by what the finding reaches: what a user sees, the code alone, or not given. The groups are in that order, and the lines of a group keep the order of rank. Each group starts with its label and its count. The groups take the place of the column "Reaches" of the table, so the fact stays for each finding.
 
 ### R8: "Findings outside the diff" has a heading
 
@@ -381,19 +393,19 @@ The section "Where a person should look" comes after "Findings outside the diff"
 - the text of the writer on the risk
 - each fact that the assessor did not confirm
 - each reason to look: a change to a public interface, an effect on many files, and the fixes on a `PLAUSIBLE` verdict
-- the reasons of the assessor for the grade, folded.
+- the reasons for the grade, folded.
 
 The content of each item is the content of before this change. The line that says what `low`, `medium` and `high` mean goes to the fold "About this review" (R12).
 
-A run can have no grade of deep-review. Then the fixed line of before this change takes the place of the grades and of the text of the writer. The line says that the assessment failed, or that the run is older than the assessment. When the run has no reason to look, the section says so as a fact. When the run did not judge the conditions, the section says that.
+A run can have no grade of deep-review. Then the fixed line of before this change takes the place of the grades and of the text of the writer. The line says that the assessment failed, or that the run is older than the assessment. When no condition is true, the section says so as a fact, or it says that the run did not judge the conditions. The fixes on a `PLAUSIBLE` verdict follow that fact when such a fix exists.
 
 ### R10: "What this review did not examine" comes after "Where a person should look"
 
-The section keeps its content. That content is the text of the writer, the fixed line on the checks, each gap as facts, and the refuted candidates in a fold. Its place is after "Where a person should look". The summary of the fold gives the number of refuted candidates. So the list of gaps no longer repeats that number when the fold is in the body.
+The section keeps its content. That content is the text of the writer, the fixed line on the checks, each gap as facts, and the refuted candidates in a fold. Its place is after "Where a person should look". The fold title gives the number of refuted candidates. So the list of gaps no longer repeats that number when the fold is in the body.
 
 ### R11: The findings for a later change and the findings left as is are one fold each
 
-Each of the 2 lists is one fold with no heading of its own. The summary of the fold gives the name of the list and the number of its findings. A list with no finding is absent.
+Each of the 2 lists is one fold with no heading of its own. The fold title gives the name of the list and the number of its findings. A list with no finding is absent. When a body that is too long leaves out each finding of a list, the list has no fold. It is then one line with the name of the list, the count of the findings that are not listed, and a notice.
 
 Inside the fold, the block of a finding holds no second fold. The recorded decision of the finding is in view inside the block, under the label of the worker that recorded it. Before this change, a reader opens 2 folds to read a recorded decision. After this change, a reader opens 1.
 
@@ -408,15 +420,17 @@ One fold near the end of the body, below the heading of R11, takes the place of 
 - the fixed diagram of how the review worked
 - what each verdict means, what the mark `unverified` means, what a severity means, and what `low`, `medium` and `high` mean
 - when a finding waits on a person, what each need means and what a person does for it
-- the table of the verdicts, the table of how the findings were checked, and the counts of the candidates
+- the table of the verdicts, the table of how the findings were checked, and the counts of the candidates and of the refuted candidates
 - the notices about models: who chose the grade of the risk, who wrote the sentences, and for an approving review what the approval uses
 - for a run with no explanation of the writer, the notice that says so
 - the parts of the answer of the writer that the review lacks
 - the findings that a person answered after the writer ran.
 
+The fold title names the parts that the fold holds: how the review worked, what its words mean, and how far to trust it. When a body that is too long leaves out the fixed explanation, the fold title does not say what its words mean.
+
 ### R13: A part with nothing to list is one line or is absent
 
-"What needs a person" with no item is one line (R5). A run with no critical or major finding that asks has one fixed line in "Summary and findings". Some parts are absent when they have nothing to list. These are the fold of the minor findings, "Findings outside the diff", the fold of the refuted candidates, and the 2 folds of R11. The status table gives a 0 for each of these counts, so a reader knows that the part is empty and not lost.
+"What needs a person" with no item is one line (R5). A run with no critical or major finding that asks has one fixed line in "Summary and findings". Some parts are absent when they have nothing to list. These are the list of the minor findings, "Findings outside the diff", the fold of the refuted candidates, and the 2 folds of R11.
 
 ### R14: An approving review keeps 3 lines at the top and folds the other parts of the approval block
 
@@ -437,7 +451,9 @@ One fold directly below holds the other parts of the approval block:
 - the reasons to look, with the gaps
 - where the engine read the file of the repository.
 
-Inside the fold, the fifth part is a list of 4 items in place of one line. The items are the reasons to look, the checks, the gaps and the excluded paths. The last part names the file by its path, `.deep-review/config.toml`.
+The second and the third part are absent when they have nothing to list, as before this change. The fold title names the conditions, what the policy did not use, the reasons to look and the gaps.
+
+Inside the fold, the fifth part is a list of 3 or 4 items in place of one line. The items are the reasons to look, the checks, the gaps and the excluded paths. The item of the excluded paths is absent when the run excluded no path. The last part names the file by its path, `.deep-review/config.toml`.
 
 In a review that gives no approval under an approving policy, the line of no approval is directly below the status table. Its content does not change.
 
@@ -452,7 +468,7 @@ These rules do not read the helper of R17. So the rows skip the same findings as
 | Order | What leaves | What stays in its place |
 |---:|---|---|
 | 1 | The fixed explanation: the notice of the workers, the fixed diagram, and the meanings of the verdicts, the severities, the grades and the needs | Nothing in its place. The notice at the top names the piece |
-| 2 | The reasons of the assessor for the grade | A notice and the command that prints them |
+| 2 | The reasons for the grade | A notice and the command that prints them |
 | 3 | The recorded decision of each finding left as is, then of each finding that the body prints in full | The command that prints the finding |
 | 4 | The refuted candidates | Their count and a notice |
 | 5 | Each finding left as is | Their count as not listed |
@@ -466,9 +482,11 @@ These rules do not read the helper of R17. So the rows skip the same findings as
 
 Table 2. The order in which a body that is too long loses its pieces.
 
-Three things change. The fixed explanation, which is the same in each review, is a new first step. The list of the minor findings moves from the first step to the seventh, after the diagrams. The other steps keep their order.
+Two things change. The fixed explanation, which is the same in each review, is a new first step. The list of the minor findings moves from the first step to the seventh, after the diagrams. The other steps keep their order.
 
-The notice of what was left out is below the status table and the approval lines, and before the core. It has 2 parts (PD17). The part in view is 2 short fixed sentences, the facts of what was left out, and the command that prints a finding. The first sentence says that the review does not hold all of the run. The second says that the pieces below are left out to fit the length that GitHub takes. The second part is a fold directly below, with the explanation that is the same in each such review. The explanation says where a reader finds each kind of piece, and that no command prints a text of the writer.
+The notice of what was left out is below the status table and the approval lines, and before the core. It has 2 parts (PD17). The part in view is 2 short fixed sentences, the facts of what was left out, and the command that prints a finding. The first sentence says that the review does not hold all of the run. The second says that the pieces below are left out to fit the length that GitHub takes.
+
+The second part is a fold directly below, with a fixed text. That text says where a reader finds each kind of piece that a command prints. It also says that no command prints a text of the writer or the fixed explanation. The shortest form gives the meanings of the fixed explanation again (R16).
 
 ### R16: The shortest form has the same shape
 
@@ -481,10 +499,12 @@ The shortest form is the body that the form posts when no longer body fits. It h
 - "Where a person should look": the label of each condition that is true, and the number of fixes on a `PLAUSIBLE` verdict
 - "What this review did not examine": the fixed line on the checks and the label of each kind of gap
 - the heading of R11
-- the fold "About this review": the counts by severity, the meanings of the grades and the needs, the tables of trust and the notices about models
-- the last lines of R3, without the version of the runtime and without the models.
+- the fold "About this review": the counts by severity, the meanings that R12 lists, the tables of trust and the notices about models
+- the last lines of R3, with the line of the related repositories, without the version of the runtime and without the models.
 
 When no condition is true, or when the run judged none, a fixed value says so in place of the labels.
+
+The first step of Table 2 takes the meanings from the full body. The shortest form gives them again, because each one is a fixed text. Thus each word of the status table has its meaning one fold away, also in the shortest form.
 
 The status table takes the place of 2 parts of the shortest form of before this change. They are the table of the findings, and the line of the counts of what waits on a person. That line counted the choices that no one settled. The status table counts the findings that have such a choice.
 
@@ -515,7 +535,7 @@ A line comment reads the same table, so a Korean line comment shows the new word
 
 ### R19: The README
 
-The README describes the body of the review part by part. It gets the new order, the status table, the folds, the new order of Table 2 and the new shortest form. It says that the old notice of how to answer stays in the text of a question or of a fix against a written rule. The later change removes it. That text is in a line comment, or in a block under "Findings outside the diff".
+The README describes the body of the review part by part. It gets the new order, the status table, the folds, the new order of Table 2 and the new shortest form. It says that the old notice of how to answer stays in the text of a question or of a fix against a written rule. That text is in a line comment, or in a block under "Findings outside the diff". The later change removes the old notice.
 
 ### R20: The acceptance runs
 
@@ -574,7 +594,9 @@ Each item gives what the earlier text said, what it says after this change, and 
 
 ### A9: R6 and PD8 of the core of the change, the reasons to look
 
-[R6](2026-11-09-core-of-the-change-on-the-pull-request.requirements.md#r6-what-needs-a-person-lists-the-reasons-to-look) put the reasons to look in "What needs a person", after the items that wait for an answer. [PD8](2026-11-09-core-of-the-change-on-the-pull-request.requirements.md#pd8-the-reasons-to-look-belong-to-what-needs-a-person) gave the reason: with a separate section, the body can say "Nothing here needs a person" above a list of reasons to look. After this change the reasons to look are in their own section (R9). The line of R5 keeps what PD8 protects, because it gives the number of the reasons to look as a link. The reason for the move is the size. In the 6 runs the reasons to look are 1,721 to 3,539 characters. The items that wait for an answer are 52 to 2,007 characters.
+[R6](2026-11-09-core-of-the-change-on-the-pull-request.requirements.md#r6-what-needs-a-person-lists-the-reasons-to-look) put the reasons to look in "What needs a person", after the items that wait for an answer. [PD8](2026-11-09-core-of-the-change-on-the-pull-request.requirements.md#pd8-the-reasons-to-look-belong-to-what-needs-a-person) gave the reason: with a separate section, the body can say "Nothing here needs a person" above a list of reasons to look. After this change the reasons to look are in their own section (R9). The line of R5 keeps what PD8 protects, because it gives the number of the reasons to look as a link.
+
+The reason for the move is the size. In the 6 runs the reasons to look are 1,721 to 3,539 characters. The items that wait for an answer are 52 to 2,007 characters.
 
 ### A10: R9 and PD9 of the core of the change, the place of what was not examined
 
@@ -586,7 +608,9 @@ Each item gives what the earlier text said, what it says after this change, and 
 
 ### A12: R2 and PD1 of the review that always posts, the order
 
-[R2](2026-11-14-review-that-always-posts.requirements.md#r2-what-does-not-fit-leaves-in-one-order) removed the table of the minor findings first, because each row repeats the comment of its finding. [PD1](2026-11-14-review-that-always-posts.requirements.md#pd1-what-a-text-is-worth-is-what-the-reader-loses-without-it) measured a text by what the reader loses without it. After this change the order is Table 2 of R15. A row of the table repeated the sentences of a comment. But the table was the only list of the minor findings, and a reader lost that list. PD1 gets one more measure, which comes first. A text that is the same in each review says nothing about this run. So it leaves before each text about the run.
+[R2](2026-11-14-review-that-always-posts.requirements.md#r2-what-does-not-fit-leaves-in-one-order) removed the table of the minor findings first, because each row repeats the comment of its finding. [PD1](2026-11-14-review-that-always-posts.requirements.md#pd1-what-a-text-is-worth-is-what-the-reader-loses-without-it) measured a text by what the reader loses without it. After this change the order is Table 2 of R15. A row of the table repeated the sentences of a comment. But the table was the only list of the minor findings, and a reader lost that list.
+
+PD1 gets one more measure, which comes first. A text that is the same in each review says nothing about this run. So it leaves before each text about the run.
 
 ### A13: R5 of the review that always posts, the shortest form
 
@@ -598,7 +622,7 @@ Each item gives what the earlier text said, what it says after this change, and 
 
 ### A15: R9 and M4 of the review that approves, the approval block
 
-[R9](2026-12-04-review-that-approves.requirements.md#r9-an-approving-review-says-first-what-the-approval-is) put the 7 parts of the approval block in view, directly after the facts of what the run reviewed. After this change the first 3 parts are in view below the status table, and the other 4 are in one fold (R14). [M4](2026-12-04-review-that-approves.requirements.md#m4-a-reader-who-reads-only-the-approval-block) tests a reader who gets only the approval block. After this change that reader gets the 3 lines and the content of the fold. The author chose this on 2026-12-15 (PD6).
+[R9](2026-12-04-review-that-approves.requirements.md#r9-an-approving-review-says-first-what-the-approval-is) put the 7 parts of the approval block in view, directly after the facts of what the run reviewed. After this change the first 3 parts are in view below the status table. The other parts, up to 6, are in one fold (R14). [M4](2026-12-04-review-that-approves.requirements.md#m4-a-reader-who-reads-only-the-approval-block) tests a reader who gets only the approval block. After this change that reader gets the 3 lines and the content of the fold. The author chose this on 2026-12-15 (PD6).
 
 ### A16: R10 and R11 of the review that approves, the shortest form and the line of no approval
 
@@ -606,7 +630,9 @@ Each item gives what the earlier text said, what it says after this change, and 
 
 ### A17: R5 of the review in the writer's words, where each fact is
 
-[R5](2026-11-12-review-in-the-writers-words.requirements.md#r5-each-fact-is-shown-as-data-beside-the-text-it-belongs-to) said where the form shows each fact. It named the line on what the run reviewed and the table of the summary. It also named one line of labeled values for a finding in a list. After this change the facts of the first line are on the last line. The table of the summary is the status table. A finding in the index is the short line of R6. Each fact is still data. R1 of that proposal is not amended, as R2 and R6 of this proposal show.
+[R5](2026-11-12-review-in-the-writers-words.requirements.md#r5-each-fact-is-shown-as-data-beside-the-text-it-belongs-to) said where the form shows each fact. It named the line on what the run reviewed and the table of the summary. It also named one line of labeled values for a finding in a list.
+
+After this change the facts of the first line are on the last line. The table of the summary is the status table. A finding in the index is the short line of R6. Each fact is still data. R1 of that proposal is not amended, as R2 and R6 of this proposal show.
 
 ### A18: R14 of a review that reads related repositories, the line of the related repositories
 
@@ -618,11 +644,13 @@ Each item gives what the earlier text said, what it says after this change, and 
 
 ### A20: R12 of what a review asks, the list for a later change
 
-[R12](2026-12-06-what-a-review-asks.requirements.md#r12-the-list-for-a-later-change) said that the list is "a section of the body with a heading of its own". After this change the list is one fold whose summary names it, with no heading of its own. One heading is above it and the other folds at the end of the body (R11). The status table gives the count of the list, in the full body and in the shortest form.
+[R12](2026-12-06-what-a-review-asks.requirements.md#r12-the-list-for-a-later-change) said that the list is "a section of the body with a heading of its own". After this change the list is one fold whose fold title names it, with no heading of its own. One heading is above it and the other folds at the end of the body (R11). The status table gives the count of the list, in the full body and in the shortest form.
 
 ### A21: R4 of the core of the change, the notice of who wrote the core
 
-[R4](2026-11-09-core-of-the-change-on-the-pull-request.requirements.md#r4-the-review-says-whose-reading-the-core-is) said that a fixed notice under the core says 3 things. The core is the reading of deep-review. It is written from the code and the commit messages. No verifier examined it. After this change the notice is shorter, and it is above the fold of the core (R4, PD15). It says that a model wrote the account, from what, and that no verifier examined it. It no longer names deep-review, because the heading of the review names it. What R4 requires stays true.
+[R4](2026-11-09-core-of-the-change-on-the-pull-request.requirements.md#r4-the-review-says-whose-reading-the-core-is) said that a fixed notice under the core says 3 things. The core is deep-review's account of the change. It is written from the code and the commit messages. No verifier examined it.
+
+After this change the notice is shorter, and it is above the fold of the core (R4, PD15). It says that a model wrote the account, from what, and that no verifier examined it. It no longer names deep-review, because the heading of the review names it. What R4 requires stays true.
 
 ### A22: R1 and PD1 of the consistency fixes, the table of the summary
 
@@ -653,17 +681,23 @@ Table 3 gives the measured value of before this change and 2 predictions. Predic
 
 Table 3. The start of "What needs a person" in unfolded characters.
 
-The target is a measure on these 6 runs and on each acceptance run. It is not a limit that code enforces. Before "What needs a person", the writer writes 3 texts: the title, the first paragraph of `what`, and `why`. In the 6 runs they are 1,682 to 2,311 characters together, and `why` alone is 953 to 1,593. The guide of the writer permits about 2,000 characters of `why`. A run that used them misses the target, and code does not cut the text (NG7). The author accepts this (PD18). The acceptance records such a run, and Track 2 uses the record for the length guides.
+The target is a measure on these 6 runs and on each acceptance run. It is not a limit that code enforces.
+
+Before "What needs a person", the writer writes 3 texts: the title, the first paragraph of `what`, and `why`. In the 6 runs they are 1,682 to 2,311 characters together, and `why` alone is 953 to 1,593. The guide of the writer permits about 2,000 characters of `why`. A run that used them misses the target, and code does not cut the text (NG7). The author accepts this (PD18). The acceptance records such a run, and Track 2 uses the record for the length guides.
 
 ### M2: The list of the minor findings stays in the 2 long runs
 
 The bodies of #140 and #156 are over the limit before this change, and both lose the table of the minor findings. The target is that both bodies keep the list of the minor findings after this change.
 
-An estimate with the steps of before this change in the order of Table 2 gives this result. The body of #140 loses the fixed explanation, the reasons of the assessor, and the recorded decisions of 10 findings. Then it fits. The body of #156 loses the first 2 of those pieces and the recorded decisions of 2 findings. Then it fits. The estimate does not include the shorter lines of R6 and R7, which make both bodies some thousands of characters shorter. The acceptance records the pieces that each body loses.
+An estimate with the steps of before this change in the order of Table 2 gives this result. The body of #140 loses the fixed explanation, the reasons for the grade, and the recorded decisions of 10 findings. Then it fits. The body of #156 loses the first 2 of those pieces and the recorded decisions of 2 findings. Then it fits.
+
+The estimate does not include the shorter lines of R6 and R7, which make both bodies some thousands of characters shorter. The acceptance records the pieces that each body loses.
 
 ### M3: The characters that code writes before "What needs a person"
 
-The measure is the same offset as M1, less the 3 texts of the writer. The target is 500 at most for a body with nothing left out and no approving policy. The prediction for the 4 such runs is 333 to 405. A body that is too long adds the notice of what was left out. An approving review adds its 3 lines. The acceptance records both.
+The measure is the same offset as M1, less the 3 texts of the writer. The target is 500 at most for a body with nothing left out and no approving policy. The prediction for the 4 such runs is 333 to 405.
+
+Some texts add to the measure, and the target of 500 does not count them. A body that is too long adds the notice of what was left out. An approving review adds its 3 lines. A continued run adds its notice, and a late answer or origin adds the line of the counts as they stand. The acceptance records each of them.
 
 ### M4: What a reader finds within one step
 
@@ -717,11 +751,13 @@ The measure is the offset, in unfolded characters, of the first short line of a 
 
 On 2026-12-15 the author chose the full status table as the first text below the heading. The reason is that each reader needs the result first. The author of the pull request learns what to do. A reader with little context learns how much the review found. The table is 144 to 199 characters in the 6 runs.
 
-The author rejected 2 options. One line with only the waiting items and the risk leaves the counts of the findings in "Summary", far from the top. The table directly below the core keeps principle 5 as written, but the table is then about 2,400 unfolded characters below the heading.
+The author rejected 2 options. One line with only the items that wait and the risk leaves the counts of the findings in "Summary", far from the top. The table directly below the core keeps principle 5 as written, but the table is then about 2,400 unfolded characters below the heading.
 
 ### PD2: The counts by decision stay the counts as decided
 
-The 3 columns of the decisions count by the demand as decided, and the column "Waiting on a person" reads the demand as it stands. An answer of a person can make the 2 different. The consistency fixes settled this for the table of the summary ([PD1](2026-12-14-publish-review-consistency.md#pd1-keep-decided-counts-in-the-summary-table-and-add-a-current-line-only-when-they-diverge)). The counts agree with the summary of the writer. One labeled line gives the counts as they stand, only when they are different. This proposal moves the table and keeps the rule. The rejected option puts the counts as they stand in each column. Those counts disagree with the summary of the writer and with the short lines, and no line says why.
+The 3 columns of the decisions count by the demand as decided, and the column "Waiting on a person" reads the demand as it stands. An answer of a person can make the 2 different. The consistency fixes settled this for the table of the summary ([PD1](2026-12-14-publish-review-consistency.md#pd1-keep-decided-counts-in-the-summary-table-and-add-a-current-line-only-when-they-diverge)). The counts agree with the summary of the writer. One labeled line gives the counts as they stand, only when they are different. This proposal moves the table and keeps the rule.
+
+The rejected option puts the counts as they stand in each column. Those counts disagree with the summary of the writer and with the short lines, and no line says why.
 
 ### PD3: The whole section of what was not examined goes after the findings
 
@@ -763,13 +799,13 @@ So for a time one review shows 2 wordings. The new one is in "What needs a perso
 
 The short line of R6 drops the verdict `CONFIRMED`, the sentence of the action, and the recommended option. `CONFIRMED` is the verdict of most findings, so the line names only the verdict that a reader must notice. The sentence and the option are in the line comment or in the text in the body, one step from the line. The line gains the place of the finding and where its text is, which the line of before this change did not give.
 
-### PD10: The groups of the minor list keep what the column "Reaches" said
+### PD10: The groups of the list of the minor findings keep what the column "Reaches" said
 
 The table of the minor findings had a column that said what each finding reaches. A list of one line each has no column. A value in each line adds about 20 characters to each of up to 29 lines. Two groups with a label give the same fact for each finding at the cost of 2 lines.
 
 ### PD11: The target counts unfolded characters
 
-The report measured the start of "What needs a person" as an offset in the Markdown text and set the target of 3,000. A fold does not lower that offset, and this proposal uses folds. The measure that agrees with what a reader scrolls past is the unfolded count. A browser shows each fold as one line of its summary, which this count leaves out. That is 18 to 65 characters for each fold in the recorded bodies.
+The report measured the start of "What needs a person" as an offset in the Markdown text and set the target of 3,000. A fold does not lower that offset, and this proposal uses folds. The measure that agrees with what a reader scrolls past is the unfolded count. A browser shows each fold as its fold title, which this count leaves out. That is 18 to 65 characters for each fold in the recorded bodies.
 
 ### PD12: The notice of a continued run stays at the top
 
@@ -787,13 +823,15 @@ On 2026-12-15 the author chose to change the body first. The body is where the a
 
 On 2026-12-15 the author chose a shorter notice in view, below the reason: "A model wrote this account from the code and the commit messages of the change. No verifier examined it." The text is 104 characters, and the text of before this change is 128. After this change the top is all that many readers read. Principle 1 asks that the reader knows which statement has no evidence, and R4 of the core of the change requires the notice.
 
-The author rejected 3 options. The first keeps the text of before this change in view. Then #140 starts "What needs a person" at 2,988 unfolded characters, 12 under the target (prediction A of M1). The second moves the notice into the fold of the core. Each run gains 130 characters at the top, but a reader of the top is not told that a model wrote the core. The third moves the notice into "About this review". The gain is the same, and the notice is far from the text that it is about.
+The author rejected 3 options. The first keeps the text of before this change in view. That adds 24 characters to each run, and #140 then starts "What needs a person" at 2,552 unfolded characters. With the notice of what was left out of before this change too, #140 starts at 2,988, 12 under the target (prediction A of M1).
+
+The second option moves the notice into the fold of the core. Each run gains 130 characters at the top, but a reader of the top is not told that a model wrote the core. The third moves the notice into "About this review". The gain is the same, and the notice is far from the text that it is about.
 
 ### PD16: This change adds one sentence to the guide of the writer
 
 On 2026-12-15 the author chose to add the sentence in this change, as its own commit. The guide of the writer (`roles/fragments/writer-explanation.md`) asks for `what` "in a few short paragraphs, in the order the reader needs: what it does first, then how". It does not say that the first paragraph must state the change alone. After this change code shows only the first paragraph. So the form and the guide must agree in the same change.
 
-The cost is a change of a prompt. The prompt of the writer role gets a new hash, and `dist/` is built again. The form of the answer of the writer does not change, so no event gets a new version. The acceptance run is the first run with the new text.
+The cost is a change of a prompt. The prompt of the writer role gets a new hash, and `dist/` is built again. The change of the renderer also builds `dist/` again, because `dist/` holds the bundle of the engine. The form of the answer of the writer does not change, so no event gets a new version. The acceptance run is the first run with the new text.
 
 The author rejected one option, which leaves the guide to Track 2 with the length guides. Until then the form and the guide disagree. In the recorded runs, 1 first paragraph of 6 does not state the part that a user meets (RK1).
 
@@ -801,13 +839,17 @@ The author rejected one option, which leaves the guide to Track 2 with the lengt
 
 On 2026-12-15 the author chose a short notice in view with a fold directly below (R15). The fixed text in view is 109 characters, and the fixed text of before this change is 545. With the facts of what was left out, the notice in view is about 345 characters in #140 and #156. A reader of the top learns that pieces are missing, which pieces, and the one command. The explanation that is the same in each such review is one step away. With this notice and the notice of PD15, #140 starts "What needs a person" at 2,528 unfolded characters and #156 at 2,475.
 
-The author rejected 3 options. The first keeps the whole notice in view. Then #140 is at 2,988 and #156 at 2,935 (prediction A of M1). The second folds the whole notice under one summary line. A reader of the top then does not see which pieces are left out, or the command. The third moves the notice to the end of the body. A reader of the top is then not told, which is against PD10 of the review that always posts.
+The author rejected 3 options. The first keeps the whole notice in view. With the short notice of PD15, #140 then starts "What needs a person" at 2,964 unfolded characters and #156 at 2,911. With the notice of who wrote the core of before this change too, they start at 2,988 and 2,935 (prediction A of M1).
+
+The second option folds the whole notice under one fold title. A reader of the top then does not see which pieces are left out, or the command. The third moves the notice to the end of the body. A reader of the top is then not told, which is against PD10 of the review that always posts.
 
 ### PD18: The target of 3,000 characters is a measure, and code cuts no text of the writer
 
 On 2026-12-15 the author chose to treat the target as a measure. The acceptance and each later record give the number, and code cuts nothing. A run that misses the target is data for Track 2, which sets the length guides of the writer. The 6 recorded runs meet the target with a margin of 345 to 725 characters.
 
-The author rejected 2 options. The first lowers the guide for `why` in this change, to about 1,200 characters. That is a second change of a prompt, and the writer treats a guide as advice and not as a limit. The second folds the reason when it is longer than a limit. The form posts `why` as one paragraph, so the fold takes the whole reason. A reader of the top then learns what the change does and not why, which principle 5 puts first. A cut of the reason by code is also against [R14 of the review in the writer's words](2026-11-12-review-in-the-writers-words.requirements.md#r14-being-understood-comes-first-in-the-writers-text). That rule says that being understood comes before being short.
+The author rejected 2 options. The first lowers the guide for `why` in this change, to about 1,200 characters. That is a second change of a prompt, and the writer treats a guide as advice and not as a limit.
+
+The second option folds the reason when it is longer than a limit. The form posts `why` as one paragraph, so the fold takes the whole reason. A reader of the top then learns what the change does and not why, which principle 5 puts first. A cut of the reason by code is also against [R14 of the review in the writer's words](2026-11-12-review-in-the-writers-words.requirements.md#r14-being-understood-comes-first-in-the-writers-text). That rule puts a text that a reader understands before a short text.
 
 ### PD19: One real approving review is a part of the acceptance
 
@@ -847,7 +889,9 @@ The line of the counts as they stand also moves above the core when it applies (
 
 The proposal departs from this principle a second time. Principle 5 lists what the run did not examine as the fourth part that a reader reads first, before the evidence. After this change the section is after the findings and after "Where a person should look".
 
-The cost is real. A reader who reads only the top does not learn that no check ran, or that a setting left 132 paths out of the review. The reason is the order of use. A reader acts on the questions and the findings first. The same reader reads the limits of the review later, to decide how far to trust it. In the 6 runs the section is 1,285 to 1,619 unfolded characters. The section stays in view and keeps its heading. The next note can say if the limits of a review belong to the first part or to the part on trust.
+The cost is real. A reader who reads only the top does not learn that no check ran, or that a setting left 132 paths out of the review.
+
+The reason is the order of use. A reader acts on the questions and the findings first. The same reader reads the limits of the review later, to decide how far to trust it. In the 6 runs the section is 1,285 to 1,619 unfolded characters. The section stays in view and keeps its heading. The next note can say if the limits of a review belong to the first part or to the part on trust.
 
 ### V3: Principle 8, the reasons to look come after the findings
 
@@ -859,7 +903,7 @@ Principle 8 starts with this sentence: "A review that is the only gate must say 
 
 Principle 6 says that a term of deep-review is explained where it first appears, or left out. After this change a reader meets `medium` in the status table and `PLAUSIBLE` in a short line. A reader also meets the column "Waiting on a person" and the values of a need, such as "a choice to settle" and "a new review". The fixed texts that define each of them are in the fold "About this review". This is a departure for these words and for `unverified`.
 
-The reason is that the definitions are the same in each review. The 3 grades are plain English words, and the short line names `PLAUSIBLE` only when a reader must notice it. The values of a need are short literal words, and their fixed text also says what a person does for each one. Each definition is one fold from the word. When the body is too long, the definitions leave first (R15), and the notice at the top says so.
+The reason is that the definitions are the same in each review. The 3 grades are plain English words, and the short line names `PLAUSIBLE` only when a reader must notice it. The values of a need are short literal words, and their fixed text also says what a person does for each one. Each definition is one fold from the word. When the body is too long, the definitions leave first (R15), and the notice at the top says so. The shortest form gives them again, because each one is a fixed text (R16).
 
 ### V5: Principle 6, the evidence is one step away
 
@@ -881,7 +925,7 @@ R20 requires a posted review of a real pull request in English, a Korean body th
 
 The note judges a report by how little of it a person must read. This proposal lowers the unfolded text before the first question from about 10,000 characters to under 3,000. Before the index of the findings, it lowers that text from about 16,000 characters to about 5,000. It adds one notice of about 90 characters in "Findings outside the diff".
 
-Against the list of the note: the proposal does not increase what the person must read. It hides no question and no departure, and both are earlier. It leaves the core in the review, in view, but puts one table before it (V1). It folds a part of the core, which the first paragraph and the reason must carry alone (R4, PD16). It makes no question block a run, and it changes nothing in how an answer becomes a rule.
+Against the list of the note: the proposal does not increase what the person must read. It hides no question and no fix against a written rule, and both are earlier. It leaves the core in the review, in view, but puts one table before it (V1). It folds a part of the core, which the first paragraph and the reason must carry alone (R4, PD16). It makes no question block a run, and it changes nothing in how an answer becomes a rule.
 
 ### V10: Principle 6, a name from the code can be explained only in a fold
 
@@ -897,7 +941,7 @@ Code shows the first paragraph of `what` and folds the other paragraphs. In 5 of
 
 ### RK2: A reader does not open a fold
 
-A fold hides text until a reader opens it. A reader who never opens "About this review" does not read who wrote the sentences or what a verdict means. A reader who gets the review by e-mail can see each fold open, because many mail programs do not fold. M4 measures what a reader finds, and the summaries of the folds name their content.
+A fold hides text until a reader opens it. A reader who never opens "About this review" does not read who wrote the sentences or what a verdict means. A reader who gets the review by e-mail can see each fold open, because many mail programs do not fold. M4 measures what a reader finds, and the fold titles name their content.
 
 ### RK3: One review shows 2 notices of how to answer
 
@@ -946,13 +990,20 @@ No open question stays. The first version of this proposal had 5 open questions.
 
 - **Body**: the text of the review itself, apart from the line comments.
 - **Line comment**: the comment that the review puts on the line of one finding in the diff.
-- **Fold**: a part of the body that a reader opens with one click. In Markdown it is a `<details>` element, and its **summary** is the one line that a reader sees before the click.
+- **Fold**: a part of the body that a reader opens with one click. In Markdown it is a `<details>` element.
+- **Fold title**: the one line of a fold that a reader sees before the click. In Markdown it is the `<summary>` element.
 - **In view**: not inside a fold.
-- **Unfolded characters**: the characters of the body that are in view. The summary of a fold is not counted.
+- **Unfolded characters**: the characters of the body that are in view. A fold title is not counted.
 - **The top**: the text in view before the heading "What needs a person".
 - **Status table**: the table of one row directly below the heading of the body (R2).
 - **Core of the change**: the account of what the change does and why, under the heading "What this change does".
-- **Writer**: the model that writes the sentences of the review from the records of the run.
+- **Worker**: one session of a model that deep-review starts, in one role.
+- **Triage**: the worker that reads the change first and writes a first account of it. The core can show that account in place of the account of the writer.
+- **Verifier**: the worker that examines a candidate finding, by a read of the code or by a run, and gives its verdict.
+- **Decider**: the worker that decides for each finding if deep-review fixes it, asks the author, or leaves it as is.
+- **Assessor**: the worker that grades the risk of the change, apart from each defect in it.
+- **Writer**: the worker that writes the sentences of the review from the records of the run.
+- **Area**: a group of critical and major findings that the writer makes, with a title and sentences of its own.
 - **Code**, with no article: the program of deep-review, which counts, links and renders. "The code", with its article, is the code of the repository under review.
 - **Fact**: a value that the ledger or code holds exactly, such as a count, a severity or a path. Code shows a fact as data: a labeled value, a cell of a table or an item of a list.
 - **Fixed notice**: a text of the form that is the same in each review of its language.
