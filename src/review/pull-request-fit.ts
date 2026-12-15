@@ -8,7 +8,6 @@
  * nothing.
  */
 import { asksLate, diagramsShown, hasRecord, inFull, isMinor, leftAsIs, minorActing, openDeparture, openQuestion, riskReasonsShown, unsettledChoices, type FindingView, type FormView } from './pull-request-view.ts';
-import type { WholePiece } from './pull-request-words.ts';
 
 /**
  * One piece of the body to leave out (R2): the explanation that is the
@@ -38,6 +37,9 @@ export type WholeStep = Exclude<FitStep, { readonly finding: string }>;
 
 /** The pieces of the body that leave whole, the floor among them. */
 export type WholeStepPiece = WholeStep['piece'];
+
+/** The pieces of the body that leave whole, the floor aside, as the notice at the top of the body names them, in the order the steps take them (R15 of the review body that gives the status first). */
+export type WholePiece = Exclude<WholeStepPiece, 'floor'>;
 
 /** The pieces that one finding loses, from the least to the most. */
 export type FindingPiece = 'record' | 'text' | 'line' | 'left';
