@@ -419,8 +419,11 @@ function textPlace(view: Page, finding: FindingView): string {
   return labeledValue(words.printCommandLabel, codeSpan(reportCommand(view, finding.finding.number)));
 }
 
-/** The need of a finding that no item of what needs a person answers: a choice to settle or a new review; null for any other (R5 of the status first). */
-const otherNeedOf = (finding: FindingView): Extract<Need, 'choice' | 'new-review'> | null => {
+/** A need that no item of what needs a person answers: a choice to settle or a new review (R5 of the status first). */
+type OtherNeed = Extract<Need, 'choice' | 'new-review'>;
+
+/** The need of a finding that no item of what needs a person answers; null for any other. */
+const otherNeedOf = (finding: FindingView): OtherNeed | null => {
   const need = needOf(finding);
   return need === 'choice' || need === 'new-review' ? need : null;
 };
@@ -431,8 +434,11 @@ const asksQuestion = (finding: FindingView): finding is FindingView & { question
 /** That what needs a person gives the finding an item: a question, or a fix against a written rule. */
 const needsItem = (finding: FindingView): boolean => asksQuestion(finding) || finding.departure !== null;
 
-/** The findings that wait on a person and have no item in what needs a person, so its line of the other findings names each (R5, PD20 of the status first). */
-const otherNeeding = (view: FormView): FindingView[] => view.findings.filter((finding) => !needsItem(finding) && otherNeedOf(finding) !== null);
+/** The findings that wait on a person and have no item in what needs a person, each with its need, so its line of the other findings names each (R5, PD20 of the status first). */
+const otherNeeding = (view: FormView): { readonly finding: FindingView; readonly need: OtherNeed }[] => view.findings.flatMap((finding) => {
+  const need = otherNeedOf(finding);
+  return need === null || needsItem(finding) ? [] : [{ finding, need }];
+});
 
 /** The status the demand as decided gives a finding in a run that only reviewed, so a status that differs is one an answer or an origin of a person gave (R6 of the review in the writer's words; Table 2 of what a review asks). */
 function decidedStatus(finding: FindingView): FindingStatus {
@@ -1549,9 +1555,9 @@ function needsSection(view: Page, say: Speaker): Section {
     return [item(words.departureItem, finding, text, departureFacts(view, finding))];
   });
   const items = [...questions, ...departures];
-  const others = otherNeeding(view).map((finding) => {
+  const others = otherNeeding(view).map(({ finding, need }) => {
     const place = finding.placement.location === null ? [] : [locationLink(view, finding.placement.location)];
-    return `${findingName(view, finding)} (${valueList([words.needValues[otherNeedOf(finding)!], ...place, textPlace(view, finding)])})`;
+    return `${findingName(view, finding)} (${valueList([words.needValues[need], ...place, textPlace(view, finding)])})`;
   });
   const other = others.length === 0 ? [] : [[words.otherNeedsLabel, valueList(others)] as const];
   if (items.length > 0) return { lines: blocks([words.needsHeading], items, answerLine(view), other.length === 0 ? [] : [factsLine(other)]) };
