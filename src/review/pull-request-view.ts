@@ -481,9 +481,26 @@ export function needOf(finding: FindingView): Need {
 
 export type NeedKey = 'newReview' | 'answer' | 'acceptOrReject' | 'choice' | 'setting' | 'answerEdits' | 'answerKeeps' | 'rejected' | 'accepted' | 'fix' | 'removedByFix' | 'left' | 'noDecision';
 
+/** The notice for a remaining choice needs the result of any departure review beside it (PD16). */
+export function needLineOf(finding: FindingView): {
+  readonly need: Need;
+  readonly key: NeedKey;
+  readonly departure: 'accepted' | 'rejected' | null;
+  readonly answeredOn: string | undefined;
+} {
+  const need = needOf(finding);
+  const review = finding.departure?.review;
+  return {
+    need,
+    key: needKeyOf(finding, need),
+    departure: need === 'choice' && review ? (review.kind === 'reject' ? 'rejected' : 'accepted') : null,
+    answeredOn: answeredQuestion(finding) ? finding.question?.answer?.at : review?.at,
+  };
+}
+
 /** The need takes precedence over the reason for the current demand (Table 1 of the design for line comments). */
-export function needKeyOf(finding: FindingView): NeedKey {
-  switch (needOf(finding)) {
+function needKeyOf(finding: FindingView, need: Need): NeedKey {
+  switch (need) {
     case 'new-review': return 'newReview';
     case 'answer': return 'answer';
     case 'accept-or-reject': return 'acceptOrReject';

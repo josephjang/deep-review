@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { firstFit, fitOrder, leftOutOf, nothingLeftOut, takes, waitsOnPerson, type FitStep, type LeftOut } from '../../src/review/pull-request-fit.ts';
-import { needKeyOf, needOf, openDeparture, openQuestion, unsettledChoices, type FindingView, type FormView, type Need, type NeedKey } from '../../src/review/pull-request-view.ts';
+import { needLineOf, needOf, openDeparture, openQuestion, unsettledChoices, type FindingView, type FormView, type Need, type NeedKey } from '../../src/review/pull-request-view.ts';
 
 /** What a built finding is: its number, severity, decision, place and what it waits on. */
 interface Built {
@@ -196,7 +196,7 @@ describe('what a finding needs from a person (needOf)', () => {
   };
   for (const [key, built] of Object.entries(notices)) {
     it(`selects the notice for ${key} from the current demand`, () => {
-      assert.equal(needKeyOf(finding({ number: 1, ...built })), key);
+      assert.equal(needLineOf(finding({ number: 1, ...built })).key, key);
     });
   }
 
@@ -205,9 +205,10 @@ describe('what a finding needs from a person (needOf)', () => {
     for (const built of Object.values(notices)) {
       for (const change of [{}, { choice: 'open' }, { current: contradicted }] as const) {
         const item = finding({ number: 1, ...built, ...change });
-        const need = needOf(item);
-        if (need === 'nothing') assert.ok(!Object.values(keys).includes(needKeyOf(item)));
-        else assert.equal(needKeyOf(item), keys[need]);
+        const { need, key } = needLineOf(item);
+        assert.equal(need, needOf(item));
+        if (need === 'nothing') assert.ok(!Object.values(keys).includes(key));
+        else assert.equal(key, keys[need]);
       }
     }
   });

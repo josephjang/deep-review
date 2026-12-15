@@ -24,6 +24,16 @@ export const listed = (words: readonly string[], conjunction = 'and'): string =>
 /** Text with its first character in upper case, to start a sentence. */
 export const capitalized = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
+/** Pair the last backslash of an odd run so it cannot escape the closing bold marks. */
+export function boldLine(text: string): string {
+  let end = text.length;
+  while (text.charAt(end - 1) === '\\') end -= 1;
+  return `**${text}${(text.length - end) % 2 === 1 ? '\\' : ''}**`;
+}
+
+/** Escape the first hash of a closing ATX sequence to keep it in the heading. */
+export const heading4 = (text: string): string => `#### ${text.replace(/(\s)(#+)(\s*)$/, '$1\\$2$3')}`;
+
 /**
  * Text as a Markdown code span the text cannot close, the CommonMark way:
  * a delimiter one backtick longer than the longest run the text holds,
