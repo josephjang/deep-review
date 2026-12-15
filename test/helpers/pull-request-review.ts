@@ -159,6 +159,27 @@ export const stepsOf = (form: PullRequestForm): string[] => form.leftOut.body.ma
 export interface Boundary { below: PullRequestForm; at: PullRequestForm; above: PullRequestForm }
 
 /**
+ * The form at each state of the order that a growing padding reaches,
+ * one form a state, with no expected states: from the first padding, the
+ * padding that puts the body one character over the limit of the form at
+ * hand, so the form leaves out one more piece, until the floor or until
+ * the padding is over the limit itself.
+ */
+export function statesOf(render: (pad: number) => PullRequestForm, limit: number): PullRequestForm[] {
+  let pad = 1;
+  let form = render(pad);
+  const forms = [form];
+  while (stepsOf(form).at(-1) !== 'floor') {
+    const next = pad + limit - form.body.length + 1;
+    if (next <= pad || next > limit) break;
+    pad = next;
+    form = render(pad);
+    forms.push(form);
+  }
+  return forms;
+}
+
+/**
  * Calibrate padding for this renderer against a fixed cap and literal
  * expected states, each the steps left out as `stepsOf` gives them: for
  * each state but the last, the padding at which the body is one character
