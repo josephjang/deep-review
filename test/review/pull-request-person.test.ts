@@ -5,7 +5,7 @@ import type { PullRequestFile } from '../../src/github/pull-request.ts';
 import { findingMarker } from '../../src/review/markers.ts';
 import type { PullRequestForm } from '../../src/review/pull-request-form.ts';
 import { longFindingHistory, paddedAnswer, pullRequestRun as run, renderedOf, rewritten, stepsOf, writerAnswer, type WrittenFinding } from '../helpers/pull-request-review.ts';
-import { answer, changeReading } from '../helpers/review-history.ts';
+import { answer, changeReading, decisions } from '../helpers/review-history.ts';
 
 const includes = (text: string, part: string): void => assert.ok(text.includes(part), `${JSON.stringify(part)} in:\n${text}`);
 const excludes = (text: string, part: string): void => assert.ok(!text.includes(part), `no ${JSON.stringify(part)} in:\n${text}`);
@@ -121,6 +121,19 @@ describe('the coverage the floor states', () => {
     includes(floor, `\`--reject\`.\n\n${looks}\n\n${notice}\n\n- **It changes a public interface.**`);
     includes(sectionOf(floorOf(withConditions(run().fold(), false)), looks), notice);
     excludes(sectionOf(floor, '### What needs a person'), notice);
+  });
+
+  it('gives the count of the fixes on a PLAUSIBLE verdict after the conditions, or after the label that none was judged (R16 of the status first)', () => {
+    // SWEEP-1, whose verdict is PLAUSIBLE, decided as a fix; the summary only the floor leaves out, so the run reaches it.
+    const plausible = [decisions[0], { ...decisions[1], decision: 'fix', fix: { approach: 'extract the helper', rejected: [] }, leave: null }];
+    const looksOf = (state: RunState): string => {
+      const form = renderedOf(state, { ...writerAnswer(), summary: 's'.repeat(70_000) });
+      assert.equal(stepsOf(form).at(-1), 'floor');
+      return sectionOf(form.body, looks);
+    };
+    includes(looksOf(withConditions(run(plausible).fold(), true)), `\n\n${notice}\n\n- **It changes a public interface.**\n- Fixes on a PLAUSIBLE verdict: 1.\n`);
+    includes(looksOf(run(plausible).fold()), `\n\n${notice}\n\n- Reasons to look: not judged for this run.\n- Fixes on a PLAUSIBLE verdict: 1.\n`);
+    excludes(looksOf(run().fold()), 'PLAUSIBLE');
   });
 
   it('says first in what the review did not examine that no check ran, or that the fix pass runs the checks, before the kinds of gap', () => {

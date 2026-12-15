@@ -1061,15 +1061,16 @@ function gapLabels(view: FormView): string[] {
 /** The reasons to look and what the review did not examine, as the approval block gives them (R9 of the review that approves), each an item of a list (R14 of the review body that gives the status first): each condition that holds by its label, with the fixes on a PLAUSIBLE verdict, or that none holds or none was judged; that no check ran; each kind of gap by its label, or none; and the changed paths `scope.exclude` excluded, with the layer that set it, only when it excluded one. */
 function looksItems(view: FormView): string[] {
   const { words } = view;
-  const held = heldConditionsOf(view).map(({ condition }) => words.conditionLabels[condition]);
-  const plausible = view.findings.filter(plausibleFix).length;
+  const reasons = lookReasonsOf(view);
+  const held = reasons.filter((reason) => reason.kind === 'condition').map((reason) => lookLabel(view, reason));
+  const others = reasons.filter((reason) => reason.kind !== 'condition').map((reason) => lookLabel(view, reason));
   const kinds = gapLabels(view);
   const excluded = view.scope.excluded.count;
   const layer = view.review.configuration.settings?.layers['scope.exclude'] ?? null;
   // A label of a condition is a sentence in bold, which ends the fact, so it takes no period of its own.
   const looks = held.length > 0 ? labeledValue(words.conditionsLabel, held.join(' ')) : factsLine([[words.conditionsLabel, noConditionsValue(view)]]);
   return [
-    plausible === 0 ? looks : `${looks} ${factsLine([[words.plausibleFixesLabel, String(plausible)]])}`,
+    [looks, ...others].join(' '),
     factsLine([[words.checksRunLabel, words.none]]),
     factsLine([[words.gapsLabel, kinds.length === 0 ? words.none : valueList(kinds)]]),
     ...(excluded === 0 ? [] : [factsLine([[words.gapLabels.excluded, String(excluded)], ...(layer === null ? [] : [[words.setByLabel, words.layers[layer]] as const])])]),
@@ -1320,11 +1321,10 @@ function commentCounts(view: Page): (readonly [string, string])[] {
 function floorBody(view: Page): string {
   const { words } = view;
   const notice = `${words.floorNotice} ${factsLine([...commentCounts(view), [words.reportCommandLabel, codeSpan(reportCommand(view, '<n>'))]])}`;
-  const plausible = view.findings.filter(plausibleFix).length;
-  const held = heldConditionsOf(view);
+  const reasons = lookReasonsOf(view);
   // With no condition listed, the fixed label says that none holds or that none was judged, as the full body says it, so a run whose conditions were never judged does not read as one where none hold.
-  const conditions = held.length > 0 ? held.map(({ condition }) => words.conditionLabels[condition]) : [factsLine([[words.conditionsLabel, noConditionsValue(view)]])];
-  const looks = [...conditions, ...(plausible === 0 ? [] : [factsLine([[words.plausibleFixesLabel, String(plausible)]])])].map((item) => `- ${item}`);
+  const noCondition = reasons.some((reason) => reason.kind === 'condition') ? [] : [factsLine([[words.conditionsLabel, noConditionsValue(view)]])];
+  const looks = [...noCondition, ...reasons.map((reason) => lookLabel(view, reason))].map((item) => `- ${item}`);
   // Every finding whose need is a choice to settle or a new review, even one with a reviewed departure or an answered question, since the floor lists no item that would name its need, so what needs a person names each finding the status table counts.
   const others = view.findings.filter((finding) => otherNeedOf(finding) !== null).length;
   const kinds = gapLabels(view);
@@ -1491,6 +1491,16 @@ function lookReasonsOf(view: FormView): LookReason[] {
     ...heldConditionsOf(view).map((held): LookReason => ({ kind: 'condition', held })),
     ...(plausible.length === 0 ? [] : [{ kind: 'fixes', findings: plausible } as const]),
   ];
+}
+
+/** A reason to look in its short form, as the approval block and the floor list it: a condition by its label, the fixes on a PLAUSIBLE verdict by their count. */
+function lookLabel(view: FormView, reason: LookReason): string {
+  switch (reason.kind) {
+    case 'condition':
+      return view.words.conditionLabels[reason.held.condition];
+    case 'fixes':
+      return factsLine([[view.words.plausibleFixesLabel, String(reason.findings.length)]]);
+  }
 }
 
 /**
