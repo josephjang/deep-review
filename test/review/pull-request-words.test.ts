@@ -65,6 +65,13 @@ describe('the tables of the engine\'s words', () => {
     }
   });
 
+  it('hold in Korean one name of each worker and plain labels: no word that R18 of the status first removes, and an approval value that names what was given (T4 of the status first)', () => {
+    const removed = ['검증자', '설명 모델', '(triage)', '(assessor)', '닿음', '닿는 곳', '빠진 곳', '함께 붙일 것 중 하나'];
+    for (const [key, text] of textsOf(pullRequestWordTables.ko)) for (const word of removed) assert.ok(!text.includes(word), `ko ${key} holds ${word}: ${text}`);
+    assert.notEqual(pullRequestWordTables.ko.approvalValues.given, '함');
+    assert.match(pullRequestWordTables.ko.recordNotice, / 원문은 영어일 수 있습니다\.$/);
+  });
+
   it('hold no node text of the diagram that a Mermaid label cannot hold: no quote, semicolon or entity', () => {
     for (const language of pullRequestLanguages) {
       for (const [entry, text] of Object.entries(pullRequestWordTables[language].diagram)) assert.doesNotMatch(text, /["";&]/, `${language} ${entry}`);
