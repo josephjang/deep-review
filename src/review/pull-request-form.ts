@@ -1319,7 +1319,8 @@ function floorBody(view: Page): string {
   // With no condition listed, the fixed label says that none holds or that none was judged, as the full body says it, so a run whose conditions were never judged does not read as one where none hold.
   const conditions = held.length > 0 ? held.map(({ condition }) => words.conditionLabels[condition]) : [factsLine([[words.conditionsLabel, noConditionsValue(view)]])];
   const looks = [...conditions, ...(plausible === 0 ? [] : [factsLine([[words.plausibleFixesLabel, String(plausible)]])])].map((item) => `- ${item}`);
-  const others = otherNeeding(view).length;
+  // Every finding whose need is a choice to settle or a new review, even one with a reviewed departure or an answered question, since the floor lists no item that would name its need, so what needs a person names each finding the status table counts.
+  const others = view.findings.filter((finding) => otherNeedOf(finding) !== null).length;
   const kinds = gapLabels(view);
   // The fixed line that no check ran, or that the fix pass runs them, first, as the full body gives it, so the floor claims no coverage the run did not have.
   const checks = view.fixPass === 'continued' ? words.noCheckContinued : factsLine([[words.checksRunLabel, words.none]]);
