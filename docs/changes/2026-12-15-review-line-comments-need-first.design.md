@@ -60,7 +60,7 @@ A new function gives the second line of R2.
 function needLine(view: FormView, finding: FindingView, extra: readonly (readonly [string, string])[] = []): string
 ```
 
-It joins, with one space: `factsLine([[words.needLabel, words.needValues[needOf(finding)]]])`, the fixed notice `words.needSentences[needKeyOf(finding)]`, and `factsLine` of the facts when there is one. For a reviewed departure with `needOf(finding) === 'choice'`, the first fact uses `departureStatusLabel`. It gives `departureStatus.accepted` for acceptance and `rejectedShort` for rejection (PD16). Rows 8 and 9 already state the result, so they take no such fact.
+It joins, with one space: `factsLine([[words.needLabel, words.needValues[needOf(finding)]]])`, the fixed notice `words.needSentences[needKeyOf(finding)]`, and `factsLine` of the facts when there is one. For a reviewed departure with `needOf(finding) === 'choice'`, the first fact uses `departureStatusLabel`. It gives `departureStatus.accepted` for acceptance and `departureStatus.rejected` for rejection, including its rule-following consequence (PD16). Rows 8 and 9 already state the result, so they take no such fact.
 
 Next comes `answeredOnLabel` with the time of an answered question or a reviewed departure, then `extra`, then `currentStatusFact`. Give the time only once. `leftBlock` passes the reason of the list and the finding that supersedes as `extra` (D11).
 
@@ -122,7 +122,7 @@ With no fact it returns no line. `commentOf` passes `link` false. `inFullBlock` 
 
 For a fix, `decisionBlocks` keeps its order: the sentence of the action under `actionLabel`, `settledFacts`, `departureBlocks`, and the fold of `recordBlocks`.
 
-`departureBlocks` writes the text of the departure, as before this change. It no longer writes the line of `departureFacts`. For an open departure, it writes one line: `factsLine` of the 2 commands, then the notice of D7. `departureFacts` stays for `needsSection`, which keeps the full wording of a rejection. The short result in D2 belongs only to the second line.
+`departureBlocks` writes the text of the departure, as before this change. It no longer writes the line of `departureFacts`. For an open departure, it writes one line: `factsLine` of the 2 commands, then the notice of D7. `departureFacts` stays for `needsSection`. Both it and the second line in D2 keep the full wording of a rejection.
 
 For a question, `decisionBlocks` no longer writes `askLabel` and the sentence of the action. It writes `questionBlocks` and the fold of `recordBlocks`.
 
@@ -224,6 +224,8 @@ The 4 lines use no text of a worker. If the choices still make the comment too l
 ### D13: The words
 
 Table 2 gives each new entry of `PullRequestWords` in both languages. It also gives `recordNotice`, an entry of before this change that gets new words. The names of the keys are those of this design, and the implementation can rename a key.
+
+The `rejectedShort` entry remains in the word table, but D2 uses the existing `departureStatus.rejected`: `rejected, so the fix follows the rule` in English and `거부함, 수정은 규칙을 따름` in Korean.
 
 | Key | English | Korean |
 |---|---|---|
@@ -421,7 +423,7 @@ The tests also render each case as a block under "Findings outside the diff". Th
 
 One test for each of the 13 rows of Table 1 gives a fixture and compares the key. One test reads each finding of each fixture of the tests. It asserts that `needKeyOf` and `needOf` agree: a need that is not `nothing` gives the key of that need. The compiler checks that the final `switch` names each of the 9 reasons.
 
-For each reviewed departure with an open choice, check that row 4 wins and the second line gives the result immediately before the time. Test both languages, the full and shortest comment and the blocks of the body. Check that no command asks for the review again. Without the choice, check that rows 8 and 9 give the result only in the notice.
+For each reviewed departure with an open choice, check that row 4 wins and the second line gives the result immediately before the time, including the rule-following consequence of rejection. Test both languages, the full and shortest comment and the blocks of the body. Check that no command asks for the review again. Without the choice, check that rows 8 and 9 give the result only in the notice.
 
 ### T3: Tests of the cards
 
@@ -504,6 +506,8 @@ D2 also keeps the result of a reviewed departure beside its time when a choice r
 Before the implementation, 4,716 tests passed and 13 were skipped. After the change to the form and again after the README change, 4,825 passed and 13 were skipped. A further test puts a code fence at the start of the reason for a verdict. The form escapes the fence so that the reason cannot hide the end of the fold.
 
 At the end of the implementation, `npm run check` passed twice. Of 4,839 tests in 730 suites, 4,826 passed, 13 were skipped and none failed. After the build, `npm run verify` matched all 47 files of the Claude Code plugin and all 51 of the Codex plugin. The change adds no event or event version and changes no schema of the ledger.
+
+For the rejection-consequence correction, the updated line-comment expectations failed against the old renderer in English and Korean because the rule-following consequence was missing. With the correction, all 248 tests across `pull-request-line-comments`, `pull-request-form`, `pull-request-fit`, `pull-request-needs` and `pull-request-responses` passed. They cover full and shortest comments, body blocks and folded lists, retaining the choice notice without review commands. Typecheck and typed lint of the changed source and tests passed. This focused check did not rerun the full suite or rebuild the plugins.
 
 ### VR2: The 111 line comments
 

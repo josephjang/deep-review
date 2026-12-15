@@ -542,7 +542,7 @@ describe('the first lines of a finding left as is', () => {
             (entry) => entry.id === 'RIPPLE-1' ? { ...entry, authorChoice: 'Should parse throw?' } : entry);
           run.add('origin.judged', { id: 'RIPPLE-1', value: 'introduced', note: null }).add('answer.recorded', answer('RIPPLE-1', result));
           const block = sectionOf(bodyOf(run), response === 'leave' ? leftFold(words) : laterFold(words));
-          includes(block, `${words.needLabel}: ${words.needValues.choice}. ${words.needSentences.choice} ${words.departureStatusLabel}: ${result === 'accept' ? words.departureStatus.accepted : words.rejectedShort}. ${words.answeredOnLabel}: ${run.events.at(-1)!.recordedAt}.`);
+          includes(block, `${words.needLabel}: ${words.needValues.choice}. ${words.needSentences.choice} ${words.departureStatusLabel}: ${result === 'accept' ? words.departureStatus.accepted : words.departureStatus.rejected}. ${words.answeredOnLabel}: ${run.events.at(-1)!.recordedAt}.`);
           excludes(block, 'deep-review answer');
         });
       }
