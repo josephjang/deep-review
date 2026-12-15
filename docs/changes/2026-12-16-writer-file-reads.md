@@ -14,7 +14,9 @@ Prefer dedicated local file tools. Where none are available and the worker has a
 
 ### R2: Keep every explanation the evidence supports
 
-If no permitted read is available or a read fails, continue with the supplied patch and evidence to the extent they are available. Claim only what they support. Never imply that an unread file was inspected or invent a citation. For a finding the writer still cannot explain, give `explanation` as null and the reason in `unexplained`. Complete the rest of the review as usual.
+If no permitted read is available, a local file tool cannot read the file or a read command runs and exits nonzero (for example, because a file is missing), continue with the supplied patch and evidence to the extent they are available. Claim only what they support. Never imply that an unread file was inspected or invent a citation. For each finding the task asks the writer to explain, if the evidence cannot support the explanation or its required citations, give `explanation` as null and the reason in `unexplained`. Complete the rest of the review as usual, including the separate `left` entries.
+
+If a command cannot start or the sandbox refuses its launch, the Codex adapter can still reject the entire attempt. The existing retry and degradation rules apply.
 
 ## Decisions and limits
 
@@ -48,7 +50,7 @@ Have a scripted Codex worker inspect the assembled instructions it actually rece
 
 ### T2: Exercise the boundaries
 
-Check live and replay prompts and permissions, including that Claude Code still gets file tools without a shell. Reject each of `list_mcp_resources` and `list_mcp_resource_templates` on the built-in Codex server even with an empty result and a valid final answer. Cover an unavailable file with one unexplained finding and another whose supported title survives.
+Check live and replay prompts and permissions, including that Claude Code still gets file tools without a shell. Reject each of `list_mcp_resources` and `list_mcp_resource_templates` on the built-in Codex server even with an empty result and a valid final answer. Have a read command exit 1 for a missing file and assert that the answer is accepted with one unexplained finding and another whose supported title survives. Keep the rejection tests for a command that never started and a sandbox launch refusal.
 
 ### T3: Review a real pull request on Codex
 
