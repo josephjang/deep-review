@@ -5,7 +5,7 @@ import { approvalOf, type ApprovalOutcome } from '../../src/review/approval.ts';
 import { pullRequestWordTables, type PullRequestWords } from '../../src/review/pull-request-words.ts';
 import { approvalReasons } from '../../src/review/vocabulary.ts';
 import { renderedOf, stepsOf } from '../helpers/pull-request-review.ts';
-import { approvingPullRequest, assessorAnswers, assessorFails, leftAlone, lowRisk, type History } from '../helpers/review-history.ts';
+import { approvingPullRequest, assessorAnswers, assessorFails, decisions, leftAlone, lowRisk, type History } from '../helpers/review-history.ts';
 
 // The form of a review that approves and of a comment of a run with an approving policy (R9, R10, R11, R13, TD6 of the review that approves).
 
@@ -134,6 +134,14 @@ describe('the approval block', () => {
     assert.match(headOf(bodyOf(unjudged)), /- Reasons to look: not judged for this run\.\n- Checks run in this review: none\./);
     // With no path excluded, the list has 3 items.
     assert.equal(headOf(bodyOf(unjudged)).split('\n\n').find((part) => part.startsWith(`- ${en.conditionsLabel}`))!.split('\n').length, 3);
+  });
+
+  it('gives the count of the fixes on a PLAUSIBLE verdict in the item of the reasons to look, after the conditions that hold', () => {
+    // SWEEP-1, minor and PLAUSIBLE, decided as a fix, which `minor-ok` does not weigh.
+    const fixed = [leftAlone[0], { ...decisions[1], decision: 'fix', fix: { approach: 'extract the helper', rejected: [] }, leave: null }];
+    const state = stateOf(approvingPullRequest('minor-ok', lowRisk, fixed));
+    includes(headOf(bodyOf(state)), '\n- Reasons to look: **It changes a public interface.** Fixes on a PLAUSIBLE verdict: 1.\n- Checks run in this review: none.\n');
+    excludes(headOf(bodyOf(stateOf(approvable()))), 'PLAUSIBLE');
   });
 
   it("gives where the policy was read: the commit and the base branch, that the run skipped the file, a value of the file the run did not follow, and other patterns of scope.exclude", () => {
