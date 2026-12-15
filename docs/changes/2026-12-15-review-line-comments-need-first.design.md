@@ -122,7 +122,9 @@ For a fix, `decisionBlocks` keeps its order: the sentence of the action under `a
 
 For a question, `decisionBlocks` no longer writes `askLabel` and the sentence of the action. It writes `questionBlocks` and the fold of `recordBlocks`.
 
-Only the fix path calls `actionText` after this change. Do not clean and count secrets in text that a comment omits. `needsSection` reads the action of the writer directly. When the writer gave no text for a question, `questionBlocks` already shows the recorded words of the decider under their label. So the comment of such a question loses one text: the first sentence of the recommended option, as recorded words. The mark of D6 names that option.
+Only the fix path calls `actionText` after this change. Do not clean and count secrets in text that a comment omits. `needsSection` reads the action of the writer directly. With no writer, the card gives the whole recorded option and its marks. It needs no separate first sentence.
+
+When a late origin lets a setting leave the question, the brief has no question for this finding. Neither `questionBlocks` nor `needsSection` gives it a text. Keep the original question and options in `recordBlocks` as before. Omit the action even if the writer gave one (R6). The shortest body (`floorBody`) has no item for any question.
 
 ### D6: `questionBlocks`, the marks and the cards
 
@@ -397,7 +399,10 @@ The tests of `test/review/pull-request-form.test.ts` and its neighbor files rend
 - a question: open, answered with an option that edits, answered with an option that keeps, and answered with no option
 - a question that the writer did not restate
 - a finding that the writer did not explain
-- a fix that a setting leaves after an origin that a person recorded late.
+- a fix that a setting leaves after an origin that a person recorded late
+- a question that the same change leaves, with and without the writer's action.
+
+For the last case, check that the action and answer command are absent and the recorded question and options stay when the record fits. Check the shortest body separately for an open question. It keeps the general instructions and omits the item.
 
 The tests also render each case as a block under "Findings outside the diff". They assert the heading, the line of the place and the notice of how to answer. Without a title, check that the need precedes the ranking in the comment, the full block and both lists.
 
