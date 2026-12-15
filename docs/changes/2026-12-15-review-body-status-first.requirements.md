@@ -12,7 +12,9 @@ After this change, the body starts with a status table of one row. The table giv
 
 The proposal departs from principle 5 of [the vision note](../2026-11-05-vision.md) in 2 places, and the section "Against the vision note" names them. It amends requirements and decisions of 11 earlier proposals, and the section "The earlier requirements that this proposal amends" gives each amendment.
 
-The author decided the layout on 2026-12-15, and the section "Product Decisions" gives each decision with the options that the author rejected. The first version of this proposal had 5 open questions. The author answered each one on the same day. The design review raised one more question, on the findings that wait on a person and have no item. The author answered it on the same day (PD20), and no open question stays.
+The author decided the layout on 2026-12-15, and the section "Product Decisions" gives each decision with the options that the author rejected. The first version of this proposal had 5 open questions. The author answered each one on the same day.
+
+The design review raised 2 more questions. The first is about the findings that wait on a person and have no item (PD20). The second is about the sentences of the prompts that describe the layout of before this change (PD21). The author answered both on the same day, and no open question stays.
 
 ## Problem
 
@@ -78,7 +80,7 @@ Track 2 of the report has 4 items:
 - a link from the body to the thread of a finding
 - the answers that a person writes on the pull request.
 
-Each one needs its own proposal. Until the link to a thread exists, the place of a finding in the body is a link to the file at the reviewed head. This proposal changes one prompt in one place: R4 adds one sentence to the guide of the writer (PD16).
+Each one needs its own proposal. Until the link to a thread exists, the place of a finding in the body is a link to the file at the reviewed head. This proposal changes one prompt in one place: R4 adds one sentence to the guide of the writer (PD16). Other sentences of 2 prompts still describe the layout of before this change. They stay until Track 2 (PD21), and RK9 names them.
 
 ### NG4: The ledger and the calls to GitHub
 
@@ -524,7 +526,7 @@ The change is accepted by real runs, as principle 12 of the vision note requires
 - The same pull request is reviewed in Korean and printed with `publish --dry-run`. The author reads the Korean body.
 - One real approving review is posted on a small pull request of a test repository with `review.approval = "clean"` (PD19). The posting account is not the account that opened the pull request. A person reads the review on GitHub.
 
-For each real review, a person makes these 6 checks and records the result:
+For each real review, a person makes these 7 checks and records the result:
 
 - The top says what the review asks.
 - The first paragraph of the core states alone what the change does (PD16).
@@ -532,6 +534,7 @@ For each real review, a person makes these 6 checks and records the result:
 - Each fold opens on GitHub.
 - Each diagram inside a fold renders when the fold opens. Before this change no fold of the body holds a diagram.
 - The fold "About this review" has what a reader looks for there.
+- Each title of a finding in view uses only names from the code that the text in view explains. If not, the person records the title and the name (PD21, V10).
 
 ## The earlier requirements that this proposal amends
 
@@ -820,6 +823,14 @@ Without the new line, the top can show "Waiting on a person: 2 (a choice to sett
 
 The author rejected one option. The cell counts only the findings that need an answer or accept or reject. That option is simpler. But then the status table of the body and the line "Needs from a person" of the line comments count what a person must do in 2 ways.
 
+### PD21: The other sentences of the prompts on the layout stay until Track 2
+
+On 2026-12-15 the author chose to change only the sentence of PD16 in the prompts. Other sentences of 2 prompts describe the layout of before this change, and RK9 names each one. They stay as they are, and Track 2 corrects them. The form of each answer does not change, so the checks of the answers and the events do not change.
+
+One of these sentences causes a departure from principle 6 (V10). The guide asks the writer to explain in the core the names that the titles of the findings use. After this change, the core shows its title, its first paragraph and its reason in view, and folds the other paragraphs. So the title of a finding in view can use a name from the code that only a folded paragraph explains. R20 records each such title in the acceptance runs.
+
+The author rejected one option, which corrects these sentences in the same commit as the sentence of PD16. The prompts then stay true. But that commit changes the prompts of 2 roles, the writer and the assessor, and each of the 2 roles gets a new hash.
+
 ## Against the vision note
 
 This proposal is written against [the vision note of 2026-11-05](../2026-11-05-vision.md).
@@ -872,6 +883,12 @@ The note judges a report by how little of it a person must read. This proposal l
 
 Against the list of the note: the proposal does not increase what the person must read. It hides no question and no departure, and both are earlier. It leaves the core in the review, in view, but puts one table before it (V1). It folds a part of the core, which the first paragraph and the reason must carry alone (R4, PD16). It makes no question block a run, and it changes nothing in how an answer becomes a rule.
 
+### V10: Principle 6, a name from the code can be explained only in a fold
+
+Principle 6 says that a name from the code is explained where it first appears, or left out. The guide of the writer asks the writer to explain in the core the names that the titles of the findings use. After this change the core shows its title, its first paragraph and its reason in view, and folds the other paragraphs. So the title of a finding in a short line can use a name that only a folded paragraph explains. This is a departure for such a name.
+
+The explanation is one fold from the title, in the core above it. The author accepts the departure until Track 2 corrects the guide (PD21). R20 records each title of a finding in view that uses a name that the text in view does not explain. That record is data for Track 2.
+
 ## Risks
 
 ### RK1: The first paragraph does not say what the change does
@@ -908,9 +925,22 @@ The headings "Summary", "The major findings", "The minor findings", "How the rev
 
 A reader of an approving review can open no fold. After this change, that reader does not see the table of the conditions, the reasons to look or the gaps. GitHub shows above the review that an account approved. The 3 lines in view say that code approved and by which rule. The author accepts the rest behind one fold (PD6, V3).
 
+### RK9: Sentences of 2 prompts describe the layout of before this change
+
+This change edits one sentence of one prompt (PD16). The other sentences of the prompts stay as they are until Track 2 (PD21). Some of them tell a model where the review shows its text, and they describe the layout of before this change. The line numbers below are those of the files before this change:
+
+- `roles/fragments/writer-explanation.md`, lines 3 to 9: the order of the 9 parts that the review posts, which starts "the core of the change, the risk of the change, the summary".
+- `writer-explanation.md`, lines 87 to 88: "Introduce here the names of the change that the titles of the findings use, so a reader meets them in the core first". After this change a reader can meet such a name first in the title of a finding, and its explanation only in a fold (V10).
+- `writer-explanation.md`, lines 98 to 99: the review "shows the grades as data with what each means". After this change the meanings are in the fold "About this review".
+- `writer-explanation.md`, lines 138 to 139: "The review shows the counts by decision as a table beside it". After this change the counts are in the status table at the top.
+- `writer-explanation.md`, lines 180 to 182: the review shows `action` "on the finding's line in what needs a person, in its area and in the table of minor findings". After this change a short line and the list of the minor findings do not give it.
+- `roles/fragments/assessor-brief.md`, lines 22 to 24: the review shows the answer of the assessor "right below what the change does". After this change the grades are in the status table above the core, and the reasons are in "Where a person should look". The report on the machine does not change (NG5), so the sentence stays true for the report.
+
+A writer or an assessor can then write for a place that is not there after this change. The form of each answer does not change, so no check of an answer fails. The acceptance reads each text in its new place (R20).
+
 ## Open Questions
 
-No open question stays. The first version of this proposal had 5 open questions. On 2026-12-15 the author answered each one, and each answer is a product decision: PD15 to PD19. The design review raised one more question, and the author answered it on the same day: PD20.
+No open question stays. The first version of this proposal had 5 open questions. On 2026-12-15 the author answered each one, and each answer is a product decision: PD15 to PD19. The design review raised 2 more questions, and the author answered both on the same day: PD20 and PD21.
 
 ## Terms
 
