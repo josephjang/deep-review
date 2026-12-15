@@ -976,9 +976,11 @@ A reader of an approving review can open no fold. After this change, that reader
 This change edits one sentence of one prompt (PD16). The other sentences of the prompts stay as they are until Track 2 (PD21). Some of them tell a model where the review shows its text, and they describe the layout of before this change. The line numbers below are those of the files before this change:
 
 - `roles/fragments/writer-explanation.md`, lines 3 to 9: the order of the 9 parts that the review posts, which starts "the core of the change, the risk of the change, the summary".
+- `writer-explanation.md`, lines 59 to 60: "The review shows the same counts as data beside your text". After this change the counts are in the status table at the top.
 - `writer-explanation.md`, lines 87 to 88: "Introduce here the names of the change that the titles of the findings use, so a reader meets them in the core first". After this change a reader can meet such a name first in the title of a finding, and its explanation only in a fold (V10).
 - `writer-explanation.md`, lines 98 to 99: the review "shows the grades as data with what each means". After this change the meanings are in the fold "About this review".
 - `writer-explanation.md`, lines 138 to 139: "The review shows the counts by decision as a table beside it". After this change the counts are in the status table at the top.
+- `writer-explanation.md`, lines 154 to 156: "The engine writes each finding of an area as one line, with its number, its verdict and your `action`". After this change a short line gives the verdict only when it is PLAUSIBLE and does not give `action`.
 - `writer-explanation.md`, lines 180 to 182: the review shows `action` "on the finding's line in what needs a person, in its area and in the table of minor findings". After this change a short line and the list of the minor findings do not give it.
 - `roles/fragments/assessor-brief.md`, lines 22 to 24: the review shows the answer of the assessor "right below what the change does". After this change the grades are in the status table above the core, and the reasons are in "Where a person should look". The report on the machine does not change (NG5), so the sentence stays true for the report.
 
