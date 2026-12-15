@@ -435,7 +435,7 @@ The tests of the words assert that the Korean table has each key of the English 
 
 Render each case of T1 in Korean. Check the values without labels on the first line, the need and its facts on the second line, and the place and verdict separately. Count the labels of the form alone. The text of a worker, the record of a choice and the notice of a setting have no such limit. For a superseded finding, check the need, the reason and the reference to the other finding (R15).
 
-One test asserts the Korean value of each key of Table 3. One test asserts that the Korean table holds `답` only in `답변`, `답글` and `응답`. One test asserts that no entry of `needSentences` holds the words "fix pass" or `수정 단계`, and that `recordNotice` does not hold them.
+One test asserts the Korean value of each key of Table 3. One test allows `답` in `답변`, `답글` and `응답`. It also allows `댓글을 답니다` in `noCommentNotice` alone. That verb means to post a comment. One test asserts that no entry of `needSentences` holds the words "fix pass" or `수정 단계`, and that `recordNotice` does not hold them.
 
 Check that the Korean label of the cost is `비용` on the card and in the record of the option. Update the Korean assertions in `pull-request-words.test.ts`, `pull-request-form.test.ts`, `pull-request-core.test.ts` and `pull-request-responses.test.ts`. Check the other tests for the old first line and for keys that D13 removes, including `answerNotices` in `pull-request-needs.test.ts`.
 
@@ -501,4 +501,34 @@ D2 also keeps the result of a reviewed departure beside its time when a choice r
 
 ## Verification
 
-No checks have run yet.
+### VR1: The checks of the repository
+
+Before the implementation, 4,716 tests passed and 13 were skipped. After the change to the form and again after the README change, 4,825 passed and 13 were skipped. A further test puts a code fence at the start of the reason for a verdict. The form escapes the fence so that the reason cannot hide the end of the fold.
+
+At the end of the implementation, `npm run check` passed twice. Of 4,839 tests in 730 suites, 4,826 passed, 13 were skipped and none failed. After the build, `npm run verify` matched all 47 files of the Claude Code plugin and all 51 of the Codex plugin. The change adds no event or event version and changes no schema of the ledger.
+
+### VR2: The 111 line comments
+
+The author keeps the records and the renders outside the repository. The English runs on #140, #144, #149, #150, #156 and #161 gave 25, 16, 6, 21, 34 and 9 comments. Each comment kept its finding, file and line. Each text matched the result of the prototype on the old text, including the folds. No comment lost a piece to the length limit.
+
+All 111 decisions ended within 47 characters (M1). The median fell from 216 to 24. The original figures in the introduction count through the punctuation, including any verdict marks before the closing parenthesis. That median fell from 217 to 25. The second line ended at 195 to 395 characters, with a median of 324.
+
+The offsets in unfolded text matched Table 4 (M2). The median for a fix with a `PLAUSIBLE` verdict fell from 1,142 to 963, below the target of 1,000. For a fix with a `CONFIRMED` verdict it rose from 870 to 971. The 4 questions moved from 1,066, 1,744, 1,514 and 1,727 to 876, 1,172, 1,038 and 1,497. The command of the open question moved from 3,133 to 2,724.
+
+The lengths matched Table 5 (M3). The median of the unfolded lengths fell from 1,516 to 1,371. Counting a link by its text, the median change was -189 for fixes with a `PLAUSIBLE` verdict and -395 for questions. The largest median increase was 152 for critical or major findings, within the limit of 160. The median length with folds rose from 3,240 to 3,299.
+
+Each question gave the recommendation in one mark and the writer's reason (M4). The open question pointed to the one set of instructions in the body. The comparison of the pieces found no loss beyond the exceptions of M5.
+
+### VR3: The bodies and the Korean review
+
+Before the length limit, the only English changes were in the blocks of R12 and R13 and the notices of the lists. Two blocks named the fix that removes the finding and linked to it. One block named the absence of a place in the repository. The prototype missed these 3 details. All links to anchors in the bodies had targets, and each list gave its count and notice.
+
+The full body of #140 grew from 70,634 to 71,986 characters. To fit, both forms left out the common explanation and the reasons for the risk grade. The new form left out 9 recorded decisions in place of 7. Findings 6 and 7 kept their blocks with the command to print each record. The notice counted all 9 omissions. The body then took 59,504 characters.
+
+The full body of #156 grew from 62,568 to 63,516 characters. Both forms left out only the common explanation and the reasons for the risk grade. The new body then took 57,370 characters. The other 4 English bodies fit in full.
+
+The Korean run on #162 gave 11 comments and a body of 39,251 characters. All fit in full. The comments and body matched the prototype with the Korean words. The check of the tables covered all 27 rows of D13 and 65 short values of D14. T4 allows the verb in the list notice so the test keeps the words of D13.
+
+### VR4: The remaining acceptance
+
+The reader test of M6, the read of the 5 questions on GitHub and the 2 reviews of this change under R17 remain open.
