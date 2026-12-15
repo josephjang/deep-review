@@ -255,7 +255,7 @@ export type FitStep =
 
 The rule for a finding for which `waitsOnPerson` or `asksLate` is true stays. The steps on the records, the findings left as is, the texts and the lines skip it. The last 2 rows before the shortest form take it.
 
-`LeftOut` gets the field `staticExplanation`, and `minorTable` is renamed to `minorIndex`. `leftOutOf` and `nothingLeftOut` follow. `firstFit` does not change.
+`LeftOut` gets the field `staticExplanation`, and `minorTable` is renamed to `minorIndex`. It also gets `wholes`, the pieces taken whole other than the floor, in the order the steps took them; the notice of what was left out names them in that order, so it follows `fitOrder` with no order of its own. `leftOutOf` and `nothingLeftOut` follow. `firstFit` does not change.
 
 `stepBounds` reads `shortLine` in place of `findingLine`. A whole piece has no bound, so the body is rendered again after each of the 2 whole steps that this design adds or moves. `stepElsewhere` stays at 4,000. The texts that a step on one finding changes outside its block are the same as before this change. Each one is under some hundreds of characters.
 

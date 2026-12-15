@@ -8,6 +8,7 @@
  * nothing.
  */
 import { asksLate, diagramsShown, hasRecord, inFull, isMinor, leftAsIs, minorActing, openDeparture, openQuestion, riskReasonsShown, unsettledChoices, type FindingView, type FormView } from './pull-request-view.ts';
+import type { WholePiece } from './pull-request-words.ts';
 
 /**
  * One piece of the body to leave out (R2): the explanation that is the
@@ -109,16 +110,19 @@ export interface LeftOut {
   readonly refuted: boolean;
   readonly diagrams: boolean;
   readonly floor: boolean;
+  /** The pieces taken whole, the floor aside, in the order the steps took them, as the notice of what was left out names them. */
+  readonly wholes: readonly WholePiece[];
   /** For each finding of the body a step took a piece from, the most it took. */
   readonly findings: ReadonlyMap<string, FindingPiece>;
 }
 
 /** Nothing left out, as a body that fits renders. */
-export const nothingLeftOut: LeftOut = { staticExplanation: false, minorIndex: false, riskReasons: false, refuted: false, diagrams: false, floor: false, findings: new Map() };
+export const nothingLeftOut: LeftOut = { staticExplanation: false, minorIndex: false, riskReasons: false, refuted: false, diagrams: false, floor: false, wholes: [], findings: new Map() };
 
 /** A prefix of the order folded into what the sections read ("The body with pieces left out" of the design). */
 export function leftOutOf(steps: readonly FitStep[]): LeftOut {
   const findings = new Map<string, FindingPiece>();
+  const wholes: WholePiece[] = [];
   let staticExplanation = false;
   let minorIndex = false;
   let riskReasons = false;
@@ -129,18 +133,23 @@ export function leftOutOf(steps: readonly FitStep[]): LeftOut {
     switch (step.piece) {
       case 'static-explanation':
         staticExplanation = true;
+        wholes.push(step.piece);
         break;
       case 'minor-index':
         minorIndex = true;
+        wholes.push(step.piece);
         break;
       case 'risk-reasons':
         riskReasons = true;
+        wholes.push(step.piece);
         break;
       case 'refuted':
         refuted = true;
+        wholes.push(step.piece);
         break;
       case 'diagrams':
         diagrams = true;
+        wholes.push(step.piece);
         break;
       case 'floor':
         floor = true;
@@ -151,7 +160,7 @@ export function leftOutOf(steps: readonly FitStep[]): LeftOut {
       }
     }
   }
-  return { staticExplanation, minorIndex, riskReasons, refuted, diagrams, floor, findings };
+  return { staticExplanation, minorIndex, riskReasons, refuted, diagrams, floor, wholes, findings };
 }
 
 /** Whether what is left out takes `piece` from a finding: the piece itself, or one that takes more. */
