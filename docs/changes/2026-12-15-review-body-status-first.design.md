@@ -4,7 +4,9 @@
 
 ## Summary
 
-The requirements change the layout of the body of the review that `deep-review publish` posts. This design says how the renderer changes. The change is in 5 source files under `src/review/`, in the tests of the renderer and in the README. It also adds one sentence to the guide of the writer. It adds no event to the ledger and no version of an event. It changes no call to GitHub.
+The requirements change the layout of the body of the review that `deep-review publish` posts. This design says how the renderer changes. The change is in 5 source files under `src/review/`, in the tests of the renderer and in the README. It also adds one sentence to the guide of the writer. `dist/` holds the bundle of the engine and the prompts, so the change also builds `dist/` again.
+
+It adds no event to the ledger and no version of an event. It changes no call to GitHub.
 
 This document uses the terms of the requirements. A requirement is named as R1 to R20, and a product decision as PD1 to PD21. A technical decision of this document is named as TD1 to TD12.
 
@@ -30,7 +32,7 @@ After this change `renderBody` joins the sections of Table 1. A section with no 
 | 4 | `findingsSection` | New: takes the place of `summarySection`, `areasSection` and `minorSection` | R6, R7 |
 | 5 | `outsideSection` | Renamed from `inFullSection`: a heading and a notice | R8 |
 | 6 | `looksSection` | New: takes the place of `riskSection`, and takes `reasonsToLook` from `needsSection` | R9 |
-| 7 | `notExaminedSection` | Changed: its place, and the summary of its fold | R10 |
+| 7 | `notExaminedSection` | Changed: its place, and the title of its fold | R10 |
 | 8 | `othersSection` | New: the heading `othersHeading` | R11 |
 | 9 | `laterSection`, `leftSection` | Changed: one fold each, no heading of its own | R11 |
 | 10 | `aboutSection` | New: takes the place of `howSection` and `trustSection` | R12 |
@@ -65,13 +67,15 @@ export function needOf(finding: FindingView): Need;
 
 `statusLines(view)` returns the table of R2 and the lines below it. `headingSection` and `floorBody` both call it, so the full body and the shortest form show the same table.
 
-The table is made with `factsTable`, with 5 column heads from the table of words and one row. Each cell is built from numbers and from values of closed lists:
+The table is made with `factsTable`, with 5 column heads and one row. The first head is the new entry `waitingLabel`. The other 4 heads are entries of before this change: `counts.fix`, `counts.ask`, `counts.leave` and `riskGradeLabel`. Each cell is built from numbers and from values of closed lists:
 
-- The first cell counts the findings whose `needOf` is not `nothing`. Its parentheses give the count of each value above 0, under the words of `needValues`.
-- The second cell is `decided.fix`. Its parentheses come from `severityCounts`, over the findings that `decisionCountsOf` counts as `fix`. Each such finding acts, and its decision is `fix`. A finding left as superseded is not among them, but its demand as decided is an edit (the reason `removed-by-fix`). It does not act, so `decisionCountsOf` counts it as left. Thus the counts by severity add up to the count of the cell.
-- The third cell is `decided.ask`. Its parentheses give the count of those findings that have an answer, when that count is above 0.
-- The fourth cell is `decided.leave`. Its parentheses give the count of `listedLater`, when that count is above 0.
+- The first cell counts the findings whose `needOf` is not `nothing`. Its parentheses give the count of each value above 0, after the word of the value in `needValues`.
+- The second cell is `decided.fix`. Its parentheses come from `severityCounts`, which the approval block uses too, over the findings that `decisionCountsOf` counts as `fix`. Each such finding acts, and its decision is `fix`. A finding left as superseded is not among them, but its demand as decided is an edit (the reason `removed-by-fix`). It does not act, so `decisionCountsOf` counts it as left. Thus the counts by severity add up to the count of the cell.
+- The third cell is `decided.ask`. Its parentheses give the word `answered` with the count of the questions whose answer has an option, when that count is above 0. A question whose answer has no option is still open (`openQuestion`).
+- The fourth cell is `decided.leave`. Its parentheses give the words `for a later change` with the count of `listedLater`, when that count is above 0.
 - The fifth cell is the grade of the risk. Its parentheses give the worst case when it is different, and the grade of a person when one is recorded. For a run whose assessment failed, the cell is the fixed value `not assessed`, with the grade of a person in parentheses when one is recorded. For an older run, it is the fixed value `not assessed, older run`.
+
+In each parentheses except those of the second cell, a count or a grade follows its word of `needValues` or `statusWords` and a colon. Examples are `an answer: 1` and `worst case: high`. The second cell keeps the form of `severityCounts`, such as `major 2`.
 
 `decided` is the result of `decisionCountsOf`, which `summaryFacts` reads before this change. Its 3 counts add up to the count of the findings.
 
@@ -96,25 +100,27 @@ For a core of the writer, `coreSection` returns these blocks:
 5. the notice of who wrote the core, `coreWhoseWriter`, with its new text (PD15)
 6. the fold.
 
-The fold is made with `details`. Its content is the line of the sources, the other elements of `say.paragraphs(what)`, and the diagram or the notice that the diagrams are left out. Its summary is `coreMoreLabel` and a line of facts: the count of paragraphs, of sources and of diagrams, each only when above 0. When the fold has no content, `coreSection` writes no fold.
+The fold is made with `details`. Its content is the line of the sources, the other elements of `say.paragraphs(what)`, and the diagram or the notice that the diagrams are left out. Its fold title is `coreMoreLabel` and a line of facts: the count of paragraphs, of sources and of diagrams, each only when above 0. When the step `diagrams` took the diagram, the fold holds the notice and the count of diagrams is 0. When the fold has no content, `coreSection` writes no fold.
 
 For a core of the triage, the account is one paragraph. The fold holds only the sources. For a run with no account, the section does not change.
 
-`say.paragraphs` cleans the text and splits it at each empty line. So "the first paragraph" is the text before the first empty line of the cleaned text of the writer. Code cuts nothing inside a paragraph.
+`say.paragraphs` splits the text of the writer at each empty line. Then it cleans each part and drops each part that is empty when it is clean. So "the first paragraph" is the first part that is not empty when it is clean. Code cuts nothing inside a paragraph.
 
 ### What needs a person: `needsSection`
 
-`needsSection` no longer calls `reasonsToLook`. Each item gets 2 new parts after the name of the finding. The first is the place, from `locationLink`. The second says where the text of the finding is, by the rule of parts 5 and 6 of `shortLine`. It is one of the 2 fixed texts of `shortPlaces`, or the command that prints the finding when its text is left out. The other parts of an item do not change.
+Each item starts with its kind and the name of the finding in bold. The name follows the rule of part 1 of `shortLine`: the name of a finding on a line is not a link. Then come ` - ` and the place from `locationLink`, only when the finding has a location. Where the text of the finding is follows in parentheses and a period, by the rule of parts 5 and 6 of `shortLine`. It is `shortPlaces.line`, `shortPlaces.body`, or the command that prints the finding when its text is left out. The other parts of an item do not change.
 
 `answerLine` reads the new entry `bodyAnswerNotices` in place of `answerNotices`. The text of a question continues to read `answerNotices`, and the text of a fix against a written rule continues to read `departureNotices` (PD8). A line comment shows that text, and so does a block under "Findings outside the diff". The command and the flags follow as facts, as before this change.
 
-With no item, the section is one line of 3 facts: `questionsLabel` with `none`, `departuresLabel` with `none`, and `conditionsLabel`. The value of the third fact is one of 3: the count of the reasons to look as a link to `#where-to-look`, `none`, or `notJudged`. The count is `heldConditionsOf(view).length`, plus 1 when a fix on a `PLAUSIBLE` verdict exists (`plausibleFix`). That is the number of items that `reasonsToLook` returns.
+With no item, the section is one line of 3 or 4 facts. They are `questionsLabel` with `none`, `departuresLabel` with `none`, `conditionsLabel`, and the facts of the other findings that wait. When the count of the reasons to look is above 0, the value of the third fact is that count as a link to `#where-to-look`. Otherwise it is `none` when the run judged the conditions, and `notJudged` when it did not.
+
+The count is `heldConditionsOf(view).length`, plus 1 when a fix on a `PLAUSIBLE` verdict exists (`plausibleFix`). That is the number of items that `reasonsToLook` returns. So a run that did not judge the conditions and has such a fix gets the count 1, as a link.
 
 After `answerLine`, `needsSection` writes the line of the other findings that wait on a person (R5, PD20). A finding is on that line when `needOf` gives `choice` or `new-review` and the section has no item for it. The line is a line of facts with the label `otherNeedsLabel` and a list of entries. The line is absent when no finding is on it. In the one-line form with no item, it is the fourth fact of that line.
 
 An entry is the name of the finding, then in parentheses its value of `needValues`, its place, and where its text is. The name is a link only when the body holds the block of the finding, by the rule of part 1 of `shortLine`. The place comes from `locationLink`, only when the finding has a location. Where its text is comes from `shortPlaces`: `line`, `body`, `left` or `later`. When a step of the order took the block of the finding, the command that prints the finding takes the place of `shortPlaces`.
 
-`needsSection` does not call `reasonsToLook` for this count, and it uses no Speaker for it. `reasonsToLook` posts the texts of the writer through the Speaker, and the Speaker counts the secrets of a text each time it posts the text. A second call counts the same secrets again, and `publish.prepared` records that count. `looksSection` alone calls `reasonsToLook`.
+`needsSection` no longer calls `reasonsToLook`, and it uses no Speaker for the count. `reasonsToLook` posts the texts of the writer through the Speaker, and the Speaker counts the secrets of a text each time it posts the text. A second call counts the same secrets again, and `publish.prepared` records that count. `looksSection` alone calls `reasonsToLook`.
 
 ### The index: `findingsSection`, `shortLine`, `minorFold`
 
@@ -135,7 +141,7 @@ With no critical or major finding that asks, block 4 is the fixed line `noMajor`
 1. The name of the finding in bold. It is a link to `#finding-N` only when `shownAs` is `block` or `item` and the finding is placed in the body. For a finding on a line, the name is not a link.
 2. The parentheses, with the values that the paragraph below this list gives.
 3. A colon and the title, from `titleText`.
-4. The place, from `locationLink`, when the finding has a location.
+4. ` - ` and the place, from `locationLink`, when the finding has a location.
 5. Where the text of the finding is, in parentheses: `shortPlaces.line` for a finding on a line, or `shortPlaces.body` when `shownAs` is `block`.
 6. In place of part 5, the command that prints the finding, when `shownAs` is `item` or `line`, as before this change. The text of the finding is then not in the body, so part 5 is not written.
 
@@ -143,11 +149,17 @@ The parentheses hold the severity and `decisionValues[decisionValue(finding)]`. 
 
 `findingRef` and `findingRefs` do not change. They link a finding from other places of the body, such as the line of the fixes on a `PLAUSIBLE` verdict.
 
-`minorFold` takes the place of `minorSection`. With no minor finding that asks, it returns nothing. With the piece left out, it returns one line of facts with `minorCut`. Otherwise it returns one fold. The summary is `minorLabels.total` with the count, and in parentheses the counts to fix and to ask by the demand as decided. The content is one group for each kind (`user`, `code`, `none`) that has a finding. Each group is a line of facts with the label of `minorLabels` and the count, then the short lines of the group as a list. `minorActing` already orders the findings by kind.
+`minorFold` takes the place of `minorSection`. With no minor finding that asks, it returns nothing. Otherwise it returns one fold, or one line when the piece is left out. The fold title is `minorLabels.total` with the count. Then in parentheses come the 2 words of `minorFoldLabels`, each with a colon and its count by the demand as decided.
+
+The content is one group for each kind that has a finding, in the order `user`, `code`, `none`. `minorActing` gives `user` first and the other kinds mixed. So `minorFold` groups the findings by kind and keeps the order of rank inside each group. Each group is a line of facts with the label of `minorLabels` and the count, then the short lines of the group as a list.
+
+With the piece `minor-index` left out, `minorFold` returns no fold. It returns one line of facts: `minorLabels.total` with the count, the 2 counts of the title, and each group with its count. `minorCut` follows that line.
 
 ### Findings outside the diff: `outsideSection`
 
-`inFullSection` is renamed. With no finding to show, it returns nothing. Otherwise it returns the heading `outsideHeading` and the notice `outsideNotice`. The 3 parts of before this change follow. They are the blocks, the list of the findings whose text is left out, and the count of the findings that are not listed. `inFullBlock` writes the heading of a finding with 4 number signs in place of 3. `joinedParts(findingParts(...))` is called as before this change, so the content of a finding is the content of its comment.
+`inFullSection` is renamed. With no finding to show, it returns nothing. Otherwise it returns the heading `outsideHeading` and the notice `outsideNotice`. The 3 parts of before this change follow. They are the blocks, the list of the findings whose text is left out, and the count of the findings that are not listed.
+
+`inFullBlock` writes the heading of a finding with 4 number signs in place of 3. `joinedParts(findingParts(...))` is called as before this change, so the content of a finding is the content of its comment.
 
 `outsideNotice` says only why the findings of the section have no line comment. It says nothing about their text. The list of the findings whose text is left out and the count of those not listed have their own notices.
 
@@ -160,48 +172,52 @@ The parentheses hold the severity and `decisionValues[decisionValue(finding)]`. 
 3. the text of the writer on the risk, or the recorded sentence of the assessor
 4. the items of the facts that the assessor did not confirm
 5. the items of `reasonsToLook`
-6. the fold of the reasons of the assessor, or its notice with the command when the piece is left out.
+6. the fold of the reasons for the grade, or its notice with the command when the piece is left out.
 
-For a run whose assessment failed, blocks 2 to 4 are the fixed line `riskNotAssessed` and the grade of a person. For an older run, they are the fixed line `riskOlder`. Blocks 1 and 5 stay for both, and with no reason to look the section says so with `conditionsLabel` and `none` or `notJudged`. `riskHeading` and the use of `riskMeanings` in this section are removed.
+For a run whose assessment failed, blocks 2 to 4 are the fixed line `riskNotAssessed` and the grade of a person. For an older run, they are the fixed line `riskOlder`. Blocks 1 and 5 stay for both. When no condition is true, block 5 starts with `conditionsLabel` and `none`, or with `notJudged` when the run did not judge the conditions. The line of the fixes on a `PLAUSIBLE` verdict follows it when such a fix exists, as in the shortest form before this change. `riskHeading` and the use of `riskMeanings` in this section are removed.
 
 `looksNotice` gets a new text, because the section no longer follows a list of items that wait for an answer. The text of before this change starts with "A person should also look".
 
 ### What the review did not examine: `notExaminedSection`
 
-The function moves in `renderBody` and changes in one place. The summary of the fold of the refuted candidates is a line of facts with `refutedLabel` and the count. The item of the list that gave the same count is written only when the piece is left out. It keeps the notice of before this change.
+The function moves in `renderBody` and changes in one place. The title of the fold of the refuted candidates is a line of facts with `refutedSummary` and the count. The item of the list that gave the same count is written only when the piece is left out. It keeps the notice of before this change.
 
 ### The 2 folded lists: `listSection`, `leftBlock`
 
 `othersSection` returns one line, the heading `othersHeading`. `renderBody` joins it directly after `notExaminedSection`. It is in each body, because `aboutSection` always returns its fold. Without it, a reader reads the 3 folds at the end as a part of "What this review did not examine".
 
-`listSection` writes no heading of its own. The summary of its fold is a line of facts with the label of the list and its count. When each finding of a list is left out, the section has no fold. It is the label of the list, the count of the findings that are not listed, and the notice.
+`listSection` writes no heading of its own. Its fold title is a line of facts with `leftSummary` or `laterSummary` and the count of the list. When each finding of a list is left out, the section has no fold. It is a line with the same label, the count of the findings that are not listed, and the notice of before this change.
 
 `recordBlocks` gets a parameter that says if the record is folded. `leftBlock` passes "not folded", and gets the notice of the record, the recorded decision and the choices as blocks in view. `findingParts` passes "folded", so a line comment and a finding outside the diff keep their fold. When a step of the order takes the record, `leftBlock` shows the command that prints the finding, as before this change.
 
 ### About this review: `aboutSection`
 
-`aboutSection` returns one fold with the summary `aboutSummary`. Its content is, in this order:
+`aboutSection` returns one fold. Its content is, in this order:
 
 1. `rolesNotice` or `rolesNoticeOlder`
-2. the table of the counts of the run, and a line of facts with the findings by severity
+2. the table of the counts of the run, and the line of the findings by severity
 3. the fixed diagram of `howDiagram`
 4. `verdictMeanings`, `unverifiedMeaning` when it applies, `severityMeanings`, `riskMeanings` for a run with a grade, and `needMeanings` when a finding waits on a person
-5. the tables of `trustTables`
+5. the tables of `trustTables`, and the line of the candidates and the refuted candidates that `trustSection` gives before this change
 6. the notices of `riskTrust` and `approvalTrust`, `modelNotice` when the review posts a text of the writer, and `noExplanation` for a run with no explanation
 7. the facts of `missingParts`, and the findings that were answered after the writer ran.
 
-When the piece `static-explanation` is left out, blocks 1, 3 and 4 are absent. The line of the findings by severity is new. It gives 4 counts: all findings, critical, major and minor. The table of the summary gave them before this change, and the status table does not give them.
+When the piece `static-explanation` is left out, blocks 1, 3 and 4 are absent.
+
+The fold title is `aboutLabel`, a colon, and the names of `aboutParts` that apply, joined by `valueList`. `how it worked` applies when the fold holds one of blocks 1 to 3. `what its words mean` applies when it holds block 4. `how far to trust it` applies when it holds one of blocks 5 to 7. So with `static-explanation` left out, the title does not say what its words mean.
+
+The line of the findings by severity is new. It gives 4 counts under `counts.findings`, `counts.critical`, `counts.major` and `counts.minor`. `counts.major` of the view includes the critical findings, so the line gives `counts.major` less `counts.critical`, as `summaryFacts` does. The table of the summary gave these counts before this change, and the status table does not give them.
 
 ### The approval block: `approvalBlock`
 
-`approvalBlock` returns the 3 lines of before this change, then one fold made with `details`. The summary of the fold is `approvalMoreSummary`. Its content is the table of the conditions, the line of the answers, `leftBySettingLine`, `notUsedLine`, the list of `looksItems`, and `repositoryLine`.
+`approvalBlock` returns the 3 lines of before this change, then one fold made with `details`. Its fold title is `approvalMoreSummary`, which names the conditions, what the policy did not use, the reasons to look and the gaps. Its content is the table of the conditions, the line of the answers, `leftBySettingLine`, `notUsedLine`, the list of `looksItems`, and `repositoryLine`.
 
-`looksItems` takes the place of `looksLine`. It returns the same facts as 4 list items:
+`looksItems` takes the place of `looksLine`. It returns the same facts as 3 or 4 list items:
 
 - the conditions, with the count of fixes on a `PLAUSIBLE` verdict
 - the checks that ran
 - the kinds of gaps
-- the excluded paths, with their layer.
+- the excluded paths, with their layer, only when the run excluded a path.
 
 `repositoryLine` starts with a new fact, the label `policyFileLabel` with the path from `repositoryConfigPath` as code.
 
@@ -211,7 +227,9 @@ In the shortest form `approvalBlock` is called with no speaker, as before this c
 
 The function keeps its place in `headingSection`, which now puts it below the status table and the approval lines. Its map of the whole pieces gets the 2 names of TD2. The table of words gets the new names in `wholePieces`.
 
-The function returns 2 blocks in place of 1 (PD17). The first block is the new short text of `leftOutNotice` and the line of facts, which ends with the command that prints a finding. The second block is a fold made with `details`, with the summary `leftOutMoreSummary` and the text `leftOutMore`. `leftOutMore` is the explanation of the notice of before this change, with one word changed: the command is above it and no longer below it. The notice of the shortest form, `floorNotice`, does not change.
+The function returns 2 blocks in place of 1 (PD17). The first block is the new short text of `leftOutNotice` and the line of facts, which ends with the command that prints a finding. The second block is a fold made with `details`, with the fold title `leftOutMoreSummary` and the text `leftOutMore`. `leftOutMore` says what the explanation of the notice of before this change says, in shorter sentences.
+
+The command is above it and no longer below it. It also says that no command prints the fixed explanation. The notice of the shortest form, `floorNotice`, does not change.
 
 ### The order of the pieces: `pull-request-fit.ts`
 
@@ -231,7 +249,9 @@ export type FitStep =
   | { readonly piece: 'floor' };
 ```
 
-`fitOrder` returns the steps in the order of Table 2 of the requirements. The step `static-explanation` is the first step, and each run has it. The step `minor-index` is after `diagrams`, only for a run with a minor finding that asks. The other steps keep their conditions and their order. The rule for a finding for which `waitsOnPerson` or `asksLate` is true stays. The steps on the records, the findings left as is, the texts and the lines skip it. The last 2 rows before the shortest form take it.
+`fitOrder` returns the steps in the order of Table 2 of the requirements. The step `static-explanation` is the first step, and each run has it. The step `minor-index` is after `diagrams`, only for a run with a minor finding that asks. The other steps keep their conditions and their order.
+
+The rule for a finding for which `waitsOnPerson` or `asksLate` is true stays. The steps on the records, the findings left as is, the texts and the lines skip it. The last 2 rows before the shortest form take it.
 
 `LeftOut` gets the field `staticExplanation`, and `minorTable` is renamed to `minorIndex`. `leftOutOf` and `nothingLeftOut` follow. `firstFit` does not change.
 
@@ -248,10 +268,10 @@ export type FitStep =
 5. `needsHeading`, then `answerLine` when an item is open, and the count under `otherNeedsLabel` when it is above 0
 6. `looksHeading`, `looksNotice`, the labels of the conditions that are true, and the count of fixes on a `PLAUSIBLE` verdict
 7. `notExaminedHeading`, the fixed line on the checks, and the kinds of gaps
-8. the heading `othersHeading`, and a fold with the summary `aboutSummary`, with the content that the paragraph below this list gives
-9. the last line with the 2 new facts, without the version of the runtime and without the models, and the marker.
+8. the heading `othersHeading`, and the fold of `aboutSection` with the content that the paragraph below this list gives
+9. the last line with the 2 new facts, without the version of the runtime and the models, then `relatedTreesLine`, and the marker.
 
-In block 6, a fixed value takes the place of the labels when no condition is true, or when the run judged none. The fold of block 8 holds the line of the findings by severity and `trustTables`. It holds `riskMeanings` for a run with a grade, and `needMeanings` when a finding waits on a person. It also holds `riskTrust`, `approvalTrust`, and `modelNotice` when a comment holds a text of the writer.
+In block 6, a fixed value takes the place of the labels when no condition is true, or when the run judged none. The fold of block 8 holds the line of the findings by severity and `trustTables`. It holds block 4 of `aboutSection`, with the meanings of the verdicts, the severities, the grades and the needs, each when `aboutSection` gives it. These are fixed texts, so the shortest form keeps them, but the first step of the order takes them from the full body. The fold also holds `riskTrust`, `approvalTrust`, and `modelNotice` when a comment holds a text of the writer. Its title follows the rule of `aboutSection`.
 
 `floorRisk` is removed, because the status table gives the grades and the fold gives their meanings. The line of the 3 counts of `waitingLabels` is removed, because the first cell of the status table gives the findings that wait by kind. The count of the list for a later change is in the fourth cell.
 
@@ -263,8 +283,8 @@ Table 2 gives the entries of `PullRequestWords` that are new, that change, or th
 
 | Entry | State | English | Korean |
 |---|---|---|---|
-| `statusColumns` | New | `Waiting on a person`, `To fix`, `To ask the author`, `Left as is`, `Risk of the change` | `사람을 기다림`, `고칠 것`, `작성자에게 물을 것`, `그대로 둠`, `변경의 위험` |
-| `needValues` | New | `nothing`, `an answer`, `accept or reject`, `a choice to settle`, `a new review` | `없음`, `답`, `수락 또는 거부`, `선택 결정`, `새 리뷰` |
+| `waitingLabel` | New | `Waiting on a person` | `사람을 기다림` |
+| `needValues` | New | `nothing`, `an answer`, `accept or reject`, `a choice to settle`, `a new review` | `없음`, `답`, `받아들이거나 거부`, `선택 결정`, `새 리뷰` |
 | `needsWord` | New | `needs` | `필요:` |
 | `statusWords` | New | `answered`, `for a later change`, `worst case`, `a person graded`, `not assessed`, `not assessed, older run` | `답함`, `나중 변경으로 미룸`, `최악의 경우`, `사람이 매긴 등급`, `평가하지 않음`, `평가하지 않음, 이전 실행` |
 | `needMeanings` | New | See below | See below |
@@ -283,13 +303,15 @@ Table 2 gives the entries of `PullRequestWords` that are new, that change, or th
 | `looksHeading` | New, in place of `riskHeading` | `### Where a person should look` | `### 사람이 살펴볼 곳` |
 | `looksNotice` | Changed | `Nothing waits on the items of this section, and no command answers them.` | `이 절의 항목을 기다리는 것은 없으며, 답하는 명령도 없습니다.` |
 | `othersHeading` | New | `### Other parts of this review` | `### 이 리뷰의 다른 부분` |
-| `aboutSummary` | New, in place of `howHeading` and `trustHeading` | `About this review: how it worked, what its words mean, and how far to trust it` | `이 리뷰에 대해: 진행 방식, 용어의 뜻, 믿을 수 있는 정도` |
-| `approvalMoreSummary` | New | `The conditions of this approval, and what it did not use` | `이 승인의 조건과 승인에 쓰지 않은 것` |
-| `policyFileLabel` | New | `File of the repository` | `저장소의 설정 파일` |
+| `aboutLabel` | New, in place of `howHeading` and `trustHeading` | `About this review` | `이 리뷰에 대해` |
+| `aboutParts` | New | `how it worked`, `what its words mean`, `how far to trust it` | `진행 방식`, `용어의 뜻`, `믿을 수 있는 정도` |
+| `approvalMoreSummary` | New | `The conditions of this approval, what it did not use, the reasons to look and the gaps` | `이 승인의 조건, 승인에 쓰지 않은 것, 살펴볼 이유, 검토하지 못한 부분` |
+| `policyFileLabel` | New | `File of the repository` | `저장소 설정 파일` |
 | `wholePieces` | Changed | `static-explanation`: `the explanation that is the same in each review`. `minor-index`: `the list of the minor findings` | `모든 리뷰에 똑같이 들어가는 설명`, `minor 지적 사항 목록` |
-| `minorCut` | Changed | `To fit the length GitHub takes, the list of the minor findings is left out; the report of the run holds them all.` | `GitHub가 받는 길이에 맞추느라 minor 지적 사항 목록은 뺐습니다. 실행 보고서에 모두 있습니다.` |
+| `minorCut` | Changed | `To fit the length that GitHub takes, the list of the minor findings is left out. The report of the run holds them all.` | `GitHub가 받는 길이에 맞추느라 minor 지적 사항 목록은 뺐습니다. 실행 보고서에 모두 있습니다.` |
+| `minorFoldLabels` | New | `fix`: `to fix`. `ask`: `to ask` | `고칠 것`, `물을 것` |
 | `minorLabels` | Changed | `onLine` and `needs` are removed | `user`: `사용자가 보는 것에 영향`. `code`: `코드에만 관한 것`. `none`: `영향 범위를 정하지 않음` |
-| `leftSummary`, `laterSummary`, `refutedSummary` | Changed | Used as a label with a count | Used as a label with a count |
+| `leftSummary`, `laterSummary`, `refutedSummary` | Changed | Used in a fold title, with a count | Used in a fold title, with a count |
 | `headLabel`, `baseLabel` | Removed | | |
 | `summaryHeading`, `areasHeading`, `minorHeading`, `minorSummary`, `minorColumns`, `kindValues` | Removed | | |
 | `howHeading`, `trustHeading`, `riskHeading`, `leftHeading`, `laterHeading` | Removed | | |
@@ -297,11 +319,15 @@ Table 2 gives the entries of `PullRequestWords` that are new, that change, or th
 
 Table 2. The entries of the table of words that this change adds, changes or removes.
 
+The status table and the line of the findings by severity also use 8 entries that do not change. They are `counts.fix`, `counts.ask`, `counts.leave`, `riskGradeLabel`, `counts.findings`, `counts.critical`, `counts.major` and `counts.minor`. So the Korean head of "Left as is" stays `그대로 둘 것`.
+
 The English text of `bodyAnswerNotices` for a run with its fix pass to come is: "To answer, run the command below in the clone that ran this review. The fix pass then applies the answer. deep-review does not read a reply on this pull request yet. If you did not run this review, give your answer to the person who ran it." For a continued run it is: "After the fix pass of this run ends, run the command below in the clone that ran this review. The command then applies the answer. deep-review does not read a reply on this pull request yet. If you did not run this review, give your answer to the person who ran it."
 
 The Korean text for a run with its fix pass to come is: "답하려면 이 리뷰를 실행한 클론에서 아래 명령을 실행하세요. 그다음 수정 단계가 그 답을 적용합니다. deep-review는 이 풀 리퀘스트에 단 답글을 아직 읽지 않습니다. 이 리뷰를 직접 실행하지 않았다면, 실행한 사람에게 답을 전하세요." The text for a continued run starts with "이 실행의 수정 단계가 끝난 뒤, 이 리뷰를 실행한 클론에서 아래 명령을 실행하세요. 그 명령이 답을 적용합니다." and ends with the same 2 sentences.
 
-The English text of `leftOutMore` is: "The report of the run, on the machine of the person who ran the review, prints each finding with its evidence and its decision in the words of the workers that recorded them, with the command above. A text of deep-review's writer that is left out, such as a diagram, the text of a finding, the line of a refuted candidate or the reason of a finding left as is, is kept in the writer's answer on that machine, and no command prints it." The Korean text is the same part of the Korean `leftOutNotice` of before this change. It has `위 명령` in place of `아래 명령`, and the role names of R18.
+The English text of `leftOutMore` is: "The report of the run is on the machine of the person who ran the review. The command above prints a finding from it, with its evidence and its decision in the words of the workers that recorded them. A text of deep-review's writer that is left out is kept in its answer on that machine, and no command prints it. Examples are a diagram, the text of a finding, the line of a refuted candidate and the reason of a finding left as is. No command prints the explanation that is the same in each review either."
+
+The Korean text is: "실행 보고서는 이 리뷰를 실행한 사람의 컴퓨터에 있습니다. 위 명령은 그 보고서에서 지적 사항 하나를 근거와 함께 보여 주며, 결정은 그것을 기록한 작업자의 원문으로 보여 줍니다. deep-review 설명 작업자가 쓴 글 가운데 뺀 것은 그 컴퓨터에 있는 설명 작업자의 답에 남아 있으며, 이를 보여 주는 명령은 없습니다. 다이어그램, 지적 사항의 본문, 반박된 후보의 한 줄, 그대로 둔 지적 사항의 이유가 그런 글입니다. 모든 리뷰에 똑같이 들어가는 설명을 보여 주는 명령도 없습니다."
 
 The English text of `needMeanings` is a list of 5 items. Each item starts with the words that the status table and the short lines show.
 
@@ -315,7 +341,7 @@ The Korean text has the same 5 items:
 
 - **사람을 기다림**: 사람이 할 일이 있는 지적 사항입니다.
 - **답**: 지적 사항의 질문에 아직 답이 없습니다. 리뷰를 실행한 사람이 "사람이 해야 할 일"의 명령으로 답합니다.
-- **수락 또는 거부**: 명문화된 규칙과 다른 수정을 아무도 검토하지 않았습니다. 리뷰를 실행한 사람이 같은 명령으로 받아들이거나 거부합니다.
+- **받아들이거나 거부**: 명문화된 규칙과 다른 수정을 아무도 검토하지 않았습니다. 리뷰를 실행한 사람이 같은 명령으로 받아들이거나 거부합니다.
 - **선택 결정**: 검증 작업자가 작성자에게 선택을 남겼고, deep-review는 그 선택을 정하지 않았습니다. 변경의 작성자가 선택합니다.
 - **새 리뷰**: deep-review는 이 지적 사항을 변경 전부터 있던 결함으로 보고 그대로 두었습니다. 사람은 이 변경이 결함을 만들었거나 더 나쁘게 했다고 기록했습니다. 이 풀 리퀘스트를 새로 리뷰해야 합니다.
 
@@ -341,7 +367,7 @@ The name `설명 작업자` is chosen in place of `작성 작업자`, because th
 
 ### The guide of the writer
 
-One commit of this change edits `roles/fragments/writer-explanation.md` (PD16). The item of the guide on `what` gets one sentence after the words "what it does first, then how". A first version of the sentence is: "The first paragraph must state alone what the change does for the person who uses the software, because the review shows that paragraph in view and folds the other paragraphs." The guide is a prompt, so the commit sets its exact text.
+One commit of this change edits `roles/fragments/writer-explanation.md` (PD16). The item of the guide on `what` gets one sentence after its first sentence, which ends with the words "only as far as the reader needs it to follow the findings." The text of the new sentence is: "The first paragraph must state alone what the change does for its users, because the review shows that paragraph and folds the others." The guide is a prompt, so this is the exact text of the commit.
 
 `roles/manifest.json` names this fragment only for the writer role. So only the prompt of the writer and its hash change. `npm run build` writes the new prompt and the new bundle hash into `dist/`. The form of the answer of the writer does not change. So the checks of the answer and the events that record it do not change.
 
@@ -355,7 +381,9 @@ The section "Posting the review" lists the parts of the body by number, and the 
 
 This change adds no event, changes no payload, and adds no DDL. So it needs no new version of an event and no new golden fixture.
 
-The names of the pieces are in no event. The schemas in `src/checkpoint/events.ts` and the reducers in `src/checkpoint/fold.ts` do not name `minor-table`, `risk-reasons`, `FitStep` or `leftOut`. The events `publish.prepared` of versions 1 to 3 record the marker, the target, the commit and the payload. They also record the places of the findings and the count of secrets. Versions 2 and 3 add the event of the review and the approval. None records which piece was left out. The names of the pieces are only in the 4 modules of the renderer and in their tests.
+The names of the pieces are in no event. The schemas in `src/checkpoint/events.ts` and the reducers in `src/checkpoint/fold.ts` do not name `minor-table`, `risk-reasons`, `FitStep` or `leftOut`. The events `publish.prepared` of versions 1 to 3 record the marker, the target, the commit and the payload. They also record the places of the findings and the count of secrets.
+
+Versions 2 and 3 add the event of the review and the approval. None records which piece was left out. The names of the pieces are only in the 4 modules of the renderer and in their tests.
 
 The payload that `publish.prepared` records is the body and the comments as text. `publish` never posts that payload again. It settles a publication that a stop left open by its marker, before anything else (`publishLocked` in `src/review/publish.ts`).
 
@@ -381,11 +409,11 @@ The rejected option derived `waitsOnPerson` from `needOf`: true when the value i
 
 ### TD4: One function makes a line of the index
 
-`shortLine` makes the line in an area and in the fold of the minor findings. It also makes the line in the list of the findings whose text is left out. The rejected option kept `findingLine` for the last list. Two forms of a line for one finding in one body is the defect that the report names.
+`shortLine` makes the line in an area and in the list of the minor findings. It also makes the line in the list of the findings whose text is left out. The rejected option kept `findingLine` for the last list. Two forms of a line for one finding in one body is the defect that the report names.
 
 ### TD5: The record of a finding left as is is in view inside its fold
 
-`recordBlocks` gets a parameter. The rejected option removed the outer fold and kept the inner one. The list of the findings left as is is 6,797 to 19,501 characters in the recorded runs, so it must stay folded.
+`recordBlocks` gets a parameter. The rejected option removed the outer fold and kept the inner one. The list of the findings left as is is 6,929 to 19,634 characters in the recorded runs, so it must stay folded.
 
 ### TD6: The anchor of "Where a person should look" is an `a` element
 
@@ -401,21 +429,21 @@ The first cell counts findings, and the line that it replaces counted choices. A
 
 ### TD8: The body and the comments read 2 entries for the notice of how to answer
 
-`bodyAnswerNotices` is new. `answerNotices` stays for the text of a question, and `departureNotices` stays for the text of a fix against a written rule. `findingParts` gives that text to a line comment and to a block under "Findings outside the diff" (NG1). So the body itself shows the earlier wording when an open question or an open fix against a written rule has no line comment.
+`bodyAnswerNotices` is new. `answerNotices` stays for the text of a question, and `departureNotices` stays for the text of a fix against a written rule. `findingParts` gives that text to a line comment and to a block under "Findings outside the diff" (NG1). So the body itself shows the earlier notice when an open question or an open fix against a written rule has no line comment.
 
 The rejected option changed `answerNotices`, which changes each line comment of a question and each such block. That belongs to the later change (NG1, PD8). The later change removes `answerNotices` from the text of a finding.
 
-### TD9: A group of the minor list is a line of facts and a list
+### TD9: A group of the list of the minor findings is a line of facts and a list
 
 The label and the count of a group are a line of facts, not a heading. A heading inside a fold adds a level to the outline of the page, and the groups are 2 or 3 short lists.
 
-### TD10: The fold of the core is written by `details`, with an empty line after the summary
+### TD10: The fold of the core is written by `details`, with an empty line after the fold title
 
 `details` joins its parts with an empty line, so GitHub renders the Markdown inside the fold. That Markdown is the links of the sources, the paragraphs and the Mermaid diagram. The folds of before this change use the same helper. The acceptance runs look at each diagram inside a fold on GitHub: the diagram of the core and the fixed diagram of "About this review" (TR2).
 
 ### TD11: The sentence of the guide is its own commit
 
-The rule of this repository separates a commit that changes what a prompt says from a commit that changes other things. So the sentence of PD16 is one commit, with the reason in its message. The series ends with the commit that builds `dist/` again. A reader can then revert the sentence alone if the acceptance run shows that it makes the core worse.
+The rule of this repository separates a commit that changes what a prompt says from a commit that changes where that text lives. This change moves no text of a prompt, so that rule does not apply. The sentence of PD16 is still one commit, with the reason in its message. A reader can then revert the sentence alone if the acceptance run shows that it makes the core worse. The series ends with the commit that builds `dist/` again.
 
 ### TD12: The measure of unfolded characters is a script of the tests
 
@@ -437,21 +465,30 @@ The tests of the renderer under `test/review/` get the new expected texts. Each 
 
 - the order of the sections
 - the cells of the status table, for each value of `needOf`
+- the risk cell with a grade, with a different worst case, with a grade of a person, and for an older run
 - the risk cell of a run whose assessment failed, with a grade of a person and without one
+- the count of the answered questions in the cell "To ask the author", and the count for a later change in the cell "Left as is"
+- the line of the counts as they stand and the notice of a continued run below the status table
 - the cell "To fix" in a run with a finding left as superseded, whose counts by severity add up to the count of the cell
 - the last lines
 - the fold of the core, with 1 paragraph and with more
-- "What needs a person", with items and with none
+- "What needs a person", with items and with none, and its third fact in each of its 3 forms
+- the 2 forms of the notice of how to answer, for a fix pass to come and for a continued run
 - the short line, with each optional part
 - the short line and the item of "What needs a person" of a finding whose text is left out, with the command in place of `shortPlaces`
 - the line of the other findings that wait on a person, for each need and each form, and its count in the shortest form
-- the groups of the minor fold
+- the groups of the list of the minor findings, in their order, and the line of facts when the list is left out
 - the heading and the notice of "Findings outside the diff"
+- "Where a person should look": the order of its blocks, its forms for a failed assessment and for an older run, and its form with no reason to look
+- the title of the fold of the refuted candidates
+- the titles of the 2 folds of the lists, and the form of a list whose findings are all left out
 - the block of a finding left as is, with no second fold
+- each part that is absent or one line when it has nothing to list
 - the heading `othersHeading` directly after "What this review did not examine", in the full body and in the shortest form
-- the fold "About this review"
+- the fold "About this review", with its title in the full form and with `static-explanation` left out
 - the approval lines with their fold
-- the notice of what was left out, with its fold.
+- the notice of what was left out, with its fold
+- the shortest form with the line of the related repositories, and with a failed assessment and a grade of a person.
 
 ### T2: Tests of `needOf`
 
@@ -461,11 +498,13 @@ One more test builds a finding that the decider left as outside the change. It h
 
 ### T3: Tests of the order of the pieces
 
-The tests of `fitOrder` get the new order. For a body over the limit, tests prove 3 things. `static-explanation` leaves first. The minor list leaves after the diagrams. A finding for which `waitsOnPerson` or `asksLate` is true keeps its pieces to the rows of before this change. The test of the shortest form renders it with the longest values and proves that it is under the limit. It does so in English and in Korean, with and without an approval block.
+The tests of `fitOrder` get the new order. For a body over the limit, tests prove 3 things. `static-explanation` leaves first. The list of the minor findings leaves after the diagrams. A finding for which `waitsOnPerson` or `asksLate` is true keeps its pieces to the rows of before this change.
+
+The test of the shortest form renders it with the longest values and proves that it is under the limit. It does so in English and in Korean, with and without an approval block.
 
 ### T4: Tests of the words
 
-The test of the table of words proves that the Korean table has each entry of the interface. A new test reads each Korean text and fails on the 2 role names and the 4 labels that R18 removes.
+The test of the table of words proves that the Korean table has each entry of the interface. A new test reads each Korean text and fails on each word that R18 removes. These are the role names `검증자` and `설명 모델`, the marks `(triage)` and `(assessor)`, and the labels `닿음`, `닿는 곳`, `빠진 곳` and `함께 붙일 것 중 하나`. The test also fails when the value `given` of `approvalValues` is `함`.
 
 ### T5: Tests of the links
 
@@ -487,7 +526,7 @@ In each real review, the person also reads the first paragraph of the core, and 
 
 ### T8: The checks of the repository
 
-`npm run check` passes at each commit. `npm run verify` passes at the head, after `npm run build`, which this change requires because one commit edits a fragment under `roles/` (PD16). This change does not require the contract test of resumable runs. It changes nothing in how the engine stops, resumes, starts a child or appends to the ledger.
+`npm run check` passes at each commit. `npm run verify` passes at the head, after `npm run build`. This change requires the build, because `dist/` holds the bundle of the engine from `src/` and the prompts from `roles/` (PD16). This change does not require the contract test of resumable runs. It changes nothing in how the engine stops, resumes, starts a child or appends to the ledger.
 
 ## Risks
 
