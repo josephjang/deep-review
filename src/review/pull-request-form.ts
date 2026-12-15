@@ -45,7 +45,7 @@ import { shownCommitLength } from '../related/scope.ts';
 import type { CitationResult } from './vocabulary.ts';
 import { firstFit, fitOrder, leftOutOf, nothingLeftOut, takes, type FitStep, type LeftOut } from './pull-request-fit.ts';
 import type { ApprovalSource, DecisionValue, LeftOutKind, LineNote, PullRequestWords, RecordedSpeaker, WholePiece, WriterPart } from './pull-request-words.ts';
-import { acts, areaDiagramsShown, asksLate, asksNow, contradictedNow, coreDiagramShown, editsNow, findingDiagramShown, formViewOf, hasRecord, inFull, isMinor, leftAsIs, leftNoticeOf, listedLater, majorActing, minorActing, needOf, openDeparture, openQuestion, plausibleFix, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type Need, type PullRequestFormInput } from './pull-request-view.ts';
+import { acts, answeredQuestion, areaDiagramsShown,asksLate, asksNow, contradictedNow, coreDiagramShown, editsNow, findingDiagramShown, formViewOf, hasRecord, inFull, isMinor, leftAsIs, leftNoticeOf, listedLater, majorActing, minorActing, needOf, openDeparture, openQuestion, plausibleFix, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type Need, type PullRequestFormInput } from './pull-request-view.ts';
 import { shortRunId } from './runs.ts';
 import { choicesShown } from './state.ts';
 import { approvalPolicies, severities, type ApprovingPolicy, type ChangeConditionName, type FindingPlace, type PlaceReason, type RiskGrade } from './vocabulary.ts';
@@ -1166,7 +1166,7 @@ function statusLines(view: Page): string[][] {
   });
   // The fixes as `decisionCountsOf` counts them: each finding that acts and whose decision is a fix, so the counts by severity add up to the count of the cell.
   const fixes = severityCounts(view.findings.filter((finding) => acts(finding) && finding.decision?.decision === 'fix').map((finding) => finding.finding.severity));
-  const answered = view.findings.filter((finding) => acts(finding) && finding.decision?.decision === 'ask' && finding.question?.answer?.option != null).length;
+  const answered = view.findings.filter((finding) => acts(finding) && finding.decision?.decision === 'ask' && answeredQuestion(finding)).length;
   const later = view.findings.filter(listedLater).length;
   const cells = [
     counted(waiting.length, byNeed),

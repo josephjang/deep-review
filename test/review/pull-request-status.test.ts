@@ -66,7 +66,9 @@ describe('the status table under the heading (R2, R3 of the status first)', () =
 
   it('counts the answered questions in the cell of the questions, and the findings for a later change in the cell of the findings left as is', () => {
     const answered = run().add('answer.recorded', answer('SWEEP-1', 1)).fold();
-    assert.equal(cellsOf(formOf(answered).body)[2], '1 (answered: 1)');
+    // The answer leaves the need of an answer in the first cell as it enters the answered count of the third.
+    assert.deepEqual([0, 2].map((cell) => cellsOf(formOf(run().fold()).body)[cell]), ['2 (an answer: 1, accept or reject: 1)', '1']);
+    assert.deepEqual([0, 2].map((cell) => cellsOf(formOf(answered).body)[cell]), ['1 (accept or reject: 1)', '1 (answered: 1)']);
     const later = respondingPullRequest({ major: 'follow-up' }, [ripple(), sweepLeft]).fold();
     assert.equal(cellsOf(renderedOf(later, null).body)[3], '2 (for a later change: 1)');
   });
