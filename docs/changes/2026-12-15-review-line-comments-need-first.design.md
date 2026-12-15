@@ -1,0 +1,466 @@
+# Technical Design: A line comment that says first what a finding needs
+
+[Product requirements](2026-12-15-review-line-comments-need-first.requirements.md)
+
+## Summary
+
+This design changes the functions of `src/review/pull-request-form.ts` that write the text of one finding, and the 2 tables of words in `src/review/pull-request-words.ts`. It adds one function to `src/review/pull-request-view.ts`, beside the helper `needOf`. It changes no other module of the engine. `publish.ts`, the ledger and the fit of the body keep their code.
+
+The text of a finding gets the new order of the requirements (A1). A line comment, a finding that the body prints in full and the shortest form of a comment use the same functions. The blocks of the 2 folded lists use the functions of the first lines too (PD12 of the requirements).
+
+The design has 3 tables that a reviewer can check against the requirements. Table 1 gives the key of each fixed notice of the second line. Table 2 gives each new entry of the words in English and in Korean. Table 3 gives each short Korean value of before this change that gets a new word.
+
+## The renderer before this change
+
+One function, `findingParts`, gives the parts of the text of a finding. `commentOf` joins them for a line comment, after `findingHeading`. `inFullBlock` joins them for a finding under "Findings outside the diff", after a heading of its own and `titleLine`. So the 2 places cannot differ in the content of a finding.
+
+`findingParts` returns 4 parts. The part `explanation` holds 5 things:
+
+- the line of facts (`findingFacts`)
+- the notice of a finding that the writer did not explain
+- the problem
+- the diagram
+- the reason for a `PLAUSIBLE` verdict (`unconfirmedBlocks`).
+
+The part `decision` holds the notices of a late origin and `decisionBlocks`. The part `checked` holds the fold of how the verifier checked a critical or major finding. The part `code` holds `codeLines`.
+
+`decisionBlocks` writes the sentence of the action under `actionLabel` or `askLabel`. For a fix it adds `settledFacts`, `departureBlocks` and the fold of `recordBlocks`. For a question it adds `questionBlocks` and the same fold.
+
+`questionBlocks` writes the question, a table of 5 columns, the line of `questionFacts` and the reason for the recommended option. For an open question it adds `answerNotices` with the command. `departureBlocks` writes the text of the departure and the line of `departureFacts`. For an open departure it adds `departureNotices` with the 2 commands.
+
+`leftBlock` writes the block of a finding in one of the 2 folded lists. It calls `findingFacts` with the reason of the list as an extra fact. `listFold` wraps the blocks of one list in a fold.
+
+`commentOf` renders the comment 3 times at most: whole, without the record of the decision, and in its shortest form. The shortest form is the bold name of the finding and `findingFacts`. The notice `commentFactsNotice` follows with the command that prints the finding, then each choice that no one settled.
+
+`questionFacts` and `departureFacts` have a second caller, `needsSection`, which writes the items of "What needs a person" in the body.
+
+## The parts of the design
+
+### D1: `firstLine` replaces `findingHeading`
+
+A new function gives the first line of R1. It takes the finding and a flag that says if the title is on the line.
+
+```ts
+function firstLine(view: FormView, finding: FindingView, say: Speaker, title: boolean): string[]
+```
+
+The values in parentheses are `valueList` of the severity, `decisionValues[decisionValue(finding)]`, and the parts of `verdictText` when the verdict is `PLAUSIBLE`: the word `PLAUSIBLE` and `unverifiedMark`. With a title of the writer, the result is one line: `**<name> (<values>): <title>**`. With no title of the writer, the result is 3 lines: `**<name> (<values>)**`, an empty line, and the recorded words of the ranking under their label. `titleText` gives those words today. With `title` false, the result is the bold name and values alone.
+
+`commentOf` calls `firstLine` in place of `findingHeading`. `inFullBlock` writes `#### ` and the same text without the bold marks, because a heading is bold already. The anchor element stays on its own line above the heading.
+
+The name of the finding is `findingLabel` and the number, as before this change. The first line is never a link, in a comment or in a block.
+
+### D2: `needLine` writes the second line
+
+A new function gives the second line of R2.
+
+```ts
+function needLine(view: FormView, finding: FindingView, extra: readonly (readonly [string, string])[] = []): string
+```
+
+It joins, with one space: `labeledValue(words.needLabel, words.needValues[needOf(finding)])`, the fixed notice `words.needSentences[needKeyOf(finding)]`, and `factsLine` of the facts when there is one. The facts are, in this order: `answeredOnLabel` with the time of the answer of an answered question or of a reviewed departure, `extra`, and `currentStatusFact`. `leftBlock` passes the reason of the list and the finding that supersedes as `extra` (D11).
+
+`needKeyOf` gives the key of the fixed notice. It is a pure function of the finding, in the view module beside `needOf`, so the tests of `needOf` cover it. Table 1 gives its rule: the first row whose test is true gives the key.
+
+| Order | Test | Key |
+|---|---|---|
+| 1 | `needOf` is `new-review` | `newReview` |
+| 2 | `needOf` is `answer` | `answer` |
+| 3 | `needOf` is `accept-or-reject` | `acceptOrReject` |
+| 4 | `needOf` is `choice` | `choice` |
+| 5 | the reason of the demand as it stands is `setting` | `setting` |
+| 6 | the reason is `answer-edits` | `answerEdits` |
+| 7 | the reason is `answer-keeps` | `answerKeeps` |
+| 8 | the reason is `fix`, and a person rejected the departure | `rejected` |
+| 9 | the reason is `fix`, and a person accepted the departure | `accepted` |
+| 10 | the reason is `fix` | `fix` |
+| 11 | the reason is `removed-by-fix` | `removedByFix` |
+| 12 | the reason is `left` | `left` |
+| 13 | the reason is `no-decision` | `noDecision` |
+
+Table 1. The key of the fixed notice of the second line.
+
+The reasons of a demand are a closed union of 9 values. Rows 5 to 13 cover 7 of them. The other 2 are `question` and `contradicted`. A finding with the reason `contradicted` always has the need `new-review`, so row 1 takes it. A finding with the reason `question` has the need `answer` when the view gives it its question.
+
+`needKeyOf` ends with a `switch` that the compiler checks for the 9 reasons. It returns `answer` for `question` and `newReview` for `contradicted`. A test proves each row with a fixture (T2). TR3 names the one state in which the reason `question` can reach the `switch`.
+
+`needSentences` is a `Record` of the 13 keys in the interface `PullRequestWords`. So the compiler refuses a table of words that lacks an entry, in English or in Korean. An entry is one sentence, and the entries `fix` and `acceptOrReject` have a second sentence.
+
+### D3: `placeLine` writes the line of the place
+
+A new function gives the line of R4, or no line.
+
+```ts
+function placeLine(view: FormView, finding: FindingView, link: boolean): string[]
+```
+
+It returns `factsLine` of 2 optional facts. The first is `codeLabel` with `locationLink`, when `link` is true and the finding has a location. The second is `lineLabel` with the note of `lineNoteOf`, when there is one. With no fact it returns no line. `commentOf` passes `link` false. `inFullBlock` and `leftBlock` pass `link` true.
+
+### D4: The order of the parts
+
+`findingParts` returns the parts in the new order. Its interface changes to 5 parts.
+
+| Part | Content |
+|---|---|
+| `status` | `needLine`, then `placeLine` |
+| `explanation` | the notice of a finding that the writer did not explain, the problem, the diagram |
+| `decision` | the notices of a late origin, then `decisionBlocks` |
+| `evidence` | `verdictLine`, the fold of the reason for a `PLAUSIBLE` verdict, the fold of how the verifier checked it |
+| `code` | the list of the cases, for a critical or major finding that has cases |
+
+`findingParts` takes one more argument, which says if the text is a line comment. The argument selects `link` of `placeLine`, the notice of how to answer (D7) and the rule of `codeLines` (D10). `joinedParts` joins the 5 parts in this order.
+
+`findingFacts` has no caller after this change. A comment, a block in full, the shortest form of a comment (D12) and `leftBlock` (D11) use the new lines. So the function leaves, with the entries `severityLabel` and `decisionLabel`.
+
+### D5: `decisionBlocks` and `departureBlocks`
+
+For a fix, `decisionBlocks` keeps its order: the sentence of the action under `actionLabel`, `settledFacts`, `departureBlocks`, and the fold of `recordBlocks`.
+
+`departureBlocks` writes the text of the departure, as before this change. It no longer writes the line of `departureFacts`. For an open departure, it writes one line: `factsLine` of the 2 commands, then the notice of D7. `departureFacts` stays for `needsSection`.
+
+For a question, `decisionBlocks` no longer writes `askLabel` and the sentence of the action. It writes `questionBlocks` and the fold of `recordBlocks`. `actionText` stays, because `needsSection` and `decisionBlocks` of a fix call it. When the writer gave no text for a question, `questionBlocks` already shows the recorded words of the decider under their label. So the comment of such a question loses one text: the first sentence of the recommended option, as recorded words. The mark of D6 names that option.
+
+### D6: `questionBlocks`, the marks and the cards
+
+`questionBlocks` writes the question under `questionLabel`, the options, and the reason under `recommendationLabel`. For an open question it adds the command line of D7. It no longer writes the line of `questionFacts`. `questionFacts` stays for `needsSection`.
+
+A new function gives the marks of one option as a list of words.
+
+```ts
+function optionMarks(view: FormView, finding: FindingView, option: { readonly number: number; readonly edits: boolean }): string[]
+```
+
+It returns, in this order: `optionMarks.recommended` when the number is `question.choice`. Then `optionMarks.chosen` when the question has an answer with this option, or `optionMarks.stands` when the question is open and the number is `question.default`. Then `optionMarks.edits` or `optionMarks.keeps`. `openQuestion` decides between the 2 states, so an answer with no option keeps the mark of the option that stands.
+
+A new function, `optionsCards`, writes the options in place of the table of before this change. It returns one block for each option: the line `**<optionLabel> <number>** (<marks>)`, then 3 list items. Each item is a label of `optionColumns`, a colon and the text. The label of the first item is `means`, or the label of the decider for a question that the writer did not restate.
+
+The text of an item is the text of a cell of before this change. `sentenceText` gives it for a text of the writer, and the speaker of the form gives it for recorded words. Both make one line of a text, so a text of a worker cannot end a list item (TR2). `questionBlocks` no longer calls `factsTable`. The form has one function for the options and no value that selects a form (PD6 of the requirements).
+
+### D7: The notice of how to answer
+
+`answerNotices` and `departureNotices` leave the table of words. 2 new entries take their place: `commentAnswerNotice` and `blockAnswerNotice`. A line comment gets the first, and a block of the body gets the second. Neither depends on the state of the fix pass, because the notice of the body gives both wordings for that state (`bodyAnswerNotices`).
+
+The command line of an open question is `factsLine([[commandLabel, <command>]])`, a space, and the notice. The command line of an open departure is `factsLine` of the 2 commands, a space, and the notice. `bodyAnswerNotices` and `answerLine` do not change.
+
+### D8: The titles of the fold of the decision
+
+`recordBlocks` selects the fold title by its content, in its shape `'folded'`:
+
+- `fixRecordSummary`, for a fix whose fold holds the writer's text of the fix and the record
+- `questionRecordSummary`, for a question
+- `recordSummary`, for a fix with no writer's text of the fix
+- `fixTextSummary`, when the record is left out to fit, as before this change.
+
+The parts of the fold do not change. Its first part, `recordNotice`, gets new words in both languages, because it named the fix pass (Table 2). The shape `'inline'` of the 2 folded lists has no fold title and does not change.
+
+### D9: `verdictLine` and the fold of the reason
+
+A new function gives the line of the verdict.
+
+```ts
+function verdictLine(view: FormView, finding: FindingView): string
+```
+
+It returns `factsLine` of `verdictLabel` with `verdictText`, and `checkedByLabel` with the value of the basis when the record has one. For a finding that no verifier examined, the fixed notice `unconfirmedUnverified` follows on the same line. An older run can hold a `PLAUSIBLE` verdict with no reason of the verifier and no reason of the writer. For such a verdict, the fixed notice `unconfirmedBefore` follows on the same line.
+
+`unconfirmedBlocks` becomes `unconfirmedFold`. For a `PLAUSIBLE` verdict with a text of the writer or with recorded words of the verifier, it returns a fold. The fold title is `unconfirmedSummary`, and when the verifier gave a kind, a colon and `unconfirmedKinds[kind]` as a labeled value. The fold holds the text of the writer, or the recorded words of the verifier under their label. In each other case it returns nothing.
+
+`details` writes the fold, with an empty line after the fold title and before the closing tag, as each fold of the form has. The entries `unconfirmedLabel` and `whyPlausibleLabel` leave.
+
+### D10: `codeLines`
+
+`codeLines` returns the list of the cases for a critical or major finding that has cases, as before this change. In each other case it returns nothing. The link to the own line of a finding is the work of `placeLine` (D3), and only a block of the body gets it.
+
+A critical or major finding with no cases had the link to its own line as its line of code. After this change such a finding has no line of code in a line comment, as a minor finding.
+
+### D11: `leftBlock` and `listFold`
+
+`listFold` writes one more block as the first block inside the fold: the notice `noCommentNotice`. The notice is inside the fold, so the form with each finding left out, which has no fold, does not show it. That form is one line that already says that the findings are not listed.
+
+`leftBlock` writes, in this order:
+
+- the anchor
+- `firstLine` with the title
+- `needLine`, with the reason of the list and the finding that supersedes as `extra`
+- `placeLine` with `link` true
+- the reason under `leftWhyLabel`
+- the notices of the setting and of a late origin or answer
+- `settledFacts`
+- `verdictLine`
+- the record in view.
+
+The line of the link to the code that `leftBlock` writes today leaves, because `placeLine` gives it. The block gets no fold of the reason for a `PLAUSIBLE` verdict. It has none today, and the record in view holds the verifier's choice.
+
+### D12: The shortest form of a comment
+
+`commentOf` keeps its 3 renders and its limit. The shortest form becomes:
+
+- `firstLine` with `title` false
+- `needLine`
+- `placeLine` with `link` false
+- `verdictLine`
+- the notice `commentFactsNotice`, with the command that prints the finding
+- each choice that no one settled
+- the line of the id and the marker.
+
+Each of the 4 new lines is of fixed words and values from closed lists, so the form always fits, as before this change.
+
+### D13: The words
+
+Table 2 gives each new entry of `PullRequestWords` in both languages. It also gives `recordNotice`, an entry of before this change that gets new words. The names of the keys are those of this design, and the implementation can rename a key.
+
+| Key | English | Korean |
+|---|---|---|
+| `needLabel` | Needs from a person | 엔지니어가 할 일 |
+| `needSentences.fix` | deep-review decided this fix, but this branch does not change by itself. The person who ran the review applies the fix, or the author makes it. | deep-review가 수정하기로 결정했지만, 브랜치가 자동으로 바뀌지는 않습니다. 리뷰를 실행한 사람이 수정을 적용하거나 작성자가 직접 수정하면 됩니다. |
+| `needSentences.accepted` | A person accepted this fix against a written rule. | 엔지니어가 이 수정을 수락했습니다. |
+| `needSentences.rejected` | A person rejected this fix against a written rule, so the fix follows the rule. | 엔지니어가 이 수정을 거부했으므로, 규칙에 맞게 수정합니다. |
+| `needSentences.answerEdits` | A person answered the question, and the answer changes the code. | 엔지니어가 답변했으며, 답변에 따라 코드를 수정합니다. |
+| `needSentences.answerKeeps` | A person answered the question, and the answer changes no code. | 엔지니어가 답변했으며, 답변에 따라 코드를 그대로 둡니다. |
+| `needSentences.setting` | A setting leaves this finding. | 설정에 따라 그대로 둡니다. |
+| `needSentences.left` | deep-review leaves this finding as is. | deep-review가 수정이 불필요하다고 판단했습니다. |
+| `needSentences.removedByFix` | The fix of another finding removes this finding. | 다른 지적 사항을 수정하면 함께 해결됩니다. |
+| `needSentences.noDecision` | This run recorded no decision for this finding. | 이 실행에는 기록된 결정이 없습니다. |
+| `needSentences.answer` | The question is not answered. | 미답변 질문입니다. |
+| `needSentences.acceptOrReject` | No person reviewed this fix against a written rule. Until a person does, the fix stands as decided. | 아직 검토되지 않은 수정입니다. 검토 전까지는 결정대로 진행합니다. |
+| `needSentences.choice` | A verifier left a choice to the author, and deep-review did not settle it. | 검증 작업자가 작성자에게 남긴 선택이 아직 결정되지 않았습니다. |
+| `needSentences.newReview` | A person recorded an origin that contradicts the decision of deep-review. | 엔지니어가 기록한 결함 발생 시점이 deep-review의 결정과 다릅니다. |
+| `optionMarks.recommended` | recommended | 권장 |
+| `optionMarks.stands` | stands until an answer | 미답변 시 적용 |
+| `optionMarks.chosen` | chosen by a person | 선택됨 |
+| `optionMarks.edits` | edits the code | 코드 수정 |
+| `optionMarks.keeps` | no edit of the code | 코드 변경 없음 |
+| `commentAnswerNotice` | deep-review does not read a reply to this comment yet. "What needs a person" in the body of this review says how to answer. | 이 댓글에 답글을 달아도 deep-review는 아직 읽지 못합니다. 답변 방법은 리뷰 본문의 "엔지니어가 할 일"을 참고하세요. |
+| `blockAnswerNotice` | deep-review does not read a reply on this pull request yet. "What needs a person" above says how to answer. | 이 풀 리퀘스트에 답글을 달아도 deep-review는 아직 읽지 못합니다. 답변 방법은 위의 "엔지니어가 할 일"을 참고하세요. |
+| `fixRecordSummary` | The fix in full, and the decision as deep-review recorded it | 수정 내용 전체와 deep-review가 기록한 결정 |
+| `questionRecordSummary` | The options and the grounds as deep-review recorded them | deep-review가 기록한 선택지와 판단 근거 |
+| `unconfirmedSummary` | Why it is not CONFIRMED | CONFIRMED가 아닌 이유 |
+| `recordNotice` | These are the words that deep-review recorded. An answer and a fix by deep-review apply them. | deep-review가 기록한 원문입니다. 답변과 deep-review의 수정은 이 원문을 따릅니다. 원문은 영어일 수 있습니다. |
+| `noCommentNotice` | deep-review puts a line comment only on a finding that it fixes or asks about. No finding of this list has a line comment. | deep-review는 수정하거나 질문하는 지적 사항에만 줄 댓글을 답니다. 이 목록의 지적 사항에는 줄 댓글이 없습니다. |
+
+Table 2. The new entries of the words.
+
+The 2 notices of how to answer quote the heading of the section. A test compares the quoted words with `needsHeading` in each language, so a later change of the heading cannot leave the notice false (T4).
+
+These entries leave, because no code reads them after this change: `askLabel`, `answerNotices`, `departureNotices`, `unconfirmedLabel`, `whyPlausibleLabel`, `severityLabel`, `decisionLabel`, `optionColumns.number` and `optionColumns.edits`. A card names its option with `optionLabel`, so the heading of the first column of the table has no reader. The type of `optionColumns` then has 3 keys.
+
+These entries stay with no change in English, because the body or another part reads them. D14 gives the Korean values that change.
+
+`needValues`, `decisionValues`, `unverifiedMark`, `verdictLabel`, `checkedByLabel`, `lineLabel`, `codeLabel`, `recommendedLabel`, `standingLabel`, `editsLabel`, `questionStatusLabel`, `departureStatusLabel`, `answeredLabel`, `answeredOnLabel`, `currentStatusLabel`, `recordSummary`, `fixTextSummary`, `unconfirmedUnverified` and `unconfirmedBefore`. The cards read `optionLabel` and the entries `means`, `cost` and `rule` of `optionColumns`, which stay with no change in English too.
+
+### D14: The Korean words of the whole review
+
+R15 of the requirements gives one Korean word to each term. The change is in the Korean table of `pull-request-words.ts` alone. No function of the form changes for it, and no English entry changes. Table 3 gives each of the 64 short Korean values that change. `recordNotice` changes in both languages, and Table 2 gives it. A value of a record has the key of the record, a point and its own key.
+
+| Key | Korean before this change | Korean after this change |
+|---|---|---|
+| `waitingLabel` | `사람을 기다림` | `엔지니어를 기다림` |
+| `needValues.answer` | `답` | `답변` |
+| `needValues.accept-or-reject` | `받아들이거나 거부` | `수락 또는 거부` |
+| `statusWords.answered` | `답함` | `답변함` |
+| `counts.fix` | `고칠 것` | `수정 필요` |
+| `counts.ask` | `작성자에게 물을 것` | `질문` |
+| `counts.leave` | `그대로 둘 것` | `수정 불필요` |
+| `currentDemandLabels.fixNow` | `지금 고칠 것` | `지금 수정 필요` |
+| `currentDemandLabels.openQuestions` | `답하지 않은 질문` | `미답변 질문` |
+| `needsHeading` | `### 사람이 해야 할 일` | `### 엔지니어가 할 일` |
+| `departureItem` | `명문화된 규칙과 다른 수정` | `규칙 예외 수정` |
+| `recommendedLabel` | `권하는 선택지` | `권장 선택지` |
+| `standingLabel` | `답하기 전까지 유지되는 선택지` | `미답변 시 적용되는 선택지` |
+| `editsLabel` | `코드를 고침` | `코드 수정` |
+| `departureStatusLabel` | `규칙과 다른 수정 검토` | `규칙 예외 검토` |
+| `answeredLabel` | `고른 선택지` | `답변한 선택지` |
+| `answeredOnLabel` | `답한 때` | `답변 시각` |
+| `questionStatus.open` | `답하지 않음` | `미답변` |
+| `questionStatus.answered` | `답함` | `답변함` |
+| `departureStatus.accepted` | `받아들임` | `수락함` |
+| `departuresLabel` | `명문화된 규칙과 다른 수정` | `규칙 예외 수정` |
+| `shortPlaces.left` | `그대로 둔 지적 사항 목록에 있음` | `수정이 불필요한 지적 사항 목록에 있음` |
+| `otherNeedsLabel` | `사람이 할 일이 있는 다른 지적 사항` | `엔지니어가 할 일이 있는 다른 지적 사항` |
+| `looksHeading` | `### 사람이 살펴볼 곳` | `### 엔지니어가 살펴볼 곳` |
+| `looksNotice` | `이 절의 항목을 기다리는 것은 없으며, 답하는 명령도 없습니다.` | `이 절의 항목을 기다리는 것은 없으며, 답변하는 명령도 없습니다.` |
+| `diagram.decider` | `결정 작업자가 고칠지, 물을지, 그대로 둘지 정합니다` | `결정 작업자가 수정할지, 질문할지, 그대로 둘지 정합니다` |
+| `diagram.answer` | `리뷰를 실행한 사람이 질문에 답합니다` | `리뷰를 실행한 사람이 질문에 답변합니다` |
+| `needMeanings.waiting` | `사람이 할 일이 있는 지적 사항입니다.` | `엔지니어가 할 일이 있는 지적 사항입니다.` |
+| `findingsArea` | `deep-review가 고치거나 묻는 major 지적 사항` | `deep-review가 수정하거나 질문하는 major 지적 사항` |
+| `noMajor` | `고치거나 물을 major 지적 사항은 없습니다.` | `수정하거나 질문할 major 지적 사항은 없습니다.` |
+| `decisionValues.fix` | `고칠 것` | `수정 필요` |
+| `decisionValues.fix-against-rule` | `명문화된 규칙과 다르게 고칠 것` | `수정 필요, 규칙 예외` |
+| `decisionValues.ask` | `작성자에게 물음` | `질문` |
+| `decisionValues.leave` | `그대로 둠` | `수정 불필요` |
+| `statusValues.question` | `물음` | `질문` |
+| `statusValues.fixed` | `고침` | `수정됨` |
+| `statusValues.fixed-against-rule` | `명문화된 규칙과 다르게 고침` | `수정됨, 규칙 예외` |
+| `statusValues.not-fixed` | `고치지 못함` | `수정하지 못함` |
+| `statusValues.planned` | `고칠 예정` | `수정 예정` |
+| `statusValues.planned-against-rule` | `명문화된 규칙과 다르게 고칠 예정` | `수정 예정, 규칙 예외` |
+| `departureLabel` | `**명문화된 규칙과 다른 수정.**` | `**규칙 예외 수정.**` |
+| `acceptLabel` | `받아들이는 명령` | `수락하는 명령` |
+| `optionColumns.means` | `뜻` | `의미` |
+| `optionColumns.cost` | `대가` | `비용` |
+| `optionColumns.rule` | `그 뒤로 따를 규칙` | `이후 규칙` |
+| `recommendationLabel` | `**deep-review가 권하는 이유.**` | `**deep-review가 권장하는 이유.**` |
+| `settleSteps.none` | `실제로 남은 선택이 없음, 고치는 방법이 하나뿐임` | `실제로 남은 선택이 없음, 수정 방법이 하나뿐임` |
+| `minorFoldLabels.fix` | `고칠 것` | `수정 필요` |
+| `minorFoldLabels.ask` | `물을 것` | `질문` |
+| `leftSummary` | `그대로 둔 지적 사항` | `수정이 불필요한 지적 사항` |
+| `leftWhyLabel` | `**deep-review가 그대로 두는 이유.**` | `**수정이 불필요한 이유.**` |
+| `missingLabel` | `이 리뷰에 없는 설명 작업자의 답` | `이 리뷰에 없는 설명 작업자의 답변` |
+| `writerParts.left` | `그대로 둔 지적 사항` | `수정이 불필요한 지적 사항` |
+| `answeredAfterLabel` | `설명 작업자가 쓴 뒤에 답한 것` | `설명 작업자가 쓴 뒤에 답변한 것` |
+| `leftOutLabels.left` | `적지 않은 그대로 둔 지적 사항` | `적지 않은 수정이 불필요한 지적 사항` |
+| `approvalFindingsRows.clean` | `고치거나 물을 지적 사항` | `수정하거나 질문할 지적 사항` |
+| `approvalFindingsRows.minor-ok` | `고치거나 물을 critical 또는 major 지적 사항` | `수정하거나 질문할 critical 또는 major 지적 사항` |
+| `answersUsedLabel` | `조건이 쓴 답` | `조건이 쓴 답변` |
+| `optionValues.keeps` | `코드를 그대로 둠` | `코드 변경 없음` |
+| `optionValues.edits` | `코드를 고침` | `코드 수정` |
+| `otherAnswersLabel` | `그 밖의 답` | `그 밖의 답변` |
+| `notUsedLabels.left` | `그대로 둔 지적 사항` | `수정이 불필요한 지적 사항` |
+| `findingsReasonLabels.clean` | `고치거나 물을 지적 사항` | `수정하거나 질문할 지적 사항` |
+| `findingsReasonLabels.minor-ok` | `고치거나 물을 critical 또는 major 지적 사항` | `수정하거나 질문할 critical 또는 major 지적 사항` |
+
+Table 3. The short Korean values that change.
+
+21 longer Korean sentences change by the same words, and no other word of them changes. The list gives the words and the keys:
+
+- `답` becomes `답변`, as a noun and as a verb. The keys are `nextNotices.to-come`, the 2 entries of `bodyAnswerNotices`, `lateMajorLabel`, `areaDiagramsCut`, `diagramBroken`, `diagramNamesIds`, `lateAnswerSettingNotice`, `leftOutMore`, `coreDiagramCut`, `findingDiagramCut`, `floorNotice` and `commentFactsNotice`.
+- `고칠지` and `물을지` become `수정할지` and `질문할지`: `rolesNotice` and `rolesNoticeOlder`.
+- `고치거나 물을` becomes `수정하거나 질문할`: `noMajorDecided` and the 2 entries of `policyMeanings`.
+- `그대로 둔` becomes `수정이 불필요한`: `leftCut` and `leftOutMore`.
+- `사람을 기다리는 것` becomes `엔지니어를 기다리는 것`: `floorNotice`.
+- `needMeanings.answer` becomes `미답변 질문입니다. 리뷰를 실행한 사람이 "엔지니어가 할 일"의 명령으로 답변합니다.`
+- `needMeanings.accept-or-reject` becomes `규칙 예외 수정을 아직 아무도 검토하지 않았습니다. 리뷰를 실행한 사람이 같은 명령으로 수락하거나 거부합니다.`
+
+These Korean values keep their words. The words `답글` and `응답` keep `답`. `statusValues.left` stays `그대로 둠`. Each sentence of the body that says `사람` keeps that word, apart from `floorNotice`. `answerNotices` and `departureNotices` hold words of before this change too, and they leave the table (D13).
+
+The Korean text of the second line is not a translation word for word. The entries `accepted` and `rejected` do not repeat "against a written rule", because the first line gives `규칙 예외` as a value.
+
+## Technical Decisions
+
+### TD1: The key of the sentence is beside `needOf`, and the sentence is in the words
+
+`needKeyOf` is in `pull-request-view.ts`, beside `needOf`. The view module holds each predicate of a finding, and the form module only renders. The 13 fixed notices are entries of `PullRequestWords`, as each fixed notice of the form is. So a new language is one more table of strings, and no code holds an English word.
+
+The design rejected a table with the pair of the need and the reason as its key. That table has 45 cells, and most of them can never occur. A key of 13 values has one entry for each state that can occur.
+
+### TD2: The form reads no new field of the view
+
+Each new line reads what `FindingView` already holds. That is the demand in both views, the question with its answer, and the departure with its review. It is also the status, the placement and the entry of the ranking. So `formViewOf` and the fold of the review do not change, and an older run renders in the new form with no migration.
+
+### TD3: No new piece of the fit
+
+The order of the fit names a piece by a kind and a finding. This design adds no kind. The new fold of the reason for a `PLAUSIBLE` verdict is part of the text of a finding, as the paragraph was before this change. It leaves with the text, in the shortest form of a comment and in the step `text` of the body. So `pull-request-fit.ts` does not change, and the type `CommentLeftOut` does not change.
+
+### TD4: The heading of a block holds the first line as plain text
+
+A Markdown heading is bold on GitHub. So `inFullBlock` writes the first line without the bold marks, after `#### `. A code span in the title stays a code span. The index links to the `a` element above the heading, as before this change. So the length of the heading changes no link.
+
+### TD5: The fixed notice of the second line does not depend on the state of the fix pass
+
+The earlier notices had 2 wordings. One was for a run whose fix pass is to come, and one was for a run that continued into its fix pass. The entries of Table 2 are true in both states, because no entry names the fix pass. The entry `fix` says that the branch does not change by itself. That is true before the fix pass, and it is true after it, because a person must push each commit that the fix pass makes. The body keeps the 2 wordings in its notices of what happens next and of how to answer.
+
+## The ledger and the calls to GitHub
+
+The design checked `src/review/publish.ts`, `src/checkpoint/events.ts` and `src/review/markers.ts`.
+
+The event `publish.prepared` records the marker, the target, the commit and a reference to the frozen text of the post. It also records the place of each finding with its reason, and the count of secrets. The event `publish.posted` records the review and the comment of each finding. `publish` matches a posted comment to its finding by the marker on the last line of the comment. No schema of an event names a label, a heading, a line or a fold of a comment.
+
+So this change needs no new version of an event, no change of the DDL and no new golden fixture. The marker and the line of the id stay the last 2 lines of a comment. The payload of each call to GitHub keeps its shape: a body, and for each comment a path, a line and a text. This change does not require the contract test of resumable runs. It changes nothing in how the engine stops, resumes, launches a child or appends to the ledger.
+
+## Compatibility
+
+A run that an older engine recorded renders in the new form, because the form reads only the fold of the run (TD2). A run with no writer's text renders the first line with the recorded words of the ranking below it. Its second line is that of each other run.
+
+A posted review does not change, in its form and in its Korean words (D14). `publish` posts a run one time, so no pull request shows a review that mixes the 2 forms. An older engine can prepare a publication that the new engine posts. That post is the frozen text of the preparation, in the form of before this change.
+
+A reader or a script that looks for `**Finding <n>**` at the start of a comment finds a longer first line. The line `<sub>Finding: ...</sub>` and the marker do not change, and they are what identifies a comment.
+
+## Test Strategy
+
+### T1: Unit tests of each part of the text of a finding
+
+The tests of `test/review/pull-request-form.test.ts` and its neighbor files render fixtures and compare lines. Each of these cases gets an assertion on the whole text of the comment, in English:
+
+- a minor fix with a `CONFIRMED` verdict, on an added line and on a line that the pull request did not change
+- a critical or major fix with cases, and one with no cases
+- a fix with a `PLAUSIBLE` verdict and a text of the writer
+- a fix with a `PLAUSIBLE` verdict and recorded words of the verifier
+- a fix with a `PLAUSIBLE` verdict of an older run, and one that is `unverified`
+- a fix against a written rule: not reviewed, accepted and rejected
+- a fix with a choice that no one settled
+- a question: open, answered with an option that edits, answered with an option that keeps, and answered with no option
+- a question that the writer did not restate
+- a finding that the writer did not explain
+- a fix that a setting leaves after an origin that a person recorded late.
+
+The tests also render each case as a block under "Findings outside the diff". They assert the heading, the line of the place and the notice of how to answer.
+
+### T2: Tests of `needKeyOf`
+
+One test for each of the 13 rows of Table 1 gives a fixture and compares the key. One test reads each finding of each fixture of the tests. It asserts that `needKeyOf` and `needOf` agree: a need that is not `nothing` gives the key of that need. The compiler checks that the final `switch` names each of the 9 reasons.
+
+### T3: Tests of the cards
+
+One test renders each question of T1. It asserts that each card holds its 3 texts whole, its number, and its marks in the order of the requirements. One test gives a question with 4 options of 400 characters for each text, and it asserts that each text is whole. One test gives a text of an option with a line break, and it asserts that the list item stays one item.
+
+### T4: Tests of the words
+
+The tests of the words assert that the Korean table has each key of the English table, which the compiler also checks. One test asserts that each of the 2 notices of how to answer quotes the words of `needsHeading` of its language. One test asserts that no entry of this design holds a placeholder of a value, so no code joins a value into a sentence.
+
+One test renders a Korean comment of each kind of T1 and asserts 2 things. The first line holds no label. No line of the text holds more than 3 labeled values.
+
+One test asserts the Korean value of each key of Table 3. One test asserts that the Korean table holds `답` only in `답변`, `답글` and `응답`. One test asserts that no entry of `needSentences` holds the words "fix pass" or `수정 단계`, and that `recordNotice` does not hold them. The 2 test files that assert Korean words of before this change, `pull-request-words.test.ts` and `pull-request-form.test.ts`, get the new words.
+
+### T5: Tests of the shortest form and of the fit
+
+The tests of `test/review/pull-request-fit.test.ts` and `pull-request-left-out.test.ts` keep their cases. One case gets new expected lines. A comment whose text does not fit renders the first line with no title, the second line and the line of the verdict. The notice with the command follows. One test asserts that the shortest form is under the limit for a finding whose title and texts are each at their largest size.
+
+### T6: Tests of the 2 folded lists
+
+One test asserts that each fold of a list starts with `noCommentNotice`, and that a list with each finding left out does not show it. One test for each reason of a finding left as is asserts the first 2 lines of its block. One more test gives a finding that needs a new review.
+
+### T7: The recorded runs
+
+The acceptance renders the 6 recorded runs with the new renderer and measures M1 to M5 of the requirements on the 111 comments. The measure of unfolded characters is the function of the tests that the review body's change added (`test/helpers/unfolded.ts`). The acceptance also renders each body and compares it with the body of `main`. Only the blocks of R12 and R13 and the 2 notices differ.
+
+The acceptance renders the Korean body and the Korean comments of one recorded run of a Korean review with the new table of words. Only the words of D14 and the form of this design differ from the render of `main`. The author keeps the records of the runs outside the repository, so this part is not a test of CI. The numbers go into the section "Verification".
+
+### T8: The acceptance runs
+
+R17 of the requirements gives the steps. A script renders the 5 questions of R17 with the new renderer. It posts them as one review on a pull request of a test repository. The record of the read in the split view and the 6 checks of the real review go into the section "Verification".
+
+### T9: The checks of the repository
+
+`npm run check` passes at each commit of the series. `npm run verify` passes at the head, after `npm run build`, because the engine bundle under `dist/` holds the form. The README change is its own commit.
+
+## Risks
+
+### TR1: A bold line that ends with a code span or with punctuation
+
+The first line is one bold run that holds a text of the writer. Markdown closes a bold run only when the closing marks follow a character that is not a space. A title that ends with a space, or a title that holds 2 asterisks, can break the run. The form already cleans a text of the writer before it writes it, and the title is a bold line today. T1 adds 3 titles to the fixtures: one that ends with a code span, one that ends with a closing parenthesis, and one in Korean.
+
+### TR2: A list item that holds a text of a worker
+
+An item of a card holds a text of the writer or recorded words of the decider. A line break in such a text can end the item. A list mark at the start of a line can start a new list. The form makes one line of each such text before it writes it (D6). T3 gives a text with a line break.
+
+### TR3: A finding whose question the view does not hold
+
+A setting can leave a question as decided. Then the view holds no question for the finding, and the finding is in one of the 2 folded lists. A person can later record an origin that lifts the setting. The demand as it stands then has the reason `question`, and `needOf` can still give `nothing`, because it reads the question of the view.
+
+The design did not prove this state from the code of the fold. T2 gives it a fixture. If the state gives the need `nothing` with the reason `question`, the second line contradicts itself. The status table of the body then has the same wrong value today. The implementation then stops, and the author decides if this change corrects `needOf` or an issue records it.
+
+### TR4: A fixture of the tests that asserts the form of before this change
+
+Many tests of the form compare whole lines of a comment. Each such assertion changes. The risk is a wrong expected value that a person copies from the new output with no read. The 7 examples of the requirements are the reference. T1 holds one fixture for each example, and its expected text comes from the requirements and not from the output.
+
+### TR5: A Korean value that the design did not list
+
+D14 lists the Korean values that hold a word of before this change. The list comes from a search of the Korean table for the words of R15, and a search can miss a form of a verb. The test of T4 on `답` finds each such value for that word. For the other words, the review of the Korean body in the acceptance is the check (R17 of the requirements).
+
+## Open Questions
+
+No question is open. On 2026-12-15 the author answered the 3 questions of the requirements, and each answer is a product decision there. `leftBlock` writes the first lines (PD12, D11). `unconfirmedFold` applies to a fix and to a question (PD13, D9). One function, `optionsCards`, writes the options (PD6, D6). The author also decided the fixed notice of a fix (PD14, Table 2) and the Korean words (PD15, D14).
+
+## Verification
+
+No checks have run yet.
