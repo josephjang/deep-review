@@ -22,7 +22,7 @@ import { reviewLanguage, type ConditionSentence, type Core, type LeftLine, type 
 import type { NamedId } from './finding-names.ts';
 import type { MachineContext } from './public-text.ts';
 import { pullRequestWords, type PullRequestWords } from './pull-request-words.ts';
-import { mergeRankInput, rankedFindings, refuted, type ReportFinding } from './state.ts';
+import { choicesShown, mergeRankInput, rankedFindings, refuted, type ReportFinding } from './state.ts';
 import { verdictBases, type ExistingResponse, type FindingKind, type PlaceReason, type VerdictBasis } from './vocabulary.ts';
 
 /** Where a finding points in the repository: its path from the root and its line at the head. */
@@ -433,6 +433,34 @@ export const asksNow = (view: FindingView): boolean => editsNow(view) || openQue
 
 /** Whether an origin of a person contradicts the decision on a finding, which then needs a new review of the pull request (R20 of what a review asks). */
 export const contradictedNow = (view: FindingView): boolean => view.demand.current.reason === 'contradicted';
+
+/** The choices that no one settled of a finding: each verifier's choice that no settled choice of its decision answers, none for a question. */
+export function unsettledChoices(finding: FindingView): number {
+  if (finding.decision?.decision === 'ask') return 0;
+  return choicesShown(finding.choices, finding.decision?.settled ?? []).filter((shown) => shown.settled === null).length;
+}
+
+/**
+ * What a finding needs from a person (R17 of the review body that gives
+ * the status first): a new review, when an origin of a person contradicts
+ * its decision; an answer, for a question with no answer; accept or
+ * reject, for a fix against a written rule that no person reviewed; a
+ * choice to settle, for a choice of a verifier that no one settled; else
+ * nothing. A finding that meets the tests of 2 values gets the first of
+ * this order, so each finding has one value. Each test reads the answers
+ * and the origins a person recorded, so the value follows the demand as it
+ * stands.
+ */
+export type Need = 'nothing' | 'answer' | 'accept-or-reject' | 'choice' | 'new-review';
+
+/** What a finding needs from a person (`Need`), the first value of the order whose test is true. */
+export function needOf(finding: FindingView): Need {
+  if (contradictedNow(finding)) return 'new-review';
+  if (openQuestion(finding)) return 'answer';
+  if (openDeparture(finding)) return 'accept-or-reject';
+  if (unsettledChoices(finding) > 0) return 'choice';
+  return 'nothing';
+}
 
 /**
  * Whether a critical or major finding that did not act as decided asks, as

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { firstFit, fitOrder, leftOutOf, takes, waitsOnPerson, type FitStep } from '../../src/review/pull-request-fit.ts';
-import type { FindingView, FormView } from '../../src/review/pull-request-view.ts';
+import { needOf, openDeparture, openQuestion, unsettledChoices, type FindingView, type FormView, type Need } from '../../src/review/pull-request-view.ts';
 
 /** What a built finding is: its number, severity, decision, place and what it waits on. */
 interface Built {
@@ -169,6 +169,73 @@ describe('the order of what leaves a body that does not fit', () => {
 
   it('gives the line step to the minor findings in full only, since a major one keeps its line in its area', () => {
     assert.deepEqual(orderOf([{ number: 1 }, { number: 2, severity: 'minor' }]), ['minor-table', 'record:2', 'record:1', 'text:2', 'text:1', 'line:2', 'floor']);
+  });
+});
+
+// R17 of the review body that gives the status first, and TD3 and T2 of its design.
+describe('what a finding needs from a person (needOf)', () => {
+  /** A demand as it stands that an origin of a person contradicts. */
+  const contradicted = { kind: 'undecided', reason: 'contradicted' } as const;
+
+  it('gives each of its 5 values for a finding that meets the test of that value alone', () => {
+    const cases: [Built, Need][] = [
+      [{ number: 1 }, 'nothing'],
+      [{ number: 1, decision: 'ask' }, 'answer'],
+      [{ number: 1, departure: true }, 'accept-or-reject'],
+      [{ number: 1, choice: 'open' }, 'choice'],
+      [{ number: 1, decision: 'leave', current: contradicted }, 'new-review'],
+    ];
+    for (const [built, need] of cases) assert.equal(needOf(finding(built)), need, JSON.stringify(built));
+  });
+
+  it('gives the first value of its order for each pair of tests that are true together: a new review, an answer, accept or reject, a choice to settle', () => {
+    const cases: [Built, Need][] = [
+      [{ number: 1, decision: 'ask', current: contradicted }, 'new-review'],
+      [{ number: 1, departure: true, current: contradicted }, 'new-review'],
+      [{ number: 1, choice: 'open', current: contradicted }, 'new-review'],
+      [{ number: 1, decision: 'ask', departure: true }, 'answer'],
+      // A question settles no choice by rule, so its verifiers' choices give it no value of their own.
+      [{ number: 1, decision: 'ask', choice: 'open' }, 'answer'],
+      [{ number: 1, departure: true, choice: 'open' }, 'accept-or-reject'],
+    ];
+    for (const [built, need] of cases) assert.equal(needOf(finding(built)), need, JSON.stringify(built));
+  });
+
+  it('reads the demand as it stands: an answered question and a reviewed departure need nothing more, or the choice that no one settled', () => {
+    assert.equal(needOf(finding({ number: 1, decision: 'ask', open: false })), 'nothing');
+    const reviewed = { ...finding({ number: 1, departure: true, choice: 'open' }), departure: { id: 'F1', review: { kind: 'accept', at: 't' } } } as unknown as FindingView;
+    assert.equal(needOf(reviewed), 'choice');
+    assert.equal(needOf(finding({ number: 1, choice: 'settled' })), 'nothing');
+  });
+
+  it('leaves waitsOnPerson as it was for each finding: an open question, an open departure or a choice that no one settled, and not a contradicted decision alone (TD3)', () => {
+    const built: Built[] = [
+      { number: 1 },
+      { number: 2, decision: 'ask' },
+      { number: 3, decision: 'ask', open: false },
+      { number: 4, decision: 'ask', open: false, choice: 'open' },
+      { number: 5, departure: true },
+      { number: 6, choice: 'open' },
+      { number: 7, choice: 'settled' },
+      { number: 8, decision: null, choice: 'open' },
+      { number: 9, decision: 'leave', leftText: true },
+      { number: 10, decision: 'leave', current: contradicted },
+      { number: 11, decision: 'ask', current: contradicted },
+      { number: 12, severity: 'minor', place: 'line' },
+    ];
+    for (const entry of built) {
+      const view = finding(entry);
+      assert.equal(waitsOnPerson(view), openQuestion(view) || openDeparture(view) || unsettledChoices(view) > 0, JSON.stringify(entry));
+    }
+    assert.equal(waitsOnPerson(finding({ number: 10, decision: 'leave', current: contradicted })), false, 'a contradicted decision alone does not make a finding wait for the order');
+  });
+
+  it('gives a new review to a finding left as outside the change, with a choice that no one settled and a decision an origin of a person contradicts, and waitsOnPerson stays true for its choice (TD3)', () => {
+    const left = finding({ number: 1, decision: 'leave', choice: 'open', current: contradicted });
+    assert.equal(left.demand.decided.reason, 'left');
+    assert.equal(unsettledChoices(left), 1);
+    assert.equal(needOf(left), 'new-review');
+    assert.equal(waitsOnPerson(left), true);
   });
 });
 
