@@ -152,7 +152,8 @@ describe('a review in the language the run recorded (R15)', () => {
 
   it('leave the values a severity is read from out of how the review worked, in every language, since the review shows no reason (R6 of the consistency fixes)', () => {
     for (const [form, words] of [[english, pullRequestWordTables.en], [korean, pullRequestWordTables.ko]] as const) {
-      const how = form.body.slice(form.body.indexOf(`${words.howHeading}\n`), form.body.indexOf(`${words.areasHeading}\n`));
+      const from = form.body.indexOf(`${words.howHeading}\n`);
+      const how = form.body.slice(from, form.body.indexOf('\n### ', from + 1));
       assert.ok(how.includes(words.severityMeanings), how);
       for (const value of ['`loss`', '`costly`', '`self-fixed`', '`unnoticed`', 'effect', 'recovery']) assert.ok(!how.includes(value), `${value} in:\n${how}`);
     }
