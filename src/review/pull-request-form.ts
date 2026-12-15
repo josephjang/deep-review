@@ -399,11 +399,7 @@ const looksAnchor = 'where-to-look';
  * there, so the name of a finding on a line, whose place links its line,
  * is no link (part 1 of `shortLine` of the status first).
  */
-const findingName = (view: Page, finding: FindingView): string => {
-  const said = `${view.words.findingLabel} ${String(finding.finding.number)}`;
-  const shown = shownAs(view, finding);
-  return finding.placement.place === 'body' && (shown === 'block' || shown === 'item') ? `[${said}](#${findingAnchor(finding.finding.number)})` : said;
-};
+const findingName = (view: Page, finding: FindingView): string => (finding.placement.place === 'line' ? `${view.words.findingLabel} ${String(finding.finding.number)}` : findingRef(view, finding));
 
 /**
  * Where a reader finds the text of a finding (parts 5 and 6 of `shortLine`
