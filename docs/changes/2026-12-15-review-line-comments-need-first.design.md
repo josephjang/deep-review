@@ -250,7 +250,7 @@ These entries stay with no change in English, because the body or another part r
 
 ### D14: The Korean words of the whole review
 
-R15 of the requirements gives one Korean word to each term. The change is in the Korean table of `pull-request-words.ts` alone. No function of the form changes for it, and no English entry changes. Table 3 gives each of the 64 short Korean values that change. `recordNotice` changes in both languages, and Table 2 gives it. A value of a record has the key of the record, a point and its own key.
+R15 of the requirements gives one Korean word to each term. The change is in the Korean table of `pull-request-words.ts` alone. No function of the form changes for it, and no English entry changes. Table 3 gives each of the 65 short Korean values that change. `recordNotice` changes in both languages, and Table 2 gives it. A value of a record has the key of the record, a point and its own key.
 
 | Key | Korean before this change | Korean after this change |
 |---|---|---|
@@ -298,6 +298,7 @@ R15 of the requirements gives one Korean word to each term. The change is in the
 | `acceptLabel` | `받아들이는 명령` | `수락하는 명령` |
 | `optionColumns.means` | `뜻` | `의미` |
 | `optionColumns.cost` | `대가` | `비용` |
+| `costLabel` | `대가` | `비용` |
 | `optionColumns.rule` | `그 뒤로 따를 규칙` | `이후 규칙` |
 | `recommendationLabel` | `**deep-review가 권하는 이유.**` | `**deep-review가 권장하는 이유.**` |
 | `settleSteps.none` | `실제로 남은 선택이 없음, 고치는 방법이 하나뿐임` | `실제로 남은 선택이 없음, 수정 방법이 하나뿐임` |
@@ -409,7 +410,9 @@ The tests of the words assert that the Korean table has each key of the English 
 
 One test renders a Korean comment of each kind of T1 and asserts 2 things. The first line holds no label. No line of the text holds more than 3 labeled values.
 
-One test asserts the Korean value of each key of Table 3. One test asserts that the Korean table holds `답` only in `답변`, `답글` and `응답`. One test asserts that no entry of `needSentences` holds the words "fix pass" or `수정 단계`, and that `recordNotice` does not hold them. The 2 test files that assert Korean words of before this change, `pull-request-words.test.ts` and `pull-request-form.test.ts`, get the new words.
+One test asserts the Korean value of each key of Table 3. One test asserts that the Korean table holds `답` only in `답변`, `답글` and `응답`. One test asserts that no entry of `needSentences` holds the words "fix pass" or `수정 단계`, and that `recordNotice` does not hold them.
+
+Check that the Korean label of the cost is `비용` on the card and in the record of the option. Update the Korean assertions in `pull-request-words.test.ts`, `pull-request-form.test.ts`, `pull-request-core.test.ts` and `pull-request-responses.test.ts`. Check the other tests for the old first line and for keys that D13 removes, including `answerNotices` in `pull-request-needs.test.ts`.
 
 ### T5: Tests of the shortest form and of the fit
 
