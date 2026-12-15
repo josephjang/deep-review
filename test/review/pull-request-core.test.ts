@@ -160,11 +160,11 @@ describe('the core of the change in the body', () => {
     includes(writer, '**이유.** The commit says that an empty file is a valid input.\n\n이 설명은 모델이 변경의 코드와 커밋 메시지를 보고 썼습니다. 검증 작업자는 이 설명을 검토하지 않았습니다.\n\n<details><summary>이 변경에 대해 더 보기. 문단: 1. 출처: 3. 다이어그램: 1.</summary>');
     includes(writer, `\n\n출처: [\`abcdef12\`](https://github.com/octo/parse/commit/${commits[0]!}), [\`src/a.ts\`]`);
     const triage = bodyOf(inKorean(run(undefined, explanation(worker(60), { dropped: [{ part: 'core', failures: ['x'] }] }))), answerWith(null));
-    includes(triage, `deep-review 분류 작업자(triage)의 원문: **${changeReading.title}**`);
+    includes(triage, `deep-review 분류 작업자의 원문: **${changeReading.title}**`);
     includes(triage, `**이유.** ${changeReading.why}\n\n`);
     includes(triage, `<details><summary>이 변경에 대해 더 보기. 출처: 1.</summary>\n\n출처: \`${changeReading.whyFrom[0]!}\`.\n\n</details>`);
-    includes(triage, '이 내용은 변경을 가장 먼저 읽는 deep-review의 분류 작업자(triage)가 리뷰 전에 자기 말로 쓴 설명이며, 어떤 검증자도 검토하지 않았습니다.');
-    includes(triage, '이 리뷰에 없는 설명 모델의 답: 변경의 핵심');
+    includes(triage, '이 내용은 변경을 가장 먼저 읽는 deep-review의 분류 작업자가 리뷰 전에 자기 말로 쓴 설명이며, 어떤 검증 작업자도 검토하지 않았습니다.');
+    includes(triage, '이 리뷰에 없는 설명 작업자의 답: 변경의 핵심');
   });
 });
 
@@ -254,7 +254,7 @@ describe('the reasons to look in where a person should look', () => {
     const state = withAccount(withSettings(run(plausibleFix()), { 'review.language': 'ko' }, { 'review.language': 'repository' }).fold());
     const looks = looksOf(bodyOf(state, writerAnswer()).replace('### 사람이 살펴볼 곳', '### Where a person should look'));
     includes(looks, '이 절의 항목을 기다리는 것은 없으며, 답하는 명령도 없습니다.');
-    includes(looks, `- **공개 인터페이스를 바꿉니다.** deep-review 분류 작업자(triage)의 원문: parse() can now return null. 이를 보여 주는 파일: ${fileAt(head, 'src/a.ts')}.`);
+    includes(looks, `- **공개 인터페이스를 바꿉니다.** deep-review 분류 작업자의 원문: parse() can now return null. 이를 보여 주는 파일: ${fileAt(head, 'src/a.ts')}.`);
     includes(looks, '- PLAUSIBLE 판정에 기대는 수정: [지적 사항 2](#finding-2).');
   });
 });
