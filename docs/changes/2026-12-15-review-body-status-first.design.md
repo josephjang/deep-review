@@ -33,8 +33,8 @@ After this change `renderBody` joins the sections of Table 1. A section with no 
 | 5 | `outsideSection` | Renamed from `inFullSection`: a heading and a notice | R8 |
 | 6 | `looksSection` | New: takes the place of `riskSection`, and takes `reasonsToLook` from `needsSection` | R9 |
 | 7 | `notExaminedSection` | Changed: its place, and the title of its fold | R10 |
-| 8 | `othersSection` | New: the heading `othersHeading` and the sections of rows 9 and 10 | R11 |
-| 9 | `laterSection`, `leftSection` | Changed: one fold each, no heading of its own, joined by `othersSection` | R11 |
+| 8 | `othersSection` | New: the heading `othersHeading` and the folds of rows 9 and 10 | R11 |
+| 9 | `laterFold`, `leftFold` | Renamed from `laterSection` and `leftSection`: one fold each, its lines and no heading of its own, joined by `othersSection` | R11 |
 | 10 | `aboutSection` | New: takes the place of `howSection` and `trustSection`, joined by `othersSection` | R12 |
 | 11 | `lastSection` | Changed: more facts | R3 |
 
@@ -184,11 +184,11 @@ For a run whose assessment failed, blocks 2 to 4 are the fixed line `riskNotAsse
 
 The function moves in `renderBody` and changes in one place. The title of the fold of the refuted candidates is a line of facts with `refutedSummary` and the count. The item of the list that gave the same count is written only when the piece is left out. It keeps the notice of before this change.
 
-### The 2 folded lists: `listSection`, `leftBlock`
+### The 2 folded lists: `listFold`, `leftBlock`
 
-`othersSection` returns the heading `othersHeading` with what it introduces, `laterSection`, `leftSection` and `aboutSection`, one blank line between each two. `renderBody` joins it directly after `notExaminedSection`. It is in each body, because `aboutSection` always returns its fold. Without the heading, a reader reads the 3 folds at the end as a part of "What this review did not examine".
+`othersSection` returns the heading `othersHeading` with what it introduces, `laterFold`, `leftFold` and `aboutSection`, one blank line between each two. `renderBody` joins it directly after `notExaminedSection`. It is in each body, because `aboutSection` always returns its fold. Without the heading, a reader reads the 3 folds at the end as a part of "What this review did not examine".
 
-`listSection` writes no heading of its own. Its fold title is a line of facts with `leftSummary` or `laterSummary` and the count of the list. When each finding of a list is left out, the section has no fold. It is a line with the same label, the count of the findings that are not listed, and the notice of before this change.
+`listFold` writes no heading of its own, and returns the lines of its fold, not a section. Its fold title is a line of facts with `leftSummary` or `laterSummary` and the count of the list. When each finding of a list is left out, the list has no fold. It is a line with the same label, the count of the findings that are not listed, and the notice of before this change.
 
 `recordBlocks` gets a parameter that says if the record is folded. `leftBlock` passes "not folded", and gets the notice of the record, the recorded decision and the choices as blocks in view. `findingParts` passes "folded", so a line comment and a finding outside the diff keep their fold. When a step of the order takes the record, `leftBlock` shows the command that prints the finding, as before this change.
 
