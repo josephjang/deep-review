@@ -1657,7 +1657,7 @@ function notExaminedSection(view: Page, say: Speaker): Section {
 }
 
 /** The 2 folded lists and the fold of what is the same in each review under their heading, so a reader does not read them as a part of what the review did not examine (R11 of the review body that gives the status first). */
-const othersSection = (view: Page, say: Speaker): Section => ({ lines: blocks([view.words.othersHeading], laterSection(view, say).lines, leftSection(view, say).lines, aboutSection(view).lines) });
+const othersSection = (view: Page, say: Speaker): Section => ({ lines: blocks([view.words.othersHeading], laterFold(view, say), leftFold(view, say), aboutSection(view).lines) });
 
 /**
  * What is the same in each review, with the tables of trust, as one fold
@@ -1854,9 +1854,9 @@ function minorFold(view: Page, say: Speaker): string[] {
  * listed ones; one that waits on a person leaves last, in row 9 of R2 of
  * the review that always posts.
  */
-function leftSection(view: Page, say: Speaker): Section {
+function leftFold(view: Page, say: Speaker): string[] {
   const { words } = view;
-  return listSection(view, say, leftAsIs(view).filter((finding) => !listedLater(finding)), { summary: words.leftSummary, cut: words.leftCut });
+  return listFold(view, say, leftAsIs(view).filter((finding) => !listedLater(finding)), { summary: words.leftSummary, cut: words.leftCut });
 }
 
 /**
@@ -1868,9 +1868,9 @@ function leftSection(view: Page, say: Speaker): Section {
  * counted, with the notice, in place of the listed ones. None for a run
  * that lists no finding.
  */
-function laterSection(view: Page, say: Speaker): Section {
+function laterFold(view: Page, say: Speaker): string[] {
   const { words } = view;
-  return listSection(view, say, view.findings.filter(listedLater), { summary: words.laterSummary, cut: words.laterCut });
+  return listFold(view, say, view.findings.filter(listedLater), { summary: words.laterSummary, cut: words.laterCut });
 }
 
 /**
@@ -1881,16 +1881,16 @@ function laterSection(view: Page, say: Speaker): Section {
  * list is one line of its name, that count and the notice; none for no
  * finding.
  */
-function listSection(view: Page, say: Speaker, findings: readonly FindingView[], words: { readonly summary: string; readonly cut: string }): Section {
-  if (findings.length === 0) return { lines: [] };
+function listFold(view: Page, say: Speaker, findings: readonly FindingView[], words: { readonly summary: string; readonly cut: string }): string[] {
+  if (findings.length === 0) return [];
   const shown = findings.filter((finding) => shownAs(view, finding) === 'block');
   const others = findings.length - shown.length;
-  if (shown.length === 0) return { lines: [`${factsLine([[words.summary, String(others)]])} ${words.cut}`] };
+  if (shown.length === 0) return [`${factsLine([[words.summary, String(others)]])} ${words.cut}`];
   const cutNotice = others === 0 ? [] : [`${factsLine([[view.words.notListedLabel, String(others)]])} ${words.cut}`];
-  return { lines: details(labeledValue(words.summary, String(findings.length)), ...shown.map((finding) => leftBlock(view, finding, say)), cutNotice) };
+  return details(labeledValue(words.summary, String(findings.length)), ...shown.map((finding) => leftBlock(view, finding, say)), cutNotice);
 }
 
-/** The block of a finding left as is in its section (R2 of the review in the writer's words; R4 of the settled choice). */
+/** The block of a finding left as is in the fold of its list (R2 of the review in the writer's words; R4 of the settled choice). */
 function leftBlock(view: Page, finding: FindingView, say: Speaker): string[] {
   const { words } = view;
   const leave = finding.decision?.decision === 'leave' ? finding.decision : null;
