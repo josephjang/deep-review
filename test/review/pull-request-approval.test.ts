@@ -33,8 +33,8 @@ const decisionOf = (state: RunState, login: string | null = 'acme-review-bot', p
 
 const bodyOf = (state: RunState, approval: ApprovalOutcome | null = decisionOf(state)): string => renderedOf(state, null, undefined, { approval }).body;
 
-/** The lines of the body from the facts of what the run reviewed to the core of the change. */
-const headOf = (body: string, words: PullRequestWords = en): string => body.slice(body.indexOf('\n\n', body.indexOf(words.headLabel)) + 2, body.indexOf(words.coreHeading));
+/** The lines of the body from the status table to the core of the change. */
+const headOf = (body: string, words: PullRequestWords = en): string => body.slice(body.indexOf('\n\n', body.indexOf(`| ${words.waitingLabel} |`)) + 2, body.indexOf(words.coreHeading));
 
 /** An approval decision of `outcome` with `change` over its conditions. */
 const withConditions = (outcome: ApprovalOutcome, change: Record<string, unknown>): ApprovalOutcome => ({ ...outcome, approval: { ...outcome.approval, conditions: { ...outcome.approval.conditions, ...change } } });

@@ -162,16 +162,16 @@ describe('the floor', () => {
       return index;
     };
     const parts = [
-      '## deep-review\'s review of this pull request\n\nHead: `22222222`. Merge base: `11111111`. Files changed: 1. After the review: no file changed.',
+      '## deep-review\'s review of this pull request\n\n| Waiting on a person | To fix | To ask the author | Left as is | Risk of the change |',
+      '| 2 (an answer: 1, accept or reject: 1) |',
       'The text of this review does not fit the length GitHub takes, so it gives only the counts of the run, what waits on a person, and where to read the rest.',
       'Command that prints a finding: `deep-review report --run run-1 --finding <n>`.',
-      '### Summary\n\n| Findings | Critical | Major | Minor | To fix | To ask the author | Left as is |',
       'Command that applies the fixes: `deep-review review --pr 42 --fix`.',
-      '### What needs a person\n\nQuestions not answered: 1. Fixes against a written rule not accepted or rejected: 1. Choices its verifiers left to the author that deep-review did not settle: 1.',
+      '### What needs a person\n\n',
       'Command: `deep-review answer --run run-1 --finding <n>`. With one of: `--option <k>`, `--accept`, `--reject`.',
       '### What this review did not examine\n\n',
       '### How far to trust this review\n\n| Verdict | Findings |',
-      'Reviewed by: deep-review 0.0.0+dev. Runtime: claude. Run: `run-1`. Commits: 11111111..22222222.',
+      'Reviewed by: deep-review 0.0.0+dev. Runtime: claude. Run: `run-1`. Commits: 11111111..22222222. Files changed: 1. After the review: no file changed.',
     ];
     const indexes = parts.map(at);
     assert.deepEqual([...indexes].sort((a, b) => a - b), indexes);
@@ -194,7 +194,7 @@ describe('the floor', () => {
     assert.equal(form.places.length, 2000);
     assert.equal(stepsOf(form).at(-1), 'floor');
     assert.ok(form.body.length < 60_000, String(form.body.length));
-    includes(form.body, '| 2000 |');
+    includes(form.body, '| 0 | 1334 (major 667, minor 667) | 0 | 666 |');
     assert.equal(form.comments.length, 67, 'the fixes on lines 100 to 199, each with its comment');
     for (const comment of form.comments) assert.ok(comment.body.length <= 60_000);
   });
@@ -223,7 +223,8 @@ describe('what is left out, in the language the run recorded (R6, R10 of the rev
     const floor = renderedOf(korean(run()), answerPadded(70_000), noLine);
     assert.equal(stepsOf(floor).at(-1), 'floor');
     includes(floor.body, ko.floorNotice);
-    includes(floor.body, `${ko.waitingLabels.questions}: 1.`);
+    includes(floor.body, `| ${ko.waitingLabel} |`);
+    includes(floor.body, `${ko.needValues.answer}: 1`);
     const comment = renderedOf(korean(run()), answerPadded(70_000), filesWith());
     includes(comment.comments[0]!.body, ko.commentFactsNotice);
     includes(comment.body, `${ko.leftOutLabels.commentTexts}: 1.`);

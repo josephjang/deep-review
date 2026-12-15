@@ -126,12 +126,12 @@
     },
     "reviews": [
       [
-        "Related repositories: `git.example.com/shop/billing-db@bbbbbbbbbbbb`.",
-        "- Guidelines unavailable to the namer: `docs/team2`. Cause: default HEAD missing. Check the default branch and git access. Start a new review after repair. Resuming keeps this failure."
+        "- Guidelines unavailable to the namer: `docs/team2`. Cause: default HEAD missing. Check the default branch and git access. Start a new review after repair. Resuming keeps this failure.",
+        "Related repositories: `git.example.com/shop/billing-db@bbbbbbbbbbbb`."
       ],
       [
-        "관련 저장소: `git.example.com/shop/billing-db@bbbbbbbbbbbb`.",
-        "- 저장소를 선택할 때 사용하지 못한 지침: `docs/team2`. 원인: 기본 HEAD 없음. 기본 브랜치와 Git 접근 권한을 확인하세요. 문제를 해결한 뒤 새 리뷰를 시작하세요. 재개하면 이 실패 기록이 유지됩니다."
+        "- 저장소를 선택할 때 사용하지 못한 지침: `docs/team2`. 원인: 기본 HEAD 없음. 기본 브랜치와 Git 접근 권한을 확인하세요. 문제를 해결한 뒤 새 리뷰를 시작하세요. 재개하면 이 실패 기록이 유지됩니다.",
+        "관련 저장소: `git.example.com/shop/billing-db@bbbbbbbbbbbb`."
       ]
     ]
   },

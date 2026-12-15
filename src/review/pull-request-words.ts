@@ -19,7 +19,7 @@ import type { Layer } from '../config/settings.ts';
 import { riskMeanings, riskNotAssessed, riskOlder, type FindingStatus, type GapFacts } from './brief.ts';
 import { koreanParticle, type FindingNaming, type IdName } from './finding-names.ts';
 import { capitalized } from './markdown.ts';
-import type { FixPass } from './pull-request-view.ts';
+import type { FixPass, Need } from './pull-request-view.ts';
 import type { RelatedEntryGapCause, RelatedListCause } from '../related/gaps.ts';
 import { leaveReasonWords, settleStepWords, type ApprovalReason, type CitationResult, type ApprovingPolicy, type ChangeConditionName, type FindingKind, type LeaveReason, type SettleStep, type VerdictBasis } from './vocabulary.ts';
 
@@ -46,6 +46,9 @@ export type WholePiece = 'minor-table' | 'risk-reasons' | 'refuted' | 'diagrams'
 
 /** The decision on a finding as its facts name it, a fix against a written rule apart. */
 export type DecisionValue = 'fix' | 'fix-against-rule' | 'ask' | 'leave';
+
+/** The words of the status table besides its labels and the names of the needs (R2 of the review body that gives the status first): the answered questions, the list for a later change, the worst case and a person's grade, each before a colon and its value, and the fixed values of a run with no grade of deep-review's. */
+export type StatusWord = 'answered' | 'later' | 'worstCase' | 'personGraded' | 'notAssessed' | 'older';
 
 /** The labels of the counts of the run that the review shows as tables. */
 export interface CountLabels {
@@ -79,8 +82,10 @@ export interface DiagramNodes {
 /** The words of a review on the pull request in one language (R9, TD4 of the review in the writer's words). */
 export interface PullRequestWords {
   readonly heading: string;
-  readonly headLabel: string;
-  readonly baseLabel: string;
+  /** The head of the first column of the status table, the name of each need a finding can have, and the other words of its cells (R2, R17 of the review body that gives the status first). */
+  readonly waitingLabel: string;
+  readonly needValues: Readonly<Record<Need, string>>;
+  readonly statusWords: Readonly<Record<StatusWord, string>>;
   readonly filesLabel: string;
   readonly afterLabel: string;
   readonly afterValues: Readonly<Record<FixPass, string>>;
@@ -273,7 +278,6 @@ export interface PullRequestWords {
   readonly laterHeading: string;
   readonly laterSummary: string;
   readonly laterCut: string;
-  readonly laterLabel: string;
   readonly settingNotices: Readonly<Record<'follow-up' | 'leave', string>>;
   readonly settingLabel: string;
   readonly originLabel: string;
@@ -317,7 +321,6 @@ export interface PullRequestWords {
   readonly findingDiagramCut: string;
   readonly floorNotice: string;
   readonly commentFactsNotice: string;
-  readonly waitingLabels: Readonly<Record<'questions' | 'departures' | 'choices', string>>;
 
   /** The words of the approval block and of the line of no approval (R9, R10, R11 of the review that approves). */
   readonly approvalLabel: string;
@@ -429,8 +432,9 @@ function englishRefuted(before: string, after: string): IdName {
 
 const english: PullRequestWords = {
   heading: '## deep-review\'s review of this pull request',
-  headLabel: 'Head',
-  baseLabel: 'Merge base',
+  waitingLabel: 'Waiting on a person',
+  needValues: { nothing: 'nothing', answer: 'an answer', 'accept-or-reject': 'accept or reject', choice: 'a choice to settle', 'new-review': 'a new review' },
+  statusWords: { answered: 'answered', later: 'for a later change', worstCase: 'worst case', personGraded: 'a person graded', notAssessed: 'not assessed', older: 'not assessed, older run' },
   filesLabel: 'Files changed',
   afterLabel: 'After the review',
   afterValues: { 'to-come': 'no file changed', continued: 'the run went on into its fix pass' },
@@ -714,7 +718,6 @@ const english: PullRequestWords = {
   laterHeading: '### For a later change',
   laterSummary: 'The findings for a later change',
   laterCut: 'To fit the length GitHub takes, these findings for a later change are not listed here; the report of the run holds each.',
-  laterLabel: 'Findings for a later change',
   settingNotices: {
     'follow-up': 'This review does not ask this change to correct this defect, which the change did not make. The setting below lists it for a later change.',
     leave: 'This review does not ask this change to correct this defect, which the change did not make, as the setting below says.',
@@ -771,7 +774,6 @@ const english: PullRequestWords = {
   coreDiagramCut: 'To fit the length GitHub takes, the diagram of the change is left out; the writer\'s answer on the machine that holds the run keeps it.',
   findingDiagramCut: 'To fit the length GitHub takes, the diagram of this finding is left out; the writer\'s answer on the machine that holds the run keeps it.',
   floorNotice: 'The text of this review does not fit the length GitHub takes, so it gives only the counts of the run, what waits on a person, and where to read the rest. The report of the run, on the machine of the person who ran the review, prints each finding with its evidence and its decision in the words of the workers that recorded them, with the command below; the texts of deep-review\'s writer are kept in its answer on that machine, and no command prints them.',
-  waitingLabels: { questions: 'Questions not answered', departures: 'Fixes against a written rule not accepted or rejected', choices: 'Choices its verifiers left to the author that deep-review did not settle' },
   commentFactsNotice: 'The text of this finding does not fit the length GitHub takes for a comment; the report of the run prints the finding, in the words of the workers that recorded it, and deep-review\'s writer\'s text of it is kept in its answer on the machine of the person who ran the review.',
 
   approvalLabel: 'Approval',
@@ -846,8 +848,9 @@ function koreanRefuted(before: string, after: string): IdName {
 
 const korean: PullRequestWords = {
   heading: '## deep-review의 풀 리퀘스트 리뷰',
-  headLabel: 'Head',
-  baseLabel: 'Merge base',
+  waitingLabel: '사람을 기다림',
+  needValues: { nothing: '없음', answer: '답', 'accept-or-reject': '받아들이거나 거부', choice: '선택 결정', 'new-review': '새 리뷰' },
+  statusWords: { answered: '답함', later: '나중 변경으로 미룸', worstCase: '최악의 경우', personGraded: '사람이 매긴 등급', notAssessed: '평가하지 않음', older: '평가하지 않음, 이전 실행' },
   filesLabel: '바뀐 파일',
   afterLabel: '리뷰 뒤',
   afterValues: { 'to-come': '바꾼 파일 없음', continued: '같은 실행의 수정 단계로 넘어감' },
@@ -1149,7 +1152,6 @@ const korean: PullRequestWords = {
   laterHeading: '### 나중 변경으로 미룬 지적 사항',
   laterSummary: '나중 변경으로 미룬 지적 사항',
   laterCut: 'GitHub가 받는 길이에 맞추느라 나중 변경으로 미룬 지적 사항들은 여기에 적지 않았습니다. 실행 보고서에 모두 있습니다.',
-  laterLabel: '나중 변경으로 미룬 지적 사항',
   settingNotices: {
     'follow-up': '이 리뷰는 이 변경이 만들지 않은 이 결함을 이 변경에서 고치라고 요구하지 않습니다. 아래 설정에 따라 이 결함을 나중 변경에서 고칠 목록에 올렸습니다.',
     leave: '이 리뷰는 아래 설정에 따라, 이 변경이 만들지 않은 이 결함을 이 변경에서 고치라고 요구하지 않습니다.',
@@ -1206,7 +1208,6 @@ const korean: PullRequestWords = {
   coreDiagramCut: 'GitHub가 받는 길이에 맞추느라 변경의 다이어그램은 뺐습니다. 설명 모델의 원래 답은 실행 기록이 있는 컴퓨터에 남아 있습니다.',
   findingDiagramCut: 'GitHub가 받는 길이에 맞추느라 이 지적 사항의 다이어그램은 뺐습니다. 설명 모델의 원래 답은 실행 기록이 있는 컴퓨터에 남아 있습니다.',
   floorNotice: '이 리뷰의 글은 GitHub가 받는 길이에 들어가지 않아, 실행의 수, 사람을 기다리는 것, 나머지를 읽을 곳만 적었습니다. 이 리뷰를 실행한 사람의 컴퓨터에 있는 실행 보고서는 아래 명령으로 각 지적 사항을 근거와 함께, 결정은 그것을 기록한 작업자의 원문으로 보여 줍니다. deep-review 설명 모델이 쓴 글은 그 컴퓨터에 있는 설명 모델의 답에 남아 있으며, 이를 보여 주는 명령은 없습니다.',
-  waitingLabels: { questions: '답하지 않은 질문', departures: '받아들이거나 거부하지 않은 명문화된 규칙과 다른 수정', choices: '검증자가 작성자에게 남겼고 deep-review가 정하지 않은 선택' },
   commentFactsNotice: '이 지적 사항의 본문은 GitHub가 댓글로 받는 길이에 들어가지 않습니다. 실행 보고서가 이 지적 사항을 기록한 작업자의 원문으로 보여 주며, deep-review 설명 모델이 쓴 본문은 이 리뷰를 실행한 사람의 컴퓨터에 있는 설명 모델의 답에 남아 있습니다.',
 
   approvalLabel: '승인',

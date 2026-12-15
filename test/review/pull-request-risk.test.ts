@@ -155,24 +155,26 @@ describe('a review whose text of the risk does not fit (R10 of the risk of a cha
     assert.match(form.body, /This review does not hold all of the run: [^\n]*the reasons for the grade of the risk/);
   });
 
-  it('still gives the two grades, what they mean and that a model chose them in its floor, or the fixed line of a run with no grade', () => {
+  it('still gives the two grades in the status table, what they mean and that a model chose them in its floor, or the fixed value of a run with no grade', () => {
     const floorOf = (state: RunState): string => {
       const form = renderedOf(state, { ...answerOf({ text: 'q'.repeat(maxPostedLength), unconfirmed: ['u'] }), summary: 'q'.repeat(maxPostedLength) });
       assert.equal(form.leftOut.body.at(-1)?.piece, 'floor');
       return form.body;
     };
     const floor = floorOf(assessed().fold());
-    includes(floor, `\n\nRisk of the change: medium. Worst case: high.\n\n${pullRequestWordTables.en.riskMeanings}\n\n### Summary`);
+    includes(floor, '| medium (worst case: high) |\n\n');
+    includes(floor, `\n\n${pullRequestWordTables.en.riskMeanings}\n\n### What needs a person`);
     includes(section(floor, '### How far to trust this review'), pullRequestWordTables.en.riskModelNotice);
     const failed = floorOf(assessed(assessorFails).fold());
-    includes(failed, '\n\nThe risk of this change was not assessed.\n\n### Summary');
+    includes(failed, '| not assessed |\n\n');
+    excludes(failed, pullRequestWordTables.en.riskMeanings);
     includes(section(failed, '### What needs a person'), 'Reasons to look: not judged for this run.');
-    // A person's grade stands beside deep-review's, without its note, or after the line that none was given (R12).
+    // A person's grade stands beside deep-review's, without its note, or beside the value that none was given (R12).
     const graded = (assess: (history: History) => History): string => floorOf(assessed(assess).add('risk.graded', { grade: 'low', note: 'readers elsewhere' }).fold());
-    includes(graded(assessorAnswers()), `\n\nRisk of the change: medium. Worst case: high. A person's grade of the risk: low.\n\n${pullRequestWordTables.en.riskMeanings}\n\n### Summary`);
-    includes(graded(assessorFails), '\n\nThe risk of this change was not assessed. A person\'s grade of the risk: low.\n\n### Summary');
+    includes(graded(assessorAnswers()), '| medium (worst case: high, a person graded: low) |\n\n');
+    includes(graded(assessorFails), '| not assessed (a person graded: low) |\n\n');
     excludes(graded(assessorAnswers()), 'readers elsewhere');
     excludes(failed, pullRequestWordTables.en.riskModelNotice);
-    includes(floorOf(withWrittenForm(pullRequestRun()).fold()), '\n\nThis run was configured before deep-review assessed the risk of a change.\n\n### Summary');
+    includes(floorOf(withWrittenForm(pullRequestRun()).fold()), '| not assessed, older run |\n\n');
   });
 });

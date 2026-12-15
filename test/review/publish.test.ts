@@ -401,7 +401,8 @@ describe('publish', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
     const text = printed.kind === 'dry-run' ? printed.lines.join('\n') : '';
     // The findings go where they go in the review of the read-only run of the same head.
     assert.ok(text.startsWith(`Dry run: run ${runId} would post one review to https://github.com/acme/widgets/pull/42, on its head ${commitsOf(box).head}; nothing is posted or recorded.\nWhere each finding goes:\n- 1 (SCAN-1): a comment on src/a.ts:2\n- 2 (SCAN-2): a comment on src/b.ts:1\n- 3 (SWEEP-1): in the body, left as is (src/a.ts:5)\n`), text);
-    assert.ok(text.includes('After the review: the run went on into its fix pass.\n\nThe fix pass ran on the machine of the person who ran the review. Its edits are not part of this review'), text);
+    assert.ok(text.includes('|\n\nThe fix pass ran on the machine of the person who ran the review. Its edits are not part of this review'), text);
+    assert.ok(text.includes('After the review: the run went on into its fix pass.'), text);
     assert.ok(text.includes('What the fix pass changes reaches this branch only when the person who ran the review pushes it.'), text);
     for (const gone of ['no file changed', '--fix', 'Current status: fixed']) assert.ok(!text.includes(gone), `no ${gone}`);
     assert.equal(writes(dry.script), 0);

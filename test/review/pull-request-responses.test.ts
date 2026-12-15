@@ -147,7 +147,7 @@ describe('a body that does not fit, with findings for a later change (R12)', () 
     includes(sectionOf(cut.body, en.laterHeading), `Not listed here: 1. ${en.laterCut}`);
     const floor = renderedOf(state, { ...padded(70_000), summary: 's'.repeat(70_000) });
     assert.equal(stepsOf(floor).at(-1), 'floor');
-    includes(floor.body, `${en.laterLabel}: 1.`);
+    includes(floor.body, `(${en.statusWords.later}: 1)`);
   });
 });
 
@@ -214,21 +214,22 @@ describe('an origin a person records after the writer wrote (R2, R19, R20)', () 
 
 describe('the next step after an origin a person records after the writer wrote (R1 of the consistency fixes of the review on a pull request)', () => {
   const summary = (form: PullRequestForm): string => sectionOf(form.body, en.summaryHeading);
+  const status = (form: PullRequestForm): string => sectionOf(form.body, en.heading);
   const areas = (form: PullRequestForm): string => sectionOf(form.body, en.areasHeading);
   /** RIPPLE-1, left for a later change as decided, which a person's origin `introduced` makes a fix. */
   const promoted = (): History => respondingPullRequest({ major: 'follow-up' }, [ripple(), sweepLeft]).add('origin.judged', { id: 'RIPPLE-1', value: 'introduced', note: null });
 
-  it('counts the demand as it stands below the summary table, links the finding the origin changed and gives the command that applies the fixes, and the major findings link it, with no approval', () => {
+  it('counts the demand as it stands below the status table, links the finding the origin changed and gives the command that applies the fixes in the summary, and the major findings link it, with no approval', () => {
     const state = promoted().fold();
     const after = renderedOf(state, null, undefined, { approval: decisionOf(state) });
     assert.equal(placeOf(after, 1, headings), en.laterHeading);
     includes(after.body, 'Approval: not given.');
+    includes(status(after), `${en.currentDemandLabels.fixNow}: 1. ${en.currentDemandLabels.openQuestions}: 0. ${en.currentDemandLabels.needsNewReview}: 0. ${en.currentDemandLabels.changedByOrigin}: [Finding 1](#finding-1).`);
     const given = summary(after);
-    includes(given, `${en.currentDemandLabels.fixNow}: 1. ${en.currentDemandLabels.openQuestions}: 0. ${en.currentDemandLabels.needsNewReview}: 0. ${en.currentDemandLabels.changedByOrigin}: [Finding 1](#finding-1).`);
     includes(given, `${en.nextNotices['to-come']} ${en.fixCommandLabel}: \`deep-review review --pr 42 --fix\`.`);
     excludes(given, en.nextNotices.nothing);
     excludes(given, en.contradictedNextNotice);
-    assert.ok(given.indexOf(en.currentDemandLabels.fixNow) < given.indexOf(en.nextNotices['to-come']), given);
+    assert.ok(after.body.indexOf(en.currentDemandLabels.fixNow) < after.body.indexOf(en.nextNotices['to-come']), after.body);
     includes(areas(after), `${en.noMajorDecided} ${en.lateMajorLabel}: [Finding 1](#finding-1).`);
     excludes(areas(after), en.noMajor);
     const before = renderedOf(respondingPullRequest({ major: 'follow-up' }, [ripple(), sweepLeft]).fold(), null);
@@ -244,23 +245,23 @@ describe('the next step after an origin a person records after the writer wrote 
     includes(given, '**[Finding 1](');
     includes(given, `${en.lateMajorLabel}: [Finding 2](#finding-2).`);
     excludes(given, en.noMajorDecided);
-    includes(summary(after), `${en.currentDemandLabels.fixNow}: 2.`);
+    includes(status(after), `${en.currentDemandLabels.fixNow}: 2.`);
   });
 
   it('gives the notice that nothing needs to change and no command when an origin lets a setting leave the one fix, and the line of the finding says it is left as is', () => {
     const history = respondingPullRequest({ major: 'follow-up' }, [ripple('introduced'), sweepLeft]).add('origin.judged', { id: 'RIPPLE-1', value: 'existing', note: null });
     const after = renderedOf(history.fold(), null, noLine);
-    const given = summary(after);
-    includes(given, `${en.currentDemandLabels.fixNow}: 0. ${en.currentDemandLabels.openQuestions}: 0. ${en.currentDemandLabels.needsNewReview}: 0. ${en.currentDemandLabels.changedByOrigin}: [Finding 1](#finding-1).`);
-    includes(given, en.nextNotices.nothing);
-    excludes(given, '--fix');
+    includes(status(after), `${en.currentDemandLabels.fixNow}: 0. ${en.currentDemandLabels.openQuestions}: 0. ${en.currentDemandLabels.needsNewReview}: 0. ${en.currentDemandLabels.changedByOrigin}: [Finding 1](#finding-1).`);
+    includes(summary(after), en.nextNotices.nothing);
+    excludes(status(after), '--fix');
+    excludes(summary(after), '--fix');
     includes(areas(after), `${en.currentStatusLabel}: ${en.statusValues.left}.`);
     excludes(areas(renderedOf(respondingPullRequest({ major: 'follow-up' }, [ripple('introduced'), sweepLeft]).fold(), null, noLine)), `${en.currentStatusLabel}: `);
   });
 
   it('says a contradicted decision needs a new review and gives no --fix command, alone, beside another fix and on a run that went on into its fix pass', () => {
     const alone = renderedOf(respondingPullRequest({ major: 'leave' }, [ripple(), sweepLeft]).add('origin.judged', { id: 'SWEEP-1', value: 'introduced', note: null }).fold(), null);
-    includes(summary(alone), `${en.currentDemandLabels.fixNow}: 0. ${en.currentDemandLabels.openQuestions}: 0. ${en.currentDemandLabels.needsNewReview}: 1. ${en.currentDemandLabels.changedByOrigin}: [Finding 2](#finding-2).`);
+    includes(status(alone), `${en.currentDemandLabels.fixNow}: 0. ${en.currentDemandLabels.openQuestions}: 0. ${en.currentDemandLabels.needsNewReview}: 1. ${en.currentDemandLabels.changedByOrigin}: [Finding 2](#finding-2).`);
     includes(summary(alone), en.contradictedNextNotice);
     excludes(summary(alone), en.nextNotices.nothing);
     excludes(summary(alone), '--fix');
@@ -288,8 +289,8 @@ describe('the next step after an origin a person records after the writer wrote 
     excludes(unanswered.body, en.lateAnswerSettingNotice);
     const after = renderedOf(before().add('answer.recorded', answer('RIPPLE-1', 'accept')).fold(), null);
     includes(areas(after), `${en.noMajorDecided} ${en.lateMajorLabel}: [Finding 1](#finding-1).`);
-    includes(summary(after), `${en.currentDemandLabels.fixNow}: 1. ${en.currentDemandLabels.openQuestions}: 0. ${en.currentDemandLabels.needsNewReview}: 0.\n`);
-    excludes(summary(after), en.currentDemandLabels.changedByOrigin);
+    includes(status(after), `${en.currentDemandLabels.fixNow}: 1. ${en.currentDemandLabels.openQuestions}: 0. ${en.currentDemandLabels.needsNewReview}: 0.\n`);
+    excludes(after.body, en.currentDemandLabels.changedByOrigin);
     includes(after.body, `${en.lateAnswerSettingNotice} ${en.answeredOnLabel}: `);
     const afterKo = renderedOf(korean(before()).add('answer.recorded', answer('RIPPLE-1', 'accept')).fold(), null);
     includes(afterKo.body, `${ko.lateAnswerSettingNotice} ${ko.answeredOnLabel}: `);
@@ -306,7 +307,7 @@ describe('the next step after an origin a person records after the writer wrote 
 
   it('takes the counts and the notices from the Korean table', () => {
     const after = renderedOf(korean(promoted()).fold(), null);
-    const given = sectionOf(after.body, ko.summaryHeading);
+    const given = sectionOf(after.body, ko.heading);
     includes(given, `${ko.currentDemandLabels.fixNow}: 1. ${ko.currentDemandLabels.openQuestions}: 0. ${ko.currentDemandLabels.needsNewReview}: 0. ${ko.currentDemandLabels.changedByOrigin}: [`);
     includes(sectionOf(after.body, ko.areasHeading), `${ko.noMajorDecided} ${ko.lateMajorLabel}: [`);
     const contradicted = renderedOf(korean(respondingPullRequest({ major: 'leave' }, [ripple(), sweepLeft])).add('origin.judged', { id: 'SWEEP-1', value: 'introduced', note: null }).fold(), null);
