@@ -704,22 +704,50 @@ function settledFacts(view: FormView, finding: FindingView): string[][] {
   return [[factsLine([[view.words.settledByLabel, valueList([...new Set(settled.map((entry) => view.words.settleSteps[entry.by]))])]])]];
 }
 
-type Surface = 'comment' | 'block' | 'list';
+type Surface = 'comment' | 'block';
+
+interface DecisionContent {
+  readonly ask: NonNullable<FindingView['written']>['ask'];
+  readonly departure: string | null;
+  readonly approachWithDeparture: boolean;
+  readonly record: {
+    readonly approach: boolean;
+    readonly departure: boolean;
+    readonly options: boolean;
+  };
+}
+
+/** Select the details and their complementary record once, independently of notices and folds. */
+function decisionContent(finding: FindingView, source: 'writer-first' | 'recorded-details'): DecisionContent {
+  const written = source === 'writer-first' ? finding.written : null;
+  const departure = written?.fix?.departure ?? null;
+  const approachWithDeparture = source === 'recorded-details' && finding.departure !== null;
+  return {
+    ask: written?.ask ?? null,
+    departure,
+    approachWithDeparture,
+    record: {
+      approach: !approachWithDeparture,
+      departure: departure !== null || finding.departure === null,
+      options: source === 'writer-first' || finding.question === null,
+    },
+  };
+}
 
 const answerNotice = (words: PullRequestWords, surface: Surface): string => surface === 'comment' ? words.commentAnswerNotice : words.blockAnswerNotice;
 
 /** A departure restored to a list needs the full recorded approach even when the separate record does not fit. */
-function departureBlocks(view: FormView, finding: FindingView, say: Speaker, surface: Surface): string[][] {
+function departureBlocks(view: FormView, finding: FindingView, say: Speaker, surface: Surface, content: DecisionContent): string[][] {
   const { words } = view;
   const { departure } = finding;
   if (departure === null) return [];
-  const written = surface === 'list' ? null : finding.written?.fix?.departure ?? null;
+  const written = content.departure;
   const text: string[][] = [];
   if (written !== null) {
     text.push([`${words.departureLabel} ${sentenceText(say.prose(written))}`]);
   } else {
     const record = departureRecord(view, finding, say);
-    if (surface === 'list') record.push(`- ${words.approachLabel}: ${say.sentence(departure.fix)}`);
+    if (content.approachWithDeparture) record.push(`- ${words.approachLabel}: ${say.sentence(departure.fix)}`);
     text.push([words.departureLabel], record);
   }
   if (openDeparture(finding)) {
@@ -771,11 +799,11 @@ function optionsCards(words: PullRequestWords, question: Question, open: boolean
   });
 }
 
-function questionBlocks(view: FormView, finding: FindingView, say: Speaker, surface: Surface): string[][] {
+function questionBlocks(view: FormView, finding: FindingView, say: Speaker, surface: Surface, content: DecisionContent): string[][] {
   const { words } = view;
   const { question } = finding;
   if (question === null) return [];
-  const ask = surface === 'list' ? null : finding.written?.ask ?? null;
+  const { ask } = content;
   const asked = ask === null ? recordedWords(view, 'decider', say.sentence(question.question)) : sentenceText(say.prose(ask.question));
   const open = openQuestion(finding);
   const parts = [[`${words.questionLabel} ${asked}`], ...optionsCards(words, question, open, ask, say)];
@@ -806,7 +834,7 @@ function questionBlocks(view: FormView, finding: FindingView, say: Speaker, surf
  * status first). None for a finding with no record (`hasRecord`), which
  * the order gives no record step either.
  */
-function recordBlocks(view: Page, finding: FindingView, say: Speaker, shape: 'folded' | 'inline'): string[] {
+function recordBlocks(view: Page, finding: FindingView, say: Speaker, shape: 'folded' | 'inline', content: DecisionContent): string[] {
   const { words } = view;
   if (!hasRecord(finding)) return [];
   const { decision } = finding;
@@ -818,18 +846,16 @@ function recordBlocks(view: Page, finding: FindingView, say: Speaker, shape: 'fo
     const fold = writerText.length === 0 ? [] : shape === 'folded' ? details(words.fixTextSummary, ...writerText) : blocks(...writerText);
     return blocks(fold, [`${words.recordLeftOut} ${factsLine([[words.printCommandLabel, codeSpan(reportCommand(view, finding.finding.number))]])}`], choiceRecord(view, finding, say, 'open'));
   }
-  // A restored question or departure in a list already shows its recorded
-  // options or approach outside this record, even when the record is cut.
+  // The content policy keeps details complete even when this record is cut.
   const recorded: string[] = [];
   if (decision.decision === 'fix') {
-    if (shape === 'folded' || finding.departure === null) recorded.push(`- ${words.approachLabel}: ${say.sentence(decision.fix.approach)}`);
+    if (content.record.approach) recorded.push(`- ${words.approachLabel}: ${say.sentence(decision.fix.approach)}`);
     for (const option of decision.fix.rejected) recorded.push(`- ${words.rejectedLabel}: ${say.sentence(option.option)} ${words.rejectedWhyLabel}: ${say.sentence(option.reason)}`);
     // Here when the writer restated the departure, so the block holds no recorded words of it, or when the brief gives none since a setting leaves the finding, so the record keeps the departure the decider planned (R7 of what a review asks).
-    const restated = shape === 'folded' && finding.written?.fix?.departure !== null && finding.written?.fix?.departure !== undefined;
-    if (decision.departure !== null && (restated || finding.departure === null)) recorded.push(...departureRecord(view, finding, say));
+    if (decision.departure !== null && content.record.departure) recorded.push(...departureRecord(view, finding, say));
   }
   // The question and the options come from the decision, since the brief gives no question for an ask that a setting leaves (R7 of what a review asks).
-  if (decision.decision === 'ask' && (shape === 'folded' || finding.question === null)) {
+  if (decision.decision === 'ask' && content.record.options) {
     if (finding.question === null) recorded.push(`- ${words.questionRecordLabel}: ${say.sentence(decision.ask.question)}`);
     decision.ask.options.forEach((option, index) => recorded.push(`- ${words.optionLabel} ${String(index + 1)}: ${say.sentence(option.option)} ${words.costLabel}: ${say.sentence(option.cost)} ${words.ruleLabel}: ${say.sentence(option.rule)}`));
   }
@@ -849,11 +875,12 @@ const reportCommand = (view: FormView, finding: number | '<n>'): string => `deep
 function decisionBlocks(view: Page, finding: FindingView, say: Speaker, surface: Surface): string[][] {
   const { words } = view;
   const { decision } = finding;
+  const content = decisionContent(finding, 'writer-first');
   if (decision?.decision === 'fix') {
     const action = actionText(view, finding, say, decision.fix.approach);
-    return [[`${words.actionLabel} ${action}`], ...settledFacts(view, finding), ...departureBlocks(view, finding, say, surface), recordBlocks(view, finding, say, 'folded')];
+    return [[`${words.actionLabel} ${action}`], ...settledFacts(view, finding), ...departureBlocks(view, finding, say, surface, content), recordBlocks(view, finding, say, 'folded', content)];
   }
-  if (decision?.decision === 'ask') return [...questionBlocks(view, finding, say, surface), recordBlocks(view, finding, say, 'folded')];
+  if (decision?.decision === 'ask') return [...questionBlocks(view, finding, say, surface, content), recordBlocks(view, finding, say, 'folded', content)];
   return [];
 }
 
@@ -1973,6 +2000,7 @@ function listFold(view: Page, say: Speaker, findings: readonly FindingView[], wo
 /** The block of a finding left as is in the fold of its list (R2 of the review in the writer's words; R4 of the settled choice). */
 function leftBlock(view: Page, finding: FindingView, say: Speaker): string[] {
   const { words } = view;
+  const content = decisionContent(finding, 'recorded-details');
   const leave = finding.decision?.decision === 'leave' ? finding.decision : null;
   const by = leave?.leave.supersededBy ?? null;
   const byFinding = by === null ? null : view.findings.find((candidate) => candidate.finding.id === by || candidate.finding.merged.includes(by)) ?? null;
@@ -1988,11 +2016,11 @@ function leftBlock(view: Page, finding: FindingView, say: Speaker): string[] {
     ...settingNoticeLines(view, finding, say),
     ...lateOriginLines(view, finding, say),
     ...lateAnswerSettingLines(view, finding),
-    ...questionBlocks(view, finding, say, 'list'),
-    ...departureBlocks(view, finding, say, 'list'),
+    ...questionBlocks(view, finding, say, 'block', content),
+    ...departureBlocks(view, finding, say, 'block', content),
     ...settledFacts(view, finding),
     [verdictLine(view, finding)],
-    finding.left === null ? choiceRecord(view, finding, say) : recordBlocks(view, finding, say, 'inline'),
+    finding.left === null ? choiceRecord(view, finding, say) : recordBlocks(view, finding, say, 'inline', content),
   );
 }
 

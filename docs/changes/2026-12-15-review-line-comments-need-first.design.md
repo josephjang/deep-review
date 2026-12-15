@@ -211,6 +211,8 @@ Use `openQuestion` and `openDeparture` for the commands (D7). For an answer, sho
 
 Keep each recorded option or approach once in this block. When the details already give the same recorded text, omit that copy from the inline record. Keep the grounds, rejected alternatives and choices under their existing rules. Without a record, keep the existing call of `choiceRecord`. The details leave with the block at the `left` step, never at the `record` step (TD3).
 
+`decisionContent` selects the details and their complementary record content together. Ordinary finding blocks prefer the writer's explanation; restored list items use recorded details. `questionBlocks`, `departureBlocks` and `recordBlocks` share this policy, while the notice surface and record folding control presentation alone.
+
 ### D12: The shortest form of a comment
 
 `commentOf` keeps its 3 renders and its limit. The shortest form becomes:
