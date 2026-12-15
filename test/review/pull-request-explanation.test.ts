@@ -12,7 +12,7 @@ import type { Gh } from '../../src/github/gh.ts';
 import { recordedAnswerOf } from '../../src/review/explanation.ts';
 import { resolvePullRequestScope, type ScopeSource } from '../../src/review/controller.ts';
 import { fakeGhWith, type FakeGhStep } from '../helpers/fake-gh.ts';
-import { assessorAnswer, deciderAnswer, writerAnswer, type Script } from '../helpers/fake-runtime.ts';
+import { assertWriterReads, assessorAnswer, deciderAnswer, writerAnswer, type Script } from '../helpers/fake-runtime.ts';
 import { reviewScript } from '../helpers/fix-pass-fixture.ts';
 import { fakeClaude } from '../helpers/launcher.ts';
 import { commitAll, git, write } from '../helpers/repository.ts';
@@ -153,6 +153,7 @@ describe('the explanation of a read-only run of a pull request', { timeout: 600_
     // On Claude Code the writer reads files and runs no shell, and its prompt holds neither the title nor the body of the pull request (PD8).
     const seen = JSON.parse(readFileSync(recordFile, 'utf8')) as { argv: string[]; stdin: string };
     assert.equal(seen.argv[seen.argv.indexOf('--tools') + 1], 'Read,Glob,Grep');
+    assertWriterReads(seen.stdin);
     assert.doesNotMatch(seen.stdin, /Parse with a guard|Why the parser needs a guard/);
     // It is given the commit messages of the change, as the triage is (TD7 of the core of the change on the pull request).
     assert.match(seen.stdin, /^### The commit messages of the change$/m);

@@ -606,6 +606,14 @@ describe('codex decode', () => {
     assert.deepEqual(decode(stream(started, turnStarted, update, ...agent(message), done)).result, answered);
   });
 
+  for (const [tool, empty] of [['list_mcp_resources', { resources: [] }], ['list_mcp_resource_templates', { resourceTemplates: [] }]] as const) {
+    it(`rejects ${tool} on the built-in server even with an empty result and a valid answer`, () => {
+      const item = { id: 'm', type: 'mcp_tool_call', server: 'codex', tool, arguments: {}, status: 'completed', result: { content: [], structured_content: empty }, error: null };
+      const decoded = decode(stream(started, turnStarted, { type: 'item.completed', item }, ...agent(message), done));
+      assert.match(failure(decoded), /used mcp_tool_call/);
+    });
+  }
+
   const failures: [string, () => string, RegExp, (string | null)?][] = [
     ['two thread.started events', () => stream(started, { ...started, thread_id: 'other' }, ...agent(message), done), /started 2 threads/],
     ['no thread.started event', () => stream(turnStarted, ...agent(message), done), /started 0 threads/],

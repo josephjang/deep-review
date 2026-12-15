@@ -13,6 +13,7 @@ import { GitHubCallError } from '../../src/github/errors.ts';
 import type { Gh } from '../../src/github/gh.ts';
 import { resolvePullRequestScope, type ReviewOptions, type ReviewOutcome, type ScopeSource } from '../../src/review/controller.ts';
 import { flagCheckSettings } from '../../src/review/checks/discover.ts';
+import { recordedAnswerOf } from '../../src/review/explanation.ts';
 import { captureScope } from '../../src/scope/capture.ts';
 import { PublicationOpenError, ReviewRefusedError } from '../../src/review/errors.ts';
 import { acquireRunLock, acquireStartLock } from '../../src/review/lock.ts';
@@ -138,6 +139,32 @@ const reviewUrl = 'https://github.com/acme/widgets/pull/42#pullrequestreview-1';
 
 // R7, R8, R13, R14 of the review on the pull request, and "Publish" of its design.
 describe('publish', { timeout: 900_000, concurrency: sandboxConcurrency }, () => {
+  it('posts the title from the Codex writer on the line it read even when another read exits 1', async (t) => {
+    const box = ReviewSandbox.forTest(t, { ...reviewScript, writer: { readWriterFiles: true } });
+    const reading = fakeGhWith(t, reviewSteps(box));
+    reportText(await box.review('codex', { scope: pullRequestSource(box, reading.gh) }));
+    const state = box.run();
+    const writers = Object.values(state.workers).filter((worker) => worker.launch.label === 'writer explanation:explanation');
+    assert.deepEqual(writers.map(({ launch }) => [launch.access, launch.shell]), [['read-only', true]], box.logs.join('\n'));
+    const writer = writers[0]!;
+    assert.ok(writer.status === 'finished' && writer.finish.outcome === 'completed');
+    const stream = box.checkpoint.evidence.read(writer.finish.stdout).toString('utf8');
+    const events = stream.trim().split('\n').map((line) => JSON.parse(line) as { type: string; item?: { type: string; exit_code: number } });
+    assert.deepEqual(events.filter((event) => event.type === 'item.completed' && event.item?.type === 'command_execution').map((event) => event.item!.exit_code), [0, 1]);
+    const recorded = state.explanation!;
+    assert.deepEqual([recorded.version, recorded.workerId, recorded.dropped, recorded.unexplained], [5, writer.launch.workerId, [], ['SCAN-2']]);
+    const answer = recordedAnswerOf(recorded, box.checkpoint.evidence, state.review!)!;
+    const title = 'The parser reads length on null';
+    assert.deepEqual(answer.findings.map((finding) => [finding.id, finding.unexplained ? null : finding.title]), [['SCAN-1', title], ['SCAN-2', null]]);
+    assert.deepEqual(answer.left?.map((entry) => entry.id), ['SWEEP-1']);
+
+    const { gh, script } = publishGh(t, publishSteps(box));
+    assert.equal(publishWith(box, gh).outcome.kind, 'posted');
+    const comment = fakeGhHeld(script)[0]!.comments.find((entry) => entry.path === 'src/a.ts' && entry.line === 2)!;
+    assert.equal(lastLineMarker(comment.body), findingMarker(state.id, 'SCAN-1'));
+    assert.ok(comment.body.split('\n')[0]!.includes(title), comment.body);
+  });
+
   it('posts one review, a comment on the head the run reviewed, with a comment on the line of each fix, records it before the post and after, names it in the report and status, and posts nothing the second time', async (t) => {
     const box = await reviewed(t);
     const { gh, script } = publishGh(t, publishSteps(box));

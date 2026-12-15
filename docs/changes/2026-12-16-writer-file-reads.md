@@ -58,11 +58,11 @@ Run the built change on a real pull request. Require an accepted writer answer w
 
 ## Verification
 
-No checks have run on this change yet.
-
 ### Offline checks
 
-Pending.
+The publication regression failed with the old brief. With the revised brief the scripted writer read the parser, received exit 1 for the missing file and produced an accepted version 5 answer. The submitted comment at `src/a.ts` line 2 included "The parser reads length on null" on its first line. Only the second finding was unexplained. The tests also covered both runtimes in review and replay and rejected both empty MCP listings.
+
+All 270 focused tests passed. On Linux, `npm run check` passed lint and typechecking, with 4,854 tests passed, 13 skipped and none failed. After `npm run build`, `npm run verify` matched all 47 files in the Claude Code plugin and all 51 in the Codex plugin.
 
 ### Codex pull request review
 
