@@ -428,6 +428,8 @@ In Korean, one term has one word in the whole review. The author decided the wor
 
 Table 3. The Korean words that change in the whole review.
 
+The cost of an option has the label `비용` on the card and in the record of the decision. The 2 places read different entries of the table of words.
+
 The word `엔지니어` names the person whom the review asks to act. It is in the label of the second line and in the entries of Table 1. It is also in the headings and labels of the body that name that person. The phrase `이 리뷰를 실행한 사람`, for the person who ran the review, keeps its words. The word `답글`, for a reply on the pull request, keeps its word. The status "left as is" keeps `그대로 둠`, and only the decision becomes `수정 불필요`.
 
 Other Korean sentences of the body say `사람` for a person who recorded a grade, an origin or an answer. They keep that word (PD15). One English notice of the body changes, which is the notice of the record (R9).
@@ -1269,7 +1271,7 @@ The second line does not say this. On 2026-12-15 the author accepted this risk, 
 
 ### RK10: The Korean words of the body change after the author accepted them
 
-The first change of Track 1 gave the Korean body its words, and the author accepted them in the acceptance run of that change. This proposal changes 86 Korean values that the body and a comment read (R15). A reader of an earlier Korean review finds other words for the same decision in a later review. A posted review keeps its words (NG5). The acceptance reads the Korean body again (R17).
+The first change of Track 1 gave the Korean body its words, and the author accepted them in the acceptance run of that change. This proposal changes 87 Korean values that the body and a comment read (R15). A reader of an earlier Korean review finds other words for the same decision in a later review. A posted review keeps its words (NG5). The acceptance reads the Korean body again (R17).
 
 A text of the writer in Korean can still use another word for a decision. No prompt gives the writer the Korean words, and this proposal changes no prompt (NG8).
 
