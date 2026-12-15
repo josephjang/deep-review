@@ -108,7 +108,9 @@ For a core of the triage, the account is one paragraph. The fold holds only the 
 
 `answerLine` reads the new entry `bodyAnswerNotices` in place of `answerNotices`. The line comments continue to read `answerNotices` (PD8). The command and the flags follow as facts, as before this change.
 
-With no item, the section is one line of 3 facts: `questionsLabel` with `none`, `departuresLabel` with `none`, and `conditionsLabel`. The value of the third fact is one of 3: the count of the reasons to look as a link to `#where-to-look`, `none`, or `notJudged`. The count is the number of items that `reasonsToLook` returns.
+With no item, the section is one line of 3 facts: `questionsLabel` with `none`, `departuresLabel` with `none`, and `conditionsLabel`. The value of the third fact is one of 3: the count of the reasons to look as a link to `#where-to-look`, `none`, or `notJudged`. The count is `heldConditionsOf(view).length`, plus 1 when a fix on a `PLAUSIBLE` verdict exists (`plausibleFix`). That is the number of items that `reasonsToLook` returns.
+
+`needsSection` does not call `reasonsToLook` for this count, and it uses no Speaker for it. `reasonsToLook` posts the texts of the writer through the Speaker, and the Speaker counts the secrets of a text each time it posts the text. A second call counts the same secrets again, and `publish.prepared` records that count. `looksSection` alone calls `reasonsToLook`.
 
 ### The index: `findingsSection`, `shortLine`, `minorFold`
 
