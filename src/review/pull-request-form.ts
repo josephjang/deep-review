@@ -737,7 +737,7 @@ function questionBlocks(view: FormView, finding: FindingView, say: Speaker): str
  * status first). None for a finding with no record (`hasRecord`), which
  * the order gives no record step either.
  */
-function recordBlocks(view: Page, finding: FindingView, say: Speaker, folded: boolean): string[] {
+function recordBlocks(view: Page, finding: FindingView, say: Speaker, shape: 'folded' | 'inline'): string[] {
   const { words } = view;
   if (!hasRecord(finding)) return [];
   const { decision } = finding;
@@ -746,7 +746,7 @@ function recordBlocks(view: Page, finding: FindingView, say: Speaker, folded: bo
   const writerText = fixText === null ? [] : say.paragraphs(fixText).map((paragraph, index) => [index === 0 ? `${words.fixTextLabel} ${paragraph}` : paragraph]);
   if (takes(view.leftOut, finding.finding.id, 'record')) {
     // The record leaves the fold, which keeps the writer's text of a fix alone; the command that prints the record and each choice no one settled stand after it (R2, R4, R6 of the review that always posts).
-    const fold = writerText.length === 0 ? [] : folded ? details(words.fixTextSummary, ...writerText) : blocks(...writerText);
+    const fold = writerText.length === 0 ? [] : shape === 'folded' ? details(words.fixTextSummary, ...writerText) : blocks(...writerText);
     return blocks(fold, [`${words.recordLeftOut} ${factsLine([[words.printCommandLabel, codeSpan(reportCommand(view, finding.finding.number))]])}`], choiceRecord(view, finding, say, 'open'));
   }
   const recorded: string[] = [];
@@ -766,7 +766,7 @@ function recordBlocks(view: Page, finding: FindingView, say: Speaker, folded: bo
   // A finding left as is takes no answer and the fix pass applies nothing to it, so its record carries no notice that they apply these words; nor does one a setting leaves as decided.
   const notice = decision.decision === 'leave' || finding.demand.decided.reason === 'setting' ? [] : [words.recordNotice];
   const parts = [...writerText, [`${words.recorded.decider}:`, ...recorded]];
-  return folded ? details(words.recordSummary, notice, ...parts) : blocks(notice, ...parts);
+  return shape === 'folded' ? details(words.recordSummary, notice, ...parts) : blocks(notice, ...parts);
 }
 
 /** The command that prints a finding of the run from the ledger, with its evidence and its decision in the words of the workers that recorded them: the finding's number, or `<n>` in its place. */
@@ -778,9 +778,9 @@ function decisionBlocks(view: Page, finding: FindingView, say: Speaker): string[
   const { decision } = finding;
   const action = actionText(view, finding, say);
   if (decision?.decision === 'fix') {
-    return [...(action === null ? [] : [[`${words.actionLabel} ${action}`]]), ...settledFacts(view, finding), ...departureBlocks(view, finding, say), recordBlocks(view, finding, say, true)];
+    return [...(action === null ? [] : [[`${words.actionLabel} ${action}`]]), ...settledFacts(view, finding), ...departureBlocks(view, finding, say), recordBlocks(view, finding, say, 'folded')];
   }
-  if (decision?.decision === 'ask') return [...(action === null ? [] : [[`${words.askLabel} ${action}`]]), ...questionBlocks(view, finding, say), recordBlocks(view, finding, say, true)];
+  if (decision?.decision === 'ask') return [...(action === null ? [] : [[`${words.askLabel} ${action}`]]), ...questionBlocks(view, finding, say), recordBlocks(view, finding, say, 'folded')];
   return [];
 }
 
@@ -1904,7 +1904,7 @@ function leftBlock(view: Page, finding: FindingView, say: Speaker): string[] {
     ...lateAnswerSettingLines(view, finding),
     ...settledFacts(view, finding),
     location === null ? [] : [factsLine([[words.codeLabel, locationLink(view, location)]])],
-    finding.left === null ? choiceRecord(view, finding, say) : recordBlocks(view, finding, say, false),
+    finding.left === null ? choiceRecord(view, finding, say) : recordBlocks(view, finding, say, 'inline'),
   );
 }
 
