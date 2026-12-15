@@ -23,7 +23,7 @@ import type { NamedId } from './finding-names.ts';
 import type { MachineContext } from './public-text.ts';
 import { pullRequestWords, type PullRequestWords } from './pull-request-words.ts';
 import { choicesShown, mergeRankInput, rankedFindings, refuted, type ReportFinding } from './state.ts';
-import { verdictBases, type ExistingResponse, type FindingKind, type PlaceReason, type VerdictBasis } from './vocabulary.ts';
+import { verdictBases, type ExistingResponse, type FindingKind, type PlaceReason, type Severity, type VerdictBasis } from './vocabulary.ts';
 
 /** Where a finding points in the repository: its path from the root and its line at the head. */
 export interface FindingLocation {
@@ -279,6 +279,8 @@ export interface DecisionCounts {
   readonly fix: number;
   /** The fixes against a written rule, counted among `fix`. */
   readonly fixAgainstRule: number;
+  /** The severity of each fix counted in `fix`, in rank order, so the counts by severity the status table gives add up to `fix`. */
+  readonly fixSeverities: readonly Severity[];
   readonly ask: number;
   /** Every ranked finding that does not act, decided `leave` or not decided, as `findingsLeftAsIs` lists them. */
   readonly leave: number;
@@ -293,12 +295,13 @@ export interface DecisionCounts {
  */
 export function decisionCountsOf(review: ReviewState): DecisionCounts {
   const decided = new Map((review.decisions ?? []).map((decision) => [decision.id, decision]));
-  const decisions = rankedFindings(review).map((entry) => (actsOf(review, entry.finding.id) ? decided.get(entry.finding.id) : undefined));
-  const fixes = decisions.filter((decision): decision is Extract<FoldedDecision, { readonly decision: 'fix' }> => decision?.decision === 'fix');
-  const asks = decisions.filter((decision) => decision?.decision === 'ask').length;
+  const decisions = rankedFindings(review).map((entry) => ({ severity: entry.finding.severity, decision: actsOf(review, entry.finding.id) ? decided.get(entry.finding.id) : undefined }));
+  const fixes = decisions.filter((each): each is { readonly severity: Severity; readonly decision: Extract<FoldedDecision, { readonly decision: 'fix' }> } => each.decision?.decision === 'fix');
+  const asks = decisions.filter((each) => each.decision?.decision === 'ask').length;
   return {
     fix: fixes.length,
-    fixAgainstRule: fixes.filter((decision) => decision.departure !== null).length,
+    fixAgainstRule: fixes.filter((each) => each.decision.departure !== null).length,
+    fixSeverities: fixes.map((each) => each.severity),
     ask: asks,
     leave: decisions.length - fixes.length - asks,
   };

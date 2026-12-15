@@ -284,9 +284,9 @@ describe('what the run holds an answer of version 4 to', () => {
 
   it('counts the findings by decision once, a finding with no decision left as is, as findingsLeftAsIs lists it', () => {
     const counted = (review: ReviewState) => ({ ...decisionCountsOf(review), left: findingsLeftAsIs(review).length });
-    assert.deepEqual(counted(decidedRun([{ ...decisions[0], departure }, askDecision('SWEEP-1', true)])), { fix: 1, fixAgainstRule: 1, ask: 1, leave: 0, left: 0 });
-    assert.deepEqual(counted(decidedRun(decisions)), { fix: 1, fixAgainstRule: 0, ask: 0, leave: 1, left: 1 });
-    assert.deepEqual(counted(decidedRun(null)), { fix: 0, fixAgainstRule: 0, ask: 0, leave: 2, left: 2 }, 'a run that recorded no decision leaves each finding as is');
+    assert.deepEqual(counted(decidedRun([{ ...decisions[0], departure }, askDecision('SWEEP-1', true)])), { fix: 1, fixAgainstRule: 1, fixSeverities: ['major'], ask: 1, leave: 0, left: 0 });
+    assert.deepEqual(counted(decidedRun(decisions)), { fix: 1, fixAgainstRule: 0, fixSeverities: ['major'], ask: 0, leave: 1, left: 1 });
+    assert.deepEqual(counted(decidedRun(null)), { fix: 0, fixAgainstRule: 0, fixSeverities: [], ask: 0, leave: 2, left: 2 }, 'a run that recorded no decision leaves each finding as is');
   });
 });
 
