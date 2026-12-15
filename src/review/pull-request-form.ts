@@ -401,16 +401,21 @@ const looksAnchor = 'where-to-look';
  */
 const findingName = (view: Page, finding: FindingView): string => (finding.placement.place === 'line' ? `${view.words.findingLabel} ${String(finding.finding.number)}` : findingRef(view, finding));
 
+/** That the fit took the text of a finding's comment on its line, so the comment holds only its facts and the command that prints it. */
+const commentLostText = (view: Page, finding: FindingView): boolean => view.commentsLeftOut.some((comment) => comment.finding === finding.finding.id && comment.piece === 'text');
+
 /**
  * Where a reader finds the text of a finding (parts 5 and 6 of `shortLine`
  * of the status first): the comment on its line, this body, or the fold of
- * its list for a finding left as is; or, when a step took its text, the
- * command that prints it.
+ * its list for a finding left as is; or, when a step took its text, or the
+ * fit took it from the comment on its line, the command that prints it. A
+ * comment that lost only its record still holds the text, so it is named.
  */
 function textPlace(view: Page, finding: FindingView): string {
   const { words } = view;
-  if (finding.placement.place === 'line') return words.shortPlaces.line;
-  if (shownAs(view, finding) === 'block') return acts(finding) ? words.shortPlaces.body : words.shortPlaces[listedLater(finding) ? 'later' : 'left'];
+  if (finding.placement.place === 'line') {
+    if (!commentLostText(view, finding)) return words.shortPlaces.line;
+  } else if (shownAs(view, finding) === 'block') return acts(finding) ? words.shortPlaces.body : words.shortPlaces[listedLater(finding) ? 'later' : 'left'];
   return labeledValue(words.printCommandLabel, codeSpan(reportCommand(view, finding.finding.number)));
 }
 
@@ -1981,8 +1986,7 @@ const postsNeedsText = (finding: FindingView): boolean => (asksQuestion(finding)
  * `postsWriterText`.
  */
 function postsFindingText(view: Page, finding: FindingView): boolean {
-  const { id } = finding.finding;
-  if (finding.placement.place === 'line') return !view.commentsLeftOut.some((comment) => comment.finding === id && comment.piece === 'text') && (finding.written !== null || (finding.explained.kind === 'unexplained' && finding.explained.reason !== null));
+  if (finding.placement.place === 'line') return !commentLostText(view, finding) && (finding.written !== null || (finding.explained.kind === 'unexplained' && finding.explained.reason !== null));
   const shown = shownAs(view, finding);
   if (finding.written !== null) return shown !== 'none';
   return finding.explained.kind === 'unexplained' && finding.explained.reason !== null && shown === 'block';

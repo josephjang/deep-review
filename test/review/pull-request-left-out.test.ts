@@ -204,6 +204,32 @@ describe('the floor', () => {
   });
 });
 
+// R6 of the review that always posts; parts 5 and 6 of `shortLine` of the status first.
+describe('a finding on its line whose comment lost its text', () => {
+  it('gives the command that prints it, not its comment, in its short line and its item of what needs a person', () => {
+    // Finding 1, a fix against a written rule on its line, with its problem padded past what a comment takes, so its comment keeps only its facts.
+    const form = renderedOf(run().fold(), answerPadded(70_000), filesWith());
+    assert.notEqual(stepsOf(form).at(-1), 'floor');
+    excludes(form.comments[0]!.body, 'q'.repeat(50));
+    const location = '[`src/a.ts:4`](https://github.com/octo/parse/blob/2222222222222222222222222222222222222222/src/a.ts#L4)';
+    const command = '(Command that prints it: `deep-review report --run run-1 --finding 1`)';
+    includes(form.body, `- **Fix against a written rule: Finding 1** - ${location} ${command}.`);
+    includes(form.body, `- **Finding 1** (major, fix against a written rule, needs accept or reject): parse() reads the null before any guard. - ${location} ${command}`);
+    excludes(form.body, 'comment on that line');
+  });
+
+  it('still names its comment when the comment lost only its record, which leaves the text in it', () => {
+    // Finding 1's grounds padded past what a comment takes, so its comment leaves out its record and keeps the writer's text.
+    const state = run().fold();
+    const padded: RunState = { ...state, review: { ...state.review!, decisions: state.review!.decisions!.map((decision) => (decision.id === 'RIPPLE-1' ? { ...decision, grounds: `${decision.grounds} ${'g'.repeat(70_000)}` } : decision)) } };
+    const form = renderedOf(padded, writerAnswer(), filesWith());
+    includes(form.comments[0]!.body, 'parse() reads the null before any guard.');
+    excludes(form.comments[0]!.body, 'g'.repeat(50));
+    includes(form.body, '- **Fix against a written rule: Finding 1** - [`src/a.ts:4`](https://github.com/octo/parse/blob/2222222222222222222222222222222222222222/src/a.ts#L4) (comment on that line).');
+    includes(form.body, 'reads the null before any guard. - [`src/a.ts:4`](https://github.com/octo/parse/blob/2222222222222222222222222222222222222222/src/a.ts#L4) (comment on that line)');
+  });
+});
+
 /**
  * The run of `longFindingHistory` with `count` more findings at lines 100
  * and after of `src/a.ts`, each with texts of `length` characters: a major
