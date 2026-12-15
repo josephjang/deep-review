@@ -1057,7 +1057,7 @@ function looksItems(view: FormView): string[] {
   const excluded = view.scope.excluded.count;
   const layer = view.review.configuration.settings?.layers['scope.exclude'] ?? null;
   // A label of a condition is a sentence in bold, which ends the fact, so it takes no period of its own.
-  const looks = held.length > 0 ? labeledValue(words.conditionsLabel, held.join(' ')) : factsLine([[words.conditionsLabel, view.brief.conditions.state === 'judged' ? words.none : words.notJudged]]);
+  const looks = held.length > 0 ? labeledValue(words.conditionsLabel, held.join(' ')) : factsLine([[words.conditionsLabel, noConditionsValue(view)]]);
   return [
     plausible === 0 ? looks : `${looks} ${factsLine([[words.plausibleFixesLabel, String(plausible)]])}`,
     factsLine([[words.checksRunLabel, words.none]]),
@@ -1315,7 +1315,7 @@ function floorBody(view: Page): string {
   const plausible = view.findings.filter(plausibleFix).length;
   const held = heldConditionsOf(view);
   // With no condition listed, the fixed label says that none holds or that none was judged, as the full body says it, so a run whose conditions were never judged does not read as one where none hold.
-  const conditions = held.length > 0 ? held.map(({ condition }) => words.conditionLabels[condition]) : [factsLine([[words.conditionsLabel, view.brief.conditions.state === 'judged' ? words.none : words.notJudged]])];
+  const conditions = held.length > 0 ? held.map(({ condition }) => words.conditionLabels[condition]) : [factsLine([[words.conditionsLabel, noConditionsValue(view)]])];
   const looks = [...conditions, ...(plausible === 0 ? [] : [factsLine([[words.plausibleFixesLabel, String(plausible)]])])].map((item) => `- ${item}`);
   const others = otherNeeding(view).length;
   const kinds = gapLabels(view);
@@ -1430,7 +1430,7 @@ function looksSection(view: Page, say: Speaker): Section {
   const { words } = view;
   const { risk } = view.brief;
   const head = [[`<a id="${looksAnchor}"></a>`], [words.looksHeading], [words.looksNotice]];
-  const none = heldConditionsOf(view).length > 0 ? [] : [`- ${factsLine([[words.conditionsLabel, view.brief.conditions.state === 'judged' ? words.none : words.notJudged]])}`];
+  const none = heldConditionsOf(view).length > 0 ? [] : [`- ${factsLine([[words.conditionsLabel, noConditionsValue(view)]])}`];
   if (risk.state !== 'assessed') {
     const grade = risk.state === 'older' ? [[words.riskOlder]] : [[words.riskNotAssessed], personGradeLine(view, risk, say)];
     return { lines: blocks(...head, ...grade, [...none, ...reasonsToLook(view, say)]) };
@@ -1468,6 +1468,9 @@ const writerConditionOf = (view: FormView, condition: ChangeConditionName): Cond
 
 /** The conditions judged to hold, by the assessor or, in an older run, the triage, in the order of `changeConditions`; none for a run in which nobody judged them. */
 const heldConditionsOf = (view: FormView): HeldCondition[] => heldIn(view.brief.conditions.state === 'judged' ? view.brief.conditions : null);
+
+/** The value of the conditions when none holds: none when someone judged them, not judged for a run in which nobody did; the approval block, the floor, the reasons to look and what needs a person each give it. */
+const noConditionsValue = (view: FormView): string => (view.brief.conditions.state === 'judged' ? view.words.none : view.words.notJudged);
 
 /** A reason to look, one item of where a person should look: a condition that holds, or the fixes whose verdict is PLAUSIBLE. */
 type LookReason = { readonly kind: 'condition'; readonly held: HeldCondition } | { readonly kind: 'fixes'; readonly findings: readonly FindingView[] };
@@ -1550,7 +1553,7 @@ function needsSection(view: Page, say: Speaker): Section {
   const other = others.length === 0 ? [] : [[words.otherNeedsLabel, valueList(others)] as const];
   if (items.length > 0) return { lines: blocks([words.needsHeading], items, answerLine(view), other.length === 0 ? [] : [factsLine(other)]) };
   const reasons = lookReasonsOf(view).length;
-  const looks = reasons > 0 ? `[${String(reasons)}](#${looksAnchor})` : view.brief.conditions.state === 'judged' ? words.none : words.notJudged;
+  const looks = reasons > 0 ? `[${String(reasons)}](#${looksAnchor})` : noConditionsValue(view);
   return { lines: blocks([words.needsHeading], [factsLine([[words.questionsLabel, words.none], [words.departuresLabel, words.none], [words.conditionsLabel, looks], ...other])]) };
 }
 
