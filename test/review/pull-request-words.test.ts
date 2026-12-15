@@ -104,7 +104,7 @@ describe('the tables of the engine\'s words', () => {
       'minorFoldLabels.fix': '수정 필요',
       'minorFoldLabels.ask': '질문',
       'leftSummary': '처음에 그대로 둔 지적 사항',
-      'leftWhyLabel': '**수정이 불필요한 이유.**',
+      'leftWhyLabel': '**처음에 그대로 둔 이유.**',
       'missingLabel': '이 리뷰에 없는 설명 작업자의 답변',
       'writerParts.left': '처음에 그대로 둔 지적 사항',
       'answeredAfterLabel': '설명 작업자가 쓴 뒤에 답변한 것',
@@ -115,7 +115,7 @@ describe('the tables of the engine\'s words', () => {
       'optionValues.keeps': '코드 변경 없음',
       'optionValues.edits': '코드 수정',
       'otherAnswersLabel': '그 밖의 답변',
-      'notUsedLabels.left': '처음에 그대로 둔 지적 사항',
+      'notUsedLabels.left': '결정 작업자가 그대로 두기로 한 지적 사항',
       'findingsReasonLabels.clean': '수정하거나 질문할 지적 사항',
       'findingsReasonLabels.minor-ok': '수정하거나 질문할 critical 또는 major 지적 사항',
     };

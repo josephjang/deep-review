@@ -215,7 +215,6 @@ export interface PullRequestWords {
   readonly areaDiagramsCut: string;
 
   readonly needLabel: string;
-  readonly rejectedShort: string;
   readonly needSentences: Readonly<Record<NeedKey, string>>;
   readonly optionMarks: Readonly<Record<'recommended' | 'stands' | 'chosen' | 'edits' | 'keeps', string>>;
   readonly commentAnswerNotice: string;
@@ -653,7 +652,6 @@ const english: PullRequestWords = {
   areaDiagramsCut: 'To fit the length GitHub takes, the diagrams of the areas are left out; the writer\'s answer on the machine that holds the run keeps them.',
 
   needLabel: 'Needs from a person',
-  rejectedShort: 'rejected',
   needSentences: {
     fix: 'deep-review decided this fix, but this branch does not change by itself. The person who ran the review applies the fix, or the author makes it.',
     accepted: 'A person accepted this fix against a written rule.',
@@ -1103,7 +1101,6 @@ const korean: PullRequestWords = {
   areaDiagramsCut: 'GitHub가 받는 길이에 맞추느라 영역의 다이어그램은 뺐습니다. 설명 작업자의 원래 답변은 실행 기록이 있는 컴퓨터에 남아 있습니다.',
 
   needLabel: '엔지니어가 할 일',
-  rejectedShort: '거부함',
   needSentences: {
     fix: 'deep-review가 수정하기로 결정했지만, 브랜치가 자동으로 바뀌지는 않습니다. 리뷰를 실행한 사람이 수정을 적용하거나 작성자가 직접 수정하면 됩니다.',
     accepted: '엔지니어가 이 수정을 수락했습니다.',
@@ -1231,7 +1228,7 @@ const korean: PullRequestWords = {
     settled: '코드 형태의 선택이며, 지금 코드를 유지하는 쪽으로 정함',
   },
   supersededByLabel: '해결하는 지적 사항',
-  leftWhyLabel: '**수정이 불필요한 이유.**',
+  leftWhyLabel: '**처음에 그대로 둔 이유.**',
   leftCut: 'GitHub가 받는 길이에 맞추느라 처음에 그대로 둔 지적 사항들은 여기에 적지 않았습니다. 실행 보고서에 모두 있습니다.',
 
   laterSummary: '나중 변경으로 미룬 지적 사항',
@@ -1314,7 +1311,7 @@ const korean: PullRequestWords = {
   answersUsedLabel: '조건이 쓴 답변',
   optionValues: { keeps: '코드 변경 없음', edits: '코드 수정' },
   otherAnswersLabel: '그 밖의 답변',
-  notUsedLabels: { left: '처음에 그대로 둔 지적 사항', minor: '정책이 따지지 않는 minor 지적 사항', assessor: 'deep-review의 등급과 최악의 경우' },
+  notUsedLabels: { left: '결정 작업자가 그대로 두기로 한 지적 사항', minor: '정책이 따지지 않는 minor 지적 사항', assessor: 'deep-review의 등급과 최악의 경우' },
   notUsedValue: '조건에 쓰지 않음',
   noAssessorGrade: '없음, 평가가 실패함',
   policyReadAtLabel: '정책을 읽은 커밋',
