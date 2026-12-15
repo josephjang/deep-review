@@ -456,6 +456,9 @@ export function unsettledChoices(finding: FindingView): number {
  */
 export type Need = 'nothing' | 'answer' | 'accept-or-reject' | 'choice' | 'new-review';
 
+/** The needs of a finding that waits on a person, in the order the status table and the meanings give them; not the precedence of `needOf`, which tests a new review first. */
+export const waitingNeeds = ['answer', 'accept-or-reject', 'choice', 'new-review'] as const satisfies readonly Exclude<Need, 'nothing'>[];
+
 /** What a finding needs from a person (`Need`), the first value of the order whose test is true. */
 export function needOf(finding: FindingView): Need {
   if (contradictedNow(finding)) return 'new-review';

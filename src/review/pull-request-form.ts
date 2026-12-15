@@ -45,7 +45,7 @@ import { shownCommitLength } from '../related/scope.ts';
 import type { CitationResult } from './vocabulary.ts';
 import { firstFit, fitOrder, leftOutOf, nothingLeftOut, takes, type FitStep, type LeftOut } from './pull-request-fit.ts';
 import type { ApprovalSource, DecisionValue, LeftOutKind, LineNote, PullRequestWords, RecordedSpeaker, WholePiece, WriterPart } from './pull-request-words.ts';
-import { acts, answeredQuestion, areaDiagramsShown,asksLate, asksNow, contradictedNow, coreDiagramShown, editsNow, findingDiagramShown, formViewOf, hasRecord, inFull, isMinor, leftAsIs, leftNoticeOf, listedLater, majorActing, minorActing, needOf, openDeparture, openQuestion, plausibleFix, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type Need, type PullRequestFormInput } from './pull-request-view.ts';
+import { acts, answeredQuestion, areaDiagramsShown,asksLate, asksNow, contradictedNow, coreDiagramShown, editsNow, findingDiagramShown, formViewOf, hasRecord, inFull, isMinor, leftAsIs, leftNoticeOf, listedLater, majorActing, minorActing, needOf, openDeparture, openQuestion, plausibleFix, waitingNeeds, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type Need, type PullRequestFormInput } from './pull-request-view.ts';
 import { shortRunId } from './runs.ts';
 import { choicesShown } from './state.ts';
 import { approvalPolicies, severities, type ApprovingPolicy, type ChangeConditionName, type FindingPlace, type PlaceReason, type RiskGrade } from './vocabulary.ts';
@@ -1160,7 +1160,7 @@ function statusLines(view: Page): string[][] {
   const counted = (count: number, parts: readonly string[]): string => (parts.length === 0 ? String(count) : `${String(count)} (${valueList(parts)})`);
   const needs = view.findings.map(needOf);
   const waiting = needs.filter((need) => need !== 'nothing');
-  const byNeed = (['answer', 'accept-or-reject', 'choice', 'new-review'] as const).flatMap((need) => {
+  const byNeed = waitingNeeds.flatMap((need) => {
     const count = needs.filter((each) => each === need).length;
     return count === 0 ? [] : [labeledValue(words.needValues[need], String(count))];
   });
@@ -1689,7 +1689,7 @@ function meaningBlocks(view: FormView): string[][] {
   const meanings = [words.verdictMeanings, ...(counts.unverified === 0 ? [] : [words.unverifiedMeaning]), words.severityMeanings].join(' ');
   const risk = view.brief.risk.state === 'assessed' ? [[words.riskMeanings]] : [];
   const needs = view.findings.some((finding) => needOf(finding) !== 'nothing')
-    ? [[`- **${words.waitingLabel}**: ${words.needMeanings.waiting}`, ...(['answer', 'accept-or-reject', 'choice', 'new-review'] as const).map((need) => `- **${words.needValues[need]}**: ${words.needMeanings[need]}`)]]
+    ? [[`- **${words.waitingLabel}**: ${words.needMeanings.waiting}`, ...waitingNeeds.map((need) => `- **${words.needValues[need]}**: ${words.needMeanings[need]}`)]]
     : [];
   return [[meanings], ...risk, ...needs];
 }
