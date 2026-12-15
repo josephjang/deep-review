@@ -103,7 +103,7 @@ In the Korean word table (`pull-request-words.ts`), `decisionValues.fix` changes
 
 ### R5: The code-references heading is accurate for both head and merge-base links
 
-`codeLabel` changes from `Code at the reviewed head` (`리뷰한 head의 코드`) to `Referenced code` (`근거 코드`) wherever `codeLines` and `leftBlock` render code links. Links to removed lines keep their `At the merge base` (`merge base의 코드`) label, and links to head lines keep their commit-pinned permalinks to the reviewed head.
+`codeLabel` changes from `Code at the reviewed head` (`리뷰한 head의 코드`) to `Referenced code` (`근거 코드`) wherever `findingParts` and `leftBlock` render code links. Links to removed lines keep their `At the merge base` (`merge base의 코드`) label, and links to head lines keep their commit-pinned permalinks to the reviewed head.
 
 ### R6: Remove `severityValues` from the posted pull request review while preserving it in the run report
 
