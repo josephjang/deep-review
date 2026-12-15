@@ -69,9 +69,11 @@ the one part about the change rather than the review. Give:
   characters;
 - `what` the change does, in a few short paragraphs, in the order the
   reader needs: what it does first, then how, only as far as the
-  reader needs it to follow the findings. Write it from the patch and
-  the code at the head and at the merge base, and say nothing of the
-  change that the code at the head does not show. About 4000
+  reader needs it to follow the findings. The first paragraph must
+  state alone what the change does for its users, because the review
+  shows that paragraph and folds the others. Write it from the patch
+  and the code at the head and at the merge base, and say nothing of
+  the change that the code at the head does not show. About 4000
   characters;
 - `why` the change does it, in the change's own words: restate, or
   quote where the exact words matter, the commit messages your task
