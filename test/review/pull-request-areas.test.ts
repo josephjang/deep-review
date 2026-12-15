@@ -11,7 +11,7 @@ const includes = (text: string, part: string): void => assert.ok(text.includes(p
 const excludes = (text: string, part: string): void => assert.ok(!text.includes(part), `no ${JSON.stringify(part)} in:\n${text}`);
 /** The summary of a body, up to the next heading. */
 const summaryOf = (body: string): string => {
-  const from = body.indexOf('### Summary\n');
+  const from = body.indexOf('### Summary and findings\n');
   assert.ok(from !== -1, body);
   return body.slice(from, body.indexOf('\n### ', from + 1));
 };
@@ -54,14 +54,15 @@ describe('the writer\'s areas in the body', () => {
       return { ...said, areas: said.areas!.map((area) => ({ ...area, title: secret ? `Parsing ${token}` : area.title })) };
     };
     const limit = 60_000;
-    const expected = [[], ['minor-table'], ['minor-table', 'record:RIPPLE-1'], ['minor-table', 'record:RIPPLE-1', 'refuted'], ['minor-table', 'record:RIPPLE-1', 'refuted', 'left:SWEEP-1'], ['minor-table', 'record:RIPPLE-1', 'refuted', 'left:SWEEP-1', 'diagrams'], ['minor-table', 'record:RIPPLE-1', 'refuted', 'left:SWEEP-1', 'diagrams', 'text:RIPPLE-1']];
+    // The notice the first step adds under the heading is longer than the list of one minor finding and the record of a fix together, so a body that loses only those never fits where the whole one did not.
+    const expected = [[], ['minor-table', 'record:RIPPLE-1', 'refuted'], ['minor-table', 'record:RIPPLE-1', 'refuted', 'left:SWEEP-1'], ['minor-table', 'record:RIPPLE-1', 'refuted', 'left:SWEEP-1', 'diagrams'], ['minor-table', 'record:RIPPLE-1', 'refuted', 'left:SWEEP-1', 'diagrams', 'text:RIPPLE-1']];
     // Redaction changes the title's length, so calibrate each variant independently at the same literal states.
     const variants = [false, true].map((secret) => {
       const boundaries = sampleBoundaries((pad) => renderedOf(state, answerOf(pad, secret), files), limit, expected);
       for (const { below, at, above } of boundaries) {
         for (const form of [below, at, above]) {
           excludes(form.body, token);
-          includes(form.body, '### The major findings');
+          includes(form.body, '### Summary and findings');
           includes(form.body, '**Parsing ');
           includes(form.body, 'What parse() does with an empty file.');
           assert.equal(form.body.split('\n').at(-1), `<!-- ${publicationMarker('run-1', 1)} -->`);

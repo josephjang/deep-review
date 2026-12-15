@@ -63,25 +63,25 @@ describe('the pieces a body leaves out one finding at a time', () => {
     const after = at(forms, order.slice(0, 5));
     excludes(after, 'E["empty file"] --> N["null"]');
     excludes(after, 'Caller->>parse: an empty file');
-    includes(after, '### Finding 1');
+    includes(after, '#### Finding 1');
     includes(after, 'To fit the length GitHub takes, the diagram of this finding is left out; the writer\'s answer on the machine that holds the run keeps it.');
     includes(after, '**parse() accepts an empty file**\n\nparse() now returns null for an empty file.\n\nReason: none stated in the change\'s commit messages or documents.\n\nA model wrote this account from the code and the commit messages of the change. No verifier examined it.\n\n<details><summary>More about this change</summary>\n\nTo fit the length GitHub takes, the diagram of the change is left out; the writer\'s answer on the machine that holds the run keeps it.\n\n</details>');
   });
 
-  it('gives a minor finding whose text left an item with its anchor, its line and the command that prints it, apart from the blocks of the others (R2 row 6)', () => {
+  it('gives a minor finding whose text left an item with its anchor and its short line with the command that prints it, apart from the blocks of the others (R2 row 6; TD4 of the status first)', () => {
     const body = at(samples(), order.slice(0, 6));
-    excludes(body, '### Finding 2');
-    includes(body, '### Finding 1');
-    includes(body, '**Findings whose text is left out.** To fit the length GitHub takes, the text of each of these findings is left out; the report of the run prints each, in the words of the workers that recorded it.\n\n- <a id="finding-2"></a>**[Finding 2](#finding-2).** In the words of deep-review\'s ranking: s');
-    includes(body, 'Command that prints it: `deep-review report --run run-1 --finding 2`.');
+    excludes(body, '#### Finding 2');
+    includes(body, '#### Finding 1');
+    includes(body, '**Findings whose text is left out.** To fit the length GitHub takes, the text of each of these findings is left out; the report of the run prints each, in the words of the workers that recorded it.\n\n- <a id="finding-2"></a>**[Finding 2](#finding-2)** (minor, fix, PLAUSIBLE, unverified): In the words of deep-review\'s ranking: s');
+    includes(body, '/src/a.ts#L7) (Command that prints it: `deep-review report --run run-1 --finding 2`)');
     includes(body, 'Findings whose text is left out: 1.');
   });
 
-  it('keeps a major finding whose text left as its line in its area, with no link and with the command that prints it (R2 row 6, R6)', () => {
+  it('keeps a major finding whose text left as its short line in its area, with no link and with the command that prints it (R2 row 6, R6)', () => {
     const body = at(samples(), order.slice(0, 7));
-    excludes(body, '### Finding 1');
+    excludes(body, '#### Finding 1');
     excludes(body, '(#finding-1)');
-    includes(body, '- **Finding 1.** parse() reads the null before any guard. Severity: major. Verdict: CONFIRMED. Decision: fix. Guard the null before parse reads it. Command that prints it: `deep-review report --run run-1 --finding 1`.');
+    includes(body, '- **Finding 1** (major, fix): parse() reads the null before any guard. - [`src/a.ts:4`](https://github.com/octo/parse/blob/2222222222222222222222222222222222222222/src/a.ts#L4) (Command that prints it: `deep-review report --run run-1 --finding 1`)');
     excludes(body, '- <a id="finding-1"></a>');
   });
 
@@ -90,7 +90,7 @@ describe('the pieces a body leaves out one finding at a time', () => {
     excludes(body, '#finding-2');
     excludes(body, '**Findings whose text is left out.**');
     includes(body, 'Not listed here: 1. To fit the length GitHub takes, these findings are not listed here; the report of the run prints each.');
-    includes(body, 'Minor findings: 1. Reach what a user sees: 0. About the code alone: 0. Reach not given: 1. In a comment on their line: 0.');
+    includes(body, 'Minor findings: 1. To fix: 1. To ask: 0. Reach not given: 1.\n\nTo fit the length that GitHub takes, the list of the minor findings is left out. The report of the run holds them all.');
     includes(body, 'Findings whose text is left out: 1. Findings that are not listed: 1.');
   });
 

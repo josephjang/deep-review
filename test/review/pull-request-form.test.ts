@@ -70,10 +70,10 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
     inOrder(body, [
       '## deep-review\'s review of this pull request\n\n| Waiting on a person | To fix | To ask the author | Left as is | Risk of the change |\n|---|---|---|---|---|\n| 2 (an answer: 1, accept or reject: 1) | 1 (major 1) | 1 | 0 | not assessed, older run |\n\n### What this change does',
       '### What needs a person',
-      '### Summary',
-      '### The major findings',
-      '### The minor findings',
-      '### Finding 2\n\nIn the words of deep-review\'s ranking: extract the helper',
+      '### Summary and findings',
+      '<details><summary>Minor findings: 1 (to fix: 0, to ask: 1)</summary>',
+      '### Findings outside the diff',
+      '#### Finding 2\n\nIn the words of deep-review\'s ranking: extract the helper',
       '<a id="where-to-look"></a>\n\n### Where a person should look',
       '### What this review did not examine',
       '### How the review worked',
@@ -95,13 +95,13 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
       return formOf(withSettings(run(), { 'review.language': language }, { 'review.language': 'repository' }).fold(), answer);
     };
     const en = named('en');
-    includes(section(en.body, '### Summary'), 'Finding 1 crashes parse(), and finding 2 waits on its answer.');
+    includes(section(en.body, '### Summary and findings'), 'Finding 1 crashes parse(), and finding 2 waits on its answer.');
     includes(en.body, 'A["Finding 1"] --> B["Finding 2 waits"]');
     const comment = en.comments.find((posted) => posted.body.includes('meets a crash before'))!.body;
     includes(comment, 'meets a crash before finding 2 can help.');
     includes(comment, '<sub>Finding: `RIPPLE-1`. Run: ');
     for (const text of [en.body, ...en.comments.map((posted) => posted.body.split('\n').filter((line) => !line.includes('<sub>') && !line.includes('<!--')).join('\n'))]) excludes(text, 'RIPPLE-1');
-    includes(section(named('ko').body, '### 요약'), '지적 사항 1');
+    includes(section(named('ko').body, '### 요약과 지적 사항'), '지적 사항 1');
   });
 
   it('names an id before joining the lines of a worker\'s text, so a name that starts a list item or a paragraph is capitalized and one after a line break inside a sentence is not (R5 of the finding names in the review)', () => {
@@ -113,13 +113,25 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
     includes(comment, '\n\nThis waits on finding 2 first.');
   });
 
-  it('gives the writer\'s summary and the notice of what happens next with the command that applies the fixes, and no table of the findings, which the status table replaces', () => {
-    assert.equal(section(body, '### Summary'), [
-      '### Summary',
+  it('gives the writer\'s summary, the notice of what happens next with the command that applies the fixes, the areas and the fold of the minor findings, and no table of the findings, which the status table replaces (R6, R7 of the status first)', () => {
+    assert.equal(section(body, '### Summary and findings'), [
+      '### Summary and findings',
       '',
       'An empty input still crashes parse(), and the author must choose how parse treats one.',
       '',
       'Nothing on this branch changes until the person who ran the review applies the fixes, and the answers given by then, in their clone with the command below, and pushes them. Command that applies the fixes: `deep-review review --pr 42 --fix`.',
+      '',
+      '**The major findings that deep-review would fix or asks about.**',
+      '',
+      `- **Finding 1** (major, fix against a written rule, needs accept or reject): parse() reads the null before any guard. - [\`src/a.ts:4\`](${blob(head, 'src/a.ts', '4')}) (comment on that line)`,
+      '',
+      '<details><summary>Minor findings: 1 (to fix: 0, to ask: 1)</summary>',
+      '',
+      'Reach not given: 1.',
+      '',
+      '- **[Finding 2](#finding-2)** (minor, ask the author, PLAUSIBLE, unverified, needs an answer): In the words of deep-review\'s ranking: extract the helper (text in this body)',
+      '',
+      '</details>',
       '',
     ].join('\n'));
   });
@@ -159,11 +171,11 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
     includes(formOf(run().fold()).comments[0]!.body, 'Command to accept: `deep-review answer --run run-1 --finding 1 --accept`.');
   });
 
-  it('lists under need a person no minor finding whose question was answered (R2 of the consistency fixes)', () => {
+  it('says in the short line of a minor finding whose question was answered what became of it, and that it needs nothing more (R2 of the consistency fixes)', () => {
     const answered = formOf(run().add('answer.recorded', answer('SWEEP-1', 1)).fold());
-    const minorFacts = section(answered.body, '### The minor findings');
-    includes(minorFacts, 'In a comment on their line: 0.\n');
-    excludes(minorFacts, 'Need a person');
+    const minor = section(answered.body, '### Summary and findings');
+    includes(minor, '- **[Finding 2](#finding-2)** (minor, ask the author, PLAUSIBLE, unverified, Current status: to fix): ');
+    excludes(minor, 'needs an answer');
   });
 
   it('gives with the command only the flags of a kind that still has an open item (R2 of the consistency fixes)', () => {
@@ -207,42 +219,43 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
     }
   });
 
-  it('gives each major finding that acts as one line in an area, with its facts and the writer\'s action: for an answer with no areas, one area under the label of the table, with no diagram', () => {
-    assert.equal(section(body, '### The major findings'), [
-      '### The major findings',
-      '',
+  it('gives each major finding that acts as one short line in an area, with its facts in parentheses, its title, its place and where its text is: for an answer with no areas, one area under the label of the table, with no diagram (R6 of the status first)', () => {
+    includes(section(body, '### Summary and findings'), [
       '**The major findings that deep-review would fix or asks about.**',
       '',
-      `- **[Finding 1](${blob(head, 'src/a.ts', '4')}).** parse() reads the null before any guard. Severity: major. Verdict: CONFIRMED. Decision: fix against a written rule. Guard the null before parse reads it.`,
-      '',
+      `- **Finding 1** (major, fix against a written rule, needs accept or reject): parse() reads the null before any guard. - [\`src/a.ts:4\`](${blob(head, 'src/a.ts', '4')}) (comment on that line)`,
     ].join('\n'));
+    // The verdict CONFIRMED and the sentence of action are in the comment, not in the short line.
+    for (const gone of ['CONFIRMED', 'Guard the null before parse reads it.']) excludes(section(body, '### Summary and findings'), gone);
   });
 
-  it('gives a major question\'s line with the option it recommends, and says when no major finding acts', () => {
+  it('gives a major question\'s line with what it needs and not the option it recommends, which its comment gives, and says when no major finding acts', () => {
     const asked = formOf(run([askDecision('RIPPLE-1', false), decisions[1]]).fold());
-    includes(section(asked.body, '### The major findings'), `- **[Finding 1](${blob(head, 'src/a.ts', '4')}).** parse() reads the null before any guard. Severity: major. Verdict: CONFIRMED. Decision: ask the author. Recommended option: 2.`);
+    includes(section(asked.body, '### Summary and findings'), `- **Finding 1** (major, ask the author, needs an answer): parse() reads the null before any guard. - [\`src/a.ts:4\`](${blob(head, 'src/a.ts', '4')}) (comment on that line)\n`);
+    excludes(section(asked.body, '### Summary and findings'), 'Recommended option');
     const left = formOf(run([{ ...decisions[0], decision: 'leave', fix: null, leave: { reason: 'intended', supersededBy: null } }, decisions[1]]).fold(), null);
-    assert.equal(section(left.body, '### The major findings'), '### The major findings\n\nNo major finding asks for a fix or a question.\n');
+    includes(section(left.body, '### Summary and findings'), 'needs to change.\n\nNo major finding asks for a fix or a question.\n');
   });
 
-  it('gives a question with no writer\'s action the option it recommends as the decider\'s recorded words, in an area line and a minor row, as an older answer has none (R8 of the review in the writer\'s words)', () => {
+  it('gives a question with no writer\'s action no sentence of action in its short line, in an area and in the fold of the minor findings, as an older answer has none (R8 of the review in the writer\'s words; R6 of the status first)', () => {
     // An answer of version 1 to 3 is adapted with no action for a question.
     const older = (): WriterAnswer => {
       const said = writerAnswer();
       return { ...said, findings: [{ ...(said.findings[0] as WrittenFinding), action: null, fix: null, ask: null }] };
     };
     const major = formOf(run([askDecision('RIPPLE-1', false), decisions[1]]).fold(), older());
-    includes(section(major.body, '### The major findings'), `- **[Finding 1](${blob(head, 'src/a.ts', '4')}).** parse() reads the null before any guard. Severity: major. Verdict: CONFIRMED. Decision: ask the author. Recommended option: 2. In the words of deep-review's decider: Accept it and return an empty result.\n`);
+    includes(section(major.body, '### Summary and findings'), `- **Finding 1** (major, ask the author, needs an answer): parse() reads the null before any guard. - [\`src/a.ts:4\`](${blob(head, 'src/a.ts', '4')}) (comment on that line)\n`);
     const minor = formOf(run([decisions[0], askDecision('SWEEP-1', false)]).fold(), { ...older(), findings: [writerAnswer().findings[0]!, { ...(older().findings[0] as WrittenFinding), id: 'SWEEP-1', title: 'An empty input has no defined meaning' }] });
-    includes(section(minor.body, '### The minor findings'), '| [Finding 2](#finding-2) | An empty input has no defined meaning | not given | PLAUSIBLE, unverified | In the words of deep-review\'s decider: Accept it and return an empty result. Recommended option: 2. |');
+    includes(section(minor.body, '### Summary and findings'), '- **[Finding 2](#finding-2)** (minor, ask the author, PLAUSIBLE, unverified, needs an answer): An empty input has no defined meaning (text in this body)\n');
+    for (const form of [major, minor]) excludes(section(form.body, '### Summary and findings'), 'Accept it and return an empty result');
   });
 
-  it('gives the severity first on each line of the major findings, and counts critical and major findings together under that name in the table of the verdicts, in each language (R7 of the consistency fixes of the review on a pull request)', () => {
+  it('gives the severity first in the parentheses of each short line of the major findings, and counts critical and major findings together under that name in the table of the verdicts, in each language (R7 of the consistency fixes of the review on a pull request)', () => {
     for (const language of ['en', 'ko'] as const) {
       const words = pullRequestWordTables[language];
       const history = withSettings(reranked(run(), (finding) => (finding.id === 'RIPPLE-1' ? { ...finding, severity: 'critical' } : finding)), { 'review.language': language }, { 'review.language': 'repository' });
       const critical = formOf(history.fold()).body;
-      includes(section(critical, words.areasHeading), `).** parse() reads the null before any guard. ${words.severityLabel}: critical. ${words.verdictLabel}: CONFIRMED.`);
+      includes(section(critical, words.findingsHeading), `** (critical, ${words.decisionValues['fix-against-rule']}, ${words.needsWord} ${words.needValues['accept-or-reject']}): parse() reads the null before any guard.`);
       includes(section(critical, words.trustHeading), `| ${words.verdictColumns.verdict} | ${words.verdictColumns.findings} | ${words.verdictColumns.major} | ${words.verdictColumns.majorRan} |`);
       includes(section(critical, words.trustHeading), '| CONFIRMED | 1 | 1 | 0 |');
     }
@@ -250,57 +263,51 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
     assert.deepEqual([pullRequestWordTables.ko.verdictColumns.major, pullRequestWordTables.ko.verdictColumns.majorRan], ['그중 critical 또는 major', 'critical 또는 major 중 실행해 재현함']);
   });
 
-  it('gives in full a finding that acts and has no line in the diff, with its anchor and its facts, and links it by the anchor', () => {
-    includes(body, '<a id="finding-2"></a>\n\n### Finding 2\n\nIn the words of deep-review\'s ranking: extract the helper\n\nSeverity: minor. Verdict: PLAUSIBLE, unverified. Decision: ask the author. Its line: no place in the repository.');
+  it('gives in full a finding that acts and has no line in the diff, under the heading of the findings outside the diff, with its anchor and its facts, and links it by the anchor (R8 of the status first)', () => {
+    includes(body, '### Findings outside the diff\n\nGitHub takes a line comment only on a line of the diff. No finding below has such a line.\n\n<a id="finding-2"></a>\n\n#### Finding 2\n\nIn the words of deep-review\'s ranking: extract the helper\n\nSeverity: minor. Verdict: PLAUSIBLE, unverified. Decision: ask the author. Its line: no place in the repository.');
     const outside = formOf(run().fold(), writerAnswer(), filesWith('@@ -1,1 +1,1 @@\n-a\n+b'));
     assert.deepEqual(outside.comments, []);
-    includes(outside.body, '<a id="finding-1"></a>\n\n### Finding 1\n\n**parse() reads the null before any guard.**\n\nSeverity: major. Verdict: CONFIRMED. Checked by: tracing the code. Decision: fix against a written rule. Its line: not changed by this pull request.');
-    includes(section(outside.body, '### The major findings'), '- **[Finding 1](#finding-1).**');
+    includes(outside.body, '<a id="finding-1"></a>\n\n#### Finding 1\n\n**parse() reads the null before any guard.**\n\nSeverity: major. Verdict: CONFIRMED. Checked by: tracing the code. Decision: fix against a written rule. Its line: not changed by this pull request.');
+    includes(section(outside.body, '### Summary and findings'), `- **[Finding 1](#finding-1)** (major, fix against a written rule, needs accept or reject): parse() reads the null before any guard. - [\`src/a.ts:4\`](${blob(head, 'src/a.ts', '4')}) (text in this body)`);
+    excludes(formOf(run(decisions).fold(), { ...writerAnswer(), findings: [writerAnswer().findings[0]!] }).body, '### Findings outside the diff');
     includes(formOf(run().fold(), writerAnswer(), []).body, 'Decision: fix against a written rule. Its line: in a file this pull request does not change.');
     includes(formOf(run().fold(), writerAnswer(), filesWith(null)).body, 'Decision: fix against a written rule. Its line: in a file GitHub shows no diff of.');
   });
 
-  it('folds the minor findings in a table after their counts as facts', () => {
-    assert.equal(section(body, '### The minor findings'), [
-      '### The minor findings',
+  it('folds the minor findings under a title with their count and how many are to fix and to ask, each group of a reach its label with its count and its short lines (R7 of the status first)', () => {
+    includes(section(body, '### Summary and findings'), [
+      '<details><summary>Minor findings: 1 (to fix: 0, to ask: 1)</summary>',
       '',
-      'Minor findings: 1. Reach what a user sees: 0. About the code alone: 0. Reach not given: 1. In a comment on their line: 0. Need a person: [Finding 2](#finding-2).',
+      'Reach not given: 1.',
       '',
-      '<details><summary>The minor findings</summary>',
-      '',
-      '| # | Finding | Reaches | Verdict | What deep-review would do |',
-      '|---|---|---|---|---|',
-      '| [Finding 2](#finding-2) | In the words of deep-review\'s ranking: extract the helper | not given | PLAUSIBLE, unverified | In the words of deep-review\'s decider: Accept it and return an empty result. Recommended option: 2. |',
+      '- **[Finding 2](#finding-2)** (minor, ask the author, PLAUSIBLE, unverified, needs an answer): In the words of deep-review\'s ranking: extract the helper (text in this body)',
       '',
       '</details>',
-      '',
     ].join('\n'));
   });
 
-  it('counts a minor finding as about the code only when the writer gave it that reach, and those with no reach given apart, as their rows say, in each language', () => {
-    // SWEEP-1 explained with the reach `kind` gives, or none.
-    const minorOf = (language: 'en' | 'ko', kind: 'code' | null): string => {
+  it('groups the minor findings by reach in the order what a user sees, the code alone and not given, each group only when it has a finding, in each language', () => {
+    // RIPPLE-1 and SWEEP-1 as minor findings, explained with the reaches `kinds` gives.
+    const minorOf = (language: 'en' | 'ko', kinds: readonly ['user' | 'code' | null, 'user' | 'code' | null]): string => {
       const said = writerAnswer();
-      const sweep = { ...(said.findings[0] as WrittenFinding), id: 'SWEEP-1', kind, fix: null, ask: null };
-      const history = withSettings(run([decisions[0], askDecision('SWEEP-1', false)]), { 'review.language': language }, { 'review.language': 'repository' });
-      return section(formOf(history.fold(), { ...said, findings: [said.findings[0]!, sweep] }).body, pullRequestWordTables[language].minorHeading);
+      const ripple = { ...(said.findings[0] as WrittenFinding), kind: kinds[0] };
+      const sweep = { ...(said.findings[0] as WrittenFinding), id: 'SWEEP-1', title: 'An empty input has no defined meaning', kind: kinds[1], fix: null, ask: null };
+      const history = withSettings(reranked(run([decisions[0], askDecision('SWEEP-1', false)]), (finding) => ({ ...finding, severity: 'minor' })), { 'review.language': language }, { 'review.language': 'repository' });
+      return section(formOf(history.fold(), { ...said, findings: [ripple, sweep] }).body, pullRequestWordTables[language].findingsHeading);
     };
-    includes(minorOf('en', 'code'), '\nMinor findings: 1. Reach what a user sees: 0. About the code alone: 1. In a comment on their line: 0.');
-    includes(minorOf('en', null), '\nMinor findings: 1. Reach what a user sees: 0. About the code alone: 0. Reach not given: 1. In a comment on their line: 0.');
-    includes(minorOf('en', null), '| [Finding 2](#finding-2) | parse() reads the null before any guard. | not given |');
-    includes(minorOf('ko', 'code'), '\nminor 지적 사항: 1. 사용자가 보는 것에 닿음: 0. 코드에만 관한 것: 1. 해당 줄의 댓글에 있음: 0.');
-    includes(minorOf('ko', null), '\nminor 지적 사항: 1. 사용자가 보는 것에 닿음: 0. 코드에만 관한 것: 0. 닿는 곳을 정하지 않음: 1. 해당 줄의 댓글에 있음: 0.');
-    includes(minorOf('ko', null), ' | 정하지 않음 | ');
+    inOrder(minorOf('en', [null, 'user']), ['<details><summary>Minor findings: 2 (to fix: 1, to ask: 1)</summary>', 'Reach what a user sees: 1.\n\n- **[Finding 2](#finding-2)**', 'Reach not given: 1.\n\n- **Finding 1**', '</details>']);
+    inOrder(minorOf('en', ['code', null]), ['About the code alone: 1.\n\n- **Finding 1**', 'Reach not given: 1.\n\n- **[Finding 2](#finding-2)**']);
+    excludes(minorOf('en', ['code', 'code']), 'Reach');
+    inOrder(minorOf('ko', ['code', null]), ['<details><summary>minor 지적 사항: 2 (고칠 것: 1, 물을 것: 1)</summary>', '코드에만 관한 것: 1.', '영향 범위를 정하지 않음: 1.']);
   });
 
-  it('marks a minor row of a fix against a written rule with that decision as data, as the area lines do, and no other fix\'s row (R5 of the review in the writer\'s words)', () => {
-    const minorOf = (decided: readonly unknown[]): string => section(formOf(reranked(run(decided), (finding) => (finding.id === 'RIPPLE-1' ? { ...finding, severity: 'minor' } : finding)).fold(), writerAnswer(), []).body, '### The minor findings');
+  it('gives in the short line of a minor fix against a written rule that decision as data, as the area lines do, and no other fix\'s line (R5 of the review in the writer\'s words)', () => {
+    const minorOf = (decided: readonly unknown[]): string => section(formOf(reranked(run(decided), (finding) => (finding.id === 'RIPPLE-1' ? { ...finding, severity: 'minor' } : finding)).fold(), writerAnswer(), []).body, '### Summary and findings');
     const against = minorOf(answerableDecisions());
-    includes(against, '| [Finding 1](#finding-1) | parse() reads the null before any guard. | not given | CONFIRMED | Guard the null before parse reads it. Decision: fix against a written rule. |');
-    includes(against, '| In the words of deep-review\'s decider: Accept it and return an empty result. Recommended option: 2. |');
+    includes(against, `- **[Finding 1](#finding-1)** (minor, fix against a written rule, needs accept or reject): parse() reads the null before any guard. - [\`src/a.ts:4\`](${blob(head, 'src/a.ts', '4')}) (text in this body)`);
     const plain = minorOf(answerableDecisions(decisions[0] as Record<string, unknown>));
-    includes(plain, '| [Finding 1](#finding-1) | parse() reads the null before any guard. | not given | CONFIRMED | Guard the null before parse reads it. |');
-    excludes(plain, 'Decision:');
+    includes(plain, '- **[Finding 1](#finding-1)** (minor, fix): parse() reads the null before any guard.');
+    excludes(plain, 'against a written rule');
   });
 
   it('folds the findings left as is, each with its facts, the reason of the closed list and the decider\'s grounds as recorded words where the writer gave no reason', () => {
@@ -402,7 +409,7 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
   it('gives the recorded words of the other workers for each part the writer dropped, names each part, and gives a run with no explanation its notice', () => {
     const dropped = run(answerableDecisions(), explanation(worker(60), { dropped: [{ part: 'conclusion', failures: ['x'] }, { part: 'finding', finding: 'RIPPLE-1', failures: ['x'] }], unexplained: ['SWEEP-1'] })).fold();
     const fallback = formOf(dropped, { ...empty, findings: [writerAnswer().findings[1]!] });
-    includes(fallback.body, `- **[Finding 1](${blob(head, 'src/a.ts', '4')}).** In the words of deep-review's ranking: null dereference. Severity: major. Verdict: CONFIRMED. Decision: fix against a written rule. In the words of deep-review's decider: Guard the null once, before parse reads it.`);
+    includes(fallback.body, `- **Finding 1** (major, fix against a written rule, needs accept or reject): In the words of deep-review's ranking: null dereference - [\`src/a.ts:4\`](${blob(head, 'src/a.ts', '4')}) (comment on that line)`);
     includes(section(fallback.body, '### How far to trust this review'), `Parts of the writer's answer this review lacks: the core of the change, the summary, the areas, the refuted candidates, what the review did not examine, [Finding 1](${blob(head, 'src/a.ts', '4')}), [Finding 2](#finding-2).`);
     const none = formOf(runBeforeExplanation().fold(), null);
     includes(none.body, 'deep-review recorded no explanation by its writer for this run, so the review gives the record and the other workers\' own words.');
@@ -465,7 +472,7 @@ describe('the review of a run continued into its fix pass (R6 of the review of a
   it('gives as data that the run went on into its fix pass, with the notice that its edits are not part of the review and reach the branch only when pushed', () => {
     includes(body, '| not assessed, older run |\n\nThe fix pass ran on the machine of the person who ran the review.');
     includes(body, 'Commits: 11111111..22222222. Files changed: 1. After the review: the run went on into its fix pass.');
-    includes(section(body, '### Summary'), 'What the fix pass changes reaches this branch only when the person who ran the review pushes it.');
+    includes(section(body, '### Summary and findings'), 'What the fix pass changes reaches this branch only when the person who ran the review pushes it.');
     excludes(body, 'no file changed');
     excludes(body, 'Nothing on this branch changes until');
   });
@@ -505,7 +512,7 @@ describe('the parts of the writer\'s answer and of the verifiers\' notes (R2 to 
 
   it('gives each area of the writer with its title, intro and diagram', () => {
     const body = formOf(run().fold(), answerWithArea('flowchart LR\n  E["empty file"] --> P["parse()"]')).body;
-    includes(section(body, '### The major findings'), '**Parsing an empty input.** What parse() does with an empty file.\n\n```mermaid\nflowchart LR\n  E["empty file"] --> P["parse()"]\n```');
+    includes(section(body, '### Summary and findings'), '**Parsing an empty input.** What parse() does with an empty file.\n\n```mermaid\nflowchart LR\n  E["empty file"] --> P["parse()"]\n```');
     excludes(body, 'The major findings that deep-review would fix or asks about.');
   });
 
@@ -594,7 +601,7 @@ describe('the parts of the writer\'s answer and of the verifiers\' notes (R2 to 
 
   it('gives the notice that nothing needs to change when every finding is left as is, whatever their verifiers named (PD7 of the settled choice)', () => {
     const withChoice = withVerdict(run([leftIntended, decisions[1]]).fold(), 'RIPPLE-1', { authorChoice: choice });
-    for (const state of [withChoice, run([leftIntended, decisions[1]]).fold()]) includes(section(formOf(state, { ...writerAnswer(), findings: [] }).body, '### Summary'), 'deep-review asks for no change, so nothing on this branch needs to change.');
+    for (const state of [withChoice, run([leftIntended, decisions[1]]).fold()]) includes(section(formOf(state, { ...writerAnswer(), findings: [] }).body, '### Summary and findings'), 'deep-review asks for no change, so nothing on this branch needs to change.');
   });
 
   it('shows the choice that a PLAUSIBLE member names beside a finding left as is whose CONFIRMED primary names none (R4 of the settled choice)', () => {
@@ -825,7 +832,7 @@ describe('the cleaning of what the review posts (R11)', () => {
     const said = writerAnswer();
     said.summary = 'The key sk-ant-api03-abcdefghij-RIPPLE-1-klmnopqrstuvwxyz0123 leaked, and a RIPPLE-1-style guard stops it.';
     const form = formOf(run().fold(), said);
-    includes(section(form.body, '### Summary'), 'The key \\[redacted Anthropic key] leaked, and a finding 1-style guard stops it.');
+    includes(section(form.body, '### Summary and findings'), 'The key \\[redacted Anthropic key] leaked, and a finding 1-style guard stops it.');
     assert.ok(!form.body.includes('klmnopqrstuvwxyz0123'), 'no part of the key');
     assert.equal(form.secrets - formOf(run().fold()).secrets, 1, 'the key is counted once');
   });
@@ -911,8 +918,12 @@ describe('the fit of the review (R2, R6 of the review that always posts)', () =>
   /** The files of the pull request with lines 4 and 7 of `src/a.ts` added, or, `outside`, line 7 alone, so the fix on line 4 is in full in the body and does not grow its comment. */
   const filesOf = (outside: boolean): PullRequestFile[] => [{ path: 'src/a.ts', status: 'modified', previousPath: null, patch: outside ? '@@ -7,1 +7,1 @@\n-old 7\n+new 7' : '@@ -4,4 +4,4 @@\n-old 4\n+new 4\n line 5\n line 6\n-old 7\n+new 7' }];
   const limit = 60_000;
-  /** Each state the padded text of finding 1 reaches: one step of the order more at a time, up to its text. */
-  const expected = [[], ['minor-table'], ['minor-table', 'record:RIPPLE-1'], ['minor-table', 'record:RIPPLE-1', 'refuted'], ['minor-table', 'record:RIPPLE-1', 'refuted', 'left:SWEEP-1'], ['minor-table', 'record:RIPPLE-1', 'refuted', 'left:SWEEP-1', 'diagrams'], ['minor-table', 'record:RIPPLE-1', 'refuted', 'left:SWEEP-1', 'diagrams', 'text:RIPPLE-1']];
+  /**
+   * Each state the padded text of finding 1 reaches: one step of the order more at a time, up to its text. The notice the first step adds
+   * under the heading is longer than the list of one minor finding and the record of a fix together, so the form goes on to the refuted
+   * candidates before a body fits where the whole one did not.
+   */
+  const expected = [[], ['minor-table', 'record:RIPPLE-1', 'refuted'], ['minor-table', 'record:RIPPLE-1', 'refuted', 'left:SWEEP-1'], ['minor-table', 'record:RIPPLE-1', 'refuted', 'left:SWEEP-1', 'diagrams'], ['minor-table', 'record:RIPPLE-1', 'refuted', 'left:SWEEP-1', 'diagrams', 'text:RIPPLE-1']];
   /** The same states for an answer that draws no diagram, which the order gives no diagrams step. */
   const withoutDiagrams = expected.filter((steps) => !steps.includes('diagrams')).concat([expected.at(-1)!.filter((step) => step !== 'diagrams')]);
   const markedLast = (form: PullRequestForm): void => {
@@ -945,8 +956,8 @@ describe('the fit of the review (R2, R6 of the review that always posts)', () =>
   it('puts in each piece\'s place what R2 names, and keeps the core of the change, what needs a person and the areas', () => {
     const { forms } = samples(true);
     for (const form of forms) includes(form.body, '### What this change does\n\ndeep-review has no account of this change, because an engine before the account reviewed it.\n\n### What needs a person');
-    includes(at(forms, 'minor-table'), 'Minor findings: 1. Reach what a user sees: 0. About the code alone: 0. Reach not given: 1. In a comment on their line: 1.\n\nTo fit the length GitHub takes, the table of the minor findings is left out; the report of the run holds them all.');
-    const record = at(forms, 'record:RIPPLE-1');
+    includes(at(forms, 'refuted'), 'Minor findings: 1. To fix: 1. To ask: 0. Reach not given: 1.\n\nTo fit the length that GitHub takes, the list of the minor findings is left out. The report of the run holds them all.');
+    const record = at(forms, 'refuted');
     includes(record, '<details><summary>The fix in full, in the writer\'s words</summary>\n\n**The fix.** The fix guards the null once, so every caller is safe.\n\n</details>\n\nThe decision as deep-review recorded it is left out here to fit the length GitHub takes. Command that prints it: `deep-review report --run run-1 --finding 1`.');
     excludes(record, 'Approach: Guard the null once');
     excludes(record, '<summary>The decision as deep-review recorded it</summary>');
@@ -958,15 +969,15 @@ describe('the fit of the review (R2, R6 of the review that always posts)', () =>
     // The diagram of a finding in full leaves at the same step, with a notice of its own in its block (R2 row 5).
     includes(at(forms, 'left:SWEEP-1'), 'Caller->>parse: an empty file');
     excludes(at(forms, 'diagrams'), 'Caller->>parse: an empty file');
-    includes(at(forms, 'diagrams'), '### Finding 1');
+    includes(at(forms, 'diagrams'), '#### Finding 1');
     includes(at(forms, 'diagrams'), 'To fit the length GitHub takes, the diagram of this finding is left out; the writer\'s answer on the machine that holds the run keeps it.');
     const text = at(forms, 'text:RIPPLE-1');
-    excludes(text, '### Finding 1');
+    excludes(text, '#### Finding 1');
     excludes(text, '(#finding-1)');
-    includes(text, '- **Finding 1.** parse() reads the null before any guard. Severity: major. Verdict: CONFIRMED. Decision: fix. Guard the null before parse reads it. Command that prints it: `deep-review report --run run-1 --finding 1`.');
+    includes(text, `- **Finding 1** (major, fix): parse() reads the null before any guard. - [\`src/a.ts:4\`](${blob(head, 'src/a.ts', '4')}) (Command that prints it: \`deep-review report --run run-1 --finding 1\`)`);
     for (const form of [...forms, ...samples(false).forms]) {
       includes(form.body, '### What needs a person');
-      includes(form.body, '### The major findings');
+      includes(form.body, '### Summary and findings');
       includes(form.body, '**Parsing an empty input.** What parse() does with an empty file.');
       markedLast(form);
     }
@@ -976,8 +987,7 @@ describe('the fit of the review (R2, R6 of the review that always posts)', () =>
     const { forms } = samples(true);
     const notice = 'This review does not hold all of the run: to fit the length GitHub takes, the parts counted here are left out.';
     excludes(forms[0]!.body, notice);
-    inOrder(at(forms, 'minor-table'), ['## deep-review\'s review', '| Waiting on a person |', notice, 'Left out whole: the table of the minor findings. Command that prints a finding: `deep-review report --run run-1 --finding <n>`.', '### What this change does']);
-    includes(at(forms, 'record:RIPPLE-1'), 'Left out whole: the table of the minor findings. Findings whose recorded decision is left out: 1. Command');
+    inOrder(at(forms, 'refuted'), ['## deep-review\'s review', '| Waiting on a person |', notice, 'Left out whole: the table of the minor findings, the refuted candidates. Findings whose recorded decision is left out: 1. Command that prints a finding: `deep-review report --run run-1 --finding <n>`.', '### What this change does']);
     includes(at(forms, 'text:RIPPLE-1'), 'Left out whole: the table of the minor findings, the refuted candidates, the diagrams. Findings left as is that are not listed: 1. Findings whose text is left out: 1. Command');
   });
 

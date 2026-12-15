@@ -118,7 +118,8 @@ export interface PullRequestWords {
   readonly riskReasonsCut: string;
   readonly riskModelNotice: string;
 
-  readonly summaryHeading: string;
+  /** The heading of the summary and the findings, in place of the headings of the summary and of the major findings (R6 of the status first). */
+  readonly findingsHeading: string;
   readonly counts: CountLabels;
   readonly nextNotices: Readonly<Record<NextStep, string>>;
   readonly fixCommandLabel: string;
@@ -205,7 +206,6 @@ export interface PullRequestWords {
   readonly unverifiedMeaning: string;
   readonly severityMeanings: string;
 
-  readonly areasHeading: string;
   readonly findingsArea: string;
   readonly noMajor: string;
   /** In place of `noMajor` when a critical or major finding that did not act as decided asks for a fix, a question or a new review as it stands, and the label of those findings, which names both an answer and an origin of a person, since either can bring one back (R1 of the consistency fixes). */
@@ -270,12 +270,13 @@ export interface PullRequestWords {
   readonly diagramNamesIds: string;
   readonly naming: FindingNaming;
 
-  readonly minorHeading: string;
-  readonly minorLabels: Readonly<Record<'total' | 'user' | 'code' | 'none' | 'onLine' | 'needs', string>>;
-  readonly minorSummary: string;
-  readonly minorColumns: Readonly<Record<'number' | 'finding' | 'kind' | 'verdict' | 'action', string>>;
-  readonly kindValues: Readonly<Record<FindingKind | 'none', string>>;
+  /** The labels of the fold of the minor findings: its title, and each group by what its findings reach (R7 of the status first). */
+  readonly minorLabels: Readonly<Record<'total' | FindingKind | 'none', string>>;
+  /** The words of the counts in parentheses in the title of the fold of the minor findings, by the demand as decided. */
+  readonly minorFoldLabels: Readonly<Record<'fix' | 'ask', string>>;
   readonly minorCut: string;
+  readonly outsideHeading: string;
+  readonly outsideNotice: string;
 
   readonly leftHeading: string;
   readonly leftSummary: string;
@@ -486,7 +487,7 @@ const english: PullRequestWords = {
   riskReasonsCut: 'To fit the length GitHub takes, the reasons for the grade are left out; the report of the run, on the machine of the person who ran the review, prints them.',
   riskModelNotice: 'A model, deep-review\'s assessor, chose the grade of the risk from the code, and no verifier examined it.',
 
-  summaryHeading: '### Summary',
+  findingsHeading: '### Summary and findings',
   counts: {
     findings: 'Findings',
     critical: 'Critical',
@@ -632,7 +633,6 @@ const english: PullRequestWords = {
   unverifiedMeaning: 'A PLAUSIBLE finding marked unverified is one that no verifier examined, since its verifier failed twice.',
   severityMeanings: 'The severity is a worker\'s judgment: a critical or major finding is what matters before the merge, and a minor one is smaller, such as a message that misleads its reader only a little or repeated code that the next change can let drift. A message that leads its reader into a serious mistake is graded by that mistake.',
 
-  areasHeading: '### The major findings',
   findingsArea: 'The major findings that deep-review would fix or asks about',
   noMajor: 'No major finding asks for a fix or a question.',
   noMajorDecided: 'No critical or major finding asked for a fix or a question when this review was written.',
@@ -720,12 +720,11 @@ const english: PullRequestWords = {
     particle: (_name, particle) => particle,
   },
 
-  minorHeading: '### The minor findings',
-  minorLabels: { total: 'Minor findings', user: 'Reach what a user sees', code: 'About the code alone', none: 'Reach not given', onLine: 'In a comment on their line', needs: 'Need a person' },
-  minorSummary: 'The minor findings',
-  minorColumns: { number: '#', finding: 'Finding', kind: 'Reaches', verdict: 'Verdict', action: 'What deep-review would do' },
-  kindValues: { user: 'what a user sees', code: 'the code', none: 'not given' },
-  minorCut: 'To fit the length GitHub takes, the table of the minor findings is left out; the report of the run holds them all.',
+  minorLabels: { total: 'Minor findings', user: 'Reach what a user sees', code: 'About the code alone', none: 'Reach not given' },
+  minorFoldLabels: { fix: 'to fix', ask: 'to ask' },
+  minorCut: 'To fit the length that GitHub takes, the list of the minor findings is left out. The report of the run holds them all.',
+  outsideHeading: '### Findings outside the diff',
+  outsideNotice: 'GitHub takes a line comment only on a line of the diff. No finding below has such a line.',
 
   leftHeading: '### The findings left as is',
   leftSummary: 'The findings left as is',
@@ -911,7 +910,7 @@ const korean: PullRequestWords = {
   riskReasonsCut: 'GitHub가 받는 길이에 맞추느라 등급의 이유는 뺐습니다. 이 리뷰를 실행한 사람의 컴퓨터에 있는 실행 보고서가 보여 줍니다.',
   riskModelNotice: '위험 등급은 deep-review의 평가 작업자인 모델이 코드를 읽고 골랐으며, 어떤 검증자도 검토하지 않았습니다.',
 
-  summaryHeading: '### 요약',
+  findingsHeading: '### 요약과 지적 사항',
   counts: {
     findings: '지적 사항',
     critical: 'Critical',
@@ -1057,7 +1056,6 @@ const korean: PullRequestWords = {
   unverifiedMeaning: '검증 안 됨 표시가 붙은 PLAUSIBLE 지적 사항은 검증자가 두 번 실패해 아무도 검토하지 않은 것입니다.',
   severityMeanings: '심각도는 작업자의 판단입니다. critical이나 major 지적 사항은 병합 전에 살펴야 할 것이고, minor 지적 사항은 읽는 사람을 조금 헷갈리게 하는 메시지나 다음 변경에서 서로 어긋날 수 있는 중복 코드처럼 그보다 가벼운 것입니다. 읽는 사람을 큰 실수로 이끄는 메시지는 그 실수에 따라 심각도가 매겨집니다.',
 
-  areasHeading: '### major 지적 사항',
   findingsArea: 'deep-review가 고치거나 묻는 major 지적 사항',
   noMajor: '고치거나 물을 major 지적 사항은 없습니다.',
   noMajorDecided: '이 리뷰를 쓸 때 고치거나 물을 critical 또는 major 지적 사항은 없었습니다.',
@@ -1158,12 +1156,11 @@ const korean: PullRequestWords = {
     particle: koreanParticle,
   },
 
-  minorHeading: '### minor 지적 사항',
-  minorLabels: { total: 'minor 지적 사항', user: '사용자가 보는 것에 닿음', code: '코드에만 관한 것', none: '닿는 곳을 정하지 않음', onLine: '해당 줄의 댓글에 있음', needs: '사람이 봐야 함' },
-  minorSummary: 'minor 지적 사항',
-  minorColumns: { number: '#', finding: '지적 사항', kind: '닿는 곳', verdict: '판정', action: 'deep-review가 할 일' },
-  kindValues: { user: '사용자가 보는 것', code: '코드', none: '정하지 않음' },
-  minorCut: 'GitHub가 받는 길이에 맞추느라 minor 지적 사항의 표는 뺐습니다. 실행 보고서에 모두 있습니다.',
+  minorLabels: { total: 'minor 지적 사항', user: '사용자가 보는 것에 영향', code: '코드에만 관한 것', none: '영향 범위를 정하지 않음' },
+  minorFoldLabels: { fix: '고칠 것', ask: '물을 것' },
+  minorCut: 'GitHub가 받는 길이에 맞추느라 minor 지적 사항 목록은 뺐습니다. 실행 보고서에 모두 있습니다.',
+  outsideHeading: '### diff 밖의 지적 사항',
+  outsideNotice: 'GitHub는 diff에 있는 줄에만 줄 댓글을 받습니다. 아래 지적 사항에는 그런 줄이 없습니다.',
 
   leftHeading: '### 그대로 둔 지적 사항',
   leftSummary: '그대로 둔 지적 사항',
