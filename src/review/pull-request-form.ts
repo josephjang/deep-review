@@ -424,8 +424,11 @@ const otherNeedOf = (finding: FindingView): Extract<Need, 'choice' | 'new-review
   return need === 'choice' || need === 'new-review' ? need : null;
 };
 
+/** Whether a finding's decision asks a question that the review holds, which gives it an item of what needs a person. */
+const asksQuestion = (finding: FindingView): finding is FindingView & { question: NonNullable<FindingView['question']> } => finding.decision?.decision === 'ask' && finding.question !== null;
+
 /** That what needs a person gives the finding an item: a question, or a fix against a written rule. */
-const needsItem = (finding: FindingView): boolean => (finding.decision?.decision === 'ask' && finding.question !== null) || finding.departure !== null;
+const needsItem = (finding: FindingView): boolean => asksQuestion(finding) || finding.departure !== null;
 
 /** The findings that wait on a person and have no item in what needs a person, so its line of the other findings names each (R5, PD20 of the status first). */
 const otherNeeding = (view: FormView): FindingView[] => view.findings.filter((finding) => !needsItem(finding) && otherNeedOf(finding) !== null);
@@ -1532,8 +1535,8 @@ function needsSection(view: Page, say: Speaker): Section {
     return `- ${[`**${label}: ${findingName(view, finding)}**${place} (${where}).`, ...text, factsLine(facts)].join(' ')}`;
   };
   const questions = view.findings.flatMap((finding) => {
+    if (!asksQuestion(finding)) return [];
     const { question } = finding;
-    if (finding.decision?.decision !== 'ask' || question === null) return [];
     const action = finding.written?.action ?? null;
     const text = action === null ? [recordedWords(view, 'decider', say.sentence(question.question))] : [sentenceText(say.prose(action))];
     return [item(words.questionItem, finding, text, questionFacts(view, finding))];
@@ -1970,7 +1973,7 @@ function postsWriterText(view: Page): boolean {
  * text. `needsSection` lists every question and departure, wherever the
  * finding is and whatever the order took from it, until the floor.
  */
-const postsNeedsText = (finding: FindingView): boolean => (finding.decision?.decision === 'ask' && finding.question !== null && (finding.written?.action ?? null) !== null)
+const postsNeedsText = (finding: FindingView): boolean => (asksQuestion(finding) && (finding.written?.action ?? null) !== null)
   || (finding.departure !== null && (finding.written?.fix?.departure ?? null) !== null);
 
 /**
