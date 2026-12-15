@@ -1356,45 +1356,43 @@ function floorBody(view: Page): string {
 function coreSection(view: Page, say: Speaker): Section {
   const { words, core } = view;
   if (core.kind === 'none') return { lines: [words.coreHeading, '', words.coreNone[core.state]] };
-  const sources = (given: readonly string[]): string[] => (given.length === 0 ? [] : [factsLine([[words.sourcesLabel, valueList(given.map((source) => sourceLink(view, source, say)))]])]);
   const noReason = [factsLine([[words.reasonLabel, words.noReason]])];
   if (core.kind === 'writer') {
     const { title, what, why, whyFrom, diagram } = core.core;
     const reason = why === null ? noReason : [`${words.whyLabel} ${sentenceText(say.prose(why))}`];
-    // Through the predicate the order reads, so the order and the core agree on whether the core shows a diagram.
-    const shown = coreDiagramShown(view) ? diagram : null;
-    const drawn = shown === null ? [] : view.leftOut.diagrams ? [words.coreDiagramCut] : [say.diagram(shown)];
     const [first, ...more] = say.paragraphs(what);
-    const fold = coreFold(view, { sources: sources(whyFrom), paragraphs: more, drawn, diagrams: shown === null || view.leftOut.diagrams ? 0 : 1, sourceCount: whyFrom.length });
+    // Through the predicate the order reads, so the order and the core agree on whether the core shows a diagram.
+    const fold = coreFold(view, say, { sources: whyFrom, paragraphs: more, diagram: coreDiagramShown(view) ? diagram : null });
     return { lines: blocks([words.coreHeading], [`**${say.prose(title)}**`], first === undefined ? [] : [first], reason, [words.coreWhoseWriter], fold) };
   }
   const { title, change } = core;
   // The triage's title, account and reason are its recorded words, under its label once, as the notice after them says.
   const reason = change.why === null ? noReason : [`${words.whyLabel} ${sentenceText(say.words(change.why))}`];
-  const fold = coreFold(view, { sources: sources(change.whyFrom), paragraphs: [], drawn: [], diagrams: 0, sourceCount: change.whyFrom.length });
+  const fold = coreFold(view, say, { sources: change.whyFrom, paragraphs: [], diagram: null });
   return { lines: blocks([words.coreHeading], [`${words.recorded.triage}: **${say.words(title)}**`], [paragraphText(say.words(change.what))], reason, [words.coreWhoseTriage], fold) };
 }
 
-/** What the fold of the core holds: the line of the sources, the paragraphs after the first, and the diagram or the notice that it is left out, with the counts its title gives. */
+/** What the fold of the core holds: the sources of the reason, the paragraphs after the first, and the diagram the core shows, or null for none. */
 interface CoreMore {
   readonly sources: readonly string[];
   readonly paragraphs: readonly string[];
-  readonly drawn: readonly string[];
-  readonly diagrams: number;
-  readonly sourceCount: number;
+  readonly diagram: string | null;
 }
 
 /**
- * The fold of the core (R4 of the status first): the sources, the
+ * The fold of the core (R4 of the status first): the sources as links, the
  * paragraphs after the first and the diagram, under a title with the count
  * of each that is above 0; none when it holds nothing. A diagram the order
  * took leaves its notice in the fold and counts 0.
  */
-function coreFold(view: FormView, more: CoreMore): string[] {
+function coreFold(view: Page, say: Speaker, more: CoreMore): string[] {
   const { words } = view;
-  const counts = ([['paragraphs', more.paragraphs.length], ['sources', more.sourceCount], ['diagrams', more.diagrams]] as const).filter(([, count]) => count > 0);
+  const sources = more.sources.length === 0 ? [] : [factsLine([[words.sourcesLabel, valueList(more.sources.map((source) => sourceLink(view, source, say)))]])];
+  const drawn = more.diagram === null ? [] : view.leftOut.diagrams ? [words.coreDiagramCut] : [say.diagram(more.diagram)];
+  const diagrams = more.diagram === null || view.leftOut.diagrams ? 0 : 1;
+  const counts = ([['paragraphs', more.paragraphs.length], ['sources', more.sources.length], ['diagrams', diagrams]] as const).filter(([, count]) => count > 0);
   const title = counts.length === 0 ? words.coreMoreLabel : `${words.coreMoreLabel}. ${factsLine(counts.map(([key, count]) => [words.coreMoreLabels[key], String(count)]))}`;
-  const parts = [more.sources, ...more.paragraphs.map((paragraph) => [paragraph]), more.drawn].filter((part) => part.length > 0);
+  const parts = [sources, ...more.paragraphs.map((paragraph) => [paragraph]), drawn].filter((part) => part.length > 0);
   return parts.length === 0 ? [] : details(title, ...parts);
 }
 
