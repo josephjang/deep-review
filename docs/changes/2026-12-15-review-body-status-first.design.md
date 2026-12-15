@@ -31,9 +31,10 @@ After this change `renderBody` joins the sections of Table 1. A section with no 
 | 5 | `outsideSection` | Renamed from `inFullSection`: a heading and a notice | R8 |
 | 6 | `looksSection` | New: takes the place of `riskSection`, and takes `reasonsToLook` from `needsSection` | R9 |
 | 7 | `notExaminedSection` | Changed: its place, and the summary of its fold | R10 |
-| 8 | `laterSection`, `leftSection` | Changed: one fold each, no heading | R11 |
-| 9 | `aboutSection` | New: takes the place of `howSection` and `trustSection` | R12 |
-| 10 | `lastSection` | Changed: more facts | R3 |
+| 8 | `othersSection` | New: the heading `othersHeading` | R11 |
+| 9 | `laterSection`, `leftSection` | Changed: one fold each, no heading of its own | R11 |
+| 10 | `aboutSection` | New: takes the place of `howSection` and `trustSection` | R12 |
+| 11 | `lastSection` | Changed: more facts | R3 |
 
 Table 1. The sections that `renderBody` joins after this change.
 
@@ -165,7 +166,9 @@ The function moves in `renderBody` and changes in one place. The summary of the 
 
 ### The 2 folded lists: `listSection`, `leftBlock`
 
-`listSection` writes no heading. The summary of its fold is a line of facts with the label of the list and its count. When each finding of a list is left out, the section has no fold. It is the label of the list, the count of the findings that are not listed, and the notice.
+`othersSection` returns one line, the heading `othersHeading`. `renderBody` joins it directly after `notExaminedSection`. It is in each body, because `aboutSection` always returns its fold. Without it, a reader reads the 3 folds at the end as a part of "What this review did not examine".
+
+`listSection` writes no heading of its own. The summary of its fold is a line of facts with the label of the list and its count. When each finding of a list is left out, the section has no fold. It is the label of the list, the count of the findings that are not listed, and the notice.
 
 `recordBlocks` gets a parameter that says if the record is folded. `leftBlock` passes "not folded", and gets the notice of the record, the recorded decision and the choices as blocks in view. `findingParts` passes "folded", so a line comment and a finding outside the diff keep their fold. When a step of the order takes the record, `leftBlock` shows the command that prints the finding, as before this change.
 
@@ -239,7 +242,7 @@ export type FitStep =
 5. `needsHeading` and `answerLine`, only when an item is open
 6. `looksHeading`, `looksNotice`, the labels of the conditions that are true, and the count of fixes on a `PLAUSIBLE` verdict
 7. `notExaminedHeading`, the fixed line on the checks, and the kinds of gaps
-8. a fold with the summary `aboutSummary`, with the content that the paragraph below this list gives
+8. the heading `othersHeading`, and a fold with the summary `aboutSummary`, with the content that the paragraph below this list gives
 9. the last line with the 2 new facts, without the version of the runtime and without the models, and the marker.
 
 In block 6, a fixed value takes the place of the labels when no condition is true, or when the run judged none. The fold of block 8 holds the line of the findings by severity, `riskMeanings` for a run with a grade, and `trustTables`. It also holds `riskTrust`, `approvalTrust`, and `modelNotice` when a comment holds a text of the writer.
@@ -271,6 +274,7 @@ Table 2 gives the entries of `PullRequestWords` that are new, that change, or th
 | `outsideNotice` | New | `GitHub takes a line comment only on a line of the diff. No finding below has such a line.` | `GitHub는 diff에 있는 줄에만 줄 댓글을 받습니다. 아래 지적 사항에는 그런 줄이 없습니다.` |
 | `looksHeading` | New, in place of `riskHeading` | `### Where a person should look` | `### 사람이 살펴볼 곳` |
 | `looksNotice` | Changed | `Nothing waits on the items of this section, and no command answers them.` | `이 절의 항목을 기다리는 것은 없으며, 답하는 명령도 없습니다.` |
+| `othersHeading` | New | `### Other parts of this review` | `### 이 리뷰의 다른 부분` |
 | `aboutSummary` | New, in place of `howHeading` and `trustHeading` | `About this review: how it worked, what its words mean, and how far to trust it` | `이 리뷰에 대해: 진행 방식, 용어의 뜻, 믿을 수 있는 정도` |
 | `approvalMoreSummary` | New | `The conditions of this approval, and what it did not use` | `이 승인의 조건과 승인에 쓰지 않은 것` |
 | `policyFileLabel` | New | `File of the repository` | `저장소의 설정 파일` |
@@ -408,6 +412,7 @@ The tests of the renderer under `test/review/` get the new expected texts. Each 
 - the groups of the minor fold
 - the heading and the notice of "Findings outside the diff"
 - the block of a finding left as is, with no second fold
+- the heading `othersHeading` directly after "What this review did not examine", in the full body and in the shortest form
 - the fold "About this review"
 - the approval lines with their fold
 - the notice of what was left out, with its fold.

@@ -118,9 +118,10 @@ The body has the parts of Table 1, in that order. "In view" means that a reader 
 | 10 | "Findings outside the diff": each finding that the body prints in full (R8) | In view, with the folds that a finding has before this change |
 | 11 | "Where a person should look": the risk and the reasons to look (R9) | In view, the reasons of the assessor folded |
 | 12 | "What this review did not examine" (R10) | In view, the refuted candidates folded |
-| 13 | The findings for a later change, and the findings left as is (R11) | Folded |
-| 14 | "About this review" (R12) | Folded |
-| 15 | The facts of what the run reviewed, and the marker of the publication (R3) | In view |
+| 13 | "Other parts of this review": the heading above the folds of R11 and R12 (R11) | In view |
+| 14 | The findings for a later change, and the findings left as is (R11) | Folded |
+| 15 | "About this review" (R12) | Folded |
+| 16 | The facts of what the run reviewed, and the marker of the publication (R3) | In view |
 
 Table 1. The order of the body after this change.
 
@@ -241,6 +242,8 @@ The settings of the repository left 132 changed paths out of this review, under 
 <details><summary>Refuted candidates: 19</summary>
 [...]
 </details>
+
+### Other parts of this review
 
 <details><summary>Findings left as is: 10</summary>
 [...]
@@ -378,13 +381,15 @@ The section keeps its content. That content is the text of the writer, the fixed
 
 ### R11: The findings for a later change and the findings left as is are one fold each
 
-Each of the 2 lists is one fold with no heading above it. The summary of the fold gives the name of the list and the number of its findings. A list with no finding is absent.
+Each of the 2 lists is one fold with no heading of its own. The summary of the fold gives the name of the list and the number of its findings. A list with no finding is absent.
 
 Inside the fold, the block of a finding holds no second fold. The recorded decision of the finding is in view inside the block, under the label of the worker that recorded it. Before this change, a reader opens 2 folds to read a recorded decision. After this change, a reader opens 1.
 
+One heading, "Other parts of this review", is directly above the 2 folds and the fold of R12. Without it, the folds come directly after "What this review did not examine". Then a reader reads them as a part of what the review did not examine. The fold of R12 is in each body, so the heading is in each body too.
+
 ### R12: "About this review" folds what is the same in each review, with the tables of trust
 
-One fold near the end of the body takes the place of the sections "How the review worked" and "How far to trust this review". It holds, in this order:
+One fold near the end of the body, below the heading of R11, takes the place of the sections "How the review worked" and "How far to trust this review". It holds, in this order:
 
 - the notice of what each worker does
 - the counts of the run from the candidates to the findings, and the count of the findings by severity
@@ -462,6 +467,7 @@ The shortest form is the body that the form posts when no longer body fits. It h
 - "What needs a person": the notice of how to answer and the command, when an item is open
 - "Where a person should look": the label of each condition that is true, and the number of fixes on a `PLAUSIBLE` verdict
 - "What this review did not examine": the fixed line on the checks and the label of each kind of gap
+- the heading of R11
 - the fold "About this review": the count of the findings by severity, what the grades mean, the tables of trust and the notices about models
 - the last lines of R3, without the version of the runtime and without the models.
 
@@ -598,7 +604,7 @@ Each item gives what the earlier text said, what it says after this change, and 
 
 ### A20: R12 of what a review asks, the list for a later change
 
-[R12](2026-12-06-what-a-review-asks.requirements.md#r12-the-list-for-a-later-change) said that the list is "a section of the body with a heading of its own". After this change the list is one fold whose summary names it, with no heading above it (R11). The status table gives the count of the list, in the full body and in the shortest form.
+[R12](2026-12-06-what-a-review-asks.requirements.md#r12-the-list-for-a-later-change) said that the list is "a section of the body with a heading of its own". After this change the list is one fold whose summary names it, with no heading of its own. One heading is above it and the other folds at the end of the body (R11). The status table gives the count of the list, in the full body and in the shortest form.
 
 ### A21: R4 of the core of the change, the notice of who wrote the core
 
