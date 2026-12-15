@@ -6,7 +6,7 @@
 
 The requirements change the layout of the body of the review that `deep-review publish` posts. This design says how the renderer changes. The change is in 5 source files under `src/review/`, in the tests of the renderer and in the README. It also adds one sentence to the guide of the writer. It adds no event to the ledger and no version of an event. It changes no call to GitHub.
 
-This document uses the terms of the requirements. A requirement is named as R1 to R20, and a product decision as PD1 to PD19. A technical decision of this document is named as TD1 to TD12.
+This document uses the terms of the requirements. A requirement is named as R1 to R20, and a product decision as PD1 to PD20. A technical decision of this document is named as TD1 to TD12.
 
 ## The renderer before this change
 
@@ -109,6 +109,10 @@ For a core of the triage, the account is one paragraph. The fold holds only the 
 `answerLine` reads the new entry `bodyAnswerNotices` in place of `answerNotices`. The text of a question continues to read `answerNotices`, and the text of a fix against a written rule continues to read `departureNotices` (PD8). A line comment shows that text, and so does a block under "Findings outside the diff". The command and the flags follow as facts, as before this change.
 
 With no item, the section is one line of 3 facts: `questionsLabel` with `none`, `departuresLabel` with `none`, and `conditionsLabel`. The value of the third fact is one of 3: the count of the reasons to look as a link to `#where-to-look`, `none`, or `notJudged`. The count is `heldConditionsOf(view).length`, plus 1 when a fix on a `PLAUSIBLE` verdict exists (`plausibleFix`). That is the number of items that `reasonsToLook` returns.
+
+After `answerLine`, `needsSection` writes the line of the other findings that wait on a person (R5, PD20). A finding is on that line when `needOf` gives `choice` or `new-review` and the section has no item for it. The line is a line of facts with the label `otherNeedsLabel` and a list of entries. The line is absent when no finding is on it. In the one-line form with no item, it is the fourth fact of that line.
+
+An entry is the name of the finding, then in parentheses its value of `needValues`, its place, and where its text is. The name is a link only when the body holds the block of the finding, by the rule of part 1 of `shortLine`. The place comes from `locationLink`, only when the finding has a location. Where its text is comes from `shortPlaces`: `line`, `body`, `left` or `later`. When a step of the order took the block of the finding, the command that prints the finding takes the place of `shortPlaces`.
 
 `needsSection` does not call `reasonsToLook` for this count, and it uses no Speaker for it. `reasonsToLook` posts the texts of the writer through the Speaker, and the Speaker counts the secrets of a text each time it posts the text. A second call counts the same secrets again, and `publish.prepared` records that count. `looksSection` alone calls `reasonsToLook`.
 
@@ -241,7 +245,7 @@ export type FitStep =
 2. `approvalBlock` with no speaker, or `noApprovalLine`
 3. the notice of the shortest form with the counts of the comments that lost a piece and the command that prints a finding
 4. `nextLines`
-5. `needsHeading` and `answerLine`, only when an item is open
+5. `needsHeading`, then `answerLine` when an item is open, and the count under `otherNeedsLabel` when it is above 0
 6. `looksHeading`, `looksNotice`, the labels of the conditions that are true, and the count of fixes on a `PLAUSIBLE` verdict
 7. `notExaminedHeading`, the fixed line on the checks, and the kinds of gaps
 8. the heading `othersHeading`, and a fold with the summary `aboutSummary`, with the content that the paragraph below this list gives
@@ -272,7 +276,8 @@ Table 2 gives the entries of `PullRequestWords` that are new, that change, or th
 | `leftOutMoreSummary` | New | `Where to read what is left out` | `뺀 내용을 읽을 수 있는 곳` |
 | `leftOutMore` | New | See below | See below |
 | `findingsHeading` | New, in place of `summaryHeading` and `areasHeading` | `### Summary and findings` | `### 요약과 지적 사항` |
-| `shortPlaces` | New | `comment on that line`, `text in this body` | `해당 줄의 댓글`, `이 본문에 있음` |
+| `shortPlaces` | New | `line`: `comment on that line`. `body`: `text in this body`. `left`: `text in the fold of the findings left as is`. `later`: `text in the fold of the findings for a later change` | `해당 줄의 댓글`, `이 본문에 있음`, `그대로 둔 지적 사항 목록에 있음`, `나중 변경으로 미룬 지적 사항 목록에 있음` |
+| `otherNeedsLabel` | New | `Other findings that need a person` | `사람이 할 일이 있는 다른 지적 사항` |
 | `outsideHeading` | New | `### Findings outside the diff` | `### diff 밖의 지적 사항` |
 | `outsideNotice` | New | `GitHub takes a line comment only on a line of the diff. No finding below has such a line.` | `GitHub는 diff에 있는 줄에만 줄 댓글을 받습니다. 아래 지적 사항에는 그런 줄이 없습니다.` |
 | `looksHeading` | New, in place of `riskHeading` | `### Where a person should look` | `### 사람이 살펴볼 곳` |
@@ -437,6 +442,7 @@ The tests of the renderer under `test/review/` get the new expected texts. Each 
 - "What needs a person", with items and with none
 - the short line, with each optional part
 - the short line and the item of "What needs a person" of a finding whose text is left out, with the command in place of `shortPlaces`
+- the line of the other findings that wait on a person, for each need and each form, and its count in the shortest form
 - the groups of the minor fold
 - the heading and the notice of "Findings outside the diff"
 - the block of a finding left as is, with no second fold
@@ -497,7 +503,7 @@ The layout changes most expected bodies of the tests. A reviewer cannot read eac
 
 ## Open Questions
 
-No open question stays. The author answered the 5 open questions of the requirements on 2026-12-15, and the answers are PD15 to PD19 there. Three of them changed this design. They are the text of `coreWhoseWriter` (PD15), the sentence of the guide of the writer (PD16), and the 2 blocks of `leftOutNotice` (PD17).
+No open question stays. The author answered the 5 open questions of the requirements on 2026-12-15, and the answers are PD15 to PD19 there. Three of them changed this design. They are the text of `coreWhoseWriter` (PD15), the sentence of the guide of the writer (PD16), and the 2 blocks of `leftOutNotice` (PD17). The design review raised one more question. Its answer, PD20 there, adds the line of the other findings that wait on a person to `needsSection` and to `floorBody`.
 
 ## Verification
 
