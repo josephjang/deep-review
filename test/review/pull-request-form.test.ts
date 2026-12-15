@@ -10,7 +10,7 @@ import { maxPostedLength, type PullRequestForm } from '../../src/review/pull-req
 import { placeFindings } from '../../src/review/pull-request-view.ts';
 import { pullRequestWordTables } from '../../src/review/pull-request-words.ts';
 import type { History } from '../helpers/review-history.ts';
-import { filesWith, formOf, pullRequestRun as run, pullRequestRunBeforeExplanation as runBeforeExplanation, renderedOf, reranked, rewritten, withSettings, writerAnswer, answerWithArea, sampleBoundaries, stepsOf, type Boundary, longFindingHistory, paddedAnswer, type WrittenFinding } from '../helpers/pull-request-review.ts';
+import { aboutStart, filesWith, formOf, pullRequestRun as run, pullRequestRunBeforeExplanation as runBeforeExplanation, renderedOf, reranked, rewritten, withSettings, writerAnswer, answerWithArea, sampleBoundaries, stepsOf, type Boundary, longFindingHistory, paddedAnswer, type WrittenFinding } from '../helpers/pull-request-review.ts';
 import { answer, answerableDecisions, askDecision, candidate, decisions, explanation, withReportForm, worker } from '../helpers/review-history.ts';
 
 const head = '2'.repeat(40);
@@ -66,7 +66,7 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
   const form = formOf(run().fold());
   const { body } = form;
 
-  it('puts first the status, the core and what a person must do, then the summary and the findings, where a person should look and what the review did not examine, then how the review worked and how far to trust it, the marker last (Table 1 of the status first)', () => {
+  it('puts first the status, the core and what a person must do, then the summary and the findings, where a person should look and what the review did not examine, then the other parts of the review in one fold, the marker last (Table 1 of the status first)', () => {
     inOrder(body, [
       '## deep-review\'s review of this pull request\n\n| Waiting on a person | To fix | To ask the author | Left as is | Risk of the change |\n|---|---|---|---|---|\n| 2 (an answer: 1, accept or reject: 1) | 1 (major 1) | 1 | 0 | not assessed, older run |\n\n### What this change does',
       '### What needs a person',
@@ -76,8 +76,8 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
       '#### Finding 2\n\nIn the words of deep-review\'s ranking: extract the helper',
       '<a id="where-to-look"></a>\n\n### Where a person should look',
       '### What this review did not examine',
-      '### How the review worked',
-      '### How far to trust this review',
+      '### Other parts of this review',
+      aboutStart(),
       'Reviewed by: deep-review 0.0.0+dev. Runtime: claude 2.1.283. Models: opus, sonnet. Run: `run-1`. Commits: 11111111..22222222. Files changed: 1. After the review: no file changed.',
     ]);
     assert.equal(lastLine(body), `<!-- ${publicationMarker('run-1', 1)} -->`, 'the marker of the publication is the very last line');
@@ -204,7 +204,7 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
   });
 
   it('gives the counts of how the review worked as a table, a diagram that passes the checks, and what each verdict and severity means', () => {
-    const how = section(body, '### How the review worked');
+    const how = section(body, aboutStart());
     // Five candidates: RIPPLE-1 and RIPPLE-2 of the finders, a duplicate of the finders, SWEEP-1 and SWEEP-2 of the sweep; RIPPLE-2 refuted, SWEEP-2 merged into RIPPLE-1.
     includes(how, '| Candidates | After merging duplicates | Refuted | Kept | Joined another finding | Findings |\n|---|---|---|---|---|---|\n| 5 | 4 | 1 | 3 | 1 | 2 |');
     includes(how, '```mermaid\nflowchart TD\n  subgraph RV["review --pr 42, read-only: done"]');
@@ -214,7 +214,7 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
     const diagram = /```mermaid\n([\s\S]*?)\n```/.exec(how)![1]!;
     assert.deepEqual(diagramFailures(diagram), []);
     for (const language of ['en', 'ko']) {
-      const other = section(formOf(withSettings(run(), { 'review.language': language }, { 'review.language': 'repository' }).fold(), writerAnswer(), filesWith(), { fixPass: 'continued' }).body, pullRequestWordTables[language as 'en' | 'ko'].howHeading);
+      const other = section(formOf(withSettings(run(), { 'review.language': language }, { 'review.language': 'repository' }).fold(), writerAnswer(), filesWith(), { fixPass: 'continued' }).body, aboutStart(pullRequestWordTables[language as 'en' | 'ko']));
       assert.deepEqual(diagramFailures(/```mermaid\n([\s\S]*?)\n```/.exec(other)![1]!), [], language);
     }
   });
@@ -256,8 +256,8 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
       const history = withSettings(reranked(run(), (finding) => (finding.id === 'RIPPLE-1' ? { ...finding, severity: 'critical' } : finding)), { 'review.language': language }, { 'review.language': 'repository' });
       const critical = formOf(history.fold()).body;
       includes(section(critical, words.findingsHeading), `** (critical, ${words.decisionValues['fix-against-rule']}, ${words.needsWord} ${words.needValues['accept-or-reject']}): parse() reads the null before any guard.`);
-      includes(section(critical, words.trustHeading), `| ${words.verdictColumns.verdict} | ${words.verdictColumns.findings} | ${words.verdictColumns.major} | ${words.verdictColumns.majorRan} |`);
-      includes(section(critical, words.trustHeading), '| CONFIRMED | 1 | 1 | 0 |');
+      includes(section(critical, aboutStart(words)), `| ${words.verdictColumns.verdict} | ${words.verdictColumns.findings} | ${words.verdictColumns.major} | ${words.verdictColumns.majorRan} |`);
+      includes(section(critical, aboutStart(words)), '| CONFIRMED | 1 | 1 | 0 |');
     }
     assert.deepEqual([pullRequestWordTables.en.verdictColumns.major, pullRequestWordTables.en.verdictColumns.majorRan], ['Critical or major', 'Critical or major, reproduced by running']);
     assert.deepEqual([pullRequestWordTables.ko.verdictColumns.major, pullRequestWordTables.ko.verdictColumns.majorRan], ['그중 critical 또는 major', 'critical 또는 major 중 실행해 재현함']);
@@ -312,13 +312,14 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
 
   it('folds the findings left as is, each with its facts, the reason of the closed list and the decider\'s grounds as recorded words where the writer gave no reason', () => {
     const left = formOf(run(decisions).fold(), { ...writerAnswer(), findings: [writerAnswer().findings[0]!] });
-    includes(left.body, '### The findings left as is\n\n<details><summary>The findings left as is</summary>\n\n<a id="finding-2"></a>\n\n**Finding 2**\n\nIn the words of deep-review\'s ranking: extract the helper\n\nSeverity: minor. Verdict: PLAUSIBLE, unverified. Decision: leave as is. Reason: outside the change, and not a regression.\n\n**Why deep-review leaves it.** In the words of deep-review\'s decider: The helper would edit only lines the change does not touch.\n\n</details>');
+    includes(left.body, '### Other parts of this review\n\n<details><summary>The findings left as is: 1</summary>\n\n<a id="finding-2"></a>\n\n**Finding 2**\n\nIn the words of deep-review\'s ranking: extract the helper\n\nSeverity: minor. Verdict: PLAUSIBLE, unverified. Decision: leave as is. Reason: outside the change, and not a regression.\n\n**Why deep-review leaves it.** In the words of deep-review\'s decider: The helper would edit only lines the change does not touch.\n\n</details>');
     excludes(left.body, '### The minor findings');
     const written = formOf(run(decisions).fold(), { ...writerAnswer(), findings: [writerAnswer().findings[0]!], left: [{ id: 'SWEEP-1', title: 'A helper repeats a parse', why: 'It sits outside the change.' }] });
     includes(written.body, '**Finding 2**\n\n**A helper repeats a parse**\n\nSeverity: minor.');
     includes(written.body, '**Why deep-review leaves it.** It sits outside the change.');
     // A finding left as is takes no answer and no fix, so its record carries no notice that they apply its words.
-    includes(written.body, '**Why deep-review leaves it.** It sits outside the change.\n\n<details><summary>The decision as deep-review recorded it</summary>\n\nIn the words of deep-review\'s decider:\n- Grounds: The helper would edit only lines the change does not touch.\n\n</details>');
+    // The record is in view in the block, which is in the fold of the list already (R11 of the status first).
+    includes(written.body, '**Why deep-review leaves it.** It sits outside the change.\n\nIn the words of deep-review\'s decider:\n- Grounds: The helper would edit only lines the change does not touch.\n\n</details>');
   });
 
   it('gives what the run did not examine: the writer\'s text, no check, each gap as facts under the label of its kind, and the refuted candidates folded, each with its line and the finder\'s recorded words where the writer gave none', () => {
@@ -330,9 +331,8 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
       '- Checks run in this review: none.',
       '- A review pass that did not run: `FOOTGUNS`.',
       `- Findings no verifier examined: [Finding 2](#finding-2). Findings with a merged candidate no verifier examined: [Finding 1](${blob(head, 'src/a.ts', '4')}).`,
-      '- Candidates the verifiers refuted: 1.',
       '',
-      '<details><summary>The refuted candidates</summary>',
+      '<details><summary>The refuted candidates: 1</summary>',
       '',
       `- [\`src/a.ts:9\`](${blob(head, 'src/a.ts', '9')}): In the words of the finder: a stale cache entry after logout. Evidence: the report of the run.`,
       '',
@@ -360,8 +360,7 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
   });
 
   it('gives how far to trust the review as tables of the verdicts and of how the findings were checked, the candidates, the notice that a model wrote the sentences, and the parts the writer\'s answer lacks', () => {
-    assert.equal(section(body, '### How far to trust this review'), [
-      '### How far to trust this review',
+    includes(section(body, aboutStart()), [
       '',
       '| Verdict | Findings | Critical or major | Critical or major, reproduced by running | Of them unverified |',
       '|---|---|---|---|---|',
@@ -379,6 +378,8 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
       '',
       'Parts of the writer\'s answer this review lacks: the core of the change, the areas, the refuted candidates, what the review did not examine, [Finding 2](#finding-2).',
       '',
+      '</details>',
+      '',
     ].join('\n'));
   });
 
@@ -387,13 +388,13 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
       ? { ...payload, verdicts: (payload.verdicts as Record<string, unknown>[]).map((verdict) => (verdict.id === 'RIPPLE-1' ? { ...verdict, basis: 'ran', runs: [{ command: 'node /tmp/x/probe.mjs', printed: ['TypeError: null'], probe: null, at: 3, exitCode: 1 }], ...change } : verdict)) }
       : undefined));
     const ranHistory = ranAs({});
-    includes(section(formOf(ranHistory.fold()).body, '### How far to trust this review'), '| CONFIRMED | 1 | 1 | 1 | 0 |\n| PLAUSIBLE | 1 | 0 |  | 1 |');
+    includes(section(formOf(ranHistory.fold()).body, aboutStart()), '| CONFIRMED | 1 | 1 | 1 | 0 |\n| PLAUSIBLE | 1 | 0 |  | 1 |');
     // A finding reproduced by running that is not CONFIRMED is no major CONFIRMED one reproduced by running, though the table of how the findings were checked counts it.
-    const plausibleRan = section(formOf(ranAs({ verdict: 'PLAUSIBLE' }).fold()).body, '### How far to trust this review');
+    const plausibleRan = section(formOf(ranAs({ verdict: 'PLAUSIBLE' }).fold()).body, aboutStart());
     includes(plausibleRan, '| CONFIRMED | 0 | 0 | 0 | 0 |\n| PLAUSIBLE | 2 | 1 |  | 1 |');
     includes(plausibleRan, '| running it | 1 |');
     const words = pullRequestWordTables.ko;
-    const ko = section(formOf(withSettings(ranHistory, { 'review.language': 'ko' }, { 'review.language': 'repository' }).fold()).body, words.trustHeading);
+    const ko = section(formOf(withSettings(ranHistory, { 'review.language': 'ko' }, { 'review.language': 'repository' }).fold()).body, aboutStart(words));
     includes(ko, `| ${words.verdictColumns.verdict} | ${words.verdictColumns.findings} | ${words.verdictColumns.major} | ${words.verdictColumns.majorRan} | ${words.verdictColumns.unverified} |`);
     includes(ko, '| CONFIRMED | 1 | 1 | 1 | 0 |');
   });
@@ -410,7 +411,7 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
     const dropped = run(answerableDecisions(), explanation(worker(60), { dropped: [{ part: 'conclusion', failures: ['x'] }, { part: 'finding', finding: 'RIPPLE-1', failures: ['x'] }], unexplained: ['SWEEP-1'] })).fold();
     const fallback = formOf(dropped, { ...empty, findings: [writerAnswer().findings[1]!] });
     includes(fallback.body, `- **Finding 1** (major, fix against a written rule, needs accept or reject): In the words of deep-review's ranking: null dereference - [\`src/a.ts:4\`](${blob(head, 'src/a.ts', '4')}) (comment on that line)`);
-    includes(section(fallback.body, '### How far to trust this review'), `Parts of the writer's answer this review lacks: the core of the change, the summary, the areas, the refuted candidates, what the review did not examine, [Finding 1](${blob(head, 'src/a.ts', '4')}), [Finding 2](#finding-2).`);
+    includes(section(fallback.body, aboutStart()), `Parts of the writer's answer this review lacks: the core of the change, the summary, the areas, the refuted candidates, what the review did not examine, [Finding 1](${blob(head, 'src/a.ts', '4')}), [Finding 2](#finding-2).`);
     const none = formOf(runBeforeExplanation().fold(), null);
     includes(none.body, 'deep-review recorded no explanation by its writer for this run, so the review gives the record and the other workers\' own words.');
     excludes(none.body, 'A model wrote the sentences');
@@ -419,7 +420,7 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
   });
 
   it('gives the notice that a model wrote the sentences only when the review posts some text of the writer, whatever answer it froze (R7 of the review in the writer\'s words)', () => {
-    const trustOf = (state: RunState, answer: WriterAnswer): string => section(formOf(state, answer).body, '### How far to trust this review');
+    const trustOf = (state: RunState, answer: WriterAnswer): string => section(formOf(state, answer).body, aboutStart());
     // A writer that completed its unit has its answer frozen, even with every part dropped.
     const nothingKept = run(answerableDecisions(), explanation(worker(60), { dropped: [{ part: 'conclusion', failures: ['x'] }, { part: 'finding', finding: 'RIPPLE-1', failures: ['x'] }, { part: 'finding', finding: 'SWEEP-1', failures: ['x'] }] })).fold();
     excludes(trustOf(nothingKept, empty), 'A model wrote the sentences');
@@ -436,7 +437,7 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
     for (const language of ['en', 'ko'] as const) {
       const words = pullRequestWordTables[language];
       const history = withSettings(run(answerableDecisions(), explanation(worker(60))), { 'review.language': language }, { 'review.language': 'repository' });
-      const trust = section(formOf(withReportForm(history).fold(), writerAnswer()).body, words.trustHeading);
+      const trust = section(formOf(withReportForm(history).fold(), writerAnswer()).body, aboutStart(words));
       includes(trust, words.modelNotice);
       includes(words.modelNotice, stands[language]);
     }
@@ -448,7 +449,7 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
     for (const language of ['en', 'ko'] as const) {
       const words = pullRequestWordTables[language];
       const history = withSettings(run(answerableDecisions(), explanation(worker(60), { dropped: [{ part: 'areas', failures: ['x'] }], unexplained: ['SWEEP-1'] })), { 'review.language': language }, { 'review.language': 'repository' });
-      const trust = section(formOf(withReportForm(history).fold(), { ...writerAnswer(), areas: null, refuted: null }).body, words.trustHeading);
+      const trust = section(formOf(withReportForm(history).fold(), { ...writerAnswer(), areas: null, refuted: null }).body, aboutStart(words));
       includes(trust, `${words.missingLabel}: ${words.writerParts.core}, ${words.writerParts.summary}, ${words.writerParts.areas}, `);
     }
   });
@@ -487,7 +488,7 @@ describe('the review of a run continued into its fix pass (R6 of the review of a
   });
 
   it('draws the review done and the fix pass started on that machine, and gives the notice that no check ran in the review and where the checks of the fix pass are', () => {
-    const how = section(body, '### How the review worked');
+    const how = section(body, aboutStart());
     includes(how, '```mermaid\nflowchart TD\n  subgraph RV["review --pr 42, read-only: done"]');
     includes(how, '  W --> X["The fix pass started on the machine that ran the review, and once it ends, its report there holds what it changed"]\n  W --> P["publish cleans the text and posts this review"]\n  P --> A["The person who ran the review answers the questions"]\n```');
     includes(section(body, '### What this review did not examine'), '- No check ran in this review. The fix pass that followed runs the repository\'s checks on the machine that ran it, and once it ends, its report there holds their results.');
@@ -570,11 +571,11 @@ describe('the parts of the writer\'s answer and of the verifiers\' notes (R2 to 
   });
 
   const choice = 'Whether parse should throw or return null on an empty file.';
-  /** The section of the findings left as is, each block in it, up to the next section. */
+  /** The fold of the findings left as is, each block in it, which holds no fold of its own (R11 of the status first). */
   const leftOf = (body: string): string => {
-    const from = body.indexOf('### The findings left as is\n');
+    const from = body.indexOf('<details><summary>The findings left as is: ');
     assert.ok(from !== -1, body);
-    const end = body.indexOf('\n### ', from + 1);
+    const end = body.indexOf('\n</details>', from);
     return body.slice(from, end === -1 ? undefined : end);
   };
   const leftIntended = { ...decisions[0], decision: 'leave', fix: null, departure: null, leave: { reason: 'intended', supersededBy: null } };
@@ -962,8 +963,10 @@ describe('the fit of the review (R2, R6 of the review that always posts)', () =>
     excludes(record, 'Approach: Guard the null once');
     excludes(record, '<summary>The decision as deep-review recorded it</summary>');
     includes(at(forms, 'refuted'), '- Candidates the verifiers refuted: 1. Not listed here: 1. To fit the length GitHub takes, the refuted candidates are not listed here; the report of the run holds each with its evidence.');
-    excludes(at(forms, 'refuted'), '<details><summary>The refuted candidates</summary>');
-    includes(at(forms, 'left:SWEEP-1'), '### The findings left as is\n\nNot listed here: 1. To fit the length GitHub takes, these findings left as is are not listed here; the report of the run holds each.');
+    excludes(at(forms, 'refuted'), '<details><summary>The refuted candidates');
+    // With each finding of the list taken, the list is one line of its name and count, with no fold (R11 of the status first).
+    includes(at(forms, 'left:SWEEP-1'), '### Other parts of this review\n\nThe findings left as is: 1. To fit the length GitHub takes, these findings left as is are not listed here; the report of the run holds each.');
+    excludes(at(forms, 'left:SWEEP-1'), '<details><summary>The findings left as is');
     includes(at(forms, 'diagrams'), 'To fit the length GitHub takes, the diagrams of the areas are left out; the writer\'s answer on the machine that holds the run keeps them.');
     excludes(at(forms, 'diagrams'), `A["${'d'.repeat(1000)}"]`);
     // The diagram of a finding in full leaves at the same step, with a notice of its own in its block (R2 row 5).

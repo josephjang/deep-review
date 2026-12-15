@@ -8,7 +8,7 @@ import { EvidenceStore } from '../../src/evidence/store.ts';
 import { approvalOf, type ApprovalOutcome } from '../../src/review/approval.ts';
 import type { PullRequestFile } from '../../src/github/pull-request.ts';
 import type { PullRequestForm } from '../../src/review/pull-request-form.ts';
-import { pullRequestWordTables } from '../../src/review/pull-request-words.ts';
+import { pullRequestWordTables, type PullRequestWords } from '../../src/review/pull-request-words.ts';
 import { writerTask, type WriterTaskInput } from '../../src/review/writer-task.ts';
 import { renderedOf, reranked, rewritten, stepsOf, writerAnswer } from '../helpers/pull-request-review.ts';
 import { answer, askDecision, carriedEntry, departure, originDecisions, originOfValue, respondingPullRequest, withCarried, type History } from '../helpers/review-history.ts';
@@ -31,13 +31,18 @@ const sweepFix = (value = 'existing'): Record<string, unknown> => ({ ...sweepLef
 /** The files of the pull request with only line 1 of `src/a.ts` changed, so every finding that acts is in full in the body. */
 const noLine: PullRequestFile[] = [{ path: 'src/a.ts', status: 'modified', previousPath: null, patch: '@@ -1,1 +1,1 @@\n-old 1\n+new 1' }];
 
-/** The text of `body` from the heading `from` to the next heading of its level, or to its end. */
+/** The text of `body` from the heading `from` to the next heading of its level, or to its end; from the start of a fold `from` to its end. */
 const sectionOf = (body: string, from: string): string => {
-  const start = body.indexOf(`${from}\n`);
+  const fold = from.startsWith('<details>');
+  const start = body.indexOf(fold ? from : `${from}\n`);
   assert.ok(start >= 0, `${JSON.stringify(from)} in:\n${body}`);
-  const next = body.indexOf('\n### ', start + from.length);
+  const next = fold ? body.indexOf('\n</details>', start) : body.indexOf('\n### ', start + from.length);
   return body.slice(start, next < 0 ? undefined : next);
 };
+
+/** The start of the fold of the list for a later change and of the findings left as is, before their count (R11 of the review body that gives the status first). */
+const laterFold = (words: PullRequestWords = en): string => `<details><summary>${words.laterSummary}: `;
+const leftFold = (words: PullRequestWords = en): string => `<details><summary>${words.leftSummary}: `;
 
 /** The history with `review.language` set to Korean by the repository's file, its other settings as they are. */
 const korean = (history: History): History => rewritten(history, (kind, payload) => {
@@ -54,18 +59,18 @@ const placeOf = (form: PullRequestForm, number: number, headings: readonly strin
   if (form.comments.some((comment) => comment.body.startsWith(`**${en.findingLabel} ${String(number)}**`))) return 'comment';
   return headings.find((heading) => form.body.includes(heading) && sectionOf(form.body, heading).includes(`<a id="finding-${String(number)}"></a>`)) ?? 'none';
 };
-const headings = [en.laterHeading, '### The findings left as is', en.outsideHeading];
+const headings = [laterFold(), leftFold(), en.outsideHeading];
 
 describe('the findings a setting leaves, in the review on a pull request (R12 to R14, R18)', () => {
   it('lists a finding for a later change in a section of its own before the findings left as is, and gives the setting, its layer, the origin, who recorded it and the basis', () => {
     const body = renderedOf(respondingPullRequest({ major: 'follow-up', minor: 'leave' }, [ripple(), sweepFix()]).fold(), null).body;
-    assert.ok(body.indexOf(en.laterHeading) < body.indexOf('### The findings left as is'), body);
-    const later = sectionOf(body, en.laterHeading);
-    includes(later, `<details><summary>${en.laterSummary}</summary>`);
+    assert.ok(body.indexOf(laterFold()) < body.indexOf(leftFold()), body);
+    const later = sectionOf(body, laterFold());
+    includes(later, `<details><summary>${en.laterSummary}: 1</summary>`);
     includes(later, '<a id="finding-1"></a>');
     includes(later, `${en.settingNotices['follow-up']} Setting: \`findings.existing.major\` = \`follow-up\`. Set by: the repository's file. Origin: \`existing\`. Recorded by: deep-review. Basis: In the words of deep-review's decider: Compared the base with the head at src/a.ts:4 (existing).`);
     excludes(later, 'finding-2');
-    const left = sectionOf(body, '### The findings left as is');
+    const left = sectionOf(body, leftFold());
     includes(left, '<a id="finding-2"></a>');
     includes(left, `${en.settingNotices.leave} Setting: \`findings.existing.minor\` = \`leave\`.`);
     assert.match(en.settingNotices.leave, /does not ask this change to correct this defect/);
@@ -74,7 +79,7 @@ describe('the findings a setting leaves, in the review on a pull request (R12 to
 
   it('gives no origin and no setting for a finding no setting leaves, so a review with act for each severity does not change (R18)', () => {
     const acting = renderedOf(respondingPullRequest({}, [ripple(), sweepLeft]).fold(), null).body;
-    excludes(acting, en.laterHeading);
+    excludes(acting, laterFold());
     for (const notice of Object.values(en.settingNotices)) excludes(acting, notice);
     excludes(acting, 'Origin: `');
     const mixed = renderedOf(respondingPullRequest({ minor: 'leave' }, [ripple('introduced'), sweepFix()]).fold(), writerAnswer(), noLine).body;
@@ -83,40 +88,40 @@ describe('the findings a setting leaves, in the review on a pull request (R12 to
 
   it('lists a finding the decider left as outside the change for a later change when its response is follow-up', () => {
     const body = renderedOf(respondingPullRequest({ minor: 'follow-up' }, [ripple('introduced'), sweepLeft]).fold(), null).body;
-    const later = sectionOf(body, en.laterHeading);
+    const later = sectionOf(body, laterFold());
     includes(later, '<a id="finding-2"></a>');
     includes(later, `${en.settingNotices['follow-up']} Setting: \`findings.existing.minor\` = \`follow-up\`.`);
-    excludes(body, '### The findings left as is');
+    excludes(body, leftFold());
   });
 
   it('names the earlier finding, its run and the reason of the match for a carried origin', () => {
     const match = { 'RIPPLE-1': { run: 'run-0', finding: 'RIPPLE-1', reason: 'the same read of the null' } };
     const state = withCarried(respondingPullRequest({ major: 'follow-up' }, [ripple('introduced'), sweepLeft]), [carriedEntry('run-0', 'RIPPLE-1', 'existing')], match).fold();
-    const later = sectionOf(renderedOf(state, null).body, en.laterHeading);
+    const later = sectionOf(renderedOf(state, null).body, laterFold());
     includes(later, 'Origin: `existing`. Recorded by: a person, in an earlier run. Earlier judgment: Finding 1, Run `run-0`. Why it matches: In the words of deep-review\'s decider: The same read of the null. Basis: In the words of deep-review\'s decider: Compared the base with the head at src/a.ts:4 (introduced).');
   });
 
   it('gives the note of an added line below the notice', () => {
     const body = renderedOf(respondingPullRequest({ major: 'follow-up' }, [ripple(), sweepLeft], 'clean', undefined, ['RIPPLE-1']).fold(), null).body;
-    includes(sectionOf(body, en.laterHeading), `(existing).\n\n${en.addedLineNotice}`);
+    includes(sectionOf(body, laterFold()), `(existing).\n\n${en.addedLineNotice}`);
     excludes(renderedOf(respondingPullRequest({ major: 'follow-up' }, [ripple(), sweepLeft]).fold(), null).body, en.addedLineNotice);
   });
 
   it('takes the heading, the notices and the labels from the Korean table', () => {
     const body = renderedOf(korean(respondingPullRequest({ major: 'follow-up', minor: 'leave' }, [ripple(), sweepFix()], 'clean', undefined, ['RIPPLE-1'])).fold(), null).body;
-    const later = sectionOf(body, ko.laterHeading);
-    includes(later, `<details><summary>${ko.laterSummary}</summary>`);
+    const later = sectionOf(body, laterFold(ko));
+    includes(later, `<details><summary>${ko.laterSummary}: 1</summary>`);
     includes(later, `${ko.settingNotices['follow-up']} ${ko.settingLabel}: \`findings.existing.major\` = \`follow-up\`. ${ko.setByLabel}: ${ko.layers.repository}. ${ko.originLabel}: \`existing\`. ${ko.originByLabel}: ${ko.originBy.decider}.`);
     includes(later, ko.addedLineNotice);
     includes(body, `${ko.settingNotices.leave} ${ko.settingLabel}: \`findings.existing.minor\` = \`leave\`.`);
-    excludes(body, en.laterHeading);
+    excludes(body, laterFold());
   });
 
   it('keeps the question and the options of an ask a setting leaves in its record, with no notice that the fix pass applies its words and no command to answer it', () => {
     const ask = { ...askDecision('SWEEP-1', false), settled: [], origin: originOfValue('existing') };
     const answer = { ...writerAnswer(), findings: [writerAnswer().findings[0]!], left: [{ id: 'SWEEP-1', title: 'Whether parse accepts an empty input', why: 'A setting leaves it.' }] };
     const body = renderedOf(respondingPullRequest({ minor: 'leave' }, [ripple('introduced'), ask]).fold(), answer, noLine).body;
-    const left = sectionOf(body, '### The findings left as is');
+    const left = sectionOf(body, leftFold());
     includes(left, `- ${en.questionRecordLabel}: Should parse accept an empty input?\n- ${en.optionLabel} 1: Keep accepting it.`);
     includes(left, `${en.optionLabel} 2: Accept it and return an empty result.`);
     excludes(left, en.recordNotice);
@@ -128,7 +133,7 @@ describe('the findings a setting leaves, in the review on a pull request (R12 to
     const departing = { ...sweepFix('existing'), departure };
     const answer = { ...writerAnswer(), findings: [writerAnswer().findings[0]!], left: [{ id: 'SWEEP-1', title: 'Whether parse guards the null', why: 'A setting leaves it.' }] };
     const body = renderedOf(respondingPullRequest({ minor: 'leave' }, [ripple('introduced'), departing]).fold(), answer, noLine).body;
-    const left = sectionOf(body, '### The findings left as is');
+    const left = sectionOf(body, leftFold());
     includes(left, `- ${en.ruleLabel}: parse throws on a null input.\n- ${en.sourceLabel}: docs/parse.md.\n- ${en.factLabel}: Every caller passes the null on an empty input.`);
     excludes(left, en.departureLabel);
     excludes(body, '--accept');
@@ -144,7 +149,9 @@ describe('a body that does not fit, with findings for a later change (R12)', () 
     const padded = (pad: number) => ({ ...said, findings: [said.findings[0]!, { ...(said.findings[0] as object), id: 'SWEEP-1', problem: 'q'.repeat(pad) }] }) as typeof said;
     const cut = renderedOf(state, padded(70_000));
     assert.ok(stepsOf(cut).includes('left:RIPPLE-1'), stepsOf(cut).join(', '));
-    includes(sectionOf(cut.body, en.laterHeading), `Not listed here: 1. ${en.laterCut}`);
+    // With its one finding taken, the list is one line of its name and count, with no fold (R11 of the status first).
+    includes(cut.body, `\n${en.laterSummary}: 1. ${en.laterCut}\n`);
+    excludes(cut.body, laterFold());
     const floor = renderedOf(state, { ...padded(70_000), summary: 's'.repeat(70_000) });
     assert.equal(stepsOf(floor).at(-1), 'floor');
     includes(floor.body, `(${en.statusWords.later}: 1)`);
@@ -161,7 +168,7 @@ describe('an origin a person records after the writer wrote (R2, R19, R20)', () 
     for (const number of [1, 2]) assert.equal(placeOf(after, number, headings), placeOf(before, number, headings), `finding ${String(number)}`);
     const comment = after.comments.find((given) => given.body.startsWith(`**${en.findingLabel} 1**`))!.body;
     includes(comment, `${en.lateOriginNotices.left} ${en.tiedOriginLabel}: [Finding 2](#finding-2).`);
-    const left = sectionOf(after.body, '### The findings left as is');
+    const left = sectionOf(after.body, leftFold());
     assert.match(left, new RegExp(`${escaped(en.lateOriginNotices.left)} ${en.lateOriginLabel}: \`existing\`\\. ${en.recordedOnLabel}: [^.]+\\.\\d+Z\\. Note: The base has it\\.`));
     excludes(before.body, en.lateOriginNotices.left);
     assert.ok(!before.comments.some((given) => given.body.includes(en.lateOriginNotices.left)));
@@ -185,8 +192,8 @@ describe('an origin a person records after the writer wrote (R2, R19, R20)', () 
 
   it('says the review now asks for a finding a setting left, which stays in the list for a later change', () => {
     const after = renderedOf(respondingPullRequest({ major: 'follow-up' }, [ripple(), sweepLeft]).add('origin.judged', { id: 'RIPPLE-1', value: 'introduced', note: null }).fold(), null);
-    assert.equal(placeOf(after, 1, headings), en.laterHeading);
-    assert.match(sectionOf(after.body, en.laterHeading), new RegExp(`${escaped(en.lateOriginNotices.asked)} ${en.lateOriginLabel}: \`introduced\`\\. ${en.recordedOnLabel}: [^ ]+Z\\.\n`));
+    assert.equal(placeOf(after, 1, headings), laterFold());
+    assert.match(sectionOf(after.body, laterFold()), new RegExp(`${escaped(en.lateOriginNotices.asked)} ${en.lateOriginLabel}: \`introduced\`\\. ${en.recordedOnLabel}: [^ ]+Z\\.\n`));
   });
 
   it('gives no notice of an origin below a finding the review asks for again because a person answered the fix that removes it (R8, R9)', () => {
@@ -206,8 +213,8 @@ describe('an origin a person records after the writer wrote (R2, R19, R20)', () 
 
   it('says a decision no longer applies when the origin contradicts it, and the finding stays left as is', () => {
     const after = renderedOf(respondingPullRequest({}, originDecisions).add('origin.judged', { id: 'SWEEP-1', value: 'introduced', note: null }).fold(), null);
-    assert.equal(placeOf(after, 2, headings), '### The findings left as is');
-    includes(sectionOf(after.body, '### The findings left as is'), `${en.lateOriginNotices.contradicted} ${en.lateOriginLabel}: \`introduced\`.`);
+    assert.equal(placeOf(after, 2, headings), leftFold());
+    includes(sectionOf(after.body, leftFold()), `${en.lateOriginNotices.contradicted} ${en.lateOriginLabel}: \`introduced\`.`);
     assert.match(ko.lateOriginNotices.contradicted, /\S/);
   });
 });
@@ -222,7 +229,7 @@ describe('the next step after an origin a person records after the writer wrote 
   it('counts the demand as it stands below the status table, links the finding the origin changed and gives the command that applies the fixes in the summary, and the major findings link it, with no approval', () => {
     const state = promoted().fold();
     const after = renderedOf(state, null, undefined, { approval: decisionOf(state) });
-    assert.equal(placeOf(after, 1, headings), en.laterHeading);
+    assert.equal(placeOf(after, 1, headings), laterFold());
     includes(after.body, 'Approval: not given.');
     includes(status(after), `${en.currentDemandLabels.fixNow}: 1. ${en.currentDemandLabels.openQuestions}: 0. ${en.currentDemandLabels.needsNewReview}: 0. ${en.currentDemandLabels.changedByOrigin}: [Finding 1](#finding-1).`);
     const given = summary(after);
@@ -390,7 +397,7 @@ describe('the task of the writer (R14, R11)', () => {
     const state = withCarried(respondingPullRequest({ major: 'follow-up' }, [ripple('introduced'), sweepLeft]), [carriedEntry('run-0', 'RIPPLE-1', 'existing')], match).fold();
     const task = writerTask(state, input);
     includes(task, '        origin as decided: existing, recorded by a person for finding 1 of run run-0, which deep-review matched to this one: the same read of the null; deep-review recorded introduced: compared the base with the head at src/a.ts:4 (introduced)');
-    includes(sectionOf(renderedOf(state, null).body, en.laterHeading), 'Recorded by: a person, in an earlier run. Earlier judgment: Finding 1, Run `run-0`.');
+    includes(sectionOf(renderedOf(state, null).body, laterFold()), 'Recorded by: a person, in an earlier run. Earlier judgment: Finding 1, Run `run-0`.');
   });
 
   it('gives the lines of a finding the decider left as outside the change and the list for a later change holds, and the form posts a notice for the same findings', () => {

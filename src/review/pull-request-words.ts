@@ -197,7 +197,10 @@ export interface PullRequestWords {
   readonly refutedCut: string;
   readonly notListedLabel: string;
 
-  readonly howHeading: string;
+  /** The heading above the 2 folded lists and the fold of what is the same in each review, and the title of that fold before the names of the parts it holds (R11, R12 of the status first). */
+  readonly othersHeading: string;
+  readonly aboutLabel: string;
+  readonly aboutParts: Readonly<Record<'how' | 'words' | 'trust', string>>;
   readonly rolesNotice: string;
   /** The notice of the roles for a run configured before the assessment, which names no assessor (R14 of the risk of a change). */
   readonly rolesNoticeOlder: string;
@@ -205,6 +208,8 @@ export interface PullRequestWords {
   readonly verdictMeanings: string;
   readonly unverifiedMeaning: string;
   readonly severityMeanings: string;
+  /** What each need of a finding means, each after the words that the status table and the short lines show for it (R12 of the status first). */
+  readonly needMeanings: Readonly<Record<'waiting' | Exclude<Need, 'nothing'>, string>>;
 
   readonly findingsArea: string;
   readonly noMajor: string;
@@ -278,7 +283,6 @@ export interface PullRequestWords {
   readonly outsideHeading: string;
   readonly outsideNotice: string;
 
-  readonly leftHeading: string;
   readonly leftSummary: string;
   readonly leaveReasons: Readonly<Record<LeaveReason, string>>;
   readonly supersededByLabel: string;
@@ -286,7 +290,6 @@ export interface PullRequestWords {
   readonly leftCut: string;
 
   /** The words of the list for a later change, of the notice below a finding that a setting leaves, and of the notices of an origin a person recorded after the writer wrote (R12, R14, R19, R20 of what a review asks). */
-  readonly laterHeading: string;
   readonly laterSummary: string;
   readonly laterCut: string;
   readonly settingNotices: Readonly<Record<'follow-up' | 'leave', string>>;
@@ -306,7 +309,6 @@ export interface PullRequestWords {
   readonly noteLabel: string;
   readonly tiedOriginLabel: string;
 
-  readonly trustHeading: string;
   readonly verdictColumns: Readonly<Record<'verdict' | 'findings' | 'major' | 'majorRan' | 'unverified', string>>;
   readonly basisColumns: Readonly<Record<'basis' | 'findings', string>>;
   readonly noBasisValue: string;
@@ -615,7 +617,9 @@ const english: PullRequestWords = {
   refutedCut: 'To fit the length GitHub takes, the refuted candidates are not listed here; the report of the run holds each with its evidence.',
   notListedLabel: 'Not listed here',
 
-  howHeading: '### How the review worked',
+  othersHeading: '### Other parts of this review',
+  aboutLabel: 'About this review',
+  aboutParts: { how: 'how it worked', words: 'what its words mean', trust: 'how far to trust it' },
   rolesNoticeOlder: 'deep-review runs model sessions, called workers, each in one role. Finders propose candidate defects from several angles, a verifier checks each candidate by reading the code or running it, a decider chooses to fix, to ask the author, or to leave as is, and a writer writes this review from their records.',
   rolesNotice: 'deep-review runs model sessions, called workers, each in one role. An assessor grades the risk of the change apart from any defect in it, finders propose candidate defects from several angles, a verifier checks each candidate by reading the code or running it, a decider chooses to fix, to ask the author, or to leave as is, and a writer writes this review from their records.',
   diagram: {
@@ -632,6 +636,13 @@ const english: PullRequestWords = {
   verdictMeanings: 'CONFIRMED means a verifier reproduced the problem by running it or traced the code path to the wrong result. PLAUSIBLE means the claim holds as far as it was checked but was not confirmed, either because a fact could not be settled or because a choice remains; each such finding says which, or that its verdict was recorded before verifiers gave that reason on its own.',
   unverifiedMeaning: 'A PLAUSIBLE finding marked unverified is one that no verifier examined, since its verifier failed twice.',
   severityMeanings: 'The severity is a worker\'s judgment: a critical or major finding is what matters before the merge, and a minor one is smaller, such as a message that misleads its reader only a little or repeated code that the next change can let drift. A message that leads its reader into a serious mistake is graded by that mistake.',
+  needMeanings: {
+    waiting: 'the findings that need something from a person.',
+    answer: 'the question of the finding has no answer. The person who ran the review answers it with the command of "What needs a person".',
+    'accept-or-reject': 'no person reviewed the fix against a written rule. The person who ran the review accepts or rejects it with the same command.',
+    choice: 'a verifier left a choice to the author, and deep-review did not settle it. The author of the change makes the choice.',
+    'new-review': 'deep-review left the finding as a defect from before the change. A person recorded that the change made it or made it worse. The pull request needs a new review.',
+  },
 
   findingsArea: 'The major findings that deep-review would fix or asks about',
   noMajor: 'No major finding asks for a fix or a question.',
@@ -726,14 +737,12 @@ const english: PullRequestWords = {
   outsideHeading: '### Findings outside the diff',
   outsideNotice: 'GitHub takes a line comment only on a line of the diff. No finding below has such a line.',
 
-  leftHeading: '### The findings left as is',
   leftSummary: 'The findings left as is',
   leaveReasons: leaveReasonWords,
   supersededByLabel: 'Superseded by',
   leftWhyLabel: '**Why deep-review leaves it.**',
   leftCut: 'To fit the length GitHub takes, these findings left as is are not listed here; the report of the run holds each.',
 
-  laterHeading: '### For a later change',
   laterSummary: 'The findings for a later change',
   laterCut: 'To fit the length GitHub takes, these findings for a later change are not listed here; the report of the run holds each.',
   settingNotices: {
@@ -759,7 +768,6 @@ const english: PullRequestWords = {
   noteLabel: 'Note',
   tiedOriginLabel: 'Changed with the origin of',
 
-  trustHeading: '### How far to trust this review',
   verdictColumns: { verdict: 'Verdict', findings: 'Findings', major: 'Critical or major', majorRan: 'Critical or major, reproduced by running', unverified: 'Of them unverified' },
   basisColumns: { basis: 'Checked by', findings: 'Findings' },
   noBasisValue: 'no basis on record',
@@ -1038,7 +1046,9 @@ const korean: PullRequestWords = {
   refutedCut: 'GitHub가 받는 길이에 맞추느라 반박된 후보는 여기에 적지 않았습니다. 각 후보와 그 근거는 실행 보고서에 있습니다.',
   notListedLabel: '여기에 적지 않음',
 
-  howHeading: '### 리뷰가 진행된 방식',
+  othersHeading: '### 이 리뷰의 다른 부분',
+  aboutLabel: '이 리뷰에 대해',
+  aboutParts: { how: '진행 방식', words: '용어의 뜻', trust: '믿을 수 있는 정도' },
   rolesNoticeOlder: 'deep-review는 작업자라고 부르는 모델 세션을 역할마다 따로 실행합니다. 찾는 작업자는 여러 관점에서 결함 후보를 내고, 검증자는 코드를 읽거나 실행해 각 후보를 확인하며, 결정 작업자는 고칠지, 작성자에게 물을지, 그대로 둘지 정하고, 설명 모델은 이들의 기록으로 이 리뷰를 씁니다.',
   rolesNotice: 'deep-review는 작업자라고 부르는 모델 세션을 역할마다 따로 실행합니다. 평가 작업자는 결함과 별개로 변경의 위험에 등급을 매기고, 찾는 작업자는 여러 관점에서 결함 후보를 내고, 검증자는 코드를 읽거나 실행해 각 후보를 확인하며, 결정 작업자는 고칠지, 작성자에게 물을지, 그대로 둘지 정하고, 설명 모델은 이들의 기록으로 이 리뷰를 씁니다.',
   diagram: {
@@ -1055,6 +1065,13 @@ const korean: PullRequestWords = {
   verdictMeanings: 'CONFIRMED는 검증자가 문제를 실행해 재현했거나, 코드 경로를 따라가 잘못된 결과에 이르는 것을 확인했다는 뜻입니다. PLAUSIBLE은 확인한 범위에서는 주장이 맞지만 확정하지는 못했다는 뜻이며, 사실 하나를 확인하지 못했거나 선택이 남았기 때문입니다. 그런 지적 사항마다 어느 쪽인지, 또는 그 판정이 검증자가 이유를 따로 밝히기 전에 기록되었는지 적었습니다.',
   unverifiedMeaning: '검증 안 됨 표시가 붙은 PLAUSIBLE 지적 사항은 검증자가 두 번 실패해 아무도 검토하지 않은 것입니다.',
   severityMeanings: '심각도는 작업자의 판단입니다. critical이나 major 지적 사항은 병합 전에 살펴야 할 것이고, minor 지적 사항은 읽는 사람을 조금 헷갈리게 하는 메시지나 다음 변경에서 서로 어긋날 수 있는 중복 코드처럼 그보다 가벼운 것입니다. 읽는 사람을 큰 실수로 이끄는 메시지는 그 실수에 따라 심각도가 매겨집니다.',
+  needMeanings: {
+    waiting: '사람이 할 일이 있는 지적 사항입니다.',
+    answer: '지적 사항의 질문에 아직 답이 없습니다. 리뷰를 실행한 사람이 "사람이 해야 할 일"의 명령으로 답합니다.',
+    'accept-or-reject': '명문화된 규칙과 다른 수정을 아무도 검토하지 않았습니다. 리뷰를 실행한 사람이 같은 명령으로 받아들이거나 거부합니다.',
+    choice: '검증 작업자가 작성자에게 선택을 남겼고, deep-review는 그 선택을 정하지 않았습니다. 변경의 작성자가 선택합니다.',
+    'new-review': 'deep-review는 이 지적 사항을 변경 전부터 있던 결함으로 보고 그대로 두었습니다. 사람은 이 변경이 결함을 만들었거나 더 나쁘게 했다고 기록했습니다. 이 풀 리퀘스트를 새로 리뷰해야 합니다.',
+  },
 
   findingsArea: 'deep-review가 고치거나 묻는 major 지적 사항',
   noMajor: '고치거나 물을 major 지적 사항은 없습니다.',
@@ -1162,7 +1179,6 @@ const korean: PullRequestWords = {
   outsideHeading: '### diff 밖의 지적 사항',
   outsideNotice: 'GitHub는 diff에 있는 줄에만 줄 댓글을 받습니다. 아래 지적 사항에는 그런 줄이 없습니다.',
 
-  leftHeading: '### 그대로 둔 지적 사항',
   leftSummary: '그대로 둔 지적 사항',
   leaveReasons: {
     'outside-change-not-regression': '변경 범위 밖이며 회귀가 아님',
@@ -1174,7 +1190,6 @@ const korean: PullRequestWords = {
   leftWhyLabel: '**deep-review가 그대로 두는 이유.**',
   leftCut: 'GitHub가 받는 길이에 맞추느라 이 그대로 둔 지적 사항들은 여기에 적지 않았습니다. 실행 보고서에 모두 있습니다.',
 
-  laterHeading: '### 나중 변경으로 미룬 지적 사항',
   laterSummary: '나중 변경으로 미룬 지적 사항',
   laterCut: 'GitHub가 받는 길이에 맞추느라 나중 변경으로 미룬 지적 사항들은 여기에 적지 않았습니다. 실행 보고서에 모두 있습니다.',
   settingNotices: {
@@ -1200,7 +1215,6 @@ const korean: PullRequestWords = {
   noteLabel: '메모',
   tiedOriginLabel: '함께 바뀌게 한 기록이 있는 지적 사항',
 
-  trustHeading: '### 이 리뷰를 얼마나 믿을 수 있나',
   verdictColumns: { verdict: '판정', findings: '지적 사항', major: '그중 critical 또는 major', majorRan: 'critical 또는 major 중 실행해 재현함', unverified: '그중 검증 안 됨' },
   basisColumns: { basis: '확인 방법', findings: '지적 사항' },
   noBasisValue: '기록된 확인 방법 없음',

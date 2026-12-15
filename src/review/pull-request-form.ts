@@ -726,12 +726,14 @@ function questionBlocks(view: FormView, finding: FindingView, say: Speaker): str
  * writer restated it or a setting leaves the fix, the grounds of the decision, and
  * each choice a verifier left to the author beside the choice that
  * settles it and its source, or that deep-review did not settle it.
- * Folded, whether it stands beside the writer's text or in for it, since
- * a block with no writer's text shows the decider's words in view. None
- * for a finding with no record to fold (`hasRecord`), which the order
- * gives no record step either.
+ * Folded in the parts of a finding, whether it stands beside the writer's
+ * text or in for it, since a block with no writer's text shows the
+ * decider's words in view; in view in the block of a finding left as is,
+ * which is in a fold already (R11 of the review body that gives the
+ * status first). None for a finding with no record (`hasRecord`), which
+ * the order gives no record step either.
  */
-function recordBlocks(view: Page, finding: FindingView, say: Speaker): string[] {
+function recordBlocks(view: Page, finding: FindingView, say: Speaker, folded: boolean): string[] {
   const { words } = view;
   if (!hasRecord(finding)) return [];
   const { decision } = finding;
@@ -740,7 +742,7 @@ function recordBlocks(view: Page, finding: FindingView, say: Speaker): string[] 
   const writerText = fixText === null ? [] : say.paragraphs(fixText).map((paragraph, index) => [index === 0 ? `${words.fixTextLabel} ${paragraph}` : paragraph]);
   if (takes(view.leftOut, finding.finding.id, 'record')) {
     // The record leaves the fold, which keeps the writer's text of a fix alone; the command that prints the record and each choice no one settled stand after it (R2, R4, R6 of the review that always posts).
-    const fold = writerText.length === 0 ? [] : details(words.fixTextSummary, ...writerText);
+    const fold = writerText.length === 0 ? [] : folded ? details(words.fixTextSummary, ...writerText) : blocks(...writerText);
     return blocks(fold, [`${words.recordLeftOut} ${factsLine([[words.printCommandLabel, codeSpan(reportCommand(view, finding.finding.number))]])}`], choiceRecord(view, finding, say, 'open'));
   }
   const recorded: string[] = [];
@@ -760,7 +762,7 @@ function recordBlocks(view: Page, finding: FindingView, say: Speaker): string[] 
   // A finding left as is takes no answer and the fix pass applies nothing to it, so its record carries no notice that they apply these words; nor does one a setting leaves as decided.
   const notice = decision.decision === 'leave' || finding.demand.decided.reason === 'setting' ? [] : [words.recordNotice];
   const parts = [...writerText, [`${words.recorded.decider}:`, ...recorded]];
-  return details(words.recordSummary, notice, ...parts);
+  return folded ? details(words.recordSummary, notice, ...parts) : blocks(notice, ...parts);
 }
 
 /** The command that prints a finding of the run from the ledger, with its evidence and its decision in the words of the workers that recorded them: the finding's number, or `<n>` in its place. */
@@ -772,9 +774,9 @@ function decisionBlocks(view: Page, finding: FindingView, say: Speaker): string[
   const { decision } = finding;
   const action = actionText(view, finding, say);
   if (decision?.decision === 'fix') {
-    return [...(action === null ? [] : [[`${words.actionLabel} ${action}`]]), ...settledFacts(view, finding), ...departureBlocks(view, finding, say), recordBlocks(view, finding, say)];
+    return [...(action === null ? [] : [[`${words.actionLabel} ${action}`]]), ...settledFacts(view, finding), ...departureBlocks(view, finding, say), recordBlocks(view, finding, say, true)];
   }
-  if (decision?.decision === 'ask') return [...(action === null ? [] : [[`${words.askLabel} ${action}`]]), ...questionBlocks(view, finding, say), recordBlocks(view, finding, say)];
+  if (decision?.decision === 'ask') return [...(action === null ? [] : [[`${words.askLabel} ${action}`]]), ...questionBlocks(view, finding, say), recordBlocks(view, finding, say, true)];
   return [];
 }
 
@@ -1320,7 +1322,6 @@ function floorBody(view: Page): string {
     noApprovalLine(view),
     [notice],
     ...nextLines(view),
-    ...floorRisk(view),
     [words.needsHeading],
     answerLine(view),
     others === 0 ? [] : [factsLine([[words.otherNeedsLabel, String(others)]])],
@@ -1329,11 +1330,8 @@ function floorBody(view: Page): string {
     looks,
     [words.notExaminedHeading],
     gaps,
-    [words.trustHeading],
-    ...trustTables(view),
-    riskTrust(view),
-    approvalTrust(view),
-    postsWriterText(view) ? [words.modelNotice] : [],
+    [words.othersHeading],
+    aboutFold(view, { how: [[severityLine(view)]], meanings: meaningBlocks(view), trust: [...trustTables(view), riskTrust(view), approvalTrust(view), postsWriterText(view) ? [words.modelNotice] : []] }),
     ...lastLines(view, null),
   ).join('\n');
 }
@@ -1445,11 +1443,6 @@ function looksSection(view: Page, say: Speaker): Section {
   const reasons = risk.reasons.map((reason) => `- ${sentenceText(say.words(reason.fact))} ${factsLine([[words.filesShowLabel, valueList(reason.files.map((file) => fileLink(view, file, say)))]])}`);
   const fold = view.leftOut.riskReasons ? [`${words.riskReasonsCut} ${factsLine([[words.printCommandLabel, briefCommand(view)]])}`] : details(words.riskReasonsSummary, reasons);
   return { lines: blocks(...head, [gradeFacts(view, risk)], personGradeLine(view, risk, say), ...text, items, fold) };
-}
-
-/** What the grades of the risk mean, which the floor gives after its notice for a run with a grade of deep-review's, whose grades the status table gives (R10 of the risk of a change). */
-function floorRisk(view: FormView): string[][] {
-  return view.brief.risk.state === 'assessed' ? [[view.words.riskMeanings]] : [];
 }
 
 /** The fixed sentence that a model chose the grade and no verifier examined it, where the review says how far to trust it, only for a review that shows a grade of deep-review's (R10 of the risk of a change). */
@@ -1608,11 +1601,12 @@ function gapFacts(view: Page, gap: GapFacts, say: Speaker): string {
 
 /**
  * What the review did not examine (R11; R5 of the review in the writer's
- * words): the writer's text; that no check ran; each gap of the brief as
- * facts under the label of its kind, or that it has none; the count of
- * the refuted candidates; then the refuted candidates, folded, each with
- * its place, the writer's claim and reason or the finder's summary as its
- * recorded words, or, cut, the notice in their place.
+ * words; R10 of the review body that gives the status first): the
+ * writer's text; that no check ran; each gap of the brief as facts under
+ * the label of its kind, or that it has none; then the refuted
+ * candidates, folded under their count, each with its place, the writer's
+ * claim and reason or the finder's summary as its recorded words, or,
+ * cut, their count and the notice as the last item of the list.
  */
 function notExaminedSection(view: Page, say: Speaker): Section {
   const { words } = view;
@@ -1620,7 +1614,7 @@ function notExaminedSection(view: Page, say: Speaker): Section {
   const checks = view.fixPass === 'continued' ? words.noCheckContinued : factsLine([[words.checksRunLabel, words.none]]);
   const cut = view.leftOut.refuted;
   const count = view.refuted.length;
-  const refutedLine = count === 0 ? [] : [cut ? `${factsLine([[words.refutedLabel, String(count)], [words.notListedLabel, String(count)]])} ${words.refutedCut}` : factsLine([[words.refutedLabel, String(count)]])];
+  const refutedLine = count === 0 || !cut ? [] : [`${factsLine([[words.refutedLabel, String(count)], [words.notListedLabel, String(count)]])} ${words.refutedCut}`];
   const items = [checks, ...(gaps.length === 0 ? [factsLine([[words.gapsLabel, words.none]])] : gaps.map((gap) => gapFacts(view, gap, say))), ...refutedLine].map((line) => `- ${line}`);
   const written = view.notExamined === null ? [] : say.paragraphs(view.notExamined).map((paragraph) => [paragraph]);
   if (count === 0 || cut) return { lines: blocks([words.notExaminedHeading], ...written, items) };
@@ -1631,16 +1625,52 @@ function notExaminedSection(view: Page, say: Speaker): Section {
     const refutedBecause = why === null ? factsLine([[words.evidenceLabel, words.inReport]]) : `${words.refutedWhyLabel} ${sentenceText(say.prose(why))}`;
     return `- ${place}: ${said} ${refutedBecause}`;
   });
-  return { lines: blocks([words.notExaminedHeading], ...written, items, details(words.refutedSummary, entries)) };
+  return { lines: blocks([words.notExaminedHeading], ...written, items, details(labeledValue(words.refutedSummary, String(count)), entries)) };
 }
 
-/** How the review worked (R3): what each role does, the counts of the run as a table, the fixed diagram, and what the verdicts and the severities mean; not the values a severity is read from, which only a finding's reason names and the review does not show (R6 of the consistency fixes of the review on a pull request). */
-function howSection(view: Page): Section {
+/** The heading above the 2 folded lists and the fold of what is the same in each review, so a reader does not read them as a part of what the review did not examine (R11 of the review body that gives the status first); in each body, since `aboutSection` always gives its fold. */
+const othersSection = (view: Page): Section => ({ lines: [view.words.othersHeading] });
+
+/**
+ * What is the same in each review, with the tables of trust, as one fold
+ * (R12 of the review body that gives the status first): what each role
+ * does; the counts of the run as a table and the findings by severity;
+ * the fixed diagram; what the verdicts, the severities, the grades of
+ * the risk and the needs of a finding mean; then how far to trust the
+ * review (`trustBlocks`). The title names the parts the fold holds.
+ */
+function aboutSection(view: Page): Section {
   const { words, counts } = view;
   const labels = words.counts;
+  const roles = [view.brief.risk.state === 'older' ? words.rolesNoticeOlder : words.rolesNotice];
   const table = factsTable([labels.candidates, labels.groups, labels.refuted, labels.kept, labels.merged, labels.findings], [[counts.candidates, counts.groups, counts.refuted, counts.kept, counts.merged, counts.findings].map(String)]);
+  return { lines: aboutFold(view, { how: [roles, table, [severityLine(view)], [fenced(howDiagram(view))]], meanings: meaningBlocks(view), trust: trustBlocks(view) }) };
+}
+
+/** The fold of `aboutSection` and of the floor, its title the names of the parts that apply: how the review worked for one of its first blocks, what its words mean for the meanings, and how far to trust it for the tables and the notices. */
+function aboutFold(view: FormView, parts: { readonly how: readonly (readonly string[])[]; readonly meanings: readonly (readonly string[])[]; readonly trust: readonly (readonly string[])[] }): string[] {
+  const { words } = view;
+  const holds = (part: readonly (readonly string[])[]): boolean => part.some((block) => block.length > 0);
+  const names = [...(holds(parts.how) ? [words.aboutParts.how] : []), ...(holds(parts.meanings) ? [words.aboutParts.words] : []), ...(holds(parts.trust) ? [words.aboutParts.trust] : [])];
+  return details(`${words.aboutLabel}: ${valueList(names)}`, ...parts.how, ...parts.meanings, ...parts.trust);
+}
+
+/** The findings by severity, which the table of the summary gave before the status table took its place: the critical ones apart from the major ones that `counts.major` includes, as `summaryFacts` gives them. */
+function severityLine(view: FormView): string {
+  const { words, counts } = view;
+  const labels = words.counts;
+  return factsLine([[labels.findings, String(counts.findings)], [labels.critical, String(counts.critical)], [labels.major, String(counts.major - counts.critical)], [labels.minor, String(counts.minor)]]);
+}
+
+/** What the verdicts and the severities mean, what the grades of the risk mean for a run with a grade of deep-review's, and what each need means when a finding waits on a person; not the values a severity is read from, which only a finding's reason names and the review does not show (R6 of the consistency fixes of the review on a pull request). Fixed texts, which the floor keeps. */
+function meaningBlocks(view: FormView): string[][] {
+  const { words, counts } = view;
   const meanings = [words.verdictMeanings, ...(counts.unverified === 0 ? [] : [words.unverifiedMeaning]), words.severityMeanings].join(' ');
-  return { lines: blocks([words.howHeading], [view.brief.risk.state === 'older' ? words.rolesNoticeOlder : words.rolesNotice], table, [fenced(howDiagram(view))], [meanings]) };
+  const risk = view.brief.risk.state === 'assessed' ? [[words.riskMeanings]] : [];
+  const needs = view.findings.some((finding) => needOf(finding) !== 'nothing')
+    ? [[`- **${words.waitingLabel}**: ${words.needMeanings.waiting}`, ...(['answer', 'accept-or-reject', 'choice', 'new-review'] as const).map((need) => `- **${words.needValues[need]}**: ${words.needMeanings[need]}`)]]
+    : [];
+  return [[meanings], ...risk, ...needs];
 }
 
 /** The fixed diagram of how the review worked, its node texts from the table of words, with the pull request's number in the command that names the review. */
@@ -1793,12 +1823,13 @@ function minorFold(view: Page, say: Speaker): string[] {
  */
 function leftSection(view: Page, say: Speaker): Section {
   const { words } = view;
-  return listSection(view, say, leftAsIs(view).filter((finding) => !listedLater(finding)), { heading: words.leftHeading, summary: words.leftSummary, cut: words.leftCut });
+  return listSection(view, say, leftAsIs(view).filter((finding) => !listedLater(finding)), { summary: words.leftSummary, cut: words.leftCut });
 }
 
 /**
- * The list for a later change (R12 of what a review asks), between the
- * findings in full and those left as is: each finding the list holds by
+ * The list for a later change (R12 of what a review asks), under the
+ * heading of the other parts and before the findings left as is (R11 of
+ * the review body that gives the status first): each finding the list holds by
  * its demand as decided, in the block of a finding left as is, with the
  * notice of its setting; one that a `left` step of the order took is
  * counted, with the notice, in place of the listed ones. None for a run
@@ -1806,17 +1837,24 @@ function leftSection(view: Page, say: Speaker): Section {
  */
 function laterSection(view: Page, say: Speaker): Section {
   const { words } = view;
-  return listSection(view, say, view.findings.filter(listedLater), { heading: words.laterHeading, summary: words.laterSummary, cut: words.laterCut });
+  return listSection(view, say, view.findings.filter(listedLater), { summary: words.laterSummary, cut: words.laterCut });
 }
 
-/** A folded list of findings in the block of one left as is, under `heading`, with the count of those a step of the order took and the notice `cut`; none for no finding. */
-function listSection(view: Page, say: Speaker, findings: readonly FindingView[], words: { readonly heading: string; readonly summary: string; readonly cut: string }): Section {
+/**
+ * A list of findings in the block of one left as is, as one fold under
+ * its name and count, with no heading of its own (R11 of the review body
+ * that gives the status first); the count of those a step of the order
+ * took and the notice `cut` close the fold. With each finding taken, the
+ * list is one line of its name, that count and the notice; none for no
+ * finding.
+ */
+function listSection(view: Page, say: Speaker, findings: readonly FindingView[], words: { readonly summary: string; readonly cut: string }): Section {
   if (findings.length === 0) return { lines: [] };
   const shown = findings.filter((finding) => shownAs(view, finding) === 'block');
   const others = findings.length - shown.length;
+  if (shown.length === 0) return { lines: [`${factsLine([[words.summary, String(others)]])} ${words.cut}`] };
   const cutNotice = others === 0 ? [] : [`${factsLine([[view.words.notListedLabel, String(others)]])} ${words.cut}`];
-  if (shown.length === 0) return { lines: blocks([words.heading], cutNotice) };
-  return { lines: blocks([words.heading], details(words.summary, ...shown.map((finding) => leftBlock(view, finding, say))), cutNotice) };
+  return { lines: details(labeledValue(words.summary, String(findings.length)), ...shown.map((finding) => leftBlock(view, finding, say)), cutNotice) };
 }
 
 /** The block of a finding left as is in its section (R2 of the review in the writer's words; R4 of the settled choice). */
@@ -1839,7 +1877,7 @@ function leftBlock(view: Page, finding: FindingView, say: Speaker): string[] {
     ...lateAnswerSettingLines(view, finding),
     ...settledFacts(view, finding),
     location === null ? [] : [factsLine([[words.codeLabel, locationLink(view, location)]])],
-    finding.left === null ? choiceRecord(view, finding, say) : recordBlocks(view, finding, say),
+    finding.left === null ? choiceRecord(view, finding, say) : recordBlocks(view, finding, say, false),
   );
 }
 
@@ -1931,16 +1969,16 @@ function postsFindingText(view: Page, finding: FindingView): boolean {
 
 /**
  * How far to trust the review (R12; R7 of the review in the writer's
- * words): the verdicts, with how many of the critical or major CONFIRMED ones were
- * reproduced by running them, and how the findings were checked, as
- * tables; the candidates and the refuted ones; that a model chose the
- * grade of the risk, when one is shown; the notice that a model
- * wrote the sentences and the data is the ledger's, when the review posts
- * any text of the writer; the notice of a run with no explanation; the
- * parts of the writer's answer the review lacks; and the findings
- * answered after the writer wrote.
+ * words), the last blocks of `aboutSection`: the verdicts, with how many
+ * of the critical or major CONFIRMED ones were reproduced by running
+ * them, and how the findings were checked, as tables; the candidates and
+ * the refuted ones; that a model chose the grade of the risk, when one is
+ * shown; the notice that a model wrote the sentences and the data is the
+ * ledger's, when the review posts any text of the writer; the notice of a
+ * run with no explanation; the parts of the writer's answer the review
+ * lacks; and the findings answered after the writer wrote.
  */
-function trustSection(view: Page): Section {
+function trustBlocks(view: Page): string[][] {
   const { words, counts } = view;
   const candidates = factsLine([[words.counts.candidates, String(counts.candidates)], [words.counts.refuted, String(counts.refuted)]]);
   const notes: string[][] = [riskTrust(view), approvalTrust(view)];
@@ -1953,10 +1991,10 @@ function trustSection(view: Page): Section {
     const answered = [...standingAnswers(view.review).keys()].map((id) => view.brief.numbers.get(id)!);
     if (answered.length > 0) notes.push([factsLine([[words.answeredAfterLabel, findingRefs(view, [...new Set(answered)].sort((a, b) => a - b))]])]);
   }
-  return { lines: blocks([words.trustHeading], ...trustTables(view), [candidates], ...notes) };
+  return [...trustTables(view), [candidates], ...notes];
 }
 
-/** The tables of the verdicts, with how many of the critical or major CONFIRMED ones were reproduced by running, and of how the findings were checked, as how far to trust the review and the floor give them; none for a run with no finding. */
+/** The tables of the verdicts, with how many of the critical or major CONFIRMED ones were reproduced by running, and of how the findings were checked, as the fold about the review gives them in the full body and in the floor; none for a run with no finding. */
 function trustTables(view: FormView): string[][] {
   const { words, counts } = view;
   if (counts.findings === 0) return [];
@@ -2020,10 +2058,10 @@ function renderBody(view: FormView, leftOut: LeftOut, commentsLeftOut: readonly 
     outsideSection(page, say),
     looksSection(page, say),
     notExaminedSection(page, say),
-    howSection(page),
+    othersSection(page),
     laterSection(page, say),
     leftSection(page, say),
-    trustSection(page),
+    aboutSection(page),
     lastSection(page, say),
   ].filter((section) => section.lines.length > 0);
   return { text: sections.map((section) => section.lines.join('\n')).join('\n\n'), secrets: say.secrets() };
