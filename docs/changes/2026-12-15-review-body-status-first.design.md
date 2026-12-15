@@ -106,7 +106,7 @@ For a core of the triage, the account is one paragraph. The fold holds only the 
 
 `needsSection` no longer calls `reasonsToLook`. Each item gets 2 new parts after the name of the finding. The first is the place, from `locationLink`. The second says where the text of the finding is, by the rule of parts 5 and 6 of `shortLine`. It is one of the 2 fixed texts of `shortPlaces`, or the command that prints the finding when its text is left out. The other parts of an item do not change.
 
-`answerLine` reads the new entry `bodyAnswerNotices` in place of `answerNotices`. The line comments continue to read `answerNotices` (PD8). The command and the flags follow as facts, as before this change.
+`answerLine` reads the new entry `bodyAnswerNotices` in place of `answerNotices`. The text of a question continues to read `answerNotices`, and the text of a fix against a written rule continues to read `departureNotices` (PD8). A line comment shows that text, and so does a block under "Findings outside the diff". The command and the flags follow as facts, as before this change.
 
 With no item, the section is one line of 3 facts: `questionsLabel` with `none`, `departuresLabel` with `none`, and `conditionsLabel`. The value of the third fact is one of 3: the count of the reasons to look as a link to `#where-to-look`, `none`, or `notJudged`. The count is `heldConditionsOf(view).length`, plus 1 when a fix on a `PLAUSIBLE` verdict exists (`plausibleFix`). That is the number of items that `reasonsToLook` returns.
 
@@ -394,7 +394,9 @@ The first cell counts findings, and the line that it replaces counted choices. A
 
 ### TD8: The body and the comments read 2 entries for the notice of how to answer
 
-`bodyAnswerNotices` is new, and `answerNotices` stays for the line comments. The rejected option changed `answerNotices`, which changes each line comment of a question. That belongs to the later change (NG1, PD8). The later change removes `answerNotices`.
+`bodyAnswerNotices` is new. `answerNotices` stays for the text of a question, and `departureNotices` stays for the text of a fix against a written rule. `findingParts` gives that text to a line comment and to a block under "Findings outside the diff" (NG1). So the body itself shows the earlier wording when an open question or an open fix against a written rule has no line comment.
+
+The rejected option changed `answerNotices`, which changes each line comment of a question and each such block. That belongs to the later change (NG1, PD8). The later change removes `answerNotices` from the text of a finding.
 
 ### TD9: A group of the minor list is a line of facts and a list
 

@@ -505,7 +505,7 @@ A line comment reads the same table, so a Korean line comment shows the new word
 
 ### R19: The README
 
-The README describes the body of the review part by part. It gets the new order, the status table, the folds, the new order of Table 2 and the new shortest form. It says that the line comments keep their notice of how to answer until the later change.
+The README describes the body of the review part by part. It gets the new order, the status table, the folds, the new order of Table 2 and the new shortest form. It says that the old notice of how to answer stays in the text of a question or of a fix against a written rule. The later change removes it. That text is in a line comment, or in a block under "Findings outside the diff".
 
 ### R20: The acceptance runs
 
@@ -735,9 +735,11 @@ On 2026-12-15 the author chose the order of Table 2. The list of the minor findi
 
 The author rejected 3 options. Two of them put the list before the diagrams, or before the findings left as is. The third adds only the fixed explanation as a first step, and still removes the list next.
 
-### PD8: One notice of how to answer is in the body, and the comments keep their notice for now
+### PD8: One new notice of how to answer is in "What needs a person", and the text of a finding keeps its notice for now
 
-The notice of R5 is in the body one time, and it tells a reader who did not run the review what to do. The line comments keep the notice of before this change, which speaks only to the person who ran the review. So for a time one review shows 2 wordings. The new one is in the body. The earlier one is in each comment of a question or of a fix against a written rule. The author accepts this, because the 2 changes stay apart (NG1). The later change removes the notice from the comments.
+The notice of R5 is in "What needs a person" one time, and it tells a reader who did not run the review what to do. The text of an open question or of an open fix against a written rule keeps its notice of before this change. That notice speaks only to the person who ran the review. The text of the finding is in its line comment, or in its block under "Findings outside the diff" when it has no line comment (NG1).
+
+So for a time one review shows 2 wordings. The new one is in "What needs a person". The earlier one is in each line comment of an open question or of an open fix against a written rule. It is also in the body itself, in the block of each such finding under "Findings outside the diff". The author accepts this, because the 2 changes stay apart (NG1). The later change removes the earlier notice from the text of a finding.
 
 ### PD9: A short line does not repeat what the comment says
 
@@ -859,7 +861,9 @@ A fold hides text until a reader opens it. A reader who never opens "About this 
 
 ### RK3: One review shows 2 notices of how to answer
 
-Until the later change, the body and the comments word the notice differently (PD8). The 2 wordings do not contradict: both name the same command and the same machine. A reader can still ask which one is right.
+Until the later change, 2 notices of how to answer have different words (PD8). The first is in "What needs a person". The second is in the text of an open question or an open fix against a written rule, in each such line comment. It is also in the body, in each such block under "Findings outside the diff". So the body itself can show both wordings.
+
+The 2 wordings do not contradict: both name the same command and the same machine. A reader can still ask which one is right.
 
 ### RK4: A long reason misses the target
 
