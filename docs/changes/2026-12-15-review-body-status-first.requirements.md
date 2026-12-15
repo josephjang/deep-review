@@ -324,6 +324,8 @@ The section lists each question and each fix against a written rule. Each item s
 
 The name of the finding is a link only when the body holds the text of the finding, as in a short line (R6). An item of a finding with no place in the repository gives no place.
 
+A person can answer a question or review a fix against a written rule, and the finding can still need something. An example is a reviewed fix with a choice of a verifier that no one settled. Then the item also gives the value of R17, as a short line does.
+
 The text of a finding can be left out of a body that is too long. Then the command that prints the finding takes the place of the part that says where the text is.
 
 The reasons to look leave this section. They go to the section "Where a person should look" (R9).
