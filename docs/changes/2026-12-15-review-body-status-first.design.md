@@ -77,7 +77,7 @@ The table is made with `factsTable`, with 5 column heads and one row. The first 
 
 In each parentheses except those of the second cell, a count or a grade follows its word of `needValues` or `statusWords` and a colon. Examples are `an answer: 1` and `worst case: high`. The second cell keeps the form of `severityCounts`, such as `major 2`.
 
-`decided` is the result of `decisionCountsOf`, which `summaryFacts` reads before this change. Its 3 counts add up to the count of the findings.
+`decided` is the result of `decisionCountsOf`, which `summaryFacts` reads before this change. Its 3 counts `fix`, `ask` and `leave` add up to the count of the findings, and its new count `later` is a part of `leave`.
 
 Below the table, `statusLines` returns the line of the counts as they stand, in the cases in which `summaryFacts` writes it before this change. The code of that line moves, and its content does not change. The links to the findings that an origin changed stay out of the shortest form. Then `statusLines` returns `continuedNotice` for a continued run.
 
@@ -120,7 +120,7 @@ The count is the length of `lookReasonsOf(view)`, the reasons to look as data: o
 
 After `answerLine`, `needsSection` writes the line of the other findings that wait on a person (R5, PD20). A finding is on that line when `needOf` gives `choice` or `new-review` and the section has no item for it. The line is a line of facts with the label `otherNeedsLabel` and a list of entries. The line is absent when no finding is on it. In the one-line form with no item, it is the fourth fact of that line.
 
-An entry is the name of the finding, then in parentheses its value of `needValues`, its place, and where its text is. The name is a link only when the body holds the block of the finding, by the rule of part 1 of `shortLine`. The place comes from `locationLink`, only when the finding has a location. Where its text is comes from `shortPlaces`: `line`, `body`, `left` or `later`. When a step of the order took the block of the finding, the command that prints the finding takes the place of `shortPlaces`.
+An entry is the name of the finding, then in parentheses its value of `needValues`, its place, and where its text is. The name is a link only when the body holds the block of the finding, by the rule of part 1 of `shortLine`. The place comes from `locationLink`, only when the finding has a location. Where its text is comes from `shortPlaces`: `line`, `body`, `left` or `later`. When a step of the order took the block of the finding, or the fit took the text from the comment on its line, the command that prints the finding takes the place of `shortPlaces`.
 
 `needsSection` no longer calls `reasonsToLook`, and it uses no Speaker for the count. `reasonsToLook` posts the texts of the writer through the Speaker, and the Speaker counts the secrets of a text each time it posts the text. A second call counts the same secrets again, and `publish.prepared` records that count. `looksSection` alone calls `reasonsToLook`.
 
@@ -145,7 +145,7 @@ With no critical or major finding that asks, block 4 is the fixed line `noMajor`
 3. A colon and the title, from `titleText`.
 4. ` - ` and the place, from `locationLink`, when the finding has a location.
 5. Where the text of the finding is, in parentheses: `shortPlaces.line` for a finding on a line, or `shortPlaces.body` when `shownAs` is `block`.
-6. In place of part 5, the command that prints the finding, when `shownAs` is `item` or `line`, as before this change. The text of the finding is then not in the body, so part 5 is not written.
+6. In place of part 5, the command that prints the finding, when `shownAs` is `item` or `line`, as before this change. The text of the finding is then not in the body, so part 5 is not written. The command also takes the place of `shortPlaces.line` when the fit took the text from the comment on the line of the finding. A comment that lost only its recorded decision still holds the text, so part 5 names it.
 
 The parentheses hold the severity and `decisionValues[decisionValue(finding)]`. They hold `PLAUSIBLE` when that is the verdict, and `unverifiedMark` when the finding is unverified. They hold `needsWord` with `needValues[needOf(finding)]` when the value is not `nothing`. They hold the pair of `currentStatusFact` when it returns one.
 
@@ -190,7 +190,7 @@ The function moves in `renderBody` and changes in one place. The title of the fo
 
 `listFold` writes no heading of its own, and returns the lines of its fold, not a section. Its fold title is a line of facts with `leftSummary` or `laterSummary` and the count of the list. When each finding of a list is left out, the list has no fold. It is a line with the same label, the count of the findings that are not listed, and the notice of before this change.
 
-`recordBlocks` gets a parameter that says if the record is folded. `leftBlock` passes "not folded", and gets the notice of the record, the recorded decision and the choices as blocks in view. `findingParts` passes "folded", so a line comment and a finding outside the diff keep their fold. When a step of the order takes the record, `leftBlock` shows the command that prints the finding, as before this change.
+`recordBlocks` gets a parameter, its shape, that says if the record is folded: `'folded'` or `'inline'`. `leftBlock` passes `'inline'`, and gets the notice of the record, the recorded decision and the choices as blocks in view. `findingParts` passes `'folded'`, so a line comment and a finding outside the diff keep their fold. When a step of the order takes the record, `leftBlock` shows the command that prints the finding, as before this change.
 
 ### About this review: `aboutSection`
 
@@ -272,6 +272,8 @@ The rule for a finding for which `waitsOnPerson` or `asksLate` is true stays. Th
 7. `notExaminedHeading`, the fixed line on the checks, and the kinds of gaps
 8. the heading `othersHeading`, and the fold of `aboutSection` with the content that the paragraph below this list gives
 9. the last line with the 2 new facts, without the version of the runtime and the models, then `relatedTreesLine`, and the marker.
+
+The count of block 5 is of each finding for which `needOf` gives `choice` or `new-review`, also one with a question or a departure. The shortest form lists no item that would name its need, so the count names each finding of that need that the status table counts.
 
 In block 6, a fixed value takes the place of the labels when no condition is true, or when the run judged none. The fold of block 8 holds the line of the findings by severity and `trustTables`. It holds block 4 of `aboutSection`, with the meanings of the verdicts, the severities, the grades and the needs, each when `aboutSection` gives it. These are fixed texts, so the shortest form keeps them, but the first step of the order takes them from the full body. The fold also holds the notices of `modelNotes`, the list that block 6 of `aboutSection` starts from: `riskTrust`, `approvalTrust`, and `modelNotice` when a comment holds a text of the writer. Its title follows the rule of `aboutSection`.
 
@@ -365,7 +367,7 @@ The name `설명 작업자` is chosen in place of `작성 작업자`, because th
 
 ### The words that `publish` prints: `publish.ts`
 
-`wholeWords` gets the 2 names of TD2, with the English texts of `wholePieces`. The line of the log that says "as the notice under its heading says" changes to "as the notice at its top says". `findingPieceWords`, `bodyLeftOutWords` and `leftOutLines` do not change.
+`wholeWords` takes its names from `wholePieces` of the English table and adds only the floor, so it gets the 2 names of TD2 with their English texts. The line of the log that says "as the notice under its heading says" changes to "as the notice at its top says". `findingPieceWords`, `bodyLeftOutWords` and `leftOutLines` do not change.
 
 ### The guide of the writer
 
