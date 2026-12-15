@@ -155,7 +155,7 @@ The values in parentheses have this order: the severity, the decision, then the 
 
 The line does not name the verdict `CONFIRMED`. It is the verdict of most findings, and the line of the verdict (R10) names it in each comment. So a comment with no verdict on its first line has the verdict `CONFIRMED`.
 
-A finding can have no title of the writer. Then the first line holds the name and the parentheses. The recorded words of the ranking follow on the next line under their label, as before this change.
+A finding can have no title of the writer. Then the first line holds the name and the parentheses. The recorded words of the ranking follow the need and the line of the place, under their own label. This keeps the need on the second line even when the ranking gives a long summary. The shortest form omits the summary (R14).
 
 ### R2: The second line says what the finding needs from a person
 
