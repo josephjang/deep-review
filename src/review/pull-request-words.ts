@@ -1000,7 +1000,7 @@ const korean: PullRequestWords = {
   commandLabel: '명령',
   flagsLabel: '함께 쓰는 옵션 (하나)',
   needsWord: '필요:',
-  shortPlaces: { line: '해당 줄의 댓글', body: '이 본문에 있음', left: '수정이 불필요한 지적 사항 목록에 있음', later: '나중 변경으로 미룬 지적 사항 목록에 있음' },
+  shortPlaces: { line: '해당 줄의 댓글', body: '이 본문에 있음', left: '처음에 그대로 둔 지적 사항 목록에 있음', later: '나중 변경으로 미룬 지적 사항 목록에 있음' },
   otherNeedsLabel: '엔지니어가 할 일이 있는 다른 지적 사항',
   looksHeading: '### 엔지니어가 살펴볼 곳',
   looksNotice: '이 절의 항목을 기다리는 것은 없으며, 답변하는 명령도 없습니다.',
@@ -1223,7 +1223,7 @@ const korean: PullRequestWords = {
   outsideHeading: '### diff 밖의 지적 사항',
   outsideNotice: 'GitHub는 diff에 있는 줄에만 줄 댓글을 받습니다. 아래 지적 사항에는 그런 줄이 없습니다.',
 
-  leftSummary: '수정이 불필요한 지적 사항',
+  leftSummary: '처음에 그대로 둔 지적 사항',
   leaveReasons: {
     'outside-change-not-regression': '변경 범위 밖이며 회귀가 아님',
     superseded: '다른 지적 사항의 수정으로 해결됨',
@@ -1232,7 +1232,7 @@ const korean: PullRequestWords = {
   },
   supersededByLabel: '해결하는 지적 사항',
   leftWhyLabel: '**수정이 불필요한 이유.**',
-  leftCut: 'GitHub가 받는 길이에 맞추느라 이 수정이 불필요한 지적 사항들은 여기에 적지 않았습니다. 실행 보고서에 모두 있습니다.',
+  leftCut: 'GitHub가 받는 길이에 맞추느라 처음에 그대로 둔 지적 사항들은 여기에 적지 않았습니다. 실행 보고서에 모두 있습니다.',
 
   laterSummary: '나중 변경으로 미룬 지적 사항',
   laterCut: 'GitHub가 받는 길이에 맞추느라 나중 변경으로 미룬 지적 사항들은 여기에 적지 않았습니다. 실행 보고서에 모두 있습니다.',
@@ -1265,18 +1265,18 @@ const korean: PullRequestWords = {
   modelNotice: '이 리뷰의 문장은 모델이 검증 작업자의 근거와 deep-review의 결정을 바탕으로 썼으며, 그 근거는 실행 보고서에 있습니다. 검증된 것은 그 근거뿐입니다. 표와 이름 붙은 값은 deep-review 자신의 기록이며, 문장이 그와 다를 때는 표와 값이 기준입니다.',
   noExplanation: '이 실행에는 설명 작업자의 설명이 기록되지 않아, 리뷰는 기록과 다른 작업자의 원문으로 적었습니다.',
   missingLabel: '이 리뷰에 없는 설명 작업자의 답변',
-  writerParts: { core: '변경의 핵심', risk: '변경의 위험', conditions: '살펴볼 이유', summary: '요약', areas: '영역', findings: '지적 사항', left: '수정이 불필요한 지적 사항', refuted: '반박된 후보', 'not-examined': '검토하지 않은 것' },
+  writerParts: { core: '변경의 핵심', risk: '변경의 위험', conditions: '살펴볼 이유', summary: '요약', areas: '영역', findings: '지적 사항', left: '처음에 그대로 둔 지적 사항', refuted: '반박된 후보', 'not-examined': '검토하지 않은 것' },
   answeredAfterLabel: '설명 작업자가 쓴 뒤에 답변한 것',
 
   lastLabels: { engine: '리뷰한 엔진', runtime: '런타임', models: '모델', run: '실행', commits: '커밋' },
 
   leftOutNotice: '이 리뷰에는 실행의 모든 내용이 담겨 있지 않습니다. GitHub가 받는 길이에 맞추느라 아래 조각을 뺐습니다.',
   leftOutMoreSummary: '뺀 내용을 읽을 수 있는 곳',
-  leftOutMore: '실행 보고서는 이 리뷰를 실행한 사람의 컴퓨터에 있습니다. 위 명령은 그 보고서에서 지적 사항 하나를 근거와 함께 보여 주며, 결정은 그것을 기록한 작업자의 원문으로 보여 줍니다. deep-review 설명 작업자가 쓴 글 가운데 뺀 것은 그 컴퓨터에 있는 설명 작업자의 답변에 남아 있으며, 이를 보여 주는 명령은 없습니다. 다이어그램, 지적 사항의 본문, 반박된 후보의 한 줄, 수정이 불필요한 지적 사항의 이유가 그런 글입니다. 모든 리뷰에 똑같이 들어가는 설명을 보여 주는 명령도 없습니다.',
+  leftOutMore: '실행 보고서는 이 리뷰를 실행한 사람의 컴퓨터에 있습니다. 위 명령은 그 보고서에서 지적 사항 하나를 근거와 함께 보여 주며, 결정은 그것을 기록한 작업자의 원문으로 보여 줍니다. deep-review 설명 작업자가 쓴 글 가운데 뺀 것은 그 컴퓨터에 있는 설명 작업자의 답변에 남아 있으며, 이를 보여 주는 명령은 없습니다. 다이어그램, 지적 사항의 본문, 반박된 후보의 한 줄, 처음에 그대로 둔 지적 사항의 이유가 그런 글입니다. 모든 리뷰에 똑같이 들어가는 설명을 보여 주는 명령도 없습니다.',
   leftOutLabels: {
     whole: '통째로 뺀 것',
     records: '기록된 결정을 뺀 지적 사항',
-    left: '적지 않은 수정이 불필요한 지적 사항',
+    left: '처음에 그대로 둔 지적 사항 중 적지 않은 것',
     texts: '본문을 뺀 지적 사항',
     lines: '적지 않은 지적 사항',
     commentRecords: '기록된 결정을 뺀 댓글',
@@ -1314,7 +1314,7 @@ const korean: PullRequestWords = {
   answersUsedLabel: '조건이 쓴 답변',
   optionValues: { keeps: '코드 변경 없음', edits: '코드 수정' },
   otherAnswersLabel: '그 밖의 답변',
-  notUsedLabels: { left: '수정이 불필요한 지적 사항', minor: '정책이 따지지 않는 minor 지적 사항', assessor: 'deep-review의 등급과 최악의 경우' },
+  notUsedLabels: { left: '처음에 그대로 둔 지적 사항', minor: '정책이 따지지 않는 minor 지적 사항', assessor: 'deep-review의 등급과 최악의 경우' },
   notUsedValue: '조건에 쓰지 않음',
   noAssessorGrade: '없음, 평가가 실패함',
   policyReadAtLabel: '정책을 읽은 커밋',
