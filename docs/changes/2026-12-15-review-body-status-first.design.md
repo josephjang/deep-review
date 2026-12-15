@@ -179,7 +179,7 @@ The function moves in `renderBody` and changes in one place. The summary of the 
 1. `rolesNotice` or `rolesNoticeOlder`
 2. the table of the counts of the run, and a line of facts with the findings by severity
 3. the fixed diagram of `howDiagram`
-4. `verdictMeanings`, `unverifiedMeaning` when it applies, `severityMeanings`, and `riskMeanings` for a run with a grade
+4. `verdictMeanings`, `unverifiedMeaning` when it applies, `severityMeanings`, `riskMeanings` for a run with a grade, and `needMeanings` when a finding waits on a person
 5. the tables of `trustTables`
 6. the notices of `riskTrust` and `approvalTrust`, `modelNotice` when the review posts a text of the writer, and `noExplanation` for a run with no explanation
 7. the facts of `missingParts`, and the findings that were answered after the writer ran.
@@ -245,7 +245,7 @@ export type FitStep =
 8. the heading `othersHeading`, and a fold with the summary `aboutSummary`, with the content that the paragraph below this list gives
 9. the last line with the 2 new facts, without the version of the runtime and without the models, and the marker.
 
-In block 6, a fixed value takes the place of the labels when no condition is true, or when the run judged none. The fold of block 8 holds the line of the findings by severity, `riskMeanings` for a run with a grade, and `trustTables`. It also holds `riskTrust`, `approvalTrust`, and `modelNotice` when a comment holds a text of the writer.
+In block 6, a fixed value takes the place of the labels when no condition is true, or when the run judged none. The fold of block 8 holds the line of the findings by severity and `trustTables`. It holds `riskMeanings` for a run with a grade, and `needMeanings` when a finding waits on a person. It also holds `riskTrust`, `approvalTrust`, and `modelNotice` when a comment holds a text of the writer.
 
 `floorRisk` is removed, because the status table gives the grades and the fold gives their meanings. The line of the 3 counts of `waitingLabels` is removed, because the first cell of the status table gives the findings that wait by kind. The count of the list for a later change is in the fourth cell.
 
@@ -261,6 +261,7 @@ Table 2 gives the entries of `PullRequestWords` that are new, that change, or th
 | `needValues` | New | `nothing`, `an answer`, `accept or reject`, `a choice to settle`, `a new review` | `없음`, `답`, `수락 또는 거부`, `선택 결정`, `새 리뷰` |
 | `needsWord` | New | `needs` | `필요:` |
 | `statusWords` | New | `answered`, `for a later change`, `worst case`, `a person graded`, `not assessed`, `not assessed, older run` | `답함`, `나중 변경으로 미룸`, `최악의 경우`, `사람이 매긴 등급`, `평가하지 않음`, `평가하지 않음, 이전 실행` |
+| `needMeanings` | New | See below | See below |
 | `coreMoreLabel` | New | `More about this change` | `이 변경에 대해 더 보기` |
 | `coreMoreLabels` | New | `Paragraphs`, `Sources`, `Diagrams` | `문단`, `출처`, `다이어그램` |
 | `bodyAnswerNotices` | New | See below | See below |
@@ -294,6 +295,22 @@ The English text of `bodyAnswerNotices` for a run with its fix pass to come is: 
 The Korean text for a run with its fix pass to come is: "답하려면 이 리뷰를 실행한 클론에서 아래 명령을 실행하세요. 그다음 수정 단계가 그 답을 적용합니다. deep-review는 이 풀 리퀘스트에 단 답글을 아직 읽지 않습니다. 이 리뷰를 직접 실행하지 않았다면, 실행한 사람에게 답을 전하세요." The text for a continued run starts with "이 실행의 수정 단계가 끝난 뒤, 이 리뷰를 실행한 클론에서 아래 명령을 실행하세요. 그 명령이 답을 적용합니다." and ends with the same 2 sentences.
 
 The English text of `leftOutMore` is: "The report of the run, on the machine of the person who ran the review, prints each finding with its evidence and its decision in the words of the workers that recorded them, with the command above. A text of deep-review's writer that is left out, such as a diagram, the text of a finding, the line of a refuted candidate or the reason of a finding left as is, is kept in the writer's answer on that machine, and no command prints it." The Korean text is the same part of the Korean `leftOutNotice` of before this change. It has `위 명령` in place of `아래 명령`, and the role names of R18.
+
+The English text of `needMeanings` is a list of 5 items. Each item starts with the words that the status table and the short lines show.
+
+- **Waiting on a person**: the findings that need something from a person.
+- **an answer**: the question of the finding has no answer. The person who ran the review answers it with the command of "What needs a person".
+- **accept or reject**: no person reviewed the fix against a written rule. The person who ran the review accepts or rejects it with the same command.
+- **a choice to settle**: a verifier left a choice to the author, and deep-review did not settle it. The author of the change makes the choice.
+- **a new review**: deep-review left the finding as a defect from before the change. A person recorded that the change made it or made it worse. The pull request needs a new review.
+
+The Korean text has the same 5 items:
+
+- **사람을 기다림**: 사람이 할 일이 있는 지적 사항입니다.
+- **답**: 지적 사항의 질문에 아직 답이 없습니다. 리뷰를 실행한 사람이 "사람이 해야 할 일"의 명령으로 답합니다.
+- **수락 또는 거부**: 명문화된 규칙과 다른 수정을 아무도 검토하지 않았습니다. 리뷰를 실행한 사람이 같은 명령으로 받아들이거나 거부합니다.
+- **선택 결정**: 검증 작업자가 작성자에게 선택을 남겼고, deep-review는 그 선택을 정하지 않았습니다. 변경의 작성자가 선택합니다.
+- **새 리뷰**: deep-review는 이 지적 사항을 변경 전부터 있던 결함으로 보고 그대로 두었습니다. 사람은 이 변경이 결함을 만들었거나 더 나쁘게 했다고 기록했습니다. 이 풀 리퀘스트를 새로 리뷰해야 합니다.
 
 The Korean table also changes these entries, for R18:
 
