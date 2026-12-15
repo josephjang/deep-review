@@ -8,8 +8,8 @@ import { replayCheckpointDirectoryName } from '../../src/replay/run.ts';
 import { replayWriter, textCharacters, writerAnswerFileName, writerFactsFileName, writerPromptFileName, type WriterFacts, type WriterReplayOptions, type WriterReplayOutcome } from '../../src/replay/writer.ts';
 import type { WriterOutputV5 } from '../../src/review/schemas.ts';
 import { reviewScript } from '../helpers/fix-pass-fixture.ts';
-import { assessorAnswer } from '../helpers/fake-runtime.ts';
-import { baseEnvironment, fakeClaude } from '../helpers/launcher.ts';
+import { assertWriterReads, assessorAnswer } from '../helpers/fake-runtime.ts';
+import { baseEnvironment, fakeClaude, fakeCodex } from '../helpers/launcher.ts';
 import { pullRequestGh, pullRequestSource } from '../helpers/replay-pull-request.ts';
 import { reportText, ReviewSandbox } from '../helpers/review-sandbox.ts';
 
@@ -92,6 +92,23 @@ describe('replayWriter', { timeout: 600_000 }, () => {
     assert.ok(!existsSync(join(output, replayCheckpointDirectoryName)), 'nothing was launched');
     assert.deepEqual(readFileSync(join(box.checkpoint.root, ledgerFileName)), ledgerBefore, 'the recorded ledger is only read');
   });
+
+  for (const runtime of ['claude', 'codex'] as const) {
+    it(`replays the file reading instructions with the read-only tools of ${runtime}`, async () => {
+      box.script({ writer: { output: answerV5() } });
+      const output = newDirectory(runtime);
+      const record = join(output, 'writer-launch.json');
+      const outcome = await replay({
+        output, runtime, executableArgs: [runtime === 'claude' ? fakeClaude : fakeCodex],
+        environment: { ...baseEnvironment, FAKE_SCRIPT: box.scriptFile, FAKE_RECORD: record, FAKE_RECORD_ROLE: 'writer' },
+      });
+      assert.equal(outcome.facts?.outcome, 'completed');
+      const seen = JSON.parse(readFileSync(record, 'utf8')) as { argv: string[]; stdin: string };
+      assertWriterReads(seen.stdin);
+      if (runtime === 'claude') assert.equal(seen.argv[seen.argv.indexOf('--tools') + 1], 'Read,Glob,Grep');
+      else assert.ok(seen.argv.includes('sandbox_mode="read-only"'));
+    });
+  }
 
   it('launches one writer at version 5, checks its answer as the explanation phase would, and writes its size, time, cost and each part that fails', async () => {
     const answer = answerV5();

@@ -17,7 +17,8 @@
 //   FAKE_HOLD        the start of a scripted worker that holds there; see holdIfNamed in fake-host.ts
 // The answers to the preflight's probes are in fake-probe.ts, which lists the
 // variables they read; a fake loads this module only to act as a worker.
-import { spawn } from 'node:child_process';
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readTaskHeader } from '../../src/review/prompts.ts';
@@ -54,6 +55,8 @@ export interface ScriptStep {
   readonly edits?: readonly ScriptEdit[];
   /** The structured answer; the role's empty answer when absent. A repair answer that names no `comparisons` compares nothing (see answerFor). */
   readonly output?: unknown;
+  /** Read the sandbox parser and try its deleted companion before answering as the writer. */
+  readonly readWriterFiles?: boolean;
   /** Answer with text that is not the schema's shape, so the launcher fails the worker. */
   readonly malformed?: boolean;
   /** Exit with this code instead of 0. */
@@ -317,6 +320,37 @@ export function defaultOutput(role: string, prompt: string): unknown {
   return { answer: 'ok' };
 }
 
+/** Check only the role. The patch in the task can quote the old instructions. */
+export function assertWriterReads(prompt: string): void {
+  const task = prompt.indexOf('\n## Task\n');
+  assert.ok(task > 0);
+  const role = prompt.slice(0, task).replace(/\s+/g, ' ');
+  assert.doesNotMatch(role, /run no command/i);
+  assert.match(role, /prefer [^.]*local file tools/i);
+  assert.match(role, /if none[^.]*shell[^.]*only [^.]*read-only commands/i);
+  assert.match(role, /nonzero[^.]*patch[^.]*evidence/i);
+  assert.match(role, /citations[^.]*`explanation` null[^.]*`unexplained`/);
+  assert.match(role, /MCP[^.]*resource and template discovery/);
+}
+
+function readingWriterStep(host: FakeHost, prompt: string): ScriptStep {
+  assertWriterReads(prompt);
+  const read = (path: 'src/a.ts' | 'src/gone.ts', expected: number) => {
+    const code = `require('node:fs').readFileSync('${path}', 'utf8')`;
+    const result = spawnSync(process.execPath, ['-p', code], { cwd: host.cwd, encoding: 'utf8' });
+    assert.equal(result.status, expected, result.stderr);
+    if (expected === 1) assert.match(result.stderr, /ENOENT/);
+    return { command: `node -p "${code}"`, output: result.stdout + result.stderr, exitCode: result.status };
+  };
+  const parser = read('src/a.ts', 0);
+  const missing = read('src/gone.ts', 1);
+  const property = /return text!\.(\w+)/.exec(parser.output)![1]!;
+  const output = writerAnswer(findingsToExplainOf(prompt), {
+    'SCAN-1': { title: `The parser reads ${property} on null`, problem: 'A null input crashes the parser.', cases: [], diagram: null, decision: 'Guard the null input.' },
+  });
+  return { runs: [parser, missing], output };
+}
+
 /** The ids of the findings the writer's task asks it to explain, none when it asks for none. */
 export function findingsToExplainOf(prompt: string): string[] {
   return /^Explain these \d+ findings?, each by its id, .*?: (.+?)\.(?: Every other finding|$)/m.exec(prompt)?.[1]?.split(', ') ?? [];
@@ -558,7 +592,9 @@ export function scriptedStep(host: FakeHost, prompt: string): { readonly role: s
   const entry = key === undefined ? {} : script[key]!;
   const step = Array.isArray(entry) ? (entry[Math.min(nextAttempt(file, `${header.role}:${header.phase}:${header.unitKey}`, host.id), entry.length - 1)] ?? {}) : (entry as ScriptStep);
   // A verifier asked to cite its runs and scripted no answer runs a probe per candidate and cites it, so every run that cites runs crosses the lookup.
-  const defaults = step.output === undefined && header.role === 'verifier' && prompt.includes(citingWords) ? citingVerifierStep(prompt) : { output: defaultOutput(header.role, prompt) };
+  const defaults = header.role === 'writer' && step.readWriterFiles ? readingWriterStep(host, prompt)
+    : step.output === undefined && header.role === 'verifier' && prompt.includes(citingWords) ? citingVerifierStep(prompt)
+    : { output: defaultOutput(header.role, prompt) };
   const output = answerFor(step.output ?? defaults.output, prompt);
   // An editing worker asked to cite the runs of its validation runs a test and cites it, with a run it never made, so every run that cites runs crosses both outcomes of the lookup.
   if (!prompt.includes(citingValidationWords)) return { role: header.role, unit: header.unitKey, step: { ...defaults, ...step, output } };
