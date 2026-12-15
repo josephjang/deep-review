@@ -434,9 +434,11 @@ One test asserts that each fold of a list starts with `noCommentNotice`, and tha
 
 ### T7: The recorded runs
 
-The acceptance renders the 6 recorded runs with the new renderer and measures M1 to M5 of the requirements on the 111 comments. The measure of unfolded characters is the function of the tests that the review body's change added (`test/helpers/unfolded.ts`). The acceptance also renders each body and compares it with the body of `main`. Only the blocks of R12 and R13 and the 2 notices differ.
+The acceptance renders the 6 recorded runs with the new renderer and measures M1 to M5 of the requirements on the 111 comments. The measure of unfolded characters is the function of the tests that the review body's change added (`test/helpers/unfolded.ts`). Compare each English body with the body of `main` before either renderer removes pieces to fit. Only the blocks of R12 and R13 and the 2 list notices differ.
 
-The acceptance renders the Korean body and the Korean comments of one recorded run of a Korean review with the new table of words. Only the words of D14 and the form of this design differ from the render of `main`. The author keeps the records of the runs outside the repository, so this part is not a test of CI. The numbers go into the section "Verification".
+Also render each body with the limit in effect. The bodies of #140 and #156 already omit pieces to fit. A change of length can move the point at which the body fits, even with the same order. Record and explain each difference in the pieces that the renderer omits. Check the links, counts and notices against the pieces that remain.
+
+The acceptance renders the Korean body and the Korean comments of one recorded run of a Korean review with the new table of words. Compare the Korean bodies the same way. Check the wording against D13 and D14 and the form against the requirements. The author keeps the records of the runs outside the repository, so this part is not a test of CI. The numbers go into the section "Verification".
 
 ### T8: The acceptance runs
 
