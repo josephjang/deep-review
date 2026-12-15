@@ -1051,6 +1051,12 @@ function notUsedLine(view: FormView, policy: ApprovingPolicy, approval: Approval
   return factsLine([[words.notUsedLabels.left, bySeverity(left)], ...minorFacts, ...assessor]);
 }
 
+/** The fixed line of the checks: in a run that continued into its fix pass, the notice that the fix pass runs them, and otherwise that no check ran. */
+function checksLine(view: FormView): string {
+  const { words } = view;
+  return view.fixPass === 'continued' ? words.noCheckContinued : factsLine([[words.checksRunLabel, words.none]]);
+}
+
 /** Context and missing code share a gap kind but need distinct labels. */
 function gapLabels(view: FormView): string[] {
   const { words } = view;
@@ -1058,7 +1064,7 @@ function gapLabels(view: FormView): string[] {
     facts.kind === 'related' && facts.form === 'context' ? words.contextLabel : words.gapLabels[facts.kind]))];
 }
 
-/** The reasons to look and what the review did not examine, as the approval block gives them (R9 of the review that approves), each an item of a list (R14 of the review body that gives the status first): each condition that holds by its label, with the fixes on a PLAUSIBLE verdict, or that none holds or none was judged; that no check ran; each kind of gap by its label, or none; and the changed paths `scope.exclude` excluded, with the layer that set it, only when it excluded one. */
+/** The reasons to look and what the review did not examine, as the approval block gives them (R9 of the review that approves), each an item of a list (R14 of the review body that gives the status first): each condition that holds by its label, with the fixes on a PLAUSIBLE verdict, or that none holds or none was judged; that no check ran, or that the fix pass runs them; each kind of gap by its label, or none; and the changed paths `scope.exclude` excluded, with the layer that set it, only when it excluded one. */
 function looksItems(view: FormView): string[] {
   const { words } = view;
   const reasons = lookReasonsOf(view);
@@ -1071,7 +1077,7 @@ function looksItems(view: FormView): string[] {
   const looks = held.length > 0 ? labeledValue(words.conditionsLabel, held.join(' ')) : factsLine([[words.conditionsLabel, noConditionsValue(view)]]);
   return [
     [looks, ...others].join(' '),
-    factsLine([[words.checksRunLabel, words.none]]),
+    checksLine(view),
     factsLine([[words.gapsLabel, kinds.length === 0 ? words.none : valueList(kinds)]]),
     ...(excluded === 0 ? [] : [factsLine([[words.gapLabels.excluded, String(excluded)], ...(layer === null ? [] : [[words.setByLabel, words.layers[layer]] as const])])]),
   ].map((item) => `- ${item}`);
@@ -1329,8 +1335,7 @@ function floorBody(view: Page): string {
   const others = view.findings.filter((finding) => otherNeedOf(finding) !== null).length;
   const kinds = gapLabels(view);
   // The fixed line that no check ran, or that the fix pass runs them, first, as the full body gives it, so the floor claims no coverage the run did not have.
-  const checks = view.fixPass === 'continued' ? words.noCheckContinued : factsLine([[words.checksRunLabel, words.none]]);
-  const gaps = [checks, ...(kinds.length === 0 ? [factsLine([[words.gapsLabel, words.none]])] : kinds)].map((item) => `- ${item}`);
+  const gaps = [checksLine(view), ...(kinds.length === 0 ? [factsLine([[words.gapsLabel, words.none]])] : kinds)].map((item) => `- ${item}`);
   return blocks(
     [words.heading],
     ...statusLines(view),
@@ -1640,7 +1645,7 @@ function gapFacts(view: Page, gap: GapFacts, say: Speaker): string {
 /**
  * What the review did not examine (R11; R5 of the review in the writer's
  * words; R10 of the review body that gives the status first): the
- * writer's text; that no check ran; each gap of the brief as facts under
+ * writer's text; the checks line; each gap of the brief as facts under
  * the label of its kind, or that it has none; then the refuted
  * candidates, folded under their count, each with its place, the writer's
  * claim and reason or the finder's summary as its recorded words, or,
@@ -1649,11 +1654,10 @@ function gapFacts(view: Page, gap: GapFacts, say: Speaker): string {
 function notExaminedSection(view: Page, say: Speaker): Section {
   const { words } = view;
   const gaps = view.brief.notExamined.map((gap) => gap.facts);
-  const checks = view.fixPass === 'continued' ? words.noCheckContinued : factsLine([[words.checksRunLabel, words.none]]);
   const cut = view.leftOut.refuted;
   const count = view.refuted.length;
   const refutedLine = count === 0 || !cut ? [] : [`${factsLine([[words.refutedLabel, String(count)], [words.notListedLabel, String(count)]])} ${words.refutedCut}`];
-  const items = [checks, ...(gaps.length === 0 ? [factsLine([[words.gapsLabel, words.none]])] : gaps.map((gap) => gapFacts(view, gap, say))), ...refutedLine].map((line) => `- ${line}`);
+  const items = [checksLine(view), ...(gaps.length === 0 ? [factsLine([[words.gapsLabel, words.none]])] : gaps.map((gap) => gapFacts(view, gap, say))), ...refutedLine].map((line) => `- ${line}`);
   const written = view.notExamined === null ? [] : say.paragraphs(view.notExamined).map((paragraph) => [paragraph]);
   if (count === 0 || cut) return { lines: blocks([words.notExaminedHeading], ...written, items) };
   const entries = view.refuted.map(({ candidate, claim, why }) => {
