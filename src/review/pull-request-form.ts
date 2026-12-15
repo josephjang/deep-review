@@ -1163,8 +1163,7 @@ function statusLines(view: Page): string[][] {
     const count = needs.filter((each) => each === need).length;
     return count === 0 ? [] : [labeledValue(words.needValues[need], String(count))];
   });
-  // The fixes as `decisionCountsOf` counts them: each finding that acts and whose decision is a fix, so the counts by severity add up to the count of the cell.
-  const fixes = severityCounts(view.findings.filter((finding) => acts(finding) && finding.decision?.decision === 'fix').map((finding) => finding.finding.severity));
+  const fixes = severityCounts(decided.fixSeverities);
   const answered = view.findings.filter((finding) => acts(finding) && finding.decision?.decision === 'ask' && answeredQuestion(finding)).length;
   const later = view.findings.filter(listedLater).length;
   const cells = [
