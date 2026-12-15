@@ -34,7 +34,7 @@ A count of characters is a count of the Markdown text. The count of unfolded cha
 
 A comment starts with 3 lines. The first line is the name of the finding, such as "Finding 12". The second line is the title that the writer wrote. The third line is a line of 4 to 6 labeled values. The first 4 are the severity, the verdict, how the verifier checked it, and the decision. The other 2 apply only to some findings.
 
-A reader must know 2 things to decide how to read a comment: how severe the finding is, and what deep-review does about it. Both are on the third line, after the title. In the 111 comments, the value of the decision ends 165 to 294 characters after the start of the comment. The median is 217.
+A reader must know 2 things to decide how to read a comment: how severe the finding is, and what deep-review does about it. Both are on the third line, after the title. In the 111 comments, the period after the decision is 165 to 294 characters from the start of the comment. The median is 217.
 
 The third line also gives the same weight to each value. `Verdict: CONFIRMED` is true for 74 of the 111 comments, so most readers do not need it first. `Checked by: running it` is evidence, and a reader uses it only to check the verdict.
 
@@ -1000,7 +1000,9 @@ The numbers "before" are measures of the 111 comments of the 6 renders. The numb
 
 ### M1: Where a reader knows the severity, the decision and the need
 
-The measure is the offset, in characters from the start of the comment, of the end of the value of the decision. Before this change it is 165 to 294, with a median of 217. The prediction is 24 to 59, with a median of 25. The target is that the decision ends in the first 80 characters of each comment.
+The target is that the decision ends in the first 80 characters of each comment. Count from the start of the comment through the last letter of the decision. Before this change the count is 164 to 293, with a median of 216. The prediction is 23 to 47, with a median of 24.
+
+The numbers in the introduction include the punctuation that ends the group of values. The count through the period after the decision is 165 to 294, with a median of 217. The prediction through the closing parenthesis is 24 to 59, with a median of 25. This count includes the marks of the verdict when present.
 
 Before this change a comment of a fix does not state the need. After this change the second line ends 195 to 395 characters after the start, with a median of 324. This offset has no target, because the title of the writer is before it and code does not cut the title (NG1).
 
