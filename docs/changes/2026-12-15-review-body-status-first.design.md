@@ -558,7 +558,9 @@ The design review raised 2 more questions. The answer to the first, PD20 there, 
 
 `npm run check` passed at each commit of the implementation: "refactor(review): add needOf beside the predicates it reads", "feat(review): open the review body with a status table", "feat(review): fold the core after its first paragraph", "feat(review): move the reasons to look to where a person should look", "feat(review): give the findings as short lines in one section", "feat(review): fold the end of the body under one heading", "feat(review): fold the approval block below its three lines", "feat(review): leave out the fixed explanation first and the index late", "feat(review): give each Korean worker one name and plain labels", "test(review): check the anchors of each link and measure unfolded text", "docs(review): name the sections of the body in their new order", "docs(readme): describe the body that gives the status first", "feat(roles): ask the writer to state the change in its first paragraph" and "chore(dist): build the body that gives the status first".
 
-At the head, 4,723 tests ran in 726 suites: 4,710 passed, 13 were skipped and none failed. Before this change, 4,691 tests ran: 4,678 passed and the same 13 were skipped. After `npm run build`, `npm run verify` matched all 47 files of the Claude Code plugin and all 51 files of the Codex plugin. The contract test of resumable runs did not run, because the change does not touch how the engine stops, resumes, starts a child or appends to the ledger (T8).
+At the end of the implementation, 4,723 tests ran in 726 suites: 4,710 passed, 13 were skipped and none failed. The fix pass of deep-review's review added 14 commits (V5). After them, `npm run typecheck` and `npm run lint` passed at each commit. At the head, `npm run check` ran 4,724 tests: 4,711 passed, 13 were skipped and none failed.
+
+Before this change, 4,691 tests ran: 4,678 passed and the same 13 were skipped. After `npm run build`, `npm run verify` matched all 47 files of the Claude Code plugin and all 51 files of the Codex plugin. The contract test of resumable runs did not run, because the change does not touch how the engine stops, resumes, starts a child or appends to the ledger (T8).
 
 The change adds no event, no version of an event and no DDL. No schema in `src/checkpoint/events.ts` and no reducer in `src/checkpoint/fold.ts` names a piece of the order of the fit, and no fixture under `test/fixtures/checkpoints/` changed.
 
@@ -603,6 +605,12 @@ The design was silent or not exact in these places, and the implementation chose
 - A short line shows the title of the writer as it is. A title that ends with a period is then followed by " - " and the place. The fact of `currentStatusFact` keeps its label with a capital letter inside the parentheses.
 - In the shortest form, "What needs a person" is only its heading when no item is open and no finding waits on a person.
 - The entry `laterLabel` is removed from the table of words, because no part reads it after this change.
+
+### V5: The review of this pull request by deep-review
+
+deep-review reviewed this pull request in English with the engine of its head, run `92cd4298`. The review found 20 findings: 1 major and 19 minor. The decider decided 12 fixes, left 8 findings as is, and asked no question. `publish` posted the review with 11 line comments, and a second `publish` posted nothing. The fix pass then applied the 12 fixes, and each check of the repository passed after them. The run cost 26.74 USD: 21.06 USD for the review and 5.68 USD for the fix pass.
+
+The major finding said that RK9 of the requirements did not name 2 sentences of the prompt of the writer. Its fix adds them to RK9 and does not change the prompt. The 11 minor fixes put a rule of the renderer in one place, and each one says that the output does not change. The 6 recorded runs were rendered again after the fixes. The bodies and the line comments are the same, byte for byte, as the renders of V2.
 
 ### V4: What has not run
 
