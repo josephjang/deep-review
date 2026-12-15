@@ -54,8 +54,9 @@ describe('the writer\'s areas in the body', () => {
       return { ...said, areas: said.areas!.map((area) => ({ ...area, title: secret ? `Parsing ${token}` : area.title })) };
     };
     const limit = 60_000;
-    // The notice the first step adds under the heading is longer than the list of one minor finding and the record of a fix together, so a body that loses only those never fits where the whole one did not.
-    const expected = [[], ['minor-table', 'record:RIPPLE-1', 'refuted'], ['minor-table', 'record:RIPPLE-1', 'refuted', 'left:SWEEP-1'], ['minor-table', 'record:RIPPLE-1', 'refuted', 'left:SWEEP-1', 'diagrams'], ['minor-table', 'record:RIPPLE-1', 'refuted', 'left:SWEEP-1', 'diagrams', 'text:RIPPLE-1']];
+    // The explanation that is the same in each review leaves first, and is longer than the notice at the top that its step adds, so each step is a state of its own (R15 of the status first).
+    const order = ['static-explanation', 'record:RIPPLE-1', 'refuted', 'left:SWEEP-1', 'diagrams', 'minor-index', 'text:RIPPLE-1'];
+    const expected = order.map((_, index) => order.slice(0, index)).concat([order]);
     // Redaction changes the title's length, so calibrate each variant independently at the same literal states.
     const variants = [false, true].map((secret) => {
       const boundaries = sampleBoundaries((pad) => renderedOf(state, answerOf(pad, secret), files), limit, expected);

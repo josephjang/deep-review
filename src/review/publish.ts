@@ -368,7 +368,8 @@ function requireUnmoved(gh: Gh, run: RunState, unrecorded: string): { readonly c
 
 /** A piece of the body that leaves whole, as a dry run and the log name it (R9 of the review that always posts). */
 const wholeWords: Readonly<Record<WholeStepPiece, string>> = {
-  'minor-table': 'the table of the minor findings',
+  'static-explanation': 'the explanation that is the same in each review',
+  'minor-index': 'the list of the minor findings',
   'risk-reasons': 'the reasons for the grade of the risk',
   refuted: 'the refuted candidates',
   diagrams: 'the diagrams',
@@ -591,7 +592,7 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
     const serial = run.publications.length + 1;
     const form = formOf(serial, decision);
     for (const line of approvalDecisionLines(decision)) log(`run ${run.id}: ${line}`);
-    if (form.leftOut.body.length > 0 || form.leftOut.comments.length > 0) log(`run ${run.id}: the review leaves out pieces to fit the length GitHub takes, as the notice under its heading says. ${leftOutLines(reviewed, form).join(' ')}`);
+    if (form.leftOut.body.length > 0 || form.leftOut.comments.length > 0) log(`run ${run.id}: the review leaves out pieces to fit the length GitHub takes, as the notice at its top says. ${leftOutLines(reviewed, form).join(' ')}`);
     const event = decision?.event ?? 'COMMENT';
     const review: NewReview = { commit: scope.head, event, body: form.body, comments: form.comments.map(({ path, line, body }) => ({ path, line, body })) };
     const base = {

@@ -64,15 +64,15 @@ const orderOf = (findings: readonly Built[], extra: Parameters<typeof viewOf>[1]
 
 // R2, R3, R4, TD1, TD2 of the review that always posts.
 describe('the order of what leaves a body that does not fit', () => {
-  it('takes the reasons for the grade of the risk whole, before the record of any finding and after the table of the minor ones (R10 of the risk of a change)', () => {
+  it('takes the reasons for the grade of the risk whole, before the record of any finding and after the explanation that is the same in each review (R10 of the risk of a change; R15 of the status first)', () => {
     const built: Built[] = [{ number: 1 }, { number: 2, severity: 'minor' }, { number: 3, decision: 'leave', leftText: true }];
-    assert.deepEqual(orderOf(built, { assessed: true }).slice(0, 5), ['minor-table', 'risk-reasons', 'record:3', 'record:2', 'record:1']);
+    assert.deepEqual(orderOf(built, { assessed: true }).slice(0, 5), ['static-explanation', 'risk-reasons', 'record:3', 'record:2', 'record:1']);
     assert.ok(!orderOf(built).includes('risk-reasons'), 'a run with no assessment has no such fold');
     assert.equal(leftOutOf([{ piece: 'risk-reasons' }]).riskReasons, true);
-    assert.equal(leftOutOf([{ piece: 'minor-table' }]).riskReasons, false);
+    assert.equal(leftOutOf([{ piece: 'static-explanation' }]).riskReasons, false);
   });
 
-  it('lists the rows of R2 in order, each row\'s findings the last-ranked first, and the floor last', () => {
+  it('lists the rows of R2 in order, each row\'s findings the last-ranked first, and the floor last: the explanation that is the same in each review first, and the list of the minor findings after the diagrams (R15 of the status first)', () => {
     const order = orderOf([
       { number: 1 },
       { number: 2 },
@@ -82,12 +82,13 @@ describe('the order of what leaves a body that does not fit', () => {
       { number: 6, decision: 'leave', leftText: true },
     ], { refuted: 2, areaDiagram: true });
     assert.deepEqual(order, [
-      'minor-table',
+      'static-explanation',
       'record:6', 'record:5',
       'record:3', 'record:2', 'record:1',
       'refuted',
       'left:6', 'left:5',
       'diagrams',
+      'minor-index',
       'text:3', 'text:2', 'text:1',
       'line:3',
       'floor',
@@ -95,29 +96,29 @@ describe('the order of what leaves a body that does not fit', () => {
   });
 
   it('takes the records of the findings left as is before the record of any finding in full, whatever their numbers (R3)', () => {
-    assert.deepEqual(orderOf([{ number: 1, decision: 'leave', leftText: true }, { number: 2 }]), ['record:1', 'record:2', 'left:1', 'text:2', 'floor']);
+    assert.deepEqual(orderOf([{ number: 1, decision: 'leave', leftText: true }, { number: 2 }]), ['static-explanation', 'record:1', 'record:2', 'left:1', 'text:2', 'floor']);
   });
 
   it('gives a record step only to a finding whose block folds a record: none to a finding left as is with no writer\'s text, or with no decision', () => {
-    assert.deepEqual(orderOf([{ number: 1, decision: 'leave' }, { number: 2, decision: null }]), ['left:2', 'left:1', 'floor']);
+    assert.deepEqual(orderOf([{ number: 1, decision: 'leave' }, { number: 2, decision: null }]), ['static-explanation', 'left:2', 'left:1', 'floor']);
   });
 
   it('takes nothing of a finding on its line, whose comment is fitted on its own', () => {
-    assert.deepEqual(orderOf([{ number: 1, place: 'line' }, { number: 2, severity: 'minor', place: 'line' }]), ['minor-table', 'floor']);
+    assert.deepEqual(orderOf([{ number: 1, place: 'line' }, { number: 2, severity: 'minor', place: 'line' }]), ['static-explanation', 'minor-index', 'floor']);
   });
 
-  it('names no piece the run does not have: no minor table, refuted candidates or diagrams', () => {
-    assert.deepEqual(orderOf([]), ['floor']);
-    assert.deepEqual(orderOf([], { refuted: 1 }), ['refuted', 'floor']);
-    assert.deepEqual(orderOf([], { areaDiagram: true }), ['floor'], 'the diagram of an area with no major finding that acts is not shown');
-    assert.deepEqual(orderOf([], { coreDiagram: true }), ['diagrams', 'floor']);
+  it('names no piece the run does not have: no list of the minor findings, refuted candidates or diagrams, and the explanation that is the same in each review for each run', () => {
+    assert.deepEqual(orderOf([]), ['static-explanation', 'floor']);
+    assert.deepEqual(orderOf([], { refuted: 1 }), ['static-explanation', 'refuted', 'floor']);
+    assert.deepEqual(orderOf([], { areaDiagram: true }), ['static-explanation', 'floor'], 'the diagram of an area with no major finding that acts is not shown');
+    assert.deepEqual(orderOf([], { coreDiagram: true }), ['static-explanation', 'diagrams', 'floor']);
   });
 
   it('takes the diagram of a major finding in full at the diagrams step, as those of the areas and of the core, and names none for a minor finding or one on its line, whose block in the body draws none', () => {
-    assert.deepEqual(orderOf([{ number: 1, diagram: true }]), ['record:1', 'diagrams', 'text:1', 'floor']);
-    assert.deepEqual(orderOf([{ number: 1, diagram: true, decision: 'ask' }]), ['diagrams', 'record:1', 'floor'], 'a finding that waits on a person loses its diagram before its record');
-    assert.deepEqual(orderOf([{ number: 1, severity: 'minor', diagram: true }]), ['minor-table', 'record:1', 'text:1', 'line:1', 'floor']);
-    assert.deepEqual(orderOf([{ number: 1, place: 'line', diagram: true }]), ['floor']);
+    assert.deepEqual(orderOf([{ number: 1, diagram: true }]), ['static-explanation', 'record:1', 'diagrams', 'text:1', 'floor']);
+    assert.deepEqual(orderOf([{ number: 1, diagram: true, decision: 'ask' }]), ['static-explanation', 'diagrams', 'record:1', 'floor'], 'a finding that waits on a person loses its diagram before its record');
+    assert.deepEqual(orderOf([{ number: 1, severity: 'minor', diagram: true }]), ['static-explanation', 'record:1', 'minor-index', 'text:1', 'line:1', 'floor']);
+    assert.deepEqual(orderOf([{ number: 1, place: 'line', diagram: true }]), ['static-explanation', 'floor']);
   });
 
   it('keeps a finding that waits on a person, by a question, a departure or a choice no one settled, out of rows 2, 4, 6 and 7 and takes it in rows 8 and 9 (R4)', () => {
@@ -129,7 +130,7 @@ describe('the order of what leaves a body that does not fit', () => {
       { number: 5, choice: 'open' },
       { number: 6 },
     ]);
-    assert.deepEqual(order, ['minor-table', 'record:6', 'text:6', 'record:5', 'record:3', 'record:2', 'record:1', 'left:4', 'left:3', 'floor']);
+    assert.deepEqual(order, ['static-explanation', 'record:6', 'minor-index', 'text:6', 'record:5', 'record:3', 'record:2', 'record:1', 'left:4', 'left:3', 'floor']);
   });
 
   it('keeps a critical or major finding left as decided that asks for a fix or a new review as its demand stands as long as one that waits on a person, so the links to it lead to it, and a minor one as any other (R1 of the consistency fixes of the review on a pull request)', () => {
@@ -141,20 +142,20 @@ describe('the order of what leaves a body that does not fit', () => {
       { number: 4, decision: 'leave', leftText: true },
       { number: 5, severity: 'minor' },
     ]);
-    assert.deepEqual(order, ['minor-table', 'record:4', 'record:3', 'record:5', 'left:4', 'left:3', 'text:5', 'line:5', 'record:2', 'record:1', 'left:2', 'left:1', 'floor']);
+    assert.deepEqual(order, ['static-explanation', 'record:4', 'record:3', 'record:5', 'left:4', 'left:3', 'minor-index', 'text:5', 'line:5', 'record:2', 'record:1', 'left:2', 'left:1', 'floor']);
     assert.deepEqual(
       orderOf([
         { number: 1, decision: 'leave', leftText: true, decided: { kind: 'nothing', reason: 'setting' }, current: { kind: 'edit', reason: 'removed-by-fix' } },
         { number: 2, decision: 'leave', leftText: true, decided: { kind: 'edit', reason: 'removed-by-fix' }, current: { kind: 'edit', reason: 'removed-by-fix' } },
         { number: 3, severity: 'minor' },
       ]),
-      ['minor-table', 'record:2', 'record:3', 'left:2', 'text:3', 'line:3', 'record:1', 'left:1', 'floor'],
+      ['static-explanation', 'record:2', 'record:3', 'left:2', 'minor-index', 'text:3', 'line:3', 'record:1', 'left:1', 'floor'],
       'a superseded major finding left by a setting and promoted late is kept, while one already superseded as decided is not',
     );
   });
 
   it('takes a finding left as is whose verifier named a choice the decision settled in rows 2 and 4, as any other (R4, PD8)', () => {
-    assert.deepEqual(orderOf([{ number: 1, decision: 'leave', leftText: true, choice: 'settled' }]), ['record:1', 'left:1', 'floor']);
+    assert.deepEqual(orderOf([{ number: 1, decision: 'leave', leftText: true, choice: 'settled' }]), ['static-explanation', 'record:1', 'left:1', 'floor']);
   });
 
   it('lets an answered question and a reviewed departure wait on no one, and a question\'s verifiers\' choices never make it wait', () => {
@@ -168,7 +169,7 @@ describe('the order of what leaves a body that does not fit', () => {
   });
 
   it('gives the line step to the minor findings in full only, since a major one keeps its line in its area', () => {
-    assert.deepEqual(orderOf([{ number: 1 }, { number: 2, severity: 'minor' }]), ['minor-table', 'record:2', 'record:1', 'text:2', 'text:1', 'line:2', 'floor']);
+    assert.deepEqual(orderOf([{ number: 1 }, { number: 2, severity: 'minor' }]), ['static-explanation', 'record:2', 'record:1', 'minor-index', 'text:2', 'text:1', 'line:2', 'floor']);
   });
 });
 
@@ -243,7 +244,8 @@ describe('what a prefix of the order leaves out', () => {
   it('keeps for each finding the most a step took from it, and the whole pieces taken', () => {
     const steps = fitOrder(viewOf([{ number: 1 }, { number: 2, severity: 'minor' }, { number: 3, decision: 'leave', leftText: true }], { refuted: 1 }));
     const atText = leftOutOf(steps.slice(0, steps.findIndex((step) => step.piece === 'text') + 1));
-    assert.equal(atText.minorTable, true);
+    assert.equal(atText.staticExplanation, true);
+    assert.equal(atText.minorIndex, true);
     assert.equal(atText.refuted, true);
     assert.equal(atText.diagrams, false);
     assert.equal(atText.floor, false);

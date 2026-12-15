@@ -685,16 +685,16 @@ describe('the parts of the writer\'s answer and of the verifiers\' notes (R2 to 
     // A settlement longer than a decider gives, so that the body fits only once the finding it settles leaves.
     const state = withDecision(withVerdict(run([leftIntended, decisions[1]]).fold(), 'RIPPLE-1', { authorChoice: choice }), 'RIPPLE-1', { settled: [{ ...settled, choice: 'g'.repeat(maxPostedLength) }] });
     const form = formOf(state);
-    assert.deepEqual(stepsOf(form), ['refuted', 'left:SWEEP-1', 'left:RIPPLE-1']);
+    assert.deepEqual(stepsOf(form), ['static-explanation', 'refuted', 'left:SWEEP-1', 'left:RIPPLE-1']);
     excludes(form.body, choice);
   });
 
   it('names, in a dry run, what it left out of the body in order, with the number of each finding it took a piece from (R9 of the review that always posts)', () => {
     const state = withDecision(withVerdict(run([leftIntended, decisions[1]]).fold(), 'RIPPLE-1', { authorChoice: choice }), 'SWEEP-1', { grounds: 'g'.repeat(maxPostedLength) });
     const form = formOf(state);
-    assert.deepEqual(stepsOf(form), ['refuted', 'left:SWEEP-1']);
+    assert.deepEqual(stepsOf(form), ['static-explanation', 'refuted', 'left:SWEEP-1']);
     const lines = dryRunLines(state, [], form, []);
-    assert.ok(lines.includes('Left out of the body to fit: the refuted candidates, then finding 2, left as is.'), lines.join('\n'));
+    assert.ok(lines.includes('Left out of the body to fit: the explanation that is the same in each review, then the refuted candidates, then finding 2, left as is.'), lines.join('\n'));
     assert.ok(dryRunLines(run().fold(), [], formOf(run().fold()), []).includes('Left out of the body to fit: nothing.'));
   });
 });
@@ -920,13 +920,14 @@ describe('the fit of the review (R2, R6 of the review that always posts)', () =>
   const filesOf = (outside: boolean): PullRequestFile[] => [{ path: 'src/a.ts', status: 'modified', previousPath: null, patch: outside ? '@@ -7,1 +7,1 @@\n-old 7\n+new 7' : '@@ -4,4 +4,4 @@\n-old 4\n+new 4\n line 5\n line 6\n-old 7\n+new 7' }];
   const limit = 60_000;
   /**
-   * Each state the padded text of finding 1 reaches: one step of the order more at a time, up to its text. The notice the first step adds
-   * under the heading is longer than the list of one minor finding and the record of a fix together, so the form goes on to the refuted
-   * candidates before a body fits where the whole one did not.
+   * Each state the padded text of finding 1 reaches: one step of the order more at a time, up to its text. The explanation that is the
+   * same in each review leaves first, and is longer than the notice at the top that its step adds, so each step is a state of its own
+   * (R15 of the status first).
    */
-  const expected = [[], ['minor-table', 'record:RIPPLE-1', 'refuted'], ['minor-table', 'record:RIPPLE-1', 'refuted', 'left:SWEEP-1'], ['minor-table', 'record:RIPPLE-1', 'refuted', 'left:SWEEP-1', 'diagrams'], ['minor-table', 'record:RIPPLE-1', 'refuted', 'left:SWEEP-1', 'diagrams', 'text:RIPPLE-1']];
+  const order = ['static-explanation', 'record:RIPPLE-1', 'refuted', 'left:SWEEP-1', 'diagrams', 'minor-index', 'text:RIPPLE-1'];
+  const expected = order.map((_, index) => order.slice(0, index)).concat([order]);
   /** The same states for an answer that draws no diagram, which the order gives no diagrams step. */
-  const withoutDiagrams = expected.filter((steps) => !steps.includes('diagrams')).concat([expected.at(-1)!.filter((step) => step !== 'diagrams')]);
+  const withoutDiagrams = expected.filter((steps) => steps.at(-1) !== 'diagrams').map((steps) => steps.filter((step) => step !== 'diagrams'));
   const markedLast = (form: PullRequestForm): void => {
     assert.equal(lastLine(form.body), `<!-- ${publicationMarker('run-1', 1)} -->`);
     for (const comment of form.comments) assert.equal(lastLine(comment.body), `<!-- ${findingMarker('run-1', comment.finding)} -->`);
@@ -957,7 +958,15 @@ describe('the fit of the review (R2, R6 of the review that always posts)', () =>
   it('puts in each piece\'s place what R2 names, and keeps the core of the change, what needs a person and the areas', () => {
     const { forms } = samples(true);
     for (const form of forms) includes(form.body, '### What this change does\n\ndeep-review has no account of this change, because an engine before the account reviewed it.\n\n### What needs a person');
-    includes(at(forms, 'refuted'), 'Minor findings: 1. To fix: 1. To ask: 0. Reach not given: 1.\n\nTo fit the length that GitHub takes, the list of the minor findings is left out. The report of the run holds them all.');
+    // The list of the minor findings, the index a reader scans, leaves after the diagrams (R15 of the status first).
+    includes(at(forms, 'diagrams'), '<details><summary>Minor findings: 1 (to fix: 1, to ask: 0)</summary>');
+    includes(at(forms, 'minor-index'), 'Minor findings: 1. To fix: 1. To ask: 0. Reach not given: 1.\n\nTo fit the length that GitHub takes, the list of the minor findings is left out. The report of the run holds them all.');
+    // The explanation that is the same in each review leaves first, and the fold about the review keeps the counts and the trust.
+    const fixed = at(forms, 'static-explanation');
+    includes(fixed, '<details><summary>About this review: how it worked, how far to trust it</summary>\n\n| Candidates |');
+    for (const gone of ['deep-review runs model sessions', '```mermaid\nflowchart TD\n  subgraph RV', 'CONFIRMED means', '- **Waiting on a person**']) excludes(fixed, gone);
+    includes(fixed, 'Findings: 3. Critical: 0. Major: 1. Minor: 2.');
+    includes(fixed, '| Verdict | Findings |');
     const record = at(forms, 'refuted');
     includes(record, '<details><summary>The fix in full, in the writer\'s words</summary>\n\n**The fix.** The fix guards the null once, so every caller is safe.\n\n</details>\n\nThe decision as deep-review recorded it is left out here to fit the length GitHub takes. Command that prints it: `deep-review report --run run-1 --finding 1`.');
     excludes(record, 'Approach: Guard the null once');
@@ -986,18 +995,19 @@ describe('the fit of the review (R2, R6 of the review that always posts)', () =>
     }
   });
 
-  it('says under its heading what it left out, with the count of each kind and the command that prints a finding, and says nothing of it when nothing was left out (R6, PD10)', () => {
+  it('says at its top what it left out, with the count of each kind and the command that prints a finding, then where to read it in a fold, and says nothing of it when nothing was left out (R6, PD10; R15, PD17 of the status first)', () => {
     const { forms } = samples(true);
-    const notice = 'This review does not hold all of the run: to fit the length GitHub takes, the parts counted here are left out.';
+    const notice = 'This review does not hold all of the run. To fit the length that GitHub takes, the pieces below are left out.';
     excludes(forms[0]!.body, notice);
-    inOrder(at(forms, 'refuted'), ['## deep-review\'s review', '| Waiting on a person |', notice, 'Left out whole: the table of the minor findings, the refuted candidates. Findings whose recorded decision is left out: 1. Command that prints a finding: `deep-review report --run run-1 --finding <n>`.', '### What this change does']);
-    includes(at(forms, 'text:RIPPLE-1'), 'Left out whole: the table of the minor findings, the refuted candidates, the diagrams. Findings left as is that are not listed: 1. Findings whose text is left out: 1. Command');
+    excludes(forms[0]!.body, 'Where to read what is left out');
+    inOrder(at(forms, 'refuted'), ['## deep-review\'s review', '| Waiting on a person |', `${notice} Left out whole: the explanation that is the same in each review, the refuted candidates. Findings whose recorded decision is left out: 1. Command that prints a finding: \`deep-review report --run run-1 --finding <n>\`.\n\n<details><summary>Where to read what is left out</summary>\n\n${pullRequestWordTables.en.leftOutMore}\n\n</details>\n\n### What this change does`]);
+    includes(at(forms, 'text:RIPPLE-1'), 'Left out whole: the explanation that is the same in each review, the refuted candidates, the diagrams, the list of the minor findings. Findings left as is that are not listed: 1. Findings whose text is left out: 1. Command');
   });
 
   it('names the diagrams in a dry run by what is true of every run, here one whose core has none (R9)', () => {
     const form = samples(true).forms.find((sampled) => stepsOf(sampled).at(-1) === 'diagrams')!;
     const lines = dryRunLines(state, [], form, []);
-    assert.ok(lines.includes('Left out of the body to fit: the table of the minor findings, then the recorded decision of finding 1, then the refuted candidates, then finding 3, left as is, then the diagrams.'), lines.join('\n'));
+    assert.ok(lines.includes('Left out of the body to fit: the explanation that is the same in each review, then the recorded decision of finding 1, then the refuted candidates, then finding 3, left as is, then the diagrams.'), lines.join('\n'));
   });
 
   it('makes and names no step that takes nothing from the body', () => {
@@ -1048,6 +1058,6 @@ describe('the fit of the review (R2, R6 of the review that always posts)', () =>
     ].join('\n'));
     for (const other of over.comments.filter((posted) => posted.finding !== 'RIPPLE-1')) assert.equal(other.body, plain.comments.find((posted) => posted.finding === other.finding)!.body);
     includes(over.body, 'Comments with their facts alone: 1.');
-    assert.equal(over.body.replace(/This review does not hold all of the run[^\n]*\n\n/, ''), plain.body);
+    assert.equal(over.body.replace(/This review does not hold all of the run[^\n]*\n\n<details><summary>Where to read what is left out<\/summary>\n\n[^\n]*\n\n<\/details>\n\n/, ''), plain.body);
   });
 });

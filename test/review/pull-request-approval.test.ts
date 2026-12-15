@@ -157,6 +157,20 @@ describe('the approval block', () => {
     assert.ok(form.body.indexOf('Approval: given') < form.body.indexOf(en.floorNotice));
   });
 
+  it('keeps its fold and the fold about the review in the floor, which stays far under the limit, in each language (T3 of the status first)', () => {
+    for (const [words, language] of [[en, 'en'], [ko, 'ko']] as const) {
+      const state = stateOf(approvable(), language, { repository: { state: 'read', commit: '5'.repeat(40), edited: false } });
+      const review = state.review!;
+      const padded: RunState = { ...state, review: { ...review, change: { kind: 'given', reading: { ...(review.change as { reading: object }).reading, what: 'w'.repeat(70_000) } } as never } };
+      const form = renderedOf(padded, null, undefined, { approval: decisionOf(padded) });
+      assert.equal(stepsOf(form).at(-1), 'floor');
+      includes(form.body, `<details><summary>${words.approvalMoreSummary}</summary>`);
+      includes(form.body, `${words.policyFileLabel}: \`.deep-review/config.toml\`.`);
+      includes(form.body, `${words.othersHeading}\n\n<details><summary>${words.aboutLabel}: `);
+      assert.ok(form.body.length < 8_000, `${language}: ${String(form.body.length)}`);
+    }
+  });
+
   it('is not rendered for a comment, for never or for a run with no policy, whose review stays as before', () => {
     const state = stateOf(approvable());
     const none = bodyOf(state, null);
@@ -234,10 +248,10 @@ describe('a body that leaves out pieces to fit', () => {
     const reasons = assessment.assessment.reasons.map((reason, index) => (index === 0 ? { ...reason, fact: 'r'.repeat(61_000) } : reason));
     return { ...state, review: { ...review, assessment: { ...assessment, assessment: { ...assessment.assessment, reasons } } } as never };
   };
-  /** The full body of `state` with `approval`, which must have left out the fold of the assessor's reasons and no more. */
+  /** The full body of `state` with `approval`, which must have left out the explanation that is the same in each review and the fold of the assessor's reasons, and no more. */
   const fitted = (state: RunState, approval: ApprovalOutcome): string => {
     const form = renderedOf(state, null, undefined, { approval });
-    assert.deepEqual(stepsOf(form), ['risk-reasons']);
+    assert.deepEqual(stepsOf(form), ['static-explanation', 'risk-reasons']);
     return form.body;
   };
 

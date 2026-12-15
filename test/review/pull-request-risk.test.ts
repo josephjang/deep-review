@@ -153,7 +153,7 @@ describe('a review whose text of the risk does not fit (R10 of the risk of a cha
     includes(risk, '- **Not confirmed.** Nobody could see who calls it from outside.');
     includes(risk, 'the reasons for the grade are left out; the report of the run, on the machine of the person who ran the review, prints them. Command that prints it: `deep-review report --run run-1 --brief`.');
     excludes(risk, '<details>');
-    assert.match(form.body, /This review does not hold all of the run: [^\n]*the reasons for the grade of the risk/);
+    assert.match(form.body, /This review does not hold all of the run\. [^\n]*Left out whole: the explanation that is the same in each review, the reasons for the grade of the risk\./);
   });
 
   it('still gives the two grades in the status table, what they mean and that a model chose them in its floor, or the fixed value of a run with no grade', () => {

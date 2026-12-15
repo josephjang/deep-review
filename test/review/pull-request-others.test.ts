@@ -99,3 +99,25 @@ describe('the end of the body (R10 to R12 of the status first)', () => {
     inOrder(assessed, [en.severityMeanings, en.riskMeanings, '| Verdict | Findings |']);
   });
 });
+
+describe('the floor (R16 of the status first)', () => {
+  it('holds the heading of the other parts and the fold about the review with the meanings that the first step takes from the full body, in each language, and stays far under the limit', () => {
+    for (const language of ['en', 'ko'] as const) {
+      const words = pullRequestWordTables[language];
+      const state = withSettings(run(), { 'review.language': language }, { 'review.language': 'repository' }).fold();
+      const form = renderedOf(state, { ...writerAnswer(), summary: 's'.repeat(70_000) });
+      assert.equal(form.leftOut.body.at(-1)?.piece, 'floor');
+      const { body } = form;
+      inOrder(body, [
+        `${words.notExaminedHeading}\n`,
+        `\n\n${words.othersHeading}\n\n${aboutStart(words)}\n\n`,
+        words.verdictMeanings,
+        `- **${words.waitingLabel}**: ${words.needMeanings.waiting}`,
+        '| CONFIRMED |',
+        '</details>',
+      ]);
+      // Fixed texts, labels and numbers only: the floor of this run is a small part of the limit.
+      assert.ok(body.length < 8_000, `${language}: ${String(body.length)}`);
+    }
+  });
+});
