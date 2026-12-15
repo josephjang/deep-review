@@ -40987,7 +40987,11 @@ function reviewCountsOf(review2) {
 }
 function decisionCountsOf(review2) {
   const decided = new Map((review2.decisions ?? []).map((decision) => [decision.id, decision]));
-  const decisions = rankedFindings(review2).map((entry) => ({ severity: entry.finding.severity, decision: actsOf(review2, entry.finding.id) ? decided.get(entry.finding.id) : void 0 }));
+  const decisions = rankedFindings(review2).map((entry) => {
+    const demand2 = demandOf(review2, entry.finding.id, "decided");
+    const acting = demandActs(demand2);
+    return { severity: entry.finding.severity, decision: acting ? decided.get(entry.finding.id) : void 0, later: !acting && demand2.later };
+  });
   const fixes = decisions.filter((each) => each.decision?.decision === "fix");
   const asks = decisions.filter((each) => each.decision?.decision === "ask").length;
   return {
@@ -40995,7 +40999,8 @@ function decisionCountsOf(review2) {
     fixAgainstRule: fixes.filter((each) => each.decision.departure !== null).length,
     fixSeverities: fixes.map((each) => each.severity),
     ask: asks,
-    leave: decisions.length - fixes.length - asks
+    leave: decisions.length - fixes.length - asks,
+    later: decisions.filter((each) => each.later).length
   };
 }
 function leftNoticeOf(review2, id) {
@@ -46602,44 +46607,24 @@ function fitOrder(view) {
 function leftOutOf(steps) {
   const findings = /* @__PURE__ */ new Map();
   const wholes = [];
-  let staticExplanation = false;
-  let minorIndex = false;
-  let riskReasons = false;
-  let refuted2 = false;
-  let diagrams = false;
   let floor = false;
   for (const step of steps) {
-    switch (step.piece) {
-      case "static-explanation":
-        staticExplanation = true;
-        wholes.push(step.piece);
-        break;
-      case "minor-index":
-        minorIndex = true;
-        wholes.push(step.piece);
-        break;
-      case "risk-reasons":
-        riskReasons = true;
-        wholes.push(step.piece);
-        break;
-      case "refuted":
-        refuted2 = true;
-        wholes.push(step.piece);
-        break;
-      case "diagrams":
-        diagrams = true;
-        wholes.push(step.piece);
-        break;
-      case "floor":
-        floor = true;
-        break;
-      default: {
-        const known = findings.get(step.finding);
-        if (known === void 0 || pieceRank[step.piece] > pieceRank[known]) findings.set(step.finding, step.piece);
-      }
-    }
+    if (step.piece === "floor") floor = true;
+    else if ("finding" in step) {
+      const known = findings.get(step.finding);
+      if (known === void 0 || pieceRank[step.piece] > pieceRank[known]) findings.set(step.finding, step.piece);
+    } else wholes.push(step.piece);
   }
-  return { staticExplanation, minorIndex, riskReasons, refuted: refuted2, diagrams, floor, wholes, findings };
+  return {
+    staticExplanation: wholes.includes("static-explanation"),
+    minorIndex: wholes.includes("minor-index"),
+    riskReasons: wholes.includes("risk-reasons"),
+    refuted: wholes.includes("refuted"),
+    diagrams: wholes.includes("diagrams"),
+    floor,
+    wholes,
+    findings
+  };
 }
 function takes(leftOut, finding, piece) {
   const known = leftOut.findings.get(finding);
@@ -46664,7 +46649,7 @@ var init_pull_request_fit = __esm({
     init_pull_request_view();
     pieceRank = { record: 1, text: 2, line: 3, left: 4 };
     lastRankedFirst = (findings) => [...findings].sort((a, b) => b.finding.number - a.finding.number);
-    nothingLeftOut = { staticExplanation: false, minorIndex: false, riskReasons: false, refuted: false, diagrams: false, floor: false, wholes: [], findings: /* @__PURE__ */ new Map() };
+    nothingLeftOut = leftOutOf([]);
   }
 });
 
@@ -46802,8 +46787,9 @@ function findingRefs(view, numbers) {
 }
 function textPlace(view, finding) {
   const { words } = view;
-  if (finding.placement.place === "line") return words.shortPlaces.line;
-  if (shownAs(view, finding) === "block") return acts(finding) ? words.shortPlaces.body : words.shortPlaces[listedLater2(finding) ? "later" : "left"];
+  if (finding.placement.place === "line") {
+    if (!commentLostText(view, finding)) return words.shortPlaces.line;
+  } else if (shownAs(view, finding) === "block") return acts(finding) ? words.shortPlaces.body : words.shortPlaces[listedLater2(finding) ? "later" : "left"];
   return labeledValue(words.printCommandLabel, codeSpan(reportCommand(view, finding.finding.number)));
 }
 function decidedStatus(finding) {
@@ -46999,14 +46985,14 @@ function questionBlocks(view, finding, say) {
   const command = factsLine([[words.commandLabel, codeSpan(answerCommand(view.state.id, finding.finding.number, "--option <k>"))]]);
   return [[`${words.questionLabel} ${asked}`], factsTable(labels, rows), [factsLine(questionFacts(view, finding))], ...recommendation, ...openQuestion(finding) ? [[`${words.answerNotices[view.fixPass]} ${command}`]] : []];
 }
-function recordBlocks(view, finding, say, folded) {
+function recordBlocks(view, finding, say, shape) {
   const { words } = view;
   if (!hasRecord(finding)) return [];
   const { decision } = finding;
   const fixText = finding.written?.fix?.text ?? null;
   const writerText2 = fixText === null ? [] : say.paragraphs(fixText).map((paragraph, index2) => [index2 === 0 ? `${words.fixTextLabel} ${paragraph}` : paragraph]);
   if (takes(view.leftOut, finding.finding.id, "record")) {
-    const fold = writerText2.length === 0 ? [] : folded ? details(words.fixTextSummary, ...writerText2) : blocks(...writerText2);
+    const fold = writerText2.length === 0 ? [] : shape === "folded" ? details(words.fixTextSummary, ...writerText2) : blocks(...writerText2);
     return blocks(fold, [`${words.recordLeftOut} ${factsLine([[words.printCommandLabel, codeSpan(reportCommand(view, finding.finding.number))]])}`], choiceRecord(view, finding, say, "open"));
   }
   const recorded = [];
@@ -47023,16 +47009,16 @@ function recordBlocks(view, finding, say, folded) {
   recorded.push(`- ${words.groundsLabel}: ${say.sentence(decision.grounds)}`, ...choiceRecord(view, finding, say));
   const notice = decision.decision === "leave" || finding.demand.decided.reason === "setting" ? [] : [words.recordNotice];
   const parts = [...writerText2, [`${words.recorded.decider}:`, ...recorded]];
-  return folded ? details(words.recordSummary, notice, ...parts) : blocks(notice, ...parts);
+  return shape === "folded" ? details(words.recordSummary, notice, ...parts) : blocks(notice, ...parts);
 }
 function decisionBlocks(view, finding, say) {
   const { words } = view;
   const { decision } = finding;
   const action = actionText(view, finding, say);
   if (decision?.decision === "fix") {
-    return [...action === null ? [] : [[`${words.actionLabel} ${action}`]], ...settledFacts(view, finding), ...departureBlocks(view, finding, say), recordBlocks(view, finding, say, true)];
+    return [...action === null ? [] : [[`${words.actionLabel} ${action}`]], ...settledFacts(view, finding), ...departureBlocks(view, finding, say), recordBlocks(view, finding, say, "folded")];
   }
-  if (decision?.decision === "ask") return [...action === null ? [] : [[`${words.askLabel} ${action}`]], ...questionBlocks(view, finding, say), recordBlocks(view, finding, say, true)];
+  if (decision?.decision === "ask") return [...action === null ? [] : [[`${words.askLabel} ${action}`]], ...questionBlocks(view, finding, say), recordBlocks(view, finding, say, "folded")];
   return [];
 }
 function checkedLines(view, finding, say) {
@@ -47155,21 +47141,26 @@ function notUsedLine(view, policy, approval) {
   const assessor = graded?.source !== "person" ? [] : [[words.notUsedLabels.assessor, grade2?.assessor == null || worstCase?.assessor == null ? words.noAssessorGrade : `${codeSpan(grade2.assessor)}, ${codeSpan(worstCase.assessor)} (${words.notUsedValue})`]];
   return factsLine([[words.notUsedLabels.left, bySeverity(left)], ...minorFacts, ...assessor]);
 }
+function checksLine(view) {
+  const { words } = view;
+  return view.fixPass === "continued" ? words.noCheckContinued : factsLine([[words.checksRunLabel, words.none]]);
+}
 function gapLabels(view) {
   const { words } = view;
   return [...new Set(view.brief.notExamined.map(({ facts }) => facts.kind === "related" && facts.form === "context" ? words.contextLabel : words.gapLabels[facts.kind]))];
 }
 function looksItems(view) {
   const { words } = view;
-  const held = heldConditionsOf(view).map(({ condition: condition2 }) => words.conditionLabels[condition2]);
-  const plausible = view.findings.filter(plausibleFix).length;
+  const reasons = lookReasonsOf(view);
+  const held = reasons.filter((reason) => reason.kind === "condition").map((reason) => lookLabel(view, reason));
+  const others = reasons.filter((reason) => reason.kind !== "condition").map((reason) => lookLabel(view, reason));
   const kinds = gapLabels(view);
   const excluded2 = view.scope.excluded.count;
   const layer = view.review.configuration.settings?.layers["scope.exclude"] ?? null;
   const looks = held.length > 0 ? labeledValue(words.conditionsLabel, held.join(" ")) : factsLine([[words.conditionsLabel, noConditionsValue(view)]]);
   return [
-    plausible === 0 ? looks : `${looks} ${factsLine([[words.plausibleFixesLabel, String(plausible)]])}`,
-    factsLine([[words.checksRunLabel, words.none]]),
+    [looks, ...others].join(" "),
+    checksLine(view),
     factsLine([[words.gapsLabel, kinds.length === 0 ? words.none : valueList(kinds)]]),
     ...excluded2 === 0 ? [] : [factsLine([[words.gapLabels.excluded, String(excluded2)], ...layer === null ? [] : [[words.setByLabel, words.layers[layer]]]])]
   ].map((item) => `- ${item}`);
@@ -47231,12 +47222,11 @@ function statusLines(view) {
   });
   const fixes = severityCounts(decided.fixSeverities);
   const answered2 = view.findings.filter((finding) => acts(finding) && finding.decision?.decision === "ask" && answeredQuestion(finding)).length;
-  const later = view.findings.filter(listedLater2).length;
   const cells = [
     counted3(waiting.length, byNeed),
     counted3(decided.fix, fixes === "" ? [] : [fixes]),
     counted3(decided.ask, answered2 === 0 ? [] : [labeledValue(words.statusWords.answered, String(answered2))]),
-    counted3(decided.leave, later === 0 ? [] : [labeledValue(words.statusWords.later, String(later))]),
+    counted3(decided.leave, decided.later === 0 ? [] : [labeledValue(words.statusWords.later, String(decided.later))]),
     riskCell(view)
   ];
   const table = factsTable([words.waitingLabel, words.counts.fix, words.counts.ask, words.counts.leave, words.riskGradeLabel], [cells]);
@@ -47310,14 +47300,12 @@ function commentCounts(view) {
 function floorBody(view) {
   const { words } = view;
   const notice = `${words.floorNotice} ${factsLine([...commentCounts(view), [words.reportCommandLabel, codeSpan(reportCommand(view, "<n>"))]])}`;
-  const plausible = view.findings.filter(plausibleFix).length;
-  const held = heldConditionsOf(view);
-  const conditions = held.length > 0 ? held.map(({ condition: condition2 }) => words.conditionLabels[condition2]) : [factsLine([[words.conditionsLabel, noConditionsValue(view)]])];
-  const looks = [...conditions, ...plausible === 0 ? [] : [factsLine([[words.plausibleFixesLabel, String(plausible)]])]].map((item) => `- ${item}`);
-  const others = otherNeeding(view).length;
+  const reasons = lookReasonsOf(view);
+  const noCondition = reasons.some((reason) => reason.kind === "condition") ? [] : [factsLine([[words.conditionsLabel, noConditionsValue(view)]])];
+  const looks = [...noCondition, ...reasons.map((reason) => lookLabel(view, reason))].map((item) => `- ${item}`);
+  const others = view.findings.filter((finding) => otherNeedOf(finding) !== null).length;
   const kinds = gapLabels(view);
-  const checks = view.fixPass === "continued" ? words.noCheckContinued : factsLine([[words.checksRunLabel, words.none]]);
-  const gaps = [checks, ...kinds.length === 0 ? [factsLine([[words.gapsLabel, words.none]])] : kinds].map((item) => `- ${item}`);
+  const gaps = [checksLine(view), ...kinds.length === 0 ? [factsLine([[words.gapsLabel, words.none]])] : kinds].map((item) => `- ${item}`);
   return blocks(
     [words.heading],
     ...statusLines(view),
@@ -47403,6 +47391,14 @@ function lookReasonsOf(view) {
     ...plausible.length === 0 ? [] : [{ kind: "fixes", findings: plausible }]
   ];
 }
+function lookLabel(view, reason) {
+  switch (reason.kind) {
+    case "condition":
+      return view.words.conditionLabels[reason.held.condition];
+    case "fixes":
+      return factsLine([[view.words.plausibleFixesLabel, String(reason.findings.length)]]);
+  }
+}
 function reasonsToLook(view, say) {
   const { words } = view;
   const judge = view.brief.conditions.state === "judged" ? view.brief.conditions.judge : "triage";
@@ -47439,9 +47435,9 @@ function needsSection(view, say) {
     return [item(words.departureItem, finding, text3, departureFacts(view, finding))];
   });
   const items = [...questions, ...departures];
-  const others = otherNeeding(view).map((finding) => {
+  const others = otherNeeding(view).map(({ finding, need: need2 }) => {
     const place = finding.placement.location === null ? [] : [locationLink(view, finding.placement.location)];
-    return `${findingName(view, finding)} (${valueList([words.needValues[otherNeedOf(finding)], ...place, textPlace(view, finding)])})`;
+    return `${findingName(view, finding)} (${valueList([words.needValues[need2], ...place, textPlace(view, finding)])})`;
   });
   const other = others.length === 0 ? [] : [[words.otherNeedsLabel, valueList(others)]];
   if (items.length > 0) return { lines: blocks([words.needsHeading], items, answerLine2(view), other.length === 0 ? [] : [factsLine(other)]) };
@@ -47503,11 +47499,10 @@ function gapFacts(view, gap, say) {
 function notExaminedSection(view, say) {
   const { words } = view;
   const gaps = view.brief.notExamined.map((gap) => gap.facts);
-  const checks = view.fixPass === "continued" ? words.noCheckContinued : factsLine([[words.checksRunLabel, words.none]]);
   const cut = view.leftOut.refuted;
   const count3 = view.refuted.length;
   const refutedLine = count3 === 0 || !cut ? [] : [`${factsLine([[words.refutedLabel, String(count3)], [words.notListedLabel, String(count3)]])} ${words.refutedCut}`];
-  const items = [checks, ...gaps.length === 0 ? [factsLine([[words.gapsLabel, words.none]])] : gaps.map((gap) => gapFacts(view, gap, say)), ...refutedLine].map((line) => `- ${line}`);
+  const items = [checksLine(view), ...gaps.length === 0 ? [factsLine([[words.gapsLabel, words.none]])] : gaps.map((gap) => gapFacts(view, gap, say)), ...refutedLine].map((line) => `- ${line}`);
   const written = view.notExamined === null ? [] : say.paragraphs(view.notExamined).map((paragraph) => [paragraph]);
   if (count3 === 0 || cut) return { lines: blocks([words.notExaminedHeading], ...written, items) };
   const entries = view.refuted.map(({ candidate, claim: claim3, why }) => {
@@ -47624,21 +47619,21 @@ function minorFold(view, say) {
   const title = `${labeledValue(labels.total, String(minor.length))} (${valueList(counts.map(([label, count3]) => labeledValue(label, count3)))})`;
   return details(title, ...groups.flatMap(([label, found]) => [[factsLine([[label, String(found.length)]])], found.map((finding) => `- ${shortLine(view, finding, say)}`)]));
 }
-function leftSection(view, say) {
+function leftFold(view, say) {
   const { words } = view;
-  return listSection(view, say, leftAsIs(view).filter((finding) => !listedLater2(finding)), { summary: words.leftSummary, cut: words.leftCut });
+  return listFold(view, say, leftAsIs(view).filter((finding) => !listedLater2(finding)), { summary: words.leftSummary, cut: words.leftCut });
 }
-function laterSection2(view, say) {
+function laterFold(view, say) {
   const { words } = view;
-  return listSection(view, say, view.findings.filter(listedLater2), { summary: words.laterSummary, cut: words.laterCut });
+  return listFold(view, say, view.findings.filter(listedLater2), { summary: words.laterSummary, cut: words.laterCut });
 }
-function listSection(view, say, findings, words) {
-  if (findings.length === 0) return { lines: [] };
+function listFold(view, say, findings, words) {
+  if (findings.length === 0) return [];
   const shown = findings.filter((finding) => shownAs(view, finding) === "block");
   const others = findings.length - shown.length;
-  if (shown.length === 0) return { lines: [`${factsLine([[words.summary, String(others)]])} ${words.cut}`] };
+  if (shown.length === 0) return [`${factsLine([[words.summary, String(others)]])} ${words.cut}`];
   const cutNotice = others === 0 ? [] : [`${factsLine([[view.words.notListedLabel, String(others)]])} ${words.cut}`];
-  return { lines: details(labeledValue(words.summary, String(findings.length)), ...shown.map((finding) => leftBlock(view, finding, say)), cutNotice) };
+  return details(labeledValue(words.summary, String(findings.length)), ...shown.map((finding) => leftBlock(view, finding, say)), cutNotice);
 }
 function leftBlock(view, finding, say) {
   const { words } = view;
@@ -47659,7 +47654,7 @@ function leftBlock(view, finding, say) {
     ...lateAnswerSettingLines(view, finding),
     ...settledFacts(view, finding),
     location === null ? [] : [factsLine([[words.codeLabel, locationLink(view, location)]])],
-    finding.left === null ? choiceRecord(view, finding, say) : recordBlocks(view, finding, say, false)
+    finding.left === null ? choiceRecord(view, finding, say) : recordBlocks(view, finding, say, "inline")
   );
 }
 function choiceRecord(view, finding, say, only = "all") {
@@ -47691,8 +47686,7 @@ function postsWriterText(view) {
   return view.core.kind === "writer" || view.brief.risk.state === "assessed" && view.risk !== null || heldConditionsOf(view).some((entry) => writerConditionOf(view, entry.condition) !== null) || view.summary !== null || view.notExamined !== null || view.areas !== null && view.areas.length > 0 && majorActing(view).length > 0 || !view.leftOut.refuted && view.refuted.some((line) => line.claim !== null || line.why !== null) || leftAsIs(view).some((finding) => finding.left !== null && shownAs(view, finding) === "block") || view.findings.some((finding) => postsNeedsText(finding) || acts(finding) && postsFindingText(view, finding));
 }
 function postsFindingText(view, finding) {
-  const { id } = finding.finding;
-  if (finding.placement.place === "line") return !view.commentsLeftOut.some((comment) => comment.finding === id && comment.piece === "text") && (finding.written !== null || finding.explained.kind === "unexplained" && finding.explained.reason !== null);
+  if (finding.placement.place === "line") return !commentLostText(view, finding) && (finding.written !== null || finding.explained.kind === "unexplained" && finding.explained.reason !== null);
   const shown = shownAs(view, finding);
   if (finding.written !== null) return shown !== "none";
   return finding.explained.kind === "unexplained" && finding.explained.reason !== null && shown === "block";
@@ -47806,7 +47800,7 @@ function pullRequestForm(input2) {
     leftOut: { body: order.slice(0, made), comments: commentsLeftOut }
   };
 }
-var maxPostedLength, shortCommit, citationMark, blocks, details, urlPath, repositoryUrl, fileUrl, commitUrl, headUrl, locationLink, hrefOf, verdictMarks, verdictText, recordedWords, findingRef, looksAnchor, findingName, otherNeedOf, asksQuestion, needsItem, otherNeeding, currentStatusFact, writtenTitle, findingHeading, reportCommand, joinedParts, traceLine, fixCommand, decides, decidedApproval, approvalSourceOf, maxNamedAnswers, gradeValue, gradeFacts, briefCommand, riskTrust, repositoryPathLike, writerConditionOf, heldConditionsOf, noConditionsValue, othersSection, postsNeedsText, stepElsewhere;
+var maxPostedLength, shortCommit, citationMark, blocks, details, urlPath, repositoryUrl, fileUrl, commitUrl, headUrl, locationLink, hrefOf, verdictMarks, verdictText, recordedWords, findingRef, looksAnchor, findingName, commentLostText, otherNeedOf, asksQuestion, needsItem, otherNeeding, currentStatusFact, writtenTitle, findingHeading, reportCommand, joinedParts, traceLine, fixCommand, decides, decidedApproval, approvalSourceOf, maxNamedAnswers, gradeValue, gradeFacts, briefCommand, riskTrust, repositoryPathLike, writerConditionOf, heldConditionsOf, noConditionsValue, othersSection, postsNeedsText, stepElsewhere;
 var init_pull_request_form = __esm({
   "src/review/pull-request-form.ts"() {
     "use strict";
@@ -47857,13 +47851,17 @@ var init_pull_request_form = __esm({
     };
     looksAnchor = "where-to-look";
     findingName = (view, finding) => finding.placement.place === "line" ? `${view.words.findingLabel} ${String(finding.finding.number)}` : findingRef(view, finding);
+    commentLostText = (view, finding) => view.commentsLeftOut.some((comment) => comment.finding === finding.finding.id && comment.piece === "text");
     otherNeedOf = (finding) => {
       const need2 = needOf(finding);
       return need2 === "choice" || need2 === "new-review" ? need2 : null;
     };
     asksQuestion = (finding) => finding.decision?.decision === "ask" && finding.question !== null;
     needsItem = (finding) => asksQuestion(finding) || finding.departure !== null;
-    otherNeeding = (view) => view.findings.filter((finding) => !needsItem(finding) && otherNeedOf(finding) !== null);
+    otherNeeding = (view) => view.findings.flatMap((finding) => {
+      const need2 = otherNeedOf(finding);
+      return need2 === null || needsItem(finding) ? [] : [{ finding, need: need2 }];
+    });
     currentStatusFact = (view, finding) => finding.finding.status === decidedStatus(finding) ? [] : [[view.words.currentStatusLabel, view.words.statusValues[finding.finding.status]]];
     writtenTitle = (finding) => finding.left?.title ?? finding.written?.title;
     findingHeading = (view, finding, say) => [`**${view.words.findingLabel} ${String(finding.finding.number)}**`, "", titleLine(view, finding, say)];
@@ -47886,7 +47884,7 @@ var init_pull_request_form = __esm({
     writerConditionOf = (view, condition2) => view.conditions?.find((entry) => entry.condition === condition2) ?? null;
     heldConditionsOf = (view) => heldIn(view.brief.conditions.state === "judged" ? view.brief.conditions : null);
     noConditionsValue = (view) => view.brief.conditions.state === "judged" ? view.words.none : view.words.notJudged;
-    othersSection = (view, say) => ({ lines: blocks([view.words.othersHeading], laterSection2(view, say).lines, leftSection(view, say).lines, aboutSection2(view).lines) });
+    othersSection = (view, say) => ({ lines: blocks([view.words.othersHeading], laterFold(view, say), leftFold(view, say), aboutSection2(view).lines) });
     postsNeedsText = (finding) => asksQuestion(finding) && (finding.written?.action ?? null) !== null || finding.departure !== null && (finding.written?.fix?.departure ?? null) !== null;
     stepElsewhere = 4e3;
   }
@@ -48305,6 +48303,7 @@ var init_publish = __esm({
     init_public_text();
     init_pull_request_form();
     init_pull_request_view();
+    init_pull_request_words();
     init_report_choice();
     init_runs();
     init_state();
@@ -48348,11 +48347,7 @@ var init_publish = __esm({
     unrecordedWords = (settled4) => settled4 === null ? "nothing was posted or recorded" : `nothing was posted, and only that no review carries the publication ${settled4}, which a stop left open, was recorded`;
     readRefusal = (target, unrecorded2) => ({ host: target.host, pullRequest: pullRequestLabel(target), recorded: unrecorded2 });
     wholeWords = {
-      "static-explanation": "the explanation that is the same in each review",
-      "minor-index": "the list of the minor findings",
-      "risk-reasons": "the reasons for the grade of the risk",
-      refuted: "the refuted candidates",
-      diagrams: "the diagrams",
+      ...pullRequestWords("en").wholePieces,
       floor: "everything but the floor"
     };
     recordedMessage = (failure2) => cutAtWord(failure2.message ?? `GitHub gave no message with its ${String(failure2.status)}`, recordedTextLengthV1);
