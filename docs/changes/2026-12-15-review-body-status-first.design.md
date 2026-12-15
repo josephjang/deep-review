@@ -110,6 +110,8 @@ For a core of the triage, the account is one paragraph. The fold holds only the 
 
 Each item starts with its kind and the name of the finding in bold. The name follows the rule of part 1 of `shortLine`: the name of a finding on a line is not a link. Then come ` - ` and the place from `locationLink`, only when the finding has a location. Where the text of the finding is follows in parentheses and a period, by the rule of parts 5 and 6 of `shortLine`. It is `shortPlaces.line`, `shortPlaces.body`, or the command that prints the finding when its text is left out. The other parts of an item do not change.
 
+An item can be of a finding for which `needOf` gives `choice` or `new-review`. Then the item adds `needsWord` and that value of `needValues`, after where its text is. So each finding that the first cell of the status table counts shows its need in the section.
+
 `answerLine` reads the new entry `bodyAnswerNotices` in place of `answerNotices`. The text of a question continues to read `answerNotices`, and the text of a fix against a written rule continues to read `departureNotices` (PD8). A line comment shows that text, and so does a block under "Findings outside the diff". The command and the flags follow as facts, as before this change.
 
 With no item, the section is one line of 3 or 4 facts. They are `questionsLabel` with `none`, `departuresLabel` with `none`, `conditionsLabel`, and the facts of the other findings that wait. When the count of the reasons to look is above 0, the value of the third fact is that count as a link to `#where-to-look`. Otherwise it is `none` when the run judged the conditions, and `notJudged` when it did not.
