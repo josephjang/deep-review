@@ -54,7 +54,7 @@ const placeOf = (form: PullRequestForm, number: number, headings: readonly strin
   if (form.comments.some((comment) => comment.body.startsWith(`**${en.findingLabel} ${String(number)}**`))) return 'comment';
   return headings.find((heading) => form.body.includes(heading) && sectionOf(form.body, heading).includes(`<a id="finding-${String(number)}"></a>`)) ?? 'none';
 };
-const headings = [en.laterHeading, '### The findings left as is', '### The major findings', '### The minor findings'];
+const headings = [en.laterHeading, '### The findings left as is', en.outsideHeading];
 
 describe('the findings a setting leaves, in the review on a pull request (R12 to R14, R18)', () => {
   it('lists a finding for a later change in a section of its own before the findings left as is, and gives the setting, its layer, the origin, who recorded it and the basis', () => {
@@ -78,7 +78,7 @@ describe('the findings a setting leaves, in the review on a pull request (R12 to
     for (const notice of Object.values(en.settingNotices)) excludes(acting, notice);
     excludes(acting, 'Origin: `');
     const mixed = renderedOf(respondingPullRequest({ minor: 'leave' }, [ripple('introduced'), sweepFix()]).fold(), writerAnswer(), noLine).body;
-    excludes(sectionOf(mixed, '### The major findings'), 'Origin: `');
+    excludes(sectionOf(mixed, en.findingsHeading), 'Origin: `');
   });
 
   it('lists a finding the decider left as outside the change for a later change when its response is follow-up', () => {
@@ -213,9 +213,9 @@ describe('an origin a person records after the writer wrote (R2, R19, R20)', () 
 });
 
 describe('the next step after an origin a person records after the writer wrote (R1 of the consistency fixes of the review on a pull request)', () => {
-  const summary = (form: PullRequestForm): string => sectionOf(form.body, en.summaryHeading);
+  const summary = (form: PullRequestForm): string => sectionOf(form.body, en.findingsHeading);
   const status = (form: PullRequestForm): string => sectionOf(form.body, en.heading);
-  const areas = (form: PullRequestForm): string => sectionOf(form.body, en.areasHeading);
+  const areas = summary;
   /** RIPPLE-1, left for a later change as decided, which a person's origin `introduced` makes a fix. */
   const promoted = (): History => respondingPullRequest({ major: 'follow-up' }, [ripple(), sweepLeft]).add('origin.judged', { id: 'RIPPLE-1', value: 'introduced', note: null });
 
@@ -242,7 +242,7 @@ describe('the next step after an origin a person records after the writer wrote 
     const history = reranked(respondingPullRequest({ major: 'follow-up' }, [ripple(), sweepFix('introduced')]), (finding) => (finding.id === 'SWEEP-1' ? { ...finding, severity: 'critical' } : finding));
     const after = renderedOf(history.add('origin.judged', { id: 'RIPPLE-1', value: 'introduced', note: null }).fold(), null);
     const given = areas(after);
-    includes(given, '**[Finding 1](');
+    includes(given, '- **[Finding 1](#finding-1)** (critical, fix');
     includes(given, `${en.lateMajorLabel}: [Finding 2](#finding-2).`);
     excludes(given, en.noMajorDecided);
     includes(status(after), `${en.currentDemandLabels.fixNow}: 2.`);
@@ -255,7 +255,7 @@ describe('the next step after an origin a person records after the writer wrote 
     includes(summary(after), en.nextNotices.nothing);
     excludes(status(after), '--fix');
     excludes(summary(after), '--fix');
-    includes(areas(after), `${en.currentStatusLabel}: ${en.statusValues.left}.`);
+    includes(areas(after), `${en.currentStatusLabel}: ${en.statusValues.left}): `);
     excludes(areas(renderedOf(respondingPullRequest({ major: 'follow-up' }, [ripple('introduced'), sweepLeft]).fold(), null, noLine)), `${en.currentStatusLabel}: `);
   });
 
@@ -309,9 +309,9 @@ describe('the next step after an origin a person records after the writer wrote 
     const after = renderedOf(korean(promoted()).fold(), null);
     const given = sectionOf(after.body, ko.heading);
     includes(given, `${ko.currentDemandLabels.fixNow}: 1. ${ko.currentDemandLabels.openQuestions}: 0. ${ko.currentDemandLabels.needsNewReview}: 0. ${ko.currentDemandLabels.changedByOrigin}: [`);
-    includes(sectionOf(after.body, ko.areasHeading), `${ko.noMajorDecided} ${ko.lateMajorLabel}: [`);
+    includes(sectionOf(after.body, ko.findingsHeading), `${ko.noMajorDecided} ${ko.lateMajorLabel}: [`);
     const contradicted = renderedOf(korean(respondingPullRequest({ major: 'leave' }, [ripple(), sweepLeft])).add('origin.judged', { id: 'SWEEP-1', value: 'introduced', note: null }).fold(), null);
-    includes(sectionOf(contradicted.body, ko.summaryHeading), ko.contradictedNextNotice);
+    includes(sectionOf(contradicted.body, ko.findingsHeading), ko.contradictedNextNotice);
     excludes(after.body, en.currentDemandLabels.fixNow);
   });
 });

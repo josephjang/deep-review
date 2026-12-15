@@ -1455,12 +1455,6 @@ function floorRisk(view: FormView): string[][] {
 /** The fixed sentence that a model chose the grade and no verifier examined it, where the review says how far to trust it, only for a review that shows a grade of deep-review's (R10 of the risk of a change). */
 const riskTrust = (view: FormView): string[] => (view.brief.risk.state === 'assessed' ? [view.words.riskModelNotice] : []);
 
-/** The summary (R1): the writer's summary, and the notice of what happens next with the command that applies the fixes. */
-function summarySection(view: Page, say: Speaker): Section {
-  const written = view.summary === null ? [] : say.paragraphs(view.summary).map((paragraph) => [paragraph]);
-  return { lines: blocks([view.words.summaryHeading], ...written, ...nextLines(view)) };
-}
-
 /** A path as the repository names a file: relative, with forward slashes and no empty, `.` or `..` name, and no drive. */
 const repositoryPathLike = (path: string): boolean => path !== '' && !path.includes('\\') && !/^[A-Za-z]:/.test(path) && path.split('/').every((name) => name !== '' && name !== '.' && name !== '..');
 
@@ -1674,99 +1668,116 @@ function areasOf(view: FormView, say: Speaker): { readonly title: string; readon
   return view.areas.map((area) => ({ title: say.prose(area.title), intro: say.prose(area.intro), diagram: area.diagram, findings: major.filter((finding) => area.findings.includes(finding.finding.id)) }));
 }
 
-/** A finding's line in an area or a row's text: its title, its facts, its severity first (R7 of the consistency fixes of the review on a pull request), with what became of it when an answer or an origin changed it, and what deep-review would do or asks. */
-function findingLine(view: Page, finding: FindingView, say: Speaker): string {
+/**
+ * The short line of a finding (R6 of the status first): its name, a link
+ * only to its block or item in the body; in parentheses its severity, its
+ * decision, `PLAUSIBLE` and the mark of a finding no verifier examined
+ * when they apply, what it needs from a person, and what became of it when
+ * an answer or an origin of a person changed it; its title; its place as
+ * a link to its line at the head; and where its text is, or the command
+ * that prints it when its text is left out. Each part is a fact or the
+ * writer's title, so code joins no fact into a sentence.
+ */
+function shortLine(view: Page, finding: FindingView, say: Speaker): string {
   const { words } = view;
-  const action = actionText(view, finding, say);
-  // What became of it when an answer or an origin of a person changed it, as its facts give it (R1 of the consistency fixes of the review on a pull request).
-  const facts = factsLine([[words.severityLabel, finding.finding.severity], [words.verdictLabel, verdictText(view, finding)], [words.decisionLabel, words.decisionValues[decisionValue(finding)]], ...(finding.question === null ? [] : [[words.recommendedLabel, String(finding.question.choice)] as const]), ...currentStatusFact(view, finding)]);
-  // A finding whose text is left out gets the command that prints it after its line (R2, R6 of the review that always posts).
-  const shown = shownAs(view, finding);
-  const command = shown === 'item' || shown === 'line' ? [factsLine([[words.printCommandLabel, codeSpan(reportCommand(view, finding.finding.number))]])] : [];
-  return [`**${findingRef(view, finding)}.** ${sentenceText(titleText(view, finding, say))}`, facts, ...(action === null ? [] : [action]), ...command].join(' ');
+  const need = needOf(finding);
+  const values = [
+    finding.finding.severity,
+    words.decisionValues[decisionValue(finding)],
+    ...(finding.finding.verdict === 'PLAUSIBLE' ? [finding.finding.verdict] : []),
+    ...verdictMarks(view, finding),
+    ...(need === 'nothing' ? [] : [`${words.needsWord} ${words.needValues[need]}`]),
+    ...currentStatusFact(view, finding).map(([label, value]) => labeledValue(label, value)),
+  ];
+  const place = finding.placement.location === null ? '' : ` - ${locationLink(view, finding.placement.location)}`;
+  return `**${findingName(view, finding)}** (${valueList(values)}): ${titleText(view, finding, say)}${place} (${textPlace(view, finding)})`;
 }
 
 /**
- * The major findings by area (R4): each area's title, intro and diagram,
- * less what a cut takes, and one line for each of its findings; then the
- * critical or major findings that did not act as decided and, as their
- * demand stands, ask for a fix, a question or a new review, as links, so
- * an answer or an origin of a person recorded after the writer wrote
- * hides none of them in a fold (R1 of the consistency fixes of the review on a pull
- * request). With no major finding that acts, the fixed notice that none
+ * The summary and the findings (R6 of the status first): the writer's
+ * summary; the notice of what happens next with the command that applies
+ * the fixes; the major findings by area, each area's title, intro and
+ * diagram, less what a cut takes, and the short line of each of its
+ * findings; then the critical or major findings that did not act as
+ * decided and, as their demand stands, ask for a fix, a question or a new
+ * review, as links, so an answer or an origin of a person recorded after
+ * the writer wrote hides none of them in a fold (R1 of the consistency
+ * fixes of the review on a pull request); then the fold of the minor
+ * findings. With no major finding that acts, the fixed notice that none
  * did when the review was written stands before those links, or the
  * notice that none asks when there are none.
  */
-function areasSection(view: Page, say: Speaker): Section {
+function findingsSection(view: Page, say: Speaker): Section {
   const { words } = view;
+  const written = view.summary === null ? [] : say.paragraphs(view.summary).map((paragraph) => [paragraph]);
+  const head = [[words.findingsHeading], ...written, ...nextLines(view)];
   const late = view.findings.filter(asksLate);
   const lateLine = late.length === 0 ? '' : factsLine([[words.lateMajorLabel, findingRefs(view, late.map((finding) => finding.finding.number))]]);
-  if (majorActing(view).length === 0) return { lines: [words.areasHeading, '', late.length === 0 ? words.noMajor : `${words.noMajorDecided} ${lateLine}`] };
+  if (majorActing(view).length === 0) return { lines: blocks(...head, [late.length === 0 ? words.noMajor : `${words.noMajorDecided} ${lateLine}`], minorFold(view, say)) };
   const diagrams = !view.leftOut.diagrams;
   // Once, since each call cleans the writer's titles and intros, and counts their secrets, again.
   const given = areasOf(view, say);
   const areas = given.flatMap((area) => {
-    const lines = area.findings.map((finding) => `- ${findingLine(view, finding, say)}`);
+    const lines = area.findings.map((finding) => `- ${shortLine(view, finding, say)}`);
     const intro = area.intro === null || area.intro === '' ? '' : ` ${sentenceText(area.intro)}`;
     return [[`**${sentenceText(area.title)}**${intro}`], ...(area.diagram === null || !diagrams ? [] : [[say.diagram(area.diagram)]]), lines];
   });
   const cut = !diagrams && areaDiagramsShown(view);
-  return { lines: blocks([words.areasHeading], ...areas, ...(late.length === 0 ? [] : [[lateLine]]), ...(cut ? [[words.areaDiagramsCut]] : [])) };
+  return { lines: blocks(...head, ...areas, ...(late.length === 0 ? [] : [[lateLine]]), ...(cut ? [[words.areaDiagramsCut]] : []), minorFold(view, say)) };
 }
 
-/** The block of a finding in full: its anchor, its heading, its title and the parts its comment would give (R1). */
+/** The block of a finding in full: its anchor, its heading one level under the section's, its title and the parts its comment would give (R1; R8 of the status first). */
 function inFullBlock(view: Page, finding: FindingView, say: Speaker): string[] {
-  return [`<a id="${findingAnchor(finding.finding.number)}"></a>`, '', `### ${view.words.findingLabel} ${String(finding.finding.number)}`, '', titleLine(view, finding, say), '', ...joinedParts(findingParts(view, finding, say))];
+  return [`<a id="${findingAnchor(finding.finding.number)}"></a>`, '', `#### ${view.words.findingLabel} ${String(finding.finding.number)}`, '', titleLine(view, finding, say), '', ...joinedParts(findingParts(view, finding, say))];
 }
 
 /**
- * Each finding with no comment that asks a person to act, in full, in the
- * form of its comment (R1); then, under a label of their own, an item for
- * each minor finding whose text was left out, with its anchor, its line
- * and the command that prints it, apart from the blocks so no item falls
- * under the heading of another finding; then the count of those whose
- * line was left out too (R2, R6 of the review that always posts). A major
- * finding whose text was left out keeps its line in its area.
+ * The findings outside the diff (R8 of the status first; R1): under their
+ * heading and the notice of why none has a line comment, each finding with
+ * no comment that asks a person to act, in full, in the form of its
+ * comment; then, under a label of their own, an item for each minor
+ * finding whose text was left out, its short line with its anchor and the
+ * command that prints it, apart from the blocks so no item falls under the
+ * heading of another finding; then the count of those whose line was left
+ * out too (R2, R6 of the review that always posts). A major finding whose
+ * text was left out keeps its short line in its area. None when the body
+ * holds none of them.
  */
-function inFullSection(view: Page, say: Speaker): Section {
+function outsideSection(view: Page, say: Speaker): Section {
   const { words } = view;
   const full = view.findings.filter(inFull);
   const shown = full.filter((finding) => shownAs(view, finding) === 'block');
   const items = full.filter((finding) => shownAs(view, finding) === 'item');
   const unlisted = full.filter((finding) => shownAs(view, finding) === 'none').length;
+  if (shown.length + items.length + unlisted === 0) return { lines: [] };
   const blocksShown = shown.flatMap((finding, index) => [...(index === 0 ? [] : ['']), ...inFullBlock(view, finding, say)]);
-  const list = items.length === 0 ? [] : [`${words.textsLeftLabel} ${words.textsLeftNotice}`, '', ...items.map((finding) => `- <a id="${findingAnchor(finding.finding.number)}"></a>${findingLine(view, finding, say)}`)];
+  const list = items.length === 0 ? [] : [`${words.textsLeftLabel} ${words.textsLeftNotice}`, '', ...items.map((finding) => `- <a id="${findingAnchor(finding.finding.number)}"></a>${shortLine(view, finding, say)}`)];
   const count = unlisted === 0 ? [] : [`${factsLine([[words.notListedLabel, String(unlisted)]])} ${words.linesLeftNotice}`];
-  return { lines: blocks(blocksShown, list, count) };
+  return { lines: blocks([words.outsideHeading], [words.outsideNotice], blocksShown, list, count) };
 }
 
-
-/** The minor findings (R13): their counts as facts, those whose reach is not given only when there are any, those whose question or departure still needs a person, then their table folded, each row with what became of its finding when an answer or an origin changed it, or, cut, the notice in its place. */
-function minorSection(view: Page, say: Speaker): Section {
+/**
+ * The fold of the minor findings that act (R7 of the status first): its
+ * title gives their count, and how many are to fix and to ask by the
+ * demand as decided; in it, one group for each reach that has a finding,
+ * what a user sees, the code alone, then not given, each its label with
+ * its count and the short lines of its findings in the order of rank.
+ * When the order took the list, the same counts as one line of facts and
+ * the notice in place of the fold. None when no minor finding acts.
+ */
+function minorFold(view: Page, say: Speaker): string[] {
   const { words } = view;
   const minor = minorActing(view);
-  if (minor.length === 0) return { lines: [] };
-  const user = minor.filter((finding) => finding.kind === 'user').length;
-  const code = minor.filter((finding) => finding.kind === 'code').length;
-  // A finding whose kind the writer did not give is counted apart, as its row says, not with the code.
-  const none = minor.length - user - code;
-  // Only a question still open or a departure no person reviewed needs a person (R2 of the consistency fixes of the review on a pull request).
-  const needing = minor.filter((finding) => openQuestion(finding) || openDeparture(finding)).map((finding) => finding.finding.number);
+  if (minor.length === 0) return [];
   const labels = words.minorLabels;
-  const counts = factsLine([[labels.total, String(minor.length)], [labels.user, String(user)], [labels.code, String(code)], ...(none === 0 ? [] : [[labels.none, String(none)] as const]), [labels.onLine, String(minor.filter((finding) => finding.placement.place === 'line').length)], ...(needing.length === 0 ? [] : [[labels.needs, findingRefs(view, needing)] as const])]);
-  if (view.leftOut.minorTable) return { lines: blocks([words.minorHeading], [counts], [words.minorCut]) };
-  const columns = words.minorColumns;
-  const rows = minor.map((finding) => {
-    const action = actionText(view, finding, say);
-    // The decision as data only where the row would otherwise hide a departure from a written rule, as the area lines show it.
-    const decided = decisionValue(finding) === 'fix-against-rule' ? [[words.decisionLabel, words.decisionValues['fix-against-rule']] as const] : [];
-    const asked = finding.question === null ? [] : [[words.recommendedLabel, String(finding.question.choice)] as const];
-    // A row reads the demand as decided, so it gives what became of the finding when an answer or an origin of a person changed it, as an area's line does.
-    const status = currentStatusFact(view, finding);
-    const facts = decided.length + asked.length + status.length === 0 ? [] : [factsLine([...decided, ...asked, ...status])];
-    return [findingRef(view, finding), titleText(view, finding, say), words.kindValues[finding.kind ?? 'none'], verdictText(view, finding), [...(action === null ? [] : [action]), ...facts].join(' ')];
-  });
-  return { lines: blocks([words.minorHeading], [counts], details(words.minorSummary, factsTable([columns.number, columns.finding, columns.kind, columns.verdict, columns.action], rows))) };
+  const counts = (['fix', 'ask'] as const).map((decision) => [words.minorFoldLabels[decision], String(minor.filter((finding) => finding.decision?.decision === decision).length)] as const);
+  // A finding whose kind the writer did not give is a group apart, after the code, not with it.
+  const groups = (['user', 'code', 'none'] as const).map((kind) => [labels[kind], minor.filter((finding) => (finding.kind ?? 'none') === kind)] as const).filter(([, found]) => found.length > 0);
+  if (view.leftOut.minorTable) {
+    return blocks([factsLine([[labels.total, String(minor.length)], ...counts.map(([label, count]) => [capitalized(label), count] as const), ...groups.map(([label, found]) => [label, String(found.length)] as const)])], [words.minorCut]);
+  }
+  const title = `${labeledValue(labels.total, String(minor.length))} (${valueList(counts.map(([label, count]) => labeledValue(label, count)))})`;
+  return details(title, ...groups.flatMap(([label, found]) => [[factsLine([[label, String(found.length)]])], found.map((finding) => `- ${shortLine(view, finding, say)}`)]));
 }
 
 /**
@@ -2005,10 +2016,8 @@ function renderBody(view: FormView, leftOut: LeftOut, commentsLeftOut: readonly 
     headingSection(page, say),
     coreSection(page, say),
     needsSection(page, say),
-    summarySection(page, say),
-    areasSection(page, say),
-    minorSection(page, say),
-    inFullSection(page, say),
+    findingsSection(page, say),
+    outsideSection(page, say),
     looksSection(page, say),
     notExaminedSection(page, say),
     howSection(page),
@@ -2040,7 +2049,7 @@ function stepBounds(view: FormView, order: readonly FitStep[], whole: string, ca
   const bounds = new Map(view.findings.filter((finding) => finding.placement.place === 'body').map((finding) => {
     const block = acts(finding) ? inFullBlock(page, finding, say) : leftBlock(page, finding, say);
     const link = (links.get(String(finding.finding.number)) ?? 0) * `[](#${findingAnchor(finding.finding.number)})`.length;
-    return [finding.finding.id, size(block) + size([findingLine(page, finding, say)]) + link + stepElsewhere] as const;
+    return [finding.finding.id, size(block) + size([shortLine(page, finding, say)]) + link + stepElsewhere] as const;
   }));
   return (step) => {
     const taken = order[step]!;
