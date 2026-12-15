@@ -44,7 +44,7 @@ A new function gives the first line of R1. It takes the finding and a flag that 
 function firstLine(view: FormView, finding: FindingView, say: Speaker, title: boolean): string[]
 ```
 
-The values in parentheses are `valueList` of the severity, `decisionValues[decisionValue(finding)]`, and the parts of `verdictText` when the verdict is `PLAUSIBLE`: the word `PLAUSIBLE` and `unverifiedMark`. With a title of the writer, the result is one line: `**<name> (<values>): <title>**`. With no title of the writer, the result is 3 lines: `**<name> (<values>)**`, an empty line, and the recorded words of the ranking under their label. `titleText` gives those words today. With `title` false, the result is the bold name and values alone.
+The values in parentheses are `valueList` of the severity, `decisionValues[decisionValue(finding)]`, and the parts of `verdictText` when the verdict is `PLAUSIBLE`: the word `PLAUSIBLE` and `unverifiedMark`. With a title of the writer, the result is one line: `**<name> (<values>): <title>**`. With no title of the writer or with `title` false, the result is the bold name and values alone.
 
 `commentOf` calls `firstLine` in place of `findingHeading`. `inFullBlock` writes `#### ` and the same text without the bold marks, because a heading is bold already. The anchor element stays on its own line above the heading.
 
@@ -105,7 +105,7 @@ With no fact it returns no line. `commentOf` passes `link` false. `inFullBlock` 
 | Part | Content |
 |---|---|
 | `status` | `needLine`, then `placeLine` |
-| `explanation` | the notice of a finding that the writer did not explain, the problem, the diagram |
+| `explanation` | the ranking under its label if the writer gave no title, the notice of a finding that the writer did not explain, the problem, the diagram |
 | `decision` | the notices of a late origin, then `decisionBlocks` |
 | `evidence` | `verdictLine`, the fold of the reason for a `PLAUSIBLE` verdict, the fold of how the verifier checked it |
 | `code` | the list of the cases, for a critical or major finding that has cases |
@@ -187,6 +187,7 @@ A critical or major finding with no cases had the link to its own line as its li
 - `firstLine` with the title
 - `needLine`, with the reason of the list and the finding that supersedes as `extra`
 - `placeLine` with `link` true
+- `titleText` under the label of the ranking when the writer gave no title, as in D4
 - the reason under `leftWhyLabel`
 - the notices of the setting and of a late origin or answer
 - `settledFacts`
@@ -374,7 +375,7 @@ So this change needs no new version of an event, no change of the DDL and no new
 
 ## Compatibility
 
-A run that an older engine recorded renders in the new form, because the form reads only the fold of the run (TD2). A run with no writer's text renders the first line with the recorded words of the ranking below it. Its second line is that of each other run.
+A run that an older engine recorded renders in the new form, because the form reads only the fold of the run (TD2). A run with no writer's text gives the need on the second line, before the recorded words of the ranking (D4, D11).
 
 A posted review keeps its form and its Korean words (D14). If an older engine stopped after it recorded `publish.prepared`, `publish` first looks for the marker on GitHub. If it finds the review, it records the post and posts nothing. If it finds no review, it records `publish.dropped` and checks again that it can post. If the checks pass, it renders the new form and records a new preparation with the next serial before it posts. The frozen text of the first preparation stays on the record.
 
@@ -398,7 +399,7 @@ The tests of `test/review/pull-request-form.test.ts` and its neighbor files rend
 - a finding that the writer did not explain
 - a fix that a setting leaves after an origin that a person recorded late.
 
-The tests also render each case as a block under "Findings outside the diff". They assert the heading, the line of the place and the notice of how to answer.
+The tests also render each case as a block under "Findings outside the diff". They assert the heading, the line of the place and the notice of how to answer. Without a title, check that the need precedes the ranking in the comment, the full block and both lists.
 
 ### T2: Tests of `needKeyOf`
 
