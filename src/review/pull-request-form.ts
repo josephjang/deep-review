@@ -369,7 +369,7 @@ const hrefOf = (view: Page, finding: FindingView): string | null => {
 /** The marks after a finding's verdict: no verifier examined it. */
 const verdictMarks = (view: FormView, finding: FindingView): string[] => (finding.entry.resolution.unverified ? [view.words.unverifiedMark] : []);
 
-/** A finding's verdict with its marks, as the areas and the minor table give it. */
+/** A finding's verdict with its marks, as the facts of its block and of its comment give it. */
 const verdictText = (view: FormView, finding: FindingView): string => [finding.finding.verdict, ...verdictMarks(view, finding)].join(', ');
 
 /** Recorded words of another worker under the label that names it (R8 of the review in the writer's words), already cleaned by the Speaker. */
@@ -1667,7 +1667,7 @@ function aboutFold(view: FormView, parts: { readonly how: readonly (readonly str
   return details(`${words.aboutLabel}: ${valueList(names)}`, ...parts.how, ...parts.meanings, ...parts.trust);
 }
 
-/** The findings by severity, which the table of the summary gave before the status table took its place: the critical ones apart from the major ones that `counts.major` includes, as `summaryFacts` gives them. */
+/** The findings by severity, which the table of the summary gave before the status table took its place: the critical ones apart from the major ones that `counts.major` includes, as that table gave them. */
 function severityLine(view: FormView): string {
   const { words, counts } = view;
   const labels = words.counts;
@@ -2052,11 +2052,14 @@ function lastSection(view: Page, say: Speaker): Section {
 }
 
 /**
- * The body with what `leftOut` names left out, and the secrets its cleaning replaced: the
- * heading, the core of the change, its risk, the summary, what needs a person, what
- * the review did not examine, how the review worked, the major findings by
- * area, the findings in full, the minor findings, the findings left as is,
- * how far to trust the review and the last line.
+ * The body with what `leftOut` names left out, and the secrets its
+ * cleaning replaced, in the order of Table 1 of the review body that
+ * gives the status first: the heading with the status table, the
+ * approval and the notice of what was left out; the core of the change;
+ * what needs a person; the summary and the findings; the findings outside
+ * the diff; where a person should look; what the review did not examine;
+ * the heading of the other parts, the list for a later change, the
+ * findings left as is and the fold about the review; and the last lines.
  */
 function renderBody(view: FormView, leftOut: LeftOut, commentsLeftOut: readonly CommentLeftOut[], cache: Map<string, Cleaned>): { readonly text: string; readonly secrets: number } {
   const say = speakerOf(view.input.machine, view.words, view.names, cache, citationLinksOf(view));
