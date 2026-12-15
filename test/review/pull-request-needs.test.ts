@@ -49,7 +49,10 @@ describe('what needs a person (R5 of the status first)', () => {
 
   it('adds to an item what its finding still needs when that is a choice to settle', () => {
     const accepted = withChoice(run().add('answer.recorded', answer('RIPPLE-1', 'accept')).fold());
-    includes(needsOf(formOf(accepted).body), `- **Fix against a written rule: Finding 1** - ${lineOf(4)} (comment on that line, needs a choice to settle). The rule says `);
+    const needs = needsOf(formOf(accepted).body);
+    includes(needs, `- **Fix against a written rule: Finding 1** - ${lineOf(4)} (comment on that line, needs a choice to settle). The rule says `);
+    // The item names the need, so the line of the other findings does not name the finding again.
+    excludes(needs, en.otherNeedsLabel);
     // An open departure needs to be accepted or rejected first, which the item and its command already say.
     includes(needsOf(formOf(withChoice(run().fold())).body), `- **Fix against a written rule: Finding 1** - ${lineOf(4)} (comment on that line). The rule says `);
   });
