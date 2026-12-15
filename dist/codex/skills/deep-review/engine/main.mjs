@@ -47030,7 +47030,7 @@ function unconfirmedFold(view, finding, say) {
   const written = finding.written?.unconfirmed ?? null;
   const given = finding.unconfirmed;
   const summary = given === null ? words.unconfirmedSummary : labeledValue(words.unconfirmedSummary, words.unconfirmedKinds[given.kind]);
-  if (written !== null) return details(summary, [sentenceText(say.prose(written))]);
+  if (written !== null) return details(summary, [paragraphText(sentenceText(say.prose(written)))]);
   if (given === null) return [];
   return details(summary, [recordedWords(view, "verifier", sentenceText(say.words(given.text)))]);
 }

@@ -239,6 +239,14 @@ describe('a finding on a line and in full outside the diff', () => {
   }
 });
 
+it('keeps a fence in the writer\'s reason from hiding the end of the fold', () => {
+  const { state, writer, written } = fixture({ reason: 'writer' }, en);
+  written.unconfirmed = '~~~ts\nmissing case\n~~~';
+  const expected = '<summary>Why it is not CONFIRMED: a fact not settled</summary>\n\n\\~~~ts missing case ~~~.\n\n</details>';
+  assert.ok(renderedOf(state, writer).comments[0]!.body.includes(expected));
+  assert.ok(renderedOf(state, writer, outside).body.includes(expected));
+});
+
 it('keeps four complete cards and joins line breaks in list items', () => {
   const { state, writer, written } = fixture({ question: 'open' }, en);
   const ask = state.review!.decisions!.find((entry) => entry.id === id)!;
