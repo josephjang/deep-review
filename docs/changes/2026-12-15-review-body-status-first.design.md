@@ -614,6 +614,13 @@ deep-review reviewed this pull request in English with the engine of its head, r
 
 The major finding said that RK9 of the requirements did not name 2 sentences of the prompt of the writer. Its fix adds them to RK9 and does not change the prompt. The 11 minor fixes put a rule of the renderer in one place, and each one says that the output does not change. The 6 recorded runs were rendered again after the fixes. The bodies and the line comments are the same, byte for byte, as the renders of V2.
 
+The Korean acceptance run reviewed the head after these fixes, run `9dc1e401`. It is read-only, and `publish --dry-run` printed its body. The run found 21 findings, decided 13 fixes, left 8 findings as is and asked no question. All 13 findings were minor. Two of them changed the output in a case that the 6 recorded runs do not have:
+
+- A short line of a finding whose line comment lost its text now gives the command that prints the finding.
+- The shortest form now counts in "What needs a person" each finding that needs a choice or a new review, as the status table counts it.
+
+The other 11 fixes put a rule in one place or corrected a comment. The fix pass of that run made 15 commits, and `npm run typecheck` and `npm run lint` passed at each one. At the new head, `npm run check` ran 4,729 tests: 4,716 passed, 13 were skipped and none failed. `npm run verify` matched both plugins. The renders of the 6 recorded runs are again the same, byte for byte, as the renders of V2. The Korean run cost 30.67 USD: 23.07 USD for the review and 7.60 USD for the fix pass.
+
 ### V4: What has not run
 
 T7 has not run. It has these parts:
