@@ -7,10 +7,10 @@ import type { RunState } from '../../src/checkpoint/fold.ts';
 import { EvidenceStore } from '../../src/evidence/store.ts';
 import { approvalOf, type ApprovalOutcome } from '../../src/review/approval.ts';
 import type { PullRequestFile } from '../../src/github/pull-request.ts';
-import type { PullRequestForm } from '../../src/review/pull-request-form.ts';
+import { maxPostedLength, type PullRequestForm } from '../../src/review/pull-request-form.ts';
 import { pullRequestWordTables, type PullRequestWords } from '../../src/review/pull-request-words.ts';
 import { writerTask, type WriterTaskInput } from '../../src/review/writer-task.ts';
-import { renderedOf, reranked, rewritten, stepsOf, writerAnswer } from '../helpers/pull-request-review.ts';
+import { korean, renderedOf, reranked, statesOf, stepsOf, writerAnswer } from '../helpers/pull-request-review.ts';
 import { answer, askDecision, carriedEntry, departure, originDecisions, originOfValue, respondingPullRequest, withCarried, type History } from '../helpers/review-history.ts';
 
 // R12 to R15 and R18 to R20 of what a review asks: the review on a pull request.
@@ -44,19 +44,12 @@ const sectionOf = (body: string, from: string): string => {
 const laterFold = (words: PullRequestWords = en): string => `<details><summary>${words.laterSummary}: `;
 const leftFold = (words: PullRequestWords = en): string => `<details><summary>${words.leftSummary}: `;
 
-/** The history with `review.language` set to Korean by the repository's file, its other settings as they are. */
-const korean = (history: History): History => rewritten(history, (kind, payload) => {
-  if (kind !== 'review.configured') return undefined;
-  const settings = payload.settings as { values: Record<string, unknown>; layers: Record<string, unknown> };
-  return { ...payload, settings: { ...settings, values: { ...settings.values, 'review.language': 'ko' }, layers: { ...settings.layers, 'review.language': 'repository' } } };
-});
-
 /** The approval decision of `state` under `policy`, posted by `acme-review-bot`. */
 const decisionOf = (state: RunState, policy = 'clean'): ApprovalOutcome => approvalOf({ reviewed: state, run: state, policy: { policy: policy as 'clean', layer: 'repository' }, author: 'octo-author', readAccount: () => 'acme-review-bot' });
 
 /** Where `form` places finding `number`: in a comment of its own, or in the section of the body whose heading `headings` names first. */
 const placeOf = (form: PullRequestForm, number: number, headings: readonly string[]): string => {
-  if (form.comments.some((comment) => comment.body.startsWith(`**${en.findingLabel} ${String(number)}**`))) return 'comment';
+  if (form.comments.some((comment) => comment.body.startsWith(`**${en.findingLabel} ${String(number)} (`))) return 'comment';
   return headings.find((heading) => form.body.includes(heading) && sectionOf(form.body, heading).includes(`<a id="finding-${String(number)}"></a>`)) ?? 'none';
 };
 const headings = [laterFold(), leftFold(), en.outsideHeading];
@@ -166,7 +159,7 @@ describe('an origin a person records after the writer wrote (R2, R19, R20)', () 
     const judged = history().add('origin.judged', { id: 'SWEEP-1', value: 'existing', note: 'the base has it' }).fold();
     const after = renderedOf(judged);
     for (const number of [1, 2]) assert.equal(placeOf(after, number, headings), placeOf(before, number, headings), `finding ${String(number)}`);
-    const comment = after.comments.find((given) => given.body.startsWith(`**${en.findingLabel} 1**`))!.body;
+    const comment = after.comments.find((given) => given.body.startsWith(`**${en.findingLabel} 1 (`))!.body;
     includes(comment, `${en.lateOriginNotices.left} ${en.tiedOriginLabel}: [Finding 2](#finding-2).`);
     const left = sectionOf(after.body, leftFold());
     assert.match(left, new RegExp(`${escaped(en.lateOriginNotices.left)} ${en.lateOriginLabel}: \`existing\`\\. ${en.recordedOnLabel}: [^.]+\\.\\d+Z\\. Note: The base has it\\.`));
@@ -301,7 +294,7 @@ describe('the next step after an origin a person records after the writer wrote 
     includes(after.body, `${en.lateAnswerSettingNotice} ${en.answeredOnLabel}: `);
     const afterKo = renderedOf(korean(before()).add('answer.recorded', answer('RIPPLE-1', 'accept')).fold(), null);
     includes(afterKo.body, `${ko.lateAnswerSettingNotice} ${ko.answeredOnLabel}: `);
-    assert.deepEqual([en.lateMajorLabel, ko.lateMajorLabel], ['Critical or major findings asking after a recorded answer or origin', '기록된 답이나 발생 시점으로 새로 요구하는 critical 또는 major 지적 사항']);
+    assert.deepEqual([en.lateMajorLabel, ko.lateMajorLabel], ['Critical or major findings asking after a recorded answer or origin', '기록된 답변이나 발생 시점으로 새로 요구하는 critical 또는 major 지적 사항']);
   });
 
   it('keeps the floor bounded: the counts of the demand as it stands, and no link', () => {
@@ -413,3 +406,132 @@ describe('the task of the writer (R14, R11)', () => {
 function escaped(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
+
+describe('the details in the original list after an origin correction (PD17)', () => {
+  for (const response of ['leave', 'follow-up'] as const) {
+    for (const words of [en, ko]) {
+      const historyOf = (decision: Record<string, unknown>): History => {
+        const history = respondingPullRequest({ major: response, minor: response }, [decision, sweepLeft]);
+        return words === ko ? korean(history) : history;
+      };
+      const fold = response === 'leave' ? leftFold(words) : laterFold(words);
+      const language = words === ko ? 'ko' : 'en';
+      const anchor = '<a id="finding-1"></a>';
+      const linked = `[${words.findingLabel} 1](#finding-1)`;
+      for (const kind of ['question', 'departure'] as const) {
+        const question = kind === 'question';
+        const decision = { ...ripple(), ...(question ? askDecision('RIPPLE-1', false) : { departure }), grounds: 'g'.repeat(1000) };
+        const corrected = (): History => historyOf(decision).add('origin.judged', { id: 'RIPPLE-1', value: response === 'leave' ? 'introduced' : 'worsened', note: null });
+        const command = question
+          ? `${words.commandLabel}: \`deep-review answer --run run-1 --finding 1 --option <k>\`.`
+          : `${words.acceptLabel}: \`deep-review answer --run run-1 --finding 1 --accept\`. ${words.rejectLabel}: \`deep-review answer --run run-1 --finding 1 --reject\`.`;
+        const details = (block: string, answered: boolean): void => {
+          const marks = words.optionMarks;
+          const parts = question ? [
+            `${words.questionLabel} ${words.recorded.decider}: Should parse accept an empty input?`,
+            `**${words.optionLabel} 1** (${answered ? '' : marks.stands + ', '}${marks.keeps})\n- ${words.recorded.decider}: Keep accepting it.\n- ${words.optionColumns.cost}: Callers that pass one now see the change.\n- ${words.optionColumns.rule}: Parse rejects an empty input.`,
+            `**${words.optionLabel} 2** (${marks.recommended}, ${answered ? marks.chosen + ', ' : ''}${marks.edits})\n- ${words.recorded.decider}: Accept it and return an empty result.\n- ${words.optionColumns.cost}: An empty input passes silently.\n- ${words.optionColumns.rule}: Parse accepts an empty input.`,
+          ] : [
+            `- ${words.ruleLabel}: parse throws on a null input.\n- ${words.sourceLabel}: docs/parse.md.\n- ${words.factLabel}: Every caller passes the null on an empty input.`,
+            `- ${words.approachLabel}: Guard the null once, before parse reads it.`,
+          ];
+          for (const part of parts) includes(block, part);
+          for (const text of question ? ['Keep accepting it.', 'Accept it and return an empty result.'] : ['Guard the null once, before parse reads it.']) assert.equal(block.split(text).length, 2, block);
+          excludes(block, '<details>');
+          if (answered) {
+            includes(block, question ? words.needSentences.answerEdits : words.needSentences.accepted);
+            includes(block, words.answeredOnLabel);
+            excludes(block, 'deep-review answer');
+            excludes(block, words.blockAnswerNotice);
+          } else {
+            includes(block, `${command} ${words.blockAnswerNotice}`);
+            const need = question ? 'answer' : 'accept-or-reject';
+            includes(block, `${words.needLabel}: ${words.needValues[need]}. ${question ? words.needSentences.answer : words.needSentences.acceptOrReject}`);
+            assert.ok(block.indexOf(words.settingNotices[response]) < block.indexOf(words.lateOriginNotices.asked));
+            assert.ok(block.indexOf(words.lateOriginNotices.asked) < block.indexOf(parts[0]!));
+          }
+        };
+        const written = { ...writerAnswer(), findings: [], left: [{ id: 'RIPPLE-1', title: 'The empty input', why: 'A setting leaves this.' }] };
+        for (const writer of [written, null]) {
+          it(`${language} keeps the ${kind} in ${response} ${writer === null ? 'without' : 'with'} writer text, including after an answer`, () => {
+            const block = (history: History, active: boolean): string => {
+              const form = renderedOf(history.fold(), writer);
+              assert.deepEqual(form.comments, []);
+              const list = sectionOf(form.body, fold);
+              assert.ok(list.startsWith(`${fold}2</summary>\n\n${words.noCommentNotice}\n\n${anchor}`), list);
+              if (active) includes(sectionOf(form.body, words.needsHeading), linked);
+              return list.slice(list.indexOf(anchor)).split('<a id="finding-2">')[0]!;
+            };
+            const before = block(historyOf(decision), false);
+            includes(before, words.needSentences.setting);
+            excludes(before, 'deep-review answer');
+            const open = block(corrected(), true);
+            includes(open, words.lateOriginNotices.asked);
+            if (writer === null) assert.ok(open.indexOf(words.needLabel) < open.indexOf(words.recorded.ranking), open);
+            else includes(open, words.groundsLabel);
+            details(open, false);
+            details(block(corrected().add('answer.recorded', answer('RIPPLE-1', question ? 1 : 'accept')), true), true);
+          });
+        }
+
+        it(`${language} keeps the restored ${kind} until the entire ${response} block leaves`, () => {
+          const state = corrected().fold();
+          const forms = statesOf((pad) => renderedOf(state, { ...written, summary: 's'.repeat(pad) }), maxPostedLength);
+          const cut = forms.find((form) => stepsOf(form).at(-1) === 'record:RIPPLE-1')!;
+          assert.ok(cut, JSON.stringify(forms.map(stepsOf)));
+          const list = sectionOf(cut.body, fold);
+          includes(list, words.recordLeftOut);
+          details(list.slice(list.indexOf(anchor)), false);
+          const gone = forms.find((form) => stepsOf(form).at(-1) === 'left:RIPPLE-1')!;
+          assert.ok(gone, JSON.stringify(forms.map(stepsOf)));
+          excludes(gone.body, anchor);
+          excludes(gone.body, '(#finding-1)');
+          excludes(gone.body, words.noCommentNotice);
+          includes(gone.body, response === 'leave' ? words.leftCut : words.laterCut);
+          includes(sectionOf(gone.body, words.needsHeading), 'deep-review report --run run-1 --finding 1');
+        });
+      }
+    }
+  }
+});
+
+describe('the first lines of a finding left as is', () => {
+  for (const words of [en, ko]) {
+    const language = words === en ? 'en' : 'ko';
+    const first = `**${words.findingLabel} 2 (minor, ${words.decisionValues.leave}, PLAUSIBLE, ${words.unverifiedMark})**`;
+    const place = `${words.lineLabel}: ${words.lineNotes['no-place']}.`;
+    const bodyOf = (run: History): string => renderedOf((words === ko ? korean(run) : run).fold(), null).body;
+    for (const reason of ['outside-change-not-regression', 'intended', 'settled', 'superseded'] as const) {
+      it(`${language} names the reason ${reason} and the finding that supersedes when applicable`, () => {
+        const superseded = reason === 'superseded';
+        const settled = reason === 'settled' ? [{ for: [], choice: 'Keep the helper inline', by: 'shape', source: 'The other parsers do the same' }] : [];
+        const decision = { ...sweepLeft, settled, leave: { reason, supersededBy: superseded ? 'RIPPLE-1' : null } };
+        const body = bodyOf(respondingPullRequest({}, [ripple('introduced'), decision]));
+        const block = sectionOf(body, leftFold(words));
+        const need = `${words.needLabel}: ${words.needValues.nothing}. ${superseded ? words.needSentences.removedByFix : words.needSentences.left} ${words.reasonLabel}: ${words.leaveReasons[reason]}.`;
+        const reference = superseded ? ` ${words.supersededByLabel}: [${words.findingLabel} 1](https://github.com/octo/parse/blob/${'2'.repeat(40)}/src/a.ts#L4).` : '';
+        includes(block, `${first}\n\n${need}${reference}\n\n${place}\n\n${words.recorded.ranking}:`);
+        excludes(block, words.codeLabel);
+      });
+    }
+    for (const response of ['leave', 'follow-up'] as const) {
+      it(`${language} keeps an unlocated finding in ${response} when its origin calls for a new review`, () => {
+        const run = respondingPullRequest({ minor: response }).add('origin.judged', { id: 'SWEEP-1', value: 'introduced', note: null });
+        const block = sectionOf(bodyOf(run), response === 'leave' ? leftFold(words) : laterFold(words));
+        includes(block, `${first}\n\n${words.needLabel}: ${words.needValues['new-review']}. ${words.needSentences.newReview} ${words.reasonLabel}: ${words.leaveReasons['outside-change-not-regression']}.\n\n${place}\n\n${words.recorded.ranking}:`);
+        excludes(block, words.codeLabel);
+      });
+
+      for (const result of ['accept', 'reject'] as const) {
+        it(`${language} gives the ${result} result before the time in ${response} while a choice remains`, () => {
+          const run = reranked(respondingPullRequest({ major: response }, [{ ...ripple(), departure }, sweepLeft]), (entry) => entry,
+            (entry) => entry.id === 'RIPPLE-1' ? { ...entry, authorChoice: 'Should parse throw?' } : entry);
+          run.add('origin.judged', { id: 'RIPPLE-1', value: 'introduced', note: null }).add('answer.recorded', answer('RIPPLE-1', result));
+          const block = sectionOf(bodyOf(run), response === 'leave' ? leftFold(words) : laterFold(words));
+          includes(block, `${words.needLabel}: ${words.needValues.choice}. ${words.needSentences.choice} ${words.departureStatusLabel}: ${result === 'accept' ? words.departureStatus.accepted : words.rejectedShort}. ${words.answeredOnLabel}: ${run.events.at(-1)!.recordedAt}.`);
+          excludes(block, 'deep-review answer');
+        });
+      }
+    }
+  }
+});

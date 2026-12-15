@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { firstFit, fitOrder, leftOutOf, nothingLeftOut, takes, waitsOnPerson, type FitStep, type LeftOut } from '../../src/review/pull-request-fit.ts';
-import { needOf, openDeparture, openQuestion, unsettledChoices, type FindingView, type FormView, type Need } from '../../src/review/pull-request-view.ts';
+import { needKeyOf, needOf, openDeparture, openQuestion, unsettledChoices, type FindingView, type FormView, type Need, type NeedKey } from '../../src/review/pull-request-view.ts';
 
 /** What a built finding is: its number, severity, decision, place and what it waits on. */
 interface Built {
@@ -16,6 +16,7 @@ interface Built {
   readonly open?: boolean;
   /** A fix against a written rule with no review. */
   readonly departure?: boolean;
+  readonly reviewed?: 'accept' | 'reject';
   /** A verifier's choice, settled by the decision or not. */
   readonly choice?: 'settled' | 'open';
   /** The writer drew a diagram of the finding. */
@@ -39,7 +40,7 @@ function finding(built: Built): FindingView {
     decision: decision === null ? null : { id, decision, settled },
     placement: { finding: id, place: built.place ?? 'body', reason: 'outside-the-diff' },
     question: decision === 'ask' ? { id, answer: built.open === false ? { option: 1 } : null } : null,
-    departure: built.departure === true ? { id, review: null } : null,
+    departure: built.reviewed ? { id, review: { kind: built.reviewed } } : built.departure === true ? { id, review: null } : null,
     left: built.leftText === true ? { id, title: 't', why: 'w' } : null,
     choices: built.choice === undefined ? [] : [{ id, choice: 'keep it' }],
     kind: null,
@@ -177,6 +178,39 @@ describe('the order of what leaves a body that does not fit', () => {
 describe('what a finding needs from a person (needOf)', () => {
   /** A demand as it stands that an origin of a person contradicts. */
   const contradicted = { kind: 'undecided', reason: 'contradicted' } as const;
+
+  const notices: Record<NeedKey, Omit<Built, 'number'>> = {
+    newReview: { decision: 'leave', current: contradicted },
+    answer: { decision: 'ask' },
+    acceptOrReject: { departure: true, choice: 'open' },
+    choice: { reviewed: 'accept', choice: 'open' },
+    setting: { current: { kind: 'nothing', reason: 'setting' } },
+    answerEdits: { decision: 'ask', open: false, current: { kind: 'edit', reason: 'answer-edits' } },
+    answerKeeps: { decision: 'ask', open: false, current: { kind: 'nothing', reason: 'answer-keeps' } },
+    rejected: { reviewed: 'reject' },
+    accepted: { reviewed: 'accept' },
+    fix: {},
+    removedByFix: { decision: 'leave', current: { kind: 'edit', reason: 'removed-by-fix' } },
+    left: { decision: 'leave' },
+    noDecision: { decision: null },
+  };
+  for (const [key, built] of Object.entries(notices)) {
+    it(`selects the notice for ${key} from the current demand`, () => {
+      assert.equal(needKeyOf(finding({ number: 1, ...built })), key);
+    });
+  }
+
+  it('agrees with the need across the fixtures, including overlapping needs', () => {
+    const keys = { answer: 'answer', 'new-review': 'newReview', 'accept-or-reject': 'acceptOrReject', choice: 'choice' };
+    for (const built of Object.values(notices)) {
+      for (const change of [{}, { choice: 'open' }, { current: contradicted }] as const) {
+        const item = finding({ number: 1, ...built, ...change });
+        const need = needOf(item);
+        if (need === 'nothing') assert.ok(!Object.values(keys).includes(needKeyOf(item)));
+        else assert.equal(needKeyOf(item), keys[need]);
+      }
+    }
+  });
 
   it('gives each of its 5 values for a finding that meets the test of that value alone', () => {
     const cases: [Built, Need][] = [

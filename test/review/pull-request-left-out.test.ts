@@ -125,7 +125,7 @@ describe('the record of a finding that waits on a person', () => {
     includes(question, '**Against a written rule.**');
     excludes(question, 'Caller->>parse: an empty file');
     includes(question, 'To fit the length GitHub takes, the diagram of this finding is left out');
-    includes(question, '| Option | In the words of deep-review\'s decider |');
+    includes(question, '**Option 1** (stands until an answer, no edit of the code)\n- In the words of deep-review\'s decider:');
     includes(question, 'The decision as deep-review recorded it is left out here to fit the length GitHub takes. Command that prints it: `deep-review report --run run-1 --finding 2`.');
     const fix = at(forms, expected[4]!);
     includes(fix, '**Against a written rule.**');

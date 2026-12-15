@@ -164,7 +164,7 @@ describe('the core of the change in the body', () => {
     includes(triage, `**이유.** ${changeReading.why}\n\n`);
     includes(triage, `<details><summary>이 변경에 대해 더 보기. 출처: 1.</summary>\n\n출처: \`${changeReading.whyFrom[0]!}\`.\n\n</details>`);
     includes(triage, '이 내용은 변경을 가장 먼저 읽는 deep-review의 분류 작업자가 리뷰 전에 자기 말로 쓴 설명이며, 어떤 검증 작업자도 검토하지 않았습니다.');
-    includes(triage, '이 리뷰에 없는 설명 작업자의 답: 변경의 핵심');
+    includes(triage, '이 리뷰에 없는 설명 작업자의 답변: 변경의 핵심');
   });
 });
 
@@ -232,7 +232,7 @@ describe('the reasons to look in where a person should look', () => {
     const none = withReading(run(decisions).fold(), reading({ publicInterface: { holds: false, what: null, files: [] } }));
     assert.equal(needsOf(bodyOf(none, writerAnswer())), '### What needs a person\n\nQuestions: none. Fixes against a written rule: none. Reasons to look: none.\n');
     const inKorean = withReading(withSettings(run(decisions), { 'review.language': 'ko' }, { 'review.language': 'repository' }).fold(), reading({ publicInterface: { holds: false, what: null, files: [] } }));
-    includes(bodyOf(inKorean, writerAnswer()), '질문: 없음. 명문화된 규칙과 다른 수정: 없음. 살펴볼 이유: 없음.');
+    includes(bodyOf(inKorean, writerAnswer()), '질문: 없음. 규칙 예외 수정: 없음. 살펴볼 이유: 없음.');
   });
 
   it('gives the notice that a model wrote the review when it posts the writer\'s sentence on a condition alone', () => {
@@ -252,8 +252,8 @@ describe('the reasons to look in where a person should look', () => {
 
   it('gives the reasons to look in Korean, each finding by its link', () => {
     const state = withAccount(withSettings(run(plausibleFix()), { 'review.language': 'ko' }, { 'review.language': 'repository' }).fold());
-    const looks = looksOf(bodyOf(state, writerAnswer()).replace('### 사람이 살펴볼 곳', '### Where a person should look'));
-    includes(looks, '이 절의 항목을 기다리는 것은 없으며, 답하는 명령도 없습니다.');
+    const looks = looksOf(bodyOf(state, writerAnswer()).replace('### 엔지니어가 살펴볼 곳', '### Where a person should look'));
+    includes(looks, '이 절의 항목을 기다리는 것은 없으며, 답변하는 명령도 없습니다.');
     includes(looks, `- **공개 인터페이스를 바꿉니다.** deep-review 분류 작업자의 원문: parse() can now return null. 이를 보여 주는 파일: ${fileAt(head, 'src/a.ts')}.`);
     includes(looks, '- PLAUSIBLE 판정에 기대는 수정: [지적 사항 2](#finding-2).');
   });

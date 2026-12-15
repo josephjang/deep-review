@@ -20,7 +20,7 @@ import { riskMeanings, riskNotAssessed, riskOlder, type FindingStatus, type GapF
 import { koreanParticle, type FindingNaming, type IdName } from './finding-names.ts';
 import { capitalized } from './markdown.ts';
 import type { WholePiece } from './pull-request-fit.ts';
-import type { FixPass, Need } from './pull-request-view.ts';
+import type { FixPass, Need, NeedKey } from './pull-request-view.ts';
 import type { RelatedEntryGapCause, RelatedListCause } from '../related/gaps.ts';
 import { leaveReasonWords, settleStepWords, type ApprovalReason, type CitationResult, type ApprovingPolicy, type ChangeConditionName, type FindingKind, type LeaveReason, type SettleStep, type VerdictBasis } from './vocabulary.ts';
 
@@ -151,8 +151,6 @@ export interface PullRequestWords {
   readonly conditionsLabel: string;
   readonly none: string;
   readonly notJudged: string;
-  readonly answerNotices: Readonly<Record<FixPass, string>>;
-  /** The notice of how to answer under the items of what needs a person; the text of a question in a comment keeps `answerNotices` (TD8 of the status first). */
   readonly bodyAnswerNotices: Readonly<Record<FixPass, string>>;
   readonly commandLabel: string;
   readonly flagsLabel: string;
@@ -216,10 +214,19 @@ export interface PullRequestWords {
   readonly lateMajorLabel: string;
   readonly areaDiagramsCut: string;
 
-  readonly severityLabel: string;
+  readonly needLabel: string;
+  readonly rejectedShort: string;
+  readonly needSentences: Readonly<Record<NeedKey, string>>;
+  readonly optionMarks: Readonly<Record<'recommended' | 'stands' | 'chosen' | 'edits' | 'keeps', string>>;
+  readonly commentAnswerNotice: string;
+  readonly blockAnswerNotice: string;
+  readonly fixRecordSummary: string;
+  readonly questionRecordSummary: string;
+  readonly unconfirmedSummary: string;
+  readonly recordNotice: string;
+  readonly noCommentNotice: string;
   readonly verdictLabel: string;
   readonly checkedByLabel: string;
-  readonly decisionLabel: string;
   readonly lineLabel: string;
   readonly unverifiedMark: string;
   readonly basisValues: Readonly<Record<VerdictBasis, string>>;
@@ -229,22 +236,18 @@ export interface PullRequestWords {
   readonly unexplainedNotice: string;
   readonly writerReasonLabel: string;
   readonly problemLabel: string;
-  readonly unconfirmedLabel: string;
   readonly unconfirmedKinds: Readonly<Record<'fact' | 'choice', string>>;
-  readonly whyPlausibleLabel: string;
   readonly unconfirmedBefore: string;
   readonly unconfirmedUnverified: string;
   readonly actionLabel: string;
-  readonly askLabel: string;
   readonly departureLabel: string;
   readonly ruleLabel: string;
   readonly sourceLabel: string;
   readonly factLabel: string;
-  readonly departureNotices: Readonly<Record<FixPass, string>>;
   readonly acceptLabel: string;
   readonly rejectLabel: string;
   readonly questionLabel: string;
-  readonly optionColumns: Readonly<Record<'number' | 'means' | 'cost' | 'rule' | 'edits', string>>;
+  readonly optionColumns: Readonly<Record<'means' | 'cost' | 'rule', string>>;
   readonly recommendationLabel: string;
   readonly settledByLabel: string;
   readonly settleSteps: Readonly<Record<SettleStep, string>>;
@@ -255,7 +258,6 @@ export interface PullRequestWords {
   readonly codeLabel: string;
   readonly atBaseLabel: string;
   readonly recordSummary: string;
-  readonly recordNotice: string;
   readonly fixTextLabel: string;
   readonly approachLabel: string;
   readonly rejectedLabel: string;
@@ -541,10 +543,6 @@ const english: PullRequestWords = {
   conditionsLabel: 'Reasons to look',
   none: 'none',
   notJudged: 'not judged for this run',
-  answerNotices: {
-    'to-come': 'The person who ran the review answers on the machine that holds the run, with the command below, and the fix pass then applies the answer. A reply on this pull request is not read yet.',
-    continued: 'Once the fix pass of the run has ended, the person who ran the review answers on the machine that holds the run, with the command below, which applies the answer. A reply on this pull request is not read yet.',
-  },
   bodyAnswerNotices: {
     'to-come': 'To answer, run the command below in the clone that ran this review. The fix pass then applies the answer. deep-review does not read a reply on this pull request yet. If you did not run this review, give your answer to the person who ran it.',
     continued: 'After the fix pass of this run ends, run the command below in the clone that ran this review. The command then applies the answer. deep-review does not read a reply on this pull request yet. If you did not run this review, give your answer to the person who ran it.',
@@ -654,10 +652,39 @@ const english: PullRequestWords = {
   lateMajorLabel: 'Critical or major findings asking after a recorded answer or origin',
   areaDiagramsCut: 'To fit the length GitHub takes, the diagrams of the areas are left out; the writer\'s answer on the machine that holds the run keeps them.',
 
-  severityLabel: 'Severity',
+  needLabel: 'Needs from a person',
+  rejectedShort: 'rejected',
+  needSentences: {
+    fix: 'deep-review decided this fix, but this branch does not change by itself. The person who ran the review applies the fix, or the author makes it.',
+    accepted: 'A person accepted this fix against a written rule.',
+    rejected: 'A person rejected this fix against a written rule, so the fix follows the rule.',
+    answerEdits: 'A person answered the question, and the answer changes the code.',
+    answerKeeps: 'A person answered the question, and the answer changes no code.',
+    setting: 'A setting leaves this finding.',
+    left: 'deep-review leaves this finding as is.',
+    removedByFix: 'The fix of another finding removes this finding.',
+    noDecision: 'This run recorded no decision for this finding.',
+    answer: 'The question is not answered.',
+    acceptOrReject: 'No person reviewed this fix against a written rule. Until a person does, the fix stands as decided.',
+    choice: 'A verifier left a choice to the author, and deep-review did not settle it.',
+    newReview: 'A person recorded an origin that contradicts the decision of deep-review.',
+  },
+  optionMarks: {
+    recommended: 'recommended',
+    stands: 'stands until an answer',
+    chosen: 'chosen by a person',
+    edits: 'edits the code',
+    keeps: 'no edit of the code',
+  },
+  commentAnswerNotice: 'deep-review does not read a reply to this comment yet. "What needs a person" in the body of this review says how to answer.',
+  blockAnswerNotice: 'deep-review does not read a reply on this pull request yet. "What needs a person" above says how to answer.',
+  fixRecordSummary: 'The fix in full, and the decision as deep-review recorded it',
+  questionRecordSummary: 'The options and the grounds as deep-review recorded them',
+  unconfirmedSummary: 'Why it is not CONFIRMED',
+  recordNotice: 'These are the words that deep-review recorded. An answer and a fix by deep-review apply them.',
+  noCommentNotice: 'deep-review puts a line comment only on a finding that it fixes or asks about. No finding of this list has a line comment.',
   verdictLabel: 'Verdict',
   checkedByLabel: 'Checked by',
-  decisionLabel: 'Decision',
   lineLabel: 'Its line',
   unverifiedMark: 'unverified',
   basisValues: { ran: 'running it', traced: 'tracing the code', read: 'reading the code' },
@@ -680,25 +707,18 @@ const english: PullRequestWords = {
   unexplainedNotice: 'deep-review\'s writer did not explain this finding, so it is given in the other workers\' own words: look at it yourself.',
   writerReasonLabel: 'The writer\'s reason',
   problemLabel: '**What goes wrong.**',
-  unconfirmedLabel: '**Why it is not CONFIRMED.**',
   unconfirmedKinds: { fact: 'a fact not settled', choice: 'a choice that remains' },
-  whyPlausibleLabel: 'Why PLAUSIBLE',
   unconfirmedBefore: 'This verdict was recorded before verifiers gave their reason on its own; the report of the run holds its evidence.',
   unconfirmedUnverified: 'No verifier examined it, since its verifier failed twice.',
   actionLabel: '**What deep-review would do.**',
-  askLabel: '**What deep-review asks.**',
   departureLabel: '**Against a written rule.**',
   ruleLabel: 'Rule',
   sourceLabel: 'Source',
   factLabel: 'The decider\'s reason',
-  departureNotices: {
-    'to-come': 'The person who ran the review accepts or rejects this departure on the machine that holds the run; `--fix` makes the fix as decided unless it is rejected first.',
-    continued: 'Once the fix pass of the run has ended, the person who ran the review accepts or rejects this departure on the machine that holds the run; the fix pass sets out to make the fix as decided, and a rejection sends the finding back to a fixer.',
-  },
   acceptLabel: 'Command to accept',
   rejectLabel: 'Command to reject',
   questionLabel: '**The question.**',
-  optionColumns: { number: 'Option', means: 'What it means', cost: 'What it costs', rule: 'The rule from then on', edits: 'Edits the code' },
+  optionColumns: { means: 'What it means', cost: 'What it costs', rule: 'The rule from then on' },
   recommendationLabel: '**Why deep-review recommends it.**',
   settledByLabel: 'Choices settled by',
   settleSteps: settleStepWords,
@@ -713,7 +733,6 @@ const english: PullRequestWords = {
   codeLabel: 'Referenced code',
   atBaseLabel: 'At the merge base',
   recordSummary: 'The decision as deep-review recorded it',
-  recordNotice: 'These are the words an answer and the fix pass apply.',
   fixTextLabel: '**The fix.**',
   approachLabel: 'Approach',
   rejectedLabel: 'Rejected',
@@ -882,9 +901,9 @@ function koreanRefuted(before: string, after: string): IdName {
 
 const korean: PullRequestWords = {
   heading: '## deep-review의 풀 리퀘스트 리뷰',
-  waitingLabel: '사람을 기다림',
-  needValues: { nothing: '없음', answer: '답', 'accept-or-reject': '받아들이거나 거부', choice: '선택 결정', 'new-review': '새 리뷰' },
-  statusWords: { answered: '답함', later: '나중 변경으로 미룸', worstCase: '최악의 경우', personGraded: '사람이 매긴 등급', notAssessed: '평가하지 않음', older: '평가하지 않음, 이전 실행' },
+  waitingLabel: '엔지니어를 기다림',
+  needValues: { nothing: '없음', answer: '답변', 'accept-or-reject': '수락 또는 거부', choice: '선택 결정', 'new-review': '새 리뷰' },
+  statusWords: { answered: '답변함', later: '나중 변경으로 미룸', worstCase: '최악의 경우', personGraded: '사람이 매긴 등급', notAssessed: '평가하지 않음', older: '평가하지 않음, 이전 실행' },
   filesLabel: '바뀐 파일',
   afterLabel: '리뷰 뒤',
   afterValues: { 'to-come': '바꾼 파일 없음', continued: '같은 실행의 수정 단계로 넘어감' },
@@ -932,9 +951,9 @@ const korean: PullRequestWords = {
     critical: 'Critical',
     major: 'Major',
     minor: 'Minor',
-    fix: '고칠 것',
-    ask: '작성자에게 물을 것',
-    leave: '그대로 둘 것',
+    fix: '수정 필요',
+    ask: '질문',
+    leave: '수정 불필요',
     candidates: '후보',
     groups: '중복을 합친 뒤',
     refuted: '반박됨',
@@ -942,53 +961,49 @@ const korean: PullRequestWords = {
     merged: '다른 지적 사항에 합쳐짐',
   },
   nextNotices: {
-    'to-come': '이 리뷰를 실행한 사람이 아래 명령으로 수정과 그때까지 받은 답을 자신의 클론에 적용하고 푸시하기 전까지, 이 브랜치에서는 아무것도 바뀌지 않습니다.',
+    'to-come': '이 리뷰를 실행한 사람이 아래 명령으로 수정과 그때까지 받은 답변을 자신의 클론에 적용하고 푸시하기 전까지, 이 브랜치에서는 아무것도 바뀌지 않습니다.',
     continued: '수정 단계가 바꾼 내용은 이 리뷰를 실행한 사람이 푸시해야 이 브랜치에 반영됩니다.',
     nothing: 'deep-review가 바꾸자는 것이 없으므로, 이 브랜치에서 바꿀 것은 없습니다.',
   },
   fixCommandLabel: '수정을 적용하는 명령',
-  currentDemandLabels: { fixNow: '지금 고칠 것', openQuestions: '답하지 않은 질문', needsNewReview: '새 리뷰가 필요함', changedByOrigin: '기록된 발생 시점으로 바뀐 지적 사항' },
+  currentDemandLabels: { fixNow: '지금 수정 필요', openQuestions: '미답변 질문', needsNewReview: '새 리뷰가 필요함', changedByOrigin: '기록된 발생 시점으로 바뀐 지적 사항' },
   contradictedNextNotice: '기록된 결함 발생 시점이 결정과 맞지 않는 지적 사항이 있습니다. 그런 지적 사항은 수정 단계가 고치지 않으며, 이 풀 리퀘스트를 새로 리뷰해야 합니다.',
 
-  needsHeading: '### 사람이 해야 할 일',
+  needsHeading: '### 엔지니어가 할 일',
   findingLabel: '지적 사항',
   questionItem: '질문',
-  departureItem: '명문화된 규칙과 다른 수정',
-  recommendedLabel: '권하는 선택지',
-  standingLabel: '답하기 전까지 유지되는 선택지',
-  editsLabel: '코드를 고침',
+  departureItem: '규칙 예외 수정',
+  recommendedLabel: '권장 선택지',
+  standingLabel: '미답변 시 적용되는 선택지',
+  editsLabel: '코드 수정',
   currentStatusLabel: '현재 상태',
   questionStatusLabel: '질문 상태',
-  departureStatusLabel: '규칙과 다른 수정 검토',
-  answeredLabel: '고른 선택지',
-  answeredOnLabel: '답한 때',
+  departureStatusLabel: '규칙 예외 검토',
+  answeredLabel: '답변한 선택지',
+  answeredOnLabel: '답변 시각',
   yesNo: { yes: '예', no: '아니오' },
-  questionStatus: { open: '답하지 않음', answered: '답함' },
-  departureStatus: { stands: '검토 전, 결정대로 진행', accepted: '받아들임', rejected: '거부함, 수정은 규칙을 따름' },
+  questionStatus: { open: '미답변', answered: '답변함' },
+  departureStatus: { stands: '검토 전, 결정대로 진행', accepted: '수락함', rejected: '거부함, 수정은 규칙을 따름' },
   conditionLabels: { 'public-interface': '**공개 인터페이스를 바꿉니다.**', 'wide-effect': '**바꾼 파일 밖의 많은 파일에 영향을 줍니다.**' },
   writerUnexplainedLabel: 'deep-review 설명 작업자가 코드에서 설명하지 못함',
   filesShowLabel: '이를 보여 주는 파일',
   plausibleFixesLabel: 'PLAUSIBLE 판정에 기대는 수정',
   questionsLabel: '질문',
-  departuresLabel: '명문화된 규칙과 다른 수정',
+  departuresLabel: '규칙 예외 수정',
   conditionsLabel: '살펴볼 이유',
   none: '없음',
   notJudged: '이 실행에서는 판단하지 않음',
-  answerNotices: {
-    'to-come': '이 리뷰를 실행한 사람이 실행 기록이 있는 컴퓨터에서 아래 명령으로 답하며, 그다음 수정 단계가 그 답을 적용합니다. 이 풀 리퀘스트에 단 답글은 아직 읽지 않습니다.',
-    continued: '그 실행의 수정 단계가 끝난 뒤, 이 리뷰를 실행한 사람이 실행 기록이 있는 컴퓨터에서 아래 명령으로 답하며, 그 명령이 답을 적용합니다. 이 풀 리퀘스트에 단 답글은 아직 읽지 않습니다.',
-  },
   bodyAnswerNotices: {
-    'to-come': '답하려면 이 리뷰를 실행한 클론에서 아래 명령을 실행하세요. 그다음 수정 단계가 그 답을 적용합니다. deep-review는 이 풀 리퀘스트에 단 답글을 아직 읽지 않습니다. 이 리뷰를 직접 실행하지 않았다면, 실행한 사람에게 답을 전하세요.',
-    continued: '이 실행의 수정 단계가 끝난 뒤, 이 리뷰를 실행한 클론에서 아래 명령을 실행하세요. 그 명령이 답을 적용합니다. deep-review는 이 풀 리퀘스트에 단 답글을 아직 읽지 않습니다. 이 리뷰를 직접 실행하지 않았다면, 실행한 사람에게 답을 전하세요.',
+    'to-come': '답변하려면 이 리뷰를 실행한 클론에서 아래 명령을 실행하세요. 그다음 수정 단계가 그 답변을 적용합니다. deep-review는 이 풀 리퀘스트에 단 답글을 아직 읽지 않습니다. 이 리뷰를 직접 실행하지 않았다면, 실행한 사람에게 답변을 전하세요.',
+    continued: '이 실행의 수정 단계가 끝난 뒤, 이 리뷰를 실행한 클론에서 아래 명령을 실행하세요. 그 명령이 답변을 적용합니다. deep-review는 이 풀 리퀘스트에 단 답글을 아직 읽지 않습니다. 이 리뷰를 직접 실행하지 않았다면, 실행한 사람에게 답변을 전하세요.',
   },
   commandLabel: '명령',
   flagsLabel: '함께 쓰는 옵션 (하나)',
   needsWord: '필요:',
-  shortPlaces: { line: '해당 줄의 댓글', body: '이 본문에 있음', left: '그대로 둔 지적 사항 목록에 있음', later: '나중 변경으로 미룬 지적 사항 목록에 있음' },
-  otherNeedsLabel: '사람이 할 일이 있는 다른 지적 사항',
-  looksHeading: '### 사람이 살펴볼 곳',
-  looksNotice: '이 절의 항목을 기다리는 것은 없으며, 답하는 명령도 없습니다.',
+  shortPlaces: { line: '해당 줄의 댓글', body: '이 본문에 있음', left: '수정이 불필요한 지적 사항 목록에 있음', later: '나중 변경으로 미룬 지적 사항 목록에 있음' },
+  otherNeedsLabel: '엔지니어가 할 일이 있는 다른 지적 사항',
+  looksHeading: '### 엔지니어가 살펴볼 곳',
+  looksNotice: '이 절의 항목을 기다리는 것은 없으며, 답변하는 명령도 없습니다.',
 
   notExaminedHeading: '### 이 리뷰가 검토하지 않은 것',
   checksRunLabel: '이 리뷰에서 돌린 검사',
@@ -1057,16 +1072,16 @@ const korean: PullRequestWords = {
   othersHeading: '### 이 리뷰의 다른 부분',
   aboutLabel: '이 리뷰에 대해',
   aboutParts: { how: '진행 방식', words: '용어의 뜻', trust: '믿을 수 있는 정도' },
-  rolesNoticeOlder: 'deep-review는 작업자라고 부르는 모델 세션을 역할마다 따로 실행합니다. 찾는 작업자는 여러 관점에서 결함 후보를 내고, 검증 작업자는 코드를 읽거나 실행해 각 후보를 확인하며, 결정 작업자는 고칠지, 작성자에게 물을지, 그대로 둘지 정하고, 설명 작업자는 이들의 기록으로 이 리뷰를 씁니다.',
-  rolesNotice: 'deep-review는 작업자라고 부르는 모델 세션을 역할마다 따로 실행합니다. 평가 작업자는 결함과 별개로 변경의 위험에 등급을 매기고, 찾는 작업자는 여러 관점에서 결함 후보를 내고, 검증 작업자는 코드를 읽거나 실행해 각 후보를 확인하며, 결정 작업자는 고칠지, 작성자에게 물을지, 그대로 둘지 정하고, 설명 작업자는 이들의 기록으로 이 리뷰를 씁니다.',
+  rolesNoticeOlder: 'deep-review는 작업자라고 부르는 모델 세션을 역할마다 따로 실행합니다. 찾는 작업자는 여러 관점에서 결함 후보를 내고, 검증 작업자는 코드를 읽거나 실행해 각 후보를 확인하며, 결정 작업자는 수정할지, 작성자에게 질문할지, 그대로 둘지 정하고, 설명 작업자는 이들의 기록으로 이 리뷰를 씁니다.',
+  rolesNotice: 'deep-review는 작업자라고 부르는 모델 세션을 역할마다 따로 실행합니다. 평가 작업자는 결함과 별개로 변경의 위험에 등급을 매기고, 찾는 작업자는 여러 관점에서 결함 후보를 내고, 검증 작업자는 코드를 읽거나 실행해 각 후보를 확인하며, 결정 작업자는 수정할지, 작성자에게 질문할지, 그대로 둘지 정하고, 설명 작업자는 이들의 기록으로 이 리뷰를 씁니다.',
   diagram: {
     finders: '찾는 작업자가 후보를 냅니다',
     verifier: '검증 작업자가 각 후보를 실행하거나 따라가 봅니다',
-    decider: '결정 작업자가 고칠지, 물을지, 그대로 둘지 정합니다',
+    decider: '결정 작업자가 수정할지, 질문할지, 그대로 둘지 정합니다',
     writer: '설명 작업자가 리뷰를 씁니다',
     done: '읽기 전용: 완료',
     publish: 'publish가 글을 정리해 이 리뷰를 올립니다',
-    answer: '리뷰를 실행한 사람이 질문에 답합니다',
+    answer: '리뷰를 실행한 사람이 질문에 답변합니다',
     fixers: '수정 작업자가 각 수정을 적용하고 검사합니다',
     continued: '리뷰를 실행한 컴퓨터에서 수정 단계가 시작되었습니다. 수정 단계가 끝나면 바꾼 내용은 그 실행 보고서에 있습니다',
   },
@@ -1074,35 +1089,64 @@ const korean: PullRequestWords = {
   unverifiedMeaning: '검증 안 됨 표시가 붙은 PLAUSIBLE 지적 사항은 검증 작업자가 두 번 실패해 아무도 검토하지 않은 것입니다.',
   severityMeanings: '심각도는 작업자의 판단입니다. critical이나 major 지적 사항은 병합 전에 살펴야 할 것이고, minor 지적 사항은 읽는 사람을 조금 헷갈리게 하는 메시지나 다음 변경에서 서로 어긋날 수 있는 중복 코드처럼 그보다 가벼운 것입니다. 읽는 사람을 큰 실수로 이끄는 메시지는 그 실수에 따라 심각도가 매겨집니다.',
   needMeanings: {
-    waiting: '사람이 할 일이 있는 지적 사항입니다.',
-    answer: '지적 사항의 질문에 아직 답이 없습니다. 리뷰를 실행한 사람이 "사람이 해야 할 일"의 명령으로 답합니다.',
-    'accept-or-reject': '명문화된 규칙과 다른 수정을 아무도 검토하지 않았습니다. 리뷰를 실행한 사람이 같은 명령으로 받아들이거나 거부합니다.',
+    waiting: '엔지니어가 할 일이 있는 지적 사항입니다.',
+    answer: '미답변 질문입니다. 리뷰를 실행한 사람이 "엔지니어가 할 일"의 명령으로 답변합니다.',
+    'accept-or-reject': '규칙 예외 수정을 아직 아무도 검토하지 않았습니다. 리뷰를 실행한 사람이 같은 명령으로 수락하거나 거부합니다.',
     choice: '검증 작업자가 작성자에게 선택을 남겼고, deep-review는 그 선택을 정하지 않았습니다. 변경의 작성자가 선택합니다.',
     'new-review': 'deep-review는 이 지적 사항을 변경 전부터 있던 결함으로 보고 그대로 두었습니다. 사람은 이 변경이 결함을 만들었거나 더 나쁘게 했다고 기록했습니다. 이 풀 리퀘스트를 새로 리뷰해야 합니다.',
   },
 
-  findingsArea: 'deep-review가 고치거나 묻는 major 지적 사항',
-  noMajor: '고치거나 물을 major 지적 사항은 없습니다.',
-  noMajorDecided: '이 리뷰를 쓸 때 고치거나 물을 critical 또는 major 지적 사항은 없었습니다.',
-  lateMajorLabel: '기록된 답이나 발생 시점으로 새로 요구하는 critical 또는 major 지적 사항',
-  areaDiagramsCut: 'GitHub가 받는 길이에 맞추느라 영역의 다이어그램은 뺐습니다. 설명 작업자의 원래 답은 실행 기록이 있는 컴퓨터에 남아 있습니다.',
+  findingsArea: 'deep-review가 수정하거나 질문하는 major 지적 사항',
+  noMajor: '수정하거나 질문할 major 지적 사항은 없습니다.',
+  noMajorDecided: '이 리뷰를 쓸 때 수정하거나 질문할 critical 또는 major 지적 사항은 없었습니다.',
+  lateMajorLabel: '기록된 답변이나 발생 시점으로 새로 요구하는 critical 또는 major 지적 사항',
+  areaDiagramsCut: 'GitHub가 받는 길이에 맞추느라 영역의 다이어그램은 뺐습니다. 설명 작업자의 원래 답변은 실행 기록이 있는 컴퓨터에 남아 있습니다.',
 
-  severityLabel: '심각도',
+  needLabel: '엔지니어가 할 일',
+  rejectedShort: '거부함',
+  needSentences: {
+    fix: 'deep-review가 수정하기로 결정했지만, 브랜치가 자동으로 바뀌지는 않습니다. 리뷰를 실행한 사람이 수정을 적용하거나 작성자가 직접 수정하면 됩니다.',
+    accepted: '엔지니어가 이 수정을 수락했습니다.',
+    rejected: '엔지니어가 이 수정을 거부했으므로, 규칙에 맞게 수정합니다.',
+    answerEdits: '엔지니어가 답변했으며, 답변에 따라 코드를 수정합니다.',
+    answerKeeps: '엔지니어가 답변했으며, 답변에 따라 코드를 그대로 둡니다.',
+    setting: '설정에 따라 그대로 둡니다.',
+    left: 'deep-review가 수정이 불필요하다고 판단했습니다.',
+    removedByFix: '다른 지적 사항을 수정하면 함께 해결됩니다.',
+    noDecision: '이 실행에는 기록된 결정이 없습니다.',
+    answer: '미답변 질문입니다.',
+    acceptOrReject: '아직 검토되지 않은 수정입니다. 검토 전까지는 결정대로 진행합니다.',
+    choice: '검증 작업자가 작성자에게 남긴 선택이 아직 결정되지 않았습니다.',
+    newReview: '엔지니어가 기록한 결함 발생 시점이 deep-review의 결정과 다릅니다.',
+  },
+  optionMarks: {
+    recommended: '권장',
+    stands: '미답변 시 적용',
+    chosen: '선택됨',
+    edits: '코드 수정',
+    keeps: '코드 변경 없음',
+  },
+  commentAnswerNotice: '이 댓글에 답글을 달아도 deep-review는 아직 읽지 못합니다. 답변 방법은 리뷰 본문의 "엔지니어가 할 일"을 참고하세요.',
+  blockAnswerNotice: '이 풀 리퀘스트에 답글을 달아도 deep-review는 아직 읽지 못합니다. 답변 방법은 위의 "엔지니어가 할 일"을 참고하세요.',
+  fixRecordSummary: '수정 내용 전체와 deep-review가 기록한 결정',
+  questionRecordSummary: 'deep-review가 기록한 선택지와 판단 근거',
+  unconfirmedSummary: 'CONFIRMED가 아닌 이유',
+  recordNotice: 'deep-review가 기록한 원문입니다. 답변과 deep-review의 수정은 이 원문을 따릅니다. 원문은 영어일 수 있습니다.',
+  noCommentNotice: 'deep-review는 수정하거나 질문하는 지적 사항에만 줄 댓글을 답니다. 이 목록의 지적 사항에는 줄 댓글이 없습니다.',
   verdictLabel: '판정',
   checkedByLabel: '확인 방법',
-  decisionLabel: '결정',
   lineLabel: '해당 줄',
   unverifiedMark: '검증 안 됨',
   basisValues: { ran: '실행해 재현함', traced: '코드를 따라가 확인함', read: '코드를 읽어 확인함' },
-  decisionValues: { fix: '고칠 것', 'fix-against-rule': '명문화된 규칙과 다르게 고칠 것', ask: '작성자에게 물음', leave: '그대로 둠' },
+  decisionValues: { fix: '수정 필요', 'fix-against-rule': '수정 필요, 규칙 예외', ask: '질문', leave: '수정 불필요' },
   statusValues: {
-    question: '물음',
-    fixed: '고침',
-    'fixed-against-rule': '명문화된 규칙과 다르게 고침',
-    'not-fixed': '고치지 못함',
+    question: '질문',
+    fixed: '수정됨',
+    'fixed-against-rule': '수정됨, 규칙 예외',
+    'not-fixed': '수정하지 못함',
     left: '그대로 둠',
-    planned: '고칠 예정',
-    'planned-against-rule': '명문화된 규칙과 다르게 고칠 예정',
+    planned: '수정 예정',
+    'planned-against-rule': '수정 예정, 규칙 예외',
   },
   lineNotes: {
     'line-not-changed': '이 풀 리퀘스트가 바꾸지 않은 줄',
@@ -1113,26 +1157,19 @@ const korean: PullRequestWords = {
   unexplainedNotice: 'deep-review의 설명 작업자가 이 지적 사항을 설명하지 못해, 다른 작업자의 원문으로 적었습니다. 직접 확인해 주세요.',
   writerReasonLabel: '설명 작업자가 밝힌 이유',
   problemLabel: '**무엇이 잘못되나.**',
-  unconfirmedLabel: '**CONFIRMED가 아닌 이유.**',
   unconfirmedKinds: { fact: '확인하지 못한 사실', choice: '남은 선택' },
-  whyPlausibleLabel: 'PLAUSIBLE인 이유',
   unconfirmedBefore: '이 판정은 검증 작업자가 이유를 따로 밝히기 전에 기록되었습니다. 근거는 실행 보고서에 있습니다.',
   unconfirmedUnverified: '검증 작업자가 두 번 실패해 아무도 검토하지 않았습니다.',
   actionLabel: '**deep-review가 할 일.**',
-  askLabel: '**deep-review가 묻는 것.**',
-  departureLabel: '**명문화된 규칙과 다른 수정.**',
+  departureLabel: '**규칙 예외 수정.**',
   ruleLabel: '규칙',
   sourceLabel: '출처',
   factLabel: '결정 작업자의 이유',
-  departureNotices: {
-    'to-come': '이 리뷰를 실행한 사람이 실행 기록이 있는 컴퓨터에서 이 결정을 받아들이거나 거부합니다. 먼저 거부하지 않으면 `--fix`가 결정대로 고칩니다.',
-    continued: '그 실행의 수정 단계가 끝난 뒤, 이 리뷰를 실행한 사람이 실행 기록이 있는 컴퓨터에서 이 결정을 받아들이거나 거부합니다. 수정 단계는 결정대로 고치려 하며, 거부하면 그 지적 사항은 다시 수정 작업자에게 갑니다.',
-  },
-  acceptLabel: '받아들이는 명령',
+  acceptLabel: '수락하는 명령',
   rejectLabel: '거부하는 명령',
   questionLabel: '**질문.**',
-  optionColumns: { number: '선택지', means: '뜻', cost: '대가', rule: '그 뒤로 따를 규칙', edits: '코드를 고침' },
-  recommendationLabel: '**deep-review가 권하는 이유.**',
+  optionColumns: { means: '의미', cost: '비용', rule: '이후 규칙' },
+  recommendationLabel: '**deep-review가 권장하는 이유.**',
   settledByLabel: '선택을 정한 근거',
   settleSteps: {
     intent: '변경이 밝힌 의도',
@@ -1141,7 +1178,7 @@ const korean: PullRequestWords = {
     kept: '원래 있던 동작을 유지함',
     shape: '주변 코드가 이미 쓰는 형태, 없으면 덜 더하는 형태',
     scope: '수정을 변경 범위 안으로 한정함',
-    none: '실제로 남은 선택이 없음, 고치는 방법이 하나뿐임',
+    none: '실제로 남은 선택이 없음, 수정 방법이 하나뿐임',
   },
   checkedSummary: '검증 작업자가 확인한 방법',
   basisNotices: {
@@ -1154,21 +1191,20 @@ const korean: PullRequestWords = {
   codeLabel: '근거 코드',
   atBaseLabel: 'merge base의 코드',
   recordSummary: 'deep-review가 기록한 결정',
-  recordNotice: '답과 수정 단계가 적용하는 것은 이 원문입니다. 원문은 영어일 수 있습니다.',
   fixTextLabel: '**수정.**',
   approachLabel: '방법',
   rejectedLabel: '택하지 않은 방법',
   rejectedWhyLabel: '이유',
   questionRecordLabel: '질문',
   optionLabel: '선택지',
-  costLabel: '대가',
+  costLabel: '비용',
   groundsLabel: '판단 근거',
   verifierChoiceLabel: '검증 작업자가 작성자에게 남긴 선택',
   settledChoiceLabel: '정한 내용',
   notSettled: 'deep-review가 정하지 않음',
   runLabel: '실행',
-  diagramBroken: '이 리뷰를 실행한 컴퓨터의 경로와 비밀 값을 지우는 과정에서 다이어그램이 깨져 여기서는 뺐습니다. 설명 작업자의 원래 답은 실행 기록이 있는 컴퓨터에 남아 있습니다.',
-  diagramNamesIds: '이 다이어그램은 지적 사항이나 후보를 deep-review 내부 id로 가리키는데, 그 자리에는 리뷰가 그 이름을 쓸 수 없어 여기서는 뺐습니다. 설명 작업자의 원래 답은 실행 기록이 있는 컴퓨터에 남아 있습니다.',
+  diagramBroken: '이 리뷰를 실행한 컴퓨터의 경로와 비밀 값을 지우는 과정에서 다이어그램이 깨져 여기서는 뺐습니다. 설명 작업자의 원래 답변은 실행 기록이 있는 컴퓨터에 남아 있습니다.',
+  diagramNamesIds: '이 다이어그램은 지적 사항이나 후보를 deep-review 내부 id로 가리키는데, 그 자리에는 리뷰가 그 이름을 쓸 수 없어 여기서는 뺐습니다. 설명 작업자의 원래 답변은 실행 기록이 있는 컴퓨터에 남아 있습니다.',
   naming: {
     finding: (number, before, after) => ({
       name: koreanFindingSaid.test(before) ? String(number) : `지적 사항 ${String(number)}`,
@@ -1182,12 +1218,12 @@ const korean: PullRequestWords = {
   },
 
   minorLabels: { total: 'minor 지적 사항', user: '사용자가 보는 것에 영향', code: '코드에만 관한 것', none: '영향 범위를 정하지 않음' },
-  minorFoldLabels: { fix: '고칠 것', ask: '물을 것' },
+  minorFoldLabels: { fix: '수정 필요', ask: '질문' },
   minorCut: 'GitHub가 받는 길이에 맞추느라 minor 지적 사항 목록은 뺐습니다. 실행 보고서에 모두 있습니다.',
   outsideHeading: '### diff 밖의 지적 사항',
   outsideNotice: 'GitHub는 diff에 있는 줄에만 줄 댓글을 받습니다. 아래 지적 사항에는 그런 줄이 없습니다.',
 
-  leftSummary: '그대로 둔 지적 사항',
+  leftSummary: '수정이 불필요한 지적 사항',
   leaveReasons: {
     'outside-change-not-regression': '변경 범위 밖이며 회귀가 아님',
     superseded: '다른 지적 사항의 수정으로 해결됨',
@@ -1195,8 +1231,8 @@ const korean: PullRequestWords = {
     settled: '코드 형태의 선택이며, 지금 코드를 유지하는 쪽으로 정함',
   },
   supersededByLabel: '해결하는 지적 사항',
-  leftWhyLabel: '**deep-review가 그대로 두는 이유.**',
-  leftCut: 'GitHub가 받는 길이에 맞추느라 이 그대로 둔 지적 사항들은 여기에 적지 않았습니다. 실행 보고서에 모두 있습니다.',
+  leftWhyLabel: '**수정이 불필요한 이유.**',
+  leftCut: 'GitHub가 받는 길이에 맞추느라 이 수정이 불필요한 지적 사항들은 여기에 적지 않았습니다. 실행 보고서에 모두 있습니다.',
 
   laterSummary: '나중 변경으로 미룬 지적 사항',
   laterCut: 'GitHub가 받는 길이에 맞추느라 나중 변경으로 미룬 지적 사항들은 여기에 적지 않았습니다. 실행 보고서에 모두 있습니다.',
@@ -1217,7 +1253,7 @@ const korean: PullRequestWords = {
     asked: '설명 작업자가 이 리뷰를 쓴 뒤에 사람이 결함이 생긴 시점을 기록했습니다. 이제 이 리뷰는 deep-review가 결정한 대로 이 지적 사항을 이 변경에서 고치라고 요구합니다.',
     contradicted: '설명 작업자가 이 리뷰를 쓴 뒤에 사람이 결정과 맞지 않는 결함이 생긴 시점을 기록했으므로, 이 결정은 더 이상 적용되지 않습니다. 이 풀 리퀘스트를 새로 리뷰하면 이 기록을 반영합니다.',
   },
-  lateAnswerSettingNotice: '설명 작업자가 이 리뷰를 쓴 뒤에 사람이 위의 설정을 푸는 답을 기록했습니다. 이제 이 리뷰가 요구하는 것은 그 답을 따릅니다.',
+  lateAnswerSettingNotice: '설명 작업자가 이 리뷰를 쓴 뒤에 사람이 위의 설정을 푸는 답변을 기록했습니다. 이제 이 리뷰가 요구하는 것은 그 답변을 따릅니다.',
   lateOriginLabel: '사람이 기록한 결함이 생긴 시점',
   recordedOnLabel: '기록한 시각',
   noteLabel: '메모',
@@ -1228,19 +1264,19 @@ const korean: PullRequestWords = {
   noBasisValue: '기록된 확인 방법 없음',
   modelNotice: '이 리뷰의 문장은 모델이 검증 작업자의 근거와 deep-review의 결정을 바탕으로 썼으며, 그 근거는 실행 보고서에 있습니다. 검증된 것은 그 근거뿐입니다. 표와 이름 붙은 값은 deep-review 자신의 기록이며, 문장이 그와 다를 때는 표와 값이 기준입니다.',
   noExplanation: '이 실행에는 설명 작업자의 설명이 기록되지 않아, 리뷰는 기록과 다른 작업자의 원문으로 적었습니다.',
-  missingLabel: '이 리뷰에 없는 설명 작업자의 답',
-  writerParts: { core: '변경의 핵심', risk: '변경의 위험', conditions: '살펴볼 이유', summary: '요약', areas: '영역', findings: '지적 사항', left: '그대로 둔 지적 사항', refuted: '반박된 후보', 'not-examined': '검토하지 않은 것' },
-  answeredAfterLabel: '설명 작업자가 쓴 뒤에 답한 것',
+  missingLabel: '이 리뷰에 없는 설명 작업자의 답변',
+  writerParts: { core: '변경의 핵심', risk: '변경의 위험', conditions: '살펴볼 이유', summary: '요약', areas: '영역', findings: '지적 사항', left: '수정이 불필요한 지적 사항', refuted: '반박된 후보', 'not-examined': '검토하지 않은 것' },
+  answeredAfterLabel: '설명 작업자가 쓴 뒤에 답변한 것',
 
   lastLabels: { engine: '리뷰한 엔진', runtime: '런타임', models: '모델', run: '실행', commits: '커밋' },
 
   leftOutNotice: '이 리뷰에는 실행의 모든 내용이 담겨 있지 않습니다. GitHub가 받는 길이에 맞추느라 아래 조각을 뺐습니다.',
   leftOutMoreSummary: '뺀 내용을 읽을 수 있는 곳',
-  leftOutMore: '실행 보고서는 이 리뷰를 실행한 사람의 컴퓨터에 있습니다. 위 명령은 그 보고서에서 지적 사항 하나를 근거와 함께 보여 주며, 결정은 그것을 기록한 작업자의 원문으로 보여 줍니다. deep-review 설명 작업자가 쓴 글 가운데 뺀 것은 그 컴퓨터에 있는 설명 작업자의 답에 남아 있으며, 이를 보여 주는 명령은 없습니다. 다이어그램, 지적 사항의 본문, 반박된 후보의 한 줄, 그대로 둔 지적 사항의 이유가 그런 글입니다. 모든 리뷰에 똑같이 들어가는 설명을 보여 주는 명령도 없습니다.',
+  leftOutMore: '실행 보고서는 이 리뷰를 실행한 사람의 컴퓨터에 있습니다. 위 명령은 그 보고서에서 지적 사항 하나를 근거와 함께 보여 주며, 결정은 그것을 기록한 작업자의 원문으로 보여 줍니다. deep-review 설명 작업자가 쓴 글 가운데 뺀 것은 그 컴퓨터에 있는 설명 작업자의 답변에 남아 있으며, 이를 보여 주는 명령은 없습니다. 다이어그램, 지적 사항의 본문, 반박된 후보의 한 줄, 수정이 불필요한 지적 사항의 이유가 그런 글입니다. 모든 리뷰에 똑같이 들어가는 설명을 보여 주는 명령도 없습니다.',
   leftOutLabels: {
     whole: '통째로 뺀 것',
     records: '기록된 결정을 뺀 지적 사항',
-    left: '적지 않은 그대로 둔 지적 사항',
+    left: '적지 않은 수정이 불필요한 지적 사항',
     texts: '본문을 뺀 지적 사항',
     lines: '적지 않은 지적 사항',
     commentRecords: '기록된 결정을 뺀 댓글',
@@ -1254,31 +1290,31 @@ const korean: PullRequestWords = {
   textsLeftLabel: '**본문을 뺀 지적 사항.**',
   textsLeftNotice: 'GitHub가 받는 길이에 맞추느라 아래 지적 사항들의 본문은 뺐습니다. 실행 보고서가 각각을 기록한 작업자의 원문으로 보여 줍니다.',
   linesLeftNotice: 'GitHub가 받는 길이에 맞추느라 이 지적 사항들은 여기에 적지 않았습니다. 실행 보고서가 각각을 보여 줍니다.',
-  coreDiagramCut: 'GitHub가 받는 길이에 맞추느라 변경의 다이어그램은 뺐습니다. 설명 작업자의 원래 답은 실행 기록이 있는 컴퓨터에 남아 있습니다.',
-  findingDiagramCut: 'GitHub가 받는 길이에 맞추느라 이 지적 사항의 다이어그램은 뺐습니다. 설명 작업자의 원래 답은 실행 기록이 있는 컴퓨터에 남아 있습니다.',
-  floorNotice: '이 리뷰의 글은 GitHub가 받는 길이에 들어가지 않아, 실행의 수, 사람을 기다리는 것, 나머지를 읽을 곳만 적었습니다. 이 리뷰를 실행한 사람의 컴퓨터에 있는 실행 보고서는 아래 명령으로 각 지적 사항을 근거와 함께, 결정은 그것을 기록한 작업자의 원문으로 보여 줍니다. deep-review 설명 작업자가 쓴 글은 그 컴퓨터에 있는 설명 작업자의 답에 남아 있으며, 이를 보여 주는 명령은 없습니다.',
-  commentFactsNotice: '이 지적 사항의 본문은 GitHub가 댓글로 받는 길이에 들어가지 않습니다. 실행 보고서가 이 지적 사항을 기록한 작업자의 원문으로 보여 주며, deep-review 설명 작업자가 쓴 본문은 이 리뷰를 실행한 사람의 컴퓨터에 있는 설명 작업자의 답에 남아 있습니다.',
+  coreDiagramCut: 'GitHub가 받는 길이에 맞추느라 변경의 다이어그램은 뺐습니다. 설명 작업자의 원래 답변은 실행 기록이 있는 컴퓨터에 남아 있습니다.',
+  findingDiagramCut: 'GitHub가 받는 길이에 맞추느라 이 지적 사항의 다이어그램은 뺐습니다. 설명 작업자의 원래 답변은 실행 기록이 있는 컴퓨터에 남아 있습니다.',
+  floorNotice: '이 리뷰의 글은 GitHub가 받는 길이에 들어가지 않아, 실행의 수, 엔지니어를 기다리는 것, 나머지를 읽을 곳만 적었습니다. 이 리뷰를 실행한 사람의 컴퓨터에 있는 실행 보고서는 아래 명령으로 각 지적 사항을 근거와 함께, 결정은 그것을 기록한 작업자의 원문으로 보여 줍니다. deep-review 설명 작업자가 쓴 글은 그 컴퓨터에 있는 설명 작업자의 답변에 남아 있으며, 이를 보여 주는 명령은 없습니다.',
+  commentFactsNotice: '이 지적 사항의 본문은 GitHub가 댓글로 받는 길이에 들어가지 않습니다. 실행 보고서가 이 지적 사항을 기록한 작업자의 원문으로 보여 주며, deep-review 설명 작업자가 쓴 본문은 이 리뷰를 실행한 사람의 컴퓨터에 있는 설명 작업자의 답변에 남아 있습니다.',
 
   approvalLabel: '승인',
   approvalValues: { given: '승인함', 'not-given': '승인하지 않음' },
   policyLabel: '정책',
   accountLabel: '계정',
   policyMeanings: {
-    clean: '`clean`: 고치거나 물을 지적 사항이 없고, 위험 등급과 최악의 경우가 모두 `low`이며, 변경이 저장소 설정 파일을 고치지 않을 때 deep-review가 승인합니다.',
-    'minor-ok': '`minor-ok`: 고치거나 물을 critical 또는 major 지적 사항이 없고, 위험 등급과 최악의 경우가 모두 `medium` 이하이며, 변경이 저장소 설정 파일을 고치지 않을 때 deep-review가 승인합니다.',
+    clean: '`clean`: 수정하거나 질문할 지적 사항이 없고, 위험 등급과 최악의 경우가 모두 `low`이며, 변경이 저장소 설정 파일을 고치지 않을 때 deep-review가 승인합니다.',
+    'minor-ok': '`minor-ok`: 수정하거나 질문할 critical 또는 major 지적 사항이 없고, 위험 등급과 최악의 경우가 모두 `medium` 이하이며, 변경이 저장소 설정 파일을 고치지 않을 때 deep-review가 승인합니다.',
   },
   approvalNotices: {
     code: 'deep-review의 코드가 이 리뷰의 기록과 위의 정책으로 이 승인을 했습니다. 이 승인을 위해 diff를 읽은 사람은 없습니다. GitHub에서 이 승인은 위 계정의 승인입니다.',
     person: 'deep-review의 코드가 이 리뷰의 기록과 위의 정책으로 이 승인을 했습니다. 이 승인은 `deep-review answer` 명령이 기록한 데이터를 썼으며, deep-review는 누가 그 명령을 실행했는지 알지 못합니다. GitHub에서 이 승인은 위 계정의 승인입니다.',
   },
   approvalColumns: { condition: '조건', requires: '정책의 요구', review: '이 리뷰' },
-  approvalFindingsRows: { clean: '고치거나 물을 지적 사항', 'minor-ok': '고치거나 물을 critical 또는 major 지적 사항' },
+  approvalFindingsRows: { clean: '수정하거나 질문할 지적 사항', 'minor-ok': '수정하거나 질문할 critical 또는 major 지적 사항' },
   policyFileRow: '저장소 설정 파일의 수정',
   personGradeValue: '사람이 매긴 등급',
-  answersUsedLabel: '조건이 쓴 답',
-  optionValues: { keeps: '코드를 그대로 둠', edits: '코드를 고침' },
-  otherAnswersLabel: '그 밖의 답',
-  notUsedLabels: { left: '그대로 둔 지적 사항', minor: '정책이 따지지 않는 minor 지적 사항', assessor: 'deep-review의 등급과 최악의 경우' },
+  answersUsedLabel: '조건이 쓴 답변',
+  optionValues: { keeps: '코드 변경 없음', edits: '코드 수정' },
+  otherAnswersLabel: '그 밖의 답변',
+  notUsedLabels: { left: '수정이 불필요한 지적 사항', minor: '정책이 따지지 않는 minor 지적 사항', assessor: 'deep-review의 등급과 최악의 경우' },
   notUsedValue: '조건에 쓰지 않음',
   noAssessorGrade: '없음, 평가가 실패함',
   policyReadAtLabel: '정책을 읽은 커밋',
@@ -1295,7 +1331,7 @@ const korean: PullRequestWords = {
   notMetLabel: '충족하지 못한 조건',
   requiresNone: '정책의 요구: 없음',
   requiresLimit: '정책의 요구',
-  findingsReasonLabels: { clean: '고치거나 물을 지적 사항', 'minor-ok': '고치거나 물을 critical 또는 major 지적 사항' },
+  findingsReasonLabels: { clean: '수정하거나 질문할 지적 사항', 'minor-ok': '수정하거나 질문할 critical 또는 major 지적 사항' },
   policyFileReasonLabels: { edits: '변경이 저장소 설정 파일을 고침', unnamed: '실행이 제외한 경로를 모두 밝히지 않아, 변경이 저장소 설정 파일을 고칠 수 있음' },
   approvalLeftLabel: '설정에 따라 고치라고 요구하지 않은 지적 사항',
   approvalLeftLabels: { settings: '설정', person: '이 실행에서 사람이 결함이 생긴 시점을 기록한 것', carried: '이전 실행의 기록을 반영한 것', others: '그 밖의 지적 사항' },

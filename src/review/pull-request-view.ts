@@ -479,6 +479,33 @@ export function needOf(finding: FindingView): Need {
   return 'nothing';
 }
 
+export type NeedKey = 'newReview' | 'answer' | 'acceptOrReject' | 'choice' | 'setting' | 'answerEdits' | 'answerKeeps' | 'rejected' | 'accepted' | 'fix' | 'removedByFix' | 'left' | 'noDecision';
+
+/** The need takes precedence over the reason for the current demand (Table 1 of the design for line comments). */
+export function needKeyOf(finding: FindingView): NeedKey {
+  switch (needOf(finding)) {
+    case 'new-review': return 'newReview';
+    case 'answer': return 'answer';
+    case 'accept-or-reject': return 'acceptOrReject';
+    case 'choice': return 'choice';
+    case 'nothing': break;
+  }
+  switch (finding.demand.current.reason) {
+    case 'setting': return 'setting';
+    case 'answer-edits': return 'answerEdits';
+    case 'answer-keeps': return 'answerKeeps';
+    case 'fix':
+      if (finding.departure?.review?.kind === 'reject') return 'rejected';
+      if (finding.departure?.review?.kind === 'accept') return 'accepted';
+      return 'fix';
+    case 'removed-by-fix': return 'removedByFix';
+    case 'left': return 'left';
+    case 'no-decision': return 'noDecision';
+    case 'question': return 'answer';
+    case 'contradicted': return 'newReview';
+  }
+}
+
 /**
  * Whether a critical or major finding that did not act as decided asks, as
  * its demand stands, for a fix (including a fix of another finding that
