@@ -955,9 +955,10 @@ const gradeValue = (view: FormView, grade: RiskGrade, person: boolean): string =
  * The approval block of an approving review (R9, R10, TD6 of the review
  * that approves), none for any other: the approval with its policy, the
  * layer that set it and the posting account; what the policy approves;
- * the fixed notice of who approves; the table of the conditions; the
+ * the fixed notice of who approves; then, in one fold (R14 of the review
+ * body that gives the status first), the table of the conditions; the
  * answers the conditions used; what the policy did not use; the reasons to
- * look and the gaps; and where the engine read the repository's file.
+ * look and the gaps as a list; and where the engine read the repository's file.
  * Each value is of a closed list, a number, a commit or a login, but for
  * the base branch, a text of GitHub, which passes the cleaning and which
  * the floor leaves out (`say` null), so the block has a length no run
@@ -982,7 +983,7 @@ function approvalBlock(view: FormView, say: Speaker | null): string[][] {
     [words.answersUsedLabel, valueList(used.slice(0, maxNamedAnswers).map((given) => `${words.findingLabel} ${number(given.finding)}: ${words.optionLabel} ${String(given.option + 1)}, ${words.optionValues[given.edits ? 'edits' : 'keeps']}`))],
     ...(used.length > maxNamedAnswers ? [[words.otherAnswersLabel, String(used.length - maxNamedAnswers)] as const] : []),
   ])];
-  return [[head], [words.policyMeanings[policy]], [words.approvalNotices[approvalSourceOf(approval)]], table, answers, leftBySettingLine(view, findings), [notUsedLine(view, policy, approval)], [looksLine(view)], repositoryLine(view, say)];
+  return [[head], [words.policyMeanings[policy]], [words.approvalNotices[approvalSourceOf(approval)]], details(words.approvalMoreSummary, table, answers, leftBySettingLine(view, findings), [notUsedLine(view, policy, approval)], looksItems(view), repositoryLine(view, say))];
 }
 
 /**
@@ -1047,8 +1048,8 @@ function gapLabels(view: FormView): string[] {
     facts.kind === 'related' && facts.form === 'context' ? words.contextLabel : words.gapLabels[facts.kind]))];
 }
 
-/** The reasons to look and what the review did not examine, as the approval block gives them (R9 of the review that approves): each condition that holds by its label, with the fixes on a PLAUSIBLE verdict, or that none holds or none was judged; that no check ran; each kind of gap by its label, or none; and the changed paths `scope.exclude` excluded, with the layer that set it. */
-function looksLine(view: FormView): string {
+/** The reasons to look and what the review did not examine, as the approval block gives them (R9 of the review that approves), each an item of a list (R14 of the review body that gives the status first): each condition that holds by its label, with the fixes on a PLAUSIBLE verdict, or that none holds or none was judged; that no check ran; each kind of gap by its label, or none; and the changed paths `scope.exclude` excluded, with the layer that set it, only when it excluded one. */
+function looksItems(view: FormView): string[] {
   const { words } = view;
   const held = heldConditionsOf(view).map(({ condition }) => words.conditionLabels[condition]);
   const plausible = view.findings.filter(plausibleFix).length;
@@ -1057,15 +1058,15 @@ function looksLine(view: FormView): string {
   const layer = view.review.configuration.settings?.layers['scope.exclude'] ?? null;
   // A label of a condition is a sentence in bold, which ends the fact, so it takes no period of its own.
   const looks = held.length > 0 ? labeledValue(words.conditionsLabel, held.join(' ')) : factsLine([[words.conditionsLabel, view.brief.conditions.state === 'judged' ? words.none : words.notJudged]]);
-  return `${looks} ${factsLine([
-    ...(plausible === 0 ? [] : [[words.plausibleFixesLabel, String(plausible)] as const]),
-    [words.checksRunLabel, words.none],
-    [words.gapsLabel, kinds.length === 0 ? words.none : valueList(kinds)],
-    ...(excluded === 0 ? [] : [[words.gapLabels.excluded, String(excluded)] as const, ...(layer === null ? [] : [[words.setByLabel, words.layers[layer]] as const])]),
-  ])}`;
+  return [
+    plausible === 0 ? looks : `${looks} ${factsLine([[words.plausibleFixesLabel, String(plausible)]])}`,
+    factsLine([[words.checksRunLabel, words.none]]),
+    factsLine([[words.gapsLabel, kinds.length === 0 ? words.none : valueList(kinds)]]),
+    ...(excluded === 0 ? [] : [factsLine([[words.gapLabels.excluded, String(excluded)], ...(layer === null ? [] : [[words.setByLabel, words.layers[layer]] as const])])]),
+  ].map((item) => `- ${item}`);
 }
 
-/** Where the engine read the repository's file (R9 of the review that approves): the commit, and the base branch through the cleaning but in the floor; or that the base holds no such file, or that the run skipped it; then the value of `review.approval` in the file that the run did not follow, and whether the file gives other patterns for `scope.exclude`. */
+/** Where the engine read the repository's file (R9 of the review that approves): its path (R14 of the review body that gives the status first), the commit, and the base branch through the cleaning but in the floor; or that the base holds no such file, or that the run skipped it; then the value of `review.approval` in the file that the run did not follow, and whether the file gives other patterns for `scope.exclude`. */
 function repositoryLine(view: FormView, say: Speaker | null): string[] {
   const { words } = view;
   const settings = view.review.configuration.settings;
@@ -1078,6 +1079,7 @@ function repositoryLine(view: FormView, say: Speaker | null): string[] {
   const value = notFollowed.find((entry) => entry.name === 'review.approval')?.repository;
   const policies: readonly unknown[] = approvalPolicies;
   return [factsLine([
+    [words.policyFileLabel, codeSpan(repositoryConfigPath)],
     ...read,
     ...(policies.includes(value) ? [[words.repositoryValueLabel, codeSpan(value as string)] as const] : []),
     ...(notFollowed.some((entry) => entry.name === 'scope.exclude') ? [[words.excludeDiffersLabel, words.yesNo.yes] as const] : []),
