@@ -288,7 +288,7 @@ export interface DecisionCounts {
 
 /**
  * The counts of the run by decision, from its state, as the writer is told
- * them and the summary's table shows them: a `fix` and an `ask` count
+ * them and the status table shows them: a `fix` and an `ask` count
  * only when the finding acts by its demand as decided (Table 2 of what a
  * review asks), and each other finding counts as left, so the three
  * counts add up to the count of the findings.
