@@ -116,7 +116,7 @@ An item can be of a finding for which `needOf` gives `choice` or `new-review`. T
 
 With no item, the section is one line of 3 or 4 facts. They are `questionsLabel` with `none`, `departuresLabel` with `none`, `conditionsLabel`, and the facts of the other findings that wait. When the count of the reasons to look is above 0, the value of the third fact is that count as a link to `#where-to-look`. Otherwise it is `none` when the run judged the conditions, and `notJudged` when it did not.
 
-The count is `heldConditionsOf(view).length`, plus 1 when a fix on a `PLAUSIBLE` verdict exists (`plausibleFix`). That is the number of items that `reasonsToLook` returns. So a run that did not judge the conditions and has such a fix gets the count 1, as a link.
+The count is the length of `lookReasonsOf(view)`, the reasons to look as data: one for each condition of `heldConditionsOf(view)`, and one more when a fix on a `PLAUSIBLE` verdict exists (`plausibleFix`). `reasonsToLook` writes one item for each of them, so the count is the number of its items. So a run that did not judge the conditions and has such a fix gets the count 1, as a link.
 
 After `answerLine`, `needsSection` writes the line of the other findings that wait on a person (R5, PD20). A finding is on that line when `needOf` gives `choice` or `new-review` and the section has no item for it. The line is a line of facts with the label `otherNeedsLabel` and a list of entries. The line is absent when no finding is on it. In the one-line form with no item, it is the fourth fact of that line.
 
