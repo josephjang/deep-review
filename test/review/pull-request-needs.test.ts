@@ -98,5 +98,8 @@ describe('what needs a person (R5 of the status first)', () => {
     };
     includes(floorOf(withChoice(run(decisions).fold())), `\n\n${en.otherNeedsLabel}: 1.\n`);
     excludes(floorOf(run(decisions).fold()), en.otherNeedsLabel);
+    // An accepted departure with a choice no one settled has an item in the full body that names its need; the floor lists no item, so its count names it.
+    const accepted = withChoice(run().add('answer.recorded', answer('RIPPLE-1', 'accept')).add('answer.recorded', answer('SWEEP-1', 1)).fold());
+    includes(floorOf(accepted), `\n\n${en.otherNeedsLabel}: 1.\n`);
   });
 });
