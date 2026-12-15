@@ -114,7 +114,7 @@ With no fact it returns no line. `commentOf` passes `link` false. `inFullBlock` 
 | `evidence` | `verdictLine`, the fold of the reason for a `PLAUSIBLE` verdict, the fold of how the verifier checked it |
 | `code` | the list of the cases, for a critical or major finding that has cases |
 
-`findingParts` takes one more argument, which says if the text is a line comment. The argument selects `link` of `placeLine`, the notice of how to answer (D7) and the rule of `codeLines` (D10). `joinedParts` joins the 5 parts in this order.
+`findingParts` takes one more argument, which says if the text is a line comment. The argument selects `link` of `placeLine` and the notice of how to answer (D7). The `code` field maps the applicable cases directly (D10). `joinedParts` joins the 5 parts in this order.
 
 `findingFacts` has no caller after this change. A comment, a block in full, the shortest form of a comment (D12) and `leftBlock` (D11) use the new lines. So the function leaves, with the entries `severityLabel` and `decisionLabel`.
 
@@ -177,9 +177,9 @@ It returns `factsLine` of `verdictLabel` with `verdictText`, and `checkedByLabel
 
 `details` writes the fold, with an empty line after the fold title and before the closing tag, as each fold of the form has. The entries `unconfirmedLabel` and `whyPlausibleLabel` leave.
 
-### D10: `codeLines`
+### D10: Case links in `findingParts`
 
-`codeLines` returns the list of the cases for a critical or major finding that has cases, as before this change. In each other case it returns nothing. The link to the own line of a finding is the work of `placeLine` (D3), and only a block of the body gets it.
+`findingParts` selects the cases for a critical or major finding and maps them directly in its `code` field, using `caseLink` for links to either side of the change. In each other case the field is empty. The link to the own line of a finding is the work of `placeLine` (D3), and only a block of the body gets it.
 
 A critical or major finding with no cases had the link to its own line as its line of code. After this change such a finding has no line of code in a line comment, as a minor finding.
 

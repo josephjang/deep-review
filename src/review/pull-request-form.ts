@@ -896,14 +896,6 @@ function caseLink(view: FormView, cited: CitedLines): string {
   return cited.side === 'head' ? link : labeledValue(view.words.atBaseLabel, link);
 }
 
-/** Cases cited by the writer keep their links to either side of the change. */
-function codeLines(view: FormView, finding: FindingView, say: Speaker, minor: boolean): string[] {
-  const { words } = view;
-  const cases = !minor && finding.written !== null ? finding.written.cases : [];
-  if (cases.length > 0) return [`${words.codeLabel}:`, ...cases.map((cited) => `- ${caseLink(view, cited.lines)} ${sentenceText(say.prose(cited.sentence))}`)];
-  return [];
-}
-
 /** The parts of a finding's block, which a comment and the body share. */
 interface FindingParts {
   readonly status: string[];
@@ -916,6 +908,7 @@ interface FindingParts {
 /** Put what the reader needs to decide before the evidence in both places. */
 function findingParts(view: Page, finding: FindingView, say: Speaker, surface: 'comment' | 'block'): FindingParts {
   const minor = isMinor(finding);
+  const cases = !minor && finding.written !== null ? finding.written.cases : [];
   const drawn = findingDiagramShown(finding) ? finding.written?.diagram ?? null : null;
   const diagram = drawn === null ? [] : view.leftOut.diagrams ? [[view.words.findingDiagramCut]] : [[say.diagram(drawn)]];
   return {
@@ -923,7 +916,7 @@ function findingParts(view: Page, finding: FindingView, say: Speaker, surface: '
     explanation: blocks(rankingLine(view, finding, say), ...unexplainedBlocks(view, finding, say), ...problemBlocks(view, finding, say), ...diagram),
     decision: blocks(...lateOriginLines(view, finding, say), ...decisionBlocks(view, finding, say, surface)),
     evidence: blocks([verdictLine(view, finding)], unconfirmedFold(view, finding, say), minor ? [] : checkedLines(view, finding, say)),
-    code: codeLines(view, finding, say, minor),
+    code: cases.length > 0 ? [`${view.words.codeLabel}:`, ...cases.map((cited) => `- ${caseLink(view, cited.lines)} ${sentenceText(say.prose(cited.sentence))}`)] : [],
   };
 }
 
