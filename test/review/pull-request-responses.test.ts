@@ -305,6 +305,20 @@ describe('the next step after an origin a person records after the writer wrote 
     includes(floor.body, en.nextNotices['to-come']);
   });
 
+  it('labels the Korean left list by its original demand when an origin restores a required fix', () => {
+    const history = korean(respondingPullRequest({ major: 'leave' }, [ripple(), sweepLeft]));
+    const before = renderedOf(history.fold(), null);
+    const after = renderedOf(history.add('origin.judged', { id: 'RIPPLE-1', value: 'introduced', note: null }).fold(), null);
+    const restored = sectionOf(after.body, `<details><summary>${ko.leftSummary}: 2</summary>`);
+    includes(restored, '**지적 사항 1 (major, 수정 필요)**');
+    includes(restored, '현재 상태: 수정 예정.');
+    for (const form of [after, before]) {
+      includes(form.body, '<details><summary>처음에 그대로 둔 지적 사항: 2</summary>');
+      excludes(form.body, '수정이 불필요한 지적 사항');
+      assert.equal(form.comments.length, 0);
+    }
+  });
+
   it('takes the counts and the notices from the Korean table', () => {
     const after = renderedOf(korean(promoted()).fold(), null);
     const given = sectionOf(after.body, ko.heading);
