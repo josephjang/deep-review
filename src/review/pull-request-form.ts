@@ -768,7 +768,8 @@ function departureRecord(view: FormView, finding: FindingView, say: Speaker): st
 type Question = NonNullable<FindingView['question']>;
 
 /** Keep each option and its marks together even in a narrow diff. */
-function optionsCards(words: PullRequestWords, question: Question, open: boolean, ask: NonNullable<FindingView['written']>['ask'], say: Speaker): string[][] {
+function optionsCards(words: PullRequestWords, question: Question, ask: NonNullable<FindingView['written']>['ask'], say: Speaker): string[][] {
+  const open = question.answer === null || question.answer.option === null;
   const columns = words.optionColumns;
   const text = (writer: string | undefined, recorded: string): string => writer === undefined ? say.sentence(recorded) : sentenceText(say.prose(writer));
   return question.options.map((option) => {
@@ -795,7 +796,7 @@ function questionBlocks(view: FormView, finding: FindingView, say: Speaker, surf
   const { ask } = content;
   const asked = ask === null ? recordedWords(view, 'decider', say.sentence(question.question)) : sentenceText(say.prose(ask.question));
   const open = openQuestion(finding);
-  const parts = [[`${words.questionLabel} ${asked}`], ...optionsCards(words, question, open, ask, say)];
+  const parts = [[`${words.questionLabel} ${asked}`], ...optionsCards(words, question, ask, say)];
   if (ask !== null) parts.push([`${words.recommendationLabel} ${sentenceText(say.prose(ask.recommendation))}`]);
   if (open) {
     const command = factsLine([[words.commandLabel, codeSpan(answerCommand(view.state.id, finding.finding.number, '--option <k>'))]]);
