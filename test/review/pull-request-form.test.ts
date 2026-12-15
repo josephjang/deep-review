@@ -1058,6 +1058,9 @@ describe('the fit of the review (R2, R6 of the review that always posts)', () =>
     ].join('\n'));
     for (const other of over.comments.filter((posted) => posted.finding !== 'RIPPLE-1')) assert.equal(other.body, plain.comments.find((posted) => posted.finding === other.finding)!.body);
     includes(over.body, 'Comments with their facts alone: 1.');
-    assert.equal(over.body.replace(/This review does not hold all of the run[^\n]*\n\n<details><summary>Where to read what is left out<\/summary>\n\n[^\n]*\n\n<\/details>\n\n/, ''), plain.body);
+    // The body differs only by the notice of what is left out and by naming, as the place of finding 1's text, the command that prints it instead of its comment, which no longer holds the text.
+    const placed = plain.body.replaceAll('/src/a.ts#L4) (comment on that line)', '/src/a.ts#L4) (Command that prints it: `deep-review report --run run-1 --finding 1`)');
+    assert.notEqual(placed, plain.body);
+    assert.equal(over.body.replace(/This review does not hold all of the run[^\n]*\n\n<details><summary>Where to read what is left out<\/summary>\n\n[^\n]*\n\n<\/details>\n\n/, ''), placed);
   });
 });
