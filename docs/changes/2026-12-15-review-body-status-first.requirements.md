@@ -261,7 +261,9 @@ The status table is the first text below the heading. It has one row and 5 colum
 
 The column "Waiting on a person" gives the number of findings that need something from a person. Code computes what a finding needs with one helper, from the demand as it stands (R17). The parentheses give the number of findings for each of the 4 things that a finding can need (R17).
 
-The columns "To fix", "To ask the author" and "Left as is" count the findings by the demand as decided. These are the counts of the table in "Summary" before this change, which the summary of the writer also states. "To fix" gives its count by severity. "To ask the author" gives the number of questions that have an answer. "Left as is" gives the number of findings in the list for a later change.
+The columns "To fix", "To ask the author" and "Left as is" count the findings by the demand as decided. These are the counts of the table in "Summary" before this change, which the summary of the writer also states.
+
+"To fix" gives its count by severity, over the same findings. So the counts by severity add up to the count of the cell. A finding left as superseded, which the fix of another finding removes, counts as left, as before this change. "To ask the author" gives the number of questions that have an answer. "Left as is" gives the number of findings in the list for a later change.
 
 The column "Risk of the change" gives the grade. It gives the worst case if the worst case is different from the grade. It gives the grade of a person if a person recorded one. For a run with no grade of deep-review, it gives one of 2 fixed values. One value says that the assessment failed. The other says that the run is older than the assessment.
 

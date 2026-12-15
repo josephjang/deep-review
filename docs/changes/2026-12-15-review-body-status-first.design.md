@@ -67,7 +67,7 @@ export function needOf(finding: FindingView): Need;
 The table is made with `factsTable`, with 5 column heads from the table of words and one row. Each cell is built from numbers and from values of closed lists:
 
 - The first cell counts the findings whose `needOf` is not `nothing`. Its parentheses give the count of each value above 0, under the words of `needValues`.
-- The second cell is `decided.fix`. Its parentheses come from `severityCounts`, over the findings whose demand as decided is an edit.
+- The second cell is `decided.fix`. Its parentheses come from `severityCounts`, over the findings that `decisionCountsOf` counts as `fix`. Each such finding acts, and its decision is `fix`. A finding left as superseded is not among them, but its demand as decided is an edit (the reason `removed-by-fix`). It does not act, so `decisionCountsOf` counts it as left. Thus the counts by severity add up to the count of the cell.
 - The third cell is `decided.ask`. Its parentheses give the count of those findings that have an answer, when that count is above 0.
 - The fourth cell is `decided.leave`. Its parentheses give the count of `listedLater`, when that count is above 0.
 - The fifth cell is the grade of the risk. Its parentheses give the worst case when it is different, and the grade of a person when one is recorded. For a run with no grade of deep-review, the cell is one of 2 fixed values.
@@ -397,6 +397,7 @@ The tests of the renderer under `test/review/` get the new expected texts. Each 
 
 - the order of the sections
 - the cells of the status table, for each value of `needOf`
+- the cell "To fix" in a run with a finding left as superseded, whose counts by severity add up to the count of the cell
 - the last lines
 - the fold of the core, with 1 paragraph and with more
 - "What needs a person", with items and with none
