@@ -1644,8 +1644,8 @@ function notExaminedSection(view: Page, say: Speaker): Section {
   return { lines: blocks([words.notExaminedHeading], ...written, items, details(labeledValue(words.refutedSummary, String(count)), entries)) };
 }
 
-/** The heading above the 2 folded lists and the fold of what is the same in each review, so a reader does not read them as a part of what the review did not examine (R11 of the review body that gives the status first); in each body, since `aboutSection` always gives its fold. */
-const othersSection = (view: Page): Section => ({ lines: [view.words.othersHeading] });
+/** The 2 folded lists and the fold of what is the same in each review under their heading, so a reader does not read them as a part of what the review did not examine (R11 of the review body that gives the status first). */
+const othersSection = (view: Page, say: Speaker): Section => ({ lines: blocks([view.words.othersHeading], laterSection(view, say).lines, leftSection(view, say).lines, aboutSection(view).lines) });
 
 /**
  * What is the same in each review, with the tables of trust, as one fold
@@ -2082,10 +2082,7 @@ function renderBody(view: FormView, leftOut: LeftOut, commentsLeftOut: readonly 
     outsideSection(page, say),
     looksSection(page, say),
     notExaminedSection(page, say),
-    othersSection(page),
-    laterSection(page, say),
-    leftSection(page, say),
-    aboutSection(page),
+    othersSection(page, say),
     lastSection(page, say),
   ].filter((section) => section.lines.length > 0);
   return { text: sections.map((section) => section.lines.join('\n')).join('\n\n'), secrets: say.secrets() };
