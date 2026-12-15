@@ -164,7 +164,7 @@ describe('replayDecider', { timeout: 600_000 }, () => {
     const review = read(output, reviewFileName);
     assert.ok(review.startsWith(`Dry run: run ${runId} would post one review to https://github.com/acme/widgets/pull/42`), review);
     const body = review.slice(review.indexOf('--- The body of the review'), review.indexOf('--- The end of the body ---'));
-    assert.match(body, /### What needs a person\n\n- \*\*Question: \[Finding 1\]\(.*\)\.\*\* In the words of deep-review's decider: Fake question for \[0\]\?/, 'what needs a person asks the question in the decider\'s recorded words');
+    assert.match(body, /### What needs a person\n\n- \*\*Question: [^\n]*Finding 1\*\*[^\n]*\)\. In the words of deep-review's decider: Fake question for \[0\]\?/, 'what needs a person asks the question in the decider\'s recorded words');
     assert.ok(body.includes(`Choice its verifier left to the author: ${sweepChoice} Settled as: not settled by deep-review`), 'the verifier\'s choice of the finding left as is is shown');
     assert.ok(body.includes('deep-review recorded no explanation by its writer for this run, so the review gives the record and the other workers\' own words.'), 'the review gives the record and the workers\' recorded words');
     assert.match(review, /^--- The comment of finding 2 \(SCAN-2\) on src\/b\.ts:1, /m);

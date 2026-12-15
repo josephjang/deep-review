@@ -45,7 +45,7 @@ import { shownCommitLength } from '../related/scope.ts';
 import type { CitationResult } from './vocabulary.ts';
 import { firstFit, fitOrder, leftOutOf, nothingLeftOut, takes, type FitStep, type LeftOut } from './pull-request-fit.ts';
 import type { ApprovalSource, DecisionValue, LeftOutKind, LineNote, PullRequestWords, RecordedSpeaker, WholePiece, WriterPart } from './pull-request-words.ts';
-import { acts, areaDiagramsShown, asksLate, asksNow, contradictedNow, coreDiagramShown, editsNow, findingDiagramShown, formViewOf, hasRecord, inFull, isMinor, leftAsIs, leftNoticeOf, listedLater, majorActing, minorActing, needOf, openDeparture, openQuestion, plausibleFix, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type PullRequestFormInput } from './pull-request-view.ts';
+import { acts, areaDiagramsShown, asksLate, asksNow, contradictedNow, coreDiagramShown, editsNow, findingDiagramShown, formViewOf, hasRecord, inFull, isMinor, leftAsIs, leftNoticeOf, listedLater, majorActing, minorActing, needOf, openDeparture, openQuestion, plausibleFix, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type Need, type PullRequestFormInput } from './pull-request-view.ts';
 import { shortRunId } from './runs.ts';
 import { choicesShown } from './state.ts';
 import { approvalPolicies, severities, type ApprovingPolicy, type ChangeConditionName, type FindingPlace, type PlaceReason, type RiskGrade } from './vocabulary.ts';
@@ -389,6 +389,46 @@ function findingRefs(view: Page, numbers: readonly number[]): string {
     return finding === undefined ? String(number) : findingRef(view, finding);
   }));
 }
+
+/** The id of the anchor of where a person should look, which the line of what needs a person links (TD6 of the status first). */
+const looksAnchor = 'where-to-look';
+
+/**
+ * The name of a finding as a short line and an item of what needs a
+ * person give it: a link to its block or item only when the body holds it
+ * there, so the name of a finding on a line, whose place links its line,
+ * is no link (part 1 of `shortLine` of the status first).
+ */
+const findingName = (view: Page, finding: FindingView): string => {
+  const said = `${view.words.findingLabel} ${String(finding.finding.number)}`;
+  const shown = shownAs(view, finding);
+  return finding.placement.place === 'body' && (shown === 'block' || shown === 'item') ? `[${said}](#${findingAnchor(finding.finding.number)})` : said;
+};
+
+/**
+ * Where a reader finds the text of a finding (parts 5 and 6 of `shortLine`
+ * of the status first): the comment on its line, this body, or the fold of
+ * its list for a finding left as is; or, when a step took its text, the
+ * command that prints it.
+ */
+function textPlace(view: Page, finding: FindingView): string {
+  const { words } = view;
+  if (finding.placement.place === 'line') return words.shortPlaces.line;
+  if (shownAs(view, finding) === 'block') return acts(finding) ? words.shortPlaces.body : words.shortPlaces[listedLater(finding) ? 'later' : 'left'];
+  return labeledValue(words.printCommandLabel, codeSpan(reportCommand(view, finding.finding.number)));
+}
+
+/** The need of a finding that no item of what needs a person answers: a choice to settle or a new review; null for any other (R5 of the status first). */
+const otherNeedOf = (finding: FindingView): Extract<Need, 'choice' | 'new-review'> | null => {
+  const need = needOf(finding);
+  return need === 'choice' || need === 'new-review' ? need : null;
+};
+
+/** That what needs a person gives the finding an item: a question, or a fix against a written rule. */
+const needsItem = (finding: FindingView): boolean => (finding.decision?.decision === 'ask' && finding.question !== null) || finding.departure !== null;
+
+/** The findings that wait on a person and have no item in what needs a person, so its line of the other findings names each (R5, PD20 of the status first). */
+const otherNeeding = (view: FormView): FindingView[] => view.findings.filter((finding) => !needsItem(finding) && otherNeedOf(finding) !== null);
 
 /** The status the demand as decided gives a finding in a run that only reviewed, so a status that differs is one an answer or an origin of a person gave (R6 of the review in the writer's words; Table 2 of what a review asks). */
 function decidedStatus(finding: FindingView): FindingStatus {
@@ -1244,12 +1284,13 @@ function commentCounts(view: Page): (readonly [string, string])[] {
  * with the count of the comments that lost a piece and the command that
  * prints a finding; the notice of what happens next; what the two grades
  * of the risk mean, for a run that has them; the heading of what needs a
- * person, with the command that answers a question or a fix; each condition that holds, as
- * its label, or, when none is listed, the fixed label that none holds or
- * that none was judged, and the number of fixes on a PLAUSIBLE verdict,
- * the labels and the number after the fixed notice that nothing waits on
- * them and no command answers them, as the full body gives it;
- * the fixed line that no check ran in the review, or that the fix pass
+ * person, with the command that answers a question or a fix and the count
+ * of the other findings that wait on a person; the heading of where a
+ * person should look with its fixed notice that nothing waits on its
+ * items, then each condition that holds, as its label, or the fixed value
+ * that none holds or that none was judged, and the number of fixes on a
+ * PLAUSIBLE verdict, as the full body gives them (R16 of the status
+ * first); the fixed line that no check ran in the review, or that the fix pass
  * runs the checks, then each kind of gap the run has, as its label, or
  * that it has none; the tables of the verdicts and of how
  * the findings were checked, with the notice that a model wrote the
@@ -1265,8 +1306,9 @@ function floorBody(view: Page): string {
   const plausible = view.findings.filter(plausibleFix).length;
   const held = heldConditionsOf(view);
   // With no condition listed, the fixed label says that none holds or that none was judged, as the full body says it, so a run whose conditions were never judged does not read as one where none hold.
-  const conditions = held.length > 0 ? [] : [factsLine([[words.conditionsLabel, view.brief.conditions.state === 'judged' ? words.none : words.notJudged]])];
-  const looks = [...held.map(({ condition }) => words.conditionLabels[condition]), ...(plausible === 0 ? [] : [factsLine([[words.plausibleFixesLabel, String(plausible)]])])].map((item) => `- ${item}`);
+  const conditions = held.length > 0 ? held.map(({ condition }) => words.conditionLabels[condition]) : [factsLine([[words.conditionsLabel, view.brief.conditions.state === 'judged' ? words.none : words.notJudged]])];
+  const looks = [...conditions, ...(plausible === 0 ? [] : [factsLine([[words.plausibleFixesLabel, String(plausible)]])])].map((item) => `- ${item}`);
+  const others = otherNeeding(view).length;
   const kinds = gapLabels(view);
   // The fixed line that no check ran, or that the fix pass runs them, first, as the full body gives it, so the floor claims no coverage the run did not have.
   const checks = view.fixPass === 'continued' ? words.noCheckContinued : factsLine([[words.checksRunLabel, words.none]]);
@@ -1281,9 +1323,10 @@ function floorBody(view: Page): string {
     ...floorRisk(view),
     [words.needsHeading],
     answerLine(view),
-    conditions,
-    // The fixed notice before the reasons to look, as the full body gives it, so that right under the command that answers they do not read as items it answers.
-    ...(looks.length === 0 ? [] : [[words.looksNotice], looks]),
+    others === 0 ? [] : [factsLine([[words.otherNeedsLabel, String(others)]])],
+    [words.looksHeading],
+    [words.looksNotice],
+    looks,
     [words.notExaminedHeading],
     gaps,
     [words.trustHeading],
@@ -1365,23 +1408,30 @@ function personGradeLine(view: FormView, risk: Exclude<BriefRisk, { readonly sta
 const briefCommand = (view: FormView): string => codeSpan(`deep-review report --run ${shortRunId(view.state.id)} --brief`);
 
 /**
- * The risk of the change (R10 to R14 of the risk of a change), right after
- * its core: for an assessed run, the two grades as facts, what the grades
- * mean, a person's grade when one was recorded before the review is made,
- * the writer's text of what is at stake or, when its part is missing, the
- * assessor's sentence as its recorded words, an item for each fact not
- * confirmed in the writer's sentence or the assessor's words, and folded
+ * Where a person should look (R9 of the status first; R10 to R14 of the
+ * risk of a change), under its anchor: the fixed notice that nothing waits
+ * on its items; for an assessed run, the two grades as facts, a person's
+ * grade when one was recorded before the review is made, the writer's
+ * text of what is at stake or, when its part is missing, the assessor's
+ * sentence as its recorded words, and an item for each fact not confirmed
+ * in the writer's sentence or the assessor's words; for a run whose
+ * assessment failed, the fixed line that the risk was not assessed and a
+ * person's grade under it; for an older run, its fixed line alone. Then
+ * the reasons to look, after the fixed value that none holds or that none
+ * was judged when no condition holds; then, for an assessed run, folded
  * the assessor's reasons as recorded, each file a link at the reviewed
- * head or at the merge base; or, when the order took the fold, the
- * notice and the command that prints them. For a run whose assessment
- * failed, the fixed line that the risk was not assessed and a person's
- * grade under it; for an older run, its fixed line alone.
+ * head or at the merge base, or, when the order took the fold, the notice
+ * and the command that prints them.
  */
-function riskSection(view: Page, say: Speaker): Section {
+function looksSection(view: Page, say: Speaker): Section {
   const { words } = view;
   const { risk } = view.brief;
-  if (risk.state === 'older') return { lines: [words.riskOlder] };
-  if (risk.state === 'failed') return { lines: blocks([words.riskHeading], [words.riskNotAssessed], personGradeLine(view, risk, say)) };
+  const head = [[`<a id="${looksAnchor}"></a>`], [words.looksHeading], [words.looksNotice]];
+  const none = heldConditionsOf(view).length > 0 ? [] : [`- ${factsLine([[words.conditionsLabel, view.brief.conditions.state === 'judged' ? words.none : words.notJudged]])}`];
+  if (risk.state !== 'assessed') {
+    const grade = risk.state === 'older' ? [[words.riskOlder]] : [[words.riskNotAssessed], personGradeLine(view, risk, say)];
+    return { lines: blocks(...head, ...grade, [...none, ...reasonsToLook(view, say)]) };
+  }
   const written = view.risk;
   const text = written === null ? [[recordedWords(view, 'assessor', sentenceText(say.words(risk.summary)))]] : say.paragraphs(written.text).map((paragraph) => [paragraph]);
   const facts = risk.unconfirmed.map((entry, index) => {
@@ -1390,9 +1440,11 @@ function riskSection(view: Page, say: Speaker): Section {
     const recorded = recordedWords(view, 'assessor', sentenceText(say.words(entry.fact)));
     return `- ${words.notConfirmedLabel} ${recorded} ${words.lookedLabel}: ${sentenceText(say.words(entry.looked))} ${words.effectLabel}: ${sentenceText(say.words(entry.effect))}`;
   });
+  // The facts not confirmed and the reasons to look are one list, so it reads as the items of the section.
+  const items = [...facts, ...none, ...reasonsToLook(view, say)];
   const reasons = risk.reasons.map((reason) => `- ${sentenceText(say.words(reason.fact))} ${factsLine([[words.filesShowLabel, valueList(reason.files.map((file) => fileLink(view, file, say)))]])}`);
   const fold = view.leftOut.riskReasons ? [`${words.riskReasonsCut} ${factsLine([[words.printCommandLabel, briefCommand(view)]])}`] : details(words.riskReasonsSummary, reasons);
-  return { lines: blocks([words.riskHeading], [gradeFacts(view, risk)], [words.riskMeanings], personGradeLine(view, risk, say), ...text, facts, fold) };
+  return { lines: blocks(...head, [gradeFacts(view, risk)], personGradeLine(view, risk, say), ...text, items, fold) };
 }
 
 /** What the grades of the risk mean, which the floor gives after its notice for a run with a grade of deep-review's, whose grades the status table gives (R10 of the risk of a change). */
@@ -1454,16 +1506,24 @@ function reasonsToLook(view: Page, say: Speaker): string[] {
 }
 
 /**
- * What needs a person (R2, R8; R6, R7 of the core of the change on the
- * pull request): each question and each fix against a written rule, with
- * a link to where it is read, the writer's text and its facts, then the
- * notice of how a person answers with the command; then the reasons to
- * look, which nothing waits on; or, when nothing is listed, the facts
- * that say so.
+ * What needs a person (R2, R8; R5 of the status first): each question and
+ * each fix against a written rule, its name a link only to a block the
+ * body holds, its place and where its text is, with what else it needs
+ * from a person, then the writer's text and its facts; the notice of how
+ * a person answers with the command; and the line of the other findings
+ * that wait on a person. With no item, one line of facts: no question, no
+ * fix against a written rule, the count of the reasons to look as a link
+ * to where a person should look, or that there are none or that none was
+ * judged, and the other findings that wait.
  */
 function needsSection(view: Page, say: Speaker): Section {
   const { words } = view;
-  const item = (label: string, finding: FindingView, text: readonly string[], facts: readonly (readonly [string, string])[]): string => `- ${[`**${label}: ${findingRef(view, finding)}.**`, ...text, factsLine(facts)].join(' ')}`;
+  const item = (label: string, finding: FindingView, text: readonly string[], facts: readonly (readonly [string, string])[]): string => {
+    const need = otherNeedOf(finding);
+    const where = valueList([textPlace(view, finding), ...(need === null ? [] : [`${words.needsWord} ${words.needValues[need]}`])]);
+    const place = finding.placement.location === null ? '' : ` - ${locationLink(view, finding.placement.location)}`;
+    return `- ${[`**${label}: ${findingName(view, finding)}**${place} (${where}).`, ...text, factsLine(facts)].join(' ')}`;
+  };
   const questions = view.findings.flatMap((finding) => {
     const { question } = finding;
     if (finding.decision?.decision !== 'ask' || question === null) return [];
@@ -1479,10 +1539,16 @@ function needsSection(view: Page, say: Speaker): Section {
     return [item(words.departureItem, finding, text, departureFacts(view, finding))];
   });
   const items = [...questions, ...departures];
-  const looks = reasonsToLook(view, say);
-  const answer = answerLine(view);
-  const none = items.length === 0 ? [[factsLine([[words.questionsLabel, words.none], [words.departuresLabel, words.none], ...(looks.length > 0 ? [] : [[words.conditionsLabel, view.brief.conditions.state === 'judged' ? words.none : words.notJudged] as const])])]] : [];
-  return { lines: blocks([words.needsHeading], ...none, items, answer, ...(looks.length === 0 ? [] : [[words.looksNotice], looks])) };
+  const others = otherNeeding(view).map((finding) => {
+    const place = finding.placement.location === null ? [] : [locationLink(view, finding.placement.location)];
+    return `${findingName(view, finding)} (${valueList([words.needValues[otherNeedOf(finding)!], ...place, textPlace(view, finding)])})`;
+  });
+  const other = others.length === 0 ? [] : [[words.otherNeedsLabel, valueList(others)] as const];
+  if (items.length > 0) return { lines: blocks([words.needsHeading], items, answerLine(view), other.length === 0 ? [] : [factsLine(other)]) };
+  // The count is the number of items where a person should look lists: each condition that holds, and the line of the fixes on a PLAUSIBLE verdict.
+  const reasons = heldConditionsOf(view).length + (view.findings.some(plausibleFix) ? 1 : 0);
+  const looks = reasons > 0 ? `[${String(reasons)}](#${looksAnchor})` : view.brief.conditions.state === 'judged' ? words.none : words.notJudged;
+  return { lines: blocks([words.needsHeading], [factsLine([[words.questionsLabel, words.none], [words.departuresLabel, words.none], [words.conditionsLabel, looks], ...other])]) };
 }
 
 /**
@@ -1498,7 +1564,7 @@ function answerLine(view: FormView): string[] {
   const departures = view.findings.some(openDeparture);
   if (!questions && !departures) return [];
   const flags = [...(questions ? ['--option <k>'] : []), ...(departures ? ['--accept', '--reject'] : [])].map(codeSpan);
-  return [`${words.answerNotices[view.fixPass]} ${factsLine([[words.commandLabel, codeSpan(`deep-review ${answerArguments(view.state.id, '<n>', '').trimEnd()}`)], [words.flagsLabel, valueList(flags)]])}`];
+  return [`${words.bodyAnswerNotices[view.fixPass]} ${factsLine([[words.commandLabel, codeSpan(`deep-review ${answerArguments(view.state.id, '<n>', '').trimEnd()}`)], [words.flagsLabel, valueList(flags)]])}`];
 }
 
 /** A gap of what the review did not examine as facts under the label of its kind (R5, R8 of the review in the writer's words). */
@@ -1938,14 +2004,14 @@ function renderBody(view: FormView, leftOut: LeftOut, commentsLeftOut: readonly 
   const sections = [
     headingSection(page, say),
     coreSection(page, say),
-    riskSection(page, say),
-    summarySection(page, say),
     needsSection(page, say),
+    summarySection(page, say),
+    areasSection(page, say),
+    minorSection(page, say),
+    inFullSection(page, say),
+    looksSection(page, say),
     notExaminedSection(page, say),
     howSection(page),
-    areasSection(page, say),
-    inFullSection(page, say),
-    minorSection(page, say),
     laterSection(page, say),
     leftSection(page, say),
     trustSection(page),

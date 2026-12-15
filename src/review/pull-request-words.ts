@@ -104,7 +104,6 @@ export interface PullRequestWords {
   readonly coreNone: Readonly<Record<'none' | 'unrecorded', string>>;
   readonly recorded: Readonly<Record<RecordedSpeaker, string>>;
 
-  readonly riskHeading: string;
   readonly riskGradeLabel: string;
   readonly riskWorstCaseLabel: string;
   readonly riskMeanings: string;
@@ -154,8 +153,16 @@ export interface PullRequestWords {
   readonly none: string;
   readonly notJudged: string;
   readonly answerNotices: Readonly<Record<FixPass, string>>;
+  /** The notice of how to answer under the items of what needs a person; the text of a question in a comment keeps `answerNotices` (TD8 of the status first). */
+  readonly bodyAnswerNotices: Readonly<Record<FixPass, string>>;
   readonly commandLabel: string;
   readonly flagsLabel: string;
+  /** The word before what a finding needs from a person, in a short line and an item of what needs a person. */
+  readonly needsWord: string;
+  /** Where a reader finds the text of a finding, in a short line, an item of what needs a person and the line of the other findings that need a person. */
+  readonly shortPlaces: Readonly<Record<'line' | 'body' | 'left' | 'later', string>>;
+  readonly otherNeedsLabel: string;
+  readonly looksHeading: string;
   readonly looksNotice: string;
 
   readonly notExaminedHeading: string;
@@ -465,7 +472,6 @@ const english: PullRequestWords = {
     verifier: 'In the words of its verifier',
   },
 
-  riskHeading: '### How much is at stake in this change',
   riskGradeLabel: 'Risk of the change',
   riskWorstCaseLabel: 'Worst case',
   riskMeanings,
@@ -532,9 +538,17 @@ const english: PullRequestWords = {
     'to-come': 'The person who ran the review answers on the machine that holds the run, with the command below, and the fix pass then applies the answer. A reply on this pull request is not read yet.',
     continued: 'Once the fix pass of the run has ended, the person who ran the review answers on the machine that holds the run, with the command below, which applies the answer. A reply on this pull request is not read yet.',
   },
+  bodyAnswerNotices: {
+    'to-come': 'To answer, run the command below in the clone that ran this review. The fix pass then applies the answer. deep-review does not read a reply on this pull request yet. If you did not run this review, give your answer to the person who ran it.',
+    continued: 'After the fix pass of this run ends, run the command below in the clone that ran this review. The command then applies the answer. deep-review does not read a reply on this pull request yet. If you did not run this review, give your answer to the person who ran it.',
+  },
   commandLabel: 'Command',
   flagsLabel: 'With one of',
-  looksNotice: 'A person should also look at the change for these reasons. Nothing waits on them, and no command answers them.',
+  needsWord: 'needs',
+  shortPlaces: { line: 'comment on that line', body: 'text in this body', left: 'text in the fold of the findings left as is', later: 'text in the fold of the findings for a later change' },
+  otherNeedsLabel: 'Other findings that need a person',
+  looksHeading: '### Where a person should look',
+  looksNotice: 'Nothing waits on the items of this section, and no command answers them.',
 
   notExaminedHeading: '### What this review did not examine',
   checksRunLabel: 'Checks run in this review',
@@ -883,7 +897,6 @@ const korean: PullRequestWords = {
     verifier: '검증자의 원문',
   },
 
-  riskHeading: '### 이 변경에 걸린 위험',
   riskGradeLabel: '변경의 위험',
   riskWorstCaseLabel: '최악의 경우',
   riskMeanings: '`low`는 변경의 영향이 작고 되돌리기 쉽다는 뜻입니다. `medium`은 소프트웨어를 쓰는 사람이 겪는 동작이나 변경 밖의 코드가 기대는 것이 바뀔 수 있다는 뜻입니다. `high`는 장애나 데이터 손실, 또는 되돌리기 어려운 영향을 일으킬 수 있다는 뜻입니다. 최악의 경우가 따로 적혀 있으면, 확인하지 못한 사실이 나쁜 쪽으로 드러났을 때의 등급입니다.',
@@ -950,9 +963,17 @@ const korean: PullRequestWords = {
     'to-come': '이 리뷰를 실행한 사람이 실행 기록이 있는 컴퓨터에서 아래 명령으로 답하며, 그다음 수정 단계가 그 답을 적용합니다. 이 풀 리퀘스트에 단 답글은 아직 읽지 않습니다.',
     continued: '그 실행의 수정 단계가 끝난 뒤, 이 리뷰를 실행한 사람이 실행 기록이 있는 컴퓨터에서 아래 명령으로 답하며, 그 명령이 답을 적용합니다. 이 풀 리퀘스트에 단 답글은 아직 읽지 않습니다.',
   },
+  bodyAnswerNotices: {
+    'to-come': '답하려면 이 리뷰를 실행한 클론에서 아래 명령을 실행하세요. 그다음 수정 단계가 그 답을 적용합니다. deep-review는 이 풀 리퀘스트에 단 답글을 아직 읽지 않습니다. 이 리뷰를 직접 실행하지 않았다면, 실행한 사람에게 답을 전하세요.',
+    continued: '이 실행의 수정 단계가 끝난 뒤, 이 리뷰를 실행한 클론에서 아래 명령을 실행하세요. 그 명령이 답을 적용합니다. deep-review는 이 풀 리퀘스트에 단 답글을 아직 읽지 않습니다. 이 리뷰를 직접 실행하지 않았다면, 실행한 사람에게 답을 전하세요.',
+  },
   commandLabel: '명령',
   flagsLabel: '함께 붙일 것 중 하나',
-  looksNotice: '다음 이유로도 사람이 변경을 살펴봐야 합니다. 이를 기다리는 것은 없으며, 답하는 명령도 없습니다.',
+  needsWord: '필요:',
+  shortPlaces: { line: '해당 줄의 댓글', body: '이 본문에 있음', left: '그대로 둔 지적 사항 목록에 있음', later: '나중 변경으로 미룬 지적 사항 목록에 있음' },
+  otherNeedsLabel: '사람이 할 일이 있는 다른 지적 사항',
+  looksHeading: '### 사람이 살펴볼 곳',
+  looksNotice: '이 절의 항목을 기다리는 것은 없으며, 답하는 명령도 없습니다.',
 
   notExaminedHeading: '### 이 리뷰가 검토하지 않은 것',
   checksRunLabel: '이 리뷰에서 돌린 검사',

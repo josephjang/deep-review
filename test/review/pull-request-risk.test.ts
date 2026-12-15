@@ -22,7 +22,7 @@ const section = (body: string, heading: string): string => {
   const end = body.indexOf('\n### ', from + heading.length);
   return body.slice(from, end === -1 ? undefined : end);
 };
-const heading = '### How much is at stake in this change';
+const heading = '### Where a person should look';
 
 /** The assessed run of the pull request, its assessment as `assess` records it, its explanation as `recorded`. */
 const assessed = (assess: (history: History) => History = assessorAnswers(), recorded: Record<string, unknown> = explanation(worker(60)), language = 'en'): History =>
@@ -33,19 +33,21 @@ const bodyOf = (state: RunState, risk: WriterAnswer['risk'] = written): string =
 const dropped = explanation(worker(60), { dropped: [{ part: 'risk', failures: ['x'] }] });
 
 describe('the risk in the review on a pull request (R10 to R14 of the risk of a change)', () => {
-  it('comes right after the core with the two grades as facts, what they mean, the writer\'s text, an item for each fact and the folded reasons with links at the head', () => {
+  it('comes under its anchor after the findings and before what the review did not examine, with its notice, the two grades as facts, the writer\'s text, an item for each fact and each reason to look, and the folded reasons with links at the head (R9 of the status first)', () => {
     const body = bodyOf(assessed().fold());
-    assert.ok(body.indexOf('### What this change does') < body.indexOf(heading) && body.indexOf(heading) < body.indexOf('### Summary'));
+    assert.ok(body.indexOf('### Summary') < body.indexOf(heading) && body.indexOf(heading) < body.indexOf('### What this review did not examine'));
+    includes(body, `<a id="where-to-look"></a>\n\n${heading}\n`);
     assert.equal(section(body, heading), [
       heading,
       '',
-      'Risk of the change: medium. Worst case: high.',
+      'Nothing waits on the items of this section, and no command answers them.',
       '',
-      pullRequestWordTables.en.riskMeanings,
+      'Risk of the change: medium. Worst case: high.',
       '',
       'A program that reads the result can meet an empty one.',
       '',
       '- **Not confirmed.** Nobody could see who calls it from outside.',
+      `- **It changes a public interface.** In the words of deep-review's assessor, which graded the risk: parse() can now return null. Files that show it: [\`src/a.ts\`](https://github.com/octo/parse/blob/${head}/src/a.ts).`,
       '',
       '<details><summary>The reasons for the grade, in the words of deep-review\'s assessor</summary>',
       '',
@@ -75,16 +77,16 @@ describe('the risk in the review on a pull request (R10 to R14 of the risk of a 
     assert.doesNotMatch(section(bodyOf(assessed().fold()), '### How far to trust this review'), /lacks: [^\n]*the risk of the change/);
   });
 
-  it('gives a person\'s grade with its note, cleaned, right under deep-review\'s grades and what they mean', () => {
+  it('gives a person\'s grade with its note, cleaned, right under deep-review\'s grades', () => {
     const risk = section(bodyOf(assessed().add('risk.graded', { grade: 'high', note: 'readers in /home/me/elsewhere' }).fold()), heading);
-    includes(risk, `${pullRequestWordTables.en.riskMeanings}\n\nA person's grade of the risk: high. Their note: readers in `);
+    includes(risk, 'Risk of the change: medium. Worst case: high.\n\nA person\'s grade of the risk: high. Their note: readers in ');
     excludes(risk, '/home/me');
   });
 
   it('says that a run whose assessment failed was not assessed, with a person\'s grade under it, and that no condition was judged (R13)', () => {
     const failed = assessed(assessorFails);
     const body = bodyOf(failed.fold(), null);
-    assert.equal(section(body, heading), `${heading}\n\nThe risk of this change was not assessed.\n`);
+    assert.equal(section(body, heading), `${heading}\n\nNothing waits on the items of this section, and no command answers them.\n\nThe risk of this change was not assessed.\n\n- Reasons to look: not judged for this run.\n`);
     excludes(body, 'chose the grade of the risk');
     assert.doesNotMatch(section(body, '### How far to trust this review'), /lacks: [^\n]*the risk of the change/, 'a part that such a run does not have is not missing');
     includes(section(body, pullRequestWordTables.en.notExaminedHeading), '- The risk of the change was not assessed, and the two conditions were not judged: yes.');
@@ -92,10 +94,9 @@ describe('the risk in the review on a pull request (R10 to R14 of the risk of a 
     includes(section(bodyOf(failed.add('risk.graded', { grade: 'low', note: null }).fold(), null), heading), 'The risk of this change was not assessed.\n\nA person\'s grade of the risk: low.\n');
   });
 
-  it('gives an older run its fixed line in the place of the risk, and no heading (R14)', () => {
+  it('gives an older run its fixed line in the place of the risk, under the heading of where a person should look (R14; R9 of the status first)', () => {
     const body = bodyOf(withWrittenForm(pullRequestRun()).fold(), null);
-    includes(body, '\n\nThis run was configured before deep-review assessed the risk of a change.\n\n### Summary');
-    excludes(body, heading);
+    includes(section(body, heading), '\n\nThis run was configured before deep-review assessed the risk of a change.\n\n- Reasons to look: not judged for this run.\n');
     excludes(body, 'chose the grade of the risk');
   });
 
@@ -111,7 +112,7 @@ describe('the risk in the review on a pull request (R10 to R14 of the risk of a 
   });
 
   it('labels the recorded words of a condition by the assessor, its judge', () => {
-    includes(section(bodyOf(assessed().fold()), '### What needs a person'), '**It changes a public interface.** In the words of deep-review\'s assessor, which graded the risk: parse() can now return null.');
+    includes(section(bodyOf(assessed().fold()), heading), '**It changes a public interface.** In the words of deep-review\'s assessor, which graded the risk: parse() can now return null.');
   });
 
   it('says where it says how far to trust the review that a model chose the grade and no verifier examined it', () => {
@@ -121,11 +122,11 @@ describe('the risk in the review on a pull request (R10 to R14 of the risk of a 
   it('gives every label and notice in Korean, with the grades as they are', () => {
     const words = pullRequestWordTables.ko;
     const body = bodyOf(assessed(assessorAnswers(), dropped, 'ko').add('risk.graded', { grade: 'high', note: 'n' }).fold(), null);
-    const risk = section(body, words.riskHeading);
+    const risk = section(body, words.looksHeading);
     includes(risk, '변경의 위험: medium. 최악의 경우: high.');
-    for (const text of [words.riskMeanings, `${words.personGradeLabel}: high.`, `${words.recorded.assessor}: `, words.notConfirmedLabel, words.riskReasonsSummary]) includes(risk, text);
+    for (const text of [words.looksNotice, `${words.personGradeLabel}: high.`, `${words.recorded.assessor}: `, words.notConfirmedLabel, words.riskReasonsSummary]) includes(risk, text);
     includes(body, words.riskModelNotice);
-    includes(bodyOf(assessed(assessorFails, undefined, 'ko').fold(), null), `${words.riskHeading}\n\n${words.riskNotAssessed}\n`);
+    includes(bodyOf(assessed(assessorFails, undefined, 'ko').fold(), null), `${words.looksHeading}\n\n${words.looksNotice}\n\n${words.riskNotAssessed}\n`);
     const older = withWrittenForm(withSettings(pullRequestRun(), { 'review.language': 'ko' }, { 'review.language': 'repository' }));
     includes(bodyOf(older.fold(), null), words.riskOlder);
   });
@@ -168,7 +169,7 @@ describe('a review whose text of the risk does not fit (R10 of the risk of a cha
     const failed = floorOf(assessed(assessorFails).fold());
     includes(failed, '| not assessed |\n\n');
     excludes(failed, pullRequestWordTables.en.riskMeanings);
-    includes(section(failed, '### What needs a person'), 'Reasons to look: not judged for this run.');
+    includes(section(failed, heading), '- Reasons to look: not judged for this run.');
     // A person's grade stands beside deep-review's, without its note, or beside the value that none was given (R12).
     const graded = (assess: (history: History) => History): string => floorOf(assessed(assess).add('risk.graded', { grade: 'low', note: 'readers elsewhere' }).fold());
     includes(graded(assessorAnswers()), '| medium (worst case: high, a person graded: low) |\n\n');

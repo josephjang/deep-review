@@ -129,8 +129,8 @@ describe('the record of a finding that waits on a person', () => {
     includes(question, 'The decision as deep-review recorded it is left out here to fit the length GitHub takes. Command that prints it: `deep-review report --run run-1 --finding 2`.');
     const fix = at(forms, expected[2]!);
     includes(fix, '**Against a written rule.**');
-    includes(fix, '- **Fix against a written rule: [Finding 1](#finding-1).**');
-    includes(fix, '- **Question: [Finding 2](#finding-2).**');
+    includes(fix, '- **Fix against a written rule: [Finding 1](#finding-1)** - [`src/a.ts:4`](');
+    includes(fix, '- **Question: [Finding 2](#finding-2)** (text in this body).');
   });
 
   it('shows in view, once the record leaves, each choice no one settled, as the verifier\'s, after the command that prints the record (R4)', () => {

@@ -99,25 +99,28 @@ describe('the coverage the floor states', () => {
   /** The state with the triage's account of the change, its conditions as `holds` says. */
   const withConditions = (state: RunState, holds: boolean): RunState => ({ ...state, review: { ...state.review!, change: { kind: 'given', reading: { ...changeReading, publicInterface: { ...changeReading.publicInterface, holds } } as never } } });
 
+  const looks = '### Where a person should look';
+  const notice = 'Nothing waits on the items of this section, and no command answers them.';
+
   it('says that no condition was judged for a run whose triage gave no account, so it does not read as one where none holds', () => {
-    const needs = sectionOf(floorOf(run().fold()), '### What needs a person');
-    includes(needs, '\n\nReasons to look: not judged for this run.');
-    excludes(needs, '**It changes a public interface.**');
+    const where = sectionOf(floorOf(run().fold()), looks);
+    includes(where, `\n\n${notice}\n\n- Reasons to look: not judged for this run.`);
+    excludes(where, '**It changes a public interface.**');
   });
 
   it('says that no condition holds for a run whose triage judged none to, and gives the label of one that holds in its place', () => {
-    const none = sectionOf(floorOf(withConditions(run().fold(), false)), '### What needs a person');
-    includes(none, '\n\nReasons to look: none.');
-    const held = sectionOf(floorOf(withConditions(run().fold(), true)), '### What needs a person');
+    const none = sectionOf(floorOf(withConditions(run().fold(), false)), looks);
+    includes(none, '\n\n- Reasons to look: none.');
+    const held = sectionOf(floorOf(withConditions(run().fold(), true)), looks);
     excludes(held, 'Reasons to look:');
     includes(held, '- **It changes a public interface.**');
   });
 
-  it('gives the fixed notice that nothing waits on the reasons to look and no command answers them, after the answer command and before a held condition', () => {
-    const notice = 'A person should also look at the change for these reasons. Nothing waits on them, and no command answers them.';
-    const held = sectionOf(floorOf(withConditions(run().fold(), true)), '### What needs a person');
-    includes(held, `\`--reject\`.\n\n${notice}\n\n- **It changes a public interface.**`);
-    excludes(sectionOf(floorOf(withConditions(run().fold(), false)), '### What needs a person'), notice);
+  it('gives where a person should look, with its fixed notice that nothing waits on its items, after what needs a person and its answer command, whether a condition holds or not (R16 of the status first)', () => {
+    const floor = floorOf(withConditions(run().fold(), true));
+    includes(floor, `\`--reject\`.\n\n${looks}\n\n${notice}\n\n- **It changes a public interface.**`);
+    includes(sectionOf(floorOf(withConditions(run().fold(), false)), looks), notice);
+    excludes(sectionOf(floor, '### What needs a person'), notice);
   });
 
   it('says first in what the review did not examine that no check ran, or that the fix pass runs the checks, before the kinds of gap', () => {

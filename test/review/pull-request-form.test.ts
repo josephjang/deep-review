@@ -66,16 +66,17 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
   const form = formOf(run().fold());
   const { body } = form;
 
-  it('puts first what a person must know and do and what the review did not examine, then how the review worked, the findings and how far to trust it, the marker last (R9 of the core of the change on the pull request)', () => {
+  it('puts first the status, the core and what a person must do, then the summary and the findings, where a person should look and what the review did not examine, then how the review worked and how far to trust it, the marker last (Table 1 of the status first)', () => {
     inOrder(body, [
       '## deep-review\'s review of this pull request\n\n| Waiting on a person | To fix | To ask the author | Left as is | Risk of the change |\n|---|---|---|---|---|\n| 2 (an answer: 1, accept or reject: 1) | 1 (major 1) | 1 | 0 | not assessed, older run |\n\n### What this change does',
-      '### Summary',
       '### What needs a person',
+      '### Summary',
+      '### The major findings',
+      '### The minor findings',
+      '### Finding 2\n\nIn the words of deep-review\'s ranking: extract the helper',
+      '<a id="where-to-look"></a>\n\n### Where a person should look',
       '### What this review did not examine',
       '### How the review worked',
-      '### The major findings',
-      '### Finding 2\n\nIn the words of deep-review\'s ranking: extract the helper',
-      '### The minor findings',
       '### How far to trust this review',
       'Reviewed by: deep-review 0.0.0+dev. Runtime: claude 2.1.283. Models: opus, sonnet. Run: `run-1`. Commits: 11111111..22222222. Files changed: 1. After the review: no file changed.',
     ]);
@@ -123,14 +124,14 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
     ].join('\n'));
   });
 
-  it('lists what needs a person: a question with the writer\'s text or the decider\'s recorded words and its facts, a fix against a written rule with the writer\'s departure, then the notice and the one command that answers', () => {
+  it('lists what needs a person: a question with where its text is, the writer\'s text or the decider\'s recorded words and its facts, a fix against a written rule with its place, then the notice and the one command that answers (R5 of the status first)', () => {
     assert.equal(section(body, '### What needs a person'), [
       '### What needs a person',
       '',
-      '- **Question: [Finding 2](#finding-2).** In the words of deep-review\'s decider: Should parse accept an empty input? Recommended option: 2. Option that stands until an answer: 1. Edits the code: no. Question status: not answered.',
-      `- **Fix against a written rule: [Finding 1](${blob(head, 'src/a.ts', '4')}).** The rule says each caller guards its own input; the fix guards it once in parse() instead, since every caller passes the same file. Departure review: not reviewed, stands.`,
+      '- **Question: [Finding 2](#finding-2)** (text in this body). In the words of deep-review\'s decider: Should parse accept an empty input? Recommended option: 2. Option that stands until an answer: 1. Edits the code: no. Question status: not answered.',
+      `- **Fix against a written rule: Finding 1** - [\`src/a.ts:4\`](${blob(head, 'src/a.ts', '4')}) (comment on that line). The rule says each caller guards its own input; the fix guards it once in parse() instead, since every caller passes the same file. Departure review: not reviewed, stands.`,
       '',
-      'The person who ran the review answers on the machine that holds the run, with the command below, and the fix pass then applies the answer. A reply on this pull request is not read yet. Command: `deep-review answer --run run-1 --finding <n>`. With one of: `--option <k>`, `--accept`, `--reject`.',
+      'To answer, run the command below in the clone that ran this review. The fix pass then applies the answer. deep-review does not read a reply on this pull request yet. If you did not run this review, give your answer to the person who ran it. Command: `deep-review answer --run run-1 --finding <n>`. With one of: `--option <k>`, `--accept`, `--reject`.',
       '',
     ].join('\n'));
   });
@@ -489,8 +490,8 @@ describe('the review of a run continued into its fix pass (R6 of the review of a
     for (const [language, words] of Object.entries(pullRequestWordTables)) {
       const text = textOf(continued(withSettings(run(), { 'review.language': language }, { 'review.language': 'repository' }).fold()));
       excludes(text, '--fix');
-      for (const part of [words.afterValues.continued, words.continuedNotice, words.nextNotices.continued, words.departureNotices.continued, words.answerNotices.continued, words.diagram.continued, words.noCheckContinued]) includes(text, part);
-      for (const readOnly of [words.afterValues['to-come'], words.nextNotices['to-come'], words.departureNotices['to-come'], words.answerNotices['to-come']]) excludes(text, readOnly);
+      for (const part of [words.afterValues.continued, words.continuedNotice, words.nextNotices.continued, words.departureNotices.continued, words.answerNotices.continued, words.bodyAnswerNotices.continued, words.diagram.continued, words.noCheckContinued]) includes(text, part);
+      for (const readOnly of [words.afterValues['to-come'], words.nextNotices['to-come'], words.departureNotices['to-come'], words.answerNotices['to-come'], words.bodyAnswerNotices['to-come']]) excludes(text, readOnly);
     }
   });
 });
@@ -574,10 +575,11 @@ describe('the parts of the writer\'s answer and of the verifiers\' notes (R2 to 
   const withDecision = (state: RunState, id: string, change: Record<string, unknown>): RunState => ({ ...state, review: { ...state.review!, decisions: state.review!.decisions!.map((decision) => (decision.id === id ? { ...decision, ...change } as typeof decision : decision)) } });
   const settled = { for: ['RIPPLE-1'], choice: 'Parse keeps returning null on an empty file.', by: 'contract', source: 'The documentation of parse says that an empty file gives null.' };
 
-  it('lists a finding left as is whose verifier named a choice only with the findings left as is, and shows the choice there as the verifier\'s, which deep-review did not settle (R4; PD8, PD7 of the settled choice)', () => {
+  it('lists a finding left as is whose verifier named a choice with the findings left as is, names it among the other findings that need a person, and shows the choice there as the verifier\'s, which deep-review did not settle (R4; PD8, PD7 of the settled choice; R5, PD20 of the status first)', () => {
     const state = withVerdict(run([leftIntended, decisions[1]]).fold(), 'RIPPLE-1', { authorChoice: choice });
     const body = formOf(state).body;
-    excludes(section(body, '### What needs a person'), 'Finding 1');
+    includes(section(body, '### What needs a person'), `Other findings that need a person: [Finding 1](#finding-1) (a choice to settle, [\`src/a.ts:4\`](${blob(head, 'src/a.ts', '4')}), text in the fold of the findings left as is).`);
+    excludes(section(body, '### What needs a person'), '- **');
     inOrder(leftOf(body), ['**Finding 1**', 'Reason: intended, as the repository states.', 'Referenced code: ', `- Choice its verifier left to the author: ${choice} Settled as: not settled by deep-review`]);
   });
 
@@ -942,7 +944,7 @@ describe('the fit of the review (R2, R6 of the review that always posts)', () =>
 
   it('puts in each piece\'s place what R2 names, and keeps the core of the change, what needs a person and the areas', () => {
     const { forms } = samples(true);
-    for (const form of forms) includes(form.body, '### What this change does\n\ndeep-review has no account of this change, because an engine before the account reviewed it.\n\nThis run was configured before deep-review assessed the risk of a change.\n\n### Summary');
+    for (const form of forms) includes(form.body, '### What this change does\n\ndeep-review has no account of this change, because an engine before the account reviewed it.\n\n### What needs a person');
     includes(at(forms, 'minor-table'), 'Minor findings: 1. Reach what a user sees: 0. About the code alone: 0. Reach not given: 1. In a comment on their line: 1.\n\nTo fit the length GitHub takes, the table of the minor findings is left out; the report of the run holds them all.');
     const record = at(forms, 'record:RIPPLE-1');
     includes(record, '<details><summary>The fix in full, in the writer\'s words</summary>\n\n**The fix.** The fix guards the null once, so every caller is safe.\n\n</details>\n\nThe decision as deep-review recorded it is left out here to fit the length GitHub takes. Command that prints it: `deep-review report --run run-1 --finding 1`.');
