@@ -82,9 +82,9 @@ Next comes `answeredOnLabel` with the time of an answered question or a reviewed
 
 Table 1. The key of the fixed notice of the second line.
 
-The reasons of a demand are a closed union of 9 values. Rows 5 to 13 cover 7 of them. The other 2 are `question` and `contradicted`. A finding with the reason `contradicted` always has the need `new-review`, so row 1 takes it. A finding with the reason `question` has the need `answer` when the view gives it its question.
+The reasons of a demand are a closed union of 9 values. Rows 5 to 13 cover 7 of them. The other 2 are `question` and `contradicted`. A finding with the reason `contradicted` always has the need `new-review`, so row 1 takes it. A finding with the reason `question` has the need `answer`. The brief reads the current demand even for a finding in one of the lists (TR3).
 
-`needKeyOf` ends with a `switch` that the compiler checks for the 9 reasons. It returns `answer` for `question` and `newReview` for `contradicted`. A test proves each row with a fixture (T2). TR3 names the one state in which the reason `question` can reach the `switch`.
+`needKeyOf` ends with a `switch` that the compiler checks for the 9 reasons. It returns `answer` for `question` and `newReview` for `contradicted`. A test proves each row with a fixture (T2). T6 checks that a question that returns takes row 2.
 
 `needSentences` is a `Record` of the 13 keys in the interface `PullRequestWords`. So the compiler refuses a table of words that lacks an entry, in English or in Korean. An entry is one sentence, and the entries `fix` and `acceptOrReject` have a second sentence.
 
@@ -159,7 +159,7 @@ The command line of an open question is `factsLine([[commandLabel, <command>]])`
 - `recordSummary`, for a fix with no writer's text of the fix
 - `fixTextSummary`, when the record is left out to fit, as before this change.
 
-The parts of the fold do not change. Its first part, `recordNotice`, gets new words in both languages, because it named the fix pass (Table 2). The shape `'inline'` of the 2 folded lists has no fold title and does not change.
+The parts of the fold do not change. Its first part, `recordNotice`, gets new words in both languages, because it named the fix pass (Table 2). The shape `'inline'` of the 2 folded lists has no fold title. D11 keeps the recorded options and the approach in one place when the review asks again.
 
 ### D9: `verdictLine` and the fold of the reason
 
@@ -194,11 +194,20 @@ A critical or major finding with no cases had the link to its own line as its li
 - `titleText` under the label of the ranking when the writer gave no title, as in D4
 - the reason under `leftWhyLabel`
 - the notices of the setting and of a late origin or answer
+- the question or departure with its details when the brief gives one (R13)
 - `settledFacts`
 - `verdictLine`
 - the record in view.
 
 The line of the link to the code that `leftBlock` writes today leaves, because `placeLine` gives it. The block gets no fold of the reason for a `PLAUSIBLE` verdict. It has none today, and the record in view holds the verifier's choice.
+
+Use `finding.question` and `finding.departure` for the details. The decision alone can name a question or a departure that a setting still leaves. When both fields are null, keep the existing treatment of the record. A change of need does not move the block.
+
+For a question, use `questionBlocks` with the notice for the body (D6, D7). In a list the writer gives at most a title and a reason. The cards use the recorded options of the decider. For a departure, give the recorded rule, source and fact from `departureRecord` and the full approach from `departure.fix` under `approachLabel`. Use the same cleaning and labels for recorded words as in the rest of the form.
+
+Use `openQuestion` and `openDeparture` for the commands (D7). For an answer, show the chosen option or the result of the review (D2, D6). Give no answer command for a closed item. Use the brief even if `finding.left` is null or the fit omits the record.
+
+Keep each recorded option or approach once in this block. When the details already give the same recorded text, omit that copy from the inline record. Keep the grounds, rejected alternatives and choices under their existing rules. Without a record, keep the existing call of `choiceRecord`. The details leave with the block at the `left` step, never at the `record` step (TD3).
 
 ### D12: The shortest form of a comment
 
@@ -438,6 +447,12 @@ The tests of `test/review/pull-request-fit.test.ts` and `pull-request-left-out.t
 
 One test asserts that each fold of a list starts with `noCommentNotice`, and that a list with each finding left out does not show it. One test for each reason of a finding left as is asserts the first 2 lines of its block. One more test gives a finding that needs a new review. Check that a finding with no location in each list gives the note of R4 and no link.
 
+Use a folded history for each of `leave` and `follow-up`. Start with an existing defect, then record `introduced` or `worsened` for it. Check the same list, anchor and absence of a line comment before and after the change. After the correction, check the need and the link from "What needs a person" against the block.
+
+Test a question and a departure with and without a text of the writer for the list. Check the recorded question, the cards and marks or the rule, source, fact and complete approach. Check the exact commands and the notice for a block in both languages. Before the correction, the setting still applies and no command asks for an answer. After an answer, check the chosen option or the review result and the absence of an answer command.
+
+Make the record too long, then the entire block. Check that the first cut keeps the details without duplicate options or approaches. When the block leaves, check the notice and the reference to the report instead of a link to a missing anchor.
+
 ### T7: The recorded runs
 
 The acceptance renders the 6 recorded runs with the new renderer and measures M1 to M5 of the requirements on the 111 comments. The measure of unfolded characters is the function of the tests that the review body's change added (`test/helpers/unfolded.ts`). Compare each English body with the body of `main` before either renderer removes pieces to fit. Only the blocks of R12 and R13 and the 2 list notices differ.
@@ -464,11 +479,11 @@ The first line is one bold run that holds a text of the writer. Markdown closes 
 
 An item of a card holds a text of the writer or recorded words of the decider. A line break in such a text can end the item. A list mark at the start of a line can start a new list. The form makes one line of each such text before it writes it (D6). T3 gives a text with a line break.
 
-### TR3: A finding whose question the view does not hold
+### TR3: The list can omit what a person needs to answer
 
-A setting can leave a question as decided. Then the view holds no question for the finding, and the finding is in one of the 2 folded lists. A person can later record an origin that lifts the setting. The demand as it stands then has the reason `question`, and `needOf` can still give `nothing`, because it reads the question of the view.
+A setting leaves an existing defect. A person then records that this change introduced it. In `brief.ts`, `questionsOf` and `departuresOf` read the current demand. The brief gives the question or departure again, and `formViewOf` reads it. So `needOf` already gives the correct need.
 
-The design did not prove this state from the code of the fold. T2 gives it a fixture. If the state gives the need `nothing` with the reason `question`, the second line contradicts itself. The status table of the body then has the same wrong value today. The implementation then stops, and the author decides if this change corrects `needOf` or an issue records it.
+The place still follows the demand as decided. Before this change, `leftBlock` can give only the verifier's choices in place of the decision when the writer gave no text for the list. A question then lacks the options, and a departure lacks the source and the fact against the rule. D11 keeps those details in the block even without a separate record. T6 tests the return of a question or departure. T1 tests the reverse change for a question.
 
 ### TR4: A fixture of the tests that asserts the form of before this change
 
@@ -482,7 +497,7 @@ D14 lists the Korean values that hold a word of before this change. The list com
 
 No question is open. On 2026-12-15 the author answered the 3 questions of the requirements, and each answer is a product decision there. `leftBlock` writes the first lines (PD12, D11). `unconfirmedFold` applies to a fix and to a question (PD13, D9). One function, `optionsCards`, writes the options (PD6, D6). The author also decided the fixed notice of a fix (PD14, Table 2) and the Korean words (PD15, D14).
 
-D2 also keeps the result of a reviewed departure beside its time when a choice remains (PD16).
+D2 also keeps the result of a reviewed departure beside its time when a choice remains (PD16). D11 gives the details of a question or departure that returns in its original list (PD17).
 
 ## Verification
 
