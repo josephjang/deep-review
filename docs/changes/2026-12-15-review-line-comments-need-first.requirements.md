@@ -234,7 +234,9 @@ The label "What deep-review asks" and its sentence leave the text of a question.
 - the reason for the recommended option
 - the command, until a person answers the question (R8).
 
-The sentence of the action of a question stays in the review. The item of the question in "What needs a person" shows it, as before this change. So the body says in one sentence what the question asks, and the comment gives the question itself.
+When the writer gave a sentence of the action, the question's item in "What needs a person" shows it. Without that sentence, the item gives the recorded question.
+
+There are 2 exceptions. A later correction of the origin can make a setting leave a finding that had a question. The review no longer asks the question, so it omits the writer's request everywhere. The record still gives the original question and options when it fits. The shortest body also omits each question's item to fit the limit of GitHub. Neither exception changes the record of the run.
 
 The line of facts below the options leaves. Its values go to these places:
 
@@ -928,7 +930,7 @@ Each value is still data, and no sentence of code carries one. The reason is the
 
 [R1](2026-11-12-review-in-the-writers-words.requirements.md#r1-code-writes-no-sentence-of-the-run) says that code writes no sentence of the run. The entries of Table 1 are fixed notices from a closed table, and code joins no fact into them. A fixed notice is one of the 4 kinds of text that R1 permits.
 
-[R11](2026-11-12-review-in-the-writers-words.requirements.md#r11-the-review-does-not-grow-without-need) says that the sentence of what the fix does and the text of a departure stay in view. Both stay in view. The sentence of what a question asks leaves the comment and stays in the body (R6), and R11 does not name it.
+[R11](2026-11-12-review-in-the-writers-words.requirements.md#r11-the-review-does-not-grow-without-need) says that the sentence of what the fix does and the text of a departure stay in view. Both stay in view. R11 does not require the sentence of the action of a question. R6 gives the rule for that sentence and its exceptions.
 
 ### A7: R2, R3 and R5 of the consistency fixes
 
@@ -966,7 +968,9 @@ After this change the earlier notice is not in a comment and not in a block of t
 
 ### A13: PD9 and M5 of the review body, what a short line relies on
 
-[PD9](2026-12-15-review-body-status-first.requirements.md#pd9-a-short-line-does-not-repeat-what-the-comment-says) said that a short line drops the verdict `CONFIRMED`, the sentence of the action and the recommended option. Its reason was that the comment gives them one step from the line. After this change the comment gives the verdict in the line of the verdict, and the recommended option as a mark. The sentence of the action of a fix is in the comment. The sentence of the action of a question is in the item of "What needs a person", which is in the same body as the short line. So each of the 3 values is still one step from a short line.
+[PD9](2026-12-15-review-body-status-first.requirements.md#pd9-a-short-line-does-not-repeat-what-the-comment-says) said that a short line drops the verdict `CONFIRMED`, the sentence of the action and the recommended option. Its reason was that the comment gives them one step from the line. After this change the comment gives the verdict in the line of the verdict, and the recommended option as a mark. The sentence of the action of a fix is in the comment. The item in "What needs a person" gives the sentence of the action of a question when it applies (R6). A setting that now leaves the finding removes that item.
+
+The shortest body gives neither the item nor the short line.
 
 ### A14: R18 of the review body, the Korean line of facts
 
@@ -1042,7 +1046,7 @@ The second measure is the number of notices of how to answer that one review sho
 The measure compares each of the 111 comments before and after this change. Each fact and each text of the comment of before is in the comment of after, in view or in a fold. The comparison is piece by piece. The exceptions are these 5, and each has its reason:
 
 - the link to the own line of a line comment, because the comment is on that line (R11)
-- the sentence of the action of a question, which stays in the body, in "What needs a person" (R6)
+- the sentence of the action of a question, which the body gives in "What needs a person" except in the 2 cases of R6
 - the 3 statements of the earlier notice on who answers, on which machine and what applies the answer, which the body gives (R8)
 - the labels `Severity`, `Decision`, `Recommended option`, `Option that stands until an answer`, `Edits the code`, `Answered with option`, `Question status` and `Departure review`, whose values stay with no label, as a mark or as a sentence
 - the value of `Edits the code` in the line of facts of an open question, which repeated the value of one row of the table.
@@ -1125,6 +1129,8 @@ The proposal rejected 2 options. The first is the command alone. Then a reader w
 ### PD9: The sentence of the action of a question stays in the body alone
 
 The writer writes the sentence of the action of a question to say what the question asks and which option deep-review recommends. In the comment, the question is directly below that sentence, and the mark names the recommended option. Code cannot judge if a sentence of the writer repeats another one. So the rule is by place: the body shows the sentence, where the question is not in view, and the comment does not. The author confirmed this decision on 2026-12-15.
+
+If a setting now leaves the question, the review omits that sentence even when the writer gave it (R6). A sentence that asks for a decision can suggest that an answer is still necessary. The record gives the original question without that request.
 
 ### PD10: A finding in the body gives its place below the second line
 
