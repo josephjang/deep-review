@@ -56,7 +56,7 @@ export function needOf(finding: FindingView): Need;
 4. `choice`, when `unsettledChoices(finding)` is above 0.
 5. `nothing`.
 
-`unsettledChoices` moves from `pull-request-fit.ts` to `pull-request-view.ts`, because `needOf` reads it and the view module does not import the fit module. `waitsOnPerson` stays in the fit module with the same result as before this change. It becomes one line that reads `needOf`: the value is `answer`, `accept-or-reject` or `choice`. A test proves that the 2 definitions agree for each finding of the fixtures.
+`unsettledChoices` moves from `pull-request-fit.ts` to `pull-request-view.ts`, because `needOf` reads it and the view module does not import the fit module. `waitsOnPerson` stays in the fit module with its definition and its code of before this change: `openQuestion || openDeparture || unsettledChoices > 0`. It does not read `needOf`. The reason is that `needOf` gives one value, the first of its order. A finding can have a contradicted decision and also a choice that no one settled. Then `needOf` gives `new-review`, but `waitsOnPerson` is true because of the choice (TD3).
 
 `openQuestion`, `openDeparture` and `contradictedNow` read the answers and the origins that a person recorded. So `needOf` reads the demand as it stands, as R17 requires.
 
@@ -339,7 +339,11 @@ The piece is no longer a table, so the name `minor-table` is false after this ch
 
 ### TD3: `waitsOnPerson` keeps its meaning
 
-The value `new-review` of `needOf` counts in the status table. It does not make `waitsOnPerson` true. Before this change, the order protects a critical or major finding with a contradicted decision through `asksLate`, and it does not protect a minor one. This design does not change which finding the order protects (NG6 of the requirements). A change of that rule needs its own reason and its own acceptance run.
+`waitsOnPerson` keeps its definition and its code, and it does not read `needOf`. The value `new-review` counts in the status table, but it does not make `waitsOnPerson` true. The decider can leave a finding as outside the change. That finding can have a choice that no one settled, and an origin of a person can contradict its decision. For that finding, `needOf` gives `new-review`, and `waitsOnPerson` is true because of the choice.
+
+Before this change, the order protects a critical or major finding with a contradicted decision through `asksLate`, and it does not protect a minor one. This design does not change which finding the order protects: R15 of the requirements keeps the rules of the order of before this change. A change of that rule needs its own reason and its own acceptance run.
+
+The rejected option derived `waitsOnPerson` from `needOf`: true when the value is `answer`, `accept-or-reject` or `choice`. That option loses the finding above, because `needOf` gives it `new-review`. A test on the fixtures alone can miss the difference. The case needs one finding with a contradicted decision and a choice that no one settled.
 
 ### TD4: One function makes a line of the index
 
@@ -408,9 +412,11 @@ The tests of the renderer under `test/review/` get the new expected texts. Each 
 
 One test for each value, and one for each pair of conditions that are true together, proves the order of the helper. One test proves that `waitsOnPerson` has the same result as before this change for each finding of the fixtures.
 
+One more test builds a finding that the decider left as outside the change. It has a choice that no one settled, and an origin of a person contradicts its decision. For it, `needOf` gives `new-review`, and `waitsOnPerson` is true. The test builds the finding, so it does not depend on a fixture that holds such a case (TD3).
+
 ### T3: Tests of the order of the pieces
 
-The tests of `fitOrder` get the new order. For a body over the limit, tests prove 3 things. `static-explanation` leaves first. The minor list leaves after the diagrams. A finding that waits on a person keeps its pieces to the rows of before this change. The test of the shortest form renders it with the longest values and proves that it is under the limit. It does so in English and in Korean, with and without an approval block.
+The tests of `fitOrder` get the new order. For a body over the limit, tests prove 3 things. `static-explanation` leaves first. The minor list leaves after the diagrams. A finding for which `waitsOnPerson` or `asksLate` is true keeps its pieces to the rows of before this change. The test of the shortest form renders it with the longest values and proves that it is under the limit. It does so in English and in Korean, with and without an approval block.
 
 ### T4: Tests of the words
 

@@ -419,7 +419,11 @@ In a review that gives no approval under an approving policy, the line of no app
 
 ### R15: A body that is too long loses its pieces in a new order
 
-When the body is over the limit, the form removes pieces in the order of Table 2. It stops at the first piece after which the body fits. Three rules of before this change stay. A row on "each finding" takes one finding at a time, the last-ranked finding first. Rows 3, 5, 8 and 9 skip a finding that waits on a person. The same rows skip a critical or major finding that asks after a late answer or origin.
+When the body is over the limit, the form removes pieces in the order of Table 2. It stops at the first piece after which the body fits.
+
+Three rules of before this change stay. A row on "each finding" takes one finding at a time, the last-ranked finding first. Rows 3, 5, 8 and 9 skip a finding with an open question or an open fix against a written rule. They also skip a finding with a choice that no one settled. The same rows skip a critical or major finding that asks after a late answer or origin.
+
+These rules do not read the helper of R17. So the rows skip the same findings as before this change. A minor finding that needs only a new review is not skipped, as before this change (TD3 of the design).
 
 | Order | What leaves | What stays in its place |
 |---:|---|---|
@@ -432,8 +436,8 @@ When the body is over the limit, the form removes pieces in the order of Table 2
 | 7 | The list of the minor findings | Their counts and a notice |
 | 8 | The text of each finding that the body prints in full | Its short line, and the command that prints it |
 | 9 | The short line of each such minor finding | Their count as not listed |
-| 10 | The recorded decision of each finding that waits on a person | As row 3 |
-| 11 | Each finding left as is that waits on a person | Their count as not listed |
+| 10 | The recorded decision of each finding that rows 3 to 9 skip | As row 3 |
+| 11 | Each finding left as is that row 5 skips | Their count as not listed |
 | 12 | All but the shortest form | The shortest form (R16) |
 
 Table 2. The order in which a body that is too long loses its pieces.
@@ -468,6 +472,8 @@ Code computes what a finding needs from a person in one place. The value is one 
 - accept or reject, for a fix against a written rule that no person reviewed
 - a choice to settle, for a finding with a choice of a verifier that no one settled
 - a new review, for a finding whose decision an origin of a person contradicts.
+
+A finding can meet the tests of 2 values. Then the helper gives the first value of this order: a new review, an answer, accept or reject, a choice to settle. The technical design gives the test of each value. So each finding has one value, and the counts of the values add up to the number of findings that wait on a person.
 
 The helper reads the demand as it stands, so an answer or an origin that a person recorded after the writer ran changes the value. The status table (R2) and the short lines (R6, R7) use the helper. The later change for the line comments uses the same helper for the line "Needs from a person". Thus the body and the comments cannot disagree on what a finding needs.
 
@@ -874,6 +880,8 @@ No open question stays. The first version of this proposal had 5 open questions.
 - **Index**: the short lines of the critical and major findings by area, with the list of the minor findings.
 - **Demand**: what the review asks of the change for one finding: an edit, an answer, or nothing. The **demand as decided** reads no answer and no origin of a person. The **demand as it stands** reads each of them.
 - **Fix against a written rule**: a fix that departs from a rule of the repository. The vision note names it a departure.
+- **Need**: what a finding needs from a person. The helper of R17 gives it as one of 5 values, `nothing` included.
+- **Finding that waits on a person**: a finding whose need is not `nothing`. The column "Waiting on a person" of the status table counts these findings.
 - **Reason to look**: a condition under which a person looks at the change, such as a change to a public interface. Nothing waits on it.
 - **Piece**: a text that the form can leave out as a whole when the body is too long.
 - **Fixed explanation**: the part of the body that is the same in each review. It is the notice of what each worker does, the fixed diagram, and the meanings of the verdicts, the severities and the grades.
