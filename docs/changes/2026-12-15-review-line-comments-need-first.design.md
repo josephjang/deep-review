@@ -134,13 +134,7 @@ When a late origin lets a setting leave the question, the brief has no question 
 
 `questionBlocks` writes the question under `questionLabel`, the options, and the reason under `recommendationLabel`. For an open question it adds the command line of D7. It no longer writes the line of `questionFacts`. `questionFacts` stays for `needsSection`.
 
-A new function gives the marks of one option as a list of words.
-
-```ts
-function optionMarks(view: FormView, finding: FindingView, option: { readonly number: number; readonly edits: boolean }): string[]
-```
-
-It returns, in this order: `optionMarks.recommended` when the number is `question.choice`. Then `optionMarks.chosen` when the question has an answer with this option, or `optionMarks.stands` when the question is open and the number is `question.default`. Then `optionMarks.edits` or `optionMarks.keeps`. `openQuestion` decides between the 2 states, so an answer with no option keeps the mark of the option that stands.
+The option mapping in `optionsCards` constructs the marks beside the heading that uses them. It adds, in this order: `optionMarks.recommended` when the number is `question.choice`, `optionMarks.stands` when the question is open and the number is `question.default`, `optionMarks.chosen` when the question is answered with this option, then `optionMarks.edits` or `optionMarks.keeps`. `openQuestion` decides between the 2 states, so an answer with no option keeps the mark of the option that stands.
 
 A new function, `optionsCards`, writes the options in place of the table of before this change. It returns one block for each option: the line `**<optionLabel> <number>** (<marks>)`, then 3 list items. Each item is a label of `optionColumns`, a colon and the text. The label of the first item is `means`, or the label of the decider for a question that the writer did not restate.
 

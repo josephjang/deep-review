@@ -767,24 +767,20 @@ function departureRecord(view: FormView, finding: FindingView, say: Speaker): st
 
 type Question = NonNullable<FindingView['question']>;
 
-function optionMarks(words: PullRequestWords, question: Question, open: boolean, option: Question['options'][number]): string[] {
-  const marks = words.optionMarks;
-  const values: string[] = [];
-  if (option.number === question.choice) values.push(marks.recommended);
-  if (open && option.number === question.default) values.push(marks.stands);
-  if (!open && option.number === question.answer?.option) values.push(marks.chosen);
-  values.push(option.edits ? marks.edits : marks.keeps);
-  return values;
-}
-
 /** Keep each option and its marks together even in a narrow diff. */
 function optionsCards(words: PullRequestWords, question: Question, open: boolean, ask: NonNullable<FindingView['written']>['ask'], say: Speaker): string[][] {
   const columns = words.optionColumns;
   const text = (writer: string | undefined, recorded: string): string => writer === undefined ? say.sentence(recorded) : sentenceText(say.prose(writer));
   return question.options.map((option) => {
+    const marks = words.optionMarks;
+    const values: string[] = [];
+    if (option.number === question.choice) values.push(marks.recommended);
+    if (open && option.number === question.default) values.push(marks.stands);
+    if (!open && option.number === question.answer?.option) values.push(marks.chosen);
+    values.push(option.edits ? marks.edits : marks.keeps);
     const given = ask?.options.find((entry) => entry.number === option.number);
     return [
-      `**${words.optionLabel} ${String(option.number)}** (${valueList(optionMarks(words, question, open, option))})`,
+      `**${words.optionLabel} ${String(option.number)}** (${valueList(values)})`,
       `- ${given === undefined ? words.recorded.decider : columns.means}: ${text(given?.means, option.option)}`,
       `- ${columns.cost}: ${text(given?.cost, option.cost)}`,
       `- ${columns.rule}: ${text(given?.rule, option.rule)}`,
