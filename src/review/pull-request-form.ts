@@ -1183,12 +1183,11 @@ function statusLines(view: Page): string[][] {
   });
   const fixes = severityCounts(decided.fixSeverities);
   const answered = view.findings.filter((finding) => acts(finding) && finding.decision?.decision === 'ask' && answeredQuestion(finding)).length;
-  const later = view.findings.filter(listedLater).length;
   const cells = [
     counted(waiting.length, byNeed),
     counted(decided.fix, fixes === '' ? [] : [fixes]),
     counted(decided.ask, answered === 0 ? [] : [labeledValue(words.statusWords.answered, String(answered))]),
-    counted(decided.leave, later === 0 ? [] : [labeledValue(words.statusWords.later, String(later))]),
+    counted(decided.leave, decided.later === 0 ? [] : [labeledValue(words.statusWords.later, String(decided.later))]),
     riskCell(view),
   ];
   const table = factsTable([words.waitingLabel, words.counts.fix, words.counts.ask, words.counts.leave, words.riskGradeLabel], [cells]);

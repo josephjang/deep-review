@@ -284,6 +284,8 @@ export interface DecisionCounts {
   readonly ask: number;
   /** Every ranked finding that does not act, decided `leave` or not decided, as `findingsLeftAsIs` lists them. */
   readonly leave: number;
+  /** The findings counted in `leave` whose demand as decided is in the list for a later change, as `listedLater` gives them, so the status table's part stays within `leave`. */
+  readonly later: number;
 }
 
 /**
@@ -291,12 +293,17 @@ export interface DecisionCounts {
  * them and the status table shows them: a `fix` and an `ask` count
  * only when the finding acts by its demand as decided (Table 2 of what a
  * review asks), and each other finding counts as left, so the three
- * counts add up to the count of the findings.
+ * counts add up to the count of the findings. Among the left, `later`
+ * counts those the list for a later change holds.
  */
 export function decisionCountsOf(review: ReviewState): DecisionCounts {
   const decided = new Map((review.decisions ?? []).map((decision) => [decision.id, decision]));
-  const decisions = rankedFindings(review).map((entry) => ({ severity: entry.finding.severity, decision: actsOf(review, entry.finding.id) ? decided.get(entry.finding.id) : undefined }));
-  const fixes = decisions.filter((each): each is { readonly severity: Severity; readonly decision: Extract<FoldedDecision, { readonly decision: 'fix' }> } => each.decision?.decision === 'fix');
+  const decisions = rankedFindings(review).map((entry) => {
+    const demand = demandOf(review, entry.finding.id, 'decided');
+    const acting = demandActs(demand);
+    return { severity: entry.finding.severity, decision: acting ? decided.get(entry.finding.id) : undefined, later: !acting && demand.later };
+  });
+  const fixes = decisions.filter((each): each is typeof each & { readonly decision: Extract<FoldedDecision, { readonly decision: 'fix' }> } => each.decision?.decision === 'fix');
   const asks = decisions.filter((each) => each.decision?.decision === 'ask').length;
   return {
     fix: fixes.length,
@@ -304,6 +311,7 @@ export function decisionCountsOf(review: ReviewState): DecisionCounts {
     fixSeverities: fixes.map((each) => each.severity),
     ask: asks,
     leave: decisions.length - fixes.length - asks,
+    later: decisions.filter((each) => each.later).length,
   };
 }
 
