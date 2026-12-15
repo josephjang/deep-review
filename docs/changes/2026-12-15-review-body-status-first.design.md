@@ -350,7 +350,9 @@ This change adds no event, changes no payload, and adds no DDL. So it needs no n
 
 The names of the pieces are in no event. The schemas in `src/checkpoint/events.ts` and the reducers in `src/checkpoint/fold.ts` do not name `minor-table`, `risk-reasons`, `FitStep` or `leftOut`. The events `publish.prepared` of versions 1 to 3 record the marker, the target, the commit and the payload. They also record the places of the findings and the count of secrets. Versions 2 and 3 add the event of the review and the approval. None records which piece was left out. The names of the pieces are only in the 4 modules of the renderer and in their tests.
 
-The payload that `publish.prepared` records is the body and the comments as text. A run that was prepared before this change and that is posted after it posts the recorded text. The renderer does not make it again.
+The payload that `publish.prepared` records is the body and the comments as text. `publish` never posts that payload again. It settles a publication that a stop left open by its marker, before anything else (`publishLocked` in `src/review/publish.ts`).
+
+If a review on the pull request carries the marker, `publish` records the publication as posted, and nothing posts. If no review carries it, `publish` records the publication as dropped. Then it renders the review again, with the renderer of the engine that runs. So an engine before this change can leave a publication open, and this engine can settle it. When GitHub has no review with its marker, the review posts in the new layout.
 
 ## Technical Decisions
 
@@ -413,6 +415,8 @@ One function of the tests removes each `details` element from a body and returns
 ## Compatibility
 
 A review that is posted is never edited, so each review of before this change keeps its form on GitHub. `publish --dry-run` prints the new form for an older run that is not yet posted. The reason is that the form reads the state of the run and no stored text. A run of an older engine has no grade of the risk and can have no answer of the writer. The fixed lines and the recorded words that the form shows for such a run stay, in their new sections.
+
+A publication that a stop left open before this change does not post its recorded text either. When GitHub has no review with its marker, `publish` renders the review again in the new form ("The ledger").
 
 The report on the machine and the JSON form do not change. The line comments change only in the Korean words of R18.
 
