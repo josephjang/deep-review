@@ -169,7 +169,9 @@ Needs from a person: nothing. A person answered the question, and the answer cha
 
 The value comes from the helper that the review body's change added (its R17). The helper reads the demand as it stands. So the value follows an answer or an origin that a person recorded after the writer wrote. The status table, the short lines and the second line use one helper, so they cannot disagree.
 
-The facts after the fixed notice are these. The first is the time of the answer, under the label "Answered on", for an answered question and for a reviewed fix against a written rule. The second is the fact "Current status", under the rule of before this change. It shows only when an answer or an origin of a person changed the status of the finding.
+A person can accept or reject a departure and still have a separate choice to settle. Then the notice explains the choice. The fact "Departure review" gives the result, `accepted` or `rejected`, immediately before "Answered on" (PD16). In Korean, the result is `규칙 예외 검토: 수락함.` or `규칙 예외 검토: 거부함.` If the notice already gives the result, the line does not repeat it.
+
+"Answered on" gives the time of the answer for each answered question and each reviewed departure. The facts of a finding left as is follow when they apply (R13). "Current status" comes last, only when an answer or an origin of a person changed the status of the finding.
 
 ### R3: The notice of the reason comes from a closed table
 
@@ -220,7 +222,7 @@ After the first lines, the text of a fix has the order of before this change:
 - the sentence of the action under the label "What deep-review would do"
 - the steps that settled its choices.
 
-For a fix against a written rule, the text of the departure follows under its label. The line `Departure review` leaves the text of the finding, because the second line now says if a person reviewed the fix and when. Until a person reviews it, the 2 commands follow, to accept and to reject (R8).
+For a fix against a written rule, the text of the departure follows under its label. The separate line about the review of the departure leaves. The second line gives the result and time of a review, even when a choice remains (R2). Until a person reviews it, the 2 commands follow, to accept and to reject (R8).
 
 The reason for a `PLAUSIBLE` verdict leaves its place between the problem and the action. It goes to a fold after the decision (R10). The notices of an origin that a person recorded keep their place and their text.
 
@@ -936,7 +938,7 @@ Each value is still data, and no sentence of code carries one. The reason is the
 
 [R2](2026-12-14-publish-review-consistency.md#r2-answered-questions-and-reviewed-departures-never-render-as-open-or-show-answer-commands) said that a command shows only for an open question or an open departure. It also said that a reviewed departure still shows "its reviewed status with timestamp". The rule of the commands stays. After this change the status and the time of a reviewed departure are on the second line (R2, R5).
 
-[R3](2026-12-14-publish-review-consistency.md#r3-distinct-labels-for-finding-status-question-status-and-departure-review) gave 3 labels: `Current status`, `Question status` and `Departure review`. After this change the text of a finding shows `Current status` on the second line, and it does not show the other 2 labels. The value and the fixed notice of the second line say what they said. The items of "What needs a person" keep all 3 labels. So no label has 2 meanings, which is what R3 asked for.
+[R3](2026-12-14-publish-review-consistency.md#r3-distinct-labels-for-finding-status-question-status-and-departure-review) gave 3 labels: `Current status`, `Question status` and `Departure review`. After this change the second line can show `Current status`. It shows `Departure review` only for a reviewed departure with a choice to settle (PD16). The need and its notice replace `Question status`. The items of "What needs a person" keep their labels. So no label has 2 meanings, which is what R3 asked for.
 
 [R5](2026-12-14-publish-review-consistency.md#r5-the-code-references-heading-is-accurate-for-both-head-and-merge-base-links) said that the label "Referenced code" is in each place that gives links to code. The label stays. After this change a line comment gives no link to its own line (R11).
 
@@ -1048,10 +1050,10 @@ The measure compares each of the 111 comments before and after this change. Each
 - the link to the own line of a line comment, because the comment is on that line (R11)
 - the sentence of the action of a question, which the body gives in "What needs a person" except in the 2 cases of R6
 - the 3 statements of the earlier notice on who answers, on which machine and what applies the answer, which the body gives (R8)
-- the labels `Severity`, `Decision`, `Recommended option`, `Option that stands until an answer`, `Edits the code`, `Answered with option`, `Question status` and `Departure review`, whose values stay with no label, as a mark or as a sentence
+- the labels `Severity`, `Decision`, `Recommended option`, `Option that stands until an answer`, `Edits the code`, `Answered with option`, `Question status` and `Departure review`, whose values stay without a label, as a mark or as a sentence
 - the value of `Edits the code` in the line of facts of an open question, which repeated the value of one row of the table.
 
-The target is no other loss. The acceptance makes the comparison, because the author keeps the records of the runs outside the repository.
+R2 keeps the label of a reviewed departure when a choice remains. None of the 111 comments has that combination. The target is no other loss. The acceptance makes the comparison, because the author keeps the records of the runs outside the repository.
 
 ### M6: What a reader finds in one comment
 
@@ -1197,6 +1199,12 @@ The proposal made 6 decisions that the author did not state. The author confirme
 - A sentence of the body that holds the verb `고치다` and no term of Table 3 keeps its words.
 - The author read 6 of the 13 Korean entries of Table 1 in renders of recorded runs. The author read the other 7 as text, with the words of the design.
 
+### PD16: A reviewed departure with a choice to settle keeps its result on the second line
+
+A review of a departure settles one question. It does not settle each choice that a verifier left to the author. The notice for a choice gives no result of the review, and a time alone cannot distinguish acceptance from rejection.
+
+The author chose to put the result beside the time even though the line can grow. A separate line below the departure puts the result far from its time. The second line also stays when a comment has room only for the shortest form (R14).
+
 ## Against the vision note
 
 This proposal is written against [the vision note of 2026-11-05](../2026-11-05-vision.md).
@@ -1236,6 +1244,10 @@ The note judges a report by how little of it a person must read. This proposal c
 Against the list of the note: the proposal increases what the person must read in one place. The place is the second line of a fix, which shows about 100 characters more in 71 of the 72 fixes with a `CONFIRMED` verdict. This departs from the non-goal "A longer report" of the note. The author decided that an author who does not know the fix pass needs these words (PD14).
 
 The proposal hides no question and no fix against a written rule. It presents a question with fewer repeats and with each mark on its option. It makes no question block a run, and it changes nothing in how an answer becomes a rule. It folds the reason for a `PLAUSIBLE` verdict (V4), and it moves the instruction of how to answer one step away (V2).
+
+### V8: Principles 2 and 3, the result of a review of a departure
+
+The record distinguishes the decision to depart from a rule from the answer of a person. R2 keeps that answer next to its time even when the finding still needs a choice. The review gives no command to accept or reject the departure again.
 
 ## Risks
 
@@ -1288,6 +1300,8 @@ A text of the writer in Korean can still use another word for a decision. No pro
 No question is open. On 2026-12-15 the author answered the 3 questions that this proposal asked, and each answer is a product decision. The blocks of the 2 folded lists start with the same lines as a comment (PD12). The reason for a `PLAUSIBLE` verdict is in a fold for a fix and for a question (PD13). The options of a question are cards (PD6).
 
 The author also decided the fixed notice of a fix (PD14) and the Korean words (PD15). On 2026-12-15 the author confirmed each decision of this proposal that waited. They are PD3, PD7 to PD11, the 6 decisions of PD15, the target of R17, the targets of M2 and M3, and the risk RK9. The new words of the notice of the record (R9) are later than that confirmation, and the author did not read them in a render.
+
+The author also chose to show the result of a reviewed departure beside its time when a choice remains (PD16).
 
 ## Terms
 

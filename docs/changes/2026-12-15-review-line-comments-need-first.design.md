@@ -58,7 +58,9 @@ A new function gives the second line of R2.
 function needLine(view: FormView, finding: FindingView, extra: readonly (readonly [string, string])[] = []): string
 ```
 
-It joins, with one space: `factsLine([[words.needLabel, words.needValues[needOf(finding)]]])`, the fixed notice `words.needSentences[needKeyOf(finding)]`, and `factsLine` of the facts when there is one. The facts are, in this order: `answeredOnLabel` with the time of the answer of an answered question or of a reviewed departure, `extra`, and `currentStatusFact`. `leftBlock` passes the reason of the list and the finding that supersedes as `extra` (D11).
+It joins, with one space: `factsLine([[words.needLabel, words.needValues[needOf(finding)]]])`, the fixed notice `words.needSentences[needKeyOf(finding)]`, and `factsLine` of the facts when there is one. For a reviewed departure with `needOf(finding) === 'choice'`, the first fact uses `departureStatusLabel`. It gives `departureStatus.accepted` for acceptance and `rejectedShort` for rejection (PD16). Rows 8 and 9 already state the result, so they take no such fact.
+
+Next comes `answeredOnLabel` with the time of an answered question or a reviewed departure, then `extra`, then `currentStatusFact`. Give the time only once. `leftBlock` passes the reason of the list and the finding that supersedes as `extra` (D11).
 
 `needKeyOf` gives the key of the fixed notice. It is a pure function of the finding, in the view module beside `needOf`, so the tests of `needOf` cover it. Table 1 gives its rule: the first row whose test is true gives the key.
 
@@ -118,7 +120,7 @@ With no fact it returns no line. `commentOf` passes `link` false. `inFullBlock` 
 
 For a fix, `decisionBlocks` keeps its order: the sentence of the action under `actionLabel`, `settledFacts`, `departureBlocks`, and the fold of `recordBlocks`.
 
-`departureBlocks` writes the text of the departure, as before this change. It no longer writes the line of `departureFacts`. For an open departure, it writes one line: `factsLine` of the 2 commands, then the notice of D7. `departureFacts` stays for `needsSection`.
+`departureBlocks` writes the text of the departure, as before this change. It no longer writes the line of `departureFacts`. For an open departure, it writes one line: `factsLine` of the 2 commands, then the notice of D7. `departureFacts` stays for `needsSection`, which keeps the full wording of a rejection. The short result in D2 belongs only to the second line.
 
 For a question, `decisionBlocks` no longer writes `askLabel` and the sentence of the action. It writes `questionBlocks` and the fold of `recordBlocks`.
 
@@ -219,6 +221,7 @@ Table 2 gives each new entry of `PullRequestWords` in both languages. It also gi
 | Key | English | Korean |
 |---|---|---|
 | `needLabel` | Needs from a person | 엔지니어가 할 일 |
+| `rejectedShort` | rejected | 거부함 |
 | `needSentences.fix` | deep-review decided this fix, but this branch does not change by itself. The person who ran the review applies the fix, or the author makes it. | deep-review가 수정하기로 결정했지만, 브랜치가 자동으로 바뀌지는 않습니다. 리뷰를 실행한 사람이 수정을 적용하거나 작성자가 직접 수정하면 됩니다. |
 | `needSentences.accepted` | A person accepted this fix against a written rule. | 엔지니어가 이 수정을 수락했습니다. |
 | `needSentences.rejected` | A person rejected this fix against a written rule, so the fix follows the rule. | 엔지니어가 이 수정을 거부했으므로, 규칙에 맞게 수정합니다. |
@@ -396,6 +399,7 @@ The tests of `test/review/pull-request-form.test.ts` and its neighbor files rend
 - a fix with a `PLAUSIBLE` verdict of an older run, and one that is `unverified`
 - a fix against a written rule: not reviewed, accepted and rejected
 - a fix with a choice that no one settled
+- an accepted departure and a rejected departure, each with a choice that no one settled
 - a question: open, answered with an option that edits, answered with an option that keeps, and answered with no option
 - a question that the writer did not restate
 - a finding that the writer did not explain
@@ -409,6 +413,8 @@ The tests also render each case as a block under "Findings outside the diff". Th
 ### T2: Tests of `needKeyOf`
 
 One test for each of the 13 rows of Table 1 gives a fixture and compares the key. One test reads each finding of each fixture of the tests. It asserts that `needKeyOf` and `needOf` agree: a need that is not `nothing` gives the key of that need. The compiler checks that the final `switch` names each of the 9 reasons.
+
+For each reviewed departure with an open choice, check that row 4 wins and the second line gives the result immediately before the time. Test both languages, the full and shortest comment and the blocks of the body. Check that no command asks for the review again. Without the choice, check that rows 8 and 9 give the result only in the notice.
 
 ### T3: Tests of the cards
 
@@ -475,6 +481,8 @@ D14 lists the Korean values that hold a word of before this change. The list com
 ## Open Questions
 
 No question is open. On 2026-12-15 the author answered the 3 questions of the requirements, and each answer is a product decision there. `leftBlock` writes the first lines (PD12, D11). `unconfirmedFold` applies to a fix and to a question (PD13, D9). One function, `optionsCards`, writes the options (PD6, D6). The author also decided the fixed notice of a fix (PD14, Table 2) and the Korean words (PD15, D14).
+
+D2 also keeps the result of a reviewed departure beside its time when a choice remains (PD16).
 
 ## Verification
 
