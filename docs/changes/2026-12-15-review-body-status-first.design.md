@@ -6,7 +6,7 @@
 
 The requirements change the layout of the body of the review that `deep-review publish` posts. This design says how the renderer changes. The change is in 5 source files under `src/review/`, in the tests of the renderer and in the README. It also adds one sentence to the guide of the writer. It adds no event to the ledger and no version of an event. It changes no call to GitHub.
 
-This document uses the terms of the requirements. A requirement is named as R1 to R20, and a product decision as PD1 to PD20. A technical decision of this document is named as TD1 to TD12.
+This document uses the terms of the requirements. A requirement is named as R1 to R20, and a product decision as PD1 to PD21. A technical decision of this document is named as TD1 to TD12.
 
 ## The renderer before this change
 
@@ -345,6 +345,8 @@ One commit of this change edits `roles/fragments/writer-explanation.md` (PD16). 
 
 `roles/manifest.json` names this fragment only for the writer role. So only the prompt of the writer and its hash change. `npm run build` writes the new prompt and the new bundle hash into `dist/`. The form of the answer of the writer does not change. So the checks of the answer and the events that record it do not change.
 
+This commit changes no other sentence of a prompt (PD21). Sentences of the guide of the writer and of the brief of the assessor (`roles/fragments/assessor-brief.md`) still describe the layout of before this change. RK9 of the requirements names each one, and Track 2 corrects them.
+
 ### The README
 
 The section "Posting the review" lists the parts of the body by number, and the section "When the review approves" describes the approval block. Both get the new order and the new parts. The paragraph on a body that is too long gets the order of Table 2 of the requirements and the new shortest form.
@@ -479,7 +481,9 @@ For M5, the acceptance renders each run 2 times with nothing left out and no lim
 
 deep-review reviews the pull request of this change and posts the review, in English. A person reads it in the Conversation tab and records the checks of R20. The same pull request is reviewed in Korean and printed with `publish --dry-run`, and the author reads the Korean body.
 
-One real approving review is posted on a small pull request of a test repository with `review.approval = "clean"` (PD19). The posting account is not the account that opened the pull request. A person opens its fold on GitHub and reads the table inside. In each posted review, the person opens each fold that holds a diagram and records if GitHub draws the diagram (TR2). In each real review, the person also reads the first paragraph of the core, and records if it states alone what the change does (PD16). The reader tests of M4 run on the posted English body and on the Korean body.
+One real approving review is posted on a small pull request of a test repository with `review.approval = "clean"` (PD19). The posting account is not the account that opened the pull request. A person opens its fold on GitHub and reads the table inside. In each posted review, the person opens each fold that holds a diagram and records if GitHub draws the diagram (TR2).
+
+In each real review, the person also reads the first paragraph of the core, and records if it states alone what the change does (PD16). The person also records each title of a finding in view with a name from the code that no text in view explains (PD21). The reader tests of M4 run on the posted English body and on the Korean body.
 
 ### T8: The checks of the repository
 
@@ -503,7 +507,9 @@ The layout changes most expected bodies of the tests. A reviewer cannot read eac
 
 ## Open Questions
 
-No open question stays. The author answered the 5 open questions of the requirements on 2026-12-15, and the answers are PD15 to PD19 there. Three of them changed this design. They are the text of `coreWhoseWriter` (PD15), the sentence of the guide of the writer (PD16), and the 2 blocks of `leftOutNotice` (PD17). The design review raised one more question. Its answer, PD20 there, adds the line of the other findings that wait on a person to `needsSection` and to `floorBody`.
+No open question stays. The author answered the 5 open questions of the requirements on 2026-12-15, and the answers are PD15 to PD19 there. Three of them changed this design. They are the text of `coreWhoseWriter` (PD15), the sentence of the guide of the writer (PD16), and the 2 blocks of `leftOutNotice` (PD17).
+
+The design review raised 2 more questions. The answer to the first, PD20 there, adds the line of the other findings that wait on a person to `needsSection` and to `floorBody`. The answer to the second, PD21 there, keeps the other sentences of the prompts as they are, so this design changes no other prompt.
 
 ## Verification
 
