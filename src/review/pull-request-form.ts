@@ -44,7 +44,7 @@ import { parseIdentity, sameIdentity } from '../related/identity.ts';
 import { shownCommitLength } from '../related/scope.ts';
 import type { CitationResult } from './vocabulary.ts';
 import { firstFit, fitOrder, leftOutOf, nothingLeftOut, takes, type FitStep, type LeftOut } from './pull-request-fit.ts';
-import type { ApprovalSource, DecisionValue, LeftOutKind, LineNote, PullRequestWords, RecordedSpeaker, WholePiece, WriterPart } from './pull-request-words.ts';
+import type { ApprovalSource, DecisionValue, LeftOutKind, LineNote, PullRequestWords, RecordedSpeaker, WriterPart } from './pull-request-words.ts';
 import { acts, answeredQuestion, areaDiagramsShown,asksLate, asksNow, contradictedNow, coreDiagramShown, editsNow, findingDiagramShown, formViewOf, hasRecord, inFull, isMinor, leftAsIs, leftNoticeOf, listedLater, majorActing, minorActing, needOf, openDeparture, openQuestion, plausibleFix, waitingNeeds, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type Need, type PullRequestFormInput } from './pull-request-view.ts';
 import { shortRunId } from './runs.ts';
 import { choicesShown } from './state.ts';
@@ -1254,8 +1254,7 @@ function relatedTreesLine(view: FormView): string[] {
  */
 function leftOutNotice(view: Page): string[][] {
   const { words, leftOut } = view;
-  const wholeLeftOut: Readonly<Record<WholePiece, boolean>> = { 'static-explanation': leftOut.staticExplanation, 'risk-reasons': leftOut.riskReasons, refuted: leftOut.refuted, diagrams: leftOut.diagrams, 'minor-index': leftOut.minorIndex };
-  const whole = (Object.keys(wholeLeftOut) as WholePiece[]).filter((piece) => wholeLeftOut[piece]);
+  const whole = leftOut.wholes;
   const states = [...leftOut.findings.values()];
   const counts: Readonly<Record<Exclude<LeftOutKind, 'whole' | 'commentRecords' | 'commentTexts'>, number>> = {
     records: states.filter((state) => state === 'record').length,

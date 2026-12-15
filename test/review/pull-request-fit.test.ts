@@ -256,6 +256,15 @@ describe('what a prefix of the order leaves out', () => {
     assert.equal(takes(atText, 'F9', 'record'), false);
     assert.equal(leftOutOf(steps).floor, true);
   });
+
+  it('lists the whole pieces taken in the order the steps took them, the floor aside, so the notice follows the order', () => {
+    const steps = fitOrder(viewOf([{ number: 1 }, { number: 2, severity: 'minor' }, { number: 3, decision: 'leave', leftText: true }], { assessed: true, refuted: 1 }));
+    const wholes = steps.filter((step) => !('finding' in step) && step.piece !== 'floor').map((step) => step.piece);
+    assert.ok(wholes.length >= 4, 'the run has several whole steps');
+    assert.deepEqual(leftOutOf(steps).wholes, wholes);
+    assert.deepEqual(leftOutOf([{ piece: 'minor-index' }, { piece: 'refuted' }, { piece: 'floor' }]).wholes, ['minor-index', 'refuted']);
+    assert.deepEqual(leftOutOf([]).wholes, []);
+  });
 });
 
 describe('the first prefix that fits (TD3, OQ1)', () => {
