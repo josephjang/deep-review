@@ -390,7 +390,7 @@ The other parts of the block keep their content and their order. The line of the
 
 A comment over the limit of length loses its pieces in the order of before this change. First it loses the record of its decision. Then it takes its shortest form. This proposal adds no piece and changes no step of that order.
 
-The shortest form of a comment starts with 4 lines. They are the first line with no title, the second line, the line of the place when it applies, and the line of the verdict. The notice that the text does not fit follows, with the command that prints the finding. Then each choice that no one settled follows, as before this change. The first line has no title, because the form must fit whatever the length of a text of the writer.
+The shortest form of a comment starts with 4 lines. They are the first line with no title, the second line, the line of the place when it applies, and the line of the verdict. The notice that the text does not fit follows, with the command that prints the finding. Then each choice that no one settled follows. If the comment still exceeds the limit, those choices leave together, as before this change. The first line has no title, because the form must fit whatever the length of a text of the writer.
 
 ### R15: The Korean words
 
@@ -398,7 +398,7 @@ Each new line, label, mark, notice and fold title of this proposal has a Korean 
 
 The first line in Korean gives the severity and the decision without labels. The second line starts with one labeled need and one fixed notice. The line of the place and the line of the verdict each have at most 2 labeled values. These lines replace the old line of 4 to 6 facts in a comment and in a block of the body. This closes what R18 of the review body's proposal left to this change.
 
-The number of labels in a record or a setting notice does not change. The second line also gives each applicable fact of R2 and R13. For example, the need, the reason, the finding that supersedes this one and the current status can take 4 labels.
+The number of labels in a record or a setting notice does not change. The second line also gives each applicable fact of R2 and R13. For example, a superseded finding gives the need, the reason and a reference to the finding whose fix removes it.
 
 ```markdown
 **지적 사항 12 (minor, 수정 필요): <제목>**

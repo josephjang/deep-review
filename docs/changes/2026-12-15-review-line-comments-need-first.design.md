@@ -58,7 +58,7 @@ A new function gives the second line of R2.
 function needLine(view: FormView, finding: FindingView, extra: readonly (readonly [string, string])[] = []): string
 ```
 
-It joins, with one space: `labeledValue(words.needLabel, words.needValues[needOf(finding)])`, the fixed notice `words.needSentences[needKeyOf(finding)]`, and `factsLine` of the facts when there is one. The facts are, in this order: `answeredOnLabel` with the time of the answer of an answered question or of a reviewed departure, `extra`, and `currentStatusFact`. `leftBlock` passes the reason of the list and the finding that supersedes as `extra` (D11).
+It joins, with one space: `factsLine([[words.needLabel, words.needValues[needOf(finding)]]])`, the fixed notice `words.needSentences[needKeyOf(finding)]`, and `factsLine` of the facts when there is one. The facts are, in this order: `answeredOnLabel` with the time of the answer of an answered question or of a reviewed departure, `extra`, and `currentStatusFact`. `leftBlock` passes the reason of the list and the finding that supersedes as `extra` (D11).
 
 `needKeyOf` gives the key of the fixed notice. It is a pure function of the finding, in the view module beside `needOf`, so the tests of `needOf` cover it. Table 1 gives its rule: the first row whose test is true gives the key.
 
@@ -94,7 +94,9 @@ A new function gives the line of R4, or no line.
 function placeLine(view: FormView, finding: FindingView, link: boolean): string[]
 ```
 
-It returns `factsLine` of 2 optional facts. The first is `codeLabel` with `locationLink`, when `link` is true and the finding has a location. The second is `lineLabel` with the note of `lineNoteOf`, when there is one. With no fact it returns no line. `commentOf` passes `link` false. `inFullBlock` and `leftBlock` pass `link` true.
+It returns `factsLine` of 2 optional facts. The first is `codeLabel` with `locationLink`, when `link` is true and the finding has a location. The second is `lineLabel` with the note of `lineNoteOf`, when there is one. Use `no-place` for a null location even when the placement reason is `left`.
+
+With no fact it returns no line. `commentOf` passes `link` false. `inFullBlock` and `leftBlock` pass `link` true.
 
 ### D4: The order of the parts
 
@@ -118,7 +120,9 @@ For a fix, `decisionBlocks` keeps its order: the sentence of the action under `a
 
 `departureBlocks` writes the text of the departure, as before this change. It no longer writes the line of `departureFacts`. For an open departure, it writes one line: `factsLine` of the 2 commands, then the notice of D7. `departureFacts` stays for `needsSection`.
 
-For a question, `decisionBlocks` no longer writes `askLabel` and the sentence of the action. It writes `questionBlocks` and the fold of `recordBlocks`. `actionText` stays, because `needsSection` and `decisionBlocks` of a fix call it. When the writer gave no text for a question, `questionBlocks` already shows the recorded words of the decider under their label. So the comment of such a question loses one text: the first sentence of the recommended option, as recorded words. The mark of D6 names that option.
+For a question, `decisionBlocks` no longer writes `askLabel` and the sentence of the action. It writes `questionBlocks` and the fold of `recordBlocks`.
+
+Only the fix path calls `actionText` after this change. Do not clean and count secrets in text that a comment omits. `needsSection` reads the action of the writer directly. When the writer gave no text for a question, `questionBlocks` already shows the recorded words of the decider under their label. So the comment of such a question loses one text: the first sentence of the recommended option, as recorded words. The mark of D6 names that option.
 
 ### D6: `questionBlocks`, the marks and the cards
 
@@ -203,7 +207,7 @@ The line of the link to the code that `leftBlock` writes today leaves, because `
 - each choice that no one settled
 - the line of the id and the marker.
 
-Each of the 4 new lines is of fixed words and values from closed lists, so the form always fits, as before this change.
+The 4 lines use no text of a worker. If the choices still make the comment too long, omit them together, as `commentOf` does before this change.
 
 ### D13: The words
 
@@ -408,7 +412,7 @@ One test renders each question of T1. It asserts that each card holds its 3 text
 
 The tests of the words assert that the Korean table has each key of the English table, which the compiler also checks. One test asserts that each of the 2 notices of how to answer quotes the words of `needsHeading` of its language. One test asserts that no entry of this design holds a placeholder of a value, so no code joins a value into a sentence.
 
-Render each case of T1 in Korean. Check the values without labels on the first line, the need and its facts on the second line, and the place and verdict separately. Count the labels of the form alone. The text of a worker, the record of a choice and the notice of a setting have no such limit. Test a superseded finding with a change of status in a folded list and check all 4 labels (R15).
+Render each case of T1 in Korean. Check the values without labels on the first line, the need and its facts on the second line, and the place and verdict separately. Count the labels of the form alone. The text of a worker, the record of a choice and the notice of a setting have no such limit. For a superseded finding, check the need, the reason and the reference to the other finding (R15).
 
 One test asserts the Korean value of each key of Table 3. One test asserts that the Korean table holds `답` only in `답변`, `답글` and `응답`. One test asserts that no entry of `needSentences` holds the words "fix pass" or `수정 단계`, and that `recordNotice` does not hold them.
 
@@ -420,7 +424,7 @@ The tests of `test/review/pull-request-fit.test.ts` and `pull-request-left-out.t
 
 ### T6: Tests of the 2 folded lists
 
-One test asserts that each fold of a list starts with `noCommentNotice`, and that a list with each finding left out does not show it. One test for each reason of a finding left as is asserts the first 2 lines of its block. One more test gives a finding that needs a new review.
+One test asserts that each fold of a list starts with `noCommentNotice`, and that a list with each finding left out does not show it. One test for each reason of a finding left as is asserts the first 2 lines of its block. One more test gives a finding that needs a new review. Check that a finding with no location in each list gives the note of R4 and no link.
 
 ### T7: The recorded runs
 
