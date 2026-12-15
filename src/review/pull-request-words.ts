@@ -98,6 +98,9 @@ export interface PullRequestWords {
   readonly sourcesLabel: string;
   readonly coreWhoseWriter: string;
   readonly coreWhoseTriage: string;
+  /** The title of the fold of the core, before the counts of what it holds (R4 of the status first). */
+  readonly coreMoreLabel: string;
+  readonly coreMoreLabels: Readonly<Record<'paragraphs' | 'sources' | 'diagrams', string>>;
   readonly coreNone: Readonly<Record<'none' | 'unrecorded', string>>;
   readonly recorded: Readonly<Record<RecordedSpeaker, string>>;
 
@@ -445,8 +448,10 @@ const english: PullRequestWords = {
   reasonLabel: 'Reason',
   noReason: 'none stated in the change\'s commit messages or documents',
   sourcesLabel: 'Sources',
-  coreWhoseWriter: 'This is deep-review\'s reading of the change, which a model wrote from its code and its commit messages; no verifier examined it.',
+  coreWhoseWriter: 'A model wrote this account from the code and the commit messages of the change. No verifier examined it.',
   coreWhoseTriage: 'This is the account of deep-review\'s triage, the first worker to read the change, written before the review in its own words; no verifier examined it.',
+  coreMoreLabel: 'More about this change',
+  coreMoreLabels: { paragraphs: 'Paragraphs', sources: 'Sources', diagrams: 'Diagrams' },
   coreNone: {
     none: 'deep-review has no account of this change: its triage, the first worker to read the change, gave none.',
     unrecorded: 'deep-review has no account of this change, because an engine before the account reviewed it.',
@@ -861,8 +866,10 @@ const korean: PullRequestWords = {
   reasonLabel: '이유',
   noReason: '변경의 커밋 메시지나 문서에 밝힌 것 없음',
   sourcesLabel: '출처',
-  coreWhoseWriter: '이 내용은 모델이 변경의 코드와 커밋 메시지를 읽고 쓴 deep-review의 해석이며, 어떤 검증자도 검토하지 않았습니다.',
+  coreWhoseWriter: '이 설명은 모델이 변경의 코드와 커밋 메시지를 보고 썼습니다. 검증 작업자는 이 설명을 검토하지 않았습니다.',
   coreWhoseTriage: '이 내용은 변경을 가장 먼저 읽는 deep-review의 분류 작업자(triage)가 리뷰 전에 자기 말로 쓴 설명이며, 어떤 검증자도 검토하지 않았습니다.',
+  coreMoreLabel: '이 변경에 대해 더 보기',
+  coreMoreLabels: { paragraphs: '문단', sources: '출처', diagrams: '다이어그램' },
   coreNone: {
     none: 'deep-review에는 이 변경에 대한 설명이 없습니다. 변경을 가장 먼저 읽는 분류 작업자(triage)가 설명을 내지 않았습니다.',
     unrecorded: 'deep-review에는 이 변경에 대한 설명이 없습니다. 변경 설명을 쓰기 전의 엔진이 이 실행을 리뷰했기 때문입니다.',
