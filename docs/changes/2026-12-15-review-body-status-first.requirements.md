@@ -199,7 +199,7 @@ About the code alone: 18.
 
 ### Findings outside the diff
 
-GitHub takes no comment on the line of each finding below, so this body gives each one in full.
+GitHub takes a line comment only on a line of the diff. No finding below has such a line.
 
 <a id="finding-8"></a>
 
@@ -303,6 +303,8 @@ Code cuts at the first paragraph. So this change adds one sentence to the guide 
 
 The section lists each question and each fix against a written rule. Each item starts with its kind and the name of the finding, as before this change. The item then gives the place of the finding as a link to the code. It also says where a reader finds the text of the finding: in a comment on that line, or in this body. The text of the writer and the facts of the item do not change.
 
+The text of a finding can be left out of a body that is too long. Then the command that prints the finding takes the place of the part that says where the text is.
+
 The reasons to look leave this section. They go to the section "Where a person should look" (R9).
 
 When a question or a fix against a written rule is open, one fixed notice below the items says how to answer. The notice says 4 things:
@@ -335,7 +337,7 @@ An area keeps its title, its sentences and its diagram. Each finding of an area 
 
 The parentheses always give the severity and the decision. They give the verdict `PLAUSIBLE` only when that is the verdict. They give the mark `unverified` only when no verifier examined the finding. They give what the finding needs from a person when it needs something (R17). They give the current status when an answer or an origin of a person changed it.
 
-The line no longer gives the verdict `CONFIRMED`, the sentence of the action, or the recommended option of a question. The line comment or the text in the body gives each of them. When the text of a finding is left out of a body that is too long, the command that prints the finding follows the line.
+The line no longer gives the verdict `CONFIRMED`, the sentence of the action, or the recommended option of a question. The line comment or the text in the body gives each of them. A body that is too long can leave out the text of a finding. Then the command that prints the finding takes the place of the last part. The line then does not say that the text is in this body.
 
 Each part of the line is a fact that code shows as data, or the title of the writer. The values in the parentheses are values of closed lists. Code joins no fact into a sentence, so R1 of the review in the writer's words is true for the line.
 
@@ -349,7 +351,9 @@ The fold lists each such finding as one line in the form of R6. The lines are in
 
 ### R8: "Findings outside the diff" has a heading
 
-The findings that the body prints in full are under the heading "Findings outside the diff". One fixed notice below the heading gives the reason: GitHub takes no comment on the line of each of these findings. The heading of each finding is one level below the heading of the section.
+The findings that the body prints in full are under the heading "Findings outside the diff". One fixed notice below the heading gives the reason. GitHub takes a line comment only on a line of the diff, and no finding of the section has such a line. The heading of each finding is one level below the heading of the section.
+
+The notice is true for each finding of the section. Its line can be outside the diff, its file can have no diff on GitHub, or it can have no place in the repository. The notice does not say that the body prints each finding in full. A minor finding whose text is left out stays in the section as a short line or in a count. A major one keeps its short line in its area.
 
 The content of each finding does not change (NG1). The list of the findings whose text is left out, and the count of those that are not listed, stay in this section. When the body prints no finding in full, the section is absent.
 
@@ -821,7 +825,7 @@ R20 requires a posted review of a real pull request in English, a Korean body th
 
 ### V9: The non-goal "A longer report", and the list of the note
 
-The note judges a report by how little of it a person must read. This proposal lowers the unfolded text before the first question from about 10,000 characters to under 3,000. Before the index of the findings, it lowers that text from about 16,000 characters to about 5,000. It adds one notice of about 100 characters in "Findings outside the diff".
+The note judges a report by how little of it a person must read. This proposal lowers the unfolded text before the first question from about 10,000 characters to under 3,000. Before the index of the findings, it lowers that text from about 16,000 characters to about 5,000. It adds one notice of about 90 characters in "Findings outside the diff".
 
 Against the list of the note: the proposal does not increase what the person must read. It hides no question and no departure, and both are earlier. It leaves the core in the review, in view, but puts one table before it (V1). It folds a part of the core, which the first paragraph and the reason must carry alone (R4, PD16). It makes no question block a run, and it changes nothing in how an answer becomes a rule.
 
@@ -877,7 +881,7 @@ No open question stays. The first version of this proposal had 5 open questions.
 - **Code**, with no article: the program of deep-review, which counts, links and renders. "The code", with its article, is the code of the repository under review.
 - **Fact**: a value that the ledger or code holds exactly, such as a count, a severity or a path. Code shows a fact as data: a labeled value, a cell of a table or an item of a list.
 - **Fixed notice**: a text of the form that is the same in each review of its language.
-- **Finding that the body prints in full**: a fix or a question that has no line comment, because GitHub takes no comment on its line.
+- **Finding that the body prints in full**: a fix or a question with no line comment. Its place is not on a line of the diff.
 - **Short line**: one line of the index that names one finding (R6).
 - **Index**: the short lines of the critical and major findings by area, with the list of the minor findings.
 - **Demand**: what the review asks of the change for one finding: an edit, an answer, or nothing. The **demand as decided** reads no answer and no origin of a person. The **demand as it stands** reads each of them.

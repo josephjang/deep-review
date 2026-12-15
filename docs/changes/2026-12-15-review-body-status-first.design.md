@@ -103,7 +103,7 @@ For a core of the triage, the account is one paragraph. The fold holds only the 
 
 ### What needs a person: `needsSection`
 
-`needsSection` no longer calls `reasonsToLook`. Each item gets 2 new parts after the name of the finding. The first is the place, from `locationLink`. The second is one of the 2 fixed texts of `shortPlaces`, which say where the text of the finding is. The other parts of an item do not change.
+`needsSection` no longer calls `reasonsToLook`. Each item gets 2 new parts after the name of the finding. The first is the place, from `locationLink`. The second says where the text of the finding is, by the rule of parts 5 and 6 of `shortLine`. It is one of the 2 fixed texts of `shortPlaces`, or the command that prints the finding when its text is left out. The other parts of an item do not change.
 
 `answerLine` reads the new entry `bodyAnswerNotices` in place of `answerNotices`. The line comments continue to read `answerNotices` (PD8). The command and the flags follow as facts, as before this change.
 
@@ -129,8 +129,8 @@ With no critical or major finding that asks, block 4 is the fixed line `noMajor`
 2. The parentheses, with the values that the paragraph below this list gives.
 3. A colon and the title, from `titleText`.
 4. The place, from `locationLink`, when the finding has a location.
-5. In parentheses, `shortPlaces.line` or `shortPlaces.body`.
-6. The command that prints the finding, when `shownAs` is `item` or `line`, as before this change.
+5. Where the text of the finding is, in parentheses: `shortPlaces.line` for a finding on a line, or `shortPlaces.body` when `shownAs` is `block`.
+6. In place of part 5, the command that prints the finding, when `shownAs` is `item` or `line`, as before this change. The text of the finding is then not in the body, so part 5 is not written.
 
 The parentheses hold the severity and `decisionValues[decisionValue(finding)]`. They hold `PLAUSIBLE` when that is the verdict, and `unverifiedMark` when the finding is unverified. They hold `needsWord` with `needValues[needOf(finding)]` when the value is not `nothing`. They hold the pair of `currentStatusFact` when it returns one.
 
@@ -141,6 +141,8 @@ The parentheses hold the severity and `decisionValues[decisionValue(finding)]`. 
 ### Findings outside the diff: `outsideSection`
 
 `inFullSection` is renamed. With no finding to show, it returns nothing. Otherwise it returns the heading `outsideHeading` and the notice `outsideNotice`. The 3 parts of before this change follow. They are the blocks, the list of the findings whose text is left out, and the count of the findings that are not listed. `inFullBlock` writes the heading of a finding with 4 number signs in place of 3. `joinedParts(findingParts(...))` is called as before this change, so the content of a finding is the content of its comment.
+
+`outsideNotice` says only why the findings of the section have no line comment. It says nothing about their text. The list of the findings whose text is left out and the count of those not listed have their own notices.
 
 ### Where a person should look: `looksSection`
 
@@ -266,7 +268,7 @@ Table 2 gives the entries of `PullRequestWords` that are new, that change, or th
 | `findingsHeading` | New, in place of `summaryHeading` and `areasHeading` | `### Summary and findings` | `### 요약과 지적 사항` |
 | `shortPlaces` | New | `comment on that line`, `text in this body` | `해당 줄의 댓글`, `이 본문에 있음` |
 | `outsideHeading` | New | `### Findings outside the diff` | `### diff 밖의 지적 사항` |
-| `outsideNotice` | New | `GitHub takes no comment on the line of each finding below, so this body gives each one in full.` | `GitHub는 아래 지적 사항의 줄에 댓글을 받지 않습니다. 그래서 이 본문에 각 지적 사항을 모두 적었습니다.` |
+| `outsideNotice` | New | `GitHub takes a line comment only on a line of the diff. No finding below has such a line.` | `GitHub는 diff에 있는 줄에만 줄 댓글을 받습니다. 아래 지적 사항에는 그런 줄이 없습니다.` |
 | `looksHeading` | New, in place of `riskHeading` | `### Where a person should look` | `### 사람이 살펴볼 곳` |
 | `looksNotice` | Changed | `Nothing waits on the items of this section, and no command answers them.` | `이 절의 항목을 기다리는 것은 없으며, 답하는 명령도 없습니다.` |
 | `aboutSummary` | New, in place of `howHeading` and `trustHeading` | `About this review: how it worked, what its words mean, and how far to trust it` | `이 리뷰에 대해: 진행 방식, 용어의 뜻, 믿을 수 있는 정도` |
@@ -402,6 +404,7 @@ The tests of the renderer under `test/review/` get the new expected texts. Each 
 - the fold of the core, with 1 paragraph and with more
 - "What needs a person", with items and with none
 - the short line, with each optional part
+- the short line and the item of "What needs a person" of a finding whose text is left out, with the command in place of `shortPlaces`
 - the groups of the minor fold
 - the heading and the notice of "Findings outside the diff"
 - the block of a finding left as is, with no second fold
