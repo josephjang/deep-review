@@ -45,7 +45,7 @@ import { shownCommitLength } from '../related/scope.ts';
 import type { CitationResult } from './vocabulary.ts';
 import { firstFit, fitOrder, leftOutOf, nothingLeftOut, takes, type FitStep, type LeftOut } from './pull-request-fit.ts';
 import type { ApprovalSource, DecisionValue, LeftOutKind, LineNote, PullRequestWords, RecordedSpeaker, WholePiece, WriterPart } from './pull-request-words.ts';
-import { acts, areaDiagramsShown, asksLate, asksNow, contradictedNow, coreDiagramShown, editsNow, findingDiagramShown, formViewOf, hasRecord, inFull, isMinor, leftAsIs, leftNoticeOf, listedLater, majorActing, minorActing, openDeparture, openQuestion, plausibleFix, unsettledChoices, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type PullRequestFormInput } from './pull-request-view.ts';
+import { acts, areaDiagramsShown, asksLate, asksNow, contradictedNow, coreDiagramShown, editsNow, findingDiagramShown, formViewOf, hasRecord, inFull, isMinor, leftAsIs, leftNoticeOf, listedLater, majorActing, minorActing, needOf, openDeparture, openQuestion, plausibleFix, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type PullRequestFormInput } from './pull-request-view.ts';
 import { shortRunId } from './runs.ts';
 import { choicesShown } from './state.ts';
 import { approvalPolicies, severities, type ApprovingPolicy, type ChangeConditionName, type FindingPlace, type PlaceReason, type RiskGrade } from './vocabulary.ts';
@@ -845,9 +845,9 @@ interface Section {
 /** The command that continues the run into its fix pass. */
 const fixCommand = (view: FormView): string => codeSpan(`deep-review review --pr ${String(view.pullRequest.number)} --fix`);
 
-/** The heading and the facts of what the run reviewed and what followed it (R1; R6 of the review of a fix run), with the notice of a run that went on into its fix pass, then the approval block or the line of no approval (TD6 of the review that approves), then the notice of what was left out to fit (R6, PD10 of the review that always posts). */
+/** The heading and the status table with the lines below it (R2 of the review body that gives the status first), then the approval block or the line of no approval (TD6 of the review that approves), then the notice of what was left out to fit (R6, PD10 of the review that always posts). */
 function headingSection(view: Page, say: Speaker): Section {
-  return { lines: blocks(...headingFacts(view), ...approvalBlock(view, say), noApprovalLine(view), leftOutNotice(view)) };
+  return { lines: blocks([view.words.heading], ...statusLines(view), ...approvalBlock(view, say), noApprovalLine(view), leftOutNotice(view)) };
 }
 
 /** An approval decision of a policy that is not `never`, the only one the body renders. */
@@ -1093,15 +1093,89 @@ function approvalTrust(view: FormView): string[] {
   return approved === null ? [] : [view.words.approvalTrust[approvalSourceOf(approved.approval)]];
 }
 
-/** The heading, the facts of what the run reviewed and what followed it, and the notice of a run that went on into its fix pass, as the body and the floor open. */
-function headingFacts(view: FormView): string[][] {
-  const { words, scope } = view;
-  const facts = factsLine([[words.headLabel, codeSpan(shortCommit(scope.head))], [words.baseLabel, codeSpan(shortCommit(scope.base))], [words.filesLabel, String(scope.files.length)], [words.afterLabel, words.afterValues[view.fixPass]]]);
-  return [[words.heading], [facts], relatedTreesLine(view), view.fixPass === 'continued' ? [words.continuedNotice] : []];
+/**
+ * The status table (R2 of the review body that gives the status first),
+ * which the body and the floor give below the heading: one row of 5
+ * cells, each a number or a value of a closed list with more counts in
+ * parentheses, a count of 0 left out. The findings that need something of
+ * a person, by `needOf` and so by the demand as it stands, with the count
+ * of each need; the findings to fix, to ask and to leave as is, by the
+ * demand as decided, which the writer's summary reads (PD2), the fixes by
+ * severity, the questions answered with an option, and the list for a
+ * later change; and the grade of the risk with the worst case when it
+ * differs and a person's grade, or the fixed value of a run with no grade
+ * of deep-review's. Below it, when an answer or an origin of a person
+ * changed the demand of a finding after the writer wrote, the counts of
+ * the demand as it stands, with the findings an origin changed as links
+ * except at the floor (R1 of the consistency fixes of the review on a
+ * pull request); then the notice of a run that went on into its fix pass
+ * (PD12).
+ */
+function statusLines(view: Page): string[][] {
+  const { words, decided } = view;
+  const counted = (count: number, parts: readonly string[]): string => (parts.length === 0 ? String(count) : `${String(count)} (${valueList(parts)})`);
+  const needs = view.findings.map(needOf);
+  const waiting = needs.filter((need) => need !== 'nothing');
+  const byNeed = (['answer', 'accept-or-reject', 'choice', 'new-review'] as const).flatMap((need) => {
+    const count = needs.filter((each) => each === need).length;
+    return count === 0 ? [] : [labeledValue(words.needValues[need], String(count))];
+  });
+  // The fixes as `decisionCountsOf` counts them: each finding that acts and whose decision is a fix, so the counts by severity add up to the count of the cell.
+  const fixes = severityCounts(view.findings.filter((finding) => acts(finding) && finding.decision?.decision === 'fix').map((finding) => finding.finding.severity));
+  const answered = view.findings.filter((finding) => acts(finding) && finding.decision?.decision === 'ask' && finding.question?.answer?.option != null).length;
+  const later = view.findings.filter(listedLater).length;
+  const cells = [
+    counted(waiting.length, byNeed),
+    counted(decided.fix, fixes === '' ? [] : [fixes]),
+    counted(decided.ask, answered === 0 ? [] : [labeledValue(words.statusWords.answered, String(answered))]),
+    counted(decided.leave, later === 0 ? [] : [labeledValue(words.statusWords.later, String(later))]),
+    riskCell(view),
+  ];
+  const table = factsTable([words.waitingLabel, words.counts.fix, words.counts.ask, words.counts.leave, words.riskGradeLabel], [cells]);
+  const changed = view.findings.filter((finding) => lateChangeOf(view, finding) !== null);
+  const diverges = changed.length > 0 || view.findings.some((finding) => finding.demand.current.kind !== finding.demand.decided.kind);
+  const current = words.currentDemandLabels;
+  const currentLine = !diverges ? [] : [[factsLine([
+    [current.fixNow, String(view.findings.filter(editsNow).length)],
+    [current.openQuestions, String(view.findings.filter(openQuestion).length)],
+    [current.needsNewReview, String(view.findings.filter(contradictedNow).length)],
+    // The links leave at the floor, which holds no list whose length a run decides (RK3 of the consistency fixes).
+    ...(view.leftOut.floor || changed.length === 0 ? [] : [[current.changedByOrigin, findingRefs(view, changed.map((finding) => finding.finding.number))] as const]),
+  ])]];
+  return [table, ...currentLine, view.fixPass === 'continued' ? [words.continuedNotice] : []];
+}
+
+/** The cell of the risk in the status table: deep-review's grade, with the worst case when it differs and a person's grade in parentheses; for a run whose assessment failed, the fixed value with a person's grade, which an approval can use (TD7); for an older run, its fixed value. */
+function riskCell(view: FormView): string {
+  const { words } = view;
+  const { risk } = view.brief;
+  if (risk.state === 'older') return words.statusWords.older;
+  const person = risk.person === null ? [] : [labeledValue(words.statusWords.personGraded, risk.person.grade)];
+  const [value, parts] = risk.state === 'failed'
+    ? [words.statusWords.notAssessed, person]
+    : [risk.grade, [...(risk.worstCase === risk.grade ? [] : [labeledValue(words.statusWords.worstCase, risk.worstCase)]), ...person]];
+  return parts.length === 0 ? value : `${value} (${valueList(parts)})`;
 }
 
 /**
- * The line of the related trees among the facts of the top (R14 of a
+ * The notice of what happens next, by the demand as it stands, with the
+ * command that applies the fixes; the notice of a contradicted decision,
+ * which gives no `--fix` command; or the notice that nothing on the branch
+ * needs to change (R1 of the consistency fixes of the review on a pull
+ * request). None for a run with no finding. The summary and the floor
+ * give them.
+ */
+function nextLines(view: FormView): string[][] {
+  const { words } = view;
+  if (view.findings.length === 0) return [];
+  const asking = view.findings.some(asksNow);
+  const contradicted = view.findings.some(contradictedNow);
+  const next = !asking ? [] : view.fixPass === 'continued' ? [[words.nextNotices.continued]] : [[`${words.nextNotices['to-come']} ${factsLine([[words.fixCommandLabel, fixCommand(view)]])}`]];
+  return [...next, ...(contradicted ? [[words.contradictedNextNotice]] : []), ...(asking || contradicted ? [] : [[words.nextNotices.nothing]])];
+}
+
+/**
+ * The line of the related trees below the last line (R14 of a
  * review that reads related repositories): each tree by its identity and
  * commit, a link to the commit when its identity is on the host of the
  * pull request with 2 segments in its path, with a note for a commit a
@@ -1163,14 +1237,14 @@ function commentCounts(view: Page): (readonly [string, string])[] {
 /**
  * The floor (R5, TD6 of the review that always posts): the body a review
  * posts when nothing less fits, which holds no text of a worker and no
- * text whose length a run decides. In this order: the heading with what
- * the run reviewed; the notice in its form for the floor, with the count
- * of the comments that lost a piece and the command that prints a
- * finding; the risk, as the two grades with what they mean or the fixed
- * line of a run with no grade (R10 of the risk of a change); the table of the findings by severity and by decision, the
- * counts of the demand as it stands with no link, and the notice of what happens next; how many questions, fixes against a
- * written rule and choices that no one settled wait on a person, with the
- * command that answers a question or a fix; each condition that holds, as
+ * text whose length a run decides. In this order: the heading with the
+ * status table, the counts of the demand as it stands with no link and
+ * the notice of a run that went on into its fix pass (R2, R3 of the
+ * status first); the approval; the notice in its form for the floor,
+ * with the count of the comments that lost a piece and the command that
+ * prints a finding; the notice of what happens next; what the two grades
+ * of the risk mean, for a run that has them; the heading of what needs a
+ * person, with the command that answers a question or a fix; each condition that holds, as
  * its label, or, when none is listed, the fixed label that none holds or
  * that none was judged, and the number of fixes on a PLAUSIBLE verdict,
  * the labels and the number after the fixed notice that nothing waits on
@@ -1180,17 +1254,14 @@ function commentCounts(view: Page): (readonly [string, string])[] {
  * that it has none; the tables of the verdicts and of how
  * the findings were checked, with the notice that a model wrote the
  * sentences when a comment posted with the floor holds a text of the
- * writer; the last line, with no version of the runtime and no model,
- * which are strings the form does not bound; and the marker of the
- * publication, by which a stopped publication is found again.
+ * writer; the last line with what the run reviewed, with no version of
+ * the runtime and no model, which are strings the form does not bound;
+ * and the marker of the publication, by which a stopped publication is
+ * found again.
  */
 function floorBody(view: Page): string {
   const { words } = view;
   const notice = `${words.floorNotice} ${factsLine([...commentCounts(view), [words.reportCommandLabel, codeSpan(reportCommand(view, '<n>'))]])}`;
-  const questions = view.findings.filter(openQuestion).length;
-  const departures = view.findings.filter(openDeparture).length;
-  const choices = view.findings.reduce((sum, finding) => sum + unsettledChoices(finding), 0);
-  const waiting = factsLine([[words.waitingLabels.questions, String(questions)], [words.waitingLabels.departures, String(departures)], [words.waitingLabels.choices, String(choices)]]);
   const plausible = view.findings.filter(plausibleFix).length;
   const held = heldConditionsOf(view);
   // With no condition listed, the fixed label says that none holds or that none was judged, as the full body says it, so a run whose conditions were never judged does not read as one where none hold.
@@ -1200,21 +1271,15 @@ function floorBody(view: Page): string {
   // The fixed line that no check ran, or that the fix pass runs them, first, as the full body gives it, so the floor claims no coverage the run did not have.
   const checks = view.fixPass === 'continued' ? words.noCheckContinued : factsLine([[words.checksRunLabel, words.none]]);
   const gaps = [checks, ...(kinds.length === 0 ? [factsLine([[words.gapsLabel, words.none]])] : kinds)].map((item) => `- ${item}`);
-  const labels = words.lastLabels;
-  const { configuration } = view.review;
-  const last = factsLine([[labels.engine, `deep-review ${inlineText(view.input.engine)}`], [labels.runtime, configuration.runtime], [labels.run, codeSpan(shortRunId(view.state.id))], [labels.commits, `${shortCommit(view.scope.base)}..${shortCommit(view.scope.head)}`]]);
   return blocks(
-    ...headingFacts(view),
+    [words.heading],
+    ...statusLines(view),
     ...approvalBlock(view, null),
     noApprovalLine(view),
     [notice],
+    ...nextLines(view),
     ...floorRisk(view),
-    [words.summaryHeading],
-    ...summaryFacts(view),
-    // The shortest form gives the count of the list for a later change (R12 of what a review asks).
-    ...(view.findings.some(listedLater) ? [[factsLine([[words.laterLabel, String(view.findings.filter(listedLater).length)]])]] : []),
     [words.needsHeading],
-    [waiting],
     answerLine(view),
     conditions,
     // The fixed notice before the reasons to look, as the full body gives it, so that right under the command that answers they do not read as items it answers.
@@ -1226,8 +1291,7 @@ function floorBody(view: Page): string {
     riskTrust(view),
     approvalTrust(view),
     postsWriterText(view) ? [words.modelNotice] : [],
-    [last],
-    [markerLine(publicationMarker(view.state.id, view.input.serial))],
+    ...lastLines(view, null),
   ).join('\n');
 }
 
@@ -1305,56 +1369,18 @@ function riskSection(view: Page, say: Speaker): Section {
   return { lines: blocks([words.riskHeading], [gradeFacts(view, risk)], [words.riskMeanings], personGradeLine(view, risk, say), ...text, facts, fold) };
 }
 
-/** The lines of the risk that the floor gives after its notice (R10, R12 to R14 of the risk of a change): the two grades as facts, a person's grade among them without its note, and what the grades mean, or the fixed line of a run with no grade of deep-review's, with a person's grade after it. */
+/** What the grades of the risk mean, which the floor gives after its notice for a run with a grade of deep-review's, whose grades the status table gives (R10 of the risk of a change). */
 function floorRisk(view: FormView): string[][] {
-  const { words } = view;
-  const { risk } = view.brief;
-  if (risk.state === 'older') return [[words.riskOlder]];
-  const person = risk.person === null ? '' : ` ${factsLine([[words.personGradeLabel, risk.person.grade]])}`;
-  if (risk.state === 'failed') return [[`${words.riskNotAssessed}${person}`]];
-  return [[`${gradeFacts(view, risk)}${person}`], [words.riskMeanings]];
+  return view.brief.risk.state === 'assessed' ? [[view.words.riskMeanings]] : [];
 }
 
 /** The fixed sentence that a model chose the grade and no verifier examined it, where the review says how far to trust it, only for a review that shows a grade of deep-review's (R10 of the risk of a change). */
 const riskTrust = (view: FormView): string[] => (view.brief.risk.state === 'assessed' ? [view.words.riskModelNotice] : []);
 
-/** The summary (R1): the writer's summary, the table of the findings by severity and by decision, the counts of the demand as it stands when it changed after the writer wrote, and the notice of what happens next with the command that applies the fixes. */
+/** The summary (R1): the writer's summary, and the notice of what happens next with the command that applies the fixes. */
 function summarySection(view: Page, say: Speaker): Section {
   const written = view.summary === null ? [] : say.paragraphs(view.summary).map((paragraph) => [paragraph]);
-  return { lines: blocks([view.words.summaryHeading], ...written, ...summaryFacts(view)) };
-}
-
-/**
- * The table of the findings by severity and by decision, by the demand as
- * decided, which the writer's summary above it reads (R6 of the review in
- * the writer's words); below it, when an answer or an origin of a person
- * changed the demand of a finding after the writer wrote, the counts of
- * the demand as it stands, with the findings an origin changed as links
- * except at the floor; then the notice of what happens next, by the
- * demand as it stands, with the command that applies the fixes, and the
- * notice of a contradicted decision, which gives no `--fix` command (R1 of the
- * consistency fixes of the review on a pull request). The summary and the
- * floor give them.
- */
-function summaryFacts(view: Page): string[][] {
-  const { words, counts, decided } = view;
-  const labels = words.counts;
-  const table = factsTable([labels.findings, labels.critical, labels.major, labels.minor, labels.fix, labels.ask, labels.leave], [[counts.findings, counts.critical, counts.major - counts.critical, counts.minor, decided.fix, decided.ask, decided.leave].map(String)]);
-  if (view.findings.length === 0) return [table];
-  const changed = view.findings.filter((finding) => lateChangeOf(view, finding) !== null);
-  const diverges = changed.length > 0 || view.findings.some((finding) => finding.demand.current.kind !== finding.demand.decided.kind);
-  const current = words.currentDemandLabels;
-  const currentLine = !diverges ? [] : [[factsLine([
-    [current.fixNow, String(view.findings.filter(editsNow).length)],
-    [current.openQuestions, String(view.findings.filter(openQuestion).length)],
-    [current.needsNewReview, String(view.findings.filter(contradictedNow).length)],
-    // The links leave at the floor, which holds no list whose length a run decides (RK3 of the consistency fixes).
-    ...(view.leftOut.floor || changed.length === 0 ? [] : [[current.changedByOrigin, findingRefs(view, changed.map((finding) => finding.finding.number))] as const]),
-  ])]];
-  const asking = view.findings.some(asksNow);
-  const contradicted = view.findings.some(contradictedNow);
-  const next = !asking ? [] : view.fixPass === 'continued' ? [[words.nextNotices.continued]] : [[`${words.nextNotices['to-come']} ${factsLine([[words.fixCommandLabel, fixCommand(view)]])}`]];
-  return [table, ...currentLine, ...next, ...(contradicted ? [[words.contradictedNextNotice]] : []), ...(asking || contradicted ? [] : [[words.nextNotices.nothing]])];
+  return { lines: blocks([view.words.summaryHeading], ...written, ...nextLines(view)) };
 }
 
 /** A path as the repository names a file: relative, with forward slashes and no empty, `.` or `..` name, and no drive. */
@@ -1841,23 +1867,35 @@ function trustTables(view: FormView): string[][] {
   return [verdicts, factsTable([words.basisColumns.basis, words.basisColumns.findings], [...bases, ...(counts.noBasis === 0 ? [] : [[words.noBasisValue, String(counts.noBasis)]])])];
 }
 
-/** The last visible line, the engine, the runtime and its models, the run and the commits it reviewed, as facts, then the marker of the publication (R9, R13). The version the runtime gave and the models the settings name are no text of the engine's, so they are cleaned. */
-function lastSection(view: Page, say: Speaker): Section {
+/**
+ * The last lines (R9, R13; R3 of the review body that gives the status
+ * first): the facts of the engine, the runtime and its models, the run,
+ * the commits it reviewed, how many files changed between them and what
+ * followed the review; the line of the related trees; then the marker of
+ * the publication. The version the runtime gave and the models the
+ * settings name are no text of the engine's, so they are cleaned, and the
+ * floor (`say` null), which holds no text whose length a run decides,
+ * leaves them out.
+ */
+function lastLines(view: FormView, say: Speaker | null): string[][] {
   const { configuration } = view.review;
-  const labels = view.words.lastLabels;
-  return {
-    lines: [
-      factsLine([
-        [labels.engine, `deep-review ${inlineText(view.input.engine)}`],
-        [labels.runtime, `${configuration.runtime} ${say.words(configuration.version)}`],
-        [labels.models, valueList([say.words(configuration.models.strong), say.words(configuration.models.fast)])],
-        [labels.run, codeSpan(shortRunId(view.state.id))],
-        [labels.commits, `${shortCommit(view.scope.base)}..${shortCommit(view.scope.head)}`],
-      ]),
-      '',
-      markerLine(publicationMarker(view.state.id, view.input.serial)),
-    ],
-  };
+  const { words } = view;
+  const labels = words.lastLabels;
+  const runtime = say === null ? [[labels.runtime, configuration.runtime] as const] : [[labels.runtime, `${configuration.runtime} ${say.words(configuration.version)}`] as const, [labels.models, valueList([say.words(configuration.models.strong), say.words(configuration.models.fast)])] as const];
+  const last = factsLine([
+    [labels.engine, `deep-review ${inlineText(view.input.engine)}`],
+    ...runtime,
+    [labels.run, codeSpan(shortRunId(view.state.id))],
+    [labels.commits, `${shortCommit(view.scope.base)}..${shortCommit(view.scope.head)}`],
+    [words.filesLabel, String(view.scope.files.length)],
+    [words.afterLabel, words.afterValues[view.fixPass]],
+  ]);
+  return [[last], relatedTreesLine(view), [markerLine(publicationMarker(view.state.id, view.input.serial))]];
+}
+
+/** The last lines of the body (`lastLines`). */
+function lastSection(view: Page, say: Speaker): Section {
+  return { lines: blocks(...lastLines(view, say)) };
 }
 
 /**

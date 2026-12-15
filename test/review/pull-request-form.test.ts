@@ -68,7 +68,7 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
 
   it('puts first what a person must know and do and what the review did not examine, then how the review worked, the findings and how far to trust it, the marker last (R9 of the core of the change on the pull request)', () => {
     inOrder(body, [
-      '## deep-review\'s review of this pull request\n\nHead: `22222222`. Merge base: `11111111`. Files changed: 1. After the review: no file changed.\n\n### What this change does',
+      '## deep-review\'s review of this pull request\n\n| Waiting on a person | To fix | To ask the author | Left as is | Risk of the change |\n|---|---|---|---|---|\n| 2 (an answer: 1, accept or reject: 1) | 1 (major 1) | 1 | 0 | not assessed, older run |\n\n### What this change does',
       '### Summary',
       '### What needs a person',
       '### What this review did not examine',
@@ -77,7 +77,7 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
       '### Finding 2\n\nIn the words of deep-review\'s ranking: extract the helper',
       '### The minor findings',
       '### How far to trust this review',
-      'Reviewed by: deep-review 0.0.0+dev. Runtime: claude 2.1.283. Models: opus, sonnet. Run: `run-1`. Commits: 11111111..22222222.',
+      'Reviewed by: deep-review 0.0.0+dev. Runtime: claude 2.1.283. Models: opus, sonnet. Run: `run-1`. Commits: 11111111..22222222. Files changed: 1. After the review: no file changed.',
     ]);
     assert.equal(lastLine(body), `<!-- ${publicationMarker('run-1', 1)} -->`, 'the marker of the publication is the very last line');
   });
@@ -112,15 +112,11 @@ describe('the body of the review (R1 to R8 of the review in the writer\'s words)
     includes(comment, '\n\nThis waits on finding 2 first.');
   });
 
-  it('gives the writer\'s summary, the findings by severity and by decision as a table, and the notice of what happens next with the command that applies the fixes', () => {
+  it('gives the writer\'s summary and the notice of what happens next with the command that applies the fixes, and no table of the findings, which the status table replaces', () => {
     assert.equal(section(body, '### Summary'), [
       '### Summary',
       '',
       'An empty input still crashes parse(), and the author must choose how parse treats one.',
-      '',
-      '| Findings | Critical | Major | Minor | To fix | To ask the author | Left as is |',
-      '|---|---|---|---|---|---|---|',
-      '| 2 | 0 | 1 | 1 | 1 | 1 | 0 |',
       '',
       'Nothing on this branch changes until the person who ran the review applies the fixes, and the answers given by then, in their clone with the command below, and pushes them. Command that applies the fixes: `deep-review review --pr 42 --fix`.',
       '',
@@ -466,7 +462,8 @@ describe('the review of a run continued into its fix pass (R6 of the review of a
   const { body, comments } = continued();
 
   it('gives as data that the run went on into its fix pass, with the notice that its edits are not part of the review and reach the branch only when pushed', () => {
-    includes(body, '## deep-review\'s review of this pull request\n\nHead: `22222222`. Merge base: `11111111`. Files changed: 1. After the review: the run went on into its fix pass.\n\nThe fix pass ran on the machine of the person who ran the review.');
+    includes(body, '| not assessed, older run |\n\nThe fix pass ran on the machine of the person who ran the review.');
+    includes(body, 'Commits: 11111111..22222222. Files changed: 1. After the review: the run went on into its fix pass.');
     includes(section(body, '### Summary'), 'What the fix pass changes reaches this branch only when the person who ran the review pushes it.');
     excludes(body, 'no file changed');
     excludes(body, 'Nothing on this branch changes until');
@@ -840,7 +837,7 @@ describe('the cleaning of what the review posts (R11)', () => {
     });
     const plain = formOf(run().fold());
     const form = formOf(history.fold());
-    includes(form.body, '\nReviewed by: deep-review 0.0.0+dev. Runtime: claude 2.1.283 `@octocat`. Models: \\<local path>[redacted GitHub token], `@octocat`. Run: `run-1`. Commits: 11111111..22222222.\n');
+    includes(form.body, '\nReviewed by: deep-review 0.0.0+dev. Runtime: claude 2.1.283 `@octocat`. Models: \\<local path>[redacted GitHub token], `@octocat`. Run: `run-1`. Commits: 11111111..22222222. Files changed: 1. After the review: no file changed.\n');
     includes(form.body, '- Changed paths left out by `scope.exclude`: 1. Patterns: `x/[redacted GitHub token]`, `vendor/**`.');
     assert.ok(!form.body.includes(token), 'no token');
     assert.equal(form.secrets - plain.secrets, 2, 'the token in the path of the model and in the excluded pattern');
@@ -977,7 +974,7 @@ describe('the fit of the review (R2, R6 of the review that always posts)', () =>
     const { forms } = samples(true);
     const notice = 'This review does not hold all of the run: to fit the length GitHub takes, the parts counted here are left out.';
     excludes(forms[0]!.body, notice);
-    inOrder(at(forms, 'minor-table'), ['## deep-review\'s review', 'Merge base:', notice, 'Left out whole: the table of the minor findings. Command that prints a finding: `deep-review report --run run-1 --finding <n>`.', '### What this change does']);
+    inOrder(at(forms, 'minor-table'), ['## deep-review\'s review', '| Waiting on a person |', notice, 'Left out whole: the table of the minor findings. Command that prints a finding: `deep-review report --run run-1 --finding <n>`.', '### What this change does']);
     includes(at(forms, 'record:RIPPLE-1'), 'Left out whole: the table of the minor findings. Findings whose recorded decision is left out: 1. Command');
     includes(at(forms, 'text:RIPPLE-1'), 'Left out whole: the table of the minor findings, the refuted candidates, the diagrams. Findings left as is that are not listed: 1. Findings whose text is left out: 1. Command');
   });

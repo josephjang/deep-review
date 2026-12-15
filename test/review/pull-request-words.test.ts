@@ -87,7 +87,9 @@ describe('a review in the language the run recorded (R15)', () => {
       assert.ok(!text.includes(word), `the English ${key}, ${JSON.stringify(word)}`);
     }
     assert.match(korean.body, /^## deep-review의 풀 리퀘스트 리뷰$/m);
-    assert.match(korean.body, /^Head: `22222222`\. Merge base: `11111111`\. 바뀐 파일: 1\. 리뷰 뒤: 바꾼 파일 없음\.$/m);
+    assert.match(korean.body, /^\| 사람을 기다림 \| 고칠 것 \| 작성자에게 물을 것 \| 그대로 둘 것 \| 변경의 위험 \|$/m);
+    assert.match(korean.body, /^\| 2 \(답: 1, 받아들이거나 거부: 1\) \| 1 \(major 1\) \| 1 \| 0 \| 평가하지 않음, 이전 실행 \|$/m);
+    assert.match(korean.body, / 커밋: 11111111\.\.22222222\. 바뀐 파일: 1\. 리뷰 뒤: 바꾼 파일 없음\.$/m);
     assert.match(korean.body, /^\*\*deep-review가 고치거나 묻는 major 지적 사항\.\*\*$/m, 'the area of an answer with none, in Korean');
     assert.match(korean.body, /^### 지적 사항 2$/m);
     assert.match(korean.comments[0]!.body, /^심각도: major\. 판정: CONFIRMED\. 확인 방법: 코드를 따라가 확인함\. 결정: 명문화된 규칙과 다르게 고칠 것\.$/m);

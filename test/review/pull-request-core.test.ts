@@ -43,9 +43,9 @@ const bodyOf = (state: RunState, answer: WriterAnswer | null, change: { readonly
 
 // R1, R3, R4, R10, R11, R12, TD4 of the core of the change on the pull request.
 describe('the core of the change in the body', () => {
-  it('opens the body with the writer\'s core, right after the facts of what the run reviewed and before the summary, never cut, its sources as links', () => {
+  it('opens the body with the writer\'s core, right after the status table and before the summary, never cut, its sources as links', () => {
     const body = bodyOf(cored(), answerWith(writerCore()));
-    includes(body, 'After the review: no file changed.\n\n### What this change does\n\n**parse() accepts an empty file**\n\n');
+    includes(body, '| not assessed, older run |\n\n### What this change does\n\n**parse() accepts an empty file**\n\n');
     assert.ok(body.indexOf('### What this change does') < body.indexOf('### Summary'));
     assert.equal(section(body, '### What this change does'), [
       '### What this change does',
