@@ -117,50 +117,35 @@ export interface LeftOut {
 }
 
 /** Nothing left out, as a body that fits renders. */
-export const nothingLeftOut: LeftOut = { staticExplanation: false, minorIndex: false, riskReasons: false, refuted: false, diagrams: false, floor: false, wholes: [], findings: new Map() };
+export const nothingLeftOut: LeftOut = leftOutOf([]);
 
-/** A prefix of the order folded into what the sections read ("The body with pieces left out" of the design). */
+/**
+ * A prefix of the order folded into what the sections read ("The body
+ * with pieces left out" of the design). `wholes` is the one record of
+ * the whole pieces taken; each flag of a whole piece is read from it, so
+ * the two cannot disagree.
+ */
 export function leftOutOf(steps: readonly FitStep[]): LeftOut {
   const findings = new Map<string, FindingPiece>();
   const wholes: WholePiece[] = [];
-  let staticExplanation = false;
-  let minorIndex = false;
-  let riskReasons = false;
-  let refuted = false;
-  let diagrams = false;
   let floor = false;
   for (const step of steps) {
-    switch (step.piece) {
-      case 'static-explanation':
-        staticExplanation = true;
-        wholes.push(step.piece);
-        break;
-      case 'minor-index':
-        minorIndex = true;
-        wholes.push(step.piece);
-        break;
-      case 'risk-reasons':
-        riskReasons = true;
-        wholes.push(step.piece);
-        break;
-      case 'refuted':
-        refuted = true;
-        wholes.push(step.piece);
-        break;
-      case 'diagrams':
-        diagrams = true;
-        wholes.push(step.piece);
-        break;
-      case 'floor':
-        floor = true;
-        break;
-      default: {
-        const known = findings.get(step.finding);
-        if (known === undefined || pieceRank[step.piece] > pieceRank[known]) findings.set(step.finding, step.piece);
-      }
-    }
+    if (step.piece === 'floor') floor = true;
+    else if ('finding' in step) {
+      const known = findings.get(step.finding);
+      if (known === undefined || pieceRank[step.piece] > pieceRank[known]) findings.set(step.finding, step.piece);
+    } else wholes.push(step.piece);
   }
-  return { staticExplanation, minorIndex, riskReasons, refuted, diagrams, floor, wholes, findings };
+  return {
+    staticExplanation: wholes.includes('static-explanation'),
+    minorIndex: wholes.includes('minor-index'),
+    riskReasons: wholes.includes('risk-reasons'),
+    refuted: wholes.includes('refuted'),
+    diagrams: wholes.includes('diagrams'),
+    floor,
+    wholes,
+    findings,
+  };
 }
 
 /** Whether what is left out takes `piece` from a finding: the piece itself, or one that takes more. */
