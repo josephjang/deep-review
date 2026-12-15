@@ -357,6 +357,9 @@ export interface PullRequestWords {
   readonly repositoryFileValues: Readonly<Record<'absent' | 'skipped', string>>;
   readonly repositoryValueLabel: string;
   readonly excludeDiffersLabel: string;
+  /** The title of the fold of the approval block, and the label of the path of the repository's file in its last line (R14 of the status first). */
+  readonly approvalMoreSummary: string;
+  readonly policyFileLabel: string;
   readonly approvalTrust: Readonly<Record<ApprovalSource, string>>;
   readonly notMetLabel: string;
   readonly requiresNone: string;
@@ -829,6 +832,8 @@ const english: PullRequestWords = {
   repositoryFileValues: { absent: 'no such file at the base', skipped: 'the file skipped by --no-repository-config' },
   repositoryValueLabel: 'Value in the repository\'s file',
   excludeDiffersLabel: 'Other patterns of `scope.exclude` in the repository\'s file',
+  approvalMoreSummary: 'The conditions of this approval, what it did not use, the reasons to look and the gaps',
+  policyFileLabel: 'File of the repository',
   approvalTrust: {
     code: 'This approval uses the grade and the decisions of a model, and no person checked them.',
     person: 'This approval uses judgments of a model and values that the command `deep-review answer` recorded. No person checked the judgments of the model, and deep-review does not know who ran that command.',
@@ -1276,6 +1281,8 @@ const korean: PullRequestWords = {
   repositoryFileValues: { absent: '기준에 그런 파일이 없음', skipped: '--no-repository-config로 건너뛴 파일' },
   repositoryValueLabel: '저장소 설정 파일의 값',
   excludeDiffersLabel: '저장소 설정 파일의 다른 `scope.exclude` 패턴',
+  approvalMoreSummary: '이 승인의 조건, 승인에 쓰지 않은 것, 살펴볼 이유, 검토하지 못한 부분',
+  policyFileLabel: '저장소 설정 파일',
   approvalTrust: {
     code: '이 승인은 모델이 매긴 등급과 모델이 내린 결정을 쓰며, 어떤 사람도 그것을 확인하지 않았습니다.',
     person: '이 승인은 모델의 판단과 `deep-review answer` 명령이 기록한 값을 씁니다. 어떤 사람도 모델의 판단을 확인하지 않았으며, deep-review는 누가 그 명령을 실행했는지 알지 못합니다.',

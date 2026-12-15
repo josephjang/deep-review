@@ -49,6 +49,9 @@ describe('the approval block', () => {
       '',
       en.approvalNotices.code,
       '',
+      // The other parts of the block in one fold below the 3 lines in view (R14 of the status first).
+      `<details><summary>${en.approvalMoreSummary}</summary>`,
+      '',
       '| Condition | The policy requires | This review |',
       '|---|---|---|',
       '| Findings to fix or to ask | none | 0 |',
@@ -58,9 +61,13 @@ describe('the approval block', () => {
       '',
       'Findings left as is: 2 (major 1, minor 1).',
       '',
-      'Reasons to look: **It changes a public interface.** Checks run in this review: none. Gaps: A review pass that did not run, Findings no verifier examined.',
+      '- Reasons to look: **It changes a public interface.**',
+      '- Checks run in this review: none.',
+      '- Gaps: A review pass that did not run, Findings no verifier examined.',
       '',
-      'Policy read at: no such file at the base.',
+      'File of the repository: `.deep-review/config.toml`. Policy read at: no such file at the base.',
+      '',
+      '</details>',
       '',
       '',
     ].join('\n'));
@@ -68,7 +75,7 @@ describe('the approval block', () => {
 
   it('takes each label and fixed text from the Korean table', () => {
     const head = headOf(bodyOf(stateOf(approvable(), 'ko')), ko);
-    for (const part of [`${ko.approvalLabel}: ${ko.approvalValues.given}.`, `${ko.policyLabel}: \`clean\`.`, `${ko.setByLabel}: ${ko.layers.repository}.`, `${ko.accountLabel}: \`acme-review-bot\`.`, ko.policyMeanings.clean, ko.approvalNotices.code, `| ${ko.approvalColumns.condition} | ${ko.approvalColumns.requires} | ${ko.approvalColumns.review} |`, `| ${ko.policyFileRow} | ${ko.none} | ${ko.none} |`, `${ko.notUsedLabels.left}: 2 (major 1, minor 1).`, `${ko.policyReadAtLabel}: ${ko.repositoryFileValues.absent}.`]) includes(head, part);
+    for (const part of [`${ko.approvalLabel}: ${ko.approvalValues.given}.`, `${ko.policyLabel}: \`clean\`.`, `${ko.setByLabel}: ${ko.layers.repository}.`, `${ko.accountLabel}: \`acme-review-bot\`.`, ko.policyMeanings.clean, ko.approvalNotices.code, `| ${ko.approvalColumns.condition} | ${ko.approvalColumns.requires} | ${ko.approvalColumns.review} |`, `| ${ko.policyFileRow} | ${ko.none} | ${ko.none} |`, `${ko.notUsedLabels.left}: 2 (major 1, minor 1).`, `<details><summary>${ko.approvalMoreSummary}</summary>`, `${ko.policyFileLabel}: \`.deep-review/config.toml\`. ${ko.policyReadAtLabel}: ${ko.repositoryFileValues.absent}.`]) includes(head, part);
     excludes(head, en.approvalNotices.code);
   });
 
@@ -119,10 +126,14 @@ describe('the approval block', () => {
   it('says when the run judged no reason to look, and gives the paths scope.exclude excluded with the layer that set it', () => {
     const state = stateOf(approvable());
     const plain: RunState = { ...state, review: { ...state.review!, change: { kind: 'unrecorded' } as never, anglesNotRun: {}, unverifiedGroups: { verification: {}, 'sweep-verification': {} } as never }, scope: { ...state.scope!, excluded: { paths: ['gen/a.ts', 'gen/b.ts'], count: 2 } } };
-    const line = headOf(bodyOf(plain)).split('\n\n').find((part) => part.startsWith(en.conditionsLabel))!;
-    assert.match(line, /Gaps: Changed paths left out by `scope\.exclude`\. Changed paths left out by `scope\.exclude`: 2\. Set by: the default\.$/);
+    const items = headOf(bodyOf(plain)).split('\n\n').find((part) => part.startsWith(`- ${en.conditionsLabel}`))!;
+    // The item of the excluded paths is the fourth, after the kinds of gaps (R14 of the status first).
+    assert.match(items, /\n- Gaps: Changed paths left out by `scope\.exclude`\.\n- Changed paths left out by `scope\.exclude`: 2\. Set by: the default\.$/);
+    assert.equal(items.split('\n').length, 4, items);
     const unjudged = stateOf(approvable('clean', assessorFails).add('risk.graded', { grade: 'low', note: null }));
-    assert.match(headOf(bodyOf(unjudged)), /Reasons to look: not judged for this run\. Checks run in this review: none\./);
+    assert.match(headOf(bodyOf(unjudged)), /- Reasons to look: not judged for this run\.\n- Checks run in this review: none\./);
+    // With no path excluded, the list has 3 items.
+    assert.equal(headOf(bodyOf(unjudged)).split('\n\n').find((part) => part.startsWith(`- ${en.conditionsLabel}`))!.split('\n').length, 3);
   });
 
   it("gives where the policy was read: the commit and the base branch, that the run skipped the file, a value of the file the run did not follow, and other patterns of scope.exclude", () => {
