@@ -1336,7 +1336,7 @@ function floorBody(view: Page): string {
     [words.notExaminedHeading],
     gaps,
     [words.othersHeading],
-    aboutFold(view, { how: [[severityLine(view)]], meanings: meaningBlocks(view), trust: [...trustTables(view), riskTrust(view), approvalTrust(view), postsWriterText(view) ? [words.modelNotice] : []] }),
+    aboutFold(view, { how: [[severityLine(view)]], meanings: meaningBlocks(view), trust: [...trustTables(view), ...modelNotes(view)] }),
     ...lastLines(view, null),
   ).join('\n');
 }
@@ -2003,8 +2003,7 @@ function postsFindingText(view: Page, finding: FindingView): boolean {
 function trustBlocks(view: Page): string[][] {
   const { words, counts } = view;
   const candidates = factsLine([[words.counts.candidates, String(counts.candidates)], [words.counts.refuted, String(counts.refuted)]]);
-  const notes: string[][] = [riskTrust(view), approvalTrust(view)];
-  if (postsWriterText(view)) notes.push([words.modelNotice]);
+  const notes: string[][] = modelNotes(view);
   if (view.recorded === null) notes.push([words.noExplanation]);
   const missing = missingParts(view);
   if (missing.length > 0) notes.push([factsLine([[words.missingLabel, valueList(missing)]])]);
@@ -2014,6 +2013,11 @@ function trustBlocks(view: Page): string[][] {
     if (answered.length > 0) notes.push([factsLine([[words.answeredAfterLabel, findingRefs(view, [...new Set(answered)].sort((a, b) => a - b))]])]);
   }
   return [...trustTables(view), [candidates], ...notes];
+}
+
+/** The notices about models, as the fold about the review gives them in the full body and in the floor: that a model chose the grade of the risk, the notice of the approval, and that a model wrote the sentences when the review posts any text of the writer. */
+function modelNotes(view: Page): string[][] {
+  return [riskTrust(view), approvalTrust(view), ...(postsWriterText(view) ? [[view.words.modelNotice]] : [])];
 }
 
 /** The tables of the verdicts, with how many of the critical or major CONFIRMED ones were reproduced by running, and of how the findings were checked, as the fold about the review gives them in the full body and in the floor; none for a run with no finding. */

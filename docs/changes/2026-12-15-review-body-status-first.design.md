@@ -201,7 +201,7 @@ The function moves in `renderBody` and changes in one place. The title of the fo
 3. the fixed diagram of `howDiagram`
 4. `verdictMeanings`, `unverifiedMeaning` when it applies, `severityMeanings`, `riskMeanings` for a run with a grade, and `needMeanings` when a finding waits on a person
 5. the tables of `trustTables`, and the line of the candidates and the refuted candidates that `trustSection` gives before this change
-6. the notices of `riskTrust` and `approvalTrust`, `modelNotice` when the review posts a text of the writer, and `noExplanation` for a run with no explanation
+6. the notices about models from `modelNotes`, which are those of `riskTrust` and `approvalTrust` and `modelNotice` when the review posts a text of the writer, and `noExplanation` for a run with no explanation
 7. the facts of `missingParts`, and the findings that were answered after the writer ran.
 
 When the piece `static-explanation` is left out, blocks 1, 3 and 4 are absent.
@@ -273,7 +273,7 @@ The rule for a finding for which `waitsOnPerson` or `asksLate` is true stays. Th
 8. the heading `othersHeading`, and the fold of `aboutSection` with the content that the paragraph below this list gives
 9. the last line with the 2 new facts, without the version of the runtime and the models, then `relatedTreesLine`, and the marker.
 
-In block 6, a fixed value takes the place of the labels when no condition is true, or when the run judged none. The fold of block 8 holds the line of the findings by severity and `trustTables`. It holds block 4 of `aboutSection`, with the meanings of the verdicts, the severities, the grades and the needs, each when `aboutSection` gives it. These are fixed texts, so the shortest form keeps them, but the first step of the order takes them from the full body. The fold also holds `riskTrust`, `approvalTrust`, and `modelNotice` when a comment holds a text of the writer. Its title follows the rule of `aboutSection`.
+In block 6, a fixed value takes the place of the labels when no condition is true, or when the run judged none. The fold of block 8 holds the line of the findings by severity and `trustTables`. It holds block 4 of `aboutSection`, with the meanings of the verdicts, the severities, the grades and the needs, each when `aboutSection` gives it. These are fixed texts, so the shortest form keeps them, but the first step of the order takes them from the full body. The fold also holds the notices of `modelNotes`, the list that block 6 of `aboutSection` starts from: `riskTrust`, `approvalTrust`, and `modelNotice` when a comment holds a text of the writer. Its title follows the rule of `aboutSection`.
 
 `floorRisk` is removed, because the status table gives the grades and the fold gives their meanings. The line of the 3 counts of `waitingLabels` is removed, because the first cell of the status table gives the findings that wait by kind. The count of the list for a later change is in the fourth cell.
 
