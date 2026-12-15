@@ -1471,6 +1471,18 @@ const writerConditionOf = (view: FormView, condition: ChangeConditionName): Cond
 /** The conditions judged to hold, by the assessor or, in an older run, the triage, in the order of `changeConditions`; none for a run in which nobody judged them. */
 const heldConditionsOf = (view: FormView): HeldCondition[] => heldIn(view.brief.conditions.state === 'judged' ? view.brief.conditions : null);
 
+/** A reason to look, one item of where a person should look: a condition that holds, or the fixes whose verdict is PLAUSIBLE. */
+type LookReason = { readonly kind: 'condition'; readonly held: HeldCondition } | { readonly kind: 'fixes'; readonly findings: readonly FindingView[] };
+
+/** The reasons to look as data, one for each item `reasonsToLook` lists: each condition that holds, then the fixes on a PLAUSIBLE verdict when there are any. */
+function lookReasonsOf(view: FormView): LookReason[] {
+  const plausible = view.findings.filter(plausibleFix);
+  return [
+    ...heldConditionsOf(view).map((held): LookReason => ({ kind: 'condition', held })),
+    ...(plausible.length === 0 ? [] : [{ kind: 'fixes', findings: plausible } as const]),
+  ];
+}
+
 /**
  * The reasons to look (R6, R8 of the core of the change on the pull
  * request), each a list item that nothing waits on: each condition the
@@ -1484,7 +1496,9 @@ const heldConditionsOf = (view: FormView): HeldCondition[] => heldIn(view.brief.
 function reasonsToLook(view: Page, say: Speaker): string[] {
   const { words } = view;
   const judge = view.brief.conditions.state === 'judged' ? view.brief.conditions.judge : 'triage';
-  const conditions = heldConditionsOf(view).map(({ condition, what, files }) => {
+  const item = (reason: LookReason): string => {
+    if (reason.kind === 'fixes') return factsLine([[words.plausibleFixesLabel, valueList(reason.findings.map((finding) => findingRef(view, finding)))]]);
+    const { condition, what, files } = reason.held;
     const judged = what === null ? [] : [recordedWords(view, judge, sentenceText(say.words(what)))];
     const given = writerConditionOf(view, condition);
     const text = given?.explanation !== null && given?.explanation !== undefined
@@ -1493,10 +1507,8 @@ function reasonsToLook(view: Page, say: Speaker): string[] {
         ? [`${words.writerUnexplainedLabel}: ${sentenceText(say.prose(given.unexplained))}`, ...judged]
         : judged;
     return [words.conditionLabels[condition], ...text, ...(files.length === 0 ? [] : [factsLine([[words.filesShowLabel, valueList(files.map((file) => fileLink(view, file, say)))]])])].join(' ');
-  });
-  const plausible = view.findings.filter(plausibleFix);
-  const fixes = plausible.length === 0 ? [] : [factsLine([[words.plausibleFixesLabel, valueList(plausible.map((finding) => findingRef(view, finding)))]])];
-  return [...conditions, ...fixes].map((item) => `- ${item}`);
+  };
+  return lookReasonsOf(view).map((reason) => `- ${item(reason)}`);
 }
 
 /**
@@ -1539,8 +1551,7 @@ function needsSection(view: Page, say: Speaker): Section {
   });
   const other = others.length === 0 ? [] : [[words.otherNeedsLabel, valueList(others)] as const];
   if (items.length > 0) return { lines: blocks([words.needsHeading], items, answerLine(view), other.length === 0 ? [] : [factsLine(other)]) };
-  // The count is the number of items where a person should look lists: each condition that holds, and the line of the fixes on a PLAUSIBLE verdict.
-  const reasons = heldConditionsOf(view).length + (view.findings.some(plausibleFix) ? 1 : 0);
+  const reasons = lookReasonsOf(view).length;
   const looks = reasons > 0 ? `[${String(reasons)}](#${looksAnchor})` : view.brief.conditions.state === 'judged' ? words.none : words.notJudged;
   return { lines: blocks([words.needsHeading], [factsLine([[words.questionsLabel, words.none], [words.departuresLabel, words.none], [words.conditionsLabel, looks], ...other])]) };
 }
