@@ -35,6 +35,7 @@ import { machineContextOf } from './public-text.ts';
 import { pullRequestForm, type PullRequestForm } from './pull-request-form.ts';
 import type { FindingPiece, FitStep, WholeStepPiece } from './pull-request-fit.ts';
 import { placeFindings, type FindingPlacement } from './pull-request-view.ts';
+import { pullRequestWords } from './pull-request-words.ts';
 import { chooseReportRun, noReportWords } from './report-choice.ts';
 import { runIdOf } from './runs.ts';
 import { hasCurrentReport } from './state.ts';
@@ -366,13 +367,12 @@ function requireUnmoved(gh: Gh, run: RunState, unrecorded: string): { readonly c
   return { changedFiles: facts.changedFiles, author: facts.author };
 }
 
-/** A piece of the body that leaves whole, as a dry run and the log name it (R9 of the review that always posts). */
+/**
+ * A piece of the body that leaves whole, as a dry run and the log name it (R9 of the review that always posts):
+ * the English body's own names for its pieces, so the log and the body name a piece alike, and the floor, which the body never names.
+ */
 const wholeWords: Readonly<Record<WholeStepPiece, string>> = {
-  'static-explanation': 'the explanation that is the same in each review',
-  'minor-index': 'the list of the minor findings',
-  'risk-reasons': 'the reasons for the grade of the risk',
-  refuted: 'the refuted candidates',
-  diagrams: 'the diagrams',
+  ...pullRequestWords('en').wholePieces,
   floor: 'everything but the floor',
 };
 
