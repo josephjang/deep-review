@@ -10,7 +10,9 @@ The report [Readability and noise in `deep-review publish` reviews](../reports/2
 
 After this change, the body starts with a status table of one row. The table gives 4 counts and the risk of the change. The counts are the findings that wait on a person, that deep-review fixes, that it asks about, and that it leaves. The core of the change follows, with its title, its first paragraph and its reason in view. The section "What needs a person" follows the core, with the questions and the fixes against a written rule only. The findings follow as an index of short lines. The text that a reader opens only to check a statement is in folds.
 
-The proposal departs from principle 5 of [the vision note](../2026-11-05-vision.md) in 2 places, and the section "Against the vision note" names them. It amends requirements and decisions of 10 earlier proposals, and the section "The earlier requirements that this proposal amends" gives each amendment. The author decided the layout on 2026-12-15, and the section "Product Decisions" gives each decision with the options that the author rejected. The first version of this proposal had 5 open questions. The author answered each one on the same day, and no open question stays.
+The proposal departs from principle 5 of [the vision note](../2026-11-05-vision.md) in 2 places, and the section "Against the vision note" names them. It amends requirements and decisions of 11 earlier proposals, and the section "The earlier requirements that this proposal amends" gives each amendment.
+
+The author decided the layout on 2026-12-15, and the section "Product Decisions" gives each decision with the options that the author rejected. The first version of this proposal had 5 open questions. The author answered each one on the same day. The design review raised one more question, on the findings that wait on a person and have no item. The author answered it on the same day (PD20), and no open question stays.
 
 ## Problem
 
@@ -304,7 +306,7 @@ The notice that says who wrote the core stays in view, below the reason. It gets
 
 Code cuts at the first paragraph. So this change adds one sentence to the guide of the writer. The sentence says that the first paragraph of `what` states alone what the change does for the person who uses the software. It also gives the reason: the review shows that paragraph in view and folds the other paragraphs (PD16).
 
-### R5: "What needs a person" lists only what waits for an answer
+### R5: "What needs a person" lists what waits for an answer and names each other finding that waits
 
 The section lists each question and each fix against a written rule. Each item starts with its kind and the name of the finding, as before this change. The item then gives the place of the finding as a link to the code. It also says where a reader finds the text of the finding: in a comment on that line, or in this body. The text of the writer and the facts of the item do not change.
 
@@ -321,7 +323,13 @@ When a question or a fix against a written rule is open, one fixed notice below 
 
 The command and its flags follow as facts, as before this change. For a run that continued into its fix pass, the notice has a second form. That form says that the command applies the answer after the fix pass ends.
 
-When the section lists no item, it is one line of 3 facts. The first 2 facts say that the review has no question and no fix against a written rule. The third fact is about the reasons to look. Its value is their number, as a link to "Where a person should look". If the run has none, the fact says so. If the run did not judge the conditions, the fact says that. Thus a reader never reads "none" above reasons to look that the section does not name.
+A finding can wait on a person and have no item in the section. Such a finding needs a choice to settle or a new review (R17). The last line of the section is a line of facts that names each such finding (PD20). For each finding, the line gives its name, its need, its place as a link to the code, and where its text is. The text can be in a comment on its line or in this body, such as in the fold of the findings left as is.
+
+The line does not make such a finding an item, and it gives no command, because no command settles a choice. When no such finding exists, the line is absent. Thus the section names each finding that the column "Waiting on a person" counts.
+
+When the section lists no item, it is one line of 3 or 4 facts. The first 2 facts say that the review has no question and no fix against a written rule. The third fact is about the reasons to look. The fourth fact is the line of the other findings that wait on a person, when such a finding exists.
+
+The value of the third fact is the number of reasons to look, as a link to "Where a person should look". If the run has none, the fact says so. If the run did not judge the conditions, the fact says that. Thus a reader never reads "none" above reasons to look that the section does not name.
 
 ### R6: "Summary and findings" gives the critical and major findings as short lines
 
@@ -467,7 +475,7 @@ The shortest form is the body that the form posts when no longer body fits. It h
 - the heading and the status table, with the line of the counts as they stand when that line applies
 - the 3 approval lines and the fold of R14, without the name of the base branch, or the line of no approval
 - the notice of the shortest form, with the command that prints a finding, and the fixed notice of what happens next
-- "What needs a person": the notice of how to answer and the command, when an item is open
+- "What needs a person": the notice of how to answer with the command, and the count of the other findings that wait, each when it applies
 - "Where a person should look": the label of each condition that is true, and the number of fixes on a `PLAUSIBLE` verdict
 - "What this review did not examine": the fixed line on the checks and the label of each kind of gap
 - the heading of R11
@@ -617,6 +625,12 @@ Each item gives what the earlier text said, what it says after this change, and 
 
 [R1](2026-12-14-publish-review-consistency.md#r1-post-time-demand-governs-next-step-guidance-and-surfaces-late-demand-changes) put the line of the counts as they stand directly below the table of the summary. After this change that line is directly below the status table (R2). [PD1](2026-12-14-publish-review-consistency.md#pd1-keep-decided-counts-in-the-summary-table-and-add-a-current-line-only-when-they-diverge) stays true: the counts by decision are the counts as decided, and the line is written only when the 2 are different.
 
+### A23: R4 of the settled choice, what "What needs a person" lists
+
+[R4](2026-11-06-choice-settled-on-the-record.requirements.md#r4-the-form-places-each-finding-by-its-decision-alone) said that "What needs a person" lists the questions and the fixes against a written rule, "and nothing else". After this change the section also names each finding that waits on a person for a choice to settle or a new review. These findings have no item, and one line of facts names them (R5, PD20). The reason is that the status table counts such a finding. So "What needs a person" names each finding that the status table counts.
+
+The line does not make such a finding an item, and it adds no command, because no command settles a choice. The rest of R4 stays. The finding stays in its place, and its block gives each choice of its verifiers.
+
 ## Metrics
 
 ### M1: The start of "What needs a person", in unfolded characters
@@ -663,6 +677,7 @@ The first session gets only the text in view before "What needs a person". It an
 The second session gets the whole body as text. It answers these questions:
 
 - How does a person answer a question?
+- Which findings wait on a person, and what does each one need?
 - Which findings have no line comment?
 - Where does a person look, and why?
 - What did the review not examine?
@@ -797,6 +812,14 @@ On 2026-12-15 the author chose to post one real approving review in the acceptan
 
 The author rejected one option, which renders the approval block from a recorded approving run and posts nothing. Its cost is small. But the fold inside an approving review is then not seen on GitHub before the merge.
 
+### PD20: "What needs a person" names each other finding that waits on a person
+
+On 2026-12-15 the author chose one more line of facts in "What needs a person" (R5). The cell "Waiting on a person" counts each finding whose need is not `nothing` (R2, R17). Before this choice, the section named only the questions and the fixes against a written rule. A finding that needs a choice to settle or a new review can be a finding left as is. Such a finding has no short line, and only the fold of the findings left as is names it.
+
+Without the new line, the top can show "Waiting on a person: 2 (a choice to settle: 2)" above "Questions: none". The new line names each such finding with its need, its place and where its text is. The shortest form gives only their count, because a list of findings has a length that the run decides.
+
+The author rejected one option. The cell counts only the findings that need an answer or accept or reject. That option is simpler. But then the status table of the body and the line "Needs from a person" of the line comments count what a person must do in 2 ways.
+
 ## Against the vision note
 
 This proposal is written against [the vision note of 2026-11-05](../2026-11-05-vision.md).
@@ -887,7 +910,7 @@ A reader of an approving review can open no fold. After this change, that reader
 
 ## Open Questions
 
-No open question stays. The first version of this proposal had 5 open questions. On 2026-12-15 the author answered each one, and each answer is a product decision: PD15 to PD19.
+No open question stays. The first version of this proposal had 5 open questions. On 2026-12-15 the author answered each one, and each answer is a product decision: PD15 to PD19. The design review raised one more question, and the author answered it on the same day: PD20.
 
 ## Terms
 
