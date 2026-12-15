@@ -46,7 +46,7 @@ A missing file needs no intervention. A scripted worker can prove that a permitt
 
 ### T1: Follow a title through publication
 
-Have a scripted Codex worker inspect the assembled instructions it actually receives, including the read restriction and fallback. Fail on the old blanket ban. Have it read a fixture through a simple shell command, report the command execution and return a version 5 answer using the file's contents. Assert that the engine accepts the answer, records the explanation and puts its distinctive title on the correct line comment in the review submitted through a fake `gh`.
+Have a scripted Codex worker inspect the assembled instructions it actually receives, including the read restriction and fallback. Check for the old blanket ban only in the role prefix before `## Task`, since the patch can quote it. Have it read a fixture through a simple shell command, report the command execution and return a version 5 answer using the file's contents. Assert that the engine accepts the answer, records the explanation and puts its distinctive title on the correct line comment in the review submitted through a fake `gh`.
 
 ### T2: Exercise the boundaries
 
@@ -54,7 +54,7 @@ Check live and replay prompts and permissions, including that Claude Code still 
 
 ### T3: Review a real pull request on Codex
 
-Run the built change on a real pull request. Inspect the writer's tool calls, accepted answer and rendered review. Record the CLI version, attempts, reads or fallback, any dropped parts and whether explained line findings carry their titles. If none land on a line, say so and identify the coverage supplied by T1.
+Run the built change on a real pull request. Require an accepted writer answer with permitted local reads or a justified fallback to supplied evidence. A successful review exit can hide a dropped explanation. Inspect the writer's tool calls and the rendered review. Record the CLI version, attempts, reads or fallback, any dropped parts and whether explained line findings carry their titles. If none land on a line, say so and identify the coverage supplied by T1.
 
 ## Verification
 
