@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { firstFit, fitOrder, leftOutOf, takes, waitsOnPerson, type FitStep } from '../../src/review/pull-request-fit.ts';
+import { firstFit, fitOrder, leftOutOf, nothingLeftOut, takes, waitsOnPerson, type FitStep, type LeftOut } from '../../src/review/pull-request-fit.ts';
 import { needOf, openDeparture, openQuestion, unsettledChoices, type FindingView, type FormView, type Need } from '../../src/review/pull-request-view.ts';
 
 /** What a built finding is: its number, severity, decision, place and what it waits on. */
@@ -264,6 +264,26 @@ describe('what a prefix of the order leaves out', () => {
     assert.deepEqual(leftOutOf(steps).wholes, wholes);
     assert.deepEqual(leftOutOf([{ piece: 'minor-index' }, { piece: 'refuted' }, { piece: 'floor' }]).wholes, ['minor-index', 'refuted']);
     assert.deepEqual(leftOutOf([]).wholes, []);
+  });
+
+  it('reads each flag of a whole piece from the whole pieces taken, so a flag and the list agree, and leaves nothing out of a body that fits', () => {
+    const flags = (leftOut: LeftOut): Record<string, boolean> => ({
+      'static-explanation': leftOut.staticExplanation,
+      'minor-index': leftOut.minorIndex,
+      'risk-reasons': leftOut.riskReasons,
+      refuted: leftOut.refuted,
+      diagrams: leftOut.diagrams,
+    });
+    const pieces = ['static-explanation', 'minor-index', 'risk-reasons', 'refuted', 'diagrams'] as const;
+    for (const piece of pieces) {
+      const leftOut = leftOutOf([{ piece }, { piece: 'record', finding: 'F1' }]);
+      assert.deepEqual(leftOut.wholes, [piece]);
+      assert.deepEqual(flags(leftOut), Object.fromEntries(pieces.map((other) => [other, other === piece])), piece);
+    }
+    assert.deepEqual(flags(nothingLeftOut), Object.fromEntries(pieces.map((piece) => [piece, false])));
+    assert.equal(nothingLeftOut.floor, false);
+    assert.deepEqual(nothingLeftOut.wholes, []);
+    assert.equal(nothingLeftOut.findings.size, 0);
   });
 });
 
