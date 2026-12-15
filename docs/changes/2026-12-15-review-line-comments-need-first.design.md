@@ -48,6 +48,8 @@ The values in parentheses are `valueList` of the severity, `decisionValues[decis
 
 `commentOf` calls `firstLine` in place of `findingHeading`. `inFullBlock` writes `#### ` and the same text without the bold marks, because a heading is bold already. The anchor element stays on its own line above the heading.
 
+In the heading form, escape the first hash of a terminal hash run preceded by whitespace. Otherwise Markdown treats it as an ATX closing marker and hides the character named by a title such as "Parser drops a trailing #". Already escaped hashes and hashes inside code spans keep their existing formatting; the bold comment form is unchanged.
+
 The name of the finding is `findingLabel` and the number, as before this change. The first line is never a link, in a comment or in a block.
 
 ### D2: `needLine` writes the second line

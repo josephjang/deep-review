@@ -639,7 +639,8 @@ function firstLine(view: FormView, finding: FindingView, say: Speaker, form: 'bo
   const name = `${view.words.findingLabel} ${String(finding.finding.number)} (${valueList(firstValues(view, finding))})`;
   const title = form === 'short' ? undefined : writtenTitle(finding);
   const line = title === undefined ? name : `${name}: ${say.prose(title)}`;
-  return form === 'heading' ? `#### ${line}` : `**${line}**`;
+  // A terminal hash run after whitespace closes an ATX heading unless its first hash is escaped.
+  return form === 'heading' ? `#### ${line.replace(/(\s)(#+)(\s*)$/, '$1\\$2$3')}` : `**${line}**`;
 }
 
 /** The writer's action for a fix, or the first sentence of the recorded approach. */
