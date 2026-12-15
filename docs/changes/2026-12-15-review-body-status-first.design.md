@@ -554,4 +554,41 @@ The design review raised 2 more questions. The answer to the first, PD20 there, 
 
 ## Verification
 
-No checks have run yet.
+### V1: The checks of the repository
+
+`npm run check` passed at each commit of the implementation: "refactor(review): add needOf beside the predicates it reads", "feat(review): open the review body with a status table", "feat(review): fold the core after its first paragraph", "feat(review): move the reasons to look to where a person should look", "feat(review): give the findings as short lines in one section", "feat(review): fold the end of the body under one heading", "feat(review): fold the approval block below its three lines", "feat(review): leave out the fixed explanation first and the index late", "feat(review): give each Korean worker one name and plain labels", "test(review): check the anchors of each link and measure unfolded text", "docs(review): name the sections of the body in their new order", "docs(readme): describe the body that gives the status first", "feat(roles): ask the writer to state the change in its first paragraph" and "chore(dist): build the body that gives the status first".
+
+At the head, 4,723 tests ran in 726 suites: 4,710 passed, 13 were skipped and none failed. Before this change, 4,691 tests ran: 4,678 passed and the same 13 were skipped. After `npm run build`, `npm run verify` matched all 47 files of the Claude Code plugin and all 51 files of the Codex plugin. The contract test of resumable runs did not run, because the change does not touch how the engine stops, resumes, starts a child or appends to the ledger (T8).
+
+The change adds no event, no version of an event and no DDL. No schema in `src/checkpoint/events.ts` and no reducer in `src/checkpoint/fold.ts` names a piece of the order of the fit, and no fixture under `test/fixtures/checkpoints/` changed.
+
+### V2: The 6 recorded runs
+
+The author keeps the records of the 6 runs and their renders outside the repository, so this section gives the numbers (T6).
+
+Each run was rendered from a copy of its checkpoint with the input that `publish` built when the run posted: once with the renderer of `main` before this change, and once with the renderer of this change. For M5, a second pair of renders raised `maxPostedLength` so that nothing was left out. The renders of before this change are byte for byte the bodies and line comments of the earlier record of these runs. The line comments of the 2 renderers are byte for byte the same in all 6 runs (NG1). The measure of unfolded characters is `unfolded` of `test/helpers/unfolded.ts` (TD12). On the bodies of before this change it gives the column "Before" of Table 3 of the requirements exactly.
+
+M1, the start of "What needs a person" in unfolded characters, in the body as it posts:
+
+| Pull request | Before | Prediction B | After |
+|---|---:|---:|---:|
+| #140 | 11,289 | 2,528 | 2,531 |
+| #144 | 9,970 | 2,275 | 2,277 |
+| #149 | 9,841 | 2,654 | 2,657 |
+| #150 | 10,113 | 2,501 | 2,504 |
+| #156 | 11,031 | 2,475 | 2,430 |
+| #161 | 11,040 | 2,655 | 2,659 |
+
+Each run meets the target of under 3,000. In #140 and #156 the notice of what was left out is in view, and it adds 348 and 299 characters. TD12 removes each fold with its title. When the text of each fold title counts as in view, the values are 2,340 to 2,722, also under the target.
+
+M2: the bodies of #140 and #156 both keep the list of the minor findings. #140 leaves out the explanation that is the same in each review, the reasons for the grade and the recorded decisions of 7 findings. #156 leaves out the first 2 of those pieces and no recorded decision. Before this change, both bodies lost the table of the minor findings. Neither run leaves out a line comment.
+
+M3, for the 4 runs with nothing left out and no approving policy: #144 420, #149 359, #150 349 and #161 420. Each meets the target of 500 at most. #144 and #161 hold the line of the counts as they stand, which an answer of a person adds and which the target does not count. It is 59 characters with its empty line, and without it both runs are 361, in the prediction of 333 to 405. #140 and #156, which leave pieces out, are 741 and 761 with the notice of what was left out, and 393 and 462 without it.
+
+M6, the start of the first line of the index in unfolded characters: #140 5,500, #144 4,606, #149 5,096, #150 4,502, #156 5,379 and #161 6,667. #161 is 67 characters over the top of the prediction of 4,300 to 6,600. Its `why` is the longest of the 6 runs, 1,584 characters, and its body holds the line of the counts as they stand. The same function gives 15,498 to 19,253 on the bodies of before this change. M6 of the requirements gives 14,630 to 18,821 for them, and this record does not reproduce that measure. The difference does not change the result.
+
+M5: the old body of each run, with nothing left out, was cut into units: each link target, each cell of a table, each line of a diagram and each sentence. Of the 4,179 units of the 6 runs, the new body holds all but 222 word for word. Each of the 222 is in one of these classes: an exception that M5 names, a severity or a decision of a line of the index that the short line gives in its parentheses, or a fixed text that this design replaces. The fixed texts are headings, fold titles, the headers of the table of the minor findings, the notice of who wrote the core (PD15), the notice of how to answer (TD8) and the first sentences of the reasons to look. Each link target and each line of a diagram is kept. A check of each finding of the old index against its short line found the link, the title, the severity, the decision, the verdict `PLAUSIBLE` and the group of the reach for all 117 findings. Each of the 110 sentences of an action that the index no longer shows is in the line comment of its finding. The counts by severity are in the fold "About this review", with the numbers of the old table of the summary. No other fact leaves the body.
+
+### V3: What has not run
+
+T7 has not run. It includes the posted English review, the Korean body printed with `publish --dry-run`, the approving review on a test repository, the check of each diagram inside a fold on GitHub (TR2), the reading of the first paragraph of the core (PD16) and the reader tests of M4.
