@@ -482,7 +482,7 @@ function needLine(view: FormView, finding: FindingView, extra: readonly (readonl
   const at = answeredQuestion(finding) ? finding.question?.answer?.at : review?.at;
   const facts: [string, string][] = [];
   // The notice for a remaining choice does not say how the person reviewed the departure (PD16).
-  if (need === 'choice' && review) facts.push([words.departureStatusLabel, review.kind === 'reject' ? words.rejectedShort : words.departureStatus.accepted]);
+  if (need === 'choice' && review) facts.push([words.departureStatusLabel, review.kind === 'reject' ? words.departureStatus.rejected : words.departureStatus.accepted]);
   if (at !== undefined) facts.push([words.answeredOnLabel, at]);
   return [
     factsLine([[words.needLabel, words.needValues[need]]]),

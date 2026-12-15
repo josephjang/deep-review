@@ -169,7 +169,7 @@ Needs from a person: nothing. A person answered the question, and the answer cha
 
 The value comes from the helper that the review body's change added (its R17). The helper reads the demand as it stands. So the value follows an answer or an origin that a person recorded after the writer wrote. The status table, the short lines and the second line use one helper, so they cannot disagree.
 
-A person can accept or reject a departure and still have a separate choice to settle. Then the notice explains the choice. The fact "Departure review" gives the result, `accepted` or `rejected`, immediately before "Answered on" (PD16). In Korean, the result is `규칙 예외 검토: 수락함.` or `규칙 예외 검토: 거부함.` If the notice already gives the result, the line does not repeat it.
+A person can accept or reject a departure and still have a separate choice to settle. Then the notice explains the choice. The fact "Departure review" gives the result, `accepted` or `rejected, so the fix follows the rule`, immediately before "Answered on" (PD16). In Korean, the result is `규칙 예외 검토: 수락함.` or `규칙 예외 검토: 거부함, 수정은 규칙을 따름.` If the notice already gives the result, the line does not repeat it.
 
 "Answered on" gives the time of the answer for each answered question and each reviewed departure. The facts of a finding left as is follow when they apply (R13). "Current status" comes last, only when an answer or an origin of a person changed the status of the finding.
 
@@ -1214,6 +1214,8 @@ The author accepted a departure for the Korean list of findings initially left a
 A review of a departure settles one question. It does not settle each choice that a verifier left to the author. The notice for a choice gives no result of the review, and a time alone cannot distinguish acceptance from rejection.
 
 The author chose to put the result beside the time even though the line can grow. A separate line below the departure puts the result far from its time. The second line also stays when a comment has room only for the shortest form (R14).
+
+The author accepted restoring the rule-following consequence beside a rejection when a separate choice remains. The comment still describes the originally proposed approach, so rejection alone leaves the reader to find its correction in the body. Keep the full rejection status beside the time in both languages, including the shortest comment and body blocks. The choice notice stays, and no command asks the person to review the departure again. This replaces rejection-only wording to keep the result clear without more context, as principle 6 of the vision note requires.
 
 ### PD17: A question or a departure that returns gets its details in the same list
 

@@ -176,10 +176,9 @@ function expectedText(example: Example, time: string): string[] {
 
 function secondLine(expected: ExpectedNeed, words: PullRequestWords, time: string): string {
   const { need, notice, status, departureStatus, answeredOn } = expected;
-  const departureWords = { accepted: words.departureStatus.accepted, rejected: words.rejectedShort };
   return [
     `${words.needLabel}: ${words.needValues[need]}. ${words.needSentences[notice]}`,
-    ...(departureStatus ? [`${words.departureStatusLabel}: ${departureWords[departureStatus]}.`] : []),
+    ...(departureStatus ? [`${words.departureStatusLabel}: ${words.departureStatus[departureStatus]}.`] : []),
     ...(answeredOn ? [`${words.answeredOnLabel}: ${time}.`] : []),
     ...(status ? [`${words.currentStatusLabel}: ${words.statusValues[status]}.`] : []),
   ].join(' ');
