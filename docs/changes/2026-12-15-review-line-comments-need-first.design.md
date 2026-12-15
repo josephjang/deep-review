@@ -512,6 +512,8 @@ At the end of the implementation, `npm run check` passed twice. Of 4,839 tests i
 
 After the fixes from the review, 248 tests of the line comments, form, length limit, needs and responses passed. They include a rejection with a choice still open, in both languages. Another 36 tests of the approval block and the words passed. A test with a setting and a decision of `leave` checks the 2 different counts. It also checks the reason that the writer gave before a correction brought the fix back.
 
+After the English review, the type check and lint passed at each of the 12 commits from the fix pass. A further change distinguished the Korean approval count from the list and the earlier reason from the current need. At that point, `npm run check` passed twice. Of 4,849 tests in 731 suites, 4,836 passed, 13 were skipped and none failed. Both plugins matched the build. All 9 [checks on the pull request](https://github.com/josephjang/deep-review/actions/runs/49579532940) passed, including the contract on Linux, Windows and macOS.
+
 ### VR2: The 111 line comments
 
 The author keeps the records and the renders outside the repository. The English runs on #140, #144, #149, #150, #156 and #161 gave 25, 16, 6, 21, 34 and 9 comments. Each comment kept its finding, file and line. Each text matched the result of the prototype on the old text, including the folds. No comment lost a piece to the length limit.
@@ -555,4 +557,43 @@ The author asked the driver to finish the English read. The driver opened the re
 
 Finding 9 showed `PLAUSIBLE` on the first line. The title of the reason named a choice that remains. The list of 4 findings left as is started with the notice that none had a line comment. This review had no question, no finding outside the diff and no list for a later change. The test review covered open questions on GitHub.
 
-The reader test of M6 and the Korean review remain open.
+### VR6: What readers found in a single finding
+
+Each of 14 new Codex sessions read 1 text and the 5 questions of M6. The model was `gpt-6.3-astra` at medium effort. Each session took one turn and made no tool call. Each language used the 6 line comments of E1 to E6 and the block outside the diff of E7. The Korean texts used Korean labels and notices with the original English explanations.
+
+Each language had 29 questions to score. Only E3 had an open question, so only its 2 readers needed to answer question 4. Both readers identified option 1 as the recommendation and option 2 as the default. Both gave the command and named the section of the body with instructions.
+
+Two independent readers checked the answers against the records. They agreed on 57 answers. In Korean E6, the reader said in answer 1 that deep-review had decided to fix the finding. In answer 2 it said that the engineer had no decision to make and named the people who can apply the fix.
+
+One reviewer looked for the reason again in answer 2. The other read the 2 answers together. The author counted the answer as correct because the reader distinguished the decision from the work of applying it. All 58 answers met the target, 29 in each language.
+
+The table records the places that support each answer, including details that the reader added. "First" means the first 2 lines. "Below" means the rest in view. "Fold" means the content of a fold. In E6 the Korean reader cited the visible order of the sort. The fold also spells out the order within one run.
+
+| Text | Decision | Need and reason | Action | Open question | Verdict and method |
+|---|---|---|---|---|---|
+| English E1 | First | First | Below | Does not apply | Below |
+| English E2 | First | First | Below | Does not apply | Below and fold |
+| English E3 | First | First and below | Below | Below | Below |
+| English E4 | First | First | First and below | Does not apply | Below and fold |
+| English E5 | First | First | Below | Does not apply | Below |
+| English E6 | First | First | Below | Does not apply | Below and fold |
+| English E7 | First | First | Below | Does not apply | Below |
+| Korean E1 | First | First | Below and fold | Does not apply | Below |
+| Korean E2 | First | First | Below and fold | Does not apply | Below and fold |
+| Korean E3 | First and fold | First and below | Below | Below | Below |
+| Korean E4 | First and fold | First | First and below | Does not apply | Below and fold |
+| Korean E5 | First | First | Below and fold | Does not apply | Below |
+| Korean E6 | First | First | Below and fold | Does not apply | Below and fold |
+| Korean E7 | First | First | Below | Does not apply | Below |
+
+The first session finished before a warning about an experimental feature stopped the check of its output. The check kept the first answer and continued with the other 13 texts. No session ran twice. The 14 readings used 134,972 input tokens, including 74,368 cached tokens, and 2,572 output tokens. Codex reported no price. The author keeps the session IDs, inputs and answers outside the repository.
+
+### VR7: The Korean preview of this change
+
+Codex reviewed the same pull request in Korean in run `530c9521-a304-42c5-a7e0-56adc05f4f1e`. It read 19 files after the English fixes. The review took 32 minutes and 42 seconds. It rated the risk medium and kept 14 minor findings, 9 with a confirmed verdict and 5 with a plausible verdict. It proposed 9 fixes, including 2 departures, and left 5 findings as they were. It asked no question.
+
+The review, the report and `publish --dry-run` all succeeded. The preview gave a body of 22,347 characters and 8 line comments. No piece left the body to fit. The writer again made a tool call outside its allowed set on both attempts. The preview lacked 17 parts of the explanation and used Korean notices with the workers' original English text. Codex reported no price or token count for this review.
+
+The driver checked the preview in a local browser. All 8 comments agreed with the body on the decision, need and summary. All 16 folds opened. The links to finding 14 led to the heading outside the diff. Its first line gave `PLAUSIBLE` and the fold title named the remaining choice. The list of 5 findings started with the notice that none had a line comment.
+
+The preview held no question and no list for a later change. The review stayed local. It posted nothing and made no fixes. The author keeps the full preview and the records of the run outside the repository.
