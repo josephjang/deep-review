@@ -371,7 +371,7 @@ So this change needs no new version of an event, no change of the DDL and no new
 
 A run that an older engine recorded renders in the new form, because the form reads only the fold of the run (TD2). A run with no writer's text renders the first line with the recorded words of the ranking below it. Its second line is that of each other run.
 
-A posted review does not change, in its form and in its Korean words (D14). `publish` posts a run one time, so no pull request shows a review that mixes the 2 forms. An older engine can prepare a publication that the new engine posts. That post is the frozen text of the preparation, in the form of before this change.
+A posted review keeps its form and its Korean words (D14). If an older engine stopped after it recorded `publish.prepared`, `publish` first looks for the marker on GitHub. If it finds the review, it records the post and posts nothing. If it finds no review, it records `publish.dropped` and checks again that it can post. If the checks pass, it renders the new form and records a new preparation with the next serial before it posts. The frozen text of the first preparation stays on the record.
 
 A reader or a script that looks for `**Finding <n>**` at the start of a comment finds a longer first line. The line `<sub>Finding: ...</sub>` and the marker do not change, and they are what identifies a comment.
 
@@ -431,7 +431,7 @@ R17 of the requirements gives the steps. A script renders the 5 questions of R17
 
 ### T9: The checks of the repository
 
-`npm run check` passes at each commit of the series. `npm run verify` passes at the head, after `npm run build`, because the engine bundle under `dist/` holds the form. The README change is its own commit.
+`npm run check` passes at each commit of the series. `npm run verify` passes at the head, after `npm run build`, because the engine bundle under `dist/` holds the form. The README change is its own commit. The tests of `publish` in `test/review/publish.test.ts` cover both results of the search for a marker after a stop. Check that a new preparation uses the new form and that a review already on GitHub gets no second post.
 
 ## Risks
 
