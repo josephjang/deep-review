@@ -294,7 +294,7 @@ R15 of the requirements gives one Korean word to each term. The change is in the
 | `questionStatus.answered` | `답함` | `답변함` |
 | `departureStatus.accepted` | `받아들임` | `수락함` |
 | `departuresLabel` | `명문화된 규칙과 다른 수정` | `규칙 예외 수정` |
-| `shortPlaces.left` | `그대로 둔 지적 사항 목록에 있음` | `수정이 불필요한 지적 사항 목록에 있음` |
+| `shortPlaces.left` | `그대로 둔 지적 사항 목록에 있음` | `처음에 그대로 둔 지적 사항 목록에 있음` |
 | `otherNeedsLabel` | `사람이 할 일이 있는 다른 지적 사항` | `엔지니어가 할 일이 있는 다른 지적 사항` |
 | `looksHeading` | `### 사람이 살펴볼 곳` | `### 엔지니어가 살펴볼 곳` |
 | `looksNotice` | `이 절의 항목을 기다리는 것은 없으며, 답하는 명령도 없습니다.` | `이 절의 항목을 기다리는 것은 없으며, 답변하는 명령도 없습니다.` |
@@ -323,30 +323,32 @@ R15 of the requirements gives one Korean word to each term. The change is in the
 | `settleSteps.none` | `실제로 남은 선택이 없음, 고치는 방법이 하나뿐임` | `실제로 남은 선택이 없음, 수정 방법이 하나뿐임` |
 | `minorFoldLabels.fix` | `고칠 것` | `수정 필요` |
 | `minorFoldLabels.ask` | `물을 것` | `질문` |
-| `leftSummary` | `그대로 둔 지적 사항` | `수정이 불필요한 지적 사항` |
+| `leftSummary` | `그대로 둔 지적 사항` | `처음에 그대로 둔 지적 사항` |
 | `leftWhyLabel` | `**deep-review가 그대로 두는 이유.**` | `**수정이 불필요한 이유.**` |
 | `missingLabel` | `이 리뷰에 없는 설명 작업자의 답` | `이 리뷰에 없는 설명 작업자의 답변` |
-| `writerParts.left` | `그대로 둔 지적 사항` | `수정이 불필요한 지적 사항` |
+| `writerParts.left` | `그대로 둔 지적 사항` | `처음에 그대로 둔 지적 사항` |
 | `answeredAfterLabel` | `설명 작업자가 쓴 뒤에 답한 것` | `설명 작업자가 쓴 뒤에 답변한 것` |
-| `leftOutLabels.left` | `적지 않은 그대로 둔 지적 사항` | `적지 않은 수정이 불필요한 지적 사항` |
+| `leftOutLabels.left` | `적지 않은 그대로 둔 지적 사항` | `처음에 그대로 둔 지적 사항 중 적지 않은 것` |
 | `approvalFindingsRows.clean` | `고치거나 물을 지적 사항` | `수정하거나 질문할 지적 사항` |
 | `approvalFindingsRows.minor-ok` | `고치거나 물을 critical 또는 major 지적 사항` | `수정하거나 질문할 critical 또는 major 지적 사항` |
 | `answersUsedLabel` | `조건이 쓴 답` | `조건이 쓴 답변` |
 | `optionValues.keeps` | `코드를 그대로 둠` | `코드 변경 없음` |
 | `optionValues.edits` | `코드를 고침` | `코드 수정` |
 | `otherAnswersLabel` | `그 밖의 답` | `그 밖의 답변` |
-| `notUsedLabels.left` | `그대로 둔 지적 사항` | `수정이 불필요한 지적 사항` |
+| `notUsedLabels.left` | `그대로 둔 지적 사항` | `처음에 그대로 둔 지적 사항` |
 | `findingsReasonLabels.clean` | `고치거나 물을 지적 사항` | `수정하거나 질문할 지적 사항` |
 | `findingsReasonLabels.minor-ok` | `고치거나 물을 critical 또는 major 지적 사항` | `수정하거나 질문할 critical 또는 major 지적 사항` |
 
 Table 3. The short Korean values that change.
 
-21 longer Korean sentences change by the same words, and no other word of them changes. The list gives the words and the keys:
+The list references describe the original demand, because an origin correction can restore a required fix in the same list (PD15). The decision labels keep their wording.
+
+21 longer Korean sentences change as follows. The list gives the words and the keys:
 
 - `답` becomes `답변`, as a noun and as a verb. The keys are `nextNotices.to-come`, the 2 entries of `bodyAnswerNotices`, `lateMajorLabel`, `areaDiagramsCut`, `diagramBroken`, `diagramNamesIds`, `lateAnswerSettingNotice`, `leftOutMore`, `coreDiagramCut`, `findingDiagramCut`, `floorNotice` and `commentFactsNotice`.
 - `고칠지` and `물을지` become `수정할지` and `질문할지`: `rolesNotice` and `rolesNoticeOlder`.
 - `고치거나 물을` becomes `수정하거나 질문할`: `noMajorDecided` and the 2 entries of `policyMeanings`.
-- `그대로 둔` becomes `수정이 불필요한`: `leftCut` and `leftOutMore`.
+- `그대로 둔` becomes `처음에 그대로 둔` in `leftOutMore`. `leftCut` reads `GitHub가 받는 길이에 맞추느라 처음에 그대로 둔 지적 사항들은 여기에 적지 않았습니다. 실행 보고서에 모두 있습니다.`
 - `사람을 기다리는 것` becomes `엔지니어를 기다리는 것`: `floorNotice`.
 - `needMeanings.answer` becomes `미답변 질문입니다. 리뷰를 실행한 사람이 "엔지니어가 할 일"의 명령으로 답변합니다.`
 - `needMeanings.accept-or-reject` becomes `규칙 예외 수정을 아직 아무도 검토하지 않았습니다. 리뷰를 실행한 사람이 같은 명령으로 수락하거나 거부합니다.`
