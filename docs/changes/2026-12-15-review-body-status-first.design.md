@@ -587,8 +587,30 @@ M3, for the 4 runs with nothing left out and no approving policy: #144 420, #149
 
 M6, the start of the first line of the index in unfolded characters: #140 5,500, #144 4,606, #149 5,096, #150 4,502, #156 5,379 and #161 6,667. #161 is 67 characters over the top of the prediction of 4,300 to 6,600. Its `why` is the longest of the 6 runs, 1,584 characters, and its body holds the line of the counts as they stand. The same function gives 15,498 to 19,253 on the bodies of before this change. M6 of the requirements gives 14,630 to 18,821 for them, and this record does not reproduce that measure. The difference does not change the result.
 
-M5: the old body of each run, with nothing left out, was cut into units: each link target, each cell of a table, each line of a diagram and each sentence. Of the 4,179 units of the 6 runs, the new body holds all but 222 word for word. Each of the 222 is in one of these classes: an exception that M5 names, a severity or a decision of a line of the index that the short line gives in its parentheses, or a fixed text that this design replaces. The fixed texts are headings, fold titles, the headers of the table of the minor findings, the notice of who wrote the core (PD15), the notice of how to answer (TD8) and the first sentences of the reasons to look. Each link target and each line of a diagram is kept. A check of each finding of the old index against its short line found the link, the title, the severity, the decision, the verdict `PLAUSIBLE` and the group of the reach for all 117 findings. Each of the 110 sentences of an action that the index no longer shows is in the line comment of its finding. The counts by severity are in the fold "About this review", with the numbers of the old table of the summary. No other fact leaves the body.
+M5: the old body of each run, with nothing left out, was cut into units: each link target, each cell of a table, each line of a diagram and each sentence. Of the 4,179 units of the 6 runs, the new body holds all but 222 word for word. Each of the 222 is in one of these classes: an exception that M5 names, a severity or a decision of a line of the index that the short line gives in its parentheses, or a fixed text that this design replaces. The fixed texts are headings, fold titles, the headers of the table of the minor findings, the notice of who wrote the core (PD15), the notice of how to answer (TD8) and the first sentences of the reasons to look. Each link target and each line of a diagram is kept. Each of the 117 findings of the old index was compared with its short line. The short line kept the link, the title, the severity, the decision, the verdict `PLAUSIBLE` and the group of the reach. Each of the 110 sentences of an action that the index no longer shows is in the line comment of its finding. The counts by severity are in the fold "About this review", with the numbers of the old table of the summary. No other fact leaves the body.
 
-### V3: What has not run
+### V3: Where the code departs from the design
 
-T7 has not run. It includes the posted English review, the Korean body printed with `publish --dry-run`, the approving review on a test repository, the check of each diagram inside a fold on GitHub (TR2), the reading of the first paragraph of the core (PD16) and the reader tests of M4.
+The design was silent or not exact in these places, and the implementation chose as follows. None of them changes an event, a line comment or `findingParts`.
+
+- The fold titles of the refuted candidates and of the 2 lists have no period, as Example 1 of the requirements shows. An example is "The findings left as is: 10".
+- The need of an item of "What needs a person" is inside the parentheses of where its text is. An example is "(comment on that line, needs a choice to settle)".
+- In "Where a person should look", the facts that the assessor did not confirm, the fact that no condition is true, and the reasons to look are one list.
+- When a step of the order takes some findings of a list, the fact "Not listed here" is at the end of the fold of the list.
+- When the list of the minor findings is left out, a line of facts stays. It names only the groups that have a finding, and `minorCut` is a paragraph below it.
+- `needMeanings` gives the meaning of each of the 5 needs when a finding waits on a person, not only of the needs that occur.
+- The notice of what was left out names the whole pieces in the order of the fit.
+- A short line shows the title of the writer as it is. A title that ends with a period is then followed by " - " and the place. The fact of `currentStatusFact` keeps its label with a capital letter inside the parentheses.
+- In the shortest form, "What needs a person" is only its heading when no item is open and no finding waits on a person.
+- The entry `laterLabel` is removed from the table of words, because no part reads it after this change.
+
+### V4: What has not run
+
+T7 has not run. It has these parts:
+
+- the posted English review
+- the Korean body printed with `publish --dry-run`
+- the approving review on a test repository
+- the check of each diagram inside a fold on GitHub (TR2)
+- the reading of the first paragraph of the core (PD16)
+- the reader tests of M4.
