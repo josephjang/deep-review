@@ -1981,10 +1981,9 @@ const postsNeedsText = (finding: FindingView): boolean => (asksQuestion(finding)
  * the comment of a finding that acts: its comment, unless only its facts
  * fit; its block in full, which gives the writer's reason for leaving it
  * unexplained; or, once its text is left out, its line, which holds the
- * writer's title and sentence of what deep-review would do, until its
- * line leaves too. Its item under "What needs a person", which stays
- * after its line leaves, is counted apart, by `postsNeedsText` in
- * `postsWriterText`.
+ * writer's title, until its line leaves too. Its item under "What needs a
+ * person", which stays after its line leaves, is counted apart, by
+ * `postsNeedsText` in `postsWriterText`.
  */
 function postsFindingText(view: Page, finding: FindingView): boolean {
   if (finding.placement.place === 'line') return !commentLostText(view, finding) && (finding.written !== null || (finding.explained.kind === 'unexplained' && finding.explained.reason !== null));
