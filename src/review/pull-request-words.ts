@@ -19,6 +19,7 @@ import type { Layer } from '../config/settings.ts';
 import { riskMeanings, riskNotAssessed, riskOlder, type FindingStatus, type GapFacts } from './brief.ts';
 import { koreanParticle, type FindingNaming, type IdName } from './finding-names.ts';
 import { capitalized } from './markdown.ts';
+import type { WholePiece } from './pull-request-fit.ts';
 import type { FixPass, Need } from './pull-request-view.ts';
 import type { RelatedEntryGapCause, RelatedListCause } from '../related/gaps.ts';
 import { leaveReasonWords, settleStepWords, type ApprovalReason, type CitationResult, type ApprovingPolicy, type ChangeConditionName, type FindingKind, type LeaveReason, type SettleStep, type VerdictBasis } from './vocabulary.ts';
@@ -40,9 +41,6 @@ export type NextStep = FixPass | 'nothing';
 
 /** The kinds of piece the notice at the top of the body counts: the pieces left out whole, then each kind taken one finding at a time, in the body and in the comments (R6 of the review that always posts). */
 export type LeftOutKind = 'whole' | 'records' | 'left' | 'texts' | 'lines' | 'commentRecords' | 'commentTexts';
-
-/** The pieces of the body that leave whole, as the notice at the top of the body names them, in the order the steps take them (R15 of the review body that gives the status first). */
-export type WholePiece = 'static-explanation' | 'risk-reasons' | 'refuted' | 'diagrams' | 'minor-index';
 
 /** The decision on a finding as its facts name it, a fix against a written rule apart. */
 export type DecisionValue = 'fix' | 'fix-against-rule' | 'ask' | 'leave';
