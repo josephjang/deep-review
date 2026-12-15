@@ -170,7 +170,11 @@ describe('the floor', () => {
       '### What needs a person\n\n',
       'Command: `deep-review answer --run run-1 --finding <n>`. With one of: `--option <k>`, `--accept`, `--reject`.',
       '### What this review did not examine\n\n',
-      '### How far to trust this review\n\n| Verdict | Findings |',
+      // The heading of the other parts directly after what the review did not examine, and the fold with its fixed texts (block 8 of R16 of the status first).
+      '### Other parts of this review\n\n<details><summary>About this review: how it worked, what its words mean, how far to trust it</summary>\n\nFindings: 2. Critical: 0. Major: 1. Minor: 1.\n\nCONFIRMED means',
+      '- **Waiting on a person**: the findings that need something from a person.',
+      '| Verdict | Findings |',
+      '</details>',
       'Reviewed by: deep-review 0.0.0+dev. Runtime: claude. Run: `run-1`. Commits: 11111111..22222222. Files changed: 1. After the review: no file changed.',
     ];
     const indexes = parts.map(at);

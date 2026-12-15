@@ -7,9 +7,13 @@ import type { RunState } from '../../src/checkpoint/fold.ts';
 import type { PullRequestFile } from '../../src/github/pull-request.ts';
 import type { WriterAnswer, RecordedFinding } from '../../src/review/explanation.ts';
 import { pullRequestForm, type PullRequestForm } from '../../src/review/pull-request-form.ts';
+import { pullRequestWordTables, type PullRequestWords } from '../../src/review/pull-request-words.ts';
 import { placeFindings, type PullRequestFormInput } from '../../src/review/pull-request-view.ts';
 import type { MachineContext } from '../../src/review/public-text.ts';
 import { answerableDecisions, candidate, decisions, changeReading, explanation, History, pullRequestScope, readOnlyReported, settingsBlockV2, withBaseChecks, withCitedRuns, withDocumentationStep, withPullRequest, worker } from './review-history.ts';
+
+/** The start of the fold of what is the same in each review, whose title names its 3 parts as a full body gives them, to read the fold as a section of the body (R12 of the review body that gives the status first). */
+export const aboutStart = (words: PullRequestWords = pullRequestWordTables.en): string => `<details><summary>${words.aboutLabel}: ${words.aboutParts.how}, ${words.aboutParts.words}, ${words.aboutParts.trust}</summary>`;
 
 /** The patch of `src/a.ts` GitHub gives: lines 1 to 3 of the new side are context, line 4 added, 5 and 6 context. */
 const patchOfA = '@@ -1,5 +1,6 @@\n line 1\n line 2\n line 3\n+added 4\n line 5\n line 6';

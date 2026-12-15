@@ -8,7 +8,7 @@ import { pullRequestLanguages, pullRequestWords, pullRequestWordTables, type Pul
 import { severityValuesParagraph } from '../../src/review/report.ts';
 import { leaveReasons, settleSteps, verdictBases } from '../../src/review/vocabulary.ts';
 import { fragmentsDirectoryName, repositoryRolesRoot } from '../../src/roles/assemble.ts';
-import { formOf, pullRequestRun as run, withSettings } from '../helpers/pull-request-review.ts';
+import { aboutStart, formOf, pullRequestRun as run, withSettings } from '../helpers/pull-request-review.ts';
 
 /** Each text of a table, by its key, the texts of a record by `key.entry`; `naming`, the one entry of functions, left out. */
 function textsOf(table: PullRequestWords): Map<string, string> {
@@ -153,7 +153,7 @@ describe('a review in the language the run recorded (R15)', () => {
 
   it('leave the values a severity is read from out of how the review worked, in every language, since the review shows no reason (R6 of the consistency fixes)', () => {
     for (const [form, words] of [[english, pullRequestWordTables.en], [korean, pullRequestWordTables.ko]] as const) {
-      const from = form.body.indexOf(`${words.howHeading}\n`);
+      const from = form.body.indexOf(`${aboutStart(words)}\n`);
       const how = form.body.slice(from, form.body.indexOf('\n### ', from + 1));
       assert.ok(how.includes(words.severityMeanings), how);
       for (const value of ['`loss`', '`costly`', '`self-fixed`', '`unnoticed`', 'effect', 'recovery']) assert.ok(!how.includes(value), `${value} in:\n${how}`);

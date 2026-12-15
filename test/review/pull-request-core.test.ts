@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import { riskOlder } from '../../src/review/brief.ts';
 import type { Core, WriterAnswer } from '../../src/review/explanation.ts';
-import { formOf, pullRequestRun as run, withAccount, withSettings, writerAnswer } from '../helpers/pull-request-review.ts';
+import { aboutStart, formOf, pullRequestRun as run, withAccount, withSettings, writerAnswer } from '../helpers/pull-request-review.ts';
 import { changeReading, decisions, departure, explanation, reference, withCoreForm, withReportForm, worker } from '../helpers/review-history.ts';
 
 const head = '2'.repeat(40);
@@ -128,7 +128,7 @@ describe('the core of the change in the body', () => {
       '</details>',
       '',
     ].join('\n'));
-    includes(section(body, '### How far to trust this review'), 'Parts of the writer\'s answer this review lacks: the core of the change');
+    includes(section(body, aboutStart()), 'Parts of the writer\'s answer this review lacks: the core of the change');
   });
 
   it('opens a run configured before the core with the triage\'s account, and links the sources of its reason that are of the change', () => {
@@ -136,7 +136,7 @@ describe('the core of the change in the body', () => {
     const triage = { ...changeReading, whyFrom: ['abcdef9', 'src/a.ts', 'docs/elsewhere.md'] };
     const body = bodyOf({ ...state, review: { ...state.review!, change: { kind: 'given', reading: triage as never } } }, { ...writerAnswer(), areas: null, refuted: null, core: null, conditions: null });
     includes(body, `Sources: [\`abcdef98\`](https://github.com/octo/parse/commit/${commits[1]!}), [\`src/a.ts\`](https://github.com/octo/parse/blob/${head}/src/a.ts), \`docs/elsewhere.md\`.`);
-    includes(section(body, '### How far to trust this review'), 'Parts of the writer\'s answer this review lacks: the core of the change');
+    includes(section(body, aboutStart()), 'Parts of the writer\'s answer this review lacks: the core of the change');
   });
 
   it('gives the notice that deep-review has no account and why, for a triage that gave none and a run whose triage recorded none', () => {
@@ -150,7 +150,7 @@ describe('the core of the change in the body', () => {
 
   it('gives the notice that a model wrote the review when it posts the writer\'s core alone', () => {
     const state = cored(explanation(worker(60), { dropped: [{ part: 'conclusion', failures: ['x'] }, { part: 'areas', failures: ['x'] }, { part: 'refuted', failures: ['x'] }, { part: 'finding', finding: 'RIPPLE-1', failures: ['x'] }, { part: 'finding', finding: 'SWEEP-1', failures: ['x'] }] }));
-    includes(section(bodyOf(state, { ...empty, core: writerCore() }), '### How far to trust this review'), 'A model wrote the sentences');
+    includes(section(bodyOf(state, { ...empty, core: writerCore() }), aboutStart()), 'A model wrote the sentences');
   });
 
   it('gives the labels and notices around the core in Korean, and the triage\'s account as the triage wrote it (R11)', () => {
@@ -238,12 +238,12 @@ describe('the reasons to look in where a person should look', () => {
   it('gives the notice that a model wrote the review when it posts the writer\'s sentence on a condition alone', () => {
     const state = withAccount(withCoreForm(run(decisions, explanation(worker(60), { dropped: [{ part: 'core', failures: ['x'] }, { part: 'conclusion', failures: ['x'] }, { part: 'areas', failures: ['x'] }, { part: 'refuted', failures: ['x'] }, { part: 'finding', finding: 'RIPPLE-1', failures: ['x'] }] }))).fold());
     const only: WriterAnswer = { ...empty, conditions: [{ condition: 'public-interface', explanation: 'parse() is exported', unexplained: null }] };
-    includes(section(bodyOf(state, only), '### How far to trust this review'), 'A model wrote the sentences');
-    excludes(section(bodyOf(state, empty), '### How far to trust this review'), 'A model wrote the sentences');
+    includes(section(bodyOf(state, only), aboutStart()), 'A model wrote the sentences');
+    excludes(section(bodyOf(state, empty), aboutStart()), 'A model wrote the sentences');
   });
 
   it('names the reasons to look among the parts the review lacks when the writer gave no sentences on the conditions, and only when a condition holds', () => {
-    const trustOf = (state: RunState): string => section(bodyOf(state, { ...answerWith(writerCore()), conditions: null }), '### How far to trust this review');
+    const trustOf = (state: RunState): string => section(bodyOf(state, { ...answerWith(writerCore()), conditions: null }), aboutStart());
     const held = withAccount(withCoreForm(run(decisions, explanation(worker(60), { dropped: [{ part: 'conditions', failures: ['x'] }] }))).fold());
     includes(looksOf(bodyOf(held, { ...answerWith(writerCore()), conditions: null })), interfaceInTriageWords);
     includes(trustOf(held), 'the reasons to look');

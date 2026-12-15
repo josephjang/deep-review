@@ -8,7 +8,7 @@ import { maxPostedLength } from '../../src/review/pull-request-form.ts';
 import { pullRequestLanguages, pullRequestWordTables } from '../../src/review/pull-request-words.ts';
 import { riskGrades } from '../../src/review/vocabulary.ts';
 import { fragmentsDirectoryName, repositoryRolesRoot } from '../../src/roles/assemble.ts';
-import { formOf, pullRequestRun, renderedOf, withSettings, writerAnswer } from '../helpers/pull-request-review.ts';
+import { aboutStart, formOf, pullRequestRun, renderedOf, withSettings, writerAnswer } from '../helpers/pull-request-review.ts';
 import { assessorAnswers, assessorFails, explanation, withAssessment, withWrittenForm, worker, type History } from '../helpers/review-history.ts';
 
 const head = '2'.repeat(40);
@@ -73,8 +73,8 @@ describe('the risk in the review on a pull request (R10 to R14 of the risk of a 
     const risk = section(body, heading);
     includes(risk, 'In the words of deep-review\'s assessor, which graded the risk: A caller of parse() that reads its result meets a null it never met before.');
     includes(risk, '- **Not confirmed.** In the words of deep-review\'s assessor, which graded the risk: Whether code outside the repository calls parse(). Looked at: every import of src/a.ts. What it would change: ');
-    assert.match(section(body, '### How far to trust this review'), /Parts of the writer's answer this review lacks: [^\n]*the risk of the change/);
-    assert.doesNotMatch(section(bodyOf(assessed().fold()), '### How far to trust this review'), /lacks: [^\n]*the risk of the change/);
+    assert.match(section(body, aboutStart()), /Parts of the writer's answer this review lacks: [^\n]*the risk of the change/);
+    assert.doesNotMatch(section(bodyOf(assessed().fold()), aboutStart()), /lacks: [^\n]*the risk of the change/);
   });
 
   it('gives a person\'s grade with its note, cleaned, right under deep-review\'s grades', () => {
@@ -88,7 +88,7 @@ describe('the risk in the review on a pull request (R10 to R14 of the risk of a 
     const body = bodyOf(failed.fold(), null);
     assert.equal(section(body, heading), `${heading}\n\nNothing waits on the items of this section, and no command answers them.\n\nThe risk of this change was not assessed.\n\n- Reasons to look: not judged for this run.\n`);
     excludes(body, 'chose the grade of the risk');
-    assert.doesNotMatch(section(body, '### How far to trust this review'), /lacks: [^\n]*the risk of the change/, 'a part that such a run does not have is not missing');
+    assert.doesNotMatch(section(body, aboutStart()), /lacks: [^\n]*the risk of the change/, 'a part that such a run does not have is not missing');
     includes(section(body, pullRequestWordTables.en.notExaminedHeading), '- The risk of the change was not assessed, and the two conditions were not judged: yes.');
     excludes(body, 'It changes a public interface.');
     includes(section(bodyOf(failed.add('risk.graded', { grade: 'low', note: null }).fold(), null), heading), 'The risk of this change was not assessed.\n\nA person\'s grade of the risk: low.\n');
@@ -104,9 +104,9 @@ describe('the risk in the review on a pull request (R10 to R14 of the risk of a 
     for (const language of pullRequestLanguages) {
       const words = pullRequestWordTables[language];
       const older = bodyOf(withWrittenForm(withSettings(pullRequestRun(), { 'review.language': language }, { 'review.language': 'repository' })).fold(), null);
-      includes(section(older, words.howHeading), words.rolesNoticeOlder);
+      includes(section(older, aboutStart(words)), words.rolesNoticeOlder);
       excludes(older, words.rolesNotice);
-      for (const assess of [assessorAnswers(), assessorFails]) includes(section(bodyOf(assessed(assess, undefined, language).fold(), assess === assessorFails ? null : written), words.howHeading), words.rolesNotice);
+      for (const assess of [assessorAnswers(), assessorFails]) includes(section(bodyOf(assessed(assess, undefined, language).fold(), assess === assessorFails ? null : written), aboutStart(words)), words.rolesNotice);
     }
     excludes(bodyOf(withWrittenForm(pullRequestRun()).fold(), null), 'ssessor');
   });
@@ -116,7 +116,7 @@ describe('the risk in the review on a pull request (R10 to R14 of the risk of a 
   });
 
   it('says where it says how far to trust the review that a model chose the grade and no verifier examined it', () => {
-    includes(section(bodyOf(assessed().fold()), '### How far to trust this review'), 'A model, deep-review\'s assessor, chose the grade of the risk from the code, and no verifier examined it.');
+    includes(section(bodyOf(assessed().fold()), aboutStart()), 'A model, deep-review\'s assessor, chose the grade of the risk from the code, and no verifier examined it.');
   });
 
   it('gives every label and notice in Korean, with the grades as they are', () => {
@@ -164,8 +164,9 @@ describe('a review whose text of the risk does not fit (R10 of the risk of a cha
     };
     const floor = floorOf(assessed().fold());
     includes(floor, '| medium (worst case: high) |\n\n');
-    includes(floor, `\n\n${pullRequestWordTables.en.riskMeanings}\n\n### What needs a person`);
-    includes(section(floor, '### How far to trust this review'), pullRequestWordTables.en.riskModelNotice);
+    // What the grades mean is in the fold of what is the same in each review, with the meanings of the floor (block 8 of R16 of the status first).
+    includes(section(floor, aboutStart()), `\n\n${pullRequestWordTables.en.riskMeanings}\n\n`);
+    includes(section(floor, aboutStart()), pullRequestWordTables.en.riskModelNotice);
     const failed = floorOf(assessed(assessorFails).fold());
     includes(failed, '| not assessed |\n\n');
     excludes(failed, pullRequestWordTables.en.riskMeanings);
