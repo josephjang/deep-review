@@ -53,6 +53,13 @@ export const withSettings = (history: History, values: Record<string, unknown>, 
   return { ...payload, settings: { ...block, values: { ...block.values, ...values }, layers: { ...block.layers, ...layers } } };
 });
 
+/** The history with `review.language` set to Korean by the repository's file, its other settings as they are. */
+export const korean = (history: History): History => rewritten(history, (kind, payload) => {
+  if (kind !== 'review.configured') return undefined;
+  const settings = payload.settings as { values: Record<string, unknown>; layers: Record<string, unknown> };
+  return { ...payload, settings: { ...settings, values: { ...settings.values, 'review.language': 'ko' }, layers: { ...settings.layers, 'review.language': 'repository' } } };
+});
+
 /** The run before its pull request: decided as `decided` says, with a refuted candidate, its report written. */
 const decidedRun = (decided: readonly unknown[]): History => withCitedRuns(withBaseChecks(withDocumentationStep(withRefuted(readOnlyReported(decided)), null)));
 

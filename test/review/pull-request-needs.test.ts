@@ -87,7 +87,7 @@ describe('what needs a person (R5 of the status first)', () => {
     includes(needsOf(formOf(run().fold()).body), `${en.bodyAnswerNotices['to-come']} Command: \`deep-review answer --run run-1 --finding <n>\`.`);
     const continued = needsOf(formOf(run().fold(), writerAnswer(), filesWith(), { fixPass: 'continued' }).body);
     includes(continued, `${en.bodyAnswerNotices.continued} Command: `);
-    excludes(continued, en.answerNotices.continued);
+    excludes(continued, en.commentAnswerNotice);
   });
 
   it('gives the count of the other findings that need a person in the shortest form, and no line when there is none', () => {

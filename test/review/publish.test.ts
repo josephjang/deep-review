@@ -264,6 +264,7 @@ describe('publish', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
     assert.ok(posted.logs.includes(`run ${runId}: no review of the pull request carries the marker of the publication ${publicationMarker(runId, 1)}, which a stop left open; it is recorded as not found, and the review is posted now`), posted.logs.join('\n'));
     assert.deepEqual(publications(box).map(([kind, payload]) => [kind, payload.marker, payload.reason]), [['publish.prepared', publicationMarker(runId, 1), undefined], ['publish.dropped', publicationMarker(runId, 1), 'not-found'], ['publish.prepared', publicationMarker(runId, 2), undefined], ['publish.posted', publicationMarker(runId, 2), undefined]]);
     assert.equal(fakeGhHeld(next.script).length, 1, 'GitHub holds one review of the run');
+    for (const comment of fakeGhHeld(next.script)[0]!.comments) assert.match(comment.body, /^\*\*Finding \d+ \([^\n]+\*\*\n\nNeeds from a person: /);
   });
 
   it('leaves the publication open with exit 1 on a 5xx; a dry run names the review that carries its marker, and the next publish records it as posted, its comments matched by their markers, posting nothing', async (t) => {

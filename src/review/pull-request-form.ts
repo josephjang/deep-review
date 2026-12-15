@@ -45,7 +45,7 @@ import { shownCommitLength } from '../related/scope.ts';
 import type { CitationResult } from './vocabulary.ts';
 import { firstFit, fitOrder, leftOutOf, nothingLeftOut, takes, type FitStep, type LeftOut } from './pull-request-fit.ts';
 import type { ApprovalSource, DecisionValue, LeftOutKind, LineNote, PullRequestWords, RecordedSpeaker, WriterPart } from './pull-request-words.ts';
-import { acts, answeredQuestion, areaDiagramsShown,asksLate, asksNow, contradictedNow, coreDiagramShown, editsNow, findingDiagramShown, formViewOf, hasRecord, inFull, isMinor, leftAsIs, leftNoticeOf, listedLater, majorActing, minorActing, needOf, openDeparture, openQuestion, plausibleFix, waitingNeeds, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type Need, type PullRequestFormInput } from './pull-request-view.ts';
+import { acts, answeredQuestion, areaDiagramsShown, asksLate, asksNow, contradictedNow, coreDiagramShown, editsNow, findingDiagramShown, formViewOf, hasRecord, inFull, isMinor, leftAsIs, leftNoticeOf, listedLater, majorActing, minorActing, needKeyOf, needOf, openDeparture, openQuestion, plausibleFix, waitingNeeds, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type Need, type PullRequestFormInput } from './pull-request-view.ts';
 import { shortRunId } from './runs.ts';
 import { choicesShown } from './state.ts';
 import { approvalPolicies, severities, type ApprovingPolicy, type ChangeConditionName, type FindingPlace, type PlaceReason, type RiskGrade } from './vocabulary.ts';
@@ -474,20 +474,45 @@ function lineNoteOf(placement: FindingPlacement): LineNote | null {
   }
 }
 
-/** The facts line of a finding (R5): its severity, its verdict with its marks, how its verifier checked it, its decision, what became of it when an answer or an origin of a person changed it, and what the pull request does to its line, with `extra` facts after. */
-function findingFacts(view: FormView, finding: FindingView, extra: readonly (readonly [string, string])[] = []): string {
+/** A finding's current need, followed by the answer, any reason for leaving it and the change of status. */
+function needLine(view: FormView, finding: FindingView, extra: readonly (readonly [string, string])[] = []): string {
   const { words } = view;
-  const { basis } = finding.entry.resolution;
-  const note = lineNoteOf(finding.placement);
-  return factsLine([
-    [words.severityLabel, finding.finding.severity],
+  const need = needOf(finding);
+  const review = finding.departure?.review;
+  const at = answeredQuestion(finding) ? finding.question?.answer?.at : review?.at;
+  const facts: [string, string][] = [];
+  // The notice for a remaining choice does not say how the person reviewed the departure (PD16).
+  if (need === 'choice' && review) facts.push([words.departureStatusLabel, review.kind === 'reject' ? words.rejectedShort : words.departureStatus.accepted]);
+  if (at !== undefined) facts.push([words.answeredOnLabel, at]);
+  return [
+    factsLine([[words.needLabel, words.needValues[need]]]),
+    words.needSentences[needKeyOf(finding)],
+    factsLine([...facts, ...extra, ...currentStatusFact(view, finding)]),
+  ].filter(Boolean).join(' ');
+}
+
+/** GitHub already shows the line of a comment. Only a block in the body links to it. */
+function placeLine(view: FormView, finding: FindingView, link: boolean): string[] {
+  const { words } = view;
+  const { location } = finding.placement;
+  const note = location === null ? 'no-place' : lineNoteOf(finding.placement);
+  const facts: [string, string][] = [];
+  if (link && location !== null) facts.push([words.codeLabel, locationLink(view, location)]);
+  if (note !== null) facts.push([words.lineLabel, words.lineNotes[note]]);
+  return facts.length === 0 ? [] : [factsLine(facts)];
+}
+
+/** The verdict stays in view even when its evidence is folded or its text does not fit. */
+function verdictLine(view: FormView, finding: FindingView): string {
+  const { words } = view;
+  const { basis, unverified } = finding.entry.resolution;
+  const facts = factsLine([
     [words.verdictLabel, verdictText(view, finding)],
     ...(basis === null ? [] : [[words.checkedByLabel, words.basisValues[basis]] as const]),
-    [words.decisionLabel, words.decisionValues[decisionValue(finding)]],
-    ...currentStatusFact(view, finding),
-    ...extra,
-    ...(note === null ? [] : [[words.lineLabel, words.lineNotes[note]] as const]),
   ]);
+  if (unverified) return `${facts} ${words.unconfirmedUnverified}`;
+  if (finding.finding.verdict === 'PLAUSIBLE' && finding.unconfirmed === null && (finding.written?.unconfirmed ?? null) === null) return `${facts} ${words.unconfirmedBefore}`;
+  return facts;
 }
 
 /**
@@ -593,11 +618,8 @@ function lateAnswerSettingLines(view: FormView, finding: FindingView): string[][
 /** The writer's title of a finding, from its entry left as is before its entry that acts; none where the writer gave neither. */
 const writtenTitle = (finding: FindingView): string | undefined => finding.left?.title ?? finding.written?.title;
 
-/** A finding's title as a line of its own: the writer's in bold, or the first sentence of its summary as the ranking's recorded words. */
-function titleLine(view: FormView, finding: FindingView, say: Speaker): string {
-  const text = titleText(view, finding, say);
-  return writtenTitle(finding) === undefined ? text : `**${text}**`;
-}
+/** A missing title leaves the ranking below the need and the place. */
+const rankingLine = (view: FormView, finding: FindingView, say: Speaker): string[] => writtenTitle(finding) === undefined ? [titleText(view, finding, say)] : [];
 
 /** A finding's title inside a line or a cell: the writer's, or the ranking's recorded words under their label. */
 function titleText(view: FormView, finding: FindingView, say: Speaker): string {
@@ -605,20 +627,29 @@ function titleText(view: FormView, finding: FindingView, say: Speaker): string {
   return written === undefined ? recordedWords(view, 'ranking', say.words(firstSentence(finding.entry.finding.summary))) : say.prose(written);
 }
 
-/** The heading of a finding's block, its comment or its text in full: the label and its number, then its title. */
-const findingHeading = (view: FormView, finding: FindingView, say: Speaker): string[] => [`**${view.words.findingLabel} ${String(finding.finding.number)}**`, '', titleLine(view, finding, say)];
+/** The same values start the index entry, the comment and each block in the body. */
+const firstValues = (view: FormView, finding: FindingView): string[] => [
+  finding.finding.severity,
+  view.words.decisionValues[decisionValue(finding)],
+  ...(finding.finding.verdict === 'PLAUSIBLE' ? ['PLAUSIBLE'] : []),
+  ...verdictMarks(view, finding),
+];
 
-/** What deep-review would do about a finding that acts, as one text: the writer's `action`, or, as the decider's recorded words (R8 of the review in the writer's words), the first sentence of the decided approach of a fix or of the option a question recommends; none for a finding that does neither. */
-function actionText(view: FormView, finding: FindingView, say: Speaker): string | null {
-  const action = finding.written?.action ?? null;
-  if (action !== null) return sentenceText(say.prose(action));
-  if (finding.decision?.decision === 'fix') return recordedWords(view, 'decider', say.sentence(firstSentence(finding.decision.fix.approach)));
-  const { question } = finding;
-  const recommended = question?.options.find((option) => option.number === question.choice);
-  return recommended === undefined ? null : recordedWords(view, 'decider', say.sentence(firstSentence(recommended.option)));
+function firstLine(view: FormView, finding: FindingView, say: Speaker, form: 'bold' | 'heading' | 'short'): string {
+  const name = `${view.words.findingLabel} ${String(finding.finding.number)} (${valueList(firstValues(view, finding))})`;
+  const title = form === 'short' ? undefined : writtenTitle(finding);
+  const line = title === undefined ? name : `${name}: ${say.prose(title)}`;
+  return form === 'heading' ? `#### ${line}` : `**${line}**`;
 }
 
-/** The facts of a question that stand beside its finding wherever it is listed: the option recommended, and the answer or the option that stands until one. */
+/** The writer's action for a fix, or the first sentence of the recorded approach. */
+function actionText(view: FormView, finding: FindingView, say: Speaker, approach: string): string {
+  const action = finding.written?.action ?? null;
+  if (action !== null) return sentenceText(say.prose(action));
+  return recordedWords(view, 'decider', say.sentence(firstSentence(approach)));
+}
+
+/** The facts beside a question in "What needs a person": the option recommended, and the answer or the option that stands until one. */
 function questionFacts(view: FormView, finding: FindingView): (readonly [string, string])[] {
   const { words } = view;
   const { question } = finding;
@@ -653,17 +684,16 @@ function problemBlocks(view: FormView, finding: FindingView, say: Speaker): stri
   return paragraphs.map((paragraph, index) => [index === 0 ? `${view.words.problemLabel} ${paragraph}` : paragraph]);
 }
 
-/** Why a PLAUSIBLE verdict is not CONFIRMED (R7 of the review that reads as a report; R5 of the review in the writer's words): the writer's text with the verifier's kind of it as a fact, or the kind with the verifier's reason as recorded words, or that no verifier examined it, or that the verdict predates the reason; none for a CONFIRMED one. */
-function unconfirmedBlocks(view: FormView, finding: FindingView, say: Speaker): string[][] {
+/** Only worker text goes in the fold. Fixed notices stay on the verdict line. */
+function unconfirmedFold(view: FormView, finding: FindingView, say: Speaker): string[] {
+  if (finding.finding.verdict !== 'PLAUSIBLE' || finding.entry.resolution.unverified) return [];
   const { words } = view;
-  if (finding.finding.verdict !== 'PLAUSIBLE') return [];
-  if (finding.entry.resolution.unverified) return [[`${words.unconfirmedLabel} ${words.unconfirmedUnverified}`]];
   const written = finding.written?.unconfirmed ?? null;
   const given = finding.unconfirmed;
-  const kind = given === null ? [] : [factsLine([[words.whyPlausibleLabel, words.unconfirmedKinds[given.kind]]])];
-  if (written !== null) return [[[words.unconfirmedLabel, sentenceText(say.prose(written)), ...kind].join(' ')]];
-  if (given === null) return [[`${words.unconfirmedLabel} ${words.unconfirmedBefore}`]];
-  return [[[words.unconfirmedLabel, ...kind, recordedWords(view, 'verifier', sentenceText(say.words(given.text)))].join(' ')]];
+  const summary = given === null ? words.unconfirmedSummary : labeledValue(words.unconfirmedSummary, words.unconfirmedKinds[given.kind]);
+  if (written !== null) return details(summary, [sentenceText(say.prose(written))]);
+  if (given === null) return [];
+  return details(summary, [recordedWords(view, 'verifier', sentenceText(say.words(given.text)))]);
 }
 
 /** The steps that settled the choices a decision makes, as a facts line; none for a decision that settles none. */
@@ -673,15 +703,29 @@ function settledFacts(view: FormView, finding: FindingView): string[][] {
   return [[factsLine([[view.words.settledByLabel, valueList([...new Set(settled.map((entry) => view.words.settleSteps[entry.by]))])]])]];
 }
 
-/** A fix against a written rule (R8): the writer's text of it, or the decider's rule, source and fact as its recorded words; then its status, and how it is answered only while no person has reviewed it, as a question gives its command only while it is open (R2 of the consistency fixes of the review on a pull request). */
-function departureBlocks(view: FormView, finding: FindingView, say: Speaker): string[][] {
+type Surface = 'comment' | 'block' | 'list';
+
+const answerNotice = (words: PullRequestWords, surface: Surface): string => surface === 'comment' ? words.commentAnswerNotice : words.blockAnswerNotice;
+
+/** A departure restored to a list needs the full recorded approach even when the separate record does not fit. */
+function departureBlocks(view: FormView, finding: FindingView, say: Speaker, surface: Surface): string[][] {
   const { words } = view;
   const { departure } = finding;
   if (departure === null) return [];
-  const written = finding.written?.fix?.departure ?? null;
-  const text = written !== null ? [[`${words.departureLabel} ${sentenceText(say.prose(written))}`]] : [[words.departureLabel], departureRecord(view, finding, say)];
-  const commands = factsLine([[words.acceptLabel, codeSpan(departure.accept)], [words.rejectLabel, codeSpan(departure.reject)]]);
-  return [...text, [factsLine(departureFacts(view, finding))], ...(openDeparture(finding) ? [[`${words.departureNotices[view.fixPass]} ${commands}`]] : [])];
+  const written = surface === 'list' ? null : finding.written?.fix?.departure ?? null;
+  const text: string[][] = [];
+  if (written !== null) {
+    text.push([`${words.departureLabel} ${sentenceText(say.prose(written))}`]);
+  } else {
+    const record = departureRecord(view, finding, say);
+    if (surface === 'list') record.push(`- ${words.approachLabel}: ${say.sentence(departure.fix)}`);
+    text.push([words.departureLabel], record);
+  }
+  if (openDeparture(finding)) {
+    const commands = factsLine([[words.acceptLabel, codeSpan(departure.accept)], [words.rejectLabel, codeSpan(departure.reject)]]);
+    text.push([`${commands} ${answerNotice(words, surface)}`]);
+  }
+  return text;
 }
 
 /**
@@ -699,29 +743,47 @@ function departureRecord(view: FormView, finding: FindingView, say: Speaker): st
   return [`- ${words.ruleLabel}: ${sentence(departure.rule)}`, `- ${words.sourceLabel}: ${sentence(departure.source)}`, `- ${words.factLabel}: ${say.sentence(departure.fact)}`];
 }
 
-/**
- * A question (R8): the writer's question, or the decider's as its
- * recorded words; its options as a table, with the writer's words for
- * each, or the decider's, and whether each edits the code; the facts of
- * the option recommended and the one that stands or the answer; the
- * writer's reason for the recommendation; and how it is answered.
- */
-function questionBlocks(view: FormView, finding: FindingView, say: Speaker): string[][] {
+type Question = NonNullable<FindingView['question']>;
+
+function optionMarks(words: PullRequestWords, question: Question, open: boolean, option: Question['options'][number]): string[] {
+  const marks = words.optionMarks;
+  const values: string[] = [];
+  if (option.number === question.choice) values.push(marks.recommended);
+  if (open && option.number === question.default) values.push(marks.stands);
+  if (!open && option.number === question.answer?.option) values.push(marks.chosen);
+  values.push(option.edits ? marks.edits : marks.keeps);
+  return values;
+}
+
+/** Keep each option and its marks together even in a narrow diff. */
+function optionsCards(words: PullRequestWords, question: Question, open: boolean, ask: NonNullable<FindingView['written']>['ask'], say: Speaker): string[][] {
+  const columns = words.optionColumns;
+  const text = (writer: string | undefined, recorded: string): string => writer === undefined ? say.sentence(recorded) : sentenceText(say.prose(writer));
+  return question.options.map((option) => {
+    const given = ask?.options.find((entry) => entry.number === option.number);
+    return [
+      `**${words.optionLabel} ${String(option.number)}** (${valueList(optionMarks(words, question, open, option))})`,
+      `- ${given === undefined ? words.recorded.decider : columns.means}: ${text(given?.means, option.option)}`,
+      `- ${columns.cost}: ${text(given?.cost, option.cost)}`,
+      `- ${columns.rule}: ${text(given?.rule, option.rule)}`,
+    ];
+  });
+}
+
+function questionBlocks(view: FormView, finding: FindingView, say: Speaker, surface: Surface): string[][] {
   const { words } = view;
   const { question } = finding;
   if (question === null) return [];
-  const ask = finding.written?.ask ?? null;
+  const ask = surface === 'list' ? null : finding.written?.ask ?? null;
   const asked = ask === null ? recordedWords(view, 'decider', say.sentence(question.question)) : sentenceText(say.prose(ask.question));
-  const columns = words.optionColumns;
-  const rows = question.options.map((option) => {
-    const given = ask?.options.find((entry) => entry.number === option.number);
-    const text = (writer: string | undefined, recorded: string): string => (writer === undefined ? say.sentence(recorded) : sentenceText(say.prose(writer)));
-    return [String(option.number), text(given?.means, option.option), text(given?.cost, option.cost), text(given?.rule, option.rule), option.edits ? words.yesNo.yes : words.yesNo.no];
-  });
-  const labels = [columns.number, ...(ask === null ? [words.recorded.decider] : [columns.means]), columns.cost, columns.rule, columns.edits];
-  const recommendation = ask === null ? [] : [[`${words.recommendationLabel} ${sentenceText(say.prose(ask.recommendation))}`]];
-  const command = factsLine([[words.commandLabel, codeSpan(answerCommand(view.state.id, finding.finding.number, '--option <k>'))]]);
-  return [[`${words.questionLabel} ${asked}`], factsTable(labels, rows), [factsLine(questionFacts(view, finding))], ...recommendation, ...(openQuestion(finding) ? [[`${words.answerNotices[view.fixPass]} ${command}`]] : [])];
+  const open = openQuestion(finding);
+  const parts = [[`${words.questionLabel} ${asked}`], ...optionsCards(words, question, open, ask, say)];
+  if (ask !== null) parts.push([`${words.recommendationLabel} ${sentenceText(say.prose(ask.recommendation))}`]);
+  if (open) {
+    const command = factsLine([[words.commandLabel, codeSpan(answerCommand(view.state.id, finding.finding.number, '--option <k>'))]]);
+    parts.push([`${command} ${answerNotice(words, surface)}`]);
+  }
+  return parts;
 }
 
 /**
@@ -755,16 +817,18 @@ function recordBlocks(view: Page, finding: FindingView, say: Speaker, shape: 'fo
     const fold = writerText.length === 0 ? [] : shape === 'folded' ? details(words.fixTextSummary, ...writerText) : blocks(...writerText);
     return blocks(fold, [`${words.recordLeftOut} ${factsLine([[words.printCommandLabel, codeSpan(reportCommand(view, finding.finding.number))]])}`], choiceRecord(view, finding, say, 'open'));
   }
+  // A restored question or departure in a list already shows its recorded
+  // options or approach outside this record, even when the record is cut.
   const recorded: string[] = [];
   if (decision.decision === 'fix') {
-    recorded.push(`- ${words.approachLabel}: ${say.sentence(decision.fix.approach)}`);
+    if (shape === 'folded' || finding.departure === null) recorded.push(`- ${words.approachLabel}: ${say.sentence(decision.fix.approach)}`);
     for (const option of decision.fix.rejected) recorded.push(`- ${words.rejectedLabel}: ${say.sentence(option.option)} ${words.rejectedWhyLabel}: ${say.sentence(option.reason)}`);
     // Here when the writer restated the departure, so the block holds no recorded words of it, or when the brief gives none since a setting leaves the finding, so the record keeps the departure the decider planned (R7 of what a review asks).
-    const restated = finding.written?.fix?.departure !== null && finding.written?.fix?.departure !== undefined;
+    const restated = shape === 'folded' && finding.written?.fix?.departure !== null && finding.written?.fix?.departure !== undefined;
     if (decision.departure !== null && (restated || finding.departure === null)) recorded.push(...departureRecord(view, finding, say));
   }
   // The question and the options come from the decision, since the brief gives no question for an ask that a setting leaves (R7 of what a review asks).
-  if (decision.decision === 'ask') {
+  if (decision.decision === 'ask' && (shape === 'folded' || finding.question === null)) {
     if (finding.question === null) recorded.push(`- ${words.questionRecordLabel}: ${say.sentence(decision.ask.question)}`);
     decision.ask.options.forEach((option, index) => recorded.push(`- ${words.optionLabel} ${String(index + 1)}: ${say.sentence(option.option)} ${words.costLabel}: ${say.sentence(option.cost)} ${words.ruleLabel}: ${say.sentence(option.rule)}`));
   }
@@ -772,21 +836,23 @@ function recordBlocks(view: Page, finding: FindingView, say: Speaker, shape: 'fo
   // A finding left as is takes no answer and the fix pass applies nothing to it, so its record carries no notice that they apply these words; nor does one a setting leaves as decided.
   const notice = decision.decision === 'leave' || finding.demand.decided.reason === 'setting' ? [] : [words.recordNotice];
   const parts = [...writerText, [`${words.recorded.decider}:`, ...recorded]];
-  return shape === 'folded' ? details(words.recordSummary, notice, ...parts) : blocks(notice, ...parts);
+  if (shape === 'inline') return blocks(notice, ...parts);
+  const summary = decision.decision === 'ask' ? words.questionRecordSummary : writerText.length > 0 ? words.fixRecordSummary : words.recordSummary;
+  return details(summary, notice, ...parts);
 }
 
 /** The command that prints a finding of the run from the ledger, with its evidence and its decision in the words of the workers that recorded them: the finding's number, or `<n>` in its place. */
 const reportCommand = (view: FormView, finding: number | '<n>'): string => `deep-review report --run ${shortRunId(view.state.id)} --finding ${String(finding)}`;
 
 /** What deep-review would do about a finding of R5's order, each a block: its action, the steps that settled its choices and its departure for a fix, or its question, then the decision as recorded. */
-function decisionBlocks(view: Page, finding: FindingView, say: Speaker): string[][] {
+function decisionBlocks(view: Page, finding: FindingView, say: Speaker, surface: Surface): string[][] {
   const { words } = view;
   const { decision } = finding;
-  const action = actionText(view, finding, say);
   if (decision?.decision === 'fix') {
-    return [...(action === null ? [] : [[`${words.actionLabel} ${action}`]]), ...settledFacts(view, finding), ...departureBlocks(view, finding, say), recordBlocks(view, finding, say, 'folded')];
+    const action = actionText(view, finding, say, decision.fix.approach);
+    return [[`${words.actionLabel} ${action}`], ...settledFacts(view, finding), ...departureBlocks(view, finding, say, surface), recordBlocks(view, finding, say, 'folded')];
   }
-  if (decision?.decision === 'ask') return [...(action === null ? [] : [[`${words.askLabel} ${action}`]]), ...questionBlocks(view, finding, say), recordBlocks(view, finding, say, 'folded')];
+  if (decision?.decision === 'ask') return [...questionBlocks(view, finding, say, surface), recordBlocks(view, finding, say, 'folded')];
   return [];
 }
 
@@ -806,43 +872,38 @@ function caseLink(view: FormView, cited: CitedLines): string {
   return cited.side === 'head' ? link : labeledValue(view.words.atBaseLabel, link);
 }
 
-/** The code a finding rests on (R5): each case the writer cites with its sentence, or, for a minor finding and one with no cases, its own line at the head; none for a finding with no place. */
+/** Cases cited by the writer keep their links to either side of the change. */
 function codeLines(view: FormView, finding: FindingView, say: Speaker, minor: boolean): string[] {
   const { words } = view;
   const cases = !minor && finding.written !== null ? finding.written.cases : [];
   if (cases.length > 0) return [`${words.codeLabel}:`, ...cases.map((cited) => `- ${caseLink(view, cited.lines)} ${sentenceText(say.prose(cited.sentence))}`)];
-  const { location } = finding.placement;
-  return location === null ? [] : [factsLine([[words.codeLabel, locationLink(view, location)]])];
+  return [];
 }
 
 /** The parts of a finding's block, which a comment and the body share. */
 interface FindingParts {
+  readonly status: string[];
   readonly explanation: string[];
   readonly decision: string[];
-  readonly checked: string[];
+  readonly evidence: string[];
   readonly code: string[];
 }
 
-/**
- * The parts of the block of a finding in R5's order: its facts, the mark
- * of one not explained, what goes wrong, its diagram for a major one, or
- * the notice in its place once the diagrams step took it (R2 row 5 of the
- * review that always posts), why it is not CONFIRMED, then its decision,
- * how it was checked for a major one, and its code.
- */
-function findingParts(view: Page, finding: FindingView, say: Speaker): FindingParts {
+/** Put what the reader needs to decide before the evidence in both places. */
+function findingParts(view: Page, finding: FindingView, say: Speaker, surface: 'comment' | 'block'): FindingParts {
   const minor = isMinor(finding);
   const drawn = findingDiagramShown(finding) ? finding.written?.diagram ?? null : null;
   const diagram = drawn === null ? [] : view.leftOut.diagrams ? [[view.words.findingDiagramCut]] : [[say.diagram(drawn)]];
   return {
-    explanation: blocks([findingFacts(view, finding)], ...unexplainedBlocks(view, finding, say), ...problemBlocks(view, finding, say), ...diagram, ...unconfirmedBlocks(view, finding, say)),
-    decision: blocks(...lateOriginLines(view, finding, say), ...decisionBlocks(view, finding, say)),
-    checked: minor ? [] : checkedLines(view, finding, say),
+    status: blocks([needLine(view, finding)], placeLine(view, finding, surface === 'block')),
+    explanation: blocks(rankingLine(view, finding, say), ...unexplainedBlocks(view, finding, say), ...problemBlocks(view, finding, say), ...diagram),
+    decision: blocks(...lateOriginLines(view, finding, say), ...decisionBlocks(view, finding, say, surface)),
+    evidence: blocks([verdictLine(view, finding)], unconfirmedFold(view, finding, say), minor ? [] : checkedLines(view, finding, say)),
     code: codeLines(view, finding, say, minor),
   };
 }
 
-const joinedParts = (parts: FindingParts): string[] => blocks(parts.explanation, parts.decision, parts.checked, parts.code);
+const joinedParts = (parts: FindingParts): string[] => blocks(parts.status, parts.explanation, parts.decision, parts.evidence, parts.code);
 
 /** The line that traces a finding to the run, as labeled values. */
 const traceLine = (view: FormView, finding: FindingView): string => `<sub>${factsLine([[view.words.findingLabel, codeSpan(inlineText(finding.finding.id))], [view.words.runLabel, codeSpan(shortRunId(view.state.id))]])}</sub>`;
@@ -867,7 +928,7 @@ function commentOf(view: FormView, finding: FindingView & { readonly placement: 
   const render = (leftOut: LeftOut): { readonly body: string; readonly secrets: number } => {
     const page: Page = { ...view, leftOut, commentsLeftOut: [] };
     const say = speakerOf(view.input.machine, view.words, view.names, cache, citationLinksOf(view));
-    return { body: blocks(findingHeading(page, finding, say), joinedParts(findingParts(page, finding, say)), ...trace).join('\n'), secrets: say.secrets() };
+    return { body: blocks([firstLine(page, finding, say, 'bold')], joinedParts(findingParts(page, finding, say, 'comment')), ...trace).join('\n'), secrets: say.secrets() };
   };
   const placed = (body: string): FormComment => ({ finding: finding.finding.id, path: location.path, line: location.line, body });
   const whole = render(nothingLeftOut);
@@ -875,8 +936,16 @@ function commentOf(view: FormView, finding: FindingView & { readonly placement: 
   const unrecorded = render(leftOutOf([{ piece: 'record', finding: finding.finding.id }]));
   if (unrecorded.body.length <= maxPostedLength) return { comment: placed(unrecorded.body), secrets: unrecorded.secrets, leftOut: 'record' };
   const { words } = view;
-  const factsForm = (choices: readonly string[]): string => blocks([`**${words.findingLabel} ${String(finding.finding.number)}**`], [findingFacts(view, finding)], [`${words.commentFactsNotice} ${factsLine([[words.printCommandLabel, codeSpan(reportCommand(view, finding.finding.number))]])}`], [...choices], ...trace).join('\n');
   const say = speakerOf(view.input.machine, view.words, view.names, cache, citationLinksOf(view));
+  const factsForm = (choices: readonly string[]): string => blocks(
+    [firstLine(view, finding, say, 'short')],
+    [needLine(view, finding)],
+    placeLine(view, finding, false),
+    [verdictLine(view, finding)],
+    [`${words.commentFactsNotice} ${factsLine([[words.printCommandLabel, codeSpan(reportCommand(view, finding.finding.number))]])}`],
+    [...choices],
+    ...trace,
+  ).join('\n');
   const open = factsForm(choiceRecord(view, finding, say, 'open'));
   if (open.length <= maxPostedLength) return { comment: placed(open), secrets: say.secrets(), leftOut: 'text' };
   return { comment: placed(factsForm([])), secrets: 0, leftOut: 'text' };
@@ -1758,10 +1827,7 @@ function shortLine(view: Page, finding: FindingView, say: Speaker): string {
   const { words } = view;
   const need = needOf(finding);
   const values = [
-    finding.finding.severity,
-    words.decisionValues[decisionValue(finding)],
-    ...(finding.finding.verdict === 'PLAUSIBLE' ? [finding.finding.verdict] : []),
-    ...verdictMarks(view, finding),
+    ...firstValues(view, finding),
     ...(need === 'nothing' ? [] : [`${words.needsWord} ${words.needValues[need]}`]),
     ...currentStatusFact(view, finding).map(([label, value]) => labeledValue(label, value)),
   ];
@@ -1802,9 +1868,9 @@ function findingsSection(view: Page, say: Speaker): Section {
   return { lines: blocks(...head, ...areas, ...(late.length === 0 ? [] : [[lateLine]]), ...(cut ? [[words.areaDiagramsCut]] : []), minorFold(view, say)) };
 }
 
-/** The block of a finding in full: its anchor, its heading one level under the section's, its title and the parts its comment would give (R1; R8 of the status first). */
+/** The block of a finding in full: its anchor, its heading with the title one level under the section's, and the parts its comment would give (R1; R8 of the status first). */
 function inFullBlock(view: Page, finding: FindingView, say: Speaker): string[] {
-  return [`<a id="${findingAnchor(finding.finding.number)}"></a>`, '', `#### ${view.words.findingLabel} ${String(finding.finding.number)}`, '', titleLine(view, finding, say), '', ...joinedParts(findingParts(view, finding, say))];
+  return [`<a id="${findingAnchor(finding.finding.number)}"></a>`, '', firstLine(view, finding, say, 'heading'), '', ...joinedParts(findingParts(view, finding, say, 'block'))];
 }
 
 /**
@@ -1900,7 +1966,7 @@ function listFold(view: Page, say: Speaker, findings: readonly FindingView[], wo
   const others = findings.length - shown.length;
   if (shown.length === 0) return [`${factsLine([[words.summary, String(others)]])} ${words.cut}`];
   const cutNotice = others === 0 ? [] : [`${factsLine([[view.words.notListedLabel, String(others)]])} ${words.cut}`];
-  return details(labeledValue(words.summary, String(findings.length)), ...shown.map((finding) => leftBlock(view, finding, say)), cutNotice);
+  return details(labeledValue(words.summary, String(findings.length)), [view.words.noCommentNotice], ...shown.map((finding) => leftBlock(view, finding, say)), cutNotice);
 }
 
 /** The block of a finding left as is in the fold of its list (R2 of the review in the writer's words; R4 of the settled choice). */
@@ -1911,18 +1977,20 @@ function leftBlock(view: Page, finding: FindingView, say: Speaker): string[] {
   const byFinding = by === null ? null : view.findings.find((candidate) => candidate.finding.id === by || candidate.finding.merged.includes(by)) ?? null;
   const reason = leave === null ? [] : [[words.reasonLabel, words.leaveReasons[leave.leave.reason]] as const, ...(byFinding === null ? [] : [[words.supersededByLabel, findingRef(view, byFinding)] as const])];
   const why = finding.left !== null ? [[`${words.leftWhyLabel} ${sentenceText(say.prose(finding.left.why))}`]] : leave === null ? [] : [[`${words.leftWhyLabel} ${recordedWords(view, 'decider', say.sentence(leave.grounds))}`]];
-  const { location } = finding.placement;
   return blocks(
     [`<a id="${findingAnchor(finding.finding.number)}"></a>`],
-    [`**${words.findingLabel} ${String(finding.finding.number)}**`],
-    [titleLine(view, finding, say)],
-    [findingFacts(view, finding, reason)],
+    [firstLine(view, finding, say, 'bold')],
+    [needLine(view, finding, reason)],
+    placeLine(view, finding, true),
+    rankingLine(view, finding, say),
     ...why,
     ...settingNoticeLines(view, finding, say),
     ...lateOriginLines(view, finding, say),
     ...lateAnswerSettingLines(view, finding),
+    ...questionBlocks(view, finding, say, 'list'),
+    ...departureBlocks(view, finding, say, 'list'),
     ...settledFacts(view, finding),
-    location === null ? [] : [factsLine([[words.codeLabel, locationLink(view, location)]])],
+    [verdictLine(view, finding)],
     finding.left === null ? choiceRecord(view, finding, say) : recordBlocks(view, finding, say, 'inline'),
   );
 }

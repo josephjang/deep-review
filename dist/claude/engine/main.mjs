@@ -40203,10 +40203,6 @@ var init_pull_request_words = __esm({
       conditionsLabel: "Reasons to look",
       none: "none",
       notJudged: "not judged for this run",
-      answerNotices: {
-        "to-come": "The person who ran the review answers on the machine that holds the run, with the command below, and the fix pass then applies the answer. A reply on this pull request is not read yet.",
-        continued: "Once the fix pass of the run has ended, the person who ran the review answers on the machine that holds the run, with the command below, which applies the answer. A reply on this pull request is not read yet."
-      },
       bodyAnswerNotices: {
         "to-come": "To answer, run the command below in the clone that ran this review. The fix pass then applies the answer. deep-review does not read a reply on this pull request yet. If you did not run this review, give your answer to the person who ran it.",
         continued: "After the fix pass of this run ends, run the command below in the clone that ran this review. The command then applies the answer. deep-review does not read a reply on this pull request yet. If you did not run this review, give your answer to the person who ran it."
@@ -40312,10 +40308,39 @@ var init_pull_request_words = __esm({
       noMajorDecided: "No critical or major finding asked for a fix or a question when this review was written.",
       lateMajorLabel: "Critical or major findings asking after a recorded answer or origin",
       areaDiagramsCut: "To fit the length GitHub takes, the diagrams of the areas are left out; the writer's answer on the machine that holds the run keeps them.",
-      severityLabel: "Severity",
+      needLabel: "Needs from a person",
+      rejectedShort: "rejected",
+      needSentences: {
+        fix: "deep-review decided this fix, but this branch does not change by itself. The person who ran the review applies the fix, or the author makes it.",
+        accepted: "A person accepted this fix against a written rule.",
+        rejected: "A person rejected this fix against a written rule, so the fix follows the rule.",
+        answerEdits: "A person answered the question, and the answer changes the code.",
+        answerKeeps: "A person answered the question, and the answer changes no code.",
+        setting: "A setting leaves this finding.",
+        left: "deep-review leaves this finding as is.",
+        removedByFix: "The fix of another finding removes this finding.",
+        noDecision: "This run recorded no decision for this finding.",
+        answer: "The question is not answered.",
+        acceptOrReject: "No person reviewed this fix against a written rule. Until a person does, the fix stands as decided.",
+        choice: "A verifier left a choice to the author, and deep-review did not settle it.",
+        newReview: "A person recorded an origin that contradicts the decision of deep-review."
+      },
+      optionMarks: {
+        recommended: "recommended",
+        stands: "stands until an answer",
+        chosen: "chosen by a person",
+        edits: "edits the code",
+        keeps: "no edit of the code"
+      },
+      commentAnswerNotice: 'deep-review does not read a reply to this comment yet. "What needs a person" in the body of this review says how to answer.',
+      blockAnswerNotice: 'deep-review does not read a reply on this pull request yet. "What needs a person" above says how to answer.',
+      fixRecordSummary: "The fix in full, and the decision as deep-review recorded it",
+      questionRecordSummary: "The options and the grounds as deep-review recorded them",
+      unconfirmedSummary: "Why it is not CONFIRMED",
+      recordNotice: "These are the words that deep-review recorded. An answer and a fix by deep-review apply them.",
+      noCommentNotice: "deep-review puts a line comment only on a finding that it fixes or asks about. No finding of this list has a line comment.",
       verdictLabel: "Verdict",
       checkedByLabel: "Checked by",
-      decisionLabel: "Decision",
       lineLabel: "Its line",
       unverifiedMark: "unverified",
       basisValues: { ran: "running it", traced: "tracing the code", read: "reading the code" },
@@ -40338,25 +40363,18 @@ var init_pull_request_words = __esm({
       unexplainedNotice: "deep-review's writer did not explain this finding, so it is given in the other workers' own words: look at it yourself.",
       writerReasonLabel: "The writer's reason",
       problemLabel: "**What goes wrong.**",
-      unconfirmedLabel: "**Why it is not CONFIRMED.**",
       unconfirmedKinds: { fact: "a fact not settled", choice: "a choice that remains" },
-      whyPlausibleLabel: "Why PLAUSIBLE",
       unconfirmedBefore: "This verdict was recorded before verifiers gave their reason on its own; the report of the run holds its evidence.",
       unconfirmedUnverified: "No verifier examined it, since its verifier failed twice.",
       actionLabel: "**What deep-review would do.**",
-      askLabel: "**What deep-review asks.**",
       departureLabel: "**Against a written rule.**",
       ruleLabel: "Rule",
       sourceLabel: "Source",
       factLabel: "The decider's reason",
-      departureNotices: {
-        "to-come": "The person who ran the review accepts or rejects this departure on the machine that holds the run; `--fix` makes the fix as decided unless it is rejected first.",
-        continued: "Once the fix pass of the run has ended, the person who ran the review accepts or rejects this departure on the machine that holds the run; the fix pass sets out to make the fix as decided, and a rejection sends the finding back to a fixer."
-      },
       acceptLabel: "Command to accept",
       rejectLabel: "Command to reject",
       questionLabel: "**The question.**",
-      optionColumns: { number: "Option", means: "What it means", cost: "What it costs", rule: "The rule from then on", edits: "Edits the code" },
+      optionColumns: { means: "What it means", cost: "What it costs", rule: "The rule from then on" },
       recommendationLabel: "**Why deep-review recommends it.**",
       settledByLabel: "Choices settled by",
       settleSteps: settleStepWords,
@@ -40371,7 +40389,6 @@ var init_pull_request_words = __esm({
       codeLabel: "Referenced code",
       atBaseLabel: "At the merge base",
       recordSummary: "The decision as deep-review recorded it",
-      recordNotice: "These are the words an answer and the fix pass apply.",
       fixTextLabel: "**The fix.**",
       approachLabel: "Approach",
       rejectedLabel: "Rejected",
@@ -40514,9 +40531,9 @@ var init_pull_request_words = __esm({
     koreanFindingNoun = new RegExp("^\\s*\uC9C0\uC801(?:\\s*\uC0AC\uD56D)?(?!\\s*\uC0AC\uD56D)(?=(?:\uC73C\uB85C|\uB85C|\uC740|\uB294|\uC774|\uAC00|\uC744|\uB97C|\uACFC|\uC640|\uC758|\uC5D0\uC11C|\uC5D0|\uB3C4|\uB9CC)?(?!\\p{Script=Hangul}))", "u");
     korean = {
       heading: "## deep-review\uC758 \uD480 \uB9AC\uD018\uC2A4\uD2B8 \uB9AC\uBDF0",
-      waitingLabel: "\uC0AC\uB78C\uC744 \uAE30\uB2E4\uB9BC",
-      needValues: { nothing: "\uC5C6\uC74C", answer: "\uB2F5", "accept-or-reject": "\uBC1B\uC544\uB4E4\uC774\uAC70\uB098 \uAC70\uBD80", choice: "\uC120\uD0DD \uACB0\uC815", "new-review": "\uC0C8 \uB9AC\uBDF0" },
-      statusWords: { answered: "\uB2F5\uD568", later: "\uB098\uC911 \uBCC0\uACBD\uC73C\uB85C \uBBF8\uB8F8", worstCase: "\uCD5C\uC545\uC758 \uACBD\uC6B0", personGraded: "\uC0AC\uB78C\uC774 \uB9E4\uAE34 \uB4F1\uAE09", notAssessed: "\uD3C9\uAC00\uD558\uC9C0 \uC54A\uC74C", older: "\uD3C9\uAC00\uD558\uC9C0 \uC54A\uC74C, \uC774\uC804 \uC2E4\uD589" },
+      waitingLabel: "\uC5D4\uC9C0\uB2C8\uC5B4\uB97C \uAE30\uB2E4\uB9BC",
+      needValues: { nothing: "\uC5C6\uC74C", answer: "\uB2F5\uBCC0", "accept-or-reject": "\uC218\uB77D \uB610\uB294 \uAC70\uBD80", choice: "\uC120\uD0DD \uACB0\uC815", "new-review": "\uC0C8 \uB9AC\uBDF0" },
+      statusWords: { answered: "\uB2F5\uBCC0\uD568", later: "\uB098\uC911 \uBCC0\uACBD\uC73C\uB85C \uBBF8\uB8F8", worstCase: "\uCD5C\uC545\uC758 \uACBD\uC6B0", personGraded: "\uC0AC\uB78C\uC774 \uB9E4\uAE34 \uB4F1\uAE09", notAssessed: "\uD3C9\uAC00\uD558\uC9C0 \uC54A\uC74C", older: "\uD3C9\uAC00\uD558\uC9C0 \uC54A\uC74C, \uC774\uC804 \uC2E4\uD589" },
       filesLabel: "\uBC14\uB010 \uD30C\uC77C",
       afterLabel: "\uB9AC\uBDF0 \uB4A4",
       afterValues: { "to-come": "\uBC14\uAFBC \uD30C\uC77C \uC5C6\uC74C", continued: "\uAC19\uC740 \uC2E4\uD589\uC758 \uC218\uC815 \uB2E8\uACC4\uB85C \uB118\uC5B4\uAC10" },
@@ -40561,9 +40578,9 @@ var init_pull_request_words = __esm({
         critical: "Critical",
         major: "Major",
         minor: "Minor",
-        fix: "\uACE0\uCE60 \uAC83",
-        ask: "\uC791\uC131\uC790\uC5D0\uAC8C \uBB3C\uC744 \uAC83",
-        leave: "\uADF8\uB300\uB85C \uB458 \uAC83",
+        fix: "\uC218\uC815 \uD544\uC694",
+        ask: "\uC9C8\uBB38",
+        leave: "\uC218\uC815 \uBD88\uD544\uC694",
         candidates: "\uD6C4\uBCF4",
         groups: "\uC911\uBCF5\uC744 \uD569\uCE5C \uB4A4",
         refuted: "\uBC18\uBC15\uB428",
@@ -40571,52 +40588,48 @@ var init_pull_request_words = __esm({
         merged: "\uB2E4\uB978 \uC9C0\uC801 \uC0AC\uD56D\uC5D0 \uD569\uCCD0\uC9D0"
       },
       nextNotices: {
-        "to-come": "\uC774 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC774 \uC544\uB798 \uBA85\uB839\uC73C\uB85C \uC218\uC815\uACFC \uADF8\uB54C\uAE4C\uC9C0 \uBC1B\uC740 \uB2F5\uC744 \uC790\uC2E0\uC758 \uD074\uB860\uC5D0 \uC801\uC6A9\uD558\uACE0 \uD478\uC2DC\uD558\uAE30 \uC804\uAE4C\uC9C0, \uC774 \uBE0C\uB79C\uCE58\uC5D0\uC11C\uB294 \uC544\uBB34\uAC83\uB3C4 \uBC14\uB00C\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.",
+        "to-come": "\uC774 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC774 \uC544\uB798 \uBA85\uB839\uC73C\uB85C \uC218\uC815\uACFC \uADF8\uB54C\uAE4C\uC9C0 \uBC1B\uC740 \uB2F5\uBCC0\uC744 \uC790\uC2E0\uC758 \uD074\uB860\uC5D0 \uC801\uC6A9\uD558\uACE0 \uD478\uC2DC\uD558\uAE30 \uC804\uAE4C\uC9C0, \uC774 \uBE0C\uB79C\uCE58\uC5D0\uC11C\uB294 \uC544\uBB34\uAC83\uB3C4 \uBC14\uB00C\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.",
         continued: "\uC218\uC815 \uB2E8\uACC4\uAC00 \uBC14\uAFBC \uB0B4\uC6A9\uC740 \uC774 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC774 \uD478\uC2DC\uD574\uC57C \uC774 \uBE0C\uB79C\uCE58\uC5D0 \uBC18\uC601\uB429\uB2C8\uB2E4.",
         nothing: "deep-review\uAC00 \uBC14\uAFB8\uC790\uB294 \uAC83\uC774 \uC5C6\uC73C\uBBC0\uB85C, \uC774 \uBE0C\uB79C\uCE58\uC5D0\uC11C \uBC14\uAFC0 \uAC83\uC740 \uC5C6\uC2B5\uB2C8\uB2E4."
       },
       fixCommandLabel: "\uC218\uC815\uC744 \uC801\uC6A9\uD558\uB294 \uBA85\uB839",
-      currentDemandLabels: { fixNow: "\uC9C0\uAE08 \uACE0\uCE60 \uAC83", openQuestions: "\uB2F5\uD558\uC9C0 \uC54A\uC740 \uC9C8\uBB38", needsNewReview: "\uC0C8 \uB9AC\uBDF0\uAC00 \uD544\uC694\uD568", changedByOrigin: "\uAE30\uB85D\uB41C \uBC1C\uC0DD \uC2DC\uC810\uC73C\uB85C \uBC14\uB010 \uC9C0\uC801 \uC0AC\uD56D" },
+      currentDemandLabels: { fixNow: "\uC9C0\uAE08 \uC218\uC815 \uD544\uC694", openQuestions: "\uBBF8\uB2F5\uBCC0 \uC9C8\uBB38", needsNewReview: "\uC0C8 \uB9AC\uBDF0\uAC00 \uD544\uC694\uD568", changedByOrigin: "\uAE30\uB85D\uB41C \uBC1C\uC0DD \uC2DC\uC810\uC73C\uB85C \uBC14\uB010 \uC9C0\uC801 \uC0AC\uD56D" },
       contradictedNextNotice: "\uAE30\uB85D\uB41C \uACB0\uD568 \uBC1C\uC0DD \uC2DC\uC810\uC774 \uACB0\uC815\uACFC \uB9DE\uC9C0 \uC54A\uB294 \uC9C0\uC801 \uC0AC\uD56D\uC774 \uC788\uC2B5\uB2C8\uB2E4. \uADF8\uB7F0 \uC9C0\uC801 \uC0AC\uD56D\uC740 \uC218\uC815 \uB2E8\uACC4\uAC00 \uACE0\uCE58\uC9C0 \uC54A\uC73C\uBA70, \uC774 \uD480 \uB9AC\uD018\uC2A4\uD2B8\uB97C \uC0C8\uB85C \uB9AC\uBDF0\uD574\uC57C \uD569\uB2C8\uB2E4.",
-      needsHeading: "### \uC0AC\uB78C\uC774 \uD574\uC57C \uD560 \uC77C",
+      needsHeading: "### \uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uD560 \uC77C",
       findingLabel: "\uC9C0\uC801 \uC0AC\uD56D",
       questionItem: "\uC9C8\uBB38",
-      departureItem: "\uBA85\uBB38\uD654\uB41C \uADDC\uCE59\uACFC \uB2E4\uB978 \uC218\uC815",
-      recommendedLabel: "\uAD8C\uD558\uB294 \uC120\uD0DD\uC9C0",
-      standingLabel: "\uB2F5\uD558\uAE30 \uC804\uAE4C\uC9C0 \uC720\uC9C0\uB418\uB294 \uC120\uD0DD\uC9C0",
-      editsLabel: "\uCF54\uB4DC\uB97C \uACE0\uCE68",
+      departureItem: "\uADDC\uCE59 \uC608\uC678 \uC218\uC815",
+      recommendedLabel: "\uAD8C\uC7A5 \uC120\uD0DD\uC9C0",
+      standingLabel: "\uBBF8\uB2F5\uBCC0 \uC2DC \uC801\uC6A9\uB418\uB294 \uC120\uD0DD\uC9C0",
+      editsLabel: "\uCF54\uB4DC \uC218\uC815",
       currentStatusLabel: "\uD604\uC7AC \uC0C1\uD0DC",
       questionStatusLabel: "\uC9C8\uBB38 \uC0C1\uD0DC",
-      departureStatusLabel: "\uADDC\uCE59\uACFC \uB2E4\uB978 \uC218\uC815 \uAC80\uD1A0",
-      answeredLabel: "\uACE0\uB978 \uC120\uD0DD\uC9C0",
-      answeredOnLabel: "\uB2F5\uD55C \uB54C",
+      departureStatusLabel: "\uADDC\uCE59 \uC608\uC678 \uAC80\uD1A0",
+      answeredLabel: "\uB2F5\uBCC0\uD55C \uC120\uD0DD\uC9C0",
+      answeredOnLabel: "\uB2F5\uBCC0 \uC2DC\uAC01",
       yesNo: { yes: "\uC608", no: "\uC544\uB2C8\uC624" },
-      questionStatus: { open: "\uB2F5\uD558\uC9C0 \uC54A\uC74C", answered: "\uB2F5\uD568" },
-      departureStatus: { stands: "\uAC80\uD1A0 \uC804, \uACB0\uC815\uB300\uB85C \uC9C4\uD589", accepted: "\uBC1B\uC544\uB4E4\uC784", rejected: "\uAC70\uBD80\uD568, \uC218\uC815\uC740 \uADDC\uCE59\uC744 \uB530\uB984" },
+      questionStatus: { open: "\uBBF8\uB2F5\uBCC0", answered: "\uB2F5\uBCC0\uD568" },
+      departureStatus: { stands: "\uAC80\uD1A0 \uC804, \uACB0\uC815\uB300\uB85C \uC9C4\uD589", accepted: "\uC218\uB77D\uD568", rejected: "\uAC70\uBD80\uD568, \uC218\uC815\uC740 \uADDC\uCE59\uC744 \uB530\uB984" },
       conditionLabels: { "public-interface": "**\uACF5\uAC1C \uC778\uD130\uD398\uC774\uC2A4\uB97C \uBC14\uAFC9\uB2C8\uB2E4.**", "wide-effect": "**\uBC14\uAFBC \uD30C\uC77C \uBC16\uC758 \uB9CE\uC740 \uD30C\uC77C\uC5D0 \uC601\uD5A5\uC744 \uC90D\uB2C8\uB2E4.**" },
       writerUnexplainedLabel: "deep-review \uC124\uBA85 \uC791\uC5C5\uC790\uAC00 \uCF54\uB4DC\uC5D0\uC11C \uC124\uBA85\uD558\uC9C0 \uBABB\uD568",
       filesShowLabel: "\uC774\uB97C \uBCF4\uC5EC \uC8FC\uB294 \uD30C\uC77C",
       plausibleFixesLabel: "PLAUSIBLE \uD310\uC815\uC5D0 \uAE30\uB300\uB294 \uC218\uC815",
       questionsLabel: "\uC9C8\uBB38",
-      departuresLabel: "\uBA85\uBB38\uD654\uB41C \uADDC\uCE59\uACFC \uB2E4\uB978 \uC218\uC815",
+      departuresLabel: "\uADDC\uCE59 \uC608\uC678 \uC218\uC815",
       conditionsLabel: "\uC0B4\uD3B4\uBCFC \uC774\uC720",
       none: "\uC5C6\uC74C",
       notJudged: "\uC774 \uC2E4\uD589\uC5D0\uC11C\uB294 \uD310\uB2E8\uD558\uC9C0 \uC54A\uC74C",
-      answerNotices: {
-        "to-come": "\uC774 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC774 \uC2E4\uD589 \uAE30\uB85D\uC774 \uC788\uB294 \uCEF4\uD4E8\uD130\uC5D0\uC11C \uC544\uB798 \uBA85\uB839\uC73C\uB85C \uB2F5\uD558\uBA70, \uADF8\uB2E4\uC74C \uC218\uC815 \uB2E8\uACC4\uAC00 \uADF8 \uB2F5\uC744 \uC801\uC6A9\uD569\uB2C8\uB2E4. \uC774 \uD480 \uB9AC\uD018\uC2A4\uD2B8\uC5D0 \uB2E8 \uB2F5\uAE00\uC740 \uC544\uC9C1 \uC77D\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.",
-        continued: "\uADF8 \uC2E4\uD589\uC758 \uC218\uC815 \uB2E8\uACC4\uAC00 \uB05D\uB09C \uB4A4, \uC774 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC774 \uC2E4\uD589 \uAE30\uB85D\uC774 \uC788\uB294 \uCEF4\uD4E8\uD130\uC5D0\uC11C \uC544\uB798 \uBA85\uB839\uC73C\uB85C \uB2F5\uD558\uBA70, \uADF8 \uBA85\uB839\uC774 \uB2F5\uC744 \uC801\uC6A9\uD569\uB2C8\uB2E4. \uC774 \uD480 \uB9AC\uD018\uC2A4\uD2B8\uC5D0 \uB2E8 \uB2F5\uAE00\uC740 \uC544\uC9C1 \uC77D\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4."
-      },
       bodyAnswerNotices: {
-        "to-come": "\uB2F5\uD558\uB824\uBA74 \uC774 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uD074\uB860\uC5D0\uC11C \uC544\uB798 \uBA85\uB839\uC744 \uC2E4\uD589\uD558\uC138\uC694. \uADF8\uB2E4\uC74C \uC218\uC815 \uB2E8\uACC4\uAC00 \uADF8 \uB2F5\uC744 \uC801\uC6A9\uD569\uB2C8\uB2E4. deep-review\uB294 \uC774 \uD480 \uB9AC\uD018\uC2A4\uD2B8\uC5D0 \uB2E8 \uB2F5\uAE00\uC744 \uC544\uC9C1 \uC77D\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uC774 \uB9AC\uBDF0\uB97C \uC9C1\uC811 \uC2E4\uD589\uD558\uC9C0 \uC54A\uC558\uB2E4\uBA74, \uC2E4\uD589\uD55C \uC0AC\uB78C\uC5D0\uAC8C \uB2F5\uC744 \uC804\uD558\uC138\uC694.",
-        continued: "\uC774 \uC2E4\uD589\uC758 \uC218\uC815 \uB2E8\uACC4\uAC00 \uB05D\uB09C \uB4A4, \uC774 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uD074\uB860\uC5D0\uC11C \uC544\uB798 \uBA85\uB839\uC744 \uC2E4\uD589\uD558\uC138\uC694. \uADF8 \uBA85\uB839\uC774 \uB2F5\uC744 \uC801\uC6A9\uD569\uB2C8\uB2E4. deep-review\uB294 \uC774 \uD480 \uB9AC\uD018\uC2A4\uD2B8\uC5D0 \uB2E8 \uB2F5\uAE00\uC744 \uC544\uC9C1 \uC77D\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uC774 \uB9AC\uBDF0\uB97C \uC9C1\uC811 \uC2E4\uD589\uD558\uC9C0 \uC54A\uC558\uB2E4\uBA74, \uC2E4\uD589\uD55C \uC0AC\uB78C\uC5D0\uAC8C \uB2F5\uC744 \uC804\uD558\uC138\uC694."
+        "to-come": "\uB2F5\uBCC0\uD558\uB824\uBA74 \uC774 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uD074\uB860\uC5D0\uC11C \uC544\uB798 \uBA85\uB839\uC744 \uC2E4\uD589\uD558\uC138\uC694. \uADF8\uB2E4\uC74C \uC218\uC815 \uB2E8\uACC4\uAC00 \uADF8 \uB2F5\uBCC0\uC744 \uC801\uC6A9\uD569\uB2C8\uB2E4. deep-review\uB294 \uC774 \uD480 \uB9AC\uD018\uC2A4\uD2B8\uC5D0 \uB2E8 \uB2F5\uAE00\uC744 \uC544\uC9C1 \uC77D\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uC774 \uB9AC\uBDF0\uB97C \uC9C1\uC811 \uC2E4\uD589\uD558\uC9C0 \uC54A\uC558\uB2E4\uBA74, \uC2E4\uD589\uD55C \uC0AC\uB78C\uC5D0\uAC8C \uB2F5\uBCC0\uC744 \uC804\uD558\uC138\uC694.",
+        continued: "\uC774 \uC2E4\uD589\uC758 \uC218\uC815 \uB2E8\uACC4\uAC00 \uB05D\uB09C \uB4A4, \uC774 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uD074\uB860\uC5D0\uC11C \uC544\uB798 \uBA85\uB839\uC744 \uC2E4\uD589\uD558\uC138\uC694. \uADF8 \uBA85\uB839\uC774 \uB2F5\uBCC0\uC744 \uC801\uC6A9\uD569\uB2C8\uB2E4. deep-review\uB294 \uC774 \uD480 \uB9AC\uD018\uC2A4\uD2B8\uC5D0 \uB2E8 \uB2F5\uAE00\uC744 \uC544\uC9C1 \uC77D\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uC774 \uB9AC\uBDF0\uB97C \uC9C1\uC811 \uC2E4\uD589\uD558\uC9C0 \uC54A\uC558\uB2E4\uBA74, \uC2E4\uD589\uD55C \uC0AC\uB78C\uC5D0\uAC8C \uB2F5\uBCC0\uC744 \uC804\uD558\uC138\uC694."
       },
       commandLabel: "\uBA85\uB839",
       flagsLabel: "\uD568\uAED8 \uC4F0\uB294 \uC635\uC158 (\uD558\uB098)",
       needsWord: "\uD544\uC694:",
-      shortPlaces: { line: "\uD574\uB2F9 \uC904\uC758 \uB313\uAE00", body: "\uC774 \uBCF8\uBB38\uC5D0 \uC788\uC74C", left: "\uADF8\uB300\uB85C \uB454 \uC9C0\uC801 \uC0AC\uD56D \uBAA9\uB85D\uC5D0 \uC788\uC74C", later: "\uB098\uC911 \uBCC0\uACBD\uC73C\uB85C \uBBF8\uB8EC \uC9C0\uC801 \uC0AC\uD56D \uBAA9\uB85D\uC5D0 \uC788\uC74C" },
-      otherNeedsLabel: "\uC0AC\uB78C\uC774 \uD560 \uC77C\uC774 \uC788\uB294 \uB2E4\uB978 \uC9C0\uC801 \uC0AC\uD56D",
-      looksHeading: "### \uC0AC\uB78C\uC774 \uC0B4\uD3B4\uBCFC \uACF3",
-      looksNotice: "\uC774 \uC808\uC758 \uD56D\uBAA9\uC744 \uAE30\uB2E4\uB9AC\uB294 \uAC83\uC740 \uC5C6\uC73C\uBA70, \uB2F5\uD558\uB294 \uBA85\uB839\uB3C4 \uC5C6\uC2B5\uB2C8\uB2E4.",
+      shortPlaces: { line: "\uD574\uB2F9 \uC904\uC758 \uB313\uAE00", body: "\uC774 \uBCF8\uBB38\uC5D0 \uC788\uC74C", left: "\uC218\uC815\uC774 \uBD88\uD544\uC694\uD55C \uC9C0\uC801 \uC0AC\uD56D \uBAA9\uB85D\uC5D0 \uC788\uC74C", later: "\uB098\uC911 \uBCC0\uACBD\uC73C\uB85C \uBBF8\uB8EC \uC9C0\uC801 \uC0AC\uD56D \uBAA9\uB85D\uC5D0 \uC788\uC74C" },
+      otherNeedsLabel: "\uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uD560 \uC77C\uC774 \uC788\uB294 \uB2E4\uB978 \uC9C0\uC801 \uC0AC\uD56D",
+      looksHeading: "### \uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uC0B4\uD3B4\uBCFC \uACF3",
+      looksNotice: "\uC774 \uC808\uC758 \uD56D\uBAA9\uC744 \uAE30\uB2E4\uB9AC\uB294 \uAC83\uC740 \uC5C6\uC73C\uBA70, \uB2F5\uBCC0\uD558\uB294 \uBA85\uB839\uB3C4 \uC5C6\uC2B5\uB2C8\uB2E4.",
       notExaminedHeading: "### \uC774 \uB9AC\uBDF0\uAC00 \uAC80\uD1A0\uD558\uC9C0 \uC54A\uC740 \uAC83",
       checksRunLabel: "\uC774 \uB9AC\uBDF0\uC5D0\uC11C \uB3CC\uB9B0 \uAC80\uC0AC",
       noCheckContinued: "\uC774 \uB9AC\uBDF0\uC5D0\uC11C\uB294 \uC5B4\uB5A4 \uAC80\uC0AC\uB3C4 \uB3CC\uB9AC\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uC774\uC5B4\uC9C4 \uC218\uC815 \uB2E8\uACC4\uAC00 \uADF8 \uCEF4\uD4E8\uD130\uC5D0\uC11C \uC800\uC7A5\uC18C\uC758 \uAC80\uC0AC\uB97C \uC2E4\uD589\uD558\uBA70, \uC218\uC815 \uB2E8\uACC4\uAC00 \uB05D\uB098\uBA74 \uADF8 \uACB0\uACFC\uB294 \uC2E4\uD589 \uBCF4\uACE0\uC11C\uC5D0 \uC788\uC2B5\uB2C8\uB2E4.",
@@ -40683,16 +40696,16 @@ var init_pull_request_words = __esm({
       othersHeading: "### \uC774 \uB9AC\uBDF0\uC758 \uB2E4\uB978 \uBD80\uBD84",
       aboutLabel: "\uC774 \uB9AC\uBDF0\uC5D0 \uB300\uD574",
       aboutParts: { how: "\uC9C4\uD589 \uBC29\uC2DD", words: "\uC6A9\uC5B4\uC758 \uB73B", trust: "\uBBFF\uC744 \uC218 \uC788\uB294 \uC815\uB3C4" },
-      rolesNoticeOlder: "deep-review\uB294 \uC791\uC5C5\uC790\uB77C\uACE0 \uBD80\uB974\uB294 \uBAA8\uB378 \uC138\uC158\uC744 \uC5ED\uD560\uB9C8\uB2E4 \uB530\uB85C \uC2E4\uD589\uD569\uB2C8\uB2E4. \uCC3E\uB294 \uC791\uC5C5\uC790\uB294 \uC5EC\uB7EC \uAD00\uC810\uC5D0\uC11C \uACB0\uD568 \uD6C4\uBCF4\uB97C \uB0B4\uACE0, \uAC80\uC99D \uC791\uC5C5\uC790\uB294 \uCF54\uB4DC\uB97C \uC77D\uAC70\uB098 \uC2E4\uD589\uD574 \uAC01 \uD6C4\uBCF4\uB97C \uD655\uC778\uD558\uBA70, \uACB0\uC815 \uC791\uC5C5\uC790\uB294 \uACE0\uCE60\uC9C0, \uC791\uC131\uC790\uC5D0\uAC8C \uBB3C\uC744\uC9C0, \uADF8\uB300\uB85C \uB458\uC9C0 \uC815\uD558\uACE0, \uC124\uBA85 \uC791\uC5C5\uC790\uB294 \uC774\uB4E4\uC758 \uAE30\uB85D\uC73C\uB85C \uC774 \uB9AC\uBDF0\uB97C \uC501\uB2C8\uB2E4.",
-      rolesNotice: "deep-review\uB294 \uC791\uC5C5\uC790\uB77C\uACE0 \uBD80\uB974\uB294 \uBAA8\uB378 \uC138\uC158\uC744 \uC5ED\uD560\uB9C8\uB2E4 \uB530\uB85C \uC2E4\uD589\uD569\uB2C8\uB2E4. \uD3C9\uAC00 \uC791\uC5C5\uC790\uB294 \uACB0\uD568\uACFC \uBCC4\uAC1C\uB85C \uBCC0\uACBD\uC758 \uC704\uD5D8\uC5D0 \uB4F1\uAE09\uC744 \uB9E4\uAE30\uACE0, \uCC3E\uB294 \uC791\uC5C5\uC790\uB294 \uC5EC\uB7EC \uAD00\uC810\uC5D0\uC11C \uACB0\uD568 \uD6C4\uBCF4\uB97C \uB0B4\uACE0, \uAC80\uC99D \uC791\uC5C5\uC790\uB294 \uCF54\uB4DC\uB97C \uC77D\uAC70\uB098 \uC2E4\uD589\uD574 \uAC01 \uD6C4\uBCF4\uB97C \uD655\uC778\uD558\uBA70, \uACB0\uC815 \uC791\uC5C5\uC790\uB294 \uACE0\uCE60\uC9C0, \uC791\uC131\uC790\uC5D0\uAC8C \uBB3C\uC744\uC9C0, \uADF8\uB300\uB85C \uB458\uC9C0 \uC815\uD558\uACE0, \uC124\uBA85 \uC791\uC5C5\uC790\uB294 \uC774\uB4E4\uC758 \uAE30\uB85D\uC73C\uB85C \uC774 \uB9AC\uBDF0\uB97C \uC501\uB2C8\uB2E4.",
+      rolesNoticeOlder: "deep-review\uB294 \uC791\uC5C5\uC790\uB77C\uACE0 \uBD80\uB974\uB294 \uBAA8\uB378 \uC138\uC158\uC744 \uC5ED\uD560\uB9C8\uB2E4 \uB530\uB85C \uC2E4\uD589\uD569\uB2C8\uB2E4. \uCC3E\uB294 \uC791\uC5C5\uC790\uB294 \uC5EC\uB7EC \uAD00\uC810\uC5D0\uC11C \uACB0\uD568 \uD6C4\uBCF4\uB97C \uB0B4\uACE0, \uAC80\uC99D \uC791\uC5C5\uC790\uB294 \uCF54\uB4DC\uB97C \uC77D\uAC70\uB098 \uC2E4\uD589\uD574 \uAC01 \uD6C4\uBCF4\uB97C \uD655\uC778\uD558\uBA70, \uACB0\uC815 \uC791\uC5C5\uC790\uB294 \uC218\uC815\uD560\uC9C0, \uC791\uC131\uC790\uC5D0\uAC8C \uC9C8\uBB38\uD560\uC9C0, \uADF8\uB300\uB85C \uB458\uC9C0 \uC815\uD558\uACE0, \uC124\uBA85 \uC791\uC5C5\uC790\uB294 \uC774\uB4E4\uC758 \uAE30\uB85D\uC73C\uB85C \uC774 \uB9AC\uBDF0\uB97C \uC501\uB2C8\uB2E4.",
+      rolesNotice: "deep-review\uB294 \uC791\uC5C5\uC790\uB77C\uACE0 \uBD80\uB974\uB294 \uBAA8\uB378 \uC138\uC158\uC744 \uC5ED\uD560\uB9C8\uB2E4 \uB530\uB85C \uC2E4\uD589\uD569\uB2C8\uB2E4. \uD3C9\uAC00 \uC791\uC5C5\uC790\uB294 \uACB0\uD568\uACFC \uBCC4\uAC1C\uB85C \uBCC0\uACBD\uC758 \uC704\uD5D8\uC5D0 \uB4F1\uAE09\uC744 \uB9E4\uAE30\uACE0, \uCC3E\uB294 \uC791\uC5C5\uC790\uB294 \uC5EC\uB7EC \uAD00\uC810\uC5D0\uC11C \uACB0\uD568 \uD6C4\uBCF4\uB97C \uB0B4\uACE0, \uAC80\uC99D \uC791\uC5C5\uC790\uB294 \uCF54\uB4DC\uB97C \uC77D\uAC70\uB098 \uC2E4\uD589\uD574 \uAC01 \uD6C4\uBCF4\uB97C \uD655\uC778\uD558\uBA70, \uACB0\uC815 \uC791\uC5C5\uC790\uB294 \uC218\uC815\uD560\uC9C0, \uC791\uC131\uC790\uC5D0\uAC8C \uC9C8\uBB38\uD560\uC9C0, \uADF8\uB300\uB85C \uB458\uC9C0 \uC815\uD558\uACE0, \uC124\uBA85 \uC791\uC5C5\uC790\uB294 \uC774\uB4E4\uC758 \uAE30\uB85D\uC73C\uB85C \uC774 \uB9AC\uBDF0\uB97C \uC501\uB2C8\uB2E4.",
       diagram: {
         finders: "\uCC3E\uB294 \uC791\uC5C5\uC790\uAC00 \uD6C4\uBCF4\uB97C \uB0C5\uB2C8\uB2E4",
         verifier: "\uAC80\uC99D \uC791\uC5C5\uC790\uAC00 \uAC01 \uD6C4\uBCF4\uB97C \uC2E4\uD589\uD558\uAC70\uB098 \uB530\uB77C\uAC00 \uBD05\uB2C8\uB2E4",
-        decider: "\uACB0\uC815 \uC791\uC5C5\uC790\uAC00 \uACE0\uCE60\uC9C0, \uBB3C\uC744\uC9C0, \uADF8\uB300\uB85C \uB458\uC9C0 \uC815\uD569\uB2C8\uB2E4",
+        decider: "\uACB0\uC815 \uC791\uC5C5\uC790\uAC00 \uC218\uC815\uD560\uC9C0, \uC9C8\uBB38\uD560\uC9C0, \uADF8\uB300\uB85C \uB458\uC9C0 \uC815\uD569\uB2C8\uB2E4",
         writer: "\uC124\uBA85 \uC791\uC5C5\uC790\uAC00 \uB9AC\uBDF0\uB97C \uC501\uB2C8\uB2E4",
         done: "\uC77D\uAE30 \uC804\uC6A9: \uC644\uB8CC",
         publish: "publish\uAC00 \uAE00\uC744 \uC815\uB9AC\uD574 \uC774 \uB9AC\uBDF0\uB97C \uC62C\uB9BD\uB2C8\uB2E4",
-        answer: "\uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC774 \uC9C8\uBB38\uC5D0 \uB2F5\uD569\uB2C8\uB2E4",
+        answer: "\uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC774 \uC9C8\uBB38\uC5D0 \uB2F5\uBCC0\uD569\uB2C8\uB2E4",
         fixers: "\uC218\uC815 \uC791\uC5C5\uC790\uAC00 \uAC01 \uC218\uC815\uC744 \uC801\uC6A9\uD558\uACE0 \uAC80\uC0AC\uD569\uB2C8\uB2E4",
         continued: "\uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uCEF4\uD4E8\uD130\uC5D0\uC11C \uC218\uC815 \uB2E8\uACC4\uAC00 \uC2DC\uC791\uB418\uC5C8\uC2B5\uB2C8\uB2E4. \uC218\uC815 \uB2E8\uACC4\uAC00 \uB05D\uB098\uBA74 \uBC14\uAFBC \uB0B4\uC6A9\uC740 \uADF8 \uC2E4\uD589 \uBCF4\uACE0\uC11C\uC5D0 \uC788\uC2B5\uB2C8\uB2E4"
       },
@@ -40700,33 +40713,62 @@ var init_pull_request_words = __esm({
       unverifiedMeaning: "\uAC80\uC99D \uC548 \uB428 \uD45C\uC2DC\uAC00 \uBD99\uC740 PLAUSIBLE \uC9C0\uC801 \uC0AC\uD56D\uC740 \uAC80\uC99D \uC791\uC5C5\uC790\uAC00 \uB450 \uBC88 \uC2E4\uD328\uD574 \uC544\uBB34\uB3C4 \uAC80\uD1A0\uD558\uC9C0 \uC54A\uC740 \uAC83\uC785\uB2C8\uB2E4.",
       severityMeanings: "\uC2EC\uAC01\uB3C4\uB294 \uC791\uC5C5\uC790\uC758 \uD310\uB2E8\uC785\uB2C8\uB2E4. critical\uC774\uB098 major \uC9C0\uC801 \uC0AC\uD56D\uC740 \uBCD1\uD569 \uC804\uC5D0 \uC0B4\uD3B4\uC57C \uD560 \uAC83\uC774\uACE0, minor \uC9C0\uC801 \uC0AC\uD56D\uC740 \uC77D\uB294 \uC0AC\uB78C\uC744 \uC870\uAE08 \uD5F7\uAC08\uB9AC\uAC8C \uD558\uB294 \uBA54\uC2DC\uC9C0\uB098 \uB2E4\uC74C \uBCC0\uACBD\uC5D0\uC11C \uC11C\uB85C \uC5B4\uAE0B\uB0A0 \uC218 \uC788\uB294 \uC911\uBCF5 \uCF54\uB4DC\uCC98\uB7FC \uADF8\uBCF4\uB2E4 \uAC00\uBCBC\uC6B4 \uAC83\uC785\uB2C8\uB2E4. \uC77D\uB294 \uC0AC\uB78C\uC744 \uD070 \uC2E4\uC218\uB85C \uC774\uB044\uB294 \uBA54\uC2DC\uC9C0\uB294 \uADF8 \uC2E4\uC218\uC5D0 \uB530\uB77C \uC2EC\uAC01\uB3C4\uAC00 \uB9E4\uACA8\uC9D1\uB2C8\uB2E4.",
       needMeanings: {
-        waiting: "\uC0AC\uB78C\uC774 \uD560 \uC77C\uC774 \uC788\uB294 \uC9C0\uC801 \uC0AC\uD56D\uC785\uB2C8\uB2E4.",
-        answer: '\uC9C0\uC801 \uC0AC\uD56D\uC758 \uC9C8\uBB38\uC5D0 \uC544\uC9C1 \uB2F5\uC774 \uC5C6\uC2B5\uB2C8\uB2E4. \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC774 "\uC0AC\uB78C\uC774 \uD574\uC57C \uD560 \uC77C"\uC758 \uBA85\uB839\uC73C\uB85C \uB2F5\uD569\uB2C8\uB2E4.',
-        "accept-or-reject": "\uBA85\uBB38\uD654\uB41C \uADDC\uCE59\uACFC \uB2E4\uB978 \uC218\uC815\uC744 \uC544\uBB34\uB3C4 \uAC80\uD1A0\uD558\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC774 \uAC19\uC740 \uBA85\uB839\uC73C\uB85C \uBC1B\uC544\uB4E4\uC774\uAC70\uB098 \uAC70\uBD80\uD569\uB2C8\uB2E4.",
+        waiting: "\uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uD560 \uC77C\uC774 \uC788\uB294 \uC9C0\uC801 \uC0AC\uD56D\uC785\uB2C8\uB2E4.",
+        answer: '\uBBF8\uB2F5\uBCC0 \uC9C8\uBB38\uC785\uB2C8\uB2E4. \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC774 "\uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uD560 \uC77C"\uC758 \uBA85\uB839\uC73C\uB85C \uB2F5\uBCC0\uD569\uB2C8\uB2E4.',
+        "accept-or-reject": "\uADDC\uCE59 \uC608\uC678 \uC218\uC815\uC744 \uC544\uC9C1 \uC544\uBB34\uB3C4 \uAC80\uD1A0\uD558\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC774 \uAC19\uC740 \uBA85\uB839\uC73C\uB85C \uC218\uB77D\uD558\uAC70\uB098 \uAC70\uBD80\uD569\uB2C8\uB2E4.",
         choice: "\uAC80\uC99D \uC791\uC5C5\uC790\uAC00 \uC791\uC131\uC790\uC5D0\uAC8C \uC120\uD0DD\uC744 \uB0A8\uACBC\uACE0, deep-review\uB294 \uADF8 \uC120\uD0DD\uC744 \uC815\uD558\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uBCC0\uACBD\uC758 \uC791\uC131\uC790\uAC00 \uC120\uD0DD\uD569\uB2C8\uB2E4.",
         "new-review": "deep-review\uB294 \uC774 \uC9C0\uC801 \uC0AC\uD56D\uC744 \uBCC0\uACBD \uC804\uBD80\uD130 \uC788\uB358 \uACB0\uD568\uC73C\uB85C \uBCF4\uACE0 \uADF8\uB300\uB85C \uB450\uC5C8\uC2B5\uB2C8\uB2E4. \uC0AC\uB78C\uC740 \uC774 \uBCC0\uACBD\uC774 \uACB0\uD568\uC744 \uB9CC\uB4E4\uC5C8\uAC70\uB098 \uB354 \uB098\uC058\uAC8C \uD588\uB2E4\uACE0 \uAE30\uB85D\uD588\uC2B5\uB2C8\uB2E4. \uC774 \uD480 \uB9AC\uD018\uC2A4\uD2B8\uB97C \uC0C8\uB85C \uB9AC\uBDF0\uD574\uC57C \uD569\uB2C8\uB2E4."
       },
-      findingsArea: "deep-review\uAC00 \uACE0\uCE58\uAC70\uB098 \uBB3B\uB294 major \uC9C0\uC801 \uC0AC\uD56D",
-      noMajor: "\uACE0\uCE58\uAC70\uB098 \uBB3C\uC744 major \uC9C0\uC801 \uC0AC\uD56D\uC740 \uC5C6\uC2B5\uB2C8\uB2E4.",
-      noMajorDecided: "\uC774 \uB9AC\uBDF0\uB97C \uC4F8 \uB54C \uACE0\uCE58\uAC70\uB098 \uBB3C\uC744 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D\uC740 \uC5C6\uC5C8\uC2B5\uB2C8\uB2E4.",
-      lateMajorLabel: "\uAE30\uB85D\uB41C \uB2F5\uC774\uB098 \uBC1C\uC0DD \uC2DC\uC810\uC73C\uB85C \uC0C8\uB85C \uC694\uAD6C\uD558\uB294 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D",
-      areaDiagramsCut: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C \uC601\uC5ED\uC758 \uB2E4\uC774\uC5B4\uADF8\uB7A8\uC740 \uBE90\uC2B5\uB2C8\uB2E4. \uC124\uBA85 \uC791\uC5C5\uC790\uC758 \uC6D0\uB798 \uB2F5\uC740 \uC2E4\uD589 \uAE30\uB85D\uC774 \uC788\uB294 \uCEF4\uD4E8\uD130\uC5D0 \uB0A8\uC544 \uC788\uC2B5\uB2C8\uB2E4.",
-      severityLabel: "\uC2EC\uAC01\uB3C4",
+      findingsArea: "deep-review\uAC00 \uC218\uC815\uD558\uAC70\uB098 \uC9C8\uBB38\uD558\uB294 major \uC9C0\uC801 \uC0AC\uD56D",
+      noMajor: "\uC218\uC815\uD558\uAC70\uB098 \uC9C8\uBB38\uD560 major \uC9C0\uC801 \uC0AC\uD56D\uC740 \uC5C6\uC2B5\uB2C8\uB2E4.",
+      noMajorDecided: "\uC774 \uB9AC\uBDF0\uB97C \uC4F8 \uB54C \uC218\uC815\uD558\uAC70\uB098 \uC9C8\uBB38\uD560 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D\uC740 \uC5C6\uC5C8\uC2B5\uB2C8\uB2E4.",
+      lateMajorLabel: "\uAE30\uB85D\uB41C \uB2F5\uBCC0\uC774\uB098 \uBC1C\uC0DD \uC2DC\uC810\uC73C\uB85C \uC0C8\uB85C \uC694\uAD6C\uD558\uB294 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D",
+      areaDiagramsCut: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C \uC601\uC5ED\uC758 \uB2E4\uC774\uC5B4\uADF8\uB7A8\uC740 \uBE90\uC2B5\uB2C8\uB2E4. \uC124\uBA85 \uC791\uC5C5\uC790\uC758 \uC6D0\uB798 \uB2F5\uBCC0\uC740 \uC2E4\uD589 \uAE30\uB85D\uC774 \uC788\uB294 \uCEF4\uD4E8\uD130\uC5D0 \uB0A8\uC544 \uC788\uC2B5\uB2C8\uB2E4.",
+      needLabel: "\uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uD560 \uC77C",
+      rejectedShort: "\uAC70\uBD80\uD568",
+      needSentences: {
+        fix: "deep-review\uAC00 \uC218\uC815\uD558\uAE30\uB85C \uACB0\uC815\uD588\uC9C0\uB9CC, \uBE0C\uB79C\uCE58\uAC00 \uC790\uB3D9\uC73C\uB85C \uBC14\uB00C\uC9C0\uB294 \uC54A\uC2B5\uB2C8\uB2E4. \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC774 \uC218\uC815\uC744 \uC801\uC6A9\uD558\uAC70\uB098 \uC791\uC131\uC790\uAC00 \uC9C1\uC811 \uC218\uC815\uD558\uBA74 \uB429\uB2C8\uB2E4.",
+        accepted: "\uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uC774 \uC218\uC815\uC744 \uC218\uB77D\uD588\uC2B5\uB2C8\uB2E4.",
+        rejected: "\uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uC774 \uC218\uC815\uC744 \uAC70\uBD80\uD588\uC73C\uBBC0\uB85C, \uADDC\uCE59\uC5D0 \uB9DE\uAC8C \uC218\uC815\uD569\uB2C8\uB2E4.",
+        answerEdits: "\uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uB2F5\uBCC0\uD588\uC73C\uBA70, \uB2F5\uBCC0\uC5D0 \uB530\uB77C \uCF54\uB4DC\uB97C \uC218\uC815\uD569\uB2C8\uB2E4.",
+        answerKeeps: "\uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uB2F5\uBCC0\uD588\uC73C\uBA70, \uB2F5\uBCC0\uC5D0 \uB530\uB77C \uCF54\uB4DC\uB97C \uADF8\uB300\uB85C \uB461\uB2C8\uB2E4.",
+        setting: "\uC124\uC815\uC5D0 \uB530\uB77C \uADF8\uB300\uB85C \uB461\uB2C8\uB2E4.",
+        left: "deep-review\uAC00 \uC218\uC815\uC774 \uBD88\uD544\uC694\uD558\uB2E4\uACE0 \uD310\uB2E8\uD588\uC2B5\uB2C8\uB2E4.",
+        removedByFix: "\uB2E4\uB978 \uC9C0\uC801 \uC0AC\uD56D\uC744 \uC218\uC815\uD558\uBA74 \uD568\uAED8 \uD574\uACB0\uB429\uB2C8\uB2E4.",
+        noDecision: "\uC774 \uC2E4\uD589\uC5D0\uB294 \uAE30\uB85D\uB41C \uACB0\uC815\uC774 \uC5C6\uC2B5\uB2C8\uB2E4.",
+        answer: "\uBBF8\uB2F5\uBCC0 \uC9C8\uBB38\uC785\uB2C8\uB2E4.",
+        acceptOrReject: "\uC544\uC9C1 \uAC80\uD1A0\uB418\uC9C0 \uC54A\uC740 \uC218\uC815\uC785\uB2C8\uB2E4. \uAC80\uD1A0 \uC804\uAE4C\uC9C0\uB294 \uACB0\uC815\uB300\uB85C \uC9C4\uD589\uD569\uB2C8\uB2E4.",
+        choice: "\uAC80\uC99D \uC791\uC5C5\uC790\uAC00 \uC791\uC131\uC790\uC5D0\uAC8C \uB0A8\uAE34 \uC120\uD0DD\uC774 \uC544\uC9C1 \uACB0\uC815\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.",
+        newReview: "\uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uAE30\uB85D\uD55C \uACB0\uD568 \uBC1C\uC0DD \uC2DC\uC810\uC774 deep-review\uC758 \uACB0\uC815\uACFC \uB2E4\uB985\uB2C8\uB2E4."
+      },
+      optionMarks: {
+        recommended: "\uAD8C\uC7A5",
+        stands: "\uBBF8\uB2F5\uBCC0 \uC2DC \uC801\uC6A9",
+        chosen: "\uC120\uD0DD\uB428",
+        edits: "\uCF54\uB4DC \uC218\uC815",
+        keeps: "\uCF54\uB4DC \uBCC0\uACBD \uC5C6\uC74C"
+      },
+      commentAnswerNotice: '\uC774 \uB313\uAE00\uC5D0 \uB2F5\uAE00\uC744 \uB2EC\uC544\uB3C4 deep-review\uB294 \uC544\uC9C1 \uC77D\uC9C0 \uBABB\uD569\uB2C8\uB2E4. \uB2F5\uBCC0 \uBC29\uBC95\uC740 \uB9AC\uBDF0 \uBCF8\uBB38\uC758 "\uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uD560 \uC77C"\uC744 \uCC38\uACE0\uD558\uC138\uC694.',
+      blockAnswerNotice: '\uC774 \uD480 \uB9AC\uD018\uC2A4\uD2B8\uC5D0 \uB2F5\uAE00\uC744 \uB2EC\uC544\uB3C4 deep-review\uB294 \uC544\uC9C1 \uC77D\uC9C0 \uBABB\uD569\uB2C8\uB2E4. \uB2F5\uBCC0 \uBC29\uBC95\uC740 \uC704\uC758 "\uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uD560 \uC77C"\uC744 \uCC38\uACE0\uD558\uC138\uC694.',
+      fixRecordSummary: "\uC218\uC815 \uB0B4\uC6A9 \uC804\uCCB4\uC640 deep-review\uAC00 \uAE30\uB85D\uD55C \uACB0\uC815",
+      questionRecordSummary: "deep-review\uAC00 \uAE30\uB85D\uD55C \uC120\uD0DD\uC9C0\uC640 \uD310\uB2E8 \uADFC\uAC70",
+      unconfirmedSummary: "CONFIRMED\uAC00 \uC544\uB2CC \uC774\uC720",
+      recordNotice: "deep-review\uAC00 \uAE30\uB85D\uD55C \uC6D0\uBB38\uC785\uB2C8\uB2E4. \uB2F5\uBCC0\uACFC deep-review\uC758 \uC218\uC815\uC740 \uC774 \uC6D0\uBB38\uC744 \uB530\uB985\uB2C8\uB2E4. \uC6D0\uBB38\uC740 \uC601\uC5B4\uC77C \uC218 \uC788\uC2B5\uB2C8\uB2E4.",
+      noCommentNotice: "deep-review\uB294 \uC218\uC815\uD558\uAC70\uB098 \uC9C8\uBB38\uD558\uB294 \uC9C0\uC801 \uC0AC\uD56D\uC5D0\uB9CC \uC904 \uB313\uAE00\uC744 \uB2F5\uB2C8\uB2E4. \uC774 \uBAA9\uB85D\uC758 \uC9C0\uC801 \uC0AC\uD56D\uC5D0\uB294 \uC904 \uB313\uAE00\uC774 \uC5C6\uC2B5\uB2C8\uB2E4.",
       verdictLabel: "\uD310\uC815",
       checkedByLabel: "\uD655\uC778 \uBC29\uBC95",
-      decisionLabel: "\uACB0\uC815",
       lineLabel: "\uD574\uB2F9 \uC904",
       unverifiedMark: "\uAC80\uC99D \uC548 \uB428",
       basisValues: { ran: "\uC2E4\uD589\uD574 \uC7AC\uD604\uD568", traced: "\uCF54\uB4DC\uB97C \uB530\uB77C\uAC00 \uD655\uC778\uD568", read: "\uCF54\uB4DC\uB97C \uC77D\uC5B4 \uD655\uC778\uD568" },
-      decisionValues: { fix: "\uACE0\uCE60 \uAC83", "fix-against-rule": "\uBA85\uBB38\uD654\uB41C \uADDC\uCE59\uACFC \uB2E4\uB974\uAC8C \uACE0\uCE60 \uAC83", ask: "\uC791\uC131\uC790\uC5D0\uAC8C \uBB3C\uC74C", leave: "\uADF8\uB300\uB85C \uB460" },
+      decisionValues: { fix: "\uC218\uC815 \uD544\uC694", "fix-against-rule": "\uC218\uC815 \uD544\uC694, \uADDC\uCE59 \uC608\uC678", ask: "\uC9C8\uBB38", leave: "\uC218\uC815 \uBD88\uD544\uC694" },
       statusValues: {
-        question: "\uBB3C\uC74C",
-        fixed: "\uACE0\uCE68",
-        "fixed-against-rule": "\uBA85\uBB38\uD654\uB41C \uADDC\uCE59\uACFC \uB2E4\uB974\uAC8C \uACE0\uCE68",
-        "not-fixed": "\uACE0\uCE58\uC9C0 \uBABB\uD568",
+        question: "\uC9C8\uBB38",
+        fixed: "\uC218\uC815\uB428",
+        "fixed-against-rule": "\uC218\uC815\uB428, \uADDC\uCE59 \uC608\uC678",
+        "not-fixed": "\uC218\uC815\uD558\uC9C0 \uBABB\uD568",
         left: "\uADF8\uB300\uB85C \uB460",
-        planned: "\uACE0\uCE60 \uC608\uC815",
-        "planned-against-rule": "\uBA85\uBB38\uD654\uB41C \uADDC\uCE59\uACFC \uB2E4\uB974\uAC8C \uACE0\uCE60 \uC608\uC815"
+        planned: "\uC218\uC815 \uC608\uC815",
+        "planned-against-rule": "\uC218\uC815 \uC608\uC815, \uADDC\uCE59 \uC608\uC678"
       },
       lineNotes: {
         "line-not-changed": "\uC774 \uD480 \uB9AC\uD018\uC2A4\uD2B8\uAC00 \uBC14\uAFB8\uC9C0 \uC54A\uC740 \uC904",
@@ -40737,26 +40779,19 @@ var init_pull_request_words = __esm({
       unexplainedNotice: "deep-review\uC758 \uC124\uBA85 \uC791\uC5C5\uC790\uAC00 \uC774 \uC9C0\uC801 \uC0AC\uD56D\uC744 \uC124\uBA85\uD558\uC9C0 \uBABB\uD574, \uB2E4\uB978 \uC791\uC5C5\uC790\uC758 \uC6D0\uBB38\uC73C\uB85C \uC801\uC5C8\uC2B5\uB2C8\uB2E4. \uC9C1\uC811 \uD655\uC778\uD574 \uC8FC\uC138\uC694.",
       writerReasonLabel: "\uC124\uBA85 \uC791\uC5C5\uC790\uAC00 \uBC1D\uD78C \uC774\uC720",
       problemLabel: "**\uBB34\uC5C7\uC774 \uC798\uBABB\uB418\uB098.**",
-      unconfirmedLabel: "**CONFIRMED\uAC00 \uC544\uB2CC \uC774\uC720.**",
       unconfirmedKinds: { fact: "\uD655\uC778\uD558\uC9C0 \uBABB\uD55C \uC0AC\uC2E4", choice: "\uB0A8\uC740 \uC120\uD0DD" },
-      whyPlausibleLabel: "PLAUSIBLE\uC778 \uC774\uC720",
       unconfirmedBefore: "\uC774 \uD310\uC815\uC740 \uAC80\uC99D \uC791\uC5C5\uC790\uAC00 \uC774\uC720\uB97C \uB530\uB85C \uBC1D\uD788\uAE30 \uC804\uC5D0 \uAE30\uB85D\uB418\uC5C8\uC2B5\uB2C8\uB2E4. \uADFC\uAC70\uB294 \uC2E4\uD589 \uBCF4\uACE0\uC11C\uC5D0 \uC788\uC2B5\uB2C8\uB2E4.",
       unconfirmedUnverified: "\uAC80\uC99D \uC791\uC5C5\uC790\uAC00 \uB450 \uBC88 \uC2E4\uD328\uD574 \uC544\uBB34\uB3C4 \uAC80\uD1A0\uD558\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.",
       actionLabel: "**deep-review\uAC00 \uD560 \uC77C.**",
-      askLabel: "**deep-review\uAC00 \uBB3B\uB294 \uAC83.**",
-      departureLabel: "**\uBA85\uBB38\uD654\uB41C \uADDC\uCE59\uACFC \uB2E4\uB978 \uC218\uC815.**",
+      departureLabel: "**\uADDC\uCE59 \uC608\uC678 \uC218\uC815.**",
       ruleLabel: "\uADDC\uCE59",
       sourceLabel: "\uCD9C\uCC98",
       factLabel: "\uACB0\uC815 \uC791\uC5C5\uC790\uC758 \uC774\uC720",
-      departureNotices: {
-        "to-come": "\uC774 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC774 \uC2E4\uD589 \uAE30\uB85D\uC774 \uC788\uB294 \uCEF4\uD4E8\uD130\uC5D0\uC11C \uC774 \uACB0\uC815\uC744 \uBC1B\uC544\uB4E4\uC774\uAC70\uB098 \uAC70\uBD80\uD569\uB2C8\uB2E4. \uBA3C\uC800 \uAC70\uBD80\uD558\uC9C0 \uC54A\uC73C\uBA74 `--fix`\uAC00 \uACB0\uC815\uB300\uB85C \uACE0\uCE69\uB2C8\uB2E4.",
-        continued: "\uADF8 \uC2E4\uD589\uC758 \uC218\uC815 \uB2E8\uACC4\uAC00 \uB05D\uB09C \uB4A4, \uC774 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC774 \uC2E4\uD589 \uAE30\uB85D\uC774 \uC788\uB294 \uCEF4\uD4E8\uD130\uC5D0\uC11C \uC774 \uACB0\uC815\uC744 \uBC1B\uC544\uB4E4\uC774\uAC70\uB098 \uAC70\uBD80\uD569\uB2C8\uB2E4. \uC218\uC815 \uB2E8\uACC4\uB294 \uACB0\uC815\uB300\uB85C \uACE0\uCE58\uB824 \uD558\uBA70, \uAC70\uBD80\uD558\uBA74 \uADF8 \uC9C0\uC801 \uC0AC\uD56D\uC740 \uB2E4\uC2DC \uC218\uC815 \uC791\uC5C5\uC790\uC5D0\uAC8C \uAC11\uB2C8\uB2E4."
-      },
-      acceptLabel: "\uBC1B\uC544\uB4E4\uC774\uB294 \uBA85\uB839",
+      acceptLabel: "\uC218\uB77D\uD558\uB294 \uBA85\uB839",
       rejectLabel: "\uAC70\uBD80\uD558\uB294 \uBA85\uB839",
       questionLabel: "**\uC9C8\uBB38.**",
-      optionColumns: { number: "\uC120\uD0DD\uC9C0", means: "\uB73B", cost: "\uB300\uAC00", rule: "\uADF8 \uB4A4\uB85C \uB530\uB97C \uADDC\uCE59", edits: "\uCF54\uB4DC\uB97C \uACE0\uCE68" },
-      recommendationLabel: "**deep-review\uAC00 \uAD8C\uD558\uB294 \uC774\uC720.**",
+      optionColumns: { means: "\uC758\uBBF8", cost: "\uBE44\uC6A9", rule: "\uC774\uD6C4 \uADDC\uCE59" },
+      recommendationLabel: "**deep-review\uAC00 \uAD8C\uC7A5\uD558\uB294 \uC774\uC720.**",
       settledByLabel: "\uC120\uD0DD\uC744 \uC815\uD55C \uADFC\uAC70",
       settleSteps: {
         intent: "\uBCC0\uACBD\uC774 \uBC1D\uD78C \uC758\uB3C4",
@@ -40765,7 +40800,7 @@ var init_pull_request_words = __esm({
         kept: "\uC6D0\uB798 \uC788\uB358 \uB3D9\uC791\uC744 \uC720\uC9C0\uD568",
         shape: "\uC8FC\uBCC0 \uCF54\uB4DC\uAC00 \uC774\uBBF8 \uC4F0\uB294 \uD615\uD0DC, \uC5C6\uC73C\uBA74 \uB35C \uB354\uD558\uB294 \uD615\uD0DC",
         scope: "\uC218\uC815\uC744 \uBCC0\uACBD \uBC94\uC704 \uC548\uC73C\uB85C \uD55C\uC815\uD568",
-        none: "\uC2E4\uC81C\uB85C \uB0A8\uC740 \uC120\uD0DD\uC774 \uC5C6\uC74C, \uACE0\uCE58\uB294 \uBC29\uBC95\uC774 \uD558\uB098\uBFD0\uC784"
+        none: "\uC2E4\uC81C\uB85C \uB0A8\uC740 \uC120\uD0DD\uC774 \uC5C6\uC74C, \uC218\uC815 \uBC29\uBC95\uC774 \uD558\uB098\uBFD0\uC784"
       },
       checkedSummary: "\uAC80\uC99D \uC791\uC5C5\uC790\uAC00 \uD655\uC778\uD55C \uBC29\uBC95",
       basisNotices: {
@@ -40778,21 +40813,20 @@ var init_pull_request_words = __esm({
       codeLabel: "\uADFC\uAC70 \uCF54\uB4DC",
       atBaseLabel: "merge base\uC758 \uCF54\uB4DC",
       recordSummary: "deep-review\uAC00 \uAE30\uB85D\uD55C \uACB0\uC815",
-      recordNotice: "\uB2F5\uACFC \uC218\uC815 \uB2E8\uACC4\uAC00 \uC801\uC6A9\uD558\uB294 \uAC83\uC740 \uC774 \uC6D0\uBB38\uC785\uB2C8\uB2E4. \uC6D0\uBB38\uC740 \uC601\uC5B4\uC77C \uC218 \uC788\uC2B5\uB2C8\uB2E4.",
       fixTextLabel: "**\uC218\uC815.**",
       approachLabel: "\uBC29\uBC95",
       rejectedLabel: "\uD0DD\uD558\uC9C0 \uC54A\uC740 \uBC29\uBC95",
       rejectedWhyLabel: "\uC774\uC720",
       questionRecordLabel: "\uC9C8\uBB38",
       optionLabel: "\uC120\uD0DD\uC9C0",
-      costLabel: "\uB300\uAC00",
+      costLabel: "\uBE44\uC6A9",
       groundsLabel: "\uD310\uB2E8 \uADFC\uAC70",
       verifierChoiceLabel: "\uAC80\uC99D \uC791\uC5C5\uC790\uAC00 \uC791\uC131\uC790\uC5D0\uAC8C \uB0A8\uAE34 \uC120\uD0DD",
       settledChoiceLabel: "\uC815\uD55C \uB0B4\uC6A9",
       notSettled: "deep-review\uAC00 \uC815\uD558\uC9C0 \uC54A\uC74C",
       runLabel: "\uC2E4\uD589",
-      diagramBroken: "\uC774 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uCEF4\uD4E8\uD130\uC758 \uACBD\uB85C\uC640 \uBE44\uBC00 \uAC12\uC744 \uC9C0\uC6B0\uB294 \uACFC\uC815\uC5D0\uC11C \uB2E4\uC774\uC5B4\uADF8\uB7A8\uC774 \uAE68\uC838 \uC5EC\uAE30\uC11C\uB294 \uBE90\uC2B5\uB2C8\uB2E4. \uC124\uBA85 \uC791\uC5C5\uC790\uC758 \uC6D0\uB798 \uB2F5\uC740 \uC2E4\uD589 \uAE30\uB85D\uC774 \uC788\uB294 \uCEF4\uD4E8\uD130\uC5D0 \uB0A8\uC544 \uC788\uC2B5\uB2C8\uB2E4.",
-      diagramNamesIds: "\uC774 \uB2E4\uC774\uC5B4\uADF8\uB7A8\uC740 \uC9C0\uC801 \uC0AC\uD56D\uC774\uB098 \uD6C4\uBCF4\uB97C deep-review \uB0B4\uBD80 id\uB85C \uAC00\uB9AC\uD0A4\uB294\uB370, \uADF8 \uC790\uB9AC\uC5D0\uB294 \uB9AC\uBDF0\uAC00 \uADF8 \uC774\uB984\uC744 \uC4F8 \uC218 \uC5C6\uC5B4 \uC5EC\uAE30\uC11C\uB294 \uBE90\uC2B5\uB2C8\uB2E4. \uC124\uBA85 \uC791\uC5C5\uC790\uC758 \uC6D0\uB798 \uB2F5\uC740 \uC2E4\uD589 \uAE30\uB85D\uC774 \uC788\uB294 \uCEF4\uD4E8\uD130\uC5D0 \uB0A8\uC544 \uC788\uC2B5\uB2C8\uB2E4.",
+      diagramBroken: "\uC774 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uCEF4\uD4E8\uD130\uC758 \uACBD\uB85C\uC640 \uBE44\uBC00 \uAC12\uC744 \uC9C0\uC6B0\uB294 \uACFC\uC815\uC5D0\uC11C \uB2E4\uC774\uC5B4\uADF8\uB7A8\uC774 \uAE68\uC838 \uC5EC\uAE30\uC11C\uB294 \uBE90\uC2B5\uB2C8\uB2E4. \uC124\uBA85 \uC791\uC5C5\uC790\uC758 \uC6D0\uB798 \uB2F5\uBCC0\uC740 \uC2E4\uD589 \uAE30\uB85D\uC774 \uC788\uB294 \uCEF4\uD4E8\uD130\uC5D0 \uB0A8\uC544 \uC788\uC2B5\uB2C8\uB2E4.",
+      diagramNamesIds: "\uC774 \uB2E4\uC774\uC5B4\uADF8\uB7A8\uC740 \uC9C0\uC801 \uC0AC\uD56D\uC774\uB098 \uD6C4\uBCF4\uB97C deep-review \uB0B4\uBD80 id\uB85C \uAC00\uB9AC\uD0A4\uB294\uB370, \uADF8 \uC790\uB9AC\uC5D0\uB294 \uB9AC\uBDF0\uAC00 \uADF8 \uC774\uB984\uC744 \uC4F8 \uC218 \uC5C6\uC5B4 \uC5EC\uAE30\uC11C\uB294 \uBE90\uC2B5\uB2C8\uB2E4. \uC124\uBA85 \uC791\uC5C5\uC790\uC758 \uC6D0\uB798 \uB2F5\uBCC0\uC740 \uC2E4\uD589 \uAE30\uB85D\uC774 \uC788\uB294 \uCEF4\uD4E8\uD130\uC5D0 \uB0A8\uC544 \uC788\uC2B5\uB2C8\uB2E4.",
       naming: {
         finding: (number5, before, after) => ({
           name: koreanFindingSaid.test(before) ? String(number5) : `\uC9C0\uC801 \uC0AC\uD56D ${String(number5)}`,
@@ -40805,11 +40839,11 @@ var init_pull_request_words = __esm({
         particle: koreanParticle
       },
       minorLabels: { total: "minor \uC9C0\uC801 \uC0AC\uD56D", user: "\uC0AC\uC6A9\uC790\uAC00 \uBCF4\uB294 \uAC83\uC5D0 \uC601\uD5A5", code: "\uCF54\uB4DC\uC5D0\uB9CC \uAD00\uD55C \uAC83", none: "\uC601\uD5A5 \uBC94\uC704\uB97C \uC815\uD558\uC9C0 \uC54A\uC74C" },
-      minorFoldLabels: { fix: "\uACE0\uCE60 \uAC83", ask: "\uBB3C\uC744 \uAC83" },
+      minorFoldLabels: { fix: "\uC218\uC815 \uD544\uC694", ask: "\uC9C8\uBB38" },
       minorCut: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C minor \uC9C0\uC801 \uC0AC\uD56D \uBAA9\uB85D\uC740 \uBE90\uC2B5\uB2C8\uB2E4. \uC2E4\uD589 \uBCF4\uACE0\uC11C\uC5D0 \uBAA8\uB450 \uC788\uC2B5\uB2C8\uB2E4.",
       outsideHeading: "### diff \uBC16\uC758 \uC9C0\uC801 \uC0AC\uD56D",
       outsideNotice: "GitHub\uB294 diff\uC5D0 \uC788\uB294 \uC904\uC5D0\uB9CC \uC904 \uB313\uAE00\uC744 \uBC1B\uC2B5\uB2C8\uB2E4. \uC544\uB798 \uC9C0\uC801 \uC0AC\uD56D\uC5D0\uB294 \uADF8\uB7F0 \uC904\uC774 \uC5C6\uC2B5\uB2C8\uB2E4.",
-      leftSummary: "\uADF8\uB300\uB85C \uB454 \uC9C0\uC801 \uC0AC\uD56D",
+      leftSummary: "\uC218\uC815\uC774 \uBD88\uD544\uC694\uD55C \uC9C0\uC801 \uC0AC\uD56D",
       leaveReasons: {
         "outside-change-not-regression": "\uBCC0\uACBD \uBC94\uC704 \uBC16\uC774\uBA70 \uD68C\uADC0\uAC00 \uC544\uB2D8",
         superseded: "\uB2E4\uB978 \uC9C0\uC801 \uC0AC\uD56D\uC758 \uC218\uC815\uC73C\uB85C \uD574\uACB0\uB428",
@@ -40817,8 +40851,8 @@ var init_pull_request_words = __esm({
         settled: "\uCF54\uB4DC \uD615\uD0DC\uC758 \uC120\uD0DD\uC774\uBA70, \uC9C0\uAE08 \uCF54\uB4DC\uB97C \uC720\uC9C0\uD558\uB294 \uCABD\uC73C\uB85C \uC815\uD568"
       },
       supersededByLabel: "\uD574\uACB0\uD558\uB294 \uC9C0\uC801 \uC0AC\uD56D",
-      leftWhyLabel: "**deep-review\uAC00 \uADF8\uB300\uB85C \uB450\uB294 \uC774\uC720.**",
-      leftCut: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C \uC774 \uADF8\uB300\uB85C \uB454 \uC9C0\uC801 \uC0AC\uD56D\uB4E4\uC740 \uC5EC\uAE30\uC5D0 \uC801\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uC2E4\uD589 \uBCF4\uACE0\uC11C\uC5D0 \uBAA8\uB450 \uC788\uC2B5\uB2C8\uB2E4.",
+      leftWhyLabel: "**\uC218\uC815\uC774 \uBD88\uD544\uC694\uD55C \uC774\uC720.**",
+      leftCut: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C \uC774 \uC218\uC815\uC774 \uBD88\uD544\uC694\uD55C \uC9C0\uC801 \uC0AC\uD56D\uB4E4\uC740 \uC5EC\uAE30\uC5D0 \uC801\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uC2E4\uD589 \uBCF4\uACE0\uC11C\uC5D0 \uBAA8\uB450 \uC788\uC2B5\uB2C8\uB2E4.",
       laterSummary: "\uB098\uC911 \uBCC0\uACBD\uC73C\uB85C \uBBF8\uB8EC \uC9C0\uC801 \uC0AC\uD56D",
       laterCut: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C \uB098\uC911 \uBCC0\uACBD\uC73C\uB85C \uBBF8\uB8EC \uC9C0\uC801 \uC0AC\uD56D\uB4E4\uC740 \uC5EC\uAE30\uC5D0 \uC801\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uC2E4\uD589 \uBCF4\uACE0\uC11C\uC5D0 \uBAA8\uB450 \uC788\uC2B5\uB2C8\uB2E4.",
       settingNotices: {
@@ -40838,7 +40872,7 @@ var init_pull_request_words = __esm({
         asked: "\uC124\uBA85 \uC791\uC5C5\uC790\uAC00 \uC774 \uB9AC\uBDF0\uB97C \uC4F4 \uB4A4\uC5D0 \uC0AC\uB78C\uC774 \uACB0\uD568\uC774 \uC0DD\uAE34 \uC2DC\uC810\uC744 \uAE30\uB85D\uD588\uC2B5\uB2C8\uB2E4. \uC774\uC81C \uC774 \uB9AC\uBDF0\uB294 deep-review\uAC00 \uACB0\uC815\uD55C \uB300\uB85C \uC774 \uC9C0\uC801 \uC0AC\uD56D\uC744 \uC774 \uBCC0\uACBD\uC5D0\uC11C \uACE0\uCE58\uB77C\uACE0 \uC694\uAD6C\uD569\uB2C8\uB2E4.",
         contradicted: "\uC124\uBA85 \uC791\uC5C5\uC790\uAC00 \uC774 \uB9AC\uBDF0\uB97C \uC4F4 \uB4A4\uC5D0 \uC0AC\uB78C\uC774 \uACB0\uC815\uACFC \uB9DE\uC9C0 \uC54A\uB294 \uACB0\uD568\uC774 \uC0DD\uAE34 \uC2DC\uC810\uC744 \uAE30\uB85D\uD588\uC73C\uBBC0\uB85C, \uC774 \uACB0\uC815\uC740 \uB354 \uC774\uC0C1 \uC801\uC6A9\uB418\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uC774 \uD480 \uB9AC\uD018\uC2A4\uD2B8\uB97C \uC0C8\uB85C \uB9AC\uBDF0\uD558\uBA74 \uC774 \uAE30\uB85D\uC744 \uBC18\uC601\uD569\uB2C8\uB2E4."
       },
-      lateAnswerSettingNotice: "\uC124\uBA85 \uC791\uC5C5\uC790\uAC00 \uC774 \uB9AC\uBDF0\uB97C \uC4F4 \uB4A4\uC5D0 \uC0AC\uB78C\uC774 \uC704\uC758 \uC124\uC815\uC744 \uD478\uB294 \uB2F5\uC744 \uAE30\uB85D\uD588\uC2B5\uB2C8\uB2E4. \uC774\uC81C \uC774 \uB9AC\uBDF0\uAC00 \uC694\uAD6C\uD558\uB294 \uAC83\uC740 \uADF8 \uB2F5\uC744 \uB530\uB985\uB2C8\uB2E4.",
+      lateAnswerSettingNotice: "\uC124\uBA85 \uC791\uC5C5\uC790\uAC00 \uC774 \uB9AC\uBDF0\uB97C \uC4F4 \uB4A4\uC5D0 \uC0AC\uB78C\uC774 \uC704\uC758 \uC124\uC815\uC744 \uD478\uB294 \uB2F5\uBCC0\uC744 \uAE30\uB85D\uD588\uC2B5\uB2C8\uB2E4. \uC774\uC81C \uC774 \uB9AC\uBDF0\uAC00 \uC694\uAD6C\uD558\uB294 \uAC83\uC740 \uADF8 \uB2F5\uBCC0\uC744 \uB530\uB985\uB2C8\uB2E4.",
       lateOriginLabel: "\uC0AC\uB78C\uC774 \uAE30\uB85D\uD55C \uACB0\uD568\uC774 \uC0DD\uAE34 \uC2DC\uC810",
       recordedOnLabel: "\uAE30\uB85D\uD55C \uC2DC\uAC01",
       noteLabel: "\uBA54\uBAA8",
@@ -40848,17 +40882,17 @@ var init_pull_request_words = __esm({
       noBasisValue: "\uAE30\uB85D\uB41C \uD655\uC778 \uBC29\uBC95 \uC5C6\uC74C",
       modelNotice: "\uC774 \uB9AC\uBDF0\uC758 \uBB38\uC7A5\uC740 \uBAA8\uB378\uC774 \uAC80\uC99D \uC791\uC5C5\uC790\uC758 \uADFC\uAC70\uC640 deep-review\uC758 \uACB0\uC815\uC744 \uBC14\uD0D5\uC73C\uB85C \uC37C\uC73C\uBA70, \uADF8 \uADFC\uAC70\uB294 \uC2E4\uD589 \uBCF4\uACE0\uC11C\uC5D0 \uC788\uC2B5\uB2C8\uB2E4. \uAC80\uC99D\uB41C \uAC83\uC740 \uADF8 \uADFC\uAC70\uBFD0\uC785\uB2C8\uB2E4. \uD45C\uC640 \uC774\uB984 \uBD99\uC740 \uAC12\uC740 deep-review \uC790\uC2E0\uC758 \uAE30\uB85D\uC774\uBA70, \uBB38\uC7A5\uC774 \uADF8\uC640 \uB2E4\uB97C \uB54C\uB294 \uD45C\uC640 \uAC12\uC774 \uAE30\uC900\uC785\uB2C8\uB2E4.",
       noExplanation: "\uC774 \uC2E4\uD589\uC5D0\uB294 \uC124\uBA85 \uC791\uC5C5\uC790\uC758 \uC124\uBA85\uC774 \uAE30\uB85D\uB418\uC9C0 \uC54A\uC544, \uB9AC\uBDF0\uB294 \uAE30\uB85D\uACFC \uB2E4\uB978 \uC791\uC5C5\uC790\uC758 \uC6D0\uBB38\uC73C\uB85C \uC801\uC5C8\uC2B5\uB2C8\uB2E4.",
-      missingLabel: "\uC774 \uB9AC\uBDF0\uC5D0 \uC5C6\uB294 \uC124\uBA85 \uC791\uC5C5\uC790\uC758 \uB2F5",
-      writerParts: { core: "\uBCC0\uACBD\uC758 \uD575\uC2EC", risk: "\uBCC0\uACBD\uC758 \uC704\uD5D8", conditions: "\uC0B4\uD3B4\uBCFC \uC774\uC720", summary: "\uC694\uC57D", areas: "\uC601\uC5ED", findings: "\uC9C0\uC801 \uC0AC\uD56D", left: "\uADF8\uB300\uB85C \uB454 \uC9C0\uC801 \uC0AC\uD56D", refuted: "\uBC18\uBC15\uB41C \uD6C4\uBCF4", "not-examined": "\uAC80\uD1A0\uD558\uC9C0 \uC54A\uC740 \uAC83" },
-      answeredAfterLabel: "\uC124\uBA85 \uC791\uC5C5\uC790\uAC00 \uC4F4 \uB4A4\uC5D0 \uB2F5\uD55C \uAC83",
+      missingLabel: "\uC774 \uB9AC\uBDF0\uC5D0 \uC5C6\uB294 \uC124\uBA85 \uC791\uC5C5\uC790\uC758 \uB2F5\uBCC0",
+      writerParts: { core: "\uBCC0\uACBD\uC758 \uD575\uC2EC", risk: "\uBCC0\uACBD\uC758 \uC704\uD5D8", conditions: "\uC0B4\uD3B4\uBCFC \uC774\uC720", summary: "\uC694\uC57D", areas: "\uC601\uC5ED", findings: "\uC9C0\uC801 \uC0AC\uD56D", left: "\uC218\uC815\uC774 \uBD88\uD544\uC694\uD55C \uC9C0\uC801 \uC0AC\uD56D", refuted: "\uBC18\uBC15\uB41C \uD6C4\uBCF4", "not-examined": "\uAC80\uD1A0\uD558\uC9C0 \uC54A\uC740 \uAC83" },
+      answeredAfterLabel: "\uC124\uBA85 \uC791\uC5C5\uC790\uAC00 \uC4F4 \uB4A4\uC5D0 \uB2F5\uBCC0\uD55C \uAC83",
       lastLabels: { engine: "\uB9AC\uBDF0\uD55C \uC5D4\uC9C4", runtime: "\uB7F0\uD0C0\uC784", models: "\uBAA8\uB378", run: "\uC2E4\uD589", commits: "\uCEE4\uBC0B" },
       leftOutNotice: "\uC774 \uB9AC\uBDF0\uC5D0\uB294 \uC2E4\uD589\uC758 \uBAA8\uB4E0 \uB0B4\uC6A9\uC774 \uB2F4\uACA8 \uC788\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C \uC544\uB798 \uC870\uAC01\uC744 \uBE90\uC2B5\uB2C8\uB2E4.",
       leftOutMoreSummary: "\uBE80 \uB0B4\uC6A9\uC744 \uC77D\uC744 \uC218 \uC788\uB294 \uACF3",
-      leftOutMore: "\uC2E4\uD589 \uBCF4\uACE0\uC11C\uB294 \uC774 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC758 \uCEF4\uD4E8\uD130\uC5D0 \uC788\uC2B5\uB2C8\uB2E4. \uC704 \uBA85\uB839\uC740 \uADF8 \uBCF4\uACE0\uC11C\uC5D0\uC11C \uC9C0\uC801 \uC0AC\uD56D \uD558\uB098\uB97C \uADFC\uAC70\uC640 \uD568\uAED8 \uBCF4\uC5EC \uC8FC\uBA70, \uACB0\uC815\uC740 \uADF8\uAC83\uC744 \uAE30\uB85D\uD55C \uC791\uC5C5\uC790\uC758 \uC6D0\uBB38\uC73C\uB85C \uBCF4\uC5EC \uC90D\uB2C8\uB2E4. deep-review \uC124\uBA85 \uC791\uC5C5\uC790\uAC00 \uC4F4 \uAE00 \uAC00\uC6B4\uB370 \uBE80 \uAC83\uC740 \uADF8 \uCEF4\uD4E8\uD130\uC5D0 \uC788\uB294 \uC124\uBA85 \uC791\uC5C5\uC790\uC758 \uB2F5\uC5D0 \uB0A8\uC544 \uC788\uC73C\uBA70, \uC774\uB97C \uBCF4\uC5EC \uC8FC\uB294 \uBA85\uB839\uC740 \uC5C6\uC2B5\uB2C8\uB2E4. \uB2E4\uC774\uC5B4\uADF8\uB7A8, \uC9C0\uC801 \uC0AC\uD56D\uC758 \uBCF8\uBB38, \uBC18\uBC15\uB41C \uD6C4\uBCF4\uC758 \uD55C \uC904, \uADF8\uB300\uB85C \uB454 \uC9C0\uC801 \uC0AC\uD56D\uC758 \uC774\uC720\uAC00 \uADF8\uB7F0 \uAE00\uC785\uB2C8\uB2E4. \uBAA8\uB4E0 \uB9AC\uBDF0\uC5D0 \uB611\uAC19\uC774 \uB4E4\uC5B4\uAC00\uB294 \uC124\uBA85\uC744 \uBCF4\uC5EC \uC8FC\uB294 \uBA85\uB839\uB3C4 \uC5C6\uC2B5\uB2C8\uB2E4.",
+      leftOutMore: "\uC2E4\uD589 \uBCF4\uACE0\uC11C\uB294 \uC774 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC758 \uCEF4\uD4E8\uD130\uC5D0 \uC788\uC2B5\uB2C8\uB2E4. \uC704 \uBA85\uB839\uC740 \uADF8 \uBCF4\uACE0\uC11C\uC5D0\uC11C \uC9C0\uC801 \uC0AC\uD56D \uD558\uB098\uB97C \uADFC\uAC70\uC640 \uD568\uAED8 \uBCF4\uC5EC \uC8FC\uBA70, \uACB0\uC815\uC740 \uADF8\uAC83\uC744 \uAE30\uB85D\uD55C \uC791\uC5C5\uC790\uC758 \uC6D0\uBB38\uC73C\uB85C \uBCF4\uC5EC \uC90D\uB2C8\uB2E4. deep-review \uC124\uBA85 \uC791\uC5C5\uC790\uAC00 \uC4F4 \uAE00 \uAC00\uC6B4\uB370 \uBE80 \uAC83\uC740 \uADF8 \uCEF4\uD4E8\uD130\uC5D0 \uC788\uB294 \uC124\uBA85 \uC791\uC5C5\uC790\uC758 \uB2F5\uBCC0\uC5D0 \uB0A8\uC544 \uC788\uC73C\uBA70, \uC774\uB97C \uBCF4\uC5EC \uC8FC\uB294 \uBA85\uB839\uC740 \uC5C6\uC2B5\uB2C8\uB2E4. \uB2E4\uC774\uC5B4\uADF8\uB7A8, \uC9C0\uC801 \uC0AC\uD56D\uC758 \uBCF8\uBB38, \uBC18\uBC15\uB41C \uD6C4\uBCF4\uC758 \uD55C \uC904, \uC218\uC815\uC774 \uBD88\uD544\uC694\uD55C \uC9C0\uC801 \uC0AC\uD56D\uC758 \uC774\uC720\uAC00 \uADF8\uB7F0 \uAE00\uC785\uB2C8\uB2E4. \uBAA8\uB4E0 \uB9AC\uBDF0\uC5D0 \uB611\uAC19\uC774 \uB4E4\uC5B4\uAC00\uB294 \uC124\uBA85\uC744 \uBCF4\uC5EC \uC8FC\uB294 \uBA85\uB839\uB3C4 \uC5C6\uC2B5\uB2C8\uB2E4.",
       leftOutLabels: {
         whole: "\uD1B5\uC9F8\uB85C \uBE80 \uAC83",
         records: "\uAE30\uB85D\uB41C \uACB0\uC815\uC744 \uBE80 \uC9C0\uC801 \uC0AC\uD56D",
-        left: "\uC801\uC9C0 \uC54A\uC740 \uADF8\uB300\uB85C \uB454 \uC9C0\uC801 \uC0AC\uD56D",
+        left: "\uC801\uC9C0 \uC54A\uC740 \uC218\uC815\uC774 \uBD88\uD544\uC694\uD55C \uC9C0\uC801 \uC0AC\uD56D",
         texts: "\uBCF8\uBB38\uC744 \uBE80 \uC9C0\uC801 \uC0AC\uD56D",
         lines: "\uC801\uC9C0 \uC54A\uC740 \uC9C0\uC801 \uC0AC\uD56D",
         commentRecords: "\uAE30\uB85D\uB41C \uACB0\uC815\uC744 \uBE80 \uB313\uAE00",
@@ -40872,30 +40906,30 @@ var init_pull_request_words = __esm({
       textsLeftLabel: "**\uBCF8\uBB38\uC744 \uBE80 \uC9C0\uC801 \uC0AC\uD56D.**",
       textsLeftNotice: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C \uC544\uB798 \uC9C0\uC801 \uC0AC\uD56D\uB4E4\uC758 \uBCF8\uBB38\uC740 \uBE90\uC2B5\uB2C8\uB2E4. \uC2E4\uD589 \uBCF4\uACE0\uC11C\uAC00 \uAC01\uAC01\uC744 \uAE30\uB85D\uD55C \uC791\uC5C5\uC790\uC758 \uC6D0\uBB38\uC73C\uB85C \uBCF4\uC5EC \uC90D\uB2C8\uB2E4.",
       linesLeftNotice: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C \uC774 \uC9C0\uC801 \uC0AC\uD56D\uB4E4\uC740 \uC5EC\uAE30\uC5D0 \uC801\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uC2E4\uD589 \uBCF4\uACE0\uC11C\uAC00 \uAC01\uAC01\uC744 \uBCF4\uC5EC \uC90D\uB2C8\uB2E4.",
-      coreDiagramCut: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C \uBCC0\uACBD\uC758 \uB2E4\uC774\uC5B4\uADF8\uB7A8\uC740 \uBE90\uC2B5\uB2C8\uB2E4. \uC124\uBA85 \uC791\uC5C5\uC790\uC758 \uC6D0\uB798 \uB2F5\uC740 \uC2E4\uD589 \uAE30\uB85D\uC774 \uC788\uB294 \uCEF4\uD4E8\uD130\uC5D0 \uB0A8\uC544 \uC788\uC2B5\uB2C8\uB2E4.",
-      findingDiagramCut: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C \uC774 \uC9C0\uC801 \uC0AC\uD56D\uC758 \uB2E4\uC774\uC5B4\uADF8\uB7A8\uC740 \uBE90\uC2B5\uB2C8\uB2E4. \uC124\uBA85 \uC791\uC5C5\uC790\uC758 \uC6D0\uB798 \uB2F5\uC740 \uC2E4\uD589 \uAE30\uB85D\uC774 \uC788\uB294 \uCEF4\uD4E8\uD130\uC5D0 \uB0A8\uC544 \uC788\uC2B5\uB2C8\uB2E4.",
-      floorNotice: "\uC774 \uB9AC\uBDF0\uC758 \uAE00\uC740 GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB4E4\uC5B4\uAC00\uC9C0 \uC54A\uC544, \uC2E4\uD589\uC758 \uC218, \uC0AC\uB78C\uC744 \uAE30\uB2E4\uB9AC\uB294 \uAC83, \uB098\uBA38\uC9C0\uB97C \uC77D\uC744 \uACF3\uB9CC \uC801\uC5C8\uC2B5\uB2C8\uB2E4. \uC774 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC758 \uCEF4\uD4E8\uD130\uC5D0 \uC788\uB294 \uC2E4\uD589 \uBCF4\uACE0\uC11C\uB294 \uC544\uB798 \uBA85\uB839\uC73C\uB85C \uAC01 \uC9C0\uC801 \uC0AC\uD56D\uC744 \uADFC\uAC70\uC640 \uD568\uAED8, \uACB0\uC815\uC740 \uADF8\uAC83\uC744 \uAE30\uB85D\uD55C \uC791\uC5C5\uC790\uC758 \uC6D0\uBB38\uC73C\uB85C \uBCF4\uC5EC \uC90D\uB2C8\uB2E4. deep-review \uC124\uBA85 \uC791\uC5C5\uC790\uAC00 \uC4F4 \uAE00\uC740 \uADF8 \uCEF4\uD4E8\uD130\uC5D0 \uC788\uB294 \uC124\uBA85 \uC791\uC5C5\uC790\uC758 \uB2F5\uC5D0 \uB0A8\uC544 \uC788\uC73C\uBA70, \uC774\uB97C \uBCF4\uC5EC \uC8FC\uB294 \uBA85\uB839\uC740 \uC5C6\uC2B5\uB2C8\uB2E4.",
-      commentFactsNotice: "\uC774 \uC9C0\uC801 \uC0AC\uD56D\uC758 \uBCF8\uBB38\uC740 GitHub\uAC00 \uB313\uAE00\uB85C \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB4E4\uC5B4\uAC00\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uC2E4\uD589 \uBCF4\uACE0\uC11C\uAC00 \uC774 \uC9C0\uC801 \uC0AC\uD56D\uC744 \uAE30\uB85D\uD55C \uC791\uC5C5\uC790\uC758 \uC6D0\uBB38\uC73C\uB85C \uBCF4\uC5EC \uC8FC\uBA70, deep-review \uC124\uBA85 \uC791\uC5C5\uC790\uAC00 \uC4F4 \uBCF8\uBB38\uC740 \uC774 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC758 \uCEF4\uD4E8\uD130\uC5D0 \uC788\uB294 \uC124\uBA85 \uC791\uC5C5\uC790\uC758 \uB2F5\uC5D0 \uB0A8\uC544 \uC788\uC2B5\uB2C8\uB2E4.",
+      coreDiagramCut: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C \uBCC0\uACBD\uC758 \uB2E4\uC774\uC5B4\uADF8\uB7A8\uC740 \uBE90\uC2B5\uB2C8\uB2E4. \uC124\uBA85 \uC791\uC5C5\uC790\uC758 \uC6D0\uB798 \uB2F5\uBCC0\uC740 \uC2E4\uD589 \uAE30\uB85D\uC774 \uC788\uB294 \uCEF4\uD4E8\uD130\uC5D0 \uB0A8\uC544 \uC788\uC2B5\uB2C8\uB2E4.",
+      findingDiagramCut: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C \uC774 \uC9C0\uC801 \uC0AC\uD56D\uC758 \uB2E4\uC774\uC5B4\uADF8\uB7A8\uC740 \uBE90\uC2B5\uB2C8\uB2E4. \uC124\uBA85 \uC791\uC5C5\uC790\uC758 \uC6D0\uB798 \uB2F5\uBCC0\uC740 \uC2E4\uD589 \uAE30\uB85D\uC774 \uC788\uB294 \uCEF4\uD4E8\uD130\uC5D0 \uB0A8\uC544 \uC788\uC2B5\uB2C8\uB2E4.",
+      floorNotice: "\uC774 \uB9AC\uBDF0\uC758 \uAE00\uC740 GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB4E4\uC5B4\uAC00\uC9C0 \uC54A\uC544, \uC2E4\uD589\uC758 \uC218, \uC5D4\uC9C0\uB2C8\uC5B4\uB97C \uAE30\uB2E4\uB9AC\uB294 \uAC83, \uB098\uBA38\uC9C0\uB97C \uC77D\uC744 \uACF3\uB9CC \uC801\uC5C8\uC2B5\uB2C8\uB2E4. \uC774 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC758 \uCEF4\uD4E8\uD130\uC5D0 \uC788\uB294 \uC2E4\uD589 \uBCF4\uACE0\uC11C\uB294 \uC544\uB798 \uBA85\uB839\uC73C\uB85C \uAC01 \uC9C0\uC801 \uC0AC\uD56D\uC744 \uADFC\uAC70\uC640 \uD568\uAED8, \uACB0\uC815\uC740 \uADF8\uAC83\uC744 \uAE30\uB85D\uD55C \uC791\uC5C5\uC790\uC758 \uC6D0\uBB38\uC73C\uB85C \uBCF4\uC5EC \uC90D\uB2C8\uB2E4. deep-review \uC124\uBA85 \uC791\uC5C5\uC790\uAC00 \uC4F4 \uAE00\uC740 \uADF8 \uCEF4\uD4E8\uD130\uC5D0 \uC788\uB294 \uC124\uBA85 \uC791\uC5C5\uC790\uC758 \uB2F5\uBCC0\uC5D0 \uB0A8\uC544 \uC788\uC73C\uBA70, \uC774\uB97C \uBCF4\uC5EC \uC8FC\uB294 \uBA85\uB839\uC740 \uC5C6\uC2B5\uB2C8\uB2E4.",
+      commentFactsNotice: "\uC774 \uC9C0\uC801 \uC0AC\uD56D\uC758 \uBCF8\uBB38\uC740 GitHub\uAC00 \uB313\uAE00\uB85C \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB4E4\uC5B4\uAC00\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uC2E4\uD589 \uBCF4\uACE0\uC11C\uAC00 \uC774 \uC9C0\uC801 \uC0AC\uD56D\uC744 \uAE30\uB85D\uD55C \uC791\uC5C5\uC790\uC758 \uC6D0\uBB38\uC73C\uB85C \uBCF4\uC5EC \uC8FC\uBA70, deep-review \uC124\uBA85 \uC791\uC5C5\uC790\uAC00 \uC4F4 \uBCF8\uBB38\uC740 \uC774 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC758 \uCEF4\uD4E8\uD130\uC5D0 \uC788\uB294 \uC124\uBA85 \uC791\uC5C5\uC790\uC758 \uB2F5\uBCC0\uC5D0 \uB0A8\uC544 \uC788\uC2B5\uB2C8\uB2E4.",
       approvalLabel: "\uC2B9\uC778",
       approvalValues: { given: "\uC2B9\uC778\uD568", "not-given": "\uC2B9\uC778\uD558\uC9C0 \uC54A\uC74C" },
       policyLabel: "\uC815\uCC45",
       accountLabel: "\uACC4\uC815",
       policyMeanings: {
-        clean: "`clean`: \uACE0\uCE58\uAC70\uB098 \uBB3C\uC744 \uC9C0\uC801 \uC0AC\uD56D\uC774 \uC5C6\uACE0, \uC704\uD5D8 \uB4F1\uAE09\uACFC \uCD5C\uC545\uC758 \uACBD\uC6B0\uAC00 \uBAA8\uB450 `low`\uC774\uBA70, \uBCC0\uACBD\uC774 \uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C\uC744 \uACE0\uCE58\uC9C0 \uC54A\uC744 \uB54C deep-review\uAC00 \uC2B9\uC778\uD569\uB2C8\uB2E4.",
-        "minor-ok": "`minor-ok`: \uACE0\uCE58\uAC70\uB098 \uBB3C\uC744 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D\uC774 \uC5C6\uACE0, \uC704\uD5D8 \uB4F1\uAE09\uACFC \uCD5C\uC545\uC758 \uACBD\uC6B0\uAC00 \uBAA8\uB450 `medium` \uC774\uD558\uC774\uBA70, \uBCC0\uACBD\uC774 \uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C\uC744 \uACE0\uCE58\uC9C0 \uC54A\uC744 \uB54C deep-review\uAC00 \uC2B9\uC778\uD569\uB2C8\uB2E4."
+        clean: "`clean`: \uC218\uC815\uD558\uAC70\uB098 \uC9C8\uBB38\uD560 \uC9C0\uC801 \uC0AC\uD56D\uC774 \uC5C6\uACE0, \uC704\uD5D8 \uB4F1\uAE09\uACFC \uCD5C\uC545\uC758 \uACBD\uC6B0\uAC00 \uBAA8\uB450 `low`\uC774\uBA70, \uBCC0\uACBD\uC774 \uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C\uC744 \uACE0\uCE58\uC9C0 \uC54A\uC744 \uB54C deep-review\uAC00 \uC2B9\uC778\uD569\uB2C8\uB2E4.",
+        "minor-ok": "`minor-ok`: \uC218\uC815\uD558\uAC70\uB098 \uC9C8\uBB38\uD560 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D\uC774 \uC5C6\uACE0, \uC704\uD5D8 \uB4F1\uAE09\uACFC \uCD5C\uC545\uC758 \uACBD\uC6B0\uAC00 \uBAA8\uB450 `medium` \uC774\uD558\uC774\uBA70, \uBCC0\uACBD\uC774 \uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C\uC744 \uACE0\uCE58\uC9C0 \uC54A\uC744 \uB54C deep-review\uAC00 \uC2B9\uC778\uD569\uB2C8\uB2E4."
       },
       approvalNotices: {
         code: "deep-review\uC758 \uCF54\uB4DC\uAC00 \uC774 \uB9AC\uBDF0\uC758 \uAE30\uB85D\uACFC \uC704\uC758 \uC815\uCC45\uC73C\uB85C \uC774 \uC2B9\uC778\uC744 \uD588\uC2B5\uB2C8\uB2E4. \uC774 \uC2B9\uC778\uC744 \uC704\uD574 diff\uB97C \uC77D\uC740 \uC0AC\uB78C\uC740 \uC5C6\uC2B5\uB2C8\uB2E4. GitHub\uC5D0\uC11C \uC774 \uC2B9\uC778\uC740 \uC704 \uACC4\uC815\uC758 \uC2B9\uC778\uC785\uB2C8\uB2E4.",
         person: "deep-review\uC758 \uCF54\uB4DC\uAC00 \uC774 \uB9AC\uBDF0\uC758 \uAE30\uB85D\uACFC \uC704\uC758 \uC815\uCC45\uC73C\uB85C \uC774 \uC2B9\uC778\uC744 \uD588\uC2B5\uB2C8\uB2E4. \uC774 \uC2B9\uC778\uC740 `deep-review answer` \uBA85\uB839\uC774 \uAE30\uB85D\uD55C \uB370\uC774\uD130\uB97C \uC37C\uC73C\uBA70, deep-review\uB294 \uB204\uAC00 \uADF8 \uBA85\uB839\uC744 \uC2E4\uD589\uD588\uB294\uC9C0 \uC54C\uC9C0 \uBABB\uD569\uB2C8\uB2E4. GitHub\uC5D0\uC11C \uC774 \uC2B9\uC778\uC740 \uC704 \uACC4\uC815\uC758 \uC2B9\uC778\uC785\uB2C8\uB2E4."
       },
       approvalColumns: { condition: "\uC870\uAC74", requires: "\uC815\uCC45\uC758 \uC694\uAD6C", review: "\uC774 \uB9AC\uBDF0" },
-      approvalFindingsRows: { clean: "\uACE0\uCE58\uAC70\uB098 \uBB3C\uC744 \uC9C0\uC801 \uC0AC\uD56D", "minor-ok": "\uACE0\uCE58\uAC70\uB098 \uBB3C\uC744 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D" },
+      approvalFindingsRows: { clean: "\uC218\uC815\uD558\uAC70\uB098 \uC9C8\uBB38\uD560 \uC9C0\uC801 \uC0AC\uD56D", "minor-ok": "\uC218\uC815\uD558\uAC70\uB098 \uC9C8\uBB38\uD560 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D" },
       policyFileRow: "\uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C\uC758 \uC218\uC815",
       personGradeValue: "\uC0AC\uB78C\uC774 \uB9E4\uAE34 \uB4F1\uAE09",
-      answersUsedLabel: "\uC870\uAC74\uC774 \uC4F4 \uB2F5",
-      optionValues: { keeps: "\uCF54\uB4DC\uB97C \uADF8\uB300\uB85C \uB460", edits: "\uCF54\uB4DC\uB97C \uACE0\uCE68" },
-      otherAnswersLabel: "\uADF8 \uBC16\uC758 \uB2F5",
-      notUsedLabels: { left: "\uADF8\uB300\uB85C \uB454 \uC9C0\uC801 \uC0AC\uD56D", minor: "\uC815\uCC45\uC774 \uB530\uC9C0\uC9C0 \uC54A\uB294 minor \uC9C0\uC801 \uC0AC\uD56D", assessor: "deep-review\uC758 \uB4F1\uAE09\uACFC \uCD5C\uC545\uC758 \uACBD\uC6B0" },
+      answersUsedLabel: "\uC870\uAC74\uC774 \uC4F4 \uB2F5\uBCC0",
+      optionValues: { keeps: "\uCF54\uB4DC \uBCC0\uACBD \uC5C6\uC74C", edits: "\uCF54\uB4DC \uC218\uC815" },
+      otherAnswersLabel: "\uADF8 \uBC16\uC758 \uB2F5\uBCC0",
+      notUsedLabels: { left: "\uC218\uC815\uC774 \uBD88\uD544\uC694\uD55C \uC9C0\uC801 \uC0AC\uD56D", minor: "\uC815\uCC45\uC774 \uB530\uC9C0\uC9C0 \uC54A\uB294 minor \uC9C0\uC801 \uC0AC\uD56D", assessor: "deep-review\uC758 \uB4F1\uAE09\uACFC \uCD5C\uC545\uC758 \uACBD\uC6B0" },
       notUsedValue: "\uC870\uAC74\uC5D0 \uC4F0\uC9C0 \uC54A\uC74C",
       noAssessorGrade: "\uC5C6\uC74C, \uD3C9\uAC00\uAC00 \uC2E4\uD328\uD568",
       policyReadAtLabel: "\uC815\uCC45\uC744 \uC77D\uC740 \uCEE4\uBC0B",
@@ -40912,7 +40946,7 @@ var init_pull_request_words = __esm({
       notMetLabel: "\uCDA9\uC871\uD558\uC9C0 \uBABB\uD55C \uC870\uAC74",
       requiresNone: "\uC815\uCC45\uC758 \uC694\uAD6C: \uC5C6\uC74C",
       requiresLimit: "\uC815\uCC45\uC758 \uC694\uAD6C",
-      findingsReasonLabels: { clean: "\uACE0\uCE58\uAC70\uB098 \uBB3C\uC744 \uC9C0\uC801 \uC0AC\uD56D", "minor-ok": "\uACE0\uCE58\uAC70\uB098 \uBB3C\uC744 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D" },
+      findingsReasonLabels: { clean: "\uC218\uC815\uD558\uAC70\uB098 \uC9C8\uBB38\uD560 \uC9C0\uC801 \uC0AC\uD56D", "minor-ok": "\uC218\uC815\uD558\uAC70\uB098 \uC9C8\uBB38\uD560 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D" },
       policyFileReasonLabels: { edits: "\uBCC0\uACBD\uC774 \uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C\uC744 \uACE0\uCE68", unnamed: "\uC2E4\uD589\uC774 \uC81C\uC678\uD55C \uACBD\uB85C\uB97C \uBAA8\uB450 \uBC1D\uD788\uC9C0 \uC54A\uC544, \uBCC0\uACBD\uC774 \uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C\uC744 \uACE0\uCE60 \uC218 \uC788\uC74C" },
       approvalLeftLabel: "\uC124\uC815\uC5D0 \uB530\uB77C \uACE0\uCE58\uB77C\uACE0 \uC694\uAD6C\uD558\uC9C0 \uC54A\uC740 \uC9C0\uC801 \uC0AC\uD56D",
       approvalLeftLabels: { settings: "\uC124\uC815", person: "\uC774 \uC2E4\uD589\uC5D0\uC11C \uC0AC\uB78C\uC774 \uACB0\uD568\uC774 \uC0DD\uAE34 \uC2DC\uC810\uC744 \uAE30\uB85D\uD55C \uAC83", carried: "\uC774\uC804 \uC2E4\uD589\uC758 \uAE30\uB85D\uC744 \uBC18\uC601\uD55C \uAC83", others: "\uADF8 \uBC16\uC758 \uC9C0\uC801 \uC0AC\uD56D" },
@@ -41087,6 +41121,42 @@ function needOf(finding) {
   if (openDeparture(finding)) return "accept-or-reject";
   if (unsettledChoices(finding) > 0) return "choice";
   return "nothing";
+}
+function needKeyOf(finding) {
+  switch (needOf(finding)) {
+    case "new-review":
+      return "newReview";
+    case "answer":
+      return "answer";
+    case "accept-or-reject":
+      return "acceptOrReject";
+    case "choice":
+      return "choice";
+    case "nothing":
+      break;
+  }
+  switch (finding.demand.current.reason) {
+    case "setting":
+      return "setting";
+    case "answer-edits":
+      return "answerEdits";
+    case "answer-keeps":
+      return "answerKeeps";
+    case "fix":
+      if (finding.departure?.review?.kind === "reject") return "rejected";
+      if (finding.departure?.review?.kind === "accept") return "accepted";
+      return "fix";
+    case "removed-by-fix":
+      return "removedByFix";
+    case "left":
+      return "left";
+    case "no-decision":
+      return "noDecision";
+    case "question":
+      return "answer";
+    case "contradicted":
+      return "newReview";
+  }
 }
 var acts, plausibleFix, openQuestion, answeredQuestion, openDeparture, isMinor, editsNow, asksNow, contradictedNow, waitingNeeds, asksLate, inFull, majorActing, areaDiagramsShown, coreDiagramShown, riskReasonsShown, findingDiagramShown, diagramsShown, hasRecord, minorActing, leftAsIs, listedLater2;
 var init_pull_request_view = __esm({
@@ -46817,19 +46887,39 @@ function lineNoteOf(placement) {
       return null;
   }
 }
-function findingFacts(view, finding, extra = []) {
+function needLine(view, finding, extra = []) {
   const { words } = view;
-  const { basis } = finding.entry.resolution;
-  const note = lineNoteOf(finding.placement);
-  return factsLine([
-    [words.severityLabel, finding.finding.severity],
+  const need2 = needOf(finding);
+  const review2 = finding.departure?.review;
+  const at = answeredQuestion(finding) ? finding.question?.answer?.at : review2?.at;
+  const facts = [];
+  if (need2 === "choice" && review2) facts.push([words.departureStatusLabel, review2.kind === "reject" ? words.rejectedShort : words.departureStatus.accepted]);
+  if (at !== void 0) facts.push([words.answeredOnLabel, at]);
+  return [
+    factsLine([[words.needLabel, words.needValues[need2]]]),
+    words.needSentences[needKeyOf(finding)],
+    factsLine([...facts, ...extra, ...currentStatusFact(view, finding)])
+  ].filter(Boolean).join(" ");
+}
+function placeLine(view, finding, link) {
+  const { words } = view;
+  const { location } = finding.placement;
+  const note = location === null ? "no-place" : lineNoteOf(finding.placement);
+  const facts = [];
+  if (link && location !== null) facts.push([words.codeLabel, locationLink(view, location)]);
+  if (note !== null) facts.push([words.lineLabel, words.lineNotes[note]]);
+  return facts.length === 0 ? [] : [factsLine(facts)];
+}
+function verdictLine(view, finding) {
+  const { words } = view;
+  const { basis, unverified } = finding.entry.resolution;
+  const facts = factsLine([
     [words.verdictLabel, verdictText(view, finding)],
-    ...basis === null ? [] : [[words.checkedByLabel, words.basisValues[basis]]],
-    [words.decisionLabel, words.decisionValues[decisionValue(finding)]],
-    ...currentStatusFact(view, finding),
-    ...extra,
-    ...note === null ? [] : [[words.lineLabel, words.lineNotes[note]]]
+    ...basis === null ? [] : [[words.checkedByLabel, words.basisValues[basis]]]
   ]);
+  if (unverified) return `${facts} ${words.unconfirmedUnverified}`;
+  if (finding.finding.verdict === "PLAUSIBLE" && finding.unconfirmed === null && (finding.written?.unconfirmed ?? null) === null) return `${facts} ${words.unconfirmedBefore}`;
+  return facts;
 }
 function settingNoticeLines(view, finding, say) {
   const { words } = view;
@@ -46894,21 +46984,20 @@ function lateAnswerSettingLines(view, finding) {
   if (answer3 === null) return [];
   return [[`${words.lateAnswerSettingNotice} ${factsLine([[words.answeredOnLabel, answer3.at]])}`]];
 }
-function titleLine(view, finding, say) {
-  const text3 = titleText(view, finding, say);
-  return writtenTitle(finding) === void 0 ? text3 : `**${text3}**`;
-}
 function titleText(view, finding, say) {
   const written = writtenTitle(finding);
   return written === void 0 ? recordedWords(view, "ranking", say.words(firstSentence(finding.entry.finding.summary))) : say.prose(written);
 }
-function actionText(view, finding, say) {
+function firstLine(view, finding, say, form) {
+  const name = `${view.words.findingLabel} ${String(finding.finding.number)} (${valueList(firstValues(view, finding))})`;
+  const title = form === "short" ? void 0 : writtenTitle(finding);
+  const line = title === void 0 ? name : `${name}: ${say.prose(title)}`;
+  return form === "heading" ? `#### ${line}` : `**${line}**`;
+}
+function actionText(view, finding, say, approach) {
   const action = finding.written?.action ?? null;
   if (action !== null) return sentenceText(say.prose(action));
-  if (finding.decision?.decision === "fix") return recordedWords(view, "decider", say.sentence(firstSentence(finding.decision.fix.approach)));
-  const { question } = finding;
-  const recommended = question?.options.find((option) => option.number === question.choice);
-  return recommended === void 0 ? null : recordedWords(view, "decider", say.sentence(firstSentence(recommended.option)));
+  return recordedWords(view, "decider", say.sentence(firstSentence(approach)));
 }
 function questionFacts(view, finding) {
   const { words } = view;
@@ -46935,30 +47024,39 @@ function problemBlocks(view, finding, say) {
   const paragraphs = say.paragraphs(written.problem);
   return paragraphs.map((paragraph, index2) => [index2 === 0 ? `${view.words.problemLabel} ${paragraph}` : paragraph]);
 }
-function unconfirmedBlocks(view, finding, say) {
+function unconfirmedFold(view, finding, say) {
+  if (finding.finding.verdict !== "PLAUSIBLE" || finding.entry.resolution.unverified) return [];
   const { words } = view;
-  if (finding.finding.verdict !== "PLAUSIBLE") return [];
-  if (finding.entry.resolution.unverified) return [[`${words.unconfirmedLabel} ${words.unconfirmedUnverified}`]];
   const written = finding.written?.unconfirmed ?? null;
   const given = finding.unconfirmed;
-  const kind = given === null ? [] : [factsLine([[words.whyPlausibleLabel, words.unconfirmedKinds[given.kind]]])];
-  if (written !== null) return [[[words.unconfirmedLabel, sentenceText(say.prose(written)), ...kind].join(" ")]];
-  if (given === null) return [[`${words.unconfirmedLabel} ${words.unconfirmedBefore}`]];
-  return [[[words.unconfirmedLabel, ...kind, recordedWords(view, "verifier", sentenceText(say.words(given.text)))].join(" ")]];
+  const summary = given === null ? words.unconfirmedSummary : labeledValue(words.unconfirmedSummary, words.unconfirmedKinds[given.kind]);
+  if (written !== null) return details(summary, [sentenceText(say.prose(written))]);
+  if (given === null) return [];
+  return details(summary, [recordedWords(view, "verifier", sentenceText(say.words(given.text)))]);
 }
 function settledFacts(view, finding) {
   const settled4 = finding.decision?.settled ?? [];
   if (settled4.length === 0) return [];
   return [[factsLine([[view.words.settledByLabel, valueList([...new Set(settled4.map((entry) => view.words.settleSteps[entry.by]))])]])]];
 }
-function departureBlocks(view, finding, say) {
+function departureBlocks(view, finding, say, surface) {
   const { words } = view;
   const { departure } = finding;
   if (departure === null) return [];
-  const written = finding.written?.fix?.departure ?? null;
-  const text3 = written !== null ? [[`${words.departureLabel} ${sentenceText(say.prose(written))}`]] : [[words.departureLabel], departureRecord(view, finding, say)];
-  const commands = factsLine([[words.acceptLabel, codeSpan(departure.accept)], [words.rejectLabel, codeSpan(departure.reject)]]);
-  return [...text3, [factsLine(departureFacts(view, finding))], ...openDeparture(finding) ? [[`${words.departureNotices[view.fixPass]} ${commands}`]] : []];
+  const written = surface === "list" ? null : finding.written?.fix?.departure ?? null;
+  const text3 = [];
+  if (written !== null) {
+    text3.push([`${words.departureLabel} ${sentenceText(say.prose(written))}`]);
+  } else {
+    const record2 = departureRecord(view, finding, say);
+    if (surface === "list") record2.push(`- ${words.approachLabel}: ${say.sentence(departure.fix)}`);
+    text3.push([words.departureLabel], record2);
+  }
+  if (openDeparture(finding)) {
+    const commands = factsLine([[words.acceptLabel, codeSpan(departure.accept)], [words.rejectLabel, codeSpan(departure.reject)]]);
+    text3.push([`${commands} ${answerNotice(words, surface)}`]);
+  }
+  return text3;
 }
 function departureRecord(view, finding, say) {
   const { words } = view;
@@ -46968,22 +47066,42 @@ function departureRecord(view, finding, say) {
   const sentence2 = (text3) => sentenceText(say.words(text3));
   return [`- ${words.ruleLabel}: ${sentence2(departure.rule)}`, `- ${words.sourceLabel}: ${sentence2(departure.source)}`, `- ${words.factLabel}: ${say.sentence(departure.fact)}`];
 }
-function questionBlocks(view, finding, say) {
+function optionMarks(words, question, open2, option) {
+  const marks2 = words.optionMarks;
+  const values = [];
+  if (option.number === question.choice) values.push(marks2.recommended);
+  if (open2 && option.number === question.default) values.push(marks2.stands);
+  if (!open2 && option.number === question.answer?.option) values.push(marks2.chosen);
+  values.push(option.edits ? marks2.edits : marks2.keeps);
+  return values;
+}
+function optionsCards(words, question, open2, ask, say) {
+  const columns = words.optionColumns;
+  const text3 = (writer, recorded) => writer === void 0 ? say.sentence(recorded) : sentenceText(say.prose(writer));
+  return question.options.map((option) => {
+    const given = ask?.options.find((entry) => entry.number === option.number);
+    return [
+      `**${words.optionLabel} ${String(option.number)}** (${valueList(optionMarks(words, question, open2, option))})`,
+      `- ${given === void 0 ? words.recorded.decider : columns.means}: ${text3(given?.means, option.option)}`,
+      `- ${columns.cost}: ${text3(given?.cost, option.cost)}`,
+      `- ${columns.rule}: ${text3(given?.rule, option.rule)}`
+    ];
+  });
+}
+function questionBlocks(view, finding, say, surface) {
   const { words } = view;
   const { question } = finding;
   if (question === null) return [];
-  const ask = finding.written?.ask ?? null;
+  const ask = surface === "list" ? null : finding.written?.ask ?? null;
   const asked = ask === null ? recordedWords(view, "decider", say.sentence(question.question)) : sentenceText(say.prose(ask.question));
-  const columns = words.optionColumns;
-  const rows = question.options.map((option) => {
-    const given = ask?.options.find((entry) => entry.number === option.number);
-    const text3 = (writer, recorded) => writer === void 0 ? say.sentence(recorded) : sentenceText(say.prose(writer));
-    return [String(option.number), text3(given?.means, option.option), text3(given?.cost, option.cost), text3(given?.rule, option.rule), option.edits ? words.yesNo.yes : words.yesNo.no];
-  });
-  const labels = [columns.number, ...ask === null ? [words.recorded.decider] : [columns.means], columns.cost, columns.rule, columns.edits];
-  const recommendation = ask === null ? [] : [[`${words.recommendationLabel} ${sentenceText(say.prose(ask.recommendation))}`]];
-  const command = factsLine([[words.commandLabel, codeSpan(answerCommand(view.state.id, finding.finding.number, "--option <k>"))]]);
-  return [[`${words.questionLabel} ${asked}`], factsTable(labels, rows), [factsLine(questionFacts(view, finding))], ...recommendation, ...openQuestion(finding) ? [[`${words.answerNotices[view.fixPass]} ${command}`]] : []];
+  const open2 = openQuestion(finding);
+  const parts = [[`${words.questionLabel} ${asked}`], ...optionsCards(words, question, open2, ask, say)];
+  if (ask !== null) parts.push([`${words.recommendationLabel} ${sentenceText(say.prose(ask.recommendation))}`]);
+  if (open2) {
+    const command = factsLine([[words.commandLabel, codeSpan(answerCommand(view.state.id, finding.finding.number, "--option <k>"))]]);
+    parts.push([`${command} ${answerNotice(words, surface)}`]);
+  }
+  return parts;
 }
 function recordBlocks(view, finding, say, shape) {
   const { words } = view;
@@ -46997,28 +47115,30 @@ function recordBlocks(view, finding, say, shape) {
   }
   const recorded = [];
   if (decision.decision === "fix") {
-    recorded.push(`- ${words.approachLabel}: ${say.sentence(decision.fix.approach)}`);
+    if (shape === "folded" || finding.departure === null) recorded.push(`- ${words.approachLabel}: ${say.sentence(decision.fix.approach)}`);
     for (const option of decision.fix.rejected) recorded.push(`- ${words.rejectedLabel}: ${say.sentence(option.option)} ${words.rejectedWhyLabel}: ${say.sentence(option.reason)}`);
-    const restated = finding.written?.fix?.departure !== null && finding.written?.fix?.departure !== void 0;
+    const restated = shape === "folded" && finding.written?.fix?.departure !== null && finding.written?.fix?.departure !== void 0;
     if (decision.departure !== null && (restated || finding.departure === null)) recorded.push(...departureRecord(view, finding, say));
   }
-  if (decision.decision === "ask") {
+  if (decision.decision === "ask" && (shape === "folded" || finding.question === null)) {
     if (finding.question === null) recorded.push(`- ${words.questionRecordLabel}: ${say.sentence(decision.ask.question)}`);
     decision.ask.options.forEach((option, index2) => recorded.push(`- ${words.optionLabel} ${String(index2 + 1)}: ${say.sentence(option.option)} ${words.costLabel}: ${say.sentence(option.cost)} ${words.ruleLabel}: ${say.sentence(option.rule)}`));
   }
   recorded.push(`- ${words.groundsLabel}: ${say.sentence(decision.grounds)}`, ...choiceRecord(view, finding, say));
   const notice = decision.decision === "leave" || finding.demand.decided.reason === "setting" ? [] : [words.recordNotice];
   const parts = [...writerText2, [`${words.recorded.decider}:`, ...recorded]];
-  return shape === "folded" ? details(words.recordSummary, notice, ...parts) : blocks(notice, ...parts);
+  if (shape === "inline") return blocks(notice, ...parts);
+  const summary = decision.decision === "ask" ? words.questionRecordSummary : writerText2.length > 0 ? words.fixRecordSummary : words.recordSummary;
+  return details(summary, notice, ...parts);
 }
-function decisionBlocks(view, finding, say) {
+function decisionBlocks(view, finding, say, surface) {
   const { words } = view;
   const { decision } = finding;
-  const action = actionText(view, finding, say);
   if (decision?.decision === "fix") {
-    return [...action === null ? [] : [[`${words.actionLabel} ${action}`]], ...settledFacts(view, finding), ...departureBlocks(view, finding, say), recordBlocks(view, finding, say, "folded")];
+    const action = actionText(view, finding, say, decision.fix.approach);
+    return [[`${words.actionLabel} ${action}`], ...settledFacts(view, finding), ...departureBlocks(view, finding, say, surface), recordBlocks(view, finding, say, "folded")];
   }
-  if (decision?.decision === "ask") return [...action === null ? [] : [[`${words.askLabel} ${action}`]], ...questionBlocks(view, finding, say), recordBlocks(view, finding, say, "folded")];
+  if (decision?.decision === "ask") return [...questionBlocks(view, finding, say, surface), recordBlocks(view, finding, say, "folded")];
   return [];
 }
 function checkedLines(view, finding, say) {
@@ -47037,17 +47157,17 @@ function codeLines(view, finding, say, minor) {
   const { words } = view;
   const cases = !minor && finding.written !== null ? finding.written.cases : [];
   if (cases.length > 0) return [`${words.codeLabel}:`, ...cases.map((cited) => `- ${caseLink(view, cited.lines)} ${sentenceText(say.prose(cited.sentence))}`)];
-  const { location } = finding.placement;
-  return location === null ? [] : [factsLine([[words.codeLabel, locationLink(view, location)]])];
+  return [];
 }
-function findingParts(view, finding, say) {
+function findingParts(view, finding, say, surface) {
   const minor = isMinor(finding);
   const drawn = findingDiagramShown(finding) ? finding.written?.diagram ?? null : null;
   const diagram = drawn === null ? [] : view.leftOut.diagrams ? [[view.words.findingDiagramCut]] : [[say.diagram(drawn)]];
   return {
-    explanation: blocks([findingFacts(view, finding)], ...unexplainedBlocks(view, finding, say), ...problemBlocks(view, finding, say), ...diagram, ...unconfirmedBlocks(view, finding, say)),
-    decision: blocks(...lateOriginLines(view, finding, say), ...decisionBlocks(view, finding, say)),
-    checked: minor ? [] : checkedLines(view, finding, say),
+    status: blocks([needLine(view, finding)], placeLine(view, finding, surface === "block")),
+    explanation: blocks(rankingLine(view, finding, say), ...unexplainedBlocks(view, finding, say), ...problemBlocks(view, finding, say), ...diagram),
+    decision: blocks(...lateOriginLines(view, finding, say), ...decisionBlocks(view, finding, say, surface)),
+    evidence: blocks([verdictLine(view, finding)], unconfirmedFold(view, finding, say), minor ? [] : checkedLines(view, finding, say)),
     code: codeLines(view, finding, say, minor)
   };
 }
@@ -47057,7 +47177,7 @@ function commentOf(view, finding, cache) {
   const render = (leftOut) => {
     const page = { ...view, leftOut, commentsLeftOut: [] };
     const say2 = speakerOf(view.input.machine, view.words, view.names, cache, citationLinksOf(view));
-    return { body: blocks(findingHeading(page, finding, say2), joinedParts(findingParts(page, finding, say2)), ...trace).join("\n"), secrets: say2.secrets() };
+    return { body: blocks([firstLine(page, finding, say2, "bold")], joinedParts(findingParts(page, finding, say2, "comment")), ...trace).join("\n"), secrets: say2.secrets() };
   };
   const placed = (body) => ({ finding: finding.finding.id, path: location.path, line: location.line, body });
   const whole = render(nothingLeftOut);
@@ -47065,8 +47185,16 @@ function commentOf(view, finding, cache) {
   const unrecorded2 = render(leftOutOf([{ piece: "record", finding: finding.finding.id }]));
   if (unrecorded2.body.length <= maxPostedLength) return { comment: placed(unrecorded2.body), secrets: unrecorded2.secrets, leftOut: "record" };
   const { words } = view;
-  const factsForm = (choices) => blocks([`**${words.findingLabel} ${String(finding.finding.number)}**`], [findingFacts(view, finding)], [`${words.commentFactsNotice} ${factsLine([[words.printCommandLabel, codeSpan(reportCommand(view, finding.finding.number))]])}`], [...choices], ...trace).join("\n");
   const say = speakerOf(view.input.machine, view.words, view.names, cache, citationLinksOf(view));
+  const factsForm = (choices) => blocks(
+    [firstLine(view, finding, say, "short")],
+    [needLine(view, finding)],
+    placeLine(view, finding, false),
+    [verdictLine(view, finding)],
+    [`${words.commentFactsNotice} ${factsLine([[words.printCommandLabel, codeSpan(reportCommand(view, finding.finding.number))]])}`],
+    [...choices],
+    ...trace
+  ).join("\n");
   const open2 = factsForm(choiceRecord(view, finding, say, "open"));
   if (open2.length <= maxPostedLength) return { comment: placed(open2), secrets: say.secrets(), leftOut: "text" };
   return { comment: placed(factsForm([])), secrets: 0, leftOut: "text" };
@@ -47564,10 +47692,7 @@ function shortLine(view, finding, say) {
   const { words } = view;
   const need2 = needOf(finding);
   const values = [
-    finding.finding.severity,
-    words.decisionValues[decisionValue(finding)],
-    ...finding.finding.verdict === "PLAUSIBLE" ? [finding.finding.verdict] : [],
-    ...verdictMarks(view, finding),
+    ...firstValues(view, finding),
     ...need2 === "nothing" ? [] : [`${words.needsWord} ${words.needValues[need2]}`],
     ...currentStatusFact(view, finding).map(([label, value]) => labeledValue(label, value))
   ];
@@ -47592,7 +47717,7 @@ function findingsSection(view, say) {
   return { lines: blocks(...head2, ...areas, ...late.length === 0 ? [] : [[lateLine]], ...cut ? [[words.areaDiagramsCut]] : [], minorFold(view, say)) };
 }
 function inFullBlock(view, finding, say) {
-  return [`<a id="${findingAnchor(finding.finding.number)}"></a>`, "", `#### ${view.words.findingLabel} ${String(finding.finding.number)}`, "", titleLine(view, finding, say), "", ...joinedParts(findingParts(view, finding, say))];
+  return [`<a id="${findingAnchor(finding.finding.number)}"></a>`, "", firstLine(view, finding, say, "heading"), "", ...joinedParts(findingParts(view, finding, say, "block"))];
 }
 function outsideSection(view, say) {
   const { words } = view;
@@ -47633,7 +47758,7 @@ function listFold(view, say, findings, words) {
   const others = findings.length - shown.length;
   if (shown.length === 0) return [`${factsLine([[words.summary, String(others)]])} ${words.cut}`];
   const cutNotice = others === 0 ? [] : [`${factsLine([[view.words.notListedLabel, String(others)]])} ${words.cut}`];
-  return details(labeledValue(words.summary, String(findings.length)), ...shown.map((finding) => leftBlock(view, finding, say)), cutNotice);
+  return details(labeledValue(words.summary, String(findings.length)), [view.words.noCommentNotice], ...shown.map((finding) => leftBlock(view, finding, say)), cutNotice);
 }
 function leftBlock(view, finding, say) {
   const { words } = view;
@@ -47642,18 +47767,20 @@ function leftBlock(view, finding, say) {
   const byFinding = by === null ? null : view.findings.find((candidate) => candidate.finding.id === by || candidate.finding.merged.includes(by)) ?? null;
   const reason = leave === null ? [] : [[words.reasonLabel, words.leaveReasons[leave.leave.reason]], ...byFinding === null ? [] : [[words.supersededByLabel, findingRef(view, byFinding)]]];
   const why = finding.left !== null ? [[`${words.leftWhyLabel} ${sentenceText(say.prose(finding.left.why))}`]] : leave === null ? [] : [[`${words.leftWhyLabel} ${recordedWords(view, "decider", say.sentence(leave.grounds))}`]];
-  const { location } = finding.placement;
   return blocks(
     [`<a id="${findingAnchor(finding.finding.number)}"></a>`],
-    [`**${words.findingLabel} ${String(finding.finding.number)}**`],
-    [titleLine(view, finding, say)],
-    [findingFacts(view, finding, reason)],
+    [firstLine(view, finding, say, "bold")],
+    [needLine(view, finding, reason)],
+    placeLine(view, finding, true),
+    rankingLine(view, finding, say),
     ...why,
     ...settingNoticeLines(view, finding, say),
     ...lateOriginLines(view, finding, say),
     ...lateAnswerSettingLines(view, finding),
+    ...questionBlocks(view, finding, say, "list"),
+    ...departureBlocks(view, finding, say, "list"),
     ...settledFacts(view, finding),
-    location === null ? [] : [factsLine([[words.codeLabel, locationLink(view, location)]])],
+    [verdictLine(view, finding)],
     finding.left === null ? choiceRecord(view, finding, say) : recordBlocks(view, finding, say, "inline")
   );
 }
@@ -47800,7 +47927,7 @@ function pullRequestForm(input2) {
     leftOut: { body: order.slice(0, made), comments: commentsLeftOut }
   };
 }
-var maxPostedLength, shortCommit, citationMark, blocks, details, urlPath, repositoryUrl, fileUrl, commitUrl, headUrl, locationLink, hrefOf, verdictMarks, verdictText, recordedWords, findingRef, looksAnchor, findingName, commentLostText, otherNeedOf, asksQuestion, needsItem, otherNeeding, currentStatusFact, writtenTitle, findingHeading, reportCommand, joinedParts, traceLine, fixCommand, decides, decidedApproval, approvalSourceOf, maxNamedAnswers, gradeValue, gradeFacts, briefCommand, riskTrust, repositoryPathLike, writerConditionOf, heldConditionsOf, noConditionsValue, othersSection, postsNeedsText, stepElsewhere;
+var maxPostedLength, shortCommit, citationMark, blocks, details, urlPath, repositoryUrl, fileUrl, commitUrl, headUrl, locationLink, hrefOf, verdictMarks, verdictText, recordedWords, findingRef, looksAnchor, findingName, commentLostText, otherNeedOf, asksQuestion, needsItem, otherNeeding, currentStatusFact, writtenTitle, rankingLine, firstValues, answerNotice, reportCommand, joinedParts, traceLine, fixCommand, decides, decidedApproval, approvalSourceOf, maxNamedAnswers, gradeValue, gradeFacts, briefCommand, riskTrust, repositoryPathLike, writerConditionOf, heldConditionsOf, noConditionsValue, othersSection, postsNeedsText, stepElsewhere;
 var init_pull_request_form = __esm({
   "src/review/pull-request-form.ts"() {
     "use strict";
@@ -47864,9 +47991,16 @@ var init_pull_request_form = __esm({
     });
     currentStatusFact = (view, finding) => finding.finding.status === decidedStatus(finding) ? [] : [[view.words.currentStatusLabel, view.words.statusValues[finding.finding.status]]];
     writtenTitle = (finding) => finding.left?.title ?? finding.written?.title;
-    findingHeading = (view, finding, say) => [`**${view.words.findingLabel} ${String(finding.finding.number)}**`, "", titleLine(view, finding, say)];
+    rankingLine = (view, finding, say) => writtenTitle(finding) === void 0 ? [titleText(view, finding, say)] : [];
+    firstValues = (view, finding) => [
+      finding.finding.severity,
+      view.words.decisionValues[decisionValue(finding)],
+      ...finding.finding.verdict === "PLAUSIBLE" ? ["PLAUSIBLE"] : [],
+      ...verdictMarks(view, finding)
+    ];
+    answerNotice = (words, surface) => surface === "comment" ? words.commentAnswerNotice : words.blockAnswerNotice;
     reportCommand = (view, finding) => `deep-review report --run ${shortRunId(view.state.id)} --finding ${String(finding)}`;
-    joinedParts = (parts) => blocks(parts.explanation, parts.decision, parts.checked, parts.code);
+    joinedParts = (parts) => blocks(parts.status, parts.explanation, parts.decision, parts.evidence, parts.code);
     traceLine = (view, finding) => `<sub>${factsLine([[view.words.findingLabel, codeSpan(inlineText(finding.finding.id))], [view.words.runLabel, codeSpan(shortRunId(view.state.id))]])}</sub>`;
     fixCommand = (view) => codeSpan(`deep-review review --pr ${String(view.pullRequest.number)} --fix`);
     decides = (outcome) => outcome.approval.policy !== "never";
