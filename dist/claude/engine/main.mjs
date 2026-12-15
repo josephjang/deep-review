@@ -40987,12 +40987,13 @@ function reviewCountsOf(review2) {
 }
 function decisionCountsOf(review2) {
   const decided = new Map((review2.decisions ?? []).map((decision) => [decision.id, decision]));
-  const decisions = rankedFindings(review2).map((entry) => actsOf(review2, entry.finding.id) ? decided.get(entry.finding.id) : void 0);
-  const fixes = decisions.filter((decision) => decision?.decision === "fix");
-  const asks = decisions.filter((decision) => decision?.decision === "ask").length;
+  const decisions = rankedFindings(review2).map((entry) => ({ severity: entry.finding.severity, decision: actsOf(review2, entry.finding.id) ? decided.get(entry.finding.id) : void 0 }));
+  const fixes = decisions.filter((each) => each.decision?.decision === "fix");
+  const asks = decisions.filter((each) => each.decision?.decision === "ask").length;
   return {
     fix: fixes.length,
-    fixAgainstRule: fixes.filter((decision) => decision.departure !== null).length,
+    fixAgainstRule: fixes.filter((each) => each.decision.departure !== null).length,
+    fixSeverities: fixes.map((each) => each.severity),
     ask: asks,
     leave: decisions.length - fixes.length - asks
   };
@@ -41082,7 +41083,7 @@ function needOf(finding) {
   if (unsettledChoices(finding) > 0) return "choice";
   return "nothing";
 }
-var acts, plausibleFix, openQuestion, openDeparture, isMinor, editsNow, asksNow, contradictedNow, asksLate, inFull, majorActing, areaDiagramsShown, coreDiagramShown, riskReasonsShown, findingDiagramShown, diagramsShown, hasRecord, minorActing, leftAsIs, listedLater2;
+var acts, plausibleFix, openQuestion, answeredQuestion, openDeparture, isMinor, editsNow, asksNow, contradictedNow, waitingNeeds, asksLate, inFull, majorActing, areaDiagramsShown, coreDiagramShown, riskReasonsShown, findingDiagramShown, diagramsShown, hasRecord, minorActing, leftAsIs, listedLater2;
 var init_pull_request_view = __esm({
   "src/review/pull-request-view.ts"() {
     "use strict";
@@ -41098,11 +41099,13 @@ var init_pull_request_view = __esm({
     acts = (view) => demandActs(view.demand.decided);
     plausibleFix = (view) => view.decision?.decision === "fix" && acts(view) && view.finding.verdict === "PLAUSIBLE";
     openQuestion = (view) => view.question !== null && (view.question.answer === null || view.question.answer.option === null);
+    answeredQuestion = (view) => view.question !== null && !openQuestion(view);
     openDeparture = (view) => view.departure !== null && view.departure.review === null;
     isMinor = (view) => view.finding.severity === "minor";
     editsNow = (view) => view.demand.current.kind === "edit" && view.demand.current.reason !== "removed-by-fix";
     asksNow = (view) => editsNow(view) || openQuestion(view);
     contradictedNow = (view) => view.demand.current.reason === "contradicted";
+    waitingNeeds = ["answer", "accept-or-reject", "choice", "new-review"];
     asksLate = (view) => !isMinor(view) && !acts(view) && (asksNow(view) || view.demand.current.kind === "edit" && view.demand.decided.kind !== "edit" || contradictedNow(view));
     inFull = (view) => acts(view) && view.placement.place === "body";
     majorActing = (view) => view.findings.filter((finding) => !isMinor(finding) && acts(finding));
@@ -46598,6 +46601,7 @@ function fitOrder(view) {
 }
 function leftOutOf(steps) {
   const findings = /* @__PURE__ */ new Map();
+  const wholes = [];
   let staticExplanation = false;
   let minorIndex = false;
   let riskReasons = false;
@@ -46608,18 +46612,23 @@ function leftOutOf(steps) {
     switch (step.piece) {
       case "static-explanation":
         staticExplanation = true;
+        wholes.push(step.piece);
         break;
       case "minor-index":
         minorIndex = true;
+        wholes.push(step.piece);
         break;
       case "risk-reasons":
         riskReasons = true;
+        wholes.push(step.piece);
         break;
       case "refuted":
         refuted2 = true;
+        wholes.push(step.piece);
         break;
       case "diagrams":
         diagrams = true;
+        wholes.push(step.piece);
         break;
       case "floor":
         floor = true;
@@ -46630,7 +46639,7 @@ function leftOutOf(steps) {
       }
     }
   }
-  return { staticExplanation, minorIndex, riskReasons, refuted: refuted2, diagrams, floor, findings };
+  return { staticExplanation, minorIndex, riskReasons, refuted: refuted2, diagrams, floor, wholes, findings };
 }
 function takes(leftOut, finding, piece) {
   const known = leftOut.findings.get(finding);
@@ -46655,7 +46664,7 @@ var init_pull_request_fit = __esm({
     init_pull_request_view();
     pieceRank = { record: 1, text: 2, line: 3, left: 4 };
     lastRankedFirst = (findings) => [...findings].sort((a, b) => b.finding.number - a.finding.number);
-    nothingLeftOut = { staticExplanation: false, minorIndex: false, riskReasons: false, refuted: false, diagrams: false, floor: false, findings: /* @__PURE__ */ new Map() };
+    nothingLeftOut = { staticExplanation: false, minorIndex: false, riskReasons: false, refuted: false, diagrams: false, floor: false, wholes: [], findings: /* @__PURE__ */ new Map() };
   }
 });
 
@@ -47157,7 +47166,7 @@ function looksItems(view) {
   const kinds = gapLabels(view);
   const excluded2 = view.scope.excluded.count;
   const layer = view.review.configuration.settings?.layers["scope.exclude"] ?? null;
-  const looks = held.length > 0 ? labeledValue(words.conditionsLabel, held.join(" ")) : factsLine([[words.conditionsLabel, view.brief.conditions.state === "judged" ? words.none : words.notJudged]]);
+  const looks = held.length > 0 ? labeledValue(words.conditionsLabel, held.join(" ")) : factsLine([[words.conditionsLabel, noConditionsValue(view)]]);
   return [
     plausible === 0 ? looks : `${looks} ${factsLine([[words.plausibleFixesLabel, String(plausible)]])}`,
     factsLine([[words.checksRunLabel, words.none]]),
@@ -47216,12 +47225,12 @@ function statusLines(view) {
   const counted3 = (count3, parts) => parts.length === 0 ? String(count3) : `${String(count3)} (${valueList(parts)})`;
   const needs = view.findings.map(needOf);
   const waiting = needs.filter((need2) => need2 !== "nothing");
-  const byNeed = ["answer", "accept-or-reject", "choice", "new-review"].flatMap((need2) => {
+  const byNeed = waitingNeeds.flatMap((need2) => {
     const count3 = needs.filter((each) => each === need2).length;
     return count3 === 0 ? [] : [labeledValue(words.needValues[need2], String(count3))];
   });
-  const fixes = severityCounts(view.findings.filter((finding) => acts(finding) && finding.decision?.decision === "fix").map((finding) => finding.finding.severity));
-  const answered2 = view.findings.filter((finding) => acts(finding) && finding.decision?.decision === "ask" && finding.question?.answer?.option != null).length;
+  const fixes = severityCounts(decided.fixSeverities);
+  const answered2 = view.findings.filter((finding) => acts(finding) && finding.decision?.decision === "ask" && answeredQuestion(finding)).length;
   const later = view.findings.filter(listedLater2).length;
   const cells = [
     counted3(waiting.length, byNeed),
@@ -47276,8 +47285,7 @@ function relatedTreesLine(view) {
 }
 function leftOutNotice(view) {
   const { words, leftOut } = view;
-  const wholeLeftOut = { "static-explanation": leftOut.staticExplanation, "risk-reasons": leftOut.riskReasons, refuted: leftOut.refuted, diagrams: leftOut.diagrams, "minor-index": leftOut.minorIndex };
-  const whole = Object.keys(wholeLeftOut).filter((piece) => wholeLeftOut[piece]);
+  const whole = leftOut.wholes;
   const states = [...leftOut.findings.values()];
   const counts = {
     records: states.filter((state) => state === "record").length,
@@ -47304,7 +47312,7 @@ function floorBody(view) {
   const notice = `${words.floorNotice} ${factsLine([...commentCounts(view), [words.reportCommandLabel, codeSpan(reportCommand(view, "<n>"))]])}`;
   const plausible = view.findings.filter(plausibleFix).length;
   const held = heldConditionsOf(view);
-  const conditions = held.length > 0 ? held.map(({ condition: condition2 }) => words.conditionLabels[condition2]) : [factsLine([[words.conditionsLabel, view.brief.conditions.state === "judged" ? words.none : words.notJudged]])];
+  const conditions = held.length > 0 ? held.map(({ condition: condition2 }) => words.conditionLabels[condition2]) : [factsLine([[words.conditionsLabel, noConditionsValue(view)]])];
   const looks = [...conditions, ...plausible === 0 ? [] : [factsLine([[words.plausibleFixesLabel, String(plausible)]])]].map((item) => `- ${item}`);
   const others = otherNeeding(view).length;
   const kinds = gapLabels(view);
@@ -47326,34 +47334,34 @@ function floorBody(view) {
     [words.notExaminedHeading],
     gaps,
     [words.othersHeading],
-    aboutFold(view, { how: [[severityLine(view)]], meanings: meaningBlocks(view), trust: [...trustTables(view), riskTrust(view), approvalTrust(view), postsWriterText(view) ? [words.modelNotice] : []] }),
+    aboutFold(view, { how: [[severityLine(view)]], meanings: meaningBlocks(view), trust: [...trustTables(view), ...modelNotes(view)] }),
     ...lastLines(view, null)
   ).join("\n");
 }
 function coreSection(view, say) {
   const { words, core } = view;
   if (core.kind === "none") return { lines: [words.coreHeading, "", words.coreNone[core.state]] };
-  const sources = (given) => given.length === 0 ? [] : [factsLine([[words.sourcesLabel, valueList(given.map((source) => sourceLink(view, source, say)))]])];
   const noReason = [factsLine([[words.reasonLabel, words.noReason]])];
   if (core.kind === "writer") {
     const { title: title2, what, why, whyFrom, diagram } = core.core;
     const reason2 = why === null ? noReason : [`${words.whyLabel} ${sentenceText(say.prose(why))}`];
-    const shown = coreDiagramShown(view) ? diagram : null;
-    const drawn = shown === null ? [] : view.leftOut.diagrams ? [words.coreDiagramCut] : [say.diagram(shown)];
     const [first, ...more] = say.paragraphs(what);
-    const fold2 = coreFold(view, { sources: sources(whyFrom), paragraphs: more, drawn, diagrams: shown === null || view.leftOut.diagrams ? 0 : 1, sourceCount: whyFrom.length });
+    const fold2 = coreFold(view, say, { sources: whyFrom, paragraphs: more, diagram: coreDiagramShown(view) ? diagram : null });
     return { lines: blocks([words.coreHeading], [`**${say.prose(title2)}**`], first === void 0 ? [] : [first], reason2, [words.coreWhoseWriter], fold2) };
   }
   const { title, change } = core;
   const reason = change.why === null ? noReason : [`${words.whyLabel} ${sentenceText(say.words(change.why))}`];
-  const fold = coreFold(view, { sources: sources(change.whyFrom), paragraphs: [], drawn: [], diagrams: 0, sourceCount: change.whyFrom.length });
+  const fold = coreFold(view, say, { sources: change.whyFrom, paragraphs: [], diagram: null });
   return { lines: blocks([words.coreHeading], [`${words.recorded.triage}: **${say.words(title)}**`], [paragraphText(say.words(change.what))], reason, [words.coreWhoseTriage], fold) };
 }
-function coreFold(view, more) {
+function coreFold(view, say, more) {
   const { words } = view;
-  const counts = [["paragraphs", more.paragraphs.length], ["sources", more.sourceCount], ["diagrams", more.diagrams]].filter(([, count3]) => count3 > 0);
+  const sources = more.sources.length === 0 ? [] : [factsLine([[words.sourcesLabel, valueList(more.sources.map((source) => sourceLink(view, source, say)))]])];
+  const drawn = more.diagram === null ? [] : view.leftOut.diagrams ? [words.coreDiagramCut] : [say.diagram(more.diagram)];
+  const diagrams = more.diagram === null || view.leftOut.diagrams ? 0 : 1;
+  const counts = [["paragraphs", more.paragraphs.length], ["sources", more.sources.length], ["diagrams", diagrams]].filter(([, count3]) => count3 > 0);
   const title = counts.length === 0 ? words.coreMoreLabel : `${words.coreMoreLabel}. ${factsLine(counts.map(([key, count3]) => [words.coreMoreLabels[key], String(count3)]))}`;
-  const parts = [more.sources, ...more.paragraphs.map((paragraph) => [paragraph]), more.drawn].filter((part) => part.length > 0);
+  const parts = [sources, ...more.paragraphs.map((paragraph) => [paragraph]), drawn].filter((part) => part.length > 0);
   return parts.length === 0 ? [] : details(title, ...parts);
 }
 function personGradeLine(view, risk, say) {
@@ -47365,7 +47373,7 @@ function looksSection(view, say) {
   const { words } = view;
   const { risk } = view.brief;
   const head2 = [[`<a id="${looksAnchor}"></a>`], [words.looksHeading], [words.looksNotice]];
-  const none = heldConditionsOf(view).length > 0 ? [] : [`- ${factsLine([[words.conditionsLabel, view.brief.conditions.state === "judged" ? words.none : words.notJudged]])}`];
+  const none = heldConditionsOf(view).length > 0 ? [] : [`- ${factsLine([[words.conditionsLabel, noConditionsValue(view)]])}`];
   if (risk.state !== "assessed") {
     const grade2 = risk.state === "older" ? [[words.riskOlder]] : [[words.riskNotAssessed], personGradeLine(view, risk, say)];
     return { lines: blocks(...head2, ...grade2, [...none, ...reasonsToLook(view, say)]) };
@@ -47388,18 +47396,25 @@ function fileLink(view, path, say) {
   if (!repositoryPathLike(path) || shown !== codeSpan(inlineText(path))) return shown;
   return `[${shown}](${fileSideUrl(view, path)})`;
 }
+function lookReasonsOf(view) {
+  const plausible = view.findings.filter(plausibleFix);
+  return [
+    ...heldConditionsOf(view).map((held) => ({ kind: "condition", held })),
+    ...plausible.length === 0 ? [] : [{ kind: "fixes", findings: plausible }]
+  ];
+}
 function reasonsToLook(view, say) {
   const { words } = view;
   const judge = view.brief.conditions.state === "judged" ? view.brief.conditions.judge : "triage";
-  const conditions = heldConditionsOf(view).map(({ condition: condition2, what, files }) => {
+  const item = (reason) => {
+    if (reason.kind === "fixes") return factsLine([[words.plausibleFixesLabel, valueList(reason.findings.map((finding) => findingRef(view, finding)))]]);
+    const { condition: condition2, what, files } = reason.held;
     const judged2 = what === null ? [] : [recordedWords(view, judge, sentenceText(say.words(what)))];
     const given = writerConditionOf(view, condition2);
     const text3 = given?.explanation !== null && given?.explanation !== void 0 ? [sentenceText(say.prose(given.explanation))] : given?.unexplained !== null && given?.unexplained !== void 0 ? [`${words.writerUnexplainedLabel}: ${sentenceText(say.prose(given.unexplained))}`, ...judged2] : judged2;
     return [words.conditionLabels[condition2], ...text3, ...files.length === 0 ? [] : [factsLine([[words.filesShowLabel, valueList(files.map((file2) => fileLink(view, file2, say)))]])]].join(" ");
-  });
-  const plausible = view.findings.filter(plausibleFix);
-  const fixes = plausible.length === 0 ? [] : [factsLine([[words.plausibleFixesLabel, valueList(plausible.map((finding) => findingRef(view, finding)))]])];
-  return [...conditions, ...fixes].map((item) => `- ${item}`);
+  };
+  return lookReasonsOf(view).map((reason) => `- ${item(reason)}`);
 }
 function needsSection(view, say) {
   const { words } = view;
@@ -47410,8 +47425,8 @@ function needsSection(view, say) {
     return `- ${[`**${label}: ${findingName(view, finding)}**${place} (${where}).`, ...text3, factsLine(facts)].join(" ")}`;
   };
   const questions = view.findings.flatMap((finding) => {
+    if (!asksQuestion(finding)) return [];
     const { question } = finding;
-    if (finding.decision?.decision !== "ask" || question === null) return [];
     const action = finding.written?.action ?? null;
     const text3 = action === null ? [recordedWords(view, "decider", say.sentence(question.question))] : [sentenceText(say.prose(action))];
     return [item(words.questionItem, finding, text3, questionFacts(view, finding))];
@@ -47430,8 +47445,8 @@ function needsSection(view, say) {
   });
   const other = others.length === 0 ? [] : [[words.otherNeedsLabel, valueList(others)]];
   if (items.length > 0) return { lines: blocks([words.needsHeading], items, answerLine2(view), other.length === 0 ? [] : [factsLine(other)]) };
-  const reasons = heldConditionsOf(view).length + (view.findings.some(plausibleFix) ? 1 : 0);
-  const looks = reasons > 0 ? `[${String(reasons)}](#${looksAnchor})` : view.brief.conditions.state === "judged" ? words.none : words.notJudged;
+  const reasons = lookReasonsOf(view).length;
+  const looks = reasons > 0 ? `[${String(reasons)}](#${looksAnchor})` : noConditionsValue(view);
   return { lines: blocks([words.needsHeading], [factsLine([[words.questionsLabel, words.none], [words.departuresLabel, words.none], [words.conditionsLabel, looks], ...other])]) };
 }
 function answerLine2(view) {
@@ -47528,7 +47543,7 @@ function meaningBlocks(view) {
   const { words, counts } = view;
   const meanings = [words.verdictMeanings, ...counts.unverified === 0 ? [] : [words.unverifiedMeaning], words.severityMeanings].join(" ");
   const risk = view.brief.risk.state === "assessed" ? [[words.riskMeanings]] : [];
-  const needs = view.findings.some((finding) => needOf(finding) !== "nothing") ? [[`- **${words.waitingLabel}**: ${words.needMeanings.waiting}`, ...["answer", "accept-or-reject", "choice", "new-review"].map((need2) => `- **${words.needValues[need2]}**: ${words.needMeanings[need2]}`)]] : [];
+  const needs = view.findings.some((finding) => needOf(finding) !== "nothing") ? [[`- **${words.waitingLabel}**: ${words.needMeanings.waiting}`, ...waitingNeeds.map((need2) => `- **${words.needValues[need2]}**: ${words.needMeanings[need2]}`)]] : [];
   return [[meanings], ...risk, ...needs];
 }
 function howDiagram(view) {
@@ -47685,8 +47700,7 @@ function postsFindingText(view, finding) {
 function trustBlocks(view) {
   const { words, counts } = view;
   const candidates = factsLine([[words.counts.candidates, String(counts.candidates)], [words.counts.refuted, String(counts.refuted)]]);
-  const notes = [riskTrust(view), approvalTrust(view)];
-  if (postsWriterText(view)) notes.push([words.modelNotice]);
+  const notes = modelNotes(view);
   if (view.recorded === null) notes.push([words.noExplanation]);
   const missing = missingParts(view);
   if (missing.length > 0) notes.push([factsLine([[words.missingLabel, valueList(missing)]])]);
@@ -47695,6 +47709,9 @@ function trustBlocks(view) {
     if (answered2.length > 0) notes.push([factsLine([[words.answeredAfterLabel, findingRefs(view, [...new Set(answered2)].sort((a, b) => a - b))]])]);
   }
   return [...trustTables(view), [candidates], ...notes];
+}
+function modelNotes(view) {
+  return [riskTrust(view), approvalTrust(view), ...postsWriterText(view) ? [[view.words.modelNotice]] : []];
 }
 function trustTables(view) {
   const { words, counts } = view;
@@ -47738,10 +47755,7 @@ function renderBody(view, leftOut, commentsLeftOut, cache) {
     outsideSection(page, say),
     looksSection(page, say),
     notExaminedSection(page, say),
-    othersSection(page),
-    laterSection2(page, say),
-    leftSection(page, say),
-    aboutSection2(page),
+    othersSection(page, say),
     lastSection(page, say)
   ].filter((section) => section.lines.length > 0);
   return { text: sections.map((section) => section.lines.join("\n")).join("\n\n"), secrets: say.secrets() };
@@ -47792,7 +47806,7 @@ function pullRequestForm(input2) {
     leftOut: { body: order.slice(0, made), comments: commentsLeftOut }
   };
 }
-var maxPostedLength, shortCommit, citationMark, blocks, details, urlPath, repositoryUrl, fileUrl, commitUrl, headUrl, locationLink, hrefOf, verdictMarks, verdictText, recordedWords, findingRef, looksAnchor, findingName, otherNeedOf, needsItem, otherNeeding, currentStatusFact, writtenTitle, findingHeading, reportCommand, joinedParts, traceLine, fixCommand, decides, decidedApproval, approvalSourceOf, maxNamedAnswers, gradeValue, gradeFacts, briefCommand, riskTrust, repositoryPathLike, writerConditionOf, heldConditionsOf, othersSection, postsNeedsText, stepElsewhere;
+var maxPostedLength, shortCommit, citationMark, blocks, details, urlPath, repositoryUrl, fileUrl, commitUrl, headUrl, locationLink, hrefOf, verdictMarks, verdictText, recordedWords, findingRef, looksAnchor, findingName, otherNeedOf, asksQuestion, needsItem, otherNeeding, currentStatusFact, writtenTitle, findingHeading, reportCommand, joinedParts, traceLine, fixCommand, decides, decidedApproval, approvalSourceOf, maxNamedAnswers, gradeValue, gradeFacts, briefCommand, riskTrust, repositoryPathLike, writerConditionOf, heldConditionsOf, noConditionsValue, othersSection, postsNeedsText, stepElsewhere;
 var init_pull_request_form = __esm({
   "src/review/pull-request-form.ts"() {
     "use strict";
@@ -47842,16 +47856,13 @@ var init_pull_request_form = __esm({
       return href === null ? said2 : `[${said2}](${href})`;
     };
     looksAnchor = "where-to-look";
-    findingName = (view, finding) => {
-      const said2 = `${view.words.findingLabel} ${String(finding.finding.number)}`;
-      const shown = shownAs(view, finding);
-      return finding.placement.place === "body" && (shown === "block" || shown === "item") ? `[${said2}](#${findingAnchor(finding.finding.number)})` : said2;
-    };
+    findingName = (view, finding) => finding.placement.place === "line" ? `${view.words.findingLabel} ${String(finding.finding.number)}` : findingRef(view, finding);
     otherNeedOf = (finding) => {
       const need2 = needOf(finding);
       return need2 === "choice" || need2 === "new-review" ? need2 : null;
     };
-    needsItem = (finding) => finding.decision?.decision === "ask" && finding.question !== null || finding.departure !== null;
+    asksQuestion = (finding) => finding.decision?.decision === "ask" && finding.question !== null;
+    needsItem = (finding) => asksQuestion(finding) || finding.departure !== null;
     otherNeeding = (view) => view.findings.filter((finding) => !needsItem(finding) && otherNeedOf(finding) !== null);
     currentStatusFact = (view, finding) => finding.finding.status === decidedStatus(finding) ? [] : [[view.words.currentStatusLabel, view.words.statusValues[finding.finding.status]]];
     writtenTitle = (finding) => finding.left?.title ?? finding.written?.title;
@@ -47874,8 +47885,9 @@ var init_pull_request_form = __esm({
     repositoryPathLike = (path) => path !== "" && !path.includes("\\") && !/^[A-Za-z]:/.test(path) && path.split("/").every((name) => name !== "" && name !== "." && name !== "..");
     writerConditionOf = (view, condition2) => view.conditions?.find((entry) => entry.condition === condition2) ?? null;
     heldConditionsOf = (view) => heldIn(view.brief.conditions.state === "judged" ? view.brief.conditions : null);
-    othersSection = (view) => ({ lines: [view.words.othersHeading] });
-    postsNeedsText = (finding) => finding.decision?.decision === "ask" && finding.question !== null && (finding.written?.action ?? null) !== null || finding.departure !== null && (finding.written?.fix?.departure ?? null) !== null;
+    noConditionsValue = (view) => view.brief.conditions.state === "judged" ? view.words.none : view.words.notJudged;
+    othersSection = (view, say) => ({ lines: blocks([view.words.othersHeading], laterSection2(view, say).lines, leftSection(view, say).lines, aboutSection2(view).lines) });
+    postsNeedsText = (finding) => asksQuestion(finding) && (finding.written?.action ?? null) !== null || finding.departure !== null && (finding.written?.fix?.departure ?? null) !== null;
     stepElsewhere = 4e3;
   }
 });
