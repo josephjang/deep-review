@@ -40626,7 +40626,7 @@ var init_pull_request_words = __esm({
       commandLabel: "\uBA85\uB839",
       flagsLabel: "\uD568\uAED8 \uC4F0\uB294 \uC635\uC158 (\uD558\uB098)",
       needsWord: "\uD544\uC694:",
-      shortPlaces: { line: "\uD574\uB2F9 \uC904\uC758 \uB313\uAE00", body: "\uC774 \uBCF8\uBB38\uC5D0 \uC788\uC74C", left: "\uC218\uC815\uC774 \uBD88\uD544\uC694\uD55C \uC9C0\uC801 \uC0AC\uD56D \uBAA9\uB85D\uC5D0 \uC788\uC74C", later: "\uB098\uC911 \uBCC0\uACBD\uC73C\uB85C \uBBF8\uB8EC \uC9C0\uC801 \uC0AC\uD56D \uBAA9\uB85D\uC5D0 \uC788\uC74C" },
+      shortPlaces: { line: "\uD574\uB2F9 \uC904\uC758 \uB313\uAE00", body: "\uC774 \uBCF8\uBB38\uC5D0 \uC788\uC74C", left: "\uCC98\uC74C\uC5D0 \uADF8\uB300\uB85C \uB454 \uC9C0\uC801 \uC0AC\uD56D \uBAA9\uB85D\uC5D0 \uC788\uC74C", later: "\uB098\uC911 \uBCC0\uACBD\uC73C\uB85C \uBBF8\uB8EC \uC9C0\uC801 \uC0AC\uD56D \uBAA9\uB85D\uC5D0 \uC788\uC74C" },
       otherNeedsLabel: "\uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uD560 \uC77C\uC774 \uC788\uB294 \uB2E4\uB978 \uC9C0\uC801 \uC0AC\uD56D",
       looksHeading: "### \uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uC0B4\uD3B4\uBCFC \uACF3",
       looksNotice: "\uC774 \uC808\uC758 \uD56D\uBAA9\uC744 \uAE30\uB2E4\uB9AC\uB294 \uAC83\uC740 \uC5C6\uC73C\uBA70, \uB2F5\uBCC0\uD558\uB294 \uBA85\uB839\uB3C4 \uC5C6\uC2B5\uB2C8\uB2E4.",
@@ -40843,7 +40843,7 @@ var init_pull_request_words = __esm({
       minorCut: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C minor \uC9C0\uC801 \uC0AC\uD56D \uBAA9\uB85D\uC740 \uBE90\uC2B5\uB2C8\uB2E4. \uC2E4\uD589 \uBCF4\uACE0\uC11C\uC5D0 \uBAA8\uB450 \uC788\uC2B5\uB2C8\uB2E4.",
       outsideHeading: "### diff \uBC16\uC758 \uC9C0\uC801 \uC0AC\uD56D",
       outsideNotice: "GitHub\uB294 diff\uC5D0 \uC788\uB294 \uC904\uC5D0\uB9CC \uC904 \uB313\uAE00\uC744 \uBC1B\uC2B5\uB2C8\uB2E4. \uC544\uB798 \uC9C0\uC801 \uC0AC\uD56D\uC5D0\uB294 \uADF8\uB7F0 \uC904\uC774 \uC5C6\uC2B5\uB2C8\uB2E4.",
-      leftSummary: "\uC218\uC815\uC774 \uBD88\uD544\uC694\uD55C \uC9C0\uC801 \uC0AC\uD56D",
+      leftSummary: "\uCC98\uC74C\uC5D0 \uADF8\uB300\uB85C \uB454 \uC9C0\uC801 \uC0AC\uD56D",
       leaveReasons: {
         "outside-change-not-regression": "\uBCC0\uACBD \uBC94\uC704 \uBC16\uC774\uBA70 \uD68C\uADC0\uAC00 \uC544\uB2D8",
         superseded: "\uB2E4\uB978 \uC9C0\uC801 \uC0AC\uD56D\uC758 \uC218\uC815\uC73C\uB85C \uD574\uACB0\uB428",
@@ -40852,7 +40852,7 @@ var init_pull_request_words = __esm({
       },
       supersededByLabel: "\uD574\uACB0\uD558\uB294 \uC9C0\uC801 \uC0AC\uD56D",
       leftWhyLabel: "**\uC218\uC815\uC774 \uBD88\uD544\uC694\uD55C \uC774\uC720.**",
-      leftCut: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C \uC774 \uC218\uC815\uC774 \uBD88\uD544\uC694\uD55C \uC9C0\uC801 \uC0AC\uD56D\uB4E4\uC740 \uC5EC\uAE30\uC5D0 \uC801\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uC2E4\uD589 \uBCF4\uACE0\uC11C\uC5D0 \uBAA8\uB450 \uC788\uC2B5\uB2C8\uB2E4.",
+      leftCut: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C \uCC98\uC74C\uC5D0 \uADF8\uB300\uB85C \uB454 \uC9C0\uC801 \uC0AC\uD56D\uB4E4\uC740 \uC5EC\uAE30\uC5D0 \uC801\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uC2E4\uD589 \uBCF4\uACE0\uC11C\uC5D0 \uBAA8\uB450 \uC788\uC2B5\uB2C8\uB2E4.",
       laterSummary: "\uB098\uC911 \uBCC0\uACBD\uC73C\uB85C \uBBF8\uB8EC \uC9C0\uC801 \uC0AC\uD56D",
       laterCut: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C \uB098\uC911 \uBCC0\uACBD\uC73C\uB85C \uBBF8\uB8EC \uC9C0\uC801 \uC0AC\uD56D\uB4E4\uC740 \uC5EC\uAE30\uC5D0 \uC801\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uC2E4\uD589 \uBCF4\uACE0\uC11C\uC5D0 \uBAA8\uB450 \uC788\uC2B5\uB2C8\uB2E4.",
       settingNotices: {
@@ -40883,16 +40883,16 @@ var init_pull_request_words = __esm({
       modelNotice: "\uC774 \uB9AC\uBDF0\uC758 \uBB38\uC7A5\uC740 \uBAA8\uB378\uC774 \uAC80\uC99D \uC791\uC5C5\uC790\uC758 \uADFC\uAC70\uC640 deep-review\uC758 \uACB0\uC815\uC744 \uBC14\uD0D5\uC73C\uB85C \uC37C\uC73C\uBA70, \uADF8 \uADFC\uAC70\uB294 \uC2E4\uD589 \uBCF4\uACE0\uC11C\uC5D0 \uC788\uC2B5\uB2C8\uB2E4. \uAC80\uC99D\uB41C \uAC83\uC740 \uADF8 \uADFC\uAC70\uBFD0\uC785\uB2C8\uB2E4. \uD45C\uC640 \uC774\uB984 \uBD99\uC740 \uAC12\uC740 deep-review \uC790\uC2E0\uC758 \uAE30\uB85D\uC774\uBA70, \uBB38\uC7A5\uC774 \uADF8\uC640 \uB2E4\uB97C \uB54C\uB294 \uD45C\uC640 \uAC12\uC774 \uAE30\uC900\uC785\uB2C8\uB2E4.",
       noExplanation: "\uC774 \uC2E4\uD589\uC5D0\uB294 \uC124\uBA85 \uC791\uC5C5\uC790\uC758 \uC124\uBA85\uC774 \uAE30\uB85D\uB418\uC9C0 \uC54A\uC544, \uB9AC\uBDF0\uB294 \uAE30\uB85D\uACFC \uB2E4\uB978 \uC791\uC5C5\uC790\uC758 \uC6D0\uBB38\uC73C\uB85C \uC801\uC5C8\uC2B5\uB2C8\uB2E4.",
       missingLabel: "\uC774 \uB9AC\uBDF0\uC5D0 \uC5C6\uB294 \uC124\uBA85 \uC791\uC5C5\uC790\uC758 \uB2F5\uBCC0",
-      writerParts: { core: "\uBCC0\uACBD\uC758 \uD575\uC2EC", risk: "\uBCC0\uACBD\uC758 \uC704\uD5D8", conditions: "\uC0B4\uD3B4\uBCFC \uC774\uC720", summary: "\uC694\uC57D", areas: "\uC601\uC5ED", findings: "\uC9C0\uC801 \uC0AC\uD56D", left: "\uC218\uC815\uC774 \uBD88\uD544\uC694\uD55C \uC9C0\uC801 \uC0AC\uD56D", refuted: "\uBC18\uBC15\uB41C \uD6C4\uBCF4", "not-examined": "\uAC80\uD1A0\uD558\uC9C0 \uC54A\uC740 \uAC83" },
+      writerParts: { core: "\uBCC0\uACBD\uC758 \uD575\uC2EC", risk: "\uBCC0\uACBD\uC758 \uC704\uD5D8", conditions: "\uC0B4\uD3B4\uBCFC \uC774\uC720", summary: "\uC694\uC57D", areas: "\uC601\uC5ED", findings: "\uC9C0\uC801 \uC0AC\uD56D", left: "\uCC98\uC74C\uC5D0 \uADF8\uB300\uB85C \uB454 \uC9C0\uC801 \uC0AC\uD56D", refuted: "\uBC18\uBC15\uB41C \uD6C4\uBCF4", "not-examined": "\uAC80\uD1A0\uD558\uC9C0 \uC54A\uC740 \uAC83" },
       answeredAfterLabel: "\uC124\uBA85 \uC791\uC5C5\uC790\uAC00 \uC4F4 \uB4A4\uC5D0 \uB2F5\uBCC0\uD55C \uAC83",
       lastLabels: { engine: "\uB9AC\uBDF0\uD55C \uC5D4\uC9C4", runtime: "\uB7F0\uD0C0\uC784", models: "\uBAA8\uB378", run: "\uC2E4\uD589", commits: "\uCEE4\uBC0B" },
       leftOutNotice: "\uC774 \uB9AC\uBDF0\uC5D0\uB294 \uC2E4\uD589\uC758 \uBAA8\uB4E0 \uB0B4\uC6A9\uC774 \uB2F4\uACA8 \uC788\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C \uC544\uB798 \uC870\uAC01\uC744 \uBE90\uC2B5\uB2C8\uB2E4.",
       leftOutMoreSummary: "\uBE80 \uB0B4\uC6A9\uC744 \uC77D\uC744 \uC218 \uC788\uB294 \uACF3",
-      leftOutMore: "\uC2E4\uD589 \uBCF4\uACE0\uC11C\uB294 \uC774 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC758 \uCEF4\uD4E8\uD130\uC5D0 \uC788\uC2B5\uB2C8\uB2E4. \uC704 \uBA85\uB839\uC740 \uADF8 \uBCF4\uACE0\uC11C\uC5D0\uC11C \uC9C0\uC801 \uC0AC\uD56D \uD558\uB098\uB97C \uADFC\uAC70\uC640 \uD568\uAED8 \uBCF4\uC5EC \uC8FC\uBA70, \uACB0\uC815\uC740 \uADF8\uAC83\uC744 \uAE30\uB85D\uD55C \uC791\uC5C5\uC790\uC758 \uC6D0\uBB38\uC73C\uB85C \uBCF4\uC5EC \uC90D\uB2C8\uB2E4. deep-review \uC124\uBA85 \uC791\uC5C5\uC790\uAC00 \uC4F4 \uAE00 \uAC00\uC6B4\uB370 \uBE80 \uAC83\uC740 \uADF8 \uCEF4\uD4E8\uD130\uC5D0 \uC788\uB294 \uC124\uBA85 \uC791\uC5C5\uC790\uC758 \uB2F5\uBCC0\uC5D0 \uB0A8\uC544 \uC788\uC73C\uBA70, \uC774\uB97C \uBCF4\uC5EC \uC8FC\uB294 \uBA85\uB839\uC740 \uC5C6\uC2B5\uB2C8\uB2E4. \uB2E4\uC774\uC5B4\uADF8\uB7A8, \uC9C0\uC801 \uC0AC\uD56D\uC758 \uBCF8\uBB38, \uBC18\uBC15\uB41C \uD6C4\uBCF4\uC758 \uD55C \uC904, \uC218\uC815\uC774 \uBD88\uD544\uC694\uD55C \uC9C0\uC801 \uC0AC\uD56D\uC758 \uC774\uC720\uAC00 \uADF8\uB7F0 \uAE00\uC785\uB2C8\uB2E4. \uBAA8\uB4E0 \uB9AC\uBDF0\uC5D0 \uB611\uAC19\uC774 \uB4E4\uC5B4\uAC00\uB294 \uC124\uBA85\uC744 \uBCF4\uC5EC \uC8FC\uB294 \uBA85\uB839\uB3C4 \uC5C6\uC2B5\uB2C8\uB2E4.",
+      leftOutMore: "\uC2E4\uD589 \uBCF4\uACE0\uC11C\uB294 \uC774 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC758 \uCEF4\uD4E8\uD130\uC5D0 \uC788\uC2B5\uB2C8\uB2E4. \uC704 \uBA85\uB839\uC740 \uADF8 \uBCF4\uACE0\uC11C\uC5D0\uC11C \uC9C0\uC801 \uC0AC\uD56D \uD558\uB098\uB97C \uADFC\uAC70\uC640 \uD568\uAED8 \uBCF4\uC5EC \uC8FC\uBA70, \uACB0\uC815\uC740 \uADF8\uAC83\uC744 \uAE30\uB85D\uD55C \uC791\uC5C5\uC790\uC758 \uC6D0\uBB38\uC73C\uB85C \uBCF4\uC5EC \uC90D\uB2C8\uB2E4. deep-review \uC124\uBA85 \uC791\uC5C5\uC790\uAC00 \uC4F4 \uAE00 \uAC00\uC6B4\uB370 \uBE80 \uAC83\uC740 \uADF8 \uCEF4\uD4E8\uD130\uC5D0 \uC788\uB294 \uC124\uBA85 \uC791\uC5C5\uC790\uC758 \uB2F5\uBCC0\uC5D0 \uB0A8\uC544 \uC788\uC73C\uBA70, \uC774\uB97C \uBCF4\uC5EC \uC8FC\uB294 \uBA85\uB839\uC740 \uC5C6\uC2B5\uB2C8\uB2E4. \uB2E4\uC774\uC5B4\uADF8\uB7A8, \uC9C0\uC801 \uC0AC\uD56D\uC758 \uBCF8\uBB38, \uBC18\uBC15\uB41C \uD6C4\uBCF4\uC758 \uD55C \uC904, \uCC98\uC74C\uC5D0 \uADF8\uB300\uB85C \uB454 \uC9C0\uC801 \uC0AC\uD56D\uC758 \uC774\uC720\uAC00 \uADF8\uB7F0 \uAE00\uC785\uB2C8\uB2E4. \uBAA8\uB4E0 \uB9AC\uBDF0\uC5D0 \uB611\uAC19\uC774 \uB4E4\uC5B4\uAC00\uB294 \uC124\uBA85\uC744 \uBCF4\uC5EC \uC8FC\uB294 \uBA85\uB839\uB3C4 \uC5C6\uC2B5\uB2C8\uB2E4.",
       leftOutLabels: {
         whole: "\uD1B5\uC9F8\uB85C \uBE80 \uAC83",
         records: "\uAE30\uB85D\uB41C \uACB0\uC815\uC744 \uBE80 \uC9C0\uC801 \uC0AC\uD56D",
-        left: "\uC801\uC9C0 \uC54A\uC740 \uC218\uC815\uC774 \uBD88\uD544\uC694\uD55C \uC9C0\uC801 \uC0AC\uD56D",
+        left: "\uCC98\uC74C\uC5D0 \uADF8\uB300\uB85C \uB454 \uC9C0\uC801 \uC0AC\uD56D \uC911 \uC801\uC9C0 \uC54A\uC740 \uAC83",
         texts: "\uBCF8\uBB38\uC744 \uBE80 \uC9C0\uC801 \uC0AC\uD56D",
         lines: "\uC801\uC9C0 \uC54A\uC740 \uC9C0\uC801 \uC0AC\uD56D",
         commentRecords: "\uAE30\uB85D\uB41C \uACB0\uC815\uC744 \uBE80 \uB313\uAE00",
@@ -40929,7 +40929,7 @@ var init_pull_request_words = __esm({
       answersUsedLabel: "\uC870\uAC74\uC774 \uC4F4 \uB2F5\uBCC0",
       optionValues: { keeps: "\uCF54\uB4DC \uBCC0\uACBD \uC5C6\uC74C", edits: "\uCF54\uB4DC \uC218\uC815" },
       otherAnswersLabel: "\uADF8 \uBC16\uC758 \uB2F5\uBCC0",
-      notUsedLabels: { left: "\uC218\uC815\uC774 \uBD88\uD544\uC694\uD55C \uC9C0\uC801 \uC0AC\uD56D", minor: "\uC815\uCC45\uC774 \uB530\uC9C0\uC9C0 \uC54A\uB294 minor \uC9C0\uC801 \uC0AC\uD56D", assessor: "deep-review\uC758 \uB4F1\uAE09\uACFC \uCD5C\uC545\uC758 \uACBD\uC6B0" },
+      notUsedLabels: { left: "\uCC98\uC74C\uC5D0 \uADF8\uB300\uB85C \uB454 \uC9C0\uC801 \uC0AC\uD56D", minor: "\uC815\uCC45\uC774 \uB530\uC9C0\uC9C0 \uC54A\uB294 minor \uC9C0\uC801 \uC0AC\uD56D", assessor: "deep-review\uC758 \uB4F1\uAE09\uACFC \uCD5C\uC545\uC758 \uACBD\uC6B0" },
       notUsedValue: "\uC870\uAC74\uC5D0 \uC4F0\uC9C0 \uC54A\uC74C",
       noAssessorGrade: "\uC5C6\uC74C, \uD3C9\uAC00\uAC00 \uC2E4\uD328\uD568",
       policyReadAtLabel: "\uC815\uCC45\uC744 \uC77D\uC740 \uCEE4\uBC0B",
@@ -46893,7 +46893,7 @@ function needLine(view, finding, extra = []) {
   const review2 = finding.departure?.review;
   const at = answeredQuestion(finding) ? finding.question?.answer?.at : review2?.at;
   const facts = [];
-  if (need2 === "choice" && review2) facts.push([words.departureStatusLabel, review2.kind === "reject" ? words.rejectedShort : words.departureStatus.accepted]);
+  if (need2 === "choice" && review2) facts.push([words.departureStatusLabel, review2.kind === "reject" ? words.departureStatus.rejected : words.departureStatus.accepted]);
   if (at !== void 0) facts.push([words.answeredOnLabel, at]);
   return [
     factsLine([[words.needLabel, words.needValues[need2]]]),
@@ -46992,12 +46992,7 @@ function firstLine(view, finding, say, form) {
   const name = `${view.words.findingLabel} ${String(finding.finding.number)} (${valueList(firstValues(view, finding))})`;
   const title = form === "short" ? void 0 : writtenTitle(finding);
   const line = title === void 0 ? name : `${name}: ${say.prose(title)}`;
-  return form === "heading" ? `#### ${line}` : `**${line}**`;
-}
-function actionText(view, finding, say, approach) {
-  const action = finding.written?.action ?? null;
-  if (action !== null) return sentenceText(say.prose(action));
-  return recordedWords(view, "decider", say.sentence(firstSentence(approach)));
+  return form === "heading" ? `#### ${line.replace(/(\s)(#+)(\s*)$/, "$1\\$2$3")}` : `**${line}**`;
 }
 function questionFacts(view, finding) {
   const { words } = view;
@@ -47039,17 +47034,32 @@ function settledFacts(view, finding) {
   if (settled4.length === 0) return [];
   return [[factsLine([[view.words.settledByLabel, valueList([...new Set(settled4.map((entry) => view.words.settleSteps[entry.by]))])]])]];
 }
-function departureBlocks(view, finding, say, surface) {
+function decisionContent(finding, source) {
+  const written = source === "writer-first" ? finding.written : null;
+  const departure = written?.fix?.departure ?? null;
+  const approachWithDeparture = source === "recorded-details" && finding.departure !== null;
+  return {
+    ask: written?.ask ?? null,
+    departure,
+    approachWithDeparture,
+    record: {
+      approach: !approachWithDeparture,
+      departure: departure !== null || finding.departure === null,
+      options: source === "writer-first" || finding.question === null
+    }
+  };
+}
+function departureBlocks(view, finding, say, surface, content) {
   const { words } = view;
   const { departure } = finding;
   if (departure === null) return [];
-  const written = surface === "list" ? null : finding.written?.fix?.departure ?? null;
+  const written = content.departure;
   const text3 = [];
   if (written !== null) {
     text3.push([`${words.departureLabel} ${sentenceText(say.prose(written))}`]);
   } else {
     const record2 = departureRecord(view, finding, say);
-    if (surface === "list") record2.push(`- ${words.approachLabel}: ${say.sentence(departure.fix)}`);
+    if (content.approachWithDeparture) record2.push(`- ${words.approachLabel}: ${say.sentence(departure.fix)}`);
     text3.push([words.departureLabel], record2);
   }
   if (openDeparture(finding)) {
@@ -47066,36 +47076,34 @@ function departureRecord(view, finding, say) {
   const sentence2 = (text3) => sentenceText(say.words(text3));
   return [`- ${words.ruleLabel}: ${sentence2(departure.rule)}`, `- ${words.sourceLabel}: ${sentence2(departure.source)}`, `- ${words.factLabel}: ${say.sentence(departure.fact)}`];
 }
-function optionMarks(words, question, open2, option) {
-  const marks2 = words.optionMarks;
-  const values = [];
-  if (option.number === question.choice) values.push(marks2.recommended);
-  if (open2 && option.number === question.default) values.push(marks2.stands);
-  if (!open2 && option.number === question.answer?.option) values.push(marks2.chosen);
-  values.push(option.edits ? marks2.edits : marks2.keeps);
-  return values;
-}
-function optionsCards(words, question, open2, ask, say) {
+function optionsCards(words, question, ask, say) {
+  const open2 = question.answer === null || question.answer.option === null;
   const columns = words.optionColumns;
   const text3 = (writer, recorded) => writer === void 0 ? say.sentence(recorded) : sentenceText(say.prose(writer));
   return question.options.map((option) => {
+    const marks2 = words.optionMarks;
+    const values = [];
+    if (option.number === question.choice) values.push(marks2.recommended);
+    if (open2 && option.number === question.default) values.push(marks2.stands);
+    if (!open2 && option.number === question.answer?.option) values.push(marks2.chosen);
+    values.push(option.edits ? marks2.edits : marks2.keeps);
     const given = ask?.options.find((entry) => entry.number === option.number);
     return [
-      `**${words.optionLabel} ${String(option.number)}** (${valueList(optionMarks(words, question, open2, option))})`,
+      `**${words.optionLabel} ${String(option.number)}** (${valueList(values)})`,
       `- ${given === void 0 ? words.recorded.decider : columns.means}: ${text3(given?.means, option.option)}`,
       `- ${columns.cost}: ${text3(given?.cost, option.cost)}`,
       `- ${columns.rule}: ${text3(given?.rule, option.rule)}`
     ];
   });
 }
-function questionBlocks(view, finding, say, surface) {
+function questionBlocks(view, finding, say, surface, content) {
   const { words } = view;
   const { question } = finding;
   if (question === null) return [];
-  const ask = surface === "list" ? null : finding.written?.ask ?? null;
+  const { ask } = content;
   const asked = ask === null ? recordedWords(view, "decider", say.sentence(question.question)) : sentenceText(say.prose(ask.question));
   const open2 = openQuestion(finding);
-  const parts = [[`${words.questionLabel} ${asked}`], ...optionsCards(words, question, open2, ask, say)];
+  const parts = [[`${words.questionLabel} ${asked}`], ...optionsCards(words, question, ask, say)];
   if (ask !== null) parts.push([`${words.recommendationLabel} ${sentenceText(say.prose(ask.recommendation))}`]);
   if (open2) {
     const command = factsLine([[words.commandLabel, codeSpan(answerCommand(view.state.id, finding.finding.number, "--option <k>"))]]);
@@ -47103,7 +47111,7 @@ function questionBlocks(view, finding, say, surface) {
   }
   return parts;
 }
-function recordBlocks(view, finding, say, shape) {
+function recordBlocks(view, finding, say, shape, content) {
   const { words } = view;
   if (!hasRecord(finding)) return [];
   const { decision } = finding;
@@ -47115,12 +47123,11 @@ function recordBlocks(view, finding, say, shape) {
   }
   const recorded = [];
   if (decision.decision === "fix") {
-    if (shape === "folded" || finding.departure === null) recorded.push(`- ${words.approachLabel}: ${say.sentence(decision.fix.approach)}`);
+    if (content.record.approach) recorded.push(`- ${words.approachLabel}: ${say.sentence(decision.fix.approach)}`);
     for (const option of decision.fix.rejected) recorded.push(`- ${words.rejectedLabel}: ${say.sentence(option.option)} ${words.rejectedWhyLabel}: ${say.sentence(option.reason)}`);
-    const restated = shape === "folded" && finding.written?.fix?.departure !== null && finding.written?.fix?.departure !== void 0;
-    if (decision.departure !== null && (restated || finding.departure === null)) recorded.push(...departureRecord(view, finding, say));
+    if (decision.departure !== null && content.record.departure) recorded.push(...departureRecord(view, finding, say));
   }
-  if (decision.decision === "ask" && (shape === "folded" || finding.question === null)) {
+  if (decision.decision === "ask" && content.record.options) {
     if (finding.question === null) recorded.push(`- ${words.questionRecordLabel}: ${say.sentence(decision.ask.question)}`);
     decision.ask.options.forEach((option, index2) => recorded.push(`- ${words.optionLabel} ${String(index2 + 1)}: ${say.sentence(option.option)} ${words.costLabel}: ${say.sentence(option.cost)} ${words.ruleLabel}: ${say.sentence(option.rule)}`));
   }
@@ -47134,11 +47141,13 @@ function recordBlocks(view, finding, say, shape) {
 function decisionBlocks(view, finding, say, surface) {
   const { words } = view;
   const { decision } = finding;
+  const content = decisionContent(finding, "writer-first");
   if (decision?.decision === "fix") {
-    const action = actionText(view, finding, say, decision.fix.approach);
-    return [[`${words.actionLabel} ${action}`], ...settledFacts(view, finding), ...departureBlocks(view, finding, say, surface), recordBlocks(view, finding, say, "folded")];
+    const writtenAction = finding.written?.action ?? null;
+    const action = writtenAction === null ? recordedWords(view, "decider", say.sentence(firstSentence(decision.fix.approach))) : sentenceText(say.prose(writtenAction));
+    return [[`${words.actionLabel} ${action}`], ...settledFacts(view, finding), ...departureBlocks(view, finding, say, surface, content), recordBlocks(view, finding, say, "folded", content)];
   }
-  if (decision?.decision === "ask") return [...questionBlocks(view, finding, say, surface), recordBlocks(view, finding, say, "folded")];
+  if (decision?.decision === "ask") return [...questionBlocks(view, finding, say, surface, content), recordBlocks(view, finding, say, "folded", content)];
   return [];
 }
 function checkedLines(view, finding, say) {
@@ -47153,14 +47162,9 @@ function caseLink(view, cited) {
   const link = `[${codeSpan(inlineText(`${cited.path}:${range}`))}](${blobUrl(view.pullRequest, cited.side === "head" ? view.scope.head : view.scope.base, cited.path, cited.from, cited.to)})`;
   return cited.side === "head" ? link : labeledValue(view.words.atBaseLabel, link);
 }
-function codeLines(view, finding, say, minor) {
-  const { words } = view;
-  const cases = !minor && finding.written !== null ? finding.written.cases : [];
-  if (cases.length > 0) return [`${words.codeLabel}:`, ...cases.map((cited) => `- ${caseLink(view, cited.lines)} ${sentenceText(say.prose(cited.sentence))}`)];
-  return [];
-}
 function findingParts(view, finding, say, surface) {
   const minor = isMinor(finding);
+  const cases = !minor && finding.written !== null ? finding.written.cases : [];
   const drawn = findingDiagramShown(finding) ? finding.written?.diagram ?? null : null;
   const diagram = drawn === null ? [] : view.leftOut.diagrams ? [[view.words.findingDiagramCut]] : [[say.diagram(drawn)]];
   return {
@@ -47168,7 +47172,7 @@ function findingParts(view, finding, say, surface) {
     explanation: blocks(rankingLine(view, finding, say), ...unexplainedBlocks(view, finding, say), ...problemBlocks(view, finding, say), ...diagram),
     decision: blocks(...lateOriginLines(view, finding, say), ...decisionBlocks(view, finding, say, surface)),
     evidence: blocks([verdictLine(view, finding)], unconfirmedFold(view, finding, say), minor ? [] : checkedLines(view, finding, say)),
-    code: codeLines(view, finding, say, minor)
+    code: cases.length > 0 ? [`${view.words.codeLabel}:`, ...cases.map((cited) => `- ${caseLink(view, cited.lines)} ${sentenceText(say.prose(cited.sentence))}`)] : []
   };
 }
 function commentOf(view, finding, cache) {
@@ -47762,6 +47766,7 @@ function listFold(view, say, findings, words) {
 }
 function leftBlock(view, finding, say) {
   const { words } = view;
+  const content = decisionContent(finding, "recorded-details");
   const leave = finding.decision?.decision === "leave" ? finding.decision : null;
   const by = leave?.leave.supersededBy ?? null;
   const byFinding = by === null ? null : view.findings.find((candidate) => candidate.finding.id === by || candidate.finding.merged.includes(by)) ?? null;
@@ -47777,11 +47782,11 @@ function leftBlock(view, finding, say) {
     ...settingNoticeLines(view, finding, say),
     ...lateOriginLines(view, finding, say),
     ...lateAnswerSettingLines(view, finding),
-    ...questionBlocks(view, finding, say, "list"),
-    ...departureBlocks(view, finding, say, "list"),
+    ...questionBlocks(view, finding, say, "block", content),
+    ...departureBlocks(view, finding, say, "block", content),
     ...settledFacts(view, finding),
     [verdictLine(view, finding)],
-    finding.left === null ? choiceRecord(view, finding, say) : recordBlocks(view, finding, say, "inline")
+    finding.left === null ? choiceRecord(view, finding, say) : recordBlocks(view, finding, say, "inline", content)
   );
 }
 function choiceRecord(view, finding, say, only = "all") {
