@@ -419,6 +419,9 @@ export const plausibleFix = (view: FindingView): boolean => view.decision?.decis
 /** Whether a finding's question waits on a person: it has no answer, or an answer with no option. */
 export const openQuestion = (view: FindingView): boolean => view.question !== null && (view.question.answer === null || view.question.answer.option === null);
 
+/** Whether a finding has a question that no longer waits on a person: the complement of `openQuestion` among the findings that have one. */
+export const answeredQuestion = (view: FindingView): boolean => view.question !== null && !openQuestion(view);
+
 /** Whether a finding's fix against a written rule waits on a person: no one has accepted or rejected it. */
 export const openDeparture = (view: FindingView): boolean => view.departure !== null && view.departure.review === null;
 
