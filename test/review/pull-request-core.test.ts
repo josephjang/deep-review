@@ -43,7 +43,7 @@ const bodyOf = (state: RunState, answer: WriterAnswer | null, change: { readonly
 
 // R1, R3, R4, R10, R11, R12, TD4 of the core of the change on the pull request.
 describe('the core of the change in the body', () => {
-  it('opens the body with the writer\'s core, right after the status table and before the summary, never cut, its sources as links', () => {
+  it('opens the body with the writer\'s core, right after the status table and before the summary, never cut, its first paragraph, reason and notice in view and the rest folded, its sources as links', () => {
     const body = bodyOf(cored(), answerWith(writerCore()));
     includes(body, '| not assessed, older run |\n\n### What this change does\n\n**parse() accepts an empty file**\n\n');
     assert.ok(body.indexOf('### What this change does') < body.indexOf('### Summary'));
@@ -54,19 +54,36 @@ describe('the core of the change in the body', () => {
       '',
       'parse(), which reads a file into a value, now returns null for an empty file instead of throwing.',
       '',
-      'Its callers check for the null.',
-      '',
       '**Why.** The commit says that an empty file is a valid input.',
+      '',
+      'A model wrote this account from the code and the commit messages of the change. No verifier examined it.',
+      '',
+      '<details><summary>More about this change. Paragraphs: 1. Sources: 3. Diagrams: 1.</summary>',
       '',
       `Sources: [\`abcdef12\`](https://github.com/octo/parse/commit/${commits[0]!}), [\`src/a.ts\`](https://github.com/octo/parse/blob/${head}/src/a.ts), [\`src/gone.ts\`](https://github.com/octo/parse/blob/${base}/src/gone.ts).`,
       '',
+      'Its callers check for the null.',
+      '',
       '```mermaid\nflowchart LR\n  E["empty file"] --> N["null"]\n```',
       '',
-      'This is deep-review\'s reading of the change, which a model wrote from its code and its commit messages; no verifier examined it.',
+      '</details>',
       '',
       riskOlder,
       '',
     ].join('\n'));
+  });
+
+  it('folds the sources, the paragraphs after the first and the diagram under a title that counts each that it holds, and writes no fold when there is nothing to hold (R4 of the status first)', () => {
+    const coreOf = (core: Core): string => section(bodyOf(cored(), answerWith(core)), '### What this change does');
+    const one = coreOf(writerCore({ what: 'parse() now returns null for an empty file.' }));
+    includes(one, 'parse() now returns null for an empty file.\n\n**Why.** The commit says that an empty file is a valid input.\n\n');
+    includes(one, '<details><summary>More about this change. Sources: 3. Diagrams: 1.</summary>\n\nSources: ');
+    const more = coreOf(writerCore({ what: 'First.\n\nSecond.\n\nThird.', whyFrom: [], diagram: null }));
+    assert.ok(more.startsWith('### What this change does\n\n**parse() accepts an empty file**\n\nFirst.\n\n**Why.** '), more);
+    includes(more, '<details><summary>More about this change. Paragraphs: 2.</summary>\n\nSecond.\n\nThird.\n\n</details>');
+    const none = coreOf(writerCore({ what: 'Alone.', whyFrom: [], diagram: null }));
+    assert.ok(!none.includes('<details>'), none);
+    includes(none, 'Alone.\n\n**Why.** The commit says that an empty file is a valid input.\n\nA model wrote this account from the code and the commit messages of the change. No verifier examined it.\n');
   });
 
   it('gives as a fact that the change states no reason, and names a commit as code when the caller could not read the commits or the source begins no single commit', () => {
@@ -104,9 +121,13 @@ describe('the core of the change in the body', () => {
       '',
       `**Why.** ${changeReading.why}`,
       '',
+      'This is the account of deep-review\'s triage, the first worker to read the change, written before the review in its own words; no verifier examined it.',
+      '',
+      '<details><summary>More about this change. Sources: 1.</summary>',
+      '',
       `Sources: \`${changeReading.whyFrom[0]!}\`.`,
       '',
-      'This is the account of deep-review\'s triage, the first worker to read the change, written before the review in its own words; no verifier examined it.',
+      '</details>',
       '',
       riskOlder,
       '',
@@ -140,11 +161,12 @@ describe('the core of the change in the body', () => {
     const inKorean = (history: Parameters<typeof withCoreForm>[0]): RunState => withRemoved(withAccount(withCoreForm(withSettings(history, { 'review.language': 'ko' }, { 'review.language': 'repository' })).fold()));
     const writer = bodyOf(inKorean(run()), answerWith(writerCore()));
     includes(writer, '### 이 변경이 하는 일\n\n**parse() accepts an empty file**');
-    includes(writer, `**이유.** The commit says that an empty file is a valid input.\n\n출처: [\`abcdef12\`](https://github.com/octo/parse/commit/${commits[0]!}), [\`src/a.ts\`]`);
-    includes(writer, '이 내용은 모델이 변경의 코드와 커밋 메시지를 읽고 쓴 deep-review의 해석이며, 어떤 검증자도 검토하지 않았습니다.');
+    includes(writer, '**이유.** The commit says that an empty file is a valid input.\n\n이 설명은 모델이 변경의 코드와 커밋 메시지를 보고 썼습니다. 검증 작업자는 이 설명을 검토하지 않았습니다.\n\n<details><summary>이 변경에 대해 더 보기. 문단: 1. 출처: 3. 다이어그램: 1.</summary>');
+    includes(writer, `\n\n출처: [\`abcdef12\`](https://github.com/octo/parse/commit/${commits[0]!}), [\`src/a.ts\`]`);
     const triage = bodyOf(inKorean(run(undefined, explanation(worker(60), { dropped: [{ part: 'core', failures: ['x'] }] }))), answerWith(null));
     includes(triage, `deep-review 분류 작업자(triage)의 원문: **${changeReading.title}**`);
-    includes(triage, `**이유.** ${changeReading.why}\n\n출처: \`${changeReading.whyFrom[0]!}\`.`);
+    includes(triage, `**이유.** ${changeReading.why}\n\n`);
+    includes(triage, `<details><summary>이 변경에 대해 더 보기. 출처: 1.</summary>\n\n출처: \`${changeReading.whyFrom[0]!}\`.\n\n</details>`);
     includes(triage, '이 내용은 변경을 가장 먼저 읽는 deep-review의 분류 작업자(triage)가 리뷰 전에 자기 말로 쓴 설명이며, 어떤 검증자도 검토하지 않았습니다.');
     includes(triage, '이 리뷰에 없는 설명 모델의 답: 변경의 핵심');
   });

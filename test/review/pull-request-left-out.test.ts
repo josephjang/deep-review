@@ -65,7 +65,7 @@ describe('the pieces a body leaves out one finding at a time', () => {
     excludes(after, 'Caller->>parse: an empty file');
     includes(after, '### Finding 1');
     includes(after, 'To fit the length GitHub takes, the diagram of this finding is left out; the writer\'s answer on the machine that holds the run keeps it.');
-    includes(after, '**parse() accepts an empty file**\n\nparse() now returns null for an empty file.\n\nReason: none stated in the change\'s commit messages or documents.\n\nTo fit the length GitHub takes, the diagram of the change is left out; the writer\'s answer on the machine that holds the run keeps it.\n\nThis is deep-review\'s reading of the change');
+    includes(after, '**parse() accepts an empty file**\n\nparse() now returns null for an empty file.\n\nReason: none stated in the change\'s commit messages or documents.\n\nA model wrote this account from the code and the commit messages of the change. No verifier examined it.\n\n<details><summary>More about this change</summary>\n\nTo fit the length GitHub takes, the diagram of the change is left out; the writer\'s answer on the machine that holds the run keeps it.\n\n</details>');
   });
 
   it('gives a minor finding whose text left an item with its anchor, its line and the command that prints it, apart from the blocks of the others (R2 row 6)', () => {
