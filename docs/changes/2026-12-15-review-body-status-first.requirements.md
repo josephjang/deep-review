@@ -507,12 +507,13 @@ The change is accepted by real runs, as principle 12 of the vision note requires
 - The same pull request is reviewed in Korean and printed with `publish --dry-run`. The author reads the Korean body.
 - One real approving review is posted on a small pull request of a test repository with `review.approval = "clean"` (PD19). The posting account is not the account that opened the pull request. A person reads the review on GitHub.
 
-For each real review, a person makes these 5 checks and records the result:
+For each real review, a person makes these 6 checks and records the result:
 
 - The top says what the review asks.
 - The first paragraph of the core states alone what the change does (PD16).
 - Each link of the index goes where its label says.
 - Each fold opens on GitHub.
+- Each diagram inside a fold renders when the fold opens. Before this change no fold of the body holds a diagram.
 - The fold "About this review" has what a reader looks for there.
 
 ## The earlier requirements that this proposal amends

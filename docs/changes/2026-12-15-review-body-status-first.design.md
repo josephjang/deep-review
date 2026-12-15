@@ -375,7 +375,7 @@ The label and the count of a group are a line of facts, not a heading. A heading
 
 ### TD10: The fold of the core is written by `details`, with an empty line after the summary
 
-`details` joins its parts with an empty line, so GitHub renders the Markdown inside the fold. That Markdown is the links of the sources, the paragraphs and the Mermaid diagram. The folds of before this change use the same helper. The acceptance run looks at the diagram inside the fold on GitHub.
+`details` joins its parts with an empty line, so GitHub renders the Markdown inside the fold. That Markdown is the links of the sources, the paragraphs and the Mermaid diagram. The folds of before this change use the same helper. The acceptance runs look at each diagram inside a fold on GitHub: the diagram of the core and the fixed diagram of "About this review" (TR2).
 
 ### TD11: The sentence of the guide is its own commit
 
@@ -436,7 +436,9 @@ The 6 recorded runs are rendered with the new renderer. For each one, the accept
 
 ### T7: The acceptance runs
 
-deep-review reviews the pull request of this change and posts the review, in English. A person reads it in the Conversation tab and records the checks of R20. The same pull request is reviewed in Korean and printed with `publish --dry-run`, and the author reads the Korean body. One real approving review is posted on a small pull request of a test repository with `review.approval = "clean"` (PD19). The posting account is not the account that opened the pull request. A person opens its fold on GitHub and reads the table inside. In each real review, the person also reads the first paragraph of the core, and records if it states alone what the change does (PD16). The reader tests of M4 run on the posted English body and on the Korean body.
+deep-review reviews the pull request of this change and posts the review, in English. A person reads it in the Conversation tab and records the checks of R20. The same pull request is reviewed in Korean and printed with `publish --dry-run`, and the author reads the Korean body.
+
+One real approving review is posted on a small pull request of a test repository with `review.approval = "clean"` (PD19). The posting account is not the account that opened the pull request. A person opens its fold on GitHub and reads the table inside. In each posted review, the person opens each fold that holds a diagram and records if GitHub draws the diagram (TR2). In each real review, the person also reads the first paragraph of the core, and records if it states alone what the change does (PD16). The reader tests of M4 run on the posted English body and on the Korean body.
 
 ### T8: The checks of the repository
 
@@ -450,7 +452,9 @@ deep-review reviews the pull request of this change and posts the review, in Eng
 
 ### TR2: Markdown inside a fold
 
-GitHub renders Markdown inside a `details` element only after an empty line. The body of before this change already has a table inside a fold (the minor table) and a Mermaid diagram inside a fold. So the means is proven. The fold of the approval block holds a table, which a person reads on GitHub in the approving review of the acceptance (PD19).
+GitHub renders Markdown inside a `details` element only after an empty line. The body of before this change has a table inside a fold: the table of the minor findings. No fold of that body holds a Mermaid diagram. So the means is proven for a table and not for a diagram.
+
+After this change 2 folds can hold a diagram. The fold of the core holds the diagram of the writer, and the fold "About this review" holds the fixed diagram. In each posted review of the acceptance, a person opens each fold with a diagram on GitHub and records if GitHub draws it (R20, T7). The fold of the approval block holds a table, which a person reads on GitHub in the approving review of the acceptance (PD19).
 
 ### TR3: Many expected texts change
 
