@@ -4,7 +4,7 @@
 
 ## Summary
 
-This design changes the functions of `src/review/pull-request-form.ts` that write the text of one finding, and the 2 tables of words in `src/review/pull-request-words.ts`. It adds one function to `src/review/pull-request-view.ts`, beside the helper `needOf`. It changes no other module of the engine. `publish.ts`, the ledger and the fit of the body keep their code.
+This design changes the functions of `src/review/pull-request-form.ts` that write the text of one finding, and the 2 tables of words in `src/review/pull-request-words.ts`. It selects the facts of the second line beside `needOf` in `src/review/pull-request-view.ts`. The functions for bold lines and headings are in `src/review/markdown.ts`. `publish.ts`, the ledger and the fit of the body keep their code.
 
 The text of a finding gets the new order of the requirements (A1). A line comment, a finding that the body prints in full and the shortest form of a comment use the same functions. The blocks of the 2 folded lists use the functions of the first lines too (PD12 of the requirements).
 
@@ -38,17 +38,17 @@ The part `decision` holds the notices of a late origin and `decisionBlocks`. The
 
 ### D1: `firstLine` replaces `findingHeading`
 
-A new function gives the first line of R1. It takes the finding and a flag that says if the title is on the line.
+`firstLine` returns the first line of R1 as a string. Its last argument selects one of 3 forms.
 
 ```ts
-function firstLine(view: FormView, finding: FindingView, say: Speaker, title: boolean): string[]
+function firstLine(view: FormView, finding: FindingView, say: Speaker, form: 'bold' | 'heading' | 'short'): string
 ```
 
-The values in parentheses are `valueList` of the severity, `decisionValues[decisionValue(finding)]`, and the parts of `verdictText` when the verdict is `PLAUSIBLE`: the word `PLAUSIBLE` and `unverifiedMark`. With a title of the writer, the result is one line: `**<name> (<values>): <title>**`. With no title of the writer or with `title` false, the result is the bold name and values alone.
+The values in parentheses are `valueList` of the severity, `decisionValues[decisionValue(finding)]`, and the parts of `verdictText` when the verdict is `PLAUSIBLE`: the word `PLAUSIBLE` and `unverifiedMark`. The `bold` form gives `**<name> (<values>): <title>**`. Omit the colon and title if the writer gave no title. The `short` form always gives only the bold name and values.
 
-`commentOf` calls `firstLine` in place of `findingHeading`. `inFullBlock` writes `#### ` and the same text without the bold marks, because a heading is bold already. The anchor element stays on its own line above the heading.
+`commentOf` calls `firstLine` in place of `findingHeading`. For `inFullBlock`, the `heading` form supplies the `#### ` prefix and omits the bold marks. The anchor element stays on its own line above the heading.
 
-In a heading, escape the first of any final hashes that follow a space. Otherwise Markdown treats them as the end of the heading and hides the last character in a title like "Parser drops a trailing #". Keep hashes that already have an escape or sit inside a code span. The bold line of a comment needs no such escape.
+The functions in `markdown.ts` protect the title at the end of the line. In a heading, escape the first of any final hashes that follow a space. Otherwise Markdown treats them as the end of the heading and hides the last character in a title like "Parser drops a trailing #". Keep hashes that already have an escape or sit inside a code span. In a bold line, add one backslash after an odd run of final backslashes so the last one cannot escape the closing bold marks.
 
 The name of the finding is `findingLabel` and the number, as before this change. The first line is never a link, in a comment or in a block.
 
@@ -60,11 +60,11 @@ A new function gives the second line of R2.
 function needLine(view: FormView, finding: FindingView, extra: readonly (readonly [string, string])[] = []): string
 ```
 
-It joins, with one space: `factsLine([[words.needLabel, words.needValues[needOf(finding)]]])`, the fixed notice `words.needSentences[needKeyOf(finding)]`, and `factsLine` of the facts when there is one. For a reviewed departure with `needOf(finding) === 'choice'`, the first fact uses `departureStatusLabel`. It gives `departureStatus.accepted` for acceptance and `departureStatus.rejected` for rejection, including its rule-following consequence (PD16). Rows 8 and 9 already state the result, so they take no such fact.
+`needLineOf` selects the need, notice key, extra departure result and answer time together. `needLine` joins the labeled need, `words.needSentences[key]` and any facts with one space between them. For a reviewed departure with a remaining choice, the first fact uses `departureStatusLabel`. It gives `departureStatus.accepted` for acceptance and `departureStatus.rejected` for rejection, including its rule-following consequence (PD16). Rows 8 and 9 already state the result, so they take no such fact.
 
 Next comes `answeredOnLabel` with the time of an answered question or a reviewed departure, then `extra`, then `currentStatusFact`. Give the time only once. `leftBlock` passes the reason of the list and the finding that supersedes as `extra` (D11).
 
-`needKeyOf` gives the key of the fixed notice. It is a pure function of the finding, in the view module beside `needOf`, so the tests of `needOf` cover it. Table 1 gives its rule: the first row whose test is true gives the key.
+`needLineOf` calls `needOf` once and passes the result to `needKeyOf`. The first matching row of Table 1 gives the key.
 
 | Order | Test | Key |
 |---|---|---|
@@ -169,7 +169,7 @@ function verdictLine(view: FormView, finding: FindingView): string
 
 It returns `factsLine` of `verdictLabel` with `verdictText`, and `checkedByLabel` with the value of the basis when the record has one. For a finding that no verifier examined, the fixed notice `unconfirmedUnverified` follows on the same line. An older run can hold a `PLAUSIBLE` verdict with no reason of the verifier and no reason of the writer. For such a verdict, the fixed notice `unconfirmedBefore` follows on the same line.
 
-`unconfirmedBlocks` becomes `unconfirmedFold`. For a `PLAUSIBLE` verdict with a text of the writer or with recorded words of the verifier, it returns a fold. The fold title is `unconfirmedSummary`, and when the verifier gave a kind, a colon and `unconfirmedKinds[kind]` as a labeled value. The fold holds the text of the writer, or the recorded words of the verifier under their label. In each other case it returns nothing.
+`unconfirmedBlocks` becomes `unconfirmedReason`. In comments and full blocks, it uses the `folded` form. For a `PLAUSIBLE` verdict with a text of the writer or with recorded words of the verifier, it returns a fold. The fold title is `unconfirmedSummary`, and when the verifier gave a kind, a colon and `unconfirmedKinds[kind]` as a labeled value. The fold holds the text of the writer, or the recorded words of the verifier under their label. In each other case it returns nothing.
 
 `details` writes the fold, with an empty line after the fold title and before the closing tag, as each fold of the form has. The entries `unconfirmedLabel` and `whyPlausibleLabel` leave.
 
@@ -190,16 +190,17 @@ A critical or major finding with no cases had the link to its own line as its li
 - `needLine`, with the reason of the list and the finding that supersedes as `extra`
 - `placeLine` with `link` true
 - `titleText` under the label of the ranking when the writer gave no title, as in D4
-- the reason under `leftWhyLabel`
+- the original reason under `leftWhyLabel`, `**Why deep-review originally left it.**` in English
 - the notices of the setting and of a late origin or answer
-- the question or departure with its details when the brief gives one (R13)
+- the details of a question or fix that returns (R13)
 - `settledFacts`
 - `verdictLine`
+- the kind and recorded reason of a restored `PLAUSIBLE` question, when available
 - the record in view.
 
-The line of the link to the code that `leftBlock` writes today leaves, because `placeLine` gives it. The block gets no fold of the reason for a `PLAUSIBLE` verdict. It has none today, and the record in view holds the verifier's choice.
+`placeLine` supplies the link to the code. A question that returns takes the kind and reason from `finding.unconfirmed`, independently of the choices in its record. Reuse the label and verifier text of D9 inside the list without another fold. Keep both after an answer. For an unverified finding or a verdict without a recorded reason, keep the notice on the verdict line.
 
-Use `finding.question` and `finding.departure` for the details. The decision alone can name a question or a departure that a setting still leaves. When both fields are null, keep the existing treatment of the record. A change of need does not move the block.
+Use `finding.question` and `finding.departure` for the details. The decision alone can name a question or a departure that a setting still leaves. For an ordinary fix with current reason `fix`, show the full recorded approach under `actionLabel`. A change of need does not move the block.
 
 For a question, use `questionBlocks` with the notice for the body (D6, D7). In a list the writer gives at most a title and a reason. The cards use the recorded options of the decider. For a departure, give the recorded rule, source and fact from `departureRecord` and the full approach from `departure.fix` under `approachLabel`. Use the same cleaning and labels for recorded words as in the rest of the form.
 
@@ -213,7 +214,7 @@ Keep each recorded option or approach once in this block. When the details alrea
 
 `commentOf` keeps its 3 renders and its limit. The shortest form becomes:
 
-- `firstLine` with `title` false
+- `firstLine` with `form` set to `'short'`
 - `needLine`
 - `placeLine` with `link` false
 - `verdictLine`
@@ -270,7 +271,7 @@ These entries stay with no change in English, because the body or another part r
 
 ### D14: The Korean words of the whole review
 
-R15 of the requirements gives one Korean word to each term. The change is in the Korean table of `pull-request-words.ts` alone. No function of the form changes for it, and no English entry changes. Table 3 gives each of the 65 short Korean values that change. `recordNotice` changes in both languages, and Table 2 gives it. A value of a record has the key of the record, a point and its own key.
+R15 of the requirements gives one Korean word to each term. The change is in the Korean table of `pull-request-words.ts` alone. D11 gives the English change to `leftWhyLabel`. Table 3 gives each of the 65 short Korean values that change. `recordNotice` changes in both languages, and Table 2 gives it. A value of a record has the key of the record, a point and its own key.
 
 | Key | Korean before this change | Korean after this change |
 |---|---|---|
@@ -362,7 +363,7 @@ The Korean text of the second line is not a translation word for word. The entri
 
 ### TD1: The key of the sentence is beside `needOf`, and the sentence is in the words
 
-`needKeyOf` is in `pull-request-view.ts`, beside `needOf`. The view module holds each predicate of a finding, and the form module only renders. The 13 fixed notices are entries of `PullRequestWords`, as each fixed notice of the form is. So a new language is one more table of strings, and no code holds an English word.
+`needLineOf` and `needKeyOf` are in `pull-request-view.ts`, beside `needOf`. The view module holds each predicate of a finding, and the form module only renders. The 13 fixed notices are entries of `PullRequestWords`, as each fixed notice of the form is. So a new language is one more table of strings, and no code holds an English word.
 
 The design rejected a table with the pair of the need and the reason as its key. That table has 45 cells, and most of them can never occur. A key of 13 values has one entry for each state that can occur.
 
@@ -376,7 +377,7 @@ The order of the fit names a piece by a kind and a finding. This design adds no 
 
 ### TD4: The heading of a block holds the first line as plain text
 
-A Markdown heading is bold on GitHub. So `inFullBlock` writes the first line without the bold marks, after `#### `. A code span in the title stays a code span. The index links to the `a` element above the heading, as before this change. So the length of the heading changes no link.
+A Markdown heading is bold on GitHub. So `inFullBlock` uses the `heading` form of `firstLine`, which supplies `#### ` without bold marks. A code span in the title stays a code span. The index links to the `a` element above the heading, as before this change. So the length of the heading changes no link.
 
 ### TD5: The fixed notice of the second line does not depend on the state of the fix pass
 
@@ -422,9 +423,9 @@ For the last case, check that the action and answer command are absent and the r
 
 The tests also render each case as a block under "Findings outside the diff". They assert the heading, the line of the place and the notice of how to answer. Without a title, check that the need precedes the ranking in the comment, the full block and both lists.
 
-### T2: Tests of `needKeyOf`
+### T2: Tests of `needLineOf`
 
-One test for each of the 13 rows of Table 1 gives a fixture and compares the key. One test reads each finding of each fixture of the tests. It asserts that `needKeyOf` and `needOf` agree: a need that is not `nothing` gives the key of that need. The compiler checks that the final `switch` names each of the 9 reasons.
+One test for each of the 13 rows of Table 1 gives a fixture and compares the key. One test reads each finding of each fixture of the tests. It checks the result of `needLineOf` against `needOf`. Each need other than `nothing` gives the key of that need. The compiler checks that the final `switch` names each of the 9 reasons.
 
 For each reviewed departure with an open choice, check that row 4 wins. The second line gives the result just before the time. A rejection says that the fix follows the rule. Test both languages, the full and shortest comment and the blocks of the body. Check that no command asks for the review again. Without the choice, check that rows 8 and 9 give the result only in the notice.
 
@@ -454,6 +455,8 @@ Use a folded history for each of `leave` and `follow-up`. Start with an existing
 
 Test a question and a departure with and without a text of the writer for the list. Check the recorded question, the cards and marks or the rule, source, fact and complete approach. Check the exact commands and the notice for a block in both languages. Before the correction, the setting still applies and no command asks for an answer. After an answer, check the chosen option or the review result and the absence of an answer command.
 
+Check the full approach of an ordinary fix, with and without the writer's text. For a restored `PLAUSIBLE` question, check the kind and the verifier's own words before and after an answer.
+
 Make the record too long, then the entire block. Check that the first cut keeps the details without duplicate options or approaches. When the block leaves, check the notice and the reference to the report instead of a link to a missing anchor.
 
 ### T7: The recorded runs
@@ -476,7 +479,7 @@ R17 of the requirements gives the steps. A script renders the 5 questions of R17
 
 ### TR1: A bold line that ends with a code span or with punctuation
 
-The first line is one bold run that holds a text of the writer. Markdown closes a bold run only when the closing marks follow a character that is not a space. A title that ends with a space, or a title that holds 2 asterisks, can break the run. The form already cleans a text of the writer before it writes it, and the title is a bold line today. T1 adds 3 titles to the fixtures: one that ends with a code span, one that ends with a closing parenthesis, and one in Korean.
+The first line is one bold run that holds a text of the writer. Markdown closes a bold run only when the closing marks follow a character that is not a space. A title that ends with a space, or a title that holds 2 asterisks, can break the run. The form already cleans a text of the writer before it writes it, and the title is a bold line today. T1 covers a final code span, a final closing parenthesis and a Korean title. The tests of headings also cover final hashes and runs of 1 to 4 backslashes.
 
 ### TR2: A list item that holds a text of a worker
 
@@ -486,7 +489,7 @@ An item of a card holds a text of the writer or recorded words of the decider. A
 
 A setting leaves an existing defect. A person then records that this change introduced it. In `brief.ts`, `questionsOf` and `departuresOf` read the current demand. The brief gives the question or departure again, and `formViewOf` reads it. So `needOf` already gives the correct need.
 
-The place still follows the demand as decided. Before this change, `leftBlock` can give only the verifier's choices in place of the decision when the writer gave no text for the list. A question then lacks the options, and a departure lacks the source and the fact against the rule. D11 keeps those details in the block even without a separate record. T6 tests the return of a question or departure. T1 tests the reverse change for a question.
+The place still follows the demand as decided. Before this change, `leftBlock` can give only the verifier's choices in place of the decision when the writer gave no text for the list. A question then lacks the options, and a departure lacks the source and the fact against the rule. D11 keeps those details in the block even without a separate record. T6 tests the return of a question, a departure and an ordinary fix. T1 tests the reverse change for a question.
 
 ### TR4: A fixture of the tests that asserts the form of before this change
 
@@ -498,9 +501,9 @@ D14 lists the Korean values that hold a word of before this change. The list com
 
 ## Open Questions
 
-No question is open. On 2026-12-15 the author answered the 3 questions of the requirements, and each answer is a product decision there. `leftBlock` writes the first lines (PD12, D11). `unconfirmedFold` applies to a fix and to a question (PD13, D9). One function, `optionsCards`, writes the options (PD6, D6). The author also decided the fixed notice of a fix (PD14, Table 2) and the Korean words (PD15, D14).
+No question is open. On 2026-12-15 the author answered the 3 questions of the requirements, and each answer is a product decision there. `leftBlock` writes the first lines (PD12, D11). `unconfirmedReason` folds the reason for a fix or question in a comment or full block (PD13, D9). One function, `optionsCards`, writes the options (PD6, D6). The author also decided the fixed notice of a fix (PD14, Table 2) and the Korean words (PD15, D14).
 
-D2 also keeps the result of a reviewed departure beside its time when a choice remains (PD16). D11 gives the details of a question or departure that returns in its original list (PD17).
+D2 also keeps the result of a reviewed departure beside its time when a choice remains (PD16). D11 gives the details of a question or fix that returns in its original list (PD17).
 
 ## Verification
 
@@ -513,6 +516,8 @@ At the end of the implementation, `npm run check` passed twice. Of 4,839 tests i
 After the fixes from the review, 248 tests of the line comments, form, length limit, needs and responses passed. They include a rejection with a choice still open, in both languages. Another 36 tests of the approval block and the words passed. A test with a setting and a decision of `leave` checks the 2 different counts. It also checks the reason that the writer gave before a correction brought the fix back.
 
 After the English review, the type check and lint passed at each of the 12 commits from the fix pass. A further change distinguished the Korean approval count from the list and the earlier reason from the current need. At that point, `npm run check` passed twice. Of 4,849 tests in 731 suites, 4,836 passed, 13 were skipped and none failed. Both plugins matched the build. All 9 [checks on the pull request](https://github.com/josephjang/deep-review/actions/runs/49579532940) passed, including the contract on Linux, Windows and macOS.
+
+After the Korean preview, all 313 tests in the 9 files selected for the fixes passed. The full `npm run check` ran 4,862 tests in 731 suites. Of these, 4,849 passed, 13 were skipped and none failed. `npm run verify` matched all 47 Claude Code files and 51 Codex files.
 
 ### VR2: The 111 line comments
 
@@ -530,9 +535,9 @@ Each question gave the recommendation in one mark and the writer's reason (M4). 
 
 Before the length limit, the only English changes were in the blocks of R12 and R13 and the notices of the lists. Two blocks named the fix that removes the finding and linked to it. One block named the absence of a place in the repository. The prototype missed these 3 details. All links to anchors in the bodies had targets, and each list gave its count and notice.
 
-The full body of #140 grew from 70,634 to 71,986 characters. To fit, both forms left out the common explanation and the reasons for the risk grade. The new form left out 9 recorded decisions in place of 7. Findings 6 and 7 kept their blocks with the command to print each record. The notice counted all 9 omissions. The body then took 59,504 characters.
+The full body of #140 grew from 70,634 to 72,076 characters. To fit, both forms left out the common explanation and the reasons for the risk grade. The new form left out 9 recorded decisions in place of 7. Findings 6 and 7 kept their blocks with the command to print each record. The notice counted all 9 omissions. The body then took 59,594 characters.
 
-The full body of #156 grew from 62,568 to 63,516 characters. Both forms left out only the common explanation and the reasons for the risk grade. The new body then took 57,370 characters. The other 4 English bodies fit in full.
+The full body of #156 grew from 62,568 to 63,570 characters. Both forms left out only the common explanation and the reasons for the risk grade. The new body then took 57,424 characters. The other 4 English bodies fit in full.
 
 The Korean run on #162 gave 11 comments and a body of 39,260 characters. All fit in full. After the review, the heading of the list and the 8 labels of the reasons changed to name the original decision. The rest matched the earlier render, including all 11 comments. The check covered all 26 rows of D13 and 65 short values of D14. T4 allows the verb in the list notice so the test keeps the words of D13.
 
@@ -594,6 +599,16 @@ Codex reviewed the same pull request in Korean in run `530c9521-a304-42c5-a7e0-5
 
 The review, the report and `publish --dry-run` all succeeded. The preview gave a body of 22,347 characters and 8 line comments. No piece left the body to fit. The writer again made a tool call outside its allowed set on both attempts. The preview lacked 17 parts of the explanation and used Korean notices with the workers' original English text. Codex reported no price or token count for this review.
 
-The driver checked the preview in a local browser. All 8 comments agreed with the body on the decision, need and summary. All 16 folds opened. The links to finding 14 led to the heading outside the diff. Its first line gave `PLAUSIBLE` and the fold title named the remaining choice. The list of 5 findings started with the notice that none had a line comment.
+The author delegated the reading of the Korean preview to the driver, who checked it in a local browser. All 8 comments agreed with the body on the decision, need and summary. All 16 folds opened. The links to finding 14 led to the heading outside the diff. Its first line gave `PLAUSIBLE` and the fold title named the remaining choice. The list of 5 findings started with the notice that none had a line comment.
 
 The preview held no question and no list for a later change. The review stayed local. It posted nothing and made no fixes. The author keeps the full preview and the records of the run outside the repository.
+
+The author declined the change to the Korean status table in finding 5. The column `수정 불필요` still counts findings by the original decision. A reader must read the count in parentheses to see how many repairs the review put off. The author accepted finding 6 and the longer list it can produce (R13, D11).
+
+### VR8: The corrections after the Korean preview
+
+The driver made the 8 approved changes directly and left the Korean run unchanged. The tests covered both lists in both languages, with and without the writer's text. A restored fix gave its full approach once. A restored question kept the verifier's reason after an answer, even when the decision record no longer fit. A separate test kept the original count of 2 deferred repairs after a correction brought one back.
+
+The driver rendered copies of both runs of this pull request without starting a model. The Korean preview matched byte for byte. All 9 English comments matched the post. Only 4 labels in the body changed to name the original reason for leaving the finding. The body grew from 21,075 to 21,111 characters.
+
+In the 6 earlier English runs, the same label changed in 34 places. No other text or omission changed from the preceding check. VR3 gives the final counts. All 111 English comments, the Korean body and its 11 comments, the 5 posted questions and the 14 reader inputs still matched.

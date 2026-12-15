@@ -30778,6 +30778,11 @@ var init_files = __esm({
 });
 
 // src/review/markdown.ts
+function boldLine(text3) {
+  let end = text3.length;
+  while (text3.charAt(end - 1) === "\\") end -= 1;
+  return `**${text3}${(text3.length - end) % 2 === 1 ? "\\" : ""}**`;
+}
 function codeSpan(text3) {
   let longest = 0;
   for (const run2 of text3.matchAll(/`+/g)) longest = Math.max(longest, run2[0].length);
@@ -30897,7 +30902,7 @@ function findingWords(numbers) {
   }
   return `${sorted.length === 1 ? "finding" : "findings"} ${listed(runs)}`;
 }
-var tableCell, inlineText, counted, listed, capitalized, labeledValue, valueList, sentenceEnd, factsLine, findingAnchor, checkAnchor, sentenceText, windowsPath, scratchPatterns, findingNamed;
+var tableCell, inlineText, counted, listed, capitalized, heading4, labeledValue, valueList, sentenceEnd, factsLine, findingAnchor, checkAnchor, sentenceText, windowsPath, scratchPatterns, findingNamed;
 var init_markdown = __esm({
   "src/review/markdown.ts"() {
     "use strict";
@@ -30906,6 +30911,7 @@ var init_markdown = __esm({
     counted = (n, one, many) => `${String(n)} ${n === 1 ? one : many}`;
     listed = (words, conjunction = "and") => words.length <= 2 ? words.join(` ${conjunction} `) : `${words.slice(0, -1).join(", ")} ${conjunction} ${words.at(-1)}`;
     capitalized = (text3) => `${text3.charAt(0).toUpperCase()}${text3.slice(1)}`;
+    heading4 = (text3) => `#### ${text3.replace(/(\s)(#+)(\s*)$/, "$1\\$2$3")}`;
     labeledValue = (label, value) => `${label}: ${value}`;
     valueList = (values) => values.join(", ");
     sentenceEnd = /[.!?。！？．…][)\]"'”’」』）]*$/u;
@@ -40416,7 +40422,7 @@ var init_pull_request_words = __esm({
       leftSummary: "The findings left as is",
       leaveReasons: leaveReasonWords,
       supersededByLabel: "Superseded by",
-      leftWhyLabel: "**Why deep-review leaves it.**",
+      leftWhyLabel: "**Why deep-review originally left it.**",
       leftCut: "To fit the length GitHub takes, these findings left as is are not listed here; the report of the run holds each.",
       laterSummary: "The findings for a later change",
       laterCut: "To fit the length GitHub takes, these findings for a later change are not listed here; the report of the run holds each.",
@@ -41120,8 +41126,18 @@ function needOf(finding) {
   if (unsettledChoices(finding) > 0) return "choice";
   return "nothing";
 }
-function needKeyOf(finding) {
-  switch (needOf(finding)) {
+function needLineOf(finding) {
+  const need2 = needOf(finding);
+  const review2 = finding.departure?.review;
+  return {
+    need: need2,
+    key: needKeyOf(finding, need2),
+    departure: need2 === "choice" && review2 ? review2.kind === "reject" ? "rejected" : "accepted" : null,
+    answeredOn: answeredQuestion(finding) ? finding.question?.answer?.at : review2?.at
+  };
+}
+function needKeyOf(finding, need2) {
+  switch (need2) {
     case "new-review":
       return "newReview";
     case "answer":
@@ -46887,15 +46903,13 @@ function lineNoteOf(placement) {
 }
 function needLine(view, finding, extra = []) {
   const { words } = view;
-  const need2 = needOf(finding);
-  const review2 = finding.departure?.review;
-  const at = answeredQuestion(finding) ? finding.question?.answer?.at : review2?.at;
+  const { need: need2, key, departure, answeredOn } = needLineOf(finding);
   const facts = [];
-  if (need2 === "choice" && review2) facts.push([words.departureStatusLabel, review2.kind === "reject" ? words.departureStatus.rejected : words.departureStatus.accepted]);
-  if (at !== void 0) facts.push([words.answeredOnLabel, at]);
+  if (departure !== null) facts.push([words.departureStatusLabel, words.departureStatus[departure]]);
+  if (answeredOn !== void 0) facts.push([words.answeredOnLabel, answeredOn]);
   return [
     factsLine([[words.needLabel, words.needValues[need2]]]),
-    words.needSentences[needKeyOf(finding)],
+    words.needSentences[key],
     factsLine([...facts, ...extra, ...currentStatusFact(view, finding)])
   ].filter(Boolean).join(" ");
 }
@@ -46990,7 +47004,7 @@ function firstLine(view, finding, say, form) {
   const name = `${view.words.findingLabel} ${String(finding.finding.number)} (${valueList(firstValues(view, finding))})`;
   const title = form === "short" ? void 0 : writtenTitle(finding);
   const line = title === void 0 ? name : `${name}: ${say.prose(title)}`;
-  return form === "heading" ? `#### ${line.replace(/(\s)(#+)(\s*)$/, "$1\\$2$3")}` : `**${line}**`;
+  return form === "heading" ? heading4(line) : boldLine(line);
 }
 function questionFacts(view, finding) {
   const { words } = view;
@@ -47017,15 +47031,16 @@ function problemBlocks(view, finding, say) {
   const paragraphs = say.paragraphs(written.problem);
   return paragraphs.map((paragraph, index2) => [index2 === 0 ? `${view.words.problemLabel} ${paragraph}` : paragraph]);
 }
-function unconfirmedFold(view, finding, say) {
+function unconfirmedReason(view, finding, say, shape) {
   if (finding.finding.verdict !== "PLAUSIBLE" || finding.entry.resolution.unverified) return [];
   const { words } = view;
-  const written = finding.written?.unconfirmed ?? null;
+  const written = shape === "folded" ? finding.written?.unconfirmed ?? null : null;
   const given = finding.unconfirmed;
   const summary = given === null ? words.unconfirmedSummary : labeledValue(words.unconfirmedSummary, words.unconfirmedKinds[given.kind]);
   if (written !== null) return details(summary, [paragraphText(sentenceText(say.prose(written)))]);
   if (given === null) return [];
-  return details(summary, [recordedWords(view, "verifier", sentenceText(say.words(given.text)))]);
+  const text3 = recordedWords(view, "verifier", sentenceText(say.words(given.text)));
+  return shape === "inline" ? [`**${summary}.** ${text3}`] : details(summary, [text3]);
 }
 function settledFacts(view, finding) {
   const settled4 = finding.decision?.settled ?? [];
@@ -47035,13 +47050,14 @@ function settledFacts(view, finding) {
 function decisionContent(finding, source) {
   const written = source === "writer-first" ? finding.written : null;
   const departure = written?.fix?.departure ?? null;
-  const approachWithDeparture = source === "recorded-details" && finding.departure !== null;
+  const fix = finding.decision?.decision === "fix" && finding.demand.current.reason === "fix" ? finding.decision.fix : null;
+  const listApproach = source === "recorded-details" ? finding.departure?.fix ?? fix?.approach ?? null : null;
   return {
     ask: written?.ask ?? null,
     departure,
-    approachWithDeparture,
+    listApproach,
     record: {
-      approach: !approachWithDeparture,
+      approach: listApproach === null,
       departure: departure !== null || finding.departure === null,
       options: source === "writer-first" || finding.question === null
     }
@@ -47057,7 +47073,7 @@ function departureBlocks(view, finding, say, surface, content) {
     text3.push([`${words.departureLabel} ${sentenceText(say.prose(written))}`]);
   } else {
     const record2 = departureRecord(view, finding, say);
-    if (content.approachWithDeparture) record2.push(`- ${words.approachLabel}: ${say.sentence(departure.fix)}`);
+    if (content.listApproach !== null) record2.push(`- ${words.approachLabel}: ${say.sentence(content.listApproach)}`);
     text3.push([words.departureLabel], record2);
   }
   if (openDeparture(finding)) {
@@ -47169,7 +47185,7 @@ function findingParts(view, finding, say, surface) {
     status: blocks([needLine(view, finding)], placeLine(view, finding, surface === "block")),
     explanation: blocks(rankingLine(view, finding, say), ...unexplainedBlocks(view, finding, say), ...problemBlocks(view, finding, say), ...diagram),
     decision: blocks(...lateOriginLines(view, finding, say), ...decisionBlocks(view, finding, say, surface)),
-    evidence: blocks([verdictLine(view, finding)], unconfirmedFold(view, finding, say), minor ? [] : checkedLines(view, finding, say)),
+    evidence: blocks([verdictLine(view, finding)], unconfirmedReason(view, finding, say, "folded"), minor ? [] : checkedLines(view, finding, say)),
     code: cases.length > 0 ? [`${view.words.codeLabel}:`, ...cases.map((cited) => `- ${caseLink(view, cited.lines)} ${sentenceText(say.prose(cited.sentence))}`)] : []
   };
 }
@@ -47780,10 +47796,12 @@ function leftBlock(view, finding, say) {
     ...settingNoticeLines(view, finding, say),
     ...lateOriginLines(view, finding, say),
     ...lateAnswerSettingLines(view, finding),
+    finding.departure === null && content.listApproach !== null ? [`${words.actionLabel} ${recordedWords(view, "decider", say.sentence(content.listApproach))}`] : [],
     ...questionBlocks(view, finding, say, "block", content),
     ...departureBlocks(view, finding, say, "block", content),
     ...settledFacts(view, finding),
     [verdictLine(view, finding)],
+    finding.question === null ? [] : unconfirmedReason(view, finding, say, "inline"),
     finding.left === null ? choiceRecord(view, finding, say) : recordBlocks(view, finding, say, "inline", content)
   );
 }

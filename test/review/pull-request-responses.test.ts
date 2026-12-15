@@ -327,6 +327,17 @@ describe('the next step after an origin a person records after the writer wrote 
     excludes(written, '수정이 불필요한 이유');
   });
 
+  it('keeps the original count and its deferred subset in the Korean status table', () => {
+    const history = korean(respondingPullRequest({ major: 'follow-up', minor: 'follow-up' }, [ripple(), sweepLeft]));
+    const before = renderedOf(history.fold(), null);
+    const after = renderedOf(history.add('origin.judged', { id: 'RIPPLE-1', value: 'introduced', note: null }).fold(), null);
+    for (const form of [before, after]) {
+      includes(form.body, '| 질문 | 수정 불필요 |');
+      includes(form.body, '| 2 (나중 변경으로 미룸: 2) |');
+    }
+    includes(after.body, '지금 수정 필요: 1.');
+  });
+
   it('takes the counts and the notices from the Korean table', () => {
     const after = renderedOf(korean(promoted()).fold(), null);
     const given = sectionOf(after.body, ko.heading);
@@ -440,10 +451,52 @@ describe('the details in the original list after an origin correction (PD17)', (
       const language = words === ko ? 'ko' : 'en';
       const anchor = '<a id="finding-1"></a>';
       const linked = `[${words.findingLabel} 1](#finding-1)`;
+      const written = { ...writerAnswer(), findings: [], left: [{ id: 'RIPPLE-1', title: 'The empty input', why: 'A setting leaves this.' }] };
+      const correction = { id: 'RIPPLE-1', value: response === 'leave' ? 'introduced' : 'worsened', note: null };
+      it(`${language} keeps the full ordinary fix once in ${response} even without its separate record`, () => {
+        const approach = 'Guard the null. Return an empty result.';
+        const history = historyOf({ ...ripple(), fix: { approach, rejected: [] }, grounds: 'g'.repeat(1000) });
+        const before = renderedOf(history.fold(), null);
+        excludes(sectionOf(before.body, fold), approach);
+        const state = history.add('origin.judged', correction).fold();
+        const forms = statesOf((pad) => renderedOf(state, { ...written, summary: 's'.repeat(pad) }), maxPostedLength);
+        const cut = forms.find((form) => stepsOf(form).at(-1) === 'record:RIPPLE-1')!;
+        assert.ok(cut, JSON.stringify(forms.map(stepsOf)));
+        includes(sectionOf(cut.body, fold), words.recordLeftOut);
+        for (const form of [renderedOf(state, null), renderedOf(state, written), cut]) {
+          assert.deepEqual(form.comments, []);
+          const list = sectionOf(form.body, fold);
+          includes(list, `${words.actionLabel} ${words.recorded.decider}: ${approach}`);
+          assert.equal(list.split(approach).length, 2);
+        }
+      });
+
+      it(`${language} keeps the verifier's reason after an answer and a cut in ${response}`, () => {
+        const ask = { ...ripple(), ...askDecision('RIPPLE-1', false), grounds: 'g'.repeat(1000) };
+        const history = historyOf(ask).add('origin.judged', correction).add('answer.recorded', answer('RIPPLE-1', 0));
+        const confirmed = sectionOf(renderedOf(history.fold(), written).body, fold);
+        excludes(confirmed, words.unconfirmedSummary);
+        const text = 'The production parser version is unknown.';
+        const state = reranked(history, (entry) => entry,
+          (entry) => entry.id === 'RIPPLE-1' ? { ...entry, verdict: 'PLAUSIBLE', unconfirmed: { kind: 'fact', text } } : entry).fold();
+        const forms = statesOf((pad) => renderedOf(state, { ...written, summary: 's'.repeat(pad) }), maxPostedLength);
+        const cut = forms.find((form) => stepsOf(form).at(-1) === 'record:RIPPLE-1')!;
+        assert.ok(cut, JSON.stringify(forms.map(stepsOf)));
+        const list = sectionOf(cut.body, fold);
+        includes(list, words.recordLeftOut);
+        includes(list, words.needSentences.answerKeeps);
+        includes(list, `**${words.unconfirmedSummary}: ${words.unconfirmedKinds.fact}.** ${words.recorded.verifier}: ${text}`);
+      });
+
       for (const kind of ['question', 'departure'] as const) {
         const question = kind === 'question';
         const decision = { ...ripple(), ...(question ? askDecision('RIPPLE-1', false) : { departure }), grounds: 'g'.repeat(1000) };
-        const corrected = (): History => historyOf(decision).add('origin.judged', { id: 'RIPPLE-1', value: response === 'leave' ? 'introduced' : 'worsened', note: null });
+        const unconfirmed = response === 'leave'
+          ? { kind: 'fact' as const, text: 'The production parser version is unknown.' }
+          : { kind: 'choice' as const, text: 'The author must choose the parser version.' };
+        const original = (): History => reranked(historyOf(decision), (entry) => entry,
+          (entry) => entry.id === 'RIPPLE-1' ? { ...entry, verdict: 'PLAUSIBLE', unconfirmed } : entry);
+        const corrected = (): History => original().add('origin.judged', correction);
         const command = question
           ? `${words.commandLabel}: \`deep-review answer --run run-1 --finding 1 --option <k>\`.`
           : `${words.acceptLabel}: \`deep-review answer --run run-1 --finding 1 --accept\`. ${words.rejectLabel}: \`deep-review answer --run run-1 --finding 1 --reject\`.`;
@@ -460,6 +513,15 @@ describe('the details in the original list after an origin correction (PD17)', (
           for (const part of parts) includes(block, part);
           for (const text of question ? ['Keep accepting it.', 'Accept it and return an empty result.'] : ['Guard the null once, before parse reads it.']) assert.equal(block.split(text).length, 2, block);
           excludes(block, '<details>');
+          if (question) {
+            const reason = `**${words.unconfirmedSummary}: ${words.unconfirmedKinds[unconfirmed.kind]}.** ${words.recorded.verifier}: ${unconfirmed.text}`;
+            const verdict = block.split('\n').find((line) => line.startsWith(`${words.verdictLabel}: PLAUSIBLE.`));
+            assert.ok(verdict);
+            includes(block, `${verdict}\n\n${reason}`);
+            assert.equal(block.split(unconfirmed.text).length, 2);
+          } else {
+            excludes(block, unconfirmed.text);
+          }
           if (answered) {
             includes(block, question ? words.needSentences.answerEdits : words.needSentences.accepted);
             includes(block, words.answeredOnLabel);
@@ -473,7 +535,6 @@ describe('the details in the original list after an origin correction (PD17)', (
             assert.ok(block.indexOf(words.lateOriginNotices.asked) < block.indexOf(parts[0]!));
           }
         };
-        const written = { ...writerAnswer(), findings: [], left: [{ id: 'RIPPLE-1', title: 'The empty input', why: 'A setting leaves this.' }] };
         for (const writer of [written, null]) {
           it(`${language} keeps the ${kind} in ${response} ${writer === null ? 'without' : 'with'} writer text, including after an answer`, () => {
             const block = (history: History, active: boolean): string => {
@@ -484,8 +545,9 @@ describe('the details in the original list after an origin correction (PD17)', (
               if (active) includes(sectionOf(form.body, words.needsHeading), linked);
               return list.slice(list.indexOf(anchor)).split('<a id="finding-2">')[0]!;
             };
-            const before = block(historyOf(decision), false);
+            const before = block(original(), false);
             includes(before, words.needSentences.setting);
+            excludes(before, unconfirmed.text);
             excludes(before, 'deep-review answer');
             const open = block(corrected(), true);
             includes(open, words.lateOriginNotices.asked);

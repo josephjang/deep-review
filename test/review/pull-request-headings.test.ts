@@ -15,6 +15,22 @@ describe('finding titles in Markdown headings', () => {
     ['Parser reads C#', 'Parser reads C#'],
   ] as const;
 
+  for (const [count, escaped] of [[1, 2], [2, 2], [3, 4], [4, 4]] as const) {
+    it(`protects the closing bold marks after ${String(count)} backslashes`, () => {
+      const writer = writerAnswer();
+      const finding = writer.findings[0]!;
+      assert.ok(!finding.unexplained);
+      const prefix = 'Read `a\\b` and \\* before ';
+      finding.title = prefix + '\\'.repeat(count);
+      const state = pullRequestRun().fold();
+      const comment = renderedOf(state, writer).comments.find((entry) => entry.finding === 'RIPPLE-1')!;
+      const name = 'Finding 1 (major, fix against a written rule)';
+      assert.equal(comment.body.split('\n')[0], `**${name}: ${prefix}${'\\'.repeat(escaped)}**`);
+      const outside = renderedOf(state, writer, filesWith('@@ -1,1 +1,1 @@\n-old\n+new'));
+      assert.ok(outside.body.includes(`#### ${name}: ${finding.title}\n`));
+    });
+  }
+
   for (const [title, headingTitle] of cases) {
     it(`preserves ${JSON.stringify(title)} outside the diff`, () => {
       const writer = writerAnswer();

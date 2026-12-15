@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import { riskOlder } from '../../src/review/brief.ts';
 import type { Core, WriterAnswer } from '../../src/review/explanation.ts';
-import { aboutStart, formOf, pullRequestRun as run, withAccount, withSettings, writerAnswer } from '../helpers/pull-request-review.ts';
+import { aboutStart, formOf, korean, pullRequestRun as run, withAccount, writerAnswer } from '../helpers/pull-request-review.ts';
 import { changeReading, decisions, departure, explanation, reference, withCoreForm, withReportForm, worker } from '../helpers/review-history.ts';
 
 const head = '2'.repeat(40);
@@ -154,7 +154,7 @@ describe('the core of the change in the body', () => {
   });
 
   it('gives the labels and notices around the core in Korean, and the triage\'s account as the triage wrote it (R11)', () => {
-    const inKorean = (history: Parameters<typeof withCoreForm>[0]): RunState => withRemoved(withAccount(withCoreForm(withSettings(history, { 'review.language': 'ko' }, { 'review.language': 'repository' })).fold()));
+    const inKorean = (history: Parameters<typeof withCoreForm>[0]): RunState => withRemoved(withAccount(withCoreForm(korean(history)).fold()));
     const writer = bodyOf(inKorean(run()), answerWith(writerCore()));
     includes(writer, '### 이 변경이 하는 일\n\n**parse() accepts an empty file**');
     includes(writer, '**이유.** The commit says that an empty file is a valid input.\n\n이 설명은 모델이 변경의 코드와 커밋 메시지를 보고 썼습니다. 검증 작업자는 이 설명을 검토하지 않았습니다.\n\n<details><summary>이 변경에 대해 더 보기. 문단: 1. 출처: 3. 다이어그램: 1.</summary>');
@@ -231,7 +231,7 @@ describe('the reasons to look in where a person should look', () => {
   it('gives the facts that nothing needs a person, the triage\'s judgment that no condition holds among them, only when none holds', () => {
     const none = withReading(run(decisions).fold(), reading({ publicInterface: { holds: false, what: null, files: [] } }));
     assert.equal(needsOf(bodyOf(none, writerAnswer())), '### What needs a person\n\nQuestions: none. Fixes against a written rule: none. Reasons to look: none.\n');
-    const inKorean = withReading(withSettings(run(decisions), { 'review.language': 'ko' }, { 'review.language': 'repository' }).fold(), reading({ publicInterface: { holds: false, what: null, files: [] } }));
+    const inKorean = withReading(korean(run(decisions)).fold(), reading({ publicInterface: { holds: false, what: null, files: [] } }));
     includes(bodyOf(inKorean, writerAnswer()), '질문: 없음. 규칙 예외 수정: 없음. 살펴볼 이유: 없음.');
   });
 
@@ -251,7 +251,7 @@ describe('the reasons to look in where a person should look', () => {
   });
 
   it('gives the reasons to look in Korean, each finding by its link', () => {
-    const state = withAccount(withSettings(run(plausibleFix()), { 'review.language': 'ko' }, { 'review.language': 'repository' }).fold());
+    const state = withAccount(korean(run(plausibleFix())).fold());
     const looks = looksOf(bodyOf(state, writerAnswer()).replace('### 엔지니어가 살펴볼 곳', '### Where a person should look'));
     includes(looks, '이 절의 항목을 기다리는 것은 없으며, 답변하는 명령도 없습니다.');
     includes(looks, `- **공개 인터페이스를 바꿉니다.** deep-review 분류 작업자의 원문: parse() can now return null. 이를 보여 주는 파일: ${fileAt(head, 'src/a.ts')}.`);

@@ -56,7 +56,7 @@ describe('the end of the body (R10 to R12 of the status first)', () => {
     const left = foldOf(body, `<details><summary>${en.leftSummary}: 1</summary>`);
     assert.equal(left.split('<details>').length, 2, `one fold:\n${left}`);
     excludes(left, `<summary>${en.recordSummary}</summary>`);
-    inOrder(left, ['**Why deep-review leaves it.** It sits outside the change.', `${en.recorded.decider}:\n- ${en.groundsLabel}: The helper would edit only lines the change does not touch.`]);
+    inOrder(left, ['**Why deep-review originally left it.** It sits outside the change.', `${en.recorded.decider}:\n- ${en.groundsLabel}: The helper would edit only lines the change does not touch.`]);
   });
 
   it('folds what is the same in each review under a title that names its 3 parts, in this order: the roles, the counts and the findings by severity, the diagram, the meanings, then how far to trust it', () => {

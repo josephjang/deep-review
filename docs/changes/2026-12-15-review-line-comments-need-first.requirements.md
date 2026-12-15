@@ -388,13 +388,13 @@ The block of a finding in these lists starts with the first line (R1), the secon
 Needs from a person: nothing. deep-review leaves this finding as is. Reason: outside the change and not a regression.
 ```
 
-A setting can leave a question or a fix against a written rule. If the review asks it again after a correction of the origin, the same block gives the details needed to answer (PD17). The notices of the setting and the correction come before the details. The reader opens no second fold.
+A setting can leave a question or a fix. If a correction of the origin brings it back, the same block gives the details (PD17). In English the label of the original reason reads `**Why deep-review originally left it.**`. The notices of the setting and the correction come before the details. For an ordinary fix, show the full recorded approach once. The reader opens no second fold.
 
 For a question, give the question and each option with its meaning, cost, rule and marks (R6, R7). For a departure, give the rule, its source, the fact against it and the proposed fix. Give the command for the question or both commands for the departure, with the notice for a block of the body (R8). Use the recorded words even when the writer gave no text for the list.
 
 If a person already answered, give the details with the answer and no command. If the setting still leaves the finding, keep the record as before and ask for nothing about the question or departure. The details stay with the block even if its separate record does not fit. The existing order can still omit the entire block.
 
-The other parts of the block keep their content and their order. The line of the verdict (R10) takes the place of the line of facts, after the steps that settled the choices. The block gets no fold of the reason for a `PLAUSIBLE` verdict. It has no such text before this change, and its record is in view. The author decided that these blocks start with the same lines as a comment (PD12).
+The line of the verdict (R10) follows the steps that settled the choices. Only for a question that returns with a `PLAUSIBLE` verdict, give the kind and the verifier's recorded reason directly below that line when available. Keep them after an answer and when the separate decision record does not fit. The list itself is already a fold. The author decided that these blocks start with the same lines as a comment (PD12).
 
 ### R14: A comment that is too long keeps the first 2 lines
 
@@ -972,7 +972,7 @@ After this change the earlier notice is not in a comment and not in a block of t
 
 [R8](2026-12-15-review-body-status-first.requirements.md#r8-findings-outside-the-diff-has-a-heading) said that the heading of each finding is one level below the heading of the section. It also said that the content of each finding does not change. After this change the heading holds the whole first line of R1, and the content has the new form (R12).
 
-[R11](2026-12-15-review-body-status-first.requirements.md#r11-the-findings-for-a-later-change-and-the-findings-left-as-is-are-one-fold-each) gave the 2 folds of the lists. After this change each fold starts with the notice of R13. Each block starts with the first lines of R13 (PD12). A question or a departure that the review asks again gets its details in that block (PD17). The recorded decision stays in view inside the block when it fits.
+[R11](2026-12-15-review-body-status-first.requirements.md#r11-the-findings-for-a-later-change-and-the-findings-left-as-is-are-one-fold-each) gave the 2 folds of the lists. After this change each fold starts with the notice of R13. Each block starts with the first lines of R13 (PD12). A question or fix that returns gets its details in that block (PD17). The recorded decision stays in view inside the block when it fits.
 
 ### A13: PD9 and M5 of the review body, what a short line relies on
 
@@ -1217,11 +1217,13 @@ The author chose to put the result beside the time even though the line can grow
 
 The author accepted restoring the rule-following consequence beside a rejection when a separate choice remains. The comment still describes the originally proposed approach, so rejection alone leaves the reader to find its correction in the body. Keep the full rejection status beside the time in both languages, including the shortest comment and body blocks. The choice notice stays, and no command asks the person to review the departure again. This replaces rejection-only wording to keep the result clear without more context, as principle 6 of the vision note requires.
 
-### PD17: A question or a departure that returns gets its details in the same list
+### PD17: A question or fix that returns gets its details in the same list
 
 For example, a setting leaves existing defects for a later change. A person then records that this change introduced a defect. The review again asks if the parser must accept an empty input. The body can give the numbers of the options without saying what either option does. The text of the writer for the list can be absent.
 
 The author chose to show the details in the same block, even if the body grows. A reader can then compare the options or check the rule and the fact against it. A notice alone requires the reader to find the report on the machine of the person who ran the review. A new comment changes the place of the finding, which the review keeps as decided.
+
+The author also chose to keep the verifier's reason with a question that returns. For example, the verifier can lack a way to check which parser version runs in production. The decision record can lack this fact even when it fits. Likewise, a reader who must apply an ordinary fix needs its full approach even when the writer gave no explanation for the list.
 
 ## Against the vision note
 
@@ -1323,7 +1325,7 @@ No question is open. On 2026-12-15 the author answered the 3 questions that this
 
 The author also decided the fixed notice of a fix (PD14) and the Korean words (PD15). On 2026-12-15 the author confirmed each decision of this proposal that waited. They are PD3, PD7 to PD11, the 6 decisions of PD15, the target of R17, the targets of M2 and M3, and the risk RK9. The new words of the notice of the record (R9) are later than that confirmation, and the author did not read them in a render.
 
-The author chose to show the result of a reviewed departure beside its time when a choice remains (PD16). A question or departure that returns gets its details in the same list (PD17).
+The author chose to show the result of a reviewed departure beside its time when a choice remains (PD16). A question or fix that returns gets its details in the same list (PD17).
 
 ## Terms
 

@@ -761,7 +761,7 @@ const english: PullRequestWords = {
   leftSummary: 'The findings left as is',
   leaveReasons: leaveReasonWords,
   supersededByLabel: 'Superseded by',
-  leftWhyLabel: '**Why deep-review leaves it.**',
+  leftWhyLabel: '**Why deep-review originally left it.**',
   leftCut: 'To fit the length GitHub takes, these findings left as is are not listed here; the report of the run holds each.',
 
   laterSummary: 'The findings for a later change',
