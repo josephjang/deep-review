@@ -307,8 +307,11 @@ describe('the next step after an origin a person records after the writer wrote 
 
   it('labels the Korean left list by its original demand when an origin restores a required fix', () => {
     const history = korean(respondingPullRequest({ major: 'leave' }, [ripple(), sweepLeft]));
-    const before = renderedOf(history.fold(), null);
-    const after = renderedOf(history.add('origin.judged', { id: 'RIPPLE-1', value: 'introduced', note: null }).fold(), null);
+    const initial = history.fold();
+    const before = renderedOf(initial, null, undefined, { approval: decisionOf(initial) });
+    includes(before.body, '결정 작업자가 그대로 두기로 한 지적 사항: 1 (minor 1).');
+    const corrected = history.add('origin.judged', { id: 'RIPPLE-1', value: 'introduced', note: null }).fold();
+    const after = renderedOf(corrected, null);
     const restored = sectionOf(after.body, `<details><summary>${ko.leftSummary}: 2</summary>`);
     includes(restored, '**지적 사항 1 (major, 수정 필요)**');
     includes(restored, '현재 상태: 수정 예정.');
@@ -317,6 +320,11 @@ describe('the next step after an origin a person records after the writer wrote 
       excludes(form.body, '수정이 불필요한 지적 사항');
       assert.equal(form.comments.length, 0);
     }
+    const writer = { ...writerAnswer(), findings: [], left: [{ id: 'RIPPLE-1', title: 'The empty input', why: 'A setting leaves this.' }] };
+    const written = sectionOf(renderedOf(corrected, writer).body, leftFold(ko));
+    includes(written, '현재 상태: 수정 예정.');
+    includes(written, '**처음에 그대로 둔 이유.** A setting leaves this.');
+    excludes(written, '수정이 불필요한 이유');
   });
 
   it('takes the counts and the notices from the Korean table', () => {

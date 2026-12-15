@@ -40309,7 +40309,6 @@ var init_pull_request_words = __esm({
       lateMajorLabel: "Critical or major findings asking after a recorded answer or origin",
       areaDiagramsCut: "To fit the length GitHub takes, the diagrams of the areas are left out; the writer's answer on the machine that holds the run keeps them.",
       needLabel: "Needs from a person",
-      rejectedShort: "rejected",
       needSentences: {
         fix: "deep-review decided this fix, but this branch does not change by itself. The person who ran the review applies the fix, or the author makes it.",
         accepted: "A person accepted this fix against a written rule.",
@@ -40725,7 +40724,6 @@ var init_pull_request_words = __esm({
       lateMajorLabel: "\uAE30\uB85D\uB41C \uB2F5\uBCC0\uC774\uB098 \uBC1C\uC0DD \uC2DC\uC810\uC73C\uB85C \uC0C8\uB85C \uC694\uAD6C\uD558\uB294 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D",
       areaDiagramsCut: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C \uC601\uC5ED\uC758 \uB2E4\uC774\uC5B4\uADF8\uB7A8\uC740 \uBE90\uC2B5\uB2C8\uB2E4. \uC124\uBA85 \uC791\uC5C5\uC790\uC758 \uC6D0\uB798 \uB2F5\uBCC0\uC740 \uC2E4\uD589 \uAE30\uB85D\uC774 \uC788\uB294 \uCEF4\uD4E8\uD130\uC5D0 \uB0A8\uC544 \uC788\uC2B5\uB2C8\uB2E4.",
       needLabel: "\uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uD560 \uC77C",
-      rejectedShort: "\uAC70\uBD80\uD568",
       needSentences: {
         fix: "deep-review\uAC00 \uC218\uC815\uD558\uAE30\uB85C \uACB0\uC815\uD588\uC9C0\uB9CC, \uBE0C\uB79C\uCE58\uAC00 \uC790\uB3D9\uC73C\uB85C \uBC14\uB00C\uC9C0\uB294 \uC54A\uC2B5\uB2C8\uB2E4. \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC774 \uC218\uC815\uC744 \uC801\uC6A9\uD558\uAC70\uB098 \uC791\uC131\uC790\uAC00 \uC9C1\uC811 \uC218\uC815\uD558\uBA74 \uB429\uB2C8\uB2E4.",
         accepted: "\uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uC774 \uC218\uC815\uC744 \uC218\uB77D\uD588\uC2B5\uB2C8\uB2E4.",
@@ -40851,7 +40849,7 @@ var init_pull_request_words = __esm({
         settled: "\uCF54\uB4DC \uD615\uD0DC\uC758 \uC120\uD0DD\uC774\uBA70, \uC9C0\uAE08 \uCF54\uB4DC\uB97C \uC720\uC9C0\uD558\uB294 \uCABD\uC73C\uB85C \uC815\uD568"
       },
       supersededByLabel: "\uD574\uACB0\uD558\uB294 \uC9C0\uC801 \uC0AC\uD56D",
-      leftWhyLabel: "**\uC218\uC815\uC774 \uBD88\uD544\uC694\uD55C \uC774\uC720.**",
+      leftWhyLabel: "**\uCC98\uC74C\uC5D0 \uADF8\uB300\uB85C \uB454 \uC774\uC720.**",
       leftCut: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C \uCC98\uC74C\uC5D0 \uADF8\uB300\uB85C \uB454 \uC9C0\uC801 \uC0AC\uD56D\uB4E4\uC740 \uC5EC\uAE30\uC5D0 \uC801\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uC2E4\uD589 \uBCF4\uACE0\uC11C\uC5D0 \uBAA8\uB450 \uC788\uC2B5\uB2C8\uB2E4.",
       laterSummary: "\uB098\uC911 \uBCC0\uACBD\uC73C\uB85C \uBBF8\uB8EC \uC9C0\uC801 \uC0AC\uD56D",
       laterCut: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C \uB098\uC911 \uBCC0\uACBD\uC73C\uB85C \uBBF8\uB8EC \uC9C0\uC801 \uC0AC\uD56D\uB4E4\uC740 \uC5EC\uAE30\uC5D0 \uC801\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uC2E4\uD589 \uBCF4\uACE0\uC11C\uC5D0 \uBAA8\uB450 \uC788\uC2B5\uB2C8\uB2E4.",
@@ -40929,7 +40927,7 @@ var init_pull_request_words = __esm({
       answersUsedLabel: "\uC870\uAC74\uC774 \uC4F4 \uB2F5\uBCC0",
       optionValues: { keeps: "\uCF54\uB4DC \uBCC0\uACBD \uC5C6\uC74C", edits: "\uCF54\uB4DC \uC218\uC815" },
       otherAnswersLabel: "\uADF8 \uBC16\uC758 \uB2F5\uBCC0",
-      notUsedLabels: { left: "\uCC98\uC74C\uC5D0 \uADF8\uB300\uB85C \uB454 \uC9C0\uC801 \uC0AC\uD56D", minor: "\uC815\uCC45\uC774 \uB530\uC9C0\uC9C0 \uC54A\uB294 minor \uC9C0\uC801 \uC0AC\uD56D", assessor: "deep-review\uC758 \uB4F1\uAE09\uACFC \uCD5C\uC545\uC758 \uACBD\uC6B0" },
+      notUsedLabels: { left: "\uACB0\uC815 \uC791\uC5C5\uC790\uAC00 \uADF8\uB300\uB85C \uB450\uAE30\uB85C \uD55C \uC9C0\uC801 \uC0AC\uD56D", minor: "\uC815\uCC45\uC774 \uB530\uC9C0\uC9C0 \uC54A\uB294 minor \uC9C0\uC801 \uC0AC\uD56D", assessor: "deep-review\uC758 \uB4F1\uAE09\uACFC \uCD5C\uC545\uC758 \uACBD\uC6B0" },
       notUsedValue: "\uC870\uAC74\uC5D0 \uC4F0\uC9C0 \uC54A\uC74C",
       noAssessorGrade: "\uC5C6\uC74C, \uD3C9\uAC00\uAC00 \uC2E4\uD328\uD568",
       policyReadAtLabel: "\uC815\uCC45\uC744 \uC77D\uC740 \uCEE4\uBC0B",

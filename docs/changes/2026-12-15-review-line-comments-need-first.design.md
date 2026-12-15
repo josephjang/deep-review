@@ -48,7 +48,7 @@ The values in parentheses are `valueList` of the severity, `decisionValues[decis
 
 `commentOf` calls `firstLine` in place of `findingHeading`. `inFullBlock` writes `#### ` and the same text without the bold marks, because a heading is bold already. The anchor element stays on its own line above the heading.
 
-In the heading form, escape the first hash of a terminal hash run preceded by whitespace. Otherwise Markdown treats it as an ATX closing marker and hides the character named by a title such as "Parser drops a trailing #". Already escaped hashes and hashes inside code spans keep their existing formatting; the bold comment form is unchanged.
+In a heading, escape the first of any final hashes that follow a space. Otherwise Markdown treats them as the end of the heading and hides the last character in a title like "Parser drops a trailing #". Keep hashes that already have an escape or sit inside a code span. The bold line of a comment needs no such escape.
 
 The name of the finding is `findingLabel` and the number, as before this change. The first line is never a link, in a comment or in a block.
 
@@ -134,7 +134,9 @@ When a late origin lets a setting leave the question, the brief has no question 
 
 `questionBlocks` writes the question under `questionLabel`, the options, and the reason under `recommendationLabel`. For an open question it adds the command line of D7. It no longer writes the line of `questionFacts`. `questionFacts` stays for `needsSection`.
 
-The option mapping in `optionsCards` constructs the marks beside the heading that uses them. It adds, in this order: `optionMarks.recommended` when the number is `question.choice`, `optionMarks.stands` when the question is open and the number is `question.default`, `optionMarks.chosen` when the question is answered with this option, then `optionMarks.edits` or `optionMarks.keeps`. The renderer derives openness once from the question: its answer is null or its answer's option is null. An answer with no option keeps the mark of the option that stands. `questionBlocks` still uses `openQuestion` to decide whether to show the command.
+`optionsCards` builds the marks beside the heading of each option. It puts `optionMarks.recommended` on `question.choice` first. For an open question it adds `optionMarks.stands` to `question.default`. For an answered question it adds `optionMarks.chosen` to the selected option. Each option ends with `optionMarks.edits` or `optionMarks.keeps`.
+
+`optionsCards` checks the question once. The question stays open if it has no answer or the answer names no option. In either case the default keeps its mark. `questionBlocks` uses `openQuestion` to show the command only for an open question.
 
 A new function, `optionsCards`, writes the options in place of the table of before this change. It returns one block for each option: the line `**<optionLabel> <number>** (<marks>)`, then 3 list items. Each item is a label of `optionColumns`, a colon and the text. The label of the first item is `means`, or the label of the decider for a question that the writer did not restate.
 
@@ -173,7 +175,7 @@ It returns `factsLine` of `verdictLabel` with `verdictText`, and `checkedByLabel
 
 ### D10: Case links in `findingParts`
 
-`findingParts` selects the cases for a critical or major finding and maps them directly in its `code` field, using `caseLink` for links to either side of the change. In each other case the field is empty. The link to the own line of a finding is the work of `placeLine` (D3), and only a block of the body gets it.
+`findingParts` fills its `code` field only for a critical or major finding. It maps each case to a link with `caseLink`, on either side of the change. Only a block in the body links to the line of the finding itself, through `placeLine` (D3).
 
 A critical or major finding with no cases had the link to its own line as its line of code. After this change such a finding has no line of code in a line comment, as a minor finding.
 
@@ -205,7 +207,7 @@ Use `openQuestion` and `openDeparture` for the commands (D7). For an answer, sho
 
 Keep each recorded option or approach once in this block. When the details already give the same recorded text, omit that copy from the inline record. Keep the grounds, rejected alternatives and choices under their existing rules. Without a record, keep the existing call of `choiceRecord`. The details leave with the block at the `left` step, never at the `record` step (TD3).
 
-`decisionContent` selects the details and their complementary record content together. Ordinary finding blocks prefer the writer's explanation; restored list items use recorded details. `questionBlocks`, `departureBlocks` and `recordBlocks` share this policy, while the notice surface and record folding control presentation alone.
+`decisionContent` selects the details and the parts of the record that go with them. Ordinary blocks use the writer's explanation when they have it. Restored items in a list use recorded details. `questionBlocks`, `departureBlocks` and `recordBlocks` share that choice. The place of a notice and the fold of a record do not change the choice.
 
 ### D12: The shortest form of a comment
 
@@ -225,12 +227,11 @@ The 4 lines use no text of a worker. If the choices still make the comment too l
 
 Table 2 gives each new entry of `PullRequestWords` in both languages. It also gives `recordNotice`, an entry of before this change that gets new words. The names of the keys are those of this design, and the implementation can rename a key.
 
-The `rejectedShort` entry remains in the word table, but D2 uses the existing `departureStatus.rejected`: `rejected, so the fix follows the rule` in English and `거부함, 수정은 규칙을 따름` in Korean.
+D2 uses `departureStatus.rejected` in both places that give the review result. It reads `rejected, so the fix follows the rule` in English and `거부함, 수정은 규칙을 따름` in Korean.
 
 | Key | English | Korean |
 |---|---|---|
 | `needLabel` | Needs from a person | 엔지니어가 할 일 |
-| `rejectedShort` | rejected | 거부함 |
 | `needSentences.fix` | deep-review decided this fix, but this branch does not change by itself. The person who ran the review applies the fix, or the author makes it. | deep-review가 수정하기로 결정했지만, 브랜치가 자동으로 바뀌지는 않습니다. 리뷰를 실행한 사람이 수정을 적용하거나 작성자가 직접 수정하면 됩니다. |
 | `needSentences.accepted` | A person accepted this fix against a written rule. | 엔지니어가 이 수정을 수락했습니다. |
 | `needSentences.rejected` | A person rejected this fix against a written rule, so the fix follows the rule. | 엔지니어가 이 수정을 거부했으므로, 규칙에 맞게 수정합니다. |
@@ -324,7 +325,7 @@ R15 of the requirements gives one Korean word to each term. The change is in the
 | `minorFoldLabels.fix` | `고칠 것` | `수정 필요` |
 | `minorFoldLabels.ask` | `물을 것` | `질문` |
 | `leftSummary` | `그대로 둔 지적 사항` | `처음에 그대로 둔 지적 사항` |
-| `leftWhyLabel` | `**deep-review가 그대로 두는 이유.**` | `**수정이 불필요한 이유.**` |
+| `leftWhyLabel` | `**deep-review가 그대로 두는 이유.**` | `**처음에 그대로 둔 이유.**` |
 | `missingLabel` | `이 리뷰에 없는 설명 작업자의 답` | `이 리뷰에 없는 설명 작업자의 답변` |
 | `writerParts.left` | `그대로 둔 지적 사항` | `처음에 그대로 둔 지적 사항` |
 | `answeredAfterLabel` | `설명 작업자가 쓴 뒤에 답한 것` | `설명 작업자가 쓴 뒤에 답변한 것` |
@@ -335,13 +336,13 @@ R15 of the requirements gives one Korean word to each term. The change is in the
 | `optionValues.keeps` | `코드를 그대로 둠` | `코드 변경 없음` |
 | `optionValues.edits` | `코드를 고침` | `코드 수정` |
 | `otherAnswersLabel` | `그 밖의 답` | `그 밖의 답변` |
-| `notUsedLabels.left` | `그대로 둔 지적 사항` | `처음에 그대로 둔 지적 사항` |
+| `notUsedLabels.left` | `그대로 둔 지적 사항` | `결정 작업자가 그대로 두기로 한 지적 사항` |
 | `findingsReasonLabels.clean` | `고치거나 물을 지적 사항` | `수정하거나 질문할 지적 사항` |
 | `findingsReasonLabels.minor-ok` | `고치거나 물을 critical 또는 major 지적 사항` | `수정하거나 질문할 critical 또는 major 지적 사항` |
 
 Table 3. The short Korean values that change.
 
-The list references describe the original demand, because an origin correction can restore a required fix in the same list (PD15). The decision labels keep their wording.
+The heading and the reason name the original decision, because an origin correction can restore a required fix in the same list (PD15). The list includes findings that a setting left there. The approval block counts only decisions of `leave` under `notUsedLabels.left`. It names the decider so readers can tell the counts apart.
 
 21 longer Korean sentences change as follows. The list gives the words and the keys:
 
@@ -425,7 +426,7 @@ The tests also render each case as a block under "Findings outside the diff". Th
 
 One test for each of the 13 rows of Table 1 gives a fixture and compares the key. One test reads each finding of each fixture of the tests. It asserts that `needKeyOf` and `needOf` agree: a need that is not `nothing` gives the key of that need. The compiler checks that the final `switch` names each of the 9 reasons.
 
-For each reviewed departure with an open choice, check that row 4 wins and the second line gives the result immediately before the time, including the rule-following consequence of rejection. Test both languages, the full and shortest comment and the blocks of the body. Check that no command asks for the review again. Without the choice, check that rows 8 and 9 give the result only in the notice.
+For each reviewed departure with an open choice, check that row 4 wins. The second line gives the result just before the time. A rejection says that the fix follows the rule. Test both languages, the full and shortest comment and the blocks of the body. Check that no command asks for the review again. Without the choice, check that rows 8 and 9 give the result only in the notice.
 
 ### T3: Tests of the cards
 
@@ -509,7 +510,7 @@ Before the implementation, 4,716 tests passed and 13 were skipped. After the cha
 
 At the end of the implementation, `npm run check` passed twice. Of 4,839 tests in 730 suites, 4,826 passed, 13 were skipped and none failed. After the build, `npm run verify` matched all 47 files of the Claude Code plugin and all 51 of the Codex plugin. The change adds no event or event version and changes no schema of the ledger.
 
-For the rejection-consequence correction, the updated line-comment expectations failed against the old renderer in English and Korean because the rule-following consequence was missing. With the correction, all 248 tests across `pull-request-line-comments`, `pull-request-form`, `pull-request-fit`, `pull-request-needs` and `pull-request-responses` passed. They cover full and shortest comments, body blocks and folded lists, retaining the choice notice without review commands. Typecheck and typed lint of the changed source and tests passed. This focused check did not rerun the full suite or rebuild the plugins.
+After the fixes from the review, 248 tests of the line comments, form, length limit, needs and responses passed. They include a rejection with a choice still open, in both languages. Another 36 tests of the approval block and the words passed. A test with a setting and a decision of `leave` checks the 2 different counts. It also checks the reason that the writer gave before a correction brought the fix back.
 
 ### VR2: The 111 line comments
 
@@ -531,8 +532,27 @@ The full body of #140 grew from 70,634 to 71,986 characters. To fit, both forms 
 
 The full body of #156 grew from 62,568 to 63,516 characters. Both forms left out only the common explanation and the reasons for the risk grade. The new body then took 57,370 characters. The other 4 English bodies fit in full.
 
-The Korean run on #162 gave 11 comments and a body of 39,251 characters. All fit in full. The comments and body matched the prototype with the Korean words. The check of the tables covered all 27 rows of D13 and 65 short values of D14. T4 allows the verb in the list notice so the test keeps the words of D13.
+The Korean run on #162 gave 11 comments and a body of 39,260 characters. All fit in full. After the review, the heading of the list and the 8 labels of the reasons changed to name the original decision. The rest matched the earlier render, including all 11 comments. The check covered all 26 rows of D13 and 65 short values of D14. T4 allows the verb in the list notice so the test keeps the words of D13.
 
-### VR4: The remaining acceptance
+### VR4: The 5 questions in GitHub's split view
 
-The reader test of M6, the read of the 5 questions on GitHub and the 2 reviews of this change under R17 remain open.
+The [test review](https://github.com/deep-review/linkding/pull/11#pullrequestreview-6352914059) put each question on a separate line. The first 4 were the recorded questions of R17, in that order. The fifth had 4 options and 400 characters in each of the 3 fields of each option. The author read all 5 at both widths and reported no problem. The table gives the lines of the longest item for each question in the split view.
+
+| Window in pixels | Comment box in pixels | First | Second | Third | Fourth | Fifth |
+|---|---|---|---|---|---|---|
+| 1,280 | 578.5 | 3 | 3 | 2 | 3 | 6 |
+| 1,024 | 450.5 | 4 | 4 | 3 | 4 | 8 |
+
+No option needed a horizontal scroll. The longest item of a recorded question took 4 lines, within the target of 12. The command for the open question stayed on one line of Markdown and wrapped in the narrower window. After the review fixes, all 5 texts still matched the post.
+
+### VR5: The English review of this change
+
+The [English review](https://github.com/josephjang/deep-review/pull/167#pullrequestreview-6353791226) was run `6e377bca-6902-4886-8bc9-b202252a4f99`. The author accepted the 2 departures in PD15 and PD16. The preview and the post agreed on the body and all 9 line comments, including their places. A second request to publish found the existing review. The same run then made all 9 fixes. It left 4 findings outside this change as they were.
+
+The writer made a tool call outside its allowed set on both attempts. The review omitted 17 parts of the explanation. The author noticed the missing titles. All 9 comments used the recorded summary after the first 2 lines, with the place before the summary in finding 7. This run did not test a writer's title on GitHub. Codex reported no price or token count for the run.
+
+The author asked the driver to finish the English read. The driver opened the review on GitHub, including the comments in Files changed. All 9 openings agreed with the summary on severity, decision and need. Findings 2 and 3 also matched the result and time of acceptance in the body. All 10 folds in the comments and 6 in the body opened and held what their titles named.
+
+Finding 9 showed `PLAUSIBLE` on the first line. The title of the reason named a choice that remains. The list of 4 findings left as is started with the notice that none had a line comment. This review had no question, no finding outside the diff and no list for a later change. The test review covered open questions on GitHub.
+
+The reader test of M6 and the Korean review remain open.

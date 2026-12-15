@@ -1207,7 +1207,7 @@ The proposal made 6 decisions that the author did not state. The author confirme
 - A sentence of the body that holds the verb `고치다` and no term of Table 3 keeps its words.
 - The author read 6 of the 13 Korean entries of Table 1 in renders of recorded runs. The author read the other 7 as text, with the words of the design.
 
-The author accepted a departure for the Korean list of findings initially left as is: its heading and references say `처음에 그대로 둔 지적 사항`. The list keeps its original placement after an origin correction restores a required fix, so calling its findings unnecessary would contradict their current need. The decision labels remain `수정 필요` and `수정 불필요`. This keeps the history visible and the current need clear, as principles 2 and 6 of the vision note require.
+The author chose `처음에 그대로 둔 지적 사항` for the heading of the Korean list and each reference to it. A correction of the origin can bring a fix back without moving the finding. The reason in the list explains why deep-review first left the finding there. The decision labels remain `수정 필요` and `수정 불필요`. This keeps the history and the current need clear, as principles 2 and 6 of the vision note require.
 
 ### PD16: A reviewed departure with a choice to settle keeps its result on the second line
 
