@@ -4,7 +4,7 @@
 
 ## Summary
 
-deep-review reviews one change to a repository. The command `deep-review publish` posts the result on the pull request as one review. The review has a body, and a line comment for each finding that has a line in the diff. This proposal changes the form of a line comment. The body uses the same form in 2 other places, and this proposal changes them too. They are the findings under "Findings outside the diff" and the findings in the 2 folded lists.
+deep-review reviews one change to a repository. The command `deep-review publish` posts the result on the pull request as one review. The review has a body and line comments for the fixes and questions that meet the rule of NG7. This proposal changes the form of a line comment. The body uses the same form in 2 other places, and this proposal changes them too. They are the findings under "Findings outside the diff" and the findings in the 2 folded lists.
 
 The proposal changes no record of the ledger and no call to GitHub. In Korean, it also changes fixed words of the whole review, because a comment and the body read one table of words (R15).
 
@@ -129,7 +129,7 @@ In Korean, fixed words of each part of the body change too (R15). The layout of 
 
 ### NG7: Where a finding goes
 
-The rule that gives a finding its place does not change. A finding gets a line comment when deep-review decided to fix it or to ask about it, and its line is on the diff.
+The rule that gives a finding its place does not change. For a line comment, the demand as decided must ask for the finding's own fix or an answer. The line must also be on the diff. A setting can leave a finding even when the decider gave a fix or a question. A later origin or answer can change what the finding needs, but its place stays the same (R13).
 
 ### NG8: The prompts
 
@@ -374,19 +374,25 @@ The anchor of the finding stays above the heading, so each link of the index sti
 
 ### R13: The 2 folded lists say that their findings have no line comment, and their findings start with the same 2 lines
 
-The fold of the findings left as is and the fold of the findings for a later change each start with one fixed notice. This is the answer to issue #166. The notice is true for each finding of both lists. A finding is in these lists because deep-review did not decide to fix it or to ask about it.
+The fold of the findings left as is and the fold of the findings for a later change each start with one fixed notice. This is the answer to issue #166. The notice is true for each finding of both lists. The demand as decided put the finding in the list (NG7). The demand as it stands gives the need on the second line.
 
 ```markdown
 deep-review puts a line comment only on a finding that it fixes or asks about. No finding of this list has a line comment.
 ```
 
-The block of a finding in these lists starts with the first line (R1), the second line (R2) and the line of the place (R4). For a finding that deep-review leaves, the second line also gives 2 labeled values. They are the reason of the closed list and the finding that supersedes it.
+The block of a finding in these lists starts with the first line (R1), the second line (R2) and the line of the place (R4). For a decision to leave a finding, the second line gives the reason from the closed list. If another finding supersedes it, that finding follows under its label.
 
 ```markdown
 **Finding 3 (minor, leave as is): <title>**
 
 Needs from a person: nothing. deep-review leaves this finding as is. Reason: outside the change and not a regression.
 ```
+
+A setting can leave a question or a fix against a written rule. If the review asks it again after a correction of the origin, the same block gives the details needed to answer (PD17). The notices of the setting and the correction come before the details. The reader opens no second fold.
+
+For a question, give the question and each option with its meaning, cost, rule and marks (R6, R7). For a departure, give the rule, its source, the fact against it and the proposed fix. Give the command for the question or both commands for the departure, with the notice for a block of the body (R8). Use the recorded words even when the writer gave no text for the list.
+
+If a person already answered, give the details with the answer and no command. If the setting still leaves the finding, keep the record as before and ask for nothing about the question or departure. The details stay with the block even if its separate record does not fit. The existing order can still omit the entire block.
 
 The other parts of the block keep their content and their order. The line of the verdict (R10) takes the place of the line of facts, after the steps that settled the choices. The block gets no fold of the reason for a `PLAUSIBLE` verdict. It has no such text before this change, and its record is in view. The author decided that these blocks start with the same lines as a comment (PD12).
 
@@ -402,7 +408,7 @@ Each new line, label, mark, notice and fold title of this proposal has a Korean 
 
 The first line in Korean gives the severity and the decision without labels. The second line starts with one labeled need and one fixed notice. The line of the place and the line of the verdict each have at most 2 labeled values. These lines replace the old line of 4 to 6 facts in a comment and in a block of the body. This closes what R18 of the review body's proposal left to this change.
 
-The number of labels in a record or a setting notice does not change. The second line also gives each applicable fact of R2 and R13. For example, a superseded finding gives the need, the reason and a reference to the finding whose fix removes it.
+The limit on labels does not apply to records or notices of a setting. The second line also gives each applicable fact of R2 and R13. For example, a superseded finding gives the need, the reason and a reference to the finding whose fix removes it.
 
 ```markdown
 **지적 사항 12 (minor, 수정 필요): <제목>**
@@ -444,7 +450,7 @@ Other Korean sentences of the body say `사람` for a person who recorded a grad
 
 The README describes a line comment part by part, in one paragraph. It gets the new order of A1. Its sentence on the earlier notice changes: it says that the text of a finding gives the command and points to "What needs a person". Its words on a question name one card for each option with its marks, and no table of the options.
 
-Three more statements of the README change. The item on the findings outside the diff says that each one has a heading with its severity, its decision and its title. The item on the 2 folded lists names their notice and the first 2 lines of each block. The sentence on a comment that is too long names the lines of its shortest form. The README describes the review in English and quotes no Korean word of R15, so R15 changes no sentence of it.
+Three more statements of the README change. The item on the findings outside the diff says that each one has a heading with its severity, its decision and its title. The item on the 2 folded lists names their notice and the first 2 lines of each block. It explains where to find the details when a question or a departure returns. The sentence on a comment that is too long names the lines of its shortest form. The README describes the review in English and quotes no Korean word of R15, so R15 changes no sentence of it.
 
 ### R17: The acceptance runs
 
@@ -966,7 +972,7 @@ After this change the earlier notice is not in a comment and not in a block of t
 
 [R8](2026-12-15-review-body-status-first.requirements.md#r8-findings-outside-the-diff-has-a-heading) said that the heading of each finding is one level below the heading of the section. It also said that the content of each finding does not change. After this change the heading holds the whole first line of R1, and the content has the new form (R12).
 
-[R11](2026-12-15-review-body-status-first.requirements.md#r11-the-findings-for-a-later-change-and-the-findings-left-as-is-are-one-fold-each) gave the 2 folds of the lists. After this change each fold starts with the notice of R13. Each block starts with the first lines of R13 (PD12). The recorded decision stays in view inside the block.
+[R11](2026-12-15-review-body-status-first.requirements.md#r11-the-findings-for-a-later-change-and-the-findings-left-as-is-are-one-fold-each) gave the 2 folds of the lists. After this change each fold starts with the notice of R13. Each block starts with the first lines of R13 (PD12). A question or a departure that the review asks again gets its details in that block (PD17). The recorded decision stays in view inside the block when it fits.
 
 ### A13: PD9 and M5 of the review body, what a short line relies on
 
@@ -1205,6 +1211,12 @@ A review of a departure settles one question. It does not settle each choice tha
 
 The author chose to put the result beside the time even though the line can grow. A separate line below the departure puts the result far from its time. The second line also stays when a comment has room only for the shortest form (R14).
 
+### PD17: A question or a departure that returns gets its details in the same list
+
+For example, a setting leaves existing defects for a later change. A person then records that this change introduced a defect. The review again asks if the parser must accept an empty input. The body can give the numbers of the options without saying what either option does. The text of the writer for the list can be absent.
+
+The author chose to show the details in the same block, even if the body grows. A reader can then compare the options or check the rule and the fact against it. A notice alone requires the reader to find the report on the machine of the person who ran the review. A new comment changes the place of the finding, which the review keeps as decided.
+
 ## Against the vision note
 
 This proposal is written against [the vision note of 2026-11-05](../2026-11-05-vision.md).
@@ -1248,6 +1260,10 @@ The proposal hides no question and no fix against a written rule. It presents a 
 ### V8: Principles 2 and 3, the result of a review of a departure
 
 The record distinguishes the decision to depart from a rule from the answer of a person. R2 keeps that answer next to its time even when the finding still needs a choice. The review gives no command to accept or reject the departure again.
+
+### V9: Principles 4, 5 and 6, a question that returns has its options
+
+"What needs a person" still names a question or a departure that the review asks again. When the block fits, the reader can follow its link to the original list and decide from that block. The block gives each option and its cost or the rule and the fact against it (R13). The review keeps the existing limits of the body.
 
 ## Risks
 
@@ -1301,7 +1317,7 @@ No question is open. On 2026-12-15 the author answered the 3 questions that this
 
 The author also decided the fixed notice of a fix (PD14) and the Korean words (PD15). On 2026-12-15 the author confirmed each decision of this proposal that waited. They are PD3, PD7 to PD11, the 6 decisions of PD15, the target of R17, the targets of M2 and M3, and the risk RK9. The new words of the notice of the record (R9) are later than that confirmation, and the author did not read them in a render.
 
-The author also chose to show the result of a reviewed departure beside its time when a choice remains (PD16).
+The author chose to show the result of a reviewed departure beside its time when a choice remains (PD16). A question or departure that returns gets its details in the same list (PD17).
 
 ## Terms
 
