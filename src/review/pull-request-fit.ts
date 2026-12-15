@@ -7,8 +7,7 @@
  * prefix into what each section of the body reads. Pure: it renders
  * nothing.
  */
-import { asksLate, diagramsShown, hasRecord, inFull, isMinor, leftAsIs, minorActing, openDeparture, openQuestion, riskReasonsShown, type FindingView, type FormView } from './pull-request-view.ts';
-import { choicesShown } from './state.ts';
+import { asksLate, diagramsShown, hasRecord, inFull, isMinor, leftAsIs, minorActing, openDeparture, openQuestion, riskReasonsShown, unsettledChoices, type FindingView, type FormView } from './pull-request-view.ts';
 
 /**
  * One piece of the body to leave out (R2): the table of the minor
@@ -46,16 +45,14 @@ const pieceRank: Readonly<Record<FindingPiece, number>> = { record: 1, text: 2, 
  * its question has no answer with an option, its fix against a written
  * rule has no review, or, for any decision but a question, which settles
  * no choice by rule, a verifier named a choice that no settled choice of
- * the decision answers.
+ * the decision answers. It does not read `needOf`, which gives one value
+ * and so gives a new review to a finding whose choice no one settled
+ * when an origin of a person contradicts its decision; the order keeps
+ * such a finding as before (TD3 of the review body that gives the status
+ * first).
  */
 export function waitsOnPerson(finding: FindingView): boolean {
   return openQuestion(finding) || openDeparture(finding) || unsettledChoices(finding) > 0;
-}
-
-/** The choices that no one settled of a finding: each verifier's choice that no settled choice of its decision answers, none for a question. */
-export function unsettledChoices(finding: FindingView): number {
-  if (finding.decision?.decision === 'ask') return 0;
-  return choicesShown(finding.choices, finding.decision?.settled ?? []).filter((shown) => shown.settled === null).length;
 }
 
 /** The findings in the order a row takes them: the last-ranked first (R3, TD2). */
