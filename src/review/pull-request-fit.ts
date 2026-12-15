@@ -10,20 +10,24 @@
 import { asksLate, diagramsShown, hasRecord, inFull, isMinor, leftAsIs, minorActing, openDeparture, openQuestion, riskReasonsShown, unsettledChoices, type FindingView, type FormView } from './pull-request-view.ts';
 
 /**
- * One piece of the body to leave out (R2): the table of the minor
- * findings; the fold of the reasons for the grade of the risk; the record
- * of the decision of a finding; the refuted candidates; a finding left as is; every diagram of the body, those of
- * the areas, of the core of the change and of each finding in full; the
+ * One piece of the body to leave out (R2): the explanation that is the
+ * same in each review, the notice of the workers, the fixed diagram and
+ * the meanings (TD2 of the review body that gives the status first); the
+ * fold of the reasons for the grade of the risk; the record of the
+ * decision of a finding; the refuted candidates; a finding left as is;
+ * every diagram of the body, those of the areas, of the core of the
+ * change and of each finding in full; the list of the minor findings; the
  * text of a finding in full; the line of a minor finding in full; or
  * everything but the floor.
  */
 export type FitStep =
-  | { readonly piece: 'minor-table' }
+  | { readonly piece: 'static-explanation' }
   | { readonly piece: 'risk-reasons' }
   | { readonly piece: 'record'; readonly finding: string }
   | { readonly piece: 'refuted' }
   | { readonly piece: 'left'; readonly finding: string }
   | { readonly piece: 'diagrams' }
+  | { readonly piece: 'minor-index' }
   | { readonly piece: 'text'; readonly finding: string }
   | { readonly piece: 'line'; readonly finding: string }
   | { readonly piece: 'floor' };
@@ -65,7 +69,10 @@ const lastRankedFirst = (findings: readonly FindingView[]): FindingView[] => [..
  * by rows 8 and 9, and the floor last. A critical or major finding that
  * asks after an answer or an origin of a person (`asksLate`) is kept as
  * long as one that waits on a person, since the summary and the major
- * findings link it. The fold of the reasons for the
+ * findings link it. The explanation that is the same in each review is
+ * the first step of each run, and the list of the minor findings, the
+ * index a reader scans, comes after the diagrams (R15 of the review body
+ * that gives the status first). The fold of the reasons for the
  * grade is the first piece of row 2, whole, before the record of any
  * finding: like a record, it is a text that a reader opens to check a
  * statement that stays (R10 of the risk of a change).
@@ -78,13 +85,14 @@ export function fitOrder(view: FormView): FitStep[] {
   const record = (finding: FindingView): FitStep => ({ piece: 'record', finding: finding.finding.id });
   const freeFull = full.filter(free);
   return [
-    ...(minorActing(view).length > 0 ? [{ piece: 'minor-table' } as const] : []),
+    { piece: 'static-explanation' },
     ...(riskReasonsShown(view) ? [{ piece: 'risk-reasons' } as const] : []),
     ...left.filter((finding) => free(finding) && hasRecord(finding)).map(record),
     ...freeFull.filter(hasRecord).map(record),
     ...(view.refuted.length > 0 ? [{ piece: 'refuted' } as const] : []),
     ...left.filter(free).map((finding): FitStep => ({ piece: 'left', finding: finding.finding.id })),
     ...(diagramsShown(view) ? [{ piece: 'diagrams' } as const] : []),
+    ...(minorActing(view).length > 0 ? [{ piece: 'minor-index' } as const] : []),
     ...freeFull.map((finding): FitStep => ({ piece: 'text', finding: finding.finding.id })),
     ...freeFull.filter(isMinor).map((finding): FitStep => ({ piece: 'line', finding: finding.finding.id })),
     ...lastRankedFirst([...left, ...full]).filter((finding) => kept(finding) && hasRecord(finding)).map(record),
@@ -95,7 +103,8 @@ export function fitOrder(view: FormView): FitStep[] {
 
 /** What a prefix of the order leaves out, as the sections of the body read it. */
 export interface LeftOut {
-  readonly minorTable: boolean;
+  readonly staticExplanation: boolean;
+  readonly minorIndex: boolean;
   readonly riskReasons: boolean;
   readonly refuted: boolean;
   readonly diagrams: boolean;
@@ -105,20 +114,24 @@ export interface LeftOut {
 }
 
 /** Nothing left out, as a body that fits renders. */
-export const nothingLeftOut: LeftOut = { minorTable: false, riskReasons: false, refuted: false, diagrams: false, floor: false, findings: new Map() };
+export const nothingLeftOut: LeftOut = { staticExplanation: false, minorIndex: false, riskReasons: false, refuted: false, diagrams: false, floor: false, findings: new Map() };
 
 /** A prefix of the order folded into what the sections read ("The body with pieces left out" of the design). */
 export function leftOutOf(steps: readonly FitStep[]): LeftOut {
   const findings = new Map<string, FindingPiece>();
-  let minorTable = false;
+  let staticExplanation = false;
+  let minorIndex = false;
   let riskReasons = false;
   let refuted = false;
   let diagrams = false;
   let floor = false;
   for (const step of steps) {
     switch (step.piece) {
-      case 'minor-table':
-        minorTable = true;
+      case 'static-explanation':
+        staticExplanation = true;
+        break;
+      case 'minor-index':
+        minorIndex = true;
         break;
       case 'risk-reasons':
         riskReasons = true;
@@ -138,7 +151,7 @@ export function leftOutOf(steps: readonly FitStep[]): LeftOut {
       }
     }
   }
-  return { minorTable, riskReasons, refuted, diagrams, floor, findings };
+  return { staticExplanation, minorIndex, riskReasons, refuted, diagrams, floor, findings };
 }
 
 /** Whether what is left out takes `piece` from a finding: the piece itself, or one that takes more. */

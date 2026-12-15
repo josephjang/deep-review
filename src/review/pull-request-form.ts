@@ -875,7 +875,7 @@ function commentOf(view: FormView, finding: FindingView & { readonly placement: 
 /** The view as the body renders it with a prefix of the order left out (`leftOutOf`). */
 interface Page extends FormView {
   readonly leftOut: LeftOut;
-  /** The comments that lost a piece to fit, which the notice under the heading counts. */
+  /** The comments that lost a piece to fit, which the notice at the top of the body counts. */
   readonly commentsLeftOut: readonly CommentLeftOut[];
 }
 
@@ -889,7 +889,7 @@ const fixCommand = (view: FormView): string => codeSpan(`deep-review review --pr
 
 /** The heading and the status table with the lines below it (R2 of the review body that gives the status first), then the approval block or the line of no approval (TD6 of the review that approves), then the notice of what was left out to fit (R6, PD10 of the review that always posts). */
 function headingSection(view: Page, say: Speaker): Section {
-  return { lines: blocks([view.words.heading], ...statusLines(view), ...approvalBlock(view, say), noApprovalLine(view), leftOutNotice(view)) };
+  return { lines: blocks([view.words.heading], ...statusLines(view), ...approvalBlock(view, say), noApprovalLine(view), ...leftOutNotice(view)) };
 }
 
 /** An approval decision of a policy that is not `never`, the only one the body renders. */
@@ -1245,14 +1245,17 @@ function relatedTreesLine(view: FormView): string[] {
 
 /**
  * The notice of what was left out to fit (R6 of the review that always
- * posts), none when nothing was: the fixed notice, then as facts each
- * piece left out whole, the count of each kind taken one finding at a
- * time at the last state the order left it in, the count of the comments
- * that lost a piece, and the command that prints a finding.
+ * posts), none when nothing was, as 2 blocks (PD17 of the review body
+ * that gives the status first): the short fixed notice, then as facts
+ * each piece left out whole, in the order the steps take them, the count
+ * of each kind taken one finding at a time at the last state the order
+ * left it in, the count of the comments that lost a piece, and the
+ * command that prints a finding; then the fold that says where a reader
+ * finds each kind of piece.
  */
-function leftOutNotice(view: Page): string[] {
+function leftOutNotice(view: Page): string[][] {
   const { words, leftOut } = view;
-  const wholeLeftOut: Readonly<Record<WholePiece, boolean>> = { 'minor-table': leftOut.minorTable, 'risk-reasons': leftOut.riskReasons, refuted: leftOut.refuted, diagrams: leftOut.diagrams };
+  const wholeLeftOut: Readonly<Record<WholePiece, boolean>> = { 'static-explanation': leftOut.staticExplanation, 'risk-reasons': leftOut.riskReasons, refuted: leftOut.refuted, diagrams: leftOut.diagrams, 'minor-index': leftOut.minorIndex };
   const whole = (Object.keys(wholeLeftOut) as WholePiece[]).filter((piece) => wholeLeftOut[piece]);
   const states = [...leftOut.findings.values()];
   const counts: Readonly<Record<Exclude<LeftOutKind, 'whole' | 'commentRecords' | 'commentTexts'>, number>> = {
@@ -1268,10 +1271,10 @@ function leftOutNotice(view: Page): string[] {
     ...counted,
     [words.reportCommandLabel, codeSpan(reportCommand(view, '<n>'))],
   ]);
-  return [`${words.leftOutNotice} ${facts}`];
+  return [[`${words.leftOutNotice} ${facts}`], details(words.leftOutMoreSummary, [words.leftOutMore])];
 }
 
-/** The count of the comments that lost their record and of those that lost their text, each under its label and only when above zero, as the notice under the heading and the floor give them (R6, R7 of the review that always posts). */
+/** The count of the comments that lost their record and of those that lost their text, each under its label and only when above zero, as the notice at the top of the body and the floor give them (R6, R7 of the review that always posts). */
 function commentCounts(view: Page): (readonly [string, string])[] {
   const { words } = view;
   const counts = [[words.leftOutLabels.commentRecords, 'record'], [words.leftOutLabels.commentTexts, 'text']] as const;
@@ -1279,30 +1282,32 @@ function commentCounts(view: Page): (readonly [string, string])[] {
 }
 
 /**
- * The floor (R5, TD6 of the review that always posts): the body a review
- * posts when nothing less fits, which holds no text of a worker and no
- * text whose length a run decides. In this order: the heading with the
- * status table, the counts of the demand as it stands with no link and
- * the notice of a run that went on into its fix pass (R2, R3 of the
- * status first); the approval; the notice in its form for the floor,
- * with the count of the comments that lost a piece and the command that
- * prints a finding; the notice of what happens next; what the two grades
- * of the risk mean, for a run that has them; the heading of what needs a
- * person, with the command that answers a question or a fix and the count
- * of the other findings that wait on a person; the heading of where a
- * person should look with its fixed notice that nothing waits on its
- * items, then each condition that holds, as its label, or the fixed value
- * that none holds or that none was judged, and the number of fixes on a
- * PLAUSIBLE verdict, as the full body gives them (R16 of the status
- * first); the fixed line that no check ran in the review, or that the fix pass
- * runs the checks, then each kind of gap the run has, as its label, or
- * that it has none; the tables of the verdicts and of how
- * the findings were checked, with the notice that a model wrote the
- * sentences when a comment posted with the floor holds a text of the
- * writer; the last line with what the run reviewed, with no version of
- * the runtime and no model, which are strings the form does not bound;
- * and the marker of the publication, by which a stopped publication is
- * found again.
+ * The floor (R5, TD6 of the review that always posts): the body a
+ * review posts when nothing less fits, which holds no text of a worker
+ * and no text whose length a run decides. In this order: the heading
+ * with the status table, the counts of the demand as it stands with no
+ * link and the notice of a run that went on into its fix pass (R2, R3
+ * of the status first); the approval; the notice in its form for the
+ * floor, with the count of the comments that lost a piece and the
+ * command that prints a finding; the notice of what happens next; the
+ * heading of what needs a person, with the command that answers a
+ * question or a fix and the count of the other findings that wait on a
+ * person; the heading of where a person should look with its fixed
+ * notice that nothing waits on its items, then each condition that
+ * holds, as its label, or the fixed value that none holds or that none
+ * was judged, and the number of fixes on a PLAUSIBLE verdict, as the
+ * full body gives them (R16 of the status first); the fixed line that
+ * no check ran in the review, or that the fix pass runs the checks,
+ * then each kind of gap the run has, as its label, or that it has none;
+ * the heading of the other parts and the fold about the review, with
+ * the findings by severity, the meanings that the first step of the
+ * order takes from the full body, the tables of the verdicts and of how
+ * the findings were checked, the notices about models, and the notice
+ * that a model wrote the sentences when a comment posted with the floor
+ * holds a text of the writer (R16 of the status first); the last line
+ * with what the run reviewed, with no version of the runtime and no
+ * model, which are strings the form does not bound; and the marker of
+ * the publication, by which a stopped publication is found again.
  */
 function floorBody(view: Page): string {
   const { words } = view;
@@ -1639,14 +1644,19 @@ const othersSection = (view: Page): Section => ({ lines: [view.words.othersHeadi
  * does; the counts of the run as a table and the findings by severity;
  * the fixed diagram; what the verdicts, the severities, the grades of
  * the risk and the needs of a finding mean; then how far to trust the
- * review (`trustBlocks`). The title names the parts the fold holds.
+ * review (`trustBlocks`). The step `static-explanation` takes what each
+ * role does, the diagram and the meanings, which are the same in each
+ * review; the counts and the trust stay. The title names the parts the
+ * fold holds.
  */
 function aboutSection(view: Page): Section {
   const { words, counts } = view;
   const labels = words.counts;
-  const roles = [view.brief.risk.state === 'older' ? words.rolesNoticeOlder : words.rolesNotice];
+  const fixed = !view.leftOut.staticExplanation;
+  const roles = fixed ? [view.brief.risk.state === 'older' ? words.rolesNoticeOlder : words.rolesNotice] : [];
   const table = factsTable([labels.candidates, labels.groups, labels.refuted, labels.kept, labels.merged, labels.findings], [[counts.candidates, counts.groups, counts.refuted, counts.kept, counts.merged, counts.findings].map(String)]);
-  return { lines: aboutFold(view, { how: [roles, table, [severityLine(view)], [fenced(howDiagram(view))]], meanings: meaningBlocks(view), trust: trustBlocks(view) }) };
+  const diagram = fixed ? [fenced(howDiagram(view))] : [];
+  return { lines: aboutFold(view, { how: [roles, table, [severityLine(view)], diagram], meanings: fixed ? meaningBlocks(view) : [], trust: trustBlocks(view) }) };
 }
 
 /** The fold of `aboutSection` and of the floor, its title the names of the parts that apply: how the review worked for one of its first blocks, what its words mean for the meanings, and how far to trust it for the tables and the notices. */
@@ -1805,7 +1815,7 @@ function minorFold(view: Page, say: Speaker): string[] {
   const counts = (['fix', 'ask'] as const).map((decision) => [words.minorFoldLabels[decision], String(minor.filter((finding) => finding.decision?.decision === decision).length)] as const);
   // A finding whose kind the writer did not give is a group apart, after the code, not with it.
   const groups = (['user', 'code', 'none'] as const).map((kind) => [labels[kind], minor.filter((finding) => (finding.kind ?? 'none') === kind)] as const).filter(([, found]) => found.length > 0);
-  if (view.leftOut.minorTable) {
+  if (view.leftOut.minorIndex) {
     return blocks([factsLine([[labels.total, String(minor.length)], ...counts.map(([label, count]) => [capitalized(label), count] as const), ...groups.map(([label, found]) => [label, String(found.length)] as const)])], [words.minorCut]);
   }
   const title = `${labeledValue(labels.total, String(minor.length))} (${valueList(counts.map(([label, count]) => labeledValue(label, count)))})`;
@@ -2099,7 +2109,7 @@ function stepBounds(view: FormView, order: readonly FitStep[], whole: string, ca
 
 /**
  * The most that a step on one finding shortens the body beyond its block,
- * its line and the links to it: the facts of the notice under the heading
+ * its line and the links to it: the facts of the notice at the top
  * whose count falls to none, the notice that a model wrote the sentences,
  * the label and the notice of the findings whose text is left out, the
  * blank lines of a section that empties, and the record line and the

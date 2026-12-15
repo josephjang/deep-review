@@ -38,11 +38,11 @@ export type LineNote = 'line-not-changed' | 'file-not-changed' | 'no-patch' | 'n
 /** Where the next step of the review is: the fix pass still to come, the fix pass the run went on into, or no step, since deep-review asks for no change. */
 export type NextStep = FixPass | 'nothing';
 
-/** The kinds of piece the notice under the heading counts: the pieces left out whole, then each kind taken one finding at a time, in the body and in the comments (R6 of the review that always posts). */
+/** The kinds of piece the notice at the top of the body counts: the pieces left out whole, then each kind taken one finding at a time, in the body and in the comments (R6 of the review that always posts). */
 export type LeftOutKind = 'whole' | 'records' | 'left' | 'texts' | 'lines' | 'commentRecords' | 'commentTexts';
 
-/** The pieces of the body that leave whole, as the notice under the heading names them. */
-export type WholePiece = 'minor-table' | 'risk-reasons' | 'refuted' | 'diagrams';
+/** The pieces of the body that leave whole, as the notice at the top of the body names them, in the order the steps take them (R15 of the review body that gives the status first). */
+export type WholePiece = 'static-explanation' | 'risk-reasons' | 'refuted' | 'diagrams' | 'minor-index';
 
 /** The decision on a finding as its facts name it, a fix against a written rule apart. */
 export type DecisionValue = 'fix' | 'fix-against-rule' | 'ask' | 'leave';
@@ -321,6 +321,9 @@ export interface PullRequestWords {
   readonly lastLabels: Readonly<Record<'engine' | 'runtime' | 'models' | 'run' | 'commits', string>>;
 
   readonly leftOutNotice: string;
+  /** The title and the text of the fold below the notice of what was left out, which says where a reader finds each kind of piece (PD17 of the review body that gives the status first). */
+  readonly leftOutMoreSummary: string;
+  readonly leftOutMore: string;
   readonly leftOutLabels: Readonly<Record<LeftOutKind, string>>;
   readonly wholePieces: Readonly<Record<WholePiece, string>>;
   readonly reportCommandLabel: string;
@@ -782,7 +785,9 @@ const english: PullRequestWords = {
 
   lastLabels: { engine: 'Reviewed by', runtime: 'Runtime', models: 'Models', run: 'Run', commits: 'Commits' },
 
-  leftOutNotice: 'This review does not hold all of the run: to fit the length GitHub takes, the parts counted here are left out. The report of the run, on the machine of the person who ran the review, prints each finding with its evidence and its decision in the words of the workers that recorded them, with the command below. A text of deep-review\'s writer that is left out, such as a diagram, the text of a finding, the line of a refuted candidate or the reason of a finding left as is, is kept in the writer\'s answer on that machine, and no command prints it.',
+  leftOutNotice: 'This review does not hold all of the run. To fit the length that GitHub takes, the pieces below are left out.',
+  leftOutMoreSummary: 'Where to read what is left out',
+  leftOutMore: 'The report of the run is on the machine of the person who ran the review. The command above prints a finding from it, with its evidence and its decision in the words of the workers that recorded them. A text of deep-review\'s writer that is left out is kept in its answer on that machine, and no command prints it. Examples are a diagram, the text of a finding, the line of a refuted candidate and the reason of a finding left as is. No command prints the explanation that is the same in each review either.',
   leftOutLabels: {
     whole: 'Left out whole',
     records: 'Findings whose recorded decision is left out',
@@ -792,7 +797,7 @@ const english: PullRequestWords = {
     commentRecords: 'Comments without their recorded decision',
     commentTexts: 'Comments with their facts alone',
   },
-  wholePieces: { 'minor-table': 'the table of the minor findings', 'risk-reasons': 'the reasons for the grade of the risk', refuted: 'the refuted candidates', diagrams: 'the diagrams' },
+  wholePieces: { 'static-explanation': 'the explanation that is the same in each review', 'risk-reasons': 'the reasons for the grade of the risk', refuted: 'the refuted candidates', diagrams: 'the diagrams', 'minor-index': 'the list of the minor findings' },
   reportCommandLabel: 'Command that prints a finding',
   recordLeftOut: 'The decision as deep-review recorded it is left out here to fit the length GitHub takes.',
   printCommandLabel: 'Command that prints it',
@@ -1231,7 +1236,9 @@ const korean: PullRequestWords = {
 
   lastLabels: { engine: '리뷰한 엔진', runtime: '런타임', models: '모델', run: '실행', commits: '커밋' },
 
-  leftOutNotice: '이 리뷰에는 실행의 모든 내용이 담겨 있지 않습니다. GitHub가 받는 길이에 맞추느라 아래에 센 부분을 뺐습니다. 이 리뷰를 실행한 사람의 컴퓨터에 있는 실행 보고서는 아래 명령으로 각 지적 사항을 근거와 함께, 결정은 그것을 기록한 작업자의 원문으로 보여 줍니다. deep-review 설명 모델이 쓴 글 가운데 뺀 것, 곧 다이어그램, 지적 사항의 본문, 반박된 후보의 한 줄, 그대로 둔 지적 사항의 이유는 그 컴퓨터에 있는 설명 모델의 답에 남아 있으며, 이를 보여 주는 명령은 없습니다.',
+  leftOutNotice: '이 리뷰에는 실행의 모든 내용이 담겨 있지 않습니다. GitHub가 받는 길이에 맞추느라 아래 조각을 뺐습니다.',
+  leftOutMoreSummary: '뺀 내용을 읽을 수 있는 곳',
+  leftOutMore: '실행 보고서는 이 리뷰를 실행한 사람의 컴퓨터에 있습니다. 위 명령은 그 보고서에서 지적 사항 하나를 근거와 함께 보여 주며, 결정은 그것을 기록한 작업자의 원문으로 보여 줍니다. deep-review 설명 작업자가 쓴 글 가운데 뺀 것은 그 컴퓨터에 있는 설명 작업자의 답에 남아 있으며, 이를 보여 주는 명령은 없습니다. 다이어그램, 지적 사항의 본문, 반박된 후보의 한 줄, 그대로 둔 지적 사항의 이유가 그런 글입니다. 모든 리뷰에 똑같이 들어가는 설명을 보여 주는 명령도 없습니다.',
   leftOutLabels: {
     whole: '통째로 뺀 것',
     records: '기록된 결정을 뺀 지적 사항',
@@ -1241,7 +1248,7 @@ const korean: PullRequestWords = {
     commentRecords: '기록된 결정을 뺀 댓글',
     commentTexts: '사실만 남은 댓글',
   },
-  wholePieces: { 'minor-table': 'minor 지적 사항의 표', 'risk-reasons': '위험 등급의 이유', refuted: '반박된 후보', diagrams: '다이어그램' },
+  wholePieces: { 'static-explanation': '모든 리뷰에 똑같이 들어가는 설명', 'risk-reasons': '위험 등급의 이유', refuted: '반박된 후보', diagrams: '다이어그램', 'minor-index': 'minor 지적 사항 목록' },
   reportCommandLabel: '지적 사항을 보여 주는 명령',
   recordLeftOut: 'GitHub가 받는 길이에 맞추느라 deep-review가 기록한 결정은 여기서 뺐습니다.',
   printCommandLabel: '이를 보여 주는 명령',
