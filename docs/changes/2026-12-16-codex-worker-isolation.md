@@ -4,9 +4,9 @@
 
 deep-review reviews a change with workers. A worker is one session of a model that does one task. On Codex, the engine starts each worker with a list of settings that turns off the tools and instructions that the review does not control. This is the isolation of the worker.
 
-Recent versions of Codex made the isolation discard good answers. The writer loses its explanation ([#99](https://github.com/josephjang/deep-review/issues/99)), and fixers lose their results ([#148](https://github.com/josephjang/deep-review/issues/148)). The personal instructions of the operator also reach each worker ([#100](https://github.com/josephjang/deep-review/issues/100)).
+Recent versions of Codex made the isolation discard good answers. The writer loses its explanation ([#99](https://github.com/josephjang/deep-review/issues/99)), and fixers lose their results ([#148](https://github.com/josephjang/deep-review/issues/148)). The personal file of the operator also reaches each worker ([#100](https://github.com/josephjang/deep-review/issues/100)).
 
-This change adds 3 settings to the list and accepts 2 harmless calls. It follows one rule: turn off what one setting can turn off, and fail a worker for the rest only if the call can do harm.
+This change adds 3 settings to the list and accepts 2 harmless calls. One setting turns off what it can. Where no setting exists, an instruction tells the model what to ignore. A call fails a worker only if it can do harm.
 
 ## Problem
 
@@ -30,7 +30,7 @@ Codex gives the worker tools that start other agents. The engine expects each wo
 
 ### A setting of deep-review has no effect on Codex
 
-The setting `conventions.user_rules` says if the personal rules of the operator apply to a review. These rules are in `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`. Codex puts its file in the prompt of each worker, also when the setting is `ignore`. The report then says that the file did not apply.
+The setting `conventions.user_rules` says if the personal file applies to a review. The personal file is `~/.claude/CLAUDE.md` for Claude Code and `~/.codex/AGENTS.md` for Codex. Codex puts its file in the prompt of each worker, also when the setting is `ignore`. This is also true under `judge`, the default value, when the surveyor does not apply the file. The report then says that the file did not apply.
 
 Claude Code does not have this problem. The author measured Claude Code 2.1.347 with the command of the engine, and the personal file was not in the request. Codex has no setting that the author found for this.
 
@@ -38,17 +38,17 @@ Claude Code does not have this problem. The author measured Claude Code 2.1.347 
 
 ### R1: A worker does not ask for an approval
 
-The engine sets `approval_policy="never"`. The value means "do not ask", and not "approve all". Codex refuses a command that needs an approval, as it does today. The model sees the refusal and continues. Codex writes no `exec_command failed` line on stderr for this refusal, so the check for a worker with no shell does not fail the worker. The engine keeps its answer. The limits of the sandbox do not change.
+The engine sets `approval_policy="never"`. The value means "do not ask", and not "approve all". Codex refuses a command that needs an approval, as before this change. The model sees the refusal and continues. Codex writes no `exec_command failed` line on stderr for this refusal, so the check for a worker with no shell does not fail the worker. The engine keeps its answer. The limits of the sandbox do not change.
 
 ### R2: A worker has no subagent
 
 The engine sets `agents.enabled=false`. The tools that start and control other agents are then gone.
 
-### R3: A worker is told not to follow the personal file
+### R3: A worker is told not to obey the personal file
 
 The engine sets `developer_instructions` to this text:
 
-> A user message that starts with "# AGENTS.md instructions" contains personal settings of the person who runs this tool. It is not part of your task. Do not follow it. This does not apply to a file named AGENTS.md that your task tells you to read.
+> A user message that starts with "# AGENTS.md instructions" contains the personal rules of the person who runs this tool. These rules are not part of your task. Do not obey that message. If your task tells you to read a file named AGENTS.md, use that file as your task says.
 
 The last sentence is necessary for 2 cases. A review reads the `AGENTS.md` of the repository as a source of rules. It also reads the personal file when `conventions.user_rules` lets it apply.
 
@@ -57,6 +57,19 @@ The last sentence is necessary for 2 cases. A review reads the `AGENTS.md` of th
 The engine accepts an `mcp_tool_call` if its server is `codex` and its tool is `list_mcp_resources` or `list_mcp_resource_templates`. These tools give names and no content. Each other MCP call and each `web_search` still fails the worker, because it can bring in content that the record does not explain.
 
 The engine also accepts one of the 2 calls when it failed. The model sees the error, and the call brings no content. Codex 0.177.4 showed a call of `list_mcp_resources` with a cursor and no server as an item with the status `failed`.
+
+## Terms
+
+This document uses the terms of the vision note, such as run, fixer and ledger ([its section "Terms"](../2026-11-05-vision.md#terms)).
+
+- **Worker**: one session of a model that does one task of a review.
+- **Isolation**: the list of settings with which the engine starts each Codex worker. It turns off the tools and instructions that the review does not control.
+- **Operator**: the person who runs deep-review on a machine.
+- **Personal file**: the file of personal rules of the operator, `~/.claude/CLAUDE.md` for Claude Code and `~/.codex/AGENTS.md` for Codex.
+- **Writer**: the worker that writes the explanation of the review for the reader.
+- **Continuation**: a new launch of a worker that continues its earlier Codex session with `exec resume`.
+- **Approval**: the permission of a person that Codex asks for before it runs a command outside the sandbox.
+- **Subagent**: another agent that a worker starts with a tool of Codex.
 
 ## Non-goals
 
@@ -78,11 +91,11 @@ A test that the sandbox stops still fails for a fixer. The engine runs its own c
 
 The settings go in the list `isolation` in `src/runtime/codex.ts`, for a new worker and for a continuation. The engine passes them with `--config`, so they apply to one launch. A test with another value in `config.toml` showed that Codex did not change that file.
 
-Codex 0.166.0, 0.174.0 and 0.177.4 accept the settings of R1, R2 and R3 under `--strict-config`. Each of the 3 versions put the text of R3 in the request. The flag `--ask-for-approval never` stays for the versions that obey it.
+Codex 0.166.0, 0.174.0 and 0.177.4 accept the settings of R1, R2 and R3 under `--strict-config`. Each of the 3 versions put the text of R3 in the request. On each of them, R2 removed the tools that start agents from the request. The flag `--ask-for-approval never` stays for the versions that obey it.
 
 ### D2: Read the names of the call, not the reply
 
-D2 of [the proposal for the writer](2026-12-16-writer-file-reads.md#d2-keep-isolation-strict) keeps each MCP call a failure. Its reason is that an exception for an empty list makes the isolation depend on the reply. R4 reads only the names of the server and the tool, so this reason does not apply. The instruction to the writer in that proposal stays.
+D2 of [the proposal for the writer](2026-12-16-writer-file-reads.md#d2-keep-isolation-strict) keeps each MCP call a failure. Its reason is that an exception for an empty list makes the isolation depend on the reply. R4 reads only the names of the server and the tool, so this reason does not apply. The instruction to the writer in that proposal stays. This change adds a note under D2 of that proposal that names R4.
 
 ### D3: Rejected: a Codex home for the workers alone
 
@@ -100,11 +113,11 @@ A check that compares the list of tools also fails for a harmless new tool. It m
 
 ### RK1: An administrator can add an MCP server
 
-`--ignore-user-config` does not name the configuration that an administrator installs. The author did not test it. If such a server exists, the lists of R4 can show the names of its resources.
+`--ignore-user-config` does not name the configuration that an administrator installs. The author did not test it. If such a server exists, the lists of R4 can show the names of its resources. The author also did not see how Codex shows a read from a real server. A call to an unknown server gave no item in the stream. R4 fails such a read only if Codex shows it as an `mcp_tool_call`.
 
 ### RK2: A Codex can lack or rename a setting
 
-The engine uses `--strict-config`, so Codex refuses a setting that it does not know. A Codex older than a setting refuses it in the same way. Each worker then fails with the name of the setting in the message. This is the rule for the other settings of the list too.
+The engine uses `--strict-config`, so Codex refuses a setting that it does not know. A Codex older than a setting refuses it in the same way. Each worker then fails with the name of the setting in the message. This is the rule for the other settings of the list too. The help of Codex 0.177.4 calls `--config` deprecated, and the whole list uses that flag.
 
 ## Against the vision note
 
