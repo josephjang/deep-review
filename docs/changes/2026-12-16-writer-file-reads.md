@@ -28,6 +28,8 @@ Change `roles/fragments/writer-brief.md`. Live review and writer replay already 
 
 The brief guides a model and cannot prevent a forbidden call. Keep launch permissions, adapter rejection, retries and degradation unchanged. An exception for empty listings would make isolation depend on the reply. A CLI version allowlist would leave the conflicting instruction in place. The broader question of which tools Codex exposes to workers stays open in [#99](https://github.com/josephjang/deep-review/issues/99).
 
+Amended 2026-12-17: [R4 of the proposal for Codex worker isolation](2026-12-16-codex-worker-isolation.md#r4-the-2-calls-that-list-mcp-resources-do-not-fail-a-worker) accepts a call of `list_mcp_resources` or `list_mcp_resource_templates` on the server `codex`, judged by the names of the server and the tool and not by the reply, so the tests of T2 that rejected the 2 listings now accept them. Every other MCP call still fails the worker, and the instruction to the writer stays.
+
 ### D3: Respect the roles a run recorded
 
 Changing the writer changes the digest of the full role set, even for a run that never launches a writer. To resume with the old digest, supply the matching earlier roles with `--roles`. Start a new review to use the revised brief. Replay can try the new roles without changing the original record. No schema or recorded answer changes.
