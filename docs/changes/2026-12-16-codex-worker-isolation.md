@@ -78,7 +78,7 @@ A test that the sandbox stops still fails for a fixer. The engine runs its own c
 
 The settings go in the list `isolation` in `src/runtime/codex.ts`, for a new worker and for a continuation. The engine passes them with `--config`, so they apply to one launch. A test with another value in `config.toml` showed that Codex did not change that file.
 
-Codex 0.166.0, 0.174.0 and 0.177.4 accept the settings of R1 and R2. The author tried R3 with 0.177.4 only. The flag `--ask-for-approval never` stays for the versions that obey it.
+Codex 0.166.0, 0.174.0 and 0.177.4 accept the settings of R1, R2 and R3 under `--strict-config`. Each of the 3 versions put the text of R3 in the request. The flag `--ask-for-approval never` stays for the versions that obey it.
 
 ### D2: Read the names of the call, not the reply
 
@@ -102,9 +102,9 @@ A check that compares the list of tools also fails for a harmless new tool. It m
 
 `--ignore-user-config` does not name the configuration that an administrator installs. The author did not test it. If such a server exists, the lists of R4 can show the names of its resources.
 
-### RK2: A later Codex can rename a setting
+### RK2: A Codex can lack or rename a setting
 
-The engine uses `--strict-config`, so Codex refuses a setting that it does not know. Each worker then fails with the name of the setting in the message. This is the rule for the other settings of the list too.
+The engine uses `--strict-config`, so Codex refuses a setting that it does not know. A Codex older than a setting refuses it in the same way. Each worker then fails with the name of the setting in the message. This is the rule for the other settings of the list too.
 
 ## Against the vision note
 
