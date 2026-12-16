@@ -894,7 +894,12 @@ the repository is the reviewer's own work or adopts those rules. The
 engine tells it how many of the repository's recent commits were
 authored with the reviewer's git email, which its isolated shell cannot
 see, or with an address the repository's `.mailmap` gives as the
-reviewer's; no address itself ever reaches a prompt.
+reviewer's; no address itself ever reaches a prompt. On Codex the
+setting cannot keep `~/.codex/AGENTS.md` out of a worker's prompt:
+Codex puts the file there whatever the value, and no setting of Codex
+removes it, so the engine tells each worker not to obey that copy and
+to use a file of that name only as its task says
+(`docs/changes/2026-12-16-codex-worker-isolation.md`).
 
 In a fix run the checks are planned when the survey completes, before
 the triage, from the check settings over the survey: a `checks.<kind>`
