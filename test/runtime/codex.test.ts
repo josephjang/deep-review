@@ -606,13 +606,53 @@ describe('codex decode', () => {
     assert.deepEqual(decode(stream(started, turnStarted, update, ...agent(message), done)).result, answered);
   });
 
-  for (const [tool, empty] of [['list_mcp_resources', { resources: [] }], ['list_mcp_resource_templates', { resourceTemplates: [] }]] as const) {
-    it(`rejects ${tool} on the built-in server even with an empty result and a valid answer`, () => {
-      const item = { id: 'm', type: 'mcp_tool_call', server: 'codex', tool, arguments: {}, status: 'completed', result: { content: [], structured_content: empty }, error: null };
-      const decoded = decode(stream(started, turnStarted, { type: 'item.completed', item }, ...agent(message), done));
-      assert.match(failure(decoded), /used mcp_tool_call/);
+  /** A call of an MCP tool as Codex 0.177.4 printed it, started and then completed with a reply in its text content. */
+  const mcpCall = (server: string, tool: string, reply: Record<string, unknown>, change: Record<string, unknown> = {}): Record<string, unknown>[] => {
+    const item = { id: 'item_0', type: 'mcp_tool_call', server, tool, arguments: {}, result: null, error: null, status: 'in_progress' };
+    return [
+      { type: 'item.started', item },
+      { type: 'item.completed', item: { ...item, result: { content: [{ type: 'text', text: JSON.stringify(reply) }], structured_content: null }, status: 'completed', ...change } },
+    ];
+  };
+  const listings = [
+    ['list_mcp_resources', { resources: [] }, { resources: [{ server: 'docs', uri: 'docs://guide', name: 'guide' }] }],
+    ['list_mcp_resource_templates', { resourceTemplates: [] }, { resourceTemplates: [{ server: 'docs', uriTemplate: 'docs://{page}', name: 'page' }] }],
+  ] as const;
+  for (const [tool, empty, named] of listings) {
+    for (const [list, reply] of [['an empty list', empty], ['a list that is not empty', named]] as const) {
+      it(`accepts ${tool} on the built-in server with ${list}, since it gives names and no content (R4 of Codex worker isolation)`, () => {
+        const decoded = decode(stream(started, turnStarted, ...mcpCall('codex', tool, reply), ...agent(message), done));
+        assert.deepEqual(decoded, { sessionIds: [thread], usage, denials: null, runs: [], result: answered });
+      });
+    }
+
+    it(`accepts ${tool} on the built-in server that failed, since the model saw the error and the call brought no content (R4 of Codex worker isolation)`, () => {
+      // The failed item is as Codex 0.177.4 printed it for a cursor given with no server.
+      const item = { id: 'item_0', type: 'mcp_tool_call', server: 'codex', tool, arguments: { cursor: 'bogus' }, result: null, error: { message: 'cursor can only be used when a server is specified' }, status: 'failed' };
+      assert.deepEqual(decode(stream(started, turnStarted, { type: 'item.completed', item }, ...agent(message), done)).result, answered);
+      const decoded = decode(stream(started, turnStarted, { type: 'item.started', item: { ...item, error: null, status: 'in_progress' } }, { type: 'item.completed', item }, ...agent(message), done));
+      assert.deepEqual(decoded.result, answered);
     });
   }
+
+  const outsideListings: [string, () => Record<string, unknown>[]][] = [
+    ['a read of an MCP resource on the built-in server', () => mcpCall('codex', 'read_mcp_resource', { contents: [{ uri: 'docs://guide', text: 'a guide' }] })],
+    ['a listing on another server', () => mcpCall('docs', 'list_mcp_resources', { resources: [] })],
+    ['a listing with no server', () => mcpCall('codex', 'list_mcp_resources', { resources: [] }).map((event) => ({ ...event, item: { ...(event.item as Record<string, unknown>), server: undefined } }))],
+    ['another tool of the built-in server that failed', () => mcpCall('codex', 'read_mcp_resource', {}, { status: 'failed', result: null, error: { message: 'unknown server' } })],
+  ];
+  for (const [name, events] of outsideListings) {
+    it(`fails ${name}, which can bring in content that the record does not explain (R4 of Codex worker isolation)`, () => {
+      const decoded = decode(stream(started, turnStarted, ...events(), ...agent(message), done));
+      assert.equal(failure(decoded), 'Codex used mcp_tool_call, which the worker is not given');
+      assert.equal(decoded.denials, null);
+    });
+  }
+
+  it('fails a listing left started, as any item left started', () => {
+    const decoded = decode(stream(started, turnStarted, mcpCall('codex', 'list_mcp_resources', {})[0]!, ...agent(message), done));
+    assert.match(failure(decoded), /started without completing: item_0$/);
+  });
 
   const failures: [string, () => string, RegExp, (string | null)?][] = [
     ['two thread.started events', () => stream(started, { ...started, thread_id: 'other' }, ...agent(message), done), /started 2 threads/],
