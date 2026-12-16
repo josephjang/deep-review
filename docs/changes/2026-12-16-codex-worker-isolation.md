@@ -38,7 +38,7 @@ Claude Code does not have this problem. The author measured Claude Code 2.1.347 
 
 ### R1: A worker does not ask for an approval
 
-The engine sets `approval_policy="never"`. The value means "do not ask", and not "approve all". Codex refuses a command that needs an approval, as it does today. The model sees the refusal and continues, and the engine keeps its answer. The limits of the sandbox do not change.
+The engine sets `approval_policy="never"`. The value means "do not ask", and not "approve all". Codex refuses a command that needs an approval, as it does today. The model sees the refusal and continues. Codex writes no `exec_command failed` line on stderr for this refusal, so the check for a worker with no shell does not fail the worker. The engine keeps its answer. The limits of the sandbox do not change.
 
 ### R2: A worker has no subagent
 
@@ -126,7 +126,7 @@ On Codex, the personal file of the operator is still in the prompt of each worke
 
 ### T1: Tests of the adapter
 
-Make sure that a new worker and a continuation get the 3 settings. Make sure that the decoder accepts each of the 2 calls, with an empty list and with a list that is not empty. Make sure that it accepts a failed call of each of the 2 tools. It must refuse `read_mcp_resource`, a call to another server and `web_search`. The tests that now refuse the 2 calls change with R4.
+Make sure that a new worker and a continuation get the 3 settings. Make sure that the decoder accepts the answer of a worker whose request for an approval Codex refused under R1. Use the stream and the stderr that Codex 0.177.4 printed for that refusal. Keep the test that fails a worker with an `exec_command failed` line. Make sure that the decoder accepts each of the 2 calls, with an empty list and with a list that is not empty. Make sure that it accepts a failed call of each of the 2 tools. It must refuse `read_mcp_resource`, a call to another server and `web_search`. The tests that now refuse the 2 calls change with R4.
 
 ### T2: A real review with fixes on Codex
 
