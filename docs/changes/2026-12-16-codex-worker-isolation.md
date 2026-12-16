@@ -56,6 +56,8 @@ The last sentence is necessary for 2 cases. A review reads the `AGENTS.md` of th
 
 The engine accepts an `mcp_tool_call` if its server is `codex` and its tool is `list_mcp_resources` or `list_mcp_resource_templates`. These tools give names and no content. Each other MCP call and each `web_search` still fails the worker, because it can bring in content that the record does not explain.
 
+The engine also accepts one of the 2 calls when it failed. The model sees the error, and the call brings no content. Codex 0.177.4 showed a call of `list_mcp_resources` with a cursor and no server as an item with the status `failed`.
+
 ## Non-goals
 
 ### NG1: No complete barrier
@@ -124,7 +126,7 @@ On Codex, the personal file of the operator is still in the prompt of each worke
 
 ### T1: Tests of the adapter
 
-Make sure that a new worker and a continuation get the 3 settings. Make sure that the decoder accepts each of the 2 calls, with an empty list and with a list that is not empty. It must refuse `read_mcp_resource`, a call to another server and `web_search`. The tests that now refuse the 2 calls change with R4.
+Make sure that a new worker and a continuation get the 3 settings. Make sure that the decoder accepts each of the 2 calls, with an empty list and with a list that is not empty. Make sure that it accepts a failed call of each of the 2 tools. It must refuse `read_mcp_resource`, a call to another server and `web_search`. The tests that now refuse the 2 calls change with R4.
 
 ### T2: A real review with fixes on Codex
 
