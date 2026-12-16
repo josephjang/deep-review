@@ -110,11 +110,15 @@ This section reads the proposal against [the vision note](../2026-11-05-vision.m
 
 ### V1: Evidence (principles 1 and 8)
 
-The engine still refuses content from an unknown source. An answer that is not lost leaves fewer parts of a review unexplained.
+The engine still refuses each MCP call that can bring content, and each web search. An answer that is not lost leaves fewer parts of a review unexplained.
 
 ### V2: Recovery and a real run (principles 11 and 12)
 
 R1 and R4 correct failures that real runs showed. They remove the cause and add no recovery. The run of T2 accepts the change, not the tests alone.
+
+### V3: The personal file still reaches each worker (principles 1 and 8)
+
+On Codex, the personal file of the operator is still in the prompt of each worker. R3 only tells the model not to obey it. When the file does not apply, the report says so, but the record of a worker does not show that the worker received the file. This change accepts this departure from principles 1 and 8. The reason is the priority of the author: the job of the review comes before a complete isolation. D3 is the next step if a real run shows that a worker obeys the file.
 
 ## Test strategy
 
@@ -126,7 +130,7 @@ Make sure that a new worker and a continuation get the 3 settings. Make sure tha
 
 Run a review with `--fix` on a real pull request. No worker loses its answer because of a refused approval or one of the 2 calls. At least one fixer completes. Record the version of Codex and the calls of the writer.
 
-The change closes #99 and #100. It closes #148 if T2 passes.
+The change closes #99. It closes #148 if T2 passes. It does not close #100, because R3 does not remove the personal file from the prompt of a worker (NG1). #100 stays open until D3 or another change removes the file.
 
 ## Verification
 
