@@ -130,7 +130,7 @@ Make sure that a new worker and a continuation get the 3 settings. Make sure tha
 
 ### T2: A real review with fixes on Codex
 
-Run a review with `--fix` on a real pull request. No worker loses its answer because of a refused approval or one of the 2 calls. At least one fixer completes. Record the version of Codex and the calls of the writer.
+Run a review with `--fix` on a real pull request. At least one fixer completes. Record the version of Codex. For each worker, record the calls of the 2 tools and the requests that Codex refused under R1. To find the refusals, search the stderr of each worker in the evidence store for "approval policy is Never". No worker fails because of a refused approval or one of the 2 calls. If no worker made one of the 2 calls or met a refusal, say so, and name the test of T1 that covers that case.
 
 The change closes #99. It closes #148 if T2 passes. It does not close #100, because R3 does not remove the personal file from the prompt of a worker (NG1). #100 stays open until D3 or another change removes the file.
 
