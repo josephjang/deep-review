@@ -323,15 +323,29 @@ function eventMessage(event: CodexEvent): string {
 }
 
 /**
+ * The 2 tools that Codex itself serves, as the MCP server `codex`, to list
+ * the resources of MCP servers and their templates. Codex gives them to
+ * every worker, and no setting removes them. A call of either gives names
+ * and no content.
+ */
+const resourceListings: readonly unknown[] = ['list_mcp_resources', 'list_mcp_resource_templates'];
+
+/** Whether an item is a call of one of the 2 listings, judged by the names of its server and tool alone, never by its reply (R4 of Codex worker isolation). */
+function listsResources(item: Record<string, unknown>): boolean {
+  return item.type === 'mcp_tool_call' && item.server === 'codex' && resourceListings.includes(item.tool);
+}
+
+/**
  * Whether a failed item is one the model saw and could work around, and so
  * part of its work rather than the worker's failure: a command that ran and
  * exited nonzero (a failing reproducer, a grep with no match, a refused
- * write) or a patch that did not apply. A command that never ran at all has
- * no exit code and is not survivable: the worker had no working shell. An
- * item of a kind not named here that failed is not survivable either.
+ * write), a patch that did not apply, or a listing of MCP resources that
+ * failed, which brings no content either. A command that never ran at all
+ * has no exit code and is not survivable: the worker had no working shell.
+ * An item of a kind not named here that failed is not survivable either.
  */
 function survivableFailure(item: Record<string, unknown>): boolean {
-  if (item.type === 'file_change') return true;
+  if (item.type === 'file_change' || listsResources(item)) return true;
   return item.type === 'command_execution' && typeof item.exit_code === 'number' && item.exit_code !== 0;
 }
 
@@ -377,8 +391,8 @@ function observeItem(facts: StreamFacts, event: CodexEvent): void {
     facts.itemProblem = `Codex reported ${String(event.type)} without an item id`;
     return;
   }
-  // Outside the review's boundary: the isolation config turns both off, so either one means it did not hold.
-  if (item.type === 'mcp_tool_call' || item.type === 'web_search') {
+  // Outside the review's boundary: a web search, which the isolation config turns off, and each MCP call but a listing of resources can bring in content that the record does not explain.
+  if ((item.type === 'mcp_tool_call' && !listsResources(item)) || item.type === 'web_search') {
     facts.itemProblem = `Codex used ${item.type}, which the worker is not given`;
     return;
   }
