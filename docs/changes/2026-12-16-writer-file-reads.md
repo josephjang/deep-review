@@ -66,4 +66,8 @@ All 270 focused tests passed. On Linux, `npm run check` passed lint and typechec
 
 ### Codex pull request review
 
-Pending.
+On Linux with Codex CLI 0.177.4, run `2ba88183-4749-4a76-ae28-dba2a82b8474` reviewed [#168](https://github.com/josephjang/deep-review/pull/168) through "fix(writer): allow scoped file reads in the read-only shell". The writer used 11 read-only commands to inspect paths and files. All exited 0. It made no MCP call and completed on its first attempt with an accepted version 5 answer. No part was dropped and no finding was unexplained.
+
+The preview and the [posted review](https://github.com/josephjang/deep-review/pull/168#pullrequestreview-6362551218) agreed on the body and the [one line comment](https://github.com/josephjang/deep-review/pull/168#discussion_r4938836561). The comment at `test/replay/writer.test.ts` line 106 carried the writer's title on its first line. A second publish posted nothing. The coverage paragraph inferred that checkpoint fixtures changed from the configured exclusions. All three excluded files were under `dist/`. No fixture changed.
+
+The review chose one minor fix, left nine findings as they were and asked no questions. Both fixer attempts encountered the approval error reported in [#148](https://github.com/josephjang/deep-review/issues/148). The engine recorded the fix as unfinished and kept a patch. Inspection confirmed that it replaced both duplicate launch record declarations with the shared `Recorded` type. All 18 tests in those two files passed. The fix changed only test types. The review and fix pass together used 12,006,991 input tokens (10,468,140 cached) and 65,168 output tokens. Codex reported no dollar cost.
