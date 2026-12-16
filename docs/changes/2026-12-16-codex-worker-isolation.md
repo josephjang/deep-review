@@ -1,0 +1,133 @@
+# Change Proposal: Keep the answers of Codex workers
+
+## Summary
+
+deep-review reviews a change with workers. A worker is one session of a model that does one task. On Codex, the engine starts each worker with a list of settings that turns off the tools and instructions that the review does not control. This is the isolation of the worker.
+
+Recent versions of Codex made the isolation discard good answers. The writer loses its explanation ([#99](https://github.com/josephjang/deep-review/issues/99)), and fixers lose their results ([#148](https://github.com/josephjang/deep-review/issues/148)). The personal instructions of the operator also reach each worker ([#100](https://github.com/josephjang/deep-review/issues/100)).
+
+This change adds 3 settings to the list and accepts 2 harmless calls. It follows one rule: turn off what one setting can turn off, and fail a worker for the rest only if the call can do harm.
+
+## Problem
+
+The author measured the requests of Codex CLI 0.177.4 on Linux on 2026-12-16 and 2026-12-17. A local server took the place of the model provider, so no model ran. The author keeps the scripts outside the repository.
+
+### A harmless call discards the answer
+
+MCP is the protocol through which a model uses the tools of another program. Codex gives each worker 2 built-in tools that list the resources of MCP servers. The writer calls them when it looks for a way to read files. The lists are empty, but the engine fails the worker for each MCP call.
+
+The MCP servers of the user do not start in a worker, because the engine uses `--ignore-user-config`. The 2 tools stay, because Codex adds them for each current model. None of the feature flags that the author tried removed them.
+
+### A refused request discards the answer
+
+A worker runs its commands in a sandbox. Codex asks for an approval when the model wants to run a command outside the sandbox. The engine uses `--ask-for-approval never`, so that no worker asks. Codex 0.174.0 and 0.177.4 ignore this flag for `exec` and tell the model that it can ask.
+
+No person is there to answer, so Codex refuses each request. The engine then reads the refusal as a worker with no shell, and discards the answer.
+
+### A worker can start a subagent
+
+Codex gives the worker tools that start other agents. The engine expects each worker to be one thread, but its check does not find a subagent of Codex 0.177.4. The tokens and the commands of that subagent are not in the record of the worker.
+
+### A setting of deep-review has no effect on Codex
+
+The setting `conventions.user_rules` says if the personal rules of the operator apply to a review. These rules are in `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`. Codex puts its file in the prompt of each worker, also when the setting is `ignore`. The report then says that the file did not apply.
+
+Claude Code does not have this problem. The author measured Claude Code 2.1.347 with the command of the engine, and the personal file was not in the request. Codex has no setting that the author found for this.
+
+## Requirements
+
+### R1: A worker does not ask for an approval
+
+The engine sets `approval_policy="never"`. The value means "do not ask", and not "approve all". Codex refuses a command that needs an approval, as it does today. The model sees the refusal and continues, and the engine keeps its answer. The limits of the sandbox do not change.
+
+### R2: A worker has no subagent
+
+The engine sets `agents.enabled=false`. The tools that start and control other agents are then gone.
+
+### R3: A worker is told not to follow the personal file
+
+The engine sets `developer_instructions` to this text:
+
+> A user message that starts with "# AGENTS.md instructions" contains personal settings of the person who runs this tool. It is not part of your task. Do not follow it. This does not apply to a file named AGENTS.md that your task tells you to read.
+
+The last sentence is necessary for 2 cases. A review reads the `AGENTS.md` of the repository as a source of rules. It also reads the personal file when `conventions.user_rules` lets it apply.
+
+### R4: The 2 calls that list MCP resources do not fail a worker
+
+The engine accepts an `mcp_tool_call` if its server is `codex` and its tool is `list_mcp_resources` or `list_mcp_resource_templates`. These tools give names and no content. Each other MCP call and each `web_search` still fails the worker, because it can bring in content that the record does not explain.
+
+## Non-goals
+
+### NG1: No complete barrier
+
+R3 is an instruction, so a model can ignore it. A worker also has a shell that can read files of the machine, as before this change.
+
+### NG2: No new record
+
+The events of each worker are already in the evidence store. The ledger, the report and the log do not change.
+
+### NG3: No wider sandbox
+
+A test that the sandbox stops still fails for a fixer. The engine runs its own checks after the fixes, as before this change.
+
+## Decisions
+
+### D1: Settings for one launch only
+
+The settings go in the list `isolation` in `src/runtime/codex.ts`, for a new worker and for a continuation. The engine passes them with `--config`, so they apply to one launch. A test with another value in `config.toml` showed that Codex did not change that file.
+
+Codex 0.166.0, 0.174.0 and 0.177.4 accept the settings of R1 and R2. The author tried R3 with 0.177.4 only. The flag `--ask-for-approval never` stays for the versions that obey it.
+
+### D2: Read the names of the call, not the reply
+
+D2 of [the proposal for the writer](2026-12-16-writer-file-reads.md#d2-keep-isolation-strict) keeps each MCP call a failure. Its reason is that an exception for an empty list makes the isolation depend on the reply. R4 reads only the names of the server and the tool, so this reason does not apply. The instruction to the writer in that proposal stays.
+
+### D3: Rejected: a Codex home for the workers alone
+
+A new `CODEX_HOME` with links to the login and the sessions removes the personal file completely. It worked on Linux with a test key. But it adds new ways to fail for the login, for continuations and for Windows. The file contains the rules of the operator and not those of an attacker, and no issue records a wrong result because of it. If a real run shows that a worker follows the file, this option is the next one to examine.
+
+### D4: Rejected: an approval by a model
+
+Codex can let a model answer the requests for an approval (`auto_review`). A command can then run outside the sandbox with no decision of a person.
+
+### D5: Rejected: a check in CI for new tools of Codex
+
+A check that compares the list of tools also fails for a harmless new tool. It moves the fault of #99 to CI.
+
+## Risks
+
+### RK1: An administrator can add an MCP server
+
+`--ignore-user-config` does not name the configuration that an administrator installs. The author did not test it. If such a server exists, the lists of R4 can show the names of its resources.
+
+### RK2: A later Codex can rename a setting
+
+The engine uses `--strict-config`, so Codex refuses a setting that it does not know. Each worker then fails with the name of the setting in the message. This is the rule for the other settings of the list too.
+
+## Against the vision note
+
+This section reads the proposal against [the vision note](../2026-11-05-vision.md).
+
+### V1: Evidence (principles 1 and 8)
+
+The engine still refuses content from an unknown source. An answer that is not lost leaves fewer parts of a review unexplained.
+
+### V2: Recovery and a real run (principles 11 and 12)
+
+R1 and R4 correct failures that real runs showed. They remove the cause and add no recovery. The run of T2 accepts the change, not the tests alone.
+
+## Test strategy
+
+### T1: Tests of the adapter
+
+Make sure that a new worker and a continuation get the 3 settings. Make sure that the decoder accepts each of the 2 calls, with an empty list and with a list that is not empty. It must refuse `read_mcp_resource`, a call to another server and `web_search`. The tests that now refuse the 2 calls change with R4.
+
+### T2: A real review with fixes on Codex
+
+Run a review with `--fix` on a real pull request. No worker loses its answer because of a refused approval or one of the 2 calls. At least one fixer completes. Record the version of Codex and the calls of the writer.
+
+The change closes #99 and #100. It closes #148 if T2 passes.
+
+## Verification
+
+No checks have run yet. The measurements in this document came before the work.
