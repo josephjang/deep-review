@@ -149,4 +149,22 @@ The change closes #99. It closes #148 if T2 passes. It does not close #100, beca
 
 ## Verification
 
-No checks have run yet. The measurements in this document came before the work.
+The measurements in the sections before this one came before the work.
+
+### T1: Tests of the adapter
+
+The tests are in `test/runtime/codex.test.ts`. The commits "fix(codex): keep the answers of workers that list MCP resources" and "fix(codex): stop approvals, subagents and the personal file in workers" added them.
+
+R1, R2 and R3: the test "gives a new worker and a continuation the settings that stop approvals, subagents and the personal file" builds the command of a new editor and of its continuation. For each command, it reads the 3 settings back as TOML. It finds `approval_policy` with the value `never`, `agents.enabled` with the value `false`, and the text of R3 byte for byte. The flag `--ask-for-approval never` stays first in each command. The other tests of the command expect the 3 settings in the list too.
+
+R1: the test "keeps the answer of a worker whose request for an approval Codex refused" decodes the stdout and the stderr that Codex 0.177.4 printed for that refusal. The engine accepts the answer. The test "fails a worker whose commands the sandbox refused to run, even though its turn completed" did not change. It still fails a worker with an `exec_command failed` line.
+
+R4: 6 tests accept a call of each of the 2 tools with an empty list, with a list that is not empty, and as a failed call. The failed call is the item that Codex 0.177.4 printed. 4 tests fail a read of a resource on the server `codex`, a listing on another server, a listing with no server, and a read that failed. The tests "fails an MCP tool call" and "fails a web search" did not change, and the test of the launcher that fails an MCP tool call did not change. A listing that started and did not complete still fails the worker, as each other item does. The 2 tests that rejected the 2 calls with an empty list are now among the 6 tests that accept them. With the decoder before R4, these 6 tests fail.
+
+The checks ran on Linux on 2026-12-17, at the head of the series. `npm run check` passed lint and typecheck, and of 4,878 tests, 4,865 passed, 13 were skipped and none failed. All 173 tests of `npm run test:contract` passed. `npm run verify` matched all 47 files of the Claude Code plugin and all 51 files of the Codex plugin. Each commit of the series passed typecheck and lint.
+
+The author also ran the command and the decoder of the engine with Codex CLI 0.177.4 on Linux on 2026-12-17. A local server took the place of the model provider, so no model ran. The author keeps the script outside the repository. A new reader, a continuation and a new editor completed. Each request had the text of R3 byte for byte, no tool that starts agents and no text that offers an approval. Codex refused a request for an approval, and the engine accepted the answer. A call of each of the 2 tools, and a failed call of `list_mcp_resources`, gave the items that the tests use, and the engine accepted each answer. A read of a resource on the server `codex` gave no item and an error line on stderr, as RK1 says for a call to an unknown server. The personal file was in each request, as V3 says.
+
+### T2: A real review with fixes on Codex
+
+Not run yet.
