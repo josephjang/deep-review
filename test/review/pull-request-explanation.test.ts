@@ -14,7 +14,7 @@ import { resolvePullRequestScope, type ScopeSource } from '../../src/review/cont
 import { fakeGhWith, type FakeGhStep } from '../helpers/fake-gh.ts';
 import { assertWriterReads, assessorAnswer, deciderAnswer, writerAnswer, type Script } from '../helpers/fake-runtime.ts';
 import { reviewScript } from '../helpers/fix-pass-fixture.ts';
-import { fakeClaude } from '../helpers/launcher.ts';
+import { fakeClaude, type Recorded } from '../helpers/launcher.ts';
 import { commitAll, git, write } from '../helpers/repository.ts';
 import { captureScope } from '../../src/scope/capture.ts';
 import { reportText, ReviewSandbox, sandboxConcurrency, scopeSource, withoutResponses } from '../helpers/review-sandbox.ts';
@@ -151,7 +151,7 @@ describe('the explanation of a read-only run of a pull request', { timeout: 600_
     assert.equal(events.find((event) => event.kind === 'report.written')!.version, 8);
     assert.ok((events.find((event) => event.kind === 'report.written')!.payload.statistics as { phases: { phase: string }[] }).phases.some((row) => row.phase === 'explanation'));
     // On Claude Code the writer reads files and runs no shell, and its prompt holds neither the title nor the body of the pull request (PD8).
-    const seen = JSON.parse(readFileSync(recordFile, 'utf8')) as { argv: string[]; stdin: string };
+    const seen = JSON.parse(readFileSync(recordFile, 'utf8')) as Recorded;
     assert.equal(seen.argv[seen.argv.indexOf('--tools') + 1], 'Read,Glob,Grep');
     assertWriterReads(seen.stdin);
     assert.doesNotMatch(seen.stdin, /Parse with a guard|Why the parser needs a guard/);

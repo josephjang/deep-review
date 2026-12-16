@@ -9,7 +9,7 @@ import { replayWriter, textCharacters, writerAnswerFileName, writerFactsFileName
 import type { WriterOutputV5 } from '../../src/review/schemas.ts';
 import { reviewScript } from '../helpers/fix-pass-fixture.ts';
 import { assertWriterReads, assessorAnswer } from '../helpers/fake-runtime.ts';
-import { baseEnvironment, fakeClaude, fakeCodex } from '../helpers/launcher.ts';
+import { baseEnvironment, fakeClaude, fakeCodex, type Recorded } from '../helpers/launcher.ts';
 import { pullRequestGh, pullRequestSource } from '../helpers/replay-pull-request.ts';
 import { reportText, ReviewSandbox } from '../helpers/review-sandbox.ts';
 
@@ -103,7 +103,7 @@ describe('replayWriter', { timeout: 600_000 }, () => {
         environment: { ...baseEnvironment, FAKE_SCRIPT: box.scriptFile, FAKE_RECORD: record, FAKE_RECORD_ROLE: 'writer' },
       });
       assert.equal(outcome.facts?.outcome, 'completed');
-      const seen = JSON.parse(readFileSync(record, 'utf8')) as { argv: string[]; stdin: string };
+      const seen = JSON.parse(readFileSync(record, 'utf8')) as Recorded;
       assertWriterReads(seen.stdin);
       if (runtime === 'claude') assert.equal(seen.argv[seen.argv.indexOf('--tools') + 1], 'Read,Glob,Grep');
       else assert.ok(seen.argv.includes('sandbox_mode="read-only"'));
