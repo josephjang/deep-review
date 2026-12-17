@@ -349,14 +349,55 @@ function eventMessage(event: CodexEvent): string {
 /**
  * The 2 tools that Codex itself serves, as the MCP server `codex`, to list
  * the resources of MCP servers and their templates. Codex gives them to
- * every worker, and no setting removes them. A call of either gives names
- * and no content.
+ * every worker, and no setting removes them. The server `codex` means the
+ * model named no server, so a call asks each MCP server that runs in the
+ * worker; with none running, its list is empty.
  */
 const resourceListings: readonly unknown[] = ['list_mcp_resources', 'list_mcp_resource_templates'];
 
-/** Whether an item is a call of one of the 2 listings, judged by the names of its server and tool alone, never by its reply (R4 of Codex worker isolation). */
+/** The field of a listing's reply that holds its list, for each of the 2 tools. */
+const listFields = ['resources', 'resourceTemplates'] as const;
+
+/** Whether an item is a call of one of the 2 listings, by the names of its server and tool (R4 of Codex worker isolation). */
 function listsResources(item: Record<string, unknown>): boolean {
   return item.type === 'mcp_tool_call' && item.server === 'codex' && resourceListings.includes(item.tool);
+}
+
+/**
+ * Why a completed listing fails its worker, or null when its list is empty
+ * (R4 of Codex worker isolation). An entry comes from an MCP server that runs
+ * in the worker, and that server sets its text, such as a description, so a
+ * list with an entry fails and the message names each server. A reply that
+ * cannot be read as a list fails too, such as one Codex cut at its length
+ * limit. This is the one fact of the reply the engine reads; the whole reply
+ * stays in the worker's frozen stdout.
+ */
+function listingProblem(item: Record<string, unknown>): string | null {
+  const unreadable = `Codex listed MCP resources in a reply that is not a list (item ${String(item.id)})`;
+  const result = item.result;
+  if (!isObject(result) || !Array.isArray(result.content)) return unreadable;
+  const replies: unknown[] = result.structured_content === null || result.structured_content === undefined ? [] : [result.structured_content];
+  for (const part of result.content) {
+    if (!isObject(part) || part.type !== 'text' || typeof part.text !== 'string') return unreadable;
+    try {
+      replies.push(JSON.parse(part.text) as unknown);
+    } catch {
+      return unreadable;
+    }
+  }
+  if (replies.length === 0) return unreadable;
+  const servers = new Set<string>();
+  for (const reply of replies) {
+    if (!isObject(reply)) return unreadable;
+    const fields = listFields.filter((field) => field in reply);
+    if (fields.length === 0) return unreadable;
+    for (const field of fields) {
+      const list = reply[field];
+      if (!Array.isArray(list)) return unreadable;
+      for (const entry of list) servers.add(isObject(entry) && typeof entry.server === 'string' ? entry.server : 'a server with no name');
+    }
+  }
+  return servers.size === 0 ? null : `Codex listed MCP resources of ${[...servers].sort().join(', ')}, which the worker is not given`;
 }
 
 /**
@@ -364,7 +405,7 @@ function listsResources(item: Record<string, unknown>): boolean {
  * part of its work rather than the worker's failure: a command that ran and
  * exited nonzero (a failing reproducer, a grep with no match, a refused
  * write), a patch that did not apply, or a listing of MCP resources that
- * failed, which brings no content either. A command that never ran at all
+ * failed, whatever its error text, since Codex makes that error itself. A command that never ran at all
  * has no exit code and is not survivable: the worker had no working shell.
  * An item of a kind not named here that failed is not survivable either.
  */
@@ -415,7 +456,7 @@ function observeItem(facts: StreamFacts, event: CodexEvent): void {
     facts.itemProblem = `Codex reported ${String(event.type)} without an item id`;
     return;
   }
-  // Outside the review's boundary: a web search, which the isolation config turns off, and each MCP call but a listing of resources can bring in content that the record does not explain.
+  // Outside the review's boundary: a web search, which the isolation config turns off, and each MCP call but a listing of resources, whose list is read once it completes, can bring in content that the record does not explain.
   if ((item.type === 'mcp_tool_call' && !listsResources(item)) || item.type === 'web_search') {
     facts.itemProblem = `Codex used ${item.type}, which the worker is not given`;
     return;
@@ -431,6 +472,14 @@ function observeItem(facts: StreamFacts, event: CodexEvent): void {
       output: typeof item.aggregated_output === 'string' ? item.aggregated_output : '',
       exitCode: typeof item.exit_code === 'number' ? item.exit_code : null,
     });
+  }
+  // A listing that completed is accepted only with an empty list; one that failed carries an error Codex made itself (R4).
+  if (listsResources(item) && item.status !== 'failed') {
+    const problem = listingProblem(item);
+    if (problem !== null) {
+      facts.itemProblem = problem;
+      return;
+    }
   }
   if (item.status === 'failed' && !survivableFailure(item)) {
     facts.itemProblem = `Codex item ${item.id} (${String(item.type)}) failed`;

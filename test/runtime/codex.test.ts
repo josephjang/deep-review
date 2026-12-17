@@ -639,20 +639,41 @@ describe('codex decode', () => {
     ['list_mcp_resource_templates', { resourceTemplates: [] }, { resourceTemplates: [{ server: 'docs', uriTemplate: 'docs://{page}', name: 'page' }] }],
   ] as const;
   for (const [tool, empty, named] of listings) {
-    for (const [list, reply] of [['an empty list', empty], ['a list that is not empty', named]] as const) {
-      it(`accepts ${tool} on the built-in server with ${list}, since it gives names and no content (R4 of Codex worker isolation)`, () => {
-        const decoded = decode(stream(started, turnStarted, ...mcpCall('codex', tool, reply), ...agent(message), done));
-        assert.deepEqual(decoded, { sessionIds: [thread], usage, denials: null, runs: [], result: answered });
+    it(`accepts ${tool} on the built-in server with an empty list, which gives no name and no content (R4 of Codex worker isolation)`, () => {
+      const decoded = decode(stream(started, turnStarted, ...mcpCall('codex', tool, empty), ...agent(message), done));
+      assert.deepEqual(decoded, { sessionIds: [thread], usage, denials: null, runs: [], result: answered });
+      const structured = mcpCall('codex', tool, empty, { result: { content: [{ type: 'text', text: JSON.stringify(empty) }], structured_content: empty } });
+      assert.deepEqual(decode(stream(started, turnStarted, ...structured, ...agent(message), done)).result, answered);
+    });
+
+    it(`fails ${tool} on the built-in server with a list that is not empty, whose text a server set, and names the server (R4 of Codex worker isolation)`, () => {
+      const decoded = decode(stream(started, turnStarted, ...mcpCall('codex', tool, named), ...agent(message), done));
+      assert.equal(failure(decoded), 'Codex listed MCP resources of docs, which the worker is not given');
+      // A list in the structured content counts as one in the text.
+      const structured = mcpCall('codex', tool, empty, { result: { content: [{ type: 'text', text: JSON.stringify(empty) }], structured_content: named } });
+      assert.match(failure(decode(stream(started, turnStarted, ...structured, ...agent(message), done))), /listed MCP resources of docs/);
+    });
+
+    for (const [name, result] of [
+      ['a reply that is not JSON, as one cut at a length limit', { content: [{ type: 'text', text: '{"resources":[{"server":"docs"' }], structured_content: null }],
+      ['a reply with no list', { content: [{ type: 'text', text: '{"items":[]}' }], structured_content: null }],
+      ['no reply', null],
+    ] as const) {
+      it(`fails ${tool} on the built-in server with ${name} (R4 of Codex worker isolation)`, () => {
+        const decoded = decode(stream(started, turnStarted, ...mcpCall('codex', tool, empty, { result }), ...agent(message), done));
+        assert.match(failure(decoded), /^Codex listed MCP resources in a reply that is not a list \(item item_0\)$/);
       });
     }
 
-    it(`accepts ${tool} on the built-in server that failed, since the model saw the error and the call brought no content (R4 of Codex worker isolation)`, () => {
-      // The failed item is as Codex 0.177.4 printed it for a cursor given with no server.
-      const item = { id: 'item_0', type: 'mcp_tool_call', server: 'codex', tool, arguments: { cursor: 'bogus' }, result: null, error: { message: 'cursor can only be used when a server is specified' }, status: 'failed' };
-      assert.deepEqual(decode(stream(started, turnStarted, { type: 'item.completed', item }, ...agent(message), done)).result, answered);
-      const decoded = decode(stream(started, turnStarted, { type: 'item.started', item: { ...item, error: null, status: 'in_progress' } }, { type: 'item.completed', item }, ...agent(message), done));
-      assert.deepEqual(decoded.result, answered);
-    });
+    for (const error of ['cursor can only be used when a server is specified', 'environment_id can only be used when a server is specified']) {
+      it(`accepts ${tool} on the built-in server that failed with "${error}", since Codex made the error and the call brought no content (R4 of Codex worker isolation)`, () => {
+        // The first error is as Codex 0.177.4 printed it for a cursor given with no server; the engine reads no error text.
+        const item = { id: 'item_0', type: 'mcp_tool_call', server: 'codex', tool, arguments: { cursor: 'bogus' }, result: null, error: { message: error }, status: 'failed' };
+        assert.deepEqual(decode(stream(started, turnStarted, { type: 'item.completed', item }, ...agent(message), done)).result, answered);
+        const decoded = decode(stream(started, turnStarted, { type: 'item.started', item: { ...item, error: null, status: 'in_progress' } }, { type: 'item.completed', item }, ...agent(message), done));
+        assert.deepEqual(decoded.result, answered);
+      });
+    }
   }
 
   const outsideListings: [string, () => Record<string, unknown>[]][] = [
