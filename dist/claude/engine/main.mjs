@@ -29139,6 +29139,33 @@ function eventMessage(event) {
 function listsResources(item) {
   return item.type === "mcp_tool_call" && item.server === "codex" && resourceListings.includes(item.tool);
 }
+function listingProblem(item) {
+  const unreadable = `Codex listed MCP resources in a reply that is not a list (item ${String(item.id)})`;
+  const result = item.result;
+  if (!isObject2(result) || !Array.isArray(result.content)) return unreadable;
+  const replies = result.structured_content === null || result.structured_content === void 0 ? [] : [result.structured_content];
+  for (const part of result.content) {
+    if (!isObject2(part) || part.type !== "text" || typeof part.text !== "string") return unreadable;
+    try {
+      replies.push(JSON.parse(part.text));
+    } catch {
+      return unreadable;
+    }
+  }
+  if (replies.length === 0) return unreadable;
+  const servers = /* @__PURE__ */ new Set();
+  for (const reply of replies) {
+    if (!isObject2(reply)) return unreadable;
+    const fields = listFields.filter((field) => field in reply);
+    if (fields.length === 0) return unreadable;
+    for (const field of fields) {
+      const list = reply[field];
+      if (!Array.isArray(list)) return unreadable;
+      for (const entry of list) servers.add(isObject2(entry) && typeof entry.server === "string" ? entry.server : "a server with no name");
+    }
+  }
+  return servers.size === 0 ? null : `Codex listed MCP resources of ${[...servers].sort().join(", ")}, which the worker is not given`;
+}
 function survivableFailure(item) {
   if (item.type === "file_change" || listsResources(item)) return true;
   return item.type === "command_execution" && typeof item.exit_code === "number" && item.exit_code !== 0;
@@ -29165,6 +29192,13 @@ function observeItem(facts, event) {
       output: typeof item.aggregated_output === "string" ? item.aggregated_output : "",
       exitCode: typeof item.exit_code === "number" ? item.exit_code : null
     });
+  }
+  if (listsResources(item) && (item.status !== "failed" || item.result !== null && item.result !== void 0)) {
+    const problem = listingProblem(item);
+    if (problem !== null) {
+      facts.itemProblem = problem;
+      return;
+    }
   }
   if (item.status === "failed" && !survivableFailure(item)) {
     facts.itemProblem = `Codex item ${item.id} (${String(item.type)}) failed`;
@@ -29287,7 +29321,7 @@ function launchSandbox(value) {
   if (!isWindowsSandbox(windowsSandbox)) throw new Error(`Unknown pinned Codex Windows sandbox ${JSON.stringify(windowsSandbox)}; use ${windowsSandboxes.join(", ")}`);
   return windowsSandbox;
 }
-var codexRootFlags, codexExecFlags, codexFlags, personalFileInstruction, isolation, windowsSandboxes, elevatedExecutionPolicy, codexOptionKeys, codexProviderKeys, maxStderrExcerpt, refusedCommand, resourceListings, pinnedCodexKeys, codexRuntimeName, codexRuntime, codexAdapter;
+var codexRootFlags, codexExecFlags, codexFlags, personalFileInstruction, isolation, windowsSandboxes, elevatedExecutionPolicy, codexOptionKeys, codexProviderKeys, maxStderrExcerpt, refusedCommand, resourceListings, listFields, pinnedCodexKeys, codexRuntimeName, codexRuntime, codexAdapter;
 var init_codex = __esm({
   "src/runtime/codex.ts"() {
     "use strict";
@@ -29328,6 +29362,7 @@ var init_codex = __esm({
     maxStderrExcerpt = 1e3;
     refusedCommand = /\bERROR codex_core::tools::router: error=exec_command failed: (.*)$/gm;
     resourceListings = ["list_mcp_resources", "list_mcp_resource_templates"];
+    listFields = ["resources", "resourceTemplates"];
     pinnedCodexKeys = ["windowsSandbox"];
     codexRuntimeName = "codex";
     codexRuntime = {
