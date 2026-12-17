@@ -644,6 +644,9 @@ describe('codex decode', () => {
       assert.deepEqual(decoded, { sessionIds: [thread], usage, denials: null, runs: [], result: answered });
       const structured = mcpCall('codex', tool, empty, { result: { content: [{ type: 'text', text: JSON.stringify(empty) }], structured_content: empty } });
       assert.deepEqual(decode(stream(started, turnStarted, ...structured, ...agent(message), done)).result, answered);
+      // A cursor for the next page and configured servers that have not started carry no text a server set.
+      const more = mcpCall('codex', tool, { ...empty, nextCursor: 'c2', deferredServers: ['docs'] });
+      assert.deepEqual(decode(stream(started, turnStarted, ...more, ...agent(message), done)).result, answered);
     });
 
     it(`fails ${tool} on the built-in server with a list that is not empty, whose text a server set, and names the server (R4 of Codex worker isolation)`, () => {
@@ -652,6 +655,11 @@ describe('codex decode', () => {
       // A list in the structured content counts as one in the text.
       const structured = mcpCall('codex', tool, empty, { result: { content: [{ type: 'text', text: JSON.stringify(empty) }], structured_content: named } });
       assert.match(failure(decode(stream(started, turnStarted, ...structured, ...agent(message), done))), /listed MCP resources of docs/);
+      // The list is read whatever the status of the completed item, and also when a failed item carries a reply.
+      for (const status of [undefined, 'in_progress', 'failed']) {
+        const odd = mcpCall('codex', tool, named, { status });
+        assert.match(failure(decode(stream(started, turnStarted, ...odd, ...agent(message), done))), /listed MCP resources of docs/, String(status));
+      }
     });
 
     for (const [name, result] of [

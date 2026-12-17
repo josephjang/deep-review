@@ -351,7 +351,9 @@ function eventMessage(event: CodexEvent): string {
  * the resources of MCP servers and their templates. Codex gives them to
  * every worker, and no setting removes them. The server `codex` means the
  * model named no server, so a call asks each MCP server that runs in the
- * worker; with none running, its list is empty.
+ * worker; with none running, its list is empty. A reply can also name, in
+ * `deferredServers`, configured servers that have not started: those names
+ * come from the configuration and no server set them, so they are not read.
  */
 const resourceListings: readonly unknown[] = ['list_mcp_resources', 'list_mcp_resource_templates'];
 
@@ -473,8 +475,10 @@ function observeItem(facts: StreamFacts, event: CodexEvent): void {
       exitCode: typeof item.exit_code === 'number' ? item.exit_code : null,
     });
   }
-  // A listing that completed is accepted only with an empty list; one that failed carries an error Codex made itself (R4).
-  if (listsResources(item) && item.status !== 'failed') {
+  // A listing is accepted only with an empty list (R4). One that failed has
+  // no reply and carries an error Codex made itself; one that failed with a
+  // reply still has its list read.
+  if (listsResources(item) && (item.status !== 'failed' || (item.result !== null && item.result !== undefined))) {
     const problem = listingProblem(item);
     if (problem !== null) {
       facts.itemProblem = problem;
