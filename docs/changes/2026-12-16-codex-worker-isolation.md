@@ -54,11 +54,11 @@ The last sentence is necessary for 2 cases. A review reads the `AGENTS.md` of th
 
 ### R4: An empty or failed listing of MCP resources does not fail a worker
 
-A listing is an `mcp_tool_call` whose server is `codex` and whose tool is `list_mcp_resources` or `list_mcp_resource_templates`. The server `codex` means that the model named no server, so the listing asks each MCP server that runs in the worker. The engine accepts a listing if its list has no entry. An empty list gives no name and no content.
+A listing is an `mcp_tool_call` whose server is `codex` and whose tool is `list_mcp_resources` or `list_mcp_resource_templates`. The server `codex` means that the model named no server, so the listing asks each MCP server that runs in the worker. The engine accepts a listing if its list has no entry. An empty list gives no content. The reply can also name configured servers that have not started, in the field `deferredServers`. The configuration sets these names, and no server sets them, so the engine does not read them.
 
 A list with an entry fails the worker, and the message names the server of each entry. An entry comes from an MCP server that runs in the worker, and that server sets its text, such as a description. A reply that the engine cannot read as a list also fails the worker. The engine reads the list in the reply of the completed item.
 
-The engine also accepts a listing that failed, with any error text. Codex makes the error of such a call itself and gives it to the model. Codex 0.177.4 showed a call of `list_mcp_resources` with a cursor and no server as an item with the status `failed`.
+The engine also accepts a listing that failed and has no reply, with any error text. Codex makes the error of such a call itself and gives it to the model. If a failed listing has a reply, the engine reads its list as for a completed one. Codex 0.177.4 showed a call of `list_mcp_resources` with a cursor and no server as an item with the status `failed`.
 
 Each other MCP call and each `web_search` still fails the worker if Codex shows it as an item. Such a call can bring in content that the record does not explain. The engine sees only the items of the stream, so it cannot fail a call that Codex does not show (RK1).
 
@@ -119,7 +119,7 @@ A check that compares the list of tools also fails for a harmless new tool. It m
 
 ### RK1: An administrator can add an MCP server
 
-`--ignore-user-config` does not name the configuration that an administrator installs. The author did not test it. If such a server exists and has resources, a listing shows them, and the worker fails with the name of the server. On such a machine, a writer that lists resources loses its answer, as in #99, and the message names the cause. The author also did not see how Codex shows a read from a real server. A call to an unknown server gave no item in the stream. R4 fails such a read only if Codex shows it as an `mcp_tool_call`.
+`--ignore-user-config` does not name the configuration that an administrator installs. The author did not test it. If such a server exists and has resources, a listing shows them, and the worker fails with the name of the server. On such a machine, a writer that lists resources loses its answer, as in #99, and the message names the cause. The author also did not see how Codex shows a read from a real server. A call to an unknown server gave no item in the stream. R4 fails such a read only if Codex shows it as an `mcp_tool_call`. If a server of the administrator has the name `codex`, a failed call to it can carry the error text of that server, and R4 accepts it.
 
 ### RK2: A Codex can lack or rename a setting
 
@@ -159,13 +159,13 @@ The measurements in the sections before this one came before the work.
 
 ### T1: Tests of the adapter
 
-The tests are in `test/runtime/codex.test.ts`. The commits "fix(codex): keep the answers of workers that list MCP resources" and "fix(codex): stop approvals, subagents and the personal file in workers" added them.
+The tests are in `test/runtime/codex.test.ts`. The commits "fix(codex): keep the answers of workers that list MCP resources", "fix(codex): stop approvals, subagents and the personal file in workers" and "fix(codex): fail a listing of MCP resources that has an entry" added them.
 
 R1, R2 and R3: the test "gives a new worker and a continuation the settings that stop approvals, subagents and the personal file" builds the command of a new editor and of its continuation. For each command, it reads the 3 settings back as TOML. It finds `approval_policy` with the value `never`, `agents.enabled` with the value `false`, and the text of R3 byte for byte. The flag `--ask-for-approval never` stays first in each command. The other tests of the command expect the 3 settings in the list too.
 
 R1: the test "keeps the answer of a worker whose request for an approval Codex refused" decodes the stdout and the stderr that Codex 0.177.4 printed for that refusal. The engine accepts the answer. The test "fails a worker whose commands the sandbox refused to run, even though its turn completed" did not change. It still fails a worker with an `exec_command failed` line.
 
-R4: 6 tests accept a call of each of the 2 tools with an empty list, with a list that is not empty, and as a failed call. The failed call is the item that Codex 0.177.4 printed. 4 tests fail a read of a resource on the server `codex`, a listing on another server, a listing with no server, and a read that failed. The tests "fails an MCP tool call" and "fails a web search" did not change, and the test of the launcher that fails an MCP tool call did not change. A listing that started and did not complete still fails the worker, as each other item does. The 2 tests that rejected the 2 calls with an empty list are now among the 6 tests that accept them. With the decoder before R4, these 6 tests fail.
+R4: for each of the 2 tools, a test accepts a call with an empty list, in the text and in the structured content of the reply. A test fails a call with a list that is not empty, and the message names the server `docs`. 3 tests fail a reply that is not JSON, a reply with no list and a call with no reply. 2 tests accept a failed call with no reply, with 2 different error texts. The test of a list that is not empty also fails a list with no status, with the status `in_progress` and with the status `failed`. The test of an empty list also accepts a reply with `nextCursor` and `deferredServers`. One of these is the item that Codex 0.177.4 printed. 4 tests fail a read of a resource on the server `codex`, a listing on another server, a listing with no server, and a read that failed. The tests "fails an MCP tool call" and "fails a web search" did not change. The test of the launcher that fails an MCP tool call did not change either. A listing that started and did not complete still fails the worker, as each other item does. With the decoder before R4, the tests that accept a listing fail. With the first decoder of R4, which read only the names, the tests that fail a listing with an entry or an unreadable reply fail.
 
 The checks ran on Linux on 2026-12-17, at the head of the series. `npm run check` passed lint and typecheck, and of 4,878 tests, 4,865 passed, 13 were skipped and none failed. All 173 tests of `npm run test:contract` passed. `npm run verify` matched all 47 files of the Claude Code plugin and all 51 files of the Codex plugin. Each commit of the series passed typecheck and lint.
 
