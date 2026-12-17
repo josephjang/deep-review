@@ -6,7 +6,7 @@ deep-review reviews a change with workers. A worker is one session of a model th
 
 Recent versions of Codex made the isolation discard good answers. The writer loses its explanation ([#99](https://github.com/josephjang/deep-review/issues/99)), and fixers lose their results ([#148](https://github.com/josephjang/deep-review/issues/148)). The personal file of the operator also reaches each worker ([#100](https://github.com/josephjang/deep-review/issues/100)).
 
-This change adds 3 settings to the list and accepts 2 harmless calls. One setting turns off what it can. Where no setting exists, an instruction tells the model what to ignore. A call fails a worker only if it can do harm.
+This change adds 3 settings to the list and accepts 2 calls when they bring no content. One setting turns off what it can. Where no setting exists, an instruction tells the model what to ignore. A call fails a worker only if it can do harm.
 
 ## Problem
 
@@ -52,11 +52,15 @@ The engine sets `developer_instructions` to this text:
 
 The last sentence is necessary for 2 cases. A review reads the `AGENTS.md` of the repository as a source of rules. It also reads the personal file when `conventions.user_rules` lets it apply.
 
-### R4: The 2 calls that list MCP resources do not fail a worker
+### R4: An empty or failed listing of MCP resources does not fail a worker
 
-The engine accepts an `mcp_tool_call` if its server is `codex` and its tool is `list_mcp_resources` or `list_mcp_resource_templates`. These tools give names and no content. Each other MCP call and each `web_search` still fails the worker, because it can bring in content that the record does not explain.
+A listing is an `mcp_tool_call` whose server is `codex` and whose tool is `list_mcp_resources` or `list_mcp_resource_templates`. The server `codex` means that the model named no server, so the listing asks each MCP server that runs in the worker. The engine accepts a listing if its list has no entry. An empty list gives no name and no content.
 
-The engine also accepts one of the 2 calls when it failed. The model sees the error, and the call brings no content. Codex 0.177.4 showed a call of `list_mcp_resources` with a cursor and no server as an item with the status `failed`.
+A list with an entry fails the worker, and the message names the server of each entry. An entry comes from an MCP server that runs in the worker, and that server sets its text, such as a description. A reply that the engine cannot read as a list also fails the worker. The engine reads the list in the reply of the completed item.
+
+The engine also accepts a listing that failed, with any error text. Codex makes the error of such a call itself and gives it to the model. Codex 0.177.4 showed a call of `list_mcp_resources` with a cursor and no server as an item with the status `failed`.
+
+Each other MCP call and each `web_search` still fails the worker if Codex shows it as an item. Such a call can bring in content that the record does not explain. The engine sees only the items of the stream, so it cannot fail a call that Codex does not show (RK1).
 
 ## Terms
 
@@ -93,9 +97,11 @@ The settings go in the list `isolation` in `src/runtime/codex.ts`, for a new wor
 
 Codex 0.166.0, 0.174.0 and 0.177.4 accept the settings of R1, R2 and R3 under `--strict-config`. Each of the 3 versions put the text of R3 in the request. On each of them, R2 removed the tools that start agents from the request. The flag `--ask-for-approval never` stays for the versions that obey it.
 
-### D2: Read the names of the call, not the reply
+### D2: Read one fact of the reply: if the list has an entry
 
-D2 of [the proposal for the writer](2026-12-16-writer-file-reads.md#d2-keep-isolation-strict) keeps each MCP call a failure. Its reason is that an exception for an empty list makes the isolation depend on the reply. R4 reads only the names of the server and the tool, so this reason does not apply. The instruction to the writer in that proposal stays. This change adds a note under D2 of that proposal that names R4.
+D2 of [the proposal for the writer](2026-12-16-writer-file-reads.md#d2-keep-isolation-strict) keeps each MCP call a failure. Its reason is that an exception for an empty list makes the isolation depend on the reply. This change accepts that dependence for one fact of the reply. The reply stays in the stdout of the worker, which the evidence store keeps, so a person can read what the model saw.
+
+The first text of R4 read only the names of the server and the tool. deep-review's review of this change found that a list with an entry can carry the text of a server to the model. Its fix accepted a failed listing only with one exact error text of Codex. The author rejected that fix. A later Codex can change its error text, and the engine then discards the answer again. D5 rejects a check of the tools for the same reason. The instruction to the writer in that proposal stays. This change adds a note under D2 of that proposal that names R4.
 
 ### D3: Rejected: a Codex home for the workers alone
 
@@ -113,7 +119,7 @@ A check that compares the list of tools also fails for a harmless new tool. It m
 
 ### RK1: An administrator can add an MCP server
 
-`--ignore-user-config` does not name the configuration that an administrator installs. The author did not test it. If such a server exists, the lists of R4 can show the names of its resources. The author also did not see how Codex shows a read from a real server. A call to an unknown server gave no item in the stream. R4 fails such a read only if Codex shows it as an `mcp_tool_call`.
+`--ignore-user-config` does not name the configuration that an administrator installs. The author did not test it. If such a server exists and has resources, a listing shows them, and the worker fails with the name of the server. On such a machine, a writer that lists resources loses its answer, as in #99, and the message names the cause. The author also did not see how Codex shows a read from a real server. A call to an unknown server gave no item in the stream. R4 fails such a read only if Codex shows it as an `mcp_tool_call`.
 
 ### RK2: A Codex can lack or rename a setting
 
@@ -139,7 +145,7 @@ On Codex, the personal file of the operator is still in the prompt of each worke
 
 ### T1: Tests of the adapter
 
-Make sure that a new worker and a continuation get the 3 settings. Make sure that the decoder accepts the answer of a worker whose request for an approval Codex refused under R1. Use the stream and the stderr that Codex 0.177.4 printed for that refusal. Keep the test that fails a worker with an `exec_command failed` line. Make sure that the decoder accepts each of the 2 calls, with an empty list and with a list that is not empty. Make sure that it accepts a failed call of each of the 2 tools. It must refuse `read_mcp_resource`, a call to another server and `web_search`. The tests that now refuse the 2 calls change with R4.
+Make sure that a new worker and a continuation get the 3 settings. Make sure that the decoder accepts the answer of a worker whose request for an approval Codex refused under R1. Use the stream and the stderr that Codex 0.177.4 printed for that refusal. Keep the test that fails a worker with an `exec_command failed` line. Make sure that the decoder accepts each of the 2 calls with an empty list. Make sure that it fails each of them with a list that is not empty, and that the message names the server. Make sure that it fails a reply that it cannot read as a list. Make sure that it accepts a failed call of each of the 2 tools, with more than one error text. It must refuse `read_mcp_resource`, a call to another server and `web_search`. The tests that now refuse the 2 calls change with R4.
 
 ### T2: A real review with fixes on Codex
 
