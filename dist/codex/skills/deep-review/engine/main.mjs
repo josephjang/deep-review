@@ -29178,6 +29178,8 @@ function survivableFailure(item) {
   return item.type === "command_execution" && typeof item.exit_code === "number" && item.exit_code !== 0;
 }
 function observeItem(facts, event) {
+  const seen = event.item;
+  if (event.type === "item.completed" && isObject2(seen) && seen.type === "command_execution" && typeof seen.exit_code === "number") facts.ranCommand = true;
   if (facts.itemProblem !== null) return;
   const item = event.item;
   if (!isObject2(item) || typeof item.id !== "string") {
@@ -29202,6 +29204,10 @@ function observeItem(facts, event) {
   }
   if (listsResources(item)) {
     facts.itemProblem = listingProblem(item);
+    return;
+  }
+  if (item.type === "command_execution" && item.status === "failed" && typeof item.exit_code !== "number") {
+    facts.commandsNotRun.push(typeof item.command === "string" ? item.command : "");
     return;
   }
   if (item.status === "failed" && !survivableFailure(item)) {
@@ -29250,7 +29256,9 @@ function readStream(lines) {
     itemProblem: null,
     pending: /* @__PURE__ */ new Set(),
     lastMessage: void 0,
-    runs: []
+    runs: [],
+    ranCommand: false,
+    commandsNotRun: []
   };
   facts.malformed = readEvents(lines, "Codex", (event) => observe(facts, event));
   return facts;
@@ -29262,8 +29270,10 @@ function decodeCodex(_invocation, plan, outputs) {
   const failed2 = (error62) => ({ sessionIds, usage: usage2, denials: null, runs, result: { kind: "failed", error: error62 } });
   if (facts.malformed !== null) return failed2(facts.malformed);
   const refusals = [...outputs.stderr.matchAll(refusedCommand)].map((match) => match[1].trim());
-  if (refusals.length > 0 && !facts.runs.some((run2) => run2.exitCode !== null)) {
-    return failed2(`Codex refused to run ${String(refusals.length)} command(s) in its sandbox, so the worker had no working shell: ${refusals[0].slice(0, 500)}`);
+  const notRun = Math.max(refusals.length, facts.commandsNotRun.length);
+  if (notRun > 0 && !facts.ranCommand) {
+    const first = refusals[0] ?? `the command ${JSON.stringify(facts.commandsNotRun[0])} failed with no exit code`;
+    return failed2(`Codex refused to run ${String(notRun)} command(s) in its sandbox, so the worker had no working shell: ${first.slice(0, 500)}`);
   }
   if (facts.threads !== 1) {
     const said2 = facts.threads === 0 ? outputs.stderr.trim() : "";
