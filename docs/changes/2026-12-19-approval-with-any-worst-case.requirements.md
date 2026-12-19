@@ -462,7 +462,7 @@ This is a decision of this proposal. The record of each approval decision contin
 
 ### PD8: One line in view gives the count of the facts not confirmed, and no instruction
 
-This proposal recommended the line and its words. The author accepted them on 2026-12-19. The review of this proposal then changed the words in 2 points, and those 2 points are decisions of this proposal. The line names deep-review in place of the assessor. The 2 fixed sentences have a form for one fact.
+This proposal recommended the line and its words. The author accepted them on 2026-12-19. The review of this proposal then changed the words in 2 points, and the author accepted both points on the same day. The line names deep-review in place of the assessor. The 2 fixed sentences have a form for one fact.
 
 The option that the author selected shows the facts not confirmed below the approval. The status table already gives the worst case in view, and the section "Where a person should look" already lists each fact. But a reader who sees an approval can stop at the approval block. Thus the block itself says that the approval did not use those facts.
 
@@ -482,7 +482,7 @@ This is a decision of this proposal. A review of `minor-ok` can approve with the
 
 ### PD10: The acceptance runs are the 5 parts of R12
 
-This proposal listed the 5 parts, and the author accepted the list on 2026-12-19 ([R12](#r12-the-acceptance-runs)). Parts 3 to 5 start models. Parts 3 and 5 post on the public copy, and part 4 posts nothing. Before those parts start, the author gets their expected cost and approves it.
+This proposal listed the 5 parts, and the author accepted the list on 2026-12-19 ([R12](#r12-the-acceptance-runs)). The review of this proposal then made part 3 stricter: it needs the worst case `high` with a lower grade. The author accepted that condition on the same day. Parts 3 to 5 start models. Parts 3 and 5 post on the public copy, and part 4 posts nothing. Before those parts start, the author gets their expected cost and approves it.
 
 The acceptance contains no run on a pull request of the organization of the records. A committed document cannot give the review of a private pull request as evidence. The author can apply the script to those records, and the design then gives only the counts.
 
