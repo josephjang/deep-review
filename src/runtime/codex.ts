@@ -461,7 +461,7 @@ interface StreamFacts {
   readonly pending: Set<string>;
   /** The text of the last completed `agent_message`. */
   lastMessage: string | undefined;
-  /** Each completed `command_execution` item, in the order of the stream, up to the first item problem. */
+  /** Each completed command that ran, in stream order, up to the first item problem. */
   readonly runs: ShellRun[];
   /** Whether a `command_execution` item completed with an exit code, also after the first item problem: then the worker had a working shell. */
   ranCommand: boolean;
@@ -489,6 +489,11 @@ function observeItem(facts: StreamFacts, event: CodexEvent): void {
     return;
   }
   facts.pending.delete(item.id);
+  // A command that did not run, such as one Codex refused, is not the worker's failure by itself: the model saw it (R1).
+  if (item.type === 'command_execution' && item.status === 'failed' && typeof item.exit_code !== 'number') {
+    facts.commandsNotRun.push(typeof item.command === 'string' ? item.command : '');
+    return;
+  }
   if (item.type === 'command_execution') {
     facts.runs.push({
       command: typeof item.command === 'string' ? item.command : '',
@@ -498,11 +503,6 @@ function observeItem(facts: StreamFacts, event: CodexEvent): void {
   }
   if (listsResources(item)) {
     facts.itemProblem = listingProblem(item);
-    return;
-  }
-  // A command that did not run, such as one Codex refused, is not the worker's failure by itself: the model saw it (R1).
-  if (item.type === 'command_execution' && item.status === 'failed' && typeof item.exit_code !== 'number') {
-    facts.commandsNotRun.push(typeof item.command === 'string' ? item.command : '');
     return;
   }
   if (item.status === 'failed' && !survivableFailure(item)) {
