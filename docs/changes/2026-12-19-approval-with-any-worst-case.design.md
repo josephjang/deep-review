@@ -70,7 +70,7 @@ The section "Where a person should look" has the anchor `where-to-look`. It list
 
 ### The value and the setting (R1, R8)
 
-`approvalPolicies` gets the fourth value, `minor-ok-any-worst-case`. The schema of the setting comes from that list, so `config validate`, `config show`, `--set` and each file accept the value with no other change. The default stays `never`.
+`approvalPolicies` gets the fourth value, `minor-ok-any-worst-case`. The schema of the setting comes from that list, so `config validate`, `config show`, `--set` and each file accept the value with no other change. The default stays `never`. The comment above the list says what each value approves, so it gets a sentence for the new value.
 
 The description of `review.approval` gets the 2 sentences of R8 after the sentence on `minor-ok`. The example of the setting stays `clean`.
 
@@ -95,6 +95,8 @@ No other condition changes. The order of the conditions and the list of the reas
 `src/checkpoint/events.ts` gets a second frozen list of the policies, with the 4 values. The record of the settings gets version 10. It is version 9 with the field `review.approval` of the second list. `review.configured` gets version 23, which is version 22 with the record of the settings at version 10.
 
 The engine configures each new run of a pull request at version 23. It configures each other run at version 21, as before this change. The reducer of version 23 applies each rule of version 22. The test that makes sure that the registry equals the frozen names gets the new list.
+
+In `src/config/record.ts`, the type `SettingsRecordVersion` gets the value 10. The table `addedNames` gets an entry for version 10, with the names of version 9.
 
 The record at version 10 has the same names as the record at version 9. Thus a run at version 23 with `clean` and a run at version 22 with `clean` have the same settings. The reducer of version 23 sets a new field of the state of the review. The field says that the run records its policy from the second list. Each other reducer of `review.configured` leaves the field unset ([TD7](#td7-a-field-of-the-state-gives-the-version-of-the-configuration)).
 
@@ -157,11 +159,13 @@ Third, the line of what the policy did not use gives the minor findings for each
 
 The dry run and the log print each condition with its data, from the approval decision. For the new value, they print the condition `worst-case` with the worst case and the limit `high`, as the record gives them. No line of them changes its form. The line that `publish` prints before the URL names the policy by its value.
 
+The texts of the reasons `grade` and `worst-case` in `reasonWords` stay. Each text says that a grade is "above the limit of the policy", and that is correct for each of the 2 limits. With the new value, no approval decision has the reason `worst-case`.
+
 ### An older run and an older engine (R9)
 
 A run at version 22 or lower keeps its versions. `publish` prepares its publications at version 3 or lower, with the rules and the limits of those versions.
 
-An engine before this change does not know `review.configured@23`, so it skips each run of a pull request that the new engine configures. It refuses to start a run on a base whose repository's file gives the new value, because the value is not in its list.
+An engine before this change does not know `review.configured@23`, so it skips each run of a pull request that the new engine configures. It refuses to start a run when a file of the settings or a flag gives the new value. The value is not in its list. That applies to each layer. In the operator's file and the clone's file, the engine ignores an unknown name. It refuses an unknown value in each file.
 
 ### The script of the acceptance runs (R10)
 
@@ -171,11 +175,11 @@ An engine before this change does not know `review.configured@23`, so it skips e
 
 The new versions change the identity of the checkpoint, so the golden test fails until a new fixture exists. `scripts/golden-checkpoint.ts` gets one more run at version 23. Its policy is the new value, its assessment has the grade `medium`, the worst case `high` and one fact not confirmed. Its publication has a `publish.prepared@4` record with the event `APPROVE`, and a `publish.posted@2` record with the state `APPROVED`.
 
-`npm run golden -- --output test/fixtures/checkpoints/schema-1-29` writes the fixture. The fixtures up to `schema-1-28` stay, and the current engine continues to open and fold each of them.
+`npm run golden -- --output test/fixtures/checkpoints/schema-1-29` writes the fixture. The fixtures up to `schema-1-28` stay, and the current engine continues to open and fold each of them. `test/checkpoint/golden.test.ts` gets a case that folds the new run of each fixture from `schema-1-29` on.
 
 ### The skills and the README (R11)
 
-The README changes in 4 places. They are the paragraphs on the values, on the minimum conditions and on the approval block, and the usage line of `npm run approval-of`. The skills name the setting and the value `never`, and they list no other value. Thus no text under `skill/` changes.
+The README changes in 5 places. Three are the paragraphs on the values, on the minimum conditions and on the approval block. The fourth is the list of the proposals below those paragraphs, which gets this proposal. The fifth is the usage line of `npm run approval-of`. The skills name the setting and the value `never`, and they list no other value. Thus no text under `skill/` changes.
 
 ### The steps of the work
 
@@ -186,6 +190,8 @@ The README changes in 4 places. They are the paragraphs on the values, on the mi
 5. The description of the setting, the script and the README.
 6. `npm run build`, and then `npm run check`, `npm run verify` and `npm run test:contract`.
 7. The acceptance runs of R12, after the author approves their cost.
+
+The list gives an order of the work and not the commits. Each commit must pass `npm run check`. Thus the commit that adds the versions of the events also contains the golden fixture and the code that configures a run at version 23.
 
 The contract test is a part of step 6, because the change adds versions of events that a resumed run appends.
 
@@ -215,7 +221,7 @@ Thus the reducer of the new version checks the 2 limits of the policy from its o
 
 The engine configures each new run of a pull request at `review.configured@23`, with each of the 4 values. This is the practice of each earlier change that added a recorded setting.
 
-This design rejects a version 23 only for a run whose policy is the new value. With that rule, an engine before this change continues to read a new run with one of the 3 older values. But the engine then writes 2 versions for one kind of run. Each later change to the record of the settings must then add 2 versions.
+This design rejects a version 23 only for a run whose policy is the new value. With that rule, an engine before this change continues to read a new run with one of the 3 older values. But the engine already writes 2 versions of the configuration: one for a run of a pull request and one for each other run. With that rule it writes 3, and each later change to the record of the settings must then add 3 versions.
 
 The cost is that an engine before this change skips each new run of a pull request. Each earlier change to the record of the settings had the same cost.
 
@@ -272,9 +278,20 @@ The tests of the form render an approving review of the new value in English and
 - a grade of a person of `medium`, with an assessment of `medium` and `high`
 - the shortest form of the first case.
 
-They make sure that only the first, the second and the fifth case contain the line of R5. They make sure that the second case uses the form for one fact. They make sure that the fifth case has no link. They make sure that the row of the worst case gives the fixed value for no limit in each case. A test renders an approving review of `minor-ok` with the grade `low` and the worst case `medium`. It makes sure that the body is the same as before this change.
+They make sure that only the first, the second and the fifth case contain the line of R5. They make sure that the second case uses the form for one fact. They make sure that the fifth case has no link. They make sure that the row of the worst case gives the fixed value for no limit in each case.
+
+The tests of the approval block in `test/review/pull-request-approval.test.ts` compare the block of `clean` and of `minor-ok` with fixed texts. Those tests do not change, and they show that the reviews of the 2 values stay. A new test renders an approving review of `minor-ok` with the grade `low`, the worst case `medium` and one fact not confirmed. It makes sure that the block has no line of R5 and that the row of the worst case gives the limit `medium`.
 
 A test renders a comment of the new value for the grade `high`. It makes sure that the line of no approval names the grade with the limit `medium` and does not name the worst case.
+
+### The tests that compare the values with a fixed list
+
+These tests name the approving values in a fixed list or a fixed text, so each one gets the new value:
+
+- the test of the values of `review.approval` in `test/config/settings.test.ts`
+- the 2 loops over the approving values in `test/review/approval.test.ts`
+- the test of the keys of `findingsReasonLabels` in `test/review/pull-request-approval.test.ts`
+- the test of the refusal of `--policy` in `test/replay/approval-of.test.ts`.
 
 ### R8 and R10: The dry run, the log and the script
 
@@ -282,7 +299,7 @@ A test of `publish --dry-run` with the fake `gh` makes sure that the lines give 
 
 ### R11: The skills and the README
 
-No text under `skill/` changes. `npm run verify` makes sure that `dist/` is what the sources produce. A person reads the 4 changed places of the README against R11.
+No text under `skill/` changes. `npm run verify` makes sure that `dist/` is what the sources produce. A person reads the 5 changed places of the README against R11.
 
 ### R12: The acceptance runs
 
