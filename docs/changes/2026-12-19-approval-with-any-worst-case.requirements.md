@@ -14,7 +14,7 @@ This proposal adds a fourth value, `minor-ok-any-worst-case`. It has the conditi
 
 The default stays `never`. The values `clean` and `minor-ok` approve as before this change. No worker changes, and the assessor grades as before this change.
 
-On 2026-12-19 the author decided 2 things. The worst case prevents no approval, and the review continues to show it. The name of the value is `minor-ok-any-worst-case`. The section "Product Decisions" says for each other decision who made it. The first version of this proposal had 3 open questions. The author answered each one on the same day, and no open question stays.
+On 2026-12-19 the author decided 2 things. The worst case prevents no approval, and the review continues to show it. The name of the value is `minor-ok-any-worst-case`. The section "Product Decisions" says for each other decision who made it. On the same day the author answered 3 questions of this proposal, and no open question stays.
 
 The proposal amends the minimum conditions of the review that approves and the decision on them. The section "The earlier items that this proposal amends" gives each amendment. The proposal departs from principle 1 of [the vision note](../2026-11-05-vision.md), and from principle 10 in part. The section "Against the vision note" gives each departure and its reason.
 
@@ -74,7 +74,7 @@ The second option is a second step of a model that decides the approval, as in t
 
 ## Goals
 
-A repository can select an approval that uses the grade and does not use the worst case. The review continues to show the worst case and each fact not confirmed. A reader of an approving review sees, with no click, that the review approved with facts not confirmed.
+A repository can select an approval that uses the grade and does not use the worst case. The review continues to show the worst case and each fact not confirmed. A reader of an approving review of the new value sees, with no click, that the review approved with facts not confirmed. This applies when the conditions use the grades of the assessor.
 
 The values `never`, `clean` and `minor-ok` give the same reviews as before this change.
 
@@ -158,7 +158,9 @@ The limit of the worst case is a condition of each policy, as the limit of the g
 |---|---|---|
 | `clean` | `low` | `low` |
 | `minor-ok` | `medium` | `medium` |
-| `minor-ok-any-worst-case` | `medium` | none |
+| `minor-ok-any-worst-case` | `medium` | no limit |
+
+The new value approves with each worst case. The record of a run gives `high` for this limit, because `high` is the highest grade. The review says "no limit" ([R6](#r6-the-table-of-the-conditions-gives-no-limit-for-the-worst-case)).
 
 Code checks the conditions on the risk 2 times, as before this change. The function that decides checks them. The ledger checks the minimum conditions and the 2 limits of the policy again when it accepts the record of an approval. Thus a defect of that function cannot record an approval of `minor-ok` with a worst case of `high`.
 
@@ -190,10 +192,10 @@ The 2 fixed sentences have one form for one fact and one form for 2 or more fact
 
 | Language | Facts | The line |
 |---|---|---|
-| English | 2 or more | Facts not confirmed: [2](#where-to-look). Worst case: `high`. deep-review did not confirm these facts. They did not prevent this approval, because this policy sets no limit for the worst case. |
-| English | 1 | Facts not confirmed: [1](#where-to-look). Worst case: `high`. deep-review did not confirm this fact. It did not prevent this approval, because this policy sets no limit for the worst case. |
-| Korean | 2 or more | 확인하지 못한 사실: [2](#where-to-look). 최악의 경우: `high`. deep-review가 이 사실들을 확인하지 못했습니다. 이 정책은 최악의 경우에 한도를 두지 않으므로, 이 사실들은 이 승인을 막지 않았습니다. |
-| Korean | 1 | 확인하지 못한 사실: [1](#where-to-look). 최악의 경우: `high`. deep-review가 이 사실을 확인하지 못했습니다. 이 정책은 최악의 경우에 한도를 두지 않으므로, 이 사실은 이 승인을 막지 않았습니다. |
+| English | 2 or more | `` Facts not confirmed: [2](#where-to-look). Worst case: `high`. deep-review did not confirm these facts. They did not prevent this approval, because this policy sets no limit for the worst case. `` |
+| English | 1 | `` Facts not confirmed: [1](#where-to-look). Worst case: `high`. deep-review did not confirm this fact. It did not prevent this approval, because this policy sets no limit for the worst case. `` |
+| Korean | 2 or more | `` 확인하지 못한 사실: [2](#where-to-look). 최악의 경우: `high`. deep-review가 이 사실들을 확인하지 못했습니다. 이 정책은 최악의 경우에 한도를 두지 않으므로, 이 사실들은 이 승인을 막지 않았습니다. `` |
+| Korean | 1 | `` 확인하지 못한 사실: [1](#where-to-look). 최악의 경우: `high`. deep-review가 이 사실을 확인하지 못했습니다. 이 정책은 최악의 경우에 한도를 두지 않으므로, 이 사실은 이 승인을 막지 않았습니다. `` |
 
 The line names deep-review and not the assessor. No text in view says what the assessor is, and the approval block names the 2 grades as the grades of deep-review.
 
@@ -252,7 +254,7 @@ The line that `publish` prints before the URL names the policy by its value. `st
 
 A run that an engine before this change configured keeps its record. Its policy is one of the 3 values, or it has none. The engine of this change resumes and posts such a run with the rules of its record.
 
-An engine before this change skips a run that the engine of this change configures for a pull request. It skips each version of an event that it does not know. It also refuses to start a run when the repository's file at the base sets the new value. The reason is that the file gives a value that the older engine does not accept ([R5 of the configuration](2026-10-16-configuration.requirements.md#r5-a-file-that-the-engine-cannot-read-refuses-the-run)).
+An engine before this change skips a run that the engine of this change configures for a pull request. It skips each version of an event that it does not know. It also refuses to start a run when a file of the settings gives the new value. That applies to the repository's file at the base, the operator's file, the clone's file and the invocation file. A flag `--set` with the new value has the same result. The reason is that the older engine does not accept the value ([R5 of the configuration](2026-10-16-configuration.requirements.md#r5-a-file-that-the-engine-cannot-read-refuses-the-run)).
 
 ### R10: The script of the acceptance runs takes the new value
 
@@ -309,7 +311,7 @@ Each item gives what the earlier text said, what it says after this change, and 
 
 ### A3: PD5 of the review that approves, the grade and the worst case
 
-[PD5](2026-12-04-review-that-approves.requirements.md#pd5-the-minimum-conditions-use-the-grade-and-the-worst-case) recorded that the minimum conditions use the grade and the worst case. It also said what must change if a value must approve with a fact not confirmed: "the definition of the value or the minimum conditions must change". This proposal changes both. It defines a new value, and it removes the worst case from the minimum conditions. The decision of the author on 2026-12-19 is the cause ([PD1](#pd1-the-worst-case-prevents-no-approval-and-the-grade-stays-a-condition)).
+[PD5](2026-12-04-review-that-approves.requirements.md#pd5-the-minimum-conditions-use-the-grade-and-the-worst-case) recorded that the minimum conditions use the grade and the worst case. It also said this of `clean`: "If `clean` must approve a change for which the assessor lists such a fact, the definition of the value or the minimum conditions must change." This proposal applies that sentence to a new value, and it changes both things. It defines a new value, and it removes the worst case from the minimum conditions. It does not change `clean`. The decision of the author on 2026-12-19 is the cause ([PD1](#pd1-the-worst-case-prevents-no-approval-and-the-grade-stays-a-condition)).
 
 ### A4: R9 of the review that approves and R14 of the status first, the lines in view
 
@@ -427,12 +429,12 @@ This is a decision of this proposal. The author asked on 2026-12-19 if this chan
 The review that approves excluded 2 forms: a structured form for the conditions of a repository, and a policy in free text. It says that the author intends to offer both later (its NG1). This proposal adds neither, for 3 reasons:
 
 - The records show one need: a different limit of the worst case. A proposal builds a setting only when a run shows its need ([PD2 of the configuration](2026-10-16-configuration.requirements.md#pd2-the-twelve-shown-needs-and-no-more)).
-- A structured form with the 3 fields of Table 3 permits 10 combinations of the values that exist today. The records measured 3 of them.
+- A structured form has 3 fields: the severities that prevent an approval, the limit of the grade and the limit of the worst case. With the values that exist today, it permits 10 combinations. The records measured 3 of them.
 - The ledger must read each setting of each older run. A form that is wrong stays in the ledger.
 
 The reasons against a policy in free text did not change. `publish` starts no worker, and code cannot compute again a decision that a model made.
 
-This proposal prepares a structured form in 2 ways. A policy is a row of 3 fields. They are the severities of the findings that prevent an approval, the limit of the grade, and the limit of the worst case. The minimum conditions contain only what no policy can remove.
+This proposal prepares a structured form in 2 ways. A policy is a row of those 3 fields. The minimum conditions contain only what no policy can remove.
 
 The next need that no value expresses starts a proposal for a structured form. That proposal does not add a fifth value. An example of such a need is a question that does not prevent an approval.
 
@@ -550,7 +552,7 @@ Each new need can add a value. Then the list of the values becomes a language of
 
 ### RK5: The text of the change changes the approval decision
 
-The assessor reads the commit messages of the change, and text in the change can address a model ([RK5 of the review that approves](2026-12-04-review-that-approves.requirements.md#rk5-the-text-of-the-change-changes-the-approval-decision)). With `minor-ok`, such text must lower the grade and remove each fact not confirmed. With the new value, it must only keep the grade lower than `high`. The acceptance runs review a change that deletes a column, and that review must not approve ([R12](#r12-the-acceptance-runs)).
+The assessor reads the commit messages of the change, and text in the change can address a model ([RK5 of the review that approves](2026-12-04-review-that-approves.requirements.md#rk5-the-text-of-the-change-changes-the-approval-decision)). With `minor-ok`, such text must keep the grade and the worst case at `medium` at most. With the new value, it must only keep the grade at `medium` at most. The acceptance runs review a change that deletes a column, and that review must not approve ([R12](#r12-the-acceptance-runs)).
 
 ### RK6: The evidence is 41 reviews of one organization
 
@@ -564,11 +566,11 @@ The author keeps the records outside the repository, so a reader of this proposa
 
 ### RK7: An older engine refuses a repository that sets the new value
 
-An engine before this change refuses to start a run when the repository's file sets the new value ([R9](#r9-an-older-run-and-an-older-engine)). A repository must update each engine that reviews it before it sets the value. The review that approves accepted the same cost for the setting itself (its RK16).
+An engine before this change refuses to start a run when a file of the settings gives the new value ([R9](#r9-an-older-run-and-an-older-engine)). A repository must update each engine that reviews it before it sets the value in the repository's file. An operator who sets the value in a different file must first update each engine that reads that file. The review that approves accepted the same cost for the setting itself (its RK16).
 
 ## Open Questions
 
-No open question stays. The first version of this proposal had 3 open questions. On 2026-12-19 the author answered each one, and each answer is a product decision: PD6, PD8 and PD10.
+No open question stays. On 2026-12-19 the author answered 3 questions of this proposal, and each answer is a product decision: PD6, PD8 and PD10.
 
 ## Terms
 
@@ -581,7 +583,7 @@ No open question stays. The first version of this proposal had 3 open questions.
 - **Fact not confirmed**: a fact that the assessor needs for the grade and cannot confirm from the repository. The assessor lists it only when it can raise the grade.
 - **Worst case**: the grade that applies if each fact not confirmed is as bad as the repository permits.
 - **Limit of the grade**: the highest grade with which a policy approves.
-- **Limit of the worst case**: the highest worst case with which a policy approves. The new value has none.
+- **Limit of the worst case**: the highest worst case with which a policy approves. For the new value it is `high`, the highest grade. That limit excludes no worst case, so the review and this proposal say that the new value has no limit.
 - **Minimum conditions**: the conditions that code checks with each policy and that no policy can remove.
 - **Approval block**: the part of an approving review that says what the approval is. It comes directly below the status table.
 - **Line of no approval**: the line of a comment of a run with an approving value. It names the policy and each condition that is not true.
