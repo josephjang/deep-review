@@ -307,4 +307,25 @@ The Verification section records each part of the acceptance runs, with the run,
 
 ## Verification
 
-No checks have run yet.
+The checks below ran on Linux with Node 26. They ran on the sources of the commit "docs(config): describe the policy minor-ok-any-worst-case", with `dist/` built from those sources. The work has these commits, in this order:
+
+1. "feat(review): give each approving policy a limit of the worst case" gives each row of the policies its 2 limits. The decisions of `clean` and `minor-ok` do not change.
+2. "feat(review): add the policy minor-ok-any-worst-case" adds the value, the record of the settings at version 10, `review.configured@23` and `publish.prepared@4`. It also adds the field `worstCaseLimits` of the state and the golden fixture.
+3. "feat(review): show the facts not confirmed in an approving review" adds the words in both languages, the row of the worst case with no limit and the line of R5.
+4. "docs(config): describe the policy minor-ok-any-worst-case" changes the description of the setting, the script `approval-of` and the 5 places of the README.
+5. "docs(changes): record the checks of the policy minor-ok-any-worst-case" writes this section.
+6. "chore(dist): rebuild for the policy minor-ok-any-worst-case" builds `dist/`.
+
+Each number of a version in TD6 is free. Thus the change uses the numbers of the design.
+
+`npm run check` passed: lint, typecheck and 4913 tests. Of these tests, 4900 passed, 13 were skipped and none failed. The same 13 tests are skipped before the first commit of the work.
+
+The tests include the golden fixture `schema-1-29`, which the commit "feat(review): add the policy minor-ok-any-worst-case" writes. Its run `/fixture/any-worst-case` is configured at `review.configured@23` with the new value. Its approval at `publish.prepared@4` has the grade `medium`, the worst case `high` and the limit `high`. Each older fixture still opens and folds. The state of each older run gives the value false to `worstCaseLimits`.
+
+Among the new tests, `test/checkpoint/worst-case-fold.test.ts` appends approvals that `approvalOf` cannot compute, and the fold refuses each one. Other tests render the review of the new value in English and in Korean. They also read the dry run of `publish` and the output of the script `approval-of`.
+
+`npm run test:contract` passed with 173 tests and no failure. It also passed with 173 tests at the commit "feat(review): add the policy minor-ok-any-worst-case".
+
+`npm run verify` passed: both artifacts match `dist/`. The build changes only the bundle of the engine, its hash and the version of the Codex plugin. No text under `skill/` or `roles/fragments/` changes. `npm run typecheck` and `npm run lint` passed at each commit of the work.
+
+The acceptance runs of R12 are not done. They need the approval of their cost by the author. This section records each part when it runs.
