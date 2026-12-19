@@ -127,6 +127,8 @@ The reducer of `publish.prepared@4` refuses an approval in these cases. It reads
 
 The first, second and fifth cases are the minimum conditions of R3. The third and fourth cases are the 2 limits of the policy. For the new value, the fourth case never applies. The last case is the rule of before this change.
 
+The reducer of version 4 also applies each other rule of the reducer of version 3. It refuses an approval decision whose policy or layer is not the policy or the layer of the run. It refuses an approval with the policy `never`. `requireLeftBySettings` checks each finding that a setting leaves against the findings and the recorded settings of the run.
+
 The reducers of versions 2 and 3 do not change. They continue to read `approvalLimitsV1`, and each older fixture continues to fold.
 
 ### The form of the review (R4 to R7, TD5)
@@ -257,6 +259,8 @@ The tests of the schema make sure that `publish.prepared@4` refuses a record who
 - an approval of `minor-ok` with the worst case `high`
 - an approval of `clean` with the worst case `medium`
 - an approval of the new value for a change that edits the repository's file.
+
+Two more tests of the reducer use `publish.prepared@4`. The first test gives a policy that is not the policy of the run. The second test names a finding that a setting leaves, with a value that the run did not record. Each test makes sure that the ledger refuses the record.
 
 ### R4 to R7: The form
 
