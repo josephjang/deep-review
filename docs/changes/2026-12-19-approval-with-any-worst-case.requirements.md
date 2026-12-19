@@ -183,15 +183,19 @@ The line gives 2 facts as data and 2 fixed sentences:
 
 - the number of facts not confirmed that the assessment lists, as a link to the section "Where a person should look"
 - the worst case
-- that the assessor did not confirm these facts
+- that deep-review did not confirm these facts
 - that the facts did not prevent this approval, because this policy sets no limit for the worst case.
 
-Table 5 gives the words that this proposal proposes.
+The 2 fixed sentences have one form for one fact and one form for 2 or more facts. Table 5 gives the words of each form, for the worst case `high`.
 
-| Language | The line, for 2 facts and the worst case `high` |
-|---|---|
-| English | Facts not confirmed: [2](#where-to-look). Worst case: `high`. The assessor did not confirm these facts. They did not prevent this approval, because this policy sets no limit for the worst case. |
-| Korean | 확인하지 못한 사실: [2](#where-to-look). 최악의 경우: `high`. 평가 작업자가 이 사실들을 확인하지 못했습니다. 이 정책은 최악의 경우에 한도를 두지 않으므로, 이 사실들은 이 승인을 막지 않았습니다. |
+| Language | Facts | The line |
+|---|---|---|
+| English | 2 or more | Facts not confirmed: [2](#where-to-look). Worst case: `high`. deep-review did not confirm these facts. They did not prevent this approval, because this policy sets no limit for the worst case. |
+| English | 1 | Facts not confirmed: [1](#where-to-look). Worst case: `high`. deep-review did not confirm this fact. It did not prevent this approval, because this policy sets no limit for the worst case. |
+| Korean | 2 or more | 확인하지 못한 사실: [2](#where-to-look). 최악의 경우: `high`. deep-review가 이 사실들을 확인하지 못했습니다. 이 정책은 최악의 경우에 한도를 두지 않으므로, 이 사실들은 이 승인을 막지 않았습니다. |
+| Korean | 1 | 확인하지 못한 사실: [1](#where-to-look). 최악의 경우: `high`. deep-review가 이 사실을 확인하지 못했습니다. 이 정책은 최악의 경우에 한도를 두지 않으므로, 이 사실은 이 승인을 막지 않았습니다. |
+
+The line names deep-review and not the assessor. No text in view says what the assessor is, and the approval block names the 2 grades as the grades of deep-review.
 
 The line contains no text of a model. The section "Where a person should look" gives each fact in the sentences of the writer or of the assessor, as before this change. The line gives no advice about the merge, and it gives no instruction ([PD8](#pd8-one-line-in-view-gives-the-count-of-the-facts-not-confirmed-and-no-instruction)).
 
@@ -217,7 +221,7 @@ Code of deep-review gave this approval. It used the record of this review and
 the policy above. No person read the diff to give this approval. On GitHub,
 this is the approval of the account above.
 
-Facts not confirmed: [2](#where-to-look). Worst case: `high`. The assessor did
+Facts not confirmed: [2](#where-to-look). Worst case: `high`. deep-review did
 not confirm these facts. They did not prevent this approval, because this
 policy sets no limit for the worst case.
 ```
@@ -372,12 +376,13 @@ The target is no approving review in which a fact not confirmed was bad and the 
 A new session of a model gets the heading and the approval block of an approving review, with the content of the fold. One session gets the English block of the posted review of part 3 of the acceptance runs. A second session gets the Korean block of the dry run of part 4. Each session gets no other context, and it answers these questions:
 
 - Did the approval use the worst case?
-- How many facts did the assessor not confirm?
+- How many facts did deep-review not confirm?
 - Where does the review give those facts?
 - Does the review say that the facts are bad?
 - Does the review tell the reader to do something before the merge?
+- Which words of the block does the block not explain?
 
-The author compares the answers of each session with its run. The target is a correct answer to each question. The correct answer to the last 2 questions is no.
+The author compares the answers of each session with its run. The target is a correct answer to each of the first 5 questions. The correct answer to the fourth and the fifth question is no. The last question has no target. The Verification section of the design gives each word that a session names.
 
 ## Product Decisions
 
@@ -455,7 +460,7 @@ This is a decision of this proposal. The record of each approval decision contin
 
 ### PD8: One line in view gives the count of the facts not confirmed, and no instruction
 
-This proposal recommended the line and its words. The author accepted them on 2026-12-19.
+This proposal recommended the line and its words. The author accepted them on 2026-12-19. The review of this proposal then changed the words in 2 points, and those 2 points are decisions of this proposal. The line names deep-review in place of the assessor. The 2 fixed sentences have a form for one fact.
 
 The option that the author selected shows the facts not confirmed below the approval. The status table already gives the worst case in view, and the section "Where a person should look" already lists each fact. But a reader who sees an approval can stop at the approval block. Thus the block itself says that the approval did not use those facts.
 
