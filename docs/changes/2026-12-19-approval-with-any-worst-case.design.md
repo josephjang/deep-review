@@ -139,7 +139,7 @@ The reducers of versions 2 and 3 do not change. They continue to read `approvalL
 - the label of the new value in `approvalFindingsRows` and in `findingsReasonLabels`, which is the label of `minor-ok`
 - one fixed value for a policy with no limit: "no limit" and "한도 없음"
 - the label of the count of the facts not confirmed: "Facts not confirmed" and "확인하지 못한 사실"
-- the 2 fixed sentences of the line of R5 (Table 5 of the requirements).
+- the 2 fixed sentences of the line of R5, each in 2 forms (Table 5 of the requirements).
 
 `approvalBlock` changes in 3 places.
 
@@ -267,11 +267,12 @@ Two more tests of the reducer use `publish.prepared@4`. The first test gives a p
 The tests of the form render an approving review of the new value in English and in Korean, in 4 cases:
 
 - the grade `medium` and the worst case `high`, with 2 facts not confirmed
+- the same grades, with one fact not confirmed
 - the grade `low` and the worst case `low`
 - a grade of a person of `medium`, with an assessment of `medium` and `high`
 - the shortest form of the first case.
 
-They make sure that only the first and the fourth case contain the line of R5. They make sure that the fourth case has no link. They make sure that the row of the worst case gives the fixed value for no limit in each case. A test renders an approving review of `minor-ok` with the grade `low` and the worst case `medium`. It makes sure that the body is the same as before this change.
+They make sure that only the first, the second and the fifth case contain the line of R5. They make sure that the second case uses the form for one fact. They make sure that the fifth case has no link. They make sure that the row of the worst case gives the fixed value for no limit in each case. A test renders an approving review of `minor-ok` with the grade `low` and the worst case `medium`. It makes sure that the body is the same as before this change.
 
 A test renders a comment of the new value for the grade `high`. It makes sure that the line of no approval names the grade with the limit `medium` and does not name the worst case.
 
