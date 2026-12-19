@@ -60,6 +60,8 @@ When the ledger, the evidence store or the git data is lost or damaged, the engi
 
 A failure of the network and the limits of Codex get no recovery here. The one exception is a check that timed out, which runs again once (PD7). Principle 11 still applies to the environment (PD2). The gate of R18 showed the sleep of a machine, so R19 handles it.
 
+Superseded 2026-12-20: runs showed 2 limits of Codex, the usage limit of the plan and the HTTP status 429, and R14 now covers them ([the proposal for the limits of Codex](2026-12-20-codex-limits.md)). A failure of the network still gets no recovery here.
+
 ### A killed check, told apart by its output
 
 The engine reads no output of a check (PD8 of the fix pass). It reads the exit status of a check only for the kill marks of R4. A code outside that list stays a failure: a test runner that aborts can exit with code 134 alone, and that is a real failure.
@@ -162,6 +164,8 @@ A worker can fail because the provider says that a usage limit or a session limi
 
 No unit degrades because of the limit, and each unit keeps its attempts. The same command, run after the reset, resumes the run. This applies to the words that Claude Code uses for its limits.
 
+Superseded 2026-12-20: R14 now covers the usage limit of the plan and the HTTP status 429 on Codex, and the words of a block name a limit of the provider. The section "How R14 of resumable runs reads after this change" of [the proposal for the limits of Codex](2026-12-20-codex-limits.md#how-r14-of-resumable-runs-reads-after-this-change) gives the new text.
+
 ### R15: The record says what a stop did
 
 The report and `status` name each thing that a stop caused, and what the resumed run did about it. For a check that ran again, they name each run and its outcome. For a file that the engine wrote back, they name where the earlier bytes are. They also name a series of commits that the next command completed or dropped, and a block for a usage limit. And they name a fix pass that the budget stopped or that continued.
@@ -175,6 +179,8 @@ The records of this proposal have event kinds and versions that an older engine 
 ### R17: The skills and the README say what resumes
 
 The Claude Code skill says that the same command with a higher `--budget-usd` continues a fix run that the budget stopped, with no new review. It also says that the same command resumes a run that a usage limit blocked, after the reset. After such a run, it shows the stderr line that names the command and offers to run it. These are lines of the Claude Code skill only, because Codex reports no cost and its limits are not handled here. The two skills stay one text, except the lines that are different for each runtime. The README states the contract of R1 and these two cases, the budget for runtimes that report cost.
+
+Superseded 2026-12-20: the sentence about a limit is now a line of both skills. The sentence about the run budget stays a line of the Claude Code skill only (R5 and D8 of [the proposal for the limits of Codex](2026-12-20-codex-limits.md)).
 
 ### R18: The gate
 
