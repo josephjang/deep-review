@@ -58,6 +58,8 @@ A listing is an `mcp_tool_call` whose server is `codex` and whose tool is `list_
 
 A list with an entry fails the worker, and the message names the server of each entry. An entry comes from an MCP server that runs in the worker, and that server sets its text, such as a description. A reply that the engine cannot read as a list also fails the worker. The engine reads the list in the reply of the completed item.
 
+Each representation of a supplied reply must contain the field of the called tool: `resources` for `list_mcp_resources`, or `resourceTemplates` for `list_mcp_resource_templates`. The engine checks the structured content and each JSON text part separately. A representation with only the other tool's field is unreadable, even when another representation has the required field. If both fields are present, both must be arrays with no entries for the listing to be accepted. The engine validates one representation at a time and retains the server names for the diagnostic. An unreadable representation takes precedence over entries found earlier; otherwise the diagnostic lists the distinct server names in sorted order.
+
 The engine also accepts a listing that failed and has no reply, with any error text. The engine does not check who authored the error; it can come from a server named `codex` (RK1). If a failed listing has a reply, the engine reads its list as for a completed one. Codex 0.177.4 showed a call of `list_mcp_resources` with a cursor and no server as an item with the status `failed`.
 
 Each other MCP call and each `web_search` still fails the worker if Codex shows it as an item. Such a call can bring in content that the record does not explain. The engine sees only the items of the stream, so it cannot fail a call that Codex does not show (RK1).
@@ -162,6 +164,8 @@ The measurements in the sections before this one came before the work.
 ### T1: Tests of the adapter
 
 The tests are in `test/runtime/codex.test.ts`. The commits "fix(codex): keep the answers of workers that list MCP resources", "fix(codex): stop approvals, subagents and the personal file in workers" and "fix(codex): fail a listing of MCP resources that has an entry" added them.
+
+The later tests in `test/runtime/codex-listings.test.ts` cover the required field for each tool in text and structured content, including conflicting representations. They check additional recognized fields for entries and malformed values. Multipart cases check sorted, distinct server names, unreadable replies after entries, and acceptance of empty lists across multiple parts.
 
 R1, R2 and R3: the test "gives a new worker and a continuation the settings that stop approvals, subagents and the personal file" builds the command of a new editor and of its continuation. For each command, it reads the 3 settings back as TOML. It finds `approval_policy` with the value `never`, `agents.enabled` with the value `false`, and the text of R3 byte for byte. The flag `--ask-for-approval never` stays first in each command. The other tests of the command expect the 3 settings in the list too.
 
