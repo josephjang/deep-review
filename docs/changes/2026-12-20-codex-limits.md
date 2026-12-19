@@ -268,7 +268,7 @@ These messages give no limit: "quota", "stream disconnected before completion", 
 
 ### T2: Tests of the adapter of Codex
 
-The decoder reads the 4 events of a second attempt of run `4d4382e8` as a limit, with the text of R1. It also reads a stream that has completed commands before the `error` and `turn.failed` events, as in the first attempts of that run. A stream with the message of #98 gives the text of R2. An `error` event with the words of R2, before a turn that completes with an answer, keeps the answer. The tests of a failed turn with other words do not change.
+The decoder reads the 4 events of a second attempt of run `4d4382e8` as a limit, with the text of R1. It also reads a stream that has completed commands before the `error` and `turn.failed` events, as in the first attempts of that run. A stream with the message of #98 gives the text of R2. That stream has the shape of the streams of run `4d4382e8`, because no stream of a 429 was recorded (OQ1). An `error` event with the words of R2, before a turn that completes with an answer, keeps the answer. The tests of a failed turn with other words do not change.
 
 ### T3: Runs on the fake Codex
 
@@ -306,7 +306,9 @@ A limit of the provider cannot be made on demand (V5). A later real run on Codex
 
 ### OQ1: Do the streams of the 429 still exist?
 
-The runs of #96 in Korean that met the 429 ran on Windows. No ledger that the author searched on Linux has that message. If the author still has the checkpoint of those runs, A1 reads their streams too, and T2 uses one of them without a change. Recommendation: use them if they exist. If they do not, T2 puts the message of #98 in a stream with the shape that run `4d4382e8` recorded. A2 then gives a real stream of a current Codex.
+The runs of #96 in Korean that met the 429 ran on Windows. No ledger that the author searched on Linux has that message.
+
+Answered on 2026-12-20: no recorded stream of a 429 exists. Only the design of the review on a pull request quotes the message. Thus T2 puts the message of #98 in a stream with the shape that run `4d4382e8` recorded. A2 gives a real stream of a 429 from a current Codex.
 
 ## Terms
 
