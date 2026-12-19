@@ -44,6 +44,8 @@ A failed command item without an exit code stays in the original stdout and in r
 
 The failure diagnostic quotes at most 450 serialized characters of a command and marks an omitted suffix with `...`. It bounds the input before serialization, so a large inline script does not require another full copy just for the diagnostic. The complete detail stays within 500 characters. Short command excerpts keep their existing text.
 
+The failure message gives no combined command count: stderr and failed items can describe the same command or different commands, and the engine cannot establish their overlap. It keeps an excerpt of the first refusal.
+
 ### R2: A worker has no subagent
 
 The engine sets `agents.enabled=false`. The tools that start and control other agents are then gone.
