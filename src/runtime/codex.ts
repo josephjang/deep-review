@@ -375,11 +375,13 @@ function listsResources(item: Record<string, unknown>): boolean {
  * list with an entry fails and the message names each server. A reply that
  * cannot be read as a list fails too, such as one Codex cut at its length
  * limit. This is the one fact of the reply the engine reads; the whole reply
- * stays in the worker's frozen stdout.
+ * stays in the worker's frozen stdout. A failed listing without a reply is
+ * accepted regardless of its error text; any supplied reply is validated.
  */
 function listingProblem(item: Record<string, unknown>): string | null {
   const unreadable = `Codex listed MCP resources in a reply that is not a list (item ${String(item.id)})`;
   const result = item.result;
+  if (item.status === 'failed' && (result === null || result === undefined)) return null;
   if (!isObject(result) || !Array.isArray(result.content)) return unreadable;
   const replies: unknown[] = result.structured_content === null || result.structured_content === undefined ? [] : [result.structured_content];
   for (const part of result.content) {
@@ -410,13 +412,12 @@ function listingProblem(item: Record<string, unknown>): string | null {
  * Whether a failed item is one the model saw and could work around, and so
  * part of its work rather than the worker's failure: a command that ran and
  * exited nonzero (a failing reproducer, a grep with no match, a refused
- * write), a patch that did not apply, or a listing of MCP resources that
- * failed, whatever its error text, since Codex makes that error itself. A command that never ran at all
- * has no exit code and is not survivable: the worker had no working shell.
+ * write) or a patch that did not apply. A command that never ran at all has
+ * no exit code and is not survivable: the worker had no working shell.
  * An item of a kind not named here that failed is not survivable either.
  */
 function survivableFailure(item: Record<string, unknown>): boolean {
-  if (item.type === 'file_change' || listsResources(item)) return true;
+  if (item.type === 'file_change') return true;
   return item.type === 'command_execution' && typeof item.exit_code === 'number' && item.exit_code !== 0;
 }
 
@@ -479,15 +480,9 @@ function observeItem(facts: StreamFacts, event: CodexEvent): void {
       exitCode: typeof item.exit_code === 'number' ? item.exit_code : null,
     });
   }
-  // A listing is accepted only with an empty list (R4). One that failed has
-  // no reply and carries an error Codex made itself; one that failed with a
-  // reply still has its list read.
-  if (listsResources(item) && (item.status !== 'failed' || (item.result !== null && item.result !== undefined))) {
-    const problem = listingProblem(item);
-    if (problem !== null) {
-      facts.itemProblem = problem;
-      return;
-    }
+  if (listsResources(item)) {
+    facts.itemProblem = listingProblem(item);
+    return;
   }
   if (item.status === 'failed' && !survivableFailure(item)) {
     facts.itemProblem = `Codex item ${item.id} (${String(item.type)}) failed`;
