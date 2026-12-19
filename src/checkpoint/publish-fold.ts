@@ -7,7 +7,7 @@
  * review, so a run is posted at most once.
  */
 import { publicationMarker } from '../review/markers.ts';
-import { approvalLimitsV1, reviewVocabularyV16, type PublishDropped, type PublishPosted, type PublishPostedV1, type PublishPostedV2, type PublishPrepared, type PublishPreparedV1, type PublishPreparedV2, type PublishPreparedV3, type ScopeState } from './events.ts';
+import { approvalLimitsV1, approvalLimitsV2, reviewVocabularyV16, type PublishDropped, type PublishPosted, type PublishPostedV1, type PublishPostedV2, type PublishPrepared, type PublishPreparedV1, type PublishPreparedV2, type PublishPreparedV3, type PublishPreparedV4, type ScopeState } from './events.ts';
 import type { DecodedEvent, Reducer, RunState } from './fold.ts';
 import { invalid, requireRun, type ReviewState } from './review-fold.ts';
 import { existingSettingNames, recordedSetting, recordsResponses } from './settings-state.ts';
@@ -25,8 +25,20 @@ export type Publication =
 /** The version of the events of a publication, which the version of its `publish.prepared` gives: version 2 records the decision of the approval (TD7 of the review that approves), and so does version 3, whose publication is posted at `publish.posted@2` too (TD6 of what a review asks). */
 export const publicationVersion = (prepared: PublishPrepared): 1 | 2 => ('approval' in prepared ? 2 : 1);
 
-/** The version of the `publish.prepared` that records `prepared` in a run of `review`: 3 for an approval decision of a run that records the 3 settings of the response (R15, TD6 of what a review asks), which names the findings a setting leaves; else the version of the publication. */
-export const preparedVersion = (review: Pick<ReviewState, 'configuration'>, prepared: PublishPrepared): 1 | 2 | 3 => ('approval' in prepared && recordsResponses(review.configuration) ? 3 : publicationVersion(prepared));
+/**
+ * The version of the `publish.prepared` that records `prepared` in a run
+ * of `review`: for an approval decision, 4 in a run configured at
+ * `review.configured@23`, whose decision holds the 2 limits of each
+ * policy (TD7 of a policy that approves with any worst case); else 3 in a
+ * run that records the 3 settings of the response (R15, TD6 of what a
+ * review asks), which names the findings a setting leaves; else the
+ * version of the publication.
+ */
+export function preparedVersion(review: Pick<ReviewState, 'configuration' | 'worstCaseLimits'>, prepared: PublishPrepared): 1 | 2 | 3 | 4 {
+  if (!('approval' in prepared)) return publicationVersion(prepared);
+  if (review.worstCaseLimits) return 4;
+  return recordsResponses(review.configuration) ? 3 : 2;
+}
 
 /** The version of a `publish.posted`: version 2 records the state GitHub gave the review and the account that posted it (R8 of the review that approves). */
 export const postedVersion = (posted: PublishPosted): 1 | 2 => ('state' in posted ? 2 : 1);
@@ -51,10 +63,10 @@ export function postedReviewOf(run: Pick<RunState, 'publications'>): { readonly 
 }
 
 /** The policy of the review a run recorded and its layer, or null for a run whose record holds none, configured before the review that approves (R1, R16 of it). */
-export function recordedPolicyOf(review: Pick<ReviewState, 'configuration'>): { readonly policy: PublishPreparedV2['approval']['policy']; readonly layer: PublishPreparedV2['approval']['layer'] } | null {
+export function recordedPolicyOf(review: Pick<ReviewState, 'configuration'>): { readonly policy: PublishPreparedV4['approval']['policy']; readonly layer: PublishPreparedV4['approval']['layer'] } | null {
   const settings = review.configuration.settings;
   if (settings === null || !('review.approval' in settings.values)) return null;
-  const layer = (settings.layers as Readonly<Partial<Record<string, PublishPreparedV2['approval']['layer']>>>)['review.approval'];
+  const layer = (settings.layers as Readonly<Partial<Record<string, PublishPreparedV4['approval']['layer']>>>)['review.approval'];
   return layer === undefined ? null : { policy: settings.values['review.approval'], layer };
 }
 
@@ -67,24 +79,49 @@ export function leavesPolicyFile(scope: Pick<ScopeState, 'files' | 'excluded'>):
   return !scope.files.some((file) => file.path === policyFileV1) && !scope.excluded.paths.includes(policyFileV1);
 }
 
+/** A grade of the risk, as the frozen tables of the limits give it. */
+type FrozenGrade = (typeof reviewVocabularyV16.riskGrades)[number];
+
+/** The limits the reducer holds an approval to: the limit of the grade, null for none but the minimum condition that the grade is not `high`, and the limit of the worst case. */
+interface MinimumLimits {
+  readonly grade: FrozenGrade | null;
+  readonly worstCase: FrozenGrade;
+}
+
 /**
- * Why the minimum conditions of an approval do not hold for a run, or
- * null when they do (R5, TD3 of the review that approves): the grade the
- * conditions use, a person's if one is recorded, else the assessment's;
- * that grade not `high`; the worst case they use, the person's grade or
- * the assessment's, not above the limit of the policy; and a change that
- * leaves the repository's file alone. The fold checks them here with code
- * of its own, never through the function that decides.
+ * The limits the reducer of `publish.prepared` at `version` holds an
+ * approval of `policy` to, from a frozen table of its own (TD2, TD3 of a
+ * policy that approves with any worst case): for version 4, the limit of
+ * the grade and the limit of the worst case of `approvalLimitsV2`; for
+ * versions 2 and 3, only the one limit of `approvalLimitsV1` for the
+ * worst case, as before that change. The schema of versions 2 and 3
+ * accepts only the policies of that table.
  */
-function minimumProblem(review: ReviewState, scope: ScopeState, policy: keyof typeof approvalLimitsV1): string | null {
+function frozenLimits(version: number, policy: Exclude<PublishPreparedV4['approval']['policy'], 'never'>): MinimumLimits {
+  if (version === 4) return approvalLimitsV2[policy];
+  return { grade: null, worstCase: approvalLimitsV1[policy as keyof typeof approvalLimitsV1] };
+}
+
+/**
+ * Why the minimum conditions of an approval or the limits of its policy
+ * do not hold for a run, or null when they do (R5, TD3 of the review that
+ * approves; R3, TD3 of a policy that approves with any worst case): the
+ * grade the conditions use, a person's if one is recorded, else the
+ * assessment's; that grade not `high`, and not above the limit of the
+ * grade when `limits` has one; the worst case they use, the person's
+ * grade or the assessment's, not above the limit of the worst case; and a
+ * change that leaves the repository's file alone. The fold checks them
+ * here with code of its own, never through the function that decides.
+ */
+function minimumProblem(review: ReviewState, scope: ScopeState, policy: string, limits: MinimumLimits): string | null {
   const grades = reviewVocabularyV16.riskGrades;
   const assessed = review.assessment?.kind === 'recorded' ? review.assessment.assessment : null;
   const grade = review.personGrade?.grade ?? assessed?.grade ?? null;
   const worstCase = review.personGrade?.grade ?? assessed?.worstCase ?? null;
   if (grade === null || worstCase === null) return 'approves a change that has no grade of the risk';
   if (grade === 'high') return 'approves a change whose grade of the risk is high';
-  const limit = approvalLimitsV1[policy];
-  if (grades.indexOf(worstCase) > grades.indexOf(limit)) return `approves a change whose worst case, ${worstCase}, is above the limit of ${policy}, ${limit}`;
+  if (limits.grade !== null && grades.indexOf(grade) > grades.indexOf(limits.grade)) return `approves a change whose grade of the risk, ${grade}, is above the limit of ${policy}, ${limits.grade}`;
+  if (grades.indexOf(worstCase) > grades.indexOf(limits.worstCase)) return `approves a change whose worst case, ${worstCase}, is above the limit of ${policy}, ${limits.worstCase}`;
   if (!leavesPolicyFile(scope)) return 'approves a change that edits the repository\'s file, or one that does not name every path it excluded';
   return null;
 }
@@ -99,7 +136,10 @@ function minimumProblem(review: ReviewState, scope: ScopeState, policy: keyof ty
  * approval decision names each finding a setting leaves, with the run's
  * setting for its severity, the recorded value and the layer (R15, TD6 of
  * what a review asks); each other run that records its policy prepares it
- * at version 2.
+ * at version 2. A run configured at `review.configured@23` prepares it at
+ * version 4, held to every rule of version 3 and to the 2 limits of its
+ * policy, and no other run does (TD7 of a policy that approves with any
+ * worst case).
  */
 const publishPrepared: Reducer<PublishPrepared> = (state, payload, event) => {
   const current = requireRun(state, event);
@@ -124,17 +164,20 @@ const publishPrepared: Reducer<PublishPrepared> = (state, payload, event) => {
   const version = publicationVersion(payload);
   if (policy !== null && version === 1) throw invalid(event, 'prepares a publication at version 1 in a run that records the policy of its review, which prepares them at version 2');
   if (policy === null && version === 2) throw invalid(event, `prepares a publication at version ${String(event.version)} in a run that records no policy of its review, which prepares them at version 1`);
+  const limits = current.review?.worstCaseLimits === true;
+  if (limits && event.version !== 4) throw invalid(event, `prepares a publication at version ${String(event.version)} in a run configured at review.configured@23, which prepares them at version 4`);
+  if (!limits && event.version === 4) throw invalid(event, 'prepares a publication at version 4 in a run not configured at review.configured@23, which prepares them at version 3 or lower');
   const responses = current.review !== null && recordsResponses(current.review.configuration);
   if (responses && event.version === 2) throw invalid(event, 'prepares a publication at version 2 in a run that records the 3 settings of the response to an existing finding, which prepares them at version 3');
   if (!responses && event.version === 3) throw invalid(event, 'prepares a publication at version 3 in a run that records no setting of the response to an existing finding, which prepares them at version 2');
-  if (event.version === 3) requireLeftBySettings(current.review!, payload as PublishPreparedV3, event);
+  if (event.version === 3 || event.version === 4) requireLeftBySettings(current.review!, payload as PublishPreparedV3 | PublishPreparedV4, event);
   if ('approval' in payload && policy !== null) {
     const { approval } = payload;
     if (approval.policy !== policy.policy || approval.layer !== policy.layer) throw invalid(event, `decides with the policy ${approval.policy} set by ${approval.layer}, not the run's, ${policy.policy} set by ${policy.layer}`);
     if (payload.event === 'APPROVE') {
       const review = current.review!;
       if (review.continuedFrom !== null) throw invalid(event, 'approves a run that was continued into its fix pass, which never approves');
-      const problem = approval.policy === 'never' ? 'approves with the policy never' : minimumProblem(review, scope, approval.policy);
+      const problem = approval.policy === 'never' ? 'approves with the policy never' : minimumProblem(review, scope, approval.policy, frozenLimits(event.version, approval.policy));
       if (problem !== null) throw invalid(event, problem);
     }
   }
@@ -142,14 +185,14 @@ const publishPrepared: Reducer<PublishPrepared> = (state, payload, event) => {
 };
 
 /**
- * Hold the findings a setting leaves in an approval decision of version 3
- * to the run (R15 of what a review asks): each a ranked finding, never
+ * Hold the findings a setting leaves in an approval decision of version 2
+ * or 3, which `publish.prepared@3` and `@4` record, to the run (R15 of what a review asks): each a ranked finding, never
  * also among those that prevent the approval, which the payload already
  * refuses, and named with the run's setting for its severity, the value
  * and the layer the run recorded. The fold does not compute the demand
  * again, as it does not compute the condition on the findings again.
  */
-function requireLeftBySettings(review: ReviewState, payload: PublishPreparedV3, event: DecodedEvent): void {
+function requireLeftBySettings(review: ReviewState, payload: PublishPreparedV3 | PublishPreparedV4, event: DecodedEvent): void {
   const severities = new Map((review.ranking ?? []).map((finding) => [finding.id, finding.severity]));
   for (const entry of payload.approval.conditions.findings?.left ?? []) {
     const severity = severities.get(entry.finding);
@@ -194,6 +237,7 @@ export const publishReducers = {
   'publish.prepared@1': publishPrepared as Reducer<PublishPreparedV1>,
   'publish.prepared@2': publishPrepared as Reducer<PublishPreparedV2>,
   'publish.prepared@3': publishPrepared as Reducer<PublishPreparedV3>,
+  'publish.prepared@4': publishPrepared as Reducer<PublishPreparedV4>,
   'publish.posted@1': publishPosted as Reducer<PublishPostedV1>,
   'publish.posted@2': publishPosted as Reducer<PublishPostedV2>,
   'publish.dropped@1': publishDropped,

@@ -1234,6 +1234,36 @@ export function withRelated(history: History, permitted: readonly string[], clon
   return result;
 }
 
+/**
+ * The same history as a run configured at `review.configured@23` (TD4 of
+ * a policy that approves with any worst case): a configuration at version
+ * 18, which records a policy and the 3 settings of the response, recorded
+ * at version 23 with its settings at version 10 of the record: the related
+ * repositories and the context repositories at their defaults, and
+ * `policy` set by the repository's file. With `version` 22, the same
+ * settings at version 9 of the record, which an engine before that change
+ * configured.
+ */
+export function withWorstCaseLimits(history: History, policy = 'minor-ok-any-worst-case', version: 22 | 23 = 23): History {
+  const result = new History();
+  for (const event of history.events) {
+    if (event.kind !== 'review.configured') {
+      result.add(event.kind, event.payload, event.version);
+      continue;
+    }
+    const payload = event.payload as { readonly settings: Record<string, unknown> };
+    assert.equal(event.version, 18, 'a run configured at version 23 records the policy and the 3 settings of the response');
+    const { values, layers } = withRelatedSettings(payload.settings, []) as { values: Record<string, unknown>; layers: Record<string, unknown> };
+    const settings = { ...payload.settings, values: { ...values, 'review.approval': policy, 'related.context': [] }, layers: { ...layers, 'review.approval': 'repository', 'related.context': 'default' } };
+    result.add(event.kind, { ...payload, settings }, version);
+  }
+  return result;
+}
+
+/** A read-only run of a pull request at version 23, or at `version`, that records `policy`, assessed as `assess` records it and decided at version 3 as `decided` says, with `responses`, to its report. */
+export const worstCaseLimitsPullRequest = (policy = 'minor-ok-any-worst-case', assess: (history: History) => History = lowRisk, decided: readonly Record<string, unknown>[] = originDecisions, responses: Responses = {}, version: 22 | 23 = 23): History =>
+  withWorstCaseLimits(respondingPullRequest(responses, decided, 'clean', assess), policy, version);
+
 /** The permitted list of the histories of the related repositories. */
 export const permittedList = ['git.example.com/shop/billing-db', 'github.com/acme/**'];
 

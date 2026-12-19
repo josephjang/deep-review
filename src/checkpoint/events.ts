@@ -1291,7 +1291,7 @@ export type ReviewConfigurationV5 = z.infer<typeof reviewConfiguredV5>;
  * of the fix side, or null for a run not continued at that version (R6,
  * R17 of the configuration).
  */
-export type ReviewConfiguration = ReviewConfigurationV5 & { readonly settings: SettingsRecorded | SettingsRecordedV2 | SettingsRecordedV3 | SettingsRecordedV4 | SettingsRecordedV5 | SettingsRecordedV6 | SettingsRecordedV7 | SettingsRecordedV8 | SettingsRecordedV9 | null; readonly fixSettings: FixSettingsRecorded | null };
+export type ReviewConfiguration = ReviewConfigurationV5 & { readonly settings: SettingsRecorded | SettingsRecordedV2 | SettingsRecordedV3 | SettingsRecordedV4 | SettingsRecordedV5 | SettingsRecordedV6 | SettingsRecordedV7 | SettingsRecordedV8 | SettingsRecordedV9 | SettingsRecordedV10 | null; readonly fixSettings: FixSettingsRecorded | null };
 
 /** `phase.started` over the sixteen phases. */
 export const phaseStartedV4 = z.strictObject({
@@ -3487,8 +3487,21 @@ const approvalDecisionSchemaV1 = z.strictObject({
 });
 export type ApprovalDecisionRecord = z.infer<typeof approvalDecisionSchemaV1>;
 
-/** What does not agree in an approval decision recorded with `event`, or null. */
-function approvalProblem(event: z.infer<typeof reviewEventSchemaV1>, decision: ApprovalDecisionRecord): string | null {
+/** The limit of the grade and the limit of the worst case of one approving policy, as a version of the approval decision holds them. */
+interface ApprovalLimits {
+  readonly grade: z.infer<typeof riskGradeSchemaV1>;
+  readonly worstCase: z.infer<typeof riskGradeSchemaV1>;
+}
+
+/** The limits of a policy of versions 1 and 2 of the approval decision, whose one limit is the limit of the grade and of the worst case. */
+const limitsV1Of = (policy: keyof typeof approvalLimitsV1): ApprovalLimits => ({ grade: approvalLimitsV1[policy], worstCase: approvalLimitsV1[policy] });
+
+/**
+ * What does not agree in an approval decision recorded with `event`, or
+ * null; `limitsOf` gives the limits of each approving policy of the
+ * decision's version, from a frozen table of that version.
+ */
+function approvalProblem<Approving extends string>(event: z.infer<typeof reviewEventSchemaV1>, decision: Omit<ApprovalDecisionRecord, 'policy'> & { readonly policy: 'never' | Approving }, limitsOf: (policy: Approving) => ApprovalLimits): string | null {
   const entries = Object.entries(decision.conditions) as [keyof typeof conditionReasonsV1, { readonly holds: boolean } | null][];
   if (decision.policy === 'never') {
     if (entries.some(([, entry]) => entry !== null) || decision.author !== null) return 'the policy never evaluates no condition and names no account';
@@ -3502,9 +3515,10 @@ function approvalProblem(event: z.infer<typeof reviewEventSchemaV1>, decision: A
   if (findings === null || graded === null || decision.conditions['policy-file'] === null || decision.conditions.continuation === null || decision.conditions.refusal === null) return 'every condition before the account is evaluated';
   // Each condition holds exactly as its own data says, against the frozen limits and grades of this version, with code of its own (TD3).
   if (findings.holds !== (findings.findings.length === 0)) return 'the findings hold exactly when no finding prevents the approval';
-  const limit = approvalLimitsV1[decision.policy];
+  const limits = limitsOf(decision.policy);
   const rank = (value: z.infer<typeof riskGradeSchemaV1>): number => vocabularyV16.riskGrades.indexOf(value);
-  if ((grade !== null && grade.limit !== limit) || (worstCase !== null && worstCase.limit !== limit)) return `the limit of the grade and of the worst case is that of ${decision.policy}, ${limit}`;
+  if (grade !== null && grade.limit !== limits.grade) return `the limit of the grade is that of ${decision.policy}, ${limits.grade}`;
+  if (worstCase !== null && worstCase.limit !== limits.worstCase) return `the limit of the worst case is that of ${decision.policy}, ${limits.worstCase}`;
   if (grade !== null && grade.holds !== (grade.grade !== 'high' && rank(grade.grade) <= rank(grade.limit))) return 'the grade holds exactly when it is not high and not above the limit';
   if (worstCase !== null && worstCase.holds !== (rank(worstCase.worstCase) <= rank(worstCase.limit))) return 'the worst case holds exactly when it is not above the limit';
   if (author !== null && account?.login != null && author.holds !== (decision.author === null || decision.author.toLowerCase() !== account.login.toLowerCase())) return 'the author holds exactly when the account that opened the pull request is not the posting account, ignoring the case of the letters';
@@ -3536,13 +3550,13 @@ export const publishPreparedV2 = z.strictObject({
   approval: approvalDecisionSchemaV1,
 }).superRefine((prepared, context) => {
   refinePlaces(prepared, context);
-  const problem = approvalProblem(prepared.event, prepared.approval);
+  const problem = approvalProblem(prepared.event, prepared.approval, limitsV1Of);
   if (problem !== null) context.addIssue({ code: 'custom', message: problem, path: ['approval'] });
 });
 export type PublishPreparedV2 = z.infer<typeof publishPreparedV2>;
 
-/** A publication before its post, at any version: version 2 has its event and its approval decision, and version 3 has the findings a setting leaves in that decision. */
-export type PublishPrepared = PublishPreparedV1 | PublishPreparedV2 | PublishPreparedV3;
+/** A publication before its post, at any version: version 2 has its event and its approval decision, version 3 has the findings a setting leaves in that decision, and version 4 has the 2 limits of each policy and the policy `minor-ok-any-worst-case` in it. */
+export type PublishPrepared = PublishPreparedV1 | PublishPreparedV2 | PublishPreparedV3 | PublishPreparedV4;
 
 /**
  * A publication of version 2 that GitHub made (R8, R15 of the review that
@@ -3960,7 +3974,7 @@ export const publishPreparedV3 = z.strictObject({
   approval: approvalDecisionSchemaV2,
 }).superRefine((prepared, context) => {
   refinePlaces(prepared, context);
-  const problem = approvalProblem(prepared.event, prepared.approval);
+  const problem = approvalProblem(prepared.event, prepared.approval, limitsV1Of);
   if (problem !== null) context.addIssue({ code: 'custom', message: problem, path: ['approval'] });
   const findings = prepared.approval.conditions.findings;
   if (findings !== null && findings.left.some((entry) => findings.findings.includes(entry.finding))) context.addIssue({ code: 'custom', message: 'no finding both prevents the approval and is left by a setting', path: ['approval', 'conditions', 'findings', 'left'] });
@@ -4241,6 +4255,90 @@ export type ReviewConfigurationV21 = z.infer<typeof reviewConfiguredV21>;
 export const reviewConfiguredV22 = z.strictObject({ ...reviewConfiguredV4.shape, settings: settingsRecordedV9 }).superRefine(refineRecordedConfiguration);
 export type ReviewConfigurationV22 = z.infer<typeof reviewConfiguredV22>;
 
+/**
+ * The settings version 10 of the record holds (R1, TD4 of a policy that
+ * approves with any worst case): version 9's names, and the 4 values of
+ * the policy, with `minor-ok-any-worst-case` after the 3 of version 3.
+ * Frozen here for the reason `recordedSettingsV1` is: a test holds it
+ * equal to the settings registry.
+ */
+export const recordedSettingsV10 = {
+  names: recordedSettingsV9.names,
+  approvalPolicies: ['never', 'clean', 'minor-ok', 'minor-ok-any-worst-case'],
+} as const;
+
+const approvalPolicySchemaV2 = z.enum(recordedSettingsV10.approvalPolicies);
+
+/**
+ * Version 10 of the record of the settings (R1, TD4 of a policy that
+ * approves with any worst case): version 9's, with the value of
+ * `review.approval` from the 4 values of version 10. It adds no name, so
+ * the fold tells a run that records it from the field `worstCaseLimits`
+ * that `review.configured@23` sets, not from its names (TD7).
+ */
+export const settingsRecordedV10 = contextSettingsSchema(recordedSettingsV10.names, {
+  ...settingsRecordedV9.shape.values.shape, 'review.approval': approvalPolicySchemaV2,
+});
+export type SettingsRecordedV10 = z.infer<typeof settingsRecordedV10>;
+
+/**
+ * `review.configured` of a run of a pull request that records the
+ * settings at version 10 (R1, R9, TD4 of a policy that approves with any
+ * worst case): version 22's payload with its settings at version 10 of
+ * the record. Such a run prepares each publication at
+ * `publish.prepared@4`, whatever its policy.
+ */
+export const reviewConfiguredV23 = z.strictObject({ ...reviewConfiguredV4.shape, settings: settingsRecordedV10 }).superRefine(refineRecordedConfiguration);
+export type ReviewConfigurationV23 = z.infer<typeof reviewConfiguredV23>;
+
+/**
+ * The limit of the grade and the limit of the worst case of each
+ * approving policy of version 3 of the approval decision (Table 1, TD1,
+ * TD2 of the design of a policy that approves with any worst case). The
+ * limit `high` of the worst case excludes no worst case: it is the rule
+ * of `minor-ok-any-worst-case`. The schema and the reducer of
+ * `publish.prepared@4` check the limits against this table with code of
+ * their own, so a later policy is a new version, not an edit of this
+ * one; versions 2 and 3 keep `approvalLimitsV1`.
+ */
+export const approvalLimitsV2 = {
+  clean: { grade: 'low', worstCase: 'low' },
+  'minor-ok': { grade: 'medium', worstCase: 'medium' },
+  'minor-ok-any-worst-case': { grade: 'medium', worstCase: 'high' },
+} as const;
+
+/**
+ * Version 3 of the approval decision, which `publish.prepared@4` records
+ * (R2, R3, TD1 of a policy that approves with any worst case): version
+ * 2's parts, with a policy of the 4 values of version 10 of the record of
+ * the settings. The limits of its conditions are those of
+ * `approvalLimitsV2`.
+ */
+const approvalDecisionSchemaV3 = z.strictObject({
+  ...approvalDecisionSchemaV2.shape,
+  policy: approvalPolicySchemaV2,
+});
+export type ApprovalDecisionRecordV3 = z.infer<typeof approvalDecisionSchemaV3>;
+
+/**
+ * A publication of a run configured at `review.configured@23`, before its
+ * post (R2, R3, TD1, TD2 of a policy that approves with any worst case):
+ * version 3's fields with the approval decision at version 3, held to
+ * every rule of version 3 with the limits of `approvalLimitsV2`.
+ */
+export const publishPreparedV4 = z.strictObject({
+  ...publishPreparedShapeV1,
+  event: reviewEventSchemaV1,
+  approval: approvalDecisionSchemaV3,
+}).superRefine((prepared, context) => {
+  refinePlaces(prepared, context);
+  const problem = approvalProblem(prepared.event, prepared.approval, (policy) => approvalLimitsV2[policy]);
+  if (problem !== null) context.addIssue({ code: 'custom', message: problem, path: ['approval'] });
+  const findings = prepared.approval.conditions.findings;
+  if (findings !== null && findings.left.some((entry) => findings.findings.includes(entry.finding))) context.addIssue({ code: 'custom', message: 'no finding both prevents the approval and is left by a setting', path: ['approval', 'conditions', 'findings', 'left'] });
+});
+export type PublishPreparedV4 = z.infer<typeof publishPreparedV4>;
+
 /** The most entries the namer's answer holds, and the most a run reads (TD11, PD17 of a review that reads related repositories). */
 export const relatedLimitsV1 = { entries: 20, read: 5, repository: 300, revision: 300, reason: 500, quote: 1000, note: 1000, path: 1000, detail: 300 } as const;
 
@@ -4438,7 +4536,7 @@ export const eventRegistry = defineRegistry({
   'worker.launched': { 1: { schema: workerLaunchedV1 } },
   'worker.finished': { 1: { schema: workerFinishedV1 } },
   'worker.lost': { 1: { schema: workerLostV1 }, 2: { schema: workerLostV2 }, 3: { schema: workerLostV3 }, 4: { schema: workerLostV4 }, 5: { schema: workerLostV5 }, 6: { schema: workerLostV6 }, 7: { schema: workerLostV7 }, 8: { schema: workerLostV8 } },
-  'review.configured': { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 }, 16: { schema: reviewConfiguredV16 }, 17: { schema: reviewConfiguredV17 }, 18: { schema: reviewConfiguredV18 }, 19: { schema: reviewConfiguredV19 }, 20: { schema: reviewConfiguredV20 }, 21: { schema: reviewConfiguredV21 }, 22: { schema: reviewConfiguredV22 } },
+  'review.configured': { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 }, 16: { schema: reviewConfiguredV16 }, 17: { schema: reviewConfiguredV17 }, 18: { schema: reviewConfiguredV18 }, 19: { schema: reviewConfiguredV19 }, 20: { schema: reviewConfiguredV20 }, 21: { schema: reviewConfiguredV21 }, 22: { schema: reviewConfiguredV22 }, 23: { schema: reviewConfiguredV23 } },
   'limits.changed': { 1: { schema: limitsChangedV1 } },
   'phase.started': { 1: { schema: phaseStartedV1 }, 2: { schema: phaseStartedV2 }, 3: { schema: phaseStartedV3 }, 4: { schema: phaseStartedV4 }, 5: { schema: phaseStartedV5 }, 6: { schema: phaseStartedV6 }, 7: { schema: phaseStartedV7 }, 8: { schema: phaseStartedV8 }, 9: { schema: phaseStartedV9 } },
   'phase.finished': { 1: { schema: phaseFinishedV1 }, 2: { schema: phaseFinishedV2 }, 3: { schema: phaseFinishedV3 }, 4: { schema: phaseFinishedV4 }, 5: { schema: phaseFinishedV5 }, 6: { schema: phaseFinishedV6 }, 7: { schema: phaseFinishedV7 }, 8: { schema: phaseFinishedV8 }, 9: { schema: phaseFinishedV9 }, 10: { schema: phaseFinishedV10 } },
@@ -4480,7 +4578,7 @@ export const eventRegistry = defineRegistry({
   'origin.judged': { 1: { schema: originJudgedV1 } },
   'origins.carried': { 1: { schema: originsCarriedV1 } },
   'explanation.recorded': { 1: { schema: explanationRecordedV1 }, 2: { schema: explanationRecordedV2 }, 3: { schema: explanationRecordedV3 }, 4: { schema: explanationRecordedV4 }, 5: { schema: explanationRecordedV5 } },
-  'publish.prepared': { 1: { schema: publishPreparedV1 }, 2: { schema: publishPreparedV2 }, 3: { schema: publishPreparedV3 } },
+  'publish.prepared': { 1: { schema: publishPreparedV1 }, 2: { schema: publishPreparedV2 }, 3: { schema: publishPreparedV3 }, 4: { schema: publishPreparedV4 } },
   'publish.posted': { 1: { schema: publishPostedV1 }, 2: { schema: publishPostedV2 } },
   'publish.dropped': { 1: { schema: publishDroppedV1 } },
   'related.context': { 1: { schema: relatedContextV1 } },

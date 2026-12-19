@@ -5,7 +5,7 @@
  * recorded setting, which the report, `status` and the controller use
  * whichever version recorded the run.
  */
-import { recordedSettingsV1, recordedSettingsV2, recordedSettingsV3, recordedSettingsV4, recordedSettingsV5, recordedSettingsV6, recordedSettingsV7, recordedSettingsV8, recordedSettingsV9, type FixSettingsRecorded, type ReviewConfiguration, type ReviewConfigurationV5, type SettingsRecorded, type SettingsRecordedV2, type SettingsRecordedV3, type SettingsRecordedV4, type SettingsRecordedV5, type SettingsRecordedV6, type SettingsRecordedV7, type SettingsRecordedV8, type SettingsRecordedV9 } from '../checkpoint/events.ts';
+import { recordedSettingsV1, recordedSettingsV2, recordedSettingsV3, recordedSettingsV4, recordedSettingsV5, recordedSettingsV6, recordedSettingsV7, recordedSettingsV8, recordedSettingsV9, recordedSettingsV10, type FixSettingsRecorded, type ReviewConfiguration, type ReviewConfigurationV5, type SettingsRecorded, type SettingsRecordedV2, type SettingsRecordedV3, type SettingsRecordedV4, type SettingsRecordedV5, type SettingsRecordedV6, type SettingsRecordedV7, type SettingsRecordedV8, type SettingsRecordedV9, type SettingsRecordedV10 } from '../checkpoint/events.ts';
 import { recordedSetting } from '../checkpoint/settings-state.ts';
 import { resolvedValue, type ResolvedSettings } from './resolve.ts';
 import { checkSettingNames, checkTimeoutMinutes, defaultApprovalPolicy, defaultExistingResponse, defaultGithubExecutable, defaultLanguage, defaultScope, isConfiguredRuntime, runtimeSettingNames, type Layer, type SettingName, type SettingValue } from './settings.ts';
@@ -35,6 +35,7 @@ type RecordedNameV6 = SettingsRecordedV6['notFollowed'][number]['name'];
 type RecordedNameV7 = SettingsRecordedV7['notFollowed'][number]['name'];
 type RecordedNameV8 = SettingsRecordedV8['notFollowed'][number]['name'];
 type RecordedNameV9 = SettingsRecordedV9['notFollowed'][number]['name'];
+type RecordedNameV10 = SettingsRecordedV10['notFollowed'][number]['name'];
 
 /** Whether version 1 of the record names a setting, as it names every setting these records hold. */
 const namedByRecordV1 = (name: SettingName): name is RecordedNameV1 => (recordedSettingsV1.names as readonly string[]).includes(name);
@@ -58,6 +59,7 @@ const namedByRecordV6 = (name: SettingName): name is RecordedNameV6 => (recorded
 const namedByRecordV7 = (name: SettingName): name is RecordedNameV7 => (recordedSettingsV7.names as readonly string[]).includes(name);
 const namedByRecordV8 = (name: SettingName): name is RecordedNameV8 => (recordedSettingsV8.names as readonly string[]).includes(name);
 const namedByRecordV9 = (name: SettingName): name is RecordedNameV9 => (recordedSettingsV9.names as readonly string[]).includes(name);
+const namedByRecordV10 = (name: SettingName): name is RecordedNameV10 => (recordedSettingsV10.names as readonly string[]).includes(name);
 
 /** The settings version 2 of the record adds, which only a read-only run of a pull request records (R15, R20 of the review on the pull request). */
 const recordV2Names: readonly SettingName[] = ['review.language', 'github.executable', 'github.args'];
@@ -72,9 +74,9 @@ const existingNames: readonly SettingName[] = recordedSettingsV4.existing;
 const relatedNames: readonly SettingName[] = recordedSettingsV6.related;
 
 /** A version of the record of the settings. */
-export type SettingsRecordVersion = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+export type SettingsRecordVersion = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 
-/** The settings each version of the record names beyond version 1's, one entry for each version (R10 of what a review asks): version 3 names version 2's with the policy, version 4 version 1's with the 3 settings of the response, and version 5 version 3's with them. */
+/** The settings each version of the record names beyond version 1's, one entry for each version (R10 of what a review asks): version 3 names version 2's with the policy, version 4 version 1's with the 3 settings of the response, and version 5 version 3's with them; version 10 names version 9's, as it adds only a value of the policy (TD4 of a policy that approves with any worst case). */
 const addedNames: Record<SettingsRecordVersion, readonly SettingName[]> = {
   1: [],
   2: recordV2Names,
@@ -85,11 +87,16 @@ const addedNames: Record<SettingsRecordVersion, readonly SettingName[]> = {
   7: [...recordV2Names, ...recordV3Names, ...existingNames, ...relatedNames],
   8: [...existingNames, ...relatedNames, 'related.context'],
   9: [...recordV2Names, ...recordV3Names, ...existingNames, ...relatedNames, 'related.context'],
+  10: [...recordV2Names, ...recordV3Names, ...existingNames, ...relatedNames, 'related.context'],
 };
 
 /** Identify the frozen record by the fields each version added. Starting
  * with record 4, each pair shares a feature and only the higher version
- * includes the approval policy of a read-only pull request review. */
+ * includes the approval policy of a read-only pull request review.
+ * Version 10 has the names of version 9, so a record of version 10 reads
+ * as version 9, whose names it holds; the fold tells the two apart by the
+ * version of `review.configured` (TD7 of a policy that approves with any
+ * worst case). */
 export const settingsRecordVersion = (configuration: Pick<ReviewConfiguration, 'settings'>): SettingsRecordVersion => {
   if (configuration.settings === null) return 1;
   if ('related.context' in configuration.settings.values) return 'review.approval' in configuration.settings.values ? 9 : 8;
@@ -231,9 +238,12 @@ export function settingsRecordV2Of(resolved: ResolvedSettings, configuration: Pi
 export function settingsRecordV3Of(resolved: ResolvedSettings, configuration: Pick<ReviewConfigurationV5, 'runtime' | 'fix' | 'codex'>): SettingsRecordedV3 {
   const names = recordedNames(configuration, 3);
   const recorded = settingsRecordV2Of(resolved, configuration);
+  const policy = resolvedValue(resolved, 'review.approval') ?? defaultApprovalPolicy;
+  // Versions 3 to 9 of the record hold the 3 values before minor-ok-any-worst-case, which only version 10 holds (R1 of a policy that approves with any worst case).
+  if (policy === 'minor-ok-any-worst-case') throw new Error('review.approval resolved to minor-ok-any-worst-case, which only version 10 of the record holds');
   return {
     ...recorded,
-    values: { ...recorded.values, 'review.approval': resolvedValue(resolved, 'review.approval') ?? defaultApprovalPolicy },
+    values: { ...recorded.values, 'review.approval': policy },
     layers: Object.fromEntries(names.map((name) => [name, resolved.values[name].layer])),
     notFollowed: notFollowedOf(resolved, names, namedByRecordV3),
   };
@@ -344,6 +354,28 @@ export function settingsRecordV9Of(resolved: ResolvedSettings, configuration: Pi
     ...recorded,
     values: { ...recorded.values, 'related.context': [...(resolvedValue(resolved, 'related.context') ?? [])] },
     ...recordMetadataOf(resolved, names, namedByRecordV9),
+  };
+}
+
+/**
+ * Version 10 of the block, which `review.configured@23` records for a
+ * read-only run of a pull request (R1, TD4 of a policy that approves with
+ * any worst case): version 9's names and values, with the policy of the
+ * review from the 4 values, `minor-ok-any-worst-case` among them.
+ */
+export function settingsRecordV10Of(resolved: ResolvedSettings, configuration: Pick<ReviewConfigurationV5, 'runtime' | 'fix' | 'codex'>): SettingsRecordedV10 {
+  const names = recordedNames(configuration, 10);
+  const recorded = settingsRecordV2Of(resolved, configuration);
+  return {
+    ...recorded,
+    values: {
+      ...recorded.values,
+      'review.approval': resolvedValue(resolved, 'review.approval') ?? defaultApprovalPolicy,
+      ...existingValuesOf(resolved),
+      ...relatedValuesOf(resolved),
+      'related.context': [...(resolvedValue(resolved, 'related.context') ?? [])],
+    },
+    ...recordMetadataOf(resolved, names, namedByRecordV10),
   };
 }
 

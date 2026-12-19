@@ -102,10 +102,10 @@ describe('the settings registry', () => {
     assert.equal(defaultOf('review.approval', 'claude'), 'never', 'a review is a comment unless a layer says otherwise (R1, R2 of the review that approves)');
   });
 
-  it('takes never, clean and minor-ok as review.approval, and nothing else (R1 of the review that approves)', () => {
+  it('takes never, clean, minor-ok and minor-ok-any-worst-case as review.approval, and nothing else (R1 of the review that approves, R1 of a policy that approves with any worst case)', () => {
     const approval = settings['review.approval'].value;
-    for (const value of ['never', 'clean', 'minor-ok']) assert.ok(approval.safeParse(value).success, value);
-    for (const value of ['comment', 'always', 'Clean', '', true, null]) assert.ok(!approval.safeParse(value).success, JSON.stringify(value));
+    for (const value of ['never', 'clean', 'minor-ok', 'minor-ok-any-worst-case']) assert.ok(approval.safeParse(value).success, value);
+    for (const value of ['comment', 'always', 'Clean', '', 'minor-ok-any', 'any-worst-case', true, null]) assert.ok(!approval.safeParse(value).success, JSON.stringify(value));
   });
 
   it('takes a language tag as review.language, and nothing else (R20 of the review on the pull request)', () => {

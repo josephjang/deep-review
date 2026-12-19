@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { publishPreparedV2, publishPreparedV3 } from '../../src/checkpoint/events.ts';
+import { publishPreparedV2, publishPreparedV3, publishPreparedV4 } from '../../src/checkpoint/events.ts';
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import type { Publication } from '../../src/checkpoint/publish-fold.ts';
 import { approvalOf, approvingPolicies, ledgerConditions, usedGradesOf, type ApprovalInputs, type LedgerInputs } from '../../src/review/approval.ts';
 import { riskGrades, severities, type RiskGrade } from '../../src/review/vocabulary.ts';
 import type { History} from '../helpers/review-history.ts';
 import { demandStateOf } from '../helpers/demand.ts';
-import { approvingPullRequest, askDecision, assessorAnswers, assessorFails, carriedEntry, leftAlone, lowRisk, originDecisions, originOfValue, pin, publication, respondingPullRequest, withCarried } from '../helpers/review-history.ts';
+import { approvingPullRequest, askDecision, assessorAnswers, assessorFails, carriedEntry, leftAlone, lowRisk, originDecisions, originOfValue, pin, publication, respondingPullRequest, withCarried, worstCaseLimitsPullRequest } from '../helpers/review-history.ts';
 
 type Ranked = NonNullable<LedgerInputs['review']['ranking']>[number];
 type Decided = NonNullable<LedgerInputs['review']['decisions']>[number];
@@ -44,11 +44,12 @@ describe('the conditions that use the ledger', () => {
     assert.deepEqual(approvingPolicies, {
       clean: { severities: ['critical', 'major', 'minor'], gradeLimit: 'low', worstCaseLimit: 'low' },
       'minor-ok': { severities: ['critical', 'major'], gradeLimit: 'medium', worstCaseLimit: 'medium' },
+      'minor-ok-any-worst-case': { severities: ['critical', 'major'], gradeLimit: 'medium', worstCaseLimit: 'high' },
     });
   });
 
   it('weighs a finding of each severity with each decision, under each policy', () => {
-    for (const policy of ['clean', 'minor-ok'] as const) {
+    for (const policy of ['clean', 'minor-ok', 'minor-ok-any-worst-case'] as const) {
       for (const severity of severities) {
         const weighed = approvingPolicies[policy].severities.includes(severity);
         const cases: [Decided, ReturnType<typeof answer>[], boolean][] = [
@@ -90,7 +91,7 @@ describe('the conditions that use the ledger', () => {
   });
 
   it('evaluates the grade against the limit of the grade and the worst case against the limit of the worst case, a high grade never within one', () => {
-    for (const policy of ['clean', 'minor-ok'] as const) {
+    for (const policy of ['clean', 'minor-ok', 'minor-ok-any-worst-case'] as const) {
       const { gradeLimit, worstCaseLimit } = approvingPolicies[policy];
       for (const grade of riskGrades) {
         for (const worstCase of riskGrades) {
@@ -254,5 +255,54 @@ describe('the findings a setting leaves, in the approval decision', () => {
     const introduced = existing.map((decision) => (decision.id === 'RIPPLE-1' ? { ...decision, origin: originOfValue('introduced') } : decision));
     const carried = decide(withCarried(respondingPullRequest({ major: 'follow-up' }, introduced), [carriedEntry('run-0', 'RIPPLE-1', 'existing')], { 'RIPPLE-1': { run: 'run-0', finding: 'RIPPLE-1', reason: 'the same read of the null' } }));
     assert.deepEqual([carried.event, (carried.approval.conditions.findings as { left: { source: string }[] }).left.map((given) => given.source)], ['APPROVE', ['carried']]);
+  });
+});
+
+// R2, R3, Table 2 of a policy that approves with any worst case.
+describe('the approval decision of a policy that approves with any worst case', () => {
+  /** The decisions of a run that leaves each of its two findings as outside the change, each `existing`. */
+  const leftExisting: Record<string, unknown>[] = leftAlone.map((decision) => ({ ...decision, settled: [], origin: originOfValue('existing') }));
+
+  /** The approval decision of a run at review.configured@23 with `policy`, assessed `grade` at worst `worstCase`, or graded by a person, which publish.prepared@4 records. */
+  const decide = (policy: 'clean' | 'minor-ok' | 'minor-ok-any-worst-case', grade: RiskGrade, worstCase: RiskGrade, person: RiskGrade | null = null) => {
+    const assessed = worstCaseLimitsPullRequest(policy, assessorAnswers({ grade, worstCase, ...(grade === worstCase ? { unconfirmed: [] } : {}) }), leftExisting);
+    const run = (person === null ? assessed : assessed.add('risk.graded', { grade: person, note: null })).fold();
+    const outcome = approvalOf({ reviewed: run, run, policy: { policy, layer: 'repository' }, author: 'octo-author', readAccount: () => 'acme-review-bot' });
+    const parsed = publishPreparedV4.safeParse({ ...publication(1), event: outcome.event, approval: outcome.approval });
+    assert.ok(parsed.success, parsed.success ? '' : parsed.error.message);
+    return outcome;
+  };
+
+  it('gives the conditions on the risk of each row of Table 2 for each approving value, and their reasons', () => {
+    // Grade, worst case, and the reasons of clean, minor-ok and minor-ok-any-worst-case; no reason is an approval.
+    const rows: [RiskGrade, RiskGrade, string[], string[], string[]][] = [
+      ['low', 'low', [], [], []],
+      ['low', 'medium', ['worst-case'], [], []],
+      ['low', 'high', ['worst-case'], ['worst-case'], []],
+      ['medium', 'medium', ['grade', 'worst-case'], [], []],
+      ['medium', 'high', ['grade', 'worst-case'], ['worst-case'], []],
+      ['high', 'high', ['grade', 'worst-case'], ['grade', 'worst-case'], ['grade']],
+    ];
+    const limits = { clean: ['low', 'low'], 'minor-ok': ['medium', 'medium'], 'minor-ok-any-worst-case': ['medium', 'high'] } as const;
+    for (const [grade, worstCase, ...reasons] of rows) {
+      for (const [index, policy] of (['clean', 'minor-ok', 'minor-ok-any-worst-case'] as const).entries()) {
+        const expected = reasons[index]!;
+        const { event, approval } = decide(policy, grade, worstCase);
+        const label = `${policy} ${grade} ${worstCase}`;
+        assert.equal(event, expected.length === 0 ? 'APPROVE' : 'COMMENT', label);
+        assert.deepEqual(approval.reasons, expected, label);
+        assert.deepEqual(approval.conditions.grade, { holds: !expected.includes('grade'), grade, limit: limits[policy][0] }, label);
+        assert.deepEqual(approval.conditions['worst-case'], { holds: !expected.includes('worst-case'), worstCase, limit: limits[policy][1] }, label);
+      }
+    }
+  });
+
+  it("uses a person's grade for both grades: high prevents the approval of minor-ok-any-worst-case, and medium permits it", () => {
+    const high = decide('minor-ok-any-worst-case', 'medium', 'high', 'high');
+    assert.deepEqual([high.event, high.approval.reasons], ['COMMENT', ['grade']]);
+    assert.deepEqual(high.approval.conditions['worst-case'], { holds: true, worstCase: 'high', limit: 'high', assessor: 'high' });
+    const medium = decide('minor-ok-any-worst-case', 'low', 'low', 'medium');
+    assert.deepEqual([medium.event, medium.approval.reasons], ['APPROVE', []]);
+    assert.deepEqual([medium.approval.conditions.grade, medium.approval.conditions['worst-case']], [{ holds: true, grade: 'medium', limit: 'medium', assessor: 'low' }, { holds: true, worstCase: 'medium', limit: 'high', assessor: 'low' }]);
   });
 });

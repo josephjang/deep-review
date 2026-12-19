@@ -17,7 +17,7 @@
  */
 import { originOf, standingAnswer } from '../checkpoint/answer-state.ts';
 import { demandOf, type DemandState } from '../checkpoint/demand-state.ts';
-import type { ApprovalDecisionRecord, ApprovalDecisionRecordV2, ScopeState } from '../checkpoint/events.ts';
+import type { ApprovalDecisionRecord, ApprovalDecisionRecordV2, ApprovalDecisionRecordV3, ScopeState } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import type { Publication } from '../checkpoint/publish-fold.ts';
 import type { ReviewState } from '../checkpoint/review-fold.ts';
@@ -36,6 +36,7 @@ import { riskGrades, type ApprovingPolicy, type GradeSource, type ReviewEvent, t
 export const approvingPolicies: Readonly<Record<ApprovingPolicy, { readonly severities: readonly Severity[]; readonly gradeLimit: RiskGrade; readonly worstCaseLimit: RiskGrade }>> = {
   clean: { severities: ['critical', 'major', 'minor'], gradeLimit: 'low', worstCaseLimit: 'low' },
   'minor-ok': { severities: ['critical', 'major'], gradeLimit: 'medium', worstCaseLimit: 'medium' },
+  'minor-ok-any-worst-case': { severities: ['critical', 'major'], gradeLimit: 'medium', worstCaseLimit: 'high' },
 };
 
 /**
@@ -73,8 +74,8 @@ export interface LedgerInputs {
 /** A finding that a setting leaves, as the condition on the findings of version 2 of the approval decision names it (R15 of what a review asks). */
 export type LeftBySetting = NonNullable<ApprovalDecisionRecordV2['conditions']['findings']>['left'][number];
 
-/** The approval decision at either version: version 2, which a run that records the 3 settings of the response records, names the findings that a setting leaves. */
-export type ApprovalDecision = ApprovalDecisionRecord | ApprovalDecisionRecordV2;
+/** The approval decision at any version: version 2, which a run that records the 3 settings of the response records, names the findings that a setting leaves, and version 3, which a run configured at `review.configured@23` records, has the 2 limits of each policy and the policy `minor-ok-any-worst-case`. */
+export type ApprovalDecision = ApprovalDecisionRecord | ApprovalDecisionRecordV2 | ApprovalDecisionRecordV3;
 
 /** The findings that a setting leaves, as the condition `findings` of an approval decision names them: those of version 2, none for version 1 or a condition not evaluated. */
 export const leftBySettingOf = (findings: ApprovalDecision['conditions']['findings']): readonly LeftBySetting[] => (findings !== null && 'left' in findings ? findings.left : []);
@@ -202,7 +203,7 @@ export interface ApprovalInputs {
   /** The full run, whose publications and continuation the conditions read. */
   readonly run: Pick<RunState, 'review' | 'publications'>;
   /** The policy and its layer, from the record of the run. */
-  readonly policy: Pick<ApprovalDecisionRecord, 'policy' | 'layer'>;
+  readonly policy: Pick<ApprovalDecision, 'policy' | 'layer'>;
   /** The login of the account that opened the pull request, null when GitHub gives none. */
   readonly author: string | null;
   /** Reads the posting account, its login or null when the engine cannot name it; called once at most, and only when each condition before it is true. */
@@ -236,5 +237,6 @@ export function approvalOf(inputs: ApprovalInputs): ApprovalOutcome {
   const author = login === undefined || login === null ? null : { holds: inputs.author === null || inputs.author.toLowerCase() !== login.toLowerCase() };
   const conditions: Conditions = { ...ledger, account, author };
   const approves = (Object.values(conditions) as (Conditions[keyof Conditions])[]).every((entry) => entry !== null && entry.holds);
-  return { event: approves ? 'APPROVE' : 'COMMENT', approval: { policy, layer, author: inputs.author, conditions, reasons: reasonsOf(conditions) } };
+  // The run gives the version: a run that records the 3 settings of the response names the findings a setting leaves, and only a run configured at review.configured@23 records the policy minor-ok-any-worst-case; the schema of the publish.prepared that records the decision checks both.
+  return { event: approves ? 'APPROVE' : 'COMMENT', approval: { policy, layer, author: inputs.author, conditions, reasons: reasonsOf(conditions) } as ApprovalDecision };
 }

@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { z } from 'zod';
-import { fixSettingsRecordedV1, languageTagSchemaV1, recordedSettingsV1, recordedSettingsV2, recordedSettingsV3, recordedSettingsV4, recordedSettingsV5, recordedSettingsV6, recordedSettingsV7, recordedSettingsV8, recordedSettingsV9, reviewConfiguredV6, reviewConfiguredV9, reviewConfiguredV15, reviewConfiguredV16, settingsRecordedV1, type ReviewConfiguration } from '../../src/checkpoint/events.ts';
+import { fixSettingsRecordedV1, languageTagSchemaV1, recordedSettingsV1, recordedSettingsV2, recordedSettingsV3, recordedSettingsV4, recordedSettingsV5, recordedSettingsV6, recordedSettingsV7, recordedSettingsV8, recordedSettingsV9, recordedSettingsV10, reviewConfiguredV6, reviewConfiguredV9, reviewConfiguredV15, reviewConfiguredV16, reviewConfiguredV22, reviewConfiguredV23, settingsRecordedV1, type ReviewConfiguration } from '../../src/checkpoint/events.ts';
 import { recordedSetting } from '../../src/checkpoint/settings-state.ts';
 import { repositoryConfigPath, type ConfigFile } from '../../src/config/files.ts';
-import { fixSettingsRecordOf, recordedNames, settingOf, settingsRecordOf, settingsRecordV2Of, settingsRecordV3Of, settingsRecordVersion } from '../../src/config/record.ts';
+import { fixSettingsRecordOf, recordedNames, settingOf, settingsRecordOf, settingsRecordV2Of, settingsRecordV3Of, settingsRecordV9Of, settingsRecordV10Of, settingsRecordVersion } from '../../src/config/record.ts';
 import { flagLayerOf, noFlags, resolveSettings, type FlagLayer } from '../../src/config/resolve.ts';
 import { checkSettingNames, languageTagSchema, layers, fileLayers, scopeDefaults, settingNames, type SettingName } from '../../src/config/settings.ts';
 import { repositoryRolesRoot } from '../../src/roles/assemble.ts';
@@ -60,7 +60,9 @@ describe('the record of the settings', () => {
     assert.deepEqual([...recordedSettingsV3.names], recordedSettingsV5.names.filter((name) => !existing.includes(name)), 'version 5 of the record added the 3 settings of the response to version 3, and nothing else');
     assert.deepEqual([...recordedSettingsV2.names], recordedSettingsV3.names.filter((name) => name !== 'review.approval'), 'version 3 of the record added the policy of the review, and nothing else');
     assert.deepEqual([...recordedSettingsV1.names], recordedSettingsV3.names.filter((name) => !['review.language', 'review.approval', 'github.executable', 'github.args'].includes(name)), 'version 2 of the record added the language and the executable of gh with its arguments, and nothing else');
-    assert.deepEqual([...recordedSettingsV3.approvalPolicies], [...approvalPolicies], 'the record takes the values of the policy the setting takes');
+    assert.deepEqual([...recordedSettingsV10.approvalPolicies], [...approvalPolicies], 'the record takes the values of the policy the setting takes');
+    assert.deepEqual([...recordedSettingsV3.approvalPolicies], approvalPolicies.filter((value) => value !== 'minor-ok-any-worst-case'), 'version 10 of the record added minor-ok-any-worst-case to the values of version 3, and nothing else');
+    assert.deepEqual(recordedSettingsV10.names, recordedSettingsV9.names, 'version 10 of the record adds no name');
     assert.deepEqual([...recordedSettingsV1.layers], [...layers]);
     assert.deepEqual([...recordedSettingsV1.fileLayers], [...fileLayers]);
     assert.deepEqual([...recordedSettingsV1.scopeDefaults], [...scopeDefaults]);
@@ -94,6 +96,7 @@ describe('the record of the settings', () => {
       { version: 7, record: recordedSettingsV7, added: [...v2, 'review.approval', ...existing, ...related] },
       { version: 8, record: recordedSettingsV8, added: [...existing, ...related, 'related.context'] },
       { version: 9, record: recordedSettingsV9, added: [...v2, 'review.approval', ...existing, ...related, 'related.context'] },
+      { version: 10, record: recordedSettingsV10, added: [...v2, 'review.approval', ...existing, ...related, 'related.context'] },
     ] as const;
     for (const configuration of [v5(true), v5(true, 'codex')]) {
       const first = recordedNames(configuration);
@@ -157,6 +160,26 @@ describe('the record of the settings', () => {
     const nothing = settingsRecordV3Of(resolved(), v5(false));
     assert.deepEqual([nothing.values['review.approval'], nothing.layers['review.approval']], ['never', 'default']);
     assert.deepEqual(settingsRecordV2Of(repository, v5(false)).notFollowed, [], 'version 2 records no policy');
+  });
+
+  it('records each of the 4 values of the policy at version 10 of the record, from each layer, which review.configured@23 holds (R1, TD4 of a policy that approves with any worst case)', () => {
+    for (const value of approvalPolicies) {
+      const fromFiles = (['repository', 'operator', 'clone', 'invocation'] as const).map((layer) => [layer, resolved([file(layer, { 'review.approval': value })])] as const);
+      const fromFlag = ['flag', resolved([], flagLayerOf([{ name: 'review.approval', value, flag: '--set' }]))] as const;
+      for (const [layer, settings] of [...fromFiles, fromFlag]) {
+        const block = settingsRecordV10Of(settings, v5(false));
+        assert.deepEqual([block.values['review.approval'], block.layers['review.approval']], [value, layer], `${value} from ${layer}`);
+        const parsed = reviewConfiguredV23.safeParse({ ...v5(false), settings: block });
+        assert.ok(parsed.success, parsed.success ? '' : parsed.error.message);
+        assert.equal(settingsRecordVersion({ settings: block }), 9, 'version 10 reads as version 9, whose names it holds');
+        if (value === 'minor-ok-any-worst-case') {
+          assert.ok(!reviewConfiguredV22.safeParse({ ...v5(false), settings: block }).success, 'version 22 does not take the new value');
+          assert.throws(() => settingsRecordV9Of(settings, v5(false)), /only version 10 of the record holds/);
+        } else {
+          assert.deepEqual(block, settingsRecordV9Of(settings, v5(false)), `with ${value}, version 10 holds what version 9 holds`);
+        }
+      }
+    }
   });
 
   it('builds the fix side a version 2 pin records', () => {

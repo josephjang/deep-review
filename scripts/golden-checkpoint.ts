@@ -3156,14 +3156,15 @@ try {
     account: { holds: true, login: 'fixture-review-bot[bot]' },
     author: { holds: true },
   };
-  const approvingRun = (worktree: string, prefix: string): { readonly history: ReviewHistory; readonly id: string } => {
+  /** A read-only run of the pull request with no candidate to its report, configured with `configured`, at version 16 unless it says otherwise, and assessed as `answer` says, `low` at worst `low` unless it says otherwise; `unconfirmed` is what the writer says deep-review did not confirm. */
+  const approvingRun = (worktree: string, prefix: string, configured: { readonly configuration: object; readonly version: number } = { configuration: approvingConfiguration, version: 16 }, answer: object = lowAnswer, unconfirmed: readonly string[] = []): { readonly history: ReviewHistory; readonly id: string } => {
     const created = checkpoint.createRun({ worktree });
     const history = new ReviewHistory(checkpoint, created.id, checkpoint.append(created.id, created.lastSequence, [{ kind: 'scope.captured', version: 3, payload: { ...pullRequestScope, pullRequest: { ...pullRequestScope.pullRequest, body: null } } }]).lastSequence);
-    history.add('review.configured', approvingConfiguration, 16);
+    history.add('review.configured', configured.configuration, configured.version);
     assessedToFinders(history, prefix, [], () => {
       history.launch(`${prefix}05`, 'assessor finders:assessment');
       history.finishWorker(`${prefix}05`);
-      history.add('assessment.recorded', { workerId: history.id(`${prefix}05`), ...lowAnswer });
+      history.add('assessment.recorded', { workerId: history.id(`${prefix}05`), ...answer });
     }, 'completed');
     history.phaseV6('deduplication', () => {});
     history.phaseV6('verification', () => history.add('verification.planned', { phase: 'verification', groups: [] }));
@@ -3182,7 +3183,7 @@ try {
       findings: [],
       left: [],
       notExamined: 'Every review pass ran.',
-      risk: { text: 'A program that reads the result of changed() can meet an empty result where it met an error before, and no such program stores it.', unconfirmed: [] },
+      risk: { text: 'A program that reads the result of changed() can meet an empty result where it met an error before, and no such program stores it.', unconfirmed },
     };
     history.add('explanation.recorded', { workerId: history.id(`${prefix}40`), answer: checkpoint.evidence.put(`${JSON.stringify(writing)}\n`), dropped: [], unexplained: [] }, 5);
     history.add('phase.finished', { phase: 'explanation', attempt: 1, outcome: 'completed', blocker: null }, 9);
@@ -3195,7 +3196,7 @@ try {
     });
     return { history, id: created.id };
   };
-  const approvalPublication = (id: string, serial: number, event: 'APPROVE' | 'COMMENT', conditions: Record<string, unknown>, reasons: readonly string[]) => ({
+  const approvalPublication = (id: string, serial: number, event: 'APPROVE' | 'COMMENT', conditions: Record<string, unknown>, reasons: readonly string[], policy = 'clean') => ({
     marker: `deep-review publication ${id} ${String(serial)}`,
     target: { host: 'github.com', owner: 'fixture', repository: 'changed', number: 42 },
     commit: fixScope.head,
@@ -3203,7 +3204,7 @@ try {
     places: [],
     secrets: 0,
     event,
-    approval: { policy: 'clean', layer: 'repository', author: 'fixture-author', conditions, reasons },
+    approval: { policy, layer: 'repository', author: 'fixture-author', conditions, reasons },
   });
   const approved = approvingRun('/fixture/approved', '21');
   approved.history.add('publish.prepared', approvalPublication(approved.id, 1, 'APPROVE', approvalCondition, []), 2);
@@ -3712,6 +3713,36 @@ try {
       history.add('related.resolved', { entries: [{ place: 1, commit: '1'.repeat(40), by: 'remote', cause: null, detail: null }], fetches: [] });
     });
   }, true);
+  // A read-only run of the pull request configured at version 23 (R1 to
+  // R3, TD4, TD7 of a policy that approves with any worst case), its
+  // settings at version 10 of the record with minor-ok-any-worst-case set
+  // by the repository's file, the related repositories and the context
+  // repositories at their defaults. Its assessment is `medium` at worst
+  // `high`, with one fact not confirmed, and it is posted as an approval at
+  // version 4 of `publish.prepared`, whose condition on the worst case
+  // gives the limit `high`.
+  const anyWorstCaseConfiguration = {
+    ...respondingConfiguration,
+    settings: {
+      ...respondingConfiguration.settings,
+      values: { ...respondingConfiguration.settings.values, 'review.approval': 'minor-ok-any-worst-case', 'related.repositories': [], 'related.clones': [], 'related.context': [] },
+      layers: { ...respondingConfiguration.settings.layers, 'related.repositories': 'default', 'related.clones': 'default', 'related.context': 'default' },
+    },
+  };
+  const anyWorstCase = approvingRun('/fixture/any-worst-case', '32', { configuration: anyWorstCaseConfiguration, version: 23 }, assessedAnswer, ['Nobody could see here whether a program outside this repository uses changed().']);
+  anyWorstCase.history.add('publish.prepared', approvalPublication(anyWorstCase.id, 1, 'APPROVE', {
+    ...approvalCondition,
+    findings: { ...approvalCondition.findings, left: [] },
+    grade: { holds: true, grade: 'medium', limit: 'medium' },
+    'worst-case': { holds: true, worstCase: 'high', limit: 'high' },
+  }, [], 'minor-ok-any-worst-case'), 4);
+  anyWorstCase.history.add('publish.posted', {
+    marker: `deep-review publication ${anyWorstCase.id} 1`,
+    review: { id: 2_400_000_104, url: 'https://github.com/fixture/changed/pull/42#pullrequestreview-2400000104' },
+    comments: [],
+    state: 'APPROVED',
+    account: 'fixture-review-bot[bot]',
+  }, 2);
   const evidence = checkpoint.evidence.put('fixture evidence\r\nwith two lines\n');
   const expected = { runs: checkpoint.listRuns(), evidence: [evidence, scope.patch, finish.stdout, finish.stderr] };
   writeFileSync(join(output, 'expected.json'), `${JSON.stringify(expected, null, 2)}\n`);
