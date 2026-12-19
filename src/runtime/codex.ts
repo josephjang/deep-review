@@ -508,7 +508,7 @@ interface StreamFacts {
   readonly commandsNotRun: string[];
 }
 
-/** Fold one item event into the facts. After the first item problem no item is looked at, since that problem decides. */
+/** Fold one item event into the facts. After the first item problem, only observe whether a command ran; leave the other facts unchanged. */
 function observeItem(facts: StreamFacts, event: CodexEvent): void {
   const seen = event.item;
   if (event.type === 'item.completed' && isObject(seen) && seen.type === 'command_execution' && isExitCode(seen.exit_code)) facts.ranCommand = true;
