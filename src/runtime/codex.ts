@@ -367,6 +367,40 @@ const resourceListings: ReadonlyMap<unknown, string> = new Map([
 /** The field of a listing's reply that holds its list, for each of the 2 tools. */
 const listFields = [...resourceListings.values()];
 
+/**
+ * Parse a text reply without letting duplicate top-level list keys hide an
+ * earlier list. JSON.parse validates the grammar; the scan of the original
+ * text tracks nesting and decodes key strings before comparing their names.
+ * Nested objects and ancillary fields retain their existing policy.
+ */
+function parseListingReply(text: string): unknown {
+  const reply: unknown = JSON.parse(text);
+  const seen = new Set<string>();
+  let depth = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (char === '{' || char === '[') depth += 1;
+    else if (char === '}' || char === ']') depth -= 1;
+    else if (char === '"') {
+      const start = index;
+      index += 1;
+      while (index < text.length && text[index] !== '"') {
+        if (text[index] === '\\') index += 1;
+        index += 1;
+      }
+      if (depth !== 1) continue;
+      let next = index + 1;
+      while (/\s/.test(text[next] ?? '') && next < text.length) next += 1;
+      if (text[next] !== ':') continue;
+      const key = JSON.parse(text.slice(start, index + 1)) as string;
+      if (!listFields.includes(key)) continue;
+      if (seen.has(key)) throw new Error('Duplicate listing field');
+      seen.add(key);
+    }
+  }
+  return reply;
+}
+
 /** Whether an item is a call of one of the 2 listings, by the names of its server and tool (R4 of Codex worker isolation). */
 function listsResources(item: Record<string, unknown>): boolean {
   return item.type === 'mcp_tool_call' && item.server === 'codex' && resourceListings.has(item.tool);
@@ -407,7 +441,7 @@ function listingProblem(item: Record<string, unknown>): string | null {
   for (const part of result.content) {
     if (!isObject(part) || part.type !== 'text' || typeof part.text !== 'string') return unreadable;
     try {
-      if (!readReply(JSON.parse(part.text) as unknown)) return unreadable;
+      if (!readReply(parseListingReply(part.text))) return unreadable;
     } catch {
       return unreadable;
     }

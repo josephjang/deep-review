@@ -74,3 +74,31 @@ describe('Codex execution evidence', () => {
     if (alone.result.kind === 'failed') assert.match(alone.result.error, /failed with no exit code/);
   });
 });
+
+describe('Codex duplicate listing fields', () => {
+  for (const [tool, field, other] of [
+    ['list_mcp_resources', 'resources', 'resourceTemplates'],
+    ['list_mcp_resource_templates', 'resourceTemplates', 'resources'],
+  ] as const) {
+    const listing = (text: string) => decode([{
+      id: 'listing', type: 'mcp_tool_call', server: 'codex', tool, status: 'completed',
+      result: { content: [{ type: 'text', text }] },
+    }]).result;
+    it(`rejects duplicate recognized keys of ${tool} in either order and escaped spellings`, () => {
+      for (const key of [field, other]) {
+        for (const values of [['[{"server":"docs"}]', '[]'], ['[]', '[{"server":"docs"}]'], ['[]', '[]']]) {
+          for (const spelling of [key, `\\u0072${key.slice(1)}`]) {
+            const prefix = key === other ? `"${field}":[],` : '';
+            assert.deepEqual(listing(`{${prefix}"${key}":${values[0]},"${spelling}":${values[1]}}`), {
+              kind: 'failed', error: 'Codex listed MCP resources in a reply that is not a list (item listing)',
+            });
+          }
+        }
+      }
+    });
+    it(`keeps ancillary fields and nested keys separate for ${tool}`, () => {
+      assert.deepEqual(listing(JSON.stringify({ [field]: [], nested: { [field]: [] }, text: `"${field}":[{}]` })), answered);
+      assert.deepEqual(listing(`{"${field}":[],"nested":[{"${field}":[]}],"metadata":1,"metadata":2}`), answered);
+    });
+  }
+});
