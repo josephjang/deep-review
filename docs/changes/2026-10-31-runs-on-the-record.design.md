@@ -84,7 +84,7 @@ The shell runs of the stream are the `tool_use` blocks of the `assistant` events
 
 ### The record of the Codex adapter (R1)
 
-`observeItem` also keeps each completed `command_execution` item, in the order of the stream, as a shell run: its `command`, its `aggregated_output` as the output, empty when it is missing, and its `exit_code` when it is a number. The other rules of the stream do not change.
+`observeItem` keeps completed `command_execution` items in stream order as shell runs: their `command`, their `aggregated_output` as the output, empty when it is missing, and their `exit_code` when it is a finite integer. Under [R1 of Codex worker isolation](2026-12-16-codex-worker-isolation.md#r1-a-worker-does-not-ask-for-an-approval), a failed command without an exit code stays in stdout but is not a shell run and cannot support a citation. A completed command whose exit code is unavailable remains a shell run with a null exit code. An explicitly nonfinite or fractional numeric exit code fails the worker and is not recorded as a shell run. No platform-specific exit-code range is imposed.
 
 ### The runs on the receipt (R1)
 
