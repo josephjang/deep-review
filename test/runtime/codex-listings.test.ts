@@ -76,6 +76,21 @@ describe('Codex listing contract', () => {
         });
       }
     });
+    it(`checks every multipart reply of ${tool} before reporting servers`, () => {
+      const named = (server: string) => ({ [field]: [{ server }] });
+      assert.deepEqual(listing(tool, {
+        structured_content: named('zebra'),
+        content: [text(named('beta')), text(named('alpha')), text(named('beta'))],
+      }), { kind: 'failed', error: 'Codex listed MCP resources of alpha, beta, zebra, which the worker is not given' });
+      for (const malformed of [text({ [field]: null }), { type: 'text', text: '{' }, { type: 'image' }]) {
+        assert.deepEqual(listing(tool, {
+          structured_content: named('zebra'), content: [text(named('alpha')), malformed],
+        }), { kind: 'failed', error: 'Codex listed MCP resources in a reply that is not a list (item listing)' });
+      }
+      assert.deepEqual(listing(tool, {
+        structured_content: { [field]: [] }, content: Array.from({ length: 32 }, () => text({ [field]: [], metadata: 'ignored' })),
+      }), answered);
+    });
     it(`checks additional recognized fields of ${tool}`, () => {
       assert.deepEqual(listing(tool, { content: [text({ [field]: [], [other]: [] })] }), answered);
       assert.deepEqual(listing(tool, { content: [text({ [field]: [], [other]: [{ server: 'docs' }] })] }), {
