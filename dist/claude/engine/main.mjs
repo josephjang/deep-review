@@ -21593,7 +21593,7 @@ function settlementFaultsV1(decision, candidates) {
   if (open2.length > 0) faults.push(`is ${rule.what} and settles no choice for ${open2.join(", ")}, whose verifier named one for the author; name each such candidate in the \`for\` of one entry`);
   return faults;
 }
-function approvalProblem(event, decision) {
+function approvalProblem(event, decision, limitsOf) {
   const entries = Object.entries(decision.conditions);
   if (decision.policy === "never") {
     if (entries.some(([, entry]) => entry !== null) || decision.author !== null) return "the policy never evaluates no condition and names no account";
@@ -21606,9 +21606,10 @@ function approvalProblem(event, decision) {
   const worstCase = decision.conditions["worst-case"];
   if (findings === null || graded === null || decision.conditions["policy-file"] === null || decision.conditions.continuation === null || decision.conditions.refusal === null) return "every condition before the account is evaluated";
   if (findings.holds !== (findings.findings.length === 0)) return "the findings hold exactly when no finding prevents the approval";
-  const limit = approvalLimitsV1[decision.policy];
+  const limits = limitsOf(decision.policy);
   const rank = (value) => vocabularyV16.riskGrades.indexOf(value);
-  if (grade2 !== null && grade2.limit !== limit || worstCase !== null && worstCase.limit !== limit) return `the limit of the grade and of the worst case is that of ${decision.policy}, ${limit}`;
+  if (grade2 !== null && grade2.limit !== limits.grade) return `the limit of the grade is that of ${decision.policy}, ${limits.grade}`;
+  if (worstCase !== null && worstCase.limit !== limits.worstCase) return `the limit of the worst case is that of ${decision.policy}, ${limits.worstCase}`;
   if (grade2 !== null && grade2.holds !== (grade2.grade !== "high" && rank(grade2.grade) <= rank(grade2.limit))) return "the grade holds exactly when it is not high and not above the limit";
   if (worstCase !== null && worstCase.holds !== rank(worstCase.worstCase) <= rank(worstCase.limit)) return "the worst case holds exactly when it is not above the limit";
   if (author !== null && account?.login != null && author.holds !== (decision.author === null || decision.author.toLowerCase() !== account.login.toLowerCase())) return "the author holds exactly when the account that opened the pull request is not the posting account, ignoring the case of the letters";
@@ -21662,7 +21663,7 @@ function contextSettingsSchema(names2, valuesShape) {
     refineContextLayer(recorded, context);
   });
 }
-var reviewVocabularyV1, vocabulary, angleSchema, finderAngleSchema, phaseSchema, candidatePhaseSchema, deduplicationPhaseSchema, verificationPhaseSchema, phaseOutcomeSchema, recordedBlockerCodeSchema, verdictSchema, severitySchema, reviewIdentifiersV1, candidateIdSchema, groupIdSchema, unitKeySchema, recordedTextLengthV1, recordedTextSchema, runCreatedV1, runAbandonedV1, commitId, frozenFileSchema, scopeFileSchema, scopeRequestSchema, scopeModeSchema, scopeCapturedV1, effortSchema, accessSchema, deniedToolSchema, sessionIdSchema, workerLaunchedV1, workerOutcomeSchema, workerFinishedV1, workerLostV1, pinnedRoleSchema, reviewConfiguredV1, limitsChangedV1, phaseStartedV1, blockerSchema, phaseFinishedV1, worktreeCheckedV1, recordedCandidateSchema, leadSchema, candidatesRecordedFields, candidatesRecordedV1, changeTextLengthV1, changeTextSchema, changeSourceSchema, changeWhyFromCountV1, changeRestsOnCountV1, changeConditionFilesCountV1, changeConditionSchema, changeReadingSchema, candidatesRecordedV2, changeReadingSchemaV2, candidatesRecordedV3, attemptFailedV1, angleFailedV1, deduplicationRecordedV1, verificationPlannedV1, verdictsRecordedV1, groupUnverifiedV1, rankedFindingSchema, rankingRecordedV1, spendSchema, reportWrittenV1, reviewVocabularyV2, reviewIdentifiersV2, vocabularyV2, phaseSchemaV2, checkPhaseSchemaV2, editingPhaseSchemaV2, checkKindSchemaV2, clusterIdSchemaV2, batchKeySchemaV2, blockerSchemaV2, reviewConfiguredV2, phaseStartedV2, phaseFinishedV2, maxStraysPerCheck, worktreeCheckedV2, attemptFailedV2, workerLostV2, reportWrittenV2, fixesPlannedV1, fixesReplannedV1, plannedCheckSchema, checksPlannedV1, checkRanV1, commitMessageSchema, fixedFindingSchema, fixRecordedV1, revisedFileSchema, treeRevisedV1, unitUnattemptedV1, commitsCreatedV1, reviewVocabularyV3, vocabularyV3, phaseSchemaV3, checkKindSchemaV3, checkBaseSchemaV3, blockerSchemaV3, reviewConfiguredV3, codexWindowsSandboxesV4, reviewConfiguredV4, phaseStartedV3, phaseFinishedV3, worktreeCheckedV3, attemptFailedV3, workerLostV3, reportWrittenV3, surveyPathSchema, conventionSourceSchema, userRuleDecisionSchema, surveyedCheckSchema, surveyRecordedV1, surveyFailedV1, plannedCheckSchemaV2, checksPlannedV2, reviewVocabularyV4, vocabularyV4, phaseSchemaV4, reviewConfiguredV5, phaseStartedV4, phaseFinishedV4, worktreeCheckedV4, attemptFailedV4, workerLostV4, reportWrittenV4, decisionText, decidedFix, decidedLeave, decidedAsk, decidedDeparture, recordedDecisionSchema, decisionsRecordedV1, reviewVocabularyV5, vocabularyV5, blockerSchemaV5, phaseFinishedV5, attemptFailedV5, claimedPathSchema, maxClaimFilesPerEvent, pathsOnce, filesClaimedV1, claimsLostV1, fixPinnedV1, reviewVocabularyV6, vocabularyV6, phaseSchemaV6, editingPhaseSchemaV6, checkPhaseSchemaV6, phaseStartedV5, phaseFinishedV6, worktreeCheckedV5, attemptFailedV6, workerLostV5, reportWrittenV5, treeRevisedV2, fixRecordedV2, checkRanV2, answerSchemaV1, answerNoteLengthV1, answerRecordedV1, answerPassV1, recordedSettingsV1, settingLayerSchemaV1, fileLayerSchemaV1, settingNameSchemaV1, settingTextSchemaV1, recordedCheckSettingV1, settingLayersSchemaV1, runtimeLayersMatch, settingsSourcesShapeV1, sourcesProblem, refineSources, settingsRecordedV1, reviewConfiguredV6, scopeRequestSchemaV2, scopeCapturedV2, plannedCheckSchemaV3, checksPlannedV3, fixSettingsRecordedV1, fixPinnedV2, reviewVocabularyV7, vocabularyV7, attemptNumber, checkStartedV1, checkRanV3, restoredFileSchemaV1, treeRestoredV1, worktreeCheckedV6, attemptFailedV7, fixReopenedV1, commitsPreparedV1, commitsDroppedV1, reviewVocabularyV8, vocabularyV8, phaseSchemaV8, editingPhaseSchemaV8, reviewConfiguredV7, phaseStartedV6, phaseFinishedV7, worktreeCheckedV7, attemptFailedV8, workerLostV6, reportWrittenV6, treeRevisedV3, fixRecordedV3, unitUnattemptedV2, fixReopenedV2, documentationItemIdSchema, documentationSearchId, documentationItemSchemaV1, documentationPlannedV1, reviewVocabularyV9, vocabularyV9, phaseSchemaV9, checkPhaseSchemaV9, reviewConfiguredV8, phaseStartedV7, phaseFinishedV8, worktreeCheckedV8, checkStartedV2, checkRanV4, comparisonWordsLengthV1, fixRecordedV4, reportWrittenV7, reviewVocabularyV10, verdictBasisSchemaV10, reviewConfiguredV9, citedRunLimitsV1, frozenProbeSchemaV1, citedRunFieldsV1, foundRunFieldsV1, verdictsRecordedV2, validationRunSchemaV1, fixedFindingSchemaV2, fixRecordedV5, reviewVocabularyV11, vocabularyV11, phaseSchemaV11, phaseStartedV8, phaseFinishedV9, worktreeCheckedV9, attemptFailedV9, workerLostV7, reportWrittenV8, githubHostSchemaV1, githubNameSchemaV1, pullRequestTargetSchemaV1, githubUrlSchemaV1, scopeRequestSchemaV3, pullRequestFactsSchemaV1, scopeCapturedV3, recordedSettingsV2, settingNameSchemaV2, languageTagSchemaV1, settingsRecordedV2, reviewConfiguredV10, partFailuresSchemaV1, droppedPartSchemaV1, partName, refineExplanation, explanationRecordedV1, reviewVocabularyV12, vocabularyV12, reviewConfiguredV11, verifierNoteLengthV1, verifierNoteSchemaV1, unconfirmedSchemaV1, verdictsRecordedV3, droppedPartSchemaV2, explanationRecordedV2, publicationMarkerSchemaV1, publishPreparedShapeV1, publishPreparedV1, githubItemSchemaV1, publishPostedShapeV1, eachFindingOneComment, publishPostedV1, publishDroppedV1, reviewVocabularyV13, vocabularyV13, settledChoiceSchemaV1, settlementRulesV1, blankText, blankOriginText, recordedFixV1, recordedLeaveV1, recordedAskV1, decidedLeaveV2, recordedDecisionSchemaV2, decisionsRecordedV2, reviewVocabularyV14, vocabularyV14, reviewConfiguredV12, droppedPartSchemaV3, explanationRecordedV3, reviewVocabularyV15, vocabularyV15, reviewConfiguredV13, droppedPartSchemaV4, explanationRecordedV4, reviewVocabularyV16, vocabularyV16, riskGradeSchemaV1, reviewConfiguredV14, reviewConfiguredV15, assessmentLimitsV1, assessmentRecordedV1, assessmentFailedV1, riskGradedV1, droppedPartSchemaV5, explanationRecordedV5, recordedSettingsV3, settingNameSchemaV3, approvalPolicySchemaV1, settingsRecordedV3, reviewConfiguredV16, approvalVocabularyV1, reviewEventSchemaV1, approvalReasonSchemaV1, approvalLimitsV1, githubLoginSchemaV1, approvalFindingsLimitV1, conditionHolds, approvalConditionsSchemaV1, conditionReasonsV1, approvalDecisionSchemaV1, publishPreparedV2, publishPostedV2, reviewVocabularyV17, vocabularyV17, originSchemaV1, deciderOriginSchemaV1, recordedFixV2, recordedLeaveV2, recordedAskV2, recordedDecisionSchemaV3, decisionsRecordedV3, originJudgedV1, reviewVocabularyV18, vocabularyV18, existingSettingNamesV1, recordedSettingsV4, recordedSettingsV5, settingNameSchemaV4, settingNameSchemaV5, existingValuesShapeV1, refineExistingLayers, settingsRecordedV4, settingsRecordedV5, reviewConfiguredV17, reviewConfiguredV18, runIdSchemaV1, carriedEntriesLimitV1, carriedEntrySchemaV1, originsCarriedV1, decisionMatchSchemaV1, recordedFixV3, recordedLeaveV3, recordedAskV3, recordedDecisionSchemaV4, decisionsRecordedV4, originSourceSchemaV1, approvalConditionsSchemaV2, approvalDecisionSchemaV2, publishPreparedV3, reviewVocabularyV19, vocabularyV19, phaseSchemaV19, phaseStartedV9, phaseFinishedV10, worktreeCheckedV10, attemptFailedV10, workerLostV8, reportWrittenV9, relatedListLimitV1, relatedSettingNamesV1, recordedSettingsV6, recordedSettingsV7, settingNameSchemaV6, settingNameSchemaV7, relatedValuesShapeV1, refineRelatedLayers, settingsRecordedV6, settingsRecordedV7, reviewConfiguredV19, reviewConfiguredV20, recordedSettingsV8, recordedSettingsV9, contextIdentityV1, contextListV1, settingsRecordedV8, settingsRecordedV9, reviewConfiguredV21, reviewConfiguredV22, relatedLimitsV1, relatedRevisionSchemaV1, relatedSourceSchemaV1, relatedSourceSchemaV2, relatedEntrySchemaV1, relatedEntrySchemaV2, relatedNamedV1, relatedNamedV2, relatedCommitSchemaV1, relatedDetailSchemaV1, contextLimitsV1, contextCausesV1, contextPreparationFieldsV1, contextCommitFieldsV1, contextObjectSourceV1, contextDocumentsV1, relatedContextV1, relatedResolutionSchemaV1, relatedFetchSchemaV1, relatedResolvedV1, relatedFailedV1, relatedLostV1, citedLimitV1, relatedCitedV1, eventRegistry;
+var reviewVocabularyV1, vocabulary, angleSchema, finderAngleSchema, phaseSchema, candidatePhaseSchema, deduplicationPhaseSchema, verificationPhaseSchema, phaseOutcomeSchema, recordedBlockerCodeSchema, verdictSchema, severitySchema, reviewIdentifiersV1, candidateIdSchema, groupIdSchema, unitKeySchema, recordedTextLengthV1, recordedTextSchema, runCreatedV1, runAbandonedV1, commitId, frozenFileSchema, scopeFileSchema, scopeRequestSchema, scopeModeSchema, scopeCapturedV1, effortSchema, accessSchema, deniedToolSchema, sessionIdSchema, workerLaunchedV1, workerOutcomeSchema, workerFinishedV1, workerLostV1, pinnedRoleSchema, reviewConfiguredV1, limitsChangedV1, phaseStartedV1, blockerSchema, phaseFinishedV1, worktreeCheckedV1, recordedCandidateSchema, leadSchema, candidatesRecordedFields, candidatesRecordedV1, changeTextLengthV1, changeTextSchema, changeSourceSchema, changeWhyFromCountV1, changeRestsOnCountV1, changeConditionFilesCountV1, changeConditionSchema, changeReadingSchema, candidatesRecordedV2, changeReadingSchemaV2, candidatesRecordedV3, attemptFailedV1, angleFailedV1, deduplicationRecordedV1, verificationPlannedV1, verdictsRecordedV1, groupUnverifiedV1, rankedFindingSchema, rankingRecordedV1, spendSchema, reportWrittenV1, reviewVocabularyV2, reviewIdentifiersV2, vocabularyV2, phaseSchemaV2, checkPhaseSchemaV2, editingPhaseSchemaV2, checkKindSchemaV2, clusterIdSchemaV2, batchKeySchemaV2, blockerSchemaV2, reviewConfiguredV2, phaseStartedV2, phaseFinishedV2, maxStraysPerCheck, worktreeCheckedV2, attemptFailedV2, workerLostV2, reportWrittenV2, fixesPlannedV1, fixesReplannedV1, plannedCheckSchema, checksPlannedV1, checkRanV1, commitMessageSchema, fixedFindingSchema, fixRecordedV1, revisedFileSchema, treeRevisedV1, unitUnattemptedV1, commitsCreatedV1, reviewVocabularyV3, vocabularyV3, phaseSchemaV3, checkKindSchemaV3, checkBaseSchemaV3, blockerSchemaV3, reviewConfiguredV3, codexWindowsSandboxesV4, reviewConfiguredV4, phaseStartedV3, phaseFinishedV3, worktreeCheckedV3, attemptFailedV3, workerLostV3, reportWrittenV3, surveyPathSchema, conventionSourceSchema, userRuleDecisionSchema, surveyedCheckSchema, surveyRecordedV1, surveyFailedV1, plannedCheckSchemaV2, checksPlannedV2, reviewVocabularyV4, vocabularyV4, phaseSchemaV4, reviewConfiguredV5, phaseStartedV4, phaseFinishedV4, worktreeCheckedV4, attemptFailedV4, workerLostV4, reportWrittenV4, decisionText, decidedFix, decidedLeave, decidedAsk, decidedDeparture, recordedDecisionSchema, decisionsRecordedV1, reviewVocabularyV5, vocabularyV5, blockerSchemaV5, phaseFinishedV5, attemptFailedV5, claimedPathSchema, maxClaimFilesPerEvent, pathsOnce, filesClaimedV1, claimsLostV1, fixPinnedV1, reviewVocabularyV6, vocabularyV6, phaseSchemaV6, editingPhaseSchemaV6, checkPhaseSchemaV6, phaseStartedV5, phaseFinishedV6, worktreeCheckedV5, attemptFailedV6, workerLostV5, reportWrittenV5, treeRevisedV2, fixRecordedV2, checkRanV2, answerSchemaV1, answerNoteLengthV1, answerRecordedV1, answerPassV1, recordedSettingsV1, settingLayerSchemaV1, fileLayerSchemaV1, settingNameSchemaV1, settingTextSchemaV1, recordedCheckSettingV1, settingLayersSchemaV1, runtimeLayersMatch, settingsSourcesShapeV1, sourcesProblem, refineSources, settingsRecordedV1, reviewConfiguredV6, scopeRequestSchemaV2, scopeCapturedV2, plannedCheckSchemaV3, checksPlannedV3, fixSettingsRecordedV1, fixPinnedV2, reviewVocabularyV7, vocabularyV7, attemptNumber, checkStartedV1, checkRanV3, restoredFileSchemaV1, treeRestoredV1, worktreeCheckedV6, attemptFailedV7, fixReopenedV1, commitsPreparedV1, commitsDroppedV1, reviewVocabularyV8, vocabularyV8, phaseSchemaV8, editingPhaseSchemaV8, reviewConfiguredV7, phaseStartedV6, phaseFinishedV7, worktreeCheckedV7, attemptFailedV8, workerLostV6, reportWrittenV6, treeRevisedV3, fixRecordedV3, unitUnattemptedV2, fixReopenedV2, documentationItemIdSchema, documentationSearchId, documentationItemSchemaV1, documentationPlannedV1, reviewVocabularyV9, vocabularyV9, phaseSchemaV9, checkPhaseSchemaV9, reviewConfiguredV8, phaseStartedV7, phaseFinishedV8, worktreeCheckedV8, checkStartedV2, checkRanV4, comparisonWordsLengthV1, fixRecordedV4, reportWrittenV7, reviewVocabularyV10, verdictBasisSchemaV10, reviewConfiguredV9, citedRunLimitsV1, frozenProbeSchemaV1, citedRunFieldsV1, foundRunFieldsV1, verdictsRecordedV2, validationRunSchemaV1, fixedFindingSchemaV2, fixRecordedV5, reviewVocabularyV11, vocabularyV11, phaseSchemaV11, phaseStartedV8, phaseFinishedV9, worktreeCheckedV9, attemptFailedV9, workerLostV7, reportWrittenV8, githubHostSchemaV1, githubNameSchemaV1, pullRequestTargetSchemaV1, githubUrlSchemaV1, scopeRequestSchemaV3, pullRequestFactsSchemaV1, scopeCapturedV3, recordedSettingsV2, settingNameSchemaV2, languageTagSchemaV1, settingsRecordedV2, reviewConfiguredV10, partFailuresSchemaV1, droppedPartSchemaV1, partName, refineExplanation, explanationRecordedV1, reviewVocabularyV12, vocabularyV12, reviewConfiguredV11, verifierNoteLengthV1, verifierNoteSchemaV1, unconfirmedSchemaV1, verdictsRecordedV3, droppedPartSchemaV2, explanationRecordedV2, publicationMarkerSchemaV1, publishPreparedShapeV1, publishPreparedV1, githubItemSchemaV1, publishPostedShapeV1, eachFindingOneComment, publishPostedV1, publishDroppedV1, reviewVocabularyV13, vocabularyV13, settledChoiceSchemaV1, settlementRulesV1, blankText, blankOriginText, recordedFixV1, recordedLeaveV1, recordedAskV1, decidedLeaveV2, recordedDecisionSchemaV2, decisionsRecordedV2, reviewVocabularyV14, vocabularyV14, reviewConfiguredV12, droppedPartSchemaV3, explanationRecordedV3, reviewVocabularyV15, vocabularyV15, reviewConfiguredV13, droppedPartSchemaV4, explanationRecordedV4, reviewVocabularyV16, vocabularyV16, riskGradeSchemaV1, reviewConfiguredV14, reviewConfiguredV15, assessmentLimitsV1, assessmentRecordedV1, assessmentFailedV1, riskGradedV1, droppedPartSchemaV5, explanationRecordedV5, recordedSettingsV3, settingNameSchemaV3, approvalPolicySchemaV1, settingsRecordedV3, reviewConfiguredV16, approvalVocabularyV1, reviewEventSchemaV1, approvalReasonSchemaV1, approvalLimitsV1, githubLoginSchemaV1, approvalFindingsLimitV1, conditionHolds, approvalConditionsSchemaV1, conditionReasonsV1, approvalDecisionSchemaV1, limitsV1Of, publishPreparedV2, publishPostedV2, reviewVocabularyV17, vocabularyV17, originSchemaV1, deciderOriginSchemaV1, recordedFixV2, recordedLeaveV2, recordedAskV2, recordedDecisionSchemaV3, decisionsRecordedV3, originJudgedV1, reviewVocabularyV18, vocabularyV18, existingSettingNamesV1, recordedSettingsV4, recordedSettingsV5, settingNameSchemaV4, settingNameSchemaV5, existingValuesShapeV1, refineExistingLayers, settingsRecordedV4, settingsRecordedV5, reviewConfiguredV17, reviewConfiguredV18, runIdSchemaV1, carriedEntriesLimitV1, carriedEntrySchemaV1, originsCarriedV1, decisionMatchSchemaV1, recordedFixV3, recordedLeaveV3, recordedAskV3, recordedDecisionSchemaV4, decisionsRecordedV4, originSourceSchemaV1, approvalConditionsSchemaV2, approvalDecisionSchemaV2, publishPreparedV3, reviewVocabularyV19, vocabularyV19, phaseSchemaV19, phaseStartedV9, phaseFinishedV10, worktreeCheckedV10, attemptFailedV10, workerLostV8, reportWrittenV9, relatedListLimitV1, relatedSettingNamesV1, recordedSettingsV6, recordedSettingsV7, settingNameSchemaV6, settingNameSchemaV7, relatedValuesShapeV1, refineRelatedLayers, settingsRecordedV6, settingsRecordedV7, reviewConfiguredV19, reviewConfiguredV20, recordedSettingsV8, recordedSettingsV9, contextIdentityV1, contextListV1, settingsRecordedV8, settingsRecordedV9, reviewConfiguredV21, reviewConfiguredV22, recordedSettingsV10, approvalPolicySchemaV2, settingsRecordedV10, reviewConfiguredV23, approvalLimitsV2, approvalDecisionSchemaV3, publishPreparedV4, relatedLimitsV1, relatedRevisionSchemaV1, relatedSourceSchemaV1, relatedSourceSchemaV2, relatedEntrySchemaV1, relatedEntrySchemaV2, relatedNamedV1, relatedNamedV2, relatedCommitSchemaV1, relatedDetailSchemaV1, contextLimitsV1, contextCausesV1, contextPreparationFieldsV1, contextCommitFieldsV1, contextObjectSourceV1, contextDocumentsV1, relatedContextV1, relatedResolutionSchemaV1, relatedFetchSchemaV1, relatedResolvedV1, relatedFailedV1, relatedLostV1, citedLimitV1, relatedCitedV1, eventRegistry;
 var init_events = __esm({
   "src/checkpoint/events.ts"() {
     "use strict";
@@ -23528,13 +23529,14 @@ var init_events = __esm({
       conditions: approvalConditionsSchemaV1,
       reasons: external_exports.array(approvalReasonSchemaV1).max(approvalVocabularyV1.approvalReasons.length)
     });
+    limitsV1Of = (policy) => ({ grade: approvalLimitsV1[policy], worstCase: approvalLimitsV1[policy] });
     publishPreparedV2 = external_exports.strictObject({
       ...publishPreparedShapeV1,
       event: reviewEventSchemaV1,
       approval: approvalDecisionSchemaV1
     }).superRefine((prepared2, context) => {
       refinePlaces(prepared2, context);
-      const problem = approvalProblem(prepared2.event, prepared2.approval);
+      const problem = approvalProblem(prepared2.event, prepared2.approval, limitsV1Of);
       if (problem !== null) context.addIssue({ code: "custom", message: problem, path: ["approval"] });
     });
     publishPostedV2 = external_exports.strictObject({
@@ -23742,7 +23744,7 @@ var init_events = __esm({
       approval: approvalDecisionSchemaV2
     }).superRefine((prepared2, context) => {
       refinePlaces(prepared2, context);
-      const problem = approvalProblem(prepared2.event, prepared2.approval);
+      const problem = approvalProblem(prepared2.event, prepared2.approval, limitsV1Of);
       if (problem !== null) context.addIssue({ code: "custom", message: problem, path: ["approval"] });
       const findings = prepared2.approval.conditions.findings;
       if (findings !== null && findings.left.some((entry) => findings.findings.includes(entry.finding))) context.addIssue({ code: "custom", message: "no finding both prevents the approval and is left by a setting", path: ["approval", "conditions", "findings", "left"] });
@@ -24002,6 +24004,36 @@ var init_events = __esm({
     });
     reviewConfiguredV21 = external_exports.strictObject({ ...reviewConfiguredV4.shape, settings: settingsRecordedV8 }).superRefine(refineRecordedConfiguration);
     reviewConfiguredV22 = external_exports.strictObject({ ...reviewConfiguredV4.shape, settings: settingsRecordedV9 }).superRefine(refineRecordedConfiguration);
+    recordedSettingsV10 = {
+      names: recordedSettingsV9.names,
+      approvalPolicies: ["never", "clean", "minor-ok", "minor-ok-any-worst-case"]
+    };
+    approvalPolicySchemaV2 = external_exports.enum(recordedSettingsV10.approvalPolicies);
+    settingsRecordedV10 = contextSettingsSchema(recordedSettingsV10.names, {
+      ...settingsRecordedV9.shape.values.shape,
+      "review.approval": approvalPolicySchemaV2
+    });
+    reviewConfiguredV23 = external_exports.strictObject({ ...reviewConfiguredV4.shape, settings: settingsRecordedV10 }).superRefine(refineRecordedConfiguration);
+    approvalLimitsV2 = {
+      clean: { grade: "low", worstCase: "low" },
+      "minor-ok": { grade: "medium", worstCase: "medium" },
+      "minor-ok-any-worst-case": { grade: "medium", worstCase: "high" }
+    };
+    approvalDecisionSchemaV3 = external_exports.strictObject({
+      ...approvalDecisionSchemaV2.shape,
+      policy: approvalPolicySchemaV2
+    });
+    publishPreparedV4 = external_exports.strictObject({
+      ...publishPreparedShapeV1,
+      event: reviewEventSchemaV1,
+      approval: approvalDecisionSchemaV3
+    }).superRefine((prepared2, context) => {
+      refinePlaces(prepared2, context);
+      const problem = approvalProblem(prepared2.event, prepared2.approval, (policy) => approvalLimitsV2[policy]);
+      if (problem !== null) context.addIssue({ code: "custom", message: problem, path: ["approval"] });
+      const findings = prepared2.approval.conditions.findings;
+      if (findings !== null && findings.left.some((entry) => findings.findings.includes(entry.finding))) context.addIssue({ code: "custom", message: "no finding both prevents the approval and is left by a setting", path: ["approval", "conditions", "findings", "left"] });
+    });
     relatedLimitsV1 = { entries: 20, read: 5, repository: 300, revision: 300, reason: 500, quote: 1e3, note: 1e3, path: 1e3, detail: 300 };
     relatedRevisionSchemaV1 = external_exports.strictObject({ kind: external_exports.enum(vocabularyV19.revisionKinds), name: external_exports.string().min(1).max(relatedLimitsV1.revision) });
     relatedSourceSchemaV1 = external_exports.discriminatedUnion("kind", [
@@ -24131,7 +24163,7 @@ var init_events = __esm({
       "worker.launched": { 1: { schema: workerLaunchedV1 } },
       "worker.finished": { 1: { schema: workerFinishedV1 } },
       "worker.lost": { 1: { schema: workerLostV1 }, 2: { schema: workerLostV2 }, 3: { schema: workerLostV3 }, 4: { schema: workerLostV4 }, 5: { schema: workerLostV5 }, 6: { schema: workerLostV6 }, 7: { schema: workerLostV7 }, 8: { schema: workerLostV8 } },
-      "review.configured": { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 }, 16: { schema: reviewConfiguredV16 }, 17: { schema: reviewConfiguredV17 }, 18: { schema: reviewConfiguredV18 }, 19: { schema: reviewConfiguredV19 }, 20: { schema: reviewConfiguredV20 }, 21: { schema: reviewConfiguredV21 }, 22: { schema: reviewConfiguredV22 } },
+      "review.configured": { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 }, 16: { schema: reviewConfiguredV16 }, 17: { schema: reviewConfiguredV17 }, 18: { schema: reviewConfiguredV18 }, 19: { schema: reviewConfiguredV19 }, 20: { schema: reviewConfiguredV20 }, 21: { schema: reviewConfiguredV21 }, 22: { schema: reviewConfiguredV22 }, 23: { schema: reviewConfiguredV23 } },
       "limits.changed": { 1: { schema: limitsChangedV1 } },
       "phase.started": { 1: { schema: phaseStartedV1 }, 2: { schema: phaseStartedV2 }, 3: { schema: phaseStartedV3 }, 4: { schema: phaseStartedV4 }, 5: { schema: phaseStartedV5 }, 6: { schema: phaseStartedV6 }, 7: { schema: phaseStartedV7 }, 8: { schema: phaseStartedV8 }, 9: { schema: phaseStartedV9 } },
       "phase.finished": { 1: { schema: phaseFinishedV1 }, 2: { schema: phaseFinishedV2 }, 3: { schema: phaseFinishedV3 }, 4: { schema: phaseFinishedV4 }, 5: { schema: phaseFinishedV5 }, 6: { schema: phaseFinishedV6 }, 7: { schema: phaseFinishedV7 }, 8: { schema: phaseFinishedV8 }, 9: { schema: phaseFinishedV9 }, 10: { schema: phaseFinishedV10 } },
@@ -24173,7 +24205,7 @@ var init_events = __esm({
       "origin.judged": { 1: { schema: originJudgedV1 } },
       "origins.carried": { 1: { schema: originsCarriedV1 } },
       "explanation.recorded": { 1: { schema: explanationRecordedV1 }, 2: { schema: explanationRecordedV2 }, 3: { schema: explanationRecordedV3 }, 4: { schema: explanationRecordedV4 }, 5: { schema: explanationRecordedV5 } },
-      "publish.prepared": { 1: { schema: publishPreparedV1 }, 2: { schema: publishPreparedV2 }, 3: { schema: publishPreparedV3 } },
+      "publish.prepared": { 1: { schema: publishPreparedV1 }, 2: { schema: publishPreparedV2 }, 3: { schema: publishPreparedV3 }, 4: { schema: publishPreparedV4 } },
       "publish.posted": { 1: { schema: publishPostedV1 }, 2: { schema: publishPostedV2 } },
       "publish.dropped": { 1: { schema: publishDroppedV1 } },
       "related.context": { 1: { schema: relatedContextV1 } },
@@ -24350,7 +24382,7 @@ var init_vocabulary = __esm({
     riskGradeSchema = external_exports.enum(riskGrades);
     unconfirmedKinds = ["fact", "choice"];
     findingKinds = ["user", "code"];
-    approvalPolicies = ["never", "clean", "minor-ok"];
+    approvalPolicies = ["never", "clean", "minor-ok", "minor-ok-any-worst-case"];
     approvalPolicySchema = external_exports.enum(approvalPolicies);
     reviewStates = ["APPROVED", "CHANGES_REQUESTED", "COMMENTED", "DISMISSED", "PENDING"];
     decisionKinds = ["fix", "leave", "ask"];
@@ -25431,6 +25463,7 @@ function configure(state, payload, event, { surveyed, decided, documented, compa
     survey: surveyed ? emptySurveyState() : null,
     relatedStep: permitted !== null,
     related,
+    worstCaseLimits: false,
     answers: [],
     answerPasses: []
   };
@@ -25618,7 +25651,7 @@ function unverifiedGroupsOf(review2) {
     })
   );
 }
-var judgesConditions, conditionsJudgeOf, invalid, unsettled, unsurveyed, unpinnedCodex, configuredV20, configuredV22, configuredV19, configuredV18, configuredV17, configuredV16, configured, configuredV14, configuredV13, configuredV12, configuredV11, configuredV10, configuredV9, configuredV8, configuredV7, configuredV6, configuredV5, configuredV4, configuredV3, configuredV2, configuredV1, limitsChanged, phaseStarted, phaseFinished, worktreeChecked, worktreeCheckedV12, candidatesRecorded, candidatesRecordedV22, candidatesRecordedV12, attemptFailed, angleFailed, assessmentRecorded, assessmentFailed, deduplicationRecorded, verificationPlanned, verdictsVersionOf, verdictsRecorded, verdictsRecordedV22, verdictsRecordedV12, groupUnverified, rankingRecorded, decisionsRecorded, decisionsRecordedV32, decisionsRecordedV22, decisionsRecordedV12, explanationVersionOf, versionHasRisk, explanationConfiguredAt, explanationRecorded, explanationRecordedV42, explanationRecordedV32, explanationRecordedV22, explanationRecordedV12, reportWritten, reportWrittenV12, reviewReducers;
+var judgesConditions, conditionsJudgeOf, invalid, unsettled, unsurveyed, unpinnedCodex, configuredV20, configuredV22, configuredV23, configuredV19, configuredV18, configuredV17, configuredV16, configured, configuredV14, configuredV13, configuredV12, configuredV11, configuredV10, configuredV9, configuredV8, configuredV7, configuredV6, configuredV5, configuredV4, configuredV3, configuredV2, configuredV1, limitsChanged, phaseStarted, phaseFinished, worktreeChecked, worktreeCheckedV12, candidatesRecorded, candidatesRecordedV22, candidatesRecordedV12, attemptFailed, angleFailed, assessmentRecorded, assessmentFailed, deduplicationRecorded, verificationPlanned, verdictsVersionOf, verdictsRecorded, verdictsRecordedV22, verdictsRecordedV12, groupUnverified, rankingRecorded, decisionsRecorded, decisionsRecordedV32, decisionsRecordedV22, decisionsRecordedV12, explanationVersionOf, versionHasRisk, explanationConfiguredAt, explanationRecorded, explanationRecordedV42, explanationRecordedV32, explanationRecordedV22, explanationRecordedV12, reportWritten, reportWrittenV12, reviewReducers;
 var init_review_fold = __esm({
   "src/checkpoint/review-fold.ts"() {
     "use strict";
@@ -25637,6 +25670,10 @@ var init_review_fold = __esm({
     unpinnedCodex = (runtime, worktree) => ({ codex: runtime === "codex" && !worktree.startsWith("/") ? { windowsSandbox: "unelevated" } : null });
     configuredV20 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, "19", payload.settings.values["related.repositories"]);
     configuredV22 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, "21", payload.settings.values["related.repositories"]);
+    configuredV23 = (state, payload, event) => {
+      const configured2 = explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, "21", payload.settings.values["related.repositories"]);
+      return withReview(configured2, { ...configured2.review, worstCaseLimits: true }, event);
+    };
     configuredV19 = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: true }, payload.settings.values["related.repositories"]);
     configuredV18 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, "17");
     configuredV17 = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: true });
@@ -25848,6 +25885,7 @@ var init_review_fold = __esm({
       "review.configured@20": configuredV20,
       "review.configured@21": configuredV19,
       "review.configured@22": configuredV22,
+      "review.configured@23": configuredV23,
       "limits.changed@1": limitsChanged,
       "phase.started@1": phaseStarted,
       "phase.started@2": phaseStarted,
@@ -26511,6 +26549,11 @@ var init_markers = __esm({
 });
 
 // src/checkpoint/publish-fold.ts
+function preparedVersion(review2, prepared2) {
+  if (!("approval" in prepared2)) return publicationVersion(prepared2);
+  if (review2.worstCaseLimits) return 4;
+  return recordsResponses(review2.configuration) ? 3 : 2;
+}
 function postedReviewUrl(run2) {
   for (const publication of run2.publications) if (publication.status === "posted") return publication.posted.review.url;
   return null;
@@ -26534,15 +26577,19 @@ function leavesPolicyFile(scope) {
   if (scope.excluded.count !== scope.excluded.paths.length) return false;
   return !scope.files.some((file2) => file2.path === policyFileV1) && !scope.excluded.paths.includes(policyFileV1);
 }
-function minimumProblem(review2, scope, policy) {
+function frozenLimits(version2, policy) {
+  if (version2 === 4) return approvalLimitsV2[policy];
+  return { grade: null, worstCase: approvalLimitsV1[policy] };
+}
+function minimumProblem(review2, scope, policy, limits) {
   const grades = reviewVocabularyV16.riskGrades;
   const assessed = review2.assessment?.kind === "recorded" ? review2.assessment.assessment : null;
   const grade2 = review2.personGrade?.grade ?? assessed?.grade ?? null;
   const worstCase = review2.personGrade?.grade ?? assessed?.worstCase ?? null;
   if (grade2 === null || worstCase === null) return "approves a change that has no grade of the risk";
   if (grade2 === "high") return "approves a change whose grade of the risk is high";
-  const limit = approvalLimitsV1[policy];
-  if (grades.indexOf(worstCase) > grades.indexOf(limit)) return `approves a change whose worst case, ${worstCase}, is above the limit of ${policy}, ${limit}`;
+  if (limits.grade !== null && grades.indexOf(grade2) > grades.indexOf(limits.grade)) return `approves a change whose grade of the risk, ${grade2}, is above the limit of ${policy}, ${limits.grade}`;
+  if (grades.indexOf(worstCase) > grades.indexOf(limits.worstCase)) return `approves a change whose worst case, ${worstCase}, is above the limit of ${policy}, ${limits.worstCase}`;
   if (!leavesPolicyFile(scope)) return "approves a change that edits the repository's file, or one that does not name every path it excluded";
   return null;
 }
@@ -26561,7 +26608,7 @@ function requireOpen(current, marker, event, verb) {
   if (last?.status !== "prepared" || last.prepared.marker !== marker) throw invalid(event, `${verb} the publication ${marker}, which no open publication of the run is`);
   return last.prepared;
 }
-var publicationVersion, preparedVersion, postedVersion, policyFileV1, publishPrepared, settled, publishPosted, publishDropped, publishReducers;
+var publicationVersion, postedVersion, policyFileV1, publishPrepared, settled, publishPosted, publishDropped, publishReducers;
 var init_publish_fold = __esm({
   "src/checkpoint/publish-fold.ts"() {
     "use strict";
@@ -26570,7 +26617,6 @@ var init_publish_fold = __esm({
     init_review_fold();
     init_settings_state();
     publicationVersion = (prepared2) => "approval" in prepared2 ? 2 : 1;
-    preparedVersion = (review2, prepared2) => "approval" in prepared2 && recordsResponses(review2.configuration) ? 3 : publicationVersion(prepared2);
     postedVersion = (posted) => "state" in posted ? 2 : 1;
     policyFileV1 = ".deep-review/config.toml";
     publishPrepared = (state, payload, event) => {
@@ -26596,17 +26642,20 @@ var init_publish_fold = __esm({
       const version2 = publicationVersion(payload);
       if (policy !== null && version2 === 1) throw invalid(event, "prepares a publication at version 1 in a run that records the policy of its review, which prepares them at version 2");
       if (policy === null && version2 === 2) throw invalid(event, `prepares a publication at version ${String(event.version)} in a run that records no policy of its review, which prepares them at version 1`);
+      const limits = current.review?.worstCaseLimits === true;
+      if (limits && event.version !== 4) throw invalid(event, `prepares a publication at version ${String(event.version)} in a run configured at review.configured@23, which prepares them at version 4`);
+      if (!limits && event.version === 4) throw invalid(event, "prepares a publication at version 4 in a run not configured at review.configured@23, which prepares them at version 3 or lower");
       const responses = current.review !== null && recordsResponses(current.review.configuration);
       if (responses && event.version === 2) throw invalid(event, "prepares a publication at version 2 in a run that records the 3 settings of the response to an existing finding, which prepares them at version 3");
       if (!responses && event.version === 3) throw invalid(event, "prepares a publication at version 3 in a run that records no setting of the response to an existing finding, which prepares them at version 2");
-      if (event.version === 3) requireLeftBySettings(current.review, payload, event);
+      if (event.version === 3 || event.version === 4) requireLeftBySettings(current.review, payload, event);
       if ("approval" in payload && policy !== null) {
         const { approval } = payload;
         if (approval.policy !== policy.policy || approval.layer !== policy.layer) throw invalid(event, `decides with the policy ${approval.policy} set by ${approval.layer}, not the run's, ${policy.policy} set by ${policy.layer}`);
         if (payload.event === "APPROVE") {
           const review2 = current.review;
           if (review2.continuedFrom !== null) throw invalid(event, "approves a run that was continued into its fix pass, which never approves");
-          const problem = approval.policy === "never" ? "approves with the policy never" : minimumProblem(review2, scope, approval.policy);
+          const problem = approval.policy === "never" ? "approves with the policy never" : minimumProblem(review2, scope, approval.policy, frozenLimits(event.version, approval.policy));
           if (problem !== null) throw invalid(event, problem);
         }
       }
@@ -26633,6 +26682,7 @@ var init_publish_fold = __esm({
       "publish.prepared@1": publishPrepared,
       "publish.prepared@2": publishPrepared,
       "publish.prepared@3": publishPrepared,
+      "publish.prepared@4": publishPrepared,
       "publish.posted@1": publishPosted,
       "publish.posted@2": publishPosted,
       "publish.dropped@1": publishDropped
@@ -30580,7 +30630,7 @@ var init_settings = __esm({
         defaultWords: defaultApprovalPolicy,
         example: "clean",
         flag: null,
-        describe: "When the review that deep-review publish posts on a pull request is an approval and not a comment. never makes the review a comment in each case. clean approves when deep-review decides to fix nothing and to ask nothing, and the grade of the risk and its worst case are low. minor-ok approves when deep-review decides no fix and no question for a critical or major finding, and the grade and the worst case are low or medium. The conditions use each answer and each grade that a person records with deep-review answer."
+        describe: "When the review that deep-review publish posts on a pull request is an approval and not a comment. never makes the review a comment in each case. clean approves when deep-review decides to fix nothing and to ask nothing, and the grade of the risk and its worst case are low. minor-ok approves when deep-review decides no fix and no question for a critical or major finding, and the grade and the worst case are low or medium. minor-ok-any-worst-case approves when deep-review decides no fix and no question for a critical or major finding, and the grade of the risk is low or medium. With this value, the worst case prevents no approval. The conditions use each answer and each grade that a person records with deep-review answer."
       }),
       "findings.existing.critical": existingSetting("critical"),
       "findings.existing.major": existingSetting("major"),
@@ -35079,16 +35129,6 @@ function settingsRecordV2Of(resolved, configuration) {
     notFollowed: notFollowedOf(resolved, names2, namedByRecordV2)
   };
 }
-function settingsRecordV3Of(resolved, configuration) {
-  const names2 = recordedNames(configuration, 3);
-  const recorded = settingsRecordV2Of(resolved, configuration);
-  return {
-    ...recorded,
-    values: { ...recorded.values, "review.approval": resolvedValue(resolved, "review.approval") ?? defaultApprovalPolicy },
-    layers: Object.fromEntries(names2.map((name) => [name, resolved.values[name].layer])),
-    notFollowed: notFollowedOf(resolved, names2, namedByRecordV3)
-  };
-}
 function existingValuesOf(resolved) {
   const critical = resolvedValue(resolved, "findings.existing.critical") ?? defaultExistingResponse;
   if (critical === "leave") throw new Error("findings.existing.critical resolved to leave, which its schema refuses");
@@ -35108,16 +35148,6 @@ function settingsRecordV4Of(resolved, configuration) {
     notFollowed: notFollowedOf(resolved, names2, namedByRecordV4)
   };
 }
-function settingsRecordV5Of(resolved, configuration) {
-  const names2 = recordedNames(configuration, 5);
-  const recorded = settingsRecordV3Of(resolved, configuration);
-  return {
-    ...recorded,
-    values: { ...recorded.values, ...existingValuesOf(resolved) },
-    layers: Object.fromEntries(names2.map((name) => [name, resolved.values[name].layer])),
-    notFollowed: notFollowedOf(resolved, names2, namedByRecordV5)
-  };
-}
 function relatedValuesOf(resolved) {
   return {
     "related.repositories": [...resolvedValue(resolved, "related.repositories") ?? []],
@@ -35134,16 +35164,6 @@ function settingsRecordV6Of(resolved, configuration) {
     notFollowed: notFollowedOf(resolved, names2, namedByRecordV6)
   };
 }
-function settingsRecordV7Of(resolved, configuration) {
-  const names2 = recordedNames(configuration, 7);
-  const recorded = settingsRecordV5Of(resolved, configuration);
-  return {
-    ...recorded,
-    values: { ...recorded.values, ...relatedValuesOf(resolved) },
-    layers: Object.fromEntries(names2.map((name) => [name, resolved.values[name].layer])),
-    notFollowed: notFollowedOf(resolved, names2, namedByRecordV7)
-  };
-}
 function settingsRecordV8Of(resolved, configuration) {
   const names2 = recordedNames(configuration, 8);
   const recorded = settingsRecordV6Of(resolved, configuration);
@@ -35153,13 +35173,19 @@ function settingsRecordV8Of(resolved, configuration) {
     ...recordMetadataOf(resolved, names2, namedByRecordV8)
   };
 }
-function settingsRecordV9Of(resolved, configuration) {
-  const names2 = recordedNames(configuration, 9);
-  const recorded = settingsRecordV7Of(resolved, configuration);
+function settingsRecordV10Of(resolved, configuration) {
+  const names2 = recordedNames(configuration, 10);
+  const recorded = settingsRecordV2Of(resolved, configuration);
   return {
     ...recorded,
-    values: { ...recorded.values, "related.context": [...resolvedValue(resolved, "related.context") ?? []] },
-    ...recordMetadataOf(resolved, names2, namedByRecordV9)
+    values: {
+      ...recorded.values,
+      "review.approval": resolvedValue(resolved, "review.approval") ?? defaultApprovalPolicy,
+      ...existingValuesOf(resolved),
+      ...relatedValuesOf(resolved),
+      "related.context": [...resolvedValue(resolved, "related.context") ?? []]
+    },
+    ...recordMetadataOf(resolved, names2, namedByRecordV10)
   };
 }
 function fixSettingsRecordOf(resolved) {
@@ -35210,7 +35236,7 @@ function settingOf(configuration, name) {
   if (field !== void 0) return { value: field, layer };
   return { value: recorded?.value === void 0 ? unrecorded(name) : recorded.value, layer };
 }
-var namedByRecordV1, namedByRecordV2, namedByRecordV3, namedByRecordV4, namedByRecordV5, namedByRecordV6, namedByRecordV7, namedByRecordV8, namedByRecordV9, recordV2Names, recordV3Names, existingNames, relatedNames, addedNames, settingsRecordVersion, fixSideNames, maxRecordedIgnored, maxIgnoredNameLength, unrecorded;
+var namedByRecordV1, namedByRecordV2, namedByRecordV4, namedByRecordV6, namedByRecordV8, namedByRecordV10, recordV2Names, recordV3Names, existingNames, relatedNames, addedNames, settingsRecordVersion, fixSideNames, maxRecordedIgnored, maxIgnoredNameLength, unrecorded;
 var init_record = __esm({
   "src/config/record.ts"() {
     "use strict";
@@ -35220,13 +35246,10 @@ var init_record = __esm({
     init_settings();
     namedByRecordV1 = (name) => recordedSettingsV1.names.includes(name);
     namedByRecordV2 = (name) => recordedSettingsV2.names.includes(name);
-    namedByRecordV3 = (name) => recordedSettingsV3.names.includes(name);
     namedByRecordV4 = (name) => recordedSettingsV4.names.includes(name);
-    namedByRecordV5 = (name) => recordedSettingsV5.names.includes(name);
     namedByRecordV6 = (name) => recordedSettingsV6.names.includes(name);
-    namedByRecordV7 = (name) => recordedSettingsV7.names.includes(name);
     namedByRecordV8 = (name) => recordedSettingsV8.names.includes(name);
-    namedByRecordV9 = (name) => recordedSettingsV9.names.includes(name);
+    namedByRecordV10 = (name) => recordedSettingsV10.names.includes(name);
     recordV2Names = ["review.language", "github.executable", "github.args"];
     recordV3Names = ["review.approval"];
     existingNames = recordedSettingsV4.existing;
@@ -35240,7 +35263,8 @@ var init_record = __esm({
       6: [...existingNames, ...relatedNames],
       7: [...recordV2Names, ...recordV3Names, ...existingNames, ...relatedNames],
       8: [...existingNames, ...relatedNames, "related.context"],
-      9: [...recordV2Names, ...recordV3Names, ...existingNames, ...relatedNames, "related.context"]
+      9: [...recordV2Names, ...recordV3Names, ...existingNames, ...relatedNames, "related.context"],
+      10: [...recordV2Names, ...recordV3Names, ...existingNames, ...relatedNames, "related.context"]
     };
     settingsRecordVersion = (configuration) => {
       if (configuration.settings === null) return 1;
@@ -40591,14 +40615,15 @@ var init_pull_request_words = __esm({
       accountLabel: "Account",
       policyMeanings: {
         clean: "`clean`: deep-review approves when no finding is left to fix or to ask, when the grade and the worst case of the risk are `low`, and when the change does not edit the repository's file.",
-        "minor-ok": "`minor-ok`: deep-review approves when no critical or major finding is left to fix or to ask, when the grade and the worst case of the risk are `medium` at most, and when the change does not edit the repository's file."
+        "minor-ok": "`minor-ok`: deep-review approves when no critical or major finding is left to fix or to ask, when the grade and the worst case of the risk are `medium` at most, and when the change does not edit the repository's file.",
+        "minor-ok-any-worst-case": "`minor-ok-any-worst-case`: deep-review approves when no critical or major finding is left to fix or to ask, when the grade of the risk is `medium` at most, and when the change does not edit the repository's file. The worst case of the risk prevents no approval."
       },
       approvalNotices: {
         code: "Code of deep-review gave this approval. It used the record of this review and the policy above. No person read the diff to give this approval. On GitHub, this is the approval of the account above.",
         person: "Code of deep-review gave this approval. It used the record of this review and the policy above. The command `deep-review answer` recorded data that this approval used, and deep-review does not know who ran that command. On GitHub, this is the approval of the account above."
       },
       approvalColumns: { condition: "Condition", requires: "The policy requires", review: "This review" },
-      approvalFindingsRows: { clean: "Findings to fix or to ask", "minor-ok": "Critical or major findings to fix or to ask" },
+      approvalFindingsRows: { clean: "Findings to fix or to ask", "minor-ok": "Critical or major findings to fix or to ask", "minor-ok-any-worst-case": "Critical or major findings to fix or to ask" },
       policyFileRow: "Edit of the repository's file",
       personGradeValue: "graded by a person",
       answersUsedLabel: "Answers the conditions used",
@@ -40621,11 +40646,17 @@ var init_pull_request_words = __esm({
       notMetLabel: "Not met",
       requiresNone: "the policy requires none",
       requiresLimit: "the policy requires",
-      findingsReasonLabels: { clean: "findings to fix or to ask", "minor-ok": "critical or major findings to fix or to ask" },
+      findingsReasonLabels: { clean: "findings to fix or to ask", "minor-ok": "critical or major findings to fix or to ask", "minor-ok-any-worst-case": "critical or major findings to fix or to ask" },
       policyFileReasonLabels: { edits: "the change edits the repository's file", unnamed: "the run does not name each path it excluded, so the change can edit the repository's file" },
       approvalLeftLabel: "Findings a setting leaves",
       approvalLeftLabels: { settings: "Settings", person: "With an origin a person recorded in this run", carried: "With an origin from an earlier run", others: "Other findings" },
       leftBySettingValue: "left by a setting",
+      noLimitValue: "no limit",
+      unconfirmedLabel: "Facts not confirmed",
+      unconfirmedNotices: {
+        one: "deep-review did not confirm this fact. It did not prevent this approval, because this policy sets no limit for the worst case.",
+        many: "deep-review did not confirm these facts. They did not prevent this approval, because this policy sets no limit for the worst case."
+      },
       approvalReasonLabels: {
         "not-graded": "no grade of the risk",
         grade: "risk of the change",
@@ -41024,14 +41055,15 @@ var init_pull_request_words = __esm({
       accountLabel: "\uACC4\uC815",
       policyMeanings: {
         clean: "`clean`: \uC218\uC815\uD558\uAC70\uB098 \uC9C8\uBB38\uD560 \uC9C0\uC801 \uC0AC\uD56D\uC774 \uC5C6\uACE0, \uC704\uD5D8 \uB4F1\uAE09\uACFC \uCD5C\uC545\uC758 \uACBD\uC6B0\uAC00 \uBAA8\uB450 `low`\uC774\uBA70, \uBCC0\uACBD\uC774 \uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C\uC744 \uACE0\uCE58\uC9C0 \uC54A\uC744 \uB54C deep-review\uAC00 \uC2B9\uC778\uD569\uB2C8\uB2E4.",
-        "minor-ok": "`minor-ok`: \uC218\uC815\uD558\uAC70\uB098 \uC9C8\uBB38\uD560 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D\uC774 \uC5C6\uACE0, \uC704\uD5D8 \uB4F1\uAE09\uACFC \uCD5C\uC545\uC758 \uACBD\uC6B0\uAC00 \uBAA8\uB450 `medium` \uC774\uD558\uC774\uBA70, \uBCC0\uACBD\uC774 \uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C\uC744 \uACE0\uCE58\uC9C0 \uC54A\uC744 \uB54C deep-review\uAC00 \uC2B9\uC778\uD569\uB2C8\uB2E4."
+        "minor-ok": "`minor-ok`: \uC218\uC815\uD558\uAC70\uB098 \uC9C8\uBB38\uD560 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D\uC774 \uC5C6\uACE0, \uC704\uD5D8 \uB4F1\uAE09\uACFC \uCD5C\uC545\uC758 \uACBD\uC6B0\uAC00 \uBAA8\uB450 `medium` \uC774\uD558\uC774\uBA70, \uBCC0\uACBD\uC774 \uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C\uC744 \uACE0\uCE58\uC9C0 \uC54A\uC744 \uB54C deep-review\uAC00 \uC2B9\uC778\uD569\uB2C8\uB2E4.",
+        "minor-ok-any-worst-case": "`minor-ok-any-worst-case`: \uC218\uC815\uD558\uAC70\uB098 \uC9C8\uBB38\uD560 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D\uC774 \uC5C6\uACE0, \uC704\uD5D8 \uB4F1\uAE09\uC774 `medium` \uC774\uD558\uC774\uBA70, \uBCC0\uACBD\uC774 \uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C\uC744 \uACE0\uCE58\uC9C0 \uC54A\uC744 \uB54C deep-review\uAC00 \uC2B9\uC778\uD569\uB2C8\uB2E4. \uC704\uD5D8\uC758 \uCD5C\uC545\uC758 \uACBD\uC6B0\uB294 \uC2B9\uC778\uC744 \uB9C9\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4."
       },
       approvalNotices: {
         code: "deep-review\uC758 \uCF54\uB4DC\uAC00 \uC774 \uB9AC\uBDF0\uC758 \uAE30\uB85D\uACFC \uC704\uC758 \uC815\uCC45\uC73C\uB85C \uC774 \uC2B9\uC778\uC744 \uD588\uC2B5\uB2C8\uB2E4. \uC774 \uC2B9\uC778\uC744 \uC704\uD574 diff\uB97C \uC77D\uC740 \uC0AC\uB78C\uC740 \uC5C6\uC2B5\uB2C8\uB2E4. GitHub\uC5D0\uC11C \uC774 \uC2B9\uC778\uC740 \uC704 \uACC4\uC815\uC758 \uC2B9\uC778\uC785\uB2C8\uB2E4.",
         person: "deep-review\uC758 \uCF54\uB4DC\uAC00 \uC774 \uB9AC\uBDF0\uC758 \uAE30\uB85D\uACFC \uC704\uC758 \uC815\uCC45\uC73C\uB85C \uC774 \uC2B9\uC778\uC744 \uD588\uC2B5\uB2C8\uB2E4. \uC774 \uC2B9\uC778\uC740 `deep-review answer` \uBA85\uB839\uC774 \uAE30\uB85D\uD55C \uB370\uC774\uD130\uB97C \uC37C\uC73C\uBA70, deep-review\uB294 \uB204\uAC00 \uADF8 \uBA85\uB839\uC744 \uC2E4\uD589\uD588\uB294\uC9C0 \uC54C\uC9C0 \uBABB\uD569\uB2C8\uB2E4. GitHub\uC5D0\uC11C \uC774 \uC2B9\uC778\uC740 \uC704 \uACC4\uC815\uC758 \uC2B9\uC778\uC785\uB2C8\uB2E4."
       },
       approvalColumns: { condition: "\uC870\uAC74", requires: "\uC815\uCC45\uC758 \uC694\uAD6C", review: "\uC774 \uB9AC\uBDF0" },
-      approvalFindingsRows: { clean: "\uC218\uC815\uD558\uAC70\uB098 \uC9C8\uBB38\uD560 \uC9C0\uC801 \uC0AC\uD56D", "minor-ok": "\uC218\uC815\uD558\uAC70\uB098 \uC9C8\uBB38\uD560 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D" },
+      approvalFindingsRows: { clean: "\uC218\uC815\uD558\uAC70\uB098 \uC9C8\uBB38\uD560 \uC9C0\uC801 \uC0AC\uD56D", "minor-ok": "\uC218\uC815\uD558\uAC70\uB098 \uC9C8\uBB38\uD560 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D", "minor-ok-any-worst-case": "\uC218\uC815\uD558\uAC70\uB098 \uC9C8\uBB38\uD560 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D" },
       policyFileRow: "\uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C\uC758 \uC218\uC815",
       personGradeValue: "\uC0AC\uB78C\uC774 \uB9E4\uAE34 \uB4F1\uAE09",
       answersUsedLabel: "\uC870\uAC74\uC774 \uC4F4 \uB2F5\uBCC0",
@@ -41054,11 +41086,17 @@ var init_pull_request_words = __esm({
       notMetLabel: "\uCDA9\uC871\uD558\uC9C0 \uBABB\uD55C \uC870\uAC74",
       requiresNone: "\uC815\uCC45\uC758 \uC694\uAD6C: \uC5C6\uC74C",
       requiresLimit: "\uC815\uCC45\uC758 \uC694\uAD6C",
-      findingsReasonLabels: { clean: "\uC218\uC815\uD558\uAC70\uB098 \uC9C8\uBB38\uD560 \uC9C0\uC801 \uC0AC\uD56D", "minor-ok": "\uC218\uC815\uD558\uAC70\uB098 \uC9C8\uBB38\uD560 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D" },
+      findingsReasonLabels: { clean: "\uC218\uC815\uD558\uAC70\uB098 \uC9C8\uBB38\uD560 \uC9C0\uC801 \uC0AC\uD56D", "minor-ok": "\uC218\uC815\uD558\uAC70\uB098 \uC9C8\uBB38\uD560 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D", "minor-ok-any-worst-case": "\uC218\uC815\uD558\uAC70\uB098 \uC9C8\uBB38\uD560 critical \uB610\uB294 major \uC9C0\uC801 \uC0AC\uD56D" },
       policyFileReasonLabels: { edits: "\uBCC0\uACBD\uC774 \uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C\uC744 \uACE0\uCE68", unnamed: "\uC2E4\uD589\uC774 \uC81C\uC678\uD55C \uACBD\uB85C\uB97C \uBAA8\uB450 \uBC1D\uD788\uC9C0 \uC54A\uC544, \uBCC0\uACBD\uC774 \uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C\uC744 \uACE0\uCE60 \uC218 \uC788\uC74C" },
       approvalLeftLabel: "\uC124\uC815\uC5D0 \uB530\uB77C \uACE0\uCE58\uB77C\uACE0 \uC694\uAD6C\uD558\uC9C0 \uC54A\uC740 \uC9C0\uC801 \uC0AC\uD56D",
       approvalLeftLabels: { settings: "\uC124\uC815", person: "\uC774 \uC2E4\uD589\uC5D0\uC11C \uC0AC\uB78C\uC774 \uACB0\uD568\uC774 \uC0DD\uAE34 \uC2DC\uC810\uC744 \uAE30\uB85D\uD55C \uAC83", carried: "\uC774\uC804 \uC2E4\uD589\uC758 \uAE30\uB85D\uC744 \uBC18\uC601\uD55C \uAC83", others: "\uADF8 \uBC16\uC758 \uC9C0\uC801 \uC0AC\uD56D" },
       leftBySettingValue: "\uC124\uC815\uC5D0 \uB530\uB77C \uC694\uAD6C\uD558\uC9C0 \uC54A\uC74C",
+      noLimitValue: "\uD55C\uB3C4 \uC5C6\uC74C",
+      unconfirmedLabel: "\uD655\uC778\uD558\uC9C0 \uBABB\uD55C \uC0AC\uC2E4",
+      unconfirmedNotices: {
+        one: "deep-review\uAC00 \uC774 \uC0AC\uC2E4\uC744 \uD655\uC778\uD558\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4. \uC774 \uC815\uCC45\uC740 \uCD5C\uC545\uC758 \uACBD\uC6B0\uC5D0 \uD55C\uB3C4\uB97C \uB450\uC9C0 \uC54A\uC73C\uBBC0\uB85C, \uC774 \uC0AC\uC2E4\uC740 \uC774 \uC2B9\uC778\uC744 \uB9C9\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.",
+        many: "deep-review\uAC00 \uC774 \uC0AC\uC2E4\uB4E4\uC744 \uD655\uC778\uD558\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4. \uC774 \uC815\uCC45\uC740 \uCD5C\uC545\uC758 \uACBD\uC6B0\uC5D0 \uD55C\uB3C4\uB97C \uB450\uC9C0 \uC54A\uC73C\uBBC0\uB85C, \uC774 \uC0AC\uC2E4\uB4E4\uC740 \uC774 \uC2B9\uC778\uC744 \uB9C9\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4."
+      },
       approvalReasonLabels: {
         "not-graded": "\uC704\uD5D8 \uB4F1\uAE09 \uC5C6\uC74C",
         grade: "\uBCC0\uACBD\uC758 \uC704\uD5D8",
@@ -45417,7 +45455,7 @@ async function runPass(options2, log, continuing) {
     if (configure2 !== null) {
       state = append(checkpoint, state, [{ kind: "review.configured", version: configure2.version, payload: configure2.payload }]);
       const pinnedNow = configure2.payload;
-      const language = configure2.version === 22 ? `; it explains its review in ${configure2.payload.settings.values["review.language"]}, its writer answering at version 5` : "";
+      const language = configure2.version === 23 ? `; it explains its review in ${configure2.payload.settings.values["review.language"]}, its writer answering at version 5` : "";
       const continues = (options2.fix ?? null) !== null && continuesAfterReport(state, options2.scope) ? `; ${continuedAfterReportWords}` : "";
       log(`run ${runId}: configured for ${pinnedNow.runtime} ${pinnedNow.version}, models ${pinnedNow.models.strong} and ${pinnedNow.models.fast}${pinnedNow.fix ? ", with the fix pass" : ""}${pinnedNow.codex === null ? "" : `, Codex Windows sandbox ${pinnedNow.codex.windowsSandbox}`}; the reviewer's own rules: ${pinnedNow.survey.userRules}${language}${continues}`);
       for (const line of configuredLines(runId, configure2.resolved)) log(line);
@@ -45955,8 +45993,8 @@ async function openRun(context) {
       const version2 = await qualify2(context.adapter, executable, executableArgs, toolsPath, context, null);
       const { checks, fixes, survey, ...rest2 } = policyResolved;
       const payload = { ...rest2, roles: [...policyResolved.roles], executable, executableArgs, version: version2, fix: fix !== null, checks: fix === null ? null : checks, fixes: fix === null ? null : fixes, survey };
-      configure2 = explains ? { version: 22, payload: { ...payload, settings: settingsRecordV9Of(resolved, payload) }, resolved } : { version: 21, payload: { ...payload, settings: settingsRecordV8Of(resolved, payload) }, resolved };
-      const recordable = (configure2.version === 22 ? reviewConfiguredV22 : reviewConfiguredV21).safeParse(configure2.payload);
+      configure2 = explains ? { version: 23, payload: { ...payload, settings: settingsRecordV10Of(resolved, payload) }, resolved } : { version: 21, payload: { ...payload, settings: settingsRecordV8Of(resolved, payload) }, resolved };
+      const recordable = (configure2.version === 23 ? reviewConfiguredV23 : reviewConfiguredV21).safeParse(configure2.payload);
       if (!recordable.success) throw new Error(`The engine built a configuration its ledger refuses, so no run is created: ${recordable.error.message}`);
     }
     const state = found ?? checkpoint.createRun({ worktree: context.worktree });
@@ -46699,14 +46737,14 @@ function noRefusedApproval(publications) {
   return !publications.some((publication, index2) => approving(publication) && refused422(publication) && !refused422(publications[index2 + 1]));
 }
 function ledgerConditions(inputs) {
-  const { limit } = approvingPolicies[inputs.policy];
+  const { gradeLimit, worstCaseLimit } = approvingPolicies[inputs.policy];
   const grades = inputs.grades;
   const assessor = (part) => grades?.source === "person" ? { assessor: grades.assessor?.[part] ?? null } : {};
   return {
     findings: findingsCondition(inputs),
     graded: { holds: grades !== null, source: grades?.source ?? null },
-    grade: grades === null ? null : { holds: within(grades.grade, limit) && grades.grade !== "high", grade: grades.grade, limit, ...assessor("grade") },
-    "worst-case": grades === null ? null : { holds: within(grades.worstCase, limit), worstCase: grades.worstCase, limit, ...assessor("worstCase") },
+    grade: grades === null ? null : { holds: within(grades.grade, gradeLimit) && grades.grade !== "high", grade: grades.grade, limit: gradeLimit, ...assessor("grade") },
+    "worst-case": grades === null ? null : { holds: within(grades.worstCase, worstCaseLimit), worstCase: grades.worstCase, limit: worstCaseLimit, ...assessor("worstCase") },
     "policy-file": { holds: leavesPolicyFile2(inputs.scope) },
     continuation: { holds: !inputs.continued },
     refusal: { holds: noRefusedApproval(inputs.publications) }
@@ -46750,8 +46788,9 @@ var init_approval = __esm({
     init_files();
     init_vocabulary();
     approvingPolicies = {
-      clean: { severities: ["critical", "major", "minor"], limit: "low" },
-      "minor-ok": { severities: ["critical", "major"], limit: "medium" }
+      clean: { severities: ["critical", "major", "minor"], gradeLimit: "low", worstCaseLimit: "low" },
+      "minor-ok": { severities: ["critical", "major"], gradeLimit: "medium", worstCaseLimit: "medium" },
+      "minor-ok-any-worst-case": { severities: ["critical", "major"], gradeLimit: "medium", worstCaseLimit: "high" }
     };
     leftBySettingOf = (findings) => findings !== null && "left" in findings ? findings.left : [];
     approving = (publication) => "event" in publication.prepared && publication.prepared.event === "APPROVE";
@@ -47344,7 +47383,8 @@ function approvalBlock(view, say) {
   const table = factsTable([words.approvalColumns.condition, words.approvalColumns.requires, words.approvalColumns.review], [
     [words.approvalFindingsRows[policy], words.none, String(findings.findings.length)],
     [words.riskGradeLabel, codeSpan(grade2.limit), gradeValue(view, grade2.grade, person)],
-    [words.riskWorstCaseLabel, codeSpan(worstCase.limit), gradeValue(view, worstCase.worstCase, person)],
+    // The limit `high` excludes no worst case, so the row gives the fixed value of no limit (R4, TD1 of a policy that approves with any worst case).
+    [words.riskWorstCaseLabel, worstCase.limit === "high" ? words.noLimitValue : codeSpan(worstCase.limit), gradeValue(view, worstCase.worstCase, person)],
     [words.policyFileRow, words.none, words.none]
   ]);
   const number5 = (id) => String(view.brief.numbers.get(id) ?? "?");
@@ -47352,7 +47392,16 @@ function approvalBlock(view, say) {
     [words.answersUsedLabel, valueList(used.slice(0, maxNamedAnswers).map((given) => `${words.findingLabel} ${number5(given.finding)}: ${words.optionLabel} ${String(given.option + 1)}, ${words.optionValues[given.edits ? "edits" : "keeps"]}`))],
     ...used.length > maxNamedAnswers ? [[words.otherAnswersLabel, String(used.length - maxNamedAnswers)]] : []
   ])];
-  return [[head2], [words.policyMeanings[policy]], [words.approvalNotices[approvalSourceOf(approval)]], details(words.approvalMoreSummary, table, answers, leftBySettingLine(view, findings), [notUsedLine(view, policy, approval)], looksItems(view), repositoryLine(view, say))];
+  return [[head2], [words.policyMeanings[policy]], [words.approvalNotices[approvalSourceOf(approval)]], unconfirmedLine(view, approved, say), details(words.approvalMoreSummary, table, answers, leftBySettingLine(view, findings), [notUsedLine(view, policy, approval)], looksItems(view), repositoryLine(view, say))];
+}
+function unconfirmedLine(view, approved, say) {
+  const { grade: grade2, worstCase } = approved;
+  if (worstCase.limit !== "high" || riskGrades.indexOf(worstCase.worstCase) <= riskGrades.indexOf(grade2.grade)) return [];
+  const count3 = view.review.assessment?.kind === "recorded" ? view.review.assessment.assessment.unconfirmed.length : 0;
+  if (count3 === 0) return [];
+  const { words } = view;
+  const number5 = say === null ? String(count3) : `[${String(count3)}](#${looksAnchor})`;
+  return [`${factsLine([[words.unconfirmedLabel, number5], [words.riskWorstCaseLabel, codeSpan(worstCase.worstCase)]])} ${words.unconfirmedNotices[count3 === 1 ? "one" : "many"]}`];
 }
 function leftBySettingLine(view, findings) {
   const left = leftBySettingOf(findings);
@@ -47385,7 +47434,7 @@ function notUsedLine(view, policy, approval) {
   const minor = view.findings.filter((finding) => finding.finding.severity === "minor" && finding.decision !== null && finding.decision.decision !== "leave");
   const bySetting = minor.filter((finding) => finding.demand.current.reason === "setting").length;
   const byDecision = minor.filter((finding) => finding.demand.current.reason !== "setting");
-  const minorFacts = policy !== "minor-ok" ? [] : [[words.notUsedLabels.minor, valueList([...["fix", "ask", "fix-against-rule"].map((value) => `${words.decisionValues[value]} ${String(byDecision.filter((finding) => decisionValue(finding) === value).length)}`), ...bySetting === 0 ? [] : [`${words.leftBySettingValue} ${String(bySetting)}`]])]];
+  const minorFacts = approvingPolicies[policy].severities.includes("minor") ? [] : [[words.notUsedLabels.minor, valueList([...["fix", "ask", "fix-against-rule"].map((value) => `${words.decisionValues[value]} ${String(byDecision.filter((finding) => decisionValue(finding) === value).length)}`), ...bySetting === 0 ? [] : [`${words.leftBySettingValue} ${String(bySetting)}`]])]];
   const { grade: grade2, graded } = approval.conditions;
   const worstCase = approval.conditions["worst-case"];
   const assessor = graded?.source !== "person" ? [] : [[words.notUsedLabels.assessor, grade2?.assessor == null || worstCase?.assessor == null ? words.noAssessorGrade : `${codeSpan(grade2.assessor)}, ${codeSpan(worstCase.assessor)} (${words.notUsedValue})`]];
@@ -48575,7 +48624,7 @@ var init_publish = __esm({
     recordedState = (state) => reviewStates.includes(state) ? state : null;
     reasonWords = {
       "policy-never": "the policy is never",
-      findings: { clean: "a finding is left to fix or to ask", "minor-ok": "a critical or major finding is left to fix or to ask" },
+      findings: { clean: "a finding is left to fix or to ask", "minor-ok": "a critical or major finding is left to fix or to ask", "minor-ok-any-worst-case": "a critical or major finding is left to fix or to ask" },
       "not-graded": "the run has no grade of the risk",
       grade: "the grade of the risk is above the limit of the policy",
       "worst-case": "the worst case is above the limit of the policy",
