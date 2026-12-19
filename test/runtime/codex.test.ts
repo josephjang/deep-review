@@ -727,7 +727,7 @@ describe('codex decode', () => {
     ['a failed turn', () => stream(started, { type: 'turn.failed', error: { message: 'quota' } }, done), /reported turn.failed: quota/],
     ['an MCP tool call', () => stream(started, { type: 'item.started', item: { id: 'm', type: 'mcp_tool_call' } }, ...agent(message), done), /used mcp_tool_call/],
     ['a web search', () => stream(started, { type: 'item.completed', item: { id: 'w', type: 'web_search' } }, ...agent(message), done), /used web_search/],
-    ['a failed command without an exit code and no command that ran', () => stream(started, { type: 'item.completed', item: { id: 'c', type: 'command_execution', command: 'ls', status: 'failed' } }, ...agent(message), done), /refused to run 1 command\(s\) in its sandbox, so the worker had no working shell: the command "ls" failed with no exit code$/],
+    ['a failed command without an exit code and no command that ran', () => stream(started, { type: 'item.completed', item: { id: 'c', type: 'command_execution', command: 'ls', status: 'failed' } }, ...agent(message), done), /refused to run commands in its sandbox, so the worker had no working shell: the command "ls" failed with no exit code$/],
     ['a failed item of a kind it does not know', () => stream(started, { type: 'item.completed', item: { id: 'n', type: 'new_kind', status: 'failed' } }, ...agent(message), done), /item n \(new_kind\) failed/],
     ['an item without an id', () => stream(started, { type: 'item.completed', item: { type: 'agent_message' } }, ...agent(message), done), /without an item id/],
     ['an item left started', () => stream(started, { type: 'item.started', item: { id: 'c', type: 'command_execution' } }, ...agent(message), done), /started without completing: c/],
@@ -790,9 +790,20 @@ describe('codex decode', () => {
       '2026-09-27T00:07:23.500940Z ERROR codex_core::tools::router: error=exec_command failed: CreateProcess { message: "UnsupportedOperation(\\"windows elevated sandbox cannot reopen writable descendants under read-only carveouts directly; refusing to run unsandboxed\\")" }\n' +
       '2026-09-27T00:07:28.455002Z ERROR codex_core::tools::router: error=exec_command failed: CreateProcess { message: "UnsupportedOperation(\\"second\\")" }\n';
     const decoded = codexAdapter.decode(invocation(), plan(), textOutputs(stream(...happy()), refused, message));
-    assert.match(failure(decoded), /refused to run 2 command\(s\).*cannot reopen writable descendants/);
+    assert.match(failure(decoded), /refused to run commands.*cannot reopen writable descendants/);
     assert.deepEqual(decoded.sessionIds, [thread]);
     assert.deepEqual(decoded.usage, usage);
+  });
+
+  it('reports refusals without claiming a combined count across independent channels', () => {
+    const notRun = { type: 'item.completed', item: { id: 'c', type: 'command_execution', command: 'rm -f a.log', exit_code: null, status: 'failed' } };
+    // The channels can describe different commands or the same command; neither establishes overlap.
+    for (const command of ['rm -f b.log', 'rm -f a.log']) {
+      const stderr = `ERROR codex_core::tools::router: error=exec_command failed: Rejected: ${command}\n`;
+      const decoded = codexAdapter.decode(invocation(), plan(), textOutputs(stream(started, turnStarted, notRun, ...agent(message), done), stderr, message));
+      assert.equal(failure(decoded), `Codex refused to run commands in its sandbox, so the worker had no working shell: Rejected: ${command}`);
+      assert.deepEqual(decoded.runs, []);
+    }
   });
 
   it('keeps the answer of a worker that ran commands when Codex refused one of them, since the model saw the refusal (R1 of Codex worker isolation)', () => {

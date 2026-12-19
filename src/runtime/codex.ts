@@ -646,12 +646,11 @@ export function decodeCodex(_invocation: Invocation, plan: LaunchPlan, outputs: 
 
   if (facts.malformed !== null) return failed(facts.malformed);
   const refusals = [...outputs.stderr.matchAll(refusedCommand)].map((match) => match[1]!.trim());
-  // Codex can show one command that did not run both on stderr and as a failed item, so the larger count is the number of such commands.
-  const notRun = Math.max(refusals.length, facts.commandsNotRun.length);
-  if (notRun > 0 && !facts.ranCommand) {
+  // The channels can overlap or describe different commands, so they establish no combined count.
+  if ((refusals.length > 0 || facts.commandsNotRun.length > 0) && !facts.ranCommand) {
     const first = refusals[0] ?? `the command ${refusedCommandExcerpt(facts.commandsNotRun[0]!)} failed with no exit code`;
     const detail = first.length > 500 ? `${first.slice(0, 497)}...` : first;
-    return failed(`Codex refused to run ${String(notRun)} command(s) in its sandbox, so the worker had no working shell: ${detail}`);
+    return failed(`Codex refused to run commands in its sandbox, so the worker had no working shell: ${detail}`);
   }
   if (facts.threads !== 1) {
     // A Codex that refused its command line, such as a --config key it does not know, starts no thread and says why only on stderr.
