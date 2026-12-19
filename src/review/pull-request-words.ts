@@ -376,6 +376,11 @@ export interface PullRequestWords {
   readonly approvalLeftLabel: string;
   readonly approvalLeftLabels: Readonly<Record<'settings' | 'person' | 'carried' | 'others', string>>;
   readonly leftBySettingValue: string;
+  /** The value of the row of the worst case for a policy that sets no limit for it, whose record gives the limit `high` (R4, TD1 of a policy that approves with any worst case). */
+  readonly noLimitValue: string;
+  /** The label of the count of the facts not confirmed and the 2 fixed sentences after it, for one fact and for 2 or more, in the line of an approval whose worst case is above its grade under a policy that sets no limit for it (R5, Table 5 of a policy that approves with any worst case). */
+  readonly unconfirmedLabel: string;
+  readonly unconfirmedNotices: Readonly<Record<'one' | 'many', string>>;
 }
 
 /** Whose data an approval used: only the record of the run, or also an answer or a grade that a person recorded with `deep-review answer` (R9, R10 of the review that approves). */
@@ -867,6 +872,12 @@ const english: PullRequestWords = {
   approvalLeftLabel: 'Findings a setting leaves',
   approvalLeftLabels: { settings: 'Settings', person: 'With an origin a person recorded in this run', carried: 'With an origin from an earlier run', others: 'Other findings' },
   leftBySettingValue: 'left by a setting',
+  noLimitValue: 'no limit',
+  unconfirmedLabel: 'Facts not confirmed',
+  unconfirmedNotices: {
+    one: 'deep-review did not confirm this fact. It did not prevent this approval, because this policy sets no limit for the worst case.',
+    many: 'deep-review did not confirm these facts. They did not prevent this approval, because this policy sets no limit for the worst case.',
+  },
   approvalReasonLabels: {
     'not-graded': 'no grade of the risk',
     grade: 'risk of the change',
@@ -1335,6 +1346,12 @@ const korean: PullRequestWords = {
   approvalLeftLabel: '설정에 따라 고치라고 요구하지 않은 지적 사항',
   approvalLeftLabels: { settings: '설정', person: '이 실행에서 사람이 결함이 생긴 시점을 기록한 것', carried: '이전 실행의 기록을 반영한 것', others: '그 밖의 지적 사항' },
   leftBySettingValue: '설정에 따라 요구하지 않음',
+  noLimitValue: '한도 없음',
+  unconfirmedLabel: '확인하지 못한 사실',
+  unconfirmedNotices: {
+    one: 'deep-review가 이 사실을 확인하지 못했습니다. 이 정책은 최악의 경우에 한도를 두지 않으므로, 이 사실은 이 승인을 막지 않았습니다.',
+    many: 'deep-review가 이 사실들을 확인하지 못했습니다. 이 정책은 최악의 경우에 한도를 두지 않으므로, 이 사실들은 이 승인을 막지 않았습니다.',
+  },
   approvalReasonLabels: {
     'not-graded': '위험 등급 없음',
     grade: '변경의 위험',

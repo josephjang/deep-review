@@ -5,7 +5,7 @@ import { approvalOf, type ApprovalOutcome } from '../../src/review/approval.ts';
 import { pullRequestWordTables, type PullRequestWords } from '../../src/review/pull-request-words.ts';
 import { approvalReasons } from '../../src/review/vocabulary.ts';
 import { renderedOf, stepsOf } from '../helpers/pull-request-review.ts';
-import { approvingPullRequest, assessorAnswers, assessorFails, decisions, leftAlone, lowRisk, type History } from '../helpers/review-history.ts';
+import { approvingPullRequest, assessorAnswers, assessorFails, decisions, leftAlone, lowRisk, originOfValue, worstCaseLimitsPullRequest, type History } from '../helpers/review-history.ts';
 
 // The form of a review that approves and of a comment of a run with an approving policy (R9, R10, R11, R13, TD6 of the review that approves).
 
@@ -290,5 +290,93 @@ describe('the words of the approval', () => {
     assert.deepEqual(Object.keys(en.approvalReasonLabels), approvalReasons.filter((reason) => reason !== 'policy-never' && reason !== 'findings' && reason !== 'policy-file'));
     assert.deepEqual(Object.keys(en.findingsReasonLabels), ['clean', 'minor-ok', 'minor-ok-any-worst-case']);
     assert.deepEqual(Object.keys(en.policyFileReasonLabels), ['edits', 'unnamed']);
+  });
+});
+
+// R4 to R7, TD5 of a policy that approves with any worst case.
+describe('the approval block of minor-ok-any-worst-case', () => {
+  /** The decisions of a run that leaves each of its two findings as outside the change, each `existing`. */
+  const leftExisting: Record<string, unknown>[] = leftAlone.map((decision) => ({ ...decision, settled: [], origin: originOfValue('existing') }));
+  const fact = (index: number) => ({ fact: `Whether caller ${String(index)} outside the repository stores the result.`, looked: 'every import of src/a.ts in the repository', effect: 'A stored null would be hard to undo.' });
+  /** A run at review.configured@23 with `policy` that approves, assessed `grade` at worst `worstCase` with `facts` facts not confirmed. */
+  const graded = (grade: string, worstCase: string, facts: number, policy = 'minor-ok-any-worst-case'): History =>
+    worstCaseLimitsPullRequest(policy, assessorAnswers({ grade, worstCase, unconfirmed: Array.from({ length: facts }, (_, index) => fact(index + 1)) }), leftExisting);
+  const line = (words: PullRequestWords, count: string, form: 'one' | 'many'): string => `${words.unconfirmedLabel}: ${count}. ${words.riskWorstCaseLabel}: \`high\`. ${words.unconfirmedNotices[form]}`;
+  const floorOf = (state: RunState): string => {
+    const review = state.review!;
+    // The triage's account, which leaves only with the floor, padded so that only the floor fits.
+    const padded: RunState = { ...state, review: { ...review, change: { kind: 'given', reading: { ...(review.change as { reading: object }).reading, what: 'w'.repeat(70_000) } } as never } };
+    const form = renderedOf(padded, null, undefined, { approval: decisionOf(padded) });
+    assert.equal(stepsOf(form).at(-1), 'floor');
+    return form.body;
+  };
+
+  it('gives the line of the facts not confirmed after the notice, its number a link to where to look, and the row of the worst case with no limit, in each language', () => {
+    for (const [words, language] of [[en, 'en'], [ko, 'ko']] as const) {
+      const state = stateOf(graded('medium', 'high', 2), language);
+      assert.equal(decisionOf(state).event, 'APPROVE');
+      const head = headOf(bodyOf(state), words);
+      const shown = line(words, '[2](#where-to-look)', 'many');
+      assert.ok(head.startsWith(`${words.approvalLabel}: ${words.approvalValues.given}. ${words.policyLabel}: \`minor-ok-any-worst-case\`.`), head);
+      assert.ok(head.includes(`${words.policyMeanings['minor-ok-any-worst-case']}\n\n${words.approvalNotices.code}\n\n${shown}\n\n<details><summary>${words.approvalMoreSummary}</summary>`), head);
+      includes(head, `| ${words.riskWorstCaseLabel} | ${words.noLimitValue} | \`high\` |`);
+      includes(head, `| ${words.riskGradeLabel} | \`medium\` | \`medium\` |`);
+    }
+    assert.equal(line(en, '[2](#where-to-look)', 'many'), 'Facts not confirmed: [2](#where-to-look). Worst case: `high`. deep-review did not confirm these facts. They did not prevent this approval, because this policy sets no limit for the worst case.');
+    assert.equal(line(ko, '[2](#where-to-look)', 'many'), '확인하지 못한 사실: [2](#where-to-look). 최악의 경우: `high`. deep-review가 이 사실들을 확인하지 못했습니다. 이 정책은 최악의 경우에 한도를 두지 않으므로, 이 사실들은 이 승인을 막지 않았습니다.');
+  });
+
+  it('uses the form for one fact when the assessment did not confirm one fact', () => {
+    for (const [words, language] of [[en, 'en'], [ko, 'ko']] as const) {
+      const head = headOf(bodyOf(stateOf(graded('medium', 'high', 1), language)), words);
+      includes(head, line(words, '[1](#where-to-look)', 'one'));
+      excludes(head, words.unconfirmedNotices.many);
+    }
+    assert.equal(line(en, '[1](#where-to-look)', 'one'), 'Facts not confirmed: [1](#where-to-look). Worst case: `high`. deep-review did not confirm this fact. It did not prevent this approval, because this policy sets no limit for the worst case.');
+    assert.equal(line(ko, '[1](#where-to-look)', 'one'), '확인하지 못한 사실: [1](#where-to-look). 최악의 경우: `high`. deep-review가 이 사실을 확인하지 못했습니다. 이 정책은 최악의 경우에 한도를 두지 않으므로, 이 사실은 이 승인을 막지 않았습니다.');
+  });
+
+  it('gives no line when the worst case is not above the grade, or when a person\'s grade replaces both, and the row of the worst case with no limit all the same', () => {
+    const low = headOf(bodyOf(stateOf(graded('low', 'low', 0))));
+    excludes(low, en.unconfirmedLabel);
+    includes(low, `| ${en.riskWorstCaseLabel} | ${en.noLimitValue} | \`low\` |`);
+    const person = stateOf(graded('medium', 'high', 1).add('risk.graded', { grade: 'medium', note: null }));
+    const decided = decisionOf(person);
+    assert.deepEqual([decided.event, decided.approval.conditions['worst-case']], ['APPROVE', { holds: true, worstCase: 'medium', limit: 'high', assessor: 'high' }]);
+    const head = headOf(bodyOf(person));
+    excludes(head, en.unconfirmedLabel);
+    includes(head, `| ${en.riskWorstCaseLabel} | ${en.noLimitValue} | \`medium\` (${en.personGradeValue}) |`);
+    includes(head, `${en.notUsedLabels.assessor}: \`medium\`, \`high\` (${en.notUsedValue}).`);
+  });
+
+  it('gives the line in the floor with its number and no link, since the floor lists no fact', () => {
+    for (const [words, language] of [[en, 'en'], [ko, 'ko']] as const) {
+      const body = floorOf(stateOf(graded('medium', 'high', 2), language));
+      includes(body, line(words, '2', 'many'));
+      excludes(body, '[2](#where-to-look)');
+      includes(body, `| ${words.riskWorstCaseLabel} | ${words.noLimitValue} | \`high\` |`);
+    }
+  });
+
+  it('gives the minor findings the policy does not weigh, as minor-ok does', () => {
+    includes(headOf(bodyOf(stateOf(graded('medium', 'high', 1)))), `${en.notUsedLabels.minor}: fix 0, ask the author 0, fix against a written rule 0.`);
+  });
+
+  it('keeps the block of minor-ok: no line of the facts not confirmed, and the limit medium for the worst case', () => {
+    const state = stateOf(graded('low', 'medium', 1, 'minor-ok'));
+    assert.equal(decisionOf(state).event, 'APPROVE');
+    const head = headOf(bodyOf(state));
+    excludes(head, en.unconfirmedLabel);
+    excludes(head, en.noLimitValue);
+    includes(head, `| ${en.riskWorstCaseLabel} | \`medium\` | \`medium\` |`);
+  });
+
+  it('names in the line of no approval the grade with the limit medium, and not the worst case, for a high grade', () => {
+    const state = stateOf(graded('high', 'high', 0));
+    const decided = decisionOf(state);
+    assert.deepEqual([decided.event, decided.approval.reasons], ['COMMENT', ['grade']]);
+    const head = headOf(bodyOf(state, decided));
+    assert.equal(head, 'Approval: not given. Policy: `minor-ok-any-worst-case`. Not met: risk of the change: `high` (the policy requires `medium`).\n\n');
+    excludes(head, en.riskWorstCaseLabel);
   });
 });

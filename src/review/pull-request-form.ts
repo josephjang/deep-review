@@ -27,7 +27,7 @@
 import { decisionOf, ownPersonOrigin, standingAnswer, standingAnswers } from '../checkpoint/answer-state.ts';
 import type { PullRequestFacts } from '../checkpoint/events.ts';
 import { repositoryConfigPath } from '../config/files.ts';
-import { leftBySettingOf, type ApprovalDecision, type ApprovalOutcome } from './approval.ts';
+import { approvingPolicies, leftBySettingOf, type ApprovalDecision, type ApprovalOutcome } from './approval.ts';
 import { repositoryLocation } from '../checkpoint/review-fold.ts';
 import { firstSentence, type BriefRisk, type FindingStatus, type GapFacts } from './brief.ts';
 import { diagramFailures, heldIn, resolveCommitSource, type HeldCondition } from './explanation-checks.ts';
@@ -48,7 +48,7 @@ import type { ApprovalSource, DecisionValue, LeftOutKind, LineNote, PullRequestW
 import { acts, answeredQuestion, areaDiagramsShown, asksLate, asksNow, contradictedNow, coreDiagramShown, editsNow, findingDiagramShown, formViewOf, hasRecord, inFull, isMinor, leftAsIs, leftNoticeOf, listedLater, majorActing, minorActing, needLineOf, needOf, openDeparture, openQuestion, plausibleFix, waitingNeeds, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type Need, type PullRequestFormInput } from './pull-request-view.ts';
 import { shortRunId } from './runs.ts';
 import { choicesShown } from './state.ts';
-import { approvalPolicies, severities, type ApprovingPolicy, type ChangeConditionName, type FindingPlace, type PlaceReason, type RiskGrade } from './vocabulary.ts';
+import { approvalPolicies, riskGrades, severities, type ApprovingPolicy, type ChangeConditionName, type FindingPlace, type PlaceReason, type RiskGrade } from './vocabulary.ts';
 
 /** The most characters of a body or a comment, a margin under the 65,536 people report GitHub takes (R12). */
 export const maxPostedLength = 60_000;
@@ -1046,7 +1046,9 @@ const gradeValue = (view: FormView, grade: RiskGrade, person: boolean): string =
  * The approval block of an approving review (R9, R10, TD6 of the review
  * that approves), none for any other: the approval with its policy, the
  * layer that set it and the posting account; what the policy approves;
- * the fixed notice of who approves; then, in one fold (R14 of the review
+ * the fixed notice of who approves; under a policy that sets no limit for
+ * the worst case, the line of the facts not confirmed (R5 of a policy
+ * that approves with any worst case); then, in one fold (R14 of the review
  * body that gives the status first), the table of the conditions; the
  * answers the conditions used; what the policy did not use; the reasons to
  * look and the gaps as a list; and where the engine read the repository's file.
@@ -1066,7 +1068,8 @@ function approvalBlock(view: FormView, say: Speaker | null): string[][] {
   const table = factsTable([words.approvalColumns.condition, words.approvalColumns.requires, words.approvalColumns.review], [
     [words.approvalFindingsRows[policy], words.none, String(findings.findings.length)],
     [words.riskGradeLabel, codeSpan(grade.limit), gradeValue(view, grade.grade, person)],
-    [words.riskWorstCaseLabel, codeSpan(worstCase.limit), gradeValue(view, worstCase.worstCase, person)],
+    // The limit `high` excludes no worst case, so the row gives the fixed value of no limit (R4, TD1 of a policy that approves with any worst case).
+    [words.riskWorstCaseLabel, worstCase.limit === 'high' ? words.noLimitValue : codeSpan(worstCase.limit), gradeValue(view, worstCase.worstCase, person)],
     [words.policyFileRow, words.none, words.none],
   ]);
   const number = (id: string): string => String(view.brief.numbers.get(id) ?? '?');
@@ -1074,7 +1077,29 @@ function approvalBlock(view: FormView, say: Speaker | null): string[][] {
     [words.answersUsedLabel, valueList(used.slice(0, maxNamedAnswers).map((given) => `${words.findingLabel} ${number(given.finding)}: ${words.optionLabel} ${String(given.option + 1)}, ${words.optionValues[given.edits ? 'edits' : 'keeps']}`))],
     ...(used.length > maxNamedAnswers ? [[words.otherAnswersLabel, String(used.length - maxNamedAnswers)] as const] : []),
   ])];
-  return [[head], [words.policyMeanings[policy]], [words.approvalNotices[approvalSourceOf(approval)]], details(words.approvalMoreSummary, table, answers, leftBySettingLine(view, findings), [notUsedLine(view, policy, approval)], looksItems(view), repositoryLine(view, say))];
+  return [[head], [words.policyMeanings[policy]], [words.approvalNotices[approvalSourceOf(approval)]], unconfirmedLine(view, approved, say), details(words.approvalMoreSummary, table, answers, leftBySettingLine(view, findings), [notUsedLine(view, policy, approval)], looksItems(view), repositoryLine(view, say))];
+}
+
+/**
+ * The line of the facts not confirmed of an approval under a policy that
+ * sets no limit for the worst case (R5, TD5 of a policy that approves with
+ * any worst case), none in any other case: when the limit of the worst
+ * case of the decision is `high` and its worst case is above its grade,
+ * the count of the facts the recorded assessment did not confirm, a link
+ * to where to look but in the floor (`say` null), which lists no fact;
+ * the worst case; and the 2 fixed sentences, in their form for one fact
+ * or for more. Each value is a number, a grade or a fixed text, so the
+ * line has a length no run decides.
+ */
+function unconfirmedLine(view: FormView, approved: ApprovedDecision, say: Speaker | null): string[] {
+  const { grade, worstCase } = approved;
+  if (worstCase.limit !== 'high' || riskGrades.indexOf(worstCase.worstCase) <= riskGrades.indexOf(grade.grade)) return [];
+  const count = view.review.assessment?.kind === 'recorded' ? view.review.assessment.assessment.unconfirmed.length : 0;
+  // The ledger takes an assessment whose 2 grades differ only with a fact not confirmed, so the count is 1 or more here.
+  if (count === 0) return [];
+  const { words } = view;
+  const number = say === null ? String(count) : `[${String(count)}](#${looksAnchor})`;
+  return [`${factsLine([[words.unconfirmedLabel, number], [words.riskWorstCaseLabel, codeSpan(worstCase.worstCase)]])} ${words.unconfirmedNotices[count === 1 ? 'one' : 'many']}`];
 }
 
 /**
@@ -1113,7 +1138,7 @@ function severityCounts(severityOfEach: readonly (string | undefined)[]): string
   }));
 }
 
-/** What the policy did not use (R9 of the review that approves): the findings left as is, by severity; with `minor-ok`, the minor findings it does not weigh, by decision; and beside a person's grade, deep-review's own grade and worst case, or that it has none. */
+/** What the policy did not use (R9 of the review that approves): the findings left as is, by severity; with a policy that does not weigh a minor finding, `minor-ok` and `minor-ok-any-worst-case`, the minor findings it does not weigh, by decision; and beside a person's grade, deep-review's own grade and worst case, or that it has none. */
 function notUsedLine(view: FormView, policy: ApprovingPolicy, approval: ApprovalDecision): string {
   const { words } = view;
   const bySeverity = (findings: readonly FindingView[]): string => {
@@ -1125,7 +1150,7 @@ function notUsedLine(view: FormView, policy: ApprovingPolicy, approval: Approval
   // A minor finding a setting leaves is counted under a label of its own, not by its decision (R15 of what a review asks), by the demand the approval used.
   const bySetting = minor.filter((finding) => finding.demand.current.reason === 'setting').length;
   const byDecision = minor.filter((finding) => finding.demand.current.reason !== 'setting');
-  const minorFacts = policy !== 'minor-ok' ? [] : [[words.notUsedLabels.minor, valueList([...(['fix', 'ask', 'fix-against-rule'] as const).map((value) => `${words.decisionValues[value]} ${String(byDecision.filter((finding) => decisionValue(finding) === value).length)}`), ...(bySetting === 0 ? [] : [`${words.leftBySettingValue} ${String(bySetting)}`])])] as const];
+  const minorFacts = approvingPolicies[policy].severities.includes('minor') ? [] : [[words.notUsedLabels.minor, valueList([...(['fix', 'ask', 'fix-against-rule'] as const).map((value) => `${words.decisionValues[value]} ${String(byDecision.filter((finding) => decisionValue(finding) === value).length)}`), ...(bySetting === 0 ? [] : [`${words.leftBySettingValue} ${String(bySetting)}`])])] as const];
   const { grade, graded } = approval.conditions;
   const worstCase = approval.conditions['worst-case'];
   const assessor = graded?.source !== 'person' ? [] : [[words.notUsedLabels.assessor, grade?.assessor == null || worstCase?.assessor == null ? words.noAssessorGrade : `${codeSpan(grade.assessor)}, ${codeSpan(worstCase.assessor)} (${words.notUsedValue})`] as const];
