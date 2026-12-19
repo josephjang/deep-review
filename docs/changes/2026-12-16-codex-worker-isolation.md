@@ -131,7 +131,9 @@ This section reads the proposal against [the vision note](../2026-11-05-vision.m
 
 ### V1: Evidence (principles 1 and 8)
 
-The engine still refuses each MCP call that can bring content, and each web search. An answer that is not lost leaves fewer parts of a review unexplained.
+The engine fails a worker for an MCP call outside the 2 listings of R4 or a web search when Codex reports it as a started or completed item. It also fails a listing with entries or a reply it cannot read as a list. Empty listings and failed listings without replies remain accepted, as [D2](#d2-read-one-fact-of-the-reply-if-the-list-has-an-entry) decides. An answer that is not lost leaves fewer parts of a review unexplained.
+
+These checks do not establish who supplied an error or the metadata beside an empty list, such as `nextCursor` or `deferredServers`. A failed listing without a reply can carry server-supplied error text through a server named `codex`, and a call absent from the stream cannot be rejected, as [RK1](#rk1-an-administrator-can-add-an-mcp-server) records. The evidence assessment retains these limits; it does not establish that every accepted call brings no external content.
 
 ### V2: Recovery and a real run (principles 11 and 12)
 
