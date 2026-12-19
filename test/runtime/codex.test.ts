@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { maxLineBytes, type Decoded, type LaunchPlan } from '../../src/runtime/adapter.ts';
 import { codexAdapter, codexEnvironment, codexFlags, createCodexAdapter, isWindowsSandbox, tomlString, windowsSandboxes, type CodexProvider, type WindowsSandbox } from '../../src/runtime/codex.ts';
 import { defaultRuntimes } from '../../src/runtime/runtimes.ts';
+import { commandItems } from '../helpers/fake-codex.ts';
 import { textOutputs } from '../helpers/outputs.ts';
 import { compileOutputSchema, parseInvocation, type Invocation, type InvocationInput } from '../../src/runtime/contract.ts';
 
@@ -575,17 +576,13 @@ describe('codex decode', () => {
   });
 
   it('keeps a command that exited nonzero, since a failing command can be the point', () => {
-    const command = [
-      { type: 'item.started', item: { id: 'item_1', type: 'command_execution', command: 'grep x', status: 'in_progress' } },
-      { type: 'item.completed', item: { id: 'item_1', type: 'command_execution', command: 'grep x', exit_code: 1, status: 'failed' } },
-    ];
+    const command = commandItems([{ command: 'grep x', output: null, exitCode: 1 }]);
     assert.deepEqual(decode(stream(started, turnStarted, ...command, ...agent(message), done)).result, answered);
   });
 
   it('reads each completed command as a shell run, in the order of the stream (R1 of runs on the record)', () => {
     const commands = [
-      { type: 'item.started', item: { id: 'item_1', type: 'command_execution', command: 'node probe.mjs', aggregated_output: '', status: 'in_progress' } },
-      { type: 'item.completed', item: { id: 'item_1', type: 'command_execution', command: 'node probe.mjs', aggregated_output: 'TypeError: x\n', exit_code: 1, status: 'failed' } },
+      ...commandItems([{ command: 'node probe.mjs', output: 'TypeError: x\n', exitCode: 1 }]),
       { type: 'item.completed', item: { id: 'item_2', type: 'command_execution', command: 'ls', exit_code: 0, status: 'completed' } },
       { type: 'item.completed', item: { id: 'item_3', type: 'command_execution', command: 'sleep 1', aggregated_output: 'cut short', status: 'completed' } },
     ];
@@ -802,10 +799,7 @@ describe('codex decode', () => {
     // Exactly the line codex-cli 0.178.0 printed for a fixer under approval_policy="never" whose `rm -f` its built-in rule refused.
     // The fixer ran other commands before and after, so its shell worked; the refused command left no item in the stream.
     const rejected = '2026-12-19T05:42:26.500637Z ERROR codex_core::tools::router: error=exec_command failed: CreateProcess { message: "Rejected(\\"`/usr/bin/zsh -lc \'rm -f typecheck.log lint.log test.log typecheck.tsbuildinfo\'` rejected: rm -f style commands are not permitted. Use a safer approach\\")" }\n';
-    const ran = [
-      { type: 'item.started', item: { id: 'item_1', type: 'command_execution', command: 'npm run typecheck', status: 'in_progress' } },
-      { type: 'item.completed', item: { id: 'item_1', type: 'command_execution', command: 'npm run typecheck', aggregated_output: '', exit_code: 0, status: 'completed' } },
-    ];
+    const ran = commandItems([{ command: 'npm run typecheck', output: '', exitCode: 0 }]);
     const decoded = codexAdapter.decode(invocation(), plan(), textOutputs(stream(started, turnStarted, ...ran, ...agent(message), done), rejected, message));
     assert.deepEqual(decoded.result, answered);
     // A command that failed without running counts as no command: with only that, the worker still had no shell.

@@ -17,7 +17,7 @@ import { processHost, type FakeHost } from './fake-host.ts';
 import { printHelp, versionOutput } from './fake-probe.ts';
 
 /** The `command_execution` items Codex prints for each shell run, started and completed; a null output or exit code is left out of the item. */
-function commandItems(runs: readonly ShellRun[]): Record<string, unknown>[] {
+export function commandItems(runs: readonly ShellRun[]): Record<string, unknown>[] {
   return runs.flatMap((run, index) => {
     const item = { id: `item_r${String(index)}`, type: 'command_execution', command: run.command };
     return [
