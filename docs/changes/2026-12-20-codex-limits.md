@@ -143,9 +143,13 @@ R17 of resumable runs changes too. The sentence about a limit is now a line of b
 
 ## Metrics
 
-### M1: Units that a limit of Codex makes degrade
+### M1: Limits of Codex read as a fault of the unit
 
-Baseline: in run `4d4382e8`, 3 clusters were not attempted after 6 failed attempts. In the first run in Korean of #96, the explanation lost its 7 parts. Target: 0 units degraded or not attempted because of a limit of Codex. Measure: A1 reads the 6 recorded streams of run `4d4382e8`, and each gives a result of the kind `limit`. In each later run on Codex, the ledger has no unit that degraded with a limit of Codex among its failures.
+A failure with the fault `limit` never makes a unit degrade (`interrupted`, `degradesOnNextFailure` and `exhaustedOutcome` in `src/review/steps.ts`). Thus the metric counts the limits that the adapter did not read: failures with the fault `unit` whose reason names a limit of Codex. RK1 names how this can happen: Codex changes its words.
+
+Baseline: in run `4d4382e8`, the ledger records 3 units as not attempted, and the reason of each contains "usage limit". In the first run in Korean of #96, the writer dropped the 7 parts of the explanation, and the reason contains "429". Target: 0 such records in the runs on Codex after this change.
+
+Measure: the ledger of each run on Codex has records of the units that degraded or were not attempted. Count each such record whose reason contains "usage limit" or "429". Also count each block with `worker-failed` that says "failed twice" and whose detail contains these words. The match ignores the case of the letters. A person reads each match, because these words can also come from another failure.
 
 ## Decisions
 
