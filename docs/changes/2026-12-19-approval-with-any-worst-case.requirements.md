@@ -307,9 +307,11 @@ Each item gives what the earlier text said, what it says after this change, and 
 
 The decision to keep 3 lines used this reason: "in an approving review each row says that a condition is true" ([PD6 of the status first](2026-12-15-review-body-status-first.requirements.md#pd6-the-approval-keeps-3-lines-at-the-top)). With the new value, the row of the worst case can give `high`, and no limit applies to it. Thus the fold then contains a fact that a reader of the 3 lines does not expect.
 
-### A5: R10 of the review that approves, the shortest form
+### A5: R10 of the review that approves and R16 of the status first, the shortest form
 
 [R10](2026-12-04-review-that-approves.requirements.md#r10-the-approval-block-is-part-of-the-shortest-form-and-the-other-parts-of-the-review-do-not-change) says that the shortest form contains the approval block. After this change, the block of the shortest form also contains the line of R5, with no link. Each value of the line is a number, a value of a closed list or a fixed text. Thus the shortest form continues to contain no text whose length a run decides.
+
+[R16 of the status first](2026-12-15-review-body-status-first.requirements.md#r16-the-shortest-form-has-the-same-shape) says that the shortest form holds "the 3 approval lines and the fold of R14". After this change, the shortest form of an approving review of the new value can hold 4 approval lines.
 
 ### A6: The term "limit of the policy" of the review that approves
 
@@ -322,6 +324,28 @@ The review that approves defined the limit of the policy as "the highest grade a
 ### A8: R17 of the review that approves, the README
 
 [R17](2026-12-04-review-that-approves.requirements.md#r17-the-skills-and-the-readme) says that the README gives the minimum conditions. After this change the README gives the 3 minimum conditions and the 2 limits of each value ([R11](#r11-the-skills-and-the-readme)).
+
+### A9: R3 and R4 of the review that approves, the source of the limit of the worst case
+
+[R3](2026-12-04-review-that-approves.requirements.md#r3-clean-approves-when-deep-review-decides-to-fix-nothing-and-asks-nothing-and-the-grade-is-low) and [R4](2026-12-04-review-that-approves.requirements.md#r4-minor-ok-approves-when-no-critical-or-major-finding-has-the-decision-fix-or-ask-and-the-grade-is-low-or-medium) each contain this sentence: "The minimum conditions of R5 give the worst case the same limit". After this change, the policy gives that limit, and the minimum conditions do not ([R3](#r3-the-minimum-conditions-are-3-and-each-policy-sets-its-limit-of-the-worst-case)). The limit of the worst case stays `low` for `clean` and `medium` for `minor-ok`.
+
+### A10: The Summary and the Terms of the review that approves, the 4 cases and the 3 values
+
+The Summary of the review that approves lists 4 cases in which code does not approve a change, with each value. The third case is: "The worst case is higher than the limit of the policy, which is `low` for `clean` and `medium` for `minor-ok`." After this change, 3 cases apply with each value. The third case applies only with `clean` and with `minor-ok`, as a condition of each of those values.
+
+Its Terms say that a policy "is `never`, `clean` or `minor-ok`" and that an approving policy "is `clean` or `minor-ok`". After this change, each of the 2 lists also contains the new value. This proposal names an approving policy an approving value ([Terms](#terms)).
+
+### A11: The fourth part of R9 of the review that approves, the row of the worst case
+
+R9 says of the table of the conditions: "Each row gives what the policy requires and what the run has." With the new value, the policy requires nothing of the worst case. Thus the row of the worst case gives the fixed value "no limit" in the column of what the policy requires ([R6](#r6-the-table-of-the-conditions-gives-no-limit-for-the-worst-case)). Each other row gives what the policy requires, as before this change.
+
+### A12: PD3 of the review that approves, what a name gives
+
+[PD3](2026-12-04-review-that-approves.requirements.md#pd3-the-names-are-reviewapproval-never-clean-and-minor-ok) says this of `clean` and `minor-ok`: "The name does not give the limit of the policy." For the new value, that statement applies to the limit of the grade. The name of the new value gives its condition on the findings. It also says that the value permits each worst case. The fixed line of R4 and the description of the setting give the limit of the grade, as PD3 requires for each value.
+
+### A13: RK1 of the review that approves, what restricts a wrong approval
+
+[RK1](2026-12-04-review-that-approves.requirements.md#rk1-a-wrong-grade-causes-an-approval) says: "A wrong approval is possible only when 2 things are true. The assessor graded the change lower than `high`, and the worst case is not higher than the limit." With the new value, the second thing is true for each worst case. Thus only the first thing restricts a wrong approval of the new value ([RK1](#rk1-a-wrong-grade-causes-an-approval-more-frequently)). For `clean` and `minor-ok`, the statement of the earlier risk stays correct.
 
 ## Metrics
 
