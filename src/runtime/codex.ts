@@ -383,28 +383,33 @@ function listingProblem(item: Record<string, unknown>): string | null {
   const result = item.result;
   if (item.status === 'failed' && (result === null || result === undefined)) return null;
   if (!isObject(result) || !Array.isArray(result.content)) return unreadable;
-  const replies: unknown[] = result.structured_content === null || result.structured_content === undefined ? [] : [result.structured_content];
+  const servers = new Set<string>();
+  const expected = resourceListings.get(item.tool);
+  const readReply = (reply: unknown): boolean => {
+    if (!isObject(reply) || expected === undefined || !(expected in reply)) return false;
+    for (const field of listFields) {
+      if (!(field in reply)) continue;
+      const list = reply[field];
+      if (!Array.isArray(list)) return false;
+      for (const entry of list) servers.add(isObject(entry) && typeof entry.server === 'string' ? entry.server : 'a server with no name');
+    }
+    return true;
+  };
+  let present = false;
+  if (result.structured_content !== null && result.structured_content !== undefined) {
+    if (!readReply(result.structured_content)) return unreadable;
+    present = true;
+  }
   for (const part of result.content) {
     if (!isObject(part) || part.type !== 'text' || typeof part.text !== 'string') return unreadable;
     try {
-      replies.push(JSON.parse(part.text) as unknown);
+      if (!readReply(JSON.parse(part.text) as unknown)) return unreadable;
     } catch {
       return unreadable;
     }
+    present = true;
   }
-  if (replies.length === 0) return unreadable;
-  const servers = new Set<string>();
-  for (const reply of replies) {
-    if (!isObject(reply)) return unreadable;
-    const expected = resourceListings.get(item.tool);
-    if (expected === undefined || !(expected in reply)) return unreadable;
-    const fields = listFields.filter((field) => field in reply);
-    for (const field of fields) {
-      const list = reply[field];
-      if (!Array.isArray(list)) return unreadable;
-      for (const entry of list) servers.add(isObject(entry) && typeof entry.server === 'string' ? entry.server : 'a server with no name');
-    }
-  }
+  if (!present) return unreadable;
   return servers.size === 0 ? null : `Codex listed MCP resources of ${[...servers].sort().join(', ')}, which the worker is not given`;
 }
 
