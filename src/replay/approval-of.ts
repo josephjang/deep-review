@@ -19,6 +19,7 @@ import { resolve } from 'node:path';
 import { foldRun } from '../checkpoint/fold.ts';
 import type { ApprovalDecisionRecord } from '../checkpoint/events.ts';
 import { ledgerConditions, ledgerInputsOf, reasonsOf, usedGradesOf, type LedgerConditions, type UsedGrades } from '../review/approval.ts';
+import { listed } from '../review/markdown.ts';
 import { approvalPolicies, riskGrades, type ApprovingPolicy, type RiskGrade } from '../review/vocabulary.ts';
 import { readRecordedRun } from './decider.ts';
 import { decidedRun, responsesOf, withResponses } from './demand-of.ts';
@@ -51,7 +52,7 @@ export interface ApprovalOfResult {
 /** `--policy` as an approving policy: `never` evaluates no condition, so the script refuses it. */
 function policyOf(value: string): ApprovingPolicy {
   const approving = approvalPolicies.filter((policy) => policy !== 'never');
-  if (value === 'never' || !(approvalPolicies as readonly string[]).includes(value)) throw new ReplayRefusedError(`--policy takes ${approving.slice(0, -1).join(', ')} or ${approving.at(-1)!}, since never evaluates no condition; not ${JSON.stringify(value)}`);
+  if (value === 'never' || !(approvalPolicies as readonly string[]).includes(value)) throw new ReplayRefusedError(`--policy takes ${listed(approving, 'or')}, since never evaluates no condition; not ${JSON.stringify(value)}`);
   return value as ApprovingPolicy;
 }
 
