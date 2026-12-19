@@ -1094,7 +1094,7 @@ function approvalBlock(view: FormView, say: Speaker | null): string[][] {
 function unconfirmedLine(view: FormView, approved: ApprovedDecision, say: Speaker | null): string[] {
   const { grade, worstCase } = approved;
   if (worstCase.limit !== 'high' || riskGrades.indexOf(worstCase.worstCase) <= riskGrades.indexOf(grade.grade)) return [];
-  const count = view.review.assessment?.kind === 'recorded' ? view.review.assessment.assessment.unconfirmed.length : 0;
+  const count = view.brief.risk.state === 'assessed' ? view.brief.risk.unconfirmed.length : 0;
   // The ledger takes an assessment whose 2 grades differ only with a fact not confirmed, so the count is 1 or more here.
   if (count === 0) return [];
   const { words } = view;
