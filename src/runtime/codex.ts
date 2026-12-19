@@ -355,14 +355,17 @@ function eventMessage(event: CodexEvent): string {
  * `deferredServers`, configured servers that have not started: those names
  * come from the configuration and no server set them, so they are not read.
  */
-const resourceListings: readonly unknown[] = ['list_mcp_resources', 'list_mcp_resource_templates'];
+const resourceListings: ReadonlyMap<unknown, string> = new Map([
+  ['list_mcp_resources', 'resources'],
+  ['list_mcp_resource_templates', 'resourceTemplates'],
+]);
 
 /** The field of a listing's reply that holds its list, for each of the 2 tools. */
-const listFields = ['resources', 'resourceTemplates'] as const;
+const listFields = [...resourceListings.values()];
 
 /** Whether an item is a call of one of the 2 listings, by the names of its server and tool (R4 of Codex worker isolation). */
 function listsResources(item: Record<string, unknown>): boolean {
-  return item.type === 'mcp_tool_call' && item.server === 'codex' && resourceListings.includes(item.tool);
+  return item.type === 'mcp_tool_call' && item.server === 'codex' && resourceListings.has(item.tool);
 }
 
 /**
@@ -391,8 +394,9 @@ function listingProblem(item: Record<string, unknown>): string | null {
   const servers = new Set<string>();
   for (const reply of replies) {
     if (!isObject(reply)) return unreadable;
+    const expected = resourceListings.get(item.tool);
+    if (expected === undefined || !(expected in reply)) return unreadable;
     const fields = listFields.filter((field) => field in reply);
-    if (fields.length === 0) return unreadable;
     for (const field of fields) {
       const list = reply[field];
       if (!Array.isArray(list)) return unreadable;
