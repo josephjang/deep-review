@@ -92,6 +92,15 @@ describe('the config command\'s text', () => {
     assert.equal(validateBytes('operator', 'o.toml', Buffer.from('schema = 1\nrelated.clones = ["~/src", "clones"]\n')).valid, true);
   });
 
+  it('explains review.approval with the 2 sentences of minor-ok-any-worst-case, and validates the value in each file that can set it (R1, R8 of a policy that approves with any worst case)', () => {
+    const explained = explainLines('review.approval')!.join('\n');
+    assert.ok(explained.includes('minor-ok-any-worst-case approves when deep-review decides no fix and no question for a critical or major finding, and the grade of the risk is low or medium. With this value, the worst case prevents no approval.'), explained);
+    for (const layer of fileLayers) assert.deepEqual(validateBytes(layer, 'c.toml', Buffer.from('schema = 1\nreview.approval = "minor-ok-any-worst-case"\n')).valid, true, layer);
+    const bad = validateBytes('repository', 'c.toml', Buffer.from('schema = 1\nreview.approval = "any-worst-case"\n'));
+    assert.equal(bad.valid, false);
+    assert.match(bad.lines.join('\n'), /review\.approval/);
+  });
+
   it('writes a value as TOML takes it back', () => {
     assert.equal(tomlValue(['dist/**', 'a "b"']), '[ "dist/**", "a \\"b\\"" ]');
     assert.equal(tomlValue(false), 'false');

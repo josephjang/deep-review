@@ -285,7 +285,7 @@ export const settings = {
     defaultWords: defaultApprovalPolicy,
     example: 'clean',
     flag: null,
-    describe: 'When the review that deep-review publish posts on a pull request is an approval and not a comment. never makes the review a comment in each case. clean approves when deep-review decides to fix nothing and to ask nothing, and the grade of the risk and its worst case are low. minor-ok approves when deep-review decides no fix and no question for a critical or major finding, and the grade and the worst case are low or medium. The conditions use each answer and each grade that a person records with deep-review answer.',
+    describe: 'When the review that deep-review publish posts on a pull request is an approval and not a comment. never makes the review a comment in each case. clean approves when deep-review decides to fix nothing and to ask nothing, and the grade of the risk and its worst case are low. minor-ok approves when deep-review decides no fix and no question for a critical or major finding, and the grade and the worst case are low or medium. minor-ok-any-worst-case approves when deep-review decides no fix and no question for a critical or major finding, and the grade of the risk is low or medium. With this value, the worst case prevents no approval. The conditions use each answer and each grade that a person records with deep-review answer.',
   }),
   'findings.existing.critical': existingSetting('critical'),
   'findings.existing.major': existingSetting('major'),

@@ -512,7 +512,7 @@ describe('publish', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
 const viewerStep = (login: string): FakeGhStep => ({ method: 'POST', endpoint: 'graphql', pages: [{ body: { data: { viewer: { login } } } }] });
 
 /** A sandbox whose read-only run of pull request #42 reviewed `script`, by default one that finds nothing, configured with `--set review.approval=<policy>`, and the id of its run. */
-async function approvingRun(t: TestContext, policy: 'never' | 'clean' | 'minor-ok' = 'clean', script: Script = {}): Promise<{ box: ReviewSandbox; runId: string }> {
+async function approvingRun(t: TestContext, policy: 'never' | 'clean' | 'minor-ok' | 'minor-ok-any-worst-case' = 'clean', script: Script = {}): Promise<{ box: ReviewSandbox; runId: string }> {
   const box = ReviewSandbox.forTest(t, script);
   const flags = flagLayerOf([...dedicatedFlagValues({ runtime: 'claude', policy: {}, checks: null, executableArgs: [fakeClaude] }), parseSetFlag(`review.approval=${JSON.stringify(policy)}`)]);
   const configuration = configurationSource({ worktree: box.repo, locations: null, repositoryConfig: true, flags });
@@ -751,6 +751,22 @@ describe('publish with a policy that approves', { timeout: 900_000, concurrency:
       'Where each finding goes:',
     ]);
     assert.equal(fakeGhCalls(script).filter((call) => call.args.includes('graphql')).length, 1);
+    assert.equal(reviewPosts(script), 0);
+    assert.deepEqual(versionedPublications(box, runId), []);
+  });
+
+  it('prints in a dry run the policy minor-ok-any-worst-case and its condition on the worst case with the limit high (R8 of a policy that approves with any worst case)', async (t) => {
+    const { box, runId } = await approvingRun(t, 'minor-ok-any-worst-case');
+    const { gh, script } = publishGh(t, [...publishSteps(box), viewerStep('review-bot')]);
+    const { outcome } = publishWith(box, gh, { runId, dryRun: true });
+    const lines = outcome.kind === 'dry-run' ? outcome.lines : [];
+    assert.deepEqual(lines.slice(1, 6), [
+      'Approval decision: an approval. Policy: review.approval = minor-ok-any-worst-case, set by a flag. Account: review-bot.',
+      '- findings: true; findings that prevent an approval: none.',
+      '- graded: true; grade from the assessment.',
+      '- grade: true; low, limit medium.',
+      '- worst-case: true; low, limit high.',
+    ]);
     assert.equal(reviewPosts(script), 0);
     assert.deepEqual(versionedPublications(box, runId), []);
   });

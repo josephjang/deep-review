@@ -49,8 +49,18 @@ describe('approval-of', () => {
     assert.deepEqual(of('/fixture/assessment-failed', 'clean').conditions.graded, { holds: false, source: null });
   });
 
+  it('evaluates minor-ok-any-worst-case, whose worst case has the limit high, on the run it approved and on a run that minor-ok does not approve (R10 of a policy that approves with any worst case)', () => {
+    const approved = of('/fixture/any-worst-case', 'minor-ok-any-worst-case');
+    assert.deepEqual([approved.reasons, approved.conditions.grade, approved.conditions['worst-case']], [[], { holds: true, grade: 'medium', limit: 'medium' }, { holds: true, worstCase: 'high', limit: 'high' }]);
+    assert.deepEqual(of('/fixture/any-worst-case', 'minor-ok').reasons, ['worst-case']);
+    const result = spawnSync(process.execPath, [script, '--checkpoint', join(directory, 'checkpoint'), '--run', ids.get('/fixture/any-worst-case')!, '--policy', 'minor-ok-any-worst-case'], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    const printed = JSON.parse(result.stdout) as { policy: string; reasons: string[]; conditions: Record<string, unknown> };
+    assert.deepEqual([printed.policy, printed.reasons, printed.conditions['worst-case']], ['minor-ok-any-worst-case', [], { holds: true, worstCase: 'high', limit: 'high' }]);
+  });
+
   it('refuses never, a policy it does not know and grades it cannot read', () => {
-    for (const [policy, grades, pattern] of [['never', null, /since never evaluates no condition/], ['strict', null, /--policy takes clean or minor-ok/], ['clean', 'low', /--grades takes <grade>,<worst case>/], ['clean', 'low,extreme', /--grades takes/]] as const) {
+    for (const [policy, grades, pattern] of [['never', null, /since never evaluates no condition/], ['strict', null, /--policy takes clean, minor-ok or minor-ok-any-worst-case, since never evaluates no condition; not "strict"/], ['clean', 'low', /--grades takes <grade>,<worst case>/], ['clean', 'low,extreme', /--grades takes/]] as const) {
       assert.throws(() => of('/fixture/approved', policy, grades), (error: unknown) => error instanceof ReplayRefusedError && pattern.test(error.message));
     }
   });
