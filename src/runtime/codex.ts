@@ -451,6 +451,11 @@ function listingProblem(item: Record<string, unknown>): string | null {
   return servers.size === 0 ? null : `Codex listed MCP resources of ${[...servers].sort().join(', ')}, which the worker is not given`;
 }
 
+/** Process exits are finite integers; no platform-specific range is assumed. */
+function isExitCode(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value);
+}
+
 /**
  * Whether a failed item is one the model saw and could work around, and so
  * part of its work rather than the worker's failure: a command that ran and
@@ -462,7 +467,7 @@ function listingProblem(item: Record<string, unknown>): string | null {
  */
 function survivableFailure(item: Record<string, unknown>): boolean {
   if (item.type === 'file_change') return true;
-  return item.type === 'command_execution' && typeof item.exit_code === 'number' && item.exit_code !== 0;
+  return item.type === 'command_execution' && isExitCode(item.exit_code) && item.exit_code !== 0;
 }
 
 /**
@@ -506,7 +511,7 @@ interface StreamFacts {
 /** Fold one item event into the facts. After the first item problem no item is looked at, since that problem decides. */
 function observeItem(facts: StreamFacts, event: CodexEvent): void {
   const seen = event.item;
-  if (event.type === 'item.completed' && isObject(seen) && seen.type === 'command_execution' && typeof seen.exit_code === 'number') facts.ranCommand = true;
+  if (event.type === 'item.completed' && isObject(seen) && seen.type === 'command_execution' && isExitCode(seen.exit_code)) facts.ranCommand = true;
   if (facts.itemProblem !== null) return;
   const item = event.item;
   if (!isObject(item) || typeof item.id !== 'string') {
@@ -523,8 +528,12 @@ function observeItem(facts: StreamFacts, event: CodexEvent): void {
     return;
   }
   facts.pending.delete(item.id);
+  if (item.type === 'command_execution' && typeof item.exit_code === 'number' && !isExitCode(item.exit_code)) {
+    facts.itemProblem = `Codex command ${item.id} has an invalid exit code`;
+    return;
+  }
   // A command that did not run, such as one Codex refused, is not the worker's failure by itself: the model saw it (R1).
-  if (item.type === 'command_execution' && item.status === 'failed' && typeof item.exit_code !== 'number') {
+  if (item.type === 'command_execution' && item.status === 'failed' && !isExitCode(item.exit_code)) {
     facts.commandsNotRun.push(typeof item.command === 'string' ? item.command : '');
     return;
   }
@@ -532,7 +541,7 @@ function observeItem(facts: StreamFacts, event: CodexEvent): void {
     facts.runs.push({
       command: typeof item.command === 'string' ? item.command : '',
       output: typeof item.aggregated_output === 'string' ? item.aggregated_output : '',
-      exitCode: typeof item.exit_code === 'number' ? item.exit_code : null,
+      exitCode: isExitCode(item.exit_code) ? item.exit_code : null,
     });
   }
   if (listsResources(item)) {
