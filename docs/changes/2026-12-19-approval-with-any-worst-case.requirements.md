@@ -60,7 +60,7 @@ The author wants the engine to give these approvals from its record, with code. 
 
 The second step approved 13 reviews with the grade `medium` and the worst case `high`. The assessor listed 17 facts not confirmed in those 13 reviews. The second step examined the 17 facts with sources that the engine did not read in those runs. Examples are other repositories, the description of the pull request and the issue tracker. It settled 9 facts, it settled 6 in part, and it did not settle 2. It found no bad fact.
 
-For 10 of the 17 facts, the evidence that settled the fact was in the description of the pull request or in the issue tracker. For the other 7, it was in code. An example of the first group is the fact that no report of the business depends on a removed event. No worker can confirm such a fact from a repository.
+The records also give, for each of the 17 facts, the place of the evidence that decides it. For 10 facts, that place is the description of the pull request or the issue tracker. For the other 7, it is code. Each group contains one of the 2 facts that the second step did not settle. An example of the first group is the fact that no report of the business depends on a removed event. No worker can confirm such a fact from a repository.
 
 Two models judged the 23 reviews of the last week of the records. In their judgment, the grade of the assessor was correct in 17 reviews and too high in 6. It was too low in none.
 
@@ -465,7 +465,7 @@ The line does not tell the reader to confirm the facts before the merge. The pro
 
 - The line of no approval "gives no advice about the merge, and it gives no instruction" (R11 of the review that approves). The line of R5 follows the same rule.
 - The section that lists the facts starts with a notice that nothing waits on its items.
-- The fixed words of a review must be correct for a reader who cannot confirm the fact. For 10 of the 17 facts of the records, the evidence was not in code.
+- The fixed words of a review must be correct for a reader who cannot confirm the fact. For 10 of the 17 facts of the records, the evidence that decides the fact is not in code.
 
 This proposal rejected 2 options. The first option adds no line, because the status table gives the worst case. Then the approval block does not say that the approval did not use it. The second option puts the sentences of the facts into the approval block. Then the block contains text of a model, and its length depends on the run.
 
