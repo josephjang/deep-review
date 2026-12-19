@@ -493,7 +493,7 @@ export function withFailure(review: ReviewState, drafts: FoldDrafts, { phase, ke
   return { ...review, units };
 }
 
-/** What a version of the configuration says the run has beside its payload: the survey, the decision step, the documentation step, the checks on the base, the cited runs, the explanation, the review that reads as a report and the assessment of the risk. */
+/** What a version of the configuration says the run has beside its payload: the survey, the decision step, the documentation step, the checks on the base, the cited runs, the explanation, the review that reads as a report, the assessment of the risk and the two limits of each policy. */
 interface ConfiguredSteps {
   readonly surveyed: boolean;
   readonly decided: boolean;
@@ -505,6 +505,8 @@ interface ConfiguredSteps {
   readonly coreForm: boolean;
   readonly writtenForm: boolean;
   readonly assessed: boolean;
+  /** Whether the run's policy holds a limit of the grade and a limit of the worst case, as `review.configured@23` says (TD7 of a policy that approves with any worst case); absent, as every earlier version leaves it, is false. */
+  readonly worstCaseLimits?: boolean;
 }
 
 /**
@@ -520,7 +522,7 @@ interface ConfiguredSteps {
  * review on the pull request); a run with the fix pass or the survey
  * starts its state of it empty, and every run starts with no answer.
  */
-function configure(state: RunState | undefined, payload: ReviewConfiguration, event: DecodedEvent, { surveyed, decided, documented, compared, cited, explained, reportForm, coreForm, writtenForm, assessed }: ConfiguredSteps, permitted: readonly string[] | null = null): RunState {
+function configure(state: RunState | undefined, payload: ReviewConfiguration, event: DecodedEvent, { surveyed, decided, documented, compared, cited, explained, reportForm, coreForm, writtenForm, assessed, worstCaseLimits = false }: ConfiguredSteps, permitted: readonly string[] | null = null): RunState {
   const current = requireRun(state, event);
   if (current.scope === null) throw invalid(event, 'is configured for review before its scope is captured');
   if (current.review !== null) throw invalid(event, 'is configured for review twice');
@@ -565,7 +567,7 @@ function configure(state: RunState | undefined, payload: ReviewConfiguration, ev
     survey: surveyed ? emptySurveyState() : null,
     relatedStep: permitted !== null,
     related,
-    worstCaseLimits: false,
+    worstCaseLimits,
     answers: [],
     answerPasses: [],
   };
@@ -611,10 +613,7 @@ const configuredV22: Reducer<ReviewConfigurationV22> = (state, payload, event) =
  * `publish.prepared@4` (TD4, TD7 of a policy that approves with any worst
  * case).
  */
-const configuredV23: Reducer<ReviewConfigurationV23> = (state, payload, event) => {
-  const configured = explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, '21', payload.settings.values['related.repositories']);
-  return withReview(configured, { ...configured.review!, worstCaseLimits: true }, event);
-};
+const configuredV23: Reducer<ReviewConfigurationV23> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true, worstCaseLimits: true }, '21', payload.settings.values['related.repositories']);
 
 /**
  * Version 19 of the configuration: version 17's payload with its settings
@@ -699,10 +698,10 @@ const configuredV10: Reducer<ReviewConfigurationV10> = (state, payload, event) =
  * whose scope names no pull request. `fixVersion` is the version a run that
  * fixes records in its place, which the refusal names.
  */
-function explainedConfiguration(state: RunState | undefined, payload: ReviewConfigurationV10 | ReviewConfigurationV16 | ReviewConfigurationV18 | ReviewConfigurationV20 | ReviewConfigurationV22 | ReviewConfigurationV23, event: DecodedEvent, { reportForm, coreForm, writtenForm, assessed }: Pick<ConfiguredSteps, 'reportForm' | 'coreForm' | 'writtenForm' | 'assessed'>, fixVersion: '9' | '14' | '17' | '19' | '21', permitted: readonly string[] | null = null): RunState {
+function explainedConfiguration(state: RunState | undefined, payload: ReviewConfigurationV10 | ReviewConfigurationV16 | ReviewConfigurationV18 | ReviewConfigurationV20 | ReviewConfigurationV22 | ReviewConfigurationV23, event: DecodedEvent, { reportForm, coreForm, writtenForm, assessed, worstCaseLimits = false }: Pick<ConfiguredSteps, 'reportForm' | 'coreForm' | 'writtenForm' | 'assessed' | 'worstCaseLimits'>, fixVersion: '9' | '14' | '17' | '19' | '21', permitted: readonly string[] | null = null): RunState {
   if (payload.fix) throw invalid(event, `is configured to explain its review in a run that fixes, which records version ${fixVersion}`);
   if (state !== undefined && state.scope !== null && state.scope.pullRequest === null) throw invalid(event, 'is configured to explain its review for a pull request, but its scope names none');
-  return configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: true, reportForm, coreForm, writtenForm, assessed }, permitted);
+  return configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: true, reportForm, coreForm, writtenForm, assessed, worstCaseLimits }, permitted);
 }
 
 /** Version 9 of the configuration, recorded before the risk of a change: version 8's payload, on a run whose verdicts give their basis and cite their runs (TD6 of runs on the record). */
