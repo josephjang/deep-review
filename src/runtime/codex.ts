@@ -335,10 +335,11 @@ const maxStderrExcerpt = 1000;
  * The line Codex logs to stderr when it did not run a command: its sandbox
  * cannot run one at all, or Codex refused that one command, as Codex 0.178.0
  * refuses `rm -f` with `Rejected(...)` under `approval_policy="never"`.
- * Such a call leaves no item in the event stream, so stderr is the only place
- * that shows it. The model sees the refusal of one command and can work
- * around it, so the line fails the worker only when no command ran at all:
- * then the worker never had a working shell (R1 of Codex worker isolation).
+ * Such a call can leave no item in the event stream, as the refused `rm -f`
+ * of Codex 0.178.0 did, or a failed item with no exit code, as Codex 0.174.0
+ * and 0.177.4 also printed. The model sees the refusal of one command and can
+ * work around it, so the line fails the worker only when no command ran at
+ * all: then the worker never had a working shell (R1 of Codex worker isolation).
  */
 const refusedCommand = /\bERROR codex_core::tools::router: error=exec_command failed: (.*)$/gm;
 
@@ -420,9 +421,10 @@ function listingProblem(item: Record<string, unknown>): string | null {
  * Whether a failed item is one the model saw and could work around, and so
  * part of its work rather than the worker's failure: a command that ran and
  * exited nonzero (a failing reproducer, a grep with no match, a refused
- * write) or a patch that did not apply. A command that never ran at all has
- * no exit code and is not survivable: the worker had no working shell.
- * An item of a kind not named here that failed is not survivable either.
+ * write) or a patch that did not apply. A command that did not run has no
+ * exit code; the decoder counts it apart and fails the worker only if no
+ * command ran at all. An item of a kind not named here that failed is not
+ * survivable.
  */
 function survivableFailure(item: Record<string, unknown>): boolean {
   if (item.type === 'file_change') return true;
@@ -459,12 +461,18 @@ interface StreamFacts {
   readonly pending: Set<string>;
   /** The text of the last completed `agent_message`. */
   lastMessage: string | undefined;
-  /** Each completed `command_execution` item, in the order of the stream. */
+  /** Each completed `command_execution` item, in the order of the stream, up to the first item problem. */
   readonly runs: ShellRun[];
+  /** Whether a `command_execution` item completed with an exit code, also after the first item problem: then the worker had a working shell. */
+  ranCommand: boolean;
+  /** The command of each `command_execution` item that failed with no exit code, so did not run. */
+  readonly commandsNotRun: string[];
 }
 
 /** Fold one item event into the facts. After the first item problem no item is looked at, since that problem decides. */
 function observeItem(facts: StreamFacts, event: CodexEvent): void {
+  const seen = event.item;
+  if (event.type === 'item.completed' && isObject(seen) && seen.type === 'command_execution' && typeof seen.exit_code === 'number') facts.ranCommand = true;
   if (facts.itemProblem !== null) return;
   const item = event.item;
   if (!isObject(item) || typeof item.id !== 'string') {
@@ -490,6 +498,11 @@ function observeItem(facts: StreamFacts, event: CodexEvent): void {
   }
   if (listsResources(item)) {
     facts.itemProblem = listingProblem(item);
+    return;
+  }
+  // A command that did not run, such as one Codex refused, is not the worker's failure by itself: the model saw it (R1).
+  if (item.type === 'command_execution' && item.status === 'failed' && typeof item.exit_code !== 'number') {
+    facts.commandsNotRun.push(typeof item.command === 'string' ? item.command : '');
     return;
   }
   if (item.status === 'failed' && !survivableFailure(item)) {
@@ -547,6 +560,8 @@ function readStream(lines: Iterable<string | null>): StreamFacts {
     pending: new Set(),
     lastMessage: undefined,
     runs: [],
+    ranCommand: false,
+    commandsNotRun: [],
   };
   facts.malformed = readEvents(lines, 'Codex', (event) => observe(facts, event));
   return facts;
@@ -576,8 +591,11 @@ export function decodeCodex(_invocation: Invocation, plan: LaunchPlan, outputs: 
 
   if (facts.malformed !== null) return failed(facts.malformed);
   const refusals = [...outputs.stderr.matchAll(refusedCommand)].map((match) => match[1]!.trim());
-  if (refusals.length > 0 && !facts.runs.some((run) => run.exitCode !== null)) {
-    return failed(`Codex refused to run ${String(refusals.length)} command(s) in its sandbox, so the worker had no working shell: ${refusals[0]!.slice(0, 500)}`);
+  // Codex can show one command that did not run both on stderr and as a failed item, so the larger count is the number of such commands.
+  const notRun = Math.max(refusals.length, facts.commandsNotRun.length);
+  if (notRun > 0 && !facts.ranCommand) {
+    const first = refusals[0] ?? `the command ${JSON.stringify(facts.commandsNotRun[0])} failed with no exit code`;
+    return failed(`Codex refused to run ${String(notRun)} command(s) in its sandbox, so the worker had no working shell: ${first.slice(0, 500)}`);
   }
   if (facts.threads !== 1) {
     // A Codex that refused its command line, such as a --config key it does not know, starts no thread and says why only on stderr.

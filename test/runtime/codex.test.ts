@@ -679,6 +679,11 @@ describe('codex decode', () => {
       it(`fails ${tool} on the built-in server with ${name} (R4 of Codex worker isolation)`, () => {
         const decoded = decode(stream(started, turnStarted, ...mcpCall('codex', tool, empty, { result }), ...agent(message), done));
         assert.match(failure(decoded), /^Codex listed MCP resources in a reply that is not a list \(item item_0\)$/);
+        // A failed listing with a reply has its reply read too; only one with no reply is accepted as an error Codex made.
+        if (result !== null) {
+          const failedListing = decode(stream(started, turnStarted, ...mcpCall('codex', tool, empty, { result, status: 'failed' }), ...agent(message), done));
+          assert.match(failure(failedListing), /^Codex listed MCP resources in a reply that is not a list \(item item_0\)$/);
+        }
       });
     }
 
@@ -725,7 +730,7 @@ describe('codex decode', () => {
     ['a failed turn', () => stream(started, { type: 'turn.failed', error: { message: 'quota' } }, done), /reported turn.failed: quota/],
     ['an MCP tool call', () => stream(started, { type: 'item.started', item: { id: 'm', type: 'mcp_tool_call' } }, ...agent(message), done), /used mcp_tool_call/],
     ['a web search', () => stream(started, { type: 'item.completed', item: { id: 'w', type: 'web_search' } }, ...agent(message), done), /used web_search/],
-    ['a failed command without an exit code', () => stream(started, { type: 'item.completed', item: { id: 'c', type: 'command_execution', status: 'failed' } }, ...agent(message), done), /item c \(command_execution\) failed/],
+    ['a failed command without an exit code and no command that ran', () => stream(started, { type: 'item.completed', item: { id: 'c', type: 'command_execution', command: 'ls', status: 'failed' } }, ...agent(message), done), /refused to run 1 command\(s\) in its sandbox, so the worker had no working shell: the command "ls" failed with no exit code$/],
     ['a failed item of a kind it does not know', () => stream(started, { type: 'item.completed', item: { id: 'n', type: 'new_kind', status: 'failed' } }, ...agent(message), done), /item n \(new_kind\) failed/],
     ['an item without an id', () => stream(started, { type: 'item.completed', item: { type: 'agent_message' } }, ...agent(message), done), /without an item id/],
     ['an item left started', () => stream(started, { type: 'item.started', item: { id: 'c', type: 'command_execution' } }, ...agent(message), done), /started without completing: c/],
@@ -806,6 +811,26 @@ describe('codex decode', () => {
     // A command that failed without running counts as no command: with only that, the worker still had no shell.
     const none = [{ type: 'item.completed', item: { id: 'item_1', type: 'command_execution', command: 'ls', aggregated_output: '', exit_code: null, status: 'failed' } }];
     assert.match(failure(codexAdapter.decode(invocation(), plan(), textOutputs(stream(started, turnStarted, ...none, ...agent(message), done), rejected, message))), /no working shell/);
+  });
+
+  it('keeps the answer of a worker that ran a command when another failed with no exit code, as Codex 0.177.4 shows a refused command (R1 of Codex worker isolation)', () => {
+    const notRun = { type: 'item.completed', item: { id: 'item_1', type: 'command_execution', command: 'rm -f a.log', aggregated_output: '', exit_code: null, status: 'failed' } };
+    // A command that ran counts whatever its exit code, before or after the one that did not run.
+    for (const exitCode of [0, 1]) {
+      const ran = { type: 'item.completed', item: { id: 'item_2', type: 'command_execution', command: 'npm test', aggregated_output: '', exit_code: exitCode, status: exitCode === 0 ? 'completed' : 'failed' } };
+      for (const items of [[notRun, ran], [ran, notRun]]) {
+        assert.deepEqual(decode(stream(started, turnStarted, ...items, ...agent(message), done)).result, answered, String(exitCode));
+      }
+    }
+  });
+
+  it('names the problem of an item, not a missing shell, when a command ran after that item', () => {
+    // The listing fails the worker; the command after it still shows that the shell worked, so the refusal on stderr is not the cause.
+    const listing = { type: 'item.completed', item: { id: 'item_1', type: 'mcp_tool_call', server: 'codex', tool: 'list_mcp_resources', arguments: {}, result: { content: [{ type: 'text', text: '{"resources":[{"server":"docs"}]}' }], structured_content: null }, error: null, status: 'completed' } };
+    const ran = { type: 'item.completed', item: { id: 'item_2', type: 'command_execution', command: 'ls', aggregated_output: '', exit_code: 0, status: 'completed' } };
+    const refusal = '2026-12-19T05:42:26.500637Z ERROR codex_core::tools::router: error=exec_command failed: CreateProcess { message: "Rejected(\\"x\\")" }\n';
+    const decoded = codexAdapter.decode(invocation(), plan(), textOutputs(stream(started, turnStarted, listing, ran, ...agent(message), done), refusal, message));
+    assert.equal(failure(decoded), 'Codex listed MCP resources of docs, which the worker is not given');
   });
 
   it('does not mistake other stderr lines for a refused command', () => {
