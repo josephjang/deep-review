@@ -21643,6 +21643,15 @@ function originFaultsV2(decision, entry) {
   if (decision.match !== null && blankOriginText(decision.match.reason)) faults.push("gives a match whose reason is blank; state in one sentence why the earlier finding names the same defect");
   return faults;
 }
+function refineApprovalPublication(limitsOf) {
+  return (prepared2, context) => {
+    refinePlaces(prepared2, context);
+    const problem = approvalProblem(prepared2.event, prepared2.approval, limitsOf);
+    if (problem !== null) context.addIssue({ code: "custom", message: problem, path: ["approval"] });
+    const findings = prepared2.approval.conditions.findings;
+    if (findings !== null && findings.left.some((entry) => findings.findings.includes(entry.finding))) context.addIssue({ code: "custom", message: "no finding both prevents the approval and is left by a setting", path: ["approval", "conditions", "findings", "left"] });
+  };
+}
 function refineContextLayer(record2, ctx) {
   const layer = record2.layers["related.context"];
   if (layer === void 0 || layer === "repository") ctx.addIssue({ code: "custom", message: "record the operator layer of related.context" });
@@ -23742,13 +23751,7 @@ var init_events = __esm({
       ...publishPreparedShapeV1,
       event: reviewEventSchemaV1,
       approval: approvalDecisionSchemaV2
-    }).superRefine((prepared2, context) => {
-      refinePlaces(prepared2, context);
-      const problem = approvalProblem(prepared2.event, prepared2.approval, limitsV1Of);
-      if (problem !== null) context.addIssue({ code: "custom", message: problem, path: ["approval"] });
-      const findings = prepared2.approval.conditions.findings;
-      if (findings !== null && findings.left.some((entry) => findings.findings.includes(entry.finding))) context.addIssue({ code: "custom", message: "no finding both prevents the approval and is left by a setting", path: ["approval", "conditions", "findings", "left"] });
-    });
+    }).superRefine(refineApprovalPublication(limitsV1Of));
     reviewVocabularyV19 = {
       ...reviewVocabularyV18,
       phases: [
@@ -24027,13 +24030,7 @@ var init_events = __esm({
       ...publishPreparedShapeV1,
       event: reviewEventSchemaV1,
       approval: approvalDecisionSchemaV3
-    }).superRefine((prepared2, context) => {
-      refinePlaces(prepared2, context);
-      const problem = approvalProblem(prepared2.event, prepared2.approval, (policy) => approvalLimitsV2[policy]);
-      if (problem !== null) context.addIssue({ code: "custom", message: problem, path: ["approval"] });
-      const findings = prepared2.approval.conditions.findings;
-      if (findings !== null && findings.left.some((entry) => findings.findings.includes(entry.finding))) context.addIssue({ code: "custom", message: "no finding both prevents the approval and is left by a setting", path: ["approval", "conditions", "findings", "left"] });
-    });
+    }).superRefine(refineApprovalPublication((policy) => approvalLimitsV2[policy]));
     relatedLimitsV1 = { entries: 20, read: 5, repository: 300, revision: 300, reason: 500, quote: 1e3, note: 1e3, path: 1e3, detail: 300 };
     relatedRevisionSchemaV1 = external_exports.strictObject({ kind: external_exports.enum(vocabularyV19.revisionKinds), name: external_exports.string().min(1).max(relatedLimitsV1.revision) });
     relatedSourceSchemaV1 = external_exports.discriminatedUnion("kind", [
@@ -25419,7 +25416,7 @@ function withFailure(review2, drafts, { phase, key }, failure2) {
   ofPhase[key] = { answeredBy: state.answeredBy, failures: [...state.failures, failure2] };
   return { ...review2, units };
 }
-function configure(state, payload, event, { surveyed, decided, documented, compared, cited, explained, reportForm, coreForm, writtenForm, assessed }, permitted = null) {
+function configure(state, payload, event, { surveyed, decided, documented, compared, cited, explained, reportForm, coreForm, writtenForm, assessed, worstCaseLimits = false }, permitted = null) {
   const current = requireRun(state, event);
   if (current.scope === null) throw invalid(event, "is configured for review before its scope is captured");
   if (current.review !== null) throw invalid(event, "is configured for review twice");
@@ -25463,16 +25460,16 @@ function configure(state, payload, event, { surveyed, decided, documented, compa
     survey: surveyed ? emptySurveyState() : null,
     relatedStep: permitted !== null,
     related,
-    worstCaseLimits: false,
+    worstCaseLimits,
     answers: [],
     answerPasses: []
   };
   return withReview(current, review2, event);
 }
-function explainedConfiguration(state, payload, event, { reportForm, coreForm, writtenForm, assessed }, fixVersion, permitted = null) {
+function explainedConfiguration(state, payload, event, { reportForm, coreForm, writtenForm, assessed, worstCaseLimits = false }, fixVersion, permitted = null) {
   if (payload.fix) throw invalid(event, `is configured to explain its review in a run that fixes, which records version ${fixVersion}`);
   if (state !== void 0 && state.scope !== null && state.scope.pullRequest === null) throw invalid(event, "is configured to explain its review for a pull request, but its scope names none");
-  return configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: true, reportForm, coreForm, writtenForm, assessed }, permitted);
+  return configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: true, reportForm, coreForm, writtenForm, assessed, worstCaseLimits }, permitted);
 }
 function reopened(review2, drafts, phase, key) {
   const { units, ofPhase } = writableUnits(review2, drafts, phase);
@@ -25670,10 +25667,7 @@ var init_review_fold = __esm({
     unpinnedCodex = (runtime, worktree) => ({ codex: runtime === "codex" && !worktree.startsWith("/") ? { windowsSandbox: "unelevated" } : null });
     configuredV20 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, "19", payload.settings.values["related.repositories"]);
     configuredV22 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, "21", payload.settings.values["related.repositories"]);
-    configuredV23 = (state, payload, event) => {
-      const configured2 = explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, "21", payload.settings.values["related.repositories"]);
-      return withReview(configured2, { ...configured2.review, worstCaseLimits: true }, event);
-    };
+    configuredV23 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true, worstCaseLimits: true }, "21", payload.settings.values["related.repositories"]);
     configuredV19 = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: true }, payload.settings.values["related.repositories"]);
     configuredV18 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, "17");
     configuredV17 = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: true });
@@ -47397,7 +47391,7 @@ function approvalBlock(view, say) {
 function unconfirmedLine(view, approved, say) {
   const { grade: grade2, worstCase } = approved;
   if (worstCase.limit !== "high" || riskGrades.indexOf(worstCase.worstCase) <= riskGrades.indexOf(grade2.grade)) return [];
-  const count3 = view.review.assessment?.kind === "recorded" ? view.review.assessment.assessment.unconfirmed.length : 0;
+  const count3 = view.brief.risk.state === "assessed" ? view.brief.risk.unconfirmed.length : 0;
   if (count3 === 0) return [];
   const { words } = view;
   const number5 = say === null ? String(count3) : `[${String(count3)}](#${looksAnchor})`;
