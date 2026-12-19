@@ -3963,6 +3963,24 @@ const approvalDecisionSchemaV2 = z.strictObject({
 export type ApprovalDecisionRecordV2 = z.infer<typeof approvalDecisionSchemaV2>;
 
 /**
+ * The rules of versions 3 and 4 of a prepared publication, which differ
+ * only in the frozen limits of their approving policies: each finding has
+ * one place, the approval decision agrees with the event against
+ * `limitsOf`, and no finding both prevents the approval and is left by a
+ * setting. A later rule of both versions goes here; a rule of one version
+ * only goes in its own schema.
+ */
+function refineApprovalPublication<Approving extends string>(limitsOf: (policy: Approving) => ApprovalLimits) {
+  return (prepared: Parameters<typeof refinePlaces>[0] & { readonly event: z.infer<typeof reviewEventSchemaV1>; readonly approval: Omit<ApprovalDecisionRecordV2, 'policy'> & { readonly policy: 'never' | Approving } }, context: z.RefinementCtx): void => {
+    refinePlaces(prepared, context);
+    const problem = approvalProblem(prepared.event, prepared.approval, limitsOf);
+    if (problem !== null) context.addIssue({ code: 'custom', message: problem, path: ['approval'] });
+    const findings = prepared.approval.conditions.findings;
+    if (findings !== null && findings.left.some((entry) => findings.findings.includes(entry.finding))) context.addIssue({ code: 'custom', message: 'no finding both prevents the approval and is left by a setting', path: ['approval', 'conditions', 'findings', 'left'] });
+  };
+}
+
+/**
  * A publication of a run that records the 3 settings of the response,
  * before its post (R15, TD6 of what a review asks): version 2's fields
  * with the approval decision at version 2, held to every rule of version
@@ -3972,13 +3990,7 @@ export const publishPreparedV3 = z.strictObject({
   ...publishPreparedShapeV1,
   event: reviewEventSchemaV1,
   approval: approvalDecisionSchemaV2,
-}).superRefine((prepared, context) => {
-  refinePlaces(prepared, context);
-  const problem = approvalProblem(prepared.event, prepared.approval, limitsV1Of);
-  if (problem !== null) context.addIssue({ code: 'custom', message: problem, path: ['approval'] });
-  const findings = prepared.approval.conditions.findings;
-  if (findings !== null && findings.left.some((entry) => findings.findings.includes(entry.finding))) context.addIssue({ code: 'custom', message: 'no finding both prevents the approval and is left by a setting', path: ['approval', 'conditions', 'findings', 'left'] });
-});
+}).superRefine(refineApprovalPublication(limitsV1Of));
 export type PublishPreparedV3 = z.infer<typeof publishPreparedV3>;
 
 /**
@@ -4330,13 +4342,7 @@ export const publishPreparedV4 = z.strictObject({
   ...publishPreparedShapeV1,
   event: reviewEventSchemaV1,
   approval: approvalDecisionSchemaV3,
-}).superRefine((prepared, context) => {
-  refinePlaces(prepared, context);
-  const problem = approvalProblem(prepared.event, prepared.approval, (policy) => approvalLimitsV2[policy]);
-  if (problem !== null) context.addIssue({ code: 'custom', message: problem, path: ['approval'] });
-  const findings = prepared.approval.conditions.findings;
-  if (findings !== null && findings.left.some((entry) => findings.findings.includes(entry.finding))) context.addIssue({ code: 'custom', message: 'no finding both prevents the approval and is left by a setting', path: ['approval', 'conditions', 'findings', 'left'] });
-});
+}).superRefine(refineApprovalPublication((policy: keyof typeof approvalLimitsV2) => approvalLimitsV2[policy]));
 export type PublishPreparedV4 = z.infer<typeof publishPreparedV4>;
 
 /** The most entries the namer's answer holds, and the most a run reads (TD11, PD17 of a review that reads related repositories). */
