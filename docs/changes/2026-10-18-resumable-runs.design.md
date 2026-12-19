@@ -357,6 +357,8 @@ The command in the last line comes from the run. It names the entry of the engin
 
 The command names `--roles` too, when the run did not use the default roles. In a run whose first round the budget stopped, the fate of a finding that the first round blocked says `Second round not planned: the run budget stopped the first round`.
 
+Revised 2026-12-20: for both runtimes, the line of the table for a block at a limit now starts with `Limit of the provider:`. Its detail says `stopped at a limit of the provider` (R4 of [the proposal for the limits of Codex](2026-12-20-codex-limits.md)).
+
 After `fix.reopened`, the header gets one line, as an answer pass does: `Reopened: the fix pass past the run budget on <time>, after the report at <path>`. A run that reopened more than one time names the last one and the count. The Changed files section names the phase of each revision after a committed series: the reopened fix pass, or an answer pass. `committedWords` and the comment of `whyNotCommittable` in `commit.ts` change with it.
 
 The line of the run budget in Limitations names the spend that the budget check counted when it is not the reported spend. The check counts a worker that reported no cost at its per-worker cap, and it leaves out a worker lost with an earlier engine. An example: `- Run budget: 55.00 USD, checked before every launch; spent 42.78 USD; the budget check counted 66.78 USD, counting 3 workers that reported no cost at their per-worker caps.` In the gate, the report of a run that the budget stopped said `spent 42.78 USD` of 55 USD, so the stop did not look necessary. On 2026-10-19, the author chose to name both amounts, as `status` does.
@@ -368,6 +370,8 @@ The line of the run budget in Limitations names the spend that the budget check 
 Step 3 of the Claude Code skill already says to run the same command again after an interruption. It gets two sentences. A fix run that the budget stopped continues with the same command and a higher `--budget-usd`, with no new review. A run that a usage limit blocked resumes with the same command after the reset that the blocker names. Step 4 tells the model to show the stderr line about the budget as printed and to offer that command.
 
 The Codex skill does not get these lines, because Codex reports no cost and this design knows no limit of Codex. The test that keeps the two skills one text lists the new lines as lines of the Claude Code skill only. The README gets a section that states the contract of R1, the budget case for runtimes that report cost, and the limit of Claude Code.
+
+Revised 2026-12-20: the sentence about a limit gets new words and moves to step 7 of the Claude Code skill. It is a line of the Codex skill too. The README names the limits of both runtimes (R5, R6 and D8 of [the proposal for the limits of Codex](2026-12-20-codex-limits.md)).
 
 ### Golden fixture (R16)
 
