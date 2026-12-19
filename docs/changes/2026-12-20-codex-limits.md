@@ -227,7 +227,11 @@ If Codex changes the words of R1 or R2, the adapter reads the failure as a fault
 
 ### RK2: A 429 that does not clear
 
-If the provider answers 429 for a long time, each new run of the command blocks again. Each such run costs one short launch for each unit that it starts, because the block comes at the first failure. The proposal accepts this cost.
+If the provider answers 429 for a long time, each new run of the command blocks again. Each such run costs one short launch for each unit that it starts, because the block comes at the first failure.
+
+A 429 can also never clear for one unit. An example is a request that is larger than a limit of tokens for each minute. Codex can try such a request again and then report the same message as in #98. Then each new run of the command blocks again at that unit, and the run cannot go past it. The only exit is `abandon`, which closes the run. A run that blocks before its report then has no report, and a new review pays again for its work.
+
+Before this change, a role that degrades lost such a unit, and the run completed. The proposal accepts this cost. It is the cost of the decision of the author to block at a 429, and not to wait or to degrade (D6). A person who sees the same unit block again, after the limit had time to clear, abandons the run and starts a new review.
 
 ### RK3: A run with no person present stops more often
 
@@ -243,7 +247,7 @@ Codex gives the reset in the local time of the machine that runs Codex, with no 
 
 ### RK6: A provider of the operator that answers 429
 
-An operator can give Codex another provider, with `defaultRuntimes({ codex: { provider } })`. A 429 of that provider is a limit of the provider too, and the run blocks. The proposal accepts this. The run loses no unit, and the same command tries again.
+An operator can give Codex another provider, with `defaultRuntimes({ codex: { provider } })`. A 429 of that provider is a limit of the provider too, and the run blocks. The proposal accepts this. The run loses no unit, and the same command tries again. A 429 of that provider that never clears for one unit is the case of RK2, and its only exit is `abandon`.
 
 ## Test strategy
 
