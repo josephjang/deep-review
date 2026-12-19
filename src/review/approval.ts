@@ -27,12 +27,15 @@ import { riskGrades, type ApprovingPolicy, type GradeSource, type ReviewEvent, t
 
 /**
  * Each approving policy: the severities of a ranked finding that can
- * prevent its approval, and the limit of the grade and of the worst case
- * (the first table of "The approval decision" in the design).
+ * prevent its approval, the limit of the grade and the limit of the worst
+ * case (the first table of "The approval decision" in the design of the
+ * review that approves; Table 1 of the design of a policy that approves
+ * with any worst case, whose R3 makes the limit of the worst case a
+ * condition of each policy).
  */
-export const approvingPolicies: Readonly<Record<ApprovingPolicy, { readonly severities: readonly Severity[]; readonly limit: RiskGrade }>> = {
-  clean: { severities: ['critical', 'major', 'minor'], limit: 'low' },
-  'minor-ok': { severities: ['critical', 'major'], limit: 'medium' },
+export const approvingPolicies: Readonly<Record<ApprovingPolicy, { readonly severities: readonly Severity[]; readonly gradeLimit: RiskGrade; readonly worstCaseLimit: RiskGrade }>> = {
+  clean: { severities: ['critical', 'major', 'minor'], gradeLimit: 'low', worstCaseLimit: 'low' },
+  'minor-ok': { severities: ['critical', 'major'], gradeLimit: 'medium', worstCaseLimit: 'medium' },
 };
 
 /**
@@ -147,14 +150,14 @@ const within = (grade: RiskGrade, limit: RiskGrade): boolean => riskGrades.index
 
 /** The seven conditions that use the ledger, for `inputs`. */
 export function ledgerConditions(inputs: LedgerInputs): LedgerConditions {
-  const { limit } = approvingPolicies[inputs.policy];
+  const { gradeLimit, worstCaseLimit } = approvingPolicies[inputs.policy];
   const grades = inputs.grades;
   const assessor = (part: 'grade' | 'worstCase') => (grades?.source === 'person' ? { assessor: grades.assessor?.[part] ?? null } : {});
   return {
     findings: findingsCondition(inputs),
     graded: { holds: grades !== null, source: grades?.source ?? null },
-    grade: grades === null ? null : { holds: within(grades.grade, limit) && grades.grade !== 'high', grade: grades.grade, limit, ...assessor('grade') },
-    'worst-case': grades === null ? null : { holds: within(grades.worstCase, limit), worstCase: grades.worstCase, limit, ...assessor('worstCase') },
+    grade: grades === null ? null : { holds: within(grades.grade, gradeLimit) && grades.grade !== 'high', grade: grades.grade, limit: gradeLimit, ...assessor('grade') },
+    'worst-case': grades === null ? null : { holds: within(grades.worstCase, worstCaseLimit), worstCase: grades.worstCase, limit: worstCaseLimit, ...assessor('worstCase') },
     'policy-file': { holds: leavesPolicyFile(inputs.scope) },
     continuation: { holds: !inputs.continued },
     refusal: { holds: noRefusedApproval(inputs.publications) },
