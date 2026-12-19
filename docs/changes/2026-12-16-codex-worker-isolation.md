@@ -58,7 +58,7 @@ A listing is an `mcp_tool_call` whose server is `codex` and whose tool is `list_
 
 A list with an entry fails the worker, and the message names the server of each entry. An entry comes from an MCP server that runs in the worker, and that server sets its text, such as a description. A reply that the engine cannot read as a list also fails the worker. The engine reads the list in the reply of the completed item.
 
-The engine also accepts a listing that failed and has no reply, with any error text. Codex makes the error of such a call itself and gives it to the model. If a failed listing has a reply, the engine reads its list as for a completed one. Codex 0.177.4 showed a call of `list_mcp_resources` with a cursor and no server as an item with the status `failed`.
+The engine also accepts a listing that failed and has no reply, with any error text. The engine does not check who authored the error; it can come from a server named `codex` (RK1). If a failed listing has a reply, the engine reads its list as for a completed one. Codex 0.177.4 showed a call of `list_mcp_resources` with a cursor and no server as an item with the status `failed`.
 
 Each other MCP call and each `web_search` still fails the worker if Codex shows it as an item. Such a call can bring in content that the record does not explain. The engine sees only the items of the stream, so it cannot fail a call that Codex does not show (RK1).
 
