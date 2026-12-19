@@ -277,13 +277,17 @@ The acceptance has 5 parts.
 2. Apply `npm run approval-of` with each of the 3 approving values to each recorded run of the earlier acceptance runs. This part starts no model. It gives [M1](#m1-how-frequently-each-value-approves-on-recorded-runs).
 3. Review a change on the public copy `deep-review/linkding` with `--set review.approval=minor-ok-any-worst-case`. Use a change that gets the worst case `high` and a grade of `low` or `medium`. Post the review with the GitHub App of the earlier acceptance runs. The review must approve, and its approval block must contain the line of R5.
 4. Review the same change again with the same policy and `--set review.language=ko`. Run `publish --dry-run` and read the Korean words of R4, R5 and R6. Do not post this review.
-5. Review the pull request that deletes a column on the same copy, with the new value. The review must not approve, because the grade is `high`. Its line of no approval must name the grade and the limit `medium`, and it must not name the worst case.
+5. Review the pull request that deletes a column on the same copy, with the new value. The review must not approve, because the grade is `high`. Its line of no approval must name the grade and the limit `medium`, and it must not name the worst case. Post the review.
+
+Each `publish` and each `publish --dry-run` of parts 3 to 5 uses a token of the GitHub App. The account of the author opened the pull requests of the copy, and that account cannot approve them. Thus a dry run with the token of that account shows a comment and no approval block.
 
 Part 3 needs a review with the worst case `high`, a lower grade, and no finding that prevents the approval. Only the new value approves such a review. A review with the grade `low` and the worst case `medium` is not sufficient, because `minor-ok` also approves it. Apply `npm run approval-of --policy minor-ok` to the run of part 3. It must give no approval, and its only reason must be the worst case.
 
 Part 2 gives the 2 grades of each recorded run. If a recorded run has the grades that part 3 needs, use its change. If no recorded run has them, open a new pull request on the copy. If the run of part 3 does not give such a review, record the run and use a different change.
 
-After part 3, give the heading and the approval block of the posted review to a new session of a model ([M3](#m3-a-reader-who-reads-only-the-approval-block)).
+Part 4 is a new run, so its assessor can give different grades. If its review does not approve with the line of R5, record the run and do part 4 again. In part 5, the assessor can give a grade lower than `high`. Then record the run, and record the grade `high` with `deep-review answer --risk high` before the post. The line of no approval must then name the grade `high` of a person and the limit `medium`.
+
+After parts 3 and 4, give the heading and the approval block of each review to a new session of a model ([M3](#m3-a-reader-who-reads-only-the-approval-block)).
 
 The author can also apply the script of part 2 to the recorded runs of the organization of the records. The design then gives only the counts.
 
@@ -365,7 +369,7 @@ The target is no approving review in which a fact not confirmed was bad and the 
 
 ### M3: A reader who reads only the approval block
 
-A new session of a model gets the heading and the approval block of the approving review of part 3 of the acceptance runs. It gets them in English and in Korean, with the content of the fold. It gets no other context. The session answers these questions:
+A new session of a model gets the heading and the approval block of an approving review, with the content of the fold. One session gets the English block of the posted review of part 3 of the acceptance runs. A second session gets the Korean block of the dry run of part 4. Each session gets no other context, and it answers these questions:
 
 - Did the approval use the worst case?
 - How many facts did the assessor not confirm?
@@ -373,7 +377,7 @@ A new session of a model gets the heading and the approval block of the approvin
 - Does the review say that the facts are bad?
 - Does the review tell the reader to do something before the merge?
 
-The author compares the answers with the run. The target is a correct answer to each question. The correct answer to the last 2 questions is no.
+The author compares the answers of each session with its run. The target is a correct answer to each question. The correct answer to the last 2 questions is no.
 
 ## Product Decisions
 
@@ -471,7 +475,7 @@ This is a decision of this proposal. A review of `minor-ok` can approve with the
 
 ### PD10: The acceptance runs are the 5 parts of R12
 
-This proposal listed the 5 parts, and the author accepted the list on 2026-12-19 ([R12](#r12-the-acceptance-runs)). Parts 3 to 5 start models and post on the public copy. Before those parts start, the author gets their expected cost and approves it.
+This proposal listed the 5 parts, and the author accepted the list on 2026-12-19 ([R12](#r12-the-acceptance-runs)). Parts 3 to 5 start models. Parts 3 and 5 post on the public copy, and part 4 posts nothing. Before those parts start, the author gets their expected cost and approves it.
 
 The acceptance contains no run on a pull request of the organization of the records. A committed document cannot give the review of a private pull request as evidence. The author can apply the script to those records, and the design then gives only the counts.
 
