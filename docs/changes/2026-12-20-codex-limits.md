@@ -115,6 +115,20 @@ A block for a limit says "a limit of the provider", and not "the provider's usag
 
 A ledger keeps the detail of each blocker that it already records. The report shows such a detail with its recorded words.
 
+The implementation also rewrites each comment of the code that says "the provider's usage limit" or "the provider's usage or session limit" for this path. AGENTS.md asks that comments stay true, and these words are false for a 429. At the base of this proposal, these comments are at these lines:
+
+- `src/review/steps.ts`: 362, 409, 606, 753 and 760
+- `src/checkpoint/review-fold.ts`: 155, 322 and 783
+- `src/checkpoint/events.ts`: 2008
+- `src/review/event-versions.ts`: 53
+- `src/review/report.ts`: 298
+- `src/review/phases.ts`: 878
+- `src/review/vocabulary.ts`: 244
+- `src/runtime/launcher.ts`: 485
+- `src/runtime/adapter.ts`: 207.
+
+The comment at line 364 of `src/runtime/claude.ts` is about Claude Code alone, so it does not change.
+
 ### R5: The 2 skills say how a blocked run resumes
 
 Step 7 of each skill, for Claude Code and for Codex, contains these 2 sentences: "A run that a limit of the provider blocked resumes with the same command after the reset that its blocker names. When the blocker names no reset, the same command resumes it later." Step 7 is the step for the exit code 2, in which the skill shows the blocker and its action. The 2 sentences replace the sentence about a usage limit in step 3 of the Claude Code skill. Before this change, the Codex skill had no sentence about a limit.
@@ -129,7 +143,9 @@ The section "Resuming after a stop" of the README names the limits of both runti
 
 ## How R14 of resumable runs reads after this change
 
-This change amends R14 of resumable runs. The old text stays in that document as it is written, because a proposal is a record. The commit of this proposal adds a dated note below 3 items of that document: R14, R17 and the non-goal "Limits of the environment that no run showed". Each note points to this document. This is how [the proposal for commit series integrity](2026-10-09-commit-series-integrity.requirements.md) amended items of the fix pass.
+This change amends R14 of resumable runs. The old text stays in that document as it is written, because a proposal is a record. The commits of this proposal add a dated note "Revised 2026-12-20" below 3 items of that document: R14, R17 and the non-goal "Limits of the environment that no run showed". They add the same note below 2 parts of its design, the table of the lines of R15 and the section on the skills (R17). Each note points to this document.
+
+This is how [the proposal for commit series integrity](2026-10-09-commit-series-integrity.requirements.md) amended items of the fix pass. The note is "Revised" and not "Superseded", because this change extends each item and does not replace it. The non-goal also stays in part: a failure of the network still gets no recovery.
 
 After this change, R14 reads as follows:
 
@@ -205,6 +221,8 @@ This is the main principle of the change. Principle 11 builds recovery when a re
 
 The recovery is the same command after the block, as for Claude Code. A person or a scheduler runs it. The block names the reset when Codex gives one, so the person knows when to run the command.
 
+The change also goes against principle 11 in one part. Principle 11 says that "A run that stops and waits for a hand puts a person back in the loop". It also says that deep-review learns to clear such a blocker alone. For the writer and the other roles that degrade, a run that completed now waits for a command. This is the decision of the author on 2026-12-20, and this proposal does not open it again. V2 gives its reason.
+
 ### V2: Principle 7, nothing waits for a person
 
 Before this change, a limit of Codex did not stop the run when it met a role that degrades. The run completed with less coverage, such as an explanation with all its parts dropped. After this change, the run blocks and waits for the same command. Thus, for such a role, this change departs from the first sentence of principle 7: "A run completes when no person is present".
@@ -243,7 +261,7 @@ A run in CI, or in the loop of an agent, now blocks at a limit of Codex in each 
 
 ### RK4: The session that runs the Codex skill can meet the same limit
 
-The Codex skill runs the engine from a session of Codex, often with the same account as the workers. The usage limit can then stop that session too, and the person sees no message of the skill. The run stays blocked, and `status` names the block.
+The Codex skill runs the engine from a session of Codex, often with the same account as the workers. The usage limit can then stop that session too, and the person sees no message of the skill. When the turn of that session ends, `codex exec` stops the engine (step 3 of the Codex skill). If the engine did not record the block before that, the run is stopped and stays active. `status` then shows an active run, and the same command resumes it.
 
 ### RK5: The reset has no time zone
 
@@ -264,11 +282,13 @@ A test file beside the test of the words of Claude Code pins the words of Codex.
 - a message of the usage limit without "try again at", with no reset
 - the message of #98, with no reset.
 
-These messages give no limit: "quota", "stream disconnected before completion", "500 Internal Server Error" and an empty message.
+These messages give no limit: "quota", "Quota exceeded. Check your plan and billing details.", "stream disconnected before completion", "500 Internal Server Error" and an empty message. The message about the quota is a message of Codex that no run of this proposal showed, so it pins NG3.
 
 ### T2: Tests of the adapter of Codex
 
 The decoder reads the 4 events of a second attempt of run `4d4382e8` as a limit, with the text of R1. It also reads a stream that has completed commands before the `error` and `turn.failed` events, as in the first attempts of that run. A stream with the message of #98 gives the text of R2. That stream has the shape of the streams of run `4d4382e8`, because no stream of a 429 was recorded (OQ1). An `error` event with the words of R2, before a turn that completes with an answer, keeps the answer. The tests of a failed turn with other words do not change.
+
+Two more cases pin the order of the rules of D2. In the first, Codex refused a command, no command ran, and then the turn failed with the words of R1. The worker still fails as a worker whose shell Codex refused, by the check of refused commands in `decodeCodex`. In the second, an `error` event has the words of R1, and no `turn.failed` event follows. The worker stays a fault of the unit, by the check of one completed turn in `decodeCodex`.
 
 ### T3: Runs on the fake Codex
 
@@ -284,7 +304,9 @@ The tests of the blocker, of the report and of `status` check the words of R4. T
 
 ### T5: The ledger and the contract test
 
-The golden test passes with no new fixture, because the change adds no event kind and does not change the ledger. AGENTS.md asks for `npm run test:contract` before a commit that changes how the engine stops, resumes, launches a child or appends to the ledger. This change does not change that code: it changes what one adapter returns, and the planner already handles that result. Thus the commits do not need the contract test. CI runs it on the pull request on the 3 systems.
+The golden test passes with no new fixture, because the change adds no event kind and does not change the ledger. AGENTS.md asks for `npm run test:contract` before a commit that changes how the engine stops, resumes, launches a child or appends to the ledger. The code of the engine for these steps does not change: the change alters what one adapter returns, and the planner already handles that result.
+
+But T3 edits `test/helpers/fake-runtime.ts`. The helper of the contract test, `test/helpers/resume-contract.ts`, imports it, and `test/review/resumable-runs.contract.ts` uses that helper. Thus the implementation runs `npm run test:contract` once before the commit that edits the fake runtime. CI also runs it on the pull request on the 3 systems.
 
 ## Acceptance runs
 
