@@ -5,7 +5,7 @@ import { approvalOf, type ApprovalOutcome } from '../../src/review/approval.ts';
 import { pullRequestWordTables, type PullRequestWords } from '../../src/review/pull-request-words.ts';
 import { approvalReasons } from '../../src/review/vocabulary.ts';
 import { renderedOf, stepsOf } from '../helpers/pull-request-review.ts';
-import { approvingPullRequest, assessorAnswers, assessorFails, decisions, leftAlone, lowRisk, originOfValue, worstCaseLimitsPullRequest, type History } from '../helpers/review-history.ts';
+import { approvingPullRequest, assessorAnswers, assessorFails, decisions, leftAlone, leftExisting, lowRisk, worstCaseLimitsPullRequest, type History } from '../helpers/review-history.ts';
 
 // The form of a review that approves and of a comment of a run with an approving policy (R9, R10, R11, R13, TD6 of the review that approves).
 
@@ -295,8 +295,6 @@ describe('the words of the approval', () => {
 
 // R4 to R7, TD5 of a policy that approves with any worst case.
 describe('the approval block of minor-ok-any-worst-case', () => {
-  /** The decisions of a run that leaves each of its two findings as outside the change, each `existing`. */
-  const leftExisting: Record<string, unknown>[] = leftAlone.map((decision) => ({ ...decision, settled: [], origin: originOfValue('existing') }));
   const fact = (index: number) => ({ fact: `Whether caller ${String(index)} outside the repository stores the result.`, looked: 'every import of src/a.ts in the repository', effect: 'A stored null would be hard to undo.' });
   /** A run at review.configured@23 with `policy` that approves, assessed `grade` at worst `worstCase` with `facts` facts not confirmed. */
   const graded = (grade: string, worstCase: string, facts: number, policy = 'minor-ok-any-worst-case'): History =>

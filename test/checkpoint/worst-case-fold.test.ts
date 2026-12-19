@@ -7,7 +7,7 @@ import { settingsRecordVersion } from '../../src/config/record.ts';
 import {
   assessorAnswers,
   History,
-  leftAlone,
+  leftExisting,
   lowRisk,
   originDecisions,
   originOfValue,
@@ -30,14 +30,11 @@ const limits = {
 } as const;
 type Approving = keyof typeof limits;
 
-/** The decisions of a run that leaves each of its two findings as outside the change, each `existing`: a run an approving policy can approve. */
-const leftExisting: Record<string, unknown>[] = leftAlone.map((decision) => ({ ...decision, settled: [], origin: originOfValue('existing') }));
-
 /** RIPPLE-1 fixed and SWEEP-1 left as outside the change, each `existing`, as the decider decides them. */
 const existingDecisions: Record<string, unknown>[] = originDecisions.map((decision) => ({ ...decision, origin: originOfValue('existing') }));
 
 /** A read-only run of a pull request at version 23 that records `policy`, assessed as `assess` records it, whose findings are left alone. */
-const configured = (policy: Approving = 'minor-ok-any-worst-case', assess: (history: History) => History = assessorAnswers(), decided: Record<string, unknown>[] = leftExisting, responses: Responses = {}, version: 22 | 23 = 23): History =>
+const configured = (policy: Approving = 'minor-ok-any-worst-case', assess: (history: History) => History = assessorAnswers(), decided: readonly Record<string, unknown>[] = leftExisting, responses: Responses = {}, version: 22 | 23 = 23): History =>
   worstCaseLimitsPullRequest(policy, assess, decided, responses, version);
 
 /** The approval decision of a run of `policy` that approves with `grade` and `worstCase`, as version 3 of the decision records it, `left` the findings a setting leaves, with `change` over it. */
