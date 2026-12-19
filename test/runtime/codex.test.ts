@@ -793,6 +793,21 @@ describe('codex decode', () => {
     assert.deepEqual(decoded.usage, usage);
   });
 
+  it('keeps the answer of a worker that ran commands when Codex refused one of them, since the model saw the refusal (R1 of Codex worker isolation)', () => {
+    // Exactly the line codex-cli 0.178.0 printed for a fixer under approval_policy="never" whose `rm -f` its built-in rule refused.
+    // The fixer ran other commands before and after, so its shell worked; the refused command left no item in the stream.
+    const rejected = '2026-12-19T05:42:26.500637Z ERROR codex_core::tools::router: error=exec_command failed: CreateProcess { message: "Rejected(\\"`/usr/bin/zsh -lc \'rm -f typecheck.log lint.log test.log typecheck.tsbuildinfo\'` rejected: rm -f style commands are not permitted. Use a safer approach\\")" }\n';
+    const ran = [
+      { type: 'item.started', item: { id: 'item_1', type: 'command_execution', command: 'npm run typecheck', status: 'in_progress' } },
+      { type: 'item.completed', item: { id: 'item_1', type: 'command_execution', command: 'npm run typecheck', aggregated_output: '', exit_code: 0, status: 'completed' } },
+    ];
+    const decoded = codexAdapter.decode(invocation(), plan(), textOutputs(stream(started, turnStarted, ...ran, ...agent(message), done), rejected, message));
+    assert.deepEqual(decoded.result, answered);
+    // A command that failed without running counts as no command: with only that, the worker still had no shell.
+    const none = [{ type: 'item.completed', item: { id: 'item_1', type: 'command_execution', command: 'ls', aggregated_output: '', exit_code: null, status: 'failed' } }];
+    assert.match(failure(codexAdapter.decode(invocation(), plan(), textOutputs(stream(started, turnStarted, ...none, ...agent(message), done), rejected, message))), /no working shell/);
+  });
+
   it('does not mistake other stderr lines for a refused command', () => {
     const noise = '2026-09-27T00:07:23Z WARN codex_core::tools::router: slow tool\nERROR somewhere else: exec_command failed\nmise WARN: chpwd\n';
     assert.deepEqual(codexAdapter.decode(invocation(), plan(), textOutputs(stream(...happy()), noise, message)).result, answered);

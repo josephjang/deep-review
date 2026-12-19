@@ -332,10 +332,13 @@ type CodexEvent = Record<string, unknown>;
 const maxStderrExcerpt = 1000;
 
 /**
- * The line Codex logs to stderr when its sandbox cannot run a command at
- * all, as opposed to a command that ran and was refused a write. Such a
- * call leaves no item in the event stream, so stderr is the only place
- * that shows the worker never had a working shell.
+ * The line Codex logs to stderr when it did not run a command: its sandbox
+ * cannot run one at all, or Codex refused that one command, as Codex 0.178.0
+ * refuses `rm -f` with `Rejected(...)` under `approval_policy="never"`.
+ * Such a call leaves no item in the event stream, so stderr is the only place
+ * that shows it. The model sees the refusal of one command and can work
+ * around it, so the line fails the worker only when no command ran at all:
+ * then the worker never had a working shell (R1 of Codex worker isolation).
  */
 const refusedCommand = /\bERROR codex_core::tools::router: error=exec_command failed: (.*)$/gm;
 
@@ -573,7 +576,7 @@ export function decodeCodex(_invocation: Invocation, plan: LaunchPlan, outputs: 
 
   if (facts.malformed !== null) return failed(facts.malformed);
   const refusals = [...outputs.stderr.matchAll(refusedCommand)].map((match) => match[1]!.trim());
-  if (refusals.length > 0) {
+  if (refusals.length > 0 && !facts.runs.some((run) => run.exitCode !== null)) {
     return failed(`Codex refused to run ${String(refusals.length)} command(s) in its sandbox, so the worker had no working shell: ${refusals[0]!.slice(0, 500)}`);
   }
   if (facts.threads !== 1) {
