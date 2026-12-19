@@ -117,7 +117,11 @@ A ledger keeps the detail of each blocker that it already records. The report sh
 
 ### R5: The 2 skills say how a blocked run resumes
 
-Step 3 of each skill, for Claude Code and for Codex, contains these 2 sentences: "A run that a limit of the provider blocked resumes with the same command after the reset that its blocker names. When the blocker names no reset, the same command resumes it later." They replace the sentence of the Claude Code skill about a usage limit. Before this change, the Codex skill had no sentence about a limit.
+Step 7 of each skill, for Claude Code and for Codex, contains these 2 sentences: "A run that a limit of the provider blocked resumes with the same command after the reset that its blocker names. When the blocker names no reset, the same command resumes it later." Step 7 is the step for the exit code 2, in which the skill shows the blocker and its action. The 2 sentences replace the sentence about a usage limit in step 3 of the Claude Code skill. Before this change, the Codex skill had no sentence about a limit.
+
+The sentences go in step 7, and not in step 3, because of the size of the Codex skill. Step 3 of the Codex skill is in `references/review.md`, which has 7,895 bytes. The test of the skills fails a reference file of more than 8,000 bytes, and the 2 sentences add about 190 bytes. Step 7 of the Codex skill is in its `SKILL.md`, which has 3,450 bytes of its limit of 7,000.
+
+The implementation changes the Claude Code skill in 2 commits, as AGENTS.md asks. The first commit moves the sentence about a usage limit from step 3 to step 7, with no change to its words. The second commit changes its words and adds the sentences to the Codex skill.
 
 ### R6: The README names the limits of both runtimes
 
@@ -135,7 +139,7 @@ After this change, R14 reads as follows:
 >
 > No unit degrades because of the limit, and each unit keeps its attempts. The same command, run after the reset, resumes the run. When the provider gives no reset, the same command resumes the run later. This applies to the words that Claude Code uses for its limits. It also applies to the words of Codex that R1 and R2 of the proposal for the limits of Codex name.
 
-R17 of resumable runs changes too. The sentence about a limit is now a line of both skills (R5). The sentence about the run budget stays a line of the Claude Code skill only, because Codex reports no cost.
+R17 of resumable runs changes too. The sentence about a limit is now a line of both skills, in step 7 (R5). The sentence about the run budget stays a line of the Claude Code skill only, because Codex reports no cost.
 
 ## Metrics
 
@@ -181,7 +185,7 @@ A turn can also fail for a reason of the worker or of the model. If the adapter 
 
 ### D8: The Codex skill gets the sentence about a limit
 
-R17 of resumable runs kept the sentence about a usage limit out of the Codex skill. The reason was that the engine did not handle the limits of Codex. After this change, the engine handles 2 of them, so that reason is gone. The 2 skills are one text, except the lines that are different for each runtime. Thus the sentence about a limit becomes a line of both skills (R5). The sentence about the run budget stays in the Claude Code skill only, because Codex reports no cost.
+R17 of resumable runs kept the sentence about a usage limit out of the Codex skill. The reason was that the engine did not handle the limits of Codex. After this change, the engine handles 2 of them, so that reason is gone. The 2 skills are one text, except the lines that are different for each runtime. Thus the sentence about a limit becomes a line of both skills, in step 7 (R5). The sentence about the run budget stays in step 3 of the Claude Code skill only, because Codex reports no cost.
 
 ### D9: Rejected: a lower concurrency on Codex
 
@@ -268,7 +272,7 @@ A read-only run of a pull request on the fake Codex has a writer that meets the 
 
 ### T4: Tests of the words of a block
 
-The tests of the blocker, of the report and of `status` check the words of R4. The tests of Claude Code that pin the old words change with R4. The test of the skills checks the sentences of R5 in both skills. It no longer checks that the Codex skill names no limit, but it still checks that the Codex skill does not name the run budget.
+The tests of the blocker, of the report and of `status` check the words of R4. The tests of Claude Code that pin the old words change with R4. The test of the skills checks the sentences of R5 in step 7 of both skills. It also checks that step 3 of the Claude Code skill no longer has the sentence about a usage limit. It no longer checks that the Codex skill names no limit, but it still checks that the Codex skill does not name the run budget. The test that each reference file of the Codex skill has at most 8,000 bytes does not change, and it passes.
 
 ### T5: The ledger and the contract test
 
