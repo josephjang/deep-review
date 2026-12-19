@@ -8,7 +8,7 @@ deep-review reviews one change to a repository. The command `deep-review publish
 
 Each review gives 2 grades of the risk of the change. The grade is the judgment that the confirmed facts support. The worst case is the grade that applies if each fact not confirmed is bad. A fact not confirmed is a fact that the assessor needs for the grade and cannot confirm from the repository. An example is the fact that no code outside the repository reads a field that the change removes.
 
-`minor-ok` approves only when the grade and the worst case are `medium` at most. The author applied this rule to the records of 41 reviews. The worst case is `high` in 23 of them, and the grade is `medium` in 18 of those 23. Thus the rule on the worst case prevents most of the approvals that the rule on the grade permits.
+`minor-ok` approves only when the grade and the worst case are `medium` at most. The author applied this rule to the records of 41 reviews. The grade is `low` or `medium` in 36 of them, and the worst case is `high` in 18 of those 36. Thus the rule on the worst case prevents about half of the approvals that the rule on the grade permits.
 
 This proposal adds a fourth value, `minor-ok-any-worst-case`. It has the condition of `minor-ok` on the findings, and it approves with a grade of `low` or `medium`. The worst case prevents no approval. The review shows the worst case and each fact not confirmed, and an approving review says in view how many such facts it has.
 
@@ -20,7 +20,7 @@ The proposal amends the minimum conditions of the review that approves and the d
 
 ## Problem
 
-### The condition on the worst case prevents most approvals that the grade permits
+### The condition on the worst case prevents about half of the approvals that the grade permits
 
 The records are of one organization that uses deep-review on its pull requests. They contain the first review of each of 41 pull requests, from 2026-12-04 to 2026-12-18. The author keeps the records outside the repository, because they name private repositories. This proposal gives only their counts.
 
@@ -37,6 +37,8 @@ Table 1 gives the 41 reviews by the grade and the worst case of the assessor.
 | `high` | `high` | 5 | not true: the grade and the worst case |
 
 With `minor-ok`, 9 of the 41 reviews approve. In 8 more reviews, the condition on the worst case is the only condition that is not true. Each of those 8 reviews has the grade `medium` and the worst case `high`.
+
+The grade is `low` or `medium` in 36 of the 41 reviews. The condition on the worst case is not true in 18 of those 36, which is half. With the condition on the grade and no condition on the worst case, 17 reviews approve. Thus the condition on the worst case prevents 8 of 17 approvals.
 
 ### The rule on the worst case acts almost as the rule that the author rejected
 
