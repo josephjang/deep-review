@@ -29131,10 +29131,47 @@ function codexCommand(invocation, plan, windowsSandbox, provider = null) {
     args: ["--ask-for-approval", "never", "exec", ...plan.resume === null ? [...options2, "-"] : ["resume", ...options2, plan.resume, "-"]]
   };
 }
+function refusedCommandExcerpt(command) {
+  let low = 0;
+  let high = Math.min(command.length, 450);
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (JSON.stringify(command.slice(0, middle)).length <= 450) low = middle;
+    else high = middle - 1;
+  }
+  return JSON.stringify(command.slice(0, low)) + (low < command.length ? "..." : "");
+}
 function eventMessage(event) {
   if (typeof event.message === "string") return event.message;
   if (isObject2(event.error) && typeof event.error.message === "string") return event.error.message;
   return "no message";
+}
+function parseListingReply(text3) {
+  const reply = JSON.parse(text3);
+  const seen = /* @__PURE__ */ new Set();
+  let depth = 0;
+  for (let index2 = 0; index2 < text3.length; index2 += 1) {
+    const char = text3[index2];
+    if (char === "{" || char === "[") depth += 1;
+    else if (char === "}" || char === "]") depth -= 1;
+    else if (char === '"') {
+      const start = index2;
+      index2 += 1;
+      while (index2 < text3.length && text3[index2] !== '"') {
+        if (text3[index2] === "\\") index2 += 1;
+        index2 += 1;
+      }
+      if (depth !== 1) continue;
+      let next = index2 + 1;
+      while (/\s/.test(text3[next] ?? "") && next < text3.length) next += 1;
+      if (text3[next] !== ":") continue;
+      const key = JSON.parse(text3.slice(start, index2 + 1));
+      if (!listFields.includes(key)) continue;
+      if (seen.has(key)) throw new Error("Duplicate listing field");
+      seen.add(key);
+    }
+  }
+  return reply;
 }
 function listsResources(item) {
   return item.type === "mcp_tool_call" && item.server === "codex" && resourceListings.has(item.tool);
@@ -29164,7 +29201,7 @@ function listingProblem(item) {
   for (const part of result.content) {
     if (!isObject2(part) || part.type !== "text" || typeof part.text !== "string") return unreadable;
     try {
-      if (!readReply(JSON.parse(part.text))) return unreadable;
+      if (!readReply(parseListingReply(part.text))) return unreadable;
     } catch {
       return unreadable;
     }
@@ -29173,13 +29210,16 @@ function listingProblem(item) {
   if (!present) return unreadable;
   return servers.size === 0 ? null : `Codex listed MCP resources of ${[...servers].sort().join(", ")}, which the worker is not given`;
 }
+function isExitCode(value) {
+  return typeof value === "number" && Number.isInteger(value);
+}
 function survivableFailure(item) {
   if (item.type === "file_change") return true;
-  return item.type === "command_execution" && typeof item.exit_code === "number" && item.exit_code !== 0;
+  return item.type === "command_execution" && isExitCode(item.exit_code) && item.exit_code !== 0;
 }
 function observeItem(facts, event) {
   const seen = event.item;
-  if (event.type === "item.completed" && isObject2(seen) && seen.type === "command_execution" && typeof seen.exit_code === "number") facts.ranCommand = true;
+  if (event.type === "item.completed" && isObject2(seen) && seen.type === "command_execution" && isExitCode(seen.exit_code)) facts.ranCommand = true;
   if (facts.itemProblem !== null) return;
   const item = event.item;
   if (!isObject2(item) || typeof item.id !== "string") {
@@ -29195,19 +29235,23 @@ function observeItem(facts, event) {
     return;
   }
   facts.pending.delete(item.id);
+  if (item.type === "command_execution" && typeof item.exit_code === "number" && !isExitCode(item.exit_code)) {
+    facts.itemProblem = `Codex command ${item.id} has an invalid exit code`;
+    return;
+  }
+  if (item.type === "command_execution" && item.status === "failed" && !isExitCode(item.exit_code)) {
+    facts.commandsNotRun.push(typeof item.command === "string" ? item.command : "");
+    return;
+  }
   if (item.type === "command_execution") {
     facts.runs.push({
       command: typeof item.command === "string" ? item.command : "",
       output: typeof item.aggregated_output === "string" ? item.aggregated_output : "",
-      exitCode: typeof item.exit_code === "number" ? item.exit_code : null
+      exitCode: isExitCode(item.exit_code) ? item.exit_code : null
     });
   }
   if (listsResources(item)) {
     facts.itemProblem = listingProblem(item);
-    return;
-  }
-  if (item.type === "command_execution" && item.status === "failed" && typeof item.exit_code !== "number") {
-    facts.commandsNotRun.push(typeof item.command === "string" ? item.command : "");
     return;
   }
   if (item.status === "failed" && !survivableFailure(item)) {
@@ -29270,10 +29314,10 @@ function decodeCodex(_invocation, plan, outputs) {
   const failed2 = (error62) => ({ sessionIds, usage: usage2, denials: null, runs, result: { kind: "failed", error: error62 } });
   if (facts.malformed !== null) return failed2(facts.malformed);
   const refusals = [...outputs.stderr.matchAll(refusedCommand)].map((match) => match[1].trim());
-  const notRun = Math.max(refusals.length, facts.commandsNotRun.length);
-  if (notRun > 0 && !facts.ranCommand) {
-    const first = refusals[0] ?? `the command ${JSON.stringify(facts.commandsNotRun[0])} failed with no exit code`;
-    return failed2(`Codex refused to run ${String(notRun)} command(s) in its sandbox, so the worker had no working shell: ${first.slice(0, 500)}`);
+  if ((refusals.length > 0 || facts.commandsNotRun.length > 0) && !facts.ranCommand) {
+    const first = refusals[0] ?? `the command ${refusedCommandExcerpt(facts.commandsNotRun[0])} failed with no exit code`;
+    const detail = first.length > 500 ? `${first.slice(0, 497)}...` : first;
+    return failed2(`Codex refused to run commands in its sandbox, so the worker had no working shell: ${detail}`);
   }
   if (facts.threads !== 1) {
     const said2 = facts.threads === 0 ? outputs.stderr.trim() : "";
