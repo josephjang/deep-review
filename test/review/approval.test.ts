@@ -7,7 +7,7 @@ import { approvalOf, approvingPolicies, ledgerConditions, usedGradesOf, type App
 import { riskGrades, severities, type RiskGrade } from '../../src/review/vocabulary.ts';
 import type { History} from '../helpers/review-history.ts';
 import { demandStateOf } from '../helpers/demand.ts';
-import { approvingPullRequest, askDecision, assessorAnswers, assessorFails, carriedEntry, leftAlone, lowRisk, originDecisions, originOfValue, pin, publication, respondingPullRequest, withCarried, worstCaseLimitsPullRequest } from '../helpers/review-history.ts';
+import { approvingPullRequest, askDecision, assessorAnswers, assessorFails, carriedEntry, leftAlone, leftExisting, lowRisk, originDecisions, originOfValue, pin, publication, respondingPullRequest, withCarried, worstCaseLimitsPullRequest } from '../helpers/review-history.ts';
 
 type Ranked = NonNullable<LedgerInputs['review']['ranking']>[number];
 type Decided = NonNullable<LedgerInputs['review']['decisions']>[number];
@@ -260,9 +260,6 @@ describe('the findings a setting leaves, in the approval decision', () => {
 
 // R2, R3, Table 2 of a policy that approves with any worst case.
 describe('the approval decision of a policy that approves with any worst case', () => {
-  /** The decisions of a run that leaves each of its two findings as outside the change, each `existing`. */
-  const leftExisting: Record<string, unknown>[] = leftAlone.map((decision) => ({ ...decision, settled: [], origin: originOfValue('existing') }));
-
   /** The approval decision of a run at review.configured@23 with `policy`, assessed `grade` at worst `worstCase`, or graded by a person, which publish.prepared@4 records. */
   const decide = (policy: 'clean' | 'minor-ok' | 'minor-ok-any-worst-case', grade: RiskGrade, worstCase: RiskGrade, person: RiskGrade | null = null) => {
     const assessed = worstCaseLimitsPullRequest(policy, assessorAnswers({ grade, worstCase, ...(grade === worstCase ? { unconfirmed: [] } : {}) }), leftExisting);

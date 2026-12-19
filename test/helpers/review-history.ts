@@ -1094,6 +1094,9 @@ export function withApprovalPolicy(history: History, policy = 'clean', layer = '
 /** The decisions of a run that leaves each of its two findings, RIPPLE-1 and SWEEP-1, as outside the change: a run an approving policy can approve. */
 export const leftAlone = decisions.map((decision) => ({ ...decision, decision: 'leave', grounds: 'the line is outside the change, which neither caused nor worsened it', fix: null, leave: { reason: 'outside-change-not-regression', supersededBy: null }, ask: null, departure: null }));
 
+/** `leftAlone` with no settled choices and each finding `existing`: a run an approving policy can approve. */
+export const leftExisting: readonly Record<string, unknown>[] = leftAlone.map((decision) => ({ ...decision, settled: [], origin: originOfValue('existing') }));
+
 /** An assessment of `low`, at worst `low`, with no fact it could not confirm. */
 export const lowRisk = assessorAnswers({ grade: 'low', worstCase: 'low', unconfirmed: [] });
 
