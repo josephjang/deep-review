@@ -44,14 +44,14 @@ const plan = (change: Partial<LaunchPlan> = {}): LaunchPlan => ({
 
 const message = '{"answer":"ok"}';
 const answered = { kind: 'answer', value: { answer: 'ok' } };
-function decode(items: Record<string, unknown>[], stderr = '') {
+function decode(items: Record<string, unknown>[], stderr = '', rawExit?: string) {
   const events = [
     { type: 'thread.started', thread_id: thread },
     ...items.map((item) => ({ type: 'item.completed', item })),
     { type: 'item.completed', item: { id: 'answer', type: 'agent_message', text: message } },
     { type: 'turn.completed' },
   ];
-  return codexAdapter.decode(invocation(), plan(), textOutputs(events.map((event) => JSON.stringify(event)).join('\n'), stderr, message));
+  return codexAdapter.decode(invocation(), plan(), textOutputs(events.map((event) => JSON.stringify(event).replaceAll('"exit_code":"raw"', `"exit_code":${rawExit ?? 'null'}`)).join('\n'), stderr, message));
 }
 const command = (exit_code: number | null, status = 'completed', output = 'executed') => ({
   id: 'command', type: 'command_execution', command: 'node probe.mjs', exit_code, status, aggregated_output: output,
@@ -101,4 +101,29 @@ describe('Codex duplicate listing fields', () => {
       assert.deepEqual(listing(`{"${field}":[],"nested":[{"${field}":[]}],"metadata":1,"metadata":2}`), answered);
     });
   }
+});
+
+describe('Codex exit codes', () => {
+  it('rejects raw numeric overflow and fractional exit codes without recording them', () => {
+    for (const rawExit of ['1e400', '-1e400', '0.5']) {
+      for (const status of ['completed', 'failed']) {
+        for (const prior of [[], [command(0)]]) {
+          const decoded = decode([...prior, { ...command(null, status), exit_code: 'raw' }], '', rawExit);
+          assert.equal(decoded.result.kind, 'failed', `${rawExit} ${status}`);
+          if (decoded.result.kind === 'failed') assert.match(decoded.result.error, /invalid exit code/);
+          assert.equal(decoded.runs!.length, prior.length);
+          const refused = decode([command(null, 'failed'), { ...command(null, status), exit_code: 'raw' }], '', rawExit);
+          assert.equal(refused.result.kind, 'failed');
+          assert.deepEqual(refused.runs, []);
+        }
+      }
+    }
+  });
+  it('accepts finite integer exits without a platform-specific range', () => {
+    for (const exit of [0, 1, -1, 256, 4294967295]) {
+      const decoded = decode([command(null, 'failed'), command(exit, exit === 0 ? 'completed' : 'failed')]);
+      assert.deepEqual(decoded.result, answered);
+      assert.deepEqual(decoded.runs!.map((run) => run.exitCode), [exit]);
+    }
+  });
 });

@@ -40,7 +40,7 @@ Claude Code does not have this problem. The author measured Claude Code 2.1.347 
 
 The engine sets `approval_policy="never"`. The value means "do not ask", and not "approve all". Codex refuses a command that needs an approval, as before this change. The model sees the refusal and continues. For a refused request for an approval, Codex writes no `exec_command failed` line on stderr. A rule that Codex 0.178.0 has in itself refuses some commands, such as `rm -f`, with no request. For such a command, Codex writes the line. Codex 0.174.0 and 0.177.4 also showed a refused command as a failed item with no exit code. The engine fails a worker for this line or this item only if no command of the worker ran with an exit code. One refused command is not a failure of the worker, because the model sees the refusal and can continue. The engine keeps its answer. The limits of the sandbox do not change.
 
-A failed command item without an exit code stays in the original stdout and in refusal diagnostics, but is not a shell run and cannot support a citation. A completed command whose exit code is unavailable remains a shell run. Acceptance under R1 and execution evidence are separate checks.
+A failed command item without an exit code stays in the original stdout and in refusal diagnostics, but is not a shell run and cannot support a citation. A completed command whose exit code is unavailable remains a shell run. Acceptance under R1 and execution evidence are separate checks. An exit code must be a finite integer, with no platform-specific range limit. An explicitly nonfinite or fractional numeric exit code fails the worker and is not recorded as a shell run.
 
 ### R2: A worker has no subagent
 
