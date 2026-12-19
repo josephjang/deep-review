@@ -352,4 +352,18 @@ Part 2 applied `npm run approval-of` with each of the 3 approving values to 13 r
 
 No recorded run has the worst case `high` and a lower grade. Thus part 3 needs a new pull request on the copy, as R12 says. The 7 runs of the copy of the acceptance runs of the review that approves are not in a ledger that the author keeps. Their design gives their grades, and no run has a worst case higher than its grade.
 
-Parts 3 to 5 are not done. They need the approval of their cost by the author. This section records each part when it runs.
+deep-review reviewed this pull request in run 95916e7c, on the head "docs(changes): record part 2 of the acceptance runs". The review took 21 min and cost 21.49 USD. It found 12 findings, and each is minor. The decider decided 5 to fix and 6 to leave, and it asked 1 question. The grade is `medium`, and the worst case is `high`.
+
+Finding 4 is the question. It asked if a flat list that a prose sentence introduces can stand inside a headed item of a proposal. The author answered with option 1: such a list stands. Thus the lists of this proposal stay.
+
+`publish --dry-run` showed one comment with 6 comments on lines, because the policy of this repository is `never`. `publish` posted that review, and a second `publish` posted nothing.
+
+The fix pass of the same run cost 2.94 USD, so the run cost 24.43 USD. Its checks passed after the fixes. `deep-review commit` made 6 commits, from "test(helpers): share the leftExisting fixture" to "chore: apply the build check's rewrite".
+
+No fix changes behavior. The fixes share a fixture of the tests and the refinement of `publish.prepared@3` and `@4`. The step of the 2 limits now goes through the other steps of the configuration. The line of the facts not confirmed reads its count from the data of the list that it links to.
+
+After the fix pass, pull request #169 merged into `main`. Thus this branch moved onto that `main`. Each conflict was in `dist/`, and `npm run build` resolved it. No change of `main` touches the ledger or the settings, so the numbers of TD6 stay free.
+
+At the commit "chore: apply the build check's rewrite" on that `main`, `npm run check` passed: lint, typecheck and 4950 tests. Of these tests, 4937 passed, 13 were skipped and none failed. `npm run test:contract` passed with 173 tests, and `npm run verify` passed. `npm run typecheck` and `npm run lint` passed at each of the 25 commits of the branch.
+
+Parts 3 to 5 are not done. The author approved their cost, with a limit of 60 USD. They run on the code of this branch after the fixes. This section records each part when it runs.
