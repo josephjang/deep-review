@@ -626,12 +626,17 @@ describe('codex decode', () => {
     assert.deepEqual(decode(stream(started, turnStarted, update, ...agent(message), done)).result, answered);
   });
 
+  const mcpResult = (textReply: Record<string, unknown>, structuredReply: Record<string, unknown> | null = null): Record<string, unknown> => ({
+    content: [{ type: 'text', text: JSON.stringify(textReply) }],
+    structured_content: structuredReply,
+  });
+
   /** A call of an MCP tool as Codex 0.177.4 printed it, started and then completed with a reply in its text content. */
   const mcpCall = (server: string, tool: string, reply: Record<string, unknown>, change: Record<string, unknown> = {}): Record<string, unknown>[] => {
     const item = { id: 'item_0', type: 'mcp_tool_call', server, tool, arguments: {}, result: null, error: null, status: 'in_progress' };
     return [
       { type: 'item.started', item },
-      { type: 'item.completed', item: { ...item, result: { content: [{ type: 'text', text: JSON.stringify(reply) }], structured_content: null }, status: 'completed', ...change } },
+      { type: 'item.completed', item: { ...item, result: mcpResult(reply), status: 'completed', ...change } },
     ];
   };
   const listings = [
@@ -642,7 +647,7 @@ describe('codex decode', () => {
     it(`accepts ${tool} on the built-in server with an empty list, which gives no name and no content (R4 of Codex worker isolation)`, () => {
       const decoded = decode(stream(started, turnStarted, ...mcpCall('codex', tool, empty), ...agent(message), done));
       assert.deepEqual(decoded, { sessionIds: [thread], usage, denials: null, runs: [], result: answered });
-      const structured = mcpCall('codex', tool, empty, { result: { content: [{ type: 'text', text: JSON.stringify(empty) }], structured_content: empty } });
+      const structured = mcpCall('codex', tool, empty, { result: mcpResult(empty, empty) });
       assert.deepEqual(decode(stream(started, turnStarted, ...structured, ...agent(message), done)).result, answered);
       // A cursor for the next page and configured servers that have not started carry no text a server set.
       const more = mcpCall('codex', tool, { ...empty, nextCursor: 'c2', deferredServers: ['docs'] });
@@ -653,7 +658,7 @@ describe('codex decode', () => {
       const decoded = decode(stream(started, turnStarted, ...mcpCall('codex', tool, named), ...agent(message), done));
       assert.equal(failure(decoded), 'Codex listed MCP resources of docs, which the worker is not given');
       // A list in the structured content counts as one in the text.
-      const structured = mcpCall('codex', tool, empty, { result: { content: [{ type: 'text', text: JSON.stringify(empty) }], structured_content: named } });
+      const structured = mcpCall('codex', tool, empty, { result: mcpResult(empty, named) });
       assert.match(failure(decode(stream(started, turnStarted, ...structured, ...agent(message), done))), /listed MCP resources of docs/);
       // The list is read whatever the status of the completed item, and also when a failed item carries a reply.
       for (const status of [undefined, 'in_progress', 'failed']) {
