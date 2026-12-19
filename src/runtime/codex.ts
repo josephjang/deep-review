@@ -629,8 +629,10 @@ function readStream(lines: Iterable<string | null>): StreamFacts {
  * is read a line at a time, so its length alone never fails a worker, and
  * all of it is read before any rule is applied. The session ids are the
  * threads the stream started; the launcher adds a continued one itself.
- * The shell runs are its completed `command_execution` items, an output
- * an item leaves out read as empty (R1 of runs on the record).
+ * The shell runs are completed `command_execution` items, excluding failed
+ * commands without exit codes and commands with invalid numeric exit codes.
+ * A completed command with an unavailable exit code stays; a missing output
+ * reads as empty (R1 of runs on the record and Codex worker isolation).
  *
  * A turn that completed is judged by its answer, not by what went wrong on
  * the way: an `error` event (Codex's report of a stream reconnect), an
