@@ -627,8 +627,9 @@ describe('codex decode', () => {
     assert.deepEqual(decode(stream(started, turnStarted, update, ...agent(message), done)).result, answered);
   });
 
+  const text = (reply: unknown) => ({ type: 'text', text: JSON.stringify(reply) });
   const mcpResult = (textReply: Record<string, unknown>, structuredReply: Record<string, unknown> | null = null): Record<string, unknown> => ({
-    content: [{ type: 'text', text: JSON.stringify(textReply) }],
+    content: [text(textReply)],
     structured_content: structuredReply,
   });
 
@@ -693,6 +694,53 @@ describe('codex decode', () => {
         assert.deepEqual(decoded.result, answered);
       });
     }
+  }
+
+  for (const [tool, field, other] of [
+    ['list_mcp_resources', 'resources', 'resourceTemplates'],
+    ['list_mcp_resource_templates', 'resourceTemplates', 'resources'],
+  ] as const) {
+    const listing = (result: unknown) => decode(stream(started, turnStarted, ...mcpCall('codex', tool, {}, { result }), ...agent(message), done)).result;
+
+    it(`requires ${field} in every representation of ${tool}`, () => {
+      const empty = { [field]: [] };
+      const wrong = { [other]: [] };
+      assert.deepEqual(listing({ content: [text(empty)], structured_content: empty }), answered);
+      for (const result of [
+        { content: [text(wrong)] },
+        { content: [], structured_content: wrong },
+        { content: [text(wrong)], structured_content: empty },
+        { content: [text(empty)], structured_content: wrong },
+      ]) {
+        assert.deepEqual(listing(result), {
+          kind: 'failed', error: 'Codex listed MCP resources in a reply that is not a list (item item_0)',
+        });
+      }
+    });
+    it(`checks every multipart reply of ${tool} before reporting servers`, () => {
+      const named = (server: string) => ({ [field]: [{ server }] });
+      assert.deepEqual(listing({
+        structured_content: named('zebra'),
+        content: [text(named('beta')), text(named('alpha')), text(named('beta'))],
+      }), { kind: 'failed', error: 'Codex listed MCP resources of alpha, beta, zebra, which the worker is not given' });
+      for (const malformed of [text({ [field]: null }), { type: 'text', text: '{' }, { type: 'image' }]) {
+        assert.deepEqual(listing({
+          structured_content: named('zebra'), content: [text(named('alpha')), malformed],
+        }), { kind: 'failed', error: 'Codex listed MCP resources in a reply that is not a list (item item_0)' });
+      }
+      assert.deepEqual(listing({
+        structured_content: { [field]: [] }, content: Array.from({ length: 32 }, () => text({ [field]: [], metadata: 'ignored' })),
+      }), answered);
+    });
+    it(`checks additional recognized fields of ${tool}`, () => {
+      assert.deepEqual(listing({ content: [text({ [field]: [], [other]: [] })] }), answered);
+      assert.deepEqual(listing({ content: [text({ [field]: [], [other]: [{ server: 'docs' }] })] }), {
+        kind: 'failed', error: 'Codex listed MCP resources of docs, which the worker is not given',
+      });
+      assert.deepEqual(listing({ content: [text({ [field]: [], [other]: null })] }), {
+        kind: 'failed', error: 'Codex listed MCP resources in a reply that is not a list (item item_0)',
+      });
+    });
   }
 
   const outsideListings: [string, () => Record<string, unknown>[]][] = [
