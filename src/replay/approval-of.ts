@@ -50,7 +50,8 @@ export interface ApprovalOfResult {
 
 /** `--policy` as an approving policy: `never` evaluates no condition, so the script refuses it. */
 function policyOf(value: string): ApprovingPolicy {
-  if (value === 'never' || !(approvalPolicies as readonly string[]).includes(value)) throw new ReplayRefusedError(`--policy takes ${approvalPolicies.filter((policy) => policy !== 'never').join(' or ')}, since never evaluates no condition; not ${JSON.stringify(value)}`);
+  const approving = approvalPolicies.filter((policy) => policy !== 'never');
+  if (value === 'never' || !(approvalPolicies as readonly string[]).includes(value)) throw new ReplayRefusedError(`--policy takes ${approving.slice(0, -1).join(', ')} or ${approving.at(-1)!}, since never evaluates no condition; not ${JSON.stringify(value)}`);
   return value as ApprovingPolicy;
 }
 

@@ -3,7 +3,7 @@
 // runs in docs/changes/2026-12-04-review-that-approves.design.md). It
 // reads a copy of the ledger, appends nothing and calls no GitHub, so it
 // costs nothing and works for a run that records no policy too:
-//   npm run approval-of -- --checkpoint <dir> --run <id> --policy <clean|minor-ok> [--decisions <dir>] [--grades <grade>,<worst case> | --person-grade] [--responses <critical>,<major>,<minor>]
+//   npm run approval-of -- --checkpoint <dir> --run <id> --policy <clean|minor-ok|minor-ok-any-worst-case> [--decisions <dir>] [--grades <grade>,<worst case> | --person-grade] [--responses <critical>,<major>,<minor>]
 // --checkpoint is the run's `deep-review-checkpoint` directory. --run
 // takes a run id or the start of one. --policy is the policy to evaluate,
 // not the record's. The grades are the assessor's that the ledger holds,
