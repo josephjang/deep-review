@@ -366,4 +366,26 @@ After the fix pass, pull request #169 merged into `main`. Thus this branch moved
 
 At the commit "chore: apply the build check's rewrite" on that `main`, `npm run check` passed: lint, typecheck and 4950 tests. Of these tests, 4937 passed, 13 were skipped and none failed. `npm run test:contract` passed with 173 tests, and `npm run verify` passed. `npm run typecheck` and `npm run lint` passed at each of the 25 commits of the branch.
 
-Parts 3 to 5 are not done. The author approved their cost, with a limit of 60 USD. They run on the code of this branch after the fixes. This section records each part when it runs.
+Parts 3 to 5 used the engine of the commit "docs(changes): record the review of the pull request and its fixes", after the fixes. The author approved their cost, with a limit of 60 USD. Each `publish` used a token of the GitHub App of the earlier acceptance runs. GitHub gave the login `deep-review-reviewer[bot]` for that token.
+
+Part 3 did not get the review that it needs. Three changes on the copy got a review, each with `--set review.approval=minor-ok-any-worst-case`. No review had the grade `low` or `medium` and the worst case `high`. The table gives each run.
+
+| Run | Pull request of the copy | Grade, worst case | Findings to fix | Cost |
+|---|---|---|---|---|
+| 3ae8f608 | 12, remove 2 fields of the API that are always null | `medium`, `medium` | 0, and 1 question | 4.68 USD |
+| 715a0e72 | 13, stop the container when the migration fails 5 times | `high`, `high` | 4, of which 1 is major | 5.11 USD |
+| 3004d490 | 14, an option, off by default, that deletes asset files that no bookmark names | `high`, `high` | 10, of which 5 are major | 9.44 USD |
+
+In run 3ae8f608, the assessor listed no fact not confirmed. The 2 fields always had no value, and a revert gives them back. Thus no outage, loss of data or effect that is hard to undo was possible. In runs 715a0e72 and 3004d490, the assessor took the bad effect as a confirmed fact. The documented `docker run` command has no policy that starts the container again. A deletion of files cannot be undone when the option is on.
+
+`npm run approval-of` gave no approval for each of the 3 runs with `minor-ok` or with the new value. With the new value, the reasons never include the worst case.
+
+The script also read the review of this pull request, run 95916e7c. Its grade is `medium`, its worst case is `high`, and each finding is minor. With `minor-ok`, the reasons are the worst case and the continuation into the fix pass. With the new value, the only reason is the continuation.
+
+After the third attempt, the author stopped part 3 and part 4. Part 4 needs the change of part 3. M3 needs the approval blocks of parts 3 and 4, so it did not run. The approving review of the new value is thus verified only by the tests and the golden fixture `schema-1-29`. No acceptance run posted it on GitHub.
+
+Part 5 reviewed pull request 4 of the copy, which deletes a column, in run 9c3b4d94. It cost 6.99 USD. The grade is `high`, and 2 critical or major findings are to fix or to ask.
+
+`publish --dry-run` gave the condition `worst-case` as true, with the worst case `high` and the limit `high`. `publish` posted a comment with 2 comments on lines. Its line of no approval names the 2 findings and the grade `high` with the limit `medium`. It does not name the worst case (R7). A second `publish` posted nothing.
+
+The acceptance runs cost 26.22 USD: 19.23 USD for the 3 runs of part 3 and 6.99 USD for part 5. With run 95916e7c, this pull request used 50.65 USD of models.
