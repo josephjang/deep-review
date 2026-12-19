@@ -275,11 +275,13 @@ The acceptance has 5 parts.
 
 1. Run the checks of the repository. They include a test of each row of Table 2 with the function that decides, and a test of the second check of the ledger.
 2. Apply `npm run approval-of` with each of the 3 approving values to each recorded run of the earlier acceptance runs. This part starts no model. It gives [M1](#m1-how-frequently-each-value-approves-on-recorded-runs).
-3. Review a change on the public copy `deep-review/linkding` with `--set review.approval=minor-ok-any-worst-case`. Use a change for which the assessor lists a fact not confirmed. Post the review with the GitHub App of the earlier acceptance runs. The review must approve, and its approval block must contain the line of R5.
+3. Review a change on the public copy `deep-review/linkding` with `--set review.approval=minor-ok-any-worst-case`. Use a change that gets the worst case `high` and a grade of `low` or `medium`. Post the review with the GitHub App of the earlier acceptance runs. The review must approve, and its approval block must contain the line of R5.
 4. Review the same change again with the same policy and `--set review.language=ko`. Run `publish --dry-run` and read the Korean words of R4, R5 and R6. Do not post this review.
 5. Review the pull request that deletes a column on the same copy, with the new value. The review must not approve, because the grade is `high`. Its line of no approval must name the grade and the limit `medium`, and it must not name the worst case.
 
-Part 3 needs a review with a worst case that is higher than its grade and with no finding that prevents the approval. If the first run does not give one, record the run and select a different change of the copy. The first candidate is a change that adds a field to a response. The assessor listed a fact not confirmed for it in the earlier acceptance runs.
+Part 3 needs a review with the worst case `high`, a lower grade, and no finding that prevents the approval. Only the new value approves such a review. A review with the grade `low` and the worst case `medium` is not sufficient, because `minor-ok` also approves it. Apply `npm run approval-of --policy minor-ok` to the run of part 3. It must give no approval, and its only reason must be the worst case.
+
+Part 2 gives the 2 grades of each recorded run. If a recorded run has the grades that part 3 needs, use its change. If no recorded run has them, open a new pull request on the copy. If the run of part 3 does not give such a review, record the run and use a different change.
 
 After part 3, give the heading and the approval block of the posted review to a new session of a model ([M3](#m3-a-reader-who-reads-only-the-approval-block)).
 
