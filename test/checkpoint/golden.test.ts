@@ -226,6 +226,10 @@ describe('golden checkpoints', () => {
             assert.equal(review.related, null, `${name} run ${String(index)} related`);
             assert.equal(review.phases.related.status, 'skipped', `${name} run ${String(index)} related phase`);
           }
+          // A review recorded before a policy that approves with any worst case reads as one not configured at review.configured@23, whose publications are prepared at version 3 or lower (TD7 of that policy).
+          if (review !== null && !('worstCaseLimits' in ((recorded as { review?: object | null }).review ?? {}))) {
+            assert.equal(review.worstCaseLimits, false, `${name} run ${String(index)} worstCaseLimits`);
+          }
         }
       }
       for (const reference of expected.evidence) {
@@ -710,6 +714,29 @@ describe('golden checkpoints', () => {
       assert.deepEqual(state.context.map((result) => result.cause), [null, 'unresolved']);
       const original = checkpoint.evidence.read(state.context[0]!.documents[0]!.blob).toString();
       assert.deepEqual(state.named!.entries[0]!.source, { kind: 'context', document: 'C1D1', quote: original });
+    });
+  }
+
+  // The run of a policy that approves with any worst case, which every fixture from schema-1-29 on holds (R1 to R3, TD4, TD7 of that policy).
+  for (const name of fixtures.filter((fixture) => Number(fixturePattern.exec(fixture)![2]) >= 29)) {
+    it(`folds ${name}'s run configured at version 23, posted as an approval of minor-ok-any-worst-case whose worst case is high`, () => {
+      const copy = join(sandbox, name);
+      cpSync(join(fixturesRoot, name), copy, { recursive: true });
+      const checkpoint = Checkpoint.open(copy, { engine: 'golden-test' });
+      opened.push(checkpoint);
+      const runs = checkpoint.foldRuns();
+      const run = runs.find((candidate) => candidate.worktree === '/fixture/any-worst-case');
+      assert.ok(run?.review != null, 'the fixture holds /fixture/any-worst-case');
+      assert.deepEqual(recordedPolicyOf(run.review), { policy: 'minor-ok-any-worst-case', layer: 'repository' });
+      assert.equal(run.review.worstCaseLimits, true);
+      assert.deepEqual(runs.filter((candidate) => candidate.review?.worstCaseLimits === true).map((candidate) => candidate.worktree), ['/fixture/any-worst-case'], 'no other run is configured at version 23');
+      const assessed = run.review.assessment?.kind === 'recorded' ? run.review.assessment.assessment : null;
+      assert.deepEqual([assessed?.grade, assessed?.worstCase, assessed?.unconfirmed.length], ['medium', 'high', 1]);
+      const versions = checkpoint.ledger.events(run.id).filter((row) => row.kind === 'review.configured' || row.kind.startsWith('publish.')).map((row) => [row.kind, row.version]);
+      assert.deepEqual(versions, [['review.configured', 23], ['publish.prepared', 4], ['publish.posted', 2]]);
+      const prepared = run.publications[0]!.prepared;
+      assert.deepEqual('approval' in prepared ? [prepared.event, prepared.approval.conditions['worst-case'], prepared.approval.reasons] : null, ['APPROVE', { holds: true, worstCase: 'high', limit: 'high' }, []]);
+      assert.equal(postedReviewOf(run)?.state, 'APPROVED');
     });
   }
 

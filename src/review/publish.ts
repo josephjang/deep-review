@@ -15,7 +15,7 @@
  */
 import { dirname } from 'node:path';
 import type { Checkpoint } from '../checkpoint/checkpoint.ts';
-import { recordedTextLengthV1, type PublishPosted, type PublishPostedV2, type PublishPrepared, type PublishPreparedV2, type PublishPreparedV3 } from '../checkpoint/events.ts';
+import { recordedTextLengthV1, type PublishPosted, type PublishPostedV2, type PublishPrepared, type PublishPreparedV2, type PublishPreparedV3, type PublishPreparedV4 } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { postedPublicationOf, preparedVersion, publicationVersion, recordedPolicyOf } from '../checkpoint/publish-fold.ts';
 import { layerWords } from '../config/settings.ts';
@@ -187,7 +187,7 @@ function stateDiffersLine(runId: string, prepared: PublishPrepared, posted: Publ
 /** The simple words of each reason of a comment, as the line `publish` prints before the URL gives them (R15 of the review that approves). */
 const reasonWords: { readonly findings: Readonly<Record<ApprovingPolicy, string>> } & Readonly<Record<Exclude<ApprovalReason, 'findings'>, string>> = {
   'policy-never': 'the policy is never',
-  findings: { clean: 'a finding is left to fix or to ask', 'minor-ok': 'a critical or major finding is left to fix or to ask' },
+  findings: { clean: 'a finding is left to fix or to ask', 'minor-ok': 'a critical or major finding is left to fix or to ask', 'minor-ok-any-worst-case': 'a critical or major finding is left to fix or to ask' },
   'not-graded': 'the run has no grade of the risk',
   grade: 'the grade of the risk is above the limit of the policy',
   'worst-case': 'the worst case is above the limit of the policy',
@@ -603,7 +603,8 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
       places: form.places.map(({ finding, place, reason }) => ({ finding, place, reason })),
       secrets: form.secrets,
     };
-    const prepared: PublishPrepared = decision === null ? base : ({ ...base, event, approval: decision.approval } satisfies PublishPreparedV2 | PublishPreparedV3);
+    // The run gives the version of the record (preparedVersion), and the ledger checks the approval decision against the schema of that version.
+    const prepared: PublishPrepared = decision === null ? base : ({ ...base, event, approval: decision.approval } as PublishPreparedV2 | PublishPreparedV3 | PublishPreparedV4);
     run = checkpoint.append(run.id, run.lastSequence, [{ kind: 'publish.prepared', version: preparedVersion(run.review!, prepared), payload: prepared }]);
     options.beforePost?.();
 

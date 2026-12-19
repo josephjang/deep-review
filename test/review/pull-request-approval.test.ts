@@ -37,7 +37,7 @@ const bodyOf = (state: RunState, approval: ApprovalOutcome | null = decisionOf(s
 const headOf = (body: string, words: PullRequestWords = en): string => body.slice(body.indexOf('\n\n', body.indexOf(`| ${words.waitingLabel} |`)) + 2, body.indexOf(words.coreHeading));
 
 /** An approval decision of `outcome` with `change` over its conditions. */
-const withConditions = (outcome: ApprovalOutcome, change: Record<string, unknown>): ApprovalOutcome => ({ ...outcome, approval: { ...outcome.approval, conditions: { ...outcome.approval.conditions, ...change } } });
+const withConditions = (outcome: ApprovalOutcome, change: Record<string, unknown>): ApprovalOutcome => ({ ...outcome, approval: { ...outcome.approval, conditions: { ...outcome.approval.conditions, ...change } } as ApprovalOutcome['approval'] });
 
 describe('the approval block', () => {
   it('opens the body after the facts of what the run reviewed: the approval, what the policy approves, the notice, the table, what the policy did not use, the reasons to look and the gaps, and where the policy was read', () => {
@@ -288,7 +288,7 @@ describe('the words of the approval', () => {
     const keys = ['approvalLabel', 'approvalValues', 'policyLabel', 'accountLabel', 'policyMeanings', 'approvalNotices', 'approvalColumns', 'approvalFindingsRows', 'policyFileRow', 'personGradeValue', 'answersUsedLabel', 'optionValues', 'otherAnswersLabel', 'notUsedLabels', 'notUsedValue', 'noAssessorGrade', 'policyReadAtLabel', 'baseBranchLabel', 'repositoryFileValues', 'repositoryValueLabel', 'excludeDiffersLabel', 'approvalTrust', 'notMetLabel', 'requiresNone', 'requiresLimit', 'approvalReasonLabels', 'findingsReasonLabels', 'policyFileReasonLabels'] as const;
     for (const words of [en, ko]) for (const key of keys) assert.ok(words[key] !== undefined && words[key] !== '', key);
     assert.deepEqual(Object.keys(en.approvalReasonLabels), approvalReasons.filter((reason) => reason !== 'policy-never' && reason !== 'findings' && reason !== 'policy-file'));
-    assert.deepEqual(Object.keys(en.findingsReasonLabels), ['clean', 'minor-ok']);
+    assert.deepEqual(Object.keys(en.findingsReasonLabels), ['clean', 'minor-ok', 'minor-ok-any-worst-case']);
     assert.deepEqual(Object.keys(en.policyFileReasonLabels), ['edits', 'unnamed']);
   });
 });

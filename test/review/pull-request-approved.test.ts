@@ -36,7 +36,7 @@ describe('an approval as the body reads it', () => {
 
   it('renders neither for an approval that lacks a condition the block gives, rather than failing', () => {
     for (const missing of [{ grade: null }, { 'worst-case': null }, { findings: null }, { account: null }, { account: { holds: true, login: null } }]) {
-      const outcome: ApprovalOutcome = { ...approved, approval: { ...approved.approval, conditions: { ...approved.approval.conditions, ...missing } } };
+      const outcome: ApprovalOutcome = { ...approved, approval: { ...approved.approval, conditions: { ...approved.approval.conditions, ...missing } } as ApprovalOutcome['approval'] };
       const body = renderedOf(state, null, undefined, { approval: outcome }).body;
       assert.ok(!body.includes(`${en.approvalLabel}: ${en.approvalValues.given}.`), `no approval block for ${JSON.stringify(missing)}:\n${body}`);
       assert.ok(!body.includes(en.approvalTrust.code), `no sentence on trust for ${JSON.stringify(missing)}`);

@@ -538,10 +538,13 @@ export type PublicationDropReason = (typeof publicationDropReasons)[number];
 /**
  * When the review that `publish` posts is an approval (R1 of the review
  * that approves): never, the default; `clean`, when no finding is to fix
- * or to ask and the risk is `low`; and `minor-ok`, when no critical or
- * major finding is to fix or to ask and the risk is at most `medium`.
+ * or to ask and the risk is `low`; `minor-ok`, when no critical or major
+ * finding is to fix or to ask and the risk is at most `medium`; and
+ * `minor-ok-any-worst-case`, when no critical or major finding is to fix
+ * or to ask and the grade of the risk is at most `medium`, whatever its
+ * worst case (R1, R2 of a policy that approves with any worst case).
  */
-export const approvalPolicies = ['never', 'clean', 'minor-ok'] as const;
+export const approvalPolicies = ['never', 'clean', 'minor-ok', 'minor-ok-any-worst-case'] as const;
 export const approvalPolicySchema = z.enum(approvalPolicies);
 export type ApprovalPolicy = z.infer<typeof approvalPolicySchema>;
 
