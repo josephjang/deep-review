@@ -58,6 +58,28 @@ const command = (exit_code: number | null, status = 'completed', output = 'execu
 });
 
 describe('Codex execution evidence', () => {
+  it('bounds refusal serialization and keeps escaped command excerpts readable', (context) => {
+    const stringify = JSON.stringify;
+    let longest = 0;
+    context.mock.method(JSON, 'stringify', (value: unknown) => {
+      if (typeof value === 'string') longest = Math.max(longest, value.length);
+      return stringify(value);
+    });
+    for (const text of ['', 'echo "hello"\n', 'x'.repeat(20 * 1024 * 1024), '\u0000"\\'.repeat(1000)]) {
+      const decoded = decode([{ ...command(null, 'failed'), command: text }]);
+      assert.equal(decoded.result.kind, 'failed');
+      if (decoded.result.kind !== 'failed') return;
+      assert.ok(longest <= 500, `serialized ${longest} command characters`);
+      const detail = decoded.result.error.split('shell: ')[1]!;
+      assert.ok(detail.length <= 500);
+      const match = /^the command ("(?:\\.|[^"\\])*")(\.\.\.)? failed with no exit code$/.exec(detail);
+      assert.ok(match, detail);
+      const excerpt = JSON.parse(match[1]!) as string;
+      assert.ok(text.startsWith(excerpt));
+      assert.equal(match[2] === '...', excerpt.length < text.length);
+    }
+  });
+
   it('excludes refusals from verifier and fixer citations while preserving completed commands without exit codes', () => {
     const refused = command(null, 'failed', 'Rejected: policy');
     const decoded = decode([command(0), refused, command(null, 'completed', 'code unavailable')]);

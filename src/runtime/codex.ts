@@ -343,6 +343,18 @@ const maxStderrExcerpt = 1000;
  */
 const refusedCommand = /\bERROR codex_core::tools::router: error=exec_command failed: (.*)$/gm;
 
+/** Quote a bounded command prefix, keeping JSON escapes whole and marking any omitted suffix. */
+function refusedCommandExcerpt(command: string): string {
+  let low = 0;
+  let high = Math.min(command.length, 450);
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (JSON.stringify(command.slice(0, middle)).length <= 450) low = middle;
+    else high = middle - 1;
+  }
+  return JSON.stringify(command.slice(0, low)) + (low < command.length ? '...' : '');
+}
+
 /** The message an `error` or `turn.failed` event carries, if any. */
 function eventMessage(event: CodexEvent): string {
   if (typeof event.message === 'string') return event.message;
@@ -637,8 +649,9 @@ export function decodeCodex(_invocation: Invocation, plan: LaunchPlan, outputs: 
   // Codex can show one command that did not run both on stderr and as a failed item, so the larger count is the number of such commands.
   const notRun = Math.max(refusals.length, facts.commandsNotRun.length);
   if (notRun > 0 && !facts.ranCommand) {
-    const first = refusals[0] ?? `the command ${JSON.stringify(facts.commandsNotRun[0])} failed with no exit code`;
-    return failed(`Codex refused to run ${String(notRun)} command(s) in its sandbox, so the worker had no working shell: ${first.slice(0, 500)}`);
+    const first = refusals[0] ?? `the command ${refusedCommandExcerpt(facts.commandsNotRun[0]!)} failed with no exit code`;
+    const detail = first.length > 500 ? `${first.slice(0, 497)}...` : first;
+    return failed(`Codex refused to run ${String(notRun)} command(s) in its sandbox, so the worker had no working shell: ${detail}`);
   }
   if (facts.threads !== 1) {
     // A Codex that refused its command line, such as a --config key it does not know, starts no thread and says why only on stderr.

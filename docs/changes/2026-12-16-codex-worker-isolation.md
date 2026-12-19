@@ -42,6 +42,8 @@ The engine sets `approval_policy="never"`. The value means "do not ask", and not
 
 A failed command item without an exit code stays in the original stdout and in refusal diagnostics, but is not a shell run and cannot support a citation. A completed command whose exit code is unavailable remains a shell run. Acceptance under R1 and execution evidence are separate checks. An exit code must be a finite integer, with no platform-specific range limit. An explicitly nonfinite or fractional numeric exit code fails the worker and is not recorded as a shell run.
 
+The failure diagnostic quotes at most 450 serialized characters of a command and marks an omitted suffix with `...`. It bounds the input before serialization, so a large inline script does not require another full copy just for the diagnostic. The complete detail stays within 500 characters. Short command excerpts keep their existing text.
+
 ### R2: A worker has no subagent
 
 The engine sets `agents.enabled=false`. The tools that start and control other agents are then gone.
