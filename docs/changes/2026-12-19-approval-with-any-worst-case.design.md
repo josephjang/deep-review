@@ -10,7 +10,7 @@ The change gives each approving value 2 limits in code: a limit of the grade and
 
 It adds no kind of event, no worker and no call to GitHub. It changes no prompt of a role and no text of a skill.
 
-This document uses the terms of the requirements. It names a requirement as R1 to R12 and a product decision as PD1 to PD10. It names its own technical decisions as TD1 to TD6.
+This document uses the terms of the requirements. It names a requirement as R1 to R12 and a product decision as PD1 to PD10. It names its own technical decisions as TD1 to TD7.
 
 ## Non-Goals
 
@@ -45,6 +45,8 @@ They give the grade, the worst case and the facts not confirmed, as before this 
 ### The record of the setting
 
 A run of a pull request records its settings in `review.configured@22`, before its first worker. The record of the settings is at version 9. Its field `review.approval` accepts the 3 values of a frozen list in `src/checkpoint/events.ts`. Each other run uses `review.configured@21`, which records no policy.
+
+The fold knows what a run records from the content of its settings. For example, `recordsResponses` looks for the name of one setting. The state of the review has no field for the version of its configuration.
 
 ### The record of the approval decision
 
@@ -94,6 +96,10 @@ No other condition changes. The order of the conditions and the list of the reas
 
 The engine configures each new run of a pull request at version 23. It configures each other run at version 21, as before this change. The reducer of version 23 applies each rule of version 22. The test that makes sure that the registry equals the frozen names gets the new list.
 
+The record at version 10 has the same names as the record at version 9. Thus a run at version 23 with `clean` and a run at version 22 with `clean` have the same settings. The reducer of version 23 sets a new field of the state of the review. The field says that the run records its policy from the second list. Each other reducer of `review.configured` leaves the field unset ([TD7](#td7-a-field-of-the-state-gives-the-version-of-the-configuration)).
+
+`settingsRecordVersion` identifies a record by its names, so it gives 9 for a record at version 10. Its callers need only the names, which are the same. A new function, `settingsRecordV10Of`, makes the record of version 10 as `settingsRecordV9Of` makes the record of version 9.
+
 ### The approval decision at version 3, and `publish.prepared@4` (R2, R3, TD1, TD2)
 
 The approval decision gets version 3. It is version 2 with 2 changes. The field `policy` accepts the 4 values. The rules on the limits read a new frozen table, `approvalLimitsV2`, which has the 2 limits of Table 1 for each approving value.
@@ -106,7 +112,7 @@ The schema refuses a record in these cases:
 
 Each other rule of version 2 stays. `publish.prepared` gets version 4, which is version 3 with the approval decision at version 3. `publish.posted` keeps version 2.
 
-A run that the engine configured at version 23 prepares each publication at version 4. The fold refuses version 4 in each other run, and it refuses versions 1 to 3 in a run at version 23. `preparedVersion` gives the version from the configuration of the run, as before this change.
+A run that the engine configured at version 23 prepares each publication at version 4. The fold refuses version 4 in each other run, and it refuses versions 1 to 3 in a run at version 23. `preparedVersion` and the reducer of `publish.prepared` read the new field of the state for this rule. They do not read the settings for it, because the settings do not show the version.
 
 ### The second check of the ledger (R3, TD3)
 
@@ -172,7 +178,7 @@ The README changes in 4 places. They are the paragraphs on the values, on the mi
 ### The steps of the work
 
 1. The list of the values, the rows of the policies and `approvalOf`, with their tests.
-2. The frozen lists, the 2 new versions of events, the reducers and the golden fixture.
+2. The frozen lists, the 2 new versions of events, the new field of the state, the reducers and the golden fixture.
 3. The record of the settings at version 10 and the configuration of a run of a pull request at version 23.
 4. The words in both languages, the row of the worst case and the line of the facts not confirmed.
 5. The description of the setting, the script and the README.
@@ -221,6 +227,14 @@ A grade of a person replaces both grades in the approval decision. Then the 2 gr
 
 This design names the versions that are free on 2026-12-19. They are version 10 of the record of the settings, `review.configured@23`, version 3 of the approval decision, `publish.prepared@4` and the fixture `schema-1-29`. A different change can take one of these numbers before this change merges. Then this change takes the next free number, and this document gets the new number in the same commit.
 
+### TD7: A field of the state gives the version of the configuration
+
+Before this change, the fold reads the version of a run from the names of its settings. That is not possible here, because version 10 of the record adds no name. Thus the reducer of version 23 writes a field of the state, and the rules on `publish.prepared` read that field.
+
+This design rejects a rule that uses the content of the settings, such as "each run that records the responses and a policy prepares at version 4". That rule also applies to a run at version 22 that the new engine resumes. The new engine then appends `publish.prepared@4` to that run, and an engine before this change cannot read the run after that. R9 says that such a run keeps its versions.
+
+This design also rejects a rule that uses the value of the policy. With that rule, only a run with the new value uses the new versions. That is the option that TD4 rejects.
+
 ## Open Questions
 
 This design has no open question. The requirements have none after the answers of the author on 2026-12-19.
@@ -230,6 +244,8 @@ This design has no open question. The requirements have none after the answers o
 ### R1 and R9: The setting, its record and an older run
 
 The tests of the settings make sure that each layer accepts the new value and that `config explain` prints the new description. A test configures a run of a pull request with each of the 4 values and reads the policy from `review.configured@23`. A test folds a ledger with `review.configured@22` and makes sure that its publications stay at version 3. Each older golden fixture continues to fold.
+
+Two tests of the fold use 2 runs that have the same settings, one at version 22 and one at version 23. The first test makes sure that the fold refuses `publish.prepared@4` in the run at version 22. The second test makes sure that the fold refuses `publish.prepared@3` in the run at version 23.
 
 ### R2 and R3: The approval decision
 
