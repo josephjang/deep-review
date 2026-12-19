@@ -328,4 +328,28 @@ Among the new tests, `test/checkpoint/worst-case-fold.test.ts` appends approvals
 
 `npm run verify` passed: both artifacts match `dist/`. The build changes only the bundle of the engine, its hash and the version of the Codex plugin. No text under `skill/` or `roles/fragments/` changes. `npm run typecheck` and `npm run lint` passed at each commit of the work.
 
-The acceptance runs of R12 are not done. They need the approval of their cost by the author. This section records each part when it runs.
+Part 1 of the acceptance runs of R12 is the checks above.
+
+Part 2 applied `npm run approval-of` with each of the 3 approving values to 13 recorded runs of the copy `deep-review/linkding`. These are the runs of earlier acceptance runs that have an assessment, in the ledgers that the author keeps. Part 2 started no model, and each of its 39 commands exited 0. The script uses the grades of the assessor. It does not evaluate the 2 conditions on the accounts. The table gives each decision, with the conditions that are not true (M1).
+
+| Run | Pull request of the copy | Grade, worst case | `clean` | `minor-ok` | `minor-ok-any-worst-case` |
+|---|---|---|---|---|---|
+| d9a74797 | 1 | `low`, `low` | findings | approves | approves |
+| aeec8aff | 2 | `medium`, `medium` | findings, grade, worst case | findings | findings |
+| 8865d196 | 2 | `medium`, `medium` | findings, grade, worst case | findings | findings |
+| aa690579 | 3 | `low`, `medium` | findings, worst case | findings | findings |
+| 59e36115 | 4 | `high`, `high` | findings, grade, worst case | findings, grade, worst case | findings, grade |
+| a396d520 | 8 | `high`, `high` | findings, grade, worst case, continuation | findings, grade, worst case, continuation | findings, grade, continuation |
+| 385d9e13 | 8 | `high`, `high` | findings, grade, worst case, continuation | findings, grade, worst case, continuation | findings, grade, continuation |
+| 6f43b441 | 8 | `medium`, `medium` | findings, grade, worst case | findings | findings |
+| 59fed21f | 9 | `low`, `low` | findings | findings | findings |
+| 689c71ed | 9 | `low`, `low` | findings | findings | findings |
+| 08316fb3 | 9 | `medium`, `medium` | findings, grade, worst case | approves | approves |
+| d1d9360a | 9 | `low`, `low` | approves | approves | approves |
+| 3d1af95e | 10 | `low`, `low` | approves | approves | approves |
+
+`clean` approves 2 runs. `minor-ok` and the new value approve the same 4 runs, and they give the same decision in each of the 13 runs. In the 3 runs with the grade `high`, the reasons of `minor-ok` include the worst case. The reasons of the new value do not include it (R7).
+
+No recorded run has the worst case `high` and a lower grade. Thus part 3 needs a new pull request on the copy, as R12 says. The 7 runs of the copy of the acceptance runs of the review that approves are not in a ledger that the author keeps. Their design gives their grades, and no run has a worst case higher than its grade.
+
+Parts 3 to 5 are not done. They need the approval of their cost by the author. This section records each part when it runs.
