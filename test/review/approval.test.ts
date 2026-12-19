@@ -40,8 +40,11 @@ const preventing = (policy: LedgerInputs['policy'], ranking: Ranked[], decisions
 const dropped = (serial: number, event: 'APPROVE' | 'COMMENT', status: number): Publication => ({ status: 'dropped', prepared: { ...publication(serial), event } as never, dropped: { marker: `deep-review publication run-1 ${String(serial)}`, reason: 'refused', status, message: 'Unprocessable Entity' } });
 
 describe('the conditions that use the ledger', () => {
-  it('names the severities each approving policy weighs and its limit', () => {
-    assert.deepEqual(approvingPolicies, { clean: { severities: ['critical', 'major', 'minor'], limit: 'low' }, 'minor-ok': { severities: ['critical', 'major'], limit: 'medium' } });
+  it('names the severities each approving policy weighs, its limit of the grade and its limit of the worst case', () => {
+    assert.deepEqual(approvingPolicies, {
+      clean: { severities: ['critical', 'major', 'minor'], gradeLimit: 'low', worstCaseLimit: 'low' },
+      'minor-ok': { severities: ['critical', 'major'], gradeLimit: 'medium', worstCaseLimit: 'medium' },
+    });
   });
 
   it('weighs a finding of each severity with each decision, under each policy', () => {
@@ -86,15 +89,15 @@ describe('the conditions that use the ledger', () => {
     assert.deepEqual(conditions.findings, { holds: false, findings: ['B-1'], answers: [{ finding: 'A-1', option: 0, edits: false }, { finding: 'B-1', option: 1, edits: true }] });
   });
 
-  it('evaluates each grade and worst case against each limit, a high grade never within one', () => {
+  it('evaluates the grade against the limit of the grade and the worst case against the limit of the worst case, a high grade never within one', () => {
     for (const policy of ['clean', 'minor-ok'] as const) {
-      const limit = approvingPolicies[policy].limit;
+      const { gradeLimit, worstCaseLimit } = approvingPolicies[policy];
       for (const grade of riskGrades) {
         for (const worstCase of riskGrades) {
           const conditions = ledgerConditions(inputs({ policy, grades: { source: 'assessor', grade, worstCase, assessor: null } }));
-          const within = (value: RiskGrade): boolean => riskGrades.indexOf(value) <= riskGrades.indexOf(limit);
-          assert.deepEqual(conditions.grade, { holds: within(grade) && grade !== 'high', grade, limit }, `${policy} ${grade}`);
-          assert.deepEqual(conditions['worst-case'], { holds: within(worstCase), worstCase, limit }, `${policy} ${worstCase}`);
+          const within = (value: RiskGrade, limit: RiskGrade): boolean => riskGrades.indexOf(value) <= riskGrades.indexOf(limit);
+          assert.deepEqual(conditions.grade, { holds: within(grade, gradeLimit) && grade !== 'high', grade, limit: gradeLimit }, `${policy} ${grade}`);
+          assert.deepEqual(conditions['worst-case'], { holds: within(worstCase, worstCaseLimit), worstCase, limit: worstCaseLimit }, `${policy} ${worstCase}`);
         }
       }
     }
