@@ -28,7 +28,7 @@ Change `roles/fragments/writer-brief.md`. Live review and writer replay already 
 
 The brief guides a model and cannot prevent a forbidden call. Keep launch permissions, adapter rejection, retries and degradation unchanged. An exception for empty listings would make isolation depend on the reply. A CLI version allowlist would leave the conflicting instruction in place. The broader question of which tools Codex exposes to workers stays open in [#99](https://github.com/josephjang/deep-review/issues/99).
 
-Amended 2026-12-17: [R4 of the proposal for Codex worker isolation](2026-12-16-codex-worker-isolation.md#r4-an-empty-or-failed-listing-of-mcp-resources-does-not-fail-a-worker) accepts a call of `list_mcp_resources` or `list_mcp_resource_templates` on the server `codex` if its list is empty or the call failed, so the tests of T2 that rejected the 2 empty listings now accept them. A listing with an entry and every other MCP call that Codex shows as an item still fail the worker, and the instruction to the writer stays.
+Amended 2026-12-17: [R4 of the proposal for Codex worker isolation](2026-12-16-codex-worker-isolation.md#r4-an-empty-or-failed-listing-of-mcp-resources-does-not-fail-a-worker) accepts a call of `list_mcp_resources` or `list_mcp_resource_templates` on the server `codex` if its supplied reply contains valid empty lists, or if the call failed and has no reply. A failed listing with a reply undergoes the same validation: a list with an entry or an unreadable reply fails the worker. The tests of T2 that rejected the 2 empty listings now accept them. Every other MCP call that Codex shows as an item still fails the worker, and the instruction to the writer stays.
 
 ### D3: Respect the roles a run recorded
 
