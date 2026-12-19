@@ -58,9 +58,9 @@ A listing is an `mcp_tool_call` whose server is `codex` and whose tool is `list_
 
 A list with an entry fails the worker, and the message names the server of each entry. An entry comes from an MCP server that runs in the worker, and that server sets its text, such as a description. A reply that the engine cannot read as a list also fails the worker. The engine reads the list in the reply of the completed item.
 
-Each representation of a supplied reply must contain the field of the called tool: `resources` for `list_mcp_resources`, or `resourceTemplates` for `list_mcp_resource_templates`. The engine checks the structured content and each JSON text part separately. A representation with only the other tool's field is unreadable, even when another representation has the required field. If both fields are present, both must be arrays with no entries for the listing to be accepted. The engine validates one representation at a time and retains the server names for the diagnostic. An unreadable representation takes precedence over entries found earlier; otherwise the diagnostic lists the distinct server names in sorted order.
+Each part of a reply must hold the field of the tool that the model called: `resources` for `list_mcp_resources`, and `resourceTemplates` for `list_mcp_resource_templates`. The engine reads the structured content and each text part of the reply apart. A part with no field of the called tool cannot be read, also if another part has it. If a part has both fields, both must be empty lists. A part that cannot be read fails the worker, also after a part with entries. Otherwise the message gives each name of a server once, in sorted order.
 
-The engine also accepts a listing that failed and has no reply, with any error text. The engine does not check who authored the error; it can come from a server named `codex` (RK1). If a failed listing has a reply, the engine reads its list as for a completed one. Codex 0.177.4 showed a call of `list_mcp_resources` with a cursor and no server as an item with the status `failed`.
+The engine also accepts a listing that failed and has no reply, with any error text. The engine does not check who wrote the error. A server with the name `codex` can write it (RK1). If a failed listing has a reply, the engine reads its list as for a completed one. Codex 0.177.4 showed a call of `list_mcp_resources` with a cursor and no server as an item with the status `failed`.
 
 Each other MCP call and each `web_search` still fails the worker if Codex shows it as an item. Such a call can bring in content that the record does not explain. The engine sees only the items of the stream, so it cannot fail a call that Codex does not show (RK1).
 
@@ -133,9 +133,9 @@ This section reads the proposal against [the vision note](../2026-11-05-vision.m
 
 ### V1: Evidence (principles 1 and 8)
 
-The engine fails a worker for an MCP call outside the 2 listings of R4 or a web search when Codex reports it as a started or completed item. It also fails a listing with entries or a reply it cannot read as a list. Empty listings and failed listings without replies remain accepted, as [D2](#d2-read-one-fact-of-the-reply-if-the-list-has-an-entry) decides. An answer that is not lost leaves fewer parts of a review unexplained.
+The engine fails a worker for an MCP call outside the 2 listings of R4, and for a web search. It does so when Codex shows the call as an item. It also fails a listing with an entry, or with a reply that it cannot read as a list. It accepts an empty listing and a failed listing with no reply, as [D2](#d2-read-one-fact-of-the-reply-if-the-list-has-an-entry) decides. An answer that is not lost leaves fewer parts of a review unexplained.
 
-These checks do not establish who supplied an error or the metadata beside an empty list, such as `nextCursor` or `deferredServers`. A failed listing without a reply can carry server-supplied error text through a server named `codex`, and a call absent from the stream cannot be rejected, as [RK1](#rk1-an-administrator-can-add-an-mcp-server) records. The evidence assessment retains these limits; it does not establish that every accepted call brings no external content.
+These checks do not show who wrote an error, or the fields beside an empty list, such as `nextCursor` and `deferredServers`. A failed listing with no reply can carry the error text of a server with the name `codex`. The engine cannot fail a call that is not in the stream ([RK1](#rk1-an-administrator-can-add-an-mcp-server)). So the engine does not prove that each call that it accepts brings no content from outside.
 
 ### V2: Recovery and a real run (principles 11 and 12)
 
@@ -165,7 +165,7 @@ The measurements in the sections before this one came before the work.
 
 The tests are in `test/runtime/codex.test.ts`. The commits "fix(codex): keep the answers of workers that list MCP resources", "fix(codex): stop approvals, subagents and the personal file in workers" and "fix(codex): fail a listing of MCP resources that has an entry" added them.
 
-The later tests in `test/runtime/codex-listings.test.ts` cover the required field for each tool in text and structured content, including conflicting representations. They check additional recognized fields for entries and malformed values. Multipart cases check sorted, distinct server names, unreadable replies after entries, and acceptance of empty lists across multiple parts.
+The tests in `test/runtime/codex-listings.test.ts` came from the fix pass of the second review of this change. They make sure that each reply holds the field of the called tool. They test the text and the structured content, also when the 2 do not agree. They test other fields with entries, and values that are not lists. Tests with more than one part make sure of 3 things. The names of servers are sorted and given once. A part that cannot be read fails after a part with entries. Empty lists in more than one part are accepted.
 
 R1, R2 and R3: the test "gives a new worker and a continuation the settings that stop approvals, subagents and the personal file" builds the command of a new editor and of its continuation. For each command, it reads the 3 settings back as TOML. It finds `approval_policy` with the value `never`, `agents.enabled` with the value `false`, and the text of R3 byte for byte. The flag `--ask-for-approval never` stays first in each command. The other tests of the command expect the 3 settings in the list too.
 
