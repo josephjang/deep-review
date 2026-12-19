@@ -29262,7 +29262,7 @@ function decodeCodex(_invocation, plan, outputs) {
   const failed2 = (error62) => ({ sessionIds, usage: usage2, denials: null, runs, result: { kind: "failed", error: error62 } });
   if (facts.malformed !== null) return failed2(facts.malformed);
   const refusals = [...outputs.stderr.matchAll(refusedCommand)].map((match) => match[1].trim());
-  if (refusals.length > 0) {
+  if (refusals.length > 0 && !facts.runs.some((run2) => run2.exitCode !== null)) {
     return failed2(`Codex refused to run ${String(refusals.length)} command(s) in its sandbox, so the worker had no working shell: ${refusals[0].slice(0, 500)}`);
   }
   if (facts.threads !== 1) {
