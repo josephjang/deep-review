@@ -16,7 +16,7 @@ The default stays `never`. The values `clean` and `minor-ok` approve as before t
 
 On 2026-12-19 the author decided 2 things. The worst case prevents no approval, and the review continues to show it. The name of the value is `minor-ok-any-worst-case`. The section "Product Decisions" says for each other decision who made it. The first version of this proposal had 3 open questions. The author answered each one on the same day, and no open question stays.
 
-The proposal amends the minimum conditions of the review that approves and the decision on them. The section "The earlier items that this proposal amends" gives each amendment. The proposal departs from principle 1 of [the vision note](../2026-11-05-vision.md) in one place, and the section "Against the vision note" names it.
+The proposal amends the minimum conditions of the review that approves and the decision on them. The section "The earlier items that this proposal amends" gives each amendment. The proposal departs from principle 1 of [the vision note](../2026-11-05-vision.md), and from principle 10 in part. The section "Against the vision note" gives each departure and its reason.
 
 ## Problem
 
@@ -481,7 +481,7 @@ The acceptance contains no run on a pull request of the organization of the reco
 
 ## Against the vision note
 
-This section compares the proposal with [the vision note](../2026-11-05-vision.md). It names one departure.
+This section compares the proposal with [the vision note](../2026-11-05-vision.md). It names 2 departures from a principle: principle 1 in V1, and principle 10 in part in V7. V5 names one sign of a proposal against the vision. V8 names one departure from an earlier decision of the repository.
 
 ### V1: Principle 1, evidence, not trust
 
@@ -503,13 +503,19 @@ The value in the repository's file is a rule that a person wrote. It says one ti
 
 ### V5: Principles 5 and 6, what a reader reads first
 
-The proposal adds one line in view to some approving reviews. The line has 2 facts and 2 short sentences. It uses 2 terms, "worst case" and "not confirmed", and the status table and the section below use the same terms. The note gives this sign of a proposal against the vision: "It increases what the person must read." The line increases what each reader of such a review reads. It replaces a click and a search for a reader who needs this fact.
+The proposal adds one line in view to some approving reviews. The line has 2 facts and 2 short sentences. It uses 2 terms, "worst case" and "not confirmed", and the status table and the section below use the same terms. The note gives this sign of a proposal against the vision: "It increases what the person must read." The line increases what each reader of such a review reads. This proposal accepts that sign for one line, because the line replaces a click and a search for a reader who needs this fact ([PD8](#pd8-one-line-in-view-gives-the-count-of-the-facts-not-confirmed-and-no-instruction)).
 
 ### V6: Principle 12, a real run is the gate
 
 The acceptance runs post one real approval with the new value and one real comment ([R12](#r12-the-acceptance-runs)). The counts of the 41 reviews come from records and from no run of `publish`. [RK6](#rk6-the-evidence-is-41-reviews-of-one-organization) says what they do not show.
 
-### V7: The decision of the repository that the proposal departs from
+### V7: Principle 10, answers are labels
+
+Principle 10 says: "It does not permit a measurement that we keep outside the ledger." This proposal departs from it in part, in 2 places. The evidence of the proposal is the records of 41 reviews, and no ledger of this repository contains them. The results of [M2](#m2-the-facts-not-confirmed-of-each-approving-review-after-the-merge) are records that the author writes after the merge, and no ledger contains them.
+
+The review that approves departs from the same principle for the same reason. What a person decides after an approval is on GitHub and not on the ledger. The ledger keeps one part of the measurement: each approval decision records the worst case that the approval did not use ([PD7](#pd7-the-record-of-the-run-continues-to-give-the-worst-case-and-its-limit)). A later change that reads the pull request can add the results to the ledger.
+
+### V8: The decision of the repository that the proposal departs from
 
 The proposal departs from PD5 of the review that approves. [A3](#a3-pd5-of-the-review-that-approves-the-grade-and-the-worst-case) gives the earlier text and the reason.
 
