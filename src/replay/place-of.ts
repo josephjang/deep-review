@@ -15,7 +15,7 @@ import { postedPublicationOf } from '../checkpoint/publish-fold.ts';
 import type { ReviewState } from '../checkpoint/review-fold.ts';
 import { listed } from '../review/markdown.ts';
 import { minorValueOf, recordedValuesOf, type MinorValues } from '../review/pull-request-view.ts';
-import { rankedFindings } from '../review/state.ts';
+import { rankedFindings, type ReportFinding } from '../review/state.ts';
 import { minorValues, type MinorValue, type PlaceReason } from '../review/vocabulary.ts';
 import { readRecordedRun } from './decider.ts';
 import { ReplayRefusedError } from './errors.ts';
@@ -64,9 +64,11 @@ function reviewedAt(events: Parameters<typeof foldRun>[0], sequence: number): Ru
  * and `not-in-the-review` for `counted`; for `individual`, `line` when its
  * recorded reason is `on-the-diff` and `body` otherwise; and the recorded
  * place when no setting applies to it (`minorValueOf` gives null).
+ * `ranked` holds the ranked findings of the run by id, built once for all
+ * the places of the publication.
  */
-function givenPlace(review: ReviewState, finding: string, recorded: { readonly place: Place; readonly reason: PlaceReason }, given: MinorValues): Place {
-  const entry = rankedFindings(review).find((ranked) => ranked.finding.id === finding);
+function givenPlace(review: ReviewState, ranked: ReadonlyMap<string, ReportFinding>, finding: string, recorded: { readonly place: Place; readonly reason: PlaceReason }, given: MinorValues): Place {
+  const entry = ranked.get(finding);
   if (entry === undefined) throw new ReplayRefusedError(`The posted publication places ${finding}, which the run did not rank`);
   const value = minorValueOf(review, entry, given);
   if (value === null) return recorded.place;
@@ -87,7 +89,8 @@ export function placeOfRecorded(options: PlaceOfOptions): PlaceOfResult {
   const review = reviewed.review!;
   const recorded = recordedValuesOf(review);
   const given = { fix: valueOf('fix', options.fix, recorded.fix), ask: valueOf('ask', options.ask, recorded.ask) };
-  const places = publication.prepared.places.map((place) => ({ finding: place.finding, reason: place.reason, recorded: place.place, given: givenPlace(review, place.finding, place, given) }));
+  const ranked = new Map(rankedFindings(review).map((entry) => [entry.finding.id, entry]));
+  const places = publication.prepared.places.map((place) => ({ finding: place.finding, reason: place.reason, recorded: place.place, given: givenPlace(review, ranked, place.finding, place, given) }));
   const count = (place: Place): number => places.filter((entry) => entry.given === place).length;
   return { runId: recordedRun.runId, recorded, given, places, counts: { comments: count('line'), list: count('minor-list'), notInTheReview: count('not-in-the-review') } };
 }
