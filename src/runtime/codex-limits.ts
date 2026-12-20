@@ -13,6 +13,8 @@
  * worker (NG3 of the limits of Codex).
  */
 
+import { limitReason } from './adapter.ts';
+
 /** The usage limit of the plan, by its first words: the rest names a web page and a time, which can change (D3). */
 const usageLimitPhrase = /\byou(?:'|’)ve hit your usage limit\b/i;
 
@@ -51,8 +53,7 @@ export function codexLimit(text: string): CodexLimit | null {
   return null;
 }
 
-/** The reason the engine records for a limit Codex reported, in the form of the one for Claude Code. */
+/** The reason the engine records for a limit Codex reported, in the form every runtime's takes (`limitReason`). */
 export function codexLimitReason(limit: CodexLimit): string {
-  const which = limit.kind === 'usage' ? 'a usage limit' : 'a rate limit';
-  return `Codex reported ${which} of the provider${limit.reset === null ? '' : `, which resets ${limit.reset}`}: ${limit.text}`;
+  return limitReason('Codex', limit.kind === 'usage' ? 'a usage limit' : 'a rate limit', limit);
 }

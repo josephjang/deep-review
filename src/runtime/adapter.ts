@@ -207,6 +207,16 @@ export type DecodedResult =
   /** A limit of the provider stopped the worker, no fault of its unit's (R14 of resumable runs): what the runtime said, and the reset it names, or null. */
   | { readonly kind: 'limit'; readonly error: string; readonly reset: string | null };
 
+/**
+ * The reason a `limit` result gives, in one form for every runtime so the
+ * words of a block and of the report read the same on each (R14 of
+ * resumable runs, R1 of the limits of Codex): which limit the runtime
+ * reported, the reset it names when it names one, and its words as given.
+ */
+export function limitReason(runtime: string, which: string, limit: { readonly text: string; readonly reset: string | null }): string {
+  return `${runtime} reported ${which} of the provider${limit.reset === null ? '' : `, which resets ${limit.reset}`}: ${limit.text}`;
+}
+
 /** One shell command a worker ran, as its runtime recorded it: its place in the record is its index plus one. */
 export interface ShellRun {
   readonly command: string;
