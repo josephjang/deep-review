@@ -51,6 +51,12 @@ describe('codexLimit (R1, R2 of the limits of Codex)', () => {
     assert.equal(codexLimitReason(limit!), 'Codex reported a rate limit of the provider: exceeded retry limit, last status: 429 Too Many Requests');
   });
 
+  it('reads a 429 in any case, as it does the usage limit', () => {
+    const lower = 'exceeded retry limit, last status: 429 too many requests';
+    assert.deepEqual(codexLimit(lower), { kind: 'rate', text: lower, reset: null });
+    assert.equal(codexLimit('HTTP 429'), null, 'the status code alone names no limit');
+  });
+
   it('reads a message that names both as the usage limit', () => {
     assert.equal(codexLimit(`${rateLimit}; ${usageLimit}`)?.kind, 'usage');
   });
