@@ -13,7 +13,7 @@ import { delimiter, resolve } from 'node:path';
 import { z } from 'zod';
 import { comparableIdentity, identityProblem, normalIdentity, patternProblem } from '../related/identity.ts';
 import { maxConcurrency, type PolicyFile } from '../review/policy.ts';
-import { approvalPolicySchema, checkKinds, criticalResponseSchema, existingResponseSchema, userRulesSettingSchema, type ApprovalPolicy, type CheckKind, type ExistingResponse, type Severity } from '../review/vocabulary.ts';
+import { approvalPolicySchema, checkKinds, criticalResponseSchema, defaultMinorValue, existingResponseSchema, minorValueSchema, userRulesSettingSchema, type ApprovalPolicy, type CheckKind, type ExistingResponse, type Severity } from '../review/vocabulary.ts';
 import { windowsSandboxes } from '../runtime/codex.ts';
 import { maxTimeoutMs } from '../runtime/contract.ts';
 import { hasParentSegment, isAbsolutePattern, isMagicPattern, maxExcludePatterns } from '../scope/capture.ts';
@@ -150,6 +150,15 @@ export interface SettingDeclaration<V extends z.ZodType = z.ZodType> {
   normalize?(value: z.infer<V>, worktree: string): z.infer<V>;
   /** For a setting that applies only on a runtime that reports its cost in USD, what a run of one that does not lacks, as the line naming a file's value ignored says it. */
   readonly withoutCostInUsd?: string;
+  /**
+   * The name of the general setting that can give this setting its value
+   * (R16, TD11 of the minor findings in the posted review): the first
+   * layer from the highest that sets either gives the value, and this
+   * setting when one layer sets both. A string, since a field of the type
+   * of the names would make the type of the registry circular; a test
+   * holds it to a declared setting.
+   */
+  readonly general?: string;
 }
 
 const declare = <V extends z.ZodType>(declaration: SettingDeclaration<V>): SettingDeclaration<V> => declaration;
@@ -255,6 +264,22 @@ const existingSetting = (severity: Severity) =>
     example: defaultExistingResponse,
     flag: null,
     describe: `What a review does with a ${severity} finding whose defect was in the code before the change, which the change did not change (the origin existing): act asks for it as deep-review decided it; follow-up asks nothing of this change and lists it for a later change${severity === 'critical' ? '' : '; leave asks nothing of this change and shows it with the findings left as is'}. A finding whose defect the change made or made worse is asked for in each case.`,
+  });
+
+/** The value of the minor findings of one decision (R1, R11 of the minor findings in the posted review): a fix, or a question. */
+const minorSetting = (decision: 'fix' | 'ask') =>
+  declare({
+    owner: 'repository-first',
+    value: minorValueSchema,
+    defaultOf: () => defaultMinorValue,
+    defaultWords: defaultMinorValue,
+    example: 'listed',
+    flag: null,
+    describe:
+      decision === 'fix'
+        ? 'How the review that deep-review publish posts gives a minor finding that deep-review decided to fix. individual gives it a place of its own: on a pull request, a comment on its line when the line is on the diff. listed gives it no place of its own: on a pull request, no comment on its line, and its text in a folded list of the body. counted gives no text of such a finding when its verdict is CONFIRMED, it needs nothing from a person and its fix departs from no written rule, and one line of the review gives the count; each other such finding is as with listed. With each value, the record keeps the finding, the fix pass fixes it, and the conditions of an approval read it. publish.minor.all gives one value to this setting and to publish.minor.ask.'
+        : 'How the review that deep-review publish posts gives a minor finding that deep-review asks about. individual gives it a place of its own: on a pull request, a comment on its line when the line is on the diff. listed gives it no place of its own: on a pull request, no comment on its line, and its text in a folded list of the body. counted is an experiment: the review gives no text of such a finding, one line of the review gives the count, and only the report of the run shows the question. With each value, the record keeps the finding. publish.minor.all gives one value to this setting and to publish.minor.fix.',
+    general: 'publish.minor.all',
   });
 
 /** Every setting the engine knows (R12), by its dotted name. */
@@ -432,6 +457,18 @@ export const settings = {
     flag: null,
     describe: "The arguments that go before each call's own when the executable of GitHub's command line runs.",
   }),
+  'publish.minor.all': declare({
+    owner: 'repository-first',
+    value: minorValueSchema,
+    // No default: a layer that sets no value of it leaves the 2 settings to their own (R16 of the minor findings in the posted review).
+    defaultOf: () => null,
+    defaultWords: 'no value',
+    example: 'listed',
+    flag: null,
+    describe: 'One value for publish.minor.fix and for publish.minor.ask. A layer that sets it gives that value to each of the 2 settings that the same layer does not set. A higher layer can give one of the 2 settings a different value. counted also leaves each minor question out of the review, which is an experiment. No layer has to set it, and it has no default.',
+  }),
+  'publish.minor.fix': minorSetting('fix'),
+  'publish.minor.ask': minorSetting('ask'),
 } as const;
 
 export type Settings = typeof settings;
@@ -464,6 +501,32 @@ export const isConfiguredRuntime = (runtime: string): runtime is ConfiguredRunti
  * it as a table, as `[runtimes.claude]` holds `strong`.
  */
 export const isSettingPrefix = (name: string): boolean => settingNames.some((setting) => setting.startsWith(`${name}.`));
+
+/** The general setting that can give `name` its value (R16 of the minor findings in the posted review), or null for a setting with none. */
+export const generalOf = (name: SettingName): SettingName | null => {
+  const general: SettingDeclaration['general'] = settings[name].general;
+  return general === undefined ? null : (general as SettingName);
+};
+
+/** Whether a declaration names `name` as its general setting, which gives a value only to other settings. */
+export const isGeneralSetting = (name: SettingName): boolean => settingNames.some((other) => generalOf(other) === name);
+
+/**
+ * The general setting that gave `name` the value it has (R16 of the minor
+ * findings in the posted review), or null: the general setting has a
+ * value, with the same layer and the same value as the setting. One layer
+ * that sets both to one value reads as the general setting, and the
+ * review is the same with each key. `valueOf` gives a setting's value
+ * with its layer, resolved or recorded.
+ */
+export function generalThatGave(name: SettingName, valueOf: (name: SettingName) => { readonly value: unknown; readonly layer: Layer } | undefined): SettingName | null {
+  const general = generalOf(name);
+  if (general === null) return null;
+  const own = valueOf(name);
+  const given = valueOf(general);
+  if (own === undefined || given === undefined || given.value === null || given.value === undefined || given.layer === 'default') return null;
+  return given.layer === own.layer && JSON.stringify(given.value) === JSON.stringify(own.value) ? general : null;
+}
 
 /** Whether a file of `layer` can set the setting: every layer can, but the repository's file cannot set an operator-only setting (R3). */
 export const settableBy = (name: SettingName, layer: Layer): boolean => layer !== 'repository' || settings[name].owner !== 'operator-only';

@@ -115,6 +115,13 @@ describe('the checks of a file', () => {
     assert.deepEqual([...read.file!.values.entries()], [['checks.test', 'npm test'], ['runtimes.claude.strong', 'opus'], ['budget.usd', 120]]);
   });
 
+  it('reads the keys all and ask of the table [publish.minor] as the general setting and publish.minor.ask (R16 of the minor findings in the posted review)', () => {
+    const read = parsed('schema = 1\n[publish.minor]\nall = "listed"\nask = "individual"\n');
+    assert.deepEqual(read.problems, []);
+    assert.deepEqual([...read.file!.values.entries()], [['publish.minor.all', 'listed'], ['publish.minor.ask', 'individual']]);
+    assert.match(problemsOf(parsed('schema = 1\n[publish.minor]\nfix = "list"\n')), /publish\.minor\.fix/, 'a value outside the 3 is refused');
+  });
+
   it('reads a quoted key that holds a dot as one unknown name, not as the setting its dots spell', () => {
     const read = parsed('schema = 1\n"checks.test" = "a"\n[checks]\ntest = "b"\n');
     assert.match(problemsOf(read), /checks\.test: no such setting/, 'the quoted key is unknown');

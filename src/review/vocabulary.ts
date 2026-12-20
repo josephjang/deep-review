@@ -528,6 +528,22 @@ export const placeReasons = ['on-the-diff', 'left', 'outside-the-diff', 'no-patc
 export type PlaceReason = (typeof placeReasons)[number];
 
 /**
+ * What the posted review gives for a minor finding, the value of
+ * `publish.minor.fix`, `publish.minor.ask` and `publish.minor.all` (R1,
+ * PD3, TD9 of the minor findings in the posted review): `individual`, a
+ * place of its own; `listed`, no place of its own and its text in the
+ * list of the minor findings; `counted`, no text and a count. A value
+ * names what the review gives, not a form, so a later surface gives the
+ * same values a form of its own.
+ */
+export const minorValues = ['individual', 'listed', 'counted'] as const;
+export const minorValueSchema = z.enum(minorValues);
+export type MinorValue = z.infer<typeof minorValueSchema>;
+
+/** The value of `publish.minor.fix` and of `publish.minor.ask` that no layer sets (R1, PD15 of the minor findings in the posted review): each review is as before the settings. */
+export const defaultMinorValue: MinorValue = 'individual';
+
+/**
  * Why a publication was not posted (R13 of the review on the pull
  * request): GitHub refused the post, or the settle of a publication that
  * a stop left open found no review that carries its marker.
