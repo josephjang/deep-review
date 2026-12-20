@@ -598,7 +598,7 @@ function needKeyOf(finding: FindingView, need: Need): NeedKey {
  */
 export const asksLate = (view: FindingView): boolean => !isMinor(view) && !acts(view) && (asksNow(view) || (view.demand.current.kind === 'edit' && view.demand.decided.kind !== 'edit') || contradictedNow(view));
 
-/** Whether a finding is in full in the body: one that acts, with no comment on a line. */
+/** Whether a finding is in full in the body outside the list of the minor findings: one that acts, with the place `body`; a finding in the list (`inList`) or out of the review (`notShown`) is not. */
 export const inFull = (view: FindingView): boolean => acts(view) && view.placement.place === 'body';
 
 /** Whether a setting of the minor findings put a finding in the list of the minor findings, in full (R4, TD7 of the minor findings in the posted review). */
