@@ -212,7 +212,9 @@ Bash tool from then on.
    spent or left undone.
    A run that a limit of the provider blocked resumes with the same
    command after the reset that its blocker names. When the blocker
-   names no reset, the same command resumes it later.
+   names no reset, the same command resumes it later. When that command
+   was `answer`, run the review command of step 3 instead, since
+   `answer` refuses a blocked run.
    A `check-unavailable` blocker names a check the project defines whose
    tool this machine lacks; when the user answers it, run the same
    command again, adding `--no-check <kind>` if they choose to go
