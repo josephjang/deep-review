@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg viewBox="0 0 760 472" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="vision-figure-3-title vision-figure-3-desc" id="vision-figure-3-root">
+        <title id="vision-figure-3-title">A run completes with no person present</title>
+        <desc id="vision-figure-3-desc">The agent gives a change to deep-review, which reviews, decides, applies defaults, fixes and reports while the person is not present, and the answer of the person comes later in the pull request thread and changes only its own finding.</desc>
+        <defs>
+      <style>#vision-figure-3-root { --color-paper:   #f5f5f5;
+      --color-ink:     #2d3142;
+      --color-muted:   #4f5d75;
+      --color-accent:  #bf4520;
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', 'Noto Serif', 'Noto Serif KR', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace; }
+      #vision-figure-3-root { font-family: var(--font-sans); color: var(--color-ink); }
+      #vision-figure-3-root .diagram-container { width: 100%; overflow-x: auto; }
+      @media print {
+#vision-figure-3-root .diagram-container { overflow-x: visible; }
+}</style>
+          <marker id="vision-figure-3-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="vision-figure-3-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+        </defs>
+
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+        <!-- Lifelines, bands and zones -->
+        <line x1="120" y1="88" x2="120" y2="392" stroke="#2d3142" stroke-width="1" stroke-dasharray="3,3" stroke-opacity="0.22"/>
+        <line x1="336" y1="88" x2="336" y2="392" stroke="#2d3142" stroke-width="1" stroke-dasharray="3,3" stroke-opacity="0.22"/>
+        <line x1="648" y1="88" x2="648" y2="392" stroke="#2d3142" stroke-width="1" stroke-dasharray="3,3" stroke-opacity="0.22"/>
+        <rect x="332" y="132" width="8" height="88" fill="#2d3142" stroke="#4f5d75" stroke-width="0.8" fill-opacity="0.06"/>
+        <rect x="332" y="284" width="8" height="88" fill="#2d3142" stroke="#4f5d75" stroke-width="0.8" fill-opacity="0.06"/>
+
+        <!-- Arrows, drawn before the nodes -->
+        <line x1="120" y1="128" x2="332" y2="128" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#vision-figure-3-arrow)"/>
+        <path d="M 340,152 H 368 Q 376,152 376,160 V 176 Q 376,184 368,184 H 340" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#vision-figure-3-arrow)"/>
+        <line x1="332" y1="216" x2="120" y2="216" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#vision-figure-3-arrow)"/>
+        <line x1="648" y1="280" x2="340" y2="280" stroke="#bf4520" stroke-width="1.4" marker-end="url(#vision-figure-3-arrow-accent)"/>
+        <path d="M 340,304 H 368 Q 376,304 376,312 V 328 Q 376,336 368,336 H 340" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#vision-figure-3-arrow)"/>
+        <line x1="340" y1="368" x2="648" y2="368" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#vision-figure-3-arrow)"/>
+
+        <!-- Arrow labels, each on a paper mask -->
+        <rect x="204" y="108" width="44" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="226" y="117" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">CHANGE</text>
+        <rect x="384" y="162" width="204" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="486" y="171" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">REVIEW, DECIDE, APPLY DEFAULTS, FIX</text>
+        <rect x="138" y="196" width="176" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="226" y="205" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">REPORT, AND THE CHANGE GOES ON</text>
+        <rect x="374" y="260" width="240" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="494" y="269" fill="#bf4520" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">ANSWER, IN THE PULL REQUEST THREAD, LATER</text>
+        <rect x="384" y="314" width="244" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="506" y="323" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">FIX THAT ONE FINDING AGAIN, WRITE THE RULE</text>
+        <rect x="478" y="348" width="32" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="494" y="357" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">DONE</text>
+
+        <!-- Nodes -->
+        <rect x="48" y="40" width="144" height="48" rx="6" fill="#f5f5f5"/>
+        <rect x="48" y="40" width="144" height="48" rx="6" fill="#2d3142" stroke="#2d3142" stroke-width="1" fill-opacity="0.03" stroke-opacity="0.30"/>
+        <text x="120" y="68" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Agent</text>
+        <rect x="264" y="40" width="144" height="48" rx="6" fill="#f5f5f5"/>
+        <rect x="264" y="40" width="144" height="48" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="336" y="68" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">deep-review</text>
+        <rect x="576" y="40" width="144" height="48" rx="6" fill="#f5f5f5"/>
+        <rect x="576" y="40" width="144" height="48" rx="6" fill="#4f5d75" stroke="#5a6580" stroke-width="1" fill-opacity="0.10"/>
+        <text x="648" y="68" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Person</text>
+        <rect x="600" y="112" width="96" height="120" rx="6" fill="#f5f5f5"/>
+        <rect x="600" y="112" width="96" height="120" rx="6" fill="#2d3142" stroke="#2d3142" stroke-width="1" stroke-dasharray="4,3" fill-opacity="0.02" stroke-opacity="0.20"/>
+        <text x="648" y="176" fill="#4f5d75" font-size="12" font-weight="500" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">not present</text>
+
+        <!-- Legend -->
+        <line x1="40" y1="416" x2="720" y2="416" stroke="#2d3142" stroke-width="0.8" stroke-opacity="0.10"/>
+        <text x="40" y="434" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.18em">LEGEND</text>
+        <line x1="40" y1="452" x2="68" y2="452" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#vision-figure-3-arrow)"/>
+        <text x="76" y="455" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Message</text>
+        <line x1="140" y1="452" x2="168" y2="452" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#vision-figure-3-arrow)"/>
+        <text x="176" y="455" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Report or reply</text>
+        <line x1="284" y1="452" x2="312" y2="452" stroke="#bf4520" stroke-width="1.4" marker-end="url(#vision-figure-3-arrow-accent)"/>
+        <text x="320" y="455" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">The answer that comes later</text>
+      </svg>

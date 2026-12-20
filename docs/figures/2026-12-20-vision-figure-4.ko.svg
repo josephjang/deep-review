@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg viewBox="0 0 760 488" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="vision-figure-4-ko-title vision-figure-4-ko-desc" id="vision-figure-4-ko-root">
+        <title id="vision-figure-4-ko-title">답과 검토한 departure가 rule이 된다</title>
+        <desc id="vision-figure-4-ko-desc">deep-review는 convention source의 rule로 finding을 결정하고, 사람의 답이나 받아들인 departure는 새 rule 또는 바뀐 rule이 되어 그 source로 돌아간다.</desc>
+        <defs>
+      <style>#vision-figure-4-ko-root { --color-paper:   #f5f5f5;
+      --color-ink:     #2d3142;
+      --color-muted:   #4f5d75;
+      --color-accent:  #bf4520;
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', 'Noto Serif', 'Noto Serif KR', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace; }
+      #vision-figure-4-ko-root { font-family: var(--font-sans); color: var(--color-ink); }
+      #vision-figure-4-ko-root .diagram-container { width: 100%; overflow-x: auto; }
+      @media print {
+#vision-figure-4-ko-root .diagram-container { overflow-x: visible; }
+}</style>
+          <marker id="vision-figure-4-ko-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="vision-figure-4-ko-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+        </defs>
+
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+        <!-- Arrows, drawn before the nodes -->
+        <line x1="380" y1="88" x2="380" y2="128" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#vision-figure-4-ko-arrow)"/>
+        <path d="M 314,176 V 196 Q 314,204 306,204 H 172 Q 164,204 164,212 V 232" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#vision-figure-4-ko-arrow)"/>
+        <line x1="380" y1="176" x2="380" y2="232" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#vision-figure-4-ko-arrow)"/>
+        <path d="M 446,176 V 196 Q 446,204 454,204 H 588 Q 596,204 596,212 V 232" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#vision-figure-4-ko-arrow)"/>
+        <line x1="380" y1="288" x2="380" y2="352" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#vision-figure-4-ko-arrow)"/>
+        <path d="M 596,288 V 368 Q 596,376 588,376 H 472" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#vision-figure-4-ko-arrow)"/>
+        <path d="M 688,260 H 712 Q 720,260 720,252 V 72 Q 720,64 712,64 H 512" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#vision-figure-4-ko-arrow)"/>
+        <path d="M 288,376 H 48 Q 40,376 40,368 V 72 Q 40,64 48,64 H 248" fill="none" stroke="#bf4520" stroke-width="1.4" marker-end="url(#vision-figure-4-ko-arrow-accent)"/>
+
+        <!-- Arrow labels, each on a paper mask -->
+        <rect x="388" y="312" width="20" height="16" rx="2" fill="#f5f5f5"/>
+        <text x="398" y="324" fill="#4f5d75" font-size="12" font-weight="500" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" text-anchor="middle">답</text>
+        <rect x="506" y="352" width="56" height="16" rx="2" fill="#f5f5f5"/>
+        <text x="534" y="364" fill="#4f5d75" font-size="12" font-weight="500" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" text-anchor="middle">받아들임</text>
+        <rect x="680" y="144" width="32" height="16" rx="2" fill="#f5f5f5"/>
+        <text x="696" y="156" fill="#4f5d75" font-size="12" font-weight="500" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" text-anchor="middle">거부</text>
+
+        <!-- Nodes -->
+        <rect x="248" y="40" width="264" height="48" rx="6" fill="#f5f5f5"/>
+        <rect x="248" y="40" width="264" height="48" rx="6" fill="#2d3142" stroke="#4f5d75" stroke-width="1" fill-opacity="0.05"/>
+        <text x="380" y="68" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" text-anchor="middle">convention source의 rule</text>
+        <rect x="248" y="128" width="264" height="48" rx="6" fill="#f5f5f5"/>
+        <rect x="248" y="128" width="264" height="48" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="380" y="156" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" text-anchor="middle">deep-review가 finding을 결정한다</text>
+        <rect x="72" y="232" width="184" height="56" rx="6" fill="#f5f5f5"/>
+        <rect x="72" y="232" width="184" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="164" y="255" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" text-anchor="middle">fix 또는 leave</text>
+        <text x="164" y="273" fill="#4f5d75" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" text-anchor="middle">저장소가 답한다</text>
+        <rect x="288" y="232" width="184" height="56" rx="6" fill="#f5f5f5"/>
+        <rect x="288" y="232" width="184" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="380" y="255" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" text-anchor="middle">ask, 기본값 적용</text>
+        <text x="380" y="273" fill="#4f5d75" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" text-anchor="middle">사람만이 답할 수 있다</text>
+        <rect x="504" y="232" width="184" height="56" rx="6" fill="#f5f5f5"/>
+        <rect x="504" y="232" width="184" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="596" y="255" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" text-anchor="middle">departure, 보고됨</text>
+        <text x="596" y="273" fill="#4f5d75" font-size="12" font-weight="400" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" text-anchor="middle">rule이 잘못되었다고 판단</text>
+        <rect x="288" y="352" width="184" height="48" rx="6" fill="#f5f5f5"/>
+        <rect x="288" y="352" width="184" height="48" rx="6" fill="#bf4520" stroke="#bf4520" stroke-width="1" fill-opacity="0.08"/>
+        <text x="380" y="380" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" text-anchor="middle">새 rule 또는 바뀐 rule</text>
+
+        <!-- Legend -->
+        <line x1="40" y1="432" x2="720" y2="432" stroke="#2d3142" stroke-width="0.8" stroke-opacity="0.10"/>
+        <text x="40" y="450" fill="#4f5d75" font-size="12" font-weight="500" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif">범례</text>
+        <rect x="40" y="462" width="24" height="12" rx="2" fill="#2d3142" stroke="#4f5d75" stroke-width="1" fill-opacity="0.05"/>
+        <text x="76" y="472" fill="#4f5d75" font-size="12" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif">run마다 읽는 rule</text>
+        <line x1="220" y1="468" x2="248" y2="468" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#vision-figure-4-ko-arrow)"/>
+        <text x="256" y="472" fill="#4f5d75" font-size="12" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif">finding의 흐름</text>
+        <line x1="380" y1="468" x2="408" y2="468" stroke="#bf4520" stroke-width="1.4" marker-end="url(#vision-figure-4-ko-arrow-accent)"/>
+        <text x="416" y="472" fill="#4f5d75" font-size="12" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif">rule이 추가되거나 바뀐다</text>
+      </svg>
