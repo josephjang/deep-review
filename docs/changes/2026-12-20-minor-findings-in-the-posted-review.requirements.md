@@ -250,7 +250,9 @@ The title of the list of the minor findings counts the findings that the list ho
 
 "Where a person should look" lists the same findings as before this change. It names each fix on a `PLAUSIBLE` verdict. With each value, the review shows such a fix, because `counted` leaves none out.
 
-"What needs a person" has no item for a question that the review does not show. Its counts come from the record. Thus the section gives the count of the questions, with the fixed words "(not in this review)" for those that the review does not show. The first cell of the status table counts each finding that waits for a person, also such a question.
+"What needs a person" has no item for a question that the review does not show. The section gives the count of such questions from the record, with one new fact: "Questions not in this review: 2". The Korean fact is "이 리뷰에 없는 질문: 2". When the section has no item, this fact replaces the fact "Questions: none" of its line of facts. When the section has items, a line of facts after the items gives the fact. The shortest form gives the fact below the heading of the section.
+
+The fact is absent when its count is 0. The first cell of the status table counts each finding that waits for a person, also such a question.
 
 ### R7: A name of a finding that the review does not show says so
 
