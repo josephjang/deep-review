@@ -552,6 +552,13 @@ describe('the record of a stop (R15 of resumable runs)', () => {
     const lines = describeRun(blocked, claudeAdapter, evidencePath).lines;
     assert.deepEqual(lines.filter((line) => line.startsWith('Stop: Limit of the provider: ')), sentences.map((sentence) => `Stop: ${sentence}`));
   });
+
+  it('gives no second period to a limit\'s detail that ends its sentence before a trailing newline, a closer or a full-width stop', () => {
+    const words = ['429 Too Many Requests. Try again later.\n', '429 Too Many Requests (check your plan\'s limits.)', '429 Too Many Requests "try later."', '429 Too Many Requests。'];
+    const limitBlocks = words.map((detail, index) => ({ phase: 'fixes' as const, attempt: index + 1, detail }));
+    const ends = limitBlockLines({ limitBlocks }).map((line) => line.slice(line.indexOf(': 429') + 2));
+    assert.deepEqual(ends, ['429 Too Many Requests. Try again later.', '429 Too Many Requests (check your plan\'s limits.)', '429 Too Many Requests "try later."', '429 Too Many Requests。']);
+  });
 });
 
 // R10 and R11 of the documentation step.
