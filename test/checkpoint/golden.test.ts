@@ -12,7 +12,7 @@ import type { RunState } from '../../src/checkpoint/fold.ts';
 import { originOf } from '../../src/checkpoint/answer-state.ts';
 import { demandOf } from '../../src/checkpoint/demand-state.ts';
 import { recordedResponse, recordsResponses } from '../../src/checkpoint/settings-state.ts';
-import { postedReviewOf, recordedPolicyOf } from '../../src/checkpoint/publish-fold.ts';
+import { postedReviewOf, recordedMinorOf, recordedPolicyOf } from '../../src/checkpoint/publish-fold.ts';
 import { conditionsOf } from '../../src/checkpoint/review-fold.ts';
 import { relatedTrees } from '../../src/checkpoint/related-state.ts';
 import type { ArtifactReference } from '../../src/evidence/store.ts';
@@ -729,7 +729,7 @@ describe('golden checkpoints', () => {
       assert.ok(run?.review != null, 'the fixture holds /fixture/any-worst-case');
       assert.deepEqual(recordedPolicyOf(run.review), { policy: 'minor-ok-any-worst-case', layer: 'repository' });
       assert.equal(run.review.worstCaseLimits, true);
-      assert.deepEqual(runs.filter((candidate) => candidate.review?.worstCaseLimits === true).map((candidate) => candidate.worktree), ['/fixture/any-worst-case'], 'no other run is configured at version 23');
+      assert.deepEqual(runs.filter((candidate) => candidate.review?.worstCaseLimits === true && recordedMinorOf(candidate.review) === null).map((candidate) => candidate.worktree), ['/fixture/any-worst-case'], 'no other run is configured at version 23');
       const assessed = run.review.assessment?.kind === 'recorded' ? run.review.assessment.assessment : null;
       assert.deepEqual([assessed?.grade, assessed?.worstCase, assessed?.unconfirmed.length], ['medium', 'high', 1]);
       const versions = checkpoint.ledger.events(run.id).filter((row) => row.kind === 'review.configured' || row.kind.startsWith('publish.')).map((row) => [row.kind, row.version]);
@@ -737,6 +737,27 @@ describe('golden checkpoints', () => {
       const prepared = run.publications[0]!.prepared;
       assert.deepEqual('approval' in prepared ? [prepared.event, prepared.approval.conditions['worst-case'], prepared.approval.reasons] : null, ['APPROVE', { holds: true, worstCase: 'high', limit: 'high' }, []]);
       assert.equal(postedReviewOf(run)?.state, 'APPROVED');
+    });
+  }
+
+  // The run that records the settings of the minor findings, which every fixture from schema-1-30 on holds (R1, R10, R16, TD5 of the minor findings in the posted review).
+  for (const name of fixtures.filter((fixture) => Number(fixturePattern.exec(fixture)![2]) >= 30)) {
+    it(`folds ${name}'s run configured at version 24, whose publication at version 5 lists 2 minor findings and leaves one out`, () => {
+      const copy = join(sandbox, name);
+      cpSync(join(fixturesRoot, name), copy, { recursive: true });
+      const checkpoint = Checkpoint.open(copy, { engine: 'golden-test' });
+      opened.push(checkpoint);
+      const runs = checkpoint.foldRuns();
+      const run = runs.find((candidate) => candidate.worktree === '/fixture/minor-findings');
+      assert.ok(run?.review != null, 'the fixture holds /fixture/minor-findings');
+      assert.deepEqual(recordedMinorOf(run.review), { fix: { value: 'counted', layer: 'repository', general: false }, ask: { value: 'listed', layer: 'repository', general: true } });
+      assert.deepEqual(runs.filter((candidate) => candidate.review != null && recordedMinorOf(candidate.review) !== null).map((candidate) => candidate.worktree), ['/fixture/minor-findings'], 'no other run is configured at version 24');
+      const versions = checkpoint.ledger.events(run.id).filter((row) => row.kind === 'review.configured' || row.kind.startsWith('publish.')).map((row) => [row.kind, row.version]);
+      assert.deepEqual(versions, [['review.configured', 24], ['publish.prepared', 5], ['publish.posted', 2]]);
+      const prepared = run.publications[0]!.prepared;
+      assert.deepEqual(prepared.places.map((place) => [place.finding, place.place, place.reason]), [['SCAN-4', 'line', 'on-the-diff'], ['SCAN-1', 'not-in-the-review', 'on-the-diff'], ['SCAN-2', 'minor-list', 'on-the-diff'], ['SCAN-3', 'minor-list', 'on-the-diff']]);
+      const publication = run.publications[0]!;
+      assert.deepEqual(publication.status === 'posted' ? [postedReviewOf(run)?.state, publication.posted.comments.map((comment) => comment.finding)] : null, ['COMMENTED', ['SCAN-4']], 'the one line comment is the comment of SCAN-4');
     });
   }
 

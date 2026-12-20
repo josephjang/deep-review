@@ -83,6 +83,7 @@ import type {
   ReviewConfigurationV21,
   ReviewConfigurationV22,
   ReviewConfigurationV23,
+  ReviewConfigurationV24,
   ReviewLimits,
   RiskGraded,
   Unconfirmed,
@@ -394,8 +395,10 @@ export interface ReviewState extends AnswerState, OriginState {
    * the grade and a limit of the worst case for each policy (TD7 of a
    * policy that approves with any worst case): configured at
    * `review.configured@23`, which prepares each publication at
-   * `publish.prepared@4`; false for every other run. Version 10 of the
-   * record adds no name, so the settings do not show it.
+   * `publish.prepared@4`, or at `review.configured@24`, which prepares
+   * each at `publish.prepared@5` with the same limits (R10 of the minor
+   * findings in the posted review); false for every other run. Version 10
+   * of the record adds no name, so the settings do not show it.
    */
   readonly worstCaseLimits: boolean;
 }
@@ -620,6 +623,15 @@ const configuredV22: Reducer<ReviewConfigurationV22> = (state, payload, event) =
 const configuredV23: Reducer<ReviewConfigurationV23> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true, worstCaseLimits: true }, '21', payload.settings.values['related.repositories']);
 
 /**
+ * Version 24 of the configuration: version 23's payload with its settings
+ * at version 11 of the record, which holds the 2 values of the minor
+ * findings and the general setting (R1, R12, TD5 of the minor findings in
+ * the posted review), held to each rule of version 23 and with the limits
+ * of its state, as its publications are prepared at `publish.prepared@5`.
+ */
+const configuredV24: Reducer<ReviewConfigurationV24> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true, worstCaseLimits: true }, '21', payload.settings.values['related.repositories']);
+
+/**
  * Version 19 of the configuration: version 17's payload with its settings
  * at version 6 of the record, which holds the permitted list and the local
  * clones, on a run that fixes or whose scope names no pull request.
@@ -698,11 +710,11 @@ const configuredV10: Reducer<ReviewConfigurationV10> = (state, payload, event) =
 
 /**
  * A configuration that explains its review, at version 10 to 13, 15, 16 or
- * 18, 20, 22 or 23, with the forms its version says: refused on a run that fixes, or
+ * 18, 20, 22, 23 or 24, with the forms its version says: refused on a run that fixes, or
  * whose scope names no pull request. `fixVersion` is the version a run that
  * fixes records in its place, which the refusal names.
  */
-function explainedConfiguration(state: RunState | undefined, payload: ReviewConfigurationV10 | ReviewConfigurationV16 | ReviewConfigurationV18 | ReviewConfigurationV20 | ReviewConfigurationV22 | ReviewConfigurationV23, event: DecodedEvent, { reportForm, coreForm, writtenForm, assessed, worstCaseLimits = false }: Pick<ConfiguredSteps, 'reportForm' | 'coreForm' | 'writtenForm' | 'assessed' | 'worstCaseLimits'>, fixVersion: '9' | '14' | '17' | '19' | '21', permitted: readonly string[] | null = null): RunState {
+function explainedConfiguration(state: RunState | undefined, payload: ReviewConfigurationV10 | ReviewConfigurationV16 | ReviewConfigurationV18 | ReviewConfigurationV20 | ReviewConfigurationV22 | ReviewConfigurationV23 | ReviewConfigurationV24, event: DecodedEvent, { reportForm, coreForm, writtenForm, assessed, worstCaseLimits = false }: Pick<ConfiguredSteps, 'reportForm' | 'coreForm' | 'writtenForm' | 'assessed' | 'worstCaseLimits'>, fixVersion: '9' | '14' | '17' | '19' | '21', permitted: readonly string[] | null = null): RunState {
   if (payload.fix) throw invalid(event, `is configured to explain its review in a run that fixes, which records version ${fixVersion}`);
   if (state !== undefined && state.scope !== null && state.scope.pullRequest === null) throw invalid(event, 'is configured to explain its review for a pull request, but its scope names none');
   return configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: true, reportForm, coreForm, writtenForm, assessed, worstCaseLimits }, permitted);
@@ -1256,6 +1268,7 @@ export const reviewReducers = {
   'review.configured@21': configuredV19,
   'review.configured@22': configuredV22,
   'review.configured@23': configuredV23,
+  'review.configured@24': configuredV24,
   'limits.changed@1': limitsChanged,
   'phase.started@1': phaseStarted,
   'phase.started@2': phaseStarted,

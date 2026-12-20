@@ -8,7 +8,7 @@ import { foldRun, type DecodedEvent, type RunState } from '../../src/checkpoint/
 import { normalizeFileName } from '../../src/review/locations.ts';
 import { responsesRecord, type Responses } from './demand.ts';
 import type { ReviewState } from '../../src/checkpoint/review-fold.ts';
-import { answerPhases, baseSkipReasons, finderAngles, fixPhases, type BaseSkipReason } from '../../src/review/vocabulary.ts';
+import { answerPhases, baseSkipReasons, finderAngles, fixPhases, type BaseSkipReason, type MinorValue } from '../../src/review/vocabulary.ts';
 
 export const reference = (fill: string, bytes = 1): { sha256: string; bytes: number } => ({ sha256: fill.repeat(64), bytes });
 export const worker = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -1266,6 +1266,55 @@ export function withWorstCaseLimits(history: History, policy = 'minor-ok-any-wor
 /** A read-only run of a pull request at version 23, or at `version`, that records `policy`, assessed as `assess` records it and decided at version 3 as `decided` says, with `responses`, to its report. */
 export const worstCaseLimitsPullRequest = (policy = 'minor-ok-any-worst-case', assess: (history: History) => History = lowRisk, decided: readonly Record<string, unknown>[] = originDecisions, responses: Responses = {}, version: 22 | 23 = 23): History =>
   withWorstCaseLimits(respondingPullRequest(responses, decided, 'clean', assess), policy, version);
+
+/** The values of the 3 settings of the minor findings a history records, each set by the repository's file; a setting not given keeps its default (R1, R16 of the minor findings in the posted review). */
+export interface MinorSettings {
+  readonly all?: MinorValue;
+  readonly fix?: MinorValue;
+  readonly ask?: MinorValue;
+}
+
+/**
+ * The same history as a run configured at `review.configured@24` (TD5 of
+ * the minor findings in the posted review): a configuration at version 23
+ * recorded at version 24, with its settings at version 11 of the record,
+ * each of the 3 settings of the minor findings as `minor` gives it, set by
+ * the repository's file, and its default otherwise. A setting that is not
+ * given takes the value of the general setting when that is given, with
+ * its layer, as the resolver gives it.
+ */
+export function withMinorSettings(history: History, minor: MinorSettings = {}): History {
+  const result = new History();
+  for (const event of history.events) {
+    if (event.kind !== 'review.configured') {
+      result.add(event.kind, event.payload, event.version);
+      continue;
+    }
+    const payload = event.payload as { readonly settings: { readonly values: Record<string, unknown>; readonly layers: Record<string, unknown> } };
+    assert.equal(event.version, 23, 'a run configured at version 24 was configured at version 23 before');
+    const valueOf = (given: MinorValue | undefined): [MinorValue, string] => (given !== undefined ? [given, 'repository'] : minor.all !== undefined ? [minor.all, 'repository'] : ['individual', 'default']);
+    const [fix, fixLayer] = valueOf(minor.fix);
+    const [ask, askLayer] = valueOf(minor.ask);
+    const values = { ...payload.settings.values, 'publish.minor.all': minor.all ?? null, 'publish.minor.fix': fix, 'publish.minor.ask': ask };
+    const layers = { ...payload.settings.layers, 'publish.minor.all': minor.all === undefined ? 'default' : 'repository', 'publish.minor.fix': fixLayer, 'publish.minor.ask': askLayer };
+    result.add(event.kind, { ...payload, settings: { ...payload.settings, values, layers } }, 24);
+  }
+  return result;
+}
+
+/** The same history with the finding `id` ranked at `severity`. */
+export function withSeverity(history: History, id: string, severity: string): History {
+  const result = new History();
+  for (const event of history.events) {
+    const payload = event.payload as { readonly workerId: string; readonly findings: readonly Record<string, unknown>[] };
+    result.add(event.kind, event.kind === 'ranking.recorded' ? { ...payload, findings: payload.findings.map((finding) => (finding.id === id ? { ...finding, severity } : finding)) } : event.payload, event.version);
+  }
+  return result;
+}
+
+/** A read-only run of a pull request at version 24 with `minor`, that records `policy`, assessed as `assess` records it and decided at version 3 as `decided` says, with RIPPLE-1, CONFIRMED, ranked minor, to its report. */
+export const minorPullRequest = (minor: MinorSettings = {}, decided: readonly Record<string, unknown>[] = originDecisions, policy = 'clean', assess: (history: History) => History = lowRisk): History =>
+  withMinorSettings(withSeverity(worstCaseLimitsPullRequest(policy, assess, decided), 'RIPPLE-1', 'minor'), minor);
 
 /** The permitted list of the histories of the related repositories. */
 export const permittedList = ['git.example.com/shop/billing-db', 'github.com/acme/**'];

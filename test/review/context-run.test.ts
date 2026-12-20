@@ -178,8 +178,11 @@ describe('the context permissions in a run', { concurrency: sandboxConcurrency }
       const history = rows.slice(1, stop).map((row) => {
         const payload = JSON.parse(row.payload) as { settings: { values: Record<string, unknown>; layers: Record<string, unknown> } };
         if (row.kind !== 'review.configured') return { kind: row.kind, version: row.version, payload };
-        delete payload.settings.values['related.context'];
-        delete payload.settings.layers['related.context'];
+        // Versions 19 and 20 record neither the context repositories nor the settings of the minor findings.
+        for (const name of ['related.context', 'publish.minor.all', 'publish.minor.fix', 'publish.minor.ask']) {
+          delete payload.settings.values[name];
+          delete payload.settings.layers[name];
+        }
         return { kind: row.kind, version, payload };
       });
       box.checkpoint.append(created.id, created.lastSequence, history);
