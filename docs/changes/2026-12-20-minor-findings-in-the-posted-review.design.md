@@ -20,7 +20,7 @@ The change also adds one script. `dist/` contains the bundle of the engine, so t
 
 It adds no kind of event, no worker and no call to GitHub. It changes no prompt of a role and no text of a skill.
 
-This document uses the terms of the requirements. It names a requirement as R1 to R16 and a product decision as PD1 to PD16. It names its own technical decisions as TD1 to TD11.
+This document uses the terms of the requirements. It names a requirement as R1 to R16 and a product decision as PD1 to PD17. It names its own technical decisions as TD1 to TD11.
 
 ## Non-Goals
 
@@ -262,9 +262,9 @@ For each other finding, the items of `needsSection` already use `findingName` an
 
 `floorBody` calls `statusLines`, so the shortest form also has the lines. The cells of the status table do not change. They count each finding from its view, with each place.
 
-`findingRef` adds the fixed words of R7 after the name of a finding of `notShown`. `findingName` calls `findingRef` for each place other than `line`, so it also adds them. For a text of a worker, the type `NamedId` gets a field that says that the review does not show the finding. The function that names a finding in each language then adds the same words after the name. In Korean, a particle comes after the words, and it agrees with the name, as before this change.
+`findingRef` gives the name of a finding of `notShown` with no link. It takes the link from `hrefOf`, and `hrefOf` gives none for such a finding, because `shownAs` gives `none`. `findingName` calls `findingRef` for each place other than `line`, so its names of such a finding also have no link. No fixed words follow such a name ([PD17 of the requirements](2026-12-20-minor-findings-in-the-posted-review.requirements.md#pd17-a-name-of-a-finding-that-the-review-does-not-show-gets-no-fixed-words)).
 
-`namedInDiagram` names a finding in a diagram of the writer with the same function. Thus a name in a diagram also gets the words of R7. If the words break a form of a diagram, a name in a diagram gets no words of R7.
+`namedFindings` names a finding in a text of a worker, and `namedInDiagram` names one in a diagram of the writer. These names have no link, as before this change. Thus the 2 functions do not change, and `NamedId` does not change.
 
 The 2 word tables get new entries:
 
@@ -272,7 +272,6 @@ The 2 word tables get new entries:
 - the words for the place of a text in the list, and in the fold of R8
 - the title of the fold of R8, and its notice in place of `minorCut`
 - the 2 lines of R5
-- the words of R7
 - the fact of R6.
 
 The words for the layers are the entry `layers` of before this change. One new entry gives the words that name the general setting with a layer.
@@ -300,7 +299,7 @@ The steps `text` and `line` of rows 8 and 9 do not change, because they use `inF
 
 `approvalOf` and the conditions of the policies do not read the places. Thus no code of the approval decision changes.
 
-One line of the approval block changes. The line of the answers that the conditions used makes the name of a finding from the label and the number, in `approvalBlock` of `pull-request-form.ts`. That line then also uses the rule of R7: the name of a finding of `notShown` gets the words of R7.
+The approval block does not change. The line of the answers that the conditions used makes the name of a finding from the label and the number, in `approvalBlock` of `pull-request-form.ts`. That name has no link with each value, so it follows R7.
 
 ### The dry run and the log (R11)
 
@@ -392,7 +391,7 @@ The second check protects 4 statements of the requirements. The review leaves ou
 
 The reducer does not test the third condition of `counted`: no choice of a verifier waits for a person. A test of it in the reducer repeats the code of the demand, and the reducer must have its own lines. A defect there leaves out a minor fix with a confirmed verdict that needs a choice.
 
-The review still shows that such a finding is absent. The status table counts it in its first cell, and "What needs a person" names it with the words "(not in this review)". This design accepts that risk.
+The review still shows that such a finding is absent. The status table counts it in its first cell, and the line of R5 for the fixes counts it. "What needs a person" names it with no link. This design accepts that risk.
 
 ### TD5: Each new run of a pull request uses the new versions, and the numbers are the next free numbers
 
@@ -412,9 +411,11 @@ A run that `publish` did not post has no recorded places, and the script refuses
 
 The block has a fold of its own inside the fold of the list. An item of "What needs a person" links a block that is inside a fold. Before this change, a name also links the block of a finding left as is, which is inside a fold. The dry run and the post of parts 3 and 4 of R15 show the result on GitHub.
 
-### TD8: The words of R7 come from the 2 functions that make a name
+### TD8: A name of a finding that the review does not show has no link, because the form has no anchor for it
 
-Each name of a finding that the review does not show comes from one of 3 places. They are `findingRef`, the function that names a finding in a text of a worker, and the line of the answers in the approval block. Thus 3 changes reach each such name, also a name in a sentence of the writer. No check of the writer and no prompt changes.
+Each name of a finding that the review does not show comes from one of 3 places. They are `findingRef`, the function that names a finding in a text of a worker, and the line of the answers in the approval block. `findingRef` takes its link from `hrefOf`, and `hrefOf` gives no link for a finding of `notShown`. The 2 other places give no link to any finding. Thus R7 needs no new code in the 3 places, and no check of the writer and no prompt changes.
+
+An earlier form of this decision added the fixed words of R7 in the 3 places. [PD17 of the requirements](2026-12-20-minor-findings-in-the-posted-review.requirements.md#pd17-a-name-of-a-finding-that-the-review-does-not-show-gets-no-fixed-words) removes the words.
 
 ### TD9: The values are a list of their own, and one function gives them a place
 
@@ -504,9 +505,9 @@ In case 8, "What needs a person" has the item of the major question. A line of f
 
 In case 9, the review is the shortest form, and the body has no text of a question. The same findings with `individual` give a body that is not the shortest form, and a comment with the text of each question.
 
-Three tests are for R7, with `counted`. The first test uses a finding left as is that the fix of a finding of `notShown` removes. The second test uses a sentence of the writer that names such a finding by its id. Each of the 2 tests makes sure that the name has no link and that the fixed words follow it, in both languages.
+Three tests are for R7, with `counted`. The first test uses a finding left as is that the fix of a finding of `notShown` removes. The second test uses a sentence of the writer that names such a finding by its id. Each of the 2 tests makes sure that the name has no link and that no words follow it, in both languages.
 
-The third test gives `namedInDiagram` a flowchart that names such a finding in the label of a node and in the title of a subgraph. It uses both languages. It makes sure that each form of the diagram stays valid with the words of R7.
+The third test gives the answer of the writer a diagram. The diagram is a flowchart that names such a finding in the label of a node and in the title of a subgraph. The test uses both languages. It makes sure that the review gives each name with no words, and that the diagram stays valid.
 
 Two tests are for the comparison of R4. Each test makes one review with `individual` and with `listed` for each setting, and it removes each fold from each body. The first test uses the findings of case 1. It makes sure that each line of the body with `listed` is also in the body with `individual`. The only exception is the words that name and place a minor finding that waits for a person.
 
@@ -516,7 +517,7 @@ The tests of `fitOrder` in `test/review/pull-request-fit.test.ts` get a case wit
 
 ### R9: The approval decision
 
-A test computes the approval decision of one state with each pair of values and with each approving policy. It makes sure that the decisions of the pairs are equal. It also makes the lines of the approval block with each pair. They are equal, but a name of a finding that the review does not show has the words of R7.
+A test computes the approval decision of one state with each pair of values and with each approving policy. It makes sure that the decisions of the pairs are equal. It also makes the lines of the approval block with each pair, and they are equal. A second test gives an answer for a finding that the review does not show. The line of the answers names that finding as it names a shown finding, with no words after the name.
 
 ### R10: The record
 
@@ -581,5 +582,4 @@ The implementation differs from the text of this design in these points. None of
 - The table of words holds only strings, as TD4 of [the review in the writer's words](2026-11-12-review-in-the-writers-words.design.md) requires. The form joins the count, the setting and the words of the layer into the fixed sentences of R4, R5, R8 and R16. The test of each exact sentence makes sure that the joined texts are the texts of the requirements.
 - The README has no table of the settings in its section "Configuration". The rows of the 3 settings are in a table of the new subsection "The minor findings in the review", and the section "Configuration" names the 3 settings as repository-first.
 - The first test of the comparison of R4 also lets the target of a link differ. The name of a finding in the list links its block, and not its line, because `hrefOf` reads `shownAs`.
-- A diagram of the writer gets the words of R7 only in a text between double quotes and in a text after a colon. A label between brackets alone gets no words, because the words would break it.
 - The replay of the decider, `npm run replay-decider`, renders its review with `individual` for each setting, as the design does not name it.
