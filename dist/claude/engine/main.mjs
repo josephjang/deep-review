@@ -25648,7 +25648,7 @@ function unverifiedGroupsOf(review2) {
     })
   );
 }
-var judgesConditions, conditionsJudgeOf, invalid, unsettled, unsurveyed, unpinnedCodex, configuredV20, configuredV22, configuredV23, configuredV19, configuredV18, configuredV17, configuredV16, configured, configuredV14, configuredV13, configuredV12, configuredV11, configuredV10, configuredV9, configuredV8, configuredV7, configuredV6, configuredV5, configuredV4, configuredV3, configuredV2, configuredV1, limitsChanged, phaseStarted, phaseFinished, worktreeChecked, worktreeCheckedV12, candidatesRecorded, candidatesRecordedV22, candidatesRecordedV12, attemptFailed, angleFailed, assessmentRecorded, assessmentFailed, deduplicationRecorded, verificationPlanned, verdictsVersionOf, verdictsRecorded, verdictsRecordedV22, verdictsRecordedV12, groupUnverified, rankingRecorded, decisionsRecorded, decisionsRecordedV32, decisionsRecordedV22, decisionsRecordedV12, explanationVersionOf, versionHasRisk, explanationConfiguredAt, explanationRecorded, explanationRecordedV42, explanationRecordedV32, explanationRecordedV22, explanationRecordedV12, reportWritten, reportWrittenV12, reviewReducers;
+var stoppedAtLimit, judgesConditions, conditionsJudgeOf, invalid, unsettled, unsurveyed, unpinnedCodex, configuredV20, configuredV22, configuredV23, configuredV19, configuredV18, configuredV17, configuredV16, configured, configuredV14, configuredV13, configuredV12, configuredV11, configuredV10, configuredV9, configuredV8, configuredV7, configuredV6, configuredV5, configuredV4, configuredV3, configuredV2, configuredV1, limitsChanged, phaseStarted, phaseFinished, worktreeChecked, worktreeCheckedV12, candidatesRecorded, candidatesRecordedV22, candidatesRecordedV12, attemptFailed, angleFailed, assessmentRecorded, assessmentFailed, deduplicationRecorded, verificationPlanned, verdictsVersionOf, verdictsRecorded, verdictsRecordedV22, verdictsRecordedV12, groupUnverified, rankingRecorded, decisionsRecorded, decisionsRecordedV32, decisionsRecordedV22, decisionsRecordedV12, explanationVersionOf, versionHasRisk, explanationConfiguredAt, explanationRecorded, explanationRecordedV42, explanationRecordedV32, explanationRecordedV22, explanationRecordedV12, reportWritten, reportWrittenV12, reviewReducers;
 var init_review_fold = __esm({
   "src/checkpoint/review-fold.ts"() {
     "use strict";
@@ -25659,6 +25659,7 @@ var init_review_fold = __esm({
     init_fix_state();
     init_survey_state();
     init_related_state();
+    stoppedAtLimit = (state) => state?.failures.some((failure2) => failure2.cause === "limit") ?? false;
     judgesConditions = (reading) => "publicInterface" in reading;
     conditionsJudgeOf = (review2) => review2.assessmentStep ? "assessor" : "triage";
     invalid = (event, what) => new InvalidHistoryError(`Run ${event.runId} ${what}, at sequence ${String(event.sequence)} (${event.kind}@${String(event.version)})`);
@@ -25703,7 +25704,7 @@ var init_review_fold = __esm({
         const status3 = review2.phases[earlier].status;
         if (status3 !== "completed" && status3 !== "degraded" && status3 !== "skipped") throw invalid(event, `starts phase ${payload.phase} while phase ${earlier} is ${status3}`);
       }
-      const limited = phase.status === "blocked" && review2.blocker?.code === "worker-failed" && Object.values(review2.units[payload.phase]).some((unit) => unit.failures.some((failure2) => failure2.cause === "limit"));
+      const limited = phase.status === "blocked" && review2.blocker?.code === "worker-failed" && Object.values(review2.units[payload.phase]).some(stoppedAtLimit);
       const limitBlocks = limited ? [...review2.limitBlocks, { phase: payload.phase, attempt: phase.attempt, detail: review2.blocker.detail }] : review2.limitBlocks;
       let units = phase.status === "blocked" || phase.status === "running" ? withFreshAttempts(review2, drafts, payload.phase) : review2.units;
       if (payload.phase === "survey" && payload.attempt > 1 && (review2.fix?.checks.planned ?? null) === null) units = reopened({ ...review2, units }, drafts, payload.phase, singleUnitKey(payload.phase));
@@ -29062,6 +29063,9 @@ function readEvents(lines, runtime, observe4) {
   }
   return malformed;
 }
+function limitReason(runtime, which, limit) {
+  return `${runtime} reported ${which} of the provider${limit.reset === null ? "" : `, which resets ${limit.reset}`}: ${limit.text}`;
+}
 var emptyUsageSummary, maxDecodeBytes, maxLineBytes;
 var init_adapter = __esm({
   "src/runtime/adapter.ts"() {
@@ -29076,23 +29080,25 @@ var init_adapter = __esm({
 // src/runtime/codex-limits.ts
 function codexLimit(text3) {
   if (usageLimitPhrase.test(text3)) {
-    const when = resetPhrase.exec(text3)?.groups?.when?.trim();
+    const start = resetStart.exec(text3);
+    const when = start === null ? void 0 : resetPhrase.exec(text3.slice(start.index + start[0].length))?.groups?.when?.trim();
     return { kind: "usage", text: text3, reset: when === void 0 || when.length === 0 ? null : when };
   }
   if (rateLimitPhrase.test(text3)) return { kind: "rate", text: text3, reset: null };
   return null;
 }
 function codexLimitReason(limit) {
-  const which = limit.kind === "usage" ? "a usage limit" : "a rate limit";
-  return `Codex reported ${which} of the provider${limit.reset === null ? "" : `, which resets ${limit.reset}`}: ${limit.text}`;
+  return limitReason("Codex", limit.kind === "usage" ? "a usage limit" : "a rate limit", limit);
 }
-var usageLimitPhrase, rateLimitPhrase, resetPhrase;
+var usageLimitPhrase, rateLimitPhrase, resetStart, resetPhrase;
 var init_codex_limits = __esm({
   "src/runtime/codex-limits.ts"() {
     "use strict";
+    init_adapter();
     usageLimitPhrase = /\byou(?:'|’)ve hit your usage limit\b/i;
-    rateLimitPhrase = /\b429 Too Many Requests\b/;
-    resetPhrase = /\btry again at (?<when>[^\n]*?)(?:\.?\s*$|\.\s|\n)/i;
+    rateLimitPhrase = /\b429 Too Many Requests\b/i;
+    resetStart = /\btry again at /i;
+    resetPhrase = new RegExp("^(?<when>[^\\n]*?)(?:[.!?]?\\s*$|[.!?]\\s+(?=\\p{Lu})|\\n)", "u");
   }
 });
 
@@ -29378,7 +29384,8 @@ function decodeCodex(_invocation, plan, outputs) {
   const facts = readStream(outputs.stdoutLines);
   const { sessionIds, usage: usage2 } = facts;
   const runs = facts.malformed === null ? facts.runs : null;
-  const failed2 = (error62) => ({ sessionIds, usage: usage2, denials: null, runs, result: { kind: "failed", error: error62 } });
+  const decoded = (result) => ({ sessionIds, usage: usage2, denials: null, runs, result });
+  const failed2 = (error62) => decoded({ kind: "failed", error: error62 });
   if (facts.malformed !== null) return failed2(facts.malformed);
   const refusals = [...outputs.stderr.matchAll(refusedCommand)].map((match) => match[1].trim());
   if ((refusals.length > 0 || facts.commandsNotRun.length > 0) && !facts.ranCommand) {
@@ -29396,7 +29403,7 @@ function decodeCodex(_invocation, plan, outputs) {
   if (plan.sessionId !== null && thread !== plan.sessionId) return failed2(`Codex ran thread ${thread}, not the continued session ${plan.sessionId}`);
   if (facts.turnFailed !== null) {
     const limit = codexLimit(facts.turnFailed);
-    if (limit !== null) return { sessionIds, usage: usage2, denials: null, runs, result: { kind: "limit", error: codexLimitReason(limit), reset: limit.reset } };
+    if (limit !== null) return decoded({ kind: "limit", error: codexLimitReason(limit), reset: limit.reset });
     return failed2(`Codex reported turn.failed: ${facts.turnFailed}`);
   }
   if (facts.completedTurns !== 1 || facts.lastType !== "turn.completed") {
@@ -29415,7 +29422,7 @@ function decodeCodex(_invocation, plan, outputs) {
   } catch (error62) {
     return failed2(`Codex wrote a final message that is not JSON: ${error62.message}`);
   }
-  return { sessionIds, usage: usage2, denials: null, runs, result: { kind: "answer", value } };
+  return decoded({ kind: "answer", value });
 }
 function summarizeCodexUsage(usage2) {
   if (!isObject2(usage2)) return emptyUsageSummary;
@@ -32380,7 +32387,7 @@ function waitsForItsCluster(review2, unit) {
 function workerFailedBlocker(review2, unit, state) {
   const causes = new Set(state?.failures.map((failure2) => failure2.cause));
   const interruption = causes.has("lost") ? ", a worker lost with its engine among the failures" : causes.has("cut") ? ", a worker a kill from outside ended with a kill mark among the failures" : causes.has("environment") ? ", an attempt whose claims directory was removed among the failures" : "";
-  const limit = state?.failures.some((failure2) => failure2.cause === "limit") ?? false;
+  const limit = stoppedAtLimit(state);
   const prefix = limit ? `the ${unit.role} worker for ${unitName(unit.phase, unit.key)} stopped at a limit of the provider: ` : `the ${unit.role} worker for ${unitName(unit.phase, unit.key)} failed twice${interruption}: `;
   const action = !limit && unit.phase === "survey" && degradationOf(review2, unit) === null ? surveyWorkerFailedAction : blockerActions["worker-failed"];
   return { code: "worker-failed", detail: truncated(`${prefix}${failureReason(state, maxRecordedTextLength - prefix.length)}`, maxRecordedTextLength), action };
@@ -32548,7 +32555,7 @@ function nextStep(review2, live2) {
     return target === null ? [] : [{ ...target, reason: failureReason(states[unit.key]) }];
   });
   if (targets.length > 0) return { kind: "degrade", phase, degradations: targets };
-  const limited = units.find((unit) => !settled2(review2, unit) && (states[unit.key]?.failures.some((failure2) => failure2.cause === "limit") ?? false));
+  const limited = units.find((unit) => !settled2(review2, unit) && stoppedAtLimit(states[unit.key]));
   if (limited !== void 0) return running.length > 0 ? { kind: "await" } : { kind: "finish-phase", phase, attempt, outcome: "blocked", blocker: workerFailedBlocker(review2, limited, states[limited.key]) };
   const blocking = spent.find((unit) => exhaustedOutcome(review2, unit, states[unit.key]) === null);
   if (blocking !== void 0) return running.length > 0 ? { kind: "await" } : { kind: "finish-phase", phase, attempt, outcome: "blocked", blocker: workerFailedBlocker(review2, blocking, states[blocking.key]) };
@@ -35701,7 +35708,7 @@ function decodeClaude(invocation, plan, outputs) {
   }
   if (envelope.type !== "result" || envelope.subtype !== "success" || envelope.is_error !== false) {
     const limit = envelope.is_error === true && typeof envelope.result === "string" ? claudeLimit(envelope.result) : null;
-    if (limit !== null) return { ...known, result: { kind: "limit", error: `Claude Code reported a usage limit of the provider${limit.reset === null ? "" : `, which resets ${limit.reset}`}: ${limit.text}`, reset: limit.reset } };
+    if (limit !== null) return { ...known, result: { kind: "limit", error: limitReason("Claude Code", "a usage limit", limit), reset: limit.reset } };
     const result = typeof envelope.result === "string" && envelope.result.length > 0 ? `: ${envelope.result}` : "";
     return failed2(`Claude Code reported ${String(envelope.type)}/${String(envelope.subtype)} with is_error ${String(envelope.is_error)}${result}`, known);
   }
@@ -43569,10 +43576,7 @@ function lostWorkerLines(workers, revisions) {
   });
 }
 function limitBlockLines(review2) {
-  return review2.limitBlocks.map((block) => {
-    const detail = inlineText(block.detail);
-    return `Limit of the provider: ${block.phase} blocked at attempt ${String(block.attempt)}, and the run resumed after it: ${detail}${/[.!?]$/.test(detail) ? "" : "."}`;
-  });
+  return review2.limitBlocks.map((block) => `Limit of the provider: ${block.phase} blocked at attempt ${String(block.attempt)}, and the run resumed after it: ${sentenceText(block.detail)}`);
 }
 function coveredSection(state, scope, review2, brief, conventions) {
   const ran = angles.filter((angle) => angleRan(review2, angle));
