@@ -460,7 +460,11 @@ For each run with `counted`, count the findings that the writer explained and th
 
 ### M6: What happens to a minor question that the review does not show
 
-For each run with `counted` for the questions, count the minor questions that the review does not show. For each one, record if the operator answered it, and if the fix pass applied its default. The ledger holds both facts. Compare the share of the answered questions with the runs in which the review shows the minor questions. This metric has no target. It is the measurement of the experiment of [PD14](#pd14-the-value-counted-is-open-for-the-minor-questions-as-an-experiment).
+The metric uses the run of part 4 of R15. It also uses each posted review with `counted` for the questions, in each repository that sets that value. For each run, count the minor questions that the review does not show. For each one, record if the operator answered it, and if the fix pass applied its default. The ledger holds both facts. Compare the share of the answered questions with the runs in which the review shows the minor questions.
+
+This metric has no target. It is the measurement of the experiment of [PD14](#pd14-the-value-counted-is-open-for-the-minor-questions-as-an-experiment). The minimum is 20 minor questions that the reviews did not show. After that minimum, a later proposal decides to keep the value, to change it or to remove it.
+
+Before issue #103 is solved, each answer comes from the terminal of the operator, also for a question that the review shows. Thus the comparison shows the effect of the place of a question better after a person can answer in its thread.
 
 ## Product Decisions
 
