@@ -76,7 +76,7 @@ A replay of a recorded run launches workers too. A replay that meets a limit of 
 
 The adapter of Codex reads the message of the first `turn.failed` event in the stream of a worker. When the message contains the words "You've hit your usage limit", the adapter returns a result of the kind `limit`. The apostrophe can be U+2019 or U+0027, and the case of the letters does not matter.
 
-The reset is the text after "try again at", up to the end of its sentence. For run `4d4382e8`, the reset is "Dec 19th, 2026 2:02 PM". When the message does not contain "try again at", the result has no reset.
+The reset is the text after "try again at", up to the end of its sentence. The sentence ends at the end of a line, or at a ".", "!" or "?" that ends the message or that a capital letter follows. A period that a lowercase letter or a digit follows, as in "Dec. 19th" or "2:02 a.m. tomorrow", stays in the reset. For run `4d4382e8`, the reset is "Dec 19th, 2026 2:02 PM". When the message does not contain "try again at", the result has no reset.
 
 The text of the result has the form of the text for Claude Code. For run `4d4382e8`, it is this text:
 
@@ -88,7 +88,7 @@ With no reset, the text has no clause "which resets".
 
 ### R2: A 429 is a limit of the provider
 
-The message of the first `turn.failed` event can contain the words "429 Too Many Requests". Then the adapter returns a result of the kind `limit`, with no reset. For the runs of #98, the text of the result is this text:
+The message of the first `turn.failed` event can contain the words "429 Too Many Requests", in any case of the letters. Then the adapter returns a result of the kind `limit`, with no reset. For the runs of #98, the text of the result is this text:
 
 ```text
 Codex reported a rate limit of the provider: exceeded retry limit, last status: 429 Too Many Requests
@@ -358,6 +358,8 @@ The checks and the acceptance runs ran on Linux on 2026-12-20. This section name
 The commit "feat(runtime): read the usage limit and the 429 of Codex as a limit" added `test/runtime/codex-limits.test.ts`. It reads the message of run `4d4382e8` with U+2019, with U+0027 and in capital letters, each with the same reset. It reads a message of the usage limit with no "try again at", and the message of #98, each with no reset.
 
 The test also makes sure that the reset ends at the end of its sentence. A message with the words of R1 and R2 gives the usage limit. "quota", "Quota exceeded. Check your plan and billing details.", "stream disconnected before completion", "500 Internal Server Error" and an empty message give no limit.
+
+The commit "fix(runtime): end the reset of a Codex limit at the end of its sentence" added cases in which a period that abbreviates, as in "Dec. 19th" and "2:02 a.m. tomorrow", stays in the reset, and a "!" or a "?" ends it. The commit "fix(runtime): read a 429 of Codex in any case" added a 429 in lowercase letters, which gives a rate limit.
 
 ### T2: Tests of the adapter of Codex
 
