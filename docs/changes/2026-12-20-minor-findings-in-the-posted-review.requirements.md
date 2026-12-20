@@ -24,7 +24,7 @@ On 2026-12-20 the author decided the direction of this proposal. The author said
 
 On the same day, the author answered the open questions of 2 earlier forms of this proposal. The author also asked for the general setting. The author then accepted the 3 recommendations that were open. They are the names of the values, the default of each setting and the name of the general setting. The section "Product Decisions" records each answer, and no decision waits for the author.
 
-The proposal amends items of 4 earlier proposals, and the section "The earlier items that this proposal amends" gives each amendment. With `counted`, the proposal departs from one sentence of principle 5 and from one sentence of principle 13 of [the vision note](../2026-12-20-vision.md). With `counted` for the questions, it also departs from 2 items of the list "How to use this document" of the note. The section "Against the vision note" gives each departure and its reason.
+The proposal amends items of 4 earlier proposals, and the section "The earlier items that this proposal amends" gives each amendment. With `counted`, the proposal departs from one sentence of principle 5 and from one sentence of principle 13 of [the vision note](../2026-12-20-vision.md). With each value, it departs from a second sentence of principle 13 and from the item of the list "How to use this document" that says the same. The reason is that a layer other than the repository's file can set the 3 settings. With `counted` for the questions, it also departs from 2 other items of that list. The section "Against the vision note" gives each departure and its reason.
 
 ## Problem
 
@@ -325,6 +325,7 @@ The README says these things:
 - that with `counted` and no fix pass, no reader of the pull request can read the text of such a fix
 - that with `listed` for the questions, a minor question has no thread, and the operator answers it with `deep-review answer`
 - that `counted` for the questions is an experiment, and that only the operator then reads a minor question
+- that a repository does not let a workflow on `pull_request` take its command line from the change when the change must not set these settings
 - that an engine before this change refuses a repository's file that gives one of the settings.
 
 The table of the settings in the README gets a row for each of the 2 settings and a row for the general setting. The skills are the texts that tell Claude Code and Codex how to run deep-review. They do not describe the place of a finding, so the skills do not change.
@@ -584,7 +585,11 @@ With `counted`, the record stays, and a fix that needs nothing has no answer to 
 
 The principle says: "The first part of the review says that the setting left findings, and the review shows each finding that the setting left." The first half applies to `counted`, and the line of R5 follows it. The proposal departs from the second half for `counted`: the review does not show each finding that the setting leaves out.
 
-The proposal keeps the other parts of the principle. A person writes the settings. Code applies them to the record, and no model decides the place of a finding. The run reads the repository's file at the base of the change, so a change cannot edit the settings of its own review.
+The proposal keeps 2 other parts of the principle. A person writes the settings. Code applies them to the record, and no model decides the place of a finding.
+
+The proposal departs from one more sentence of the principle, with each value: "It does not permit a review that uses settings that its own change edited." An item of the list "How to use this document" says the same: "it lets a review use settings that its own change edited". Table 1 of the note records this departure for the review that approves. This proposal has the same departure, in the same words. The operator can set the 3 settings, and the file of the operator sets them when the file of the repository sets none. The file of the clone, the invocation file and the command line replace the value of the repository.
+
+In a workflow, a change can edit the command line that sets the 3 settings ([RK14](#rk14-in-a-workflow-a-change-can-set-the-values-of-its-own-review)). The reason for the departure is R1: each layer that can set `review.approval` can set the 3 settings, and the author decided R1. RK14 gives the forms that this proposal rejects.
 
 ### V3: Principle 4, a setting answers a question for every change
 
@@ -686,6 +691,12 @@ A person can write `publish.minor.all = "counted"` for the fixes only. That line
 
 A repository sets `publish.minor.ask = "individual"`, because its team answers a question in its thread. An operator then runs with `--set publish.minor.all=listed`, and each minor question goes to the list. Each repository-first setting has this property: a higher layer replaces the value of the repository. The report of the run names `publish.minor.ask` in its list of the values that the run does not follow (R16).
 
+### RK14: In a workflow, a change can set the values of its own review
+
+A workflow on the event `pull_request` runs the workflow file that the pull request contains. Thus the change can edit the command line, its `--set` among it ([RK12 of the review that approves](2026-12-04-review-that-approves.requirements.md#rk12-in-a-workflow-the-pull-request-can-control-the-command-line-and-the-token)). A change can then add `--set publish.minor.all=counted`, and its review shows fewer of its own minor findings. The notices of R4 and the lines of R5 name the layer that gave each value, such as "a flag". Thus a reader sees that the value did not come from the repository's file. The fix pass and the approval decision read each finding as before this change (R9).
+
+This proposal rejects 2 other forms. The first form adds a line with the value of the repository's file when the run did not follow it. The approval block has such a line for `review.approval`. The notices and the lines of R5 already name the layer, so that line adds text in view and no new fact. The second form accepts `counted` only from the repository's file. That form changes R1, which gives the 3 settings each layer that can set `review.approval`, and the author decided R1.
+
 ## Open Questions
 
 No question is open. An earlier form of this section had 3 questions, and on 2026-12-20 the author answered each of them as this proposal recommended. [PD3](#pd3-the-values-name-what-the-review-gives-and-not-its-form) records the names of the values. [PD15](#pd15-the-default-of-each-setting-is-individual) records the default of each setting. [PD16](#pd16-one-general-setting-and-each-of-the-2-settings-can-replace-its-value) records the name of the general setting.
@@ -698,6 +709,7 @@ No question is open. An earlier form of this section had 3 questions, and on 202
 - **The 2 settings**: `publish.minor.fix` and `publish.minor.ask`.
 - **General setting**: `publish.minor.all`. It gives one value to each of the 2 settings.
 - **Layer**: one source of the value of a setting. The layers are the operator's file, the repository's file, the clone's file, the invocation file and the flag `--set`.
+- **Workflow**: a job of GitHub Actions that runs deep-review, for example on the event `pull_request`.
 - **Posted review**: the review that `deep-review publish` posts. The only posted review of this proposal is the review on a pull request.
 - **Line comment**: a comment of the review on one line of the diff. GitHub shows it as a thread.
 - **Thread**: a line comment with the replies below it. It stays open until a person resolves it.
