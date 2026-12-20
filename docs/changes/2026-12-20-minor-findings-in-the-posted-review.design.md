@@ -311,7 +311,7 @@ The publication of that run has a `publish.prepared@5` record with the places `n
 
 ### The README and the skills (R14)
 
-The README changes in 3 places. The section "Posting the review" gets the paragraphs of R14, with Tables 3 and 4 of the requirements. The table of the settings in the section "Configuration" gets the rows of the 3 settings. The list of the scripts that read a recorded run gets the usage line of `npm run place-of`.
+The README changes in 3 places. The section "Posting the review" gets the paragraphs of R14, with Tables 3 and 4 of the requirements. Its subsection "In a workflow" gets the sentence of R14 on a workflow on `pull_request`. The table of the settings in the section "Configuration" gets the rows of the 3 settings. The list of the scripts that read a recorded run gets the usage line of `npm run place-of`.
 
 No text under `skill/` names the place of a finding. Thus no text there changes.
 
