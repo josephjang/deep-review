@@ -118,6 +118,7 @@ import {
   reviewVocabularyV17,
   reviewVocabularyV18,
   reviewVocabularyV19,
+  reviewVocabularyV20,
   decisionsRecordedV3,
   originJudgedV1,
   approvalVocabularyV1,
@@ -1572,5 +1573,15 @@ describe('the review vocabulary frozen by the v19 events', () => {
       assert.equal(older.safeParse(payload).success, false, `${kind}'s last version refuses the related phase`);
       assert.equal(newer.safeParse(payload).success, true, `${kind}'s new version accepts it`);
     }
+  });
+});
+
+// Version 20 of the review events records the 2 places of a minor finding
+// (R10, TD2 of the minor findings in the posted review); the same rule
+// holds them to today's.
+describe('the review vocabulary frozen by the v20 events', () => {
+  it('is today\'s vocabulary, word for word and in order', () => {
+    assert.deepEqual(reviewVocabularyV20, { ...reviewVocabularyV19, findingPlaces });
+    assert.deepEqual(reviewVocabularyV20.findingPlaces.slice(0, 2), placesBeforeMinor, 'version 20 adds the 2 places after the 2 of version 11');
   });
 });

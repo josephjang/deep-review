@@ -2,15 +2,15 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { z } from 'zod';
-import { fixSettingsRecordedV1, languageTagSchemaV1, recordedSettingsV1, recordedSettingsV2, recordedSettingsV3, recordedSettingsV4, recordedSettingsV5, recordedSettingsV6, recordedSettingsV7, recordedSettingsV8, recordedSettingsV9, recordedSettingsV10, reviewConfiguredV6, reviewConfiguredV9, reviewConfiguredV15, reviewConfiguredV16, reviewConfiguredV22, reviewConfiguredV23, settingsRecordedV1, type ReviewConfiguration } from '../../src/checkpoint/events.ts';
+import { fixSettingsRecordedV1, languageTagSchemaV1, recordedSettingsV1, recordedSettingsV2, recordedSettingsV3, recordedSettingsV4, recordedSettingsV5, recordedSettingsV6, recordedSettingsV7, recordedSettingsV8, recordedSettingsV9, recordedSettingsV10, recordedSettingsV11, reviewConfiguredV6, reviewConfiguredV9, reviewConfiguredV15, reviewConfiguredV16, reviewConfiguredV22, reviewConfiguredV23, reviewConfiguredV24, settingsRecordedV1, type ReviewConfiguration } from '../../src/checkpoint/events.ts';
 import { recordedSetting } from '../../src/checkpoint/settings-state.ts';
 import { repositoryConfigPath, type ConfigFile } from '../../src/config/files.ts';
-import { fixSettingsRecordOf, recordedNames, settingOf, settingsRecordOf, settingsRecordV2Of, settingsRecordV3Of, settingsRecordV9Of, settingsRecordV10Of, settingsRecordVersion } from '../../src/config/record.ts';
+import { fixSettingsRecordOf, recordedNames, settingOf, settingsRecordOf, settingsRecordV2Of, settingsRecordV3Of, settingsRecordV9Of, settingsRecordV10Of, settingsRecordV11Of, settingsRecordVersion } from '../../src/config/record.ts';
 import { flagLayerOf, noFlags, resolveSettings, type FlagLayer } from '../../src/config/resolve.ts';
 import { checkSettingNames, languageTagSchema, layers, fileLayers, scopeDefaults, settingNames, type SettingName } from '../../src/config/settings.ts';
 import { repositoryRolesRoot } from '../../src/roles/assemble.ts';
 import { readPolicy } from '../../src/review/policy.ts';
-import { approvalPolicies } from '../../src/review/vocabulary.ts';
+import { approvalPolicies, minorValues } from '../../src/review/vocabulary.ts';
 import { configuration, pin, readOnlyReported, settingsBlock, settingsConfigured } from '../helpers/review-history.ts';
 
 const policy = readPolicy(repositoryRolesRoot());
@@ -51,6 +51,9 @@ describe('the record of the settings', () => {
     const existing = ['findings.existing.critical', 'findings.existing.major', 'findings.existing.minor'];
     const related = ['related.repositories', 'related.clones'];
     const minor = ['publish.minor.all', 'publish.minor.fix', 'publish.minor.ask'];
+    assert.deepEqual([...recordedSettingsV11.names], settingNames, 'version 11 of the record has each name of the registry');
+    assert.deepEqual([...recordedSettingsV11.names], [...recordedSettingsV10.names, ...minor], 'version 11 of the record added the 3 settings of the minor findings to version 10, and nothing else');
+    assert.deepEqual([...recordedSettingsV11.minorValues], [...minorValues], 'the record takes the values the settings of the minor findings take');
     assert.deepEqual([...recordedSettingsV9.names], settingNames.filter((name) => !minor.includes(name)), 'version 9 of the record has each name of the registry but the 3 settings of the minor findings');
     assert.deepEqual(recordedSettingsV8.names.filter((name) => name !== 'related.context'), recordedSettingsV6.names);
     assert.deepEqual([...recordedSettingsV7.names], settingNames.filter((name) => name !== 'related.context' && !minor.includes(name)));
@@ -98,6 +101,7 @@ describe('the record of the settings', () => {
       { version: 8, record: recordedSettingsV8, added: [...existing, ...related, 'related.context'] },
       { version: 9, record: recordedSettingsV9, added: [...v2, 'review.approval', ...existing, ...related, 'related.context'] },
       { version: 10, record: recordedSettingsV10, added: [...v2, 'review.approval', ...existing, ...related, 'related.context'] },
+      { version: 11, record: recordedSettingsV11, added: [...v2, 'review.approval', ...existing, ...related, 'related.context', 'publish.minor.all', 'publish.minor.fix', 'publish.minor.ask'] },
     ] as const;
     for (const configuration of [v5(true), v5(true, 'codex')]) {
       const first = recordedNames(configuration);
@@ -181,6 +185,34 @@ describe('the record of the settings', () => {
         }
       }
     }
+  });
+
+  it('records the 3 settings of the minor findings at version 11 of the record, from each layer and from the general setting, which review.configured@24 holds (R1, R16, TD5 of the minor findings in the posted review)', () => {
+    const minor = ['publish.minor.all', 'publish.minor.fix', 'publish.minor.ask'] as const;
+    const recordOf = (settings: ReturnType<typeof resolved>) => {
+      const block = settingsRecordV11Of(settings, v5(false));
+      const parsed = reviewConfiguredV24.safeParse({ ...v5(false), settings: block });
+      assert.ok(parsed.success, parsed.success ? '' : parsed.error.message);
+      assert.equal(settingsRecordVersion({ settings: block }), 11);
+      assert.equal(reviewConfiguredV23.safeParse({ ...v5(false), settings: block }).success, false, 'version 23 does not take them');
+      return block;
+    };
+    const nothing = recordOf(resolved());
+    assert.deepEqual(minor.map((name) => [nothing.values[name], nothing.layers[name]]), [[null, 'default'], ['individual', 'default'], ['individual', 'default']]);
+    const older = settingsRecordV10Of(resolved(), v5(false));
+    assert.deepEqual([nothing.files, nothing.repository, nothing.notFollowed, nothing.ignored], [older.files, older.repository, older.notFollowed, older.ignored], 'the rest of the record is version 10\'s');
+    for (const value of minorValues) {
+      const fromFiles = (['repository', 'operator', 'clone', 'invocation'] as const).map((layer) => [layer, resolved([file(layer, { 'publish.minor.fix': value, 'publish.minor.ask': value })])] as const);
+      const fromFlag = ['flag', resolved([], flagLayerOf([{ name: 'publish.minor.fix', value, flag: '--set' }, { name: 'publish.minor.ask', value, flag: '--set' }]))] as const;
+      for (const [layer, settings] of [...fromFiles, fromFlag]) {
+        const block = recordOf(settings);
+        assert.deepEqual(minor.map((name) => [block.values[name], block.layers[name]]), [[null, 'default'], [value, layer], [value, layer]], `${value} from ${layer}`);
+      }
+      const general = recordOf(resolved([file('operator', { 'publish.minor.all': value })]));
+      assert.deepEqual(minor.map((name) => [general.values[name], general.layers[name]]), [[value, 'operator'], [value, 'operator'], [value, 'operator']], `${value} from the general setting`);
+    }
+    const flagged = recordOf(resolved([file('repository', { 'publish.minor.all': 'listed' })], flagLayerOf([{ name: 'publish.minor.ask', value: 'counted', flag: '--set' }])));
+    assert.deepEqual(flagged.notFollowed, [{ name: 'publish.minor.ask', repository: 'listed', value: 'counted', layer: 'flag' }], 'a flag over the general setting of the repository\'s file is a value not followed of the setting, and not of the general setting (R16)');
   });
 
   it('builds the fix side a version 2 pin records', () => {

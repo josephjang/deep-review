@@ -7,10 +7,11 @@
  * review, so a run is posted at most once.
  */
 import { publicationMarker } from '../review/markers.ts';
-import { approvalLimitsV1, approvalLimitsV2, reviewVocabularyV16, type PublishDropped, type PublishPosted, type PublishPostedV1, type PublishPostedV2, type PublishPrepared, type PublishPreparedV1, type PublishPreparedV2, type PublishPreparedV3, type PublishPreparedV4, type ScopeState } from './events.ts';
+import type { MinorValue } from '../review/vocabulary.ts';
+import { approvalLimitsV1, approvalLimitsV2, reviewVocabularyV16, type PublishDropped, type PublishPosted, type PublishPostedV1, type PublishPostedV2, type PublishPrepared, type PublishPreparedV1, type PublishPreparedV2, type PublishPreparedV3, type PublishPreparedV4, type PublishPreparedV5, type ScopeState } from './events.ts';
 import type { DecodedEvent, Reducer, RunState } from './fold.ts';
 import { invalid, requireRun, type ReviewState } from './review-fold.ts';
-import { existingSettingNames, recordedSetting, recordsResponses } from './settings-state.ts';
+import { existingSettingNames, recordedSetting, recordsResponses, type RecordedLayer } from './settings-state.ts';
 
 /**
  * One publication of a run: prepared and not settled yet, which a stop
@@ -27,15 +28,19 @@ export const publicationVersion = (prepared: PublishPrepared): 1 | 2 => ('approv
 
 /**
  * The version of the `publish.prepared` that records `prepared` in a run
- * of `review`: for an approval decision, 4 in a run configured at
+ * of `review`: for an approval decision, 5 in a run that records the
+ * settings of the minor findings, configured at `review.configured@24`,
+ * whose places can hold the 2 places of a minor finding (R10, TD5 of the
+ * minor findings in the posted review); 4 in a run configured at
  * `review.configured@23`, whose decision holds the 2 limits of each
  * policy (TD7 of a policy that approves with any worst case); else 3 in a
  * run that records the 3 settings of the response (R15, TD6 of what a
  * review asks), which names the findings a setting leaves; else the
  * version of the publication.
  */
-export function preparedVersion(review: Pick<ReviewState, 'configuration' | 'worstCaseLimits'>, prepared: PublishPrepared): 1 | 2 | 3 | 4 {
+export function preparedVersion(review: Pick<ReviewState, 'configuration' | 'worstCaseLimits'>, prepared: PublishPrepared): 1 | 2 | 3 | 4 | 5 {
   if (!('approval' in prepared)) return publicationVersion(prepared);
+  if (recordedMinorOf(review) !== null) return 5;
   if (review.worstCaseLimits) return 4;
   return recordsResponses(review.configuration) ? 3 : 2;
 }
@@ -70,6 +75,50 @@ export function recordedPolicyOf(review: Pick<ReviewState, 'configuration'>): { 
   return layer === undefined ? null : { policy: settings.values['review.approval'], layer };
 }
 
+/** The general setting of the minor findings and the setting of the minor findings of each decision, as version 11 of the record names them (R1, R16 of the minor findings in the posted review). */
+export const minorSettingNames = { all: 'publish.minor.all', fix: 'publish.minor.fix', ask: 'publish.minor.ask' } as const;
+
+/** The value of one setting of the minor findings as a run recorded it: the value, its layer, and whether the general setting gave it. */
+export interface RecordedMinorValue {
+  readonly value: MinorValue;
+  readonly layer: RecordedLayer;
+  /** Whether `publish.minor.all` gave the value: the recorded general setting has the same layer and the same value (R16 of the minor findings in the posted review). Only the outputs that name a layer read it. */
+  readonly general: boolean;
+}
+
+/** The values of the 2 settings of the minor findings a run recorded. */
+export interface RecordedMinor {
+  readonly fix: RecordedMinorValue;
+  readonly ask: RecordedMinorValue;
+}
+
+/**
+ * The 2 values of the settings of the minor findings a run recorded, with
+ * their layers, or null for a run whose record holds none: a run that an
+ * engine before the settings configured, and each run that is not
+ * configured at `review.configured@24` (R1, R12, TD5 of the minor findings
+ * in the posted review). `publish`, the reducer and the form read the
+ * settings only here. The general setting gave a value when it has the
+ * same layer and the same value as the setting; the reducer reads only
+ * the 2 values, which are the values that apply (R16).
+ */
+export function recordedMinorOf(review: Pick<ReviewState, 'configuration'>): RecordedMinor | null {
+  const settings = review.configuration.settings;
+  if (settings === null || !(minorSettingNames.fix in settings.values)) return null;
+  const values = settings.values as Readonly<Record<string, unknown>>;
+  const layers = settings.layers as Readonly<Partial<Record<string, RecordedLayer>>>;
+  const generalLayer = layers[minorSettingNames.all];
+  const general = values[minorSettingNames.all];
+  const valueOf = (name: 'publish.minor.fix' | 'publish.minor.ask'): RecordedMinorValue | null => {
+    const layer = layers[name];
+    const value = values[name] as MinorValue;
+    return layer === undefined ? null : { value, layer, general: general !== null && general === value && generalLayer === layer };
+  };
+  const fix = valueOf(minorSettingNames.fix);
+  const ask = valueOf(minorSettingNames.ask);
+  return fix === null || ask === null ? null : { fix, ask };
+}
+
 /** The repository's file, whose edit no policy approves (R5, PD22 of the review that approves); frozen here, as the reducer checks it with code of its own. */
 const policyFileV1 = '.deep-review/config.toml';
 
@@ -91,14 +140,15 @@ interface MinimumLimits {
 /**
  * The limits the reducer of `publish.prepared` at `version` holds an
  * approval of `policy` to, from a frozen table of its own (TD2, TD3 of a
- * policy that approves with any worst case): for version 4, the limit of
- * the grade and the limit of the worst case of `approvalLimitsV2`; for
+ * policy that approves with any worst case): for versions 4 and 5, the
+ * limit of the grade and the limit of the worst case of
+ * `approvalLimitsV2` (R9 of the minor findings in the posted review); for
  * versions 2 and 3, only the one limit of `approvalLimitsV1` for the
  * worst case, as before that change. The schema of versions 2 and 3
  * accepts only the policies of that table.
  */
 function frozenLimits(version: number, policy: Exclude<PublishPreparedV4['approval']['policy'], 'never'>): MinimumLimits {
-  if (version === 4) return approvalLimitsV2[policy];
+  if (version === 4 || version === 5) return approvalLimitsV2[policy];
   return { grade: null, worstCase: approvalLimitsV1[policy as keyof typeof approvalLimitsV1] };
 }
 
@@ -139,7 +189,10 @@ function minimumProblem(review: ReviewState, scope: ScopeState, policy: string, 
  * at version 2. A run configured at `review.configured@23` prepares it at
  * version 4, held to every rule of version 3 and to the 2 limits of its
  * policy, and no other run does (TD7 of a policy that approves with any
- * worst case).
+ * worst case). A run configured at `review.configured@24` prepares it at
+ * version 5, held to every rule of version 4 and to the settings of the
+ * minor findings it recorded (`requireMinorPlaces`), and no other run does
+ * (R10, TD4, TD5 of the minor findings in the posted review).
  */
 const publishPrepared: Reducer<PublishPrepared> = (state, payload, event) => {
   const current = requireRun(state, event);
@@ -164,13 +217,18 @@ const publishPrepared: Reducer<PublishPrepared> = (state, payload, event) => {
   const version = publicationVersion(payload);
   if (policy !== null && version === 1) throw invalid(event, 'prepares a publication at version 1 in a run that records the policy of its review, which prepares them at version 2');
   if (policy === null && version === 2) throw invalid(event, `prepares a publication at version ${String(event.version)} in a run that records no policy of its review, which prepares them at version 1`);
-  const limits = current.review?.worstCaseLimits === true;
+  // A run records the settings of the minor findings exactly when the engine configured it at version 24, whose state also has the limits of version 23.
+  const minor = current.review === null ? null : recordedMinorOf(current.review);
+  if (minor !== null && event.version !== 5) throw invalid(event, `prepares a publication at version ${String(event.version)} in a run configured at review.configured@24, which prepares them at version 5`);
+  if (minor === null && event.version === 5) throw invalid(event, 'prepares a publication at version 5 in a run not configured at review.configured@24, which prepares them at version 4 or lower');
+  const limits = current.review?.worstCaseLimits === true && minor === null;
   if (limits && event.version !== 4) throw invalid(event, `prepares a publication at version ${String(event.version)} in a run configured at review.configured@23, which prepares them at version 4`);
   if (!limits && event.version === 4) throw invalid(event, 'prepares a publication at version 4 in a run not configured at review.configured@23, which prepares them at version 3 or lower');
   const responses = current.review !== null && recordsResponses(current.review.configuration);
   if (responses && event.version === 2) throw invalid(event, 'prepares a publication at version 2 in a run that records the 3 settings of the response to an existing finding, which prepares them at version 3');
   if (!responses && event.version === 3) throw invalid(event, 'prepares a publication at version 3 in a run that records no setting of the response to an existing finding, which prepares them at version 2');
-  if (event.version === 3 || event.version === 4) requireLeftBySettings(current.review!, payload as PublishPreparedV3 | PublishPreparedV4, event);
+  if (event.version === 3 || event.version === 4 || event.version === 5) requireLeftBySettings(current.review!, payload as PublishPreparedV3 | PublishPreparedV4 | PublishPreparedV5, event);
+  if (event.version === 5) requireMinorPlaces(current.review!, minor!, payload as PublishPreparedV5, event);
   if ('approval' in payload && policy !== null) {
     const { approval } = payload;
     if (approval.policy !== policy.policy || approval.layer !== policy.layer) throw invalid(event, `decides with the policy ${approval.policy} set by ${approval.layer}, not the run's, ${policy.policy} set by ${policy.layer}`);
@@ -192,7 +250,7 @@ const publishPrepared: Reducer<PublishPrepared> = (state, payload, event) => {
  * and the layer the run recorded. The fold does not compute the demand
  * again, as it does not compute the condition on the findings again.
  */
-function requireLeftBySettings(review: ReviewState, payload: PublishPreparedV3 | PublishPreparedV4, event: DecodedEvent): void {
+function requireLeftBySettings(review: ReviewState, payload: PublishPreparedV3 | PublishPreparedV4 | PublishPreparedV5, event: DecodedEvent): void {
   const severities = new Map((review.ranking ?? []).map((finding) => [finding.id, finding.severity]));
   for (const entry of payload.approval.conditions.findings?.left ?? []) {
     const severity = severities.get(entry.finding);
@@ -200,6 +258,41 @@ function requireLeftBySettings(review: ReviewState, payload: PublishPreparedV3 |
     if (entry.setting !== existingSettingNames[severity]) throw invalid(event, `leaves ${entry.finding}, a ${severity} finding, by ${entry.setting}, not by ${existingSettingNames[severity]}`);
     const recorded = recordedSetting(review.configuration, entry.setting);
     if (recorded?.value !== entry.value || recorded.layer !== entry.layer) throw invalid(event, `leaves ${entry.finding} by ${entry.setting} at ${entry.value} set by ${entry.layer}, which is not the setting the run recorded`);
+  }
+}
+
+/**
+ * Hold the 2 places of a minor finding in a publication of version 5 to
+ * the settings the run recorded (R10, TD4 of the minor findings in the
+ * posted review), with lines of its own and not with the functions that
+ * place a finding, so a defect there cannot record a review that leaves
+ * out a critical or major finding, a fix against a written rule or a fix
+ * on a PLAUSIBLE verdict. A finding with the place `minor-list` or
+ * `not-in-the-review` is minor and decided `fix` or `ask`; the setting of
+ * its decision is not `individual` for `minor-list` and is `counted` for
+ * `not-in-the-review`; and a fix not in the review departs from no
+ * written rule and has the verdict CONFIRMED, which a finding has when a
+ * verifier confirmed one of its candidates. It reads the values, the
+ * severity, the decision and the verdict from the run, not from the event.
+ */
+function requireMinorPlaces(review: ReviewState, minor: RecordedMinor, payload: PublishPreparedV5, event: DecodedEvent): void {
+  const ranked = new Map((review.ranking ?? []).map((finding) => [finding.id, finding]));
+  const decisions = new Map((review.decisions ?? []).map((decision) => [decision.id, decision]));
+  for (const { finding, place } of payload.places) {
+    if (place !== 'minor-list' && place !== 'not-in-the-review') continue;
+    const ranking = ranked.get(finding)!;
+    if (ranking.severity !== 'minor') throw invalid(event, `gives ${finding}, a ${ranking.severity} finding, the place ${place}, which only a minor finding takes`);
+    const decision = decisions.get(finding);
+    if (decision?.decision !== 'fix' && decision?.decision !== 'ask') throw invalid(event, `gives ${finding} the place ${place}, but its decision is ${decision?.decision ?? 'none'}, not fix or ask`);
+    const setting = minor[decision.decision];
+    const name = minorSettingNames[decision.decision];
+    if (place === 'minor-list' && setting.value === 'individual') throw invalid(event, `gives ${finding} the place minor-list, but the run recorded ${name} = individual`);
+    if (place === 'not-in-the-review' && setting.value !== 'counted') throw invalid(event, `gives ${finding} the place not-in-the-review, but the run recorded ${name} = ${setting.value}`);
+    if (place === 'not-in-the-review' && decision.decision === 'fix') {
+      if (decision.departure !== null) throw invalid(event, `leaves ${finding} out of the review, but its fix departs from a written rule`);
+      const confirmed = [ranking.id, ...ranking.members].some((id) => review.candidates[id]?.verdict?.verdict === 'CONFIRMED');
+      if (!confirmed) throw invalid(event, `leaves ${finding} out of the review, but its verdict is not CONFIRMED`);
+    }
   }
 }
 
@@ -238,6 +331,7 @@ export const publishReducers = {
   'publish.prepared@2': publishPrepared as Reducer<PublishPreparedV2>,
   'publish.prepared@3': publishPrepared as Reducer<PublishPreparedV3>,
   'publish.prepared@4': publishPrepared as Reducer<PublishPreparedV4>,
+  'publish.prepared@5': publishPrepared as Reducer<PublishPreparedV5>,
   'publish.posted@1': publishPosted as Reducer<PublishPostedV1>,
   'publish.posted@2': publishPosted as Reducer<PublishPostedV2>,
   'publish.dropped@1': publishDropped,
