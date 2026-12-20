@@ -154,8 +154,9 @@ export interface UnitFailure {
 /**
  * A block for a limit of the provider that the run resumed after (R14,
  * R15 of resumable runs): the phase, the attempt it blocked and the
- * blocker's detail, which names the limit and its reset. The re-entry that
- * resumes the phase clears the failures and the blocker that said so.
+ * blocker's detail, which names the limit, and its reset when the provider
+ * gives one. The re-entry that resumes the phase clears the failures and
+ * the blocker that said so.
  */
 export interface LimitBlock {
   readonly phase: Phase;
