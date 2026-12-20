@@ -862,10 +862,13 @@ On a runtime that reports cost, a fix pass the run budget stopped is a
 complete run with work left. The same `review --fix` with a
 `--budget-usd` above the spend reopens it, launches only what the budget
 left, and reviews nothing again; the end of the run, its report and
-`status` name that command. A worker that meets a usage or session limit
-of Claude Code blocks the phase at once, naming the reset, and the same
-command after the reset resumes the run with no unit given up. See
-`docs/changes/2026-10-18-resumable-runs.requirements.md` and its design.
+`status` name that command. A worker that meets a limit of the provider
+blocks the phase at once. On Claude Code, this is a usage or session
+limit, and on Codex the usage limit of the plan or the HTTP status 429.
+The block names the reset when the provider gives one, and the same
+command after the reset resumes the run with no unit degraded. See
+`docs/changes/2026-10-18-resumable-runs.requirements.md` and its design,
+and `docs/changes/2026-12-20-codex-limits.md`.
 
 ## The repository survey
 
