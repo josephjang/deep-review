@@ -3,7 +3,6 @@ import { describe, it } from 'node:test';
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import { approvalOf, type ApprovalOutcome } from '../../src/review/approval.ts';
 import { diagramFailures } from '../../src/review/explanation-checks.ts';
-import { namedInDiagram, type NamedId } from '../../src/review/finding-names.ts';
 import { maxPostedLength, type PullRequestForm } from '../../src/review/pull-request-form.ts';
 import { individualValues, placeFindings, recordedValuesOf, type MinorValues } from '../../src/review/pull-request-view.ts';
 import { pullRequestWordTables, type PullRequestWords } from '../../src/review/pull-request-words.ts';
@@ -73,7 +72,6 @@ interface Required {
   readonly needSummary: string;
   readonly listPlace: string;
   readonly foldPlace: string;
-  readonly notShown: string;
   readonly generalFixLine2: string;
   readonly generalFixNotice: string;
 }
@@ -93,7 +91,6 @@ const required: Readonly<Record<Language, Required>> = {
     needSummary: 'The minor findings that need a person',
     listPlace: 'text in the list of the minor findings',
     foldPlace: 'text in the fold of the minor findings that need a person',
-    notShown: '(not in this review)',
     generalFixLine2: "Minor fixes not in this review: 2. Each one has the verdict `CONFIRMED` and needs nothing from a person. Setting: `publish.minor.fix` = `counted`, set by `publish.minor.all` in the repository's file. The report of the run holds each one, and that report is only on the machine that ran the review.",
     generalFixNotice: "This review puts no line comment on a minor finding to fix. Setting: `publish.minor.fix` = `counted`, set by `publish.minor.all` in the repository's file.",
   },
@@ -111,7 +108,6 @@ const required: Readonly<Record<Language, Required>> = {
     needSummary: '엔지니어가 할 일이 있는 minor 지적 사항',
     listPlace: 'minor 지적 사항 목록에 있음',
     foldPlace: '엔지니어가 할 일이 있는 minor 지적 사항 목록에 있음',
-    notShown: '(이 리뷰에 없음)',
     generalFixLine2: '이 리뷰에 없는 minor 수정 필요 지적 사항: 2건. 각각 판정이 `CONFIRMED`이고 엔지니어가 할 일이 없습니다. 설정: `publish.minor.fix` = `counted`, 정한 곳: 저장소 설정 파일의 `publish.minor.all`. 실행 보고서에 모두 있으며, 그 보고서는 리뷰를 실행한 컴퓨터에만 있습니다.',
     generalFixNotice: '이 리뷰는 수정이 필요한 minor 지적 사항에 줄 댓글을 달지 않습니다. 설정: `publish.minor.fix` = `counted`, 정한 곳: 저장소 설정 파일의 `publish.minor.all`.',
   },
@@ -268,33 +264,34 @@ for (const language of languages) {
   });
 
   describe(`the names of a finding the review does not show, in ${language} (R7 of the minor findings in the posted review)`, () => {
-    it('names with no link and the fixed words a finding the review does not show that supersedes a finding left as is', () => {
+    // The name of finding 1 at the start of a text, and inside a sentence.
+    const startName = `${words.findingLabel} 1`;
+    const innerName = language === 'en' ? 'finding 1' : startName;
+
+    it('names with no link and no words after the name a finding the review does not show that supersedes a finding left as is', () => {
       const state = minorState([], 'leave');
       const review = state.review!;
       const superseded = { ...state, review: { ...review, decisions: review.decisions!.map((decision) => (decision.id === 'SWEEP-1' ? { ...decision, leave: { reason: 'superseded', supersededBy: 'RIPPLE-1' } } : decision)) } as RunState['review'] };
       const form = formIn(language, superseded, { fix: 'counted', ask: 'individual' });
-      includes(form.body, `${words.findingLabel} 1 ${said.notShown}`);
+      includes(form.body, `${words.supersededByLabel}: ${startName}.`);
       excludes(form.body, '](#finding-1)');
     });
 
-    it('names with no link and the fixed words a finding the review does not show that a sentence of the writer names by its id', () => {
+    it('names with no link and no words after the name a finding the review does not show that a sentence of the writer names by its id', () => {
       const form = formIn(language, minorState([], 'leave'), { fix: 'counted', ask: 'individual' }, { ...writerAnswer(), summary: 'The guard of RIPPLE-1 is missing.' });
-      includes(form.body, `${words.findingLabel} 1 ${said.notShown}`);
+      hasLine(form.body, `The guard of ${innerName} is missing.`);
       excludes(form.body, 'RIPPLE-1');
       excludes(form.body, '](#finding-1)');
     });
 
-    it('keeps a flowchart valid that names a finding the review does not show in the label of a node and in the title of a subgraph', () => {
-      const names = new Map<string, NamedId>([['RIPPLE-1', { kind: 'finding', number: 1, notShown: true }]]);
+    it('names with no words a finding the review does not show in the label of a node and in the title of a subgraph of the writer\'s diagram, which stays valid', () => {
       const diagram = 'flowchart LR\n  subgraph S ["RIPPLE-1 area"]\n  A["parse, see RIPPLE-1"] --> B["RIPPLE-1 guard"]\n  end';
-      assert.deepEqual(diagramFailures(diagram), []);
-      const named = namedInDiagram(diagram, names, words.naming);
-      assert.ok(named !== null, 'the diagram stays valid');
+      const core = { title: 'parse() accepts an empty file', what: 'parse() now returns null for an empty file.', why: null, whyFrom: [], diagram };
+      const form = formIn(language, minorState([], 'leave'), { fix: 'counted', ask: 'individual' }, { ...writerAnswer(), core });
+      const named = `flowchart LR\n  subgraph S ["${startName} area"]\n  A["parse, see ${innerName}"] --> B["${startName} guard"]\n  end`;
+      includes(form.body, `\`\`\`mermaid\n${named}\n\`\`\``);
       assert.deepEqual(diagramFailures(named), []);
-      const lines = named.split('\n');
-      // Each of the 3 names has the words: the title, and the 2 labels.
-      assert.deepEqual(lines.slice(1, 3).map((line) => line.split(said.notShown).length - 1), [1, 2], named);
-      excludes(named, 'RIPPLE-1');
+      excludes(form.body, 'RIPPLE-1');
     });
 
     it('lists no finding the review does not show among the parts of the writer\'s answer this review lacks, and a shown one with its link', () => {
@@ -368,15 +365,14 @@ describe('the approval decision with each pair of values', () => {
   const pairs = minorValues.flatMap((fix) => minorValues.map((ask) => ({ fix, ask }) as const));
   const sweepAsked = { ...askDecision('SWEEP-1', false), settled: [], origin: originOfValue('existing') };
   const decisionOf = (state: RunState, policy: string): ApprovalOutcome => approvalOf({ reviewed: state, run: state, policy: { policy: policy as never, layer: 'repository' }, author: 'octo-author', readAccount: () => 'acme-review-bot' });
-  /** The lines of the body from the status table to the core, with the lines of R5 and the words of R7 left out. */
+  /** The lines of the body from the status table to the core, with the lines of R5 left out. */
   const head = (body: string, words: PullRequestWords): string[] => body
     .slice(body.indexOf(`| ${words.waitingLabel} |`), body.indexOf(words.coreHeading))
     .split('\n')
-    .filter((line) => line !== '' && !line.startsWith(`${words.notShownLines.fix}: `) && !line.startsWith(`${words.notShownLines.ask}: `))
-    .map((line) => line.replaceAll(` ${words.naming.notShown}`, ''));
+    .filter((line) => line !== '' && !line.startsWith(`${words.notShownLines.fix}: `) && !line.startsWith(`${words.notShownLines.ask}: `));
 
   for (const policy of ['clean', 'minor-ok', 'minor-ok-any-worst-case'] as const) {
-    it(`makes the same decision under ${policy} with each pair, and the same lines of the approval block but the words of R7`, () => {
+    it(`makes the same decision under ${policy} with each pair, and the same lines of the approval block`, () => {
       const states = pairs.map((pair) => {
         const settings: MinorSettings = { fix: pair.fix, ask: pair.ask };
         return minorPullRequest(settings, [originDecisions[0]!, sweepAsked], policy).fold();
@@ -392,7 +388,7 @@ describe('the approval decision with each pair of values', () => {
     });
   }
 
-  it('names an answer the conditions used for a finding the review does not show with the words of R7, and one for a shown finding with none', () => {
+  it('names an answer the conditions used for a finding the review does not show as for a shown finding, with no words after the name', () => {
     const words = pullRequestWordTables.en;
     /** The line of the answers the conditions used, when they used SWEEP-1's option 1. */
     const answersLine = (ask: MinorValue): string => {
@@ -405,7 +401,7 @@ describe('the approval decision with each pair of values', () => {
       const body = renderedOf(state, null, filesWith(), { approval, places: placeFindings(state.review!, filesWith(), { fix: 'individual', ask }) }).body;
       return body.split('\n').find((line) => line.includes(words.answersUsedLabel)) ?? '';
     };
-    includes(answersLine('counted'), `${words.findingLabel} 2 ${words.naming.notShown}: ${words.optionLabel} 1`);
-    includes(answersLine('individual'), `${words.findingLabel} 2: ${words.optionLabel} 1`);
+    includes(answersLine('counted'), `${words.findingLabel} 2: ${words.optionLabel} 1`);
+    assert.equal(answersLine('counted'), answersLine('individual'));
   });
 });

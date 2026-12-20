@@ -386,11 +386,10 @@ const verdictText = (view: FormView, finding: FindingView): string => [finding.f
 /** Recorded words of another worker under the label that names it (R8 of the review in the writer's words), already cleaned by the Speaker. */
 const recordedWords = (view: FormView, speaker: RecordedSpeaker, text: string): string => `${view.words.recorded[speaker]}: ${text}`;
 
-/** A finding's number as a link to where the body or its comment gives it, with the label that says finding; as text for a finding the body no longer holds, and with the fixed words after it for one the review does not show (R7 of the minor findings in the posted review). */
+/** A finding's number as a link to where the body or its comment gives it, with the label that says finding; as text for a finding the body no longer holds or the review does not show (R7 of the minor findings in the posted review). */
 const findingRef = (view: Page, finding: FindingView): string => {
-  const said = `${view.words.findingLabel} ${String(finding.finding.number)}`;
-  if (notShown(finding)) return `${said} ${view.words.naming.notShown}`;
   const href = hrefOf(view, finding);
+  const said = `${view.words.findingLabel} ${String(finding.finding.number)}`;
   return href === null ? said : `[${said}](${href})`;
 };
 
@@ -1089,11 +1088,10 @@ function approvalBlock(view: FormView, say: Speaker | null): string[][] {
     [words.riskWorstCaseLabel, worstCase.limit === 'high' ? words.noLimitValue : codeSpan(worstCase.limit), gradeValue(view, worstCase.worstCase, person)],
     [words.policyFileRow, words.none, words.none],
   ]);
-  // The name of a finding the review does not show says so, as `view.names` marks it (R7, R9 of the minor findings in the posted review).
+  // The name of a finding from its number in `view.names`, with no link and no words after it, also for a finding the review does not show (R7, R9 of the minor findings in the posted review).
   const name = (id: string): string => {
     const named = view.names.get(id);
-    if (named?.kind !== 'finding') return `${words.findingLabel} ?`;
-    return `${words.findingLabel} ${String(named.number)}${named.notShown === true ? ` ${words.naming.notShown}` : ''}`;
+    return `${words.findingLabel} ${named?.kind === 'finding' ? String(named.number) : '?'}`;
   };
   const answers = used.length === 0 ? [] : [factsLine([
     [words.answersUsedLabel, valueList(used.slice(0, maxNamedAnswers).map((given) => `${name(given.finding)}: ${words.optionLabel} ${String(given.option + 1)}, ${words.optionValues[given.edits ? 'edits' : 'keeps']}`))],

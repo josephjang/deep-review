@@ -797,7 +797,6 @@ const english: PullRequestWords = {
     refuted: englishRefuted,
     starting: capitalized,
     particle: (_name, particle) => particle,
-    notShown: '(not in this review)',
   },
 
   minorLabels: { total: 'Minor findings', user: 'Reach what a user sees', code: 'About the code alone', none: 'Reach not given' },
@@ -1287,7 +1286,6 @@ const korean: PullRequestWords = {
     refuted: koreanRefuted,
     starting: (name) => name,
     particle: koreanParticle,
-    notShown: '(이 리뷰에 없음)',
   },
 
   minorLabels: { total: 'minor 지적 사항', user: '사용자가 보는 것에 영향', code: '코드에만 관한 것', none: '영향 범위를 정하지 않음' },
