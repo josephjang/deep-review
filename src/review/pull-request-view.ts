@@ -11,6 +11,7 @@
 import { decisionOf, matchedEntry, originOf, type FindingOrigin } from '../checkpoint/answer-state.ts';
 import type { CandidateChoice, CarriedEntry, ExplanationRecorded, FoldedDecision, PullRequestFacts, RecordedDecision, ScopeState, Unconfirmed } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
+import { recordedMinorOf } from '../checkpoint/publish-fold.ts';
 import type { RecordedResponse } from '../checkpoint/settings-state.ts';
 import type { ApprovalOutcome } from './approval.ts';
 import { actsOf, demandActs, demandOf, leavingResponseOf, type Demand } from '../checkpoint/demand-state.ts';
@@ -62,6 +63,12 @@ export interface MinorValues {
 
 /** The values of a run that records none, and of a caller that reads no record of them: `individual` for each, the place of before the settings (R3, R12 of the minor findings in the posted review). */
 export const individualValues: MinorValues = { fix: 'individual', ask: 'individual' };
+
+/** The values of the settings of the minor findings that a run recorded (`recordedMinorOf`), or `individual` for each in a run that records none (R12 of the minor findings in the posted review). */
+export function recordedValuesOf(review: Pick<ReviewState, 'configuration'>): MinorValues {
+  const recorded = recordedMinorOf(review);
+  return recorded === null ? individualValues : { fix: recorded.fix.value, ask: recorded.ask.value };
+}
 
 /**
  * The value of the settings of the minor findings that applies to the
@@ -443,6 +450,8 @@ export function formViewOf(input: PullRequestFormInput): FormView {
       choices: entry.choices,
     };
   });
+  // The numbers of the findings the review does not show, whose names in a worker's text say so (R7 of the minor findings in the posted review); a merged candidate has the number of its finding.
+  const hidden = new Set(findings.filter(notShown).map((finding) => finding.finding.number));
   return {
     state,
     review,
@@ -468,7 +477,7 @@ export function formViewOf(input: PullRequestFormInput): FormView {
     recorded,
     names: new Map<string, NamedId>([
       ...refuted(review).map(({ candidate }): [string, NamedId] => [candidate.id, { kind: 'refuted' }]),
-      ...[...brief.numbers].map(([id, number]): [string, NamedId] => [id, { kind: 'finding', number }]),
+      ...[...brief.numbers].map(([id, number]): [string, NamedId] => [id, hidden.has(number) ? { kind: 'finding', number, notShown: true } : { kind: 'finding', number }]),
     ]),
     input,
   };
@@ -591,6 +600,12 @@ export const asksLate = (view: FindingView): boolean => !isMinor(view) && !acts(
 
 /** Whether a finding is in full in the body: one that acts, with no comment on a line. */
 export const inFull = (view: FindingView): boolean => acts(view) && view.placement.place === 'body';
+
+/** Whether a setting of the minor findings put a finding in the list of the minor findings, in full (R4, TD7 of the minor findings in the posted review). */
+export const inList = (view: FindingView): boolean => view.placement.place === 'minor-list';
+
+/** Whether a setting of the minor findings left a finding out of the review: no comment, no text and no line in the list (R5, R7 of the minor findings in the posted review). */
+export const notShown = (view: FindingView): boolean => view.placement.place === 'not-in-the-review';
 
 /** The major findings that ask a person to act, in rank order. */
 export const majorActing = (view: FormView): FindingView[] => view.findings.filter((finding) => !isMinor(finding) && acts(finding));

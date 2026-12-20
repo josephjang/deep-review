@@ -7,7 +7,7 @@
  * prefix into what each section of the body reads. Pure: it renders
  * nothing.
  */
-import { asksLate, diagramsShown, hasRecord, inFull, isMinor, leftAsIs, minorActing, openDeparture, openQuestion, riskReasonsShown, unsettledChoices, type FindingView, type FormView } from './pull-request-view.ts';
+import { asksLate, diagramsShown, hasRecord, inFull, inList, isMinor, leftAsIs, minorActing, notShown, openDeparture, openQuestion, riskReasonsShown, unsettledChoices, type FindingView, type FormView } from './pull-request-view.ts';
 
 /**
  * One piece of the body to leave out (R2): the explanation that is the
@@ -79,26 +79,37 @@ const lastRankedFirst = (findings: readonly FindingView[]): FindingView[] => [..
  * grade is the first piece of row 2, whole, before the record of any
  * finding: like a record, it is a text that a reader opens to check a
  * statement that stays (R10 of the risk of a change).
+ *
+ * A finding that the list of the minor findings holds in full is taken as
+ * one in full: its record in row 3 with them, the last-ranked first, and
+ * in row 10 when it waits on a person. Before the list leaves, the text of
+ * each such finding that does not wait on a person leaves, the
+ * last-ranked first, and the list leaves only when it holds a finding: a
+ * finding the review does not show is not in it (R8, TD10 of the minor
+ * findings in the posted review).
  */
 export function fitOrder(view: FormView): FitStep[] {
   const left = lastRankedFirst(leftAsIs(view));
   const full = lastRankedFirst(view.findings.filter(inFull));
+  const listed = lastRankedFirst(view.findings.filter(inList));
   const kept = (finding: FindingView): boolean => waitsOnPerson(finding) || asksLate(finding);
   const free = (finding: FindingView): boolean => !kept(finding);
   const record = (finding: FindingView): FitStep => ({ piece: 'record', finding: finding.finding.id });
   const freeFull = full.filter(free);
+  const freeListed = listed.filter(free);
   return [
     { piece: 'static-explanation' },
     ...(riskReasonsShown(view) ? [{ piece: 'risk-reasons' } as const] : []),
     ...left.filter((finding) => free(finding) && hasRecord(finding)).map(record),
-    ...freeFull.filter(hasRecord).map(record),
+    ...lastRankedFirst([...freeFull, ...freeListed]).filter(hasRecord).map(record),
     ...(view.refuted.length > 0 ? [{ piece: 'refuted' } as const] : []),
     ...left.filter(free).map((finding): FitStep => ({ piece: 'left', finding: finding.finding.id })),
     ...(diagramsShown(view) ? [{ piece: 'diagrams' } as const] : []),
-    ...(minorActing(view).length > 0 ? [{ piece: 'minor-index' } as const] : []),
+    ...freeListed.map((finding): FitStep => ({ piece: 'text', finding: finding.finding.id })),
+    ...(minorActing(view).some((finding) => !notShown(finding)) ? [{ piece: 'minor-index' } as const] : []),
     ...freeFull.map((finding): FitStep => ({ piece: 'text', finding: finding.finding.id })),
     ...freeFull.filter(isMinor).map((finding): FitStep => ({ piece: 'line', finding: finding.finding.id })),
-    ...lastRankedFirst([...left, ...full]).filter((finding) => kept(finding) && hasRecord(finding)).map(record),
+    ...lastRankedFirst([...left, ...full, ...listed]).filter((finding) => kept(finding) && hasRecord(finding)).map(record),
     ...left.filter(kept).map((finding): FitStep => ({ piece: 'left', finding: finding.finding.id })),
     { piece: 'floor' },
   ];

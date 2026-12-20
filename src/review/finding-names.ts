@@ -6,8 +6,8 @@
  */
 import { codeParts } from './markdown.ts';
 
-/** What an id of the run names: a numbered finding, the one a merged candidate joined included, or a candidate the verifiers refuted. */
-export type NamedId = { readonly kind: 'finding'; readonly number: number } | { readonly kind: 'refuted' };
+/** What an id of the run names: a numbered finding, the one a merged candidate joined included, marked when the review does not show it (R7 of the minor findings in the posted review), or a candidate the verifiers refuted. */
+export type NamedId = { readonly kind: 'finding'; readonly number: number; readonly notShown?: true } | { readonly kind: 'refuted' };
 
 /**
  * The name a language gives an id in a worker's text, and how much of the
@@ -32,6 +32,8 @@ export interface FindingNaming {
   readonly starting: (name: string) => string;
   /** The form of the particle right after a name that agrees with how the name is read; the particle as given in a language that has none. */
   readonly particle: (name: string, particle: string) => string;
+  /** The fixed words after the name of a finding that the review does not show (R7 of the minor findings in the posted review); a particle after the name comes after them and agrees with the name. */
+  readonly notShown: string;
 }
 
 /**
@@ -139,11 +141,13 @@ function slotsOf(text: string, names: ReadonlyMap<string, NamedId>): Slot[] {
  * whole text is one such id, in place of the span. A name that starts a
  * sentence reads as one, a word around the id that already says what it
  * names is not said twice, and a Korean particle right after the id or
- * its span agrees with the name. Any other code, a word shaped like an id
- * that the run does not hold, such as `UTF-8`, and an id inside a path or
- * a URL stay as they are.
+ * its span agrees with the name. The name of a finding that the review
+ * does not show is followed by the fixed words that say so, unless
+ * `marks` is false (R7 of the minor findings in the posted review). Any
+ * other code, a word shaped like an id that the run does not hold, such as
+ * `UTF-8`, and an id inside a path or a URL stay as they are.
  */
-export function namedFindings(text: string, names: ReadonlyMap<string, NamedId>, naming: FindingNaming): string {
+export function namedFindings(text: string, names: ReadonlyMap<string, NamedId>, naming: FindingNaming, marks = true): string {
   if (names.size === 0) return text;
   let out = '';
   let at = 0;
@@ -156,6 +160,7 @@ export function namedFindings(text: string, names: ReadonlyMap<string, NamedId>,
     out = out.slice(0, out.length - given.before);
     const name = sentenceStart.test(out) && !abbreviationBefore.test(out) ? naming.starting(given.name) : given.name;
     out += name;
+    if (marks && slot.named.kind === 'finding' && slot.named.notShown === true) out += ` ${naming.notShown}`;
     at = slot.end + given.after;
     const particle = particleAfter.exec(text.slice(at));
     if (particle !== null) {
@@ -198,6 +203,16 @@ export function idsIn(text: string, ids: readonly string[]): string[] {
 const diagramKind = (header: string): 'flowchart' | 'sequence' | 'state' | 'other' => (/^(?:flowchart|graph)\b/.test(header) ? 'flowchart' : /^sequenceDiagram\b/.test(header) ? 'sequence' : /^stateDiagram/.test(header) ? 'state' : 'other');
 
 /**
+ * How a diagram names the ids of a text it shows: `free` says that the
+ * text takes any character, as a text between double quotes does, so the
+ * name of a finding that the review does not show can have the words
+ * that say so (R7 of the minor findings in the posted review); a text
+ * that Mermaid reads with no quotes takes no parentheses, and gets no
+ * such words.
+ */
+type DiagramNamer = (text: string, free: boolean) => string;
+
+/**
  * A text a diagram shows between quotes or between bars, its marks
  * included, named as a text of its own. A quoted Mermaid markdown string,
  * whose whole text is between backticks as in "`RIPPLE-2 crashes`", is
@@ -205,19 +220,19 @@ const diagramKind = (header: string): 'flowchart' | 'sequence' | 'state' | 'othe
  * named whole as such a code span is in prose. A quoted text between bars
  * is named as a quoted text.
  */
-function shownNamed(shown: string, named: (text: string) => string): string {
+function shownNamed(shown: string, named: DiagramNamer): string {
   const inner = shown.slice(1, -1);
   if (shown.startsWith('|')) {
     const quoted = /^(\s*)("[^"]*")(\s*)$/.exec(inner);
-    return `|${quoted === null ? named(inner) : `${quoted[1]!}${shownNamed(quoted[2]!, named)}${quoted[3]!}`}|`;
+    return `|${quoted === null ? named(inner, false) : `${quoted[1]!}${shownNamed(quoted[2]!, named)}${quoted[3]!}`}|`;
   }
   const markdown = /^`([^`]+)`$/.exec(inner);
-  return `"${markdown === null || /^ ?[A-Z]+-[1-9][0-9]* ?$/.test(markdown[1]!) ? named(inner) : `\`${named(markdown[1]!)}\``}"`;
+  return `"${markdown === null || /^ ?[A-Z]+-[1-9][0-9]* ?$/.test(markdown[1]!) ? named(inner, true) : `\`${named(markdown[1]!, true)}\``}"`;
 }
 
 /** A text of a diagram with each of its quoted texts, and with `bars` each of its texts between bars, named as a text of its own, and each other part named as it stands. */
-function partsNamed(text: string, named: (text: string) => string, bars: boolean): string {
-  return text.replace(bars ? /"[^"]*"|\|[^|]*\||[^"|]+/g : /"[^"]*"|[^"]+/g, (part) => (part.startsWith('"') || (bars && part.startsWith('|')) ? shownNamed(part, named) : named(part)));
+function partsNamed(text: string, named: DiagramNamer, bars: boolean): string {
+  return text.replace(bars ? /"[^"]*"|\|[^|]*\||[^"|]+/g : /"[^"]*"|[^"]+/g, (part) => (part.startsWith('"') || (bars && part.startsWith('|')) ? shownNamed(part, named) : named(part, false)));
 }
 
 /** The lines of a flowchart that style or link what is drawn, and its comments: `diagramFailures` reads no label in them. */
@@ -263,13 +278,13 @@ function edgeTextAt(line: string, at: number): { readonly start: number; readonl
  * title of a subgraph, between brackets or, with none, the rest of its
  * line. Node ids are left as they are.
  */
-function flowchartLineNamed(line: string, named: (text: string) => string): string {
+function flowchartLineNamed(line: string, named: DiagramNamer): string {
   if (flowchartUnread.test(line)) return line.replace(/"[^"]*"|\|[^|]*\|/g, (shown) => shownNamed(shown, named));
   const subgraph = /^([ \t]*subgraph\b)(.*)$/.exec(line);
   if (subgraph !== null) {
     const rest = subgraph[2]!;
     const bracketed = subgraphBracketed.exec(rest);
-    if (bracketed !== null) return `${subgraph[1]!}${bracketed[1]!}${named(bracketed[2]!)}${bracketed[3]!}`;
+    if (bracketed !== null) return `${subgraph[1]!}${bracketed[1]!}${named(bracketed[2]!, false)}${bracketed[3]!}`;
     // A title alone is shown whole; an id with a quoted title between brackets keeps its id.
     return `${subgraph[1]!}${rest.includes('[') ? rest.replace(/"[^"]*"/g, (quoted) => shownNamed(quoted, named)) : partsNamed(rest, named, false)}`;
   }
@@ -303,7 +318,7 @@ function flowchartLineNamed(line: string, named: (text: string) => string): stri
     let close = at + 2;
     while (close < line.length && line.charAt(close) !== '}') close = line.charAt(close) === '"' ? line.indexOf('"', close + 1) + 1 || line.length : close + 1;
     if (close === line.length) return `${out}${line.slice(at)}`;
-    const body = line.slice(at + 2, close).replace(/"[^"]*"|[^"]+/g, (part) => (part.startsWith('"') ? shownNamed(part, named) : part.replace(shapeLabel, (_whole, open: string, value: string) => `${open}${named(value)}`)));
+    const body = line.slice(at + 2, close).replace(/"[^"]*"|[^"]+/g, (part) => (part.startsWith('"') ? shownNamed(part, named) : part.replace(shapeLabel, (_whole, open: string, value: string) => `${open}${named(value, false)}`)));
     out += `@{${body}}`;
     at = close + 1;
   }
@@ -323,7 +338,11 @@ function colonOf(line: string): number {
  * A diagram as the review posts it, each id of the run in `names`
  * replaced by its name in each text the diagram shows, as `diagramFailures`
  * reads them (R4 of the finding names in the review), each named as prose
- * is and as the start of a sentence; or null when an id of the run is left
+ * is and as the start of a sentence, the words after the name of a
+ * finding that the review does not show only in a text that takes any
+ * character, between double quotes or after the colon of a message, a
+ * transition or a state (R7 of the minor findings in the posted review);
+ * or null when an id of the run is left
  * in it as the identifier of a node, a participant or a state, which
  * Mermaid can show and the form cannot name. An id left where prose keeps
  * one, in a path, a URL or longer code, or on a comment line, does not
@@ -334,9 +353,9 @@ export function namedInDiagram(diagram: string, names: ReadonlyMap<string, Named
   const lines = diagram.split('\n');
   const headerAt = lines.findIndex((line) => line.trim() !== '');
   const kind = diagramKind(lines[headerAt]?.trim() ?? '');
-  const named = (text: string): string => {
+  const named: DiagramNamer = (text, free) => {
     const lead = /^\s*/.exec(text)![0];
-    return `${lead}${namedFindings(text.slice(lead.length), names, naming)}`;
+    return `${lead}${namedFindings(text.slice(lead.length), names, naming, free)}`;
   };
   const labelled = (text: string): string => text.replace(/"[^"]*"|\|[^|]*\|/g, (shown) => shownNamed(shown, named));
   let inNote = false;
@@ -344,7 +363,7 @@ export function namedInDiagram(diagram: string, names: ReadonlyMap<string, Named
     if (index <= headerAt) return line;
     if (inNote) {
       if (/^\s*end\s+note\s*$/i.test(line)) inNote = false;
-      else return named(line);
+      else return named(line, false);
       return line;
     }
     if (kind === 'state' && /^\s*note\s/i.test(line) && !line.includes(':')) {
@@ -355,7 +374,7 @@ export function namedInDiagram(diagram: string, names: ReadonlyMap<string, Named
     const label = kind === 'sequence' ? sequenceLabel.exec(line) : null;
     if (label !== null) return `${label[1]!}${partsNamed(label[2]!, named, false)}`;
     const colon = colonOf(line);
-    if (colon !== -1) return `${labelled(line.slice(0, colon))}:${named(line.slice(colon + 1))}`;
+    if (colon !== -1) return `${labelled(line.slice(0, colon))}:${named(line.slice(colon + 1), true)}`;
     return labelled(line);
   }).join('\n');
   return holdsId(result, names) ? null : result;
