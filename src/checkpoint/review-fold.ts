@@ -619,17 +619,12 @@ const configuredV22: Reducer<ReviewConfigurationV22> = (state, payload, event) =
  * whose state says so, as its publications are prepared at
  * `publish.prepared@4` (TD4, TD7 of a policy that approves with any worst
  * case).
+ * Version 24 shares this reducer with settings record 11, which also holds
+ * the 2 values of the minor findings and the general setting (R1, R12, TD5
+ * of the minor findings in the posted review), as its publications are
+ * prepared at `publish.prepared@5`.
  */
-const configuredV23: Reducer<ReviewConfigurationV23> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true, worstCaseLimits: true }, '21', payload.settings.values['related.repositories']);
-
-/**
- * Version 24 of the configuration: version 23's payload with its settings
- * at version 11 of the record, which holds the 2 values of the minor
- * findings and the general setting (R1, R12, TD5 of the minor findings in
- * the posted review), held to each rule of version 23 and with the limits
- * of its state, as its publications are prepared at `publish.prepared@5`.
- */
-const configuredV24: Reducer<ReviewConfigurationV24> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true, worstCaseLimits: true }, '21', payload.settings.values['related.repositories']);
+const configuredV23: Reducer<ReviewConfigurationV23 | ReviewConfigurationV24> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true, worstCaseLimits: true }, '21', payload.settings.values['related.repositories']);
 
 /**
  * Version 19 of the configuration: version 17's payload with its settings
@@ -1268,7 +1263,7 @@ export const reviewReducers = {
   'review.configured@21': configuredV19,
   'review.configured@22': configuredV22,
   'review.configured@23': configuredV23,
-  'review.configured@24': configuredV24,
+  'review.configured@24': configuredV23,
   'limits.changed@1': limitsChanged,
   'phase.started@1': phaseStarted,
   'phase.started@2': phaseStarted,
