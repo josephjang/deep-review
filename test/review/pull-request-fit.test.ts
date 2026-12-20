@@ -8,7 +8,7 @@ interface Built {
   readonly number: number;
   readonly severity?: 'critical' | 'major' | 'minor';
   readonly decision?: 'fix' | 'ask' | 'leave' | null;
-  readonly place?: 'line' | 'body';
+  readonly place?: 'line' | 'body' | 'minor-list' | 'not-in-the-review';
   readonly verdict?: 'CONFIRMED' | 'PLAUSIBLE';
   /** The writer's text of a finding left as is. */
   readonly leftText?: boolean;
@@ -94,6 +94,29 @@ describe('the order of what leaves a body that does not fit', () => {
       'line:3',
       'floor',
     ]);
+  });
+
+  it('takes a finding the list of the minor findings holds in full as one in full: its record in row 3, its text before the list, and its record in row 10 when it waits on a person; a finding the review does not show has no step (R8, TD10 of the minor findings in the posted review)', () => {
+    const order = orderOf([
+      { number: 1 },
+      { number: 2, severity: 'minor', place: 'minor-list' },
+      { number: 3, severity: 'minor', place: 'minor-list', decision: 'ask' },
+      { number: 4, severity: 'minor', place: 'minor-list' },
+      { number: 5, severity: 'minor' },
+      { number: 6, severity: 'minor', place: 'not-in-the-review' },
+    ], { areaDiagram: true });
+    assert.deepEqual(order, [
+      'static-explanation',
+      'record:5', 'record:4', 'record:2', 'record:1',
+      'diagrams',
+      'text:4', 'text:2',
+      'minor-index',
+      'text:5', 'text:1',
+      'line:5',
+      'record:3',
+      'floor',
+    ]);
+    assert.ok(!orderOf([{ number: 1 }, { number: 2, severity: 'minor', place: 'not-in-the-review' }]).includes('minor-index'), 'a list that would hold only findings the review does not show is no piece');
   });
 
   it('takes the records of the findings left as is before the record of any finding in full, whatever their numbers (R3)', () => {

@@ -26,6 +26,7 @@
  */
 import { decisionOf, ownPersonOrigin, standingAnswer, standingAnswers } from '../checkpoint/answer-state.ts';
 import type { PullRequestFacts } from '../checkpoint/events.ts';
+import { minorSettingNames, recordedMinorOf } from '../checkpoint/publish-fold.ts';
 import { repositoryConfigPath } from '../config/files.ts';
 import { approvingPolicies, leftBySettingOf, type ApprovalDecision, type ApprovalOutcome } from './approval.ts';
 import { repositoryLocation } from '../checkpoint/review-fold.ts';
@@ -43,9 +44,9 @@ import { findCitations, type FoundCitation } from '../related/citations.ts';
 import { parseIdentity, sameIdentity } from '../related/identity.ts';
 import { shownCommitLength } from '../related/scope.ts';
 import type { CitationResult } from './vocabulary.ts';
-import { firstFit, fitOrder, leftOutOf, nothingLeftOut, takes, type FitStep, type LeftOut } from './pull-request-fit.ts';
+import { firstFit, fitOrder, leftOutOf, nothingLeftOut, takes, waitsOnPerson, type FitStep, type LeftOut } from './pull-request-fit.ts';
 import type { ApprovalSource, DecisionValue, LeftOutKind, LineNote, PullRequestWords, RecordedSpeaker, WriterPart } from './pull-request-words.ts';
-import { acts, answeredQuestion, areaDiagramsShown, asksLate, asksNow, contradictedNow, coreDiagramShown, editsNow, findingDiagramShown, formViewOf, hasRecord, inFull, isMinor, leftAsIs, leftNoticeOf, listedLater, majorActing, minorActing, needLineOf, needOf, openDeparture, openQuestion, plausibleFix, waitingNeeds, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type Need, type PullRequestFormInput } from './pull-request-view.ts';
+import { acts, answeredQuestion, areaDiagramsShown, asksLate, asksNow, contradictedNow, coreDiagramShown, editsNow, findingDiagramShown, formViewOf, hasRecord, inFull, inList, isMinor, leftAsIs, leftNoticeOf, listedLater, majorActing, minorActing, needLineOf, needOf, notShown, openDeparture, openQuestion, plausibleFix, waitingNeeds, type FindingLocation, type FindingPlacement, type FindingView, type FormView, type Need, type PullRequestFormInput } from './pull-request-view.ts';
 import { shortRunId } from './runs.ts';
 import { choicesShown } from './state.ts';
 import { approvalPolicies, riskGrades, severities, type ApprovingPolicy, type ChangeConditionName, type FindingPlace, type PlaceReason, type RiskGrade } from './vocabulary.ts';
@@ -348,11 +349,21 @@ type ShownAs = 'block' | 'item' | 'line' | 'none';
  * with its anchor and its line; `line`, a major finding in full whose text
  * left, as its line in its area with no anchor; `none`, a finding the body
  * no longer holds, a finding left as is that a `left` step took, a minor
- * finding whose line left, and every finding at the floor.
+ * finding whose line left, and every finding at the floor. A finding the
+ * review does not show is `none`; one that the list of the minor findings
+ * holds in full is its block in the list, its item there once its text
+ * left, and, once the list left, its block in the fold of the minor
+ * findings that need a person when it waits on a person and `none` when
+ * it does not (R4, R8, TD10 of the minor findings in the posted review).
  */
 function shownAs(view: Page, finding: FindingView): ShownAs {
   if (view.leftOut.floor) return 'none';
   const { id } = finding.finding;
+  if (notShown(finding)) return 'none';
+  if (inList(finding)) {
+    if (view.leftOut.minorIndex) return waitsOnPerson(finding) ? 'block' : 'none';
+    return takes(view.leftOut, id, 'text') ? 'item' : 'block';
+  }
   if (!acts(finding)) return takes(view.leftOut, id, 'left') ? 'none' : 'block';
   if (!takes(view.leftOut, id, 'text')) return 'block';
   if (!isMinor(finding)) return 'line';
@@ -375,10 +386,11 @@ const verdictText = (view: FormView, finding: FindingView): string => [finding.f
 /** Recorded words of another worker under the label that names it (R8 of the review in the writer's words), already cleaned by the Speaker. */
 const recordedWords = (view: FormView, speaker: RecordedSpeaker, text: string): string => `${view.words.recorded[speaker]}: ${text}`;
 
-/** A finding's number as a link to where the body or its comment gives it, with the label that says finding; as text for a finding the body no longer holds. */
+/** A finding's number as a link to where the body or its comment gives it, with the label that says finding; as text for a finding the body no longer holds, and with the fixed words after it for one the review does not show (R7 of the minor findings in the posted review). */
 const findingRef = (view: Page, finding: FindingView): string => {
-  const href = hrefOf(view, finding);
   const said = `${view.words.findingLabel} ${String(finding.finding.number)}`;
+  if (notShown(finding)) return `${said} ${view.words.naming.notShown}`;
+  const href = hrefOf(view, finding);
   return href === null ? said : `[${said}](${href})`;
 };
 
@@ -406,15 +418,20 @@ const commentLostText = (view: Page, finding: FindingView): boolean => view.comm
 
 /**
  * Where a reader finds the text of a finding (parts 5 and 6 of `shortLine`
- * of the status first): the comment on its line, this body, or the fold of
- * its list for a finding left as is; or, when a step took its text, or the
- * fit took it from the comment on its line, the command that prints it. A
- * comment that lost only its record still holds the text, so it is named.
+ * of the status first): the comment on its line, this body, the list of
+ * the minor findings or, once that list left, the fold of the minor
+ * findings that need a person (R4, R8 of the minor findings in the posted
+ * review), or the fold of its list for a finding left as is; or, when a
+ * step took its text, or the fit took it from the comment on its line, the
+ * command that prints it. A comment that lost only its record still holds
+ * the text, so it is named.
  */
 function textPlace(view: Page, finding: FindingView): string {
   const { words } = view;
   if (finding.placement.place === 'line') {
     if (!commentLostText(view, finding)) return words.shortPlaces.line;
+  } else if (inList(finding)) {
+    if (shownAs(view, finding) === 'block') return words.shortPlaces[view.leftOut.minorIndex ? 'needFold' : 'list'];
   } else if (shownAs(view, finding) === 'block') return acts(finding) ? words.shortPlaces.body : words.shortPlaces[listedLater(finding) ? 'later' : 'left'];
   return labeledValue(words.printCommandLabel, codeSpan(reportCommand(view, finding.finding.number)));
 }
@@ -1073,8 +1090,11 @@ function approvalBlock(view: FormView, say: Speaker | null): string[][] {
     [words.policyFileRow, words.none, words.none],
   ]);
   const number = (id: string): string => String(view.brief.numbers.get(id) ?? '?');
+  // The name of a finding the review does not show says so (R7, R9 of the minor findings in the posted review).
+  const hidden = new Set(view.findings.filter(notShown).map((finding) => finding.finding.id));
+  const name = (id: string): string => `${words.findingLabel} ${number(id)}${hidden.has(id) ? ` ${words.naming.notShown}` : ''}`;
   const answers = used.length === 0 ? [] : [factsLine([
-    [words.answersUsedLabel, valueList(used.slice(0, maxNamedAnswers).map((given) => `${words.findingLabel} ${number(given.finding)}: ${words.optionLabel} ${String(given.option + 1)}, ${words.optionValues[given.edits ? 'edits' : 'keeps']}`))],
+    [words.answersUsedLabel, valueList(used.slice(0, maxNamedAnswers).map((given) => `${name(given.finding)}: ${words.optionLabel} ${String(given.option + 1)}, ${words.optionValues[given.edits ? 'edits' : 'keeps']}`))],
     ...(used.length > maxNamedAnswers ? [[words.otherAnswersLabel, String(used.length - maxNamedAnswers)] as const] : []),
   ])];
   return [[head], [words.policyMeanings[policy]], [words.approvalNotices[approvalSourceOf(approval)]], unconfirmedLine(view, approved, say), details(words.approvalMoreSummary, table, answers, leftBySettingLine(view, findings), [notUsedLine(view, policy, approval)], looksItems(view), repositoryLine(view, say))];
@@ -1307,7 +1327,49 @@ function statusLines(view: Page): string[][] {
     // The links leave at the floor, which holds no list whose length a run decides (RK3 of the consistency fixes).
     ...(view.leftOut.floor || changed.length === 0 ? [] : [[current.changedByOrigin, findingRefs(view, changed.map((finding) => finding.finding.number))] as const]),
   ])]];
-  return [table, ...currentLine, view.fixPass === 'continued' ? [words.continuedNotice] : []];
+  return [table, ...currentLine, ...notShownLines(view), view.fixPass === 'continued' ? [words.continuedNotice] : []];
+}
+
+/** The minor findings that the review does not show whose decision is `decision`. */
+const notShownOf = (view: FormView, decision: 'fix' | 'ask'): FindingView[] => view.findings.filter((finding) => notShown(finding) && finding.decision?.decision === decision);
+
+/**
+ * The setting of the minor findings of `decision` as the run recorded it,
+ * as one sentence of the words of its language: its name, its value, and
+ * the words of the layer that gave it, which name the general setting when
+ * that gave the value (R4, R5, R16 of the minor findings in the posted
+ * review). Only a run that records the settings places a finding by them.
+ */
+function minorSettingFact(view: FormView, decision: 'fix' | 'ask'): string {
+  const recorded = recordedMinorOf(view.review);
+  if (recorded === null) throw new Error(`Run ${view.state.id} places a minor finding by a setting it did not record`);
+  const { words } = view;
+  const { value, layer, general } = recorded[decision];
+  const layerText = general && layer !== 'default' ? words.generalLayers[layer] : words.layers[layer];
+  return `${words.settingWords.label}: ${codeSpan(minorSettingNames[decision])} = ${codeSpan(value)}, ${words.settingWords.setBy} ${layerText}.`;
+}
+
+/**
+ * The lines below the status table of the minor fixes and of the minor
+ * questions that the review does not show, each with its count and its
+ * setting, the fixes first; a line is absent when its count is 0 (R5 of
+ * the minor findings in the posted review). The body and the floor give
+ * them.
+ */
+function notShownLines(view: FormView): string[][] {
+  return (['fix', 'ask'] as const).flatMap((decision) => {
+    const count = notShownOf(view, decision).length;
+    if (count === 0) return [];
+    const lines = view.words.notShownLines;
+    const sentences = decision === 'fix' ? [lines.fixNeeds, minorSettingFact(view, decision), lines.report] : [minorSettingFact(view, decision), lines.report, lines.answer];
+    return [[[`${lines[decision]}: ${String(count)}${lines.countEnd}`, ...sentences].join(' ')]];
+  });
+}
+
+/** The fact of the questions that the review does not show, as what needs a person and the floor give it, none when there are none (R6 of the minor findings in the posted review). */
+function questionsNotShownFact(view: FormView): (readonly [string, string])[] {
+  const count = notShownOf(view, 'ask').length;
+  return count === 0 ? [] : [[view.words.questionsNotShownLabel, String(count)]];
 }
 
 /** The cell of the risk in the status table: deep-review's grade, with the worst case when it differs and a person's grade in parentheses; for a run whose assessment failed, the fixed value with a person's grade, which an approval can use (TD7); for an older run, its fixed value. */
@@ -1438,6 +1500,8 @@ function floorBody(view: Page): string {
   const looks = [...noCondition, ...reasons.map((reason) => lookLabel(view, reason))].map((item) => `- ${item}`);
   // Every finding whose need is a choice to settle or a new review, even one with a reviewed departure or an answered question, since the floor lists no item that would name its need, so what needs a person names each finding the status table counts.
   const others = view.findings.filter((finding) => otherNeedOf(finding) !== null).length;
+  // The questions the review does not show come first, as what needs a person gives them (R6 of the minor findings in the posted review).
+  const floorNeeds = [...questionsNotShownFact(view), ...(others === 0 ? [] : [[words.otherNeedsLabel, String(others)] as const])];
   const kinds = gapLabels(view);
   // The fixed line that no check ran, or that the fix pass runs them, first, as the full body gives it, so the floor claims no coverage the run did not have.
   const gaps = [checksLine(view), ...(kinds.length === 0 ? [factsLine([[words.gapsLabel, words.none]])] : kinds)].map((item) => `- ${item}`);
@@ -1450,7 +1514,7 @@ function floorBody(view: Page): string {
     ...nextLines(view),
     [words.needsHeading],
     answerLine(view),
-    others === 0 ? [] : [factsLine([[words.otherNeedsLabel, String(others)]])],
+    floorNeeds.length === 0 ? [] : [factsLine(floorNeeds)],
     [words.looksHeading],
     [words.looksNotice],
     looks,
@@ -1646,11 +1710,14 @@ function reasonsToLook(view: Page, say: Speaker): string[] {
  * each fix against a written rule, its name a link only to a block the
  * body holds, its place and where its text is, with what else it needs
  * from a person, then the writer's text and its facts; the notice of how
- * a person answers with the command; and the line of the other findings
- * that wait on a person. With no item, one line of facts: no question, no
- * fix against a written rule, the count of the reasons to look as a link
- * to where a person should look, or that there are none or that none was
- * judged, and the other findings that wait.
+ * a person answers with the command; and the line of the questions the
+ * review does not show and of the other findings that wait on a person.
+ * With no item, one line of facts: no question, or the count of the
+ * questions the review does not show, no fix against a written rule, the
+ * count of the reasons to look as a link to where a person should look,
+ * or that there are none or that none was judged, and the other findings
+ * that wait. A question the review does not show has no item (R6 of the
+ * minor findings in the posted review).
  */
 function needsSection(view: Page, say: Speaker): Section {
   const { words } = view;
@@ -1661,7 +1728,7 @@ function needsSection(view: Page, say: Speaker): Section {
     return `- ${[`**${label}: ${findingName(view, finding)}**${place} (${where}).`, ...text, factsLine(facts)].join(' ')}`;
   };
   const questions = view.findings.flatMap((finding) => {
-    if (!asksQuestion(finding)) return [];
+    if (!asksQuestion(finding) || notShown(finding)) return [];
     const { question } = finding;
     const action = finding.written?.action ?? null;
     const text = action === null ? [recordedWords(view, 'decider', say.sentence(question.question))] : [sentenceText(say.prose(action))];
@@ -1680,10 +1747,13 @@ function needsSection(view: Page, say: Speaker): Section {
     return `${findingName(view, finding)} (${valueList([words.needValues[need], ...place, textPlace(view, finding)])})`;
   });
   const other = others.length === 0 ? [] : [[words.otherNeedsLabel, valueList(others)] as const];
-  if (items.length > 0) return { lines: blocks([words.needsHeading], items, answerLine(view), other.length === 0 ? [] : [factsLine(other)]) };
+  const hidden = questionsNotShownFact(view);
+  const after = [...hidden, ...other];
+  if (items.length > 0) return { lines: blocks([words.needsHeading], items, answerLine(view), after.length === 0 ? [] : [factsLine(after)]) };
   const reasons = lookReasonsOf(view).length;
   const looks = reasons > 0 ? `[${String(reasons)}](#${looksAnchor})` : noConditionsValue(view);
-  return { lines: blocks([words.needsHeading], [factsLine([[words.questionsLabel, words.none], [words.departuresLabel, words.none], [words.conditionsLabel, looks], ...other])]) };
+  const questionsFact = hidden.length === 0 ? [[words.questionsLabel, words.none] as const] : hidden;
+  return { lines: blocks([words.needsHeading], [factsLine([...questionsFact, [words.departuresLabel, words.none], [words.conditionsLabel, looks], ...other])]) };
 }
 
 /**
@@ -1695,8 +1765,10 @@ function needsSection(view: Page, say: Speaker): Section {
  */
 function answerLine(view: FormView): string[] {
   const { words } = view;
-  const questions = view.findings.some(openQuestion);
-  const departures = view.findings.some(openDeparture);
+  // A question the review does not show has no item, so no flag is given for it (R6 of the minor findings in the posted review).
+  const shown = view.findings.filter((finding) => !notShown(finding));
+  const questions = shown.some(openQuestion);
+  const departures = shown.some(openDeparture);
   if (!questions && !departures) return [];
   const flags = [...(questions ? ['--option <k>'] : []), ...(departures ? ['--accept', '--reject'] : [])].map(codeSpan);
   return [`${words.bodyAnswerNotices[view.fixPass]} ${factsLine([[words.commandLabel, codeSpan(`deep-review ${answerArguments(view.state.id, '<n>', '').trimEnd()}`)], [words.flagsLabel, valueList(flags)]])}`];
@@ -1943,20 +2015,61 @@ function outsideSection(view: Page, say: Speaker): Section {
  * its count and the short lines of its findings in the order of rank.
  * When the order took the list, the same counts as one line of facts and
  * the notice in place of the fold. None when no minor finding acts.
+ *
+ * A finding the review does not show is not in it and not counted (R6 of
+ * the minor findings in the posted review). A finding that the list holds
+ * in full is its block, and the notices of R4 open the fold: one for each
+ * setting that put a finding in it, and the last sentence, or the
+ * sentence of R8 when the order took texts of the list. In each group the
+ * blocks of the findings that wait on a person come first, then the other
+ * blocks, then the short lines, each in the order of rank; a finding whose
+ * text the order took is a short line with its anchor (R4, R8, TD7). Once
+ * the order took the list, the blocks of the findings that wait on a
+ * person stay in a fold of their own below the counts and the notice of
+ * R8, which takes the place of the notice of before (TD10).
  */
 function minorFold(view: Page, say: Speaker): string[] {
   const { words } = view;
-  const minor = minorActing(view);
+  const minor = minorActing(view).filter((finding) => !notShown(finding));
   if (minor.length === 0) return [];
   const labels = words.minorLabels;
   const counts = (['fix', 'ask'] as const).map((decision) => [words.minorFoldLabels[decision], String(minor.filter((finding) => finding.decision?.decision === decision).length)] as const);
   // A finding whose kind the writer did not give is a group apart, after the code, not with it.
   const groups = (['user', 'code', 'none'] as const).map((kind) => [labels[kind], minor.filter((finding) => (finding.kind ?? 'none') === kind)] as const).filter(([, found]) => found.length > 0);
+  const listed = minor.filter(inList);
+  const block = (finding: FindingView): boolean => inList(finding) && shownAs(view, finding) === 'block';
   if (view.leftOut.minorIndex) {
-    return blocks([factsLine([[labels.total, String(minor.length)], ...counts.map(([label, count]) => [capitalized(label), count] as const), ...groups.map(([label, found]) => [label, String(found.length)] as const)])], [words.minorCut]);
+    const countLine = [factsLine([[labels.total, String(minor.length)], ...counts.map(([label, count]) => [capitalized(label), count] as const), ...groups.map(([label, found]) => [label, String(found.length)] as const)])];
+    const kept = listed.filter(block);
+    if (kept.length === 0) return blocks(countLine, [words.minorCut]);
+    return blocks(countLine, [words.minorNeedCut], details(words.minorNeedSummary, ...kept.map((finding) => inFullBlock(view, finding, say))));
   }
   const title = `${labeledValue(labels.total, String(minor.length))} (${valueList(counts.map(([label, count]) => labeledValue(label, count)))})`;
-  return details(title, ...groups.flatMap(([label, found]) => [[factsLine([[label, String(found.length)]])], found.map((finding) => `- ${shortLine(view, finding, say)}`)]));
+  return details(title, ...minorListNotices(view, listed), ...groups.flatMap(([label, found]) => {
+    const shown = found.filter(block);
+    const lines = found.filter((finding) => !block(finding));
+    return [
+      [factsLine([[label, String(found.length)]])],
+      ...[...shown.filter(waitsOnPerson), ...shown.filter((finding) => !waitsOnPerson(finding))].map((finding) => inFullBlock(view, finding, say)),
+      lines.map((finding) => `- ${inList(finding) ? `<a id="${findingAnchor(finding.finding.number)}"></a>` : ''}${shortLine(view, finding, say)}`),
+    ];
+  }));
+}
+
+/**
+ * The notices that open the list of the minor findings when it holds a
+ * finding in full (R4 of the minor findings in the posted review): one for
+ * each setting that put a finding in it, the fixes first, each with the
+ * setting as the run recorded it, then the last sentence; or, when the
+ * order took the texts of some of them, the sentence of R8 with their
+ * count in its place. None when the list holds no finding in full.
+ */
+function minorListNotices(view: Page, listed: readonly FindingView[]): string[][] {
+  if (listed.length === 0) return [];
+  const { words } = view;
+  const decisions = (['fix', 'ask'] as const).filter((decision) => listed.some((finding) => finding.decision?.decision === decision));
+  const cut = listed.filter((finding) => shownAs(view, finding) === 'item').length;
+  return [...decisions.map((decision) => [`${words.minorListNotices[decision]} ${minorSettingFact(view, decision)}`]), [cut === 0 ? words.minorListNotices.texts : `${words.minorTextsCut.before} ${String(cut)}${words.minorTextsCut.after}`]];
 }
 
 /**
@@ -2100,7 +2213,7 @@ function postsWriterText(view: Page): boolean {
  * text. `needsSection` lists every question and departure, wherever the
  * finding is and whatever the order took from it, until the floor.
  */
-const postsNeedsText = (finding: FindingView): boolean => (asksQuestion(finding) && (finding.written?.action ?? null) !== null)
+const postsNeedsText = (finding: FindingView): boolean => (asksQuestion(finding) && !notShown(finding) && (finding.written?.action ?? null) !== null)
   || (finding.departure !== null && (finding.written?.fix?.departure ?? null) !== null);
 
 /**
@@ -2240,7 +2353,8 @@ function stepBounds(view: FormView, order: readonly FitStep[], whole: string, ca
   const links = new Map<string, number>();
   for (const [, number] of whole.matchAll(/\]\(#finding-(\d+)\)/g)) links.set(number!, (links.get(number!) ?? 0) + 1);
   const size = (lines: readonly string[]): number => lines.join('\n').length + 2;
-  const bounds = new Map(view.findings.filter((finding) => finding.placement.place === 'body').map((finding) => {
+  // A finding that the list of the minor findings holds in full has its block there (R8, TD10 of the minor findings in the posted review).
+  const bounds = new Map(view.findings.filter((finding) => finding.placement.place === 'body' || inList(finding)).map((finding) => {
     const block = acts(finding) ? inFullBlock(page, finding, say) : leftBlock(page, finding, say);
     const link = (links.get(String(finding.finding.number)) ?? 0) * `[](#${findingAnchor(finding.finding.number)})`.length;
     return [finding.finding.id, size(block) + size([shortLine(page, finding, say)]) + link + stepElsewhere] as const;

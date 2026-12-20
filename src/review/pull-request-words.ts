@@ -157,7 +157,7 @@ export interface PullRequestWords {
   /** The word before what a finding needs from a person, in a short line and an item of what needs a person. */
   readonly needsWord: string;
   /** Where a reader finds the text of a finding, in a short line, an item of what needs a person and the line of the other findings that need a person. */
-  readonly shortPlaces: Readonly<Record<'line' | 'body' | 'left' | 'later', string>>;
+  readonly shortPlaces: Readonly<Record<'line' | 'body' | 'left' | 'later' | 'list' | 'needFold', string>>;
   readonly otherNeedsLabel: string;
   readonly looksHeading: string;
   readonly looksNotice: string;
@@ -279,6 +279,33 @@ export interface PullRequestWords {
   /** The words of the counts in parentheses in the title of the fold of the minor findings, by the demand as decided. */
   readonly minorFoldLabels: Readonly<Record<'fix' | 'ask', string>>;
   readonly minorCut: string;
+  /** The notices of the list of the minor findings when it holds a finding in full (R4, R8 of the minor findings in the posted review): one for each setting that put a finding in it, and the last sentence. When the fit took texts of the list, the form gives in place of the last sentence the words `before` of `minorTextsCut`, a space, their count, and the words `after`, which start right after the count. */
+  readonly minorListNotices: Readonly<Record<'fix' | 'ask' | 'texts', string>>;
+  readonly minorTextsCut: Readonly<Record<'before' | 'after', string>>;
+  /** The title of the fold of the minor findings that need a person, which stays when the list leaves, and the notice in place of `minorCut` above it (R8 of the minor findings in the posted review). */
+  readonly minorNeedSummary: string;
+  readonly minorNeedCut: string;
+  /**
+   * The sentence of a setting of the minor findings (R4, R5 of the minor
+   * findings in the posted review): the form gives `label`, the setting
+   * and its value, then `setBy` and the words of its layer. When the
+   * general setting gave the value, the words of its layer are those of
+   * `generalLayers`, which name it (R16).
+   */
+  readonly settingWords: Readonly<Record<'label' | 'setBy', string>>;
+  readonly generalLayers: Readonly<Record<Exclude<Layer, 'default'>, string>>;
+  /**
+   * The pieces of the lines below the status table of the minor fixes and
+   * of the minor questions that the review does not show (R5 of the minor
+   * findings in the posted review): the label of each count, the end of a
+   * count, which starts right after the count, the sentence of what such
+   * a fix needs, the sentence of the report and the sentence of the
+   * answer. The form gives the label, the count and its end, then the
+   * sentences with the sentence of the setting. The label of the count of
+   * such questions in what needs a person (R6) follows.
+   */
+  readonly notShownLines: Readonly<Record<'fix' | 'ask' | 'countEnd' | 'fixNeeds' | 'report' | 'answer', string>>;
+  readonly questionsNotShownLabel: string;
   readonly outsideHeading: string;
   readonly outsideNotice: string;
 
@@ -554,7 +581,7 @@ const english: PullRequestWords = {
   commandLabel: 'Command',
   flagsLabel: 'With one of',
   needsWord: 'needs',
-  shortPlaces: { line: 'comment on that line', body: 'text in this body', left: 'text in the fold of the findings left as is', later: 'text in the fold of the findings for a later change' },
+  shortPlaces: { line: 'comment on that line', body: 'text in this body', left: 'text in the fold of the findings left as is', later: 'text in the fold of the findings for a later change', list: 'text in the list of the minor findings', needFold: 'text in the fold of the minor findings that need a person' },
   otherNeedsLabel: 'Other findings that need a person',
   looksHeading: '### Where a person should look',
   looksNotice: 'Nothing waits on the items of this section, and no command answers them.',
@@ -755,11 +782,31 @@ const english: PullRequestWords = {
     refuted: englishRefuted,
     starting: capitalized,
     particle: (_name, particle) => particle,
+    notShown: '(not in this review)',
   },
 
   minorLabels: { total: 'Minor findings', user: 'Reach what a user sees', code: 'About the code alone', none: 'Reach not given' },
   minorFoldLabels: { fix: 'to fix', ask: 'to ask' },
   minorCut: 'To fit the length that GitHub takes, the list of the minor findings is left out. The report of the run holds them all.',
+  minorListNotices: {
+    fix: 'This review puts no line comment on a minor finding to fix.',
+    ask: 'This review puts no line comment on a minor finding to ask about.',
+    texts: 'This list holds the text of each such finding that is in this review.',
+  },
+  minorTextsCut: { before: 'To fit the length that GitHub takes, this list does not hold the text of', after: ' of these findings. The line of each one gives the command that prints it.' },
+  minorNeedSummary: 'The minor findings that need a person',
+  minorNeedCut: 'To fit the length that GitHub takes, the list of the minor findings is left out. Only the minor findings that need a person stay, in the fold below. The report of the run holds them all.',
+  settingWords: { label: 'Setting', setBy: 'set by' },
+  generalLayers: { operator: '`publish.minor.all` in the operator\'s file', repository: '`publish.minor.all` in the repository\'s file', clone: '`publish.minor.all` in the clone\'s file', invocation: '`publish.minor.all` in the --config file', flag: '`publish.minor.all` in a flag' },
+  notShownLines: {
+    fix: 'Minor fixes not in this review',
+    ask: 'Minor questions not in this review',
+    countEnd: '.',
+    fixNeeds: 'Each one has the verdict `CONFIRMED` and needs nothing from a person.',
+    report: 'The report of the run holds each one, and that report is only on the machine that ran the review.',
+    answer: 'The operator answers with `deep-review answer`.',
+  },
+  questionsNotShownLabel: 'Questions not in this review',
   outsideHeading: '### Findings outside the diff',
   outsideNotice: 'GitHub takes a line comment only on a line of the diff. No finding below has such a line.',
 
@@ -1010,7 +1057,7 @@ const korean: PullRequestWords = {
   commandLabel: '명령',
   flagsLabel: '함께 쓰는 옵션 (하나)',
   needsWord: '필요:',
-  shortPlaces: { line: '해당 줄의 댓글', body: '이 본문에 있음', left: '처음에 그대로 둔 지적 사항 목록에 있음', later: '나중 변경으로 미룬 지적 사항 목록에 있음' },
+  shortPlaces: { line: '해당 줄의 댓글', body: '이 본문에 있음', left: '처음에 그대로 둔 지적 사항 목록에 있음', later: '나중 변경으로 미룬 지적 사항 목록에 있음', list: 'minor 지적 사항 목록에 있음', needFold: '엔지니어가 할 일이 있는 minor 지적 사항 목록에 있음' },
   otherNeedsLabel: '엔지니어가 할 일이 있는 다른 지적 사항',
   looksHeading: '### 엔지니어가 살펴볼 곳',
   looksNotice: '이 절의 항목을 기다리는 것은 없으며, 답변하는 명령도 없습니다.',
@@ -1224,11 +1271,31 @@ const korean: PullRequestWords = {
     refuted: koreanRefuted,
     starting: (name) => name,
     particle: koreanParticle,
+    notShown: '(이 리뷰에 없음)',
   },
 
   minorLabels: { total: 'minor 지적 사항', user: '사용자가 보는 것에 영향', code: '코드에만 관한 것', none: '영향 범위를 정하지 않음' },
   minorFoldLabels: { fix: '수정 필요', ask: '질문' },
   minorCut: 'GitHub가 받는 길이에 맞추느라 minor 지적 사항 목록은 뺐습니다. 실행 보고서에 모두 있습니다.',
+  minorListNotices: {
+    fix: '이 리뷰는 수정이 필요한 minor 지적 사항에 줄 댓글을 달지 않습니다.',
+    ask: '이 리뷰는 질문이 있는 minor 지적 사항에 줄 댓글을 달지 않습니다.',
+    texts: '이 리뷰에 있는 그런 지적 사항의 본문은 이 목록에 있습니다.',
+  },
+  minorTextsCut: { before: 'GitHub가 받는 길이에 맞추느라 이 목록에는 그런 지적 사항', after: '건의 본문이 없습니다. 각 지적 사항의 줄에 본문을 출력하는 명령이 있습니다.' },
+  minorNeedSummary: '엔지니어가 할 일이 있는 minor 지적 사항',
+  minorNeedCut: 'GitHub가 받는 길이에 맞추느라 minor 지적 사항 목록은 뺐습니다. 엔지니어가 할 일이 있는 minor 지적 사항만 아래 목록에 남겼습니다. 실행 보고서에 모두 있습니다.',
+  settingWords: { label: '설정', setBy: '정한 곳:' },
+  generalLayers: { operator: '운영자 설정 파일의 `publish.minor.all`', repository: '저장소 설정 파일의 `publish.minor.all`', clone: '클론 설정 파일의 `publish.minor.all`', invocation: '--config 파일의 `publish.minor.all`', flag: '명령줄 플래그의 `publish.minor.all`' },
+  notShownLines: {
+    fix: '이 리뷰에 없는 minor 수정 필요 지적 사항',
+    ask: '이 리뷰에 없는 minor 질문',
+    countEnd: '건.',
+    fixNeeds: '각각 판정이 `CONFIRMED`이고 엔지니어가 할 일이 없습니다.',
+    report: '실행 보고서에 모두 있으며, 그 보고서는 리뷰를 실행한 컴퓨터에만 있습니다.',
+    answer: '운영자가 `deep-review answer`로 답변합니다.',
+  },
+  questionsNotShownLabel: '이 리뷰에 없는 질문',
   outsideHeading: '### diff 밖의 지적 사항',
   outsideNotice: 'GitHub는 diff에 있는 줄에만 줄 댓글을 받습니다. 아래 지적 사항에는 그런 줄이 없습니다.',
 
