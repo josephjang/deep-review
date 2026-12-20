@@ -391,4 +391,21 @@ describe('the approval decision with each pair of values', () => {
       for (const each of heads) assert.deepEqual(each, heads[0]);
     });
   }
+
+  it('names an answer the conditions used for a finding the review does not show with the words of R7, and one for a shown finding with none', () => {
+    const words = pullRequestWordTables.en;
+    /** The line of the answers the conditions used, when they used SWEEP-1's option 1. */
+    const answersLine = (ask: MinorValue): string => {
+      const state = minorPullRequest({ fix: 'individual', ask }, [originDecisions[0]!, sweepAsked], 'minor-ok').fold();
+      const decided = decisionOf(state, 'minor-ok');
+      const { findings } = decided.approval.conditions;
+      assert.ok(decided.event === 'APPROVE' && findings !== null, 'an approval with the condition of the findings');
+      // The spread keeps the version of the recorded decision, which a union of the versions cannot say.
+      const approval = { ...decided, approval: { ...decided.approval, conditions: { ...decided.approval.conditions, findings: { ...findings, answers: [{ finding: 'SWEEP-1', option: 0, edits: false }] } } } } as ApprovalOutcome;
+      const body = renderedOf(state, null, filesWith(), { approval, places: placeFindings(state.review!, filesWith(), { fix: 'individual', ask }) }).body;
+      return body.split('\n').find((line) => line.includes(words.answersUsedLabel)) ?? '';
+    };
+    includes(answersLine('counted'), `${words.findingLabel} 2 ${words.naming.notShown}: ${words.optionLabel} 1`);
+    includes(answersLine('individual'), `${words.findingLabel} 2: ${words.optionLabel} 1`);
+  });
 });
