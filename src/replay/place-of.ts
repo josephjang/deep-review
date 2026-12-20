@@ -16,12 +16,9 @@ import type { ReviewState } from '../checkpoint/review-fold.ts';
 import { listed } from '../review/markdown.ts';
 import { minorValueOf, recordedValuesOf, type MinorValues } from '../review/pull-request-view.ts';
 import { rankedFindings, type ReportFinding } from '../review/state.ts';
-import { minorValues, type MinorValue, type PlaceReason } from '../review/vocabulary.ts';
+import { minorValues, type FindingPlace, type MinorValue, type PlaceReason } from '../review/vocabulary.ts';
 import { readRecordedRun } from './decider.ts';
 import { ReplayRefusedError } from './errors.ts';
-
-/** A place of a finding in a review. */
-type Place = 'line' | 'body' | 'minor-list' | 'not-in-the-review';
 
 /** What the script reads: the checkpoint, the run, and the value of each setting to apply, or null for the recorded one. */
 export interface PlaceOfOptions {
@@ -36,7 +33,7 @@ export interface PlaceOfResult {
   readonly runId: string;
   readonly recorded: MinorValues;
   readonly given: MinorValues;
-  readonly places: readonly { readonly finding: string; readonly reason: PlaceReason; readonly recorded: Place; readonly given: Place }[];
+  readonly places: readonly { readonly finding: string; readonly reason: PlaceReason; readonly recorded: FindingPlace; readonly given: FindingPlace }[];
   readonly counts: { readonly comments: number; readonly list: number; readonly notInTheReview: number };
 }
 
@@ -67,7 +64,7 @@ function reviewedAt(events: Parameters<typeof foldRun>[0], sequence: number): Ru
  * `ranked` holds the ranked findings of the run by id, built once for all
  * the places of the publication.
  */
-function givenPlace(review: ReviewState, ranked: ReadonlyMap<string, ReportFinding>, finding: string, recorded: { readonly place: Place; readonly reason: PlaceReason }, given: MinorValues): Place {
+function givenPlace(review: ReviewState, ranked: ReadonlyMap<string, ReportFinding>, finding: string, recorded: { readonly place: FindingPlace; readonly reason: PlaceReason }, given: MinorValues): FindingPlace {
   const entry = ranked.get(finding);
   if (entry === undefined) throw new ReplayRefusedError(`The posted publication places ${finding}, which the run did not rank`);
   const value = minorValueOf(review, entry, given);
@@ -91,6 +88,6 @@ export function placeOfRecorded(options: PlaceOfOptions): PlaceOfResult {
   const given = { fix: valueOf('fix', options.fix, recorded.fix), ask: valueOf('ask', options.ask, recorded.ask) };
   const ranked = new Map(rankedFindings(review).map((entry) => [entry.finding.id, entry]));
   const places = publication.prepared.places.map((place) => ({ finding: place.finding, reason: place.reason, recorded: place.place, given: givenPlace(review, ranked, place.finding, place, given) }));
-  const count = (place: Place): number => places.filter((entry) => entry.given === place).length;
+  const count = (place: FindingPlace): number => places.filter((entry) => entry.given === place).length;
   return { runId: recordedRun.runId, recorded, given, places, counts: { comments: count('line'), list: count('minor-list'), notInTheReview: count('not-in-the-review') } };
 }
