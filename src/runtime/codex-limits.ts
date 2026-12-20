@@ -19,8 +19,18 @@ const usageLimitPhrase = /\byou(?:'|’)ve hit your usage limit\b/i;
 /** A 429, by the HTTP status the provider sent, in whichever sentence Codex puts it (D3). */
 const rateLimitPhrase = /\b429 Too Many Requests\b/;
 
-/** The reset of the usage limit: the text after `try again at`, up to the end of its sentence. */
-const resetPhrase = /\btry again at (?<when>[^\n]*?)(?:\.?\s*$|\.\s|\n)/i;
+/** Where the reset of the usage limit starts: after `try again at`, in any case. */
+const resetStart = /\btry again at /i;
+
+/**
+ * The reset itself, read from where `resetStart` ends, up to the end of
+ * its sentence: a line's end, or a `.`, `!` or `?` that ends the message
+ * or that a capital letter follows. A period that a lowercase letter or a
+ * digit follows, as in `Dec. 19th` or `2:02 a.m. tomorrow`, abbreviates
+ * and stays in the reset. Case-sensitive, so that `\p{Lu}` reads only a
+ * capital letter.
+ */
+const resetPhrase = /^(?<when>[^\n]*?)(?:[.!?]?\s*$|[.!?]\s+(?=\p{Lu})|\n)/u;
 
 /** A limit Codex reported: which one, its words as given, and the reset they name, or null when they name none. */
 export interface CodexLimit {
@@ -33,7 +43,8 @@ export interface CodexLimit {
 /** The limit the message of a `turn.failed` event names, or null for any other message. The usage limit wins when both are named. */
 export function codexLimit(text: string): CodexLimit | null {
   if (usageLimitPhrase.test(text)) {
-    const when = resetPhrase.exec(text)?.groups?.when?.trim();
+    const start = resetStart.exec(text);
+    const when = start === null ? undefined : resetPhrase.exec(text.slice(start.index + start[0].length))?.groups?.when?.trim();
     return { kind: 'usage', text, reset: when === undefined || when.length === 0 ? null : when };
   }
   if (rateLimitPhrase.test(text)) return { kind: 'rate', text, reset: null };

@@ -31,6 +31,18 @@ describe('codexLimit (R1, R2 of the limits of Codex)', () => {
   it('ends the reset at the end of its sentence', () => {
     assert.equal(codexLimit('You’ve hit your usage limit. Try again at 3:15 PM. Upgrade to Pro for more.')?.reset, '3:15 PM');
     assert.equal(codexLimit('You’ve hit your usage limit, try again at 3:15 PM\nmore')?.reset, '3:15 PM');
+    assert.equal(codexLimit('You’ve hit your usage limit, try again at 3 PM!')?.reset, '3 PM', 'a "!" ends the sentence');
+    assert.equal(codexLimit('You’ve hit your usage limit, try again at 3 PM? Upgrade to Pro for more.')?.reset, '3 PM', 'a "?" ends the sentence');
+  });
+
+  it('keeps a period that abbreviates in the reset, since no capital letter follows it', () => {
+    assert.equal(codexLimit('You’ve hit your usage limit. Try again at Dec. 19th, 2026 2:02 PM.')?.reset, 'Dec. 19th, 2026 2:02 PM');
+    assert.equal(codexLimit('You’ve hit your usage limit. Try again at 2:02 a.m. tomorrow.')?.reset, '2:02 a.m. tomorrow');
+    assert.equal(codexLimit('You’ve hit your usage limit. Try again at 2:02 a.m. Upgrade to Pro for more.')?.reset, '2:02 a.m', 'a capital letter after it ends the sentence');
+  });
+
+  it('reads an empty reset as none', () => {
+    assert.equal(codexLimit('You’ve hit your usage limit. Try again at .')?.reset, null);
   });
 
   it('reads the 429 of #98 with no reset, and gives the reason of R2', () => {
