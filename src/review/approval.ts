@@ -74,7 +74,7 @@ export interface LedgerInputs {
 /** A finding that a setting leaves, as the condition on the findings of version 2 of the approval decision names it (R15 of what a review asks). */
 export type LeftBySetting = NonNullable<ApprovalDecisionRecordV2['conditions']['findings']>['left'][number];
 
-/** The approval decision at any version: version 2, which a run that records the 3 settings of the response records, names the findings that a setting leaves, and version 3, which a run configured at `review.configured@23` records, has the 2 limits of each policy and the policy `minor-ok-any-worst-case`. */
+/** The approval decision at any version: version 2, which a run that records the 3 settings of the response records, names the findings that a setting leaves, and version 3, which a run configured at `review.configured@23` or later (`@23` and `@24`) records, has the 2 limits of each policy and the policy `minor-ok-any-worst-case`. */
 export type ApprovalDecision = ApprovalDecisionRecord | ApprovalDecisionRecordV2 | ApprovalDecisionRecordV3;
 
 /** The findings that a setting leaves, as the condition `findings` of an approval decision names them: those of version 2, none for version 1 or a condition not evaluated. */
@@ -237,6 +237,6 @@ export function approvalOf(inputs: ApprovalInputs): ApprovalOutcome {
   const author = login === undefined || login === null ? null : { holds: inputs.author === null || inputs.author.toLowerCase() !== login.toLowerCase() };
   const conditions: Conditions = { ...ledger, account, author };
   const approves = (Object.values(conditions) as (Conditions[keyof Conditions])[]).every((entry) => entry !== null && entry.holds);
-  // The run gives the version: a run that records the 3 settings of the response names the findings a setting leaves, and only a run configured at review.configured@23 records the policy minor-ok-any-worst-case; the schema of the publish.prepared that records the decision checks both.
+  // The run gives the version: a run that records the 3 settings of the response names the findings a setting leaves, and only a run configured at review.configured@23 or later (@23 and @24) records the policy minor-ok-any-worst-case; the schema of the publish.prepared that records the decision checks both.
   return { event: approves ? 'APPROVE' : 'COMMENT', approval: { policy, layer, author: inputs.author, conditions, reasons: reasonsOf(conditions) } as ApprovalDecision };
 }
