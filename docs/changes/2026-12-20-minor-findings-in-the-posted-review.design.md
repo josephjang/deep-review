@@ -470,17 +470,9 @@ A test uses the layers of row 2 of Table 4 of the requirements. It makes `config
 
 ### R2 to R5: The value of a finding and the places
 
-A test calls `placeFindings` for each cell of Table 3 of the requirements. Each cell has a finding on the diff and a finding with no line on the diff. It compares the place and the reason of each cell with the table. A second test uses `counted`, and it makes sure that each of these minor fixes gets the place `minor-list`:
+A test calls `placeFindings` for each cell of Table 3 of the requirements. Each cell has a finding on the diff and a finding with no line on the diff. It compares the place and the reason of each cell with the table. A second test uses `counted`. It makes sure that a minor fix gets the place `minor-list` when its verdict is `PLAUSIBLE`, when no verifier examined it, when it is against a written rule, before and after the review of a person, and when it has an unsettled choice.
 
-- a fix on a `PLAUSIBLE` verdict, and a fix that no verifier examined
-- a fix against a written rule, before and after the review of a person
-- a fix with an unsettled choice.
-
-A third test uses the value `counted` for the fixes and `listed` for the questions. It makes sure that each of these findings keeps its place of before this change:
-
-- a major fix and a major question
-- a minor finding that a setting leaves
-- a minor finding that the fix of a different finding removes.
+A third test uses the value `counted` for the fixes and `listed` for the questions. It makes sure that a major fix and a major question keep their places of before this change. A minor finding that a setting leaves, and a minor finding that the fix of a different finding removes, also keep their places.
 
 A fourth test uses `counted` for the questions. It makes sure that a minor question with an answer and one with no answer get the place `not-in-the-review`. It also makes sure that a major question keeps its place.
 
@@ -492,17 +484,11 @@ The tests of the form and of `publish` of before this change compare bodies and 
 
 ### R4 to R8: The form
 
-The tests of the form make a review in English and in Korean, in 9 cases:
+The tests of the form make a review in English and in Korean, in 9 cases.
 
-1. `listed` for the fixes, with 3 minor fixes and one minor question on the diff. One of the fixes has no line on the diff.
-2. `counted` for the fixes and `listed` for the questions. The findings are 2 fixes that `counted` leaves out, one fix on a `PLAUSIBLE` verdict, and one minor question with no answer.
-3. `counted` for the fixes, with fixes that `counted` leaves out and no other minor finding.
-4. The shortest form of case 2.
-5. `listed` for the fixes, with a body over the limit.
-6. `listed` for each setting, with a body over the limit and one minor question with no answer.
-7. `counted` for each setting, with one fix that the review leaves out and one minor question with no answer.
-8. `counted` for the questions, with one minor question with no answer and one major question.
-9. `listed` for each setting, with minor questions with no answer on the diff whose blocks alone are over the limit.
+Case 1 uses `listed` for the fixes, with 3 minor fixes and one minor question on the diff. One of the fixes has no line on the diff. Case 2 uses `counted` for the fixes and `listed` for the questions. Its findings are 2 fixes that `counted` leaves out, one fix on a `PLAUSIBLE` verdict, and one minor question with no answer. Case 3 uses `counted` for the fixes, with fixes that `counted` leaves out and no other minor finding. Case 4 is the shortest form of case 2.
+
+Case 5 uses `listed` for the fixes, with a body over the limit. Case 6 uses `listed` for each setting, with a body over the limit and one minor question with no answer. Case 7 uses `counted` for each setting, with one fix that the review leaves out and one minor question with no answer. Case 8 uses `counted` for the questions, with one minor question with no answer and one major question. Case 9 uses `listed` for each setting, with minor questions with no answer on the diff whose blocks alone are over the limit.
 
 In case 1, the tests make sure that the review has no comment for the 3 fixes. The list holds each of them in full below the notice of the fixes, and "Findings outside the diff" holds none. The question keeps its comment, and the list has its one line.
 
@@ -534,17 +520,11 @@ A test computes the approval decision of one state with each pair of values and 
 
 ### R10: The record
 
-The tests of the schema make sure that `publish.prepared@5` accepts each pair of Table 2 and refuses each other pair. The tests of the reducer append a record that `placeFindings` cannot compute, and they make sure that the ledger refuses it:
+The tests of the schema make sure that `publish.prepared@5` accepts each pair of Table 2 and refuses each other pair. The tests of the reducer append a record that `placeFindings` cannot compute, and they make sure that the ledger refuses it.
 
-- the place `minor-list` for a minor fix in a run with `individual` for the fixes
-- the place `minor-list` for a minor question in a run with `individual` for the questions
-- the place `not-in-the-review` in a run with `listed` for the fixes
-- the place `not-in-the-review` in a run with `individual` for the fixes
-- one of the 2 new places for a minor finding that the decider left
-- the place `minor-list` for a major fix
-- the place `not-in-the-review` for a minor question in a run with `listed` for the questions
-- the place `not-in-the-review` for a minor fix with a departure
-- the place `not-in-the-review` for a minor fix on a `PLAUSIBLE` verdict.
+Two of these records give the place `minor-list` to a minor fix in a run with `individual` for the fixes, and to a minor question in a run with `individual` for the questions. Two give the place `not-in-the-review` in a run with `listed` for the fixes and in a run with `individual` for the fixes. One more gives the place `not-in-the-review` to a minor question in a run with `listed` for the questions.
+
+The other records break a rule of the finding and not of the setting. One gives one of the 2 new places to a minor finding that the decider left, and one gives the place `minor-list` to a major fix. The last 2 give the place `not-in-the-review` to a minor fix with a departure and to a minor fix on a `PLAUSIBLE` verdict.
 
 One more test appends a `publish.posted` record with a comment for a finding whose place is `minor-list`. It makes sure that the ledger refuses the record.
 
