@@ -13,7 +13,7 @@ import { recordedSetting } from '../checkpoint/settings-state.ts';
 import { dedicatedFlagValues } from '../config/flags.ts';
 import { fixSideNames, recordedNames, settingOf, settingsRecordVersion } from '../config/record.ts';
 import { resolvedValue, type FlagLayer, type ResolvedSettings } from '../config/resolve.ts';
-import { checkSettingName, checkSettingNames, checkTimeoutMs, fileWords, isConfiguredRuntime, layerWords, runtimeSettingNames, valueWords, type FileLayer, type Layer, type SettingName } from '../config/settings.ts';
+import { checkSettingName, checkSettingNames, checkTimeoutMs, fileWords, generalThatGave, isConfiguredRuntime, layerWords, runtimeSettingNames, valueWords, type FileLayer, type Layer, type SettingName } from '../config/settings.ts';
 import { configurationSource, type ConfigurationSource } from '../config/source.ts';
 import { canonicalPath, isFile } from '../paths.ts';
 import { noCheckSettings, settledLayer, type CheckSettings } from './checks/discover.ts';
@@ -226,7 +226,9 @@ const comparable = (name: SettingName, value: unknown): unknown => (name === 'ch
  * concurrency, the run budget and, until the checks are planned, the
  * check settings a flag gives apply per invocation; and a setting the
  * run recorded from a flag is compared only with a flag given now, since
- * a resume keeps it without the flag typed again. The
+ * a resume keeps it without the flag typed again. A value the general
+ * setting gave, now or in the record, names the general setting, and the
+ * general setting's flag is the flag given for it. The
  * run pinned the path its executable setting resolved to, so the path
  * `resolveExecutable` gives the setting now is the one compared, and a
  * setting it cannot resolve now is named with why, without stopping the
@@ -247,17 +249,22 @@ export function unappliedLines(runId: string, configuration: ReviewConfiguration
   const executable = runtime?.executable ?? null;
   // The settings a flag gives that the resume names or applies on its own, whichever flag gave them.
   const ownLine: readonly SettingName[] = [...(runtime === null ? [] : [runtime.strong, runtime.fast]), 'runtimes.codex.windows_sandbox', 'run.concurrency', 'budget.usd', ...checkSettingNames];
+  // The words for a layer name the general setting when it gave the value, now or in the record (R16 of the minor findings in the posted review).
+  const inLayer = (general: SettingName | null, layer: Layer): string => `${general === null ? '' : `${general} in `}${layerWords[layer]}`;
   const settingLines = names.flatMap((name) => {
     // Each command that calls gh resolves its executable and arguments anew (R15 of the review on the pull request), so the run keeps no value of them to compare.
     if (perCommand.includes(name)) return [];
     const current = now.values[name];
-    const flag = flags.get(name);
+    const general = generalThatGave(name, (other) => now.values[other]);
+    // A general setting's flag gives the value of a setting with no flag of its own, so that flag is the one given now.
+    const flag = flags.get(name) ?? (general === null ? undefined : flags.get(general));
     if (flag !== undefined && ownLine.includes(name)) return [];
     const recorded = settingOf(configuration, name);
     // A flag an earlier invocation gave is kept without being typed again, so only a flag given now is compared with it.
     if (recorded.layer === 'flag' && flag === undefined) return [];
-    const from = flag?.flag ?? layerWords[current.layer];
-    const kept = `the run keeps ${valueWords(recorded.value)}${recorded.layer === null ? '' : ` from ${layerWords[recorded.layer]}`}`;
+    const from = flag?.flag ?? inLayer(general, current.layer);
+    const recordedGeneral = generalThatGave(name, (other) => recordedSetting(configuration, other));
+    const kept = `the run keeps ${valueWords(recorded.value)}${recorded.layer === null ? '' : ` from ${inLayer(recordedGeneral, recorded.layer)}`}`;
     let value = current.value;
     if (name === executable) {
       try {

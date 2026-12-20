@@ -3,8 +3,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
+import type { ReviewConfiguration } from '../../src/checkpoint/events.ts';
 import { repositoryConfigPath } from '../../src/config/files.ts';
 import { checkFlagsOf, dedicatedFlagValues } from '../../src/config/flags.ts';
+import { recordedNames, settingOf, settingsRecordVersion } from '../../src/config/record.ts';
 import { flagLayerOf, parseSetFlag, type FlagValue } from '../../src/config/resolve.ts';
 import type { SettingName } from '../../src/config/settings.ts';
 import { configurationSource, type ConfigurationSource } from '../../src/config/source.ts';
@@ -17,7 +19,7 @@ import { claudeAdapter } from '../../src/runtime/claude.ts';
 import { deciderAnswer } from '../helpers/fake-runtime.ts';
 import { fakeClaude } from '../helpers/launcher.ts';
 import { commitAll, write } from '../helpers/repository.ts';
-import { settingsConfigured, settingsBlock } from '../helpers/review-history.ts';
+import { minorPullRequest, settingsConfigured, settingsBlock } from '../helpers/review-history.ts';
 import { reportText, ReviewSandbox, scopeSource } from '../helpers/review-sandbox.ts';
 
 /** The files and flags of one invocation in a sandbox, as the command line would build them: the fake runtime's argument is a flag, as --executable-arg is. */
@@ -400,6 +402,35 @@ describe('the check settings in force', () => {
     assert.deepEqual(given('run.concurrency', 2, parseSetFlag('run.concurrency=2')), [], 'a concurrency --set applies per invocation');
     assert.deepEqual(given('budget.usd', 50, parseSetFlag('budget.usd=50')), [], 'a run budget --set applies per invocation');
     assert.deepEqual(given('runtimes.claude.args', ['--bar'], { name: 'runtimes.claude.args', value: ['--bar'], flag: '--executable-arg' }), ['run r: runtimes.claude.args is now ["--bar"] from --executable-arg, which is not applied; the run keeps [] from the default'], 'no resume line of its own names --executable-arg');
+  });
+
+  it('names the general setting of the minor findings when it gave a value, now or in the record', () => {
+    /** The settings a resume of `configuration` resolves when its files and flags are as the run recorded them, with `changed` over them. */
+    const nowOf = (configuration: ReviewConfiguration, changed: Record<string, { value: unknown; layer: string }>): never => {
+      const values = Object.fromEntries(recordedNames(configuration, settingsRecordVersion(configuration)).map((name) => {
+        const recorded = settingOf(configuration, name);
+        return [name, { value: recorded.value, layer: recorded.layer ?? 'default' }];
+      }));
+      return { runtime: 'claude', values: { ...values, ...changed }, files: [], repository: { state: 'absent', commit: '1'.repeat(40), edited: false }, notFollowed: [], ignored: [] } as never;
+    };
+    const defaults = minorPullRequest().review().configuration;
+    const all = parseSetFlag('publish.minor.all="counted"');
+    const counted = { value: 'counted', layer: 'flag' };
+    assert.deepEqual(unappliedLines('r', defaults, nowOf(defaults, { 'publish.minor.all': counted, 'publish.minor.fix': counted, 'publish.minor.ask': counted }), flagLayerOf([all]), onPath), [
+      `run r: publish.minor.all is now "counted" from ${all.flag}, which is not applied; the run keeps none from the default`,
+      `run r: publish.minor.fix is now "counted" from ${all.flag}, which is not applied; the run keeps "individual" from the default`,
+      `run r: publish.minor.ask is now "counted" from ${all.flag}, which is not applied; the run keeps "individual" from the default`,
+    ], 'the general setting\'s flag gave both values');
+    const fix = parseSetFlag('publish.minor.fix="individual"');
+    assert.deepEqual(unappliedLines('r', defaults, nowOf(defaults, { 'publish.minor.all': counted, 'publish.minor.fix': { value: 'individual', layer: 'flag' }, 'publish.minor.ask': counted }), flagLayerOf([all, fix]), onPath).filter((line) => line.includes('publish.minor.fix')), [], 'a setting\'s own flag wins over the general setting\'s flag');
+    const listed = { value: 'listed', layer: 'repository' };
+    assert.deepEqual(unappliedLines('r', defaults, nowOf(defaults, { 'publish.minor.all': listed, 'publish.minor.fix': listed, 'publish.minor.ask': { value: 'individual', layer: 'repository' } }), flagLayerOf([]), onPath), [
+      'run r: publish.minor.all is now "listed" from the repository\'s file, which is not applied; the run keeps none from the default',
+      'run r: publish.minor.fix is now "listed" from publish.minor.all in the repository\'s file, which is not applied; the run keeps "individual" from the default',
+    ], 'a file\'s general setting names it with the file, and the setting the same file sets names the file alone');
+    const fromFile = minorPullRequest({ all: 'listed' }).review().configuration;
+    const own = parseSetFlag('publish.minor.ask="counted"');
+    assert.deepEqual(unappliedLines('r', fromFile, nowOf(fromFile, { 'publish.minor.ask': { value: 'counted', layer: 'flag' } }), flagLayerOf([own]), onPath), [`run r: publish.minor.ask is now "counted" from ${own.flag}, which is not applied; the run keeps "listed" from publish.minor.all in the repository's file`], 'the record names the general setting that gave the kept value');
   });
 
   it('leaves a check command a flag gives to the planning of the checks, but not the check timeout', () => {
