@@ -101,8 +101,7 @@ Bash tool from then on.
    holds and pays for no completed worker twice.
    A fix run that the run budget stopped continues the same way: run the
    same command with `--budget-usd` above the spend that the engine names,
-   and it reviews nothing again. A run that a usage limit blocked resumes
-   with the same command after the reset that its blocker names.
+   and it reviews nothing again.
 4. Exit code 0: stdout ends with the top of the run's brief: its title,
    the line of the change and the line of the risk, the status line,
    What needs you and Before you merge as the report has them, and a
@@ -211,6 +210,9 @@ Bash tool from then on.
    the blocker and the operator's action. Show both verbatim in a code
    block and stop, with no account of your own of what the run did,
    spent or left undone.
+   A run that a limit of the provider blocked resumes with the same
+   command after the reset that its blocker names. When the blocker
+   names no reset, the same command resumes it later.
    A `check-unavailable` blocker names a check the project defines whose
    tool this machine lacks; when the user answers it, run the same
    command again, adding `--no-check <kind>` if they choose to go
