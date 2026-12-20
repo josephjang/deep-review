@@ -163,6 +163,20 @@ export class History {
   }
 }
 
+/** The history with each event `change` gives a new payload for, at its version, the others as they are. */
+export function rewritten(history: History, change: (kind: string, payload: Record<string, unknown>) => unknown): History {
+  const result = new History();
+  for (const event of history.events) result.add(event.kind, change(event.kind, event.payload as Record<string, unknown>) ?? event.payload, event.version);
+  return result;
+}
+
+/** The history with the ranking's findings and verdicts changed: `ranked` gives each finding of the ranking anew, `verdicts` each verdict of the first verification. */
+export const reranked = (history: History, ranked: (finding: Record<string, unknown>) => Record<string, unknown>, verdicts: (verdict: Record<string, unknown>) => Record<string, unknown> = (verdict) => verdict): History => rewritten(history, (kind, payload) => {
+  if (kind === 'ranking.recorded') return { ...payload, findings: (payload.findings as Record<string, unknown>[]).map(ranked) };
+  if (kind === 'verdicts.recorded' && payload.phase === 'verification') return { ...payload, verdicts: (payload.verdicts as Record<string, unknown>[]).map(verdicts) };
+  return undefined;
+});
+
 /** A run created, scoped and configured, before any phase. */
 export const configured = (): History => new History().add('run.created', { worktree: '/w' }).add('scope.captured', scope).add('review.configured', configurationV1);
 
@@ -1303,14 +1317,7 @@ export function withMinorSettings(history: History, minor: MinorSettings = {}): 
 }
 
 /** The same history with the finding `id` ranked at `severity`. */
-export function withSeverity(history: History, id: string, severity: string): History {
-  const result = new History();
-  for (const event of history.events) {
-    const payload = event.payload as { readonly workerId: string; readonly findings: readonly Record<string, unknown>[] };
-    result.add(event.kind, event.kind === 'ranking.recorded' ? { ...payload, findings: payload.findings.map((finding) => (finding.id === id ? { ...finding, severity } : finding)) } : event.payload, event.version);
-  }
-  return result;
-}
+export const withSeverity = (history: History, id: string, severity: string): History => reranked(history, (finding) => (finding.id === id ? { ...finding, severity } : finding));
 
 /** A read-only run of a pull request at version 24 with `minor`, that records `policy`, assessed as `assess` records it and decided at version 3 as `decided` says, with RIPPLE-1, CONFIRMED, ranked minor, to its report. */
 export const minorPullRequest = (minor: MinorSettings = {}, decided: readonly Record<string, unknown>[] = originDecisions, policy = 'clean', assess: (history: History) => History = lowRisk): History =>
