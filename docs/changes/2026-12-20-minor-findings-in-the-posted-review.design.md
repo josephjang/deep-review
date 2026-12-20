@@ -148,7 +148,7 @@ The list `notFollowed` changes in 2 parts. For a setting with the field `general
 
 `src/checkpoint/events.ts` gets a frozen copy of the list. The record of the settings gets version 11. It is version 10 with 3 more names: `publish.minor.all`, `publish.minor.fix` and `publish.minor.ask`. In its schema, the value of the general setting is one of the 3 values or null. `review.configured` gets version 24, which is version 23 with the record of the settings at version 11.
 
-The engine configures each new run of a pull request at version 24. It configures each other run at version 21, as before this change. The reducer of version 24 applies each rule of version 23.
+The engine configures each new run of a pull request at version 24. It configures each other run at version 21, as before this change. The reducer of version 24 applies each rule of version 23. It also sets the field `worstCaseLimits` of the state, as the reducer of version 23 does in `src/checkpoint/review-fold.ts`.
 
 In `src/config/record.ts`, the type `SettingsRecordVersion` gets the value 11. The table `addedNames` gets an entry for version 11 with the 3 new names. A new function, `settingsRecordV11Of`, makes the record of version 11 as `settingsRecordV10Of` makes the record of version 10. `settingsRecordVersion` gives 11 for a record that has the new names.
 
@@ -204,6 +204,13 @@ Table 2. The pairs of a place and a reason that `publish.prepared@5` accepts.
 The first 2 rows are the rule of before this change. A run that the engine configured at version 24 prepares each publication at version 5. Such a run records a policy, so each of its publications has an approval decision, as at version 23.
 
 The fold refuses version 5 in each other run, and it refuses versions 1 to 4 in a run at version 24. `preparedVersion` and the reducer read `recordedMinorOf` for this rule. A run records the settings exactly when the engine configured it at version 24.
+
+Before this change, the code ties the rules of an approval to version 4 in 4 places. Version 5 must keep each of these rules, so each place changes:
+
+- `frozenLimits` in `src/checkpoint/publish-fold.ts` returns the limits of `approvalLimitsV2` only for version 4. Each other version gets the limits of `approvalLimitsV1`, which have no `minor-ok-any-worst-case`. After this change, versions 4 and 5 share the limits of `approvalLimitsV2`.
+- The reducer of `publish.prepared` refuses each version other than 4 in a run with `worstCaseLimits`. After this change, it accepts version 5 in a run at `review.configured@24`, and version 4 in a run at version 23.
+- The reducer runs `requireLeftBySettings` only for versions 3 and 4. After this change, it also runs it for version 5.
+- The schema of version 4 uses `refineApprovalPublication` in `src/checkpoint/events.ts`, which calls `refinePlaces`. `refinePlaces` refuses each of the 2 new places. The schema of version 5 uses the same rules of an approval, with the limits of `approvalLimitsV2`. It uses the rule of Table 2 in place of `refinePlaces`.
 
 ### The second check of the ledger (R10, TD4)
 
@@ -508,6 +515,8 @@ The tests of the schema make sure that `publish.prepared@5` accepts each pair of
 - the place `not-in-the-review` for a minor fix on a `PLAUSIBLE` verdict.
 
 One more test appends a `publish.posted` record with a comment for a finding whose place is `minor-list`. It makes sure that the ledger refuses the record.
+
+Three tests fold a `publish.prepared@5` with the event `APPROVE` in a run at `review.configured@24`. They use the 3 approving policies `clean`, `minor-ok` and `minor-ok-any-worst-case`. Each test makes sure that the fold accepts the approval and holds it to the limits of its policy in `approvalLimitsV2`. Each test also makes sure that the fold refuses an approval whose grade or worst case is above those limits.
 
 ### The tests that compare the lists with a fixed list
 
