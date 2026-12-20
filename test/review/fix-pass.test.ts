@@ -330,7 +330,7 @@ describe('the fix pass', { timeout: 900_000, concurrency: sandboxConcurrency }, 
     assert.deepEqual(Object.keys(done.review!.fix!.answers.fixes).sort(), ['c1-1', 'c2-1']);
     assert.equal(readFileSync(join(box.repo, 'src', 'a.ts'), 'utf8'), fixedA);
     assert.match(text, /^Fix pass: 2 applied,/m);
-    assert.deepEqual(describeRun(done, codexAdapter, (reference) => reference.sha256).lines.filter((line) => line.startsWith('Stop: Limit of the provider: ')), [`Stop: Limit of the provider: fixes blocked at attempt 1, and the run resumed after it: ${blocker?.detail ?? ''}.`]);
+    assert.deepEqual(describeRun(done, codexAdapter, (reference) => reference.sha256).lines.filter((line) => line.startsWith('Stop: Limit of the provider: ')), [`Stop: Limit of the provider: fixes blocked at attempt 1, and the run resumed after it: ${blocker?.detail ?? ''}`], 'the detail ends its own sentence, so no second period');
   });
 
   it('gives a finding blocked on another cluster\'s file a second round that owns both, once the first round settled, and reports what it was first blocked on (R21)', async (t) => {

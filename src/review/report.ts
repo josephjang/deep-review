@@ -301,7 +301,11 @@ const ranAgainWords = (all: readonly WorkerState[], worker: WorkerState): string
  * failure and the blocker that named it, so only these lines still do.
  */
 export function limitBlockLines(review: Pick<ReviewState, 'limitBlocks'>): string[] {
-  return review.limitBlocks.map((block) => `Limit of the provider: ${block.phase} blocked at attempt ${String(block.attempt)}, and the run resumed after it: ${inlineText(block.detail)}.`);
+  // A detail that ends its own sentence, as the words of Codex do, gets no second period.
+  return review.limitBlocks.map((block) => {
+    const detail = inlineText(block.detail);
+    return `Limit of the provider: ${block.phase} blocked at attempt ${String(block.attempt)}, and the run resumed after it: ${detail}${/[.!?]$/.test(detail) ? '' : '.'}`;
+  });
 }
 
 /**

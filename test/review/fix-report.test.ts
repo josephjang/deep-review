@@ -542,12 +542,13 @@ describe('the record of a stop (R15 of resumable runs)', () => {
     assert.deepEqual(limitBlockLines(state.review!), [], 'a run no limit blocked names none');
     const detail = 'the fixer worker for fixes:c1-1 stopped at a limit of the provider: resets 12:10pm\n(Asia/Seoul)';
     const older = 'the fixer worker for fixes:c1-1 stopped at the provider\'s usage limit: resets 6pm';
-    const limitBlocks = [{ phase: 'fixes' as const, attempt: 1, detail }, { phase: 'fixes' as const, attempt: 2, detail: older }];
+    const ended = 'the fixer worker for fixes:c1-1 stopped at a limit of the provider: Codex reported a rate limit of the provider: exceeded retry limit, last status: 429 Too Many Requests. Try again later.';
+    const limitBlocks = [{ phase: 'fixes' as const, attempt: 1, detail }, { phase: 'fixes' as const, attempt: 2, detail: older }, { phase: 'fixes' as const, attempt: 3, detail: ended }];
     const blocked = { ...state, review: { ...state.review!, limitBlocks } };
-    const sentences = ['Limit of the provider: fixes blocked at attempt 1, and the run resumed after it: the fixer worker for fixes:c1-1 stopped at a limit of the provider: resets 12:10pm (Asia/Seoul).', `Limit of the provider: fixes blocked at attempt 2, and the run resumed after it: ${older}.`];
-    assert.deepEqual(limitBlockLines(blocked.review), sentences, 'one per block, in order, its detail on one line');
+    const sentences = ['Limit of the provider: fixes blocked at attempt 1, and the run resumed after it: the fixer worker for fixes:c1-1 stopped at a limit of the provider: resets 12:10pm (Asia/Seoul).', `Limit of the provider: fixes blocked at attempt 2, and the run resumed after it: ${older}.`, `Limit of the provider: fixes blocked at attempt 3, and the run resumed after it: ${ended}`];
+    assert.deepEqual(limitBlockLines(blocked.review), sentences, 'one per block, in order, its detail on one line, and no second period after a detail that ends its sentence');
     const report = renderReport(blocked, { ...reportInput, statistics: fixStatistics, fix: { patches, continueCommand: null } });
-    assert.ok(report.includes(`\n- ${sentences[0]!}\n- ${sentences[1]!}\n`), report);
+    assert.ok(report.includes(`\n- ${sentences[0]!}\n- ${sentences[1]!}\n- ${sentences[2]!}\n`), report);
     const lines = describeRun(blocked, claudeAdapter, evidencePath).lines;
     assert.deepEqual(lines.filter((line) => line.startsWith('Stop: Limit of the provider: ')), sentences.map((sentence) => `Stop: ${sentence}`));
   });
