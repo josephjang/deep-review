@@ -260,9 +260,19 @@ With `counted`, a text of the review can name a finding that the review does not
 
 When the body is over the limit, the form removes pieces in the order of Table 2 of the status first ([its R15](2026-12-15-review-body-status-first.requirements.md#r15-a-body-that-is-too-long-loses-its-pieces-in-a-new-order)). This proposal changes the seventh step of that order, and only for a review whose list holds a finding in full.
 
-The seventh step first removes the text of each finding that the list holds in full, the last-ranked first. The one line of the finding stays in the list, with the command that prints the finding. If the body is still too long, the step then removes the list. Its counts and the notice of before this change stay in its place. The steps before and after the seventh do not change.
+The seventh step first removes the text of each finding that the list holds in full, the last-ranked first. The one line of the finding stays in the list, with the command that prints the finding. If the body is still too long, the step then removes the list. Its counts and a notice stay in its place. The steps before and after the seventh do not change.
 
-The step skips each finding that rows 3, 5, 8 and 9 of that order skip. Such a finding has an open question, an open fix against a written rule, or a choice that no one settled. Its text stays in the fold of the list until the shortest form. Before this change, the text of such a finding also stays until the shortest form.
+The step skips each finding that rows 3, 5, 8 and 9 of that order skip. Such a finding has an open question, an open fix against a written rule, or a choice that no one settled. Its text stays in the list until the list leaves. Then its block stays in a fold of its own below the counts of the list, until the shortest form. Before this change, the text of such a finding also stays until the shortest form.
+
+The fold that holds these blocks after the list leaves has the title "The minor findings that need a person". The Korean title is "엔지니어가 할 일이 있는 minor 지적 사항". The item of such a finding in "What needs a person" links its block in that fold. The item gives the place of the text with the fixed words "text in the fold of the minor findings that need a person". The Korean words are "엔지니어가 할 일이 있는 minor 지적 사항 목록에 있음".
+
+The notice of before this change says that the list is left out. When such blocks stay, a different notice replaces it:
+
+> To fit the length that GitHub takes, the list of the minor findings is left out. Only the minor findings that need a person stay, in the fold below. The report of the run holds them all.
+
+The Korean notice is: "GitHub가 받는 길이에 맞추느라 minor 지적 사항 목록은 뺐습니다. 엔지니어가 할 일이 있는 minor 지적 사항만 아래 목록에 남겼습니다. 실행 보고서에 모두 있습니다."
+
+When no such block stays, the notice of before this change stays.
 
 Steps 3 and 6 treat a finding that the list holds in full as a finding that the body prints in full. Thus its recorded decision and its diagram leave in those steps.
 

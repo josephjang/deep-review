@@ -227,9 +227,9 @@ The reducer of `publish.posted` does not change. It accepts a comment only for a
 
 When the set has a finding of `inList`, the fold starts with the notices of R4. It has one sentence for each setting that gave a finding the place `minor-list`. The sentence gives the recorded value and the words of the layer from `recordedMinorOf`. The last sentence is the sentence of R4, or the sentence of R8 after a step removed a text of the list.
 
-`shownAs` gets 2 rules. A finding of `notShown` has the form of nothing. A finding of `inList` has its block. After a step removed its text, it has its one line with its anchor. After the step `minor-index`, it has nothing. `hrefOf` reads `shownAs`, so the name of such a finding links its block or its line in the list, or it has no link.
+`shownAs` gets 2 rules. A finding of `notShown` has the form of nothing. A finding of `inList` has its block. After a step removed its text, it has its one line with its anchor. After the step `minor-index`, a finding of `inList` for which `waitsOnPerson` is true keeps its block, and each other finding of `inList` has nothing. `hrefOf` reads `shownAs`, so the name of such a finding links its block or its line, or it has no link.
 
-`textPlace` gets one case. For a finding of `inList` that has its block, it returns the new entry of `shortPlaces`, which is the words of R4.
+`textPlace` gets one case. For a finding of `inList` that has its block, it returns a new entry of `shortPlaces`. Before the step `minor-index`, the entry is the words of R4. After that step, it is a second new entry, the words of R8 for the fold of the minor findings that need a person.
 
 `needsSection` changes in one place. It makes no item for a question of `notShown`. Its line of counts gives the number of the questions from the record. It gives the words of R7 for those that the review does not show. For each other finding, its items already use `findingName` and `textPlace`. Thus an item links the block in the list and names the list.
 
@@ -244,7 +244,8 @@ When the set has a finding of `inList`, the fold starts with the notices of R4. 
 The 2 word tables get new entries:
 
 - the sentences of the notices of R4 and of R8
-- the words for the place of a text in the list
+- the words for the place of a text in the list, and in the fold of R8
+- the title of the fold of R8, and its notice in place of `minorCut`
 - the 2 lines of R5
 - the words of R7.
 
@@ -261,7 +262,7 @@ The words for the layers are the entry `layers` of before this change.
 3. Before the step `minor-index`, the order gets one step `text` for each free finding of `inList`, the last-ranked first.
 4. The steps `record` of row 10 also use the findings of `inList` that are not free.
 
-The order gets no step `text` for a finding of `inList` that is not free. After the step `minor-index`, `minorFold` returns the line of the counts and the notice of before this change. Below them, it returns a fold with the blocks of the findings of `inList` that are not free. When no such finding exists, it returns no fold, as before this change.
+The order gets no step `text` for a finding of `inList` that is not free. After the step `minor-index`, `minorFold` returns the line of the counts. When a finding of `inList` that is not free exists, the notice of R8 follows, in place of the notice of before this change, `minorCut`. Below them, `minorFold` returns a fold with the blocks of these findings, and the title of the fold is the title of R8. When no such finding exists, `minorFold` returns `minorCut` and no fold, as before this change.
 
 The steps `text` and `line` of rows 8 and 9 do not change, because they use `inFull`. The type `FitStep` does not change.
 
@@ -391,7 +392,7 @@ Thus a later surface reads `minorValueOf` and gives each value its own form. A l
 
 Before this change, the order has no step that removes the text of a finding that waits for a person. The text is in the comment of the finding, or in the body under "Findings outside the diff". With `listed`, that text is in the list, and the step `minor-index` removes the list.
 
-Thus the step leaves the blocks of these findings in a fold. This design rejects a form that puts such a finding under "Findings outside the diff". That form puts its text in view, and R4 says that the text in view with `listed` is never longer than with `individual`.
+Thus the step leaves the blocks of these findings in a fold, with the title and the notice of R8. An item of "What needs a person" then links each block and names that fold. This design rejects a form that puts such a finding under "Findings outside the diff". That form puts its text in view, and R4 says that the text in view with `listed` is never longer than with `individual`.
 
 ### TD11: The general setting is a declared setting, and the resolver compares 2 layers
 
@@ -472,7 +473,7 @@ In case 2, the line of R5 gives 2, and the cell "To fix" of the status table cou
 
 In case 3, the body has the line of R5 and no list. In case 4, the shortest form has the line of R5. In case 5, the texts of the list leave before the list, the last-ranked first. The notices then end with the sentence of R8, with the count of those texts.
 
-In case 6, the block of the question stays after the step `minor-index`. It is in a fold below the line of the counts and the notice of before this change.
+In case 6, the block of the question stays after the step `minor-index`. It is in the fold of R8, below the line of the counts and the notice of R8. A test of the fit takes each step of the order before the step `floor`. It makes sure that the item of the question in "What needs a person" then links its block and gives the words of R8 for its place.
 
 In case 7, the body has the 2 lines of R5 and no text of the question. "What needs a person" has no item, and its line of counts gives one question with the words of R7. The first cell of the status table counts the question.
 
