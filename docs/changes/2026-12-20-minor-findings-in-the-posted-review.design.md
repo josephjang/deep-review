@@ -142,7 +142,7 @@ This is the rule of R16. Each call of `winner` gives the highest layer that sets
 
 The list `notFollowed` changes in 2 parts. For a setting with the field `general`, the repository's value is the value of its own key in the repository's file. When the file has no own key, it is the value of the general key. The resolver also makes no entry for a setting that a declaration names in the field `general`.
 
-`flatten`, `parseSetFlag`, `flagLayerOf` and the 4 `config` commands do not change, because the general setting is a declared setting. `config show` prints a row for each of the 3 settings. In the row of a setting whose value the general setting gave, it names the general setting with the layer, as R16 says. It finds that with the test of `recordedMinorOf` below, on the resolved settings. `flagLayerOf` refuses 2 flags for one setting. The flags `--set publish.minor.all=listed` and `--set publish.minor.ask=individual` are for 2 settings, so it accepts them.
+`flatten`, `parseSetFlag`, `flagLayerOf` and the 4 `config` commands do not change, because the general setting is a declared setting. `config show` prints a row for each of the 3 settings. In the row of a setting whose value the general setting gave, it names the general setting with the layer, as R16 says. It finds that with `generalThatGave` in `src/config/settings.ts`, on the resolved settings. That function calls `generalGave` in `src/checkpoint/settings-state.ts`, the test that `recordedMinorOf` below calls too. `flagLayerOf` refuses 2 flags for one setting. The flags `--set publish.minor.all=listed` and `--set publish.minor.ask=individual` are for 2 settings, so it accepts them.
 
 ### The record of the settings, and `review.configured@24` (R1, R12, TD5)
 
@@ -154,7 +154,7 @@ In `src/review/controller.ts`, the code that builds the configuration of a run o
 
 In `src/config/record.ts`, the type `SettingsRecordVersion` gets the value 11. The table `addedNames` gets an entry for version 11 with the 3 new names. A new function, `settingsRecordV11Of`, makes the record of version 11 as `settingsRecordV10Of` makes the record of version 10. `settingsRecordVersion` gives 11 for a record that has the new names.
 
-A new function, `recordedMinorOf`, is next to `recordedPolicyOf`. It returns the 2 recorded values with their layers, or null for a run whose record has no value. `publish`, the reducer and the form read the settings only with this function. For each value, it also says if the general setting gave it, so that the outputs of R16 can name the general setting. The test is that the recorded general setting has the same layer and the same value. The reducer does not read that mark, because the 2 recorded values are the values that apply (R16).
+A new function, `recordedMinorOf`, is next to `recordedPolicyOf`. It returns the 2 recorded values with their layers, or null for a run whose record has no value. `publish`, the reducer and the form read the settings only with this function. For each value, it also says if the general setting gave it, so that the outputs of R16 can name the general setting. The test is `generalGave` in `src/checkpoint/settings-state.ts`: the recorded general setting has a value from a layer above the default, with the same layer and the same value. The reducer does not read that mark, because the 2 recorded values are the values that apply (R16).
 
 ### The function that gives the value of a finding (R2, TD1, TD3)
 
