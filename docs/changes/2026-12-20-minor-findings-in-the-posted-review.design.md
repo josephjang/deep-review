@@ -1,0 +1,525 @@
+# Technical Design: The minor findings in the posted review
+
+[Product requirements](2026-12-20-minor-findings-in-the-posted-review.requirements.md)
+
+## Summary
+
+The requirements add 2 settings, `publish.minor.fix` and `publish.minor.ask`. They say how the posted review gives a minor fix and a minor question. The 3 forms are a place of its own, an entry in the list of the minor findings, and a count. The requirements also add the general setting `publish.minor.all`, which gives one value to each of the 2 settings. This design says how the engine changes.
+
+The change adds the 3 settings and one rule of the resolver for a general setting. It also adds one function that gives the value that applies to a finding. The function of the places gets 2 more places. Two kinds of event get one more version each, `review.configured` and `publish.prepared`, because the record gets new settings and new places.
+
+The form of the review changes in 5 parts:
+
+- the list of the minor findings
+- the lines below the status table
+- the names of the findings
+- the order of the pieces that leave a long body
+- the words in both languages.
+
+The change also adds one script. `dist/` contains the bundle of the engine, so the change builds `dist/` again.
+
+It adds no kind of event, no worker and no call to GitHub. It changes no prompt of a role and no text of a skill.
+
+This document uses the terms of the requirements. It names a requirement as R1 to R16 and a product decision as PD1 to PD16. It names its own technical decisions as TD1 to TD11.
+
+## Non-Goals
+
+### NG1: No worker, no role, no phase, no prompt of a role
+
+The change is in code that reads the record. The task of the writer does not change (PD9).
+
+### NG2: No new kind of event
+
+The change adds one version to each of 2 kinds of event. `publish.posted` keeps its version, because a posted review records the same things as before this change.
+
+### NG3: No change to the place of a finding with `individual`
+
+With `individual` for each setting, the function of the places returns the places of before this change. No reason of a place gets a different meaning.
+
+### NG4: The script makes no body of a review
+
+The script of R13 prints places and counts. A body uses facts that the record does not hold, such as the paths on the machine that posted the review. Thus the script does not make one.
+
+### NG5: No change to the report, the brief, `status` or their JSON forms
+
+These surfaces do not read the place of a finding. They show each finding as before this change (NG4 of the requirements).
+
+### NG6: No code for a second surface
+
+The values are a list of their own in code, and only the function of the places of a pull request reads them (TD9). This design adds no interface for a later surface.
+
+## Context
+
+### The place of a finding
+
+`placeFindings` in `src/review/pull-request-view.ts` gives the place of each ranked finding. It reads the state of the review and the files of the pull request from GitHub. A finding goes on its line when 2 things are true. The review asks for its fix or for an answer. Its line is on the new side of the diff. Each other finding goes in the body.
+
+`src/review/vocabulary.ts` contains 2 lists. `findingPlaces` is `line` and `body`. `placeReasons` has 5 reasons: `on-the-diff`, `left`, `outside-the-diff`, `no-patch` and `no-place`. The severity of a finding has no effect on its place.
+
+### What a finding needs from a person
+
+`needOf` in the same file gives what a finding needs from a person. It reads a view of the finding, and it makes 4 tests in this order:
+
+1. An origin of a person contradicts the decision.
+2. A question has no answer.
+3. A fix against a written rule has no review of a person.
+4. A choice of a verifier is not settled.
+
+The value is `nothing` when no test is true. The view of a finding contains its place, and `formViewOf` makes the views after `publish` computed the places. Thus the function of the places cannot call `needOf`.
+
+### The record of the settings
+
+A run of a pull request records its settings in `review.configured@23`, before its first worker. The record of the settings is at version 10. `src/config/record.ts` makes the record. Its table `addedNames` gives the names that each version of the record adds, and `settingsRecordVersion` identifies a record by its names.
+
+The fold reads a recorded setting by its name. For example, `recordedPolicyOf` in `src/checkpoint/publish-fold.ts` returns the policy and its layer. It returns null for a run that records no policy.
+
+`src/config/settings.ts` declares each setting. `existingSetting` declares the 3 settings `findings.existing` with one function, one for each severity.
+
+### How the engine gives a setting its value
+
+`parseConfig` in `src/config/files.ts` reads a file of settings as TOML. `flatten` gives each value its name, and the schema of the declaration checks the value. `parseSetFlag` and `flagLayerOf` in `src/config/resolve.ts` do the same for a flag `--set`.
+
+`resolveSettings` gives each setting a value and a layer. For each setting, `winner` reads the layers of its owner from the highest to the lowest. The first layer that sets the setting gives the value. Before this change, no setting gets its value from a different setting.
+
+A declaration can have optional fields that the resolver reads, such as `normalize`. Thus a setting gets a rule of its own from its declaration, and not from a name in the resolver.
+
+`resolveSettings` also makes the list `notFollowed`. An entry names a repository-first setting whose value in the repository's file a higher layer replaced with a different value. The record of the settings holds the list, and `config show` and the report of a run print it.
+
+### The record of the places
+
+`publish` appends `publish.prepared` before the post, as R13 of the review on the pull request requires. Its field `places` has one entry for each ranked finding: the id of the finding, the place and the reason. Each version of the event uses the same shape of that field, with the 2 lists of version 11 of the frozen vocabulary in `src/checkpoint/events.ts`. The rule `refinePlaces` of the schema accepts the place `line` exactly with the reason `on-the-diff`.
+
+Two parts of the engine read the recorded places. When a stop left a publication open, the next `publish` finds the review by its marker. `matchedComments` then matches each comment to a finding with the place `line`. The reducer of `publish.posted` refuses a comment for a finding whose recorded place is not `line`. No part reads the recorded reason.
+
+`preparedVersion` selects the version of the event, which is 4 for a run at `review.configured@23`. The reducer of `publish.prepared` refuses a place of a finding that is not a ranked finding of the run.
+
+### The form of the review
+
+`src/review/pull-request-form.ts` makes the body and the comments from the view. These parts use the place of a finding:
+
+- `inFull` is true for a finding that acts and whose place is `body`. `outsideSection` prints each such finding under "Findings outside the diff", with `inFullBlock`.
+- `minorFold` makes the list of the minor findings. It takes the findings of `minorActing`, and it prints one line for each with `shortLine`. Its title gives their count.
+- `needsSection` makes "What needs a person". Each item gives the name of a finding and the place of its text, with `textPlace`.
+- `statusLines` makes the status table and the lines below it. `floorBody` makes the shortest form, and it calls `statusLines`.
+- `findingRef` and `findingName` make the name of a finding. The name links the line of the finding or its block in the body, or it has no link.
+- `shownAs` says in which form the body holds a finding after pieces left: its block, its one line, or nothing.
+
+`namedFindings` in `src/review/finding-names.ts` replaces the id of a finding in a text of a worker with its name, such as "finding 3". `src/review/pull-request-words.ts` contains each label and each fixed notice in an English table and a Korean table.
+
+### The order of the pieces that leave a long body
+
+`fitOrder` in `src/review/pull-request-fit.ts` makes the order of Table 2 of the status first as a list of steps. The step `minor-index` removes the list of the minor findings. A step `text` removes the text of one finding of `inFull`, and a step `line` removes the short line of such a minor finding. The steps `record` and `diagrams` also use the findings of `inFull`.
+
+`waitsOnPerson` is true for a finding with an open question, an open fix against a written rule, or an unsettled choice. The order has no step `text` for such a finding. Thus its text stays until the step `floor`, which gives the shortest form.
+
+### The dry run and the scripts
+
+`dryRunLines` in `src/review/publish.ts` prints one line for each finding, with the words of `placeWords` for its reason. `layerWords` gives the words for a layer, such as "the repository's file".
+
+`npm run demand-of` and `npm run approval-of` each apply values of settings to the record of a run. Their code is in `src/replay/`. Each script reads a copy of the ledger, starts no worker and prints one JSON object.
+
+## Design
+
+### The settings (R1, R11, TD9)
+
+`src/review/vocabulary.ts` gets the list `minorValues`, which is `individual`, `listed` and `counted`, and the default `individual`. The 2 settings use the same list and the same default.
+
+`src/config/settings.ts` declares `publish.minor.fix` and `publish.minor.ask` with that list. One function declares both, as `existingSetting` declares the 3 settings of `findings.existing`. The owner is `repository-first`, as for `review.approval`, and the settings have no flag of their own. The descriptions are the texts of R11. In a file of settings, the 2 names are the keys `fix` and `ask` of the table `[publish.minor]`.
+
+`config show`, `config validate`, `config explain` and `config init` read the declarations. Thus they need no code of their own.
+
+### The general setting (R16, TD11)
+
+`src/config/settings.ts` also declares `publish.minor.all` with the list `minorValues`. Its owner is `repository-first`. Its default is null, as for `review.base`, and its example for `config init` is `listed`. Its default in words is "no value". Its description is the text of R11. In a file of settings, it is the key `all` of the table `[publish.minor]`.
+
+The type of a declaration gets one optional field, `general`, which holds the name of a setting. The declarations of `publish.minor.fix` and `publish.minor.ask` give the field the value `publish.minor.all`.
+
+`resolveSettings` reads the field. For a setting with the field, it calls `winner` for the setting and for its general setting. The general setting gives the value in 2 cases. In the first case, a layer sets the general setting and no layer sets the setting. In the second case, the layer of the general setting is above the layer of the setting in `layerOrder`.
+
+In each other case, the setting keeps the result of `winner`. Thus the setting gives the value when the 2 layers are equal. When the general setting gives the value, the resolved setting has the value and the layer of the general setting.
+
+This is the rule of R16. Each call of `winner` gives the highest layer that sets one name. The higher of the 2 layers is the first layer that sets one of the 2 names.
+
+The list `notFollowed` changes in 2 parts. For a setting with the field `general`, the repository's value is the value of its own key in the repository's file. When the file has no own key, it is the value of the general key. The resolver also makes no entry for a setting that a declaration names in the field `general`.
+
+`flatten`, `parseSetFlag`, `flagLayerOf` and the 4 `config` commands do not change, because the general setting is a declared setting. `config show` prints a row for each of the 3 settings. `flagLayerOf` refuses 2 flags for one setting. The flags `--set publish.minor.all=listed` and `--set publish.minor.ask=individual` are for 2 settings, so it accepts them.
+
+### The record of the settings, and `review.configured@24` (R1, R12, TD5)
+
+`src/checkpoint/events.ts` gets a frozen copy of the list. The record of the settings gets version 11. It is version 10 with 3 more names: `publish.minor.all`, `publish.minor.fix` and `publish.minor.ask`. In its schema, the value of the general setting is one of the 3 values or null. `review.configured` gets version 24, which is version 23 with the record of the settings at version 11.
+
+The engine configures each new run of a pull request at version 24. It configures each other run at version 21, as before this change. The reducer of version 24 applies each rule of version 23.
+
+In `src/config/record.ts`, the type `SettingsRecordVersion` gets the value 11. The table `addedNames` gets an entry for version 11 with the 3 new names. A new function, `settingsRecordV11Of`, makes the record of version 11 as `settingsRecordV10Of` makes the record of version 10. `settingsRecordVersion` gives 11 for a record that has the new names.
+
+A new function, `recordedMinorOf`, is next to `recordedPolicyOf`. It returns the 2 recorded values with their layers, or null for a run whose record has no value. `publish`, the reducer and the form read the settings only with this function. The function does not read the record of the general setting, because the 2 recorded values are the values that apply (R16).
+
+### The function that gives the value of a finding (R2, TD1, TD3)
+
+`src/review/pull-request-view.ts` gets the function `minorValueOf`. It reads the state of the review, one ranked finding and the 2 values. It returns the value that applies to the finding, or null when no setting applies. Table 1 gives its result.
+
+| The finding | Result |
+|---|---|
+| It is not minor, or `actsOf` is false for it | null |
+| Its recorded decision is `ask` | The value of `publish.minor.ask` |
+| Its recorded decision is `fix`, and the value of `publish.minor.fix` is `individual` or `listed` | That value |
+| Its recorded decision is `fix`, the value is `counted`, and the 3 tests below are true | `counted` |
+| Its recorded decision is `fix`, the value is `counted`, and one of the 3 tests is false | `listed` |
+
+Table 1. The result of `minorValueOf`.
+
+The 3 tests are the conditions of `counted` in R2:
+
+1. The verdict of the finding is `CONFIRMED`.
+2. The decision names no departure from a written rule.
+3. No origin of a person contradicts the decision, and no choice of a verifier is unsettled. These are the tests of `contradictedNow` and of `unsettledChoices`.
+
+For a decided fix with no departure, test 3 is the test of `needOf` for the value `nothing`. Such a finding has no question and no fix against a written rule. Thus tests 2 and 3 of `needOf` are never true for it.
+
+`actsOf` is false for a finding that a setting leaves and for a finding that the fix of a different finding removes. Thus the function returns null for them, as R2 requires.
+
+### The places (R2 to R5)
+
+`findingPlaces` gets 2 more values: `minor-list` and `not-in-the-review`. `placeReasons` does not change. `placeFindings` gets a third parameter, the 2 values. `publish` gives it the recorded values, or `individual` for each setting in a run that records none.
+
+The function first computes the place of each finding as before this change. It then calls `minorValueOf` for the finding. With the result `listed`, the place is `minor-list`. With the result `counted`, the place is `not-in-the-review`. With `individual` or null, the place stays.
+
+The reason of a finding does not change in each case. It continues to say what the diff says of the line. The type `FindingPlacement` gets a third member for the 2 new places. Its reason is one of the 4 reasons other than `left`. It keeps the location of the finding and the state of the diff, as the 2 other members do.
+
+### The record of the places, and `publish.prepared@5` (R10, TD2, TD5)
+
+The frozen vocabulary gets a new version with the list of the 4 places. `publish.prepared` gets version 5. It is version 4 with the field `places` on the new list. The approval decision stays at version 3, and `publish.posted` stays at version 2.
+
+The schema of version 5 accepts the pairs of Table 2, and it refuses each other pair.
+
+| Place | Reasons that the schema accepts |
+|---|---|
+| `line` | `on-the-diff` |
+| `body` | `left`, `outside-the-diff`, `no-patch`, `no-place` |
+| `minor-list` | `on-the-diff`, `outside-the-diff`, `no-patch`, `no-place` |
+| `not-in-the-review` | `on-the-diff`, `outside-the-diff`, `no-patch`, `no-place` |
+
+Table 2. The pairs of a place and a reason that `publish.prepared@5` accepts.
+
+The first 2 rows are the rule of before this change. A run that the engine configured at version 24 prepares each publication at version 5. Such a run records a policy, so each of its publications has an approval decision, as at version 23.
+
+The fold refuses version 5 in each other run, and it refuses versions 1 to 4 in a run at version 24. `preparedVersion` and the reducer read `recordedMinorOf` for this rule. A run records the settings exactly when the engine configured it at version 24.
+
+### The second check of the ledger (R10, TD4)
+
+The reducer of `publish.prepared@5` applies each rule of the reducer of version 4. It also refuses a record in these 5 cases. It reads the values of the settings and the findings from the state of the run, and not from the event.
+
+1. A finding with one of the 2 new places is not minor.
+2. A finding has the place `minor-list`, and the value of the setting of its decision is `individual`. The setting is `publish.minor.fix` for the decision `fix`, and `publish.minor.ask` for the decision `ask`.
+3. A finding has one of the 2 new places, and its decision is not `fix` and not `ask`.
+4. A finding has the place `not-in-the-review`, and the value of the setting of its decision is not `counted`.
+5. A fix has the place `not-in-the-review`, and its decision names a departure or its verdict is not `CONFIRMED`.
+
+The reducer has its own lines of code for these tests. It does not call `placeFindings` or `minorValueOf`. Thus a defect of those functions cannot record a review that leaves out a critical or major finding. It also cannot record one that leaves out a fix against a written rule or a fix on a `PLAUSIBLE` verdict. Such a defect can leave out a question only in a run that recorded `counted` for the questions.
+
+The reducer of `publish.posted` does not change. It accepts a comment only for a finding whose recorded place is `line`. Thus no posted review has a comment for a finding with one of the 2 new places. `matchedComments` also does not change, because it reads only the findings with the place `line`.
+
+### The form: the list of the minor findings (R4, R6, TD7)
+
+`pull-request-view.ts` gets 2 tests of a view: `inList`, for the place `minor-list`, and `notShown`, for the place `not-in-the-review`. `inFull` does not change. Its test is the place `body`, so `outsideSection` prints no finding that a setting moved.
+
+`minorFold` takes the findings of `minorActing` that are not of `notShown`. Its title and its groups count that set. In a group, the findings stay in the order of rank. A finding of `inList` is its block of `inFullBlock`, with its anchor. Each other finding is its one line, as before this change.
+
+When the set has a finding of `inList`, the fold starts with the notices of R4. It has one sentence for each setting that gave a finding the place `minor-list`. The sentence gives the recorded value and the words of the layer from `recordedMinorOf`. The last sentence is the sentence of R4, or the sentence of R8 after a step removed a text of the list.
+
+`shownAs` gets 2 rules. A finding of `notShown` has the form of nothing. A finding of `inList` has its block. After a step removed its text, it has its one line with its anchor. After the step `minor-index`, it has nothing. `hrefOf` reads `shownAs`, so the name of such a finding links its block or its line in the list, or it has no link.
+
+`textPlace` gets one case. For a finding of `inList` that has its block, it returns the new entry of `shortPlaces`, which is the words of R4.
+
+`needsSection` changes in one place. It makes no item for a question of `notShown`. Its line of counts gives the number of the questions from the record. It gives the words of R7 for those that the review does not show. For each other finding, its items already use `findingName` and `textPlace`. Thus an item links the block in the list and names the list.
+
+### The form: the line of `counted` and the names (R5 to R7, TD8)
+
+`statusLines` returns the lines of R5 directly after the status table. It has one line for the fixes of `notShown` and one line for the questions of `notShown`. A line is absent when its count is 0. A line gives the count, the recorded value and the words of the layer.
+
+`floorBody` calls `statusLines`, so the shortest form also has the lines. The cells of the status table do not change. They count each finding from its view, with each place.
+
+`findingRef` adds the fixed words of R7 after the name of a finding of `notShown`. `findingName` calls `findingRef` for each place other than `line`, so it also adds them. For a text of a worker, the type `NamedId` gets a field that says that the review does not show the finding. The function that names a finding in each language then adds the same words after the name. In Korean, a particle comes after the words, and it agrees with the name, as before this change.
+
+The 2 word tables get new entries:
+
+- the sentences of the notices of R4 and of R8
+- the words for the place of a text in the list
+- the 2 lines of R5
+- the words of R7.
+
+The words for the layers are the entry `layers` of before this change.
+
+"Where a person should look" needs no change. `lookReasonsOf` lists each fix on a `PLAUSIBLE` verdict, and Table 1 gives no such fix the result `counted`.
+
+### The order of the pieces (R8, TD10)
+
+`fitOrder` changes in 4 places. In this section, a free finding is a finding for which `waitsOnPerson` is false.
+
+1. The steps `record` of row 3 use the free findings of `inFull` and of `inList` together, the last-ranked first.
+2. The step `diagrams` of row 6 also removes the diagram of a finding of `inList`, and `diagramsShown` also counts such a diagram.
+3. Before the step `minor-index`, the order gets one step `text` for each free finding of `inList`, the last-ranked first.
+4. The steps `record` of row 10 also use the findings of `inList` that are not free.
+
+The order gets no step `text` for a finding of `inList` that is not free. After the step `minor-index`, `minorFold` returns the line of the counts and the notice of before this change. Below them, it returns a fold with the blocks of the findings of `inList` that are not free. When no such finding exists, it returns no fold, as before this change.
+
+The steps `text` and `line` of rows 8 and 9 do not change, because they use `inFull`. The type `FitStep` does not change.
+
+### The approval decision (R9)
+
+`approvalOf` and the conditions of the policies do not read the places. Thus no code of the approval decision changes.
+
+### The dry run and the log (R11)
+
+`placeWords` gets 2 cases, by the place and not by the reason. They return the 4 lines of R11. A line names the setting of the decision of the finding, with the recorded value and the words of `layerWords` for its layer. `dryRunLines` gets the recorded settings as a parameter for these lines.
+
+A line names the setting of the decision, also when the general setting gave the value. The reason is that the record gives that setting the value and the layer. The 3 lines of before this change that use the word "since" keep their text.
+
+After `publish` computed the places, it writes one line to the log when one of the 2 recorded values is not `individual`. The line gives the 2 values, their layers and the count of the findings with each of the 2 new places. The line that `publish` prints before the URL does not change.
+
+### An older run and an older engine (R12)
+
+A run at version 23 or lower keeps its versions. `recordedMinorOf` returns null for it. `publish` computes its places with `individual` for each setting, and it prepares its publications at version 4 or lower.
+
+An engine before this change does not know `review.configured@24`, so it skips each run of a pull request that the new engine configures. It also does not know the 3 names. It refuses them in the repository's file, in the invocation file and in a flag `--set`. It ignores them in the operator's file and in the clone's file, with a line on stderr.
+
+### The script (R13, TD6)
+
+The script is `npm run place-of`. Its file is `scripts/place-of.ts`, and its code is in `src/replay/place-of.ts`.
+
+```
+npm run place-of -- --checkpoint <dir> --run <id> [--fix <individual|listed|counted>] [--ask <individual|listed|counted>]
+```
+
+`--checkpoint` and `--run` are the options of `npm run demand-of`. Without `--fix` or `--ask`, the recorded value of that setting applies, or `individual` for a run that records none. The script has no option for the general setting, because the 2 options give the 2 values that apply. The script reads the posted publication of the run, and it refuses a run with none. It reads the run as it stood at the `publish.prepared` of that publication. Thus an answer or an origin that a person recorded later has no effect.
+
+For each recorded place, the script computes the place with the given values. It calls `minorValueOf` with those values. The rule is this:
+
+- With the result `listed`, the finding gets `minor-list`, and with the result `counted`, it gets `not-in-the-review`.
+- With the result `individual`, the finding gets `line` when its recorded reason is `on-the-diff`, and `body` in each other case.
+- With the result null, the finding keeps its recorded place.
+
+The script prints one JSON object. The object gives the run, the recorded values, the given values, the 2 places of each finding, and the 3 counts of R13. The script appends nothing, starts no worker and does not read GitHub.
+
+### The golden fixture
+
+The new versions change the identity of the checkpoint, so the golden test fails until a new fixture exists. `scripts/golden-checkpoint.ts` gets one more run at version 24. The repository's file of that run sets `listed` with the general setting and `counted` for the fixes. Thus the values that apply are `counted` for the fixes and `listed` for the questions. Its findings include 2 minor fixes, one with the verdict `CONFIRMED` and one with the verdict `PLAUSIBLE`. They also include a minor question and a major fix on the diff.
+
+The publication of that run has a `publish.prepared@5` record with the places `not-in-the-review`, `minor-list` and `line`. It also has a `publish.posted@2` record with one comment.
+
+`npm run golden -- --output test/fixtures/checkpoints/schema-1-30` writes the fixture. The fixtures up to `schema-1-29` stay, and the current engine continues to open and fold each of them. `test/checkpoint/golden.test.ts` gets a case that folds the new run of each fixture from `schema-1-30` on.
+
+### The README and the skills (R14)
+
+The README changes in 3 places. The section "Posting the review" gets the paragraphs of R14, with Tables 3 and 4 of the requirements. The table of the settings in the section "Configuration" gets the rows of the 3 settings. The list of the scripts that read a recorded run gets the usage line of `npm run place-of`.
+
+No text under `skill/` names the place of a finding. Thus no text there changes.
+
+### The steps of the work
+
+1. The list of the values, the 3 settings and their descriptions, and the rule of the general setting in the resolver, with their tests.
+2. `minorValueOf`, the 2 new places and the third parameter of `placeFindings`, with a test of each cell of Table 3 of the requirements.
+3. The frozen lists, the 2 new versions of events, the record of the settings at version 11, the reducers, `recordedMinorOf` and the golden fixture.
+4. The form: the list, the line of `counted`, the names, the order of the pieces and the words in both languages.
+5. The dry run, the log, the script and the README.
+6. `npm run build`, and then `npm run check`, `npm run verify` and `npm run test:contract`.
+7. The acceptance runs of R15, after the author approves their cost.
+
+The list gives an order of the work and not the commits. Each commit must pass `npm run check`. Thus the commit that adds the versions of the events also contains the golden fixture and the code that configures a run at version 24. Before that commit, `publish` calls `placeFindings` with `individual` for each setting in each run.
+
+The contract test is a part of step 6, because the change adds versions of events that a resumed run appends.
+
+## Technical Decisions
+
+### TD1: A function on the state of the review gives the value, and a test compares it with `needOf`
+
+`needOf` reads a view, and the view contains the place. A function of the places that calls `needOf` needs a view before the places exist. Thus `minorValueOf` reads the state of the review.
+
+One test makes each view of the test data and compares the function with `needOf`. The test uses `counted` for the fixes. The function must return `counted` exactly for a minor finding with 5 properties. They are a decided fix, no departure, a demand that acts, the verdict `CONFIRMED` and the need `nothing`. If a later change adds a need to `needOf`, that test fails until the function has the same test.
+
+This design rejects 2 other forms. The first form computes the places with `individual`, makes the views, and then computes the places again. It makes each view 2 times. The second form moves the 4 tests of `needOf` into functions on the state, and `needOf` calls them. That form changes code that each review with `individual` uses, and R3 requires the same bytes for such a review.
+
+### TD2: The record gets 2 places and no reason
+
+A different form of the record adds one place, "not in the review", and one reason, "the setting". With that form, the record of a finding that a setting moved does not say if its line is on the diff. A reader of the record then cannot compute the place of the finding with `individual`. The script of R13 then cannot apply `individual` to a run with `listed`.
+
+With 2 new places, the reason keeps what the diff says. The place gives the cause, because only the settings give one of the 2 new places. The dry run and the script make their words from the place.
+
+A third form adds no version of `publish.prepared`. It records the place that the diff gives, and each reader applies the recorded settings to it. This design rejects that form. The record then says `line` for a finding that has no comment. Thus it does not say where each finding went, and R13 of the review on the pull request requires that. The ledger then also cannot refuse a record that leaves out a finding against the recorded settings.
+
+### TD3: The test of the verdict `CONFIRMED` is sufficient for R5
+
+The first form of the requirements gave 2 conditions: the verdict is `CONFIRMED`, and a verifier examined the finding. In `src/review/state.ts`, a candidate that no verifier examined gets the verdict `PLAUSIBLE` with a mark. A finding has the verdict `CONFIRMED` only when a verifier confirmed one of its candidates. Thus the code needs one test, and R2 gives one condition.
+
+### TD4: The ledger checks the values, the severity, the decision and the verdict
+
+The second check protects 4 statements of the requirements. The review leaves out no critical or major finding, no fix against a written rule and no fix on a `PLAUSIBLE` verdict. It leaves out a question only when the run recorded `counted` for the questions. The 5 cases use only facts that the run records before `publish`: the values of the settings, the severity, the decision and the verdict.
+
+The reducer does not test the third condition of `counted`, which uses an origin that contradicts and an unsettled choice. A test of them in the reducer repeats the code of the demand, and the reducer must have its own lines. A defect there leaves out a minor fix with a confirmed verdict that needs a choice or a new review.
+
+The review still shows that such a finding is absent. The status table counts it in its first cell, and "What needs a person" names it with the words "(not in this review)". This design accepts that risk.
+
+### TD5: Each new run of a pull request uses the new versions, and the numbers are the next free numbers
+
+Each new run of a pull request uses `review.configured@24`, with each value of the settings. A different rule uses the new versions only for a run with a value other than `individual`. That rule gives 2 forms of a new run. The record of a run with `individual` then does not say that the engine knew the settings.
+
+This design names the versions that are free on 2026-12-20. They are version 11 of the record of the settings, `review.configured@24`, `publish.prepared@5`, version 20 of the frozen vocabulary and the fixture `schema-1-30`. A different change can take one of these numbers before this change merges. Then this change takes the next free number, and this document gets the new number in the same commit.
+
+### TD6: The script uses the recorded places and does not read GitHub
+
+The record of a posted publication has the place and the reason of each finding. The reason says if the line is on the diff. Thus the script needs no list of files from GitHub. It gives the same result after the pull request closes or its head moves.
+
+A run that `publish` did not post has no recorded places, and the script refuses it. This design rejects a script that reads the pull request, because the diff of a pull request changes after the review.
+
+### TD7: The list holds a moved finding in the block of a finding in full
+
+`inFullBlock` already makes the form that R12 of the line comments requires. The form has the anchor, the first 2 lines, the parts of the finding and the fold of its record. The list uses that block with no change. Thus a finding has one form in the body, and the steps that remove a record, a diagram or a text need no second form.
+
+The block has a fold of its own inside the fold of the list. An item of "What needs a person" links a block that is inside a fold. Before this change, a name also links the block of a finding left as is, which is inside a fold. The dry run and the post of parts 3 and 4 of R15 show the result on GitHub.
+
+### TD8: The words of R7 come from the 2 functions that make a name
+
+Each name of a finding in the review comes from `findingRef` or from the function that names a finding in a text of a worker. Thus 2 changes reach each name, also a name in a sentence of the writer. No check of the writer and no prompt changes.
+
+### TD9: The values are a list of their own, and one function gives them a place
+
+PD3 says that a value names what the review gives, and not its form. In code, the list of the values is in the vocabulary, apart from the list of the places. `minorValueOf` returns a value, and `placeFindings` gives the value a place of the review on a pull request. The record of the settings holds the values, and the record of a publication holds the places.
+
+Thus a later surface reads `minorValueOf` and gives each value its own form. A later form of the review on a pull request changes `placeFindings` and the form, and the settings keep their values.
+
+### TD10: The list keeps the block of a finding that waits for a person
+
+Before this change, the order has no step that removes the text of a finding that waits for a person. The text is in the comment of the finding, or in the body under "Findings outside the diff". With `listed`, that text is in the list, and the step `minor-index` removes the list.
+
+Thus the step leaves the blocks of these findings in a fold. This design rejects a form that puts such a finding under "Findings outside the diff". That form puts its text in view, and R4 says that the text in view with `listed` is never longer than with `individual`.
+
+### TD11: The general setting is a declared setting, and the resolver compares 2 layers
+
+The general setting is a setting of the registry, with a value and a layer of its own. Thus each part that reads the declarations accepts it with no new code. These parts are the read of a file, the flag `--set` and the 4 `config` commands. The resolver gets one rule, and a field of a declaration starts it.
+
+This design rejects 3 other forms.
+
+The first form replaces the general key with the 2 names when the engine reads a file or a flag. The name is then not a setting. Thus `--set`, `config explain`, `config init` and `config validate` each need code for a name that the registry does not hold. The record then also does not show that a layer set the general setting.
+
+The second form adds a mark to the record of a setting. The mark says that the general setting gave the value. No part of the engine reads such a mark. A reader of the record sees the 3 recorded settings, and `config show` prints the 3 rows. One case stays open: one layer gives the general setting and one of the 2 settings the same value. The record then does not say which key the file held, and the review is the same with each key.
+
+The third form uses the exact name `publish.minor` for the general setting. `flatten` then must read a table before it tests a name, because the name is also the start of the 2 other names. That change is one line. But TOML refuses a file that gives one name a value and a key. Thus this design does not use that name ([PD16 of the requirements](2026-12-20-minor-findings-in-the-posted-review.requirements.md#pd16-one-general-setting-and-each-of-the-2-settings-can-replace-its-value)).
+
+## Open Questions
+
+This design has no open question, and the requirements have none. On 2026-12-20 the author accepted the names of the values, the default of each setting and the name of the general setting.
+
+## Test Strategy
+
+### R1 and R12: The settings, their record and an older run
+
+The tests of the settings make sure that each layer accepts each value and refuses a different value. They also make sure that `config explain` prints each description. A test configures a run of a pull request with each pair of values. It reads the values and their layers with `recordedMinorOf` from `review.configured@24`.
+
+A test folds a ledger with `review.configured@23`. It makes sure that `recordedMinorOf` returns null and that the publications of the run stay at version 4. Each older golden fixture continues to fold.
+
+Two tests of the fold use one run at version 23 and one run at version 24. The first test makes sure that the fold refuses `publish.prepared@5` in the run at version 23. The second test makes sure that the fold refuses `publish.prepared@4` in the run at version 24.
+
+### R16: The general setting
+
+A test gives `resolveSettings` the layers of each row of Table 4 of the requirements. It compares the 2 values and their layers with the table. One more case sets the general setting and one of the 2 settings with 2 flags. It makes sure that `flagLayerOf` accepts the 2 flags and that the setting gives the value.
+
+A test of `parseConfig` reads a file whose table `[publish.minor]` has the keys `all` and `ask`. It makes sure that the file gives the 2 names.
+
+A test of the list `notFollowed` uses a repository's file that sets only the general setting. A flag then gives `publish.minor.ask` a different value. The test makes sure that the list has one entry, for `publish.minor.ask`, with the repository's value of the general setting.
+
+A test of the registry reads each setting with the field `general`. It makes sure that the general setting has the same owner and that the 2 schemas accept the same values.
+
+A test configures a run with the general setting only. It makes sure that the record has the 3 names. It also makes sure that `recordedMinorOf` returns the 2 values with the layer of the general setting.
+
+### R2 to R5: The value of a finding and the places
+
+A test calls `placeFindings` for each cell of Table 3 of the requirements. Each cell has a finding on the diff and a finding with no line on the diff. It compares the place and the reason of each cell with the table. A second test uses `counted`, and it makes sure that each of these minor fixes gets the place `minor-list`:
+
+- a fix on a `PLAUSIBLE` verdict, and a fix that no verifier examined
+- a fix against a written rule, before and after the review of a person
+- a fix with an unsettled choice
+- a fix whose decision an origin of a person contradicts.
+
+A third test uses the value `counted` for the fixes and `listed` for the questions. It makes sure that each of these findings keeps its place of before this change:
+
+- a major fix and a major question
+- a minor finding that a setting leaves
+- a minor finding that the fix of a different finding removes.
+
+A fourth test uses `counted` for the questions. It makes sure that a minor question with an answer and one with no answer get the place `not-in-the-review`. It also makes sure that a major question keeps its place.
+
+The test of TD1 compares `minorValueOf` with `needOf` on each view of the test data.
+
+### R3: The bytes with `individual`
+
+The tests of the form and of `publish` of before this change compare bodies and comments with fixed texts. They do not change, and they show that a review with no recorded value stays. A new test uses the same findings in a run at version 23 and in a run at version 24 with `individual` for each setting. It makes sure that the body and each comment are equal byte for byte.
+
+### R4 to R8: The form
+
+The tests of the form make a review in English and in Korean, in 7 cases:
+
+1. `listed` for the fixes, with 3 minor fixes and one minor question on the diff. One of the fixes has no line on the diff.
+2. `counted` for the fixes and `listed` for the questions. The findings are 2 fixes that `counted` leaves out, one fix on a `PLAUSIBLE` verdict, and one minor question with no answer.
+3. `counted` for the fixes, with fixes that `counted` leaves out and no other minor finding.
+4. The shortest form of case 2.
+5. `listed` for the fixes, with a body over the limit.
+6. `listed` for each setting, with a body over the limit and one minor question with no answer.
+7. `counted` for each setting, with one fix that the review leaves out and one minor question with no answer.
+
+In case 1, the tests make sure that the review has no comment for the 3 fixes. The list holds each of them in full below the notice of the fixes, and "Findings outside the diff" holds none. The question keeps its comment, and the list has its one line.
+
+In case 2, the line of R5 gives 2, and the cell "To fix" of the status table counts 3. The list holds the third fix and the question in full, below the 2 notices, and its title counts 2. The item of the question in "What needs a person" links its block in the list and gives the words for the list.
+
+In case 3, the body has the line of R5 and no list. In case 4, the shortest form has the line of R5. In case 5, the texts of the list leave before the list, the last-ranked first. The notices then end with the sentence of R8, with the count of those texts.
+
+In case 6, the block of the question stays after the step `minor-index`. It is in a fold below the line of the counts and the notice of before this change.
+
+In case 7, the body has the 2 lines of R5 and no text of the question. "What needs a person" has no item, and its line of counts gives one question with the words of R7. The first cell of the status table counts the question.
+
+Two tests are for R7, with `counted`. The first test uses a finding left as is that the fix of a finding of `notShown` removes. The second test uses a sentence of the writer that names such a finding by its id. Each test makes sure that the name has no link and that the fixed words follow it, in both languages.
+
+One test is for the comparison of R4. It makes one review with `individual` and with `listed` for each setting, and it removes each fold from each body. It makes sure that the body with `listed` is not longer than the body with `individual`.
+
+The tests of `fitOrder` in `test/review/pull-request-fit.test.ts` get a case with 3 findings of `inList`, one of which waits for a person. The case compares the full order with a fixed list of steps.
+
+### R9: The approval decision
+
+A test computes the approval decision of one state with each pair of values and with each approving policy. It makes sure that the decisions of the pairs are equal.
+
+### R10: The record
+
+The tests of the schema make sure that `publish.prepared@5` accepts each pair of Table 2 and refuses each other pair. The tests of the reducer append a record that `placeFindings` cannot compute, and they make sure that the ledger refuses it:
+
+- the place `minor-list` for a minor fix in a run with `individual` for the fixes
+- the place `minor-list` for a minor question in a run with `individual` for the questions
+- the place `not-in-the-review` in a run with `listed` for the fixes
+- the place `minor-list` for a major fix
+- the place `not-in-the-review` for a minor question in a run with `listed` for the questions
+- the place `not-in-the-review` for a minor fix with a departure
+- the place `not-in-the-review` for a minor fix on a `PLAUSIBLE` verdict.
+
+One more test appends a `publish.posted` record with a comment for a finding whose place is `minor-list`. It makes sure that the ledger refuses the record.
+
+### The tests that compare the lists with a fixed list
+
+The tests of the frozen vocabulary in `test/checkpoint/events-vocabulary.test.ts` compare version 11 with the current lists. After this change, the cases of version 11 use a fixed list of the 2 places. A new case compares version 20 with the 4 places. The test that compares the declared settings with the frozen names gets the 3 new names.
+
+### R11 and R13: The dry run, the log and the script
+
+A test of `publish --dry-run` with the fake `gh` uses 2 runs. The first run has `listed` from the general setting, and the second run has `counted` for each of the 2 settings. It makes sure that the 2 outputs have the 4 lines of R11 and that each log has the line of the counts.
+
+The tests of the script are in `test/replay/place-of.test.ts`. The first test applies each pair of values to a run that recorded `individual`, and it reads the places and the 3 counts. The second test applies `individual` to a run that recorded `counted` and `listed`. It makes sure that each moved finding gets the place that its reason gives.
+
+The third test gives a run with no posted publication, and the fourth test gives an unknown value. Each of the 2 makes sure that the script refuses.
+
+### R14: The README and the skills
+
+No text under `skill/` changes. `npm run verify` makes sure that `dist/` is what the sources produce. A person reads the 3 changed places of the README against R14.
+
+### R15: The acceptance runs
+
+The Verification section records each part of the acceptance runs, with the run, the post and the observation.
+
+## Verification
+
+No checks have run yet.
