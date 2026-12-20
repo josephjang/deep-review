@@ -24047,6 +24047,7 @@ var init_events = __esm({
     minorSettingNamesV1 = ["publish.minor.all", "publish.minor.fix", "publish.minor.ask"];
     recordedSettingsV11 = {
       names: [...recordedSettingsV10.names, ...minorSettingNamesV1],
+      minor: minorSettingNamesV1,
       minorValues: ["individual", "listed", "counted"]
     };
     minorValueSchemaV1 = external_exports.enum(recordedSettingsV11.minorValues);
@@ -24752,6 +24753,10 @@ function recordedSetting(configuration, name) {
   const layer = record2?.layers?.[name];
   if (record2 === null || layer === void 0) return void 0;
   return { value: record2.values[name], layer };
+}
+function generalGave(given, own2) {
+  if (own2 === void 0 || given === void 0 || given.value === null || given.value === void 0 || given.layer === "default") return false;
+  return given.layer === own2.layer && JSON.stringify(given.value) === JSON.stringify(own2.value);
 }
 function recordedResponse(configuration, severity) {
   const name = existingSettingNames[severity];
@@ -25691,7 +25696,7 @@ function unverifiedGroupsOf(review2) {
     })
   );
 }
-var stoppedAtLimit, judgesConditions, conditionsJudgeOf, invalid, unsettled, unsurveyed, unpinnedCodex, configuredV20, configuredV22, configuredV23, configuredV24, configuredV19, configuredV18, configuredV17, configuredV16, configured, configuredV14, configuredV13, configuredV12, configuredV11, configuredV10, configuredV9, configuredV8, configuredV7, configuredV6, configuredV5, configuredV4, configuredV3, configuredV2, configuredV1, limitsChanged, phaseStarted, phaseFinished, worktreeChecked, worktreeCheckedV12, candidatesRecorded, candidatesRecordedV22, candidatesRecordedV12, attemptFailed, angleFailed, assessmentRecorded, assessmentFailed, deduplicationRecorded, verificationPlanned, verdictsVersionOf, verdictsRecorded, verdictsRecordedV22, verdictsRecordedV12, groupUnverified, rankingRecorded, decisionsRecorded, decisionsRecordedV32, decisionsRecordedV22, decisionsRecordedV12, explanationVersionOf, versionHasRisk, explanationConfiguredAt, explanationRecorded, explanationRecordedV42, explanationRecordedV32, explanationRecordedV22, explanationRecordedV12, reportWritten, reportWrittenV12, reviewReducers;
+var stoppedAtLimit, judgesConditions, conditionsJudgeOf, invalid, unsettled, unsurveyed, unpinnedCodex, configuredV20, configuredV22, configuredV23, configuredV19, configuredV18, configuredV17, configuredV16, configured, configuredV14, configuredV13, configuredV12, configuredV11, configuredV10, configuredV9, configuredV8, configuredV7, configuredV6, configuredV5, configuredV4, configuredV3, configuredV2, configuredV1, limitsChanged, phaseStarted, phaseFinished, worktreeChecked, worktreeCheckedV12, candidatesRecorded, candidatesRecordedV22, candidatesRecordedV12, attemptFailed, angleFailed, assessmentRecorded, assessmentFailed, deduplicationRecorded, verificationPlanned, verdictsVersionOf, verdictsRecorded, verdictsRecordedV22, verdictsRecordedV12, groupUnverified, rankingRecorded, decisionsRecorded, decisionsRecordedV32, decisionsRecordedV22, decisionsRecordedV12, explanationVersionOf, versionHasRisk, explanationConfiguredAt, explanationRecorded, explanationRecordedV42, explanationRecordedV32, explanationRecordedV22, explanationRecordedV12, reportWritten, reportWrittenV12, reviewReducers;
 var init_review_fold = __esm({
   "src/checkpoint/review-fold.ts"() {
     "use strict";
@@ -25712,7 +25717,6 @@ var init_review_fold = __esm({
     configuredV20 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, "19", payload.settings.values["related.repositories"]);
     configuredV22 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, "21", payload.settings.values["related.repositories"]);
     configuredV23 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true, worstCaseLimits: true }, "21", payload.settings.values["related.repositories"]);
-    configuredV24 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true, worstCaseLimits: true }, "21", payload.settings.values["related.repositories"]);
     configuredV19 = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: true }, payload.settings.values["related.repositories"]);
     configuredV18 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, "17");
     configuredV17 = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: true });
@@ -25925,7 +25929,7 @@ var init_review_fold = __esm({
       "review.configured@21": configuredV19,
       "review.configured@22": configuredV22,
       "review.configured@23": configuredV23,
-      "review.configured@24": configuredV24,
+      "review.configured@24": configuredV23,
       "limits.changed@1": limitsChanged,
       "phase.started@1": phaseStarted,
       "phase.started@2": phaseStarted,
@@ -26620,11 +26624,11 @@ function recordedMinorOf(review2) {
   const values = settings2.values;
   const layers2 = settings2.layers;
   const generalLayer = layers2[minorSettingNames.all];
-  const general = values[minorSettingNames.all];
+  const general = generalLayer === void 0 ? void 0 : { value: values[minorSettingNames.all], layer: generalLayer };
   const valueOf = (name) => {
     const layer = layers2[name];
     const value = values[name];
-    return layer === void 0 ? null : { value, layer, general: general !== null && general === value && generalLayer === layer };
+    return layer === void 0 ? null : { value, layer, general: generalGave(general, { value, layer }) };
   };
   const fix = valueOf(minorSettingNames.fix);
   const ask = valueOf(minorSettingNames.ask);
@@ -30625,16 +30629,14 @@ function runtimeSettingNames(runtime) {
 function generalThatGave(name, valueOf) {
   const general = generalOf(name);
   if (general === null) return null;
-  const own2 = valueOf(name);
-  const given = valueOf(general);
-  if (own2 === void 0 || given === void 0 || given.value === null || given.value === void 0 || given.layer === "default") return null;
-  return given.layer === own2.layer && JSON.stringify(given.value) === JSON.stringify(own2.value) ? general : null;
+  return generalGave(valueOf(general), valueOf(name)) ? general : null;
 }
 var layers, layerSchema, fileLayers, layerOrder, layerWords, valueWords, fileWords, configuredRuntimes, scopeDefaults, defaultScope, maxToolDirectories, textSchema, toolDirectorySchema, revisionSchema, modelSchema, excludePatternSchema, maxCheckCommandLength, checkCommandSchema, maxCheckMinutes, declare, maxRelatedEntries, relatedPatternSchema, checkSetting, modelSetting, executableSetting, argumentSchema, languageTagSchema, defaultLanguage, defaultApprovalPolicy, defaultGithubExecutable, argsSetting, defaultExistingResponse, existingSetting, minorSetting, settings, settingNames, isSettingName, checkSettingName, checkSettingNames, isConfiguredRuntime, isSettingPrefix, generalOf, isGeneralSetting, settableBy, layerSettings;
 var init_settings = __esm({
   "src/config/settings.ts"() {
     "use strict";
     init_zod();
+    init_settings_state();
     init_identity();
     init_policy();
     init_vocabulary();
@@ -35439,7 +35441,7 @@ var init_record = __esm({
     recordV3Names = ["review.approval"];
     existingNames = recordedSettingsV4.existing;
     relatedNames = recordedSettingsV6.related;
-    minorNames = ["publish.minor.all", "publish.minor.fix", "publish.minor.ask"];
+    minorNames = recordedSettingsV11.minor;
     addedNames = {
       1: [],
       2: recordV2Names,
@@ -36580,15 +36582,18 @@ function unappliedLines(runId, configuration, now, flags, resolveExecutable2) {
   const runtime = isConfiguredRuntime(configuration.runtime) ? runtimeSettingNames(configuration.runtime) : null;
   const executable = runtime?.executable ?? null;
   const ownLine = [...runtime === null ? [] : [runtime.strong, runtime.fast], "runtimes.codex.windows_sandbox", "run.concurrency", "budget.usd", ...checkSettingNames];
+  const inLayer = (general, layer) => `${general === null ? "" : `${general} in `}${layerWords[layer]}`;
   const settingLines = names2.flatMap((name) => {
     if (perCommand.includes(name)) return [];
     const current = now.values[name];
-    const flag = flags.get(name);
+    const general = generalThatGave(name, (other) => now.values[other]);
+    const flag = flags.get(name) ?? (general === null ? void 0 : flags.get(general));
     if (flag !== void 0 && ownLine.includes(name)) return [];
     const recorded = settingOf(configuration, name);
     if (recorded.layer === "flag" && flag === void 0) return [];
-    const from = flag?.flag ?? layerWords[current.layer];
-    const kept = `the run keeps ${valueWords(recorded.value)}${recorded.layer === null ? "" : ` from ${layerWords[recorded.layer]}`}`;
+    const from = flag?.flag ?? inLayer(general, current.layer);
+    const recordedGeneral = generalThatGave(name, (other) => recordedSetting(configuration, other));
+    const kept = `the run keeps ${valueWords(recorded.value)}${recorded.layer === null ? "" : ` from ${inLayer(recordedGeneral, recorded.layer)}`}`;
     let value = current.value;
     if (name === executable) {
       try {
@@ -40415,6 +40420,11 @@ function englishRefuted(before, after) {
   const words = [article, said2 ? "" : "refuted", following?.[1] ?? "candidate"].filter((word2) => word2 !== "");
   return { name: words.join(" "), before: preceding.length + an.length, after: following?.[0].length ?? 0 };
 }
+function generalLayerWords(layerWords2, say) {
+  const setting = codeSpan(minorSettingNames.all);
+  const of = (layer) => say(layerWords2[layer], setting);
+  return { operator: of("operator"), repository: of("repository"), clone: of("clone"), invocation: of("invocation"), flag: of("flag") };
+}
 function koreanRefuted(before, after) {
   const preceding = new RegExp("(?<!\\p{Script=Hangul})(?:\uD6C4\uBCF4|\uC9C0\uC801\\s*\uC0AC\uD56D)\\s*$", "u").exec(before)?.[0] ?? "";
   const said2 = new RegExp("(?<!\\p{Script=Hangul})\uBC18\uBC15\uB41C\\s*$", "u").test(before.slice(0, before.length - preceding.length));
@@ -40424,18 +40434,20 @@ function pullRequestWords(language) {
   const primary = language.split("-")[0].toLowerCase();
   return pullRequestLanguages.includes(primary) ? pullRequestWordTables[primary] : english;
 }
-var englishFindingSaid, englishDeterminer, englishIndefinite, englishCompound, english, koreanFindingSaid, koreanFindingNoun, korean, pullRequestLanguages, pullRequestWordTables;
+var englishFindingSaid, englishDeterminer, englishIndefinite, englishCompound, englishLayers, english, koreanFindingSaid, koreanFindingNoun, koreanLayers, korean, pullRequestLanguages, pullRequestWordTables;
 var init_pull_request_words = __esm({
   "src/review/pull-request-words.ts"() {
     "use strict";
     init_brief();
     init_finding_names();
+    init_publish_fold();
     init_markdown();
     init_vocabulary();
     englishFindingSaid = /\b(?:findings?\s+|findings\s+\d+(?:(?:\s*,\s*|\s+(?:and|or)\s+|,\s+(?:and|or)\s+)\d+)*(?:\s*,\s*|\s+(?:and|or)\s+|,\s+(?:and|or)\s+))$/i;
     englishDeterminer = String.raw`\b(?:the|a|an|this|that|its|our|their|each|every|another|any|no)\s+`;
     englishIndefinite = /(?<![\w-])an?\s+$/i;
     englishCompound = new RegExp("^-\\p{L}", "u");
+    englishLayers = { default: "the default", operator: "the operator's file", repository: "the repository's file", clone: "the clone's file", invocation: "the --config file", flag: "a flag" };
     english = {
       heading: "## deep-review's review of this pull request",
       waitingLabel: "Waiting on a person",
@@ -40591,7 +40603,7 @@ var init_pull_request_words = __esm({
       pathsLabel: "Patterns",
       setByLabel: "Set by",
       gapsLabel: "Gaps",
-      layers: { default: "the default", operator: "the operator's file", repository: "the repository's file", clone: "the clone's file", invocation: "the --config file", flag: "a flag" },
+      layers: englishLayers,
       refutedLabel: "Candidates the verifiers refuted",
       refutedSummary: "The refuted candidates",
       refutedWhyLabel: "**Why it was refuted.**",
@@ -40744,7 +40756,7 @@ var init_pull_request_words = __esm({
       minorNeedSummary: "The minor findings that need a person",
       minorNeedCut: "To fit the length that GitHub takes, the list of the minor findings is left out. Only the minor findings that need a person stay, in the fold below. The report of the run holds them all.",
       settingWords: { label: "Setting", setBy: "set by" },
-      generalLayers: { operator: "`publish.minor.all` in the operator's file", repository: "`publish.minor.all` in the repository's file", clone: "`publish.minor.all` in the clone's file", invocation: "`publish.minor.all` in the --config file", flag: "`publish.minor.all` in a flag" },
+      generalLayers: generalLayerWords(englishLayers, (layer, setting) => `${setting} in ${layer}`),
       notShownLines: {
         fix: "Minor fixes not in this review",
         ask: "Minor questions not in this review",
@@ -40878,6 +40890,7 @@ var init_pull_request_words = __esm({
     };
     koreanFindingSaid = /지적\s*사항\s*(?:\d+(?:(?:[과와]\s*|\s*,\s*)\d+)*(?:[과와]\s*|\s*,\s*))?$/;
     koreanFindingNoun = new RegExp("^\\s*\uC9C0\uC801(?:\\s*\uC0AC\uD56D)?(?!\\s*\uC0AC\uD56D)(?=(?:\uC73C\uB85C|\uB85C|\uC740|\uB294|\uC774|\uAC00|\uC744|\uB97C|\uACFC|\uC640|\uC758|\uC5D0\uC11C|\uC5D0|\uB3C4|\uB9CC)?(?!\\p{Script=Hangul}))", "u");
+    koreanLayers = { default: "\uAE30\uBCF8\uAC12", operator: "\uC6B4\uC601\uC790 \uC124\uC815 \uD30C\uC77C", repository: "\uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C", clone: "\uD074\uB860 \uC124\uC815 \uD30C\uC77C", invocation: "--config \uD30C\uC77C", flag: "\uBA85\uB839\uC904 \uD50C\uB798\uADF8" };
     korean = {
       heading: "## deep-review\uC758 \uD480 \uB9AC\uD018\uC2A4\uD2B8 \uB9AC\uBDF0",
       waitingLabel: "\uC5D4\uC9C0\uB2C8\uC5B4\uB97C \uAE30\uB2E4\uB9BC",
@@ -41033,7 +41046,7 @@ var init_pull_request_words = __esm({
       pathsLabel: "\uD328\uD134",
       setByLabel: "\uC815\uD55C \uACF3",
       gapsLabel: "\uAC80\uD1A0\uD558\uC9C0 \uBABB\uD55C \uBD80\uBD84",
-      layers: { default: "\uAE30\uBCF8\uAC12", operator: "\uC6B4\uC601\uC790 \uC124\uC815 \uD30C\uC77C", repository: "\uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C", clone: "\uD074\uB860 \uC124\uC815 \uD30C\uC77C", invocation: "--config \uD30C\uC77C", flag: "\uBA85\uB839\uC904 \uD50C\uB798\uADF8" },
+      layers: koreanLayers,
       refutedLabel: "\uAC80\uC99D \uC791\uC5C5\uC790\uAC00 \uBC18\uBC15\uD55C \uD6C4\uBCF4",
       refutedSummary: "\uBC18\uBC15\uB41C \uD6C4\uBCF4",
       refutedWhyLabel: "**\uBC18\uBC15\uB41C \uC774\uC720.**",
@@ -41199,7 +41212,7 @@ var init_pull_request_words = __esm({
       minorNeedSummary: "\uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uD560 \uC77C\uC774 \uC788\uB294 minor \uC9C0\uC801 \uC0AC\uD56D",
       minorNeedCut: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C minor \uC9C0\uC801 \uC0AC\uD56D \uBAA9\uB85D\uC740 \uBE90\uC2B5\uB2C8\uB2E4. \uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uD560 \uC77C\uC774 \uC788\uB294 minor \uC9C0\uC801 \uC0AC\uD56D\uB9CC \uC544\uB798 \uBAA9\uB85D\uC5D0 \uB0A8\uACBC\uC2B5\uB2C8\uB2E4. \uC2E4\uD589 \uBCF4\uACE0\uC11C\uC5D0 \uBAA8\uB450 \uC788\uC2B5\uB2C8\uB2E4.",
       settingWords: { label: "\uC124\uC815", setBy: "\uC815\uD55C \uACF3:" },
-      generalLayers: { operator: "\uC6B4\uC601\uC790 \uC124\uC815 \uD30C\uC77C\uC758 `publish.minor.all`", repository: "\uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C\uC758 `publish.minor.all`", clone: "\uD074\uB860 \uC124\uC815 \uD30C\uC77C\uC758 `publish.minor.all`", invocation: "--config \uD30C\uC77C\uC758 `publish.minor.all`", flag: "\uBA85\uB839\uC904 \uD50C\uB798\uADF8\uC758 `publish.minor.all`" },
+      generalLayers: generalLayerWords(koreanLayers, (layer, setting) => `${layer}\uC758 ${setting}`),
       notShownLines: {
         fix: "\uC774 \uB9AC\uBDF0\uC5D0 \uC5C6\uB294 minor \uC218\uC815 \uD544\uC694 \uC9C0\uC801 \uC0AC\uD56D",
         ask: "\uC774 \uB9AC\uBDF0\uC5D0 \uC5C6\uB294 minor \uC9C8\uBB38",
@@ -41357,6 +41370,11 @@ function minorValueOf(review2, entry, values) {
   const unsettled2 = choicesShown(entry.choices, decision.settled).filter((shown) => shown.settled === null).length;
   return confirmed && decision.departure === null && demandOf(review2, id).reason !== "contradicted" && unsettled2 === 0 ? "counted" : "listed";
 }
+function minorPlaceOf(value) {
+  if (value === "listed") return "minor-list";
+  if (value === "counted") return "not-in-the-review";
+  return null;
+}
 function diffStateOf(file2, line) {
   if (file2 === void 0) return "not-in-the-pull-request";
   const lines = newLinesOf(file2.patch);
@@ -41371,9 +41389,8 @@ function placeFindings(review2, files, values) {
     const diff = location === null ? null : diffStateOf(byPath.get(location.path), location.line);
     if (!actsOf(review2, finding.id)) return { finding: finding.id, place: "body", reason: "left", location, diff };
     const placed = location === null || diff === null ? { finding: finding.id, place: "body", reason: "no-place", location: null, diff: null } : diff === "added" || diff === "context" ? { finding: finding.id, place: "line", reason: "on-the-diff", location, diff } : { finding: finding.id, place: "body", reason: diff === "no-patch" ? "no-patch" : "outside-the-diff", location, diff };
-    const value = minorValueOf(review2, entry, values);
-    if (value === "listed" || value === "counted") return { ...placed, place: value === "listed" ? "minor-list" : "not-in-the-review", reason: placed.reason };
-    return placed;
+    const minorPlace = minorPlaceOf(minorValueOf(review2, entry, values));
+    return minorPlace === null ? placed : { ...placed, place: minorPlace };
   });
 }
 function addedLinesOf(review2, files) {
@@ -47648,9 +47665,11 @@ function approvalBlock(view, say) {
     [words.riskWorstCaseLabel, worstCase.limit === "high" ? words.noLimitValue : codeSpan(worstCase.limit), gradeValue(view, worstCase.worstCase, person)],
     [words.policyFileRow, words.none, words.none]
   ]);
-  const number5 = (id) => String(view.brief.numbers.get(id) ?? "?");
-  const hidden = new Set(view.findings.filter(notShown).map((finding) => finding.finding.id));
-  const name = (id) => `${words.findingLabel} ${number5(id)}${hidden.has(id) ? ` ${words.naming.notShown}` : ""}`;
+  const name = (id) => {
+    const named = view.names.get(id);
+    if (named?.kind !== "finding") return `${words.findingLabel} ?`;
+    return `${words.findingLabel} ${String(named.number)}${named.notShown === true ? ` ${words.naming.notShown}` : ""}`;
+  };
   const answers = used.length === 0 ? [] : [factsLine([
     [words.answersUsedLabel, valueList(used.slice(0, maxNamedAnswers).map((given) => `${name(given.finding)}: ${words.optionLabel} ${String(given.option + 1)}, ${words.optionValues[given.edits ? "edits" : "keeps"]}`))],
     ...used.length > maxNamedAnswers ? [[words.otherAnswersLabel, String(used.length - maxNamedAnswers)]] : []
@@ -48288,7 +48307,7 @@ function missingParts(view) {
   if (leftAsIs(view).some((finding) => finding.left === null)) parts.push("left");
   if (view.refuted.some((line) => line.claim === null && line.why === null)) parts.push("refuted");
   if (view.notExamined === null) parts.push("not-examined");
-  const findings = view.findings.filter((finding) => acts(finding) && finding.explained.kind !== "explained");
+  const findings = view.findings.filter((finding) => acts(finding) && !notShown(finding) && finding.explained.kind !== "explained");
   return [...parts.map((part) => words.writerParts[part]), ...findings.map((finding) => findingRef(view, finding))];
 }
 function postsWriterText(view) {
