@@ -210,7 +210,7 @@ The list starts with fixed notices when it holds a finding in full. It has one s
 
 > This review puts no line comment on a minor finding to ask about. Setting: `publish.minor.ask` = `listed`, set by the repository's file.
 
-One more fixed sentence follows: "This list holds the text of each such finding that is in this review." The words for the layer are the words that the approval block uses.
+One more fixed sentence follows: "This list holds the text of each such finding that is in this review." The words for the layer are the words that the approval block uses. When the general setting gave the value, these words name it (R16).
 
 The Korean notices are these 3 texts:
 
@@ -306,7 +306,7 @@ The ledger also refuses one of the 2 new places for a finding that is not minor.
 - "not in the review, because publish.minor.fix is counted (the repository's file)"
 - "not in the review, because publish.minor.ask is counted (the repository's file)"
 
-A fix that `counted` keeps in the list gets the first line, with the value `counted`. A line names the setting of the finding, also when the general setting gave the value. The log of `publish` gives the count of the findings with each of the 2 places. The line that `publish` prints before the URL gives the number of comments, as before this change.
+A fix that `counted` keeps in the list gets the first line, with the value `counted`. A line names the setting of the finding, also when the general setting gave the value. The words in parentheses then name the general setting, such as "(set by publish.minor.all in the repository's file)" (R16). The log of `publish` gives the count of the findings with each of the 2 places. The line that `publish` prints before the URL gives the number of comments, as before this change.
 
 `config show` and `config validate` accept the 2 settings and the general setting. `config explain` and `config init` print the description of each one. The description of `publish.minor.fix` is: "How the review that deep-review publish posts gives a minor finding that deep-review decided to fix. individual gives it a place of its own: on a pull request, a comment on its line when the line is on the diff. listed gives it no place of its own: on a pull request, no comment on its line, and its text in a folded list of the body. counted gives no text of such a finding when its verdict is CONFIRMED, it needs nothing from a person and its fix departs from no written rule, and one line of the review gives the count; each other such finding is as with listed. With each value, the record keeps the finding, the fix pass fixes it, and the conditions of an approval read it. publish.minor.all gives one value to this setting and to publish.minor.ask."
 
@@ -386,7 +386,11 @@ Table 4. The value of each of the 2 settings, and the layer that gives it, for 6
 
 The general setting gives each of its values to each of the 2 settings, with no exception. Thus `counted` in the general setting also leaves each minor question out of the review. That is the experiment of [PD14](#pd14-the-value-counted-is-open-for-the-minor-questions-as-an-experiment). A person who wants `counted` only for the fixes sets `publish.minor.fix`.
 
-A run of a pull request records the value of the general setting and its layer, with the 2 values of R1 and their layers. The layer of a value is the layer that gave it, also when that layer set the general setting. `publish` and the ledger read only the 2 values. Thus the general setting changes no rule of R2 to R10.
+A run of a pull request records the value of the general setting and its layer, with the 2 values of R1 and their layers. The layer of a value is the layer that gave it, also when that layer set the general setting. The ledger reads only the 2 values, and `publish` reads the general setting only to name it. Thus the general setting changes no rule of R2 to R10.
+
+The general setting can give the value of one of the 2 settings. Then `config show`, the dry run, the notices of R4 and the lines of R5 say so. Their words for the layer then name the general setting, such as "set by `publish.minor.all` in the repository's file". The Korean words are "정한 곳: 저장소 설정 파일의 `publish.minor.all`". `config show` gives "from publish.minor.all in the repository's file" in the row of the setting.
+
+The engine finds this in the record. The general setting gave the value when the recorded general setting has the same layer and the same value as the setting. The record does not change for it. One case is ambiguous: one layer sets the general setting and the setting to the same value. The outputs then name the general setting, and the review is the same with each key.
 
 The report of a run lists each value of the repository's file that a higher layer replaced ([R7 of the configuration](2026-10-16-configuration.requirements.md#r7-the-report-and-status-say-where-a-setting-acted)). For each of the 2 settings, the list uses the value that the repository's file gives the setting. The file gives that value with the key of the setting or with the general setting. The list has no entry for the general setting.
 

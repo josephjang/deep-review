@@ -142,7 +142,7 @@ This is the rule of R16. Each call of `winner` gives the highest layer that sets
 
 The list `notFollowed` changes in 2 parts. For a setting with the field `general`, the repository's value is the value of its own key in the repository's file. When the file has no own key, it is the value of the general key. The resolver also makes no entry for a setting that a declaration names in the field `general`.
 
-`flatten`, `parseSetFlag`, `flagLayerOf` and the 4 `config` commands do not change, because the general setting is a declared setting. `config show` prints a row for each of the 3 settings. `flagLayerOf` refuses 2 flags for one setting. The flags `--set publish.minor.all=listed` and `--set publish.minor.ask=individual` are for 2 settings, so it accepts them.
+`flatten`, `parseSetFlag`, `flagLayerOf` and the 4 `config` commands do not change, because the general setting is a declared setting. `config show` prints a row for each of the 3 settings. In the row of a setting whose value the general setting gave, it names the general setting with the layer, as R16 says. It finds that with the test of `recordedMinorOf` below, on the resolved settings. `flagLayerOf` refuses 2 flags for one setting. The flags `--set publish.minor.all=listed` and `--set publish.minor.ask=individual` are for 2 settings, so it accepts them.
 
 ### The record of the settings, and `review.configured@24` (R1, R12, TD5)
 
@@ -152,7 +152,7 @@ The engine configures each new run of a pull request at version 24. It configure
 
 In `src/config/record.ts`, the type `SettingsRecordVersion` gets the value 11. The table `addedNames` gets an entry for version 11 with the 3 new names. A new function, `settingsRecordV11Of`, makes the record of version 11 as `settingsRecordV10Of` makes the record of version 10. `settingsRecordVersion` gives 11 for a record that has the new names.
 
-A new function, `recordedMinorOf`, is next to `recordedPolicyOf`. It returns the 2 recorded values with their layers, or null for a run whose record has no value. `publish`, the reducer and the form read the settings only with this function. The function does not read the record of the general setting, because the 2 recorded values are the values that apply (R16).
+A new function, `recordedMinorOf`, is next to `recordedPolicyOf`. It returns the 2 recorded values with their layers, or null for a run whose record has no value. `publish`, the reducer and the form read the settings only with this function. For each value, it also says if the general setting gave it, so that the outputs of R16 can name the general setting. The test is that the recorded general setting has the same layer and the same value. The reducer does not read that mark, because the 2 recorded values are the values that apply (R16).
 
 ### The function that gives the value of a finding (R2, TD1, TD3)
 
@@ -232,7 +232,7 @@ The reducer of `publish.posted` does not change. It accepts a comment only for a
 
 `minorFold` takes the findings of `minorActing` that are not of `notShown`. Its title and its groups count that set. In a group, the findings stay in the order of rank. A finding of `inList` is its block of `inFullBlock`, with its anchor. Each other finding is its one line, as before this change.
 
-When the set has a finding of `inList`, the fold starts with the notices of R4. It has one sentence for each setting that gave a finding the place `minor-list`. The sentence gives the recorded value and the words of the layer from `recordedMinorOf`. The last sentence is the sentence of R4, or the sentence of R8 after a step removed a text of the list.
+When the set has a finding of `inList`, the fold starts with the notices of R4. It has one sentence for each setting that gave a finding the place `minor-list`. The sentence gives the recorded value and the words of the layer from `recordedMinorOf`. When the general setting gave the value, the words of the layer name it, as R16 says. The last sentence is the sentence of R4, or the sentence of R8 after a step removed a text of the list.
 
 `shownAs` gets 2 rules. A finding of `notShown` has the form of nothing. A finding of `inList` has its block. After a step removed its text, it has its one line with its anchor. After the step `minor-index`, a finding of `inList` for which `waitsOnPerson` is true keeps its block, and each other finding of `inList` has nothing. `hrefOf` reads `shownAs`, so the name of such a finding links its block or its line, or it has no link.
 
@@ -246,7 +246,7 @@ For each other finding, the items of `needsSection` already use `findingName` an
 
 ### The form: the line of `counted` and the names (R5 to R7, TD8)
 
-`statusLines` returns the lines of R5 directly after the status table. It has one line for the fixes of `notShown` and one line for the questions of `notShown`. A line is absent when its count is 0. A line gives the count, the recorded value and the words of the layer.
+`statusLines` returns the lines of R5 directly after the status table. It has one line for the fixes of `notShown` and one line for the questions of `notShown`. A line is absent when its count is 0. A line gives the count, the recorded value and the words of the layer. When the general setting gave the value, the words of the layer name it, as R16 says.
 
 `floorBody` calls `statusLines`, so the shortest form also has the lines. The cells of the status table do not change. They count each finding from its view, with each place.
 
@@ -261,7 +261,7 @@ The 2 word tables get new entries:
 - the words of R7
 - the fact of R6.
 
-The words for the layers are the entry `layers` of before this change.
+The words for the layers are the entry `layers` of before this change. One new entry gives the words that name the general setting with a layer.
 
 "Where a person should look" needs no change. `lookReasonsOf` lists each fix on a `PLAUSIBLE` verdict, and Table 1 gives no such fix the result `counted`.
 
@@ -286,7 +286,7 @@ The steps `text` and `line` of rows 8 and 9 do not change, because they use `inF
 
 `placeWords` gets 2 cases, by the place and not by the reason. They return the 4 lines of R11. A line names the setting of the decision of the finding, with the recorded value and the words of `layerWords` for its layer. `dryRunLines` gets the recorded settings as a parameter for these lines.
 
-A line names the setting of the decision, also when the general setting gave the value. The reason is that the record gives that setting the value and the layer. The 3 lines of before this change that use the word "since" keep their text.
+A line names the setting of the decision, also when the general setting gave the value. The reason is that the record gives that setting the value and the layer. The words in parentheses then name the general setting, as R16 says. The 3 lines of before this change that use the word "since" keep their text.
 
 After `publish` computed the places, it writes one line to the log when one of the 2 recorded values is not `individual`. The line gives the 2 values, their layers and the count of the findings with each of the 2 new places. The line that `publish` prints before the URL does not change.
 
@@ -414,7 +414,7 @@ This design rejects 3 other forms.
 
 The first form replaces the general key with the 2 names when the engine reads a file or a flag. The name is then not a setting. Thus `--set`, `config explain`, `config init` and `config validate` each need code for a name that the registry does not hold. The record then also does not show that a layer set the general setting.
 
-The second form adds a mark to the record of a setting. The mark says that the general setting gave the value. No part of the engine reads such a mark. A reader of the record sees the 3 recorded settings, and `config show` prints the 3 rows. One case stays open: one layer gives the general setting and one of the 2 settings the same value. The record then does not say which key the file held, and the review is the same with each key.
+The second form adds a mark to the record of a setting. The mark says that the general setting gave the value. The outputs of R16 find the same fact in the 3 recorded settings, so no part of the engine needs such a mark. One case stays open: one layer gives the general setting and one of the 2 settings the same value. The record then does not say which key the file held, and the review is the same with each key.
 
 The third form uses the exact name `publish.minor` for the general setting. `flatten` then must read a table before it tests a name, because the name is also the start of the 2 other names. That change is one line. But TOML refuses a file that gives one name a value and a key. Thus this design does not use that name ([PD16 of the requirements](2026-12-20-minor-findings-in-the-posted-review.requirements.md#pd16-one-general-setting-and-each-of-the-2-settings-can-replace-its-value)).
 
@@ -443,6 +443,8 @@ A test of the list `notFollowed` uses a repository's file that sets only the gen
 A test of the registry reads each setting with the field `general`. It makes sure that the general setting has the same owner and that the 2 schemas accept the same values.
 
 A test configures a run with the general setting only. It makes sure that the record has the 3 names. It also makes sure that `recordedMinorOf` returns the 2 values with the layer of the general setting.
+
+A test uses the layers of row 2 of Table 4 of the requirements. It makes `config show`, the dry run, the notices of R4 and the lines of R5. Each output names `publish.minor.all` in the repository's file for `publish.minor.fix`. Each output names only the repository's file for `publish.minor.ask`. One more case sets the general setting and `publish.minor.fix` to the same value in one file, and each output names the general setting.
 
 ### R2 to R5: The value of a finding and the places
 
