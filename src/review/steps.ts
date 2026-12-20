@@ -359,7 +359,7 @@ function degraded(review: ReviewState, unit: Unit): boolean {
  * with its engine, which nothing observed failing, an attempt that ran
  * while its claims directory was removed (R12 of commit series
  * integrity), a worker a kill from outside ended with a kill mark (R4
- * of resumable runs), or one the provider's usage limit stopped (R14).
+ * of resumable runs), or one a limit of the provider stopped (R14).
  * Each is an interruption, not the unit failing.
  */
 const interrupted = (state: UnitState | undefined): boolean => state?.failures.some((failure) => failure.cause !== 'unit') ?? false;
@@ -406,7 +406,7 @@ const usd = (value: number): string => value.toFixed(2);
 /**
  * The blocker a phase finishes with when a unit failed twice under a
  * blocking role, or with a worker lost with its engine among its
- * failures, or at once when the provider's usage limit stopped one (R14
+ * failures, or at once when a limit of the provider stopped one (R14
  * of resumable runs), whose reason names the limit and its reset. A
  * survey whose role blocks instead of degrading, the survey
  * of a fix run (`degradationOf`), names the flags that let the run go on
@@ -421,7 +421,7 @@ export function workerFailedBlocker(review: ReviewState, unit: Unit, state: Unit
   const interruption = causes.has('lost') ? ', a worker lost with its engine among the failures' : causes.has('cut') ? ', a worker a kill from outside ended with a kill mark among the failures' : causes.has('environment') ? ', an attempt whose claims directory was removed among the failures' : '';
   // The provider's limit blocks at its first failure, and names the limit and its reset in the reason (R14 of resumable runs).
   const limit = state?.failures.some((failure) => failure.cause === 'limit') ?? false;
-  const prefix = limit ? `the ${unit.role} worker for ${unitName(unit.phase, unit.key)} stopped at the provider's usage limit: ` : `the ${unit.role} worker for ${unitName(unit.phase, unit.key)} failed twice${interruption}: `;
+  const prefix = limit ? `the ${unit.role} worker for ${unitName(unit.phase, unit.key)} stopped at a limit of the provider: ` : `the ${unit.role} worker for ${unitName(unit.phase, unit.key)} failed twice${interruption}: `;
   const action = !limit && unit.phase === 'survey' && degradationOf(review, unit) === null ? surveyWorkerFailedAction : blockerActions['worker-failed'];
   return { code: 'worker-failed', detail: truncated(`${prefix}${failureReason(state, maxRecordedTextLength - prefix.length)}`, maxRecordedTextLength), action };
 }
@@ -603,7 +603,7 @@ function skipAfterBuild(phase: CheckPhase, build: CheckRunState): CheckSkip {
  * does not settle every kind is surveyed again. Flags that settle all
  * four kinds let the run go on without a survey that never answered once
  * it failed twice in this attempt with no worker lost among the failures,
- * and once it blocked on its failures, not at the provider's usage limit,
+ * and once it blocked on its failures, not at a limit of the provider,
  * which it is surveyed afresh after (R14 of resumable runs), even when a drift or the budget
  * blocked a later attempt or a stopped engine left a failure in this one;
  * flags that leave a kind unsettled block the first and survey the second
@@ -750,14 +750,14 @@ export function nextStep(review: ReviewState, live: Live): Step {
   const states = review.units[phase];
   const running = units.filter((unit) => live.running.has(unitName(phase, unit.key)));
   // The units out of attempts whose outcome is not yet on the ledger: a degrading role's are degraded, unless interrupted; the rest block the phase.
-  // A unit its own failures exhausted degrades even while another is stopped at the provider's usage limit: degrading launches nothing, and the fresh attempts after the limit's block would only pay for two more of its workers (R14 of resumable runs).
+  // A unit its own failures exhausted degrades even while another is stopped at a limit of the provider: degrading launches nothing, and the fresh attempts after the limit's block would only pay for two more of its workers (R14 of resumable runs).
   const spent = units.filter((unit) => exhausted(review, unit, states[unit.key]) && !degraded(review, unit));
   const targets = spent.flatMap((unit) => {
     const target = exhaustedOutcome(review, unit, states[unit.key]);
     return target === null ? [] : [{ ...target, reason: failureReason(states[unit.key]) }];
   });
   if (targets.length > 0) return { kind: 'degrade', phase, degradations: targets };
-  // A unit the provider's usage limit stopped, which never degrades since the limit is an interruption, blocks the phase once the workers in flight end, before any other unit out of attempts blocks it or another launches: a retry before the reset cannot pass, and the run resumes after it with fresh attempts (R14 of resumable runs).
+  // A unit a limit of the provider stopped, which never degrades since the limit is an interruption, blocks the phase once the workers in flight end, before any other unit out of attempts blocks it or another launches: a retry before the reset cannot pass, and the run resumes after it with fresh attempts (R14 of resumable runs).
   const limited = units.find((unit) => !settled(review, unit) && (states[unit.key]?.failures.some((failure) => failure.cause === 'limit') ?? false));
   if (limited !== undefined) return running.length > 0 ? { kind: 'await' } : { kind: 'finish-phase', phase, attempt, outcome: 'blocked', blocker: workerFailedBlocker(review, limited, states[limited.key]) };
   const blocking = spent.find((unit) => exhaustedOutcome(review, unit, states[unit.key]) === null);

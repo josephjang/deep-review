@@ -136,8 +136,8 @@ export interface UnitState {
  * failed or answered what the engine refused; `environment`, a unit that
  * ran while its claims directory was removed (R12 of commit series
  * integrity); `cut`, a worker a kill from outside the engine ended with a
- * kill mark (R4 of resumable runs); `limit`, a worker the provider's usage
- * limit failed (R14); or `lost`, a worker lost with the engine that ran it
+ * kill mark (R4 of resumable runs); `limit`, a worker a limit of the
+ * provider stopped (R14); or `lost`, a worker lost with the engine that ran it
  * (`worker.lost`), which nothing observed failing. All but the last are
  * the fault `attempt.failed` records, `cut` and `limit` from version 7 on;
  * before version 5 it records none, which reads as `unit`.
@@ -152,7 +152,7 @@ export interface UnitFailure {
 }
 
 /**
- * A block for the provider's usage limit that the run resumed after (R14,
+ * A block for a limit of the provider that the run resumed after (R14,
  * R15 of resumable runs): the phase, the attempt it blocked and the
  * blocker's detail, which names the limit and its reset. The re-entry that
  * resumes the phase clears the failures and the blocker that said so.
@@ -319,7 +319,7 @@ export interface ReviewState extends AnswerState, OriginState {
   readonly phases: Readonly<Record<Phase, PhaseState>>;
   /** Why the run is blocked and in which phase, or null; cleared by the next `phase.started`. */
   readonly blocker: (Blocker & { readonly phase: Phase }) | null;
-  /** Every block for the provider's usage limit the run resumed after, in order; the blocker of one still blocking is `blocker`. */
+  /** Every block for a limit of the provider that the run resumed after, in order; the blocker of one still blocking is `blocker`. */
   readonly limitBlocks: readonly LimitBlock[];
   readonly checks: readonly WorktreeCheckState[];
   /** The triage's one lead per finder angle, or null until the triage answers. */
@@ -780,7 +780,7 @@ const phaseStarted: Reducer<PhaseStarted> = (state, payload, event, drafts) => {
     if (status !== 'completed' && status !== 'degraded' && status !== 'skipped') throw invalid(event, `starts phase ${payload.phase} while phase ${earlier} is ${status}`);
   }
   // A re-entry after a block gives the phase's units fresh attempts: the operator's action for worker-failed is to run again. So does a re-entry after a stop, which left the phase running (R5 of resumable runs): a failure the stop caused, a worker it killed before the engine, cannot be told from a real one, and a unit that did not settle gets its two attempts again.
-  // A block for the provider's usage limit is kept before the fresh attempts clear the failure that caused it, so the report and `status` still name it (R15 of resumable runs).
+  // A block for a limit of the provider is kept before the fresh attempts clear the failure that caused it, so the report and `status` still name it (R15 of resumable runs).
   const limited = phase.status === 'blocked' && review.blocker?.code === 'worker-failed' && Object.values(review.units[payload.phase]).some((unit) => unit.failures.some((failure) => failure.cause === 'limit'));
   const limitBlocks = limited ? [...review.limitBlocks, { phase: payload.phase, attempt: phase.attempt, detail: review.blocker!.detail }] : review.limitBlocks;
   let units = phase.status === 'blocked' || phase.status === 'running' ? withFreshAttempts(review, drafts, payload.phase) : review.units;

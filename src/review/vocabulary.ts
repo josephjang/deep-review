@@ -241,7 +241,7 @@ export type RecordedBlockerCode = z.infer<typeof recordedBlockerCodeSchema>;
  * Whose fault a failed attempt was (R12 of commit series integrity): the
  * unit's, or its environment's, a claims directory removed while it ran;
  * or, from `attempt.failed@7` on, a kill from outside the engine that left
- * a kill mark (`cut`, R4 of resumable runs) or the provider's usage limit
+ * a kill mark (`cut`, R4 of resumable runs) or a limit of the provider
  * (`limit`, R14). Each uses an attempt, but only the unit's can degrade
  * the unit: one out of attempts with another among its failures blocks
  * its phase instead (`interrupted` in steps.ts).

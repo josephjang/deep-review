@@ -196,12 +196,12 @@ describe('nextStep', () => {
     assert.match(step.kind === 'finish-phase' ? step.blocker?.detail ?? '' : '', /^the finder-RIPPLE worker for finders:RIPPLE failed twice, a worker a kill from outside ended with a kill mark among the failures: /);
   });
 
-  it('blocks the phase at the first failure the provider\'s usage limit caused, once the workers in flight end, launching nothing more and degrading nothing, and names the limit and its reset (R14 of resumable runs)', () => {
+  it('blocks the phase at the first failure a limit of the provider caused, once the workers in flight end, launching nothing more and degrading nothing, and names the limit and its reset (R14 of resumable runs)', () => {
     const reason = 'failed: Claude Code reported a usage limit of the provider, which resets 12:10pm (Asia/Seoul): You\'ve hit your session limit · resets 12:10pm (Asia/Seoul)';
     const limited = triaged().start('finders').add('attempt.failed', { phase: 'finders', key: 'RIPPLE', workerId: worker(3), reason, fault: 'limit' }, 7);
     assert.deepEqual(nextStep(limited.review(), live({ running: new Set(['finders:REMOVALS']) })), { kind: 'await' }, 'the workers in flight end first, and nothing more launches');
     const step = nextStep(limited.review(), idle);
-    assert.deepEqual(step, { kind: 'finish-phase', phase: 'finders', attempt: 1, outcome: 'blocked', blocker: { code: 'worker-failed', detail: `the finder-RIPPLE worker for finders:RIPPLE stopped at the provider's usage limit: 1 attempt did not complete: ${reason}`, action: step.kind === 'finish-phase' ? step.blocker!.action : '' } });
+    assert.deepEqual(step, { kind: 'finish-phase', phase: 'finders', attempt: 1, outcome: 'blocked', blocker: { code: 'worker-failed', detail: `the finder-RIPPLE worker for finders:RIPPLE stopped at a limit of the provider: 1 attempt did not complete: ${reason}`, action: step.kind === 'finish-phase' ? step.blocker!.action : '' } });
     assert.match(step.kind === 'finish-phase' ? step.blocker!.action : '', /^run the command again, which gives the failed worker two fresh attempts/, 'the action of today');
     // The next start of the phase, after the block, gives the unit fresh attempts, so the same command launches it again after the reset.
     const resumed = limited.finish('finders', 'blocked', 1, step.kind === 'finish-phase' ? step.blocker : null).start('finders', 2).add('worktree.checked', { phase: 'finders', attempt: 2, drifted: false, files: [] });
@@ -209,7 +209,7 @@ describe('nextStep', () => {
     assert.ok(relaunch.kind === 'launch' && relaunch.units.some((unit) => unit.key === 'RIPPLE'), JSON.stringify(relaunch));
   });
 
-  it('degrades a unit its own failures exhausted before the provider\'s usage limit blocks the phase, so the re-entry after the reset gives it no fresh attempts (R14 of resumable runs)', () => {
+  it('degrades a unit its own failures exhausted before a limit of the provider blocks the phase, so the re-entry after the reset gives it no fresh attempts (R14 of resumable runs)', () => {
     const reason = 'failed: Claude Code reported a usage limit of the provider, which resets 12:10pm (Asia/Seoul): You\'ve hit your session limit · resets 12:10pm (Asia/Seoul)';
     const history = triaged().start('finders')
       .add('attempt.failed', { phase: 'finders', key: 'RIPPLE', workerId: worker(2), reason: 'first' })
@@ -218,18 +218,18 @@ describe('nextStep', () => {
     assert.deepEqual(nextStep(history.review(), idle), { kind: 'degrade', phase: 'finders', degradations: [{ kind: 'angle.failed', angle: 'RIPPLE', reason: '2 attempts did not complete: first; second' }] }, 'the limited unit is not degraded');
     history.add('angle.failed', { angle: 'RIPPLE', reason: '2 attempts did not complete: first; second' });
     const step = nextStep(history.review(), idle);
-    assert.ok(step.kind === 'finish-phase' && step.outcome === 'blocked' && /^the finder-REMOVALS worker for finders:REMOVALS stopped at the provider's usage limit: /.test(step.blocker?.detail ?? ''), JSON.stringify(step));
+    assert.ok(step.kind === 'finish-phase' && step.outcome === 'blocked' && /^the finder-REMOVALS worker for finders:REMOVALS stopped at a limit of the provider: /.test(step.blocker?.detail ?? ''), JSON.stringify(step));
     // The next start of the phase gives fresh attempts to the limited unit, not to the one already given up.
     const resumed = history.finish('finders', 'blocked', 1, step.kind === 'finish-phase' ? step.blocker : null).start('finders', 2).add('worktree.checked', { phase: 'finders', attempt: 2, drifted: false, files: [] });
     const relaunch = nextStep(limited(resumed.review(), { concurrency: 16 }), idle);
     assert.ok(relaunch.kind === 'launch' && relaunch.units.some((unit) => unit.key === 'REMOVALS') && !relaunch.units.some((unit) => unit.key === 'RIPPLE'), JSON.stringify(relaunch));
   });
 
-  it('blocks on the provider\'s usage limit, rather than on a unit out of attempts whose role blocks, when both are in the phase (R14 of resumable runs)', () => {
-    const reason = 'failed: Claude Code reported a usage limit of the provider, which resets 12:10pm (Asia/Seoul): You\'ve hit your session limit · resets 12:10pm (Asia/Seoul)';
+  it('blocks on a limit of the provider, a 429 of Codex here, rather than on a unit out of attempts whose role blocks, when both are in the phase (R14 of resumable runs; R2, R4 of the limits of Codex)', () => {
+    const reason = 'failed: Codex reported a rate limit of the provider: exceeded retry limit, last status: 429 Too Many Requests';
     const lostTwiceThenLimited = findersLostTwice().add('attempt.failed', { phase: 'finders', key: 'REMOVALS', workerId: worker(5), reason, fault: 'limit' }, 7).review();
     const step = nextStep(lostTwiceThenLimited, idle);
-    assert.ok(step.kind === 'finish-phase' && step.outcome === 'blocked' && /^the finder-REMOVALS worker for finders:REMOVALS stopped at the provider's usage limit: /.test(step.blocker?.detail ?? ''), JSON.stringify(step));
+    assert.equal(step.kind === 'finish-phase' ? step.blocker?.detail : null, `the finder-REMOVALS worker for finders:REMOVALS stopped at a limit of the provider: 1 attempt did not complete: ${reason}`, JSON.stringify(step));
   });
 
   it('gives a running phase\'s units fresh attempts when a resumed engine re-enters it, so a unit lost twice launches again (R5 of resumable runs)', () => {

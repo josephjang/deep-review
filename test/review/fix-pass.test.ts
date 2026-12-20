@@ -273,7 +273,7 @@ describe('the fix pass', { timeout: 900_000, concurrency: sandboxConcurrency }, 
     assert.deepEqual(state.review!.phases.documentation, { status: 'completed', attempt: 2 });
   });
 
-  it('blocks at once when a fixer meets the provider\'s usage limit, keeping its edits and degrading nothing, and the same command after the reset finishes the run (R14 of resumable runs)', async (t) => {
+  it('blocks at once when a fixer meets a limit of the provider, keeping its edits and degrading nothing, and the same command after the reset finishes the run (R14 of resumable runs)', async (t) => {
     const box = ReviewSandbox.forTest(t);
     const limit = 'You\'ve hit your session limit · resets 12:10pm (Asia/Seoul)';
     const half = 'export function parse(text: string | null) {\n  return text?.length;\n}\n';
@@ -287,7 +287,7 @@ describe('the fix pass', { timeout: 900_000, concurrency: sandboxConcurrency }, 
     assert.equal(blocked.kind, 'blocked');
     const detail = blocked.kind === 'blocked' ? blocked.blocker.detail : '';
     assert.equal(blocked.kind === 'blocked' ? blocked.blocker.code : '', 'worker-failed');
-    assert.match(detail, /^the fixer worker for fixes:c1-1 stopped at the provider's usage limit: 1 attempt did not complete: failed: Claude Code reported a usage limit of the provider, which resets 12:10pm \(Asia\/Seoul\): /);
+    assert.match(detail, /^the fixer worker for fixes:c1-1 stopped at a limit of the provider: 1 attempt did not complete: failed: Claude Code reported a usage limit of the provider, which resets 12:10pm \(Asia\/Seoul\): /);
     const state = box.run();
     const fix = state.review!.fix!;
     assert.deepEqual(state.review!.units.fixes['c1-1']?.failures.map((failure) => failure.cause), ['limit'], 'one attempt spent, recorded as the limit');

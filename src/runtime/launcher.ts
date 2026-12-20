@@ -482,7 +482,7 @@ const undecoded = (sessionIds: readonly string[], error: string): Decoded => ({ 
 /**
  * Why a failed worker failed when it was no fault of its unit's: `cut`, a
  * kill from outside the engine that left a kill mark (R4 of resumable
- * runs), or `limit`, the provider's usage or session limit (R14). The
+ * runs), or `limit`, a limit of the provider (R14). The
  * ledger records it with the failure (`attempt.failed@7`), not with the
  * finish, whose shape does not change.
  */

@@ -416,8 +416,8 @@ describe('the review fold', () => {
     assert.deepEqual(review.limitBlocks, [], 'a block no usage limit caused is not kept');
   });
 
-  it('keeps a block for the provider\'s usage limit once the run resumes past it, which clears its failure and its blocker (R14, R15 of resumable runs)', () => {
-    const blocker = { code: 'worker-failed', detail: 'the triage worker for triage:SCAN stopped at the provider\'s usage limit: resets 5pm', action: 'run again' };
+  it('keeps a block for a limit of the provider once the run resumes past it, which clears its failure and its blocker (R14, R15 of resumable runs)', () => {
+    const blocker = { code: 'worker-failed', detail: 'the triage worker for triage:SCAN stopped at a limit of the provider: resets 5pm', action: 'run again' };
     const blocked = configured()
       .start('triage')
       .add('attempt.failed', { phase: 'triage', key: 'SCAN', workerId: worker(1), reason: 'session limit', fault: 'limit' }, 7)
