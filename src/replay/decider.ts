@@ -5,8 +5,11 @@
  * is launched on the runtime named, and its answer is checked as the
  * decision phase checks it. A refused answer gets one more decider whose
  * task names what the refusal said (R9). From the accepted decisions the
- * replay renders the review as `publish --dry-run` prints it, with no
- * writer, and writes the facts the gate's metrics read (M1 to M3).
+ * replay renders the review as `publish --dry-run` prints it for a run that
+ * records no value of the settings of the minor findings, each finding
+ * placed with `individual`, with no writer, and writes the facts the
+ * gate's metrics read (M1 to M3). For a run that recorded `listed` or
+ * `counted`, that review differs from the one the run posted.
  *
  * A measurement tool, not part of a review: it reads a copy of the
  * recorded ledger and never writes to the recorded checkpoint, records its
@@ -65,7 +68,7 @@ export const factsFileName = 'facts.json';
 /** The file of the output directory that holds the accepted decisions, as the fold holds them. */
 export const decisionsFileName = 'decisions.json';
 
-/** The file of the output directory that holds the review as `publish --dry-run` prints it. */
+/** The file of the output directory that holds the review as `publish --dry-run` prints it for a run with no value of the settings of the minor findings. */
 export const reviewFileName = 'review.md';
 
 /** The file of the output directory that holds the prompt of an attempt, its task included. */
@@ -255,7 +258,13 @@ export function deciderFacts(state: RunState): DeciderFacts {
   };
 }
 
-/** The lines `publish --dry-run` prints for a decided run of a pull request, with no writer's answer. */
+/**
+ * The lines `publish --dry-run` prints for a decided run of a pull request
+ * that records no value of the settings of the minor findings, with no
+ * writer's answer: each finding is placed with `individual`, so for a run
+ * that recorded `listed` or `counted` the lines differ from what
+ * `publish --dry-run` prints for it.
+ */
 function renderedReview(state: RunState, scope: ScopeState, context: { readonly root: string; readonly tree: string; readonly evidence: EvidenceStore; readonly engine: string; readonly environment: NodeJS.ProcessEnv; readonly platform: NodeJS.Platform }): string[] {
   // A replay places each finding as a run with no value of the settings of the minor findings (R3 of the minor findings in the posted review).
   const places = placeFindings(state.review!, capturedFiles(scope, context.evidence), individualValues);
