@@ -469,7 +469,7 @@ The tests of the form and of `publish` of before this change compare bodies and 
 
 ### R4 to R8: The form
 
-The tests of the form make a review in English and in Korean, in 8 cases:
+The tests of the form make a review in English and in Korean, in 9 cases:
 
 1. `listed` for the fixes, with 3 minor fixes and one minor question on the diff. One of the fixes has no line on the diff.
 2. `counted` for the fixes and `listed` for the questions. The findings are 2 fixes that `counted` leaves out, one fix on a `PLAUSIBLE` verdict, and one minor question with no answer.
@@ -479,6 +479,7 @@ The tests of the form make a review in English and in Korean, in 8 cases:
 6. `listed` for each setting, with a body over the limit and one minor question with no answer.
 7. `counted` for each setting, with one fix that the review leaves out and one minor question with no answer.
 8. `counted` for the questions, with one minor question with no answer and one major question.
+9. `listed` for each setting, with minor questions with no answer on the diff whose blocks alone are over the limit.
 
 In case 1, the tests make sure that the review has no comment for the 3 fixes. The list holds each of them in full below the notice of the fixes, and "Findings outside the diff" holds none. The question keeps its comment, and the list has its one line.
 
@@ -491,6 +492,8 @@ In case 6, the block of the question stays after the step `minor-index`. It is i
 In case 7, the body has the 2 lines of R5 and no text of the question. "What needs a person" has no item. Its line of facts gives "Questions not in this review: 1" in place of "Questions: none". The first cell of the status table counts the question.
 
 In case 8, "What needs a person" has the item of the major question. A line of facts after the items gives "Questions not in this review: 1". The shortest form of case 8 gives the same fact below the heading of the section.
+
+In case 9, the review is the shortest form, and the body has no text of a question. The same findings with `individual` give a body that is not the shortest form, and a comment with the text of each question.
 
 Two tests are for R7, with `counted`. The first test uses a finding left as is that the fix of a finding of `notShown` removes. The second test uses a sentence of the writer that names such a finding by its id. Each test makes sure that the name has no link and that the fixed words follow it, in both languages.
 

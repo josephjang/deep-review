@@ -264,7 +264,9 @@ When the body is over the limit, the form removes pieces in the order of Table 2
 
 The seventh step first removes the text of each finding that the list holds in full, the last-ranked first. The one line of the finding stays in the list, with the command that prints the finding. If the body is still too long, the step then removes the list. Its counts and a notice stay in its place. The steps before and after the seventh do not change.
 
-The step skips each finding that rows 3, 5, 8 and 9 of that order skip. Such a finding has an open question, an open fix against a written rule, or a choice that no one settled. Its text stays in the list until the list leaves. Then its block stays in a fold of its own below the counts of the list, until the shortest form. Before this change, the text of such a finding also stays until the shortest form.
+The step skips each finding that rows 3, 5, 8 and 9 of that order skip. Such a finding has an open question, an open fix against a written rule, or a choice that no one settled. Its text stays in the list until the list leaves. Then its block stays in a fold of its own below the counts of the list, until the shortest form.
+
+Before this change, the text of such a finding outside the diff also stays until the shortest form. The text of such a finding on the diff is in its line comment, which has a limit of its own. The shortest form keeps that comment. With `listed`, that text counts against the one limit of the body ([RK16](#rk16-with-listed-a-long-list-of-minor-findings-that-wait-for-a-person-gives-the-shortest-form)).
 
 The fold that holds these blocks after the list leaves has the title "The minor findings that need a person". The Korean title is "엔지니어가 할 일이 있는 minor 지적 사항". The item of such a finding in "What needs a person" links its block in that fold. The item gives the place of the text with the fixed words "text in the fold of the minor findings that need a person". The Korean words are "엔지니어가 할 일이 있는 minor 지적 사항 목록에 있음".
 
@@ -440,7 +442,9 @@ The label of a fix is on GitHub and not on the ledger. In the organization of th
 
 ### M3: How frequently a review with `listed` leaves a piece out
 
-Count the posted reviews with `listed` whose body is over the limit, and name each piece that leaves. The notice at the top of such a body names the pieces. For each such review, the script of R13 gives the number of the findings in the list in full. This metric has no target. It shows the cost of [RK3](#rk3-with-listed-a-long-list-makes-other-pieces-leave).
+Count the posted reviews with `listed` whose body is over the limit, and name each piece that leaves. The notice at the top of such a body names the pieces. For each such review, the script of R13 gives the number of the findings in the list in full.
+
+Also count the reviews with `listed` that reach the shortest form. For each one, give the number of the minor findings in its list that wait for a person. This metric has no target. It shows the cost of [RK3](#rk3-with-listed-a-long-list-makes-other-pieces-leave) and of [RK16](#rk16-with-listed-a-long-list-of-minor-findings-that-wait-for-a-person-gives-the-shortest-form).
 
 ### M4: A reader who reads only the first part of a review with `counted`
 
@@ -727,6 +731,12 @@ The record of a run is the checkpoint, under the git directory of the clone. In 
 
 The lines of R5 say that the report is only on the machine that ran the review. The README says what happens in a workflow (R14). The value `listed` has no such cost, because the review holds the text of each finding.
 
+### RK16: With `listed`, a long list of minor findings that wait for a person gives the shortest form
+
+Before this change, the text of a minor finding on the diff that waits for a person is in its line comment. Each line comment has a limit of its own, and the shortest form of the body keeps the line comments. With `listed`, these texts are in the list, and they count against the one limit of the body. Only the shortest form removes them (R8). The shortest form also leaves out the core of the change and each text of a worker in the body.
+
+[The readability report](../reports/2026-12-14-publish-review-readability.md) gives a mean of 3,234 to 4,320 characters for a line comment, in each of 5 posted reviews. In those reviews, the section "What this change does" of the core had 5,443 to 5,981 characters. With these sizes, the core and about 12 to 17 blocks of such findings fill the limit of 60,000 characters. This number is an estimate, because a block in the list is not exactly a line comment. [M3](#m3-how-frequently-a-review-with-listed-leaves-a-piece-out) counts the reviews with `listed` that reach the shortest form.
+
 ## Open Questions
 
 No question is open. An earlier form of this section had 3 questions, and on 2026-12-20 the author answered each of them as this proposal recommended. [PD3](#pd3-the-values-name-what-the-review-gives-and-not-its-form) records the names of the values. [PD15](#pd15-the-default-of-each-setting-is-individual) records the default of each setting. [PD16](#pd16-one-general-setting-and-each-of-the-2-settings-can-replace-its-value) records the name of the general setting.
@@ -745,6 +755,7 @@ No question is open. An earlier form of this section had 3 questions, and on 202
 - **Thread**: a line comment with the replies below it. It stays open until a person resolves it.
 - **Body**: the text of the review that is not a line comment.
 - **Fold**: a part of the body that a reader opens with one click. A text in a fold is not in view.
+- **Core of the change**: what the change does and why, in a few sentences. The review on a pull request gives it in its first part.
 - **In view**: not inside a fold.
 - **Minor fix**: a minor finding that deep-review decided to fix, and the review asks for that fix.
 - **Minor question**: a minor finding that deep-review asks about.
