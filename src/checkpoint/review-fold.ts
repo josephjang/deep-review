@@ -131,6 +131,9 @@ export interface UnitState {
   readonly failures: readonly UnitFailure[];
 }
 
+/** Whether a limit of the provider stopped one of the unit's attempts (R14 of resumable runs): the planner blocks on it, and the fold keeps the block it caused. */
+export const stoppedAtLimit = (state: UnitState | undefined): boolean => state?.failures.some((failure) => failure.cause === 'limit') ?? false;
+
 /**
  * Why an attempt of a unit did not contribute: `unit`, a worker that
  * failed or answered what the engine refused; `environment`, a unit that
@@ -782,7 +785,7 @@ const phaseStarted: Reducer<PhaseStarted> = (state, payload, event, drafts) => {
   }
   // A re-entry after a block gives the phase's units fresh attempts: the operator's action for worker-failed is to run again. So does a re-entry after a stop, which left the phase running (R5 of resumable runs): a failure the stop caused, a worker it killed before the engine, cannot be told from a real one, and a unit that did not settle gets its two attempts again.
   // A block for a limit of the provider is kept before the fresh attempts clear the failure that caused it, so the report and `status` still name it (R15 of resumable runs).
-  const limited = phase.status === 'blocked' && review.blocker?.code === 'worker-failed' && Object.values(review.units[payload.phase]).some((unit) => unit.failures.some((failure) => failure.cause === 'limit'));
+  const limited = phase.status === 'blocked' && review.blocker?.code === 'worker-failed' && Object.values(review.units[payload.phase]).some(stoppedAtLimit);
   const limitBlocks = limited ? [...review.limitBlocks, { phase: payload.phase, attempt: phase.attempt, detail: review.blocker!.detail }] : review.limitBlocks;
   let units = phase.status === 'blocked' || phase.status === 'running' ? withFreshAttempts(review, drafts, payload.phase) : review.units;
   // A re-entered survey opens its unit again, so its unit is answered only by a surveyor of the invocation that started the attempt, whose flags it was told (R6, R15, TD6, TD7 of the repository survey). Its last answer stays the run's survey, and the planner surveys again only when that answer does not settle this invocation's checks.

@@ -10,7 +10,7 @@ import type { ArtifactReference } from '../evidence/store.ts';
 import type { Blocker, FrozenFile, PlannedCheckV3 } from '../checkpoint/events.ts';
 import { currentPass } from '../checkpoint/answer-state.ts';
 import { claimsOfRound, cutShortBefore, documentationReadiness, earlierBatches, isNotAttempted, lastRestorationAt, roundOf, secondRoundPlannable, lastAnswerOf, lastCurrentRun, lastRecordedRun, repairTargets, runStanding, takenOnBase, unitRevisions, type CheckRunState, type CutShortCheck, type FixState, type RunStanding } from '../checkpoint/fix-state.ts';
-import { isAnswered, isUnverified, poolCandidates, type ReviewState, type UnitState, type WorktreeCheckState } from '../checkpoint/review-fold.ts';
+import { isAnswered, isUnverified, poolCandidates, stoppedAtLimit, type ReviewState, type UnitState, type WorktreeCheckState } from '../checkpoint/review-fold.ts';
 import { carriesJudgments } from '../checkpoint/settings-state.ts';
 import { lastSurvey } from '../checkpoint/survey-state.ts';
 import { settledByFlagsOnly, unsettledKinds, type CheckSettings } from './checks/discover.ts';
@@ -421,7 +421,7 @@ export function workerFailedBlocker(review: ReviewState, unit: Unit, state: Unit
   const causes = new Set(state?.failures.map((failure) => failure.cause));
   const interruption = causes.has('lost') ? ', a worker lost with its engine among the failures' : causes.has('cut') ? ', a worker a kill from outside ended with a kill mark among the failures' : causes.has('environment') ? ', an attempt whose claims directory was removed among the failures' : '';
   // A limit of the provider blocks at its first failure, and names the limit in the reason, and its reset when the provider gives one (R14 of resumable runs).
-  const limit = state?.failures.some((failure) => failure.cause === 'limit') ?? false;
+  const limit = stoppedAtLimit(state);
   const prefix = limit ? `the ${unit.role} worker for ${unitName(unit.phase, unit.key)} stopped at a limit of the provider: ` : `the ${unit.role} worker for ${unitName(unit.phase, unit.key)} failed twice${interruption}: `;
   const action = !limit && unit.phase === 'survey' && degradationOf(review, unit) === null ? surveyWorkerFailedAction : blockerActions['worker-failed'];
   return { code: 'worker-failed', detail: truncated(`${prefix}${failureReason(state, maxRecordedTextLength - prefix.length)}`, maxRecordedTextLength), action };
@@ -759,7 +759,7 @@ export function nextStep(review: ReviewState, live: Live): Step {
   });
   if (targets.length > 0) return { kind: 'degrade', phase, degradations: targets };
   // A unit a limit of the provider stopped, which never degrades since the limit is an interruption, blocks the phase once the workers in flight end, before any other unit out of attempts blocks it or another launches: a retry before the reset cannot pass, and the run resumes after it with fresh attempts (R14 of resumable runs).
-  const limited = units.find((unit) => !settled(review, unit) && (states[unit.key]?.failures.some((failure) => failure.cause === 'limit') ?? false));
+  const limited = units.find((unit) => !settled(review, unit) && stoppedAtLimit(states[unit.key]));
   if (limited !== undefined) return running.length > 0 ? { kind: 'await' } : { kind: 'finish-phase', phase, attempt, outcome: 'blocked', blocker: workerFailedBlocker(review, limited, states[limited.key]) };
   const blocking = spent.find((unit) => exhaustedOutcome(review, unit, states[unit.key]) === null);
   if (blocking !== undefined) return running.length > 0 ? { kind: 'await' } : { kind: 'finish-phase', phase, attempt, outcome: 'blocked', blocker: workerFailedBlocker(review, blocking, states[blocking.key]) };
