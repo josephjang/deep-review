@@ -17,7 +17,7 @@ import { dirname } from 'node:path';
 import type { Checkpoint } from '../checkpoint/checkpoint.ts';
 import { recordedTextLengthV1, type PublishPosted, type PublishPostedV2, type PublishPrepared } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
-import { postedPublicationOf, preparedVersion, publicationVersion, recordedPolicyOf } from '../checkpoint/publish-fold.ts';
+import { minorSettingNames, postedPublicationOf, preparedVersion, publicationVersion, recordedMinorOf, recordedPolicyOf, type RecordedMinor, type RecordedMinorValue } from '../checkpoint/publish-fold.ts';
 import { layerWords } from '../config/settings.ts';
 import { GitHubCallError, refusingGitHub, type GitHubRefusal } from '../github/errors.ts';
 import { accountAction, rateLimitOf, type Gh, type GhAnswer, type RateLimit } from '../github/gh.ts';
@@ -34,7 +34,7 @@ import { findingMarker, lastLineMarker, publicationMarker } from './markers.ts';
 import { machineContextOf } from './public-text.ts';
 import { pullRequestForm, type PullRequestForm } from './pull-request-form.ts';
 import type { FindingPiece, FitStep, WholeStepPiece } from './pull-request-fit.ts';
-import { individualValues, placeFindings, type FindingPlacement } from './pull-request-view.ts';
+import { placeFindings, recordedValuesOf, type FindingPlacement } from './pull-request-view.ts';
 import { pullRequestWords } from './pull-request-words.ts';
 import { chooseReportRun, noReportWords } from './report-choice.ts';
 import { runIdOf } from './runs.ts';
@@ -424,8 +424,11 @@ function leftOutLines(run: RunState, form: PullRequestForm): string[] {
 }
 
 /** Where a finding goes, as a dry run names it. */
-function placeWords(placement: FindingPlacement): string {
+function placeWords(placement: FindingPlacement, setting: () => string): string {
   const location = placement.location === null ? '' : `${placement.location.path}:${String(placement.location.line)}`;
+  // A place a setting of the minor findings gave reads by the setting, not by the reason the diff gives (R11 of the minor findings in the posted review).
+  if (placement.place === 'minor-list') return `in the list of the minor findings, because ${setting()}`;
+  if (placement.place === 'not-in-the-review') return `not in the review, because ${setting()}`;
   switch (placement.reason) {
     case 'on-the-diff':
       return `a comment on ${location}${placement.diff === 'context' ? ', a line the pull request does not change' : ''}`;
@@ -440,8 +443,18 @@ function placeWords(placement: FindingPlacement): string {
   }
 }
 
-/** What a dry run prints (R14): what it would post, where each finding goes and why, what was left out to fit, and the body and each comment in full. */
-export function dryRunLines(run: RunState, placements: readonly FindingPlacement[], form: PullRequestForm, notes: readonly string[], approval: ApprovalOutcome | null = null): string[] {
+/** The layer of a recorded setting of the minor findings, in parentheses, naming the general setting when it gave the value (R11, R16 of the minor findings in the posted review). */
+const minorLayerWords = (recorded: RecordedMinorValue): string => (recorded.general ? `(set by ${minorSettingNames.all} in ${layerWords[recorded.layer]})` : `(${layerWords[recorded.layer]})`);
+
+/** The setting that gave a minor finding its place, with its recorded value and layer: the setting of its decision (R11 of the minor findings in the posted review). */
+function minorSettingWords(run: RunState, minor: RecordedMinor | null, finding: string): string {
+  const decision = run.review!.decisions?.find((entry) => entry.id === finding)?.decision;
+  if (minor === null || (decision !== 'fix' && decision !== 'ask')) throw new Error(`Run ${run.id} gives finding ${finding} a place of the settings of the minor findings with no recorded setting for its decision`);
+  return `${minorSettingNames[decision]} is ${minor[decision].value} ${minorLayerWords(minor[decision])}`;
+}
+
+/** What a dry run prints (R14): what it would post, where each finding goes and why, what was left out to fit, and the body and each comment in full; `minor` is the record of the settings of the minor findings, which names the setting of a place they gave. */
+export function dryRunLines(run: RunState, placements: readonly FindingPlacement[], form: PullRequestForm, notes: readonly string[], approval: ApprovalOutcome | null = null, minor: RecordedMinor | null = null): string[] {
   const scope = run.scope!;
   const numbers = briefOf(run).numbers;
   const numbered = (finding: string): string => `${String(numbers.get(finding) ?? '?')} (${finding})`;
@@ -450,7 +463,7 @@ export function dryRunLines(run: RunState, placements: readonly FindingPlacement
     ...approvalDecisionLines(approval),
     ...notes,
     'Where each finding goes:',
-    ...(placements.length === 0 ? ['- no finding'] : placements.map((placement) => `- ${numbered(placement.finding)}: ${placeWords(placement)}`)),
+    ...(placements.length === 0 ? ['- no finding'] : placements.map((placement) => `- ${numbered(placement.finding)}: ${placeWords(placement, () => minorSettingWords(run, minor, placement.finding))}`)),
     ...leftOutLines(run, form),
     `Secrets replaced by the cleaning: ${String(form.secrets)}.`,
     '',
@@ -464,6 +477,19 @@ export function dryRunLines(run: RunState, placements: readonly FindingPlacement
       '--- The end of the comment ---',
     ]),
   ];
+}
+
+/**
+ * The line of the log of the settings of the minor findings, when one of
+ * the 2 recorded values is not `individual`: the 2 values with their
+ * layers, and the count of the findings with each of the 2 places they
+ * give (R11 of the minor findings in the posted review). None otherwise.
+ */
+function minorLogLines(minor: RecordedMinor | null, placements: readonly FindingPlacement[]): string[] {
+  if (minor === null || (minor.fix.value === 'individual' && minor.ask.value === 'individual')) return [];
+  const count = (place: FindingPlacement['place']): string => String(placements.filter((placement) => placement.place === place).length);
+  const setting = (decision: 'fix' | 'ask'): string => `${minorSettingNames[decision]} = ${minor[decision].value} ${minorLayerWords(minor[decision])}`;
+  return [`the settings of the minor findings: ${setting('fix')}, ${setting('ask')}; findings in the list of the minor findings: ${count('minor-list')}; findings not in the review: ${count('not-in-the-review')}`];
 }
 
 /** GitHub's message as the ledger records it: its own words, or that it gave none. */
@@ -547,7 +573,10 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
   // 4. Place, render, clean and fit (R9 to R12; R1 of the review that always posts): a review that does not fit leaves out what the order of what it is worth takes, and is posted. The publication is the whole run's, whose events come after the fix pass.
   const scope = reviewed.scope!;
   const files = refusingGitHub(() => listPullRequestFiles(ghOf(), { ...target, changedFiles }), readRefusal(target, unrecorded));
-  const placements = placeFindings(reviewed.review!, files, individualValues);
+  // The values of the settings of the minor findings that the run recorded, `individual` for each in a run that recorded none (R2, R12 of the minor findings in the posted review).
+  const minor = recordedMinorOf(reviewed.review!);
+  const placements = placeFindings(reviewed.review!, files, recordedValuesOf(reviewed.review!));
+  for (const line of minorLogLines(minor, placements)) log(`run ${run.id}: ${line}`);
   // The commits a source of the core's reason names, which the body links by their full ids (TD4 of the core of the change on the pull request); a history git cannot read names them as code, and posts all the same, as the log says.
   const commits = commitIdsOrNull(options.worktree, scope.base, scope.head, (reason) => {
     log(`run ${run.id}: could not read the commits of the change, so the review names each commit of the core's reason as code with no link: ${reason}`);
@@ -578,7 +607,7 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
   const decided = decide();
 
   // 5. A dry run ends with what it would post (R14).
-  if (dryRun) return { kind: 'dry-run', runId: run.id, lines: dryRunLines(reviewed, placements, formOf(run.publications.length + 1, decided), notes, decided) };
+  if (dryRun) return { kind: 'dry-run', runId: run.id, lines: dryRunLines(reviewed, placements, formOf(run.publications.length + 1, decided), notes, decided, minor) };
 
   /**
    * 6 to 8: form the review of `decision` with the next serial of the run
