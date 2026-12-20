@@ -24,7 +24,9 @@ On 2026-12-20 the author decided the direction of this proposal. The author said
 
 On the same day, the author answered the open questions of 2 earlier forms of this proposal. The author also asked for the general setting. The author then accepted the 3 recommendations that were open. They are the names of the values, the default of each setting and the name of the general setting. The section "Product Decisions" records each answer, and no decision waits for the author.
 
-The proposal amends items of 4 earlier proposals, and the section "The earlier items that this proposal amends" gives each amendment. With `counted`, the proposal departs from one sentence of principle 5 and from one sentence of principle 13 of [the vision note](../2026-12-20-vision.md). With each value, it departs from a second sentence of principle 13 and from the item of the list "How to use this document" that says the same. The reason is that a layer other than the repository's file can set the 3 settings. With `counted` for the questions, it also departs from 2 other items of that list. The section "Against the vision note" gives each departure and its reason.
+The proposal amends items of 4 earlier proposals, and the section "The earlier items that this proposal amends" gives each amendment.
+
+With `counted`, the proposal departs from one sentence of principle 5 and from one sentence of principle 13 of [the vision note](../2026-12-20-vision.md). With each value, it departs from a second sentence of principle 13 and from the item of the list "How to use this document" that says the same. The reason is that a layer other than the repository's file can set the 3 settings. With `counted` for the questions, it departs from a second sentence of principle 5 and from one sentence of principle 7. It also departs from 2 other items of that list. The section "Against the vision note" gives each departure and its reason.
 
 ## Problem
 
@@ -537,7 +539,7 @@ The second form of this proposal gave the setting of the questions no such value
 
 With `counted` for the questions, the posted review asks no minor question of a reader of the pull request. The operator reads the questions in the report of the run and answers them with `deep-review answer`. This fits a team in which only the operator answers. Before this change, each answer already comes from the terminal of the operator.
 
-The value is an experiment. [M6](#m6-what-happens-to-a-minor-question-that-the-review-does-not-show) measures it, and the description of the setting and the README say so. A later proposal keeps the value, changes it or removes it. This proposal departs from 2 items of the vision note for this value ([V11](#v11-the-list-how-to-use-this-document-a-question-that-a-surface-leaves-out)). [RK10](#rk10-with-counted-for-the-questions-a-default-applies-to-a-question-that-no-reader-of-the-pull-request-saw) and [RK11](#rk11-a-later-change-can-remove-the-value-of-the-experiment) give its risks.
+The value is an experiment. [M6](#m6-what-happens-to-a-minor-question-that-the-review-does-not-show) measures it, and the description of the setting and the README say so. A later proposal keeps the value, changes it or removes it. For this value, the proposal departs from one sentence of principle 5 and from one sentence of principle 7. It also departs from 2 items of the list "How to use this document" ([V11](#v11-the-list-how-to-use-this-document-a-question-that-a-surface-leaves-out)). [RK10](#rk10-with-counted-for-the-questions-a-default-applies-to-a-question-that-no-reader-of-the-pull-request-saw) and [RK11](#rk11-a-later-change-can-remove-the-value-of-the-experiment) give its risks.
 
 This proposal does not open the value for a fix that waits for a person. A fix against a written rule is a departure that deep-review made, and principle 3 requires that deep-review reports it. A fix with a choice to settle needs a decision before the fix lands. The 6 reviews of the problem have 2 fixes against a written rule among 107 fixes, so the value saves little there ([NG3](#ng3-no-value-that-leaves-a-fix-that-waits-for-a-person-out-of-the-review)).
 
@@ -605,7 +607,9 @@ Each count of the review comes from the record (R6). A fix that no verifier exam
 
 ### V6: Principle 7, nothing waits for a person
 
-With `listed` or `counted`, an approving review opens no thread for a minor finding of the setting. Thus fewer changes wait for a person who resolves threads. The principle permits an answer "from a pull request thread or from a terminal". With `listed` or `counted` for the questions, the answer from a terminal stays. The proposal follows the principle.
+With `listed` or `counted`, an approving review opens no thread for a minor finding of the setting. Thus fewer changes wait for a person who resolves threads. The principle permits an answer "from a pull request thread or from a terminal". With `listed` or `counted` for the questions, the answer from a terminal stays.
+
+With `individual` and with `listed`, the proposal follows the principle. The value `counted` for the fixes leaves out only a fix that needs no answer. With `counted` for the questions, the proposal departs from the last sentence of the principle ([V11](#v11-the-list-how-to-use-this-document-a-question-that-a-surface-leaves-out)).
 
 ### V7: The list "How to use this document"
 
@@ -630,6 +634,11 @@ Parts 3 to 5 of R15 are real runs on a public repository. The acceptance names w
 ### V11: The list "How to use this document", a question that a surface leaves out
 
 With `counted` for the questions, the posted review leaves each minor question out. The proposal departs from the first 2 items of V7 for this value. It hides a question from a reader of the pull request, and it leaves a question out of a surface. The reason is the decision of the author to open the value as an experiment ([PD14](#pd14-the-value-counted-is-open-for-the-minor-questions-as-an-experiment)).
+
+For this value, the proposal also departs from 2 sentences of the principles, with the same reason. [M6](#m6-what-happens-to-a-minor-question-that-the-review-does-not-show) measures the result.
+
+- Principle 7 says: "The pull request is the surface on which a person answers." With this value, a reader of the pull request cannot answer a minor question, because the review does not show it.
+- Principle 5 says: "Each surface of the review starts with the status, the core of the change, the questions, and the departures." With this value, the posted review gives only the count of the minor questions.
 
 Three things limit the departure. A person writes the setting, and the default does not use the value. The first part of the review gives the count of the questions that it does not show (R5). The report of the run is a different surface, and it shows each question in its first part, as before this change.
 
