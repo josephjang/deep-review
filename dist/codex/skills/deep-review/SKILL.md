@@ -46,7 +46,9 @@ the `config init` instructions even when those files do not exist.
    spent or left undone.
    A run that a limit of the provider blocked resumes with the same
    command after the reset that its blocker names. When the blocker
-   names no reset, the same command resumes it later.
+   names no reset, the same command resumes it later. When that command
+   was `answer`, run the review command of step 3 instead, since
+   `answer` refuses a blocked run.
    For a `check-unavailable` blocker, read
    `references/check-unavailable.md` and `references/other-requests.md`,
    as the list above says.

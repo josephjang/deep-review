@@ -392,12 +392,14 @@ describe('the skill texts', () => {
     const step4 = skillStep(claude, 4);
     assert.match(step3, /A fix run that the run budget stopped continues the same way: run the\s+same command with `--budget-usd` above the spend that the engine names,\s+and it reviews nothing again\./);
     assert.doesNotMatch(step3, /usage limit|limit of the provider/);
-    for (const text of [claude, skillText(codexSkillPath)]) assert.match(skillStep(text, 7), /A run that a limit of the provider blocked resumes with the same\s+command after the reset that its blocker names\. When the blocker\s+names no reset, the same command resumes it later\./);
+    for (const text of [claude, skillText(codexSkillPath)]) assert.match(skillStep(text, 7), /A run that a limit of the provider blocked resumes with the same\s+command after the reset that its blocker names\. When the blocker\s+names no reset, the same command resumes it later\. When that command\s+was `answer`, run the review command of step 3 instead, since\s+`answer` refuses a blocked run\./);
     assert.match(step4, /When stderr has a line that says the run budget stopped the fix pass,\s+show that line to the user as printed and offer to run the command it\s+names\./);
     assert.doesNotMatch(skillText(codexSkillPath), /run budget stopped/);
     // The line the skill names is one the engine logs, and the limit's block names its reset.
     assert.ok(read('src/review/controller.ts').includes('the run budget stopped its fix pass; ${continuing} continues it'));
     assert.ok(read('src/review/steps.ts').includes('stopped at a limit of the provider: '));
+    // `answer` refuses a blocked run, so the review command resumes a blocked answer pass.
+    assert.ok(read('src/review/answer.ts').includes('is given to a run that wrote its report; resume or abandon it first'));
   });
 
   it('tells a Codex fix run on Windows that its editors are unsandboxed, and offers the sandbox only when the user names it', () => {
