@@ -40,9 +40,9 @@ With `individual` for each setting, the function of the places returns the place
 
 The script of R13 prints places and counts. A body uses facts that the record does not hold, such as the paths on the machine that posted the review. Thus the script does not make one.
 
-### NG5: No change to the report, the brief, `status` or their JSON forms
+### NG5: No change to how the report, the brief and `status` show a finding
 
-These surfaces do not read the place of a finding. They show each finding as before this change (NG4 of the requirements).
+These surfaces do not read the place of a finding. They show each finding as before this change (NG4 of the requirements). The report and `status` print the list `notFollowed` of the record. Thus they can give an entry for one of the 2 settings with no new code.
 
 ### NG6: No code for a second surface
 
@@ -132,7 +132,7 @@ Two parts of the engine read the recorded places. When a stop left a publication
 
 `src/config/settings.ts` also declares `publish.minor.all` with the list `minorValues`. Its owner is `repository-first`. Its default is null, as for `review.base`, and its example for `config init` is `listed`. Its default in words is "no value". Its description is the text of R11. In a file of settings, it is the key `all` of the table `[publish.minor]`.
 
-The type of a declaration gets one optional field, `general`, which holds the name of a setting. The declarations of `publish.minor.fix` and `publish.minor.ask` give the field the value `publish.minor.all`.
+The type of a declaration gets one optional field, `general`, which holds the name of a setting as a string. The type `SettingName` comes from the registry of the declarations, so a field of that type in a declaration makes a circular type. The test of the registry makes sure that the field names a declared setting. The declarations of `publish.minor.fix` and `publish.minor.ask` give the field the value `publish.minor.all`.
 
 `resolveSettings` reads the field. For a setting with the field, it calls `winner` for the setting and for its general setting. The general setting gives the value in 2 cases. In the first case, a layer sets the general setting and no layer sets the setting. In the second case, the layer of the general setting is above the layer of the setting in `layerOrder`.
 
@@ -149,6 +149,8 @@ The list `notFollowed` changes in 2 parts. For a setting with the field `general
 `src/checkpoint/events.ts` gets a frozen copy of the list. The record of the settings gets version 11. It is version 10 with 3 more names: `publish.minor.all`, `publish.minor.fix` and `publish.minor.ask`. In its schema, the value of the general setting is one of the 3 values or null. `review.configured` gets version 24, which is version 23 with the record of the settings at version 11.
 
 The engine configures each new run of a pull request at version 24. It configures each other run at version 21, as before this change. The reducer of version 24 applies each rule of version 23. It also sets the field `worstCaseLimits` of the state, as the reducer of version 23 does in `src/checkpoint/review-fold.ts`.
+
+In `src/review/controller.ts`, the code that builds the configuration of a run of a pull request builds version 24 in place of version 23. Three checks of `configure.version === 23` there then test version 24. The first check is in the line of the log that gives the language. The second is the type of the field `configure`. The third chooses the schema that checks the payload before the run exists.
 
 In `src/config/record.ts`, the type `SettingsRecordVersion` gets the value 11. The table `addedNames` gets an entry for version 11 with the 3 new names. A new function, `settingsRecordV11Of`, makes the record of version 11 as `settingsRecordV10Of` makes the record of version 10. `settingsRecordVersion` gives 11 for a record that has the new names.
 
@@ -174,13 +176,17 @@ The 3 tests are the conditions of `counted` in R2:
 2. The decision names no departure from a written rule.
 3. No origin of a person contradicts the decision, and no choice of a verifier is unsettled. These are the tests of `contradictedNow` and of `unsettledChoices`.
 
-For a decided fix with no departure, test 3 is the test of `needOf` for the value `nothing`. Such a finding has no question and no fix against a written rule. Thus tests 2 and 3 of `needOf` are never true for it.
+For a decided fix with no departure, test 3 is the test of `needOf` for the value `nothing`. Such a finding has no question and no fix against a written rule. Thus tests 2 and 3 of `needOf` are never true for it. `contradictedNow` is also never true for a decided fix, because `contradicted` in `src/checkpoint/demand-state.ts` applies only to a decision `leave`. The function keeps the test, so it stays equal to `needOf`.
 
 `actsOf` is false for a finding that a setting leaves and for a finding that the fix of a different finding removes. Thus the function returns null for them, as R2 requires.
+
+`actsOf` reads the demand as decided. After the decision, a person can record the origin `existing` for a minor fix. A setting of `findings.existing` can then leave the fix in the current demand. Such a fix still acts, so `counted` can leave it out of the review. `routeOf` reads the current demand, so the fix pass does not fix it. Part 5 of R15 counts only the fixes that the demand still asks.
 
 ### The places (R2 to R5)
 
 `findingPlaces` gets 2 more values: `minor-list` and `not-in-the-review`. `placeReasons` does not change. `placeFindings` gets a third parameter, the 2 values. `publish` gives it the recorded values, or `individual` for each setting in a run that records none.
+
+`placeFindings` has 2 other callers, and each gives it `individual` for each setting. The first caller is `renderedReview` in `src/replay/decider.ts`, which also calls `pullRequestForm` and `dryRunLines` with no recorded settings. The second caller is `addedLinesOf` in `pull-request-view.ts`, which `src/review/phases.ts` and `src/replay/decider.ts` call. `addedLinesOf` reads only the state of the diff, which the settings do not change.
 
 The function first computes the place of each finding as before this change. It then calls `minorValueOf` for the finding. With the result `listed`, the place is `minor-list`. With the result `counted`, the place is `not-in-the-review`. With `individual` or null, the place stays.
 
@@ -203,7 +209,7 @@ Table 2. The pairs of a place and a reason that `publish.prepared@5` accepts.
 
 The first 2 rows are the rule of before this change. A run that the engine configured at version 24 prepares each publication at version 5. Such a run records a policy, so each of its publications has an approval decision, as at version 23.
 
-The fold refuses version 5 in each other run, and it refuses versions 1 to 4 in a run at version 24. `preparedVersion` and the reducer read `recordedMinorOf` for this rule. A run records the settings exactly when the engine configured it at version 24.
+The fold refuses version 5 in each other run, and it refuses versions 1 to 4 in a run at version 24. `preparedVersion` and the reducer read `recordedMinorOf` for this rule. A run records the settings exactly when the engine configured it at version 24. The return type of `preparedVersion` gets the value 5.
 
 Before this change, the code ties the rules of an approval to version 4 in 4 places. Version 5 must keep each of these rules, so each place changes:
 
@@ -230,7 +236,9 @@ The reducer of `publish.posted` does not change. It accepts a comment only for a
 
 `pull-request-view.ts` gets 2 tests of a view: `inList`, for the place `minor-list`, and `notShown`, for the place `not-in-the-review`. `inFull` does not change. Its test is the place `body`, so `outsideSection` prints no finding that a setting moved.
 
-`minorFold` takes the findings of `minorActing` that are not of `notShown`. Its title and its groups count that set. In a group, the findings stay in the order of rank. A finding of `inList` is its block of `inFullBlock`, with its anchor. Each other finding is its one line, as before this change.
+`minorFold` takes the findings of `minorActing` that are not of `notShown`. Its title and its groups count that set. A finding of `inList` is its block of `inFullBlock`, with its anchor. Each other finding is its one line, as before this change.
+
+In a group, the blocks of the findings of `inList` for which `waitsOnPerson` is true come first. The other blocks follow, and then the one-line items. Each of the 3 parts is in the order of rank, as R4 says. `outsideSection` also does not mix the 2 forms: it gives the blocks, and then the items whose text left.
 
 When the set has a finding of `inList`, the fold starts with the notices of R4. It has one sentence for each setting that gave a finding the place `minor-list`. The sentence gives the recorded value and the words of the layer from `recordedMinorOf`. When the general setting gave the value, the words of the layer name it, as R16 says. The last sentence is the sentence of R4, or the sentence of R8 after a step removed a text of the list.
 
@@ -244,13 +252,19 @@ When the set has a finding of `inList`, the fold starts with the notices of R4. 
 
 For each other finding, the items of `needsSection` already use `findingName` and `textPlace`. Thus an item links the block in the list and names the list.
 
+`postsNeedsText` does not count a question of `notShown`, because `needsSection` gives it no item. Thus the notice that a model wrote the sentences reads only the texts that the body shows.
+
 ### The form: the line of `counted` and the names (R5 to R7, TD8)
 
-`statusLines` returns the lines of R5 directly after the status table. It has one line for the fixes of `notShown` and one line for the questions of `notShown`. A line is absent when its count is 0. A line gives the count, the recorded value and the words of the layer. When the general setting gave the value, the words of the layer name it, as R16 says.
+`statusLines` returns the lines of R5 after the status table, in the order of R5. They come after the line of the counts of the demand as it stands. They come before the notice of a run that continued into its fix pass.
+
+`statusLines` has one line for the fixes of `notShown` and one line for the questions of `notShown`. A line is absent when its count is 0. A line gives the count, the recorded value and the words of the layer. When the general setting gave the value, the words of the layer name it, as R16 says.
 
 `floorBody` calls `statusLines`, so the shortest form also has the lines. The cells of the status table do not change. They count each finding from its view, with each place.
 
 `findingRef` adds the fixed words of R7 after the name of a finding of `notShown`. `findingName` calls `findingRef` for each place other than `line`, so it also adds them. For a text of a worker, the type `NamedId` gets a field that says that the review does not show the finding. The function that names a finding in each language then adds the same words after the name. In Korean, a particle comes after the words, and it agrees with the name, as before this change.
+
+`namedInDiagram` names a finding in a diagram of the writer with the same function. Thus a name in a diagram also gets the words of R7. If the words break a form of a diagram, a name in a diagram gets no words of R7.
 
 The 2 word tables get new entries:
 
@@ -270,9 +284,13 @@ The words for the layers are the entry `layers` of before this change. One new e
 `fitOrder` changes in 4 places. In this section, a free finding is a finding for which `waitsOnPerson` is false.
 
 1. The steps `record` of row 3 use the free findings of `inFull` and of `inList` together, the last-ranked first.
-2. The step `diagrams` of row 6 also removes the diagram of a finding of `inList`, and `diagramsShown` also counts such a diagram.
+2. The step `minor-index` is in the order only when the list holds a finding. Before this change, the order has the step when `minorActing` has a finding. After this change, the order has it when a finding of `minorActing` is not of `notShown`.
 3. Before the step `minor-index`, the order gets one step `text` for each free finding of `inList`, the last-ranked first.
 4. The steps `record` of row 10 also use the findings of `inList` that are not free.
+
+The step `diagrams` of row 6 does not change. `findingDiagramShown` is false for each minor finding, so the block of a finding of `inList` has no diagram.
+
+`stepBounds` in `pull-request-form.ts` gives a bound to each step of a finding with the place `body`. It also gives a bound to each step of a finding of `inList`. Without that bound, the fit makes the body again after each step of such a finding.
 
 The order gets no step `text` for a finding of `inList` that is not free. After the step `minor-index`, `minorFold` returns the line of the counts. When a finding of `inList` that is not free exists, the notice of R8 follows, in place of the notice of before this change, `minorCut`. Below them, `minorFold` returns a fold with the blocks of these findings, and the title of the fold is the title of R8. When no such finding exists, `minorFold` returns `minorCut` and no fold, as before this change.
 
@@ -281,6 +299,8 @@ The steps `text` and `line` of rows 8 and 9 do not change, because they use `inF
 ### The approval decision (R9)
 
 `approvalOf` and the conditions of the policies do not read the places. Thus no code of the approval decision changes.
+
+One line of the approval block changes. The line of the answers that the conditions used makes the name of a finding from the label and the number, in `approvalBlock` of `pull-request-form.ts`. That line then also uses the rule of R7: the name of a finding of `notShown` gets the words of R7.
 
 ### The dry run and the log (R11)
 
@@ -292,19 +312,21 @@ After `publish` computed the places, it writes one line to the log when one of t
 
 ### An older run and an older engine (R12)
 
-A run at version 23 or lower keeps its versions. `recordedMinorOf` returns null for it. `publish` computes its places with `individual` for each setting, and it prepares its publications at version 4 or lower.
+A run at version 23 or lower keeps its versions. `recordedMinorOf` returns null for it. `publish` computes its places with `individual` for each setting, and it prepares its publications at version 4 or lower. A resume of such a run with `--set publish.minor.fix`, `--set publish.minor.ask` or `--set publish.minor.all` ignores the flag with no line. The reason is that `unappliedLines` in `src/review/configuration.ts` compares only the names that the run recorded.
 
 An engine before this change does not know `review.configured@24`, so it skips each run of a pull request that the new engine configures. It also does not know the 3 names. It refuses them in the repository's file, in the invocation file and in a flag `--set`. It ignores them in the operator's file and in the clone's file, with a line on stderr.
 
 ### The script (R13, TD6)
 
-The script is `npm run place-of`. Its file is `scripts/place-of.ts`, and its code is in `src/replay/place-of.ts`.
+The script is `npm run place-of`. Its file is `scripts/place-of.ts`, and its code is in `src/replay/place-of.ts`. `package.json` gets its entry, as it has the entries of `demand-of` and `approval-of`.
 
 ```
 npm run place-of -- --checkpoint <dir> --run <id> [--fix <individual|listed|counted>] [--ask <individual|listed|counted>]
 ```
 
-`--checkpoint` and `--run` are the options of `npm run demand-of`. Without `--fix` or `--ask`, the recorded value of that setting applies, or `individual` for a run that records none. The script has no option for the general setting, because the 2 options give the 2 values that apply. The script reads the posted publication of the run, and it refuses a run with none. It reads the run as it stood at the `publish.prepared` of that publication. Thus an answer or an origin that a person recorded later has no effect.
+`--checkpoint` and `--run` are the options of `npm run demand-of`. Without `--fix` or `--ask`, the recorded value of that setting applies, or `individual` for a run that records none. The script has no option for the general setting, because the 2 options give the 2 values that apply. The script reads the posted publication of the run, and it refuses a run with none. It reads the run as `publish` read it for that publication. Thus an answer or an origin that a person recorded later has no effect.
+
+For a run that did not continue into its fix pass, that is the run as it stood at the `publish.prepared` of the publication. For a run that continued into its fix pass, that is the run as it stood before the continuation. `reviewedOf` in `src/review/publish.ts` reads it so, and `npm run approval-of` also reads it so.
 
 For each recorded place, the script computes the place with the given values. It calls `minorValueOf` with those values. The rule is this:
 
@@ -368,7 +390,7 @@ The first form of the requirements gave 2 conditions: the verdict is `CONFIRMED`
 
 The second check protects 4 statements of the requirements. The review leaves out no critical or major finding, no fix against a written rule and no fix on a `PLAUSIBLE` verdict. It leaves out a question only when the run recorded `counted` for the questions. The 5 cases use only facts that the run records before `publish`: the values of the settings, the severity, the decision and the verdict.
 
-The reducer does not test the third condition of `counted`, which uses an origin that contradicts and an unsettled choice. A test of them in the reducer repeats the code of the demand, and the reducer must have its own lines. A defect there leaves out a minor fix with a confirmed verdict that needs a choice or a new review.
+The reducer does not test the third condition of `counted`: no choice of a verifier waits for a person. A test of it in the reducer repeats the code of the demand, and the reducer must have its own lines. A defect there leaves out a minor fix with a confirmed verdict that needs a choice.
 
 The review still shows that such a finding is absent. The status table counts it in its first cell, and "What needs a person" names it with the words "(not in this review)". This design accepts that risk.
 
@@ -386,13 +408,13 @@ A run that `publish` did not post has no recorded places, and the script refuses
 
 ### TD7: The list holds a moved finding in the block of a finding in full
 
-`inFullBlock` already makes the form that R12 of the line comments requires. The form has the anchor, the first 2 lines, the parts of the finding and the fold of its record. The list uses that block with no change. Thus a finding has one form in the body, and the steps that remove a record, a diagram or a text need no second form.
+`inFullBlock` already makes the form that R12 of the line comments requires. The form has the anchor, the first 2 lines, the parts of the finding and the fold of its record. The list uses that block with no change. Thus a finding has one form in the body, and the steps that remove a record or a text need no second form.
 
 The block has a fold of its own inside the fold of the list. An item of "What needs a person" links a block that is inside a fold. Before this change, a name also links the block of a finding left as is, which is inside a fold. The dry run and the post of parts 3 and 4 of R15 show the result on GitHub.
 
 ### TD8: The words of R7 come from the 2 functions that make a name
 
-Each name of a finding in the review comes from `findingRef` or from the function that names a finding in a text of a worker. Thus 2 changes reach each name, also a name in a sentence of the writer. No check of the writer and no prompt changes.
+Each name of a finding that the review does not show comes from one of 3 places. They are `findingRef`, the function that names a finding in a text of a worker, and the line of the answers in the approval block. Thus 3 changes reach each such name, also a name in a sentence of the writer. No check of the writer and no prompt changes.
 
 ### TD9: The values are a list of their own, and one function gives them a place
 
@@ -426,7 +448,7 @@ This design has no open question, and the requirements have none. On 2026-12-20 
 
 ### R1 and R12: The settings, their record and an older run
 
-The tests of the settings make sure that each layer accepts each value and refuses a different value. They also make sure that `config explain` prints each description. A test configures a run of a pull request with each pair of values. It reads the values and their layers with `recordedMinorOf` from `review.configured@24`.
+The tests of the settings make sure that each layer accepts each value and refuses a different value. They also make sure that `config explain` prints each description. A test configures a run of a pull request with each pair of values. It reads the values and their layers with `recordedMinorOf` from `review.configured@24`. A second test configures a run with no pull request. It makes sure that the record of the run has no value of the 3 settings.
 
 A test folds a ledger with `review.configured@23`. It makes sure that `recordedMinorOf` returns null and that the publications of the run stay at version 4. Each older golden fixture continues to fold.
 
@@ -440,7 +462,7 @@ A test of `parseConfig` reads a file whose table `[publish.minor]` has the keys 
 
 A test of the list `notFollowed` uses a repository's file that sets only the general setting. A flag then gives `publish.minor.ask` a different value. The test makes sure that the list has one entry, for `publish.minor.ask`, with the repository's value of the general setting.
 
-A test of the registry reads each setting with the field `general`. It makes sure that the general setting has the same owner and that the 2 schemas accept the same values.
+A test of the registry reads each setting with the field `general`. It makes sure that the field names a declared setting. It also makes sure that the general setting has the same owner and that the 2 schemas accept the same values.
 
 A test configures a run with the general setting only. It makes sure that the record has the 3 names. It also makes sure that `recordedMinorOf` returns the 2 values with the layer of the general setting.
 
@@ -452,8 +474,7 @@ A test calls `placeFindings` for each cell of Table 3 of the requirements. Each 
 
 - a fix on a `PLAUSIBLE` verdict, and a fix that no verifier examined
 - a fix against a written rule, before and after the review of a person
-- a fix with an unsettled choice
-- a fix whose decision an origin of a person contradicts.
+- a fix with an unsettled choice.
 
 A third test uses the value `counted` for the fixes and `listed` for the questions. It makes sure that each of these findings keeps its place of before this change:
 
@@ -497,7 +518,9 @@ In case 8, "What needs a person" has the item of the major question. A line of f
 
 In case 9, the review is the shortest form, and the body has no text of a question. The same findings with `individual` give a body that is not the shortest form, and a comment with the text of each question.
 
-Two tests are for R7, with `counted`. The first test uses a finding left as is that the fix of a finding of `notShown` removes. The second test uses a sentence of the writer that names such a finding by its id. Each test makes sure that the name has no link and that the fixed words follow it, in both languages.
+Three tests are for R7, with `counted`. The first test uses a finding left as is that the fix of a finding of `notShown` removes. The second test uses a sentence of the writer that names such a finding by its id. Each of the 2 tests makes sure that the name has no link and that the fixed words follow it, in both languages.
+
+The third test gives `namedInDiagram` a flowchart that names such a finding in the label of a node and in the title of a subgraph. It uses both languages. It makes sure that each form of the diagram stays valid with the words of R7.
 
 Two tests are for the comparison of R4. Each test makes one review with `individual` and with `listed` for each setting, and it removes each fold from each body. The first test uses the findings of case 1. It makes sure that each line of the body with `listed` is also in the body with `individual`. The only exception is the words that name and place a minor finding that waits for a person.
 
@@ -507,7 +530,7 @@ The tests of `fitOrder` in `test/review/pull-request-fit.test.ts` get a case wit
 
 ### R9: The approval decision
 
-A test computes the approval decision of one state with each pair of values and with each approving policy. It makes sure that the decisions of the pairs are equal.
+A test computes the approval decision of one state with each pair of values and with each approving policy. It makes sure that the decisions of the pairs are equal. It also makes the lines of the approval block with each pair. They are equal, but a name of a finding that the review does not show has the words of R7.
 
 ### R10: The record
 
@@ -516,6 +539,8 @@ The tests of the schema make sure that `publish.prepared@5` accepts each pair of
 - the place `minor-list` for a minor fix in a run with `individual` for the fixes
 - the place `minor-list` for a minor question in a run with `individual` for the questions
 - the place `not-in-the-review` in a run with `listed` for the fixes
+- the place `not-in-the-review` in a run with `individual` for the fixes
+- one of the 2 new places for a minor finding that the decider left
 - the place `minor-list` for a major fix
 - the place `not-in-the-review` for a minor question in a run with `listed` for the questions
 - the place `not-in-the-review` for a minor fix with a departure

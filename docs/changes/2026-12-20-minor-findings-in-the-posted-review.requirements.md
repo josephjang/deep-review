@@ -12,7 +12,7 @@ This proposal adds 2 settings. `publish.minor.fix` says how the posted review gi
 
 - With `individual`, which is the default of each setting, the review gives each finding a place of its own. Each review is as before this change.
 - With `listed`, such a finding has no place of its own in the review. The list of the minor findings holds it, and its full text is one step away. On a pull request, it gets no line comment, and its text is in a folded list of the body.
-- With `counted`, the review gives no text of the finding, and one line below the status table gives the count. For a fix, the value applies only to a fix that needs nothing from a person and whose verdict is `CONFIRMED`. For a question, the value is an experiment.
+- With `counted`, the review gives no text of the finding, and one line below the status table gives the count. For a fix, the value applies only to a fix with the verdict `CONFIRMED`. That fix also departs from no written rule and needs nothing from a person. For a question, the value is an experiment.
 
 A third setting, `publish.minor.all`, is the general setting. It gives one value to each of the 2 settings. Thus one line of a file of settings applies to the minor fixes and to the minor questions. A person sets one of the 2 settings only when its value must be different.
 
@@ -112,9 +112,9 @@ The settings have no effect on a critical or major finding. No record shows a ne
 
 A fix against a written rule and a fix with a choice to settle are in the review with each value. "What needs a person" lists each of them in view. For the fixes, the value `counted` leaves out only a fix that needs nothing from a person (R2). The author opened that value for the minor questions, as an experiment ([PD14](#pd14-the-value-counted-is-open-for-the-minor-questions-as-an-experiment)).
 
-### NG4: No change to the report, the brief or their JSON forms
+### NG4: No change to how the report and the brief show a finding
 
-The report on the machine of the operator and the brief show each finding as before this change. The settings apply to one surface, the posted review.
+The report on the machine of the operator, `status` and the brief show each finding as before this change. The settings apply to one surface, the posted review. The report and `status` list each value of the repository's file that the run does not follow, as for each repository-first setting. Thus they can list one of the 2 settings (R16, RK13).
 
 ### NG5: No change to the task of the writer or to a prompt
 
@@ -174,7 +174,7 @@ With `counted`, the review leaves out a minor fix only when these 3 things are t
 
 - Its verdict is `CONFIRMED`.
 - The fix does not depart from a written rule.
-- It needs nothing from a person. This is the value "nothing" of the second line of a comment ([R17 of the status first](2026-12-15-review-body-status-first.requirements.md#r17-one-helper-says-what-a-finding-needs-from-a-person)). Thus the finding has no choice that waits for a person, and no origin of a person contradicts its decision.
+- It needs nothing from a person. This is the value "nothing" of the second line of a comment ([R17 of the status first](2026-12-15-review-body-status-first.requirements.md#r17-one-helper-says-what-a-finding-needs-from-a-person)). For a fix with no departure, this means that no choice of a verifier waits for a person. An origin of a person never contradicts a decided fix. A contradiction applies only to a finding that the decider left ([R20 of what a review asks](2026-12-06-what-a-review-asks.requirements.md#r20-an-origin-of-a-person-can-contradict-the-reason-of-a-decision)).
 
 With `counted`, each other minor fix has the form of `listed`. Examples are a fix on a `PLAUSIBLE` verdict, a fix that no verifier examined, and a fix against a written rule.
 
@@ -202,6 +202,8 @@ With `listed`, a finding of the setting gets no line comment. The body gives it 
 
 In the list, such a finding is in full. It has the form of a finding that the body prints in full ([R12 of the line comments](2026-12-15-review-line-comments-need-first.requirements.md#r12-a-finding-that-the-body-prints-in-full-has-the-same-form-under-a-heading)). That form has the same first 2 lines as a line comment, the place of the finding, and the same parts. Each other minor finding of the list keeps its one line, as before this change.
 
+In each group of the list, the blocks of the findings that wait for a person come first. The other blocks follow, and then the findings of one line. Each of these 3 parts is in the order of rank. The reason is that principle 5 puts a finding that waits for an answer before a finding that asks nothing.
+
 A minor finding that waits for a person stays in "What needs a person", as before this change. Its item there is in view, and the name of the finding in the item links its text in the list. The item gives the place of the text with fixed words: "text in the list of the minor findings". The Korean words are "minor 지적 사항 목록에 있음".
 
 The list starts with fixed notices when it holds a finding in full. It has one sentence for each setting that put a finding in the list, with the setting and its layer:
@@ -224,7 +226,7 @@ A finding of the setting with no line on the diff is also in the list, and not u
 
 With `counted`, the review leaves out each minor fix with the 3 conditions of R2. The review then gives no line comment and no text for the fix, and the body does not list it.
 
-One fixed line directly below the status table gives the count of these fixes, the setting and its layer. The line is in view. An example is:
+One fixed line below the status table gives the count of these fixes, the setting and its layer. The line is in view. An example is:
 
 > Minor fixes not in this review: 5. Each one has the verdict `CONFIRMED` and needs nothing from a person. Setting: `publish.minor.fix` = `counted`, set by the repository's file. The report of the run holds each one, and that report is only on the machine that ran the review.
 
@@ -241,6 +243,8 @@ With `counted` for the questions, the review gives no line comment and no text f
 The Korean line is: "이 리뷰에 없는 minor 질문: 2건. 설정: `publish.minor.ask` = `counted`, 정한 곳: 저장소 설정 파일. 실행 보고서에 모두 있으며, 그 보고서는 리뷰를 실행한 컴퓨터에만 있습니다. 운영자가 `deep-review answer`로 답변합니다."
 
 This line is also absent when its count is 0, and the shortest form also gives it.
+
+The lines below the status table have this order. The first line is the line of the counts of the demand as it stands. A review has that line when an answer or an origin of a person changed a demand. The line of the fixes and the line of the questions follow it. The notice of a run that continued into its fix pass stays the last line, as before this change.
 
 ### R6: The status table and the other parts of the body give the same counts
 
@@ -278,13 +282,13 @@ The Korean notice is: "GitHub가 받는 길이에 맞추느라 minor 지적 사�
 
 When no such block stays, the notice of before this change stays.
 
-Steps 3 and 6 treat a finding that the list holds in full as a finding that the body prints in full. Thus its recorded decision and its diagram leave in those steps.
+Step 3 treats a finding that the list holds in full as a finding that the body prints in full. Thus its recorded decision leaves in that step.
 
 When the step removed one or more texts and the list stays, the notices of R4 must stay true. A fixed sentence then replaces the last sentence of the notices: "To fit the length that GitHub takes, this list does not hold the text of 3 of these findings. The line of each one gives the command that prints it." The Korean sentence is: "GitHub가 받는 길이에 맞추느라 이 목록에는 그런 지적 사항 3건의 본문이 없습니다. 각 지적 사항의 줄에 본문을 출력하는 명령이 있습니다."
 
 ### R9: The approval decision does not change
 
-The conditions of each approving policy read the findings of the record, as before this change. A minor fix or a minor question prevents an approval with `clean`, and it prevents none with `minor-ok` or `minor-ok-any-worst-case`. The values of the 2 settings have no effect on that. The approval block gives the same lines and the same counts with each value.
+The conditions of each approving policy read the findings of the record, as before this change. A minor fix or a minor question prevents an approval with `clean`, and it prevents none with `minor-ok` or `minor-ok-any-worst-case`. The values of the 2 settings have no effect on that. The approval block gives the same counts with each value. Its lines are also the same, but a name of a finding that the review does not show gets the words of R7.
 
 ### R10: The record gives the place of each finding and its reason before the post
 
@@ -314,11 +318,11 @@ The description of `publish.minor.ask` is: "How the review that deep-review publ
 
 The description of `publish.minor.all` is: "One value for publish.minor.fix and for publish.minor.ask. A layer that sets it gives that value to each of the 2 settings that the same layer does not set. A higher layer can give one of the 2 settings a different value. counted also leaves each minor question out of the review, which is an experiment. No layer has to set it, and it has no default."
 
-`status`, the report and the brief do not change ([NG4](#ng4-no-change-to-the-report-the-brief-or-their-json-forms)).
+`status`, the report and the brief show each finding as before this change ([NG4](#ng4-no-change-to-how-the-report-and-the-brief-show-a-finding)). The report and `status` can list one of the 2 settings among the values that the run does not follow (R16).
 
 ### R12: An older run and an older engine
 
-A run that an engine before this change configured has no value of the settings on its record. The engine of this change resumes and posts such a run with the rule of before this change, which is the rule of `individual`.
+A run that an engine before this change configured has no value of the settings on its record. The engine of this change resumes and posts such a run with the rule of before this change, which is the rule of `individual`. A resume of such a run with `--set publish.minor.fix`, `--set publish.minor.ask` or `--set publish.minor.all` ignores the flag with no line. The resume compares only the settings that the run recorded. This is intended, because the record decides the review of a run.
 
 An engine before this change does not know the settings. It refuses to start a run when the repository's file at the base, the invocation file, or a flag `--set` gives one of them. It ignores them in the operator's file and in the clone's file, with a line on stderr ([R5 of the configuration](2026-10-16-configuration.requirements.md#r5-a-file-that-the-engine-cannot-read-refuses-the-run)). The engine of this change configures a run of a pull request with a new version of an event. An engine before this change does not know that version, and it skips such a run.
 
@@ -357,9 +361,9 @@ The acceptance has 5 parts.
 2. Apply the script of R13 to each recorded run of the earlier acceptance runs that `publish` posted. Use 3 pairs of values: `listed` for the fixes only, `listed` for each setting, and `counted` for each setting. This part starts no model. It gives [M1](#m1-the-line-comments-for-each-pair-of-values-on-recorded-runs).
 3. Review a pull request of the public copy `deep-review/linkding` with `--set publish.minor.all=listed`, which gives `listed` to each of the 2 settings. Run `publish --dry-run`, then post the review. The review must have no line comment for a minor finding. Its list must hold each minor fix and each minor question in full, below the notices of R4. The item of a minor question in "What needs a person" must link it. A second `publish` must post nothing.
 4. Review the same pull request with `--set publish.minor.fix=counted`, `--set publish.minor.ask=counted` and `--set review.language=ko`. Run `publish --dry-run`, read the Korean words of R4, R5 and R7, then post the review. The 2 lines of R5 must give the counts of the fixes and of the questions that the review leaves out. A fix on a `PLAUSIBLE` verdict must be in the list. The review must give no text of a minor question.
-5. Continue the run of part 4 into its fix pass with `--fix`. The fix pass must fix each minor fix that the review does not show, and `deep-review commit` must make one commit for each. Record what the fix pass does with each minor question that the review does not show ([M6](#m6-what-happens-to-a-minor-question-that-the-review-does-not-show)).
+5. Continue the run of part 4 into its fix pass with `--fix`. The fix pass must fix each minor fix that the review does not show and that the demand still asks. `deep-review commit` makes one commit for each revision of the fix pass. A revision names one finding or more ([R6 and R17 of the fix pass](2026-10-01-fix-pass.requirements.md)). Each such fix must be in one of these commits. Record what the fix pass does with each minor question that the review does not show ([M6](#m6-what-happens-to-a-minor-question-that-the-review-does-not-show)).
 
-Parts 3 and 4 need a change with 2 or more minor fixes and one minor question. One or more of the fixes must be on the diff. Part 4 also needs one minor fix with the 3 conditions of `counted`. If a run does not give such findings, record the run and use a different pull request of the copy.
+Parts 3 and 4 need a change with 2 or more minor fixes and one minor question. One or more of the fixes must be on the diff. Part 4 also needs one minor fix with the 3 conditions of `counted`, and one minor fix on a `PLAUSIBLE` verdict. If a run does not give such findings, record the run and use a different pull request of the copy.
 
 After part 4, give the body of the review to a new session of a model ([M4](#m4-a-reader-who-reads-only-the-first-part-of-a-review-with-counted)).
 
@@ -640,7 +644,7 @@ With `individual` and with `listed`, the proposal follows the principle. The val
 
 The first item of the list is a proposal that "increases the text in view of a surface, and no principle requires the added text". With `listed`, no text of a finding is in view that is not in view with `individual` (R4). A minor finding that waits for a person gets longer place words in "What needs a person", and its name becomes a link. These words give the place of the full text of the finding, and principle 5 requires that the full text is one step away. A body that `listed` makes too long also gets the notice at its top, as each body that is too long gets it.
 
-With `counted`, one or 2 lines are new in view, and principle 13 requires them.
+With `counted`, one or 2 lines are new in view below the status table, and principle 13 requires them. With `counted` for the questions, "What needs a person" also gets the fact of R6, as PD7 applies principle 13 to these settings. A name of a finding that the review does not show also gets the words of R7. Principle 1 requires these words: when a reader cannot open a piece of evidence, the review says so.
 
 One item is a proposal that hides a question or a departure. A second item is a proposal that leaves one out of a surface or puts it after the evidence. With `individual` and with `listed`, "What needs a person" lists each question in the first part, in view. With each value, it lists each fix against a written rule there ([NG3](#ng3-no-value-that-leaves-a-fix-that-waits-for-a-person-out-of-the-review)). V11 gives the departure for `counted` for the questions.
 
