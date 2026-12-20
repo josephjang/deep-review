@@ -29073,6 +29073,29 @@ var init_adapter = __esm({
   }
 });
 
+// src/runtime/codex-limits.ts
+function codexLimit(text3) {
+  if (usageLimitPhrase.test(text3)) {
+    const when = resetPhrase.exec(text3)?.groups?.when?.trim();
+    return { kind: "usage", text: text3, reset: when === void 0 || when.length === 0 ? null : when };
+  }
+  if (rateLimitPhrase.test(text3)) return { kind: "rate", text: text3, reset: null };
+  return null;
+}
+function codexLimitReason(limit) {
+  const which = limit.kind === "usage" ? "a usage limit" : "a rate limit";
+  return `Codex reported ${which} of the provider${limit.reset === null ? "" : `, which resets ${limit.reset}`}: ${limit.text}`;
+}
+var usageLimitPhrase, rateLimitPhrase, resetPhrase;
+var init_codex_limits = __esm({
+  "src/runtime/codex-limits.ts"() {
+    "use strict";
+    usageLimitPhrase = /\byou(?:'|’)ve hit your usage limit\b/i;
+    rateLimitPhrase = /\b429 Too Many Requests\b/;
+    resetPhrase = /\btry again at (?<when>[^\n]*?)(?:\.?\s*$|\.\s|\n)/i;
+  }
+});
+
 // src/runtime/codex.ts
 function tomlString(value) {
   if (!value.isWellFormed()) throw new Error(`${JSON.stringify(value)} holds a lone surrogate, which no TOML string can`);
@@ -29371,7 +29394,11 @@ function decodeCodex(_invocation, plan, outputs) {
   const thread = facts.firstThread;
   if (typeof thread !== "string" || thread.length === 0) return failed2("Codex started a thread without an id");
   if (plan.sessionId !== null && thread !== plan.sessionId) return failed2(`Codex ran thread ${thread}, not the continued session ${plan.sessionId}`);
-  if (facts.turnFailed !== null) return failed2(`Codex reported turn.failed: ${facts.turnFailed}`);
+  if (facts.turnFailed !== null) {
+    const limit = codexLimit(facts.turnFailed);
+    if (limit !== null) return { sessionIds, usage: usage2, denials: null, runs, result: { kind: "limit", error: codexLimitReason(limit), reset: limit.reset } };
+    return failed2(`Codex reported turn.failed: ${facts.turnFailed}`);
+  }
   if (facts.completedTurns !== 1 || facts.lastType !== "turn.completed") {
     const reported = facts.lastError === null ? "" : `; it reported error: ${facts.lastError}`;
     return failed2(`Codex did not end with exactly one completed turn${reported}`);
@@ -29428,6 +29455,7 @@ var init_codex = __esm({
   "src/runtime/codex.ts"() {
     "use strict";
     init_adapter();
+    init_codex_limits();
     init_environment();
     init_json();
     codexRootFlags = ["--ask-for-approval"];
@@ -32353,7 +32381,7 @@ function workerFailedBlocker(review2, unit, state) {
   const causes = new Set(state?.failures.map((failure2) => failure2.cause));
   const interruption = causes.has("lost") ? ", a worker lost with its engine among the failures" : causes.has("cut") ? ", a worker a kill from outside ended with a kill mark among the failures" : causes.has("environment") ? ", an attempt whose claims directory was removed among the failures" : "";
   const limit = state?.failures.some((failure2) => failure2.cause === "limit") ?? false;
-  const prefix = limit ? `the ${unit.role} worker for ${unitName(unit.phase, unit.key)} stopped at the provider's usage limit: ` : `the ${unit.role} worker for ${unitName(unit.phase, unit.key)} failed twice${interruption}: `;
+  const prefix = limit ? `the ${unit.role} worker for ${unitName(unit.phase, unit.key)} stopped at a limit of the provider: ` : `the ${unit.role} worker for ${unitName(unit.phase, unit.key)} failed twice${interruption}: `;
   const action = !limit && unit.phase === "survey" && degradationOf(review2, unit) === null ? surveyWorkerFailedAction : blockerActions["worker-failed"];
   return { code: "worker-failed", detail: truncated(`${prefix}${failureReason(state, maxRecordedTextLength - prefix.length)}`, maxRecordedTextLength), action };
 }
@@ -33407,7 +33435,7 @@ var init_event_versions = __esm({
     carriedVersions = {
       // The moment of a worktree check after a write back, which version 6 first records (R7 of resumable runs).
       "worktree.checked": ({ moment }) => moment === "restored" ? 6 : 0,
-      // The faults of a failed attempt that version 7 first records: a kill mark and the provider's usage limit (R4, R14 of resumable runs).
+      // The faults of a failed attempt that version 7 first records: a kill mark and a limit of the provider (R4, R14 of resumable runs).
       "attempt.failed": ({ fault }) => fault === "cut" || fault === "limit" ? 7 : 0,
       // An answer one of whose validation entries cites a run, which version 5 first records (R7, TD7 of runs on the record); else the answer of the repair of a run with the checks on the base, which carries its comparisons with the base (TD6, TD7 of the facts before a merge).
       "fix.recorded": ({ comparisons, cites }) => cites ? 5 : comparisons ? 4 : 0
@@ -35435,10 +35463,10 @@ function claudeLimit(text3) {
   if (!limitPhrases.some((phrase) => phrase.test(text3))) return null;
   const epoch = epochReset.exec(text3)?.groups?.seconds;
   if (epoch !== void 0) return { text: text3, reset: new Date(Number(epoch) * 1e3).toISOString() };
-  const when = resetPhrase.exec(text3)?.groups?.when;
+  const when = resetPhrase2.exec(text3)?.groups?.when;
   return { text: text3, reset: when === void 0 || when.length === 0 ? null : when };
 }
-var limitPhrases, resetPhrase, epochReset;
+var limitPhrases, resetPhrase2, epochReset;
 var init_claude_limits = __esm({
   "src/runtime/claude-limits.ts"() {
     "use strict";
@@ -35447,7 +35475,7 @@ var init_claude_limits = __esm({
       /\busage limit reached\b/i,
       /\b(?:session|weekly|5-hour) limit reached\b/i
     ];
-    resetPhrase = /\bresets? (?:at )?(?<when>[^\n|]+?)\.?\s*$/i;
+    resetPhrase2 = /\bresets? (?:at )?(?<when>[^\n|]+?)\.?\s*$/i;
     epochReset = /\|(?<seconds>\d{9,11})\s*$/;
   }
 });
@@ -43541,7 +43569,10 @@ function lostWorkerLines(workers, revisions) {
   });
 }
 function limitBlockLines(review2) {
-  return review2.limitBlocks.map((block) => `Usage limit: ${block.phase} blocked at attempt ${String(block.attempt)}, and the run resumed after it: ${inlineText(block.detail)}.`);
+  return review2.limitBlocks.map((block) => {
+    const detail = inlineText(block.detail);
+    return `Limit of the provider: ${block.phase} blocked at attempt ${String(block.attempt)}, and the run resumed after it: ${detail}${/[.!?]$/.test(detail) ? "" : "."}`;
+  });
 }
 function coveredSection(state, scope, review2, brief, conventions) {
   const ran = angles.filter((angle) => angleRan(review2, angle));
