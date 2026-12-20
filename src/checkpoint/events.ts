@@ -4367,12 +4367,13 @@ const minorSettingNamesV1 = ['publish.minor.all', 'publish.minor.fix', 'publish.
 /**
  * The settings version 11 of the record holds (R1, R16, TD5 of the minor
  * findings in the posted review): version 10's names with the general
- * setting and the 2 settings of the minor findings, and the 3 values each
- * of them takes. Frozen here for the reason `recordedSettingsV1` is: a
- * test holds it equal to the settings registry.
+ * setting and the 2 settings of the minor findings, those 3 names apart,
+ * and the 3 values each of them takes. Frozen here for the reason
+ * `recordedSettingsV1` is: a test holds it equal to the settings registry.
  */
 export const recordedSettingsV11 = {
   names: [...recordedSettingsV10.names, ...minorSettingNamesV1],
+  minor: minorSettingNamesV1,
   minorValues: ['individual', 'listed', 'counted'],
 } as const;
 

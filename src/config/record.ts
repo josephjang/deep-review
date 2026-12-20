@@ -80,7 +80,7 @@ const relatedNames: readonly SettingName[] = recordedSettingsV6.related;
 export type SettingsRecordVersion = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
 
 /** The settings version 11 of the record adds to version 10's, which only a read-only run of a pull request records (R1, R16 of the minor findings in the posted review). */
-const minorNames: readonly SettingName[] = ['publish.minor.all', 'publish.minor.fix', 'publish.minor.ask'];
+const minorNames: readonly SettingName[] = recordedSettingsV11.minor;
 
 /** The settings each version of the record names beyond version 1's, one entry for each version (R10 of what a review asks): version 3 names version 2's with the policy, version 4 version 1's with the 3 settings of the response, and version 5 version 3's with them; version 10 names version 9's, as it adds only a value of the policy (TD4 of a policy that approves with any worst case); version 11 names version 10's with the 3 settings of the minor findings (TD5 of the minor findings in the posted review). */
 const addedNames: Record<SettingsRecordVersion, readonly SettingName[]> = {

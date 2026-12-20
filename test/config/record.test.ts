@@ -53,7 +53,8 @@ describe('the record of the settings', () => {
     const minor = ['publish.minor.all', 'publish.minor.fix', 'publish.minor.ask'];
     assert.deepEqual([...recordedSettingsV11.names], settingNames, 'version 11 of the record has each name of the registry');
     assert.deepEqual([...recordedSettingsV11.names], [...recordedSettingsV10.names, ...minor], 'version 11 of the record added the 3 settings of the minor findings to version 10, and nothing else');
-    assert.deepEqual([...recordedSettingsV11.minorValues], [...minorValues], 'the record takes the values the settings of the minor findings take');
+    assert.deepEqual([...recordedSettingsV11.minor], minor, 'version 11 of the record lists the 3 settings of the minor findings it added');
+    assert.deepEqual([...recordedSettingsV11.minorValues], [...minorValues],'the record takes the values the settings of the minor findings take');
     assert.deepEqual([...recordedSettingsV9.names], settingNames.filter((name) => !minor.includes(name)), 'version 9 of the record has each name of the registry but the 3 settings of the minor findings');
     assert.deepEqual(recordedSettingsV8.names.filter((name) => name !== 'related.context'), recordedSettingsV6.names);
     assert.deepEqual([...recordedSettingsV7.names], settingNames.filter((name) => name !== 'related.context' && !minor.includes(name)));
