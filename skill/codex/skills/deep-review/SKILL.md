@@ -44,6 +44,9 @@ the `config init` instructions even when those files do not exist.
    the blocker and the operator's action. Show both verbatim in a code
    block and stop, with no account of your own of what the run did,
    spent or left undone.
+   A run that a limit of the provider blocked resumes with the same
+   command after the reset that its blocker names. When the blocker
+   names no reset, the same command resumes it later.
    For a `check-unavailable` blocker, read
    `references/check-unavailable.md` and `references/other-requests.md`,
    as the list above says.

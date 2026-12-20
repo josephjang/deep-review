@@ -210,8 +210,9 @@ Bash tool from then on.
    the blocker and the operator's action. Show both verbatim in a code
    block and stop, with no account of your own of what the run did,
    spent or left undone.
-   A run that a usage limit blocked resumes with the same command after
-   the reset that its blocker names.
+   A run that a limit of the provider blocked resumes with the same
+   command after the reset that its blocker names. When the blocker
+   names no reset, the same command resumes it later.
    A `check-unavailable` blocker names a check the project defines whose
    tool this machine lacks; when the user answers it, run the same
    command again, adding `--no-check <kind>` if they choose to go

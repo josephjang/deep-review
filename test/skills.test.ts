@@ -385,16 +385,16 @@ describe('the skill texts', () => {
     assert.match(read('skill/claude/skills/deep-review/SKILL.md'), new RegExp(`--budget-usd <usd>\` only when the\\s+user names a run budget; the default is ${String(runBudgetUsd)} USD\\.`));
   });
 
-  // R17 of resumable runs: the Claude skill says how a run the budget stopped or a usage limit blocked goes on, and the Codex skill, which has neither, says nothing of it.
-  it('tells the Claude skill that the same command continues a fix run the budget stopped and one a usage limit blocked, and to show and offer the engine\'s line', () => {
+  // R17 of resumable runs and R5 of the limits of Codex: the Claude skill says how a fix run the budget stopped goes on, and the Codex skill, which has no run budget, says nothing of it; both say in step 7, which shows the blocker, how a run a limit of the provider blocked resumes.
+  it('tells the Claude skill that the same command continues a fix run the budget stopped, both skills that it resumes a run a limit of the provider blocked, and the Claude skill to show and offer the engine\'s line', () => {
     const claude = read('skill/claude/skills/deep-review/SKILL.md');
     const step3 = skillStep(claude, 3);
     const step4 = skillStep(claude, 4);
     assert.match(step3, /A fix run that the run budget stopped continues the same way: run the\s+same command with `--budget-usd` above the spend that the engine names,\s+and it reviews nothing again\./);
-    // Step 7 shows the blocker, so it says how a blocked run resumes (R5 of the limits of Codex).
-    assert.match(skillStep(claude, 7), /A run that a usage limit blocked resumes with the same command after\s+the reset that its blocker names\./);
+    assert.doesNotMatch(step3, /usage limit|limit of the provider/);
+    for (const text of [claude, skillText(codexSkillPath)]) assert.match(skillStep(text, 7), /A run that a limit of the provider blocked resumes with the same\s+command after the reset that its blocker names\. When the blocker\s+names no reset, the same command resumes it later\./);
     assert.match(step4, /When stderr has a line that says the run budget stopped the fix pass,\s+show that line to the user as printed and offer to run the command it\s+names\./);
-    assert.doesNotMatch(skillText(codexSkillPath), /run budget stopped|usage limit/);
+    assert.doesNotMatch(skillText(codexSkillPath), /run budget stopped/);
     // The line the skill names is one the engine logs, and the limit's block names its reset.
     assert.ok(read('src/review/controller.ts').includes('the run budget stopped its fix pass; ${continuing} continues it'));
     assert.ok(read('src/review/steps.ts').includes('stopped at a limit of the provider: '));
@@ -445,8 +445,6 @@ describe('the skill texts', () => {
       '   When `config show` exits with code 2, show stderr verbatim and stop,\n   as step 7 says for a refusal. When it exits 0, keep its `Scope:` line\n   and the `budget.usd` line under its `Settings:` for the message below.\n   When `status` prints a `Run ` line instead, that run is active and the\n   review below resumes it: run no `config show`, and keep the `Run `,\n   `Scope:` and `Settings:` lines of `status` for the message below.\n\n   Then start the review at once, from the repository, as a background\n   shell command with the longest timeout you can: do not ask the user\n   to confirm, and do not wait for an answer.\n\n   node "${CLAUDE_PLUGIN_ROOT}/engine/main.mjs" review --runtime claude <scope flags> [--fix]\n\n   Once it runs, write the user a message as the last text of this turn.\n   The user does not see the commands\' output, so this message is where\n   they see the scope: copy the lines you kept into a code block,\n   character for character, and below it say whether the run fixes. For\n   a fix run, also say that the engine\'s workers will edit the working\n   tree, that it runs the check commands it chose from the repository,\n   and that the run commits nothing. For an active run, say that the\n   review continues that run with the scope and the settings it recorded\n   and ignores the scope flags. Then end the turn: the review goes on,\n   and when it exits you go on with step 4.\n   A user who sees a wrong scope stops the review before it has spent\n   much; a run that reviews edits nothing until its fixes phase. When\n   the user stops it because its scope is wrong, stop the background\n   command first, since `abandon` refuses a run whose engine still runs;\n   then close the run with `abandon --reason <text>` before you run the\n   corrected request, so that the next review starts a new run rather\n   than resume this one.\n\n',
       // Codex reports no cost, so it has no run budget (R17 of resumable runs).
       '   A fix run that the run budget stopped continues the same way: run the\n   same command with `--budget-usd` above the spend that the engine names,\n   and it reviews nothing again.\n',
-      // The sentence about a usage limit, in step 7 of the Claude skill only until the Codex skill gets it (R5 of the limits of Codex).
-      '   A run that a usage limit blocked resumes with the same command after\n   the reset that its blocker names.\n',
       '   When stderr has a line that says the run budget stopped the fix pass,\n   show that line to the user as printed and offer to run the command it\n   names.\n',
       // The Claude skill is one file, so the configuration paragraph is below, and the last rule needs no word on a post (TD11 and R12 of the Codex plugin).
       '   as the configuration paragraph below says, set its `checks.<kind>`\n',
