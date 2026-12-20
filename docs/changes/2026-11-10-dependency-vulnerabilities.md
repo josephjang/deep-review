@@ -10,6 +10,8 @@ deep-review uses Zod to validate worker answers and checkpoint events, and its d
 
 Pin Zod to 4.6.7, which includes the fix released in 4.6.6, and override minimatch to 11.0.5, which includes the fix released in 11.0.1. Regenerate the lockfile with npm and prove that a clean install has no dependency audit findings. Keep unrelated direct dependencies at their current versions.
 
+Superseded 2026-12-20: the minimatch override is removed, since ESLint 10.17.0 and typescript-eslint 8.76.0 declare minimatch ^11 and the lockfile now resolves minimatch 11.0.19. Version 11.0.5 is itself affected by [GHSA-cf2h-pxjq-68xw](https://github.com/advisories/GHSA-cf2h-pxjq-68xw) and [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4), patched in 11.0.8. The Zod pin still applies.
+
 ### R2: Ship the patched validator
 
 Rebuild both engine artifacts from the sources with the patched Zod dependency. Verify the resulting artifacts byte for byte and preserve the existing checkpoint event schemas, role prompts and CLI interface.
@@ -19,6 +21,8 @@ Rebuild both engine artifacts from the sources with the patched Zod dependency. 
 ### D1: Override the transitive matcher until its callers support a patched major
 
 At the time of this proposal, even the latest ESLint 10.14.0 and typescript-eslint 8.72.2 require minimatch 10. The advisory names no patched version in that major. Use one exact npm override for minimatch rather than downgrade the lint stack or add a direct dependency that the engine never imports. Version 11 supports the repository's Node 26 requirement. Accept that the override crosses the callers' declared major range, with the repository's full lint run and CI on Linux, macOS and Windows checking compatibility. Remove the override when the lint stack's declared ranges resolve to patched versions.
+
+Superseded 2026-12-20: that condition is met and the override is removed, since ESLint 10.17.0 and typescript-eslint 8.76.0 declare minimatch ^11 and the lockfile now resolves minimatch 11.0.19. Do not re-apply an override at 11.0.5: it is affected by [GHSA-cf2h-pxjq-68xw](https://github.com/advisories/GHSA-cf2h-pxjq-68xw) and [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4), patched in 11.0.8.
 
 ### D2: Verify compatibility through the existing checks and a real review
 
