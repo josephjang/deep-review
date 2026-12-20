@@ -204,6 +204,22 @@ describe('the explanation of a read-only run of a pull request', { timeout: 600_
     assert.notEqual(box.run().review!.report, null, 'the run wrote its report');
   });
 
+  it('blocks when the writer on the fake Codex meets a 429, and the same command records the explanation with no part dropped (R2, R3 of the limits of Codex)', async (t) => {
+    const limit = 'exceeded retry limit, last status: 429 Too Many Requests';
+    const { box, scope } = pullRequestSandbox(t, { ...reviewScript, writer: [{ limit }, { output: writerAnswer(['SCAN-1', 'SCAN-2'], { 'SCAN-1': scanOneExplained }) }] });
+    const blocked = await box.review('codex', { scope, platform: 'linux' });
+    assert.equal(blocked.kind, 'blocked');
+    const blocker = blocked.kind === 'blocked' ? blocked.blocker : null;
+    assert.deepEqual([blocker?.phase, blocker?.code, blocker?.detail], ['explanation', 'worker-failed', `the writer worker for explanation:explanation stopped at a limit of the provider: 1 attempt did not complete: failed: Codex reported a rate limit of the provider: ${limit}`]);
+    assert.equal(kindsOf(box).filter((event) => event.kind === 'explanation.recorded').length, 0, 'the writer is not given up');
+    assert.equal(box.run().review!.report, null, 'the run blocked before its report');
+    reportText(await box.review('codex', { scope, platform: 'linux' }));
+    const recorded = kindsOf(box).find((event) => event.kind === 'explanation.recorded')!.payload as { workerId: string | null; dropped: unknown[] };
+    assert.notEqual(recorded.workerId, null);
+    assert.deepEqual(recorded.dropped, [], 'no part dropped');
+    assert.deepEqual(box.run().review!.phases.explanation, { status: 'completed', attempt: 2 });
+  });
+
   it('records each part dropped and writes the report when the run meets its budget before the writer', async (t) => {
     const { box, scope } = pullRequestSandbox(t, { ...reviewScript, decider: { output: deciderAnswer([{}, {}, { decision: 'leave' }]), costUsd: 5 } });
     reportText(await box.review('claude', { scope, flags: { budgetUsd: 5 } }));

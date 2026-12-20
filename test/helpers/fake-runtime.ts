@@ -68,7 +68,13 @@ export interface ScriptStep {
   /** A file to wait for before answering, so a test can act between phases. */
   readonly waitFor?: string;
   readonly stderr?: string;
-  /** Answer as Claude Code does at a usage or session limit (Claude only): a result with `is_error` true, these words in `result`, and no structured output (R14 of resumable runs). */
+  /**
+   * Answer as the runtime does at a limit of the provider, with these
+   * words: Claude Code with a result whose `is_error` is true, the words in
+   * `result` and no structured output (R14 of resumable runs); Codex with
+   * an `error` event and a `turn.failed` event, no final message and the
+   * exit code 1 unless `exit` names another (T3 of the limits of Codex).
+   */
   readonly limit?: string;
   /**
    * The shell runs the worker's stream records before its answer, each

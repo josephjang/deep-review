@@ -6,6 +6,7 @@ import { flagCheckSettings } from '../../src/review/checks/discover.ts';
 import { commitRun } from '../../src/review/commit.ts';
 import { describeRun } from '../../src/review/status.ts';
 import { claudeAdapter } from '../../src/runtime/claude.ts';
+import { codexAdapter } from '../../src/runtime/codex.ts';
 import { captureScope, freezeLimitBytes } from '../../src/scope/capture.ts';
 import { fixerAnswer, type Script } from '../helpers/fake-runtime.ts';
 import { fixedA, fixedB, found, noLeads, reviewScript } from '../helpers/fix-pass-fixture.ts';
@@ -299,6 +300,37 @@ describe('the fix pass', { timeout: 900_000, concurrency: sandboxConcurrency }, 
     assert.deepEqual(Object.keys(done.review!.fix!.answers.fixes).sort(), ['c1-1', 'c2-1']);
     assert.equal(readFileSync(join(box.repo, 'src', 'a.ts'), 'utf8'), fixedA);
     assert.match(text, /^Fix pass: 2 applied,/m);
+  });
+
+  it('blocks at once when a fixer on the fake Codex meets the usage limit of the plan, keeping its edits and degrading nothing, and the same command after the reset finishes the run (R1, R3 of the limits of Codex)', async (t) => {
+    const box = ReviewSandbox.forTest(t);
+    const limit = 'You’ve hit your usage limit. Visit https://chatgpt.com/settings/usage to purchase more credits or try again at Dec 19th, 2026 2:02 PM.';
+    const half = 'export function parse(text: string | null) {\n  return text?.length;\n}\n';
+    box.script({
+      ...reviewScript,
+      // The first attempt edits and runs a command, then meets the limit, as run 4d4382e8's fixers did; the second, after the reset, answers.
+      'fixer:fixes:c1-1': [{ limit, edits: [{ writes: { 'src/a.ts': half } }], runs: [{ command: 'npm run typecheck', output: '', exitCode: 0 }] }, { edits: [{ writes: { 'src/a.ts': fixedA }, snapshot: 0 }], output: fixerAnswer([{ files: ['src/a.ts'], subject: 'fix(a): Return 0 for a null text' }]) }],
+      'fixer:fixes:c2-1': { edits: [{ writes: { 'src/b.ts': fixedB }, snapshot: 0 }], output: fixerAnswer([{ files: ['src/b.ts'], subject: 'fix(b): Import parse' }]) },
+    });
+    const blocked = await box.fix('codex', { platform: 'linux' });
+    assert.equal(blocked.kind, 'blocked');
+    const blocker = blocked.kind === 'blocked' ? blocked.blocker : null;
+    assert.deepEqual([blocker?.phase, blocker?.code], ['fixes', 'worker-failed']);
+    assert.equal(blocker?.detail, `the fixer worker for fixes:c1-1 stopped at a limit of the provider: 1 attempt did not complete: failed: Codex reported a usage limit of the provider, which resets Dec 19th, 2026 2:02 PM: ${limit}`);
+    assert.match(blocker?.action ?? '', /^run the command again, which gives the failed worker two fresh attempts/);
+    const state = box.run();
+    const fix = state.review!.fix!;
+    assert.deepEqual(state.review!.units.fixes['c1-1']?.failures.map((failure) => failure.cause), ['limit'], 'one attempt spent, recorded as the limit');
+    assert.deepEqual(box.checkpoint.ledger.events(state.id).filter((event) => event.kind === 'attempt.failed').map((event) => [event.version, (JSON.parse(event.payload) as { fault: string }).fault]), [[7, 'limit']]);
+    assert.deepEqual(Object.keys(fix.notAttempted.fixes), [], 'no unit degrades');
+    assert.ok(fix.revisions.some((revision) => revision.source.kind === 'attempt' && revision.source.key === 'c1-1'), 'the failed fixer\'s edits are kept');
+    const text = reportText(await box.fix('codex', { platform: 'linux' }));
+    const done = box.run();
+    assert.equal(done.id, state.id, 'the same run resumes');
+    assert.deepEqual(Object.keys(done.review!.fix!.answers.fixes).sort(), ['c1-1', 'c2-1']);
+    assert.equal(readFileSync(join(box.repo, 'src', 'a.ts'), 'utf8'), fixedA);
+    assert.match(text, /^Fix pass: 2 applied,/m);
+    assert.deepEqual(describeRun(done, codexAdapter, (reference) => reference.sha256).lines.filter((line) => line.startsWith('Stop: Limit of the provider: ')), [`Stop: Limit of the provider: fixes blocked at attempt 1, and the run resumed after it: ${blocker?.detail ?? ''}.`]);
   });
 
   it('gives a finding blocked on another cluster\'s file a second round that owns both, once the first round settled, and reports what it was first blocked on (R21)', async (t) => {

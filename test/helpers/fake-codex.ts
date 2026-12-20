@@ -7,7 +7,8 @@
 // default turn whose aggregated_output is that many bytes long, all on the
 // one line of its item.completed event. With FAKE_SCRIPT set and a review
 // worker's prompt on stdin, the scripted step decides the final message and
-// the command items before it.
+// the command items before it; a step with `limit` ends the turn with those
+// words instead, as Codex does at a limit of the provider.
 // A probe loads only fake-probe.ts; fake-runtime.ts is loaded only when the
 // fake acts as a worker. Started as a script it runs in a process of its
 // own; codexFake runs it on any host (fake-host.ts).
@@ -71,6 +72,12 @@ export async function codexFake(host: FakeHost): Promise<number> {
     return answer(host, () => stream(output, commandOutput), thread);
   }
   const exit = await beginScriptedStep(host, scripted.step, stdin);
+  if (scripted.step.limit !== undefined) {
+    // At a limit of the provider, Codex 0.178.0 ended the turn with an error event and turn.failed carrying the same words, wrote no final message and exited with code 1 (run 4d4382e8).
+    const ended = [{ type: 'thread.started', thread_id: thread }, { type: 'turn.started' }, ...commandItems(scripted.step.runs ?? []), { type: 'error', message: scripted.step.limit }, { type: 'turn.failed', error: { message: scripted.step.limit } }];
+    await host.write('stdout', ended.map((event) => `${JSON.stringify(event)}\n`).join(''));
+    return scripted.step.exit ?? 1;
+  }
   const output = scripted.step.malformed === true ? '"not the shape the schema describes"' : JSON.stringify(scripted.step.output);
   if (finalFile !== undefined) writeFileSync(finalFile, output);
   await host.write('stdout', stream(output, commandItems(scripted.step.runs ?? [])));
