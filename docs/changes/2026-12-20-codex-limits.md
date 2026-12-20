@@ -351,4 +351,76 @@ This document uses the terms of the vision note, such as run, finding, fixer, bl
 
 ## Verification
 
-No checks have run yet.
+The checks and the acceptance runs ran on Linux on 2026-12-20. This section names each commit by its subject.
+
+### T1: Tests of the words of Codex
+
+The commit "feat(runtime): read the usage limit and the 429 of Codex as a limit" added `test/runtime/codex-limits.test.ts`. It reads the message of run `4d4382e8` with U+2019, with U+0027 and in capital letters, each with the same reset. It reads a message of the usage limit with no "try again at", and the message of #98, each with no reset.
+
+The test also makes sure that the reset ends at the end of its sentence. A message with the words of R1 and R2 gives the usage limit. "quota", "Quota exceeded. Check your plan and billing details.", "stream disconnected before completion", "500 Internal Server Error" and an empty message give no limit.
+
+### T2: Tests of the adapter of Codex
+
+The same commit added the suite "a limit of the provider" to `test/runtime/codex.test.ts`. Its first test decodes the stdout of the second attempt of `fixes:c3-1` of run `4d4382e8`, byte for byte, as the usage limit with its reset. A test decodes a stream with completed commands before the limit, as in the first attempts of that run, and keeps the runs. A test decodes the message of #98 as a rate limit with no reset. A test keeps the answer of a turn that completes after an `error` event with the words of R2. The tests of a failed turn with the message "quota" did not change.
+
+Two tests pin the order of the rules of D2. A worker whose shell Codex refused, with no command that ran, still fails by the check of refused commands. An `error` event with the words of R1 and no `turn.failed` event still fails the worker as a turn that did not complete.
+
+### T3: Runs on the fake Codex
+
+The commit "test(review): block at a limit of the provider on the fake Codex" gave the fake Codex the step `limit` and added 2 runs. In the run of `test/review/fix-pass.test.ts`, a fixer edits a file, runs a command and meets the usage limit. The phase `fixes` blocks at once with `worker-failed`. The ledger records `attempt.failed@7` with the fault `limit`, no unit degrades, and the edits stay. The same command finishes the run, and `status` names the block on a line with "Limit of the provider:".
+
+In the run of `test/review/pull-request-explanation.test.ts`, the writer of a read-only run of a pull request meets the 429. The phase `explanation` blocks before the report, and the ledger records no explanation. The same command records the explanation with no part dropped, in attempt 2 of the phase.
+
+### T4: Tests of the words of a block
+
+The commit "fix(review): name a limit of the provider in the words of a block" made the tests of the blocker check R4. It also made the tests of the report and of `status` check R4. One test of the planner blocks on a 429 of Codex. The test of the report and of `status` keeps one detail with the words of an older engine, and the report shows those words. The commit also rewrote the comments that R4 lists, and 2 more comments in `src/checkpoint/review-fold.ts` and `src/checkpoint/events.ts`. The old words of these 2 comments were on 2 lines, so the list of R4 did not have them.
+
+The commit "refactor(skill): move the sentence about a usage limit to step 7" moved the sentence with no change to its words. The commit "feat(skill): say in both skills how a run a limit blocked resumes" changed its words and added it to the Codex skill. The test of the skills checks the 2 sentences of R5 in step 7 of both skills. It checks that step 3 of the Claude Code skill has no sentence about a limit. It still checks that the Codex skill does not name the run budget. The Codex `SKILL.md` has 3,640 bytes, and `references/review.md` did not change.
+
+The commit "docs(readme): name the limits of both runtimes that block a run" made the change of R6. The README also points to this document.
+
+### T5: The ledger and the contract test
+
+The golden test passed with no new fixture, with all its 237 tests. `npm run test:contract` ran 2 times before the commit that edited the fake runtime. In the first run, 171 of 173 tests passed. The 2 failures were `spawn ETXTBSY` of `/usr/bin/node`, because the system upgraded Node.js from 26.15.0 to 26.15.1 in that run. In the second run, all 173 tests passed. At the head of the series, all 173 tests passed again.
+
+### The checks at the head
+
+`npm run check` passed lint and typecheck at the head of the series. Of 4,965 tests, 4,952 passed, 13 were skipped and none failed. `npm run verify` matched all 47 files of the Claude Code plugin and all 51 files of the Codex plugin. Each commit of the series passed typecheck and lint.
+
+### A1: The recorded streams of run `4d4382e8`
+
+A script outside the repository opened the ledger of run `4d4382e8` in read-only mode. It read the stdout of each of the 6 failed fixers from the evidence store, through the adapter of Codex of this series. The hash of each stdout matched the hash that the ledger records. Each stdout gave a result of the kind `limit` with the reset "Dec 19th, 2026 2:02 PM" and the text of R1. No model ran.
+
+The table gives each stdout and its result.
+
+| Unit | Attempt | Bytes | SHA-256 of the stdout | Result |
+| --- | --- | --- | --- | --- |
+| `fixes:c3-1` | 1 | 117,054 | `2bda45df16cfecf1e878d3b09fb32d64dd3cd6f42bc54e249798ff982c4cdf1d` | `limit` |
+| `fixes:c2-1` | 1 | 157,037 | `88365f59ff0138c589b6536949953e81ab94861e2e1738ffcb2405f15f8250fa` | `limit` |
+| `fixes:c1-1` | 1 | 66,289 | `1339b5578108ad2ae52cf21438818dfbf2a615f0217a72dd108ef4a075f41533` | `limit` |
+| `fixes:c3-1` | 2 | 449 | `c120e09a7c0d4357fbed70142bcbc86159dedc003283243281dc4f375cb6af53` | `limit` |
+| `fixes:c2-1` | 2 | 449 | `8c65691e41041d1d1caacd4ebfb15bceafe15e39092ddbbd256ebb5e702e6a26` | `limit` |
+| `fixes:c1-1` | 2 | 449 | `8c18d049cc0b28514e6182855f4883949e1ba894c3d2d292a22381be349d9229` | `limit` |
+
+### A2: A real Codex CLI with a local server
+
+A local server answered each request with the status 429. Codex ran with an empty `CODEX_HOME`, so it had no login, and no request of it cost money. First, `codex exec` of Codex CLI 0.178.0 sent one request to the server. Codex then printed this message in its `error` event and in its `turn.failed` event:
+
+```text
+exceeded retry limit, last status: 429 Too Many Requests. Try again later. If this keeps happening, check your provider's rate limits.
+```
+
+This message is longer than the message of #98, but it contains the words "429 Too Many Requests". Thus the adapter reads it as a rate limit, as D3 expects.
+
+Then the engine of this series ran `review --runtime codex --last-commit` from its sources, in a scratch repository. Its `--executable-arg` flags, which set `runtimes.codex.args`, pointed Codex to the server. The system had upgraded Codex CLI to 0.179.0 before this run, and Codex printed the same message. The command exited with code 2 after one request to the server. Its stderr ended with these 2 lines:
+
+```text
+blocked in survey (worker-failed): the surveyor worker for survey:survey stopped at a limit of the provider: 1 attempt did not complete: failed: Codex reported a rate limit of the provider: exceeded retry limit, last status: 429 Too Many Requests. Try again later. If this keeps happening, check your provider's rate limits.
+action: run the command again, which gives the failed worker two fresh attempts, or abandon the run
+```
+
+The ledger recorded `attempt.failed@7` with the fault `limit`. `status` gave the blocker and the action. A second run of the same command started attempt 2 of the survey and launched the surveyor again with 2 new attempts. The server still answered 429, so the survey blocked again at the first failure, with "1 attempt did not complete". `status` then named the first block on a line that starts with "Stop: Limit of the provider: survey blocked at attempt 1, and the run resumed after it:".
+
+### A3: The next real run that meets a limit
+
+Open. No real run on Codex has met a limit after this change.
