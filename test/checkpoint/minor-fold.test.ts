@@ -3,7 +3,10 @@ import { describe, it } from 'node:test';
 import { InvalidHistoryError } from '../../src/checkpoint/errors.ts';
 import { publishPreparedV4, publishPreparedV5, reviewConfiguredV23, reviewConfiguredV24 } from '../../src/checkpoint/events.ts';
 import { preparedVersion, recordedMinorOf } from '../../src/checkpoint/publish-fold.ts';
+import type { ReviewState } from '../../src/checkpoint/review-fold.ts';
+import { recordedSetting } from '../../src/checkpoint/settings-state.ts';
 import { settingsRecordVersion } from '../../src/config/record.ts';
+import { generalThatGave, type Layer } from '../../src/config/settings.ts';
 import { findingPlaces, placeReasons } from '../../src/review/vocabulary.ts';
 import {
   askDecision,
@@ -96,6 +99,28 @@ describe('review.configured@24', () => {
     const older = worstCaseLimitsPullRequest('clean', lowRisk, fixAndAsk).review();
     assert.equal(recordedMinorOf(older), null);
     assert.equal(settingsRecordVersion(older.configuration), 9, 'version 10 of the record has the names of version 9');
+  });
+
+  it('says the general setting gave a recorded value only with its layer and its value, as generalThatGave says of the same record', () => {
+    const review = run({ all: 'listed' }).review();
+    const recorded = review.configuration.settings!;
+    const withFix = (value: string, layer: string, general: unknown = 'listed', generalLayer = 'repository'): ReviewState => ({
+      ...review,
+      configuration: {
+        ...review.configuration,
+        settings: { ...recorded, values: { ...recorded.values, 'publish.minor.all': general, 'publish.minor.fix': value }, layers: { ...recorded.layers, 'publish.minor.all': generalLayer, 'publish.minor.fix': layer } } as typeof recorded,
+      },
+    });
+    const cases = [
+      { state: withFix('listed', 'repository'), general: true, why: 'the same layer and the same value' },
+      { state: withFix('listed', 'flag'), general: false, why: 'another layer' },
+      { state: withFix('counted', 'repository'), general: false, why: 'another value' },
+      { state: withFix('individual', 'default', null, 'default'), general: false, why: 'no value of the general setting' },
+    ];
+    for (const { state, general, why } of cases) {
+      assert.equal(recordedMinorOf(state)!.fix.general, general, why);
+      assert.equal(generalThatGave('publish.minor.fix', (name) => recordedSetting(state.configuration, name) as { value: unknown; layer: Layer } | undefined) !== null, general, `generalThatGave: ${why}`);
+    }
   });
 
   it('takes the settings of the minor findings only at version 24, whose record of the settings takes them, and refuses a value of none of the 3', () => {

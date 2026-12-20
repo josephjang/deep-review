@@ -11,7 +11,7 @@ import type { MinorValue } from '../review/vocabulary.ts';
 import { approvalLimitsV1, approvalLimitsV2, reviewVocabularyV16, type PublishDropped, type PublishPosted, type PublishPostedV1, type PublishPostedV2, type PublishPrepared, type PublishPreparedV1, type PublishPreparedV2, type PublishPreparedV3, type PublishPreparedV4, type PublishPreparedV5, type ScopeState } from './events.ts';
 import type { DecodedEvent, Reducer, RunState } from './fold.ts';
 import { invalid, requireRun, type ReviewState } from './review-fold.ts';
-import { existingSettingNames, recordedSetting, recordsResponses, type RecordedLayer } from './settings-state.ts';
+import { existingSettingNames, generalGave, recordedSetting, recordsResponses, type RecordedLayer } from './settings-state.ts';
 
 /**
  * One publication of a run: prepared and not settled yet, which a stop
@@ -98,8 +98,9 @@ export interface RecordedMinor {
  * engine before the settings configured, and each run that is not
  * configured at `review.configured@24` (R1, R12, TD5 of the minor findings
  * in the posted review). `publish`, the reducer and the form read the
- * settings only here. The general setting gave a value when it has the
- * same layer and the same value as the setting; the reducer reads only
+ * settings only here. The general setting gave a value when `generalGave`
+ * says so, the test `generalThatGave` of the configuration reads too: it
+ * has the same layer and the same value as the setting; the reducer reads only
  * the 2 values, which are the values that apply (R16).
  */
 export function recordedMinorOf(review: Pick<ReviewState, 'configuration'>): RecordedMinor | null {
@@ -108,11 +109,11 @@ export function recordedMinorOf(review: Pick<ReviewState, 'configuration'>): Rec
   const values = settings.values as Readonly<Record<string, unknown>>;
   const layers = settings.layers as Readonly<Partial<Record<string, RecordedLayer>>>;
   const generalLayer = layers[minorSettingNames.all];
-  const general = values[minorSettingNames.all];
+  const general = generalLayer === undefined ? undefined : { value: values[minorSettingNames.all], layer: generalLayer };
   const valueOf = (name: 'publish.minor.fix' | 'publish.minor.ask'): RecordedMinorValue | null => {
     const layer = layers[name];
     const value = values[name] as MinorValue;
-    return layer === undefined ? null : { value, layer, general: general !== null && general === value && generalLayer === layer };
+    return layer === undefined ? null : { value, layer, general: generalGave(general, { value, layer }) };
   };
   const fix = valueOf(minorSettingNames.fix);
   const ask = valueOf(minorSettingNames.ask);

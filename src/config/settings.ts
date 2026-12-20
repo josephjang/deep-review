@@ -11,6 +11,7 @@
 import { homedir } from 'node:os';
 import { delimiter, resolve } from 'node:path';
 import { z } from 'zod';
+import { generalGave } from '../checkpoint/settings-state.ts';
 import { comparableIdentity, identityProblem, normalIdentity, patternProblem } from '../related/identity.ts';
 import { maxConcurrency, type PolicyFile } from '../review/policy.ts';
 import { approvalPolicySchema, checkKinds, criticalResponseSchema, defaultMinorValue, existingResponseSchema, minorValueSchema, userRulesSettingSchema, type ApprovalPolicy, type CheckKind, type ExistingResponse, type Severity } from '../review/vocabulary.ts';
@@ -513,19 +514,15 @@ export const isGeneralSetting = (name: SettingName): boolean => settingNames.som
 
 /**
  * The general setting that gave `name` the value it has (R16 of the minor
- * findings in the posted review), or null: the general setting has a
- * value, with the same layer and the same value as the setting. One layer
- * that sets both to one value reads as the general setting, and the
- * review is the same with each key. `valueOf` gives a setting's value
- * with its layer, resolved or recorded.
+ * findings in the posted review), or null: the declared general setting
+ * of `name`, when `generalGave` says it gave the value, the test the fold
+ * reads too. `valueOf` gives a setting's value with its layer, resolved
+ * or recorded.
  */
 export function generalThatGave(name: SettingName, valueOf: (name: SettingName) => { readonly value: unknown; readonly layer: Layer } | undefined): SettingName | null {
   const general = generalOf(name);
   if (general === null) return null;
-  const own = valueOf(name);
-  const given = valueOf(general);
-  if (own === undefined || given === undefined || given.value === null || given.value === undefined || given.layer === 'default') return null;
-  return given.layer === own.layer && JSON.stringify(given.value) === JSON.stringify(own.value) ? general : null;
+  return generalGave(valueOf(general), valueOf(name)) ? general : null;
 }
 
 /** Whether a file of `layer` can set the setting: every layer can, but the repository's file cannot set an operator-only setting (R3). */
