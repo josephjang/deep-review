@@ -28,6 +28,21 @@ export function recordedSetting(configuration: Pick<ReviewConfiguration, 'settin
   return { value: (record.values as Readonly<Partial<Record<string, unknown>>>)[name], layer };
 }
 
+/**
+ * Whether a general setting whose value and layer are `given` gave a
+ * setting the value and layer `own` it has (R16 of the minor findings in
+ * the posted review): the general setting has a value, which the default
+ * layer never gives, with the same layer and the same value as the
+ * setting. One layer that sets both to one value reads as the general
+ * setting, and the review is the same with each key. The one test of it,
+ * which the fold reads on the recorded settings and the configuration
+ * code on the resolved or recorded ones.
+ */
+export function generalGave(given: { readonly value: unknown; readonly layer: string } | undefined, own: { readonly value: unknown; readonly layer: string } | undefined): boolean {
+  if (own === undefined || given === undefined || given.value === null || given.value === undefined || given.layer === 'default') return false;
+  return given.layer === own.layer && JSON.stringify(given.value) === JSON.stringify(own.value);
+}
+
 /** The setting of the response to an `existing` finding of each severity (R5 of what a review asks). */
 export const existingSettingNames = {
   critical: 'findings.existing.critical',
