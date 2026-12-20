@@ -387,7 +387,13 @@ The golden test passed with no new fixture, with all its 237 tests. `npm run tes
 
 ### The checks at the head
 
-`npm run check` passed lint and typecheck at the head of the series. Of 4,965 tests, 4,952 passed, 13 were skipped and none failed. `npm run verify` matched all 47 files of the Claude Code plugin and all 51 files of the Codex plugin. Each commit of the series passed typecheck and lint.
+`npm run check` passed lint and typecheck at the head of the series before the review of the pull request. Of 4,965 tests, 4,952 passed, 13 were skipped and none failed. `npm run verify` matched all 47 files of the Claude Code plugin and all 51 files of the Codex plugin. Each commit of the series passed typecheck and lint.
+
+After the commits of the fix pass of the review (next section), `npm run check` passed again. Of 4,969 tests, 4,956 passed, 13 were skipped and none failed. `npm run verify` matched all 47 and all 51 files again. `npm run test:contract` passed all 173 tests, because a fix changed the fake Codex of the tests. Each commit of the series, the commits of the fix pass among them, passed typecheck and lint.
+
+### The review of the pull request
+
+deep-review reviewed the pull request on Claude Code, with the models opus and sonnet. The run had 16 findings: 9 to fix, 1 major and 8 minor, and 7 left as is. It asked the author no question. The review was posted on the pull request with 9 comments on lines, and a second `publish` posted nothing. The same run then continued into the fix pass. The checks of the repository passed before and after the fixes, and the run made 11 commits. The major finding was that the sentence of R5 was false for an answer pass, because `answer` refuses a blocked run. The fix added the third sentence of R5. The run spent 30.65 USD.
 
 ### A1: The recorded streams of run `4d4382e8`
 
