@@ -1,4 +1,5 @@
 import { emptyUsageSummary, readEvents, type Decoded, type LaunchPlan, type RuntimeAdapter, type ShellRun, type UsageSummary, type WorkerCommand, type WorkerOutputs } from './adapter.ts';
+import { codexLimit, codexLimitReason } from './codex-limits.ts';
 import type { Invocation } from './contract.ts';
 import { pinVariables, spellingsOf, withoutVariables } from './environment.ts';
 import { finiteNumber, isObject } from './json.ts';
@@ -638,7 +639,9 @@ function readStream(lines: Iterable<string | null>): StreamFacts {
  * the way: an `error` event (Codex's report of a stream reconnect), an
  * `error` item (its report of a warning) and a survivable failed item leave
  * it standing. Their text stays in stdout, which the launcher keeps as
- * evidence of the worker. A `turn.failed` event always fails the worker.
+ * evidence of the worker. A `turn.failed` event always fails the worker:
+ * as a limit of the provider when its message names one that Codex reports
+ * (`codexLimit`; R1, R2 of the limits of Codex), and as a failure else.
  */
 export function decodeCodex(_invocation: Invocation, plan: LaunchPlan, outputs: WorkerOutputs): Decoded {
   const facts = readStream(outputs.stdoutLines);
@@ -663,7 +666,12 @@ export function decodeCodex(_invocation: Invocation, plan: LaunchPlan, outputs: 
   const thread = facts.firstThread;
   if (typeof thread !== 'string' || thread.length === 0) return failed('Codex started a thread without an id');
   if (plan.sessionId !== null && thread !== plan.sessionId) return failed(`Codex ran thread ${thread}, not the continued session ${plan.sessionId}`);
-  if (facts.turnFailed !== null) return failed(`Codex reported turn.failed: ${facts.turnFailed}`);
+  if (facts.turnFailed !== null) {
+    // A limit the provider put on the account ends the turn too: no fault of the unit's, which the planner blocks on at once (R14 of resumable runs). Only the message of the first turn.failed is read, never an error event alone, which a turn that completes can also carry (D2 of the limits of Codex).
+    const limit = codexLimit(facts.turnFailed);
+    if (limit !== null) return { sessionIds, usage, denials: null, runs, result: { kind: 'limit', error: codexLimitReason(limit), reset: limit.reset } };
+    return failed(`Codex reported turn.failed: ${facts.turnFailed}`);
+  }
   if (facts.completedTurns !== 1 || facts.lastType !== 'turn.completed') {
     // Codex reports an error it survives, such as a stream reconnect, as an
     // `error` event too, so one only explains a turn that did not complete.

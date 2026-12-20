@@ -794,6 +794,49 @@ describe('codex decode', () => {
     });
   }
 
+  describe('a limit of the provider (R1, R2, D2 of the limits of Codex)', () => {
+    const usageLimit = 'You’ve hit your usage limit. Visit https://chatgpt.com/settings/usage to purchase more credits or try again at Dec 19th, 2026 2:02 PM.';
+    const usageLimitReason = `Codex reported a usage limit of the provider, which resets Dec 19th, 2026 2:02 PM: ${usageLimit}`;
+    const rateLimit = 'exceeded retry limit, last status: 429 Too Many Requests';
+    const limitEnds = (text: string): Record<string, unknown>[] => [{ type: 'error', message: text }, { type: 'turn.failed', error: { message: text } }];
+
+    it('reads the 4 events of a second attempt of run 4d4382e8 as the usage limit, with its reset', () => {
+      // The stdout of the second attempt of fixes:c3-1 of run 4d4382e8, byte for byte, as Codex 0.178.0 printed it; it wrote no final message.
+      const recorded = [
+        '{"type":"thread.started","thread_id":"01a28493-bc1d-7ab0-8768-1a54348ef3a9"}',
+        '{"type":"turn.started"}',
+        `{"type":"error","message":"${usageLimit}"}`,
+        `{"type":"turn.failed","error":{"message":"${usageLimit}"}}`,
+      ].join('\n');
+      assert.deepEqual(decode(`${recorded}\n`, null), { sessionIds: ['01a28493-bc1d-7ab0-8768-1a54348ef3a9'], usage: null, denials: null, runs: [], result: { kind: 'limit', error: usageLimitReason, reset: 'Dec 19th, 2026 2:02 PM' } });
+    });
+
+    it('reads the usage limit after completed commands, as in the first attempts of that run, and keeps their runs', () => {
+      const exec = (id: string, completed: boolean): Record<string, unknown> => ({ type: completed ? 'item.completed' : 'item.started', item: { id, type: 'tool_call', tool: 'exec' } });
+      const commands = commandItems([{ command: 'npm run typecheck', output: '', exitCode: 0 }, { command: 'node --test test/a.test.ts', output: 'fail 1\n', exitCode: 2 }]);
+      const decoded = decode(stream(started, turnStarted, ...agent('I will verify the two refactors.', 'item_0'), exec('item_1', false), ...commands, exec('item_1', true), ...limitEnds(usageLimit)), null);
+      assert.deepEqual(decoded.result, { kind: 'limit', error: usageLimitReason, reset: 'Dec 19th, 2026 2:02 PM' });
+      assert.deepEqual(decoded.runs, [{ command: 'npm run typecheck', output: '', exitCode: 0 }, { command: 'node --test test/a.test.ts', output: 'fail 1\n', exitCode: 2 }]);
+    });
+
+    it('reads the 429 of #98 as a rate limit with no reset, in a stream of the shape that run 4d4382e8 recorded', () => {
+      assert.deepEqual(decode(stream(started, turnStarted, ...limitEnds(rateLimit)), null).result, { kind: 'limit', error: `Codex reported a rate limit of the provider: ${rateLimit}`, reset: null });
+    });
+
+    it('keeps the answer of a turn that completes after an error event with the words of a limit', () => {
+      assert.deepEqual(decode(stream(started, turnStarted, { type: 'error', message: rateLimit }, ...agent(message), done)).result, answered);
+    });
+
+    it('fails a worker whose shell Codex refused before the usage limit ended its turn as a worker with no working shell, by the check of refused commands', () => {
+      const notRun = { type: 'item.completed', item: { id: 'c', type: 'command_execution', command: 'ls', status: 'failed' } };
+      assert.match(failure(decode(stream(started, turnStarted, notRun, ...limitEnds(usageLimit)), null)), /^Codex refused to run commands in its sandbox, so the worker had no working shell: /);
+    });
+
+    it('keeps an error event with the words of the usage limit and no turn.failed a fault of the unit, by the check of one completed turn', () => {
+      assert.equal(failure(decode(stream(started, turnStarted, { type: 'error', message: usageLimit }), null)), `Codex did not end with exactly one completed turn; it reported error: ${usageLimit}`);
+    });
+  });
+
   it('reads the stream from its lines alone, never needing all of stdout as one text', () => {
     const outputs = { ...textOutputs(stream(...happy()), '', message), stdout: null };
     assert.deepEqual(codexAdapter.decode(invocation(), plan(), outputs), { sessionIds: [thread], usage, denials: null, runs: [], result: answered });
