@@ -99,8 +99,8 @@ Two parts of the engine read the recorded places. When a stop left a publication
 
 - `inFull` is true for a finding that acts and whose place is `body`. `outsideSection` prints each such finding under "Findings outside the diff", with `inFullBlock`.
 - `minorFold` makes the list of the minor findings. It takes the findings of `minorActing`, and it prints one line for each with `shortLine`. Its title gives their count.
-- `needsSection` makes "What needs a person". Each item gives the name of a finding and the place of its text, with `textPlace`.
-- `statusLines` makes the status table and the lines below it. `floorBody` makes the shortest form, and it calls `statusLines`.
+- `needsSection` makes "What needs a person". Each item gives the name of a finding and the place of its text, with `textPlace`. With no item, the section gives one line of facts with fixed words, such as "Questions: none". With items, it gives no count of the questions.
+- `statusLines` makes the status table and the lines below it. `floorBody` makes the shortest form, and it calls `statusLines`. Its part "What needs a person" has the heading, the notice of how to answer and the count of the other findings that wait, and no item.
 - `findingRef` and `findingName` make the name of a finding. The name links the line of the finding or its block in the body, or it has no link.
 - `shownAs` says in which form the body holds a finding after pieces left: its block, its one line, or nothing.
 
@@ -231,7 +231,11 @@ When the set has a finding of `inList`, the fold starts with the notices of R4. 
 
 `textPlace` gets one case. For a finding of `inList` that has its block, it returns a new entry of `shortPlaces`. Before the step `minor-index`, the entry is the words of R4. After that step, it is a second new entry, the words of R8 for the fold of the minor findings that need a person.
 
-`needsSection` changes in one place. It makes no item for a question of `notShown`. Its line of counts gives the number of the questions from the record. It gives the words of R7 for those that the review does not show. For each other finding, its items already use `findingName` and `textPlace`. Thus an item links the block in the list and names the list.
+`needsSection` changes in 2 places. It makes no item for a question of `notShown`. It gives the fact of R6 with the count of the questions of `notShown`, when the count is not 0. With no item, the fact replaces the fact "Questions: none" in its line of facts. With items, the fact starts a line of facts after the notice of how to answer. The fact of the other findings that wait follows it in that line.
+
+`floorBody` gives the same fact in its part "What needs a person". The fact comes before the count of the other findings that wait, in the same line of facts.
+
+For each other finding, the items of `needsSection` already use `findingName` and `textPlace`. Thus an item links the block in the list and names the list.
 
 ### The form: the line of `counted` and the names (R5 to R7, TD8)
 
@@ -247,7 +251,8 @@ The 2 word tables get new entries:
 - the words for the place of a text in the list, and in the fold of R8
 - the title of the fold of R8, and its notice in place of `minorCut`
 - the 2 lines of R5
-- the words of R7.
+- the words of R7
+- the fact of R6.
 
 The words for the layers are the entry `layers` of before this change.
 
@@ -457,7 +462,7 @@ The tests of the form and of `publish` of before this change compare bodies and 
 
 ### R4 to R8: The form
 
-The tests of the form make a review in English and in Korean, in 7 cases:
+The tests of the form make a review in English and in Korean, in 8 cases:
 
 1. `listed` for the fixes, with 3 minor fixes and one minor question on the diff. One of the fixes has no line on the diff.
 2. `counted` for the fixes and `listed` for the questions. The findings are 2 fixes that `counted` leaves out, one fix on a `PLAUSIBLE` verdict, and one minor question with no answer.
@@ -466,6 +471,7 @@ The tests of the form make a review in English and in Korean, in 7 cases:
 5. `listed` for the fixes, with a body over the limit.
 6. `listed` for each setting, with a body over the limit and one minor question with no answer.
 7. `counted` for each setting, with one fix that the review leaves out and one minor question with no answer.
+8. `counted` for the questions, with one minor question with no answer and one major question.
 
 In case 1, the tests make sure that the review has no comment for the 3 fixes. The list holds each of them in full below the notice of the fixes, and "Findings outside the diff" holds none. The question keeps its comment, and the list has its one line.
 
@@ -475,7 +481,9 @@ In case 3, the body has the line of R5 and no list. In case 4, the shortest form
 
 In case 6, the block of the question stays after the step `minor-index`. It is in the fold of R8, below the line of the counts and the notice of R8. A test of the fit takes each step of the order before the step `floor`. It makes sure that the item of the question in "What needs a person" then links its block and gives the words of R8 for its place.
 
-In case 7, the body has the 2 lines of R5 and no text of the question. "What needs a person" has no item, and its line of counts gives one question with the words of R7. The first cell of the status table counts the question.
+In case 7, the body has the 2 lines of R5 and no text of the question. "What needs a person" has no item. Its line of facts gives "Questions not in this review: 1" in place of "Questions: none". The first cell of the status table counts the question.
+
+In case 8, "What needs a person" has the item of the major question. A line of facts after the items gives "Questions not in this review: 1". The shortest form of case 8 gives the same fact below the heading of the section.
 
 Two tests are for R7, with `counted`. The first test uses a finding left as is that the fix of a finding of `notShown` removes. The second test uses a sentence of the writer that names such a finding by its id. Each test makes sure that the name has no link and that the fixed words follow it, in both languages.
 
