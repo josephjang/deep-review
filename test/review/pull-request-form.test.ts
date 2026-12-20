@@ -7,7 +7,7 @@ import { findingsToExplain, type WriterAnswer } from '../../src/review/explanati
 import { findingMarker, publicationMarker } from '../../src/review/markers.ts';
 import { dryRunLines } from '../../src/review/publish.ts';
 import { maxPostedLength, type PullRequestForm } from '../../src/review/pull-request-form.ts';
-import { placeFindings } from '../../src/review/pull-request-view.ts';
+import { individualValues, placeFindings } from '../../src/review/pull-request-view.ts';
 import { pullRequestWordTables } from '../../src/review/pull-request-words.ts';
 import type { History } from '../helpers/review-history.ts';
 import { aboutStart, filesWith, formOf, pullRequestRun as run, pullRequestRunBeforeExplanation as runBeforeExplanation, renderedOf, reranked, rewritten, withSettings, writerAnswer, answerWithArea, sampleBoundaries, stepsOf, type Boundary, longFindingHistory, paddedAnswer, type WrittenFinding } from '../helpers/pull-request-review.ts';
@@ -38,7 +38,7 @@ const section = (body: string, heading: string): string => {
 const empty: WriterAnswer = { core: null, conditions: null, summary: null, areas: null, findings: [], left: null, refuted: null, notExamined: null, risk: null };
 
 describe('the place of a finding (R10, TD4)', () => {
-  const placesOf = (decided: readonly unknown[], files: PullRequestFile[]) => placeFindings(run(decided).review(), files);
+  const placesOf = (decided: readonly unknown[], files: PullRequestFile[]) => placeFindings(run(decided).review(), files, individualValues);
 
   it('puts a fix on its line when its line is on the new side of a hunk, added or context', () => {
     // RIPPLE-1 points at src/a.ts:4.

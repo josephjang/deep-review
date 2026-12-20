@@ -512,9 +512,12 @@ export type FindingKind = (typeof findingKinds)[number];
 
 /**
  * Where a posted review puts a finding (R10, TD4 of the review on the
- * pull request): in a comment on its line, or in the body of the review.
+ * pull request): in a comment on its line, or in the body of the review;
+ * and, for a minor finding that a setting of the minor findings moves
+ * (R2, R10, TD2 of the minor findings in the posted review), in the list
+ * of the minor findings, in full, or not in the review, with a count.
  */
-export const findingPlaces = ['line', 'body'] as const;
+export const findingPlaces = ['line', 'body', 'minor-list', 'not-in-the-review'] as const;
 export type FindingPlace = (typeof findingPlaces)[number];
 
 /**
