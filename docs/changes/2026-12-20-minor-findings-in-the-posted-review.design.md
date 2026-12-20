@@ -553,7 +553,7 @@ The Verification section records each part of the acceptance runs, with the run,
 
 ## Verification
 
-The checks below ran on Linux with Node 26, on the sources of the commit "chore(dist): rebuild the plugins for the minor findings settings", with `dist/` built from those sources. No acceptance run of R15 has run yet. The work has these commits, in this order:
+The checks below ran on Linux with Node 26, on the sources of the commit "chore(dist): rebuild the plugins for the minor findings settings", with `dist/` built from those sources. The acceptance runs of R15 are at the end of this section. The work has these commits, in this order:
 
 1. "feat(config): add the settings of the minor findings in the review" adds the list of the values, the 3 settings with their descriptions, and the rule of the general setting in the resolver and in `config show`.
 2. "feat(review): place a minor finding by the value of its setting" adds `minorValueOf`, the 2 new places and the third parameter of `placeFindings`. Each caller still passes `individual` for each setting.
@@ -583,3 +583,139 @@ The implementation differs from the text of this design in these points. None of
 - The README has no table of the settings in its section "Configuration". The rows of the 3 settings are in a table of the new subsection "The minor findings in the review", and the section "Configuration" names the 3 settings as repository-first.
 - The first test of the comparison of R4 also lets the target of a link differ. The name of a finding in the list links its block, and not its line, because `hrefOf` reads `shownAs`.
 - The replay of the decider, `npm run replay-decider`, renders its review with `individual` for each setting, as the design does not name it.
+
+### The acceptance runs of R15
+
+Part 1 of the acceptance runs of R15 is the checks above.
+
+Part 2 applied `npm run place-of` to each recorded run that `publish` posted, in the ledgers that the author keeps. These are 42 runs, and run d1ce7e05 is one of them. It is the review of the pull request of this change. Part 2 started no model, and each of its 168 commands exited 0.
+
+Each of the 42 runs records no value of the settings, so its recorded places are the places of `individual`. In each run, the recorded places give as many line comments as its `publish.posted` record holds. The table gives the 3 counts of R13 for each run, with the recorded values and with each pair of R15 (M1). Each cell gives the line comments, the findings in the list in full, and the findings not in the review, in this order.
+
+| Run | Pull request | Recorded | `--fix listed` | `--fix listed --ask listed` | `--fix counted --ask counted` |
+|---|---|---|---|---|---|
+| b856cf6f | josephjang/deep-review 96 | 29, 0, 0 | 10, 19, 0 | 10, 19, 0 | 10, 12, 7 |
+| c6ed03ed | josephjang/deep-review 126 | 19, 0, 0 | 4, 17, 0 | 2, 19, 0 | 2, 5, 14 |
+| ff194d59 | josephjang/deep-review 128 | 6, 0, 0 | 0, 6, 0 | 0, 7, 0 | 0, 0, 7 |
+| 9b58f5d7 | josephjang/deep-review 129 | 18, 0, 0 | 1, 17, 0 | 1, 17, 0 | 1, 3, 14 |
+| 59ea5eab | josephjang/deep-review 130 | 10, 0, 0 | 1, 11, 0 | 1, 11, 0 | 1, 1, 10 |
+| e833f2a5 | josephjang/deep-review 132 | 14, 0, 0 | 2, 14, 0 | 2, 14, 0 | 2, 6, 8 |
+| a2250e7e | josephjang/deep-review 138 | 24, 0, 0 | 4, 21, 0 | 2, 23, 0 | 2, 6, 17 |
+| 096d289a | josephjang/deep-review 140 | 25, 0, 0 | 3, 25, 0 | 2, 26, 0 | 2, 11, 15 |
+| 9856e4c4 | josephjang/deep-review 144 | 16, 0, 0 | 1, 15, 0 | 0, 16, 0 | 0, 6, 10 |
+| 00161e91 | josephjang/deep-review 146 | 15, 0, 0 | 5, 10, 0 | 4, 11, 0 | 4, 1, 10 |
+| c6d449ed | josephjang/deep-review 149 | 6, 0, 0 | 1, 5, 0 | 1, 5, 0 | 1, 1, 4 |
+| 659ac3b5 | josephjang/deep-review 150 | 21, 0, 0 | 0, 22, 0 | 0, 22, 0 | 0, 6, 16 |
+| 81a3a838 | josephjang/deep-review 156 | 34, 0, 0 | 8, 28, 0 | 7, 29, 0 | 7, 7, 22 |
+| 458b6d08 | josephjang/deep-review 159 | 23, 0, 0 | 7, 18, 0 | 5, 20, 0 | 5, 7, 13 |
+| ffeba1c4 | josephjang/deep-review 161 | 9, 0, 0 | 1, 9, 0 | 0, 10, 0 | 0, 4, 6 |
+| 92cd4298 | josephjang/deep-review 162 | 11, 0, 0 | 0, 11, 0 | 0, 11, 0 | 0, 3, 8 |
+| 6e377bca | josephjang/deep-review 167 | 9, 0, 0 | 0, 9, 0 | 0, 9, 0 | 0, 3, 6 |
+| 2ba88183 | josephjang/deep-review 168 | 1, 0, 0 | 0, 1, 0 | 0, 1, 0 | 0, 0, 1 |
+| 4d4382e8 | josephjang/deep-review 169 | 4, 0, 0 | 1, 3, 0 | 1, 3, 0 | 1, 1, 2 |
+| 93d38b67 | josephjang/deep-review 169 | 8, 0, 0 | 0, 8, 0 | 0, 8, 0 | 0, 2, 6 |
+| 72537238 | josephjang/deep-review 169 | 9, 0, 0 | 4, 5, 0 | 4, 5, 0 | 4, 2, 3 |
+| 95916e7c | josephjang/deep-review 171 | 6, 0, 0 | 1, 5, 0 | 0, 6, 0 | 0, 2, 4 |
+| ff385c5b | josephjang/deep-review 173 | 0, 0, 0 | 0, 1, 0 | 0, 1, 0 | 0, 1, 0 |
+| 34876831 | josephjang/deep-review 174 | 9, 0, 0 | 1, 8, 0 | 1, 8, 0 | 1, 5, 3 |
+| d1ce7e05 | josephjang/deep-review 176 | 14, 0, 0 | 2, 17, 0 | 1, 18, 0 | 1, 3, 15 |
+| deb3f378 | deep-review/deep-review-gate 2 | 23, 0, 0 | 1, 23, 0 | 0, 24, 0 | 0, 5, 19 |
+| bc0e5f41 | deep-review/deep-review-gate 5 | 13, 0, 0 | 1, 20, 0 | 1, 20, 0 | 1, 3, 17 |
+| 9c3b4d94 | deep-review/linkding 4 | 2, 0, 0 | 2, 0, 0 | 2, 1, 0 | 2, 0, 1 |
+| a396d520 | deep-review/linkding 8 | 6, 0, 0 | 2, 4, 0 | 2, 4, 0 | 2, 1, 3 |
+| 385d9e13 | deep-review/linkding 8 | 8, 0, 0 | 5, 3, 0 | 5, 3, 0 | 5, 0, 3 |
+| 6f43b441 | deep-review/linkding 8 | 10, 0, 0 | 5, 5, 0 | 5, 5, 0 | 5, 3, 2 |
+| 59fed21f | deep-review/linkding 9 | 2, 0, 0 | 1, 1, 0 | 1, 1, 0 | 1, 1, 0 |
+| 689c71ed | deep-review/linkding 9 | 1, 0, 0 | 1, 0, 0 | 1, 0, 0 | 1, 0, 0 |
+| 08316fb3 | deep-review/linkding 9 | 3, 0, 0 | 1, 2, 0 | 0, 3, 0 | 0, 1, 2 |
+| d1d9360a | deep-review/linkding 9 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
+| 3d1af95e | deep-review/linkding 10 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
+| 624e5c0b | deep-review/click 2 | 8, 0, 0 | 3, 5, 0 | 1, 7, 0 | 1, 0, 7 |
+| 957ed8c6 | deep-review/click 3 | 6, 0, 0 | 2, 4, 0 | 1, 5, 0 | 1, 0, 5 |
+| f760edec | deep-review/click 4 | 8, 0, 0 | 4, 4, 0 | 0, 8, 0 | 0, 0, 8 |
+| 93f47f47 | deep-review/click 5 | 9, 0, 0 | 4, 5, 0 | 2, 7, 0 | 2, 1, 6 |
+| 472bf58c | deep-review/cpython 1 | 7, 0, 0 | 1, 6, 0 | 1, 6, 0 | 1, 2, 4 |
+| 8f7faeca | deep-review/RustPython 1 | 1, 0, 0 | 0, 1, 0 | 0, 1, 0 | 0, 1, 0 |
+
+The 42 runs posted 447 line comments. With `listed` for the fixes only, they get 90 line comments. With `listed` for each setting, they get 66 line comments. Each of these 66 comments is for a critical or major finding, and 16 runs get no line comment. With `counted` for each setting, the runs also get 66 line comments. Their lists then hold 116 findings in full, and 298 findings are not in the review.
+
+The last 2 columns give the same sum in each run. The findings in the list with `counted`, plus the findings not in the review, are the findings in the list with `listed`. Thus the script moves the same findings with each value, and only `counted` takes some of them out of the review.
+
+Parts 3 to 5 used the engine of the commit "chore(dist): rebuild the plugins without words after an unshown name", the head of this pull request after the fixes of its review. The author approved their cost, with a limit of 100 USD. Each review used the runtime `claude`. Each `publish` used the account of the author, `josephjang`. The file of the copy sets `review.approval = "clean"`, so each posted review with a finding to fix is a comment.
+
+The recorded runs of the open pull requests of the copy did not give the findings that part 3 needs. In the 3 runs of pull request 8, no minor finding is a question. The run of pull request 9 at its current head has no minor fix and no minor question. The run of pull request 4 has a minor question and no minor fix. Thus part 3 opened 2 new pull requests on the copy, each with a small change of the API.
+
+[Pull request 15](https://github.com/deep-review/linkding/pull/15) adds a parameter `tag` to the list of bookmarks. [Pull request 16](https://github.com/deep-review/linkding/pull/16) has 2 commits. The first commit, "Return the domain of each bookmark in the API", adds a field `domain` to each bookmark that the API gives. The second commit, "Give no domain for a bookmark URL that cannot be parsed", gives no domain for a URL that the parser cannot read. Each review of part 3 used `--set publish.minor.all=listed` and a budget of 25 USD. The table gives each run of part 3.
+
+| Run | Pull request, head | Fix, ask, left | Minor fixes | Minor questions | Cost |
+|---|---|---|---|---|---|
+| e8301a1e | 15, its only commit | 3, 0, 2 | 1, `CONFIRMED` | 0 | 4.46 USD |
+| ca444392 | 16, its first commit | 2, 1, 0 | 1, `PLAUSIBLE` | 1 | 4.04 USD |
+| d0a1d5bf | 16, its second commit | 3, 2, 2 | 3: 2 `CONFIRMED`, 1 `PLAUSIBLE` | 0 | 4.74 USD |
+| 457e5192 | 16, its second commit | 2, 2, 2 | 2, `CONFIRMED` | 1 | 5.02 USD |
+
+The first 3 runs did not give the findings, and no `publish` ran for them. In run d0a1d5bf, the 2 questions are major. Run ca444392 asks one of them with the severity minor. Thus the severity of one question can change between 2 runs of one change.
+
+Run 457e5192 gives the findings that part 3 needs. Its 2 minor fixes, findings 3 and 4, have the verdict `CONFIRMED` and need nothing from a person. Its minor question, finding 6, has the verdict `PLAUSIBLE`. The line of each of the 3 findings is on the diff. Finding 1 is a major question.
+
+`publish --dry-run` printed the line of R11 for each of the 3 findings. An example is "in the list of the minor findings, because publish.minor.fix is listed (set by publish.minor.all in a flag)". The log of `publish` gave the 2 values with their layer, 3 findings in the list and no finding that is not in the review.
+
+`publish` posted [the review of part 3](https://github.com/deep-review/linkding/pull/16#pullrequestreview-6430977827) with one line comment, for finding 1. A second `publish` posted nothing and printed the same URL. The body on GitHub is the body of the dry run.
+
+The list of the minor findings has the title "Minor findings: 3 (to fix: 2, to ask: 1)". It starts with the 2 notices of R4, each with the words "set by `publish.minor.all` in a flag". The fixed sentence of R4 follows them. The list then holds finding 6 in full in the group "Reach what a user sees", and findings 3 and 4 in full in the group "About the code alone". Each block starts with the name of its finding as a heading and the line "Needs from a person", as a line comment does.
+
+In "What needs a person", the item of finding 6 links its block in the list. Its place words are "text in the list of the minor findings". On GitHub, the link goes to the anchor of the block. Thus part 3 passed each check of R15.
+
+Part 4 reviewed pull request 16 at the same head, its second commit, with `--set publish.minor.fix=counted`, `--set publish.minor.ask=counted` and `--set review.language=ko`. The table gives each run of part 4. The first 2 runs had a budget of 25 USD. The last 3 runs ran at the same time, in 3 clones, each with a budget of 12 USD.
+
+| Run | Fix, ask, left | Minor fixes | Minor questions | Cost |
+|---|---|---|---|---|
+| 28ce38a5 | 2, 2, 1 | 2, `CONFIRMED` | 1 | 3.96 USD |
+| b35a6353 | 2, 2, 2 | 2, `CONFIRMED` | 0 | 5.09 USD |
+| 6512cc72 | 3, 0, 2 | 2, `CONFIRMED` | 0 | 4.48 USD |
+| 6ef7cdef | 1, 2, 1 | 1, `CONFIRMED` | 2 | 4.63 USD |
+| 790c3ee2 | 5, 1, 1 | 4: 2 `CONFIRMED`, 2 `PLAUSIBLE` | 1 | 4.92 USD |
+
+Only run 790c3ee2 has a minor fix on a `PLAUSIBLE` verdict, and no `publish` ran for the other 4 runs. At that head, 2 of the 7 runs of parts 3 and 4 have such a fix. `publish --dry-run` of run 28ce38a5 also ran, and it gave the same Korean words as the dry run of run 790c3ee2.
+
+In run 790c3ee2, findings 2 and 4 are minor fixes with the verdict `CONFIRMED`, no departure and no need of a person. Finding 3 is a minor question with the verdict `CONFIRMED` and no answer. Findings 5 and 6 are minor fixes with the verdict `PLAUSIBLE`. Finding 1 is a major fix, and finding 7 is a minor finding left as is. The line of each of the findings 1 to 6 is on the diff.
+
+The dry run printed the line of R11 for each of the 5 minor findings to fix or to ask about. Findings 2 and 4 got "not in the review, because publish.minor.fix is counted (a flag)". Finding 3 got the same words with `publish.minor.ask`. Findings 5 and 6 got "in the list of the minor findings, because publish.minor.fix is counted (a flag)". The log of `publish` gave 2 findings in the list and 3 findings not in the review.
+
+`publish` posted [the review of part 4](https://github.com/deep-review/linkding/pull/16#pullrequestreview-6431143865) with one line comment, for finding 1. A second `publish` posted nothing. The body on GitHub is the body of the dry run.
+
+Below the status table, the body has the 2 Korean lines of R5, in the order of R5. The line of the fixes gives "2건", and the line of the questions gives "1건". Each line gives the layer "명령줄 플래그". The approval block follows them. The status table counts 5 fixes, of which 4 are minor, and 1 question. Its first cell counts the question as a finding that waits for an answer (R6).
+
+"엔지니어가 할 일", the section "What needs a person", has no item. Its line of facts starts with "이 리뷰에 없는 질문: 1" in place of the fact "Questions: none" (R6).
+
+The list of the minor findings has the title "minor 지적 사항: 2 (수정 필요: 2, 질문: 0)". It starts with the Korean notice of the fixes, with the value `counted`, and the Korean sentence that follows it. It holds findings 5 and 6 in full, each with the verdict `PLAUSIBLE`. "엔지니어가 살펴볼 곳", the section "Where a person should look", names the 2 fixes on a `PLAUSIBLE` verdict, and each name links its block in the list.
+
+The review gives no block and no line comment for findings 2, 3 and 4. The summary of the writer names them as "지적 사항 2", "지적 사항 3" and "지적 사항 4", with no link and no words after the name (R7). That summary also says in one sentence what finding 3 asks, and which option deep-review recommends. R7 and PD9 permit this text of the writer. No other text of the review names finding 3. Thus part 4 passed each check of R15.
+
+For M1, the script gave these counts for the 2 posted runs. For run 457e5192, the recorded values give 1, 3 and 0. `individual` for each setting gives 4, 0 and 0, and `counted` for each setting gives 1, 0 and 3. For run 790c3ee2, the recorded values give 1, 2 and 3. `individual` for each setting gives 6, 0 and 0, and `listed` for each setting gives 1, 5 and 0.
+
+The posted body of part 3 has 34,419 characters, and 8,978 of them are in view (M1). The posted body of part 4 has 20,787 characters, and 5,299 of them are in view. Neither review left a piece out, and neither review has the shortest form (M3).
+
+The writer of run 790c3ee2 explained the 3 findings that the review does not show (M5). Its text for them has about 4,850 characters. Of these, finding 2 has about 900, finding 3 about 2,450 and finding 4 about 1,500.
+
+For M4, a new session of an Opus model got the body of part 4 down to the end of "엔지니어가 할 일", with no tool. It answered the 3 questions of M4 from the 2 lines of R5.
+
+How many findings does the review not show? The session answered 3: 2 minor fixes and 1 minor question. It was not sure that the fact "이 리뷰에 없는 질문: 1" names the same question.
+
+Why does the review not show them? The session found no reason in words. The lines name the setting, the value `counted` and the layer, and the reader must guess what `counted` means. The session read the sentence "각각 판정이 `CONFIRMED`이고 엔지니어가 할 일이 없습니다" as a possible reason. It found that sentence odd beside the words "수정 필요".
+
+Who can read them? The session answered with a place: the report of the run, on the machine that ran the review. The line of the questions names the operator, and the body does not say who the operator is. The session also saw a conflict. The status table and "엔지니어가 할 일" count one question for the engineer, but the engineer cannot read it, and the operator answers it.
+
+Part 5 continued run 790c3ee2 into its fix pass with `--fix` and a budget of 25 USD. The fix pass cost 1.85 USD, so the run cost 6.77 USD. It fixed 5 findings: findings 1, 2, 4, 5 and 6. Thus it fixed the 2 minor fixes that the review does not show, findings 2 and 4.
+
+`deep-review commit` made 5 commits on the clone, one for each revision. Finding 5 is in "Test that a bookmark with an unparseable URL has no domain". Finding 1 is in "Read backslashes as slashes when giving a bookmark's domain". Finding 2 is in "Drop the unused urlparse import from the API serializers". Finding 4 is in "Document what the bookmark domain field holds". Finding 6 is in "Move bookmark host name extraction into a shared URL helper".
+
+Thus part 5 passed each check of R15. The commits are not on the pull request, as R15 does not ask for a push.
+
+The checks of the fix pass did not run as the run intended. The clone has no `node_modules`, so the check `build` failed on the base, as submitted and after the fixes. The run then skipped the checks `lint` and `test`. The report says that it did not compare the failure of `build` with the base. On the head of the 5 commits, `ruff check bookmarks` passed, and `pytest` passed 1387 tests with no failure.
+
+For M6, run 790c3ee2 has 1 minor question that the review does not show, finding 3. No person answered it. The fix pass held it, so its default, option 1, stands, and that option does not edit the code. The report of the fix pass asks the operator the question, because deep-review recommends option 2. The minimum of M6 is 20 such questions, so the experiment of PD14 has only its first measurement.
+
+Parts 3 to 5 cost 43.19 USD. Part 3 cost 18.26 USD for 4 runs, and part 4 cost 23.08 USD for 5 runs. The fix pass of part 5 cost 1.85 USD. The session of M4 is not in a ledger, and its cost is not in this total.
+
+M2 needs what the author of a change did with each minor fix before the merge, and no acceptance run gives that. M3 needs posted reviews with `listed` whose body is over the limit, and parts 3 and 4 have none.
