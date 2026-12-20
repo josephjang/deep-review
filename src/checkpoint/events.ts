@@ -2859,7 +2859,7 @@ const publishPreparedShapeV1 = {
   secrets: z.number().int().nonnegative(),
 };
 
-/** The rules of the places of a publication, which every version of `publish.prepared` keeps: each finding has one place, on its line exactly when its line is on the diff. */
+/** The rules of the places of a publication, which versions 1 to 4 of `publish.prepared` keep: each finding has one place, on its line exactly when its line is on the diff. Version 5 keeps `refinePlacesV5` instead, which also lets a minor finding whose line is on the diff take the place `minor-list` or `not-in-the-review`. */
 function refinePlaces(prepared: { readonly places: readonly { readonly finding: string; readonly place: string; readonly reason: string }[] }, context: z.RefinementCtx): void {
   const findings = prepared.places.map((place) => place.finding);
   if (new Set(findings).size !== findings.length) context.addIssue({ code: 'custom', message: 'each finding has one place', path: ['places'] });
