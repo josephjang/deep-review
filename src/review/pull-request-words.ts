@@ -18,7 +18,8 @@ import type { ContextCause } from '../checkpoint/events.ts';
 import type { Layer } from '../config/settings.ts';
 import { riskMeanings, riskNotAssessed, riskOlder, type FindingStatus, type GapFacts } from './brief.ts';
 import { koreanParticle, type FindingNaming, type IdName } from './finding-names.ts';
-import { capitalized } from './markdown.ts';
+import { minorSettingNames } from '../checkpoint/publish-fold.ts';
+import { capitalized, codeSpan } from './markdown.ts';
 import type { WholePiece } from './pull-request-fit.ts';
 import type { FixPass, Need, NeedKey } from './pull-request-view.ts';
 import type { RelatedEntryGapCause, RelatedListCause } from '../related/gaps.ts';
@@ -479,6 +480,20 @@ function englishRefuted(before: string, after: string): IdName {
   return { name: words.join(' '), before: preceding.length + an.length, after: following?.[0].length ?? 0 };
 }
 
+/**
+ * The `generalLayers` of a language (R16 of the minor findings in the
+ * posted review): for each layer but the default, `say` joins the words
+ * of the layer, as the language's `layers` gives them, and the name of
+ * the general setting, so the words of a layer and the name of the
+ * setting each have one home.
+ */
+function generalLayerWords(layerWords: Readonly<Record<Layer, string>>, say: (layer: string, setting: string) => string): Readonly<Record<Exclude<Layer, 'default'>, string>> {
+  const setting = codeSpan(minorSettingNames.all);
+  const of = (layer: Exclude<Layer, 'default'>): string => say(layerWords[layer], setting);
+  return { operator: of('operator'), repository: of('repository'), clone: of('clone'), invocation: of('invocation'), flag: of('flag') };
+}
+
+const englishLayers: Readonly<Record<Layer, string>> = { default: 'the default', operator: 'the operator\'s file', repository: 'the repository\'s file', clone: 'the clone\'s file', invocation: 'the --config file', flag: 'a flag' };
 
 const english: PullRequestWords = {
   heading: '## deep-review\'s review of this pull request',
@@ -640,7 +655,7 @@ const english: PullRequestWords = {
   pathsLabel: 'Patterns',
   setByLabel: 'Set by',
   gapsLabel: 'Gaps',
-  layers: { default: 'the default', operator: 'the operator\'s file', repository: 'the repository\'s file', clone: 'the clone\'s file', invocation: 'the --config file', flag: 'a flag' },
+  layers: englishLayers,
   refutedLabel: 'Candidates the verifiers refuted',
   refutedSummary: 'The refuted candidates',
   refutedWhyLabel: '**Why it was refuted.**',
@@ -797,7 +812,7 @@ const english: PullRequestWords = {
   minorNeedSummary: 'The minor findings that need a person',
   minorNeedCut: 'To fit the length that GitHub takes, the list of the minor findings is left out. Only the minor findings that need a person stay, in the fold below. The report of the run holds them all.',
   settingWords: { label: 'Setting', setBy: 'set by' },
-  generalLayers: { operator: '`publish.minor.all` in the operator\'s file', repository: '`publish.minor.all` in the repository\'s file', clone: '`publish.minor.all` in the clone\'s file', invocation: '`publish.minor.all` in the --config file', flag: '`publish.minor.all` in a flag' },
+  generalLayers: generalLayerWords(englishLayers, (layer, setting) => `${setting} in ${layer}`),
   notShownLines: {
     fix: 'Minor fixes not in this review',
     ask: 'Minor questions not in this review',
@@ -955,6 +970,7 @@ function koreanRefuted(before: string, after: string): IdName {
   return { name: said ? '후보' : '반박된 후보', before: preceding.length, after: /^\s*후보(?!자)/.exec(after)?.[0].length ?? 0 };
 }
 
+const koreanLayers: Readonly<Record<Layer, string>> = { default: '기본값', operator: '운영자 설정 파일', repository: '저장소 설정 파일', clone: '클론 설정 파일', invocation: '--config 파일', flag: '명령줄 플래그' };
 
 const korean: PullRequestWords = {
   heading: '## deep-review의 풀 리퀘스트 리뷰',
@@ -1116,7 +1132,7 @@ const korean: PullRequestWords = {
   pathsLabel: '패턴',
   setByLabel: '정한 곳',
   gapsLabel: '검토하지 못한 부분',
-  layers: { default: '기본값', operator: '운영자 설정 파일', repository: '저장소 설정 파일', clone: '클론 설정 파일', invocation: '--config 파일', flag: '명령줄 플래그' },
+  layers: koreanLayers,
   refutedLabel: '검증 작업자가 반박한 후보',
   refutedSummary: '반박된 후보',
   refutedWhyLabel: '**반박된 이유.**',
@@ -1286,7 +1302,7 @@ const korean: PullRequestWords = {
   minorNeedSummary: '엔지니어가 할 일이 있는 minor 지적 사항',
   minorNeedCut: 'GitHub가 받는 길이에 맞추느라 minor 지적 사항 목록은 뺐습니다. 엔지니어가 할 일이 있는 minor 지적 사항만 아래 목록에 남겼습니다. 실행 보고서에 모두 있습니다.',
   settingWords: { label: '설정', setBy: '정한 곳:' },
-  generalLayers: { operator: '운영자 설정 파일의 `publish.minor.all`', repository: '저장소 설정 파일의 `publish.minor.all`', clone: '클론 설정 파일의 `publish.minor.all`', invocation: '--config 파일의 `publish.minor.all`', flag: '명령줄 플래그의 `publish.minor.all`' },
+  generalLayers: generalLayerWords(koreanLayers, (layer, setting) => `${layer}의 ${setting}`),
   notShownLines: {
     fix: '이 리뷰에 없는 minor 수정 필요 지적 사항',
     ask: '이 리뷰에 없는 minor 질문',
