@@ -1089,10 +1089,12 @@ function approvalBlock(view: FormView, say: Speaker | null): string[][] {
     [words.riskWorstCaseLabel, worstCase.limit === 'high' ? words.noLimitValue : codeSpan(worstCase.limit), gradeValue(view, worstCase.worstCase, person)],
     [words.policyFileRow, words.none, words.none],
   ]);
-  const number = (id: string): string => String(view.brief.numbers.get(id) ?? '?');
-  // The name of a finding the review does not show says so (R7, R9 of the minor findings in the posted review).
-  const hidden = new Set(view.findings.filter(notShown).map((finding) => finding.finding.id));
-  const name = (id: string): string => `${words.findingLabel} ${number(id)}${hidden.has(id) ? ` ${words.naming.notShown}` : ''}`;
+  // The name of a finding the review does not show says so, as `view.names` marks it (R7, R9 of the minor findings in the posted review).
+  const name = (id: string): string => {
+    const named = view.names.get(id);
+    if (named?.kind !== 'finding') return `${words.findingLabel} ?`;
+    return `${words.findingLabel} ${String(named.number)}${named.notShown === true ? ` ${words.naming.notShown}` : ''}`;
+  };
   const answers = used.length === 0 ? [] : [factsLine([
     [words.answersUsedLabel, valueList(used.slice(0, maxNamedAnswers).map((given) => `${name(given.finding)}: ${words.optionLabel} ${String(given.option + 1)}, ${words.optionValues[given.edits ? 'edits' : 'keeps']}`))],
     ...(used.length > maxNamedAnswers ? [[words.otherAnswersLabel, String(used.length - maxNamedAnswers)] as const] : []),
