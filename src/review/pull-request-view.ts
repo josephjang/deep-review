@@ -55,6 +55,9 @@ export type FindingPlacement =
   | { readonly finding: string; readonly place: 'body'; readonly reason: Exclude<PlaceReason, 'on-the-diff'>; readonly location: FindingLocation | null; readonly diff: DiffState | null }
   | { readonly finding: string; readonly place: 'minor-list' | 'not-in-the-review'; readonly reason: Exclude<PlaceReason, 'left'>; readonly location: FindingLocation | null; readonly diff: DiffState | null };
 
+/** The place the diff gives a finding that acts by its demand, on its line or in the body, which is never `left`; the settings of the minor findings may then move it. */
+type DiffPlacement = Extract<FindingPlacement, { readonly place: 'line' | 'body' }> & { readonly reason: Exclude<PlaceReason, 'left'> };
+
 /** The values of the 2 settings of the minor findings that a review applies (R1 of the minor findings in the posted review): one for the minor fixes, one for the minor questions. */
 export interface MinorValues {
   readonly fix: MinorValue;
@@ -96,6 +99,19 @@ export function minorValueOf(review: ReviewState, entry: ReportFinding, values: 
   return confirmed && decision.departure === null && demandOf(review, id).reason !== 'contradicted' && unsettled === 0 ? 'counted' : 'listed';
 }
 
+/**
+ * The place that the value of the settings of the minor findings gives a
+ * finding (R2 of the minor findings in the posted review): `minor-list`
+ * for `listed`, `not-in-the-review` for `counted`, and null for
+ * `individual` or no value, which leave the place the diff gave. Both
+ * `placeFindings` and `npm run place-of` read it, so the two agree.
+ */
+export function minorPlaceOf(value: MinorValue | null): 'minor-list' | 'not-in-the-review' | null {
+  if (value === 'listed') return 'minor-list';
+  if (value === 'counted') return 'not-in-the-review';
+  return null;
+}
+
 /** What the pull request does to `line` of `file`, by GitHub's patch of it; `undefined` for a file not among the pull request's. */
 export function diffStateOf(file: PullRequestFile | undefined, line: number): DiffState {
   if (file === undefined) return 'not-in-the-pull-request';
@@ -126,15 +142,14 @@ export function placeFindings(review: ReviewState, files: readonly PullRequestFi
     const location = repositoryLocation(primary) === null ? null : { path: primary.file!, line: primary.line! };
     const diff = location === null ? null : diffStateOf(byPath.get(location.path), location.line);
     if (!actsOf(review, finding.id)) return { finding: finding.id, place: 'body', reason: 'left', location, diff };
-    const placed: FindingPlacement =
+    const placed: DiffPlacement =
       location === null || diff === null
         ? { finding: finding.id, place: 'body', reason: 'no-place', location: null, diff: null }
         : diff === 'added' || diff === 'context'
           ? { finding: finding.id, place: 'line', reason: 'on-the-diff', location, diff }
           : { finding: finding.id, place: 'body', reason: diff === 'no-patch' ? 'no-patch' : 'outside-the-diff', location, diff };
-    const value = minorValueOf(review, entry, values);
-    if (value === 'listed' || value === 'counted') return { ...placed, place: value === 'listed' ? 'minor-list' : 'not-in-the-review', reason: placed.reason as Exclude<PlaceReason, 'left'> };
-    return placed;
+    const minorPlace = minorPlaceOf(minorValueOf(review, entry, values));
+    return minorPlace === null ? placed : { ...placed, place: minorPlace };
   });
 }
 
