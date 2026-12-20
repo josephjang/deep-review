@@ -296,6 +296,16 @@ for (const language of languages) {
       assert.deepEqual(lines.slice(1, 3).map((line) => line.split(said.notShown).length - 1), [1, 2], named);
       excludes(named, 'RIPPLE-1');
     });
+
+    it('lists no finding the review does not show among the parts of the writer\'s answer this review lacks, and a shown one with its link', () => {
+      const missing = (body: string): string => body.split('\n').find((line) => line.startsWith(`${words.missingLabel}: `)) ?? '';
+      const counted = missing(formIn(language, minorState(), { fix: 'individual', ask: 'counted' }).body);
+      const individual = missing(formIn(language, minorState(), individualValues).body);
+      includes(individual, '](#finding-2)');
+      includes(counted, words.writerParts.core);
+      excludes(counted, `${words.findingLabel} 2`);
+      excludes(counted, '](#finding-2)');
+    });
   });
 
   describe(`the comparison with individual, in ${language} (R4 of the minor findings in the posted review)`, () => {
