@@ -50,16 +50,15 @@ export async function codexFake(host: FakeHost): Promise<number> {
   const resumed = argv.includes('resume') ? argv.at(-2) : undefined;
   const thread = resumed ?? environment.FAKE_THREAD ?? freshThread;
   const finalFile = option(argv, '--output-last-message');
-  const stream = (output: string, commandOutput: Record<string, unknown>[] = []): string =>
-    [
-      { type: 'thread.started', thread_id: thread },
-      { type: 'turn.started' },
-      ...commandOutput,
-      { type: 'item.completed', item: { id: 'item_0', type: 'agent_message', text: output } },
-      { type: 'turn.completed', usage: { input_tokens: 11, cached_input_tokens: 0, output_tokens: 4 } },
-    ]
+  // The turn's events, which start and serialize as one for every ending: an answer, or a limit of the provider.
+  const stream = (commandOutput: readonly Record<string, unknown>[], ending: readonly Record<string, unknown>[]): string =>
+    [{ type: 'thread.started', thread_id: thread }, { type: 'turn.started' }, ...commandOutput, ...ending]
       .map((event) => `${JSON.stringify(event)}\n`)
       .join('');
+  const answered = (output: string): Record<string, unknown>[] => [
+    { type: 'item.completed', item: { id: 'item_0', type: 'agent_message', text: output } },
+    { type: 'turn.completed', usage: { input_tokens: 11, cached_input_tokens: 0, output_tokens: 4 } },
+  ];
   const scripted = scriptedStep(host, stdin);
   if (scripted === null) {
     const output = environment.FAKE_OUTPUT ?? '{"answer":"ok"}';
@@ -69,18 +68,17 @@ export async function codexFake(host: FakeHost): Promise<number> {
       { type: 'item.completed', item: { id: 'item_c', type: 'command_execution', command: 'cat big', aggregated_output: 'x'.repeat(Number(environment.FAKE_COMMAND_OUTPUT)), exit_code: 0, status: 'completed' } },
     ];
     if (final !== '' && finalFile !== undefined && environment.FAKE_HANG === undefined) writeFileSync(finalFile, final);
-    return answer(host, () => stream(output, commandOutput), thread);
+    return answer(host, () => stream(commandOutput, answered(output)), thread);
   }
   const exit = await beginScriptedStep(host, scripted.step, stdin);
   if (scripted.step.limit !== undefined) {
     // At a limit of the provider, Codex 0.178.0 ended the turn with an error event and turn.failed carrying the same words, wrote no final message and exited with code 1 (run 4d4382e8).
-    const ended = [{ type: 'thread.started', thread_id: thread }, { type: 'turn.started' }, ...commandItems(scripted.step.runs ?? []), { type: 'error', message: scripted.step.limit }, { type: 'turn.failed', error: { message: scripted.step.limit } }];
-    await host.write('stdout', ended.map((event) => `${JSON.stringify(event)}\n`).join(''));
+    await host.write('stdout', stream(commandItems(scripted.step.runs ?? []), [{ type: 'error', message: scripted.step.limit }, { type: 'turn.failed', error: { message: scripted.step.limit } }]));
     return scripted.step.exit ?? 1;
   }
   const output = scripted.step.malformed === true ? '"not the shape the schema describes"' : JSON.stringify(scripted.step.output);
   if (finalFile !== undefined) writeFileSync(finalFile, output);
-  await host.write('stdout', stream(output, commandItems(scripted.step.runs ?? [])));
+  await host.write('stdout', stream(commandItems(scripted.step.runs ?? []), answered(output)));
   return exit;
 }
 
