@@ -8,7 +8,7 @@ import type { PullRequestFile } from '../../src/github/pull-request.ts';
 import type { WriterAnswer, RecordedFinding } from '../../src/review/explanation.ts';
 import { pullRequestForm, type PullRequestForm } from '../../src/review/pull-request-form.ts';
 import { pullRequestWordTables, type PullRequestWords } from '../../src/review/pull-request-words.ts';
-import { placeFindings, type PullRequestFormInput } from '../../src/review/pull-request-view.ts';
+import { individualValues, placeFindings, type PullRequestFormInput } from '../../src/review/pull-request-view.ts';
 import type { MachineContext } from '../../src/review/public-text.ts';
 import { answerableDecisions, candidate, decisions, changeReading, explanation, History, pullRequestScope, readOnlyReported, settingsBlockV2, withBaseChecks, withCitedRuns, withDocumentationStep, withPullRequest, worker } from './review-history.ts';
 
@@ -154,7 +154,7 @@ export const machine: MachineContext = { worktree: '/w', checkpoint: '/w/.git/de
 
 /** The form of a state against the files given. */
 export function renderedOf(state: RunState, answer: WriterAnswer | null = writerAnswer(), files: PullRequestFile[] = filesWith(), change: Partial<PullRequestFormInput> = {}): PullRequestForm {
-  return pullRequestForm({ state, fixPass: 'to-come', answer, places: placeFindings(state.review!, files), machine, engine: '0.0.0+dev', serial: 1, approval: null, ...change });
+  return pullRequestForm({ state, fixPass: 'to-come', answer, places: placeFindings(state.review!, files, individualValues), machine, engine: '0.0.0+dev', serial: 1, approval: null, ...change });
 }
 
 /** The same, under the name the tests written when a form could be refused still call it by. */

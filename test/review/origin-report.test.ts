@@ -5,7 +5,7 @@ import { approvalOf } from '../../src/review/approval.ts';
 import { briefOf } from '../../src/review/brief.ts';
 import { briefJson, briefJsonV10 } from '../../src/review/brief-json.ts';
 import { planFixes } from '../../src/review/fixes.ts';
-import { placeFindings } from '../../src/review/pull-request-view.ts';
+import { individualValues, placeFindings } from '../../src/review/pull-request-view.ts';
 import { findingBlockOf } from '../../src/review/report.ts';
 import { rankedFindings } from '../../src/review/state.ts';
 import { origins } from '../../src/review/vocabulary.ts';
@@ -95,7 +95,7 @@ const resultsOf = (state: RunState): unknown => {
   const review = state.review!;
   const brief = briefOf(state);
   return {
-    places: placeFindings(review, filesWith()),
+    places: placeFindings(review, filesWith(), individualValues),
     plan: planFixes(rankedFindings(review), review, 4),
     status: [brief.status, brief.findings.map((finding) => [finding.number, finding.status])],
   };

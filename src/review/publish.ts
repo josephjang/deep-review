@@ -15,7 +15,7 @@
  */
 import { dirname } from 'node:path';
 import type { Checkpoint } from '../checkpoint/checkpoint.ts';
-import { recordedTextLengthV1, type PublishPosted, type PublishPostedV2, type PublishPrepared, type PublishPreparedV2, type PublishPreparedV3, type PublishPreparedV4 } from '../checkpoint/events.ts';
+import { recordedTextLengthV1, type PublishPosted, type PublishPostedV2, type PublishPrepared } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { postedPublicationOf, preparedVersion, publicationVersion, recordedPolicyOf } from '../checkpoint/publish-fold.ts';
 import { layerWords } from '../config/settings.ts';
@@ -34,7 +34,7 @@ import { findingMarker, lastLineMarker, publicationMarker } from './markers.ts';
 import { machineContextOf } from './public-text.ts';
 import { pullRequestForm, type PullRequestForm } from './pull-request-form.ts';
 import type { FindingPiece, FitStep, WholeStepPiece } from './pull-request-fit.ts';
-import { placeFindings, type FindingPlacement } from './pull-request-view.ts';
+import { individualValues, placeFindings, type FindingPlacement } from './pull-request-view.ts';
 import { pullRequestWords } from './pull-request-words.ts';
 import { chooseReportRun, noReportWords } from './report-choice.ts';
 import { runIdOf } from './runs.ts';
@@ -547,7 +547,7 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
   // 4. Place, render, clean and fit (R9 to R12; R1 of the review that always posts): a review that does not fit leaves out what the order of what it is worth takes, and is posted. The publication is the whole run's, whose events come after the fix pass.
   const scope = reviewed.scope!;
   const files = refusingGitHub(() => listPullRequestFiles(ghOf(), { ...target, changedFiles }), readRefusal(target, unrecorded));
-  const placements = placeFindings(reviewed.review!, files);
+  const placements = placeFindings(reviewed.review!, files, individualValues);
   // The commits a source of the core's reason names, which the body links by their full ids (TD4 of the core of the change on the pull request); a history git cannot read names them as code, and posts all the same, as the log says.
   const commits = commitIdsOrNull(options.worktree, scope.base, scope.head, (reason) => {
     log(`run ${run.id}: could not read the commits of the change, so the review names each commit of the core's reason as code with no link: ${reason}`);
@@ -603,8 +603,8 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
       places: form.places.map(({ finding, place, reason }) => ({ finding, place, reason })),
       secrets: form.secrets,
     };
-    // The run gives the version of the record (preparedVersion), and the ledger checks the approval decision against the schema of that version.
-    const prepared: PublishPrepared = decision === null ? base : ({ ...base, event, approval: decision.approval } as PublishPreparedV2 | PublishPreparedV3 | PublishPreparedV4);
+    // The run gives the version of the record (preparedVersion), and the ledger checks the places and the approval decision against the schema of that version.
+    const prepared = (decision === null ? base : { ...base, event, approval: decision.approval }) as PublishPrepared;
     run = checkpoint.append(run.id, run.lastSequence, [{ kind: 'publish.prepared', version: preparedVersion(run.review!, prepared), payload: prepared }]);
     options.beforePost?.();
 

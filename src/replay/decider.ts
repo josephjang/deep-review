@@ -38,7 +38,7 @@ import { machineContextOf } from '../review/public-text.ts';
 import { dryRunLines } from '../review/publish.ts';
 import { pullRequestForm } from '../review/pull-request-form.ts';
 import { capturedFiles } from '../review/patch-files.ts';
-import { addedLinesOf, placeFindings } from '../review/pull-request-view.ts';
+import { addedLinesOf, individualValues, placeFindings } from '../review/pull-request-view.ts';
 import { checkDecisions, deciderOutputSchemaFor, type DeciderOutput, type DeciderOutputV2 } from '../review/schemas.ts';
 import { settledWorkers, spendOf } from '../review/spend.ts';
 import { rankedFindings, type ReportFinding } from '../review/state.ts';
@@ -257,7 +257,8 @@ export function deciderFacts(state: RunState): DeciderFacts {
 
 /** The lines `publish --dry-run` prints for a decided run of a pull request, with no writer's answer. */
 function renderedReview(state: RunState, scope: ScopeState, context: { readonly root: string; readonly tree: string; readonly evidence: EvidenceStore; readonly engine: string; readonly environment: NodeJS.ProcessEnv; readonly platform: NodeJS.Platform }): string[] {
-  const places = placeFindings(state.review!, capturedFiles(scope, context.evidence));
+  // A replay places each finding as a run with no value of the settings of the minor findings (R3 of the minor findings in the posted review).
+  const places = placeFindings(state.review!, capturedFiles(scope, context.evidence), individualValues);
   const form = pullRequestForm({
     state,
     // A replay decides a copy of the run again and runs no fix pass.

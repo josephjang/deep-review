@@ -230,6 +230,8 @@ import {
 
 /** Today's phases less the related repositories', which version 19 added and every earlier version lacks. */
 const phasesBeforeRelated = phases.filter((phase) => phase !== 'related');
+/** The places of a finding that versions 1 to 4 of a publication record: a fixed list, since the settings of the minor findings added 2 (R10 of the minor findings in the posted review). */
+const placesBeforeMinor: readonly string[] = ['line', 'body'];
 /** Today's phases less the related repositories' and the explanation, which version 11 added and every earlier version lacks. */
 const phasesBeforeExplanation = phasesBeforeRelated.filter((phase) => phase !== 'explanation');
 /** Today's phases less the explanation and the checks on the base, which version 9 added and every earlier version lacks. */
@@ -1013,7 +1015,9 @@ describe('the review vocabulary frozen by the v11 events', () => {
   const item = (id: number): Record<string, unknown> => ({ id, url: `https://github.com/octo/parse/pull/42#discussion_r${String(id)}` });
 
   it('is today\'s vocabulary, word for word and in order', () => {
-    assert.deepEqual(reviewVocabularyV11, { phases: phasesBeforeRelated, explanationParts: ['conclusion', 'account', 'finding'], findingPlaces, placeReasons, publicationDropReasons });
+    // The 2 places of a finding before the settings of the minor findings, which added 2 more (R10 of the minor findings in the posted review).
+    assert.deepEqual(reviewVocabularyV11, { phases: phasesBeforeRelated, explanationParts: ['conclusion', 'account', 'finding'], findingPlaces: placesBeforeMinor, placeReasons, publicationDropReasons });
+    assert.deepEqual(findingPlaces.slice(0, 2), placesBeforeMinor);
   });
 
   it('refuses the explanation in the last version of each of the six kinds that name it, and accepts it in the new one', () => {
@@ -1111,7 +1115,7 @@ describe('the review vocabulary frozen by the v11 events', () => {
   it('records a publication before its post: its marker, target, commit, frozen payload, the place of each finding with its reason, and the count of secrets', () => {
     assert.equal(publishPreparedV1.safeParse(prepared()).success, true);
     for (const place of findingPlaces) {
-      for (const reason of placeReasons) assert.equal(publishPreparedV1.safeParse(prepared({ places: [{ finding: 'RIPPLE-1', place, reason }] })).success, (place === 'line') === (reason === 'on-the-diff'), `${place} ${reason}`);
+      for (const reason of placeReasons) assert.equal(publishPreparedV1.safeParse(prepared({ places: [{ finding: 'RIPPLE-1', place, reason }] })).success, placesBeforeMinor.includes(place) && (place === 'line') === (reason === 'on-the-diff'), `${place} ${reason}`);
     }
     assert.equal(publishPreparedV1.safeParse(prepared({ places: [{ finding: 'RIPPLE-1', place: 'line', reason: 'on-the-diff' }, { finding: 'RIPPLE-1', place: 'body', reason: 'left' }] })).success, false, 'each finding has one place');
     assert.equal(publishPreparedV1.safeParse(prepared({ places: [] })).success, true, 'a run with no finding');
