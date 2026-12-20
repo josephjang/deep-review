@@ -404,7 +404,7 @@ Thus a later surface reads `minorValueOf` and gives each value its own form. A l
 
 Before this change, the order has no step that removes the text of a finding that waits for a person. The text is in the comment of the finding, or in the body under "Findings outside the diff". With `listed`, that text is in the list, and the step `minor-index` removes the list.
 
-Thus the step leaves the blocks of these findings in a fold, with the title and the notice of R8. An item of "What needs a person" then links each block and names that fold. This design rejects a form that puts such a finding under "Findings outside the diff". That form puts its text in view, and R4 says that the text in view with `listed` is never longer than with `individual`.
+Thus the step leaves the blocks of these findings in a fold, with the title and the notice of R8. An item of "What needs a person" then links each block and names that fold. This design rejects a form that puts such a finding under "Findings outside the diff". That form puts its text in view. R4 says that `listed` puts no text of a finding in view that `individual` does not put in view.
 
 ### TD11: The general setting is a declared setting, and the resolver compares 2 layers
 
@@ -494,7 +494,9 @@ In case 8, "What needs a person" has the item of the major question. A line of f
 
 Two tests are for R7, with `counted`. The first test uses a finding left as is that the fix of a finding of `notShown` removes. The second test uses a sentence of the writer that names such a finding by its id. Each test makes sure that the name has no link and that the fixed words follow it, in both languages.
 
-One test is for the comparison of R4. It makes one review with `individual` and with `listed` for each setting, and it removes each fold from each body. It makes sure that the body with `listed` is not longer than the body with `individual`.
+Two tests are for the comparison of R4. Each test makes one review with `individual` and with `listed` for each setting, and it removes each fold from each body. The first test uses the findings of case 1. It makes sure that each line of the body with `listed` is also in the body with `individual`. The only exception is the words that name and place a minor finding that waits for a person.
+
+The second test uses one minor question with no answer on the diff and no minor finding outside the diff. It makes sure that the 2 bodies differ only in the item of the question in "What needs a person". With `listed`, the name in the item is a link to the block of the question. The place words are the words of R4, and not "comment on that line".
 
 The tests of `fitOrder` in `test/review/pull-request-fit.test.ts` get a case with 3 findings of `inList`, one of which waits for a person. The case compares the full order with a fixed list of steps.
 

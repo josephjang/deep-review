@@ -218,7 +218,7 @@ The Korean notices are these 3 texts:
 - "이 리뷰는 질문이 있는 minor 지적 사항에 줄 댓글을 달지 않습니다. 설정: `publish.minor.ask` = `listed`, 정한 곳: 저장소 설정 파일."
 - "이 리뷰에 있는 그런 지적 사항의 본문은 이 목록에 있습니다."
 
-A finding of the setting with no line on the diff is also in the list, and not under "Findings outside the diff". Thus the text in view of a review with `listed` is never longer than with `individual`.
+A finding of the setting with no line on the diff is also in the list, and not under "Findings outside the diff". Thus `listed` puts no text of a finding in view that `individual` does not put in view. But 2 texts in view can be longer with `listed`. In "What needs a person", the words that place a minor finding that waits for a person are "text in the list of the minor findings", and not "comment on that line". The name of such a finding there is also a link. A body that `listed` makes too long also gets the notice at its top that names the pieces that left (R8).
 
 ### R5: With `counted`, the finding is not in the review, and one line gives the count
 
@@ -507,7 +507,7 @@ One line with no text is not sufficient. The report of the run is on the machine
 
 Principle 13 says of a setting that decreases what a review asks: "The first part of the review says that the setting left findings." These settings do not decrease what the review asks of the change, but with `counted` the review shows less. Thus the same rule applies, and the line of R5 is in view below the status table.
 
-With `listed`, the review shows each finding. The notices in the list give the settings, and the first part gets no new line. The vision note counts a text in a fold as not in view, so `listed` adds no text in view.
+With `listed`, the review shows each finding. The notices in the list give the settings, and the first part gets no new line. The vision note counts a text in a fold as not in view, so `listed` adds no text of a finding in view. But 2 texts in view can be longer (R4). The first text is the words that name and place a minor finding that waits for a person. The second text is the notice at the top of a body that is too long.
 
 ### PD8: The status table keeps its counts
 
@@ -625,7 +625,9 @@ With `individual` and with `listed`, the proposal follows the principle. The val
 
 ### V7: The list "How to use this document"
 
-The first item of the list is a proposal that "increases the text in view of a surface, and no principle requires the added text". With `listed`, the text in view is never longer than with `individual` (R4). With `counted`, one or 2 lines are new in view, and principle 13 requires them.
+The first item of the list is a proposal that "increases the text in view of a surface, and no principle requires the added text". With `listed`, no text of a finding is in view that is not in view with `individual` (R4). A minor finding that waits for a person gets longer place words in "What needs a person", and its name becomes a link. These words give the place of the full text of the finding, and principle 5 requires that the full text is one step away. A body that `listed` makes too long also gets the notice at its top, as each body that is too long gets it.
+
+With `counted`, one or 2 lines are new in view, and principle 13 requires them.
 
 One item is a proposal that hides a question or a departure. A second item is a proposal that leaves one out of a surface or puts it after the evidence. With `individual` and with `listed`, "What needs a person" lists each question in the first part, in view. With each value, it lists each fix against a written rule there ([NG3](#ng3-no-value-that-leaves-a-fix-that-waits-for-a-person-out-of-the-review)). V11 gives the departure for `counted` for the questions.
 
