@@ -1984,15 +1984,17 @@ function inFullBlock(view: Page, finding: FindingView, say: Speaker): string[] {
 
 /**
  * The findings outside the diff (R8 of the status first; R1): under their
- * heading and the notice of why none has a line comment, each finding with
- * no comment that asks a person to act, in full, in the form of its
- * comment; then, under a label of their own, an item for each minor
- * finding whose text was left out, its short line with its anchor and the
- * command that prints it, apart from the blocks so no item falls under the
- * heading of another finding; then the count of those whose line was left
- * out too (R2, R6 of the review that always posts). A major finding whose
- * text was left out keeps its short line in its area. None when the body
- * holds none of them.
+ * heading and the notice of why none has a line comment, each finding in
+ * the body place that asks a person to act, in full, in the form of its
+ * comment (a minor finding that a setting puts in the list of the minor
+ * findings or leaves out of the review has no comment either, and is not
+ * here: R4, R5 of the minor findings in the posted review); then, under a
+ * label of their own, an item for each minor finding whose text was left
+ * out, its short line with its anchor and the command that prints it,
+ * apart from the blocks so no item falls under the heading of another
+ * finding; then the count of those whose line was left out too (R2, R6 of
+ * the review that always posts). A major finding whose text was left out
+ * keeps its short line in its area. None when the body holds none of them.
  */
 function outsideSection(view: Page, say: Speaker): Section {
   const { words } = view;
