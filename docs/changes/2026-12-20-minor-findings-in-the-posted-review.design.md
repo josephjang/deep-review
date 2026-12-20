@@ -572,4 +572,34 @@ The Verification section records each part of the acceptance runs, with the run,
 
 ## Verification
 
-No checks have run yet.
+The checks below ran on Linux with Node 26, on the sources of the commit "chore(dist): rebuild the plugins for the minor findings settings", with `dist/` built from those sources. No acceptance run of R15 has run yet. The work has these commits, in this order:
+
+1. "feat(config): add the settings of the minor findings in the review" adds the list of the values, the 3 settings with their descriptions, and the rule of the general setting in the resolver and in `config show`.
+2. "feat(review): place a minor finding by the value of its setting" adds `minorValueOf`, the 2 new places and the third parameter of `placeFindings`. Each caller still passes `individual` for each setting.
+3. "feat(checkpoint): record the minor finding settings and places" adds version 20 of the frozen vocabulary, version 11 of the record of the settings, `review.configured@24`, `publish.prepared@5`, their reducers, `recordedMinorOf` and the golden fixture `schema-1-30`. Each new run of a pull request is configured at version 24.
+4. "feat(review): show the minor findings where their settings place them" changes the form: the list, the lines of `counted`, the names of R7, the order of the pieces, and the words in both languages.
+5. "feat(publish): place minor findings by the recorded settings" makes `publish` apply the recorded values, and adds the lines of the dry run and the line of the log.
+6. "feat(replay): add npm run place-of for the places of a posted review" adds the script.
+7. "docs(readme): describe the settings of the minor findings" changes the README.
+8. "chore(dist): rebuild the plugins for the minor findings settings" builds `dist/`.
+9. "docs(changes): record the local checks of the minor findings" writes this section.
+
+Each number of a version in TD5 was free, so the change uses the numbers of the design.
+
+`npm run check` passed: lint, typecheck and 5080 tests. Of these tests, 5067 passed, 13 were skipped and none failed. The 13 skipped tests run only on Windows. `npm run check` also passed at each of the commits 1 to 6, with 4986, 5001, 5039, 5074, 5076 and 5080 tests, 13 of them skipped each time and none failed. `npm run typecheck` and `npm run lint` passed at each commit of the work.
+
+The tests include the golden fixture `schema-1-30`. Its run `/fixture/minor-findings` is configured at `review.configured@24` with `listed` from the general setting and `counted` for the fixes. Its publication at `publish.prepared@5` gives a major fix the place `line`, a minor fix with the verdict `CONFIRMED` the place `not-in-the-review`, and a minor fix with the verdict `PLAUSIBLE` and a minor question the place `minor-list`. Its `publish.posted@2` has one comment. Each older fixture still opens and folds, and no older run records a value of the settings.
+
+Among the new tests, `test/review/minor-places.test.ts` places a finding for each cell of Table 3 of the requirements and compares `minorValueOf` with `needOf`. `test/checkpoint/minor-fold.test.ts` appends each record of the list of R10 that `placeFindings` cannot compute, and the fold refuses each one. It also folds an approval of each approving policy at `publish.prepared@5`. `test/review/pull-request-minor.test.ts` renders the 9 cases of R4 to R8 in English and in Korean, and compares each fixed sentence of R4, R5, R6, R8 and R16 with the exact text of the requirements. It also holds the tests of R7, of the comparison of R4, of the bytes of R3 and of the approval decision of R9. `test/review/publish.test.ts` reads the dry run and the log of 2 runs of `publish`, and posts one review. `test/replay/place-of.test.ts` runs the script on the runs of the newest fixture.
+
+`npm run test:contract` passed with 173 tests and no failure.
+
+`npm run verify` passed: both artifacts match `dist/`. The build changes only the bundle of the engine, its hash and the version of the Codex plugin. No text under `skill/` or `roles/fragments/` changes.
+
+The implementation differs from the text of this design in these points. None of them changes what a review shows or records.
+
+- The table of words holds only strings, as TD4 of [the review in the writer's words](2026-11-12-review-in-the-writers-words.design.md) requires. The form joins the count, the setting and the words of the layer into the fixed sentences of R4, R5, R8 and R16. The test of each exact sentence makes sure that the joined texts are the texts of the requirements.
+- The README has no table of the settings in its section "Configuration". The rows of the 3 settings are in a table of the new subsection "The minor findings in the review", and the section "Configuration" names the 3 settings as repository-first.
+- The first test of the comparison of R4 also lets the target of a link differ. The name of a finding in the list links its block, and not its line, because `hrefOf` reads `shownAs`.
+- A diagram of the writer gets the words of R7 only in a text between double quotes and in a text after a colon. A label between brackets alone gets no words, because the words would break it.
+- The replay of the decider, `npm run replay-decider`, renders its review with `individual` for each setting, as the design does not name it.
