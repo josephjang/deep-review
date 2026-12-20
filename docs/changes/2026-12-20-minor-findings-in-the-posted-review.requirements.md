@@ -24,6 +24,8 @@ On 2026-12-20 the author decided the direction of this proposal. The author said
 
 On the same day, the author answered the open questions of 2 earlier forms of this proposal. The author also asked for the general setting. The author then accepted the 3 recommendations that were open. They are the names of the values, the default of each setting and the name of the general setting. The section "Product Decisions" records each answer, and no decision waits for the author.
 
+A design review of this proposal followed on 2026-12-20. On the same day, the author approved the reviewed requirements and design, with the Korean texts of R4 to R8.
+
 The proposal amends items of 4 earlier proposals, and the section "The earlier items that this proposal amends" gives each amendment.
 
 With `counted`, the proposal departs from one sentence of principle 5 and from one sentence of principle 13 of [the vision note](../2026-12-20-vision.md). With each value, it departs from a second sentence of principle 13 and from the item of the list "How to use this document" that says the same. The reason is that a layer other than the repository's file can set the 3 settings. With `counted` for the questions, it departs from a second sentence of principle 5 and from one sentence of principle 7. It also departs from 2 other items of that list. The section "Against the vision note" gives each departure and its reason.
@@ -466,7 +468,7 @@ For each run with `counted`, count the findings that the writer explained and th
 
 The metric uses the run of part 4 of R15. It also uses each posted review with `counted` for the questions, in each repository that sets that value. For each run, count the minor questions that the review does not show. For each one, record if the operator answered it, and if the fix pass applied its default. The ledger holds both facts. Compare the share of the answered questions with the runs in which the review shows the minor questions.
 
-This metric has no target. It is the measurement of the experiment of [PD14](#pd14-the-value-counted-is-open-for-the-minor-questions-as-an-experiment). The minimum is 20 minor questions that the reviews did not show. After that minimum, a later proposal decides to keep the value, to change it or to remove it.
+This metric has no target. It is the measurement of the experiment of [PD14](#pd14-the-value-counted-is-open-for-the-minor-questions-as-an-experiment). The minimum is 20 minor questions that the reviews did not show. After that minimum, a later proposal decides to keep the value, to change it or to remove it. On 2026-12-20 the author decided that this proposal gives no share of answered questions below which the value goes. The person who reads the measurement decides.
 
 Before issue #103 is solved, each answer comes from the terminal of the operator, also for a question that the review shows. Thus the comparison shows the effect of the place of a question better after a person can answer in its thread.
 
