@@ -465,8 +465,6 @@ export function formViewOf(input: PullRequestFormInput): FormView {
       choices: entry.choices,
     };
   });
-  // The numbers of the findings the review does not show, whose names in a worker's text say so (R7 of the minor findings in the posted review); a merged candidate has the number of its finding.
-  const hidden = new Set(findings.filter(notShown).map((finding) => finding.finding.number));
   return {
     state,
     review,
@@ -492,7 +490,7 @@ export function formViewOf(input: PullRequestFormInput): FormView {
     recorded,
     names: new Map<string, NamedId>([
       ...refuted(review).map(({ candidate }): [string, NamedId] => [candidate.id, { kind: 'refuted' }]),
-      ...[...brief.numbers].map(([id, number]): [string, NamedId] => [id, hidden.has(number) ? { kind: 'finding', number, notShown: true } : { kind: 'finding', number }]),
+      ...[...brief.numbers].map(([id, number]): [string, NamedId] => [id, { kind: 'finding', number }]),
     ]),
     input,
   };
