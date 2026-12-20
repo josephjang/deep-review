@@ -1,4 +1,4 @@
-import { emptyUsageSummary, readEvents, type Decoded, type LaunchPlan, type RuntimeAdapter, type ShellRun, type UsageSummary, type WorkerCommand, type WorkerOutputs } from './adapter.ts';
+import { emptyUsageSummary, readEvents, type Decoded, type DecodedResult, type LaunchPlan, type RuntimeAdapter, type ShellRun, type UsageSummary, type WorkerCommand, type WorkerOutputs } from './adapter.ts';
 import { codexLimit, codexLimitReason } from './codex-limits.ts';
 import type { Invocation } from './contract.ts';
 import { pinVariables, spellingsOf, withoutVariables } from './environment.ts';
@@ -647,7 +647,8 @@ export function decodeCodex(_invocation: Invocation, plan: LaunchPlan, outputs: 
   const facts = readStream(outputs.stdoutLines);
   const { sessionIds, usage } = facts;
   const runs = facts.malformed === null ? facts.runs : null;
-  const failed = (error: string): Decoded => ({ sessionIds, usage, denials: null, runs, result: { kind: 'failed', error } });
+  const decoded = (result: DecodedResult): Decoded => ({ sessionIds, usage, denials: null, runs, result });
+  const failed = (error: string): Decoded => decoded({ kind: 'failed', error });
 
   if (facts.malformed !== null) return failed(facts.malformed);
   const refusals = [...outputs.stderr.matchAll(refusedCommand)].map((match) => match[1]!.trim());
@@ -669,7 +670,7 @@ export function decodeCodex(_invocation: Invocation, plan: LaunchPlan, outputs: 
   if (facts.turnFailed !== null) {
     // A limit the provider put on the account ends the turn too: no fault of the unit's, which the planner blocks on at once (R14 of resumable runs). Only the message of the first turn.failed is read, never an error event alone, which a turn that completes can also carry (D2 of the limits of Codex).
     const limit = codexLimit(facts.turnFailed);
-    if (limit !== null) return { sessionIds, usage, denials: null, runs, result: { kind: 'limit', error: codexLimitReason(limit), reset: limit.reset } };
+    if (limit !== null) return decoded({ kind: 'limit', error: codexLimitReason(limit), reset: limit.reset });
     return failed(`Codex reported turn.failed: ${facts.turnFailed}`);
   }
   if (facts.completedTurns !== 1 || facts.lastType !== 'turn.completed') {
@@ -690,7 +691,7 @@ export function decodeCodex(_invocation: Invocation, plan: LaunchPlan, outputs: 
   } catch (error) {
     return failed(`Codex wrote a final message that is not JSON: ${(error as Error).message}`);
   }
-  return { sessionIds, usage, denials: null, runs, result: { kind: 'answer', value } };
+  return decoded({ kind: 'answer', value });
 }
 
 /**
