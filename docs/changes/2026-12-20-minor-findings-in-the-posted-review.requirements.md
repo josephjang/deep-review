@@ -154,9 +154,11 @@ Each of the 2 settings accepts 3 values: `individual`, `listed` and `counted`. T
 
 A value says what the posted review gives for a finding. It does not name a form of one medium.
 
-- `individual`: the finding has a place of its own in the review. A person reads it there and answers it there.
-- `listed`: the finding has no place of its own. The review lists it with the other minor findings, and its full text is one step away.
-- `counted`: the review gives no text of the finding. The first part of the review gives the count of such findings.
+With `individual`, the finding has a place of its own in the review. A person reads it there and answers it there.
+
+With `listed`, the finding has no place of its own. The review lists it with the other minor findings, and its full text is one step away.
+
+With `counted`, the review gives no text of the finding. The first part of the review gives the count of such findings.
 
 R4 and R5 give the form of each value in the review on a pull request. A later surface gives its own form to the same values. The value `counted` of `publish.minor.ask` is an experiment ([PD14](#pd14-the-value-counted-is-open-for-the-minor-questions-as-an-experiment)).
 
@@ -172,11 +174,9 @@ A run of a pull request records the 2 values and their layers before its first w
 
 The settings have no effect on each other finding. A critical or major finding keeps its place. A finding that deep-review left as is stays in its fold.
 
-With `counted`, the review leaves out a minor fix only when these 3 things are true when `publish` makes the review.
+With `counted`, the review leaves out a minor fix only when 3 things are true when `publish` makes the review. Its verdict is `CONFIRMED`, the fix does not depart from a written rule, and it needs nothing from a person.
 
-- Its verdict is `CONFIRMED`.
-- The fix does not depart from a written rule.
-- It needs nothing from a person. This is the value "nothing" of the second line of a comment ([R17 of the status first](2026-12-15-review-body-status-first.requirements.md#r17-one-helper-says-what-a-finding-needs-from-a-person)). For a fix with no departure, this means that no choice of a verifier waits for a person. An origin of a person never contradicts a decided fix. A contradiction applies only to a finding that the decider left ([R20 of what a review asks](2026-12-06-what-a-review-asks.requirements.md#r20-an-origin-of-a-person-can-contradict-the-reason-of-a-decision)).
+The third condition is the value "nothing" of the second line of a comment ([R17 of the status first](2026-12-15-review-body-status-first.requirements.md#r17-one-helper-says-what-a-finding-needs-from-a-person)). For a fix with no departure, this means that no choice of a verifier waits for a person. An origin of a person never contradicts a decided fix. A contradiction applies only to a finding that the decider left ([R20 of what a review asks](2026-12-06-what-a-review-asks.requirements.md#r20-an-origin-of-a-person-can-contradict-the-reason-of-a-decision)).
 
 With `counted`, each other minor fix has the form of `listed`. Examples are a fix on a `PLAUSIBLE` verdict, a fix that no verifier examined, and a fix against a written rule.
 
@@ -216,11 +216,7 @@ The list starts with fixed notices when it holds a finding in full. It has one s
 
 One more fixed sentence follows: "This list holds the text of each such finding that is in this review." The words for the layer are the words that the approval block uses. When the general setting gave the value, these words name it (R16).
 
-The Korean notices are these 3 texts:
-
-- "이 리뷰는 수정이 필요한 minor 지적 사항에 줄 댓글을 달지 않습니다. 설정: `publish.minor.fix` = `listed`, 정한 곳: 저장소 설정 파일."
-- "이 리뷰는 질문이 있는 minor 지적 사항에 줄 댓글을 달지 않습니다. 설정: `publish.minor.ask` = `listed`, 정한 곳: 저장소 설정 파일."
-- "이 리뷰에 있는 그런 지적 사항의 본문은 이 목록에 있습니다."
+The Korean notice of the fixes is "이 리뷰는 수정이 필요한 minor 지적 사항에 줄 댓글을 달지 않습니다. 설정: `publish.minor.fix` = `listed`, 정한 곳: 저장소 설정 파일." The Korean notice of the questions is "이 리뷰는 질문이 있는 minor 지적 사항에 줄 댓글을 달지 않습니다. 설정: `publish.minor.ask` = `listed`, 정한 곳: 저장소 설정 파일." The Korean sentence that follows them is "이 리뷰에 있는 그런 지적 사항의 본문은 이 목록에 있습니다."
 
 A finding of the setting with no line on the diff is also in the list, and not under "Findings outside the diff". Thus `listed` puts no text of a finding in view that `individual` does not put in view. But 2 texts in view can be longer with `listed`. In "What needs a person", the words that place a minor finding that waits for a person are "text in the list of the minor findings", and not "comment on that line". The name of such a finding there is also a link. A body that `listed` makes too long also gets the notice at its top that names the pieces that left (R8).
 
@@ -296,21 +292,15 @@ The conditions of each approving policy read the findings of the record, as befo
 
 `publish` records the place of each finding before it posts the review ([R13 of the review on the pull request](2026-11-01-review-on-the-pull-request.requirements.md#r13-the-record-comes-before-the-post-and-a-stop-is-settled-by-its-marker)). After this change, the record has 2 more places: "in the list of the minor findings" and "not in the review". Only the settings give these 2 places. For such a finding, the record also keeps what the diff says of its line, as it does for each other finding. Thus a reader of the record can compute the place of the finding with each value of the settings.
 
-The ledger refuses a record of the places that the recorded values do not permit.
-
-- When a setting is `individual`, no finding of that setting has one of the 2 new places.
-- When a setting is `listed`, no finding of that setting has the place "not in the review".
+The ledger refuses a record of the places that the recorded values do not permit. When a setting is `individual`, no finding of that setting has one of the 2 new places. When a setting is `listed`, no finding of that setting has the place "not in the review".
 
 The ledger also refuses one of the 2 new places for a finding that is not minor. It refuses the place "not in the review" for a fix that departs from a written rule, and for a fix whose verdict is not `CONFIRMED`.
 
 ### R11: The dry run, the log and the commands of the settings give the settings
 
-`publish --dry-run` prints where each finding goes and why ([R14 of the review on the pull request](2026-11-01-review-on-the-pull-request.requirements.md#r14-a-dry-run)). For a finding that a setting moved, it prints one of these 4 lines after the number of the finding:
+`publish --dry-run` prints where each finding goes and why ([R14 of the review on the pull request](2026-11-01-review-on-the-pull-request.requirements.md#r14-a-dry-run)). For a finding that a setting moved, it prints one of 4 lines after the number of the finding.
 
-- "in the list of the minor findings, because publish.minor.fix is listed (the repository's file)"
-- "in the list of the minor findings, because publish.minor.ask is listed (the repository's file)"
-- "not in the review, because publish.minor.fix is counted (the repository's file)"
-- "not in the review, because publish.minor.ask is counted (the repository's file)"
+For a minor fix in the list, the line is "in the list of the minor findings, because publish.minor.fix is listed (the repository's file)". For a minor question in the list, it is "in the list of the minor findings, because publish.minor.ask is listed (the repository's file)". For a minor fix that is not in the review, it is "not in the review, because publish.minor.fix is counted (the repository's file)". For a minor question that is not in the review, it is "not in the review, because publish.minor.ask is counted (the repository's file)".
 
 A fix that `counted` keeps in the list gets the first line, with the value `counted`. A line names the setting of the finding, also when the general setting gave the value. The words in parentheses then name the general setting, such as "(set by publish.minor.all in the repository's file)" (R16). The log of `publish` gives the count of the findings with each of the 2 places. The line that `publish` prints before the URL gives the number of comments, as before this change.
 
@@ -336,20 +326,11 @@ The script uses the recorded places of the posted review. Thus it does not read 
 
 ### R14: The README and the skills
 
-The README says these things:
+The README says that the 2 settings exist, what each value does, and that each default is `individual`. It says that `publish.minor.all` gives one value to each of the 2 settings, with the rule of the layers and Table 4, and that `publish.minor.all` with `counted` also leaves each minor question out of the review. It says which findings each setting applies to, with Table 3, and that the settings do not change what the fix pass fixes or when a review approves.
 
-- that the 2 settings exist, what each value does, and that each default is `individual`
-- that `publish.minor.all` gives one value to each of the 2 settings, with the rule of the layers and Table 4
-- that `publish.minor.all` with `counted` also leaves each minor question out of the review
-- which findings each setting applies to, with Table 3
-- that the settings do not change what the fix pass fixes or when a review approves
-- that `counted` is for an operator who runs the fix pass
-- that with `counted` and no fix pass, no reader of the pull request can read the text of such a fix
-- that with `listed` for the questions, a minor question has no thread, and the operator answers it with `deep-review answer`
-- that `counted` for the questions is an experiment, and that only the operator then reads a minor question
-- that a repository does not let a workflow on `pull_request` take its command line from the change when the change must not set these settings
-- that in a workflow whose checkpoint goes away with the job, no person can read or answer a minor finding that `counted` leaves out
-- that an engine before this change refuses a repository's file that gives one of the settings.
+The README says that `counted` is for an operator who runs the fix pass, and that with `counted` and no fix pass, no reader of the pull request can read the text of such a fix. It says that with `listed` for the questions, a minor question has no thread, and the operator answers it with `deep-review answer`. It says that `counted` for the questions is an experiment, and that only the operator then reads a minor question.
+
+The README says that a repository does not let a workflow on `pull_request` take its command line from the change when the change must not set these settings. It says that in a workflow whose checkpoint goes away with the job, no person can read or answer a minor finding that `counted` leaves out. It also says that an engine before this change refuses a repository's file that gives one of the settings.
 
 The table of the settings in the README gets a row for each of the 2 settings and a row for the general setting. The skills are the texts that tell Claude Code and Codex how to run deep-review. They do not describe the place of a finding, so the skills do not change.
 
@@ -359,11 +340,15 @@ The acceptance runs are real runs, as principle 12 requires. No acceptance run t
 
 The acceptance has 5 parts.
 
-1. Run the checks of the repository. They include a test of each cell of Table 3 and a test of R3 on the bytes. They also include a test of the rule of the ledger of R10 and a test of each row of Table 4.
-2. Apply the script of R13 to each recorded run of the earlier acceptance runs that `publish` posted. Use 3 pairs of values: `listed` for the fixes only, `listed` for each setting, and `counted` for each setting. This part starts no model. It gives [M1](#m1-the-line-comments-for-each-pair-of-values-on-recorded-runs).
-3. Review a pull request of the public copy `deep-review/linkding` with `--set publish.minor.all=listed`, which gives `listed` to each of the 2 settings. Run `publish --dry-run`, then post the review. The review must have no line comment for a minor finding. Its list must hold each minor fix and each minor question in full, below the notices of R4. The item of a minor question in "What needs a person" must link it. A second `publish` must post nothing.
-4. Review the same pull request with `--set publish.minor.fix=counted`, `--set publish.minor.ask=counted` and `--set review.language=ko`. Run `publish --dry-run`, read the Korean words of R4, R5 and R7, then post the review. The 2 lines of R5 must give the counts of the fixes and of the questions that the review leaves out. A fix on a `PLAUSIBLE` verdict must be in the list. The review must give no text of a minor question.
-5. Continue the run of part 4 into its fix pass with `--fix`. The fix pass must fix each minor fix that the review does not show and that the demand still asks. `deep-review commit` makes one commit for each revision of the fix pass. A revision names one finding or more ([R6 and R17 of the fix pass](2026-10-01-fix-pass.requirements.md)). Each such fix must be in one of these commits. Record what the fix pass does with each minor question that the review does not show ([M6](#m6-what-happens-to-a-minor-question-that-the-review-does-not-show)).
+Part 1 runs the checks of the repository. They include a test of each cell of Table 3 and a test of R3 on the bytes. They also include a test of the rule of the ledger of R10 and a test of each row of Table 4.
+
+Part 2 applies the script of R13 to each recorded run of the earlier acceptance runs that `publish` posted. It uses 3 pairs of values: `listed` for the fixes only, `listed` for each setting, and `counted` for each setting. This part starts no model. It gives [M1](#m1-the-line-comments-for-each-pair-of-values-on-recorded-runs).
+
+Part 3 reviews a pull request of the public copy `deep-review/linkding` with `--set publish.minor.all=listed`, which gives `listed` to each of the 2 settings. It runs `publish --dry-run`, then posts the review. The review must have no line comment for a minor finding. Its list must hold each minor fix and each minor question in full, below the notices of R4. The item of a minor question in "What needs a person" must link it. A second `publish` must post nothing.
+
+Part 4 reviews the same pull request with `--set publish.minor.fix=counted`, `--set publish.minor.ask=counted` and `--set review.language=ko`. It runs `publish --dry-run`, reads the Korean words of R4, R5 and R7, then posts the review. The 2 lines of R5 must give the counts of the fixes and of the questions that the review leaves out. A fix on a `PLAUSIBLE` verdict must be in the list. The review must give no text of a minor question.
+
+Part 5 continues the run of part 4 into its fix pass with `--fix`. The fix pass must fix each minor fix that the review does not show and that the demand still asks. `deep-review commit` makes one commit for each revision of the fix pass. A revision names one finding or more ([R6 and R17 of the fix pass](2026-10-01-fix-pass.requirements.md)). Each such fix must be in one of these commits. Part 5 also records what the fix pass does with each minor question that the review does not show ([M6](#m6-what-happens-to-a-minor-question-that-the-review-does-not-show)).
 
 Parts 3 and 4 need a change with 2 or more minor fixes and one minor question. One or more of the fixes must be on the diff. Part 4 also needs one minor fix with the 3 conditions of `counted`, and one minor fix on a `PLAUSIBLE` verdict. If a run does not give such findings, record the run and use a different pull request of the copy.
 
@@ -670,8 +655,9 @@ With `counted` for the questions, the posted review leaves each minor question o
 
 For this value, the proposal also departs from 2 sentences of the principles, with the same reason. [M6](#m6-what-happens-to-a-minor-question-that-the-review-does-not-show) measures the result.
 
-- Principle 7 says: "The pull request is the surface on which a person answers." With this value, a reader of the pull request cannot answer a minor question, because the review does not show it.
-- Principle 5 says: "Each surface of the review starts with the status, the core of the change, the questions, and the departures." With this value, the posted review gives only the count of the minor questions.
+Principle 7 says: "The pull request is the surface on which a person answers." With this value, a reader of the pull request cannot answer a minor question, because the review does not show it.
+
+Principle 5 says: "Each surface of the review starts with the status, the core of the change, the questions, and the departures." With this value, the posted review gives only the count of the minor questions.
 
 Three things limit the departure. A person writes the setting, and the default does not use the value. The first part of the review gives the count of the questions that it does not show (R5). The report of the run is a different surface, and it shows each question in its first part, as before this change.
 
