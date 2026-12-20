@@ -21643,9 +21643,9 @@ function originFaultsV2(decision, entry) {
   if (decision.match !== null && blankOriginText(decision.match.reason)) faults.push("gives a match whose reason is blank; state in one sentence why the earlier finding names the same defect");
   return faults;
 }
-function refineApprovalPublication(limitsOf) {
+function refineApprovalPublication(limitsOf, placesRule = refinePlaces) {
   return (prepared2, context) => {
-    refinePlaces(prepared2, context);
+    placesRule(prepared2, context);
     const problem = approvalProblem(prepared2.event, prepared2.approval, limitsOf);
     if (problem !== null) context.addIssue({ code: "custom", message: problem, path: ["approval"] });
     const findings = prepared2.approval.conditions.findings;
@@ -21672,7 +21672,15 @@ function contextSettingsSchema(names2, valuesShape) {
     refineContextLayer(recorded, context);
   });
 }
-var reviewVocabularyV1, vocabulary, angleSchema, finderAngleSchema, phaseSchema, candidatePhaseSchema, deduplicationPhaseSchema, verificationPhaseSchema, phaseOutcomeSchema, recordedBlockerCodeSchema, verdictSchema, severitySchema, reviewIdentifiersV1, candidateIdSchema, groupIdSchema, unitKeySchema, recordedTextLengthV1, recordedTextSchema, runCreatedV1, runAbandonedV1, commitId, frozenFileSchema, scopeFileSchema, scopeRequestSchema, scopeModeSchema, scopeCapturedV1, effortSchema, accessSchema, deniedToolSchema, sessionIdSchema, workerLaunchedV1, workerOutcomeSchema, workerFinishedV1, workerLostV1, pinnedRoleSchema, reviewConfiguredV1, limitsChangedV1, phaseStartedV1, blockerSchema, phaseFinishedV1, worktreeCheckedV1, recordedCandidateSchema, leadSchema, candidatesRecordedFields, candidatesRecordedV1, changeTextLengthV1, changeTextSchema, changeSourceSchema, changeWhyFromCountV1, changeRestsOnCountV1, changeConditionFilesCountV1, changeConditionSchema, changeReadingSchema, candidatesRecordedV2, changeReadingSchemaV2, candidatesRecordedV3, attemptFailedV1, angleFailedV1, deduplicationRecordedV1, verificationPlannedV1, verdictsRecordedV1, groupUnverifiedV1, rankedFindingSchema, rankingRecordedV1, spendSchema, reportWrittenV1, reviewVocabularyV2, reviewIdentifiersV2, vocabularyV2, phaseSchemaV2, checkPhaseSchemaV2, editingPhaseSchemaV2, checkKindSchemaV2, clusterIdSchemaV2, batchKeySchemaV2, blockerSchemaV2, reviewConfiguredV2, phaseStartedV2, phaseFinishedV2, maxStraysPerCheck, worktreeCheckedV2, attemptFailedV2, workerLostV2, reportWrittenV2, fixesPlannedV1, fixesReplannedV1, plannedCheckSchema, checksPlannedV1, checkRanV1, commitMessageSchema, fixedFindingSchema, fixRecordedV1, revisedFileSchema, treeRevisedV1, unitUnattemptedV1, commitsCreatedV1, reviewVocabularyV3, vocabularyV3, phaseSchemaV3, checkKindSchemaV3, checkBaseSchemaV3, blockerSchemaV3, reviewConfiguredV3, codexWindowsSandboxesV4, reviewConfiguredV4, phaseStartedV3, phaseFinishedV3, worktreeCheckedV3, attemptFailedV3, workerLostV3, reportWrittenV3, surveyPathSchema, conventionSourceSchema, userRuleDecisionSchema, surveyedCheckSchema, surveyRecordedV1, surveyFailedV1, plannedCheckSchemaV2, checksPlannedV2, reviewVocabularyV4, vocabularyV4, phaseSchemaV4, reviewConfiguredV5, phaseStartedV4, phaseFinishedV4, worktreeCheckedV4, attemptFailedV4, workerLostV4, reportWrittenV4, decisionText, decidedFix, decidedLeave, decidedAsk, decidedDeparture, recordedDecisionSchema, decisionsRecordedV1, reviewVocabularyV5, vocabularyV5, blockerSchemaV5, phaseFinishedV5, attemptFailedV5, claimedPathSchema, maxClaimFilesPerEvent, pathsOnce, filesClaimedV1, claimsLostV1, fixPinnedV1, reviewVocabularyV6, vocabularyV6, phaseSchemaV6, editingPhaseSchemaV6, checkPhaseSchemaV6, phaseStartedV5, phaseFinishedV6, worktreeCheckedV5, attemptFailedV6, workerLostV5, reportWrittenV5, treeRevisedV2, fixRecordedV2, checkRanV2, answerSchemaV1, answerNoteLengthV1, answerRecordedV1, answerPassV1, recordedSettingsV1, settingLayerSchemaV1, fileLayerSchemaV1, settingNameSchemaV1, settingTextSchemaV1, recordedCheckSettingV1, settingLayersSchemaV1, runtimeLayersMatch, settingsSourcesShapeV1, sourcesProblem, refineSources, settingsRecordedV1, reviewConfiguredV6, scopeRequestSchemaV2, scopeCapturedV2, plannedCheckSchemaV3, checksPlannedV3, fixSettingsRecordedV1, fixPinnedV2, reviewVocabularyV7, vocabularyV7, attemptNumber, checkStartedV1, checkRanV3, restoredFileSchemaV1, treeRestoredV1, worktreeCheckedV6, attemptFailedV7, fixReopenedV1, commitsPreparedV1, commitsDroppedV1, reviewVocabularyV8, vocabularyV8, phaseSchemaV8, editingPhaseSchemaV8, reviewConfiguredV7, phaseStartedV6, phaseFinishedV7, worktreeCheckedV7, attemptFailedV8, workerLostV6, reportWrittenV6, treeRevisedV3, fixRecordedV3, unitUnattemptedV2, fixReopenedV2, documentationItemIdSchema, documentationSearchId, documentationItemSchemaV1, documentationPlannedV1, reviewVocabularyV9, vocabularyV9, phaseSchemaV9, checkPhaseSchemaV9, reviewConfiguredV8, phaseStartedV7, phaseFinishedV8, worktreeCheckedV8, checkStartedV2, checkRanV4, comparisonWordsLengthV1, fixRecordedV4, reportWrittenV7, reviewVocabularyV10, verdictBasisSchemaV10, reviewConfiguredV9, citedRunLimitsV1, frozenProbeSchemaV1, citedRunFieldsV1, foundRunFieldsV1, verdictsRecordedV2, validationRunSchemaV1, fixedFindingSchemaV2, fixRecordedV5, reviewVocabularyV11, vocabularyV11, phaseSchemaV11, phaseStartedV8, phaseFinishedV9, worktreeCheckedV9, attemptFailedV9, workerLostV7, reportWrittenV8, githubHostSchemaV1, githubNameSchemaV1, pullRequestTargetSchemaV1, githubUrlSchemaV1, scopeRequestSchemaV3, pullRequestFactsSchemaV1, scopeCapturedV3, recordedSettingsV2, settingNameSchemaV2, languageTagSchemaV1, settingsRecordedV2, reviewConfiguredV10, partFailuresSchemaV1, droppedPartSchemaV1, partName, refineExplanation, explanationRecordedV1, reviewVocabularyV12, vocabularyV12, reviewConfiguredV11, verifierNoteLengthV1, verifierNoteSchemaV1, unconfirmedSchemaV1, verdictsRecordedV3, droppedPartSchemaV2, explanationRecordedV2, publicationMarkerSchemaV1, publishPreparedShapeV1, publishPreparedV1, githubItemSchemaV1, publishPostedShapeV1, eachFindingOneComment, publishPostedV1, publishDroppedV1, reviewVocabularyV13, vocabularyV13, settledChoiceSchemaV1, settlementRulesV1, blankText, blankOriginText, recordedFixV1, recordedLeaveV1, recordedAskV1, decidedLeaveV2, recordedDecisionSchemaV2, decisionsRecordedV2, reviewVocabularyV14, vocabularyV14, reviewConfiguredV12, droppedPartSchemaV3, explanationRecordedV3, reviewVocabularyV15, vocabularyV15, reviewConfiguredV13, droppedPartSchemaV4, explanationRecordedV4, reviewVocabularyV16, vocabularyV16, riskGradeSchemaV1, reviewConfiguredV14, reviewConfiguredV15, assessmentLimitsV1, assessmentRecordedV1, assessmentFailedV1, riskGradedV1, droppedPartSchemaV5, explanationRecordedV5, recordedSettingsV3, settingNameSchemaV3, approvalPolicySchemaV1, settingsRecordedV3, reviewConfiguredV16, approvalVocabularyV1, reviewEventSchemaV1, approvalReasonSchemaV1, approvalLimitsV1, githubLoginSchemaV1, approvalFindingsLimitV1, conditionHolds, approvalConditionsSchemaV1, conditionReasonsV1, approvalDecisionSchemaV1, limitsV1Of, publishPreparedV2, publishPostedV2, reviewVocabularyV17, vocabularyV17, originSchemaV1, deciderOriginSchemaV1, recordedFixV2, recordedLeaveV2, recordedAskV2, recordedDecisionSchemaV3, decisionsRecordedV3, originJudgedV1, reviewVocabularyV18, vocabularyV18, existingSettingNamesV1, recordedSettingsV4, recordedSettingsV5, settingNameSchemaV4, settingNameSchemaV5, existingValuesShapeV1, refineExistingLayers, settingsRecordedV4, settingsRecordedV5, reviewConfiguredV17, reviewConfiguredV18, runIdSchemaV1, carriedEntriesLimitV1, carriedEntrySchemaV1, originsCarriedV1, decisionMatchSchemaV1, recordedFixV3, recordedLeaveV3, recordedAskV3, recordedDecisionSchemaV4, decisionsRecordedV4, originSourceSchemaV1, approvalConditionsSchemaV2, approvalDecisionSchemaV2, publishPreparedV3, reviewVocabularyV19, vocabularyV19, phaseSchemaV19, phaseStartedV9, phaseFinishedV10, worktreeCheckedV10, attemptFailedV10, workerLostV8, reportWrittenV9, relatedListLimitV1, relatedSettingNamesV1, recordedSettingsV6, recordedSettingsV7, settingNameSchemaV6, settingNameSchemaV7, relatedValuesShapeV1, refineRelatedLayers, settingsRecordedV6, settingsRecordedV7, reviewConfiguredV19, reviewConfiguredV20, recordedSettingsV8, recordedSettingsV9, contextIdentityV1, contextListV1, settingsRecordedV8, settingsRecordedV9, reviewConfiguredV21, reviewConfiguredV22, recordedSettingsV10, approvalPolicySchemaV2, settingsRecordedV10, reviewConfiguredV23, approvalLimitsV2, approvalDecisionSchemaV3, publishPreparedV4, relatedLimitsV1, relatedRevisionSchemaV1, relatedSourceSchemaV1, relatedSourceSchemaV2, relatedEntrySchemaV1, relatedEntrySchemaV2, relatedNamedV1, relatedNamedV2, relatedCommitSchemaV1, relatedDetailSchemaV1, contextLimitsV1, contextCausesV1, contextPreparationFieldsV1, contextCommitFieldsV1, contextObjectSourceV1, contextDocumentsV1, relatedContextV1, relatedResolutionSchemaV1, relatedFetchSchemaV1, relatedResolvedV1, relatedFailedV1, relatedLostV1, citedLimitV1, relatedCitedV1, eventRegistry;
+function refinePlacesV5(prepared2, context) {
+  const findings = prepared2.places.map((place) => place.finding);
+  if (new Set(findings).size !== findings.length) context.addIssue({ code: "custom", message: "each finding has one place", path: ["places"] });
+  prepared2.places.forEach((place, index2) => {
+    const accepted = place.place === "line" ? place.reason === "on-the-diff" : place.place === "body" ? place.reason !== "on-the-diff" : place.reason !== "left";
+    if (!accepted) context.addIssue({ code: "custom", message: `a finding has the place ${place.place} with the reason ${place.reason}, which Table 2 does not accept`, path: ["places", index2] });
+  });
+}
+var reviewVocabularyV1, vocabulary, angleSchema, finderAngleSchema, phaseSchema, candidatePhaseSchema, deduplicationPhaseSchema, verificationPhaseSchema, phaseOutcomeSchema, recordedBlockerCodeSchema, verdictSchema, severitySchema, reviewIdentifiersV1, candidateIdSchema, groupIdSchema, unitKeySchema, recordedTextLengthV1, recordedTextSchema, runCreatedV1, runAbandonedV1, commitId, frozenFileSchema, scopeFileSchema, scopeRequestSchema, scopeModeSchema, scopeCapturedV1, effortSchema, accessSchema, deniedToolSchema, sessionIdSchema, workerLaunchedV1, workerOutcomeSchema, workerFinishedV1, workerLostV1, pinnedRoleSchema, reviewConfiguredV1, limitsChangedV1, phaseStartedV1, blockerSchema, phaseFinishedV1, worktreeCheckedV1, recordedCandidateSchema, leadSchema, candidatesRecordedFields, candidatesRecordedV1, changeTextLengthV1, changeTextSchema, changeSourceSchema, changeWhyFromCountV1, changeRestsOnCountV1, changeConditionFilesCountV1, changeConditionSchema, changeReadingSchema, candidatesRecordedV2, changeReadingSchemaV2, candidatesRecordedV3, attemptFailedV1, angleFailedV1, deduplicationRecordedV1, verificationPlannedV1, verdictsRecordedV1, groupUnverifiedV1, rankedFindingSchema, rankingRecordedV1, spendSchema, reportWrittenV1, reviewVocabularyV2, reviewIdentifiersV2, vocabularyV2, phaseSchemaV2, checkPhaseSchemaV2, editingPhaseSchemaV2, checkKindSchemaV2, clusterIdSchemaV2, batchKeySchemaV2, blockerSchemaV2, reviewConfiguredV2, phaseStartedV2, phaseFinishedV2, maxStraysPerCheck, worktreeCheckedV2, attemptFailedV2, workerLostV2, reportWrittenV2, fixesPlannedV1, fixesReplannedV1, plannedCheckSchema, checksPlannedV1, checkRanV1, commitMessageSchema, fixedFindingSchema, fixRecordedV1, revisedFileSchema, treeRevisedV1, unitUnattemptedV1, commitsCreatedV1, reviewVocabularyV3, vocabularyV3, phaseSchemaV3, checkKindSchemaV3, checkBaseSchemaV3, blockerSchemaV3, reviewConfiguredV3, codexWindowsSandboxesV4, reviewConfiguredV4, phaseStartedV3, phaseFinishedV3, worktreeCheckedV3, attemptFailedV3, workerLostV3, reportWrittenV3, surveyPathSchema, conventionSourceSchema, userRuleDecisionSchema, surveyedCheckSchema, surveyRecordedV1, surveyFailedV1, plannedCheckSchemaV2, checksPlannedV2, reviewVocabularyV4, vocabularyV4, phaseSchemaV4, reviewConfiguredV5, phaseStartedV4, phaseFinishedV4, worktreeCheckedV4, attemptFailedV4, workerLostV4, reportWrittenV4, decisionText, decidedFix, decidedLeave, decidedAsk, decidedDeparture, recordedDecisionSchema, decisionsRecordedV1, reviewVocabularyV5, vocabularyV5, blockerSchemaV5, phaseFinishedV5, attemptFailedV5, claimedPathSchema, maxClaimFilesPerEvent, pathsOnce, filesClaimedV1, claimsLostV1, fixPinnedV1, reviewVocabularyV6, vocabularyV6, phaseSchemaV6, editingPhaseSchemaV6, checkPhaseSchemaV6, phaseStartedV5, phaseFinishedV6, worktreeCheckedV5, attemptFailedV6, workerLostV5, reportWrittenV5, treeRevisedV2, fixRecordedV2, checkRanV2, answerSchemaV1, answerNoteLengthV1, answerRecordedV1, answerPassV1, recordedSettingsV1, settingLayerSchemaV1, fileLayerSchemaV1, settingNameSchemaV1, settingTextSchemaV1, recordedCheckSettingV1, settingLayersSchemaV1, runtimeLayersMatch, settingsSourcesShapeV1, sourcesProblem, refineSources, settingsRecordedV1, reviewConfiguredV6, scopeRequestSchemaV2, scopeCapturedV2, plannedCheckSchemaV3, checksPlannedV3, fixSettingsRecordedV1, fixPinnedV2, reviewVocabularyV7, vocabularyV7, attemptNumber, checkStartedV1, checkRanV3, restoredFileSchemaV1, treeRestoredV1, worktreeCheckedV6, attemptFailedV7, fixReopenedV1, commitsPreparedV1, commitsDroppedV1, reviewVocabularyV8, vocabularyV8, phaseSchemaV8, editingPhaseSchemaV8, reviewConfiguredV7, phaseStartedV6, phaseFinishedV7, worktreeCheckedV7, attemptFailedV8, workerLostV6, reportWrittenV6, treeRevisedV3, fixRecordedV3, unitUnattemptedV2, fixReopenedV2, documentationItemIdSchema, documentationSearchId, documentationItemSchemaV1, documentationPlannedV1, reviewVocabularyV9, vocabularyV9, phaseSchemaV9, checkPhaseSchemaV9, reviewConfiguredV8, phaseStartedV7, phaseFinishedV8, worktreeCheckedV8, checkStartedV2, checkRanV4, comparisonWordsLengthV1, fixRecordedV4, reportWrittenV7, reviewVocabularyV10, verdictBasisSchemaV10, reviewConfiguredV9, citedRunLimitsV1, frozenProbeSchemaV1, citedRunFieldsV1, foundRunFieldsV1, verdictsRecordedV2, validationRunSchemaV1, fixedFindingSchemaV2, fixRecordedV5, reviewVocabularyV11, vocabularyV11, phaseSchemaV11, phaseStartedV8, phaseFinishedV9, worktreeCheckedV9, attemptFailedV9, workerLostV7, reportWrittenV8, githubHostSchemaV1, githubNameSchemaV1, pullRequestTargetSchemaV1, githubUrlSchemaV1, scopeRequestSchemaV3, pullRequestFactsSchemaV1, scopeCapturedV3, recordedSettingsV2, settingNameSchemaV2, languageTagSchemaV1, settingsRecordedV2, reviewConfiguredV10, partFailuresSchemaV1, droppedPartSchemaV1, partName, refineExplanation, explanationRecordedV1, reviewVocabularyV12, vocabularyV12, reviewConfiguredV11, verifierNoteLengthV1, verifierNoteSchemaV1, unconfirmedSchemaV1, verdictsRecordedV3, droppedPartSchemaV2, explanationRecordedV2, publicationMarkerSchemaV1, publishPreparedShapeV1, publishPreparedV1, githubItemSchemaV1, publishPostedShapeV1, eachFindingOneComment, publishPostedV1, publishDroppedV1, reviewVocabularyV13, vocabularyV13, settledChoiceSchemaV1, settlementRulesV1, blankText, blankOriginText, recordedFixV1, recordedLeaveV1, recordedAskV1, decidedLeaveV2, recordedDecisionSchemaV2, decisionsRecordedV2, reviewVocabularyV14, vocabularyV14, reviewConfiguredV12, droppedPartSchemaV3, explanationRecordedV3, reviewVocabularyV15, vocabularyV15, reviewConfiguredV13, droppedPartSchemaV4, explanationRecordedV4, reviewVocabularyV16, vocabularyV16, riskGradeSchemaV1, reviewConfiguredV14, reviewConfiguredV15, assessmentLimitsV1, assessmentRecordedV1, assessmentFailedV1, riskGradedV1, droppedPartSchemaV5, explanationRecordedV5, recordedSettingsV3, settingNameSchemaV3, approvalPolicySchemaV1, settingsRecordedV3, reviewConfiguredV16, approvalVocabularyV1, reviewEventSchemaV1, approvalReasonSchemaV1, approvalLimitsV1, githubLoginSchemaV1, approvalFindingsLimitV1, conditionHolds, approvalConditionsSchemaV1, conditionReasonsV1, approvalDecisionSchemaV1, limitsV1Of, publishPreparedV2, publishPostedV2, reviewVocabularyV17, vocabularyV17, originSchemaV1, deciderOriginSchemaV1, recordedFixV2, recordedLeaveV2, recordedAskV2, recordedDecisionSchemaV3, decisionsRecordedV3, originJudgedV1, reviewVocabularyV18, vocabularyV18, existingSettingNamesV1, recordedSettingsV4, recordedSettingsV5, settingNameSchemaV4, settingNameSchemaV5, existingValuesShapeV1, refineExistingLayers, settingsRecordedV4, settingsRecordedV5, reviewConfiguredV17, reviewConfiguredV18, runIdSchemaV1, carriedEntriesLimitV1, carriedEntrySchemaV1, originsCarriedV1, decisionMatchSchemaV1, recordedFixV3, recordedLeaveV3, recordedAskV3, recordedDecisionSchemaV4, decisionsRecordedV4, originSourceSchemaV1, approvalConditionsSchemaV2, approvalDecisionSchemaV2, publishPreparedV3, reviewVocabularyV19, vocabularyV19, phaseSchemaV19, phaseStartedV9, phaseFinishedV10, worktreeCheckedV10, attemptFailedV10, workerLostV8, reportWrittenV9, relatedListLimitV1, relatedSettingNamesV1, recordedSettingsV6, recordedSettingsV7, settingNameSchemaV6, settingNameSchemaV7, relatedValuesShapeV1, refineRelatedLayers, settingsRecordedV6, settingsRecordedV7, reviewConfiguredV19, reviewConfiguredV20, recordedSettingsV8, recordedSettingsV9, contextIdentityV1, contextListV1, settingsRecordedV8, settingsRecordedV9, reviewConfiguredV21, reviewConfiguredV22, recordedSettingsV10, approvalPolicySchemaV2, settingsRecordedV10, reviewConfiguredV23, approvalLimitsV2, approvalDecisionSchemaV3, publishPreparedV4, reviewVocabularyV20, vocabularyV20, minorSettingNamesV1, recordedSettingsV11, minorValueSchemaV1, refineMinorLayers, settingsRecordedV11, reviewConfiguredV24, publishPreparedV5, relatedLimitsV1, relatedRevisionSchemaV1, relatedSourceSchemaV1, relatedSourceSchemaV2, relatedEntrySchemaV1, relatedEntrySchemaV2, relatedNamedV1, relatedNamedV2, relatedCommitSchemaV1, relatedDetailSchemaV1, contextLimitsV1, contextCausesV1, contextPreparationFieldsV1, contextCommitFieldsV1, contextObjectSourceV1, contextDocumentsV1, relatedContextV1, relatedResolutionSchemaV1, relatedFetchSchemaV1, relatedResolvedV1, relatedFailedV1, relatedLostV1, citedLimitV1, relatedCitedV1, eventRegistry;
 var init_events = __esm({
   "src/checkpoint/events.ts"() {
     "use strict";
@@ -24031,6 +24039,38 @@ var init_events = __esm({
       event: reviewEventSchemaV1,
       approval: approvalDecisionSchemaV3
     }).superRefine(refineApprovalPublication((policy) => approvalLimitsV2[policy]));
+    reviewVocabularyV20 = {
+      ...reviewVocabularyV19,
+      findingPlaces: ["line", "body", "minor-list", "not-in-the-review"]
+    };
+    vocabularyV20 = reviewVocabularyV20;
+    minorSettingNamesV1 = ["publish.minor.all", "publish.minor.fix", "publish.minor.ask"];
+    recordedSettingsV11 = {
+      names: [...recordedSettingsV10.names, ...minorSettingNamesV1],
+      minorValues: ["individual", "listed", "counted"]
+    };
+    minorValueSchemaV1 = external_exports.enum(recordedSettingsV11.minorValues);
+    refineMinorLayers = (recorded, context) => {
+      if (!minorSettingNamesV1.every((name) => recorded.layers[name] !== void 0)) context.addIssue({ code: "custom", message: "the layer of each setting of the minor findings is recorded", path: ["layers"] });
+      if (recorded.values["publish.minor.all"] === null !== (recorded.layers["publish.minor.all"] === "default")) context.addIssue({ code: "custom", message: "the general setting of the minor findings has a value exactly when a layer above the default sets it", path: ["values", "publish.minor.all"] });
+    };
+    settingsRecordedV11 = contextSettingsSchema(recordedSettingsV11.names, {
+      ...settingsRecordedV10.shape.values.shape,
+      "publish.minor.all": minorValueSchemaV1.nullable(),
+      "publish.minor.fix": minorValueSchemaV1,
+      "publish.minor.ask": minorValueSchemaV1
+    }).superRefine(refineMinorLayers);
+    reviewConfiguredV24 = external_exports.strictObject({ ...reviewConfiguredV4.shape, settings: settingsRecordedV11 }).superRefine(refineRecordedConfiguration);
+    publishPreparedV5 = external_exports.strictObject({
+      ...publishPreparedShapeV1,
+      places: external_exports.array(external_exports.strictObject({
+        finding: candidateIdSchema,
+        place: external_exports.enum(vocabularyV20.findingPlaces),
+        reason: external_exports.enum(vocabularyV11.placeReasons)
+      })).max(2e3),
+      event: reviewEventSchemaV1,
+      approval: approvalDecisionSchemaV3
+    }).superRefine(refineApprovalPublication((policy) => approvalLimitsV2[policy], refinePlacesV5));
     relatedLimitsV1 = { entries: 20, read: 5, repository: 300, revision: 300, reason: 500, quote: 1e3, note: 1e3, path: 1e3, detail: 300 };
     relatedRevisionSchemaV1 = external_exports.strictObject({ kind: external_exports.enum(vocabularyV19.revisionKinds), name: external_exports.string().min(1).max(relatedLimitsV1.revision) });
     relatedSourceSchemaV1 = external_exports.discriminatedUnion("kind", [
@@ -24160,7 +24200,7 @@ var init_events = __esm({
       "worker.launched": { 1: { schema: workerLaunchedV1 } },
       "worker.finished": { 1: { schema: workerFinishedV1 } },
       "worker.lost": { 1: { schema: workerLostV1 }, 2: { schema: workerLostV2 }, 3: { schema: workerLostV3 }, 4: { schema: workerLostV4 }, 5: { schema: workerLostV5 }, 6: { schema: workerLostV6 }, 7: { schema: workerLostV7 }, 8: { schema: workerLostV8 } },
-      "review.configured": { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 }, 16: { schema: reviewConfiguredV16 }, 17: { schema: reviewConfiguredV17 }, 18: { schema: reviewConfiguredV18 }, 19: { schema: reviewConfiguredV19 }, 20: { schema: reviewConfiguredV20 }, 21: { schema: reviewConfiguredV21 }, 22: { schema: reviewConfiguredV22 }, 23: { schema: reviewConfiguredV23 } },
+      "review.configured": { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 }, 16: { schema: reviewConfiguredV16 }, 17: { schema: reviewConfiguredV17 }, 18: { schema: reviewConfiguredV18 }, 19: { schema: reviewConfiguredV19 }, 20: { schema: reviewConfiguredV20 }, 21: { schema: reviewConfiguredV21 }, 22: { schema: reviewConfiguredV22 }, 23: { schema: reviewConfiguredV23 }, 24: { schema: reviewConfiguredV24 } },
       "limits.changed": { 1: { schema: limitsChangedV1 } },
       "phase.started": { 1: { schema: phaseStartedV1 }, 2: { schema: phaseStartedV2 }, 3: { schema: phaseStartedV3 }, 4: { schema: phaseStartedV4 }, 5: { schema: phaseStartedV5 }, 6: { schema: phaseStartedV6 }, 7: { schema: phaseStartedV7 }, 8: { schema: phaseStartedV8 }, 9: { schema: phaseStartedV9 } },
       "phase.finished": { 1: { schema: phaseFinishedV1 }, 2: { schema: phaseFinishedV2 }, 3: { schema: phaseFinishedV3 }, 4: { schema: phaseFinishedV4 }, 5: { schema: phaseFinishedV5 }, 6: { schema: phaseFinishedV6 }, 7: { schema: phaseFinishedV7 }, 8: { schema: phaseFinishedV8 }, 9: { schema: phaseFinishedV9 }, 10: { schema: phaseFinishedV10 } },
@@ -24202,7 +24242,7 @@ var init_events = __esm({
       "origin.judged": { 1: { schema: originJudgedV1 } },
       "origins.carried": { 1: { schema: originsCarriedV1 } },
       "explanation.recorded": { 1: { schema: explanationRecordedV1 }, 2: { schema: explanationRecordedV2 }, 3: { schema: explanationRecordedV3 }, 4: { schema: explanationRecordedV4 }, 5: { schema: explanationRecordedV5 } },
-      "publish.prepared": { 1: { schema: publishPreparedV1 }, 2: { schema: publishPreparedV2 }, 3: { schema: publishPreparedV3 }, 4: { schema: publishPreparedV4 } },
+      "publish.prepared": { 1: { schema: publishPreparedV1 }, 2: { schema: publishPreparedV2 }, 3: { schema: publishPreparedV3 }, 4: { schema: publishPreparedV4 }, 5: { schema: publishPreparedV5 } },
       "publish.posted": { 1: { schema: publishPostedV1 }, 2: { schema: publishPostedV2 } },
       "publish.dropped": { 1: { schema: publishDroppedV1 } },
       "related.context": { 1: { schema: relatedContextV1 } },
@@ -24242,7 +24282,7 @@ function candidateIdPrefix(phase, key) {
 function singleUnitKey(phase) {
   return phase === "triage" ? triageUnitKey : phase;
 }
-var finderAngles, finderAngleSchema2, angles, angleSchema2, angleClasses, reviewRoles, isFinderRole, phases, phaseSchema2, fixPhases, answerPhases, checkPhases, checkPhaseSchema, editingPhases, editingPhaseSchema, treeCheckPhases, isCheckPhase, isTreeCheckPhase, isEditingPhase, fixPassEditingPhases, answeredUnits, answersFindings, repairUnitKey, documentationUnitKey, budgetDegradingPhases, isBudgetDegradingPhase, claimingPhases, isClaimingPhase, clusterIdSchema, batchKeySchema, checkOutcomes, checkOutcomeSchema, failedOrTimedOut, candidatePhases, candidatePhaseSchema2, deduplicationPhases, deduplicationPhaseSchema2, verificationPhases, verificationPhaseSchema2, phaseOutcomes, phaseOutcomeSchema2, recordedBlockerCodes, recordedBlockerCodeSchema2, lostClaimWords, blockerActions, continuedCheckUnavailableAction, surveyWorkerFailedAction, surveyWorkerFailedActions, checkKinds, checkKindSchema, checkOrigins, checkOriginSchema, checkBases, checkBaseSchema, conventionLevels, conventionLevelSchema, userRulesSettings, userRulesSettingSchema, fixStatuses, fixStatusSchema, baseReadings, baseReadingSchema, baseSkipReasons, baseSkipReasonKeys, validationMethods, validationMethodSchema, suiteResults, suiteResultSchema, verdicts, verdictSchema2, verdictBases, verdictBasisSchema, verdictBasisWords, changeConditions, riskGrades, riskGradeSchema, unconfirmedKinds, findingKinds, approvalPolicies, approvalPolicySchema, reviewStates, decisionKinds, decisionKindSchema, demandKinds, demandKindSchema, demandReasons, demandReasonSchema, existingResponses, existingResponseSchema, criticalResponses, criticalResponseSchema, decisionCountWords, leaveReasons, leaveReasonSchema, leaveReasonWords, origins, originSchema, originSources, settleSteps, settleStepSchema, settleStepWords, settledChoiceWords, severities, severitySchema2, candidateIdSchema2, groupIdSchema2, sweepIdPrefix, triageUnitKey, assessmentUnitKey, unitKeySchema2, maxRecordedTextLength, unitName, namedCauses, resolvedCauses, relatedCauses, relatedRevisionKinds, relatedSourceKinds, indexedSourceKinds, commitMarks, citationResults, citationPlaceKinds, namerUnitKey;
+var finderAngles, finderAngleSchema2, angles, angleSchema2, angleClasses, reviewRoles, isFinderRole, phases, phaseSchema2, fixPhases, answerPhases, checkPhases, checkPhaseSchema, editingPhases, editingPhaseSchema, treeCheckPhases, isCheckPhase, isTreeCheckPhase, isEditingPhase, fixPassEditingPhases, answeredUnits, answersFindings, repairUnitKey, documentationUnitKey, budgetDegradingPhases, isBudgetDegradingPhase, claimingPhases, isClaimingPhase, clusterIdSchema, batchKeySchema, checkOutcomes, checkOutcomeSchema, failedOrTimedOut, candidatePhases, candidatePhaseSchema2, deduplicationPhases, deduplicationPhaseSchema2, verificationPhases, verificationPhaseSchema2, phaseOutcomes, phaseOutcomeSchema2, recordedBlockerCodes, recordedBlockerCodeSchema2, lostClaimWords, blockerActions, continuedCheckUnavailableAction, surveyWorkerFailedAction, surveyWorkerFailedActions, checkKinds, checkKindSchema, checkOrigins, checkOriginSchema, checkBases, checkBaseSchema, conventionLevels, conventionLevelSchema, userRulesSettings, userRulesSettingSchema, fixStatuses, fixStatusSchema, baseReadings, baseReadingSchema, baseSkipReasons, baseSkipReasonKeys, validationMethods, validationMethodSchema, suiteResults, suiteResultSchema, verdicts, verdictSchema2, verdictBases, verdictBasisSchema, verdictBasisWords, changeConditions, riskGrades, riskGradeSchema, unconfirmedKinds, findingKinds, minorValues, minorValueSchema, defaultMinorValue, approvalPolicies, approvalPolicySchema, reviewStates, decisionKinds, decisionKindSchema, demandKinds, demandKindSchema, demandReasons, demandReasonSchema, existingResponses, existingResponseSchema, criticalResponses, criticalResponseSchema, decisionCountWords, leaveReasons, leaveReasonSchema, leaveReasonWords, origins, originSchema, originSources, settleSteps, settleStepSchema, settleStepWords, settledChoiceWords, severities, severitySchema2, candidateIdSchema2, groupIdSchema2, sweepIdPrefix, triageUnitKey, assessmentUnitKey, unitKeySchema2, maxRecordedTextLength, unitName, namedCauses, resolvedCauses, relatedCauses, relatedRevisionKinds, relatedSourceKinds, indexedSourceKinds, commitMarks, citationResults, citationPlaceKinds, namerUnitKey;
 var init_vocabulary = __esm({
   "src/review/vocabulary.ts"() {
     "use strict";
@@ -24379,6 +24419,9 @@ var init_vocabulary = __esm({
     riskGradeSchema = external_exports.enum(riskGrades);
     unconfirmedKinds = ["fact", "choice"];
     findingKinds = ["user", "code"];
+    minorValues = ["individual", "listed", "counted"];
+    minorValueSchema = external_exports.enum(minorValues);
+    defaultMinorValue = "individual";
     approvalPolicies = ["never", "clean", "minor-ok", "minor-ok-any-worst-case"];
     approvalPolicySchema = external_exports.enum(approvalPolicies);
     reviewStates = ["APPROVED", "CHANGES_REQUESTED", "COMMENTED", "DISMISSED", "PENDING"];
@@ -25648,7 +25691,7 @@ function unverifiedGroupsOf(review2) {
     })
   );
 }
-var stoppedAtLimit, judgesConditions, conditionsJudgeOf, invalid, unsettled, unsurveyed, unpinnedCodex, configuredV20, configuredV22, configuredV23, configuredV19, configuredV18, configuredV17, configuredV16, configured, configuredV14, configuredV13, configuredV12, configuredV11, configuredV10, configuredV9, configuredV8, configuredV7, configuredV6, configuredV5, configuredV4, configuredV3, configuredV2, configuredV1, limitsChanged, phaseStarted, phaseFinished, worktreeChecked, worktreeCheckedV12, candidatesRecorded, candidatesRecordedV22, candidatesRecordedV12, attemptFailed, angleFailed, assessmentRecorded, assessmentFailed, deduplicationRecorded, verificationPlanned, verdictsVersionOf, verdictsRecorded, verdictsRecordedV22, verdictsRecordedV12, groupUnverified, rankingRecorded, decisionsRecorded, decisionsRecordedV32, decisionsRecordedV22, decisionsRecordedV12, explanationVersionOf, versionHasRisk, explanationConfiguredAt, explanationRecorded, explanationRecordedV42, explanationRecordedV32, explanationRecordedV22, explanationRecordedV12, reportWritten, reportWrittenV12, reviewReducers;
+var stoppedAtLimit, judgesConditions, conditionsJudgeOf, invalid, unsettled, unsurveyed, unpinnedCodex, configuredV20, configuredV22, configuredV23, configuredV24, configuredV19, configuredV18, configuredV17, configuredV16, configured, configuredV14, configuredV13, configuredV12, configuredV11, configuredV10, configuredV9, configuredV8, configuredV7, configuredV6, configuredV5, configuredV4, configuredV3, configuredV2, configuredV1, limitsChanged, phaseStarted, phaseFinished, worktreeChecked, worktreeCheckedV12, candidatesRecorded, candidatesRecordedV22, candidatesRecordedV12, attemptFailed, angleFailed, assessmentRecorded, assessmentFailed, deduplicationRecorded, verificationPlanned, verdictsVersionOf, verdictsRecorded, verdictsRecordedV22, verdictsRecordedV12, groupUnverified, rankingRecorded, decisionsRecorded, decisionsRecordedV32, decisionsRecordedV22, decisionsRecordedV12, explanationVersionOf, versionHasRisk, explanationConfiguredAt, explanationRecorded, explanationRecordedV42, explanationRecordedV32, explanationRecordedV22, explanationRecordedV12, reportWritten, reportWrittenV12, reviewReducers;
 var init_review_fold = __esm({
   "src/checkpoint/review-fold.ts"() {
     "use strict";
@@ -25669,6 +25712,7 @@ var init_review_fold = __esm({
     configuredV20 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, "19", payload.settings.values["related.repositories"]);
     configuredV22 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, "21", payload.settings.values["related.repositories"]);
     configuredV23 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true, worstCaseLimits: true }, "21", payload.settings.values["related.repositories"]);
+    configuredV24 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true, worstCaseLimits: true }, "21", payload.settings.values["related.repositories"]);
     configuredV19 = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: true }, payload.settings.values["related.repositories"]);
     configuredV18 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, "17");
     configuredV17 = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: true });
@@ -25881,6 +25925,7 @@ var init_review_fold = __esm({
       "review.configured@21": configuredV19,
       "review.configured@22": configuredV22,
       "review.configured@23": configuredV23,
+      "review.configured@24": configuredV24,
       "limits.changed@1": limitsChanged,
       "phase.started@1": phaseStarted,
       "phase.started@2": phaseStarted,
@@ -26546,6 +26591,7 @@ var init_markers = __esm({
 // src/checkpoint/publish-fold.ts
 function preparedVersion(review2, prepared2) {
   if (!("approval" in prepared2)) return publicationVersion(prepared2);
+  if (recordedMinorOf(review2) !== null) return 5;
   if (review2.worstCaseLimits) return 4;
   return recordsResponses(review2.configuration) ? 3 : 2;
 }
@@ -26568,12 +26614,28 @@ function recordedPolicyOf(review2) {
   const layer = settings2.layers["review.approval"];
   return layer === void 0 ? null : { policy: settings2.values["review.approval"], layer };
 }
+function recordedMinorOf(review2) {
+  const settings2 = review2.configuration.settings;
+  if (settings2 === null || !(minorSettingNames.fix in settings2.values)) return null;
+  const values = settings2.values;
+  const layers2 = settings2.layers;
+  const generalLayer = layers2[minorSettingNames.all];
+  const general = values[minorSettingNames.all];
+  const valueOf = (name) => {
+    const layer = layers2[name];
+    const value = values[name];
+    return layer === void 0 ? null : { value, layer, general: general !== null && general === value && generalLayer === layer };
+  };
+  const fix = valueOf(minorSettingNames.fix);
+  const ask = valueOf(minorSettingNames.ask);
+  return fix === null || ask === null ? null : { fix, ask };
+}
 function leavesPolicyFile(scope) {
   if (scope.excluded.count !== scope.excluded.paths.length) return false;
   return !scope.files.some((file2) => file2.path === policyFileV1) && !scope.excluded.paths.includes(policyFileV1);
 }
 function frozenLimits(version2, policy) {
-  if (version2 === 4) return approvalLimitsV2[policy];
+  if (version2 === 4 || version2 === 5) return approvalLimitsV2[policy];
   return { grade: null, worstCase: approvalLimitsV1[policy] };
 }
 function minimumProblem(review2, scope, policy, limits) {
@@ -26598,12 +26660,32 @@ function requireLeftBySettings(review2, payload, event) {
     if (recorded?.value !== entry.value || recorded.layer !== entry.layer) throw invalid(event, `leaves ${entry.finding} by ${entry.setting} at ${entry.value} set by ${entry.layer}, which is not the setting the run recorded`);
   }
 }
+function requireMinorPlaces(review2, minor, payload, event) {
+  const ranked2 = new Map((review2.ranking ?? []).map((finding) => [finding.id, finding]));
+  const decisions = new Map((review2.decisions ?? []).map((decision) => [decision.id, decision]));
+  for (const { finding, place } of payload.places) {
+    if (place !== "minor-list" && place !== "not-in-the-review") continue;
+    const ranking = ranked2.get(finding);
+    if (ranking.severity !== "minor") throw invalid(event, `gives ${finding}, a ${ranking.severity} finding, the place ${place}, which only a minor finding takes`);
+    const decision = decisions.get(finding);
+    if (decision?.decision !== "fix" && decision?.decision !== "ask") throw invalid(event, `gives ${finding} the place ${place}, but its decision is ${decision?.decision ?? "none"}, not fix or ask`);
+    const setting = minor[decision.decision];
+    const name = minorSettingNames[decision.decision];
+    if (place === "minor-list" && setting.value === "individual") throw invalid(event, `gives ${finding} the place minor-list, but the run recorded ${name} = individual`);
+    if (place === "not-in-the-review" && setting.value !== "counted") throw invalid(event, `gives ${finding} the place not-in-the-review, but the run recorded ${name} = ${setting.value}`);
+    if (place === "not-in-the-review" && decision.decision === "fix") {
+      if (decision.departure !== null) throw invalid(event, `leaves ${finding} out of the review, but its fix departs from a written rule`);
+      const confirmed = [ranking.id, ...ranking.members].some((id) => review2.candidates[id]?.verdict?.verdict === "CONFIRMED");
+      if (!confirmed) throw invalid(event, `leaves ${finding} out of the review, but its verdict is not CONFIRMED`);
+    }
+  }
+}
 function requireOpen(current, marker, event, verb) {
   const last = current.publications.at(-1);
   if (last?.status !== "prepared" || last.prepared.marker !== marker) throw invalid(event, `${verb} the publication ${marker}, which no open publication of the run is`);
   return last.prepared;
 }
-var publicationVersion, postedVersion, policyFileV1, publishPrepared, settled, publishPosted, publishDropped, publishReducers;
+var publicationVersion, postedVersion, minorSettingNames, policyFileV1, publishPrepared, settled, publishPosted, publishDropped, publishReducers;
 var init_publish_fold = __esm({
   "src/checkpoint/publish-fold.ts"() {
     "use strict";
@@ -26613,6 +26695,7 @@ var init_publish_fold = __esm({
     init_settings_state();
     publicationVersion = (prepared2) => "approval" in prepared2 ? 2 : 1;
     postedVersion = (posted) => "state" in posted ? 2 : 1;
+    minorSettingNames = { all: "publish.minor.all", fix: "publish.minor.fix", ask: "publish.minor.ask" };
     policyFileV1 = ".deep-review/config.toml";
     publishPrepared = (state, payload, event) => {
       const current = requireRun(state, event);
@@ -26637,13 +26720,17 @@ var init_publish_fold = __esm({
       const version2 = publicationVersion(payload);
       if (policy !== null && version2 === 1) throw invalid(event, "prepares a publication at version 1 in a run that records the policy of its review, which prepares them at version 2");
       if (policy === null && version2 === 2) throw invalid(event, `prepares a publication at version ${String(event.version)} in a run that records no policy of its review, which prepares them at version 1`);
-      const limits = current.review?.worstCaseLimits === true;
+      const minor = current.review === null ? null : recordedMinorOf(current.review);
+      if (minor !== null && event.version !== 5) throw invalid(event, `prepares a publication at version ${String(event.version)} in a run configured at review.configured@24, which prepares them at version 5`);
+      if (minor === null && event.version === 5) throw invalid(event, "prepares a publication at version 5 in a run not configured at review.configured@24, which prepares them at version 4 or lower");
+      const limits = current.review?.worstCaseLimits === true && minor === null;
       if (limits && event.version !== 4) throw invalid(event, `prepares a publication at version ${String(event.version)} in a run configured at review.configured@23, which prepares them at version 4`);
       if (!limits && event.version === 4) throw invalid(event, "prepares a publication at version 4 in a run not configured at review.configured@23, which prepares them at version 3 or lower");
       const responses = current.review !== null && recordsResponses(current.review.configuration);
       if (responses && event.version === 2) throw invalid(event, "prepares a publication at version 2 in a run that records the 3 settings of the response to an existing finding, which prepares them at version 3");
       if (!responses && event.version === 3) throw invalid(event, "prepares a publication at version 3 in a run that records no setting of the response to an existing finding, which prepares them at version 2");
-      if (event.version === 3 || event.version === 4) requireLeftBySettings(current.review, payload, event);
+      if (event.version === 3 || event.version === 4 || event.version === 5) requireLeftBySettings(current.review, payload, event);
+      if (event.version === 5) requireMinorPlaces(current.review, minor, payload, event);
       if ("approval" in payload && policy !== null) {
         const { approval } = payload;
         if (approval.policy !== policy.policy || approval.layer !== policy.layer) throw invalid(event, `decides with the policy ${approval.policy} set by ${approval.layer}, not the run's, ${policy.policy} set by ${policy.layer}`);
@@ -26678,6 +26765,7 @@ var init_publish_fold = __esm({
       "publish.prepared@2": publishPrepared,
       "publish.prepared@3": publishPrepared,
       "publish.prepared@4": publishPrepared,
+      "publish.prepared@5": publishPrepared,
       "publish.posted@1": publishPosted,
       "publish.posted@2": publishPosted,
       "publish.dropped@1": publishDropped
@@ -30534,7 +30622,15 @@ function clonePath(path, worktree, home = homedir(), platform = process.platform
 function runtimeSettingNames(runtime) {
   return { strong: `runtimes.${runtime}.strong`, fast: `runtimes.${runtime}.fast`, executable: `runtimes.${runtime}.executable`, args: `runtimes.${runtime}.args` };
 }
-var layers, layerSchema, fileLayers, layerOrder, layerWords, valueWords, fileWords, configuredRuntimes, scopeDefaults, defaultScope, maxToolDirectories, textSchema, toolDirectorySchema, revisionSchema, modelSchema, excludePatternSchema, maxCheckCommandLength, checkCommandSchema, maxCheckMinutes, declare, maxRelatedEntries, relatedPatternSchema, checkSetting, modelSetting, executableSetting, argumentSchema, languageTagSchema, defaultLanguage, defaultApprovalPolicy, defaultGithubExecutable, argsSetting, defaultExistingResponse, existingSetting, settings, settingNames, isSettingName, checkSettingName, checkSettingNames, isConfiguredRuntime, isSettingPrefix, settableBy, layerSettings;
+function generalThatGave(name, valueOf) {
+  const general = generalOf(name);
+  if (general === null) return null;
+  const own2 = valueOf(name);
+  const given = valueOf(general);
+  if (own2 === void 0 || given === void 0 || given.value === null || given.value === void 0 || given.layer === "default") return null;
+  return given.layer === own2.layer && JSON.stringify(given.value) === JSON.stringify(own2.value) ? general : null;
+}
+var layers, layerSchema, fileLayers, layerOrder, layerWords, valueWords, fileWords, configuredRuntimes, scopeDefaults, defaultScope, maxToolDirectories, textSchema, toolDirectorySchema, revisionSchema, modelSchema, excludePatternSchema, maxCheckCommandLength, checkCommandSchema, maxCheckMinutes, declare, maxRelatedEntries, relatedPatternSchema, checkSetting, modelSetting, executableSetting, argumentSchema, languageTagSchema, defaultLanguage, defaultApprovalPolicy, defaultGithubExecutable, argsSetting, defaultExistingResponse, existingSetting, minorSetting, settings, settingNames, isSettingName, checkSettingName, checkSettingNames, isConfiguredRuntime, isSettingPrefix, generalOf, isGeneralSetting, settableBy, layerSettings;
 var init_settings = __esm({
   "src/config/settings.ts"() {
     "use strict";
@@ -30631,6 +30727,16 @@ var init_settings = __esm({
       example: defaultExistingResponse,
       flag: null,
       describe: `What a review does with a ${severity} finding whose defect was in the code before the change, which the change did not change (the origin existing): act asks for it as deep-review decided it; follow-up asks nothing of this change and lists it for a later change${severity === "critical" ? "" : "; leave asks nothing of this change and shows it with the findings left as is"}. A finding whose defect the change made or made worse is asked for in each case.`
+    });
+    minorSetting = (decision) => declare({
+      owner: "repository-first",
+      value: minorValueSchema,
+      defaultOf: () => defaultMinorValue,
+      defaultWords: defaultMinorValue,
+      example: "listed",
+      flag: null,
+      describe: decision === "fix" ? "How the review that deep-review publish posts gives a minor finding that deep-review decided to fix. individual gives it a place of its own: on a pull request, a comment on its line when the line is on the diff. listed gives it no place of its own: on a pull request, no comment on its line, and its text in a folded list of the body. counted gives no text of such a finding when its verdict is CONFIRMED, it needs nothing from a person and its fix departs from no written rule, and one line of the review gives the count; each other such finding is as with listed. With each value, the record keeps the finding, the fix pass fixes it, and the conditions of an approval read it. publish.minor.all gives one value to this setting and to publish.minor.ask." : "How the review that deep-review publish posts gives a minor finding that deep-review asks about. individual gives it a place of its own: on a pull request, a comment on its line when the line is on the diff. listed gives it no place of its own: on a pull request, no comment on its line, and its text in a folded list of the body. counted is an experiment: the review gives no text of such a finding, one line of the review gives the count, and only the report of the run shows the question. With each value, the record keeps the finding. publish.minor.all gives one value to this setting and to publish.minor.fix.",
+      general: "publish.minor.all"
     });
     settings = {
       "review.base": declare({
@@ -30805,7 +30911,19 @@ var init_settings = __esm({
         example: [],
         flag: null,
         describe: "The arguments that go before each call's own when the executable of GitHub's command line runs."
-      })
+      }),
+      "publish.minor.all": declare({
+        owner: "repository-first",
+        value: minorValueSchema,
+        // No default: a layer that sets no value of it leaves the 2 settings to their own (R16 of the minor findings in the posted review).
+        defaultOf: () => null,
+        defaultWords: "no value",
+        example: "listed",
+        flag: null,
+        describe: "One value for publish.minor.fix and for publish.minor.ask. A layer that sets it gives that value to each of the 2 settings that the same layer does not set. A higher layer can give one of the 2 settings a different value. counted also leaves each minor question out of the review, which is an experiment. No layer has to set it, and it has no default."
+      }),
+      "publish.minor.fix": minorSetting("fix"),
+      "publish.minor.ask": minorSetting("ask")
     };
     settingNames = Object.keys(settings);
     isSettingName = (name) => Object.hasOwn(settings, name);
@@ -30813,6 +30931,11 @@ var init_settings = __esm({
     checkSettingNames = checkKinds.map(checkSettingName);
     isConfiguredRuntime = (runtime) => configuredRuntimes.includes(runtime);
     isSettingPrefix = (name) => settingNames.some((setting) => setting.startsWith(`${name}.`));
+    generalOf = (name) => {
+      const general = settings[name].general;
+      return general === void 0 ? null : general;
+    };
+    isGeneralSetting = (name) => settingNames.some((other) => generalOf(other) === name);
     settableBy = (name, layer) => layer !== "repository" || settings[name].owner !== "operator-only";
     layerSettings = (layer) => settingNames.filter((name) => settableBy(name, layer));
   }
@@ -31163,7 +31286,8 @@ function showLines(resolved, scope) {
     "Settings:",
     ...names2.map((name) => {
       const { value, layer } = resolved.values[name];
-      return `  ${name.padEnd(width)}  ${value === null ? "(none)" : tomlValue(value)}  from ${layerWords[layer]}`;
+      const general = generalThatGave(name, (other) => resolved.values[other]);
+      return `  ${name.padEnd(width)}  ${value === null ? "(none)" : tomlValue(value)}  from ${general === null ? "" : `${general} in `}${layerWords[layer]}`;
     }),
     "Files:",
     ...resolved.files.length === 0 ? ["  (none)"] : resolved.files.map((file2) => `  ${fileWords(file2)}`),
@@ -31530,6 +31654,21 @@ function winner(name, sources) {
   }
   return null;
 }
+function winnerWithGeneral(name, sources) {
+  const found = winner(name, sources);
+  const general = generalOf(name);
+  if (general === null) return found;
+  const given = winner(general, sources);
+  if (given === null) return found;
+  if (found === null) return given;
+  const order = layerOrder[settings[name].owner];
+  return order.indexOf(given.layer) > order.indexOf(found.layer) ? given : found;
+}
+function repositoryValue(name, file2) {
+  if (file2.values.has(name)) return { value: file2.values.get(name) };
+  const general = generalOf(name);
+  return general !== null && file2.values.has(general) ? { value: file2.values.get(general) } : void 0;
+}
 function originHeadBranch(repo) {
   const ref = git(repo, ["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"], { okExitCodes: [1, 128] }).toString("utf8").trim();
   const prefix = "refs/remotes/";
@@ -31560,7 +31699,7 @@ function resolveSettings(inputs) {
   const values = {};
   for (const name of settingNames) {
     const declaration2 = settings[name];
-    let found = winner(name, sources);
+    let found = winnerWithGeneral(name, sources);
     if (declaration2.withoutCostInUsd !== void 0 && !inputs.costInUsd && found !== null && found.layer !== "flag") {
       const order = layerOrder[declaration2.owner];
       const setting = inputs.files.filter((file2) => file2.values.has(name)).sort((a, b) => order.indexOf(a.layer) - order.indexOf(b.layer));
@@ -31569,8 +31708,9 @@ function resolveSettings(inputs) {
     }
     const resolved = found ?? (name === "review.base" ? defaultBase(inputs.originHead) : { value: declaration2.defaultOf(inputs.policy, inputs.runtime), layer: "default" });
     values[name] = declaration2.normalize === void 0 || resolved.value === null ? resolved : { ...resolved, value: declaration2.normalize(resolved.value, inputs.worktree) };
-    if (repositoryFile2 !== null && settings[name].owner === "repository-first" && repositoryFile2.values.has(name) && resolved.layer !== "repository" && !sameValue(resolved.value, repositoryFile2.values.get(name))) {
-      notFollowed.push({ name, repository: repositoryFile2.values.get(name), value: resolved.value, layer: resolved.layer });
+    const repository = repositoryFile2 === null || isGeneralSetting(name) ? void 0 : repositoryValue(name, repositoryFile2);
+    if (repository !== void 0 && settings[name].owner === "repository-first" && resolved.layer !== "repository" && !sameValue(resolved.value, repository.value)) {
+      notFollowed.push({ name, repository: repository.value, value: resolved.value, layer: resolved.layer });
     }
   }
   return {
@@ -35217,6 +35357,20 @@ function settingsRecordV10Of(resolved, configuration) {
     ...recordMetadataOf(resolved, names2, namedByRecordV10)
   };
 }
+function settingsRecordV11Of(resolved, configuration) {
+  const names2 = recordedNames(configuration, 11);
+  const recorded = settingsRecordV10Of(resolved, configuration);
+  return {
+    ...recorded,
+    values: {
+      ...recorded.values,
+      "publish.minor.all": resolvedValue(resolved, "publish.minor.all"),
+      "publish.minor.fix": resolvedValue(resolved, "publish.minor.fix") ?? defaultMinorValue,
+      "publish.minor.ask": resolvedValue(resolved, "publish.minor.ask") ?? defaultMinorValue
+    },
+    ...recordMetadataOf(resolved, names2, namedByRecordV11)
+  };
+}
 function fixSettingsRecordOf(resolved) {
   return {
     ...sourcesRecordOf(resolved, fixSideNames),
@@ -35265,13 +35419,14 @@ function settingOf(configuration, name) {
   if (field !== void 0) return { value: field, layer };
   return { value: recorded?.value === void 0 ? unrecorded(name) : recorded.value, layer };
 }
-var namedByRecordV1, namedByRecordV2, namedByRecordV4, namedByRecordV6, namedByRecordV8, namedByRecordV10, recordV2Names, recordV3Names, existingNames, relatedNames, addedNames, settingsRecordVersion, fixSideNames, maxRecordedIgnored, maxIgnoredNameLength, unrecorded;
+var namedByRecordV1, namedByRecordV2, namedByRecordV4, namedByRecordV6, namedByRecordV8, namedByRecordV10, namedByRecordV11, recordV2Names, recordV3Names, existingNames, relatedNames, minorNames, addedNames, settingsRecordVersion, fixSideNames, maxRecordedIgnored, maxIgnoredNameLength, unrecorded;
 var init_record = __esm({
   "src/config/record.ts"() {
     "use strict";
     init_events();
     init_settings_state();
     init_resolve();
+    init_vocabulary();
     init_settings();
     namedByRecordV1 = (name) => recordedSettingsV1.names.includes(name);
     namedByRecordV2 = (name) => recordedSettingsV2.names.includes(name);
@@ -35279,10 +35434,12 @@ var init_record = __esm({
     namedByRecordV6 = (name) => recordedSettingsV6.names.includes(name);
     namedByRecordV8 = (name) => recordedSettingsV8.names.includes(name);
     namedByRecordV10 = (name) => recordedSettingsV10.names.includes(name);
+    namedByRecordV11 = (name) => recordedSettingsV11.names.includes(name);
     recordV2Names = ["review.language", "github.executable", "github.args"];
     recordV3Names = ["review.approval"];
     existingNames = recordedSettingsV4.existing;
     relatedNames = recordedSettingsV6.related;
+    minorNames = ["publish.minor.all", "publish.minor.fix", "publish.minor.ask"];
     addedNames = {
       1: [],
       2: recordV2Names,
@@ -35293,10 +35450,12 @@ var init_record = __esm({
       7: [...recordV2Names, ...recordV3Names, ...existingNames, ...relatedNames],
       8: [...existingNames, ...relatedNames, "related.context"],
       9: [...recordV2Names, ...recordV3Names, ...existingNames, ...relatedNames, "related.context"],
-      10: [...recordV2Names, ...recordV3Names, ...existingNames, ...relatedNames, "related.context"]
+      10: [...recordV2Names, ...recordV3Names, ...existingNames, ...relatedNames, "related.context"],
+      11: [...recordV2Names, ...recordV3Names, ...existingNames, ...relatedNames, "related.context", ...minorNames]
     };
     settingsRecordVersion = (configuration) => {
       if (configuration.settings === null) return 1;
+      if ("publish.minor.fix" in configuration.settings.values) return 11;
       if ("related.context" in configuration.settings.values) return "review.approval" in configuration.settings.values ? 9 : 8;
       if ("related.repositories" in configuration.settings.values) return "review.approval" in configuration.settings.values ? 7 : 6;
       if ("findings.existing.major" in configuration.settings.values) return "review.approval" in configuration.settings.values ? 5 : 4;
@@ -36755,7 +36914,7 @@ function slotsOf(text3, names2) {
   }
   return slots;
 }
-function namedFindings2(text3, names2, naming) {
+function namedFindings2(text3, names2, naming, marks2 = true) {
   if (names2.size === 0) return text3;
   let out = "";
   let at = 0;
@@ -36767,6 +36926,7 @@ function namedFindings2(text3, names2, naming) {
     out = out.slice(0, out.length - given.before);
     const name = sentenceStart.test(out) && !abbreviationBefore.test(out) ? naming.starting(given.name) : given.name;
     out += name;
+    if (marks2 && slot.named.kind === "finding" && slot.named.notShown === true) out += ` ${naming.notShown}`;
     at = slot.end + given.after;
     const particle = particleAfter.exec(text3.slice(at));
     if (particle !== null) {
@@ -36789,13 +36949,13 @@ function shownNamed(shown, named) {
   const inner = shown.slice(1, -1);
   if (shown.startsWith("|")) {
     const quoted2 = /^(\s*)("[^"]*")(\s*)$/.exec(inner);
-    return `|${quoted2 === null ? named(inner) : `${quoted2[1]}${shownNamed(quoted2[2], named)}${quoted2[3]}`}|`;
+    return `|${quoted2 === null ? named(inner, false) : `${quoted2[1]}${shownNamed(quoted2[2], named)}${quoted2[3]}`}|`;
   }
   const markdown = /^`([^`]+)`$/.exec(inner);
-  return `"${markdown === null || /^ ?[A-Z]+-[1-9][0-9]* ?$/.test(markdown[1]) ? named(inner) : `\`${named(markdown[1])}\``}"`;
+  return `"${markdown === null || /^ ?[A-Z]+-[1-9][0-9]* ?$/.test(markdown[1]) ? named(inner, true) : `\`${named(markdown[1], true)}\``}"`;
 }
 function partsNamed(text3, named, bars) {
-  return text3.replace(bars ? /"[^"]*"|\|[^|]*\||[^"|]+/g : /"[^"]*"|[^"]+/g, (part) => part.startsWith('"') || bars && part.startsWith("|") ? shownNamed(part, named) : named(part));
+  return text3.replace(bars ? /"[^"]*"|\|[^|]*\||[^"|]+/g : /"[^"]*"|[^"]+/g, (part) => part.startsWith('"') || bars && part.startsWith("|") ? shownNamed(part, named) : named(part, false));
 }
 function edgeTextAt(line, at) {
   edgeTextOpening.lastIndex = at;
@@ -36824,7 +36984,7 @@ function flowchartLineNamed(line, named) {
   if (subgraph !== null) {
     const rest2 = subgraph[2];
     const bracketed = subgraphBracketed.exec(rest2);
-    if (bracketed !== null) return `${subgraph[1]}${bracketed[1]}${named(bracketed[2])}${bracketed[3]}`;
+    if (bracketed !== null) return `${subgraph[1]}${bracketed[1]}${named(bracketed[2], false)}${bracketed[3]}`;
     return `${subgraph[1]}${rest2.includes("[") ? rest2.replace(/"[^"]*"/g, (quoted2) => shownNamed(quoted2, named)) : partsNamed(rest2, named, false)}`;
   }
   let out = "";
@@ -36856,7 +37016,7 @@ function flowchartLineNamed(line, named) {
     let close = at + 2;
     while (close < line.length && line.charAt(close) !== "}") close = line.charAt(close) === '"' ? line.indexOf('"', close + 1) + 1 || line.length : close + 1;
     if (close === line.length) return `${out}${line.slice(at)}`;
-    const body = line.slice(at + 2, close).replace(/"[^"]*"|[^"]+/g, (part) => part.startsWith('"') ? shownNamed(part, named) : part.replace(shapeLabel, (_whole, open2, value) => `${open2}${named(value)}`));
+    const body = line.slice(at + 2, close).replace(/"[^"]*"|[^"]+/g, (part) => part.startsWith('"') ? shownNamed(part, named) : part.replace(shapeLabel, (_whole, open2, value) => `${open2}${named(value, false)}`));
     out += `@{${body}}`;
     at = close + 1;
   }
@@ -36871,9 +37031,9 @@ function namedInDiagram(diagram, names2, naming) {
   const lines = diagram.split("\n");
   const headerAt = lines.findIndex((line) => line.trim() !== "");
   const kind = diagramKind(lines[headerAt]?.trim() ?? "");
-  const named = (text3) => {
+  const named = (text3, free) => {
     const lead = /^\s*/.exec(text3)[0];
-    return `${lead}${namedFindings2(text3.slice(lead.length), names2, naming)}`;
+    return `${lead}${namedFindings2(text3.slice(lead.length), names2, naming, free)}`;
   };
   const labelled = (text3) => text3.replace(/"[^"]*"|\|[^|]*\|/g, (shown) => shownNamed(shown, named));
   let inNote = false;
@@ -36881,7 +37041,7 @@ function namedInDiagram(diagram, names2, naming) {
     if (index2 <= headerAt) return line;
     if (inNote) {
       if (/^\s*end\s+note\s*$/i.test(line)) inNote = false;
-      else return named(line);
+      else return named(line, false);
       return line;
     }
     if (kind === "state" && /^\s*note\s/i.test(line) && !line.includes(":")) {
@@ -36892,7 +37052,7 @@ function namedInDiagram(diagram, names2, naming) {
     const label = kind === "sequence" ? sequenceLabel.exec(line) : null;
     if (label !== null) return `${label[1]}${partsNamed(label[2], named, false)}`;
     const colon = colonOf(line);
-    if (colon !== -1) return `${labelled(line.slice(0, colon))}:${named(line.slice(colon + 1))}`;
+    if (colon !== -1) return `${labelled(line.slice(0, colon))}:${named(line.slice(colon + 1), true)}`;
     return labelled(line);
   }).join("\n");
   return holdsId(result, names2) ? null : result;
@@ -40373,7 +40533,7 @@ var init_pull_request_words = __esm({
       commandLabel: "Command",
       flagsLabel: "With one of",
       needsWord: "needs",
-      shortPlaces: { line: "comment on that line", body: "text in this body", left: "text in the fold of the findings left as is", later: "text in the fold of the findings for a later change" },
+      shortPlaces: { line: "comment on that line", body: "text in this body", left: "text in the fold of the findings left as is", later: "text in the fold of the findings for a later change", list: "text in the list of the minor findings", needFold: "text in the fold of the minor findings that need a person" },
       otherNeedsLabel: "Other findings that need a person",
       looksHeading: "### Where a person should look",
       looksNotice: "Nothing waits on the items of this section, and no command answers them.",
@@ -40569,11 +40729,31 @@ var init_pull_request_words = __esm({
         finding: englishFinding,
         refuted: englishRefuted,
         starting: capitalized,
-        particle: (_name, particle) => particle
+        particle: (_name, particle) => particle,
+        notShown: "(not in this review)"
       },
       minorLabels: { total: "Minor findings", user: "Reach what a user sees", code: "About the code alone", none: "Reach not given" },
       minorFoldLabels: { fix: "to fix", ask: "to ask" },
       minorCut: "To fit the length that GitHub takes, the list of the minor findings is left out. The report of the run holds them all.",
+      minorListNotices: {
+        fix: "This review puts no line comment on a minor finding to fix.",
+        ask: "This review puts no line comment on a minor finding to ask about.",
+        texts: "This list holds the text of each such finding that is in this review."
+      },
+      minorTextsCut: { before: "To fit the length that GitHub takes, this list does not hold the text of", after: " of these findings. The line of each one gives the command that prints it." },
+      minorNeedSummary: "The minor findings that need a person",
+      minorNeedCut: "To fit the length that GitHub takes, the list of the minor findings is left out. Only the minor findings that need a person stay, in the fold below. The report of the run holds them all.",
+      settingWords: { label: "Setting", setBy: "set by" },
+      generalLayers: { operator: "`publish.minor.all` in the operator's file", repository: "`publish.minor.all` in the repository's file", clone: "`publish.minor.all` in the clone's file", invocation: "`publish.minor.all` in the --config file", flag: "`publish.minor.all` in a flag" },
+      notShownLines: {
+        fix: "Minor fixes not in this review",
+        ask: "Minor questions not in this review",
+        countEnd: ".",
+        fixNeeds: "Each one has the verdict `CONFIRMED` and needs nothing from a person.",
+        report: "The report of the run holds each one, and that report is only on the machine that ran the review.",
+        answer: "The operator answers with `deep-review answer`."
+      },
+      questionsNotShownLabel: "Questions not in this review",
       outsideHeading: "### Findings outside the diff",
       outsideNotice: "GitHub takes a line comment only on a line of the diff. No finding below has such a line.",
       leftSummary: "The findings left as is",
@@ -40795,7 +40975,7 @@ var init_pull_request_words = __esm({
       commandLabel: "\uBA85\uB839",
       flagsLabel: "\uD568\uAED8 \uC4F0\uB294 \uC635\uC158 (\uD558\uB098)",
       needsWord: "\uD544\uC694:",
-      shortPlaces: { line: "\uD574\uB2F9 \uC904\uC758 \uB313\uAE00", body: "\uC774 \uBCF8\uBB38\uC5D0 \uC788\uC74C", left: "\uCC98\uC74C\uC5D0 \uADF8\uB300\uB85C \uB454 \uC9C0\uC801 \uC0AC\uD56D \uBAA9\uB85D\uC5D0 \uC788\uC74C", later: "\uB098\uC911 \uBCC0\uACBD\uC73C\uB85C \uBBF8\uB8EC \uC9C0\uC801 \uC0AC\uD56D \uBAA9\uB85D\uC5D0 \uC788\uC74C" },
+      shortPlaces: { line: "\uD574\uB2F9 \uC904\uC758 \uB313\uAE00", body: "\uC774 \uBCF8\uBB38\uC5D0 \uC788\uC74C", left: "\uCC98\uC74C\uC5D0 \uADF8\uB300\uB85C \uB454 \uC9C0\uC801 \uC0AC\uD56D \uBAA9\uB85D\uC5D0 \uC788\uC74C", later: "\uB098\uC911 \uBCC0\uACBD\uC73C\uB85C \uBBF8\uB8EC \uC9C0\uC801 \uC0AC\uD56D \uBAA9\uB85D\uC5D0 \uC788\uC74C", list: "minor \uC9C0\uC801 \uC0AC\uD56D \uBAA9\uB85D\uC5D0 \uC788\uC74C", needFold: "\uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uD560 \uC77C\uC774 \uC788\uB294 minor \uC9C0\uC801 \uC0AC\uD56D \uBAA9\uB85D\uC5D0 \uC788\uC74C" },
       otherNeedsLabel: "\uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uD560 \uC77C\uC774 \uC788\uB294 \uB2E4\uB978 \uC9C0\uC801 \uC0AC\uD56D",
       looksHeading: "### \uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uC0B4\uD3B4\uBCFC \uACF3",
       looksNotice: "\uC774 \uC808\uC758 \uD56D\uBAA9\uC744 \uAE30\uB2E4\uB9AC\uB294 \uAC83\uC740 \uC5C6\uC73C\uBA70, \uB2F5\uBCC0\uD558\uB294 \uBA85\uB839\uB3C4 \uC5C6\uC2B5\uB2C8\uB2E4.",
@@ -41004,11 +41184,31 @@ var init_pull_request_words = __esm({
         }),
         refuted: koreanRefuted,
         starting: (name) => name,
-        particle: koreanParticle
+        particle: koreanParticle,
+        notShown: "(\uC774 \uB9AC\uBDF0\uC5D0 \uC5C6\uC74C)"
       },
       minorLabels: { total: "minor \uC9C0\uC801 \uC0AC\uD56D", user: "\uC0AC\uC6A9\uC790\uAC00 \uBCF4\uB294 \uAC83\uC5D0 \uC601\uD5A5", code: "\uCF54\uB4DC\uC5D0\uB9CC \uAD00\uD55C \uAC83", none: "\uC601\uD5A5 \uBC94\uC704\uB97C \uC815\uD558\uC9C0 \uC54A\uC74C" },
       minorFoldLabels: { fix: "\uC218\uC815 \uD544\uC694", ask: "\uC9C8\uBB38" },
       minorCut: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C minor \uC9C0\uC801 \uC0AC\uD56D \uBAA9\uB85D\uC740 \uBE90\uC2B5\uB2C8\uB2E4. \uC2E4\uD589 \uBCF4\uACE0\uC11C\uC5D0 \uBAA8\uB450 \uC788\uC2B5\uB2C8\uB2E4.",
+      minorListNotices: {
+        fix: "\uC774 \uB9AC\uBDF0\uB294 \uC218\uC815\uC774 \uD544\uC694\uD55C minor \uC9C0\uC801 \uC0AC\uD56D\uC5D0 \uC904 \uB313\uAE00\uC744 \uB2EC\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.",
+        ask: "\uC774 \uB9AC\uBDF0\uB294 \uC9C8\uBB38\uC774 \uC788\uB294 minor \uC9C0\uC801 \uC0AC\uD56D\uC5D0 \uC904 \uB313\uAE00\uC744 \uB2EC\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.",
+        texts: "\uC774 \uB9AC\uBDF0\uC5D0 \uC788\uB294 \uADF8\uB7F0 \uC9C0\uC801 \uC0AC\uD56D\uC758 \uBCF8\uBB38\uC740 \uC774 \uBAA9\uB85D\uC5D0 \uC788\uC2B5\uB2C8\uB2E4."
+      },
+      minorTextsCut: { before: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C \uC774 \uBAA9\uB85D\uC5D0\uB294 \uADF8\uB7F0 \uC9C0\uC801 \uC0AC\uD56D", after: "\uAC74\uC758 \uBCF8\uBB38\uC774 \uC5C6\uC2B5\uB2C8\uB2E4. \uAC01 \uC9C0\uC801 \uC0AC\uD56D\uC758 \uC904\uC5D0 \uBCF8\uBB38\uC744 \uCD9C\uB825\uD558\uB294 \uBA85\uB839\uC774 \uC788\uC2B5\uB2C8\uB2E4." },
+      minorNeedSummary: "\uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uD560 \uC77C\uC774 \uC788\uB294 minor \uC9C0\uC801 \uC0AC\uD56D",
+      minorNeedCut: "GitHub\uAC00 \uBC1B\uB294 \uAE38\uC774\uC5D0 \uB9DE\uCD94\uB290\uB77C minor \uC9C0\uC801 \uC0AC\uD56D \uBAA9\uB85D\uC740 \uBE90\uC2B5\uB2C8\uB2E4. \uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uD560 \uC77C\uC774 \uC788\uB294 minor \uC9C0\uC801 \uC0AC\uD56D\uB9CC \uC544\uB798 \uBAA9\uB85D\uC5D0 \uB0A8\uACBC\uC2B5\uB2C8\uB2E4. \uC2E4\uD589 \uBCF4\uACE0\uC11C\uC5D0 \uBAA8\uB450 \uC788\uC2B5\uB2C8\uB2E4.",
+      settingWords: { label: "\uC124\uC815", setBy: "\uC815\uD55C \uACF3:" },
+      generalLayers: { operator: "\uC6B4\uC601\uC790 \uC124\uC815 \uD30C\uC77C\uC758 `publish.minor.all`", repository: "\uC800\uC7A5\uC18C \uC124\uC815 \uD30C\uC77C\uC758 `publish.minor.all`", clone: "\uD074\uB860 \uC124\uC815 \uD30C\uC77C\uC758 `publish.minor.all`", invocation: "--config \uD30C\uC77C\uC758 `publish.minor.all`", flag: "\uBA85\uB839\uC904 \uD50C\uB798\uADF8\uC758 `publish.minor.all`" },
+      notShownLines: {
+        fix: "\uC774 \uB9AC\uBDF0\uC5D0 \uC5C6\uB294 minor \uC218\uC815 \uD544\uC694 \uC9C0\uC801 \uC0AC\uD56D",
+        ask: "\uC774 \uB9AC\uBDF0\uC5D0 \uC5C6\uB294 minor \uC9C8\uBB38",
+        countEnd: "\uAC74.",
+        fixNeeds: "\uAC01\uAC01 \uD310\uC815\uC774 `CONFIRMED`\uC774\uACE0 \uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uD560 \uC77C\uC774 \uC5C6\uC2B5\uB2C8\uB2E4.",
+        report: "\uC2E4\uD589 \uBCF4\uACE0\uC11C\uC5D0 \uBAA8\uB450 \uC788\uC73C\uBA70, \uADF8 \uBCF4\uACE0\uC11C\uB294 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uCEF4\uD4E8\uD130\uC5D0\uB9CC \uC788\uC2B5\uB2C8\uB2E4.",
+        answer: "\uC6B4\uC601\uC790\uAC00 `deep-review answer`\uB85C \uB2F5\uBCC0\uD569\uB2C8\uB2E4."
+      },
+      questionsNotShownLabel: "\uC774 \uB9AC\uBDF0\uC5D0 \uC5C6\uB294 \uC9C8\uBB38",
       outsideHeading: "### diff \uBC16\uC758 \uC9C0\uC801 \uC0AC\uD56D",
       outsideNotice: "GitHub\uB294 diff\uC5D0 \uC788\uB294 \uC904\uC5D0\uB9CC \uC904 \uB313\uAE00\uC744 \uBC1B\uC2B5\uB2C8\uB2E4. \uC544\uB798 \uC9C0\uC801 \uC0AC\uD56D\uC5D0\uB294 \uADF8\uB7F0 \uC904\uC774 \uC5C6\uC2B5\uB2C8\uB2E4.",
       leftSummary: "\uCC98\uC74C\uC5D0 \uADF8\uB300\uB85C \uB454 \uC9C0\uC801 \uC0AC\uD56D",
@@ -41142,25 +41342,42 @@ var init_pull_request_words = __esm({
 });
 
 // src/review/pull-request-view.ts
+function recordedValuesOf(review2) {
+  const recorded = recordedMinorOf(review2);
+  return recorded === null ? individualValues : { fix: recorded.fix.value, ask: recorded.ask.value };
+}
+function minorValueOf(review2, entry, values) {
+  const id = entry.finding.id;
+  if (entry.finding.severity !== "minor" || !actsOf(review2, id)) return null;
+  const decision = decisionOf(review2, id);
+  if (decision?.decision === "ask") return values.ask;
+  if (decision?.decision !== "fix") return null;
+  if (values.fix !== "counted") return values.fix;
+  const confirmed = entry.resolution.verdict === "CONFIRMED";
+  const unsettled2 = choicesShown(entry.choices, decision.settled).filter((shown) => shown.settled === null).length;
+  return confirmed && decision.departure === null && demandOf(review2, id).reason !== "contradicted" && unsettled2 === 0 ? "counted" : "listed";
+}
 function diffStateOf(file2, line) {
   if (file2 === void 0) return "not-in-the-pull-request";
   const lines = newLinesOf(file2.patch);
   if (lines === null) return "no-patch";
   return lines.get(line) ?? "outside-the-hunks";
 }
-function placeFindings(review2, files) {
+function placeFindings(review2, files, values) {
   const byPath = new Map(files.map((file2) => [file2.path, file2]));
-  return rankedFindings(review2).map(({ finding, primary }) => {
+  return rankedFindings(review2).map((entry) => {
+    const { finding, primary } = entry;
     const location = repositoryLocation(primary) === null ? null : { path: primary.file, line: primary.line };
     const diff = location === null ? null : diffStateOf(byPath.get(location.path), location.line);
     if (!actsOf(review2, finding.id)) return { finding: finding.id, place: "body", reason: "left", location, diff };
-    if (location === null || diff === null) return { finding: finding.id, place: "body", reason: "no-place", location: null, diff: null };
-    if (diff === "added" || diff === "context") return { finding: finding.id, place: "line", reason: "on-the-diff", location, diff };
-    return { finding: finding.id, place: "body", reason: diff === "no-patch" ? "no-patch" : "outside-the-diff", location, diff };
+    const placed = location === null || diff === null ? { finding: finding.id, place: "body", reason: "no-place", location: null, diff: null } : diff === "added" || diff === "context" ? { finding: finding.id, place: "line", reason: "on-the-diff", location, diff } : { finding: finding.id, place: "body", reason: diff === "no-patch" ? "no-patch" : "outside-the-diff", location, diff };
+    const value = minorValueOf(review2, entry, values);
+    if (value === "listed" || value === "counted") return { ...placed, place: value === "listed" ? "minor-list" : "not-in-the-review", reason: placed.reason };
+    return placed;
   });
 }
 function addedLinesOf(review2, files) {
-  return placeFindings(review2, files).filter((place) => place.diff === "added").map((place) => place.finding);
+  return placeFindings(review2, files, individualValues).filter((place) => place.diff === "added").map((place) => place.finding);
 }
 function explainedOf(recorded, answer3, id) {
   if (recorded === null) return { kind: "none" };
@@ -41256,6 +41473,7 @@ function formViewOf(input2) {
       choices: entry.choices
     };
   });
+  const hidden = new Set(findings.filter(notShown).map((finding) => finding.finding.number));
   return {
     state,
     review: review2,
@@ -41281,7 +41499,7 @@ function formViewOf(input2) {
     recorded,
     names: new Map([
       ...refuted(review2).map(({ candidate }) => [candidate.id, { kind: "refuted" }]),
-      ...[...brief.numbers].map(([id, number5]) => [id, { kind: "finding", number: number5 }])
+      ...[...brief.numbers].map(([id, number5]) => [id, hidden.has(number5) ? { kind: "finding", number: number5, notShown: true } : { kind: "finding", number: number5 }])
     ]),
     input: input2
   };
@@ -41343,11 +41561,12 @@ function needKeyOf(finding, need2) {
       return "newReview";
   }
 }
-var acts, plausibleFix, openQuestion, answeredQuestion, openDeparture, isMinor, editsNow, asksNow, contradictedNow, waitingNeeds, asksLate, inFull, majorActing, areaDiagramsShown, coreDiagramShown, riskReasonsShown, findingDiagramShown, diagramsShown, hasRecord, minorActing, leftAsIs, listedLater2;
+var individualValues, acts, plausibleFix, openQuestion, answeredQuestion, openDeparture, isMinor, editsNow, asksNow, contradictedNow, waitingNeeds, asksLate, inFull, inList, notShown, majorActing, areaDiagramsShown, coreDiagramShown, riskReasonsShown, findingDiagramShown, diagramsShown, hasRecord, minorActing, leftAsIs, listedLater2;
 var init_pull_request_view = __esm({
   "src/review/pull-request-view.ts"() {
     "use strict";
     init_answer_state();
+    init_publish_fold();
     init_demand_state();
     init_review_fold();
     init_pull_request();
@@ -41356,6 +41575,7 @@ var init_pull_request_view = __esm({
     init_pull_request_words();
     init_state();
     init_vocabulary();
+    individualValues = { fix: "individual", ask: "individual" };
     acts = (view) => demandActs(view.demand.decided);
     plausibleFix = (view) => view.decision?.decision === "fix" && acts(view) && view.finding.verdict === "PLAUSIBLE";
     openQuestion = (view) => view.question !== null && (view.question.answer === null || view.question.answer.option === null);
@@ -41368,6 +41588,8 @@ var init_pull_request_view = __esm({
     waitingNeeds = ["answer", "accept-or-reject", "choice", "new-review"];
     asksLate = (view) => !isMinor(view) && !acts(view) && (asksNow(view) || view.demand.current.kind === "edit" && view.demand.decided.kind !== "edit" || contradictedNow(view));
     inFull = (view) => acts(view) && view.placement.place === "body";
+    inList = (view) => view.placement.place === "minor-list";
+    notShown = (view) => view.placement.place === "not-in-the-review";
     majorActing = (view) => view.findings.filter((finding) => !isMinor(finding) && acts(finding));
     areaDiagramsShown = (view) => majorActing(view).length > 0 && view.areas !== null && view.areas.some((area) => area.diagram !== null);
     coreDiagramShown = (view) => view.core.kind === "writer" && view.core.core.diagram !== null;
@@ -45484,7 +45706,7 @@ async function runPass(options2, log, continuing) {
     if (configure2 !== null) {
       state = append(checkpoint, state, [{ kind: "review.configured", version: configure2.version, payload: configure2.payload }]);
       const pinnedNow = configure2.payload;
-      const language = configure2.version === 23 ? `; it explains its review in ${configure2.payload.settings.values["review.language"]}, its writer answering at version 5` : "";
+      const language = configure2.version === 24 ? `; it explains its review in ${configure2.payload.settings.values["review.language"]}, its writer answering at version 5` : "";
       const continues = (options2.fix ?? null) !== null && continuesAfterReport(state, options2.scope) ? `; ${continuedAfterReportWords}` : "";
       log(`run ${runId}: configured for ${pinnedNow.runtime} ${pinnedNow.version}, models ${pinnedNow.models.strong} and ${pinnedNow.models.fast}${pinnedNow.fix ? ", with the fix pass" : ""}${pinnedNow.codex === null ? "" : `, Codex Windows sandbox ${pinnedNow.codex.windowsSandbox}`}; the reviewer's own rules: ${pinnedNow.survey.userRules}${language}${continues}`);
       for (const line of configuredLines(runId, configure2.resolved)) log(line);
@@ -46022,8 +46244,8 @@ async function openRun(context) {
       const version2 = await qualify2(context.adapter, executable, executableArgs, toolsPath, context, null);
       const { checks, fixes, survey, ...rest2 } = policyResolved;
       const payload = { ...rest2, roles: [...policyResolved.roles], executable, executableArgs, version: version2, fix: fix !== null, checks: fix === null ? null : checks, fixes: fix === null ? null : fixes, survey };
-      configure2 = explains ? { version: 23, payload: { ...payload, settings: settingsRecordV10Of(resolved, payload) }, resolved } : { version: 21, payload: { ...payload, settings: settingsRecordV8Of(resolved, payload) }, resolved };
-      const recordable = (configure2.version === 23 ? reviewConfiguredV23 : reviewConfiguredV21).safeParse(configure2.payload);
+      configure2 = explains ? { version: 24, payload: { ...payload, settings: settingsRecordV11Of(resolved, payload) }, resolved } : { version: 21, payload: { ...payload, settings: settingsRecordV8Of(resolved, payload) }, resolved };
+      const recordable = (configure2.version === 24 ? reviewConfiguredV24 : reviewConfiguredV21).safeParse(configure2.payload);
       if (!recordable.success) throw new Error(`The engine built a configuration its ledger refuses, so no run is created: ${recordable.error.message}`);
     }
     const state = found ?? checkpoint.createRun({ worktree: context.worktree });
@@ -46840,22 +47062,25 @@ function waitsOnPerson(finding) {
 function fitOrder(view) {
   const left = lastRankedFirst(leftAsIs(view));
   const full = lastRankedFirst(view.findings.filter(inFull));
+  const listed2 = lastRankedFirst(view.findings.filter(inList));
   const kept = (finding) => waitsOnPerson(finding) || asksLate(finding);
   const free = (finding) => !kept(finding);
   const record2 = (finding) => ({ piece: "record", finding: finding.finding.id });
   const freeFull = full.filter(free);
+  const freeListed = listed2.filter(free);
   return [
     { piece: "static-explanation" },
     ...riskReasonsShown(view) ? [{ piece: "risk-reasons" }] : [],
     ...left.filter((finding) => free(finding) && hasRecord(finding)).map(record2),
-    ...freeFull.filter(hasRecord).map(record2),
+    ...lastRankedFirst([...freeFull, ...freeListed]).filter(hasRecord).map(record2),
     ...view.refuted.length > 0 ? [{ piece: "refuted" }] : [],
     ...left.filter(free).map((finding) => ({ piece: "left", finding: finding.finding.id })),
     ...diagramsShown(view) ? [{ piece: "diagrams" }] : [],
-    ...minorActing(view).length > 0 ? [{ piece: "minor-index" }] : [],
+    ...freeListed.map((finding) => ({ piece: "text", finding: finding.finding.id })),
+    ...minorActing(view).some((finding) => !notShown(finding)) ? [{ piece: "minor-index" }] : [],
     ...freeFull.map((finding) => ({ piece: "text", finding: finding.finding.id })),
     ...freeFull.filter(isMinor).map((finding) => ({ piece: "line", finding: finding.finding.id })),
-    ...lastRankedFirst([...left, ...full]).filter((finding) => kept(finding) && hasRecord(finding)).map(record2),
+    ...lastRankedFirst([...left, ...full, ...listed2]).filter((finding) => kept(finding) && hasRecord(finding)).map(record2),
     ...left.filter(kept).map((finding) => ({ piece: "left", finding: finding.finding.id })),
     { piece: "floor" }
   ];
@@ -47030,6 +47255,11 @@ function sourceLink(view, source, say) {
 function shownAs(view, finding) {
   if (view.leftOut.floor) return "none";
   const { id } = finding.finding;
+  if (notShown(finding)) return "none";
+  if (inList(finding)) {
+    if (view.leftOut.minorIndex) return waitsOnPerson(finding) ? "block" : "none";
+    return takes(view.leftOut, id, "text") ? "item" : "block";
+  }
   if (!acts(finding)) return takes(view.leftOut, id, "left") ? "none" : "block";
   if (!takes(view.leftOut, id, "text")) return "block";
   if (!isMinor(finding)) return "line";
@@ -47045,6 +47275,8 @@ function textPlace(view, finding) {
   const { words } = view;
   if (finding.placement.place === "line") {
     if (!commentLostText(view, finding)) return words.shortPlaces.line;
+  } else if (inList(finding)) {
+    if (shownAs(view, finding) === "block") return words.shortPlaces[view.leftOut.minorIndex ? "needFold" : "list"];
   } else if (shownAs(view, finding) === "block") return acts(finding) ? words.shortPlaces.body : words.shortPlaces[listedLater2(finding) ? "later" : "left"];
   return labeledValue(words.printCommandLabel, codeSpan(reportCommand(view, finding.finding.number)));
 }
@@ -47417,8 +47649,10 @@ function approvalBlock(view, say) {
     [words.policyFileRow, words.none, words.none]
   ]);
   const number5 = (id) => String(view.brief.numbers.get(id) ?? "?");
+  const hidden = new Set(view.findings.filter(notShown).map((finding) => finding.finding.id));
+  const name = (id) => `${words.findingLabel} ${number5(id)}${hidden.has(id) ? ` ${words.naming.notShown}` : ""}`;
   const answers = used.length === 0 ? [] : [factsLine([
-    [words.answersUsedLabel, valueList(used.slice(0, maxNamedAnswers).map((given) => `${words.findingLabel} ${number5(given.finding)}: ${words.optionLabel} ${String(given.option + 1)}, ${words.optionValues[given.edits ? "edits" : "keeps"]}`))],
+    [words.answersUsedLabel, valueList(used.slice(0, maxNamedAnswers).map((given) => `${name(given.finding)}: ${words.optionLabel} ${String(given.option + 1)}, ${words.optionValues[given.edits ? "edits" : "keeps"]}`))],
     ...used.length > maxNamedAnswers ? [[words.otherAnswersLabel, String(used.length - maxNamedAnswers)]] : []
   ])];
   return [[head2], [words.policyMeanings[policy]], [words.approvalNotices[approvalSourceOf(approval)]], unconfirmedLine(view, approved, say), details(words.approvalMoreSummary, table, answers, leftBySettingLine(view, findings), [notUsedLine(view, policy, approval)], looksItems(view), repositoryLine(view, say))];
@@ -47568,7 +47802,28 @@ function statusLines(view) {
     // The links leave at the floor, which holds no list whose length a run decides (RK3 of the consistency fixes).
     ...view.leftOut.floor || changed.length === 0 ? [] : [[current.changedByOrigin, findingRefs(view, changed.map((finding) => finding.finding.number))]]
   ])]];
-  return [table, ...currentLine, view.fixPass === "continued" ? [words.continuedNotice] : []];
+  return [table, ...currentLine, ...notShownLines(view), view.fixPass === "continued" ? [words.continuedNotice] : []];
+}
+function minorSettingFact(view, decision) {
+  const recorded = recordedMinorOf(view.review);
+  if (recorded === null) throw new Error(`Run ${view.state.id} places a minor finding by a setting it did not record`);
+  const { words } = view;
+  const { value, layer, general } = recorded[decision];
+  const layerText = general && layer !== "default" ? words.generalLayers[layer] : words.layers[layer];
+  return `${words.settingWords.label}: ${codeSpan(minorSettingNames[decision])} = ${codeSpan(value)}, ${words.settingWords.setBy} ${layerText}.`;
+}
+function notShownLines(view) {
+  return ["fix", "ask"].flatMap((decision) => {
+    const count3 = notShownOf(view, decision).length;
+    if (count3 === 0) return [];
+    const lines = view.words.notShownLines;
+    const sentences = decision === "fix" ? [lines.fixNeeds, minorSettingFact(view, decision), lines.report] : [minorSettingFact(view, decision), lines.report, lines.answer];
+    return [[[`${lines[decision]}: ${String(count3)}${lines.countEnd}`, ...sentences].join(" ")]];
+  });
+}
+function questionsNotShownFact(view) {
+  const count3 = notShownOf(view, "ask").length;
+  return count3 === 0 ? [] : [[view.words.questionsNotShownLabel, String(count3)]];
 }
 function riskCell(view) {
   const { words } = view;
@@ -47632,6 +47887,7 @@ function floorBody(view) {
   const noCondition = reasons.some((reason) => reason.kind === "condition") ? [] : [factsLine([[words.conditionsLabel, noConditionsValue(view)]])];
   const looks = [...noCondition, ...reasons.map((reason) => lookLabel(view, reason))].map((item) => `- ${item}`);
   const others = view.findings.filter((finding) => otherNeedOf(finding) !== null).length;
+  const floorNeeds = [...questionsNotShownFact(view), ...others === 0 ? [] : [[words.otherNeedsLabel, String(others)]]];
   const kinds = gapLabels(view);
   const gaps = [checksLine(view), ...kinds.length === 0 ? [factsLine([[words.gapsLabel, words.none]])] : kinds].map((item) => `- ${item}`);
   return blocks(
@@ -47643,7 +47899,7 @@ function floorBody(view) {
     ...nextLines(view),
     [words.needsHeading],
     answerLine2(view),
-    others === 0 ? [] : [factsLine([[words.otherNeedsLabel, String(others)]])],
+    floorNeeds.length === 0 ? [] : [factsLine(floorNeeds)],
     [words.looksHeading],
     [words.looksNotice],
     looks,
@@ -47749,7 +48005,7 @@ function needsSection(view, say) {
     return `- ${[`**${label}: ${findingName(view, finding)}**${place} (${where}).`, ...text3, factsLine(facts)].join(" ")}`;
   };
   const questions = view.findings.flatMap((finding) => {
-    if (!asksQuestion(finding)) return [];
+    if (!asksQuestion(finding) || notShown(finding)) return [];
     const { question } = finding;
     const action = finding.written?.action ?? null;
     const text3 = action === null ? [recordedWords(view, "decider", say.sentence(question.question))] : [sentenceText(say.prose(action))];
@@ -47768,15 +48024,19 @@ function needsSection(view, say) {
     return `${findingName(view, finding)} (${valueList([words.needValues[need2], ...place, textPlace(view, finding)])})`;
   });
   const other = others.length === 0 ? [] : [[words.otherNeedsLabel, valueList(others)]];
-  if (items.length > 0) return { lines: blocks([words.needsHeading], items, answerLine2(view), other.length === 0 ? [] : [factsLine(other)]) };
+  const hidden = questionsNotShownFact(view);
+  const after = [...hidden, ...other];
+  if (items.length > 0) return { lines: blocks([words.needsHeading], items, answerLine2(view), after.length === 0 ? [] : [factsLine(after)]) };
   const reasons = lookReasonsOf(view).length;
   const looks = reasons > 0 ? `[${String(reasons)}](#${looksAnchor})` : noConditionsValue(view);
-  return { lines: blocks([words.needsHeading], [factsLine([[words.questionsLabel, words.none], [words.departuresLabel, words.none], [words.conditionsLabel, looks], ...other])]) };
+  const questionsFact = hidden.length === 0 ? [[words.questionsLabel, words.none]] : hidden;
+  return { lines: blocks([words.needsHeading], [factsLine([...questionsFact, [words.departuresLabel, words.none], [words.conditionsLabel, looks], ...other])]) };
 }
 function answerLine2(view) {
   const { words } = view;
-  const questions = view.findings.some(openQuestion);
-  const departures = view.findings.some(openDeparture);
+  const shown = view.findings.filter((finding) => !notShown(finding));
+  const questions = shown.some(openQuestion);
+  const departures = shown.some(openDeparture);
   if (!questions && !departures) return [];
   const flags = [...questions ? ["--option <k>"] : [], ...departures ? ["--accept", "--reject"] : []].map(codeSpan);
   return [`${words.bodyAnswerNotices[view.fixPass]} ${factsLine([[words.commandLabel, codeSpan(`deep-review ${answerArguments(view.state.id, "<n>", "").trimEnd()}`)], [words.flagsLabel, valueList(flags)]])}`];
@@ -47933,16 +48193,36 @@ function outsideSection(view, say) {
 }
 function minorFold(view, say) {
   const { words } = view;
-  const minor = minorActing(view);
+  const minor = minorActing(view).filter((finding) => !notShown(finding));
   if (minor.length === 0) return [];
   const labels = words.minorLabels;
   const counts = ["fix", "ask"].map((decision) => [words.minorFoldLabels[decision], String(minor.filter((finding) => finding.decision?.decision === decision).length)]);
   const groups = ["user", "code", "none"].map((kind) => [labels[kind], minor.filter((finding) => (finding.kind ?? "none") === kind)]).filter(([, found]) => found.length > 0);
+  const listed2 = minor.filter(inList);
+  const block = (finding) => inList(finding) && shownAs(view, finding) === "block";
   if (view.leftOut.minorIndex) {
-    return blocks([factsLine([[labels.total, String(minor.length)], ...counts.map(([label, count3]) => [capitalized(label), count3]), ...groups.map(([label, found]) => [label, String(found.length)])])], [words.minorCut]);
+    const countLine = [factsLine([[labels.total, String(minor.length)], ...counts.map(([label, count3]) => [capitalized(label), count3]), ...groups.map(([label, found]) => [label, String(found.length)])])];
+    const kept = listed2.filter(block);
+    if (kept.length === 0) return blocks(countLine, [words.minorCut]);
+    return blocks(countLine, [words.minorNeedCut], details(words.minorNeedSummary, ...kept.map((finding) => inFullBlock(view, finding, say))));
   }
   const title = `${labeledValue(labels.total, String(minor.length))} (${valueList(counts.map(([label, count3]) => labeledValue(label, count3)))})`;
-  return details(title, ...groups.flatMap(([label, found]) => [[factsLine([[label, String(found.length)]])], found.map((finding) => `- ${shortLine(view, finding, say)}`)]));
+  return details(title, ...minorListNotices(view, listed2), ...groups.flatMap(([label, found]) => {
+    const shown = found.filter(block);
+    const lines = found.filter((finding) => !block(finding));
+    return [
+      [factsLine([[label, String(found.length)]])],
+      ...[...shown.filter(waitsOnPerson), ...shown.filter((finding) => !waitsOnPerson(finding))].map((finding) => inFullBlock(view, finding, say)),
+      lines.map((finding) => `- ${inList(finding) ? `<a id="${findingAnchor(finding.finding.number)}"></a>` : ""}${shortLine(view, finding, say)}`)
+    ];
+  }));
+}
+function minorListNotices(view, listed2) {
+  if (listed2.length === 0) return [];
+  const { words } = view;
+  const decisions = ["fix", "ask"].filter((decision) => listed2.some((finding) => finding.decision?.decision === decision));
+  const cut = listed2.filter((finding) => shownAs(view, finding) === "item").length;
+  return [...decisions.map((decision) => [`${words.minorListNotices[decision]} ${minorSettingFact(view, decision)}`]), [cut === 0 ? words.minorListNotices.texts : `${words.minorTextsCut.before} ${String(cut)}${words.minorTextsCut.after}`]];
 }
 function leftFold(view, say) {
   const { words } = view;
@@ -48090,7 +48370,7 @@ function stepBounds(view, order, whole, cache) {
   const links = /* @__PURE__ */ new Map();
   for (const [, number5] of whole.matchAll(/\]\(#finding-(\d+)\)/g)) links.set(number5, (links.get(number5) ?? 0) + 1);
   const size = (lines) => lines.join("\n").length + 2;
-  const bounds = new Map(view.findings.filter((finding) => finding.placement.place === "body").map((finding) => {
+  const bounds = new Map(view.findings.filter((finding) => finding.placement.place === "body" || inList(finding)).map((finding) => {
     const block = acts(finding) ? inFullBlock(page, finding, say) : leftBlock(page, finding, say);
     const link = (links.get(String(finding.finding.number)) ?? 0) * `[](#${findingAnchor(finding.finding.number)})`.length;
     return [finding.finding.id, size(block) + size([shortLine(page, finding, say)]) + link + stepElsewhere];
@@ -48130,11 +48410,12 @@ function pullRequestForm(input2) {
     leftOut: { body: order.slice(0, made), comments: commentsLeftOut }
   };
 }
-var maxPostedLength, shortCommit, citationMark, blocks, details, urlPath, repositoryUrl, fileUrl, commitUrl, headUrl, locationLink, hrefOf, verdictMarks, verdictText, recordedWords, findingRef, looksAnchor, findingName, commentLostText, otherNeedOf, asksQuestion, needsItem, otherNeeding, currentStatusFact, writtenTitle, rankingLine, firstValues, answerNotice, reportCommand, joinedParts, traceLine, fixCommand, decides, decidedApproval, approvalSourceOf, maxNamedAnswers, gradeValue, gradeFacts, briefCommand, riskTrust, repositoryPathLike, writerConditionOf, heldConditionsOf, noConditionsValue, othersSection, postsNeedsText, stepElsewhere;
+var maxPostedLength, shortCommit, citationMark, blocks, details, urlPath, repositoryUrl, fileUrl, commitUrl, headUrl, locationLink, hrefOf, verdictMarks, verdictText, recordedWords, findingRef, looksAnchor, findingName, commentLostText, otherNeedOf, asksQuestion, needsItem, otherNeeding, currentStatusFact, writtenTitle, rankingLine, firstValues, answerNotice, reportCommand, joinedParts, traceLine, fixCommand, decides, decidedApproval, approvalSourceOf, maxNamedAnswers, gradeValue, notShownOf, gradeFacts, briefCommand, riskTrust, repositoryPathLike, writerConditionOf, heldConditionsOf, noConditionsValue, othersSection, postsNeedsText, stepElsewhere;
 var init_pull_request_form = __esm({
   "src/review/pull-request-form.ts"() {
     "use strict";
     init_answer_state();
+    init_publish_fold();
     init_files();
     init_approval();
     init_review_fold();
@@ -48175,8 +48456,9 @@ var init_pull_request_form = __esm({
     verdictText = (view, finding) => [finding.finding.verdict, ...verdictMarks(view, finding)].join(", ");
     recordedWords = (view, speaker, text3) => `${view.words.recorded[speaker]}: ${text3}`;
     findingRef = (view, finding) => {
-      const href = hrefOf(view, finding);
       const said2 = `${view.words.findingLabel} ${String(finding.finding.number)}`;
+      if (notShown(finding)) return `${said2} ${view.words.naming.notShown}`;
+      const href = hrefOf(view, finding);
       return href === null ? said2 : `[${said2}](${href})`;
     };
     looksAnchor = "where-to-look";
@@ -48214,6 +48496,7 @@ var init_pull_request_form = __esm({
     };
     maxNamedAnswers = 5;
     gradeValue = (view, grade2, person) => person ? `${codeSpan(grade2)} (${view.words.personGradeValue})` : codeSpan(grade2);
+    notShownOf = (view, decision) => view.findings.filter((finding) => notShown(finding) && finding.decision?.decision === decision);
     gradeFacts = (view, risk) => factsLine([[view.words.riskGradeLabel, risk.grade], ...risk.worstCase === risk.grade ? [] : [[view.words.riskWorstCaseLabel, risk.worstCase]]]);
     briefCommand = (view) => codeSpan(`deep-review report --run ${shortRunId(view.state.id)} --brief`);
     riskTrust = (view) => view.brief.risk.state === "assessed" ? [view.words.riskModelNotice] : [];
@@ -48222,7 +48505,7 @@ var init_pull_request_form = __esm({
     heldConditionsOf = (view) => heldIn(view.brief.conditions.state === "judged" ? view.brief.conditions : null);
     noConditionsValue = (view) => view.brief.conditions.state === "judged" ? view.words.none : view.words.notJudged;
     othersSection = (view, say) => ({ lines: blocks([view.words.othersHeading], laterFold(view, say), leftFold(view, say), aboutSection2(view).lines) });
-    postsNeedsText = (finding) => asksQuestion(finding) && (finding.written?.action ?? null) !== null || finding.departure !== null && (finding.written?.fix?.departure ?? null) !== null;
+    postsNeedsText = (finding) => asksQuestion(finding) && !notShown(finding) && (finding.written?.action ?? null) !== null || finding.departure !== null && (finding.written?.fix?.departure ?? null) !== null;
     stepElsewhere = 4e3;
   }
 });
@@ -48268,7 +48551,7 @@ function chooseReportRun(checkpoint, worktree, log, shown = hasCurrentReport) {
     newest: newest === void 0 ? null : passed(newest)
   };
 }
-function notShownLines(passedOver) {
+function notShownLines2(passedOver) {
   const lines = passedOver.slice(0, shownPassedOver).map((entry) => `Not shown: run ${shortRunId(entry.run)}, a later run, ${entry.state}.`);
   const more = passedOver.length - shownPassedOver;
   return [...lines, ...more > 0 ? [`Not shown: ${counted(more, "more later run", "more later runs")}; deep-review status --all lists them`] : []].map((line) => cutAtWord(line, shortLineLimit));
@@ -48448,8 +48731,10 @@ function leftOutLines(run2, form) {
     ...form.leftOut.comments.map((comment) => `Left out of the comment of finding ${String(numbers.get(comment.finding) ?? "?")} (${comment.finding}) to fit: ${comment.piece === "record" ? "its recorded decision" : "its text, so it posts its facts alone"}.`)
   ];
 }
-function placeWords2(placement) {
+function placeWords2(placement, setting) {
   const location = placement.location === null ? "" : `${placement.location.path}:${String(placement.location.line)}`;
+  if (placement.place === "minor-list") return `in the list of the minor findings, because ${setting()}`;
+  if (placement.place === "not-in-the-review") return `not in the review, because ${setting()}`;
   switch (placement.reason) {
     case "on-the-diff":
       return `a comment on ${location}${placement.diff === "context" ? ", a line the pull request does not change" : ""}`;
@@ -48463,7 +48748,12 @@ function placeWords2(placement) {
       return "in the body, since it has no place in the repository";
   }
 }
-function dryRunLines(run2, placements, form, notes, approval = null) {
+function minorSettingWords(run2, minor, finding) {
+  const decision = run2.review.decisions?.find((entry) => entry.id === finding)?.decision;
+  if (minor === null || decision !== "fix" && decision !== "ask") throw new Error(`Run ${run2.id} gives finding ${finding} a place of the settings of the minor findings with no recorded setting for its decision`);
+  return `${minorSettingNames[decision]} is ${minor[decision].value} ${minorLayerWords(minor[decision])}`;
+}
+function dryRunLines(run2, placements, form, notes, approval = null, minor = null) {
   const scope = run2.scope;
   const numbers = briefOf(run2).numbers;
   const numbered = (finding) => `${String(numbers.get(finding) ?? "?")} (${finding})`;
@@ -48472,7 +48762,7 @@ function dryRunLines(run2, placements, form, notes, approval = null) {
     ...approvalDecisionLines(approval),
     ...notes,
     "Where each finding goes:",
-    ...placements.length === 0 ? ["- no finding"] : placements.map((placement) => `- ${numbered(placement.finding)}: ${placeWords2(placement)}`),
+    ...placements.length === 0 ? ["- no finding"] : placements.map((placement) => `- ${numbered(placement.finding)}: ${placeWords2(placement, () => minorSettingWords(run2, minor, placement.finding))}`),
     ...leftOutLines(run2, form),
     `Secrets replaced by the cleaning: ${String(form.secrets)}.`,
     "",
@@ -48486,6 +48776,12 @@ function dryRunLines(run2, placements, form, notes, approval = null) {
       "--- The end of the comment ---"
     ])
   ];
+}
+function minorLogLines(minor, placements) {
+  if (minor === null || minor.fix.value === "individual" && minor.ask.value === "individual") return [];
+  const count3 = (place) => String(placements.filter((placement) => placement.place === place).length);
+  const setting = (decision) => `${minorSettingNames[decision]} = ${minor[decision].value} ${minorLayerWords(minor[decision])}`;
+  return [`the settings of the minor findings: ${setting("fix")}, ${setting("ask")}; findings in the list of the minor findings: ${count3("minor-list")}; findings not in the review: ${count3("not-in-the-review")}`];
 }
 function refusedAction(failure2, target) {
   const limit = failure2.status === 403 || failure2.status === 429 ? rateLimitOf(failure2.headers) : null;
@@ -48538,7 +48834,9 @@ function publishLocked(options2, runId, log) {
   const { changedFiles, author } = requireUnmoved(ghOf(), reviewed, unrecorded2);
   const scope = reviewed.scope;
   const files = refusingGitHub(() => listPullRequestFiles(ghOf(), { ...target, changedFiles }), readRefusal(target, unrecorded2));
-  const placements = placeFindings(reviewed.review, files);
+  const minor = recordedMinorOf(reviewed.review);
+  const placements = placeFindings(reviewed.review, files, recordedValuesOf(reviewed.review));
+  for (const line of minorLogLines(minor, placements)) log(`run ${run2.id}: ${line}`);
   const commits = commitIdsOrNull(options2.worktree, scope.base, scope.head, (reason) => {
     log(`run ${run2.id}: could not read the commits of the change, so the review names each commit of the core's reason as code with no link: ${reason}`);
   });
@@ -48563,7 +48861,7 @@ function publishLocked(options2, runId, log) {
     approval
   });
   const decided = decide();
-  if (dryRun) return { kind: "dry-run", runId: run2.id, lines: dryRunLines(reviewed, placements, formOf(run2.publications.length + 1, decided), notes, decided) };
+  if (dryRun) return { kind: "dry-run", runId: run2.id, lines: dryRunLines(reviewed, placements, formOf(run2.publications.length + 1, decided), notes, decided, minor) };
   const prepareAndPost = (decision) => {
     const serial = run2.publications.length + 1;
     const form = formOf(serial, decision);
@@ -48618,7 +48916,7 @@ function publishLocked(options2, runId, log) {
   }
   return { kind: "posted", runId: run2.id, url: attempt.url, how: "posted", comments: attempt.comments, approvalLine: approvalLineOf(run2) };
 }
-var targetOf, hasFinishedReview, recordedState, reasonWords, originSourceWords, conditionData, waitWords, unrecordedWords, readRefusal, wholeWords, recordedMessage;
+var targetOf, hasFinishedReview, recordedState, reasonWords, originSourceWords, conditionData, waitWords, unrecordedWords, readRefusal, wholeWords, minorLayerWords, recordedMessage;
 var init_publish = __esm({
   "src/review/publish.ts"() {
     "use strict";
@@ -48687,6 +48985,7 @@ var init_publish = __esm({
       ...pullRequestWords("en").wholePieces,
       floor: "everything but the floor"
     };
+    minorLayerWords = (recorded) => recorded.general ? `(set by ${minorSettingNames.all} in ${layerWords[recorded.layer]})` : `(${layerWords[recorded.layer]})`;
     recordedMessage = (failure2) => cutAtWord(failure2.message ?? `GitHub gave no message with its ${String(failure2.status)}`, recordedTextLengthV1);
   }
 });
@@ -48765,7 +49064,7 @@ function conditionsJson(conditions) {
   const copy = ({ holds: holds2, what, files }) => ({ holds: holds2, what, files: [...files] });
   return { state: "judged", judge: conditions.judge, publicInterface: copy(conditions.publicInterface), wideEffect: copy(conditions.wideEffect) };
 }
-function briefJson(brief, local, notShown, related) {
+function briefJson(brief, local, notShown2, related) {
   const { change } = brief;
   return {
     version: 10,
@@ -48802,7 +49101,7 @@ function briefJson(brief, local, notShown, related) {
     departures: brief.departures.map((departure) => ({ id: departure.id, rule: departure.rule, source: departure.source, fact: departure.fact, fix: departure.fix, fate: departure.fate, review: answerJson(departure.review), accept: departure.accept, reject: departure.reject, finding: departure.finding })),
     documents: brief.documents.map((document) => ({ file: document.file, facts: document.facts.map((fact) => ({ ...fact })), reasons: document.reasons.map((reason) => ({ ...reason })) })),
     local: { ...local },
-    notShown: notShown.map((entry) => ({ run: entry.run, state: entry.state })),
+    notShown: notShown2.map((entry) => ({ run: entry.run, state: entry.state })),
     unmatchedJudgments: brief.unmatched.map((entry) => ({ run: entry.run, finding: entry.finding, number: entry.number, summary: entry.summary, place: entry.place === null ? null : { ...entry.place }, value: entry.value, note: entry.note, at: entry.at })),
     related: relatedJson(related)
   };
@@ -50205,7 +50504,7 @@ function report(values, io, root, worktree) {
         if (block === null) throw new UsageError(`run ${state.id} has no finding ${values.finding}; deep-review report --run ${state.id} names each finding by its number`);
         body = block;
       } else body = briefChatForm(brief);
-      io.stdout(`${[...notShownLines(choice.passedOver), ...body, copy ?? record2].join("\n")}
+      io.stdout(`${[...notShownLines2(choice.passedOver), ...body, copy ?? record2].join("\n")}
 `);
       return 0;
     } finally {
