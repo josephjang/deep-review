@@ -23,7 +23,7 @@ import { refreshReportCopy } from '../../src/review/report-copy.ts';
 import { describeRun } from '../../src/review/status.ts';
 import { claudeAdapter } from '../../src/runtime/claude.ts';
 import { fakeGh, fakeGhCalls, fakeGhHeld, fakeGhWith, type FakeGhStep } from '../helpers/fake-gh.ts';
-import type { Script } from '../helpers/fake-runtime.ts';
+import { deciderAnswer, type Script } from '../helpers/fake-runtime.ts';
 import { fixingReviewScript, found, reviewScript } from '../helpers/fix-pass-fixture.ts';
 import { fakeClaude } from '../helpers/launcher.ts';
 import { git } from '../helpers/repository.ts';
@@ -860,3 +860,59 @@ describe('publish with a policy that approves', { timeout: 900_000, concurrency:
   });
 });
 
+
+/** A sandbox whose read-only run of pull request #42 reviewed with `settings` given as flags: SCAN-1, CONFIRMED, to fix; SCAN-2, PLAUSIBLE, asked; SWEEP-1 left as is; each ranked minor by the fake ranker. */
+async function minorRun(t: TestContext, settings: Readonly<Record<string, string>>): Promise<{ box: ReviewSandbox; runId: string }> {
+  const box = ReviewSandbox.forTest(t, {
+    ...reviewScript,
+    'verifier:verification:g1': { output: { verdicts: [{ index: 0, verdict: 'CONFIRMED', evidence: 'line 2 dereferences text with !' }] } },
+    decider: { output: deciderAnswer([{}, { decision: 'ask' }, { decision: 'leave' }]) },
+  });
+  const flags = flagLayerOf([...dedicatedFlagValues({ runtime: 'claude', policy: {}, checks: null, executableArgs: [fakeClaude] }), ...Object.entries(settings).map(([name, value]) => parseSetFlag(`${name}=${JSON.stringify(value)}`))]);
+  const configuration = configurationSource({ worktree: box.repo, locations: null, repositoryConfig: true, flags });
+  const { gh } = fakeGhWith(t, [...reviewSteps(box), ...reviewSteps(box)]);
+  reportText(await box.review('claude', { scope: pullRequestSource(box, gh), configuration }));
+  return { box, runId: box.run().id };
+}
+
+// R11 of the minor findings in the posted review.
+describe('publish with the settings of the minor findings', { timeout: 900_000, concurrency: sandboxConcurrency }, () => {
+  it('prints in a dry run the place each setting gave and why, with the setting, its value and its layer, naming the general setting when it gave the value, and logs the values and the counts', async (t) => {
+    const listed = await minorRun(t, { 'publish.minor.all': 'listed' });
+    const dryListed = publishWith(listed.box, publishGh(t, publishSteps(listed.box)).gh, { runId: listed.runId, dryRun: true });
+    const listedLines = dryListed.outcome.kind === 'dry-run' ? dryListed.outcome.lines : [];
+    const where = (lines: readonly string[]): string[] => lines.slice(lines.indexOf('Where each finding goes:') + 1, lines.indexOf('Where each finding goes:') + 4);
+    assert.deepEqual(where(listedLines), [
+      '- 1 (SCAN-1): in the list of the minor findings, because publish.minor.fix is listed (set by publish.minor.all in a flag)',
+      '- 2 (SCAN-2): in the list of the minor findings, because publish.minor.ask is listed (set by publish.minor.all in a flag)',
+      '- 3 (SWEEP-1): in the body, left as is (src/a.ts:5)',
+    ]);
+    assert.ok(dryListed.logs.includes(`run ${listed.runId}: the settings of the minor findings: publish.minor.fix = listed (set by publish.minor.all in a flag), publish.minor.ask = listed (set by publish.minor.all in a flag); findings in the list of the minor findings: 2; findings not in the review: 0`), dryListed.logs.join('\n'));
+
+    const counted = await minorRun(t, { 'publish.minor.fix': 'counted', 'publish.minor.ask': 'counted' });
+    const dryCounted = publishWith(counted.box, publishGh(t, publishSteps(counted.box)).gh, { runId: counted.runId, dryRun: true });
+    const countedLines = dryCounted.outcome.kind === 'dry-run' ? dryCounted.outcome.lines : [];
+    assert.deepEqual(where(countedLines), [
+      '- 1 (SCAN-1): not in the review, because publish.minor.fix is counted (a flag)',
+      '- 2 (SCAN-2): not in the review, because publish.minor.ask is counted (a flag)',
+      '- 3 (SWEEP-1): in the body, left as is (src/a.ts:5)',
+    ]);
+    assert.ok(dryCounted.logs.includes(`run ${counted.runId}: the settings of the minor findings: publish.minor.fix = counted (a flag), publish.minor.ask = counted (a flag); findings in the list of the minor findings: 0; findings not in the review: 2`), dryCounted.logs.join('\n'));
+    assert.deepEqual(versionedPublications(counted.box, counted.runId), []);
+  });
+
+  it('posts the review with the places the recorded values give, records them at version 5, and logs no line of the settings with individual', async (t) => {
+    const { box, runId } = await minorRun(t, { 'publish.minor.fix': 'counted', 'publish.minor.ask': 'listed' });
+    const { gh } = publishGh(t, publishSteps(box));
+    const { outcome } = publishWith(box, gh, { runId });
+    assert.equal(outcome.kind, 'posted');
+    assert.equal(outcome.kind === 'posted' ? outcome.comments : -1, 0);
+    const events = versionedPublications(box, runId);
+    assert.deepEqual(events.map(([kind, version]) => [kind, version]), [['publish.prepared', 5], ['publish.posted', 2]]);
+    assert.deepEqual(events[0]![2].places, [{ finding: 'SCAN-1', place: 'not-in-the-review', reason: 'on-the-diff' }, { finding: 'SCAN-2', place: 'minor-list', reason: 'on-the-diff' }, { finding: 'SWEEP-1', place: 'body', reason: 'left' }]);
+
+    const plain = await minorRun(t, {});
+    const dry = publishWith(plain.box, publishGh(t, publishSteps(plain.box)).gh, { runId: plain.runId, dryRun: true });
+    assert.ok(!dry.logs.some((line) => line.includes('the settings of the minor findings')), dry.logs.join('\n'));
+  });
+});
