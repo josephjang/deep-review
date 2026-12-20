@@ -16,8 +16,8 @@
 /** The usage limit of the plan, by its first words: the rest names a web page and a time, which can change (D3). */
 const usageLimitPhrase = /\byou(?:'|’)ve hit your usage limit\b/i;
 
-/** A 429, by the HTTP status the provider sent, in whichever sentence Codex puts it (D3). */
-const rateLimitPhrase = /\b429 Too Many Requests\b/;
+/** A 429, by the HTTP status the provider sent, in whichever sentence and case Codex puts it (D3). */
+const rateLimitPhrase = /\b429 Too Many Requests\b/i;
 
 /** Where the reset of the usage limit starts: after `try again at`, in any case. */
 const resetStart = /\btry again at /i;
