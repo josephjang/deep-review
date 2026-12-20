@@ -36919,7 +36919,7 @@ function slotsOf(text3, names2) {
   }
   return slots;
 }
-function namedFindings2(text3, names2, naming, marks2 = true) {
+function namedFindings2(text3, names2, naming) {
   if (names2.size === 0) return text3;
   let out = "";
   let at = 0;
@@ -36931,7 +36931,6 @@ function namedFindings2(text3, names2, naming, marks2 = true) {
     out = out.slice(0, out.length - given.before);
     const name = sentenceStart.test(out) && !abbreviationBefore.test(out) ? naming.starting(given.name) : given.name;
     out += name;
-    if (marks2 && slot.named.kind === "finding" && slot.named.notShown === true) out += ` ${naming.notShown}`;
     at = slot.end + given.after;
     const particle = particleAfter.exec(text3.slice(at));
     if (particle !== null) {
@@ -36954,13 +36953,13 @@ function shownNamed(shown, named) {
   const inner = shown.slice(1, -1);
   if (shown.startsWith("|")) {
     const quoted2 = /^(\s*)("[^"]*")(\s*)$/.exec(inner);
-    return `|${quoted2 === null ? named(inner, false) : `${quoted2[1]}${shownNamed(quoted2[2], named)}${quoted2[3]}`}|`;
+    return `|${quoted2 === null ? named(inner) : `${quoted2[1]}${shownNamed(quoted2[2], named)}${quoted2[3]}`}|`;
   }
   const markdown = /^`([^`]+)`$/.exec(inner);
-  return `"${markdown === null || /^ ?[A-Z]+-[1-9][0-9]* ?$/.test(markdown[1]) ? named(inner, true) : `\`${named(markdown[1], true)}\``}"`;
+  return `"${markdown === null || /^ ?[A-Z]+-[1-9][0-9]* ?$/.test(markdown[1]) ? named(inner) : `\`${named(markdown[1])}\``}"`;
 }
 function partsNamed(text3, named, bars) {
-  return text3.replace(bars ? /"[^"]*"|\|[^|]*\||[^"|]+/g : /"[^"]*"|[^"]+/g, (part) => part.startsWith('"') || bars && part.startsWith("|") ? shownNamed(part, named) : named(part, false));
+  return text3.replace(bars ? /"[^"]*"|\|[^|]*\||[^"|]+/g : /"[^"]*"|[^"]+/g, (part) => part.startsWith('"') || bars && part.startsWith("|") ? shownNamed(part, named) : named(part));
 }
 function edgeTextAt(line, at) {
   edgeTextOpening.lastIndex = at;
@@ -36989,7 +36988,7 @@ function flowchartLineNamed(line, named) {
   if (subgraph !== null) {
     const rest2 = subgraph[2];
     const bracketed = subgraphBracketed.exec(rest2);
-    if (bracketed !== null) return `${subgraph[1]}${bracketed[1]}${named(bracketed[2], false)}${bracketed[3]}`;
+    if (bracketed !== null) return `${subgraph[1]}${bracketed[1]}${named(bracketed[2])}${bracketed[3]}`;
     return `${subgraph[1]}${rest2.includes("[") ? rest2.replace(/"[^"]*"/g, (quoted2) => shownNamed(quoted2, named)) : partsNamed(rest2, named, false)}`;
   }
   let out = "";
@@ -37021,7 +37020,7 @@ function flowchartLineNamed(line, named) {
     let close = at + 2;
     while (close < line.length && line.charAt(close) !== "}") close = line.charAt(close) === '"' ? line.indexOf('"', close + 1) + 1 || line.length : close + 1;
     if (close === line.length) return `${out}${line.slice(at)}`;
-    const body = line.slice(at + 2, close).replace(/"[^"]*"|[^"]+/g, (part) => part.startsWith('"') ? shownNamed(part, named) : part.replace(shapeLabel, (_whole, open2, value) => `${open2}${named(value, false)}`));
+    const body = line.slice(at + 2, close).replace(/"[^"]*"|[^"]+/g, (part) => part.startsWith('"') ? shownNamed(part, named) : part.replace(shapeLabel, (_whole, open2, value) => `${open2}${named(value)}`));
     out += `@{${body}}`;
     at = close + 1;
   }
@@ -37036,9 +37035,9 @@ function namedInDiagram(diagram, names2, naming) {
   const lines = diagram.split("\n");
   const headerAt = lines.findIndex((line) => line.trim() !== "");
   const kind = diagramKind(lines[headerAt]?.trim() ?? "");
-  const named = (text3, free) => {
+  const named = (text3) => {
     const lead = /^\s*/.exec(text3)[0];
-    return `${lead}${namedFindings2(text3.slice(lead.length), names2, naming, free)}`;
+    return `${lead}${namedFindings2(text3.slice(lead.length), names2, naming)}`;
   };
   const labelled = (text3) => text3.replace(/"[^"]*"|\|[^|]*\|/g, (shown) => shownNamed(shown, named));
   let inNote = false;
@@ -37046,7 +37045,7 @@ function namedInDiagram(diagram, names2, naming) {
     if (index2 <= headerAt) return line;
     if (inNote) {
       if (/^\s*end\s+note\s*$/i.test(line)) inNote = false;
-      else return named(line, false);
+      else return named(line);
       return line;
     }
     if (kind === "state" && /^\s*note\s/i.test(line) && !line.includes(":")) {
@@ -37057,7 +37056,7 @@ function namedInDiagram(diagram, names2, naming) {
     const label = kind === "sequence" ? sequenceLabel.exec(line) : null;
     if (label !== null) return `${label[1]}${partsNamed(label[2], named, false)}`;
     const colon = colonOf(line);
-    if (colon !== -1) return `${labelled(line.slice(0, colon))}:${named(line.slice(colon + 1), true)}`;
+    if (colon !== -1) return `${labelled(line.slice(0, colon))}:${named(line.slice(colon + 1))}`;
     return labelled(line);
   }).join("\n");
   return holdsId(result, names2) ? null : result;
@@ -40741,8 +40740,7 @@ var init_pull_request_words = __esm({
         finding: englishFinding,
         refuted: englishRefuted,
         starting: capitalized,
-        particle: (_name, particle) => particle,
-        notShown: "(not in this review)"
+        particle: (_name, particle) => particle
       },
       minorLabels: { total: "Minor findings", user: "Reach what a user sees", code: "About the code alone", none: "Reach not given" },
       minorFoldLabels: { fix: "to fix", ask: "to ask" },
@@ -41197,8 +41195,7 @@ var init_pull_request_words = __esm({
         }),
         refuted: koreanRefuted,
         starting: (name) => name,
-        particle: koreanParticle,
-        notShown: "(\uC774 \uB9AC\uBDF0\uC5D0 \uC5C6\uC74C)"
+        particle: koreanParticle
       },
       minorLabels: { total: "minor \uC9C0\uC801 \uC0AC\uD56D", user: "\uC0AC\uC6A9\uC790\uAC00 \uBCF4\uB294 \uAC83\uC5D0 \uC601\uD5A5", code: "\uCF54\uB4DC\uC5D0\uB9CC \uAD00\uD55C \uAC83", none: "\uC601\uD5A5 \uBC94\uC704\uB97C \uC815\uD558\uC9C0 \uC54A\uC74C" },
       minorFoldLabels: { fix: "\uC218\uC815 \uD544\uC694", ask: "\uC9C8\uBB38" },
@@ -41490,7 +41487,6 @@ function formViewOf(input2) {
       choices: entry.choices
     };
   });
-  const hidden = new Set(findings.filter(notShown).map((finding) => finding.finding.number));
   return {
     state,
     review: review2,
@@ -41516,7 +41512,7 @@ function formViewOf(input2) {
     recorded,
     names: new Map([
       ...refuted(review2).map(({ candidate }) => [candidate.id, { kind: "refuted" }]),
-      ...[...brief.numbers].map(([id, number5]) => [id, hidden.has(number5) ? { kind: "finding", number: number5, notShown: true } : { kind: "finding", number: number5 }])
+      ...[...brief.numbers].map(([id, number5]) => [id, { kind: "finding", number: number5 }])
     ]),
     input: input2
   };
@@ -47667,8 +47663,7 @@ function approvalBlock(view, say) {
   ]);
   const name = (id) => {
     const named = view.names.get(id);
-    if (named?.kind !== "finding") return `${words.findingLabel} ?`;
-    return `${words.findingLabel} ${String(named.number)}${named.notShown === true ? ` ${words.naming.notShown}` : ""}`;
+    return `${words.findingLabel} ${named?.kind === "finding" ? String(named.number) : "?"}`;
   };
   const answers = used.length === 0 ? [] : [factsLine([
     [words.answersUsedLabel, valueList(used.slice(0, maxNamedAnswers).map((given) => `${name(given.finding)}: ${words.optionLabel} ${String(given.option + 1)}, ${words.optionValues[given.edits ? "edits" : "keeps"]}`))],
@@ -48475,9 +48470,8 @@ var init_pull_request_form = __esm({
     verdictText = (view, finding) => [finding.finding.verdict, ...verdictMarks(view, finding)].join(", ");
     recordedWords = (view, speaker, text3) => `${view.words.recorded[speaker]}: ${text3}`;
     findingRef = (view, finding) => {
-      const said2 = `${view.words.findingLabel} ${String(finding.finding.number)}`;
-      if (notShown(finding)) return `${said2} ${view.words.naming.notShown}`;
       const href = hrefOf(view, finding);
+      const said2 = `${view.words.findingLabel} ${String(finding.finding.number)}`;
       return href === null ? said2 : `[${said2}](${href})`;
     };
     looksAnchor = "where-to-look";
