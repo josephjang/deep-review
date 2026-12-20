@@ -26,6 +26,8 @@ On the same day, the author answered the open questions of 2 earlier forms of th
 
 A design review of this proposal followed on 2026-12-20. On the same day, the author approved the reviewed requirements and design, with the Korean texts of R4 to R8.
 
+deep-review then reviewed the pull request of this proposal on 2026-12-20. After that review, the author removed the fixed words of R7. [PD17](#pd17-a-name-of-a-finding-that-the-review-does-not-show-gets-no-fixed-words) records that decision.
+
 The proposal amends items of 4 earlier proposals, and the section "The earlier items that this proposal amends" gives each amendment.
 
 With `counted`, the proposal departs from one sentence of principle 5 and from one sentence of principle 13 of [the vision note](../2026-12-20-vision.md). With each value, it departs from a second sentence of principle 13 and from the item of the list "How to use this document" that says the same. The reason is that a layer other than the repository's file can set the 3 settings. With `counted` for the questions, it departs from a second sentence of principle 5 and from one sentence of principle 7. It also departs from 2 other items of that list. The section "Against the vision note" gives each departure and its reason.
@@ -256,9 +258,9 @@ The title of the list of the minor findings counts the findings that the list ho
 
 The fact is absent when its count is 0. The first cell of the status table counts each finding that waits for a person, also such a question.
 
-### R7: A name of a finding that the review does not show says so
+### R7: A name of a finding that the review does not show has no link
 
-With `counted`, a text of the review can name a finding that the review does not show. Examples are the summary of the writer, and the block of a finding that a fix of such a finding removes. Such a name has no link, and the fixed words "(not in this review)" follow it. The Korean words are "(이 리뷰에 없음)". Code adds the words, as it makes each name of a finding.
+With `counted`, a text of the review can name a finding that the review does not show. Examples are the summary of the writer, and the block of a finding that a fix of such a finding removes. Such a name has no link, because the review has no text of the finding. No fixed words follow the name, in English and in Korean ([PD17](#pd17-a-name-of-a-finding-that-the-review-does-not-show-gets-no-fixed-words)).
 
 ### R8: A review that is too long loses the texts of the list before the list
 
@@ -286,7 +288,7 @@ When the step removed one or more texts and the list stays, the notices of R4 mu
 
 ### R9: The approval decision does not change
 
-The conditions of each approving policy read the findings of the record, as before this change. A minor fix or a minor question prevents an approval with `clean`, and it prevents none with `minor-ok` or `minor-ok-any-worst-case`. The values of the 2 settings have no effect on that. The approval block gives the same counts with each value. Its lines are also the same, but a name of a finding that the review does not show gets the words of R7.
+The conditions of each approving policy read the findings of the record, as before this change. A minor fix or a minor question prevents an approval with `clean`, and it prevents none with `minor-ok` or `minor-ok-any-worst-case`. The values of the 2 settings have no effect on that. The approval block gives the same counts with each value. Its lines are also the same.
 
 ### R10: The record gives the place of each finding and its reason before the post
 
@@ -346,7 +348,7 @@ Part 2 applies the script of R13 to each recorded run of the earlier acceptance 
 
 Part 3 reviews a pull request of the public copy `deep-review/linkding` with `--set publish.minor.all=listed`, which gives `listed` to each of the 2 settings. It runs `publish --dry-run`, then posts the review. The review must have no line comment for a minor finding. Its list must hold each minor fix and each minor question in full, below the notices of R4. The item of a minor question in "What needs a person" must link it. A second `publish` must post nothing.
 
-Part 4 reviews the same pull request with `--set publish.minor.fix=counted`, `--set publish.minor.ask=counted` and `--set review.language=ko`. It runs `publish --dry-run`, reads the Korean words of R4, R5 and R7, then posts the review. The 2 lines of R5 must give the counts of the fixes and of the questions that the review leaves out. A fix on a `PLAUSIBLE` verdict must be in the list. The review must give no text of a minor question.
+Part 4 reviews the same pull request with `--set publish.minor.fix=counted`, `--set publish.minor.ask=counted` and `--set review.language=ko`. It runs `publish --dry-run`, reads the Korean words of R4 and R5 and the names of R7, then posts the review. The 2 lines of R5 must give the counts of the fixes and of the questions that the review leaves out. A fix on a `PLAUSIBLE` verdict must be in the list. The review must give no text of a minor question.
 
 Part 5 continues the run of part 4 into its fix pass with `--fix`. The fix pass must fix each minor fix that the review does not show and that the demand still asks. `deep-review commit` makes one commit for each revision of the fix pass. A revision names one finding or more ([R6 and R17 of the fix pass](2026-10-01-fix-pass.requirements.md)). Each such fix must be in one of these commits. Part 5 also records what the fix pass does with each minor question that the review does not show ([M6](#m6-what-happens-to-a-minor-question-that-the-review-does-not-show)).
 
@@ -521,7 +523,7 @@ The status table gives the counts of the record (principle 1: each count comes f
 
 The writer explains each finding to fix or to ask about, also one that `counted` leaves out. The cost is a text that no review shows. The benefit is that no worker, no prompt and no check of the writer changes.
 
-The summary of the writer can name a finding that the review does not show. R7 gives such a name the words "(not in this review)". [M5](#m5-the-text-of-the-writer-that-counted-does-not-show) counts the texts, so a later change can decide with a number.
+The summary of the writer can name a finding that the review does not show. R7 gives such a name no link and no words after it. [M5](#m5-the-text-of-the-writer-that-counted-does-not-show) counts the texts, so a later change can decide with a number.
 
 ### PD10: The group is `publish`, and the names are `publish.minor.fix` and `publish.minor.ask`
 
@@ -587,6 +589,16 @@ With `all`, the 3 names are keys of one table, and one file can hold each of the
 
 The general setting adds no value and no form to the review. Thus it changes no item of the section "Against the vision note".
 
+### PD17: A name of a finding that the review does not show gets no fixed words
+
+An earlier form of R7 put the fixed words "(not in this review)" after such a name. The Korean words were "(이 리뷰에 없음)".
+
+On 2026-12-20, deep-review reviewed the pull request of this proposal. That review asked where the words go after an English possessive, as in "Finding 3 (not in this review)'s fix". The author answered that the review adds no words at all.
+
+The answer applies to each name of such a finding in the review. These are a name that the form makes, a name in a text of a worker and a name in a diagram of the writer. They are also a name in the line of the approval block that gives the answers that the conditions used. Each such name has no link, because the review has no text of the finding. No words follow it, in English and in Korean.
+
+The counts do not change. In English and in Korean, the 2 lines of R5 and the fact of R6 count the findings that the review does not show. Thus the review still says that it leaves findings out ([V5](#v5-principle-1-evidence-not-trust)).
+
 ## Against the vision note
 
 This section compares the proposal with [the vision note of 2026-12-20](../2026-12-20-vision.md).
@@ -619,7 +631,7 @@ A fix whose verdict is only `PLAUSIBLE` is one of the 4 conditions of the princi
 
 ### V5: Principle 1, evidence, not trust
 
-Each count of the review comes from the record (R6). A fix that no verifier examined keeps its mark, because `counted` does not leave such a fix out. With `counted`, a reader of the pull request cannot open the evidence of a finding that the review does not show. The principle says for that case that the review says so, and the lines of R5 do.
+Each count of the review comes from the record (R6). A fix that no verifier examined keeps its mark, because `counted` does not leave such a fix out. With `counted`, a reader of the pull request cannot open the evidence of a finding that the review does not show. The principle says for that case that the review says so. The lines of R5 say so, and for the questions the fact of R6 also says so. A name of such a finding has no link, and no words follow it (R7).
 
 ### V6: Principle 7, nothing waits for a person
 
@@ -631,7 +643,7 @@ With `individual` and with `listed`, the proposal follows the principle. The val
 
 The first item of the list is a proposal that "increases the text in view of a surface, and no principle requires the added text". With `listed`, no text of a finding is in view that is not in view with `individual` (R4). A minor finding that waits for a person gets longer place words in "What needs a person", and its name becomes a link. These words give the place of the full text of the finding, and principle 5 requires that the full text is one step away. A body that `listed` makes too long also gets the notice at its top, as each body that is too long gets it.
 
-With `counted`, one or 2 lines are new in view below the status table, and principle 13 requires them. With `counted` for the questions, "What needs a person" also gets the fact of R6, as PD7 applies principle 13 to these settings. A name of a finding that the review does not show also gets the words of R7. Principle 1 requires these words: when a reader cannot open a piece of evidence, the review says so.
+With `counted`, one or 2 lines are new in view below the status table, and principle 13 requires them. With `counted` for the questions, "What needs a person" also gets the fact of R6, as PD7 applies principle 13 to these settings. Principle 1 also requires these lines and this fact: when a reader cannot open a piece of evidence, the review says so. A name of a finding that the review does not show gets no new words, and it has no link (R7).
 
 One item is a proposal that hides a question or a departure. A second item is a proposal that leaves one out of a surface or puts it after the evidence. With `individual` and with `listed`, "What needs a person" lists each question in the first part, in view. With each value, it lists each fix against a written rule there ([NG3](#ng3-no-value-that-leaves-a-fix-that-waits-for-a-person-out-of-the-review)). V11 gives the departure for `counted` for the questions.
 
