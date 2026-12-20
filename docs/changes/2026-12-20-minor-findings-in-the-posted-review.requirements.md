@@ -226,9 +226,9 @@ With `counted`, the review leaves out each minor fix with the 3 conditions of R2
 
 One fixed line directly below the status table gives the count of these fixes, the setting and its layer. The line is in view. An example is:
 
-> Minor fixes not in this review: 5. Each one has the verdict `CONFIRMED` and needs nothing from a person. Setting: `publish.minor.fix` = `counted`, set by the repository's file. The report of the run holds each one.
+> Minor fixes not in this review: 5. Each one has the verdict `CONFIRMED` and needs nothing from a person. Setting: `publish.minor.fix` = `counted`, set by the repository's file. The report of the run holds each one, and that report is only on the machine that ran the review.
 
-The Korean line is: "이 리뷰에 없는 minor 수정 필요 지적 사항: 5건. 각각 판정이 `CONFIRMED`이고 엔지니어가 할 일이 없습니다. 설정: `publish.minor.fix` = `counted`, 정한 곳: 저장소 설정 파일. 실행 보고서에 모두 있습니다."
+The Korean line is: "이 리뷰에 없는 minor 수정 필요 지적 사항: 5건. 각각 판정이 `CONFIRMED`이고 엔지니어가 할 일이 없습니다. 설정: `publish.minor.fix` = `counted`, 정한 곳: 저장소 설정 파일. 실행 보고서에 모두 있으며, 그 보고서는 리뷰를 실행한 컴퓨터에만 있습니다."
 
 The line is absent when the count is 0. The shortest form of the review also gives the line ([R16 of the status first](2026-12-15-review-body-status-first.requirements.md#r16-the-shortest-form-has-the-same-shape)).
 
@@ -236,9 +236,9 @@ Each other minor fix is in the list of the minor findings, in full, as with `lis
 
 With `counted` for the questions, the review gives no line comment and no text for a minor question, and "What needs a person" has no item for it. A second fixed line below the status table gives the count of these questions:
 
-> Minor questions not in this review: 2. Setting: `publish.minor.ask` = `counted`, set by the repository's file. The report of the run holds each one, and the operator answers with `deep-review answer`.
+> Minor questions not in this review: 2. Setting: `publish.minor.ask` = `counted`, set by the repository's file. The report of the run holds each one, and that report is only on the machine that ran the review. The operator answers with `deep-review answer`.
 
-The Korean line is: "이 리뷰에 없는 minor 질문: 2건. 설정: `publish.minor.ask` = `counted`, 정한 곳: 저장소 설정 파일. 실행 보고서에 모두 있고, 운영자가 `deep-review answer`로 답합니다."
+The Korean line is: "이 리뷰에 없는 minor 질문: 2건. 설정: `publish.minor.ask` = `counted`, 정한 곳: 저장소 설정 파일. 실행 보고서에 모두 있으며, 그 보고서는 리뷰를 실행한 컴퓨터에만 있습니다. 운영자가 `deep-review answer`로 답변합니다."
 
 This line is also absent when its count is 0, and the shortest form also gives it.
 
@@ -340,6 +340,7 @@ The README says these things:
 - that with `listed` for the questions, a minor question has no thread, and the operator answers it with `deep-review answer`
 - that `counted` for the questions is an experiment, and that only the operator then reads a minor question
 - that a repository does not let a workflow on `pull_request` take its command line from the change when the change must not set these settings
+- that in a workflow whose checkpoint goes away with the job, no person can read or answer a minor finding that `counted` leaves out
 - that an engine before this change refuses a repository's file that gives one of the settings.
 
 The table of the settings in the README gets a row for each of the 2 settings and a row for the general setting. The skills are the texts that tell Claude Code and Codex how to run deep-review. They do not describe the place of a finding, so the skills do not change.
@@ -719,6 +720,12 @@ A repository sets `publish.minor.ask = "individual"`, because its team answers a
 A workflow on the event `pull_request` runs the workflow file that the pull request contains. Thus the change can edit the command line, its `--set` among it ([RK12 of the review that approves](2026-12-04-review-that-approves.requirements.md#rk12-in-a-workflow-the-pull-request-can-control-the-command-line-and-the-token)). A change can then add `--set publish.minor.all=counted`, and its review shows fewer of its own minor findings. The notices of R4 and the lines of R5 name the layer that gave each value, such as "a flag". Thus a reader sees that the value did not come from the repository's file. The fix pass and the approval decision read each finding as before this change (R9).
 
 This proposal rejects 2 other forms. The first form adds a line with the value of the repository's file when the run did not follow it. The approval block has such a line for `review.approval`. The notices and the lines of R5 already name the layer, so that line adds text in view and no new fact. The second form accepts `counted` only from the repository's file. That form changes R1, which gives the 3 settings each layer that can set `review.approval`, and the author decided R1.
+
+### RK15: In a workflow, no person can read or answer what `counted` leaves out
+
+The record of a run is the checkpoint, under the git directory of the clone. In a workflow, the checkpoint goes away with the job (README, "In a workflow"). The report of the run then goes away too. No person can read a minor fix that `counted` leaves out, and no person can answer a minor question that `counted` leaves out. If the job runs the fix pass, the fix pass applies the default of each such question.
+
+The lines of R5 say that the report is only on the machine that ran the review. The README says what happens in a workflow (R14). The value `listed` has no such cost, because the review holds the text of each finding.
 
 ## Open Questions
 
