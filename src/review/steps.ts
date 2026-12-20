@@ -407,7 +407,8 @@ const usd = (value: number): string => value.toFixed(2);
  * The blocker a phase finishes with when a unit failed twice under a
  * blocking role, or with a worker lost with its engine among its
  * failures, or at once when a limit of the provider stopped one (R14
- * of resumable runs), whose reason names the limit and its reset. A
+ * of resumable runs), whose reason names the limit, and its reset when
+ * the provider gives one. A
  * survey whose role blocks instead of degrading, the survey
  * of a fix run (`degradationOf`), names the flags that let the run go on
  * without it (R9 of the repository survey); an interrupted read-only
@@ -419,7 +420,7 @@ const usd = (value: number): string => value.toFixed(2);
 export function workerFailedBlocker(review: ReviewState, unit: Unit, state: UnitState | undefined): Blocker {
   const causes = new Set(state?.failures.map((failure) => failure.cause));
   const interruption = causes.has('lost') ? ', a worker lost with its engine among the failures' : causes.has('cut') ? ', a worker a kill from outside ended with a kill mark among the failures' : causes.has('environment') ? ', an attempt whose claims directory was removed among the failures' : '';
-  // The provider's limit blocks at its first failure, and names the limit and its reset in the reason (R14 of resumable runs).
+  // A limit of the provider blocks at its first failure, and names the limit in the reason, and its reset when the provider gives one (R14 of resumable runs).
   const limit = state?.failures.some((failure) => failure.cause === 'limit') ?? false;
   const prefix = limit ? `the ${unit.role} worker for ${unitName(unit.phase, unit.key)} stopped at a limit of the provider: ` : `the ${unit.role} worker for ${unitName(unit.phase, unit.key)} failed twice${interruption}: `;
   const action = !limit && unit.phase === 'survey' && degradationOf(review, unit) === null ? surveyWorkerFailedAction : blockerActions['worker-failed'];
