@@ -16,7 +16,7 @@ import type { PolicyFile } from '../review/policy.ts';
 import { git } from '../scope/git.ts';
 import { SettingFlagError } from './errors.ts';
 import { readConfigFile, refuseProblems, repositoryConfigPath, valueText, type ConfigFile } from './files.ts';
-import { defaultGithubExecutable, defaultScope, isSettingName, layerOrder, layerWords, settingNames, settings, type FileLayer, type Layer, type ScopeDefault, type SettingDeclaration, type SettingName, type SettingValue } from './settings.ts';
+import { defaultGithubExecutable, defaultScope, generalOf, isGeneralSetting, isSettingName, layerOrder, layerWords, settingNames, settings, type FileLayer, type Layer, type ScopeDefault, type SettingDeclaration, type SettingName, type SettingValue } from './settings.ts';
 
 /** One flag's value for one setting, with the flag as the command line spelled it, which a refusal names. */
 export interface FlagValue {
@@ -143,6 +143,37 @@ function winner(name: SettingName, sources: Sources): ResolvedSetting | null {
 }
 
 /**
+ * The highest layer that sets `name` or its general setting (R16, TD11 of
+ * the minor findings in the posted review): `winner` of each, the general
+ * setting's when no layer sets the setting or when its layer is above the
+ * setting's in the order of the owner, and the setting's in each other
+ * case, so the setting wins when one layer sets both. A setting with no
+ * general setting is `winner` alone.
+ */
+function winnerWithGeneral(name: SettingName, sources: Sources): ResolvedSetting | null {
+  const found = winner(name, sources);
+  const general = generalOf(name);
+  if (general === null) return found;
+  const given = winner(general, sources);
+  if (given === null) return found;
+  if (found === null) return given;
+  const order = layerOrder[settings[name].owner];
+  return order.indexOf(given.layer) > order.indexOf(found.layer) ? given : found;
+}
+
+/**
+ * The value the repository's file gives `name` (R7 of the configuration;
+ * R16 of the minor findings in the posted review): its own key, else the
+ * key of its general setting, which gives the value of a setting the same
+ * file does not set; undefined when the file gives it none.
+ */
+function repositoryValue(name: SettingName, file: ConfigFile): { readonly value: unknown } | undefined {
+  if (file.values.has(name)) return { value: file.values.get(name) };
+  const general = generalOf(name);
+  return general !== null && file.values.has(general) ? { value: file.values.get(general) } : undefined;
+}
+
+/**
  * The branch `origin/HEAD` names, as `origin/<branch>`, or null when the
  * clone has no such symbolic ref: the base of `--branch` when
  * `review.base` has no value (R8).
@@ -264,8 +295,12 @@ const sameValue = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSO
 /**
  * Pass 2 (R3, R5, R7, R11, R12): every setting by its owner's order, the
  * highest layer that sets it winning and a list replacing a lower list
- * whole, else its default. A repository-first value that a higher layer
- * replaces with another is not followed. A file's value of a setting
+ * whole, else its default. A setting declared with a general setting
+ * takes the general setting's value when a higher layer sets it (R16 of
+ * the minor findings in the posted review). A repository-first value that
+ * a higher layer replaces with another is not followed, read for such a
+ * setting from the general key when the file has no key of its own; a
+ * general setting itself is never on that list. A file's value of a setting
  * declared `withoutCostInUsd`, as the run budget is, is ignored for a
  * runtime that reports no cost, as is each name an operator's or a clone's
  * file holds that this engine does not know. A setting declared with
@@ -280,7 +315,7 @@ export function resolveSettings(inputs: SettingsInputs): ResolvedSettings {
   const values = {} as Record<SettingName, ResolvedSetting>;
   for (const name of settingNames) {
     const declaration: SettingDeclaration = settings[name];
-    let found = winner(name, sources);
+    let found = winnerWithGeneral(name, sources);
     if (declaration.withoutCostInUsd !== undefined && !inputs.costInUsd && found !== null && found.layer !== 'flag') {
       // Every file that sets it is ignored, not only the one that wins, so each is named, lowest layer first.
       const order = layerOrder[declaration.owner];
@@ -290,8 +325,9 @@ export function resolveSettings(inputs: SettingsInputs): ResolvedSettings {
     }
     const resolved: ResolvedSetting = found ?? (name === 'review.base' ? defaultBase(inputs.originHead) : { value: declaration.defaultOf(inputs.policy, inputs.runtime), layer: 'default' });
     values[name] = declaration.normalize === undefined || resolved.value === null ? resolved : { ...resolved, value: declaration.normalize(resolved.value, inputs.worktree) };
-    if (repositoryFile !== null && settings[name].owner === 'repository-first' && repositoryFile.values.has(name) && resolved.layer !== 'repository' && !sameValue(resolved.value, repositoryFile.values.get(name))) {
-      notFollowed.push({ name, repository: repositoryFile.values.get(name), value: resolved.value, layer: resolved.layer });
+    const repository = repositoryFile === null || isGeneralSetting(name) ? undefined : repositoryValue(name, repositoryFile);
+    if (repository !== undefined && settings[name].owner === 'repository-first' && resolved.layer !== 'repository' && !sameValue(resolved.value, repository.value)) {
+      notFollowed.push({ name, repository: repository.value, value: resolved.value, layer: resolved.layer });
     }
   }
   return {

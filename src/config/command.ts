@@ -11,7 +11,7 @@ import type { PolicyFile } from '../review/policy.ts';
 import { configSchemaVersion, parseConfig } from './files.ts';
 import { scopeLine, type ShownScope } from '../scope/scope-line.ts';
 import type { ResolvedSettings } from './resolve.ts';
-import { fileWords, isConfiguredRuntime, layerSettings, layerWords, settingNames, settings, type FileLayer, type Owner, type SettingName } from './settings.ts';
+import { fileWords, generalThatGave, isConfiguredRuntime, layerSettings, layerWords, settingNames, settings, type FileLayer, type Owner, type SettingName } from './settings.ts';
 
 /** What each owner means, as `config explain` says it (R3). */
 const ownerWords: Readonly<Record<Owner, string>> = {
@@ -33,7 +33,8 @@ const settingsOfRuntime = (runtime: string): SettingName[] => settingNames.filte
 /**
  * `config show` as text (R14): the scope a run would review, with its
  * counts and its base (R12 of the questions in the chat),
- * each setting of the runtime with its value and origin, the files read,
+ * each setting of the runtime with its value and origin, the general
+ * setting named when it gave the value, the files read,
  * the state of the repository's file, the repository values not followed
  * and the settings ignored.
  */
@@ -48,7 +49,9 @@ export function showLines(resolved: ResolvedSettings, scope: ShownScope): string
     'Settings:',
     ...names.map((name) => {
       const { value, layer } = resolved.values[name];
-      return `  ${name.padEnd(width)}  ${value === null ? '(none)' : tomlValue(value)}  from ${layerWords[layer]}`;
+      // A value the general setting gave names it with its layer (R16 of the minor findings in the posted review).
+      const general = generalThatGave(name, (other) => resolved.values[other]);
+      return `  ${name.padEnd(width)}  ${value === null ? '(none)' : tomlValue(value)}  from ${general === null ? '' : `${general} in `}${layerWords[layer]}`;
     }),
     'Files:',
     ...(resolved.files.length === 0 ? ['  (none)'] : resolved.files.map((file) => `  ${fileWords(file)}`)),

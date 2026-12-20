@@ -101,6 +101,25 @@ describe('the config command\'s text', () => {
     assert.match(bad.lines.join('\n'), /review\.approval/);
   });
 
+  it('explains and validates the 3 settings of the minor findings in each file that can set them (R11, R16 of the minor findings in the posted review)', () => {
+    assert.deepEqual(explainLines('publish.minor.all'), [
+      'publish.minor.all',
+      '  owner: repository-first: the repository\'s file wins over the operator\'s file',
+      '  default: no value',
+      `  ${settings['publish.minor.all'].describe}`,
+    ]);
+    assert.match(explainLines('publish.minor.fix')!.join('\n'), /^ {2}default: individual$/m);
+    assert.match(explainLines('publish.minor.ask')!.join('\n'), /counted is an experiment/);
+    for (const layer of fileLayers) {
+      assert.equal(validateBytes(layer, 'c.toml', Buffer.from('schema = 1\n[publish.minor]\nall = "listed"\nfix = "counted"\nask = "individual"\n')).valid, true, layer);
+      assert.match(initText(layer, policy), /^# publish\.minor\.all = "listed"$/m, `${layer}: the example of the general setting, which has no default`);
+      assert.match(initText(layer, policy), /^# publish\.minor\.fix = "individual"$/m, layer);
+    }
+    const bad = validateBytes('repository', 'c.toml', Buffer.from('schema = 1\npublish.minor.all = "folded"\n'));
+    assert.equal(bad.valid, false);
+    assert.match(bad.lines.join('\n'), /publish\.minor\.all/);
+  });
+
   it('writes a value as TOML takes it back', () => {
     assert.equal(tomlValue(['dist/**', 'a "b"']), '[ "dist/**", "a \\"b\\"" ]');
     assert.equal(tomlValue(false), 'false');
@@ -160,6 +179,25 @@ describe('deep-review config', () => {
     assert.deepEqual(json.scope, { mode: 'last-commit', pullRequest: null, base, baseName: 'the parent of HEAD', target: head, commits: 1, fileCount: 1, excludedCount: 1, uncommitted: null, empty: null, files: ['src/b.ts'], excluded: ['dist/b.js'] });
     assert.equal(json.repository.state, 'read');
     assert.equal(existsSync(join(locateCheckpoint(repo).root, 'ledger.sqlite')), false, 'no checkpoint, so no run');
+  });
+
+  it('names the general setting in the row of each setting whose value it gave (R16 of the minor findings in the posted review)', async () => {
+    // Row 2 of Table 4: the general key gives publish.minor.fix its value, and the own key of publish.minor.ask gives that setting its own.
+    write(repo, repositoryConfigPath, 'schema = 1\n[publish.minor]\nall = "listed"\nask = "individual"\n');
+    commitAll(repo, 'the policy');
+    write(repo, 'src/b.ts', 'b\n');
+    commitAll(repo, 'a change under the policy');
+    assert.equal(await config('show', '--runtime', 'claude'), 0, err.join(''));
+    const text = out.join('');
+    assert.match(text, /^ {2}publish\.minor\.all +"listed" {2}from the repository's file$/m);
+    assert.match(text, /^ {2}publish\.minor\.fix +"listed" {2}from publish\.minor\.all in the repository's file$/m);
+    assert.match(text, /^ {2}publish\.minor\.ask +"individual" {2}from the repository's file$/m);
+    out.length = 0;
+    // One layer that sets the general setting and the setting to one value names the general setting.
+    assert.equal(await config('show', '--runtime', 'claude', '--set', 'publish.minor.all=counted', '--set', 'publish.minor.ask=counted'), 0, err.join(''));
+    assert.match(out.join(''), /^ {2}publish\.minor\.fix +"counted" {2}from publish\.minor\.all in a flag$/m);
+    assert.match(out.join(''), /^ {2}publish\.minor\.ask +"counted" {2}from publish\.minor\.all in a flag$/m);
+    assert.match(out.join(''), /^Not followed:\n {2}publish\.minor\.fix: the repository's "listed", this run's "counted" from a flag\n {2}publish\.minor\.ask: the repository's "individual", this run's "counted" from a flag$/m);
   });
 
   it('shows the list of the clone\'s file over the repository\'s, and a list of the operator\'s file when no other file gives one, each with its layer (R1 of a review that reads related repositories)', async () => {

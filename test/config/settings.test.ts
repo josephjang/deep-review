@@ -3,7 +3,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
-import { clonePath, configuredRuntimes, fileWords, maxRelatedEntries, isSettingName, isSettingPrefix, layerOrder, layerSettings, layers, owners, settableBy, settingNames, settings, toolDirectorySchema, valueWords, type Owner, type SettingName } from '../../src/config/settings.ts';
+import { z } from 'zod';
+import { clonePath, configuredRuntimes, fileWords, generalOf, generalThatGave, isGeneralSetting, maxRelatedEntries, isSettingName, isSettingPrefix, layerOrder, layerSettings, layers, owners, settableBy, settingNames, settings, toolDirectorySchema, valueWords, type Layer, type Owner, type SettingName } from '../../src/config/settings.ts';
 import { repositoryRolesRoot } from '../../src/roles/assemble.ts';
 import { readPolicy } from '../../src/review/policy.ts';
 import { defaultRuntimes } from '../../src/runtime/runtimes.ts';
@@ -12,7 +13,7 @@ import { InvalidScopeRequestError } from '../../src/scope/errors.ts';
 
 const policy = readPolicy(repositoryRolesRoot());
 
-/** The table of R12, the settings of R15 and R20 of the review on the pull request, and the setting of R1 of the review that approves, the 3 settings of R5 of what a review asks, and the 2 settings of R1 and R9 of a review that reads related repositories, one row per setting name the registry declares, with its owner and dedicated flag. */
+/** The table of R12, the settings of R15 and R20 of the review on the pull request, and the setting of R1 of the review that approves, the 3 settings of R5 of what a review asks, the 2 settings of R1 and R9 of a review that reads related repositories, and the 3 settings of R1 and R16 of the minor findings in the posted review, one row per setting name the registry declares, with its owner and dedicated flag. */
 const expected: Readonly<Record<string, { owner: Owner; flag: string | null }>> = {
   'review.base': { owner: 'operator-only', flag: '--base' },
   'review.language': { owner: 'repository-first', flag: null },
@@ -45,6 +46,9 @@ const expected: Readonly<Record<string, { owner: Owner; flag: string | null }>> 
   'related.repositories': { owner: 'repository-first', flag: null },
   'related.clones': { owner: 'operator-only', flag: null },
   'related.context': { owner: 'operator-only', flag: null },
+  'publish.minor.all': { owner: 'repository-first', flag: null },
+  'publish.minor.fix': { owner: 'repository-first', flag: null },
+  'publish.minor.ask': { owner: 'repository-first', flag: null },
 };
 
 describe('the settings registry', () => {
@@ -106,6 +110,43 @@ describe('the settings registry', () => {
     const approval = settings['review.approval'].value;
     for (const value of ['never', 'clean', 'minor-ok', 'minor-ok-any-worst-case']) assert.ok(approval.safeParse(value).success, value);
     for (const value of ['comment', 'always', 'Clean', '', 'minor-ok-any', 'any-worst-case', true, null]) assert.ok(!approval.safeParse(value).success, JSON.stringify(value));
+  });
+
+  it('takes individual, listed and counted as each of the 3 settings of the minor findings, with no default for the general setting (R1, R16 of the minor findings in the posted review)', () => {
+    for (const name of ['publish.minor.all', 'publish.minor.fix', 'publish.minor.ask'] as const) {
+      for (const value of ['individual', 'listed', 'counted']) assert.ok(settings[name].value.safeParse(value).success, `${name} = ${value}`);
+      for (const value of ['Individual', 'list', 'count', 'none', '', true, null]) assert.ok(!settings[name].value.safeParse(value).success, `${name} = ${JSON.stringify(value)}`);
+    }
+    assert.equal(settings['publish.minor.fix'].defaultOf(policy, 'claude'), 'individual');
+    assert.equal(settings['publish.minor.ask'].defaultOf(policy, 'claude'), 'individual');
+    assert.equal(settings['publish.minor.all'].defaultOf(policy, 'claude'), null);
+    assert.equal(settings['publish.minor.all'].defaultWords, 'no value');
+    assert.equal(settings['publish.minor.all'].example, 'listed');
+    assert.ok(isSettingPrefix('publish.minor'), 'a file holds the 3 as the keys all, fix and ask of the table [publish.minor]');
+  });
+
+  it('names a declared setting in each field general, with the owner and the values of the setting that names it (R16, TD11 of the minor findings in the posted review)', () => {
+    const named = settingNames.filter((name) => generalOf(name) !== null);
+    assert.deepEqual(named, ['publish.minor.fix', 'publish.minor.ask']);
+    for (const name of named) {
+      const general = generalOf(name)!;
+      assert.ok(isSettingName(general), `${name} names a declared setting`);
+      assert.equal(general, 'publish.minor.all');
+      assert.equal(settings[general].owner, settings[name].owner, name);
+      assert.deepEqual(z.toJSONSchema(settings[general].value), z.toJSONSchema(settings[name].value), `${name} takes the values of its general setting`);
+      assert.equal(generalOf(general), null, 'a general setting has no general setting of its own');
+    }
+    assert.deepEqual(settingNames.filter(isGeneralSetting), ['publish.minor.all']);
+  });
+
+  it('finds that the general setting gave a value when it has the same layer and the same value as the setting (R16 of the minor findings in the posted review)', () => {
+    const of = (values: Partial<Record<SettingName, { value: unknown; layer: Layer }>>) => (name: SettingName) => values[name];
+    assert.equal(generalThatGave('publish.minor.fix', of({ 'publish.minor.all': { value: 'listed', layer: 'repository' }, 'publish.minor.fix': { value: 'listed', layer: 'repository' } })), 'publish.minor.all');
+    assert.equal(generalThatGave('publish.minor.ask', of({ 'publish.minor.all': { value: 'listed', layer: 'repository' }, 'publish.minor.ask': { value: 'individual', layer: 'repository' } })), null, 'another value');
+    assert.equal(generalThatGave('publish.minor.ask', of({ 'publish.minor.all': { value: 'listed', layer: 'repository' }, 'publish.minor.ask': { value: 'listed', layer: 'flag' } })), null, 'another layer');
+    assert.equal(generalThatGave('publish.minor.fix', of({ 'publish.minor.all': { value: null, layer: 'default' }, 'publish.minor.fix': { value: 'individual', layer: 'default' } })), null, 'no value of the general setting');
+    assert.equal(generalThatGave('publish.minor.fix', of({ 'publish.minor.fix': { value: 'listed', layer: 'repository' } })), null, 'a record with no general setting');
+    assert.equal(generalThatGave('review.approval', of({ 'review.approval': { value: 'clean', layer: 'repository' } })), null, 'a setting with no general setting');
   });
 
   it('takes a language tag as review.language, and nothing else (R20 of the review on the pull request)', () => {

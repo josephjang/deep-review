@@ -229,6 +229,70 @@ describe('the flag layer', () => {
   });
 });
 
+describe('the general setting publish.minor.all (R16 of the minor findings in the posted review)', () => {
+  const minor = (resolved: ReturnType<typeof resolveSettings>) => ({
+    fix: resolved.values['publish.minor.fix'],
+    ask: resolved.values['publish.minor.ask'],
+  });
+
+  // Table 4 of the requirements, one row each: what the layers set, then the value and the layer of each of the 2 settings.
+  const table4: readonly { readonly row: string; readonly files: ConfigFile[]; readonly flagLayer?: FlagLayer; readonly fix: [string, Layer]; readonly ask: [string, Layer] }[] = [
+    { row: 'the repository\'s file: all = listed', files: [file('repository', { 'publish.minor.all': 'listed' })], fix: ['listed', 'repository'], ask: ['listed', 'repository'] },
+    { row: 'the repository\'s file: all = listed and ask = individual', files: [file('repository', { 'publish.minor.all': 'listed', 'publish.minor.ask': 'individual' })], fix: ['listed', 'repository'], ask: ['individual', 'repository'] },
+    { row: 'the repository\'s file: all = listed; a flag: ask = individual', files: [file('repository', { 'publish.minor.all': 'listed' })], flagLayer: flags({ 'publish.minor.ask': 'individual' }), fix: ['listed', 'repository'], ask: ['individual', 'flag'] },
+    { row: 'the operator\'s file: ask = individual; the repository\'s file: all = listed', files: [file('operator', { 'publish.minor.ask': 'individual' }), file('repository', { 'publish.minor.all': 'listed' })], fix: ['listed', 'repository'], ask: ['listed', 'repository'] },
+    { row: 'the repository\'s file: ask = individual; the invocation file: all = counted', files: [file('repository', { 'publish.minor.ask': 'individual' }), file('invocation', { 'publish.minor.all': 'counted' })], fix: ['counted', 'invocation'], ask: ['counted', 'invocation'] },
+    { row: 'the repository\'s file: fix = listed', files: [file('repository', { 'publish.minor.fix': 'listed' })], fix: ['listed', 'repository'], ask: ['individual', 'default'] },
+  ];
+
+  for (const { row, files, flagLayer, fix, ask } of table4) {
+    it(`gives the value and the layer of Table 4 with ${row}`, () => {
+      const { fix: fixValue, ask: askValue } = minor(resolveSettings(inputs(files, flagLayer)));
+      assert.deepEqual(fixValue, { value: fix[0], layer: fix[1] }, 'publish.minor.fix');
+      assert.deepEqual(askValue, { value: ask[0], layer: ask[1] }, 'publish.minor.ask');
+    });
+  }
+
+  it('gives each setting its default, and the general setting no value, when no layer sets any of the 3', () => {
+    const resolved = resolveSettings(inputs([]));
+    assert.deepEqual(minor(resolved), { fix: { value: 'individual', layer: 'default' }, ask: { value: 'individual', layer: 'default' } });
+    assert.deepEqual(resolved.values['publish.minor.all'], { value: null, layer: 'default' });
+  });
+
+  it('accepts a flag for the general setting and one for a setting, and the setting gives its own value', () => {
+    const layer = flagLayerOf([parseSetFlag('publish.minor.all=listed'), parseSetFlag('publish.minor.ask=individual')]);
+    assert.deepEqual([...layer.keys()], ['publish.minor.all', 'publish.minor.ask']);
+    const resolved = resolveSettings(inputs([], layer));
+    assert.deepEqual(minor(resolved), { fix: { value: 'listed', layer: 'flag' }, ask: { value: 'individual', layer: 'flag' } });
+  });
+
+  it('lets a flag of the general setting replace a value that a lower layer gives one of the 2 settings', () => {
+    const resolved = resolveSettings(inputs([file('repository', { 'publish.minor.fix': 'counted' })], flags({ 'publish.minor.all': 'individual' })));
+    assert.deepEqual(minor(resolved), { fix: { value: 'individual', layer: 'flag' }, ask: { value: 'individual', layer: 'flag' } });
+  });
+
+  it('lists a setting not followed with the value the repository\'s general key gives it, and never the general setting', () => {
+    const resolved = resolveSettings(inputs([file('repository', { 'publish.minor.all': 'listed' })], flags({ 'publish.minor.ask': 'individual' })));
+    assert.deepEqual(resolved.notFollowed, [{ name: 'publish.minor.ask', repository: 'listed', value: 'individual', layer: 'flag' }]);
+    const general = resolveSettings(inputs([file('repository', { 'publish.minor.all': 'listed' })], flags({ 'publish.minor.all': 'counted' })));
+    assert.deepEqual(general.notFollowed.map((entry) => entry.name), ['publish.minor.fix', 'publish.minor.ask'], 'the general setting of the flag replaces the values the repository\'s general key gave');
+    const own = resolveSettings(inputs([file('repository', { 'publish.minor.all': 'listed', 'publish.minor.fix': 'counted' })], flags({ 'publish.minor.fix': 'individual' })));
+    assert.deepEqual(own.notFollowed, [{ name: 'publish.minor.fix', repository: 'counted', value: 'individual', layer: 'flag' }], 'the own key of the repository\'s file comes before its general key');
+  });
+
+  it('accepts each of the 3 values in each layer that can set a repository-first setting, and refuses any other value', () => {
+    for (const name of ['publish.minor.all', 'publish.minor.fix', 'publish.minor.ask'] as const) {
+      for (const value of ['individual', 'listed', 'counted']) {
+        for (const layer of layerOrder['repository-first'].filter((candidate): candidate is Exclude<Layer, 'default'> => candidate !== 'default')) {
+          const { files, flagLayer } = givenBy(layer, name, value);
+          assert.deepEqual(resolveSettings(inputs(files, flagLayer)).values[name], { value, layer }, `${name} = ${value} in ${layer}`);
+        }
+      }
+      for (const value of ['Listed', 'list', 'none', '', true, 1]) assert.throws(() => flagLayerOf([{ name, value, flag: `--set ${name}` }]), SettingFlagError, `${name} = ${JSON.stringify(value)}`);
+    }
+  });
+});
+
 describe('pass 1: the settings the engine needs before the repository\'s file', () => {
   it('gives each value of scope.default from the layer that sets it, and auto by default', () => {
     assert.deepEqual(resolveScopeSettings([], noFlags, () => null).scopeDefault, { value: 'auto', layer: 'default' });

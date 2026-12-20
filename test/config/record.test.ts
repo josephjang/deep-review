@@ -50,9 +50,10 @@ describe('the record of the settings', () => {
   it('freezes in the events the registry\'s names, layers and values of scope.default', () => {
     const existing = ['findings.existing.critical', 'findings.existing.major', 'findings.existing.minor'];
     const related = ['related.repositories', 'related.clones'];
-    assert.deepEqual([...recordedSettingsV9.names], settingNames);
+    const minor = ['publish.minor.all', 'publish.minor.fix', 'publish.minor.ask'];
+    assert.deepEqual([...recordedSettingsV9.names], settingNames.filter((name) => !minor.includes(name)), 'version 9 of the record has each name of the registry but the 3 settings of the minor findings');
     assert.deepEqual(recordedSettingsV8.names.filter((name) => name !== 'related.context'), recordedSettingsV6.names);
-    assert.deepEqual([...recordedSettingsV7.names], settingNames.filter((name) => name !== 'related.context'));
+    assert.deepEqual([...recordedSettingsV7.names], settingNames.filter((name) => name !== 'related.context' && !minor.includes(name)));
     assert.deepEqual([...recordedSettingsV6.names], recordedSettingsV7.names.filter((name) => !['review.language', 'review.approval', 'github.executable', 'github.args'].includes(name)), 'version 6 of the record added the 2 settings of the related repositories to version 4, and nothing else');
     assert.deepEqual([...recordedSettingsV5.names], recordedSettingsV7.names.filter((name) => !related.includes(name)), 'version 7 of the record added the 2 settings of the related repositories to version 5, and nothing else');
     assert.deepEqual([...recordedSettingsV4.names], recordedSettingsV5.names.filter((name) => !['review.language', 'review.approval', 'github.executable', 'github.args'].includes(name)), 'version 4 of the record added the 3 settings of the response to version 1, and nothing else');
