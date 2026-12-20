@@ -550,7 +550,7 @@ One more test appends a `publish.posted` record with a comment for a finding who
 
 Three tests fold a `publish.prepared@5` with the event `APPROVE` in a run at `review.configured@24`. They use the 3 approving policies `clean`, `minor-ok` and `minor-ok-any-worst-case`. Each test makes sure that the fold accepts the approval and holds it to the limits of its policy in `approvalLimitsV2`. Each test also makes sure that the fold refuses an approval whose grade or worst case is above those limits.
 
-### The tests that compare the lists with a fixed list
+### R1, R10 and R16: The tests that compare the lists with a fixed list
 
 The tests of the frozen vocabulary in `test/checkpoint/events-vocabulary.test.ts` compare version 11 with the current lists. After this change, the cases of version 11 use a fixed list of the 2 places. A new case compares version 20 with the 4 places. The test that compares the declared settings with the frozen names gets the 3 new names.
 
