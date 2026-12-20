@@ -10,7 +10,7 @@ import { pullRequestForm, type PullRequestForm } from '../../src/review/pull-req
 import { pullRequestWordTables, type PullRequestWords } from '../../src/review/pull-request-words.ts';
 import { individualValues, placeFindings, type PullRequestFormInput } from '../../src/review/pull-request-view.ts';
 import type { MachineContext } from '../../src/review/public-text.ts';
-import { answerableDecisions, candidate, decisions, changeReading, explanation, History, pullRequestScope, readOnlyReported, settingsBlockV2, withBaseChecks, withCitedRuns, withDocumentationStep, withPullRequest, worker } from './review-history.ts';
+import { answerableDecisions, candidate, decisions, changeReading, explanation, History, pullRequestScope, readOnlyReported, reranked, rewritten, settingsBlockV2, withBaseChecks, withCitedRuns, withDocumentationStep, withPullRequest, worker } from './review-history.ts';
 
 /** The start of the fold of what is the same in each review, whose title names its 3 parts as a full body gives them, to read the fold as a section of the body (R12 of the review body that gives the status first). */
 export const aboutStart = (words: PullRequestWords = pullRequestWordTables.en): string => `<details><summary>${words.aboutLabel}: ${words.aboutParts.how}, ${words.aboutParts.words}, ${words.aboutParts.trust}</summary>`;
@@ -24,19 +24,8 @@ export const filesWith = (patch: string | null = patchOfA): PullRequestFile[] =>
   { path: 'src/big.ts', status: 'modified', previousPath: null, patch: null },
 ];
 
-/** The history with each event `change` gives a new payload for, at its version, the others as they are. */
-export function rewritten(history: History, change: (kind: string, payload: Record<string, unknown>) => unknown): History {
-  const result = new History();
-  for (const event of history.events) result.add(event.kind, change(event.kind, event.payload as Record<string, unknown>) ?? event.payload, event.version);
-  return result;
-}
-
-/** The history with the ranking's findings and verdicts changed: `ranked` gives each finding of the ranking anew, `verdicts` each verdict of the first verification. */
-export const reranked = (history: History, ranked: (finding: Record<string, unknown>) => Record<string, unknown>, verdicts: (verdict: Record<string, unknown>) => Record<string, unknown> = (verdict) => verdict): History => rewritten(history, (kind, payload) => {
-  if (kind === 'ranking.recorded') return { ...payload, findings: (payload.findings as Record<string, unknown>[]).map(ranked) };
-  if (kind === 'verdicts.recorded' && payload.phase === 'verification') return { ...payload, verdicts: (payload.verdicts as Record<string, unknown>[]).map(verdicts) };
-  return undefined;
-});
+/** The rewriters of a history live beside it, where the helpers below the form reach them too; they are given here as well, for the tests that read the form. */
+export { reranked, rewritten };
 
 /** A run with a refuted candidate beside the findings: RIPPLE-2 at `src/a.ts:9`, which the verifier of RIPPLE-1 refuted. */
 const withRefuted = (history: History): History => rewritten(history, (kind, payload) => {
