@@ -968,7 +968,7 @@ describe('workerVerdict', () => {
     assert.deepEqual(workerVerdict(invocation, killed, answer), { outcome: 'failed', error: 'The worker ended with no result from its guard, which ended by signal SIGKILL: a kill from outside the engine', output: null, cause: 'cut' });
   });
 
-  it('fails a worker the provider\'s usage limit stopped with the cause limit, as the runtime words it (R14 of resumable runs)', () => {
+  it('fails a worker a limit of the provider stopped with the cause limit, as the runtime words it (R14 of resumable runs)', () => {
     const error = 'Claude Code reported a usage limit of the provider, which resets 1pm: the words';
     assert.deepEqual(workerVerdict(invocation, exited(1), { kind: 'limit', error, reset: '1pm' }), { outcome: 'failed', error, output: null, cause: 'limit' });
     assert.deepEqual(workerVerdict(invocation, exited(143), { kind: 'limit', error, reset: '1pm' }).cause, 'cut', 'a kill mark comes first');

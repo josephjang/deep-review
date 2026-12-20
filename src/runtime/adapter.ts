@@ -204,7 +204,7 @@ export type DecodedResult =
   | { readonly kind: 'budget'; readonly error: string }
   /** Why the outputs are not a successful answer. */
   | { readonly kind: 'failed'; readonly error: string }
-  /** The provider's usage or session limit stopped the worker, no fault of its unit's (R14 of resumable runs): what the runtime said, and the reset it names, or null. */
+  /** A limit of the provider stopped the worker, no fault of its unit's (R14 of resumable runs): what the runtime said, and the reset it names, or null. */
   | { readonly kind: 'limit'; readonly error: string; readonly reset: string | null };
 
 /** One shell command a worker ran, as its runtime recorded it: its place in the record is its index plus one. */

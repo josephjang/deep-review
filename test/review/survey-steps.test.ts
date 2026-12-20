@@ -217,13 +217,13 @@ describe('nextStep in the survey', () => {
     assert.deepEqual(nextStep(planned, live({ checkSettings: allFour })), { kind: 'finish-phase', phase: 'survey', attempt: 3, outcome: 'completed', blocker: null });
   });
 
-  it('surveys a fix run\'s survey afresh after the provider\'s usage limit blocked it, though the flags settle all four kinds (R14 of resumable runs)', () => {
+  it('surveys a fix run\'s survey afresh after a limit of the provider blocked it, though the flags settle all four kinds (R14 of resumable runs)', () => {
     const reason = 'failed: Claude Code reported a usage limit of the provider, which resets 12:10pm (Asia/Seoul): You\'ve hit your session limit · resets 12:10pm (Asia/Seoul)';
     const limitedOnce = (history: History, n: number): History => history.worker(n, 'surveyor survey:survey', { outcome: 'failed', output: null, error: 'limit' }).add('attempt.failed', { phase: 'survey', key: 'survey', workerId: worker(n), reason, fault: 'limit' }, 7);
     const limited = limitedOnce(surveyConfiguredFix().start('survey'), 1);
     const step = nextStep(limited.review(), live({ checkSettings: allFour }));
     assert.ok(step.kind === 'finish-phase' && step.outcome === 'blocked' && step.blocker?.code === 'worker-failed', JSON.stringify(step));
-    assert.match(step.blocker!.detail, /stopped at the provider's usage limit/);
+    assert.match(step.blocker!.detail, /stopped at a limit of the provider/);
     assert.equal(step.blocker!.action, blockerActions['worker-failed'], 'the block promises no going on without the survey');
     // The same command after the reset, its flags settling every kind, launches the surveyor again and records no failure of the survey.
     const reentered = limited.finish('survey', 'blocked', 1, step.blocker).start('survey', 2);

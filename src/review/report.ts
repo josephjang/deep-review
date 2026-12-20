@@ -295,13 +295,13 @@ const workerLabel = (worker: WorkerState): string => worker.launch.label ?? work
 const ranAgainWords = (all: readonly WorkerState[], worker: WorkerState): string => (ranAgain(all, worker) ? 'ran again' : 'did not run again');
 
 /**
- * Each block for the provider's usage limit that the run resumed after
+ * Each block for a limit of the provider that the run resumed after
  * (R14, R15 of resumable runs), as bare sentences that the notes of the
  * run and `status` each prefix: the re-entry that resumed the phase cleared the
  * failure and the blocker that named it, so only these lines still do.
  */
 export function limitBlockLines(review: Pick<ReviewState, 'limitBlocks'>): string[] {
-  return review.limitBlocks.map((block) => `Usage limit: ${block.phase} blocked at attempt ${String(block.attempt)}, and the run resumed after it: ${inlineText(block.detail)}.`);
+  return review.limitBlocks.map((block) => `Limit of the provider: ${block.phase} blocked at attempt ${String(block.attempt)}, and the run resumed after it: ${inlineText(block.detail)}.`);
 }
 
 /**

@@ -1922,8 +1922,8 @@ export type FixPinnedV2 = z.infer<typeof fixPinnedV2>;
  * The vocabulary version 7 of the review events records (R4, R7, R14 of
  * resumable runs): how a check's run ended, with `cut` for a run a kill
  * mark or a guard with no result ended; why an attempt failed, with `cut`
- * for a worker a kill mark ended and `limit` for one the provider's usage
- * limit failed; and when a worktree check is made, with `restored` for the
+ * for a worker a kill mark ended and `limit` for one a limit of the
+ * provider stopped; and when a worktree check is made, with `restored` for the
  * check after a write back. Frozen here for the reason
  * `reviewVocabularyV1` is: a test holds it equal to today's vocabulary.
  */
@@ -2005,8 +2005,8 @@ export const worktreeCheckedV6 = z.strictObject({
 
 /**
  * `attempt.failed` with the faults `cut`, a worker a kill mark ended (R4
- * of resumable runs), and `limit`, a worker the provider's usage limit
- * failed (R14). Each uses an attempt but never degrades the unit, as a
+ * of resumable runs), and `limit`, a worker a limit of the provider
+ * stopped (R14). Each uses an attempt but never degrades the unit, as a
  * lost worker does not. The fault `environment` stays as version 5
  * records it, in the fixes phase.
  */

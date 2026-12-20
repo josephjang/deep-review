@@ -50,7 +50,7 @@ interface Carried {
 const carriedVersions: { readonly [K in keyof Carried]: (words: Carried[K]) => number } = {
   // The moment of a worktree check after a write back, which version 6 first records (R7 of resumable runs).
   'worktree.checked': ({ moment }) => (moment === 'restored' ? 6 : 0),
-  // The faults of a failed attempt that version 7 first records: a kill mark and the provider's usage limit (R4, R14 of resumable runs).
+  // The faults of a failed attempt that version 7 first records: a kill mark and a limit of the provider (R4, R14 of resumable runs).
   'attempt.failed': ({ fault }) => (fault === 'cut' || fault === 'limit' ? 7 : 0),
   // An answer one of whose validation entries cites a run, which version 5 first records (R7, TD7 of runs on the record); else the answer of the repair of a run with the checks on the base, which carries its comparisons with the base (TD6, TD7 of the facts before a merge).
   'fix.recorded': ({ comparisons, cites }) => (cites ? 5 : comparisons ? 4 : 0),

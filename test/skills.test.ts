@@ -396,7 +396,7 @@ describe('the skill texts', () => {
     assert.doesNotMatch(skillText(codexSkillPath), /run budget stopped|usage limit/);
     // The line the skill names is one the engine logs, and the limit's block names its reset.
     assert.ok(read('src/review/controller.ts').includes('the run budget stopped its fix pass; ${continuing} continues it'));
-    assert.ok(read('src/review/steps.ts').includes('stopped at the provider\'s usage limit: '));
+    assert.ok(read('src/review/steps.ts').includes('stopped at a limit of the provider: '));
   });
 
   it('tells a Codex fix run on Windows that its editors are unsandboxed, and offers the sandbox only when the user names it', () => {
