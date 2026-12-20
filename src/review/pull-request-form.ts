@@ -2181,7 +2181,8 @@ function missingParts(view: Page): string[] {
   if (leftAsIs(view).some((finding) => finding.left === null)) parts.push('left');
   if (view.refuted.some((line) => line.claim === null && line.why === null)) parts.push('refuted');
   if (view.notExamined === null) parts.push('not-examined');
-  const findings = view.findings.filter((finding) => acts(finding) && finding.explained.kind !== 'explained');
+  // A finding the review does not show has no text in it even when the writer wrote one, so its text is no part the review lacks.
+  const findings = view.findings.filter((finding) => acts(finding) && !notShown(finding) && finding.explained.kind !== 'explained');
   return [...parts.map((part) => words.writerParts[part]), ...findings.map((finding) => findingRef(view, finding))];
 }
 
