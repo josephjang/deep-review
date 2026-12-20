@@ -14,7 +14,7 @@ import { foldRun, type RunState } from '../checkpoint/fold.ts';
 import { postedPublicationOf } from '../checkpoint/publish-fold.ts';
 import type { ReviewState } from '../checkpoint/review-fold.ts';
 import { listed } from '../review/markdown.ts';
-import { minorValueOf, recordedValuesOf, type MinorValues } from '../review/pull-request-view.ts';
+import { minorPlaceOf, minorValueOf, recordedValuesOf, type MinorValues } from '../review/pull-request-view.ts';
 import { rankedFindings, type ReportFinding } from '../review/state.ts';
 import { minorValues, type FindingPlace, type MinorValue, type PlaceReason } from '../review/vocabulary.ts';
 import { readRecordedRun } from './decider.ts';
@@ -58,7 +58,8 @@ function reviewedAt(events: Parameters<typeof foldRun>[0], sequence: number): Ru
 
 /**
  * The place of a finding with the given values: `minor-list` for `listed`
- * and `not-in-the-review` for `counted`; for `individual`, `line` when its
+ * and `not-in-the-review` for `counted`, as `placeFindings` places them
+ * (`minorPlaceOf`); for `individual`, `line` when its
  * recorded reason is `on-the-diff` and `body` otherwise; and the recorded
  * place when no setting applies to it (`minorValueOf` gives null).
  * `ranked` holds the ranked findings of the run by id, built once for all
@@ -69,9 +70,7 @@ function givenPlace(review: ReviewState, ranked: ReadonlyMap<string, ReportFindi
   if (entry === undefined) throw new ReplayRefusedError(`The posted publication places ${finding}, which the run did not rank`);
   const value = minorValueOf(review, entry, given);
   if (value === null) return recorded.place;
-  if (value === 'listed') return 'minor-list';
-  if (value === 'counted') return 'not-in-the-review';
-  return recorded.reason === 'on-the-diff' ? 'line' : 'body';
+  return minorPlaceOf(value) ?? (recorded.reason === 'on-the-diff' ? 'line' : 'body');
 }
 
 /** The places of the findings of the posted review of run `options.run` of `options.checkpoint`, with the given values. */
