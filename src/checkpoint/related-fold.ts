@@ -10,7 +10,7 @@
  * the answer did not accept, a lost tree with no commit or lost twice, and
  * a pair of a citation and its place recorded twice.
  */
-import { comparableIdentity, hasWildcard, matchesPattern, ownerListed, pullRequestIdentity, sameIdentity } from '../related/identity.ts';
+import { comparableIdentity, hasWildcard, matchesPattern, pullRequestIdentity } from '../related/identity.ts';
 import { readerCondition, type VisibilityOf } from '../related/readers.ts';
 import { unitLabel } from '../review/labels.ts';
 import { namerUnitKey } from '../review/vocabulary.ts';
@@ -18,7 +18,7 @@ import { InvalidHistoryError } from './errors.ts';
 import { relatedLimitsV1, type RelatedCited, type RelatedContext, type RelatedEntry, type RelatedFailed, type RelatedLost, type RelatedNamed, type RelatedReaders, type RelatedResolved, type WorkerLaunch } from './events.ts';
 import type { DecodedEvent, FoldDrafts, Reducer, RunState } from './fold.ts';
 import { answered, invalid, requireReview, requireRunning, requireUnanswered, withReview, type ReviewState, type UnitRef } from './review-fold.ts';
-import { citationPairKey, documentOf, sameTarget, entryAt, lostTreeOf, namedVersion, resolvedVersion, waitsForReaders, type RelatedState } from './related-state.ts';
+import { citationPairKey, documentOf, sameTarget, entryAt, listPermission, lostTreeOf, namedVersion, ownerPermission, resolvedVersion, waitsForReaders, type RelatedState } from './related-state.ts';
 
 /** The namer's one unit. */
 export const namerUnit: UnitRef = { phase: 'related', key: namerUnitKey };
@@ -58,13 +58,27 @@ const reviewedOf = (current: RunState): string | null => {
   return pullRequest === null ? null : pullRequestIdentity(pullRequest);
 };
 
-/** Whether the permitted list lets the run accept an entry: a pattern matches it, and for a quote from a context document, a pattern with no wildcard character. */
-const listAccepts = (related: RelatedState, entry: RelatedEntry): boolean => related.permitted.some((pattern) => (entry.source.kind !== 'context' || !hasWildcard(pattern)) && matchesPattern(pattern, entry.repository));
+/**
+ * Whether the permitted list lets the run accept an entry. A run whose
+ * answer is recorded at version 3, the only one with `related.readers`,
+ * follows `listPermission`, the rule of the check of the answer. A run of
+ * an older engine, whose rule for a wildcard pattern was different, takes
+ * a pattern that matches the entry, with no wildcard character for a quote
+ * from a context document.
+ */
+function listAccepts(related: RelatedState, entry: RelatedEntry): boolean {
+  if (namedVersion(related) === 3) {
+    const listed = listPermission(related.permitted, entry);
+    return listed === 'exact' || listed === 'wildcard';
+  }
+  return related.permitted.some((pattern) => (entry.source.kind !== 'context' || !hasWildcard(pattern)) && matchesPattern(pattern, entry.repository));
+}
 
-/** Whether a listed owner lets the run accept an entry (R3 to R5 of the related repositories of a listed owner): in a run of no pull request, for the repository under review, or when the visibilities of the record make the reader condition true. */
+/** Whether a listed owner lets the run accept an entry (R3 to R5 of the related repositories of a listed owner): when `ownerPermission`, the rule of the check of the answer, permits it, or when it waits and the visibilities of the record make the reader condition true. */
 function ownerAccepts(related: RelatedState, entry: RelatedEntry, reviewed: string | null, visibilityOf: VisibilityOf): boolean {
-  if (!ownerListed(related.owners, entry.repository)) return false;
-  if (reviewed === null || sameIdentity(entry.repository, reviewed)) return true;
+  const permission = ownerPermission(related, reviewed, entry.repository);
+  if (permission === 'permitted') return true;
+  if (permission !== 'waits' || reviewed === null) return false;
   const condition = readerCondition(entry.repository, reviewed, visibilityOf);
   return condition.kind === 'decided' && condition.holds;
 }
@@ -97,7 +111,7 @@ const relatedNamed: Reducer<RelatedNamed> = (state, payload, event, drafts: Fold
   }
   const accepted = payload.entries.filter((entry) => entry.state === 'accepted');
   const outside = accepted.find((entry) => !permits(entry));
-  if (outside !== undefined) throw invalid(event, `accepts ${outside.repository}, which no pattern of the permitted list matches${related.owners.length === 0 ? '' : ' and no listed owner permits without an answer of GitHub'}`);
+  if (outside !== undefined) throw invalid(event, `accepts ${outside.repository}, which ${related.owners.length === 0 ? 'no pattern of the permitted list matches' : 'neither the permitted list nor a listed owner permits without an answer of GitHub'}`);
   requireDistinctTargets(accepted, event);
   return withReview(current, { ...review, related: { ...related, named: payload }, units: answered(review, drafts, namerUnit, payload.workerId) }, event);
 };

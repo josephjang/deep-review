@@ -5,7 +5,7 @@
  * the phase `related` has none, so every reader here takes the state of a
  * run that has the phase.
  */
-import { hasWildcard, matchesPattern, namesRepository, normalRevision, ownerListed, sameIdentity } from '../related/identity.ts';
+import { hasWildcard, hostOf, matchesPattern, namesRepository, normalRevision, ownerListed, parseIdentity, sameIdentity } from '../related/identity.ts';
 import type { RelatedContext, RelatedCited, RelatedEntry, RelatedNamed, RelatedReaders, RelatedResolution, RelatedResolved } from './events.ts';
 import type { NamedCause, Phase, RelatedPermission } from '../review/vocabulary.ts';
 
@@ -90,6 +90,23 @@ export function listPermission(permitted: readonly string[], entry: Pick<Related
   if (matching.length === 0) return 'outside-list';
   if (!matching.every(hasWildcard)) return 'exact';
   return entry.source.kind === 'file' && entry.found?.base === true && namesRepository(entry.source.quote, entry.repository) ? 'wildcard' : 'needs-exact';
+}
+
+/**
+ * What a listed owner gives an entry that the permitted list does not
+ * permit (R3 to R5 of the related repositories of a listed owner), or null
+ * for an owner that is not listed. In a run of no pull request, whose
+ * `reviewed` is null, the operator is the reader, and each reader of a pull
+ * request can read its repository, so the entry is permitted. GitHub cannot
+ * answer for a repository of a different host or for a path that is not an
+ * owner and a name, so code does not confirm its readers. Each other entry
+ * waits for GitHub. The check of the answer and the fold read this one rule.
+ */
+export function ownerPermission(state: Pick<RelatedState, 'owners'>, reviewed: string | null, repository: string): 'permitted' | 'not-confirmed' | 'waits' | null {
+  if (!ownerListed(state.owners, repository)) return null;
+  if (reviewed === null || sameIdentity(repository, reviewed)) return 'permitted';
+  if (hostOf(repository) !== hostOf(reviewed) || parseIdentity(repository)?.path.split('/').length !== 2) return 'not-confirmed';
+  return 'waits';
 }
 
 /**
