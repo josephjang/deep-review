@@ -123,7 +123,7 @@ The setting follows the rules of `related.repositories` for the files that give 
 
 ### R2: The phase runs when one of the 2 lists has a value
 
-Before this change, a run with the empty permitted list starts no namer. It also talks to no remote for a related repository ([R3 of the first proposal](2026-12-09-related-repositories.requirements.md#r3-with-the-empty-list-a-run-is-the-same-as-before-this-change)). With this change, that is true for a run in which the permitted list and the owner list are empty. A run with a value in one of the 2 lists has the phase `related` and its namer. The task of the namer then gives the owner list after the permitted list.
+Before this change, a run with the empty permitted list starts no namer. It also talks to no remote for a related repository ([R3 of the first proposal](2026-12-09-related-repositories.requirements.md#r3-with-the-empty-list-a-run-is-the-same-as-before-this-change)). With this change, that is true for a run in which the permitted list and the owner list are empty. A run with a value in one of the 2 lists has the phase `related` and its namer. The switch `--set related.repositories=[]` thus stops each read of a related repository only when the owner list is empty too (PD19). The task of the namer then gives the owner list after the permitted list.
 
 ### R3: A listed owner permits an entry when the reader condition is true
 
@@ -211,9 +211,11 @@ A call that fails, or that passes its time limit, makes the reader condition not
 
 The section "Related repositories" of the README gets the owner list, with the example of the summary and Table 1. It says that code does not examine the outside collaborators. It tells a person to list a `private` repository by its exact identity, as before this change. It tells a person to list only an owner whose files that person accepts as the input of a review. It names the risk of RK4 too.
 
-The README also says what an owner list in the operator's file gives. In a run of a pull request, Table 1 applies to each repository that the operator reviews. Thus a review of an `internal` repository gets the `internal` repositories of each listed owner that the account of the run can read. In a run with no pull request, the list gives each repository of a listed owner that the machine can fetch. The table of the causes gets the new cause of R11. The 2 skills do not change.
+The README also says what an owner list in the operator's file gives. In a run of a pull request, Table 1 applies to each repository that the operator reviews. Thus a review of an `internal` repository gets the `internal` repositories of each listed owner that the account of the run can read. In a run with no pull request, the list gives each repository of a listed owner that the machine can fetch. The table of the causes gets the new cause of R11.
 
 The README names the risk of RK9. It tells a person not to list owners of 2 enterprises in one file, when the account of the run reads `internal` repositories of both. Such a person gives each repository its own owner list, in the file of that repository.
+
+The README and the 2 skills say before this change that `--set related.repositories=[]` stops each read of a related repository. An operator who reviews a repository of other persons uses that switch. With this change, they tell such an operator to give `--set related.repositories=[]` and `--set related.owners=[]` ([PD19](#pd19-the-2-settings-do-not-change-each-other)). The skills also say that a listed owner permits the target of a quote from a context document, and they name the new version of the JSON form.
 
 ### R14: The acceptance runs
 
@@ -327,7 +329,9 @@ A gap for a refused entry gives the line to add to the permitted list, as before
 
 ### PD15: This proposal changes decisions of 2 earlier proposals
 
-This proposal changes R3 and R6 of the first proposal. The phase also runs for the owner list, and a listed owner is a second way to pass condition 3. It adds one cause to Table 4 of the first proposal. It changes R5 of the context repositories: a listed owner also permits the target of a quote from a context document. It also limits R9 of the first proposal. A commit of a local clone needs the confirmation of the host when only a listed owner permits the entry (R7). PD21 of the first proposal stays. The earlier documents stay as written, and this document is the later decision.
+This proposal changes R3 and R6 of the first proposal. The phase also runs for the owner list, and a listed owner is a second way to pass condition 3. It adds one cause to Table 4 of the first proposal. It changes R5 of the context repositories: a listed owner also permits the target of a quote from a context document. It also limits R9 of the first proposal. A commit of a local clone needs the confirmation of the host when only a listed owner permits the entry (R7). PD21 of the first proposal stays.
+
+It also changes the one switch that stops each read, which RK1 of the first proposal and R2 of the context repositories give. An operator now needs 2 switches (PD19). The earlier documents stay as written, and this document is the later decision.
 
 ### PD16: No setting declares an enterprise, and no call confirms one
 
@@ -348,6 +352,10 @@ For one owner, the proposal gives a `private` repository under review the same r
 For a listed owner, the visibility on the host is the only proof that a reader can read the code. That proof is not for a commit that only the machine has (R7). The first proposal accepts such a commit for a repository that a person listed ([its RK16](2026-12-09-related-repositories.requirements.md#rk16-the-state-of-a-local-clone-differs-from-the-remote)). There, the decision of that person is the proof.
 
 The proposal examined 2 other designs. In the first, code gets each such commit from the remote again, with a fetch of the depth 1. It rejects that, because a run then transfers code that the machine already has, and the setting `related.clones` has no effect for a listed owner. In the second, a risk names the case and the behavior does not change. On 2026-12-21 the author decided for the call, which costs one call for each such entry.
+
+### PD19: The 2 settings do not change each other
+
+The switch `--set related.repositories=[]` stopped each read of a related repository before this change. The proposal examined a rule that keeps this. With it, an empty permitted list of a higher layer, such as the command line, also makes the owner list empty. On 2026-12-21 the author rejected it. Each of the 2 settings then has one meaning, and an operator who wants no read gives 2 switches. RK10 gives the cost.
 
 ## Against the vision note
 
@@ -438,6 +446,12 @@ Table 1 uses no fact about an enterprise. An operator can work for 2 enterprises
 Two facts limit the risk. A person wrote the owner of the second enterprise in a file that the run reads. And whoever wrote the change must know the name of a repository of that owner. On 2026-12-21 the author accepted this risk (PD5).
 
 The report and the review say for such a tree that code did not confirm one enterprise (R10). The README tells such an operator to give each repository its own owner list (R13).
+
+### RK10: An operator uses only the old switch
+
+A script or a person can continue to run with only `--set related.repositories=[]`. The repository under review can then give an owner list in its file, with an owner whose repositories the operator can read. The run starts the namer and reads repositories of that owner. In a run with no pull request, a `private` repository is one of them (R5).
+
+The persons who merge to the base of that repository write its file, so a change cannot add the owner for its own review (R1). The README and the 2 skills give the 2 switches (R13). On 2026-12-21 the author accepted this risk with PD19.
 
 ## Open Questions
 
