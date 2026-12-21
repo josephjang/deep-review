@@ -10,7 +10,7 @@ Each run records the new setting, and the phase `related` runs when the permitte
 
 In a run with no pull request, the check decides alone. In a run of a pull request, the check gives an entry the new state `waits`. A new step then asks GitHub for the visibility of each repository. A new kind of event records the answers and the last state of each such entry.
 
-The change adds one setting, one cause, `not-confirmed`, and one step of the phase `related`. It adds one kind of event, `related.readers`, and new versions of `related.named`, of `review.configured` and of the record of the settings. It adds 2 calls to GitHub: `GET /repos/{owner}/{repo}` for the visibility, and `GET /repos/{owner}/{repo}/git/commits/{sha}` for a commit. It adds one section to the task of the namer, and it changes fixed words of the report and of the review in 2 languages. `dist/` contains the bundle of the engine, so the change also builds `dist/` again.
+The change adds one setting, 2 causes, `not-confirmed` and `commit-not-confirmed`, and one step of the phase `related`. It adds one kind of event, `related.readers`. It adds new versions of `related.named`, of `related.resolved`, of `review.configured` and of the record of the settings. It adds 2 calls to GitHub: `GET /repos/{owner}/{repo}` for the visibility, and `GET /repos/{owner}/{repo}/git/commits/{sha}` for a commit. It adds one section to the task of the namer, and it changes fixed words of the report and of the review in 2 languages. `dist/` contains the bundle of the engine, so the change also builds `dist/` again.
 
 It adds no worker and no role, and it changes no prompt of a role. It changes the text of the 2 skills (R13).
 
@@ -155,9 +155,11 @@ The fold refuses `related.resolved` when an entry with `waits` has no last state
 
 `resolveEntries` in `src/related/fetch.ts` finds the commit of each accepted entry and then gets it into the store. In a run of a pull request, it gets 2 new inputs. They are the places whose value of `permittedBy` is `owner`, and the function that asks GitHub. For such a place, it asks GitHub between the 2 steps, with `GET /repos/{owner}/{repo}/git/commits/{sha}`. A run with no pull request makes no such call.
 
-An answer of a success confirms the commit. Each other answer gives the entry no commit and one of the recorded causes. A status 404 or 422 gives `not-found`, and a call that passes its time limit gives `timeout`. Each other failure gives `unreachable`. The detail says in one line that GitHub did not give the commit. After the first call that passes its limit, each later entry of this kind gets `timeout` with no call.
+An answer of a success confirms the commit. Each other answer gives the entry no commit and the new cause `commit-not-confirmed`. Examples are a status 404, a call with no account, and a call that passes its time limit. The detail says in one line what GitHub answered. After the first call that passes its limit, each later entry of this kind gets the cause with no call.
 
-`related.resolved@1` already records a commit or a cause for each entry, so this check needs no new event ([TD10](#td10-the-check-of-the-commit-uses-the-event-and-the-causes-that-exist)). A later invocation that makes a lost tree again uses the recorded commit, which GitHub confirmed one time.
+`related.resolved` gets version 2, which adds this cause ([TD10](#td10-a-commit-that-github-does-not-confirm-has-its-own-cause)). As for `related.named@3`, only a run whose owner list has a value records it. An entry with the cause is a gap of its own, and its words are the same on each surface. In English they are "GitHub did not confirm that the repository contains this commit". The action of the gap tells a person to add the exact identity to `related.repositories` if that code can go to each reader. It also names the access of `gh` to the repository as a thing to examine.
+
+A later invocation that makes a lost tree again uses the recorded commit, which GitHub confirmed one time.
 
 ### The state that the readers of the entries see (R10, R11)
 
@@ -219,7 +221,7 @@ Table 3. The words of the cause `not-confirmed`.
 
 An entry with `not-confirmed` is a part of the gap that the 2 causes `outside-list` and `needs-exact` make. The action of that gap does not change: it gives the line to add to `related.repositories` (PD14 of the requirements). For a gap with such an entry, the text gets one more sentence. It tells a person to add the exact identity only if the code of the repository can go to each reader. A gap with no such entry has the same bytes as before this change.
 
-The JSON form of the brief gets its next version, 11. For each related tree, it gives the value of `permittedBy`. Its entries can have the cause `not-confirmed`. It also gives the list `repositories` of `related.readers@1` as recorded, with each visibility. A program on the machine of the operator reads this form, and no command posts it.
+The JSON form of the brief gets its next version, 11. For each related tree, it gives the value of `permittedBy`. Its entries can have the 2 new causes. It also gives the list `repositories` of `related.readers@1` as recorded, with each visibility. A program on the machine of the operator reads this form, and no command posts it.
 
 ### The context documents (R6)
 
@@ -241,11 +243,11 @@ An engine before this change does not know the 2 new versions of `review.configu
 
 An older engine also refuses a file of settings that has a name it does not know. So when a repository adds `related.owners` to its file, each person with an older engine must update it before a review. The first proposal names the same cost for its setting ([its RK9](2026-12-09-related-repositories.requirements.md#rk9-an-older-engine-refuses-a-repository-that-sets-the-permitted-list)). Version 11 of the JSON form stops a program that reads only version 10.
 
-The golden test needs a new fixture for each commit that changes the kinds of events or their versions. The first commit of the work changes `review.configured`, and the second one adds `related.readers@1` and `related.named@3`. So the change adds 2 fixtures, `test/fixtures/checkpoints/schema-1-31` and `schema-1-32`. The older fixtures stay, and each must open and fold under the engine of this change.
+The golden test needs a new fixture for each commit that changes the kinds of events or their versions. The first commit of the work changes `review.configured`, and the second one adds `related.readers@1`, `related.named@3` and `related.resolved@2`. So the change adds 2 fixtures, `test/fixtures/checkpoints/schema-1-31` and `schema-1-32`. The older fixtures stay, and each must open and fold under the engine of this change.
 
 ### The README, the skills and the build (R13)
 
-The section "Related repositories" of the README gets the text of R13, with the example and Table 1 of the requirements. Its table of the causes gets the cause `not-confirmed`. Some sentences of the README name the permitted list as the only permission, and each of them also names the owner list. The paragraph on the JSON form names version 11.
+The section "Related repositories" of the README gets the text of R13, with the example and Table 1 of the requirements. Its table of the causes gets the 2 new causes. Some sentences of the README name the permitted list as the only permission, and each of them also names the owner list. The paragraph on the JSON form names version 11.
 
 The section says that a run of a pull request can call `GET /repos/{owner}/{repo}` for each repository that needs the reader condition. It names the call for a commit too. It says that the token needs read access to the metadata and to the contents of each of them.
 
@@ -293,7 +295,7 @@ A host that passed the limit one time is not likely to answer the next call. So 
 
 ### TD6: The surfaces do not show the detail of a call
 
-The visibility of a refused repository and the detail of a call go to the ledger and to the JSON form. The log of the run, the report, the scope block and the review do not show them. A workflow writes the log of the run to a place that each reader of a public repository can open. A status 404 for one name and a visibility for a second name say which name is a repository that the account can read. PD13 of the requirements keeps that fact from the readers of a review.
+The visibility of a refused repository and the detail of the call for it go to the ledger and to the JSON form. This decision is not for the call for a commit, because code makes that call only after the reader condition is true. The log of the run, the report, the scope block and the review do not show them. A workflow writes the log of the run to a place that each reader of a public repository can open. A status 404 for one name and a visibility for a second name say which name is a repository that the account can read. PD13 of the requirements keeps that fact from the readers of a review.
 
 ### TD7: Code gives `duplicate` or `limit` before it asks the host
 
@@ -305,13 +307,13 @@ The first proposal gives the limit of 5 as the last condition of an entry. In th
 
 ### TD9: The numbers of the versions are the next free numbers
 
-`related.named` gets version 3, and `review.configured` gets versions 25 and 26. The record of the settings gets versions 12 and 13, and the JSON form of the brief gets version 11. The golden fixtures get the serials 31 and 32. If a different change takes one of these numbers first, this change takes the next one.
+`related.named` gets version 3, `related.resolved` gets version 2, and `review.configured` gets versions 25 and 26. The record of the settings gets versions 12 and 13, and the JSON form of the brief gets version 11. The golden fixtures get the serials 31 and 32. If a different change takes one of these numbers first, this change takes the next one.
 
-### TD10: The check of the commit uses the event and the causes that exist
+### TD10: A commit that GitHub does not confirm has its own cause
 
-The design examined a check in the step `check-readers`, next to the visibility. It rejects that, because the engine finds the commit of a branch or a tag only in the step `resolve-related`. The causes `not-found`, `timeout` and `unreachable` already have words and an action on each surface. The entry passed the reader condition, so these words tell no reader about a repository that the reader cannot read.
+The design examined the causes `not-found`, `timeout` and `unreachable`, which exist. It rejects them, because their words are about git and local clones. For example, the words of `not-found` say that no local clone gave the commit, and the action is to name a clone. Here a clone can have the commit, and a second clone does not help. The entry passed the reader condition, so the new words tell no reader about a repository that the reader cannot read.
 
-The check also asks for a commit that the remote gave in the same step. That call is not necessary, but a rule with one case is simpler, and the cost is at most 5 calls.
+The design also examined a check in the step `check-readers`, next to the visibility. It rejects that, because the engine finds the commit of a branch or a tag only in the step `resolve-related`. The check also asks for a commit that the remote gave in the same step. That call is not necessary, but a rule with one case is simpler, and the cost is at most 5 calls.
 
 ## Open Questions
 
@@ -339,7 +341,7 @@ Tests cover an answer in which a permitted entry comes after an entry that waits
 
 ### R7: The commit on the host
 
-A test makes a local clone with a commit that the host does not give. It makes sure that an entry with `owner` gets `not-found`, and that an entry with an exact identity still gets the commit. Tests cover a commit that the host gives, a time limit and a different failure. They make sure that a run with no pull request makes no call.
+A test makes a local clone with a commit that the host does not give. It makes sure that an entry with `owner` gets `commit-not-confirmed`, and that an entry with an exact identity still gets the commit. Tests cover a commit that the host gives, a time limit and a different failure. They make sure that a run with no pull request makes no call.
 
 ### R9 and R12: The record and the call
 
@@ -349,7 +351,7 @@ The test makes sure that the step makes no call after a call that passed its tim
 
 ### R10 and R11: The words
 
-Tests of each surface and of the JSON form cover each row of Tables 1, 2 and 3 of this design. The tests of the review cover English and Korean. One test uses a repository that the run did not read. It makes sure that no surface and no line of the log contains its recorded visibility or the detail of its call. One test makes sure that a review of a run with the empty owner list has the same bytes as before this change.
+Tests of each surface and of the JSON form cover each row of Tables 1, 2 and 3 of this design. The tests of the review cover English and Korean. One test uses a repository that the run did not read. It makes sure that no surface and no line of the log contains its recorded visibility or the detail of the call for it. One test makes sure that a review of a run with the empty owner list has the same bytes as before this change.
 
 ### R15: An older run
 

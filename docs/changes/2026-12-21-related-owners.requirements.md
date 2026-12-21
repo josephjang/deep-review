@@ -175,7 +175,7 @@ A listed owner with the reader condition permits a repository as an exact identi
 
 The visibility is a fact of the repository on the host. But a local clone on the machine, or the store of an earlier run, can give a commit that the host does not have. For example, a team deletes a `private` repository and makes a `public` one with the same name and a new history. An old clone still has the `private` history, and a commit message can name a commit of it.
 
-So in a run of a pull request, code asks the host for the commit of each entry that only a listed owner permits. When the host does not give that commit, the run does not read the repository, and the entry is a gap. A local clone still saves the fetch of a commit that the host has. On 2026-12-21 the author decided this ([PD18](#pd18-the-host-confirms-the-commit-too)).
+So in a run of a pull request, code asks the host for the commit of each entry that only a listed owner permits. When the host does not give that commit, the run does not read the repository, and the entry is a gap. The gap says that the host did not confirm the commit. A local clone still saves the fetch of a commit that the host has. On 2026-12-21 the author decided this ([PD18](#pd18-the-host-confirms-the-commit-too)).
 
 ### R8: The order and the limit of 5 do not change
 
@@ -213,7 +213,7 @@ A call that fails, or that passes its time limit, makes the reader condition not
 
 The section "Related repositories" of the README gets the owner list, with the example of the summary and Table 1. It says that code does not examine the outside collaborators. It tells a person to list a `private` repository by its exact identity, as before this change. It tells a person to list only an owner whose files that person accepts as the input of a review. It names the risk of RK4 too.
 
-The README also says what an owner list in the operator's file gives. In a run of a pull request, Table 1 applies to each repository that the operator reviews. Thus a review of an `internal` repository gets the `internal` repositories of each listed owner that the account of the run can read. In a run with no pull request, the list gives each repository of a listed owner that the machine can fetch. The README tells an operator to read the commits of such a run with `--fix` before a push (RK7). The table of the causes gets the new cause of R11.
+The README also says what an owner list in the operator's file gives. In a run of a pull request, Table 1 applies to each repository that the operator reviews. Thus a review of an `internal` repository gets the `internal` repositories of each listed owner that the account of the run can read. In a run with no pull request, the list gives each repository of a listed owner that the machine can fetch. The README tells an operator to read the commits of such a run with `--fix` before a push (RK7). The table of the causes gets the new causes of R7 and R11.
 
 The README names the risk of RK9. It tells a person not to list owners of 2 enterprises in one file, when the account of the run reads `internal` repositories of both. Such a person gives each repository its own owner list, in the file of that repository. The README names the risk of RK11 for a team with guests.
 
@@ -333,7 +333,7 @@ The exact identity is the smallest permission that lets the next review read the
 
 ### PD15: This proposal changes decisions of 2 earlier proposals
 
-This proposal changes R3 and R6 of the first proposal. The phase also runs for the owner list, and a listed owner is a second way to pass condition 3. It adds one cause to Table 4 of the first proposal.
+This proposal changes R3 and R6 of the first proposal. The phase also runs for the owner list, and a listed owner is a second way to pass condition 3. It adds 2 causes to Table 4 of the first proposal, for R11 and for R7.
 
 It changes R5 of the context repositories: a listed owner also permits the target of a quote from a context document. It also limits R9 of the first proposal. A commit of a local clone needs the confirmation of the host when only a listed owner permits the entry (R7). PD21 of the first proposal stays.
 
