@@ -171,6 +171,42 @@ describe('the commit of an entry and its fetch', () => {
     assert.ok(!JSON.stringify(failing).includes(clones), JSON.stringify(failing));
   });
 
+  it('does not read a commit that only a local clone has when a listed owner permitted the entry, and still reads it for an exact identity (R7 of the related repositories of a listed owner)', async (t) => {
+    const machine = relatedMachine(t);
+    const identity = 'git.example.com/shop/api';
+    const upstream = machine.remote(identity);
+    const clones = join(machine.directory, 'clones');
+    const local = join(clones, 'api');
+    git(machine.directory, 'clone', '-q', upstream, local);
+    git(local, 'remote', 'set-url', 'origin', 'https://git.example.com/shop/api.git');
+    // The clone has a commit that the repository on the host does not have, as the clone of a deleted private repository of the same name does.
+    git(local, 'config', 'user.name', 'Test');
+    git(local, 'config', 'user.email', 'test@example.invalid');
+    write(local, 'secret.txt', 'private\n');
+    const secret = commitAll(local, 'the private history');
+    git(local, 'update-ref', 'refs/remotes/origin/main', secret);
+    const published = git(upstream, 'rev-parse', 'HEAD');
+    const { sources } = await localSources(machine.git, null, [clones]);
+    const context = machine.context(undefined, sources);
+    const asked: string[] = [];
+    const unconfirmed = (repository: string, commit: string): string | null => {
+      asked.push(`${repository} ${commit}`);
+      return commit === published ? null : 'GitHub answered with status 404';
+    };
+    const at = (place: number, commit: string) => ({ place, repository: identity, revision: { kind: 'commit' as const, name: commit } });
+    const refused = await resolveEntries(context, [at(1, secret)], { places: new Set([1]), unconfirmed });
+    assert.deepEqual(refused, { entries: [{ place: 1, commit: null, by: null, cause: 'commit-not-confirmed', detail: 'GitHub answered with status 404' }], fetches: [] });
+    assert.equal(await storeHas(machine.git, storePath(machine.checkpointRoot, identity), secret), false, 'the store gets no commit that GitHub did not confirm');
+    // An exact identity permits the repository with no answer of GitHub, and the clone still saves the fetch of a commit that GitHub has.
+    const read = await resolveEntries(context, [at(1, secret), at(2, published)], { places: new Set([2]), unconfirmed });
+    assert.deepEqual(read.entries.map(({ place, commit, cause }) => [place, commit, cause]), [[1, secret, null], [2, published, null]]);
+    assert.deepEqual(read.fetches.map(({ place, from }) => [place, from]), [[1, 'local'], [2, 'local']]);
+    assert.deepEqual(asked, [`${identity} ${secret}`, `${identity} ${published}`], 'code asks GitHub only for the entries of a listed owner');
+    // The store has the commit now, and an entry of a listed owner still does not get it.
+    const stored = await resolveEntries(context, [at(1, secret)], { places: new Set([1]), unconfirmed });
+    assert.equal(stored.entries[0]!.cause, 'commit-not-confirmed');
+  });
+
   it('takes the commit of a branch from the ref of the remote that a local clone recorded when the remote fails, never from a local branch', async (t) => {
     const machine = relatedMachine(t);
     const upstream = machine.remote('git.example.com/shop/api');

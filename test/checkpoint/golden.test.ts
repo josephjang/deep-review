@@ -14,7 +14,7 @@ import { demandOf } from '../../src/checkpoint/demand-state.ts';
 import { recordedResponse, recordsResponses } from '../../src/checkpoint/settings-state.ts';
 import { postedReviewOf, recordedMinorOf, recordedPolicyOf } from '../../src/checkpoint/publish-fold.ts';
 import { conditionsOf } from '../../src/checkpoint/review-fold.ts';
-import { relatedTrees } from '../../src/checkpoint/related-state.ts';
+import { permittedBy, rejectedEntries, relatedTrees, resolvedEntries } from '../../src/checkpoint/related-state.ts';
 import type { ArtifactReference } from '../../src/evidence/store.ts';
 import { frozenWrittenAnswerOf, recordedAnswerOf } from '../../src/review/explanation.ts';
 import { settingOf } from '../../src/config/record.ts';
@@ -784,6 +784,50 @@ describe('golden checkpoints', () => {
       }
     });
   }
+
+  for (const name of fixtures.filter((fixture) => Number(fixturePattern.exec(fixture)![2]) >= 32)) {
+    it(`folds ${name}'s runs with an answer of the namer under an owner list: the last states, what permitted each tree, and the commit that GitHub did not confirm`, () => {
+      const copy = join(sandbox, name);
+      cpSync(join(fixturesRoot, name), copy, { recursive: true });
+      const checkpoint = Checkpoint.open(copy, { engine: 'golden-test' });
+      opened.push(checkpoint);
+      const runs = checkpoint.foldRuns();
+      const relatedOf = (worktree: string) => {
+        const related = runs.find((candidate) => candidate.worktree === worktree)?.review?.related;
+        assert.ok(related != null, `the fixture holds ${worktree}`);
+        return related;
+      };
+      const read = relatedOf('/fixture/owner-list-readers');
+      assert.deepEqual(read.named?.entries.map((entry) => entry.state), ['accepted', 'not-confirmed', 'accepted', 'accepted', 'duplicate', 'not-confirmed', 'not-confirmed', 'outside-list']);
+      assert.deepEqual(read.readers?.repositories.map(({ visibility }) => visibility), ['public', 'private', 'internal', 'internal', null]);
+      assert.deepEqual(rejectedEntries(read).map(({ place, cause }) => [place, cause]), [[2, 'not-confirmed'], [5, 'duplicate'], [6, 'not-confirmed'], [7, 'not-confirmed'], [8, 'outside-list']]);
+      assert.deepEqual(resolvedEntries(read).map(({ place, entry, resolution }) => [place, permittedBy(read, entry), resolution.cause]), [[1, 'owner', null], [3, 'owner', 'commit-not-confirmed'], [4, 'owner', null]]);
+      const local = relatedOf('/fixture/owner-list-local');
+      assert.equal(local.readers, null, 'a run of no pull request asks GitHub nothing');
+      assert.deepEqual(relatedTrees(local).map(({ place, entry }) => [place, permittedBy(local, entry)]), [[1, 'owner']]);
+    });
+  }
+
+  it('gives no accepted entry of a run with the empty owner list the permission of a listed owner, in each fixture (TD4 of the related repositories of a listed owner)', () => {
+    let accepted = 0;
+    for (const name of fixtures) {
+      const copy = join(sandbox, name);
+      cpSync(join(fixturesRoot, name), copy, { recursive: true });
+      const checkpoint = Checkpoint.open(copy, { engine: 'golden-test' });
+      opened.push(checkpoint);
+      for (const { review, worktree } of checkpoint.foldRuns()) {
+        const related = review?.related ?? null;
+        if (related === null || related.owners.length > 0) continue;
+        for (const entry of related.named?.entries ?? []) {
+          assert.notEqual(entry.state, 'waits', `${name} ${worktree}`);
+          if (entry.state !== 'accepted') continue;
+          accepted += 1;
+          assert.notEqual(permittedBy(related, entry), 'owner', `${name} ${worktree} ${entry.repository}`);
+        }
+      }
+    }
+    assert.ok(accepted > 0, 'the fixtures hold accepted entries');
+  });
 
   it('matches the newest fixture\'s identity, so a schema or registry change needs a new fixture', () => {
     const newest = fixtures.at(-1)!;

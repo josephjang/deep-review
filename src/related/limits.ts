@@ -10,6 +10,9 @@ export const maxRelatedTrees = 5;
 /** How long one call of git for a related repository may run before code kills it and each process below it. */
 export const relatedGitTimeoutMs = 300_000;
 
+/** How long one call to GitHub about a related repository may run, its visibility or a commit of it. The first call that passes it is the last one of its step, so a host that does not answer costs one wait in each step (TD5 of the related repositories of a listed owner). */
+export const relatedHostTimeoutMs = 30_000;
+
 /** The longest quote the check of the answer of the namer accepts; a longer one gets the cause `malformed`. */
 export const maxQuoteLength = 300;
 

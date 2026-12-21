@@ -70,6 +70,17 @@ describe('the section of the related repositories in the scope block', () => {
     assert.doesNotMatch(section, /trees\/6c1f\/6/);
   });
 
+  it('gives the 2 causes of a listed owner their words, with no detail of a call (R11 of the related repositories of a listed owner)', () => {
+    const entries = [entry('github.com/shop/secret', { state: 'not-confirmed' }), entry('github.com/shop/api')];
+    const section = relatedSection({ state: state(entries, [resolution(2, { commit: null, by: null, cause: 'commit-not-confirmed', detail: 'GitHub answered with status 404' })], {
+      owners: ['github.com/shop'],
+      readers: { repositories: [{ repository: 'github.com/shop/secret', visibility: 'private', detail: null }, { repository: 'github.com/shop/api', visibility: 'public', detail: null }], entries: [{ place: 1, state: 'not-confirmed' }, { place: 2, state: 'accepted' }] },
+    }), directoryOf })!;
+    assert.match(section, /^- github\.com\/shop\/secret at the tag v2\.3\.0: The owner of the identity is in the owner list, and code did not confirm that each reader of the review can read the repository\.$/m);
+    assert.match(section, /^- github\.com\/shop\/api at the tag v2\.3\.0: GitHub did not confirm that the repository contains this commit\.$/m);
+    assert.doesNotMatch(section, /private|public|404/);
+  });
+
   it('gives no rules with no tree, and no section with no entry or only malformed ones', () => {
     const section = relatedSection({ state: state([entry('gitlab.com/other/lib', { state: 'outside-list' })], []), directoryOf })!;
     assert.match(section, /The run reads no related repository\./);

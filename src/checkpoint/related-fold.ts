@@ -4,18 +4,21 @@
  * repositories), registered by `fold.ts` beside the review's. Each refuses
  * a history the engine could not have written: an event on a run that
  * skips the phase `related`, an answer of the namer outside its phase or
- * after a failure, commits with no answer before them or for an entry the
- * answer did not accept, a lost tree with no commit or lost twice, and a
- * pair of a citation and its place recorded twice.
+ * after a failure, the readers of a review with no entry that waits for
+ * them or with an accepted entry that nothing in the record permits,
+ * commits with no answer before them, while an entry waits or for an entry
+ * the answer did not accept, a lost tree with no commit or lost twice, and
+ * a pair of a citation and its place recorded twice.
  */
-import { hasWildcard, matchesPattern } from '../related/identity.ts';
+import { comparableIdentity, hasWildcard, matchesPattern, ownerListed, pullRequestIdentity, sameIdentity } from '../related/identity.ts';
+import { readerCondition, type VisibilityOf } from '../related/readers.ts';
 import { unitLabel } from '../review/labels.ts';
 import { namerUnitKey } from '../review/vocabulary.ts';
 import { InvalidHistoryError } from './errors.ts';
-import type { RelatedCited, RelatedContext, RelatedFailed, RelatedLost, RelatedNamed, RelatedResolved, WorkerLaunch } from './events.ts';
-import type { DecodedEvent, FoldDrafts, Reducer } from './fold.ts';
+import { relatedLimitsV1, type RelatedCited, type RelatedContext, type RelatedEntry, type RelatedFailed, type RelatedLost, type RelatedNamed, type RelatedReaders, type RelatedResolved, type WorkerLaunch } from './events.ts';
+import type { DecodedEvent, FoldDrafts, Reducer, RunState } from './fold.ts';
 import { answered, invalid, requireReview, requireRunning, requireUnanswered, withReview, type ReviewState, type UnitRef } from './review-fold.ts';
-import { citationPairKey, documentOf, hasDocuments, sameTarget, entryAt, lostTreeOf, type RelatedState } from './related-state.ts';
+import { citationPairKey, documentOf, sameTarget, entryAt, lostTreeOf, namedVersion, resolvedVersion, waitsForReaders, type RelatedState } from './related-state.ts';
 
 /** The namer's one unit. */
 export const namerUnit: UnitRef = { phase: 'related', key: namerUnitKey };
@@ -49,6 +52,28 @@ const prepared: Reducer<RelatedContext> = (state, payload, event) => {
   return withReview(current, { ...review, related: { ...related, context: [...related.context, payload] } }, event);
 };
 
+/** The identity of the repository of the pull request of a run, or null in a run of no pull request. */
+const reviewedOf = (current: RunState): string | null => {
+  const pullRequest = current.scope?.pullRequest ?? null;
+  return pullRequest === null ? null : pullRequestIdentity(pullRequest);
+};
+
+/** Whether the permitted list lets the run accept an entry: a pattern matches it, and for a quote from a context document, a pattern with no wildcard character. */
+const listAccepts = (related: RelatedState, entry: RelatedEntry): boolean => related.permitted.some((pattern) => (entry.source.kind !== 'context' || !hasWildcard(pattern)) && matchesPattern(pattern, entry.repository));
+
+/** Whether a listed owner lets the run accept an entry (R3 to R5 of the related repositories of a listed owner): in a run of no pull request, for the repository under review, or when the visibilities of the record make the reader condition true. */
+function ownerAccepts(related: RelatedState, entry: RelatedEntry, reviewed: string | null, visibilityOf: VisibilityOf): boolean {
+  if (!ownerListed(related.owners, entry.repository)) return false;
+  if (reviewed === null || sameIdentity(entry.repository, reviewed)) return true;
+  const condition = readerCondition(entry.repository, reviewed, visibilityOf);
+  return condition.kind === 'decided' && condition.holds;
+}
+
+/** Refuse 2 accepted entries of one target. */
+function requireDistinctTargets(accepted: readonly RelatedEntry[], event: DecodedEvent): void {
+  if (accepted.some((entry, i) => accepted.slice(0, i).some((other) => sameTarget(entry, other)))) throw invalid(event, 'accepts 2 entries with the same identity and the same revision');
+}
+
 const relatedNamed: Reducer<RelatedNamed> = (state, payload, event, drafts: FoldDrafts) => {
   const { current, review } = requireReview(state, event);
   const related = requireRelated(review, event);
@@ -56,21 +81,63 @@ const relatedNamed: Reducer<RelatedNamed> = (state, payload, event, drafts: Fold
   if (related.named !== null) throw invalid(event, 'records the answer of the namer twice');
   if (related.failure !== null) throw invalid(event, 'records an answer of the namer after the namer failed');
   requireUnanswered(review, event, namerUnit);
-  if (related.context.length !== related.requested.length || event.version !== (hasDocuments(related) ? 2 : 1)) throw invalid(event, 'answer does not match the prepared documents');
+  if (related.owners.length > 0 && event.version !== namedVersion(related)) throw invalid(event, `records the answer of the namer at version ${String(event.version)} in a run whose owner list has a value, which records it at version ${String(namedVersion(related))}`);
+  if (related.context.length !== related.requested.length || event.version !== namedVersion(related)) throw invalid(event, 'answer does not match the prepared documents');
   if (related.requested.length > 0) {
     const worker = current.workers[payload.workerId];
     if (payload.workerId !== related.namerId || worker?.status !== 'finished' || worker.finish.outcome !== 'completed') throw invalid(event, 'answer requires the completed namer of this attempt');
   }
+  // Code records this answer before it asks GitHub, so no visibility can permit an entry yet (R9 of the related repositories of a listed owner).
+  const permits = (entry: RelatedEntry): boolean => listAccepts(related, entry) || ownerAccepts(related, entry, reviewedOf(current), () => undefined);
   for (const entry of payload.entries) {
     if (entry.source.kind !== 'context') continue;
     if (entry.found !== null) throw invalid(event, 'a policy is never a file of the change');
-    if (entry.state === 'accepted' && (!documentOf(related, entry.source.document) || !related.permitted.some((pattern) => !hasWildcard(pattern) && matchesPattern(pattern, entry.repository)))) throw invalid(event, 'accepts a policy without a known document and an exact target permission');
+    if (entry.state === 'waits' && !documentOf(related, entry.source.document)) throw invalid(event, 'keeps a policy without a known document waiting');
+    if (entry.state === 'accepted' && (!documentOf(related, entry.source.document) || !permits(entry))) throw invalid(event, 'accepts a policy without a known document and an exact target permission');
   }
   const accepted = payload.entries.filter((entry) => entry.state === 'accepted');
-  const outside = accepted.find((entry) => !related.permitted.some((pattern) => matchesPattern(pattern, entry.repository)));
-  if (outside !== undefined) throw invalid(event, `accepts ${outside.repository}, which no pattern of the permitted list matches`);
-  if (accepted.some((entry, i) => accepted.slice(0, i).some((other) => sameTarget(entry, other)))) throw invalid(event, 'accepts 2 entries with the same identity and the same revision');
+  const outside = accepted.find((entry) => !permits(entry));
+  if (outside !== undefined) throw invalid(event, `accepts ${outside.repository}, which no pattern of the permitted list matches${related.owners.length === 0 ? '' : ' and no listed owner permits without an answer of GitHub'}`);
+  requireDistinctTargets(accepted, event);
   return withReview(current, { ...review, related: { ...related, named: payload }, units: answered(review, drafts, namerUnit, payload.workerId) }, event);
+};
+
+/**
+ * What GitHub answered about the readers of the review (R4, R9 of the
+ * related repositories of a listed owner). The last state of each entry
+ * that waited goes into the entries of the answer, so each reader of the
+ * entries reads one list, and the payload stays beside them.
+ */
+const relatedReaders: Reducer<RelatedReaders> = (state, payload, event) => {
+  const { current, review } = requireReview(state, event);
+  const related = requireRelated(review, event);
+  requireRunning(review, event, 'related');
+  if (related.named === null) throw invalid(event, 'records the readers of the related repositories before the answer of the namer');
+  if (related.readers !== null) throw invalid(event, 'records the readers of the related repositories twice');
+  if (related.resolved !== null) throw invalid(event, 'records the readers of the related repositories after their commits');
+  if (!waitsForReaders(related)) throw invalid(event, 'records the readers of the related repositories with no entry that waits');
+  for (const settled of payload.entries) {
+    if (entryAt(related, settled.place)?.state !== 'waits') throw invalid(event, `gives a last state to entry ${String(settled.place)}, which does not wait`);
+  }
+  const lastStates = new Map(payload.entries.map((settled) => [settled.place, settled.state]));
+  const left = related.named.entries.flatMap((entry, index) => (entry.state === 'waits' && !lastStates.has(index + 1) ? [index + 1] : []));
+  if (left.length > 0) throw invalid(event, `leaves the entr${left.length === 1 ? 'y' : 'ies'} ${left.join(', ')} that wait${left.length === 1 ? 's' : ''} with no last state`);
+  const visibilities = new Map(payload.repositories.map((answer) => [comparableIdentity(answer.repository), answer.visibility]));
+  const reviewed = reviewedOf(current);
+  const entries = related.named.entries.map((entry, index) => {
+    const last = lastStates.get(index + 1);
+    return last === undefined ? entry : { ...entry, state: last };
+  });
+  for (const { place, state: last } of payload.entries) {
+    const entry = entries[place - 1]!;
+    if (last === 'accepted' && !listAccepts(related, entry) && !ownerAccepts(related, entry, reviewed, (identity) => visibilities.get(comparableIdentity(identity)))) {
+      throw invalid(event, `accepts ${entry.repository}, which neither the permitted list nor a listed owner with its recorded visibility permits`);
+    }
+  }
+  const accepted = entries.filter((entry) => entry.state === 'accepted');
+  requireDistinctTargets(accepted, event);
+  if (accepted.length > relatedLimitsV1.read) throw invalid(event, `accepts ${String(accepted.length)} entries with the answer of the namer, over the limit of ${String(relatedLimitsV1.read)}`);
+  return withReview(current, { ...review, related: { ...related, named: { ...related.named, entries }, readers: payload } }, event);
 };
 
 const relatedResolved: Reducer<RelatedResolved> = (state, payload, event) => {
@@ -79,6 +146,8 @@ const relatedResolved: Reducer<RelatedResolved> = (state, payload, event) => {
   requireRunning(review, event, 'related');
   if (related.named === null) throw invalid(event, 'records the commits of the related repositories before the answer of the namer');
   if (related.resolved !== null) throw invalid(event, 'records the commits of the related repositories twice');
+  if (waitsForReaders(related)) throw invalid(event, 'records the commits of the related repositories while an entry waits for its last state');
+  if (event.version !== resolvedVersion(related)) throw invalid(event, `records the commits of the related repositories at version ${String(event.version)} in a run that records them at version ${String(resolvedVersion(related))}`);
   const accepted = related.named.entries.flatMap((entry, index) => (entry.state === 'accepted' ? [index + 1] : []));
   for (const resolution of payload.entries) {
     if (entryAt(related, resolution.place)?.state !== 'accepted') throw invalid(event, `resolves entry ${String(resolution.place)}, which the answer of the namer did not accept`);
@@ -128,8 +197,11 @@ const relatedCited: Reducer<RelatedCited> = (state, payload, event) => {
 /** The reducers of the related repositories, registered by `fold.ts` beside the review's. */
 export const relatedReducers = {
   'related.context@1': prepared,
+  'related.named@3': relatedNamed,
   'related.named@2': relatedNamed,
   'related.named@1': relatedNamed,
+  'related.readers@1': relatedReaders,
+  'related.resolved@2': relatedResolved,
   'related.resolved@1': relatedResolved,
   'related.failed@1': relatedFailed,
   'related.lost@1': relatedLost,

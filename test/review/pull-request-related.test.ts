@@ -9,7 +9,7 @@ import { describe, it } from 'node:test';
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import type { RelatedEntry } from '../../src/checkpoint/events.ts';
 import { emptyRelatedState, type RelatedState } from '../../src/checkpoint/related-state.ts';
-import { formOf, pullRequestRun as run, writerAnswer, type WrittenFinding } from '../helpers/pull-request-review.ts';
+import { formOf, pullRequestRun as run, withSettings, writerAnswer, type WrittenFinding } from '../helpers/pull-request-review.ts';
 
 const commitA = 'a'.repeat(40);
 const commitB = 'b'.repeat(40);
@@ -78,6 +78,25 @@ describe('the related repositories in the review on a pull request', () => {
   it('gives the repository outside the list as a gap with its cause', () => {
     assert.match(body, /A related repository the review did not read: `gitlab\.com\/other\/lib`/);
     assert.match(body, /Cause: not in the permitted list/);
+  });
+
+  it('gives the 2 causes of a listed owner their words in English and in Korean, with no visibility and no detail (R11 of the related repositories of a listed owner)', () => {
+    const cases = [
+      { language: 'en', words: ['not confirmed that each reader of this review can read it', 'GitHub did not confirm that the repository contains this commit'] },
+      { language: 'ko', words: ['이 리뷰를 읽는 사람이 모두 이 저장소를 읽을 수 있는지 확인하지 못함', '저장소에 이 커밋이 있는지 GitHub에서 확인하지 못함'] },
+    ];
+    for (const { language, words } of cases) {
+      const state = withSettings(run(), { 'review.language': language }, { 'review.language': 'repository' }).fold();
+      const related: RelatedState = {
+        ...emptyRelatedState([], [], ['github.com/acme']),
+        named: { workerId: '00000000-0000-4000-8000-000000000031', note: '', entries: [entry('github.com/acme/secret', { state: 'not-confirmed' }), entry('github.com/acme/billing')] },
+        readers: { repositories: [{ repository: 'github.com/acme/secret', visibility: null, detail: 'GitHub answered with status 404' }, { repository: 'github.com/acme/billing', visibility: 'internal', detail: null }], entries: [{ place: 1, state: 'not-confirmed' }, { place: 2, state: 'accepted' }] },
+        resolved: { entries: [{ place: 2, commit: null, by: null, cause: 'commit-not-confirmed', detail: 'GitHub answered with status 422' }], fetches: [] },
+      };
+      const shown = formOf({ ...state, review: { ...state.review!, related } }, null).body;
+      for (const text of [...words, '`github.com/acme/secret`', '`github.com/acme/billing`']) assert.ok(shown.includes(text), `${language}: ${text}\n${shown}`);
+      assert.doesNotMatch(shown, /404|422|internal/);
+    }
   });
 
   it('shows none of it for a run with no related part', () => {

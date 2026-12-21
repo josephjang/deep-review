@@ -12,6 +12,7 @@ import { currentPass } from '../checkpoint/answer-state.ts';
 import { claimsOfRound, cutShortBefore, documentationReadiness, earlierBatches, isNotAttempted, lastRestorationAt, roundOf, secondRoundPlannable, lastAnswerOf, lastCurrentRun, lastRecordedRun, repairTargets, runStanding, takenOnBase, unitRevisions, type CheckRunState, type CutShortCheck, type FixState, type RunStanding } from '../checkpoint/fix-state.ts';
 import { isAnswered, isUnverified, poolCandidates, stoppedAtLimit, type ReviewState, type UnitState, type WorktreeCheckState } from '../checkpoint/review-fold.ts';
 import { carriesJudgments } from '../checkpoint/settings-state.ts';
+import { waitsForReaders } from '../checkpoint/related-state.ts';
 import { lastSurvey } from '../checkpoint/survey-state.ts';
 import { settledByFlagsOnly, unsettledKinds, type CheckSettings } from './checks/discover.ts';
 import { resolveChecks, type UnavailableCheck } from './survey.ts';
@@ -121,6 +122,8 @@ export type Step =
   /** Record the earlier judgments of the run's pull request before its decider starts, which the controller reads from the checkpoint's other runs (R22, TD7 of what a review asks). */
   | { readonly kind: 'carry-judgments' }
   | { readonly kind: 'prepare-context'; readonly position: number; readonly repository: string }
+  /** Ask GitHub about the readers of each entry that only a listed owner permits, and record its last state, which code does and no worker (R4, R9 of the related repositories of a listed owner). */
+  | { readonly kind: 'check-readers' }
   /** Find and get the commit of each entry the namer's answer passed, and make its tree, which code does and no worker (R7 to R9 of a review that reads related repositories). */
   | { readonly kind: 'resolve-related' }
   /** The checks the run executes, and for a fix run going on without its survey the reason, recorded with them in one append. */
@@ -653,8 +656,10 @@ function surveyStep(review: ReviewState, live: Live, attempt: number): Step | nu
  * the role" of the design of a review that reads related repositories):
  * complete once the commits are recorded, also when entries got a cause,
  * which the gaps of the report carry; degraded once the namer failed 2
- * times; and with the answer on the record and no commits, the step that
- * finds and gets them. Null while the namer has neither answered nor
+ * times; with an answer on the record that has an entry that waits, the
+ * step that asks GitHub about the readers of the review (R9 of the related
+ * repositories of a listed owner); and with last states and no commits, the
+ * step that finds and gets them. Null while the namer has neither answered nor
  * failed, so its unit is planned as each other.
  */
 function relatedStep(review: ReviewState, attempt: number): Step | null {
@@ -664,7 +669,9 @@ function relatedStep(review: ReviewState, attempt: number): Step | null {
   if (repository !== undefined) return { kind: 'prepare-context', repository, position: related.context.length + 1 };
   if (related.resolved !== null) return { kind: 'finish-phase', phase: 'related', attempt, outcome: 'completed', blocker: null };
   if (related.failure !== null) return { kind: 'finish-phase', phase: 'related', attempt, outcome: 'degraded', blocker: null };
-  return related.named === null ? null : { kind: 'resolve-related' };
+  if (related.named === null) return null;
+  // The record of the readers gives each waiting entry its last state, so a later invocation asks GitHub nothing again (R9 of the related repositories of a listed owner).
+  return { kind: waitsForReaders(related) ? 'check-readers' : 'resolve-related' };
 }
 
 /**

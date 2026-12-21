@@ -5,9 +5,9 @@
  * the phase `related` has none, so every reader here takes the state of a
  * run that has the phase.
  */
-import { sameIdentity, normalRevision } from '../related/identity.ts';
-import type { RelatedContext, RelatedCited, RelatedEntry, RelatedNamed, RelatedResolution, RelatedResolved } from './events.ts';
-import type { Phase } from '../review/vocabulary.ts';
+import { hasWildcard, matchesPattern, namesRepository, normalRevision, ownerListed, sameIdentity } from '../related/identity.ts';
+import type { RelatedContext, RelatedCited, RelatedEntry, RelatedNamed, RelatedReaders, RelatedResolution, RelatedResolved } from './events.ts';
+import type { NamedCause, Phase, RelatedPermission } from '../review/vocabulary.ts';
 
 /** A tree a later invocation could not make again (R17): the entry, the phase of the next worker, the detail, and the sequence of the event, before which every worker had the tree. */
 export interface LostTree {
@@ -26,9 +26,11 @@ export interface RelatedState {
   readonly requested: readonly string[];
   readonly context: readonly RelatedContext[];
   readonly namerId: string | null;
-  /** The answer of the namer and its check, or null until `related.named`. */
+  /** The answer of the namer and its check, or null until `related.named`. Once `related.readers` is recorded, each entry that waited has its last state here (R9 of the related repositories of a listed owner). */
   readonly named: RelatedNamed | null;
-  /** The commits of the accepted entries, or null until `related.resolved@1`. */
+  /** What GitHub answered about the readers of the review and the last state of each entry that waited, as recorded; null until `related.readers`, and in a run with no entry that waits. */
+  readonly readers: RelatedReaders | null;
+  /** The commits of the accepted entries, or null until `related.resolved`. */
   readonly resolved: RelatedResolved | null;
   /** Why the namer failed 2 times, or null. */
   readonly failure: string | null;
@@ -39,7 +41,7 @@ export interface RelatedState {
 }
 
 /** The empty related part of a run configured with a permitted list, an owner list or the two. */
-export const emptyRelatedState = (permitted: readonly string[], requested: readonly string[] = [], owners: readonly string[] = []): RelatedState => ({ permitted, owners, requested, context: [], namerId: null, named: null, resolved: null, failure: null, lost: [], citations: [] });
+export const emptyRelatedState = (permitted: readonly string[], requested: readonly string[] = [], owners: readonly string[] = []): RelatedState => ({ permitted, owners, requested, context: [], namerId: null, named: null, readers: null, resolved: null, failure: null, lost: [], citations: [] });
 
 /**
  * The pair of a citation and its place as one key: the same citation at
@@ -59,7 +61,51 @@ export interface RelatedTree {
 /** The entry at a place from 1, or undefined. */
 export const entryAt = (related: Pick<RelatedState, 'named'>, place: number): RelatedEntry | undefined => related.named?.entries[place - 1];
 
-/** Each accepted entry with its resolution, in the order of the answer; none before `related.resolved@1`. */
+/**
+ * The version that `related.named` is recorded at (TD3 of the related
+ * repositories of a listed owner): 3 in a run whose owner list has a value,
+ * the only run with an entry that waits or that has the cause
+ * `not-confirmed`; else 2 in a run with context documents, and 1 in each
+ * other run. The engine writes this version, and the fold requires it.
+ */
+export const namedVersion = (state: RelatedState): 1 | 2 | 3 => (state.owners.length > 0 ? 3 : hasDocuments(state) ? 2 : 1);
+
+/** The version that `related.resolved` is recorded at: 2 in a run whose owner list has a value, the only run in which GitHub confirms a commit (TD10 of the related repositories of a listed owner), else 1. */
+export const resolvedVersion = (state: Pick<RelatedState, 'owners'>): 1 | 2 => (state.owners.length > 0 ? 2 : 1);
+
+/** Whether an entry of the answer still waits for its last state, which `related.readers` gives. */
+export const waitsForReaders = (state: Pick<RelatedState, 'named'>): boolean => state.named?.entries.some((entry) => entry.state === 'waits') === true;
+
+/**
+ * What the permitted list says of an entry whose source contains its quote
+ * (R6, PD21 of a review that reads related repositories): `exact` when a
+ * pattern with no wildcard character matches it, and `wildcard` when one
+ * with such a character does and a file at the base names the repository in
+ * the quote. Else the cause: `outside-list` when no pattern matches it, and
+ * `needs-exact` when only a wildcard pattern does. The check of the answer
+ * and `permittedBy` read this one rule.
+ */
+export function listPermission(permitted: readonly string[], entry: Pick<RelatedEntry, 'repository' | 'source' | 'found'>): 'exact' | 'wildcard' | 'needs-exact' | 'outside-list' {
+  const matching = permitted.filter((pattern) => matchesPattern(pattern, entry.repository));
+  if (matching.length === 0) return 'outside-list';
+  if (!matching.every(hasWildcard)) return 'exact';
+  return entry.source.kind === 'file' && entry.found?.base === true && namesRepository(entry.source.quote, entry.repository) ? 'wildcard' : 'needs-exact';
+}
+
+/**
+ * What permitted an accepted entry (R10, TD4 of the related repositories of
+ * a listed owner), from the record alone: the permitted list when it does,
+ * else a listed owner. The last case is an entry of a run of an older
+ * engine, whose rule for a wildcard pattern was different: the fold took it
+ * because a pattern matches it.
+ */
+export function permittedBy(state: Pick<RelatedState, 'permitted' | 'owners'>, entry: RelatedEntry): RelatedPermission {
+  const listed = listPermission(state.permitted, entry);
+  if (listed === 'exact' || listed === 'wildcard') return listed;
+  return ownerListed(state.owners, entry.repository) ? 'owner' : 'wildcard';
+}
+
+/** Each accepted entry with its resolution, in the order of the answer; none before `related.resolved`. */
 export function resolvedEntries(related: Pick<RelatedState, 'named' | 'resolved'>): RelatedTree[] {
   if (related.named === null || related.resolved === null) return [];
   return related.resolved.entries.flatMap((resolution) => {
@@ -126,12 +172,19 @@ export function sameTarget(a: Pick<RelatedEntry, 'repository' | 'revision'>, b: 
   return a.revision.kind === b.revision.kind && normalRevision(a.revision).name === normalRevision(b.revision).name;
 }
 
-/** Keep the original places even when a separate base quote covers a request. */
-export function rejectedEntries(state: RelatedState) {
+/** An entry the run does not read, with its place in the answer from 1 and its cause. */
+export interface RejectedEntry {
+  readonly place: number;
+  readonly entry: RelatedEntry;
+  readonly cause: NamedCause;
+}
+
+/** Keep the original places even when a separate base quote covers a request, also one whose readers code did not confirm. An entry that waits has no cause yet, and no surface shows it. */
+export function rejectedEntries(state: RelatedState): RejectedEntry[] {
   const entries = state.named?.entries ?? [];
   return entries.flatMap((entry, index) => {
-    if (entry.state === 'accepted') return [];
-    if (entry.state === 'needs-exact' && entries.some((other) => other.state === 'accepted' && sameTarget(entry, other))) return [];
+    if (entry.state === 'accepted' || entry.state === 'waits') return [];
+    if ((entry.state === 'needs-exact' || entry.state === 'not-confirmed') && entries.some((other) => other.state === 'accepted' && sameTarget(entry, other))) return [];
     return [{ place: index + 1, entry, cause: entry.state }];
   });
 }

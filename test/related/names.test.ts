@@ -22,6 +22,8 @@ const files: Record<string, FileStates> = {
 const asked: string[] = [];
 const input: NamerCheckInput = {
   permitted: ['git.example.com/shop/billing-db', 'git.example.com/shop/api-*', 'github.com/acme/**', 'github.com/josephjang/change-proposal'],
+  owners: [],
+  reviewed: null,
   commits: [
     { commit: portCommit, message: 'Port close_month\n\nPort close_month from shop/billing-db v2.3.0.' },
     { commit: otherCommit, message: 'Something else' },

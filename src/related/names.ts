@@ -3,20 +3,24 @@
  * repositories; the section "The answer of the namer and its checks" of
  * its design). Each entry, in the order of the answer, gets `accepted` or
  * the first cause of Table 3 it meets: `malformed`, `no-source`,
- * `outside-list`, `needs-exact`, `duplicate` or `limit`. No entry refuses
- * the answer: the engine refuses an answer only when it does not match its
- * schema.
+ * `outside-list`, `needs-exact`, `not-confirmed`, `duplicate` or `limit`.
+ * In a run of a pull request, an entry that only a listed owner permits
+ * gets `waits`, since GitHub says who can read its repository, and
+ * `settleReaders` then gives its last state (R3 to R6, R8 of the related
+ * repositories of a listed owner). No entry refuses the answer: the engine
+ * refuses an answer only when it does not match its schema.
  */
 import { closeSync, lstatSync, openSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RelatedEntry, RelatedNamed, RelatedSource } from '../checkpoint/events.ts';
-import { sameTarget } from '../checkpoint/related-state.ts';
+import { listPermission, sameTarget } from '../checkpoint/related-state.ts';
 import { sourcePath } from './paths.ts';
 import type { IndexedNamerOutput, NamerOutput } from '../review/schemas.ts';
 import { runGitSync } from '../runtime/git-sync.ts';
 import { git, literal, records, type CommitMessage } from '../scope/git.ts';
-import { hasWildcard, identityProblem, matchesPattern, normalIdentity, normalRevision, parseIdentity, revisionProblem } from './identity.ts';
+import { hostOf, identityProblem, normalIdentity, normalRevision, ownerListed, parseIdentity, revisionProblem, sameIdentity, spaced } from './identity.ts';
 import { maxQuoteLength, maxRelatedTrees } from './limits.ts';
+import { readerCondition, type VisibilityOf } from './readers.ts';
 
 /** The most bytes of a file that the check reads. */
 export const maxSourceFileBytes = 1024 * 1024;
@@ -36,6 +40,10 @@ export interface NamerCheckInput {
   readonly documentText?: (number: string) => string | null;
   /** The permitted list as the run recorded it. */
   readonly permitted: readonly string[];
+  /** The owner list as the run recorded it (R3 of the related repositories of a listed owner). */
+  readonly owners: readonly string[];
+  /** The identity of the repository of the pull request, or null in a run of no pull request, whose reader is the operator (R4, R5 of the related repositories of a listed owner). */
+  readonly reviewed: string | null;
   /** The commits of the change from the base to the head, with their messages; none for a change with no commit or a history git could not read. */
   readonly commits: readonly CommitMessage[];
   /** The title and the description of the pull request as the namer's task gave them, the description cut as the task cut it; null in a run of no pull request. */
@@ -52,9 +60,6 @@ export interface NamerCheckInput {
  * difference of case, so no source is a file of git itself.
  */
 export { sourcePath };
-
-/** A text with each run of white space changed to one space, as the check compares a quote with its text. */
-export const spaced = (text: string): string => text.replaceAll(/\s+/g, ' ');
 
 /** The characters of a text, each code point once, as a limit of characters counts them. */
 const characters = (text: string): number => [...text].length;
@@ -112,54 +117,36 @@ function checkSource(source: RelatedSource, input: NamerCheckInput, normalizedDo
 }
 
 /**
- * Whether a pattern with a wildcard character counts for an entry (PD21 of
- * the requirements): its source is a file, the state at the base holds the
- * quote, and the quote names the path of the identity or the last segment
- * of that path as a whole word, with no difference of case. Letters of
- * the name inside a longer word name nothing: "rapid" does not name `api`.
+ * What a listed owner gives an entry that the permitted list does not
+ * permit (R3 to R5 of the related repositories of a listed owner), or null
+ * for an owner that is not listed. In a run of no pull request the operator
+ * is the reader, and each reader of a pull request can read its repository,
+ * so the entry is permitted. GitHub cannot answer for a repository of a
+ * different host or for a path that is not an owner and a name, so code
+ * does not confirm its readers. Each other entry waits for GitHub.
  */
-function wildcardCounts(repository: string, source: RelatedSource, result: SourceResult): boolean {
-  if (source.kind !== 'file' || result.found?.base !== true) return false;
-  const identity = parseIdentity(repository);
-  if (identity === null) return false;
-  const quote = spaced(source.quote).toLowerCase();
-  const path = identity.path.toLowerCase();
-  return namesWhole(quote, path) || namesWhole(quote, path.split('/').at(-1)!);
+function ownerPermission(repository: string, input: Pick<NamerCheckInput, 'owners' | 'reviewed'>): 'permitted' | 'not-confirmed' | 'waits' | null {
+  if (!ownerListed(input.owners, repository)) return null;
+  if (input.reviewed === null || sameIdentity(repository, input.reviewed)) return 'permitted';
+  if (hostOf(repository) !== hostOf(input.reviewed) || parseIdentity(repository)?.path.split('/').length !== 2) return 'not-confirmed';
+  return 'waits';
 }
 
-/** A letter, a digit, `-` or `_`: a character that continues a word of a name. */
-const nameCharacter = /^[\p{L}\p{N}_-]$/u;
-
-/**
- * Whether `text` holds `name` as a whole word: the character before it and
- * the character after it, where there is one, are no character of a name.
- * A `.` is a character of a name only when a letter or a digit follows it,
- * so a name at the end of a sentence, as in "a copy of CPython.", counts.
- * The suffix `.git` of a clone address ends a name, as in
- * `https://github.com/python/cpython.git` and in a file `.gitmodules`.
- */
-function namesWhole(text: string, name: string): boolean {
-  const continues = (at: number): boolean => {
-    const character = text[at];
-    if (character === undefined) return false;
-    if (character === '.') {
-      if (text.startsWith('.git', at) && !continues(at + '.git'.length)) return false;
-      return /^[\p{L}\p{N}]$/u.test(text[at + 1] ?? '');
-    }
-    return nameCharacter.test(character);
-  };
-  for (let at = text.indexOf(name); at !== -1; at = text.indexOf(name, at + 1)) {
-    if (!continues(at - 1) && !continues(at + name.length)) return true;
-  }
-  return false;
+/** The state of an entry that is permitted: `duplicate` or `limit` by the accepted entries before it, else `accepted` (R6 of a review that reads related repositories). */
+function placeState(accepted: readonly RelatedEntry[], entry: Pick<RelatedEntry, 'repository' | 'revision'>): 'accepted' | 'duplicate' | 'limit' {
+  if (accepted.some((other) => sameTarget(other, entry))) return 'duplicate';
+  return accepted.length >= maxRelatedTrees ? 'limit' : 'accepted';
 }
 
 /**
  * Each entry of the namer's answer as the record keeps it, with
- * `accepted` or its cause (Table 3 of the design), and the note. The
+ * `accepted`, `waits` or its cause (Table 3 of the design), and the note. The
  * identity of an entry in its form is recorded with its host in lower
  * case, and a revision in its form with the name of a commit in lower
- * case; each other field is recorded as the answer gave it.
+ * case; each other field is recorded as the answer gave it. Each
+ * permitted entry after one that waits waits too, because `duplicate` and
+ * `limit` follow from the accepted entries before it (TD2 of the related
+ * repositories of a listed owner).
  */
 export function checkNamerAnswer(answer: NamerOutput | IndexedNamerOutput, input: NamerCheckInput): Omit<RelatedNamed, 'workerId'> {
   const entries: RelatedEntry[] = [];
@@ -193,23 +180,67 @@ export function checkNamerAnswer(answer: NamerOutput | IndexedNamerOutput, input
       entries.push(recorded('no-source', result.found));
       continue;
     }
-    const matching = input.permitted.filter((pattern) => matchesPattern(pattern, repository));
-    if (matching.length === 0) {
-      entries.push(recorded('outside-list', result.found));
+    const listed = listPermission(input.permitted, { repository, source, found: result.found });
+    const permission = listed === 'exact' || listed === 'wildcard' ? 'permitted' : ownerPermission(repository, input) ?? listed;
+    if (permission !== 'permitted') {
+      entries.push(recorded(permission, result.found));
       continue;
     }
-    if (matching.every(hasWildcard) && !wildcardCounts(repository, source, result)) {
-      entries.push(recorded('needs-exact', result.found));
-      continue;
-    }
-    const accepted = entries.filter((entry) => entry.state === 'accepted');
-    if (accepted.some((entry) => sameTarget(entry, { repository, revision }))) {
-      entries.push(recorded('duplicate', result.found));
-      continue;
-    }
-    entries.push(recorded(accepted.length >= maxRelatedTrees ? 'limit' : 'accepted', result.found));
+    const waiting = entries.some((entry) => entry.state === 'waits');
+    entries.push(recorded(waiting ? 'waits' : placeState(entries.filter((entry) => entry.state === 'accepted'), { repository, revision }), result.found));
   }
   return { entries, note: answer.note };
+}
+
+/** What `settleReaders` reads: the entries of the answer with their recorded states, the permitted list, the identity of the repository of the pull request, and each visibility that code asked for. */
+export interface ReadersInput {
+  readonly entries: readonly RelatedEntry[];
+  readonly permitted: readonly string[];
+  readonly reviewed: string;
+  readonly visibilityOf: VisibilityOf;
+}
+
+/** The last state of an entry that waited, and whether the reader condition gave it. */
+export interface SettledEntry {
+  readonly place: number;
+  readonly state: 'accepted' | 'duplicate' | 'limit' | 'not-confirmed';
+  readonly byReaders: boolean;
+}
+
+/** The last state of each entry that waited, or the repository whose visibility the function needs first. */
+export type Settled = { readonly kind: 'settled'; readonly entries: readonly SettledEntry[] } | { readonly kind: 'needs'; readonly repository: string };
+
+/**
+ * The last state of each entry that waits, in the order of the answer (R4,
+ * R8 of the related repositories of a listed owner). An entry gets
+ * `duplicate` or `limit` by the accepted entries before it, before code
+ * asks GitHub for it (TD7); then the permitted list or the repository under
+ * review permits it, or the reader condition decides. The function talks to
+ * nothing: with a visibility that it does not have, it names the repository,
+ * and the step asks GitHub and calls it again.
+ */
+export function settleReaders({ entries, permitted, reviewed, visibilityOf }: ReadersInput): Settled {
+  const settled: SettledEntry[] = [];
+  const accepted: RelatedEntry[] = [];
+  for (const [index, entry] of entries.entries()) {
+    if (entry.state === 'accepted') accepted.push(entry);
+    if (entry.state !== 'waits') continue;
+    const place = index + 1;
+    let state: SettledEntry['state'] = placeState(accepted, entry);
+    let byReaders = false;
+    if (state === 'accepted') {
+      const listed = listPermission(permitted, entry);
+      if (listed !== 'exact' && listed !== 'wildcard' && !sameIdentity(entry.repository, reviewed)) {
+        const condition = readerCondition(entry.repository, reviewed, visibilityOf);
+        if (condition.kind === 'needs') return condition;
+        byReaders = true;
+        if (!condition.holds) state = 'not-confirmed';
+      }
+    }
+    if (state === 'accepted') accepted.push(entry);
+    settled.push({ place, state, byReaders });
+  }
+  return { kind: 'settled', entries: settled };
 }
 
 /** The bytes of a file of the worktree at a path from its root, at most `maxSourceFileBytes`, or null when a name on the way is not a directory or the file is not a regular file, a symbolic link included. */

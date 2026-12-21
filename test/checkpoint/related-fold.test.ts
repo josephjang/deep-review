@@ -3,8 +3,8 @@ import { describe, it } from 'node:test';
 import { InvalidHistoryError } from '../../src/checkpoint/errors.ts';
 import { recordedMinorOf } from '../../src/checkpoint/publish-fold.ts';
 import { settingOf } from '../../src/config/record.ts';
-import { citationPairKey, relatedTrees, resolvedEntries, treesAnyWorkerHad } from '../../src/checkpoint/related-state.ts';
-import { decidedOf, History, launch, mergeRanked, namedEntry, ownerList, ownersConfigured, permittedList, pin, reference, relatedConfigured, resolvedEntry, respondingPullRequest, statistics, surveyAnswer, withAssessment, withBaseChecks, withCitedRuns, withDocumentationStep, withOrigins, withRelated, withResponses, worker } from '../helpers/review-history.ts';
+import { citationPairKey, permittedBy, rejectedEntries, relatedTrees, resolvedEntries, treesAnyWorkerHad } from '../../src/checkpoint/related-state.ts';
+import { decidedOf, History, launch, mergeRanked, namedEntry, ownerList, ownersConfigured, permittedList, pin, quietSurveyedChecks, reference, relatedConfigured, resolvedEntry, respondingPullRequest, statistics, surveyAnswer, withAssessment, withBaseChecks, withCitedRuns, withDocumentationStep, withOrigins, withRelated, withResponses, worker } from '../helpers/review-history.ts';
 
 const namer = worker(31);
 
@@ -45,7 +45,7 @@ describe('the fold of the related repositories', () => {
       assert.equal(empty.phases.related.status, 'skipped');
       const listed = relatedConfigured(permittedList, pullRequest).review();
       assert.equal(listed.relatedStep, true);
-      assert.deepEqual(listed.related, { permitted: permittedList, owners: [], requested: [], context: [], namerId: null, named: null, resolved: null, failure: null, lost: [], citations: [] });
+      assert.deepEqual(listed.related, { permitted: permittedList, owners: [], requested: [], context: [], namerId: null, named: null, readers: null, resolved: null, failure: null, lost: [], citations: [] });
       assert.equal(listed.phases.related.status, 'pending');
     }
   });
@@ -141,6 +141,113 @@ describe('the fold of the related repositories', () => {
     assert.equal(citationPairKey(citation), citationPairKey(again), 'the result is no part of the pair');
     const related = resolved().add('related.cited', { citations: [joined, split, { ...citation, place: { kind: 'verdict', id: 'RIPPLE-1' } }] }).review().related!;
     assert.equal(related.citations.length, 3);
+  });
+});
+
+// R3 to R9 of the related repositories of a listed owner: the answer of the namer at version 3, what GitHub answered about the readers, and the commits at version 2. The pull request of these runs is of github.com/octo/parse.
+describe('the fold of the readers of the related repositories', () => {
+  const reviewed = 'github.com/octo/parse';
+  const waits = { state: 'waits' };
+  /** A run with the 2 lists up to the start of its namer. */
+  const started = (permitted: readonly string[] = [], pullRequest = true, owners: readonly string[] = ['github.com/octo', 'github.com/shop', 'git.example.com/shop']): History =>
+    ownersConfigured(owners, permitted, pullRequest)
+      .start('survey').worker(30, 'survey').add('survey.recorded', surveyAnswer(worker(30), pullRequest ? {} : { checks: quietSurveyedChecks() })).finish('survey')
+      .start('related').add('worker.launched', launch(namer, 'related:related'));
+  const answered = (entries: readonly Record<string, unknown>[], history = started()): History => history.add('related.named', { workerId: namer, entries, note: '' }, 3);
+  const visible = (repository: string, visibility: string | null): Record<string, unknown> => ({ repository, visibility, detail: visibility === null ? 'GitHub answered with status 404' : null });
+  const readers = (history: History, repositories: readonly Record<string, unknown>[], ...states: readonly (readonly [number, string])[]): History => history.add('related.readers', { repositories, entries: states.map(([place, state]) => ({ place, state })) });
+  const api = namedEntry('github.com/shop/api', waits);
+  const lib = namedEntry('github.com/octo/lib', waits);
+
+  it('is a run of a pull request of the repository that these tests name', () => {
+    const { host, owner, repository } = started().fold().scope!.pullRequest!;
+    assert.equal(`${host}/${owner}/${repository}`, reviewed);
+  });
+
+  it('writes each last state into the entries of the answer and keeps what GitHub answered', () => {
+    const outside = namedEntry('gitlab.com/other/lib', { state: 'outside-list' });
+    const history = readers(answered([api, outside, lib, namedEntry(reviewed, waits)]), [visible('github.com/shop/api', 'public'), visible('github.com/octo/lib', null)], [1, 'accepted'], [3, 'not-confirmed'], [4, 'accepted']);
+    const related = history.review().related!;
+    assert.deepEqual(related.named?.entries.map((entry) => entry.state), ['accepted', 'outside-list', 'not-confirmed', 'accepted']);
+    assert.deepEqual(related.readers?.repositories.map(({ repository, visibility }) => [repository, visibility]), [['github.com/shop/api', 'public'], ['github.com/octo/lib', null]]);
+    assert.deepEqual(rejectedEntries(related).map(({ place, cause }) => [place, cause]), [[2, 'outside-list'], [3, 'not-confirmed']]);
+    assert.deepEqual(related.named?.entries.filter((entry) => entry.state === 'accepted').map((entry) => permittedBy(related, entry)), ['owner', 'owner']);
+    const resolved = history.add('related.resolved', { entries: [resolvedEntry(1), resolvedEntry(4, { commit: null, by: null, cause: 'commit-not-confirmed', detail: 'd' })], fetches: [] }, 2).review().related!;
+    assert.deepEqual(relatedTrees(resolved).map(({ place }) => place), [1]);
+  });
+
+  it('gives an entry that waits no cause', () => {
+    assert.deepEqual(rejectedEntries(answered([api]).review().related!), []);
+  });
+
+  it('accepts an entry of a listed owner with no answer of GitHub only in a run of no pull request and for the repository under review', () => {
+    const accepted = namedEntry('github.com/shop/api');
+    assert.equal(answered([accepted, namedEntry('git.example.com/shop/db')], started([], false)).review().related?.named?.entries.length, 2);
+    assert.equal(answered([namedEntry('github.com/Octo/Parse')]).review().related?.named?.entries.length, 1);
+    refuses(() => answered([accepted]), /github\.com\/shop\/api, which no pattern of the permitted list matches and no listed owner permits without an answer of GitHub/);
+    refuses(() => answered([namedEntry('github.com/other/api')], started([], false)), /no pattern of the permitted list matches/);
+  });
+
+  it('accepts each row of Table 1 whose condition is true, and refuses the others', () => {
+    const own = 'github.com/octo/lib';
+    const other = 'github.com/shop/api';
+    const rows: readonly (readonly [string, string | null, string | null | undefined, boolean])[] = [
+      [own, 'public', undefined, true], [other, 'public', undefined, true],
+      [own, 'internal', 'internal', true], [other, 'internal', 'internal', true],
+      [own, 'internal', 'private', true], [other, 'internal', 'private', false],
+      [own, 'internal', 'public', false], [own, 'internal', null, false], [own, 'internal', undefined, false],
+      [own, 'private', 'private', false], [own, null, 'private', false],
+    ];
+    for (const [repository, visibility, under, holds] of rows) {
+      const history = (): History => readers(answered([namedEntry(repository, waits)]), [visible(repository, visibility), ...(under === undefined ? [] : [visible(reviewed, under)])], [1, 'accepted']);
+      if (holds) assert.equal(history().review().related?.named?.entries[0]?.state, 'accepted', JSON.stringify([repository, visibility, under]));
+      else refuses(history, /neither the permitted list nor a listed owner with its recorded visibility permits/);
+    }
+    refuses(() => readers(answered([api]), [], [1, 'accepted']), /neither the permitted list nor a listed owner/);
+  });
+
+  it('accepts the repository under review after a public one that waits, with no visibility of its own', () => {
+    const related = readers(answered([api, namedEntry(reviewed, waits)]), [visible('github.com/shop/api', 'public')], [1, 'accepted'], [2, 'accepted']).review().related!;
+    assert.deepEqual(related.named?.entries.map((entry) => entry.state), ['accepted', 'accepted']);
+  });
+
+  it('accepts an entry that waited because of an earlier one by the permitted list', () => {
+    const permitted = ['github.com/other/lib'];
+    const related = readers(answered([api, namedEntry('github.com/other/lib', waits)], started(permitted)), [visible('github.com/shop/api', 'private')], [1, 'not-confirmed'], [2, 'accepted']).review().related!;
+    assert.deepEqual(related.named?.entries.map((entry) => entry.state), ['not-confirmed', 'accepted']);
+    assert.equal(permittedBy(related, related.named!.entries[1]!), 'exact');
+  });
+
+  it('refuses the readers in each place where the engine cannot write them', () => {
+    const answer = [visible('github.com/shop/api', 'public')];
+    refuses(() => readers(started(), answer, [1, 'accepted']), /before the answer of the namer/);
+    refuses(() => readers(readers(answered([api]), answer, [1, 'accepted']), answer, [1, 'accepted']), /twice/);
+    refuses(() => readers(answered([namedEntry('gitlab.com/other/lib', { state: 'outside-list' })]), answer, [1, 'accepted']), /no entry that waits/);
+    refuses(() => readers(answered([]).add('related.resolved', { entries: [], fetches: [] }, 2), answer, [1, 'accepted']), /after their commits/);
+  });
+
+  it('refuses readers that do not give one last state for each entry that waits, and for no other', () => {
+    const answer = [visible('github.com/shop/api', 'public'), visible('github.com/octo/lib', 'public')];
+    refuses(() => readers(answered([api, lib]), answer, [1, 'accepted']), /leaves the entry 2 that waits with no last state/);
+    refuses(() => readers(answered([api, namedEntry('gitlab.com/other/lib', { state: 'outside-list' })]), answer, [1, 'accepted'], [2, 'accepted']), /entry 2, which does not wait/);
+    refuses(() => readers(answered([api]), answer, [1, 'accepted'], [2, 'accepted']), /entry 2, which does not wait/);
+  });
+
+  it('refuses 2 accepted entries of one target and more than 5 accepted entries in the 2 events together', () => {
+    const permitted = ['github.com/other/lib'];
+    const other = (tag: string, change: Record<string, unknown> = {}): Record<string, unknown> => namedEntry('github.com/other/lib', { revision: { kind: 'tag', name: tag }, ...change });
+    const answer = [visible('github.com/shop/api', 'public')];
+    refuses(() => readers(answered([api, api]), answer, [1, 'accepted'], [2, 'accepted']), /same identity and the same revision/);
+    refuses(() => readers(answered([other('v1'), api, other('v1', waits)], started(permitted)), answer, [2, 'accepted'], [3, 'accepted']), /same identity and the same revision/);
+    refuses(() => readers(answered([...['1', '2', '3', '4'].map((tag) => other(tag)), api, other('5', waits)], started(permitted)), answer, [5, 'accepted'], [6, 'accepted']), /accepts 6 entries .* over the limit of 5/);
+  });
+
+  it('refuses the commits while an entry waits, and each event at a version of a different run', () => {
+    refuses(() => answered([api]).add('related.resolved', { entries: [], fetches: [] }, 2), /while an entry waits/);
+    refuses(() => started().add('related.named', { workerId: namer, entries: [], note: '' }, 1), /at version 1 in a run whose owner list has a value, which records it at version 3/);
+    refuses(() => relatedStarted().add('related.named', { workerId: namer, entries: [], note: '' }, 3), /does not match/);
+    refuses(() => answered([]).add('related.resolved', { entries: [], fetches: [] }, 1), /at version 1 in a run that records them at version 2/);
+    refuses(() => named().add('related.resolved', { entries: [resolvedEntry(1), resolvedEntry(2)], fetches: [] }, 2), /at version 2 in a run that records them at version 1/);
   });
 });
 

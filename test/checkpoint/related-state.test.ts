@@ -20,7 +20,7 @@ const sources: Entry['source'][] = [
 
 function namedState(entries: Entry[]): RelatedState {
   const named = checkNamerAnswer({ entries, note: '' }, {
-    permitted, commits: [{ commit, message: quote }], pullRequest: { title: quote, body: null },
+    permitted, owners: [], reviewed: null, commits: [{ commit, message: quote }], pullRequest: { title: quote, body: null },
     fileOf: (path) => ({ base: path === 'README.md' ? quote : null, change: quote }),
   });
   return { ...emptyRelatedState(permitted), named: { ...named, workerId: 'probe' } };

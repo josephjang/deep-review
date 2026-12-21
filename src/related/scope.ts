@@ -60,7 +60,7 @@ export function sourceWords(source: RelatedSource, state: RelatedState): string 
   }
 }
 
-/** The sentence of each cause for which the run does not read an entry (Table 3 of the design). */
+/** The sentence of each cause for which the run does not read an entry (Table 3 of the design; Table 3 and TD10 of the design of the related repositories of a listed owner). The sentence of `not-confirmed` is the same for each reason, so it does not say if the repository exists (R11 of it). */
 export const causeSentences: Readonly<Record<RelatedCause, string>> = {
   'malformed': 'The identity or the name of the revision is not in its form, or the quote is too long.',
   'no-source': 'The text the namer named does not contain the quoted words.',
@@ -68,11 +68,13 @@ export const causeSentences: Readonly<Record<RelatedCause, string>> = {
   'needs-exact': 'Only a pattern with a wildcard character matches the identity, and the source is not a quote naming the repository in a file at the reviewed base.',
   'duplicate': 'An earlier entry has the same identity and the same revision.',
   'limit': 'The run reads at most 5 related repositories, and 5 earlier entries passed the checks.',
+  'not-confirmed': 'The owner of the identity is in the owner list, and code did not confirm that each reader of the review can read the repository.',
   'unresolved': 'No source gave exactly one commit for the revision.',
   'not-found': 'The remote answered, but it did not give the commit, and no local clone gave it.',
   'unreachable': 'git did not read the remote, and no local clone gave the commit.',
   'timeout': 'A call of git passed its time limit, and no local clone gave the commit.',
   'checkout': 'git did not write the files of the commit.',
+  'commit-not-confirmed': 'GitHub did not confirm that the repository contains this commit.',
   'lost': 'This invocation could not make the tree again, so it is not on this machine.',
 };
 

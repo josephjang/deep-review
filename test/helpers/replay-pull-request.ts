@@ -8,12 +8,12 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Gh } from '../../src/github/gh.ts';
 import { resolvePullRequestScope, type ScopeSource } from '../../src/review/controller.ts';
-import { fakeGh, writeFakeGhScript } from './fake-gh.ts';
+import { fakeGh, writeFakeGhScript, type FakeGhStep } from './fake-gh.ts';
 import { git } from './repository.ts';
 import type { ReviewSandbox } from './review-sandbox.ts';
 
-/** What `gh` answers for pull request #42 of the sandbox, whose change is its last commit. */
-export function pullRequestGh(box: ReviewSandbox): Gh {
+/** What `gh` answers for pull request #42 of the sandbox, whose change is its last commit, and `more`, the answers to the other calls of a run. */
+export function pullRequestGh(box: ReviewSandbox, more: readonly FakeGhStep[] = []): Gh {
   const head = git(box.repo, 'rev-parse', 'HEAD');
   const baseHead = 'd'.repeat(40);
   const directory = join(box.directory, 'gh');
@@ -24,6 +24,7 @@ export function pullRequestGh(box: ReviewSandbox): Gh {
     { endpoint: 'repos/acme/widgets/git/ref/heads/main', pages: [{ body: { object: { sha: baseHead } } }] },
     { endpoint: `repos/acme/widgets/compare/${baseHead}...${head}`, pages: [{ body: { merge_base_commit: { sha: git(box.repo, 'rev-parse', 'HEAD~1') } } }] },
     { endpoint: 'repos/acme/widgets/pulls/42/files?per_page=100', pages: [{ body: [{ filename: 'src/a.ts', status: 'modified' }, { filename: 'src/b.ts', status: 'added' }, { filename: 'src/gone.ts', status: 'removed' }] }] },
+    ...more,
   ]);
   return { executable: process.execPath, args: [fakeGh], cwd: directory, environment: { ...process.env, FAKE_GH_SCRIPT: script } };
 }

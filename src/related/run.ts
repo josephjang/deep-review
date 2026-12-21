@@ -14,12 +14,13 @@ import { prepareContext } from './context.ts';
 import { removeContextIndex, writeContextIndex } from './context-index.ts';
 import { existsSync } from 'node:fs';
 import type { PullRequestFacts, RelatedLost, RelatedResolved } from '../checkpoint/events.ts';
-import { hasDocuments, relatedTrees, type RelatedState } from '../checkpoint/related-state.ts';
+import { hasDocuments, permittedBy, relatedTrees, type RelatedState } from '../checkpoint/related-state.ts';
 import type { Phase } from '../review/vocabulary.ts';
 import { newCitations, type CheckedCitation, type PlacedText } from './citations.ts';
 import { gitDirectoryOf, localSources } from './clones.ts';
-import { noReviewedRemotes, resolveEntries, reviewedRemotes, type RelatedFetchContext } from './fetch.ts';
+import { noReviewedRemotes, resolveEntries, reviewedRemotes, type CommitConfirmation, type RelatedFetchContext } from './fetch.ts';
 import { RelatedGit } from './git.ts';
+import { pullRequestIdentity } from './identity.ts';
 import { storePath } from './store.ts';
 import { prepareTree, removeTrees, treePath, type TreesOfRun } from './trees.ts';
 
@@ -38,9 +39,6 @@ export interface RelatedRunOptions {
   /** The runner of git, for a test; else one made from the environment. */
   readonly git?: RelatedGit;
 }
-
-/** The identity of the repository of a pull request as the run recorded it. */
-export const pullRequestIdentity = (pullRequest: Pick<PullRequestFacts, 'host' | 'owner' | 'repository'>): string => `${pullRequest.host}/${pullRequest.owner}/${pullRequest.repository}`;
 
 /** The related repositories of one invocation of a run. */
 export class RelatedRun {
@@ -120,15 +118,23 @@ export class RelatedRun {
   /**
    * Find and get the commit of each accepted entry, one after another, and
    * make the tree of each entry with a commit (R7 to R9): what
-   * `related.resolved@1` records. A tree that git does not write gives
-   * the cause `checkout`, which keeps the commit.
+   * `related.resolved` records. A tree that git does not write gives
+   * the cause `checkout`, which keeps the commit. In a run of a pull
+   * request, `unconfirmed` asks GitHub for a commit, and gives one line of
+   * detail when GitHub does not confirm it. The step asks for the commit of
+   * each entry that a listed owner permitted, because a local clone can
+   * have a commit that the repository on GitHub does not have (R7 of the
+   * related repositories of a listed owner). It is null in a run of no pull
+   * request, which asks GitHub for nothing.
    */
-  async resolve(related: RelatedState): Promise<RelatedResolved> {
+  async resolve(related: RelatedState, unconfirmed: CommitConfirmation['unconfirmed'] | null = null): Promise<RelatedResolved> {
     if (related.named === null) throw new Error('The commits of the related repositories are found after the answer of the namer');
     const entries = related.named.entries.flatMap((entry, index) => (entry.state === 'accepted' ? [{ place: index + 1, repository: entry.repository, revision: entry.revision }] : []));
     if (entries.length === 0) return { entries: [], fetches: [] };
     const fetch = await this.fetchContext();
-    const found = await resolveEntries(fetch, entries);
+    const named = related.named;
+    const confirmation = unconfirmed === null ? null : { places: new Set(entries.flatMap(({ place }) => (permittedBy(related, named.entries[place - 1]!) === 'owner' ? [place] : []))), unconfirmed };
+    const found = await resolveEntries(fetch, entries, confirmation);
     const trees = this.#trees();
     const resolutions: RelatedResolved['entries'] = [];
     for (const resolution of found.entries) {
@@ -177,7 +183,7 @@ export class RelatedRun {
    * Remove each related tree of the run once its report is written, or
    * when the run is abandoned (R18); a later pass of the run prepares them
    * again. The trees are those of every accepted entry, not only those
-   * `related.resolved@1` records, since the step that finds the commits
+   * `related.resolved` records, since the step that finds the commits
    * makes each tree before that record and a stop between the two leaves
    * trees it does not name; removing a tree that was never made does
    * nothing. The directory of the run's trees is removed in every case.

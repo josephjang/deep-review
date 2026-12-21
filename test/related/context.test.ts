@@ -184,7 +184,7 @@ describe('context preparation from Git objects', () => {
       source: { kind: 'context' as const, document: 'C1D1', path: null, commit: null, quote },
     }));
     const named = checkNamerAnswer({ entries, note: '' }, {
-      permitted: [target], commits: [], pullRequest: null, fileOf: () => assert.fail('unexpected file'),
+      permitted: [target], owners: [], reviewed: null, commits: [], pullRequest: null, fileOf: () => assert.fail('unexpected file'),
       documentText: () => evidence.read(result.documents[0]!.blob).toString(),
     });
     assert.deepEqual(named.entries.map((entry) => entry.state), ['accepted', 'outside-list']);

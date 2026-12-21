@@ -119,6 +119,12 @@ import {
   reviewVocabularyV18,
   reviewVocabularyV19,
   reviewVocabularyV20,
+  reviewVocabularyV21,
+  relatedNamedV2,
+  relatedNamedV3,
+  relatedReadersV1,
+  relatedResolvedV1,
+  relatedResolvedV2,
   decisionsRecordedV3,
   originJudgedV1,
   approvalVocabularyV1,
@@ -222,6 +228,7 @@ import {
   relatedRevisionKinds,
   relatedSourceKinds,
   resolvedCauses,
+  visibilities,
 } from '../../src/review/vocabulary.ts';
 
 // The review events freeze the vocabulary they record. If a test against
@@ -1546,12 +1553,12 @@ describe('the review vocabulary frozen by the v19 events', () => {
   const spend = { workers: 1, seconds: 1, costUsd: null, costUnreported: null, inputTokens: null, cachedInputTokens: null, outputTokens: null };
   const blob = { sha256: 'a'.repeat(64), bytes: 1 };
 
-  it('is today\'s vocabulary, word for word and in order', () => {
+  it('is today\'s vocabulary, word for word and in order, less the 2 causes that version 21 adds', () => {
     assert.deepEqual(reviewVocabularyV19, {
       ...reviewVocabularyV18,
       phases,
-      namedCauses,
-      resolvedCauses,
+      namedCauses: namedCauses.filter((cause) => cause !== 'not-confirmed'),
+      resolvedCauses: resolvedCauses.filter((cause) => cause !== 'commit-not-confirmed'),
       commitMarks,
       revisionKinds: relatedRevisionKinds,
       sourceKinds: relatedSourceKinds,
@@ -1583,5 +1590,58 @@ describe('the review vocabulary frozen by the v20 events', () => {
   it('is today\'s vocabulary, word for word and in order', () => {
     assert.deepEqual(reviewVocabularyV20, { ...reviewVocabularyV19, findingPlaces });
     assert.deepEqual(reviewVocabularyV20.findingPlaces.slice(0, 2), placesBeforeMinor, 'version 20 adds the 2 places after the 2 of version 11');
+  });
+});
+
+// Version 21 of the review events records the 2 causes and the visibilities
+// of the related repositories of a listed owner (TD9 of it); the same rule
+// holds them to today's.
+describe('the review vocabulary frozen by the v21 events', () => {
+  const workerId = '00000000-0000-4000-8000-000000000001';
+  const entry = { repository: 'github.com/acme/api', revision: null, reason: 'r', source: { kind: 'pull-request', quote: 'acme/api' }, found: null };
+  const answered = (state: string) => ({ workerId, entries: [{ ...entry, state }], note: '' });
+
+  it('is today\'s vocabulary, word for word and in order', () => {
+    assert.deepEqual(reviewVocabularyV21, { ...reviewVocabularyV20, namedCauses, resolvedCauses, visibilities });
+    assert.deepEqual([namedCauses.at(-1), resolvedCauses.at(-1)], ['not-confirmed', 'commit-not-confirmed'], 'each new cause comes after the older ones');
+  });
+
+  it('refuses the new state and the 2 new causes in the last older version of each event, and accepts them in the new one', () => {
+    for (const state of ['waits', 'not-confirmed']) {
+      assert.equal(relatedNamedV2.safeParse(answered(state)).success, false, state);
+      assert.equal(relatedNamedV3.safeParse(answered(state)).success, true, state);
+    }
+    const resolved = { entries: [{ place: 1, commit: null, by: null, cause: 'commit-not-confirmed', detail: 'd' }], fetches: [] };
+    assert.equal(relatedResolvedV1.safeParse(resolved).success, false);
+    assert.equal(relatedResolvedV2.safeParse(resolved).success, true);
+    assert.equal(relatedResolvedV2.safeParse({ entries: [{ ...resolved.entries[0], commit: '1'.repeat(40), by: 'remote' }], fetches: [] }).success, false, 'a commit that GitHub did not confirm is not recorded');
+  });
+
+  it('counts only the accepted entries of version 3 of the answer for the limit of 5', () => {
+    const entries = (count: number, state: string) => Array.from({ length: count }, (_, index) => ({ ...entry, revision: { kind: 'tag', name: `v${String(index)}` }, state }));
+    assert.equal(relatedNamedV3.safeParse({ workerId, entries: [...entries(5, 'accepted'), ...entries(15, 'waits')], note: '' }).success, true);
+    assert.equal(relatedNamedV3.safeParse({ workerId, entries: entries(6, 'accepted'), note: '' }).success, false);
+  });
+
+  it('holds what GitHub answered about the readers to its form', () => {
+    const answer = { repository: 'github.com/acme/api', visibility: 'public', detail: null };
+    const readers = { repositories: [answer], entries: [{ place: 1, state: 'accepted' }] };
+    const accepts = (value: unknown): boolean => relatedReadersV1.safeParse(value).success;
+    assert.equal(accepts(readers), true);
+    assert.equal(accepts({ ...readers, repositories: [] }), true, 'the last state of each entry can need no answer');
+    assert.equal(accepts({ ...readers, repositories: [{ ...answer, visibility: null, detail: 'status 404' }] }), true);
+    for (const [name, value] of Object.entries({
+      'no visibility and no detail': { ...readers, repositories: [{ ...answer, visibility: null }] },
+      'a visibility with a detail': { ...readers, repositories: [{ ...answer, detail: 'd' }] },
+      'a different visibility': { ...readers, repositories: [{ ...answer, visibility: 'secret' }] },
+      'one repository twice, with a difference of case': { ...readers, repositories: [answer, { ...answer, repository: 'github.com/ACME/api' }] },
+      'an identity out of its normal form': { ...readers, repositories: [{ ...answer, repository: 'GitHub.com/acme/api' }] },
+      'more than 21 repositories': { ...readers, repositories: Array.from({ length: 22 }, (_, index) => ({ ...answer, repository: `github.com/acme/r${String(index)}` })) },
+      'no entry': { ...readers, entries: [] },
+      'one entry twice': { ...readers, entries: [{ place: 1, state: 'accepted' }, { place: 1, state: 'limit' }] },
+      'the state waits': { ...readers, entries: [{ place: 1, state: 'waits' }] },
+      'a cause of a different check': { ...readers, entries: [{ place: 1, state: 'outside-list' }] },
+      'one more field': { ...readers, entries: [{ place: 1, state: 'accepted', visibility: 'public' }] },
+    })) assert.equal(accepts(value), false, name);
   });
 });

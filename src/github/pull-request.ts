@@ -193,7 +193,7 @@ function readAll<T>(gh: Gh, what: string, call: GhCall, schema: z.ZodType<T[]>):
 }
 
 /** The endpoint of `repository`, each part percent-encoded. */
-function repositoryPath(repository: GitHubRepository): string {
+export function repositoryPath(repository: GitHubRepository): string {
   return `repos/${encodeURIComponent(repository.owner)}/${encodeURIComponent(repository.repository)}`;
 }
 
