@@ -32,6 +32,7 @@ import { layerWords } from '../config/settings.ts';
 import { excludedLines, settingsHeaderLine, settingsNotes } from './settings-report.ts';
 import { budgetSpendNote, type BudgetSpend } from './spend.ts';
 import { conventionsReportSection, surveyLimitations } from './survey-report.ts';
+import { pullRequestIdentity } from '../related/identity.ts';
 import { relatedReportSection } from '../related/report.ts';
 import { angles, verdictBasisWords, type Angle, type Phase, type VerdictBasis } from './vocabulary.ts';
 
@@ -339,7 +340,7 @@ function coveredSection(state: RunState, scope: ScopeState, review: ReviewState,
   if (lines.at(-1) === '') lines.pop();
   const shifted = conventions === null ? [] : ['', ...conventions.map((line) => (line.startsWith('## ') ? `#${line}` : line))];
   // The related repositories follow the conventions (R14 of a review that reads related repositories).
-  const related = relatedReportSection(review.related);
+  const related = relatedReportSection(review.related, scope.pullRequest === null ? null : pullRequestIdentity(scope.pullRequest));
   const relatedShifted = related === null ? [] : ['', ...related.map((line) => (line.startsWith('## ') ? `#${line}` : line))];
   return ['## What the review covered', '', ...lines, ...shifted, ...relatedShifted];
 }

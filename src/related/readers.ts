@@ -3,10 +3,13 @@
  * request (R4 of the related repositories of a listed owner): whether each
  * reader of the review can read the repository, from the visibilities that
  * GitHub gave. The step that asks GitHub and the fold that checks its record
- * read this one function, so the two cannot disagree. Pure: nothing here
- * talks to GitHub.
+ * read this one function, so the two cannot disagree. Also why the run read
+ * a tree that only a listed owner permitted, from the record, for the
+ * report and for the review on the pull request (R10 of it). Pure: nothing
+ * here talks to GitHub.
  */
-import { ownerOf } from './identity.ts';
+import type { RelatedReaders } from '../checkpoint/events.ts';
+import { ownerOf, sameIdentity } from './identity.ts';
 import type { Visibility } from '../review/vocabulary.ts';
 
 /** The visibility of a repository as the run has it: null when GitHub gave none, and undefined when code did not ask. */
@@ -29,4 +32,29 @@ export function readerCondition(repository: string, reviewed: string, visibility
   const under = visibilityOf(reviewed);
   if (under === undefined) return { kind: 'needs', repository: reviewed };
   return { kind: 'decided', holds: under === 'internal' || (under === 'private' && ownerOf(repository) === ownerOf(reviewed)) };
+}
+
+/**
+ * Why a run of a pull request read the tree of an entry that only a listed
+ * owner permitted (Tables 1 and 2 of the design of the related repositories
+ * of a listed owner): the entry names the repository under review, whatever
+ * visibility it has; or GitHub gave the visibility `public`, or `internal`
+ * with that of the repository under review, whose owner can be a different
+ * one.
+ */
+export type OwnerGrounds =
+  | { readonly kind: 'under-review' }
+  | { readonly kind: 'public' }
+  | { readonly kind: 'internal'; readonly reviewed: Exclude<Visibility, 'public'>; readonly otherOwner: boolean };
+
+/** Why the run read the tree of `repository`, which only a listed owner permitted: `reviewed` is the repository of the pull request, and `readers` is what GitHub answered, as recorded. */
+export function ownerGrounds(repository: string, reviewed: string, readers: RelatedReaders | null): OwnerGrounds {
+  if (sameIdentity(repository, reviewed)) return { kind: 'under-review' };
+  const visibilityOf = (identity: string): Visibility | null => readers?.repositories.find((answer) => sameIdentity(answer.repository, identity))?.visibility ?? null;
+  const own = visibilityOf(repository);
+  if (own === 'public') return { kind: 'public' };
+  const under = visibilityOf(reviewed);
+  // The fold takes no other accepted entry of a listed owner.
+  if (own !== 'internal' || under === null || under === 'public') throw new Error(`The record has no visibility that permits ${repository}`);
+  return { kind: 'internal', reviewed: under, otherOwner: ownerOf(repository) !== ownerOf(reviewed) };
 }

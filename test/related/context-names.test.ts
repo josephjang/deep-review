@@ -100,7 +100,7 @@ describe('a policy as the fourth namer source', () => {
       assert.deepEqual(relatedJson(state)!.notRead.map((item) => item.cause), ['timeout']);
       const scope = relatedSection({ state, directoryOf: () => '' })!;
       assert.match(scope, /time limit/);
-      assert.doesNotMatch(scope + relatedReportSection(state)!.join('\n'), /wildcard/);
+      assert.doesNotMatch(scope + relatedReportSection(state, null)!.join('\n'), /wildcard/);
       const distinct = { ...file, revision: { kind: 'branch' as const, name: 'main' } };
       const other = { ...state, named: { ...check([policyEntry, distinct], [wildcard]), workerId }, resolved: null };
       assert.deepEqual(relatedGapFacts(other).map((gap) => gap.form), ['list']);
