@@ -264,7 +264,7 @@ describe('the fold of the readers of the related repositories', () => {
   it('refuses the commits while an entry waits, and each event at a version of a different run', () => {
     refuses(() => answered([api]).add('related.resolved', { entries: [], fetches: [] }, 2), /while an entry waits/);
     refuses(() => started().add('related.named', { workerId: namer, entries: [], note: '' }, 1), /at version 1 in a run whose owner list has a value, which records it at version 3/);
-    refuses(() => relatedStarted().add('related.named', { workerId: namer, entries: [], note: '' }, 3), /does not match/);
+    refuses(() => relatedStarted().add('related.named', { workerId: namer, entries: [], note: '' }, 3), /at version 3 in a run that records it at version 1/);
     refuses(() => answered([]).add('related.resolved', { entries: [], fetches: [] }, 1), /at version 1 in a run that records them at version 2/);
     refuses(() => named().add('related.resolved', { entries: [resolvedEntry(1), resolvedEntry(2)], fetches: [] }, 2), /at version 2 in a run that records them at version 1/);
   });
