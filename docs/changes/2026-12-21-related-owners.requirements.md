@@ -159,7 +159,7 @@ The third row follows PD6. On 2026-12-21 the author confirmed it ([PD17](#pd17-f
 
 ### R5: In a run with no pull request, the operator is the reader
 
-`publish` posts only a run of a pull request, and it refuses each other run. Thus the report of a run with no pull request stays on the machine of the run, and the operator reads it. The fetch uses the credentials of that machine. So the operator can read each repository that the run can fetch.
+`publish` posts only a run of a pull request, and it refuses each other run. Thus the report of a run with no pull request stays on the machine of the run, and the operator reads it. The fetch uses the credentials of that machine. So the operator can read each repository that the run can fetch. A run with `--fix` also makes commits, and RK7 gives the risk of a push.
 
 Thus the reader condition is true for each entry of such a run, and code asks the host nothing. The owner of the entry must still be a listed owner. On 2026-12-21 the author decided this ([PD8](#pd8-the-reader-of-a-run-with-no-pull-request-is-the-operator)).
 
@@ -213,7 +213,7 @@ A call that fails, or that passes its time limit, makes the reader condition not
 
 The section "Related repositories" of the README gets the owner list, with the example of the summary and Table 1. It says that code does not examine the outside collaborators. It tells a person to list a `private` repository by its exact identity, as before this change. It tells a person to list only an owner whose files that person accepts as the input of a review. It names the risk of RK4 too.
 
-The README also says what an owner list in the operator's file gives. In a run of a pull request, Table 1 applies to each repository that the operator reviews. Thus a review of an `internal` repository gets the `internal` repositories of each listed owner that the account of the run can read. In a run with no pull request, the list gives each repository of a listed owner that the machine can fetch. The table of the causes gets the new cause of R11.
+The README also says what an owner list in the operator's file gives. In a run of a pull request, Table 1 applies to each repository that the operator reviews. Thus a review of an `internal` repository gets the `internal` repositories of each listed owner that the account of the run can read. In a run with no pull request, the list gives each repository of a listed owner that the machine can fetch. The README tells an operator to read the commits of such a run with `--fix` before a push (RK7). The table of the causes gets the new cause of R11.
 
 The README names the risk of RK9. It tells a person not to list owners of 2 enterprises in one file, when the account of the run reads `internal` repositories of both. Such a person gives each repository its own owner list, in the file of that repository.
 
@@ -417,7 +417,7 @@ Before this change, a text of the change selects only a repository that a person
 
 First, each wrong name costs one fetch and one place of the 5. A text can name 5 repositories, and a repository that the review needs then gets no place (PD11). Second, a file of a related tree can instruct a worker. For a commit that code confirmed, the persons of the listed owner accepted that file. Third, a pull request of each such repository gives an unconfirmed commit. Each person can open a pull request in a `public` repository, and that person writes its files.
 
-The proposal accepts these costs. In each case that passes the reader condition, whoever wrote the change can read the repository. That person can also write the same instruction in the change. M1 counts the wrong entries.
+The proposal accepts these costs. In a run of a pull request, whoever wrote the change can read each repository that passes the reader condition, with the exceptions of RK1 and RK9. That person can also write the same instruction in the change. In a run with no pull request, that person can name a repository that only the operator can read, and RK7 gives that risk. M1 counts the wrong entries.
 
 ### RK4: A different person takes the name of a listed owner
 
@@ -433,9 +433,13 @@ The first proposal names this risk for the permitted list of the operator's file
 
 Code asks the host with the account of the run, and that account can see `private` repositories. A text that says "this repository is `private`" confirms a name to each reader of the review. R11 prevents this: one text for each case, and no visibility of a refused repository on a surface or in the log of the run.
 
-### RK7: The operator gives the report of a run with no pull request to other persons
+### RK7: The operator gives the result of a run with no pull request to other persons
 
 In a run with no pull request, a listed owner also permits a `private` repository of that owner (R5). The report can quote its code. An operator who posts that report in a different place shows that code. This is an action of the operator with code that the operator can read, and the proposal accepts it. The README says so.
+
+A run with `--fix` has a second result. A fixer can read the related trees, and it writes the message of a commit. For example, a person outside the repository writes a commit message that names a `private` repository of a listed owner. The operator reviews that branch with `--fix`. A commit of the run can then contain words or code of the `private` repository, and the operator can push it.
+
+A push is an action of a person too. On 2026-12-21 the author accepted this risk with the decision of PD8. The README tells an operator to read the commits of such a run before a push.
 
 ### RK8: The account of the run cannot ask the host
 
