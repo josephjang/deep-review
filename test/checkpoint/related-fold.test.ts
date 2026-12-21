@@ -184,8 +184,18 @@ describe('the fold of the readers of the related repositories', () => {
     const accepted = namedEntry('github.com/shop/api');
     assert.equal(answered([accepted, namedEntry('git.example.com/shop/db')], started([], false)).review().related?.named?.entries.length, 2);
     assert.equal(answered([namedEntry('github.com/Octo/Parse')]).review().related?.named?.entries.length, 1);
-    refuses(() => answered([accepted]), /github\.com\/shop\/api, which no pattern of the permitted list matches and no listed owner permits without an answer of GitHub/);
-    refuses(() => answered([namedEntry('github.com/other/api')], started([], false)), /no pattern of the permitted list matches/);
+    refuses(() => answered([accepted]), /github\.com\/shop\/api, which neither the permitted list nor a listed owner permits without an answer of GitHub/);
+    refuses(() => answered([namedEntry('github.com/other/api')], started([], false)), /which neither the permitted list nor a listed owner permits/);
+  });
+
+  it('judges the permitted list of an answer at version 3 by the rule of the check, so a wildcard pattern alone permits only a quote from a file at the base that names the repository', () => {
+    const permitted = ['github.com/shop/*'];
+    const fromBase = namedEntry('github.com/shop/api', { source: { kind: 'file', path: 'deploy.yaml', quote: 'image built from github.com/shop/api' }, found: { base: true, change: false } });
+    const related = answered([fromBase], started(permitted)).review().related!;
+    assert.equal(permittedBy(related, related.named!.entries[0]!), 'wildcard');
+    assert.equal(answered([namedEntry('github.com/shop/api')], started(permitted, false)).review().related?.named?.entries[0]?.state, 'accepted');
+    refuses(() => answered([namedEntry('github.com/shop/api')], started(permitted)), /github\.com\/shop\/api, which neither the permitted list nor a listed owner permits without an answer of GitHub/);
+    refuses(() => answered([namedEntry('github.com/shop/api', { source: { kind: 'file', path: 'deploy.yaml', quote: 'image built from github.com/shop/api' }, found: { base: false, change: true } })], started(permitted)), /neither the permitted list nor a listed owner permits/);
   });
 
   it('accepts each row of Table 1 whose condition is true, and refuses the others', () => {
@@ -204,6 +214,15 @@ describe('the fold of the readers of the related repositories', () => {
       else refuses(history, /neither the permitted list nor a listed owner with its recorded visibility permits/);
     }
     refuses(() => readers(answered([api]), [], [1, 'accepted']), /neither the permitted list nor a listed owner/);
+  });
+
+  it('refuses readers that accept an entry of a listed owner that GitHub cannot answer for: of a different host, or with a path that is not an owner and a name', () => {
+    const owners = ['github.com/shop/team', 'git.example.com/shop'];
+    for (const repository of ['git.example.com/shop/db', 'github.com/shop/team/api']) {
+      refuses(() => readers(answered([namedEntry(repository, waits)], started([], true, owners)), [visible(repository, 'public')], [1, 'accepted']), /neither the permitted list nor a listed owner with its recorded visibility permits/);
+    }
+    const public_ = 'github.com/shop/api';
+    assert.equal(readers(answered([namedEntry(public_, waits)], started([], true, [...owners, 'github.com/shop'])), [visible(public_, 'public')], [1, 'accepted']).review().related?.named?.entries[0]?.state, 'accepted');
   });
 
   it('accepts the repository under review after a public one that waits, with no visibility of its own', () => {

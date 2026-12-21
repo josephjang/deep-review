@@ -13,12 +13,12 @@
 import { closeSync, lstatSync, openSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RelatedEntry, RelatedNamed, RelatedSource } from '../checkpoint/events.ts';
-import { listPermission, sameTarget } from '../checkpoint/related-state.ts';
+import { listPermission, ownerPermission, sameTarget } from '../checkpoint/related-state.ts';
 import { sourcePath } from './paths.ts';
 import type { IndexedNamerOutput, NamerOutput } from '../review/schemas.ts';
 import { runGitSync } from '../runtime/git-sync.ts';
 import { git, literal, records, type CommitMessage } from '../scope/git.ts';
-import { hostOf, identityProblem, normalIdentity, normalRevision, ownerListed, parseIdentity, revisionProblem, sameIdentity, spaced } from './identity.ts';
+import { identityProblem, normalIdentity, normalRevision, revisionProblem, sameIdentity, spaced } from './identity.ts';
 import { maxQuoteLength, maxRelatedTrees } from './limits.ts';
 import { readerCondition, type VisibilityOf } from './readers.ts';
 
@@ -116,22 +116,6 @@ function checkSource(source: RelatedSource, input: NamerCheckInput, normalizedDo
   }
 }
 
-/**
- * What a listed owner gives an entry that the permitted list does not
- * permit (R3 to R5 of the related repositories of a listed owner), or null
- * for an owner that is not listed. In a run of no pull request the operator
- * is the reader, and each reader of a pull request can read its repository,
- * so the entry is permitted. GitHub cannot answer for a repository of a
- * different host or for a path that is not an owner and a name, so code
- * does not confirm its readers. Each other entry waits for GitHub.
- */
-function ownerPermission(repository: string, input: Pick<NamerCheckInput, 'owners' | 'reviewed'>): 'permitted' | 'not-confirmed' | 'waits' | null {
-  if (!ownerListed(input.owners, repository)) return null;
-  if (input.reviewed === null || sameIdentity(repository, input.reviewed)) return 'permitted';
-  if (hostOf(repository) !== hostOf(input.reviewed) || parseIdentity(repository)?.path.split('/').length !== 2) return 'not-confirmed';
-  return 'waits';
-}
-
 /** The state of an entry that is permitted: `duplicate` or `limit` by the accepted entries before it, else `accepted` (R6 of a review that reads related repositories). */
 function placeState(accepted: readonly RelatedEntry[], entry: Pick<RelatedEntry, 'repository' | 'revision'>): 'accepted' | 'duplicate' | 'limit' {
   if (accepted.some((other) => sameTarget(other, entry))) return 'duplicate';
@@ -181,7 +165,7 @@ export function checkNamerAnswer(answer: NamerOutput | IndexedNamerOutput, input
       continue;
     }
     const listed = listPermission(input.permitted, { repository, source, found: result.found });
-    const permission = listed === 'exact' || listed === 'wildcard' ? 'permitted' : ownerPermission(repository, input) ?? listed;
+    const permission = listed === 'exact' || listed === 'wildcard' ? 'permitted' : ownerPermission(input, input.reviewed, repository) ?? listed;
     if (permission !== 'permitted') {
       entries.push(recorded(permission, result.found));
       continue;
