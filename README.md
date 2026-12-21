@@ -182,8 +182,8 @@ writes every assembled prompt for reading to a new directory outside
 foreground, and is resumable. It creates a run, captures the scope, and
 runs the phases in a fixed order: the survey, which names the
 convention sources every later worker is given (see The repository
-survey); in a run whose permitted list is not empty, the related
-repositories, whose namer names the other repositories the change
+survey); in a run whose permitted list or owner list is not empty, the
+related repositories, whose namer names the other repositories the change
 depends on (see Related repositories); the `SCAN` triage, which also returns
 one lead per other angle; the assessor, which grades the risk of the
 change (see The risk of a change), and the nine other finder angles in
@@ -288,11 +288,13 @@ shows the top of the brief of the run of this worktree with a report
 whose last event is the latest, after a `Not shown:` line for each later
 run it passed over that says why that run has no report; `--run` names
 another run by its id or its first eight characters. With `--json` it
-prints the JSON form, version 10, which names those runs in `notShown`,
+prints the JSON form, version 11, which names those runs in `notShown`,
 gives each finding its `origin` and its `demand`, lists in
 `unmatchedJudgments` each earlier judgment that no finding matched,
-and gives in `related` the related trees, the entries the run did not
-read, the failure of the namer and the result of each citation;
+and gives in `related` the related trees with what permitted each one,
+the entries the run did not read, what GitHub answered about the
+repositories of a listed owner, the failure of the namer and the result
+of each citation;
 with `--brief`, the whole brief as a chat shows it; with `--finding
 <number>`, the block of any finding, by its number or its id; with
 `--fixes`, a line for each fix with the subject of its commit message;
@@ -997,14 +999,14 @@ design.
 
 ## Related repositories
 
-A run reads one repository, but many changes depend on code in a second one: a change ports a procedure from the repository of a database, or edits an interface that a client in another repository calls. The setting `related.repositories`, the permitted list, names the repositories a run can read beside the one under review. Its default is the empty list, and with it a run is the same as before: it starts no namer and reads no second repository. A repository selects the method in its file, `.deep-review/config.toml`, which the engine reads at the base of the change, so a change cannot extend the list:
+A run reads one repository, but many changes depend on code in a second one: a change ports a procedure from the repository of a database, or edits an interface that a client in another repository calls. The setting `related.repositories`, the permitted list, names the repositories a run can read beside the one under review. The setting `related.owners`, the owner list, names owners whose repositories a run can read (see The owner list). The default of each is the empty list, and with 2 empty lists a run is the same as before: it starts no namer and reads no second repository. A repository selects the method in its file, `.deep-review/config.toml`, which the engine reads at the base of the change, so a change cannot extend a list:
 
 ```toml
 [related]
 repositories = ["git.example.com/shop/billing-db", "git.example.com/shop/api-*"]
 ```
 
-Each entry is an identity, the host and the path of a repository with no scheme, where `*` matches a part of one segment of the path and `**` zero or more segments. With this list, a review of a change in `git.example.com/shop/storefront` whose commit message says "Port close_month from shop/billing-db v2.3.0" goes as follows. After the survey and before the triage, the phase `related` runs one read-only `namer` worker. It reads the commit messages of the change, the title and the description of the pull request in a run of one, the change itself and the documents of the repository, and it names `git.example.com/shop/billing-db` at the tag `v2.3.0`, with a reason and the words it quotes. Code checks each entry before it uses one: the quoted words must be in the text the entry names, a pattern of the list must match the identity, a pattern with a wildcard character permits only a repository that a file at the base names, and the run reads at most 5 related repositories. The namer's answer is on the ledger before code calls a remote for target code, and a namer that fails twice degrades the phase: the run goes on with no related tree and says so.
+Each entry is an identity, the host and the path of a repository with no scheme, where `*` matches a part of one segment of the path and `**` zero or more segments. With this permitted list, a review of a change in `git.example.com/shop/storefront` whose commit message says "Port close_month from shop/billing-db v2.3.0" goes as follows. After the survey and before the triage, the phase `related` runs one read-only `namer` worker. It reads the commit messages of the change, the title and the description of the pull request in a run of one, the change itself and the documents of the repository, and it names `git.example.com/shop/billing-db` at the tag `v2.3.0`, with a reason and the words it quotes. Code checks each entry before it uses one: the quoted words must be in the text the entry names, a pattern of the permitted list must match the identity or its owner must be in the owner list, a pattern with a wildcard character permits only a repository that a file at the base names, and the run reads at most 5 related repositories. The namer's answer is on the ledger before code asks GitHub about a repository of a listed owner and before it calls a remote for target code, and a namer that fails twice degrades the phase: the run goes on with no related tree and says so.
 
 Code then finds one commit for each permitted entry, from its full commit name, its tag, its branch, its pull request or the default branch, and records the commit and what gave it before a later worker starts. It fetches that one commit with the depth 1 into a bare repository of its own for each identity, the store, at `related/store/` in the checkpoint directory, and writes its files as a detached, locked worktree at `related/trees/<run>/<place>`. Code builds the address from the identity, in the form of the address of a remote of the clone under review on the same host, else `https://`; no text of a change chooses a scheme, a user or an option of git. Each call runs with the global and the system configuration of git and their credential helpers, with no prompt on a terminal and ssh in batch mode, so a mirror, a proxy or a credential is set there: a workflow gives the fetch a credential in the global configuration of git or with a credential helper, as for any `git fetch` of that machine. A related repository never stops a run: an entry whose commit no source gives, or whose files git cannot write, is recorded with its cause, and the run goes on without it.
 
@@ -1012,26 +1014,67 @@ Code then finds one commit for each permitted entry, from its full commit name, 
 
 Each worker after the namer gets the section "Related repositories" in its scope block: each related tree with its commit, its directory, the namer's reason and the words that name it, then each entry the run did not read with its cause, and the rules for the trees. A related tree is context: a finding names a place in the repository under review, never in a related tree, and no worker writes to one. A worker cites a line of a related tree as `<identity>@<commit>:<path>:<line>`, such as `git.example.com/shop/billing-db@4f2a9c1d03aa:procs/close_month.sql:120`, with 7 or more characters of the commit, and the identity with its host. A citation without the host, such as `shop/billing-db@4f2a9c1d03aa:procs/close_month.sql:120`, names the one related tree whose identity has that path; with no such tree or with 2 or more, it names none. Before each report, code checks each citation the report shows in the store, and records whether the commit, the file and the line are there.
 
-The report gets the part "Related repositories" in What the review covered: the namer's note, one row per related tree with the identity, the commit, what gave it, the revision, the words that named it and the reason, each entry that is not a gap with its cause, and each citation that code did not find. A related repository the run did not read is a gap, at the top of the report, in the brief and in the review on a pull request, with the action:
+The report gets the part "Related repositories" in What the review covered: the namer's note, one row per related tree with the identity, the commit, what gave it, the revision, the words that named it, what permitted it and the reason, each entry that is not a gap with its cause, and each citation that code did not find. A related repository the run did not read is a gap, at the top of the report, in the brief and in the review on a pull request, with the action:
 
 | Cause | The action the report gives |
 |---|---|
-| The permitted list does not contain the identity | Add a pattern to `related.repositories` if a review must read this repository; the report gives the line to add. |
+| The permitted list does not contain the identity, and the owner list does not contain its owner | Add a pattern to `related.repositories` if a review must read this repository; the report gives the line to add. |
 | Only a pattern with a wildcard character matches, and a text of the change names the repository, or the quoted words at the base do not | Add the exact identity to `related.repositories` if each change can name this repository; the report gives the line to add. |
+| The owner is in the owner list, but code did not confirm that each reader of the review can read the repository | Add the exact identity to `related.repositories` only if the code of the repository can go to each reader of the review; the report gives the line to add. |
 | Code did not find the quoted words, the identity or the revision is not in its form, the run already reads 5, or the entry repeats an earlier one | None: the part lists the entry, and it is no gap. |
 | The remote does not give the revision | Give the full name of the commit in the text that names the repository. |
 | The remote answered, but did not give the commit of a full commit name | Examine the name of the commit, or name a clone that contains it in `related.clones`. |
+| Only the owner list permits the repository, and GitHub did not confirm that the repository contains the commit | Add the exact identity to `related.repositories` if the code of the repository can go to each reader of the review; also examine the access of `gh` on this machine to the repository. |
 | The remote did not answer, or refused the credentials of this machine, and no local clone gave the commit | Examine the access of git on this machine to the repository, or name a clone of it in `related.clones`; the report gives the command. |
 | The fetch passed its time limit | Run the review again, or name a clone of the repository in `related.clones`. |
 | Code got the commit, but git could not write its files | Examine the free space and the limit of the length of a path on this machine; the report gives the line of git. |
 | A later invocation cannot make the tree again | Examine the access of git and the free space, or name a clone in `related.clones`, then run the review again. |
 | The namer failed twice | Run the review again. |
 
-The review on a pull request names the related trees in a line of the facts of its top, with the commits a local clone gave because the remote did not answer and the commits code did not confirm a branch or a tag contains. A tree or a citation on the host of the pull request is a link to its commit or its line there, and a citation code did not find is code with a short note. `report --json` gives the same in `related`, in version 10 of the JSON form.
+The review on a pull request names the related trees in a line of the facts of its top, with the commits a local clone gave because the remote did not answer and the commits code did not confirm a branch or a tag contains. A tree that only the owner list permitted also has a short note that gives the visibility that GitHub gave. A tree or a citation on the host of the pull request is a link to its commit or its line there, and a citation code did not find is code with a short note. `report --json` gives the same in `related`, in version 11 of the JSON form.
 
 A resumed run, and a run that `--fix` continues, keeps the commits it recorded and never names again: before its first worker after the namer, each invocation resets and cleans each tree, or makes it again from the store, a local clone or the remote, and records a tree it cannot make as lost, a gap until the run ends. The trees are removed once the report is written, and by `deep-review abandon`; the store stays, so a later run fetches only what it lacks, and an operator can delete it when no run is active. The replays of the decider, the writer, the assessor and the verifier make the trees of the run under their own output directory, from the recorded store, which they only read, from a clone `related.clones` names on their machine, or from the remote, so a replay can use the network.
 
-A review can show code of a related repository to each reader of the review: its workers quote it, and the review on a pull request links to it. List a private repository only by its exact identity, and only when its code can go to each reader of the review. An operator who wants related repositories for a clone that the repository does not configure gives the list in the clone's file, which no commit contains, and not in the operator's file, which every repository reads. An operator who reviews a repository of other persons, whose file can name repositories the operator's credentials can read, runs with `--set related.repositories=[]`. See `docs/changes/2026-12-09-related-repositories.requirements.md` and its design.
+A review can show code of a related repository to each reader of the review: its workers quote it, and the review on a pull request links to it. List a private repository only by its exact identity, and only when its code can go to each reader of the review. An operator who wants related repositories for a clone that the repository does not configure gives the list in the clone's file, which no commit contains, and not in the operator's file, which every repository reads. An operator who reviews a repository of other persons, whose file can name repositories and owners the operator's credentials can read, runs with `--set related.repositories=[]` and `--set related.owners=[]`. One of the 2 switches alone does not stop the reads that the other list permits. See `docs/changes/2026-12-09-related-repositories.requirements.md` and its design.
+
+### The owner list
+
+`related.owners` lists owners whose repositories a run can read with no entry in the permitted list. An owner is an identity without its last segment, such as `github.com/shop`. On GitHub, it is an organization or a personal account. An owner has no wildcard character, and the list has at most 50 owners. The files give this list as they give the permitted list, and one list does not change the other:
+
+```toml
+[related]
+owners = ["github.com/shop", "github.com/golang"]
+```
+
+A listed owner permits a repository only when each reader of the review can read it. In a run of a pull request, code asks GitHub for the visibility of the repository, and this table decides:
+
+| The related repository | The repository under review | Does the run read the related repository? |
+|---|---|---|
+| `public` | each case | yes |
+| `internal` | `internal` | yes |
+| `internal` | `private`, and it has the same owner | yes |
+| `internal` | each other case | no |
+| `private` | each case | no |
+
+For example, a pull request in `github.com/shop/storefront` has the commit message "The readers of the blocked accounts moved to shop/ticket-ready". Code asks GitHub for the visibility of the 2 repositories, and both are `internal`. Each member who can read the pull request can also read `shop/ticket-ready`, so the run reads it. A commit message that names `golang/go` gives that repository too, because it is `public`. A `private` repository still needs its exact identity in the permitted list. An entry can also name the repository under review, for a commit that the change does not contain. Each reader of the pull request can read that repository, so code does not ask for its visibility.
+
+An entry that does not pass is a gap. The report, the review and the log of the run give no reason. They say only that code did not confirm that each reader can read the repository. They do not give its visibility, and they do not say if such a repository exists. `report --json` gives each visibility as GitHub gave it, for the operator. Do not print the JSON form in a workflow whose log other persons can read.
+
+**The calls to GitHub.** Code makes 2 kinds of calls with `gh`, and only in a run of a pull request. `GET /repos/{owner}/{repo}` gives the visibility of each repository that needs the table, and for an `internal` one also that of the repository under review. `GET /repos/{owner}/{repo}/git/commits/{sha}` confirms the commit of each repository that only the owner list permits. A clone on this machine can have a commit that GitHub does not have. The token of `gh` needs read access to the metadata and to the contents of each of these repositories. The token of a workflow can lack that access for a second repository, and the entry is then a gap. A call that fails never stops the run. Each call has a time limit of 30 seconds, and after a call that passes it, code makes no more calls of that kind.
+
+**A run with no pull request.** The operator is the reader of such a run, so code asks GitHub nothing. The list then gives each repository of a listed owner that this machine can fetch, a `private` one included, on each host. The report can quote its code, so think of its readers before you give the report to other persons. With `--fix`, a commit of the run or its message can contain words or code of such a repository. Read the commits of such a run before you push them.
+
+**The operator's file.** An owner list there applies to each repository that the operator reviews and that gives no owner list of its own. In a run of a pull request, the table applies to each of them. Thus a review of an `internal` repository gets the `internal` repositories of each listed owner that the account of the run can read.
+
+**Before you list an owner.** A text of the change can select each repository of a listed owner that passes. Each worker after the namer can then read its files. The table also has limits:
+
+- List only an owner whose files you accept as the input of a review.
+- An owner is a name. When an owner changes its name or deletes its account, a different person can take the name. The list then permits the `public` repositories of that person.
+- Code does not examine outside collaborators. An outside collaborator of the repository under review can read its pull requests, and thus the code of an `internal` repository that a review shows. Do not list an owner with outside collaborators who must not read its other repositories.
+- Code does not examine if 2 owners are in one enterprise, and the report and the review say so for such a repository. Do not list owners of 2 enterprises in one file when the account of the run reads `internal` repositories of both. Give each repository its own owner list, in the file of that repository.
+- A guest collaborator of an enterprise reads the `internal` repositories of an organization only when that organization added the guest. If your team has guests, do not list a second owner whose code the guests must not read.
+
+An engine from before this setting refuses the file of a repository that has it. Each person who reviews that repository with an older engine must update the engine first. See [Related repositories of a listed owner](docs/changes/2026-12-21-related-owners.requirements.md) and its design.
 
 ### Guidelines for the namer
 
@@ -1045,9 +1088,9 @@ context = ["git.example.com/shop/guidelines"]
 repositories = ["git.example.com/shop/billing-db"]
 ```
 
-After the survey, the engine resolves the default branch of `shop/guidelines` and gives the namer an index of its Markdown files. A nested policy might say "The originals of the billing procedures are in git.example.com/shop/billing-db." The namer can quote that sentence and explain why a change needs the original. The engine checks the words in that document and requires the exact target in `related.repositories`. A wildcard still requires a separate quote naming the target in a file at the reviewed base. With no revision in the policy, the engine looks up the default branch of the target independently. Only the namer receives the index. Later workers get the checked quote, policy path, repository and commit with the reason for reading the code. They must check the code themselves. The survey still determines the rules of the change.
+After the survey, the engine resolves the default branch of `shop/guidelines` and gives the namer an index of its Markdown files. A nested policy might say "The originals of the billing procedures are in git.example.com/shop/billing-db." The namer can quote that sentence and explain why a change needs the original. The engine checks the words in that document and requires the exact target in `related.repositories`, or its owner in `related.owners` with the conditions of that list. A wildcard still requires a separate quote naming the target in a file at the reviewed base. With no revision in the policy, the engine looks up the default branch of the target independently. Only the namer receives the index. Later workers get the checked quote, policy path, repository and commit with the reason for reading the code. They must check the code themselves. The survey still determines the rules of the change.
 
-`related.context` grants document access on its own. To read that same repository as code too, permit it separately in `related.repositories`. The two uses may select different commits. To turn off the documents for a new run, use `--set 'related.context=[]'`. To disable all related reads and the namer, use `--set 'related.repositories=[]'`. Both lists default to empty.
+`related.context` grants document access on its own. To read that same repository as code too, permit it separately in `related.repositories` or `related.owners`. The two uses may select different commits. To turn off the documents for a new run, use `--set 'related.context=[]'`. To disable all related reads and the namer, use `--set 'related.repositories=[]'` and `--set 'related.owners=[]'`. The 3 lists are empty by default.
 
 Only the operator can set `related.context`. Each layer replaces the whole list, in increasing priority from the operator's file through the clone's file and the invocation file to `--set`. The repository's file cannot set it. Give up to 5 distinct identities in order, ignoring case for duplicates. Use exact `host/path` names without URLs, wildcards, revisions or local paths. Even `docs/guidelines` names a host and repository. Scope the setting to one job or clone when teams differ. An operator-wide file applies everywhere the related phase runs.
 
@@ -1057,7 +1100,7 @@ The checkpoint retains private Git objects, document bytes and quotes. The index
 
 A retry, resume or fix continuation keeps the recorded results, including failures. Start a new review to pick up changes or repairs. Older runs have no context, and resuming across a role digest change requires the matching earlier `--roles`. Engines predating this setting refuse it in an invocation file and warn and ignore it in an operator or clone file.
 
-**JSON compatibility.** `report --json` now emits version 10 even for an old run. Consumers requiring version 9 must update their version check and schema. A skipped phase still gives `related: null`. Otherwise `related.context` is an ordered array, empty for a run without context. Each row gives `repository`, `commit`, `by` (remote or local HEAD), `from` (store, local or remote objects), `documents` and `bytes` available, `cause` and `detail`. Unknown sources and inapplicable fields are null. A tree selected through a policy has a `source` with `kind` equal to `context` and the policy's `repository`, full `commit`, `path` and `quote`. The three other source shapes stay the same. A separate accepted entry for the same target and revision removes a redundant permission request from `notRead`. See [Context repositories for the namer](docs/changes/2026-12-12-context-repositories.requirements.md).
+**JSON compatibility.** `report --json` now emits version 11 even for an old run. Consumers requiring version 10 must update their version check and schema. Version 11 adds `permittedBy` to each related tree, which is `exact`, `wildcard` or `owner`. It adds the causes `not-confirmed` and `commit-not-confirmed` to `notRead`, and the list `repositories` with the `visibility` or the `detail` of each call for a visibility. A skipped phase still gives `related: null`. Otherwise `related.context` is an ordered array, empty for a run without context. Each row gives `repository`, `commit`, `by` (remote or local HEAD), `from` (store, local or remote objects), `documents` and `bytes` available, `cause` and `detail`. Unknown sources and inapplicable fields are null. A tree selected through a policy has a `source` with `kind` equal to `context` and the policy's `repository`, full `commit`, `path` and `quote`. The three other source shapes stay the same. A separate accepted entry for the same target and revision removes a redundant permission request from `notRead`. See [Context repositories for the namer](docs/changes/2026-12-12-context-repositories.requirements.md).
 
 ## Configuration
 
@@ -1092,7 +1135,8 @@ the review that `publish` posts, `review.approval`, the place of a minor
 finding in that review, `publish.minor.fix`, `publish.minor.ask` and
 `publish.minor.all`, or the response to
 an `existing` finding, `findings.existing.<severity>`, or the
-permitted list of related repositories, `related.repositories`, is
+permitted list and the owner list of related repositories,
+`related.repositories` and `related.owners`, is
 repository-first: an operator's
 general preference only fills a gap. The money and taste of the
 operator, `budget.usd` and the models, are operator-first: the
