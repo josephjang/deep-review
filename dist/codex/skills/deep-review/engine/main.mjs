@@ -21475,6 +21475,12 @@ function addressOf(identity, template) {
   if (template.form === "scp") return `${user}${parsed2.host}:${parsed2.path}`;
   return `ssh://${user}${parsed2.host}${template.port === null ? "" : `:${String(template.port)}`}/${parsed2.path}`;
 }
+function gitHubRepositoryOf(identity) {
+  const parsed2 = parseIdentity(identity);
+  const [owner, repository, ...rest2] = parsed2?.path.split("/") ?? [];
+  if (parsed2 === null || owner === void 0 || repository === void 0 || rest2.length > 0) return null;
+  return { host: parsed2.host, owner, repository };
+}
 var maxIdentityLength, maxPathSegments, hostLabel, hostPattern, segmentPattern, patternSegmentPattern, identityText, comparableIdentity, sameIdentity, pullRequestIdentity, hasWildcard, escaped, spaced, nameCharacter, shortestCommitName, fullCommitNameLength, commitNamePattern, normalRevision, isFullCommitName, hostOf;
 var init_identity = __esm({
   "src/related/identity.ts"() {
@@ -24319,8 +24325,8 @@ var init_events = __esm({
       fetches: external_exports.array(relatedFetchSchemaV1).max(relatedLimitsV1.read)
     }).refine((resolved) => new Set(resolved.entries.map((entry) => entry.place)).size === resolved.entries.length, { message: "each entry is resolved once", path: ["entries"] });
     relatedResolvedV2 = external_exports.strictObject({
-      entries: external_exports.array(relatedResolutionSchemaV2).max(relatedLimitsV1.read),
-      fetches: external_exports.array(relatedFetchSchemaV1).max(relatedLimitsV1.read)
+      ...relatedResolvedV1.shape,
+      entries: external_exports.array(relatedResolutionSchemaV2).max(relatedLimitsV1.read)
     }).refine((resolved) => new Set(resolved.entries.map((entry) => entry.place)).size === resolved.entries.length, { message: "each entry is resolved once", path: ["entries"] });
     relatedFailedV1 = external_exports.strictObject({ reason: recordedTextSchema });
     relatedLostV1 = external_exports.strictObject({
@@ -24429,7 +24435,7 @@ function candidateIdPrefix(phase, key) {
 function singleUnitKey(phase) {
   return phase === "triage" ? triageUnitKey : phase;
 }
-var finderAngles, finderAngleSchema2, angles, angleSchema2, angleClasses, reviewRoles, isFinderRole, phases, phaseSchema2, fixPhases, answerPhases, checkPhases, checkPhaseSchema, editingPhases, editingPhaseSchema, treeCheckPhases, isCheckPhase, isTreeCheckPhase, isEditingPhase, fixPassEditingPhases, answeredUnits, answersFindings, repairUnitKey, documentationUnitKey, budgetDegradingPhases, isBudgetDegradingPhase, claimingPhases, isClaimingPhase, clusterIdSchema, batchKeySchema, checkOutcomes, checkOutcomeSchema, failedOrTimedOut, candidatePhases, candidatePhaseSchema2, deduplicationPhases, deduplicationPhaseSchema2, verificationPhases, verificationPhaseSchema2, phaseOutcomes, phaseOutcomeSchema2, recordedBlockerCodes, recordedBlockerCodeSchema2, lostClaimWords, blockerActions, continuedCheckUnavailableAction, surveyWorkerFailedAction, surveyWorkerFailedActions, checkKinds, checkKindSchema, checkOrigins, checkOriginSchema, checkBases, checkBaseSchema, conventionLevels, conventionLevelSchema, userRulesSettings, userRulesSettingSchema, fixStatuses, fixStatusSchema, baseReadings, baseReadingSchema, baseSkipReasons, baseSkipReasonKeys, validationMethods, validationMethodSchema, suiteResults, suiteResultSchema, verdicts, verdictSchema2, verdictBases, verdictBasisSchema, verdictBasisWords, changeConditions, riskGrades, riskGradeSchema, unconfirmedKinds, findingKinds, minorValues, minorValueSchema, defaultMinorValue, approvalPolicies, approvalPolicySchema, reviewStates, decisionKinds, decisionKindSchema, demandKinds, demandKindSchema, demandReasons, demandReasonSchema, existingResponses, existingResponseSchema, criticalResponses, criticalResponseSchema, decisionCountWords, leaveReasons, leaveReasonSchema, leaveReasonWords, origins, originSchema, originSources, settleSteps, settleStepSchema, settleStepWords, settledChoiceWords, severities, severitySchema2, candidateIdSchema2, groupIdSchema2, sweepIdPrefix, triageUnitKey, assessmentUnitKey, unitKeySchema2, maxRecordedTextLength, unitName, namedCauses, resolvedCauses, relatedCauses, visibilities, relatedPermissions, relatedRevisionKinds, relatedSourceKinds, indexedSourceKinds, commitMarks, citationResults, citationPlaceKinds, namerUnitKey;
+var finderAngles, finderAngleSchema2, angles, angleSchema2, angleClasses, reviewRoles, isFinderRole, phases, phaseSchema2, fixPhases, answerPhases, checkPhases, checkPhaseSchema, editingPhases, editingPhaseSchema, treeCheckPhases, isCheckPhase, isTreeCheckPhase, isEditingPhase, fixPassEditingPhases, answeredUnits, answersFindings, repairUnitKey, documentationUnitKey, budgetDegradingPhases, isBudgetDegradingPhase, claimingPhases, isClaimingPhase, clusterIdSchema, batchKeySchema, checkOutcomes, checkOutcomeSchema, failedOrTimedOut, candidatePhases, candidatePhaseSchema2, deduplicationPhases, deduplicationPhaseSchema2, verificationPhases, verificationPhaseSchema2, phaseOutcomes, phaseOutcomeSchema2, recordedBlockerCodes, recordedBlockerCodeSchema2, lostClaimWords, blockerActions, continuedCheckUnavailableAction, surveyWorkerFailedAction, surveyWorkerFailedActions, checkKinds, checkKindSchema, checkOrigins, checkOriginSchema, checkBases, checkBaseSchema, conventionLevels, conventionLevelSchema, userRulesSettings, userRulesSettingSchema, fixStatuses, fixStatusSchema, baseReadings, baseReadingSchema, baseSkipReasons, baseSkipReasonKeys, validationMethods, validationMethodSchema, suiteResults, suiteResultSchema, verdicts, verdictSchema2, verdictBases, verdictBasisSchema, verdictBasisWords, changeConditions, riskGrades, riskGradeSchema, unconfirmedKinds, findingKinds, minorValues, minorValueSchema, defaultMinorValue, approvalPolicies, approvalPolicySchema, reviewStates, decisionKinds, decisionKindSchema, demandKinds, demandKindSchema, demandReasons, demandReasonSchema, existingResponses, existingResponseSchema, criticalResponses, criticalResponseSchema, decisionCountWords, leaveReasons, leaveReasonSchema, leaveReasonWords, origins, originSchema, originSources, settleSteps, settleStepSchema, settleStepWords, settledChoiceWords, severities, severitySchema2, candidateIdSchema2, groupIdSchema2, sweepIdPrefix, triageUnitKey, assessmentUnitKey, unitKeySchema2, maxRecordedTextLength, unitName, namedCauses, resolvedCauses, relatedCauses, visibilities, relatedRevisionKinds, relatedSourceKinds, indexedSourceKinds, commitMarks, citationResults, citationPlaceKinds, namerUnitKey;
 var init_vocabulary = __esm({
   "src/review/vocabulary.ts"() {
     "use strict";
@@ -24620,7 +24626,6 @@ var init_vocabulary = __esm({
     resolvedCauses = ["unresolved", "not-found", "unreachable", "timeout", "checkout", "commit-not-confirmed"];
     relatedCauses = [...namedCauses, ...resolvedCauses, "lost"];
     visibilities = ["public", "internal", "private"];
-    relatedPermissions = ["exact", "wildcard", "owner"];
     relatedRevisionKinds = ["commit", "tag", "branch", "pull-request"];
     relatedSourceKinds = ["commit", "pull-request", "file"];
     indexedSourceKinds = [...relatedSourceKinds, "context"];
@@ -25490,6 +25495,12 @@ function listPermission(permitted, entry) {
   if (matching.length === 0) return "outside-list";
   if (!matching.every(hasWildcard)) return "exact";
   return entry.source.kind === "file" && entry.found?.base === true && namesRepository(entry.source.quote, entry.repository) ? "wildcard" : "needs-exact";
+}
+function ownerPermission(state, reviewed, repository) {
+  if (!ownerListed(state.owners, repository)) return null;
+  if (reviewed === null || sameIdentity(repository, reviewed)) return "permitted";
+  if (gitHubRepositoryOf(repository)?.host !== hostOf(reviewed)) return "not-confirmed";
+  return "waits";
 }
 function permittedBy(state, entry) {
   const listed2 = listPermission(state.permitted, entry);
@@ -26955,11 +26966,10 @@ function readerCondition(repository, reviewed, visibilityOf) {
 function ownerGrounds(repository, reviewed, readers) {
   if (sameIdentity(repository, reviewed)) return { kind: "under-review" };
   const visibilityOf = (identity) => readers?.repositories.find((answer3) => sameIdentity(answer3.repository, identity))?.visibility ?? null;
-  const own2 = visibilityOf(repository);
-  if (own2 === "public") return { kind: "public" };
-  const under = visibilityOf(reviewed);
-  if (own2 !== "internal" || under === null || under === "public") throw new Error(`The record has no visibility that permits ${repository}`);
-  return { kind: "internal", reviewed: under, otherOwner: ownerOf(repository) !== ownerOf(reviewed) };
+  const condition2 = readerCondition(repository, reviewed, visibilityOf);
+  if (condition2.kind !== "decided" || !condition2.holds) throw new Error(`The record has no visibility that permits ${repository}`);
+  if (visibilityOf(repository) === "public") return { kind: "public" };
+  return { kind: "internal", reviewed: visibilityOf(reviewed) === "internal" ? "internal" : "private", otherOwner: ownerOf(repository) !== ownerOf(reviewed) };
 }
 var init_readers = __esm({
   "src/related/readers.ts"() {
@@ -27002,16 +27012,24 @@ function requireRelated(review2, event) {
   if (review2.related === null) throw invalid(event, `has ${event.kind} on a run that reads no related repository`);
   return review2.related;
 }
+function listAccepts(related, entry) {
+  if (namedVersion(related) === 3) {
+    const listed2 = listPermission(related.permitted, entry);
+    return listed2 === "exact" || listed2 === "wildcard";
+  }
+  return related.permitted.some((pattern) => (entry.source.kind !== "context" || !hasWildcard(pattern)) && matchesPattern(pattern, entry.repository));
+}
 function ownerAccepts(related, entry, reviewed, visibilityOf) {
-  if (!ownerListed(related.owners, entry.repository)) return false;
-  if (reviewed === null || sameIdentity(entry.repository, reviewed)) return true;
+  const permission = ownerPermission(related, reviewed, entry.repository);
+  if (permission === "permitted") return true;
+  if (permission !== "waits" || reviewed === null) return false;
   const condition2 = readerCondition(entry.repository, reviewed, visibilityOf);
   return condition2.kind === "decided" && condition2.holds;
 }
 function requireDistinctTargets(accepted, event) {
   if (accepted.some((entry, i) => accepted.slice(0, i).some((other) => sameTarget(entry, other)))) throw invalid(event, "accepts 2 entries with the same identity and the same revision");
 }
-var namerUnit, prepared, reviewedOf, listAccepts, relatedNamed, relatedReaders, relatedResolved, relatedFailed, relatedLost, relatedCited, relatedReducers;
+var namerUnit, prepared, reviewedOf, relatedNamed, relatedReaders, relatedResolved, relatedFailed, relatedLost, relatedCited, relatedReducers;
 var init_related_fold = __esm({
   "src/checkpoint/related-fold.ts"() {
     "use strict";
@@ -27038,7 +27056,6 @@ var init_related_fold = __esm({
       const pullRequest = current.scope?.pullRequest ?? null;
       return pullRequest === null ? null : pullRequestIdentity(pullRequest);
     };
-    listAccepts = (related, entry) => related.permitted.some((pattern) => (entry.source.kind !== "context" || !hasWildcard(pattern)) && matchesPattern(pattern, entry.repository));
     relatedNamed = (state, payload, event, drafts) => {
       const { current, review: review2 } = requireReview(state, event);
       const related = requireRelated(review2, event);
@@ -27046,8 +27063,8 @@ var init_related_fold = __esm({
       if (related.named !== null) throw invalid(event, "records the answer of the namer twice");
       if (related.failure !== null) throw invalid(event, "records an answer of the namer after the namer failed");
       requireUnanswered(review2, event, namerUnit);
-      if (related.owners.length > 0 && event.version !== namedVersion(related)) throw invalid(event, `records the answer of the namer at version ${String(event.version)} in a run whose owner list has a value, which records it at version ${String(namedVersion(related))}`);
-      if (related.context.length !== related.requested.length || event.version !== namedVersion(related)) throw invalid(event, "answer does not match the prepared documents");
+      if (event.version !== namedVersion(related)) throw invalid(event, `records the answer of the namer at version ${String(event.version)} in a run ${related.owners.length > 0 ? "whose owner list has a value, which records" : "that records"} it at version ${String(namedVersion(related))}`);
+      if (related.context.length !== related.requested.length) throw invalid(event, "answer does not match the prepared documents");
       if (related.requested.length > 0) {
         const worker = current.workers[payload.workerId];
         if (payload.workerId !== related.namerId || worker?.status !== "finished" || worker.finish.outcome !== "completed") throw invalid(event, "answer requires the completed namer of this attempt");
@@ -27061,7 +27078,7 @@ var init_related_fold = __esm({
       }
       const accepted = payload.entries.filter((entry) => entry.state === "accepted");
       const outside = accepted.find((entry) => !permits(entry));
-      if (outside !== void 0) throw invalid(event, `accepts ${outside.repository}, which no pattern of the permitted list matches${related.owners.length === 0 ? "" : " and no listed owner permits without an answer of GitHub"}`);
+      if (outside !== void 0) throw invalid(event, `accepts ${outside.repository}, which ${related.owners.length === 0 ? "no pattern of the permitted list matches" : "neither the permitted list nor a listed owner permits without an answer of GitHub"}`);
       requireDistinctTargets(accepted, event);
       return withReview(current, { ...review2, related: { ...related, named: payload }, units: answered(review2, drafts, namerUnit, payload.workerId) }, event);
     };
@@ -38504,12 +38521,6 @@ function checkSource(source, input2, normalizedDocument) {
     }
   }
 }
-function ownerPermission(repository, input2) {
-  if (!ownerListed(input2.owners, repository)) return null;
-  if (input2.reviewed === null || sameIdentity(repository, input2.reviewed)) return "permitted";
-  if (hostOf(repository) !== hostOf(input2.reviewed) || parseIdentity(repository)?.path.split("/").length !== 2) return "not-confirmed";
-  return "waits";
-}
 function placeState(accepted, entry) {
   if (accepted.some((other) => sameTarget(other, entry))) return "duplicate";
   return accepted.length >= maxRelatedTrees ? "limit" : "accepted";
@@ -38542,7 +38553,7 @@ function checkNamerAnswer(answer3, input2) {
       continue;
     }
     const listed2 = listPermission(input2.permitted, { repository, source, found: result.found });
-    const permission = listed2 === "exact" || listed2 === "wildcard" ? "permitted" : ownerPermission(repository, input2) ?? listed2;
+    const permission = listed2 === "exact" || listed2 === "wildcard" ? "permitted" : ownerPermission(input2, input2.reviewed, repository) ?? listed2;
     if (permission !== "permitted") {
       entries.push(recorded(permission, result.found));
       continue;
@@ -42126,6 +42137,11 @@ function namerTask(input2) {
   ];
   const owned = input2.owners.length > 0;
   const permission = indexed ? `This list governs target code alone. In a pattern, \`*\` matches any characters of one part of a path and \`**\` matches any number of parts. A quote from context needs an exact target permission${owned ? " or a target of an owner of the owner list below" : ""}. A wildcard can count only for a separate quote from a file at the reviewed base. Name relevant targets outside the list too.` : `The run reads only a repository that a pattern of this list matches${owned ? " or a repository of an owner of the owner list below" : ""}. In a pattern, \`*\` matches any characters of one part of a path, and \`**\` matches any number of parts. Name a repository outside the list too when a text states the relation: the report shows it.`;
+  const emptyList = [
+    "The permitted list is empty.",
+    ...owned ? [indexed ? "A quote from context needs a target of an owner of the owner list below." : "The run reads only a repository of an owner of the owner list below."] : [],
+    indexed ? `Name relevant targets outside the ${owned ? "2 lists" : "list"} too.` : `Name a repository outside the ${owned ? "2 lists" : "list"} too when a text states the relation: the report shows it.`
+  ].join(" ");
   const ownerList = owned ? [
     "",
     "### The owner list",
@@ -42143,7 +42159,7 @@ function namerTask(input2) {
     "",
     "### The permitted list",
     "",
-    ...input2.permitted.length === 0 ? ["The permitted list is empty."] : [permission, "", ...input2.permitted.map((pattern) => `- ${codeSpan(pattern)}`)],
+    ...input2.permitted.length === 0 ? [emptyList] : [permission, "", ...input2.permitted.map((pattern) => `- ${codeSpan(pattern)}`)],
     ...ownerList,
     "",
     "### The commit messages of the change",
@@ -43071,7 +43087,7 @@ function gapLine(gap, clean) {
         case "context":
           return `- guidelines (${gap.cause}). ${clean(relatedGapText(gap))}`;
         case "entry":
-          return gap.cause === "lost" ? `- a related tree a later invocation lost, which the workers before the loss read: \`${clean(gap.repository)}\`, ${clean(gap.detail)}` : `- a related repository the review did not read: \`${clean(gap.repository)}\`, cause ${gap.cause}${gap.cause === "commit-not-confirmed" ? " (GitHub did not confirm that the repository contains this commit)" : ""}, ${clean(gap.detail)}`;
+          return gap.cause === "lost" ? `- a related tree a later invocation lost, which the workers before the loss read: \`${clean(gap.repository)}\`, ${clean(gap.detail)}` : `- a related repository the review did not read: \`${clean(gap.repository)}\`, cause ${gap.cause}${gap.cause === "commit-not-confirmed" ? ` (${causeSentences[gap.cause].replace(/[.]$/, "")})` : ""}, ${clean(gap.detail)}`;
         case "list":
           return `- related repositories the permitted list does not name: ${gap.additions.map((addition) => `\`${clean(addition.identity)}\` (${addition.cause === "not-confirmed" ? `${listCauseWords[addition.cause]}. The engine gives no reason, so give none.` : addition.cause})`).join(", ")}`;
         case "failure":
@@ -43227,6 +43243,7 @@ var init_writer_task = __esm({
   "src/review/writer-task.ts"() {
     "use strict";
     init_gaps();
+    init_scope();
     init_review_fold();
     init_brief();
     init_explanation_checks();
@@ -44770,10 +44787,9 @@ var init_git2 = __esm({
 
 // src/related/host.ts
 function repositoryOf(identity) {
-  const parsed2 = parseIdentity(identity);
-  const [owner, repository, ...rest2] = parsed2?.path.split("/") ?? [];
-  if (parsed2 === null || owner === void 0 || repository === void 0 || rest2.length > 0) throw new Error(`${identity} names no repository of GitHub`);
-  return { host: parsed2.host, owner, repository };
+  const repository = gitHubRepositoryOf(identity);
+  if (repository === null) throw new Error(`${identity} names no repository of GitHub`);
+  return repository;
 }
 var RelatedHost, detailOf;
 var init_host = __esm({
@@ -49632,7 +49648,7 @@ function briefJson(brief, local, notShown2, related) {
     related: relatedJson(related)
   };
 }
-var text2, ids, condition, answer, gapKindsV1, gapKindsV2, gapKinds, lookConditions, changeV1, briefJsonV1, briefJsonV2, briefJsonV3, briefJsonV4, questionV5, departureV5, count, briefJsonV5, grade, personGrade, briefJsonV6, origin, briefJsonV7, v7Origin, briefJsonV8, relatedRevision, notReadCausesV9, briefJsonV9, previousRelated, previousTree, briefJsonV10, relatedV10, briefJsonV11, demandJson, answerJson;
+var text2, ids, condition, answer, gapKindsV1, gapKindsV2, gapKinds, lookConditions, changeV1, briefJsonV1, briefJsonV2, briefJsonV3, briefJsonV4, questionV5, departureV5, count, briefJsonV5, grade, personGrade, briefJsonV6, origin, briefJsonV7, v7Origin, briefJsonV8, relatedRevision, notReadCausesV9, briefJsonV9, previousRelated, previousTree, briefJsonV10, relatedV10, notReadCausesV11, relatedPermissionsV11, visibilitiesV11, briefJsonV11, demandJson, answerJson;
 var init_brief_json = __esm({
   "src/review/brief-json.ts"() {
     "use strict";
@@ -49939,12 +49955,15 @@ var init_brief_json = __esm({
       }).nullable()
     });
     relatedV10 = briefJsonV10.shape.related.unwrap();
+    notReadCausesV11 = ["malformed", "no-source", "outside-list", "needs-exact", "duplicate", "limit", "not-confirmed", "unresolved", "not-found", "unreachable", "timeout", "checkout", "commit-not-confirmed"];
+    relatedPermissionsV11 = ["exact", "wildcard", "owner"];
+    visibilitiesV11 = ["public", "internal", "private"];
     briefJsonV11 = briefJsonV10.extend({
       version: external_exports.literal(11),
       related: relatedV10.extend({
-        trees: external_exports.array(relatedV10.shape.trees.element.extend({ permittedBy: external_exports.enum(relatedPermissions) })),
-        notRead: external_exports.array(relatedV10.shape.notRead.element.extend({ cause: external_exports.enum([...namedCauses, ...resolvedCauses]) })),
-        repositories: external_exports.array(external_exports.strictObject({ repository: text2, visibility: external_exports.enum(visibilities).nullable(), detail: text2.nullable() }))
+        trees: external_exports.array(relatedV10.shape.trees.element.extend({ permittedBy: external_exports.enum(relatedPermissionsV11) })),
+        notRead: external_exports.array(relatedV10.shape.notRead.element.extend({ cause: external_exports.enum(notReadCausesV11) })),
+        repositories: external_exports.array(external_exports.strictObject({ repository: text2, visibility: external_exports.enum(visibilitiesV11).nullable(), detail: text2.nullable() }))
       }).nullable()
     });
     demandJson = (given) => ({ kind: given.kind, reason: given.reason, setting: given.setting === null ? null : { ...given.setting }, kept: [...given.kept], later: given.later });
