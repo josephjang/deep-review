@@ -111,7 +111,7 @@ A new function, `ownerOf`, in `src/related/identity.ts` gives the owner of an id
 
 A new function, `settleReaders`, in `src/related/names.ts` gives the last state of each entry with `waits`. Its inputs are the entries, the 2 lists, `reviewed`, and the visibility of each repository that code asked for. It examines the entries in the order of the answer. For an entry that needs the reader condition, it first gives `duplicate` or `limit` when one of them applies ([TD7](#td7-code-gives-duplicate-or-limit-before-it-asks-the-host)). Then it uses Table 1 of the requirements, and it gives `accepted` or `not-confirmed`. For the third row of that table, it compares the owner of the entry with the owner of `reviewed`.
 
-When the function needs a visibility that it does not have, it gives the identity of that repository and no states. The function is synchronous, and it talks to no remote. The step below and the replay use it.
+When the function needs a visibility that it does not have, it gives the identity of that repository and no states. The function is synchronous, and it talks to no remote. The step below uses it.
 
 ### `related.named@3` (R9)
 
@@ -224,7 +224,7 @@ A later invocation of a run reads `related.readers` from the ledger. `relatedSte
 
 The engine of this change reads a run that an older engine started. Such a run has the empty owner list, and its `related.named` has version 1 or 2, with no entry that waits. So `relatedStep` never gives `check-readers` for it, and each entry keeps its recorded cause.
 
-The replay of the namer checks its answer against a recorded run, and it never writes to that run. It calls `settleReaders` with the visibilities of the recorded `related.readers`. For a repository with no recorded visibility, the reader condition is not true. A replay makes no call to GitHub.
+No replay runs the namer. The replays of the later workers make the trees of the accepted entries from the state that the fold gives, and that state has the last states. So they change nothing, and they ask GitHub nothing. Before a replay makes a tree again, the run already confirmed its commit.
 
 ### Compatibility
 
@@ -246,8 +246,7 @@ The work has these commits, in this order:
 2. The check and the step: the 2 new inputs, `waits`, `not-confirmed`, `settleReaders`, `check-readers`, the call to GitHub, the 2 events and their fold.
 3. The contract test of resumable runs for the 2 stops of the test strategy.
 4. The words: `permittedBy`, the report, the gaps, the scope block, the review in 2 languages and the JSON form.
-5. The replay.
-6. The README, the 2 skills and `dist/`.
+5. The README, the 2 skills and `dist/`.
 
 Commit 2 is one commit, because a record with `waits` needs the step that gives its last state. The golden fixture comes with the first commit for which the golden test needs it.
 
