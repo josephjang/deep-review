@@ -69,8 +69,9 @@ export const isFinderRole = (role: ReviewRole): role is FinderRole => role.start
  * decision step, R9 of answers, R1 of the documentation step, R1 of the
  * facts before a merge, R18 of the review on the pull request): the
  * survey, which a run configured before it existed records as skipped,
- * the related repositories, which a run with no permitted list records as
- * skipped (R3, R4 of a review that reads related repositories), the
+ * the related repositories, which a run with no permitted list and no
+ * owner list records as skipped (R3, R4 of a review that reads related
+ * repositories; R2 of the related repositories of a listed owner), the
  * read-only phases, the decision, which a run configured before it
  * existed records as skipped and every later run runs, `--fix` or not,
  * then the explanation, which only a read-only run of a pull request runs

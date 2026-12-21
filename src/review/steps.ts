@@ -172,7 +172,7 @@ export function unitsOf(review: ReviewState, phase: Phase): Unit[] {
     case 'survey':
       return single('surveyor');
     case 'related':
-      // The namer, in a run whose permitted list is not empty, the only run that has the phase (R4 of a review that reads related repositories).
+      // The namer, in a run whose permitted list or whose owner list is not empty, the only run that has the phase (R4 of a review that reads related repositories; R2 of the related repositories of a listed owner).
       return review.related === null ? [] : single('namer');
     case 'triage':
       return single('triage');
@@ -659,7 +659,7 @@ function surveyStep(review: ReviewState, live: Live, attempt: number): Step | nu
  */
 function relatedStep(review: ReviewState, attempt: number): Step | null {
   const related = review.related;
-  if (related === null) throw new Error('The phase related runs only in a run whose permitted list is not empty');
+  if (related === null) throw new Error('The phase related runs only in a run whose permitted list or whose owner list is not empty');
   const repository = related.requested[related.context.length];
   if (repository !== undefined) return { kind: 'prepare-context', repository, position: related.context.length + 1 };
   if (related.resolved !== null) return { kind: 'finish-phase', phase: 'related', attempt, outcome: 'completed', blocker: null };

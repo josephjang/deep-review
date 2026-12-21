@@ -37,12 +37,12 @@ describe('the decisions of a replay of the decider', { timeout: 600_000 }, () =>
   /**
    * The recorded run as an engine before this change holds it: configured
    * at version 16, whose settings hold none of the 3 responses and none of
-   * the 2 settings of the related repositories, and with no
+   * the settings of the related repositories, and with no
    * earlier judgments; written row by row beside a copy of the blobs.
    */
   function olderCheckpoint(rows: readonly EventRow[]): string {
     // The settings of the related repositories and of the minor findings are newer than version 16 too.
-    const names = new Set<string>([...Object.values(existingSettingNames), 'related.repositories', 'related.clones', 'related.context', 'publish.minor.all', 'publish.minor.fix', 'publish.minor.ask']);
+    const names = new Set<string>([...Object.values(existingSettingNames), 'related.repositories', 'related.owners', 'related.clones', 'related.context', 'publish.minor.all', 'publish.minor.fix', 'publish.minor.ask']);
     const older = rows.filter((row) => row.kind !== 'origins.carried').map((row) => {
       if (row.kind !== 'review.configured') return row;
       const payload = JSON.parse(row.payload) as { settings: { values: Record<string, unknown>; layers: Record<string, unknown>; notFollowed: { name: string }[] } };

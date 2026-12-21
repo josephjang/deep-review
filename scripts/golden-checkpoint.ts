@@ -3624,12 +3624,11 @@ try {
       });
     },
   });
-  /** A read-only pull request run configured at version 20 or, with context, 22. Each worker through the related phase uses the given prefix. */
-  const relatedOnly = (worktree: string, prefix: string, relate: (history: ReviewHistory) => void, context = false): ReviewHistory => {
+  /** A read-only pull request run configured at version 20, or as `configured` says. Each worker through the related phase uses the given prefix. */
+  const relatedOnly = (worktree: string, prefix: string, relate: (history: ReviewHistory) => void, configured: { readonly configuration: object; readonly version: number } = { configuration: relatedReadConfiguration, version: 20 }): ReviewHistory => {
     const created = checkpoint.createRun({ worktree });
     const history = new ReviewHistory(checkpoint, created.id, checkpoint.append(created.id, created.lastSequence, [{ kind: 'scope.captured', version: 3, payload: { ...pullRequestScope, pullRequest: { ...pullRequestScope.pullRequest, body: null } } }]).lastSequence);
-    if (context) history.add('review.configured', withContext(relatedReadConfiguration), 22);
-    else history.add('review.configured', relatedReadConfiguration, 20);
+    history.add('review.configured', configured.configuration, configured.version);
     history.phaseV6('survey', () => {
       history.launch(`${prefix}01`, 'surveyor survey:survey');
       history.finishWorker(`${prefix}01`);
@@ -3712,7 +3711,7 @@ try {
       history.add('related.named', { workerId: history.id('3140'), entries: [entry(permitted[0]!, null, { kind: 'context', document: 'C1D1', quote })], note: '' }, 2);
       history.add('related.resolved', { entries: [{ place: 1, commit: '1'.repeat(40), by: 'remote', cause: null, detail: null }], fetches: [] });
     });
-  }, true);
+  }, { configuration: withContext(relatedReadConfiguration), version: 22 });
   // A read-only run of the pull request configured at version 23 (R1 to
   // R3, TD4, TD7 of a policy that approves with any worst case), its
   // settings at version 10 of the record with minor-ok-any-worst-case set
@@ -3841,6 +3840,36 @@ try {
     state: 'COMMENTED',
     account: 'fixture-review-bot[bot]',
   }, 2);
+  // Two runs with an owner list (R1, R2, TD9 of the related repositories of
+  // a listed owner). The first is a read-only run of the pull request
+  // configured at version 26, its settings at version 13 of the record, with
+  // the empty permitted list: the owner list alone gives it the phase
+  // related, and the engine exits while its namer runs. The second is a fix
+  // run of no pull request configured at version 25, its settings at version
+  // 12 of the record, with a value in each of the 2 lists.
+  const owners = ['git.example.com/shop'];
+  const withOwners = <T extends { readonly roles: readonly object[]; readonly settings: { readonly values: object; readonly layers: object } }>(configuration: T, list: readonly string[]) => {
+    const related = withContext(withRelatedSettings(configuration, []));
+    return {
+      ...related,
+      settings: {
+        ...related.settings,
+        values: { ...related.settings.values, 'related.repositories': list, 'related.owners': owners },
+        layers: { ...related.settings.layers, 'related.repositories': list.length === 0 ? 'default' : 'repository', 'related.owners': 'repository' },
+      },
+    };
+  };
+  relatedOnly('/fixture/owner-list', '34', (history) => {
+    relatedPhase(history, 1, () => {
+      history.add('related.context', { position: 1, repository: guidelines[0], startedAt: time(1), endedAt: time(2), commit: 'a'.repeat(40), by: 'remote', from: 'local', documents: [{ path: 'rules/db.md', blob: checkpoint.evidence.put('The original is in git.example.com/shop/billing-db.') }], cause: null, detail: null });
+      history.add('related.context', { position: 2, repository: guidelines[1], startedAt: time(3), endedAt: time(4), commit: null, by: null, from: null, documents: [], cause: 'unresolved', detail: 'No default HEAD' });
+      history.launch('3440', 'namer related:related');
+      history.add('worker.lost', { workerId: history.id('3440'), phase: 'related', key: 'related', reason: 'the engine exited while the worker ran' }, 8);
+    }, null);
+  }, { configuration: withOwners(minorConfiguration, []), version: 26 });
+  const ownedRun = checkpoint.createRun({ worktree: '/fixture/owner-list-fix' });
+  const owned = checkpoint.append(ownedRun.id, ownedRun.lastSequence, [{ kind: 'scope.captured', version: 2, payload: { ...fixScope, request: { paths: [], exclude: [] }, excluded: { paths: [], count: 0 } } }]);
+  new ReviewHistory(checkpoint, ownedRun.id, owned.lastSequence).add('review.configured', withOwners({ ...documentedConfiguration, roles: [...documentedConfiguration.roles, assessorRole], settings: responseSettings(documentedConfiguration.settings) }, permitted), 25);
   const evidence = checkpoint.evidence.put('fixture evidence\r\nwith two lines\n');
   const expected = { runs: checkpoint.listRuns(), evidence: [evidence, scope.patch, finish.stdout, finish.stderr] };
   writeFileSync(join(output, 'expected.json'), `${JSON.stringify(expected, null, 2)}\n`);

@@ -83,6 +83,33 @@ export const comparableIdentity = (text: string): string => text.toLowerCase();
 /** Whether 2 identities name the same repository, with no difference of case. */
 export const sameIdentity = (a: string, b: string): boolean => comparableIdentity(a) === comparableIdentity(b);
 
+/**
+ * The owner of an identity (R3 of the related repositories of a listed
+ * owner): the identity without its last segment, in lower case, so 2
+ * owners compare as texts. Null for a path of one segment, which has no
+ * owner, and for a text that is not an identity.
+ */
+export function ownerOf(identity: string): string | null {
+  const parsed = parseIdentity(identity);
+  if (parsed === null) return null;
+  const end = parsed.path.lastIndexOf('/');
+  return end < 0 ? null : comparableIdentity(`${parsed.host}/${parsed.path.slice(0, end)}`);
+}
+
+/**
+ * Why `text` is not an owner of the owner list (R1, TD8 of the related
+ * repositories of a listed owner), or null when it is one: an identity with
+ * no wildcard character, whose path leaves a segment for the name of a
+ * repository.
+ */
+export function ownerProblem(text: string): string | null {
+  if (text.includes('*')) return 'an owner holds no wildcard character';
+  const parsed = split(text, false);
+  if ('problem' in parsed) return parsed.problem;
+  if (parsed.identity.path.split('/').length >= maxPathSegments) return `the path of an owner has 1 to ${String(maxPathSegments - 1)} segments, since the path of its repository has one more`;
+  return null;
+}
+
 /** The identity in the form the record keeps: its host in lower case and its path as given; the text itself when it is not an identity. */
 export function normalIdentity(text: string): string {
   const identity = parseIdentity(text);

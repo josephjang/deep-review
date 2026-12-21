@@ -532,7 +532,7 @@ function copiedAt15(box: ReviewSandbox, runId: string): string {
   const events: NewEvent[] = box.checkpoint.ledger.events(runId).slice(1).map((row) => {
     const payload = JSON.parse(row.payload) as Record<string, unknown>;
     if (row.kind !== 'review.configured') return { kind: row.kind, version: row.version, payload };
-    assert.equal(row.version, 24);
+    assert.equal(row.version, 26);
     const settings = (withoutResponses(payload) as { settings: { values: Record<string, unknown>; layers: Record<string, unknown> } }).settings;
     const values = { ...settings.values };
     const layers = { ...settings.layers };
@@ -551,11 +551,12 @@ function copiedRun(box: ReviewSandbox, runId: string): string {
   return box.checkpoint.append(created.id, created.lastSequence, events).id;
 }
 
-/** A configuration pinned at `review.configured@24` with its record of the settings at version 10: without the 3 settings of the minor findings, which only version 11 records. */
+/** A configuration pinned at `review.configured@26` with its record of the settings at version 10: without the 3 settings of the minor findings, which versions 11 and 13 record, and without the owner list, which versions 12 and 13 record. */
 function withoutMinor(payload: Record<string, unknown>): Record<string, unknown> {
   const settings = payload.settings as { values: Record<string, unknown>; layers: Record<string, unknown>; notFollowed: { name: string }[] };
-  const kept = (record: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(record).filter(([name]) => !name.startsWith('publish.minor.')));
-  return { ...payload, settings: { ...settings, values: kept(settings.values), layers: kept(settings.layers), notFollowed: settings.notFollowed.filter((entry) => !entry.name.startsWith('publish.minor.')) } };
+  const older = (name: string): boolean => !name.startsWith('publish.minor.') && name !== 'related.owners';
+  const kept = (record: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(record).filter(([name]) => older(name)));
+  return { ...payload, settings: { ...settings, values: kept(settings.values), layers: kept(settings.layers), notFollowed: settings.notFollowed.filter((entry) => older(entry.name)) } };
 }
 
 /**
@@ -569,7 +570,7 @@ function withoutMinor(payload: Record<string, unknown>): Record<string, unknown>
 function copiedAt22(box: ReviewSandbox, runId: string, version: 22 | 23 = 22): string {
   const events: NewEvent[] = box.checkpoint.ledger.events(runId).slice(1).filter((row) => !row.kind.startsWith('publish.')).map((row) => {
     if (row.kind !== 'review.configured') return { kind: row.kind, version: row.version, payload: JSON.parse(row.payload) as unknown };
-    assert.equal(row.version, 24);
+    assert.equal(row.version, 26);
     return { kind: row.kind, version, payload: withoutMinor(JSON.parse(row.payload) as Record<string, unknown>) };
   });
   const created = box.checkpoint.createRun({ worktree: box.repo });

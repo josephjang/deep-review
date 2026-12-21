@@ -105,7 +105,7 @@ describe('the context permissions in a run', { concurrency: sandboxConcurrency }
     const prompt = box.checkpoint.evidence.read(namer.launch.prompt).toString();
     const scope = state.scope!;
     const input = {
-      repository: null, permitted: [identity], pullRequest: null,
+      repository: null, permitted: [identity], owners: [], pullRequest: null,
       messages: { kind: 'read' as const, messages: commitMessages(box.repo, scope.base, scope.head), withTree: false },
     };
     const index = join(box.checkpoint.root, 'related', 'indexes', state.id + '.jsonl');
@@ -178,8 +178,8 @@ describe('the context permissions in a run', { concurrency: sandboxConcurrency }
       const history = rows.slice(1, stop).map((row) => {
         const payload = JSON.parse(row.payload) as { settings: { values: Record<string, unknown>; layers: Record<string, unknown> } };
         if (row.kind !== 'review.configured') return { kind: row.kind, version: row.version, payload };
-        // Versions 19 and 20 record neither the context repositories nor the settings of the minor findings.
-        for (const name of ['related.context', 'publish.minor.all', 'publish.minor.fix', 'publish.minor.ask']) {
+        // Versions 19 and 20 record neither the context repositories, the owner list nor the settings of the minor findings.
+        for (const name of ['related.context', 'related.owners', 'publish.minor.all', 'publish.minor.fix', 'publish.minor.ask']) {
           delete payload.settings.values[name];
           delete payload.settings.layers[name];
         }

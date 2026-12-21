@@ -1,5 +1,5 @@
 import { comparePaths, documentPath } from '../related/paths.ts';
-import { comparableIdentity, identityProblem, normalIdentity } from '../related/identity.ts';
+import { comparableIdentity, identityProblem, normalIdentity, ownerProblem } from '../related/identity.ts';
 import { z } from 'zod';
 import { artifactReferenceSchema } from '../evidence/store.ts';
 import { defineRegistry } from './registry.ts';
@@ -1291,7 +1291,7 @@ export type ReviewConfigurationV5 = z.infer<typeof reviewConfiguredV5>;
  * of the fix side, or null for a run not continued at that version (R6,
  * R17 of the configuration).
  */
-export type ReviewConfiguration = ReviewConfigurationV5 & { readonly settings: SettingsRecorded | SettingsRecordedV2 | SettingsRecordedV3 | SettingsRecordedV4 | SettingsRecordedV5 | SettingsRecordedV6 | SettingsRecordedV7 | SettingsRecordedV8 | SettingsRecordedV9 | SettingsRecordedV10 | SettingsRecordedV11 | null; readonly fixSettings: FixSettingsRecorded | null };
+export type ReviewConfiguration = ReviewConfigurationV5 & { readonly settings: SettingsRecorded | SettingsRecordedV2 | SettingsRecordedV3 | SettingsRecordedV4 | SettingsRecordedV5 | SettingsRecordedV6 | SettingsRecordedV7 | SettingsRecordedV8 | SettingsRecordedV9 | SettingsRecordedV10 | SettingsRecordedV11 | SettingsRecordedV12 | SettingsRecordedV13 | null; readonly fixSettings: FixSettingsRecorded | null };
 
 /** `phase.started` over the sixteen phases. */
 export const phaseStartedV4 = z.strictObject({
@@ -4415,6 +4415,95 @@ export type SettingsRecordedV11 = z.infer<typeof settingsRecordedV11>;
 export const reviewConfiguredV24 = z.strictObject({ ...reviewConfiguredV4.shape, settings: settingsRecordedV11 }).superRefine(refineRecordedConfiguration);
 export type ReviewConfigurationV24 = z.infer<typeof reviewConfiguredV24>;
 
+/** The 4 settings of the related repositories, with the owner list, in the registry's order (R1 of the related repositories of a listed owner). */
+const relatedSettingNamesV2 = ['related.repositories', 'related.owners', 'related.clones', 'related.context'] as const;
+
+/**
+ * The settings version 12 of the record holds (R1, TD9 of the related
+ * repositories of a listed owner): version 8's names with the owner list,
+ * in the registry's order, which a run that fixes and a run of no pull
+ * request record. Frozen here for the reason `recordedSettingsV1` is.
+ */
+export const recordedSettingsV12 = {
+  names: [
+    'review.base', ...existingSettingNamesV1, 'scope.default', 'scope.exclude',
+    'checks.build', 'checks.typecheck', 'checks.lint', 'checks.test', 'checks.timeout_minutes',
+    'tools.path', 'conventions.user_rules', ...relatedSettingNamesV2, 'budget.usd', 'run.concurrency',
+    'runtimes.claude.strong', 'runtimes.claude.fast', 'runtimes.claude.executable', 'runtimes.claude.args',
+    'runtimes.codex.strong', 'runtimes.codex.fast', 'runtimes.codex.executable', 'runtimes.codex.args', 'runtimes.codex.windows_sandbox',
+  ],
+} as const;
+
+/**
+ * The settings version 13 of the record holds (R1, TD9 of the related
+ * repositories of a listed owner): version 11's names with the owner list,
+ * in the registry's order, which a read-only run of a pull request
+ * records. Frozen here for the reason `recordedSettingsV1` is: a test holds
+ * it equal to the settings registry.
+ */
+export const recordedSettingsV13 = {
+  names: [
+    'review.base', 'review.language', 'review.approval', ...existingSettingNamesV1, 'scope.default', 'scope.exclude',
+    'checks.build', 'checks.typecheck', 'checks.lint', 'checks.test', 'checks.timeout_minutes',
+    'tools.path', 'conventions.user_rules', ...relatedSettingNamesV2, 'budget.usd', 'run.concurrency',
+    'runtimes.claude.strong', 'runtimes.claude.fast', 'runtimes.claude.executable', 'runtimes.claude.args',
+    'runtimes.codex.strong', 'runtimes.codex.fast', 'runtimes.codex.executable', 'runtimes.codex.args', 'runtimes.codex.windows_sandbox',
+    'github.executable', 'github.args', ...minorSettingNamesV1,
+  ],
+} as const;
+
+/** The owner list as a record holds it: each owner in its form, with its host in lower case, and each one time with no difference of case. */
+const ownerListV1 = z.array(z.string().refine((owner) => ownerProblem(owner) === null && normalIdentity(owner) === owner))
+  .max(relatedListLimitV1)
+  .refine((owners) => new Set(owners.map(comparableIdentity)).size === owners.length);
+
+/** Whether a record names the layer of the owner list, which every run that records its value does. */
+const refineOwnersLayer = (recorded: { readonly layers: Readonly<Partial<Record<string, unknown>>> }, context: z.RefinementCtx): void => {
+  if (recorded.layers['related.owners'] === undefined) context.addIssue({ code: 'custom', message: 'the layer of related.owners is recorded', path: ['layers'] });
+};
+
+/**
+ * Version 12 of the record of the settings (R1, TD9 of the related
+ * repositories of a listed owner): version 8's, with the owner list and its
+ * layer. A run that fixes and a run of no pull request record it, at
+ * `review.configured@25`.
+ */
+export const settingsRecordedV12 = contextSettingsSchema(recordedSettingsV12.names, {
+  ...settingsRecordedV8.shape.values.shape, 'related.owners': ownerListV1,
+}).superRefine(refineOwnersLayer);
+export type SettingsRecordedV12 = z.infer<typeof settingsRecordedV12>;
+
+/**
+ * Version 13 of the record of the settings (R1, TD9 of the related
+ * repositories of a listed owner): version 11's, with the owner list and
+ * its layer. Only a read-only run of a pull request records it, at
+ * `review.configured@26`.
+ */
+export const settingsRecordedV13 = contextSettingsSchema(recordedSettingsV13.names, {
+  ...settingsRecordedV11.shape.values.shape, 'related.owners': ownerListV1,
+}).superRefine(refineMinorLayers).superRefine(refineOwnersLayer);
+export type SettingsRecordedV13 = z.infer<typeof settingsRecordedV13>;
+
+/**
+ * `review.configured` of a run that fixes and of a run of no pull request,
+ * with the owner list (R1, R15, TD9 of the related repositories of a listed
+ * owner): version 21's payload with its settings at version 12 of the
+ * record. A run whose permitted list or whose owner list has a value has
+ * the phase `related`; a run with the 2 empty lists skips it (R2).
+ */
+export const reviewConfiguredV25 = z.strictObject({ ...reviewConfiguredV4.shape, settings: settingsRecordedV12 }).superRefine(refineRecordedConfiguration);
+export type ReviewConfigurationV25 = z.infer<typeof reviewConfiguredV25>;
+
+/**
+ * `review.configured` of a read-only run of a pull request, with the owner
+ * list (R1, R15, TD9 of the related repositories of a listed owner):
+ * version 24's payload with its settings at version 13 of the record. Such
+ * a run prepares each publication at `publish.prepared@5`, as a run at
+ * version 24 does.
+ */
+export const reviewConfiguredV26 = z.strictObject({ ...reviewConfiguredV4.shape, settings: settingsRecordedV13 }).superRefine(refineRecordedConfiguration);
+export type ReviewConfigurationV26 = z.infer<typeof reviewConfiguredV26>;
+
 /**
  * The rules of the places of a publication of version 5 (Table 2, R10,
  * TD2 of the minor findings in the posted review): each finding has one
@@ -4650,7 +4739,7 @@ export const eventRegistry = defineRegistry({
   'worker.launched': { 1: { schema: workerLaunchedV1 } },
   'worker.finished': { 1: { schema: workerFinishedV1 } },
   'worker.lost': { 1: { schema: workerLostV1 }, 2: { schema: workerLostV2 }, 3: { schema: workerLostV3 }, 4: { schema: workerLostV4 }, 5: { schema: workerLostV5 }, 6: { schema: workerLostV6 }, 7: { schema: workerLostV7 }, 8: { schema: workerLostV8 } },
-  'review.configured': { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 }, 16: { schema: reviewConfiguredV16 }, 17: { schema: reviewConfiguredV17 }, 18: { schema: reviewConfiguredV18 }, 19: { schema: reviewConfiguredV19 }, 20: { schema: reviewConfiguredV20 }, 21: { schema: reviewConfiguredV21 }, 22: { schema: reviewConfiguredV22 }, 23: { schema: reviewConfiguredV23 }, 24: { schema: reviewConfiguredV24 } },
+  'review.configured': { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 }, 16: { schema: reviewConfiguredV16 }, 17: { schema: reviewConfiguredV17 }, 18: { schema: reviewConfiguredV18 }, 19: { schema: reviewConfiguredV19 }, 20: { schema: reviewConfiguredV20 }, 21: { schema: reviewConfiguredV21 }, 22: { schema: reviewConfiguredV22 }, 23: { schema: reviewConfiguredV23 }, 24: { schema: reviewConfiguredV24 }, 25: { schema: reviewConfiguredV25 }, 26: { schema: reviewConfiguredV26 } },
   'limits.changed': { 1: { schema: limitsChangedV1 } },
   'phase.started': { 1: { schema: phaseStartedV1 }, 2: { schema: phaseStartedV2 }, 3: { schema: phaseStartedV3 }, 4: { schema: phaseStartedV4 }, 5: { schema: phaseStartedV5 }, 6: { schema: phaseStartedV6 }, 7: { schema: phaseStartedV7 }, 8: { schema: phaseStartedV8 }, 9: { schema: phaseStartedV9 } },
   'phase.finished': { 1: { schema: phaseFinishedV1 }, 2: { schema: phaseFinishedV2 }, 3: { schema: phaseFinishedV3 }, 4: { schema: phaseFinishedV4 }, 5: { schema: phaseFinishedV5 }, 6: { schema: phaseFinishedV6 }, 7: { schema: phaseFinishedV7 }, 8: { schema: phaseFinishedV8 }, 9: { schema: phaseFinishedV9 }, 10: { schema: phaseFinishedV10 } },

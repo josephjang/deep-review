@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { z } from 'zod';
-import { fixSettingsRecordedV1, languageTagSchemaV1, recordedSettingsV1, recordedSettingsV2, recordedSettingsV3, recordedSettingsV4, recordedSettingsV5, recordedSettingsV6, recordedSettingsV7, recordedSettingsV8, recordedSettingsV9, recordedSettingsV10, recordedSettingsV11, reviewConfiguredV6, reviewConfiguredV9, reviewConfiguredV15, reviewConfiguredV16, reviewConfiguredV22, reviewConfiguredV23, reviewConfiguredV24, settingsRecordedV1, type ReviewConfiguration } from '../../src/checkpoint/events.ts';
+import { fixSettingsRecordedV1, languageTagSchemaV1, recordedSettingsV1, recordedSettingsV2, recordedSettingsV3, recordedSettingsV4, recordedSettingsV5, recordedSettingsV6, recordedSettingsV7, recordedSettingsV8, recordedSettingsV9, recordedSettingsV10, recordedSettingsV11, recordedSettingsV12, recordedSettingsV13, reviewConfiguredV6, reviewConfiguredV9, reviewConfiguredV15, reviewConfiguredV16, reviewConfiguredV22, reviewConfiguredV21, reviewConfiguredV23, reviewConfiguredV24, reviewConfiguredV25, reviewConfiguredV26, settingsRecordedV1, type ReviewConfiguration } from '../../src/checkpoint/events.ts';
 import { recordedSetting } from '../../src/checkpoint/settings-state.ts';
 import { repositoryConfigPath, type ConfigFile } from '../../src/config/files.ts';
-import { fixSettingsRecordOf, recordedNames, settingOf, settingsRecordOf, settingsRecordV2Of, settingsRecordV3Of, settingsRecordV9Of, settingsRecordV10Of, settingsRecordV11Of, settingsRecordVersion } from '../../src/config/record.ts';
+import { fixSettingsRecordOf, recordedNames, settingOf, settingsRecordOf, settingsRecordV2Of, settingsRecordV3Of, settingsRecordV9Of, settingsRecordV8Of, settingsRecordV10Of, settingsRecordV11Of, settingsRecordV12Of, settingsRecordV13Of, settingsRecordVersion } from '../../src/config/record.ts';
 import { flagLayerOf, noFlags, resolveSettings, type FlagLayer } from '../../src/config/resolve.ts';
 import { checkSettingNames, languageTagSchema, layers, fileLayers, scopeDefaults, settingNames, type SettingName } from '../../src/config/settings.ts';
 import { repositoryRolesRoot } from '../../src/roles/assemble.ts';
@@ -51,13 +51,15 @@ describe('the record of the settings', () => {
     const existing = ['findings.existing.critical', 'findings.existing.major', 'findings.existing.minor'];
     const related = ['related.repositories', 'related.clones'];
     const minor = ['publish.minor.all', 'publish.minor.fix', 'publish.minor.ask'];
-    assert.deepEqual([...recordedSettingsV11.names], settingNames, 'version 11 of the record has each name of the registry');
+    assert.deepEqual([...recordedSettingsV13.names], settingNames, 'version 13 of the record has each name of the registry');
+    assert.deepEqual([...recordedSettingsV11.names], recordedSettingsV13.names.filter((name) => name !== 'related.owners'), 'version 13 of the record added the owner list to version 11, and nothing else');
+    assert.deepEqual([...recordedSettingsV8.names], recordedSettingsV12.names.filter((name) => name !== 'related.owners'), 'version 12 of the record added the owner list to version 8, and nothing else');
     assert.deepEqual([...recordedSettingsV11.names], [...recordedSettingsV10.names, ...minor], 'version 11 of the record added the 3 settings of the minor findings to version 10, and nothing else');
     assert.deepEqual([...recordedSettingsV11.minor], minor, 'version 11 of the record lists the 3 settings of the minor findings it added');
     assert.deepEqual([...recordedSettingsV11.minorValues], [...minorValues],'the record takes the values the settings of the minor findings take');
-    assert.deepEqual([...recordedSettingsV9.names], settingNames.filter((name) => !minor.includes(name)), 'version 9 of the record has each name of the registry but the 3 settings of the minor findings');
+    assert.deepEqual([...recordedSettingsV9.names], settingNames.filter((name) => name !== 'related.owners' && !minor.includes(name)), 'version 9 of the record has each name of the registry but the owner list and the 3 settings of the minor findings');
     assert.deepEqual(recordedSettingsV8.names.filter((name) => name !== 'related.context'), recordedSettingsV6.names);
-    assert.deepEqual([...recordedSettingsV7.names], settingNames.filter((name) => name !== 'related.context' && !minor.includes(name)));
+    assert.deepEqual([...recordedSettingsV7.names], settingNames.filter((name) => name !== 'related.context' && name !== 'related.owners' && !minor.includes(name)));
     assert.deepEqual([...recordedSettingsV6.names], recordedSettingsV7.names.filter((name) => !['review.language', 'review.approval', 'github.executable', 'github.args'].includes(name)), 'version 6 of the record added the 2 settings of the related repositories to version 4, and nothing else');
     assert.deepEqual([...recordedSettingsV5.names], recordedSettingsV7.names.filter((name) => !related.includes(name)), 'version 7 of the record added the 2 settings of the related repositories to version 5, and nothing else');
     assert.deepEqual([...recordedSettingsV4.names], recordedSettingsV5.names.filter((name) => !['review.language', 'review.approval', 'github.executable', 'github.args'].includes(name)), 'version 4 of the record added the 3 settings of the response to version 1, and nothing else');
@@ -103,6 +105,8 @@ describe('the record of the settings', () => {
       { version: 9, record: recordedSettingsV9, added: [...v2, 'review.approval', ...existing, ...related, 'related.context'] },
       { version: 10, record: recordedSettingsV10, added: [...v2, 'review.approval', ...existing, ...related, 'related.context'] },
       { version: 11, record: recordedSettingsV11, added: [...v2, 'review.approval', ...existing, ...related, 'related.context', 'publish.minor.all', 'publish.minor.fix', 'publish.minor.ask'] },
+      { version: 12, record: recordedSettingsV12, added: [...existing, ...related, 'related.context', 'related.owners'] },
+      { version: 13, record: recordedSettingsV13, added: [...v2, 'review.approval', ...existing, ...related, 'related.context', 'publish.minor.all', 'publish.minor.fix', 'publish.minor.ask', 'related.owners'] },
     ] as const;
     for (const configuration of [v5(true), v5(true, 'codex')]) {
       const first = recordedNames(configuration);
@@ -214,6 +218,43 @@ describe('the record of the settings', () => {
     }
     const flagged = recordOf(resolved([file('repository', { 'publish.minor.all': 'listed' })], flagLayerOf([{ name: 'publish.minor.ask', value: 'counted', flag: '--set' }])));
     assert.deepEqual(flagged.notFollowed, [{ name: 'publish.minor.ask', repository: 'listed', value: 'counted', layer: 'flag' }], 'a flag over the general setting of the repository\'s file is a value not followed of the setting, and not of the general setting (R16)');
+  });
+
+  it('records the owner list with its layer at version 12 of the record for a run of no pull request and at version 13 for one, which review.configured@25 and @26 hold (R1, TD9 of the related repositories of a listed owner)', () => {
+    const cases = [
+      { recordOf: settingsRecordV12Of, olderOf: settingsRecordV8Of, schema: reviewConfiguredV25, older: reviewConfiguredV21, other: reviewConfiguredV26, version: 12, fixes: [false, true] },
+      { recordOf: settingsRecordV13Of, olderOf: settingsRecordV11Of, schema: reviewConfiguredV26, older: reviewConfiguredV24, other: reviewConfiguredV25, version: 13, fixes: [false] },
+    ] as const;
+    for (const { recordOf, olderOf, schema, older, other, version, fixes } of cases) {
+      for (const fix of fixes) {
+        const recorded = (settings: ReturnType<typeof resolved>) => {
+          const block = recordOf(settings, v5(fix));
+          const parsed = schema.safeParse({ ...v5(fix), settings: block });
+          assert.ok(parsed.success, parsed.success ? '' : parsed.error.message);
+          assert.equal(older.safeParse({ ...v5(fix), settings: block }).success, false, 'the version before does not take the owner list');
+          assert.equal(other.safeParse({ ...v5(fix), settings: block }).success, false, 'the version of the other kind of run does not take the record');
+          assert.equal(settingsRecordVersion({ settings: block }), version);
+          return block;
+        };
+        const nothing = recorded(resolved());
+        assert.deepEqual([nothing.values['related.owners'], nothing.layers['related.owners']], [[], 'default']);
+        const before = olderOf(resolved(), v5(fix));
+        const without = (record: object): Record<string, unknown> => Object.fromEntries(Object.entries(record).filter(([name]) => name !== 'related.owners'));
+        const recordedLayers = without(nothing.layers);
+        assert.deepEqual({ ...nothing, values: without(nothing.values), layers: recordedLayers }, before, 'the rest of the record is the one of the version before');
+        for (const layer of ['repository', 'operator', 'clone', 'invocation'] as const) {
+          const block = recorded(resolved([file(layer, { 'related.owners': ['github.com/acme', 'git.example.com/Shop'] })]));
+          assert.deepEqual([block.values['related.owners'], block.layers['related.owners']], [['github.com/acme', 'git.example.com/Shop'], layer]);
+        }
+        const { notFollowed } = recorded(resolved([file('repository', { 'related.owners': ['github.com/acme'] }), file('clone', { 'related.owners': [] })]));
+        assert.deepEqual(notFollowed, [{ name: 'related.owners', repository: ['github.com/acme'], value: [], layer: 'clone' }], 'a list of the repository\'s file that the run did not follow');
+        // The record refuses what the setting refuses.
+        for (const owners of [['GitHub.com/acme'], ['github.com/acme', 'github.com/ACME'], ['github.com/*'], ['github.com'], Array.from({ length: 51 }, (_, index) => `github.com/o${String(index)}`)]) {
+          assert.equal(schema.safeParse({ ...v5(fix), settings: { ...nothing, values: { ...nothing.values, 'related.owners': owners } } }).success, false, JSON.stringify(owners.slice(0, 2)));
+        }
+        assert.equal(schema.safeParse({ ...v5(fix), settings: { ...nothing, layers: recordedLayers } }).success, false, 'the layer of the owner list is recorded');
+      }
+    }
   });
 
   it('builds the fix side a version 2 pin records', () => {

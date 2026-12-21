@@ -631,8 +631,8 @@ export function taskFor(unit: Unit, review: ReviewState, options: TaskOptions = 
       if (options.survey === undefined || options.survey === null) throw new Error('The surveyor\'s task names what the invocation knows for the survey and needs it');
       return surveyTaskOf(review, options.survey);
     case 'related': {
-      if (options.namer === undefined || options.namer === null || options.commitMessages === undefined || options.commitMessages === null || review.related === null) throw new Error('The namer\'s task names the repository under review, the permitted list, the commit messages and the pull request, and needs them');
-      return namerTask({ ...options.namer, permitted: review.related.permitted, messages: options.commitMessages });
+      if (options.namer === undefined || options.namer === null || options.commitMessages === undefined || options.commitMessages === null || review.related === null) throw new Error('The namer\'s task names the repository under review, the permitted list, the owner list, the commit messages and the pull request, and needs them');
+      return namerTask({ ...options.namer, permitted: review.related.permitted, owners: review.related.owners, messages: options.commitMessages });
     }
     case 'triage':
       if (options.commitMessages === undefined || options.commitMessages === null) throw new Error('The triage\'s task lists the commit messages of the change and needs them');

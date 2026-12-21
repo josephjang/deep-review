@@ -190,10 +190,11 @@ function minimumProblem(review: ReviewState, scope: ScopeState, policy: string, 
  * at version 2. A run configured at `review.configured@23` prepares it at
  * version 4, held to every rule of version 3 and to the 2 limits of its
  * policy, and no other run does (TD7 of a policy that approves with any
- * worst case). A run configured at `review.configured@24` prepares it at
- * version 5, held to every rule of version 4 and to the settings of the
- * minor findings it recorded (`requireMinorPlaces`), and no other run does
- * (R10, TD4, TD5 of the minor findings in the posted review).
+ * worst case). A run configured at `review.configured@24` or `@26`
+ * prepares it at version 5, held to every rule of version 4 and to the
+ * settings of the minor findings it recorded (`requireMinorPlaces`), and
+ * no other run does (R10, TD4, TD5 of the minor findings in the posted
+ * review).
  */
 const publishPrepared: Reducer<PublishPrepared> = (state, payload, event) => {
   const current = requireRun(state, event);
@@ -218,10 +219,10 @@ const publishPrepared: Reducer<PublishPrepared> = (state, payload, event) => {
   const version = publicationVersion(payload);
   if (policy !== null && version === 1) throw invalid(event, 'prepares a publication at version 1 in a run that records the policy of its review, which prepares them at version 2');
   if (policy === null && version === 2) throw invalid(event, `prepares a publication at version ${String(event.version)} in a run that records no policy of its review, which prepares them at version 1`);
-  // A run records the settings of the minor findings exactly when the engine configured it at version 24, whose state also has the limits of version 23.
+  // A run records the settings of the minor findings exactly when the engine configured it at version 24 or 26, whose state also has the limits of version 23.
   const minor = current.review === null ? null : recordedMinorOf(current.review);
-  if (minor !== null && event.version !== 5) throw invalid(event, `prepares a publication at version ${String(event.version)} in a run configured at review.configured@24, which prepares them at version 5`);
-  if (minor === null && event.version === 5) throw invalid(event, 'prepares a publication at version 5 in a run not configured at review.configured@24, which prepares them at version 4 or lower');
+  if (minor !== null && event.version !== 5) throw invalid(event, `prepares a publication at version ${String(event.version)} in a run configured at review.configured@24 or @26, which prepares them at version 5`);
+  if (minor === null && event.version === 5) throw invalid(event, 'prepares a publication at version 5 in a run not configured at review.configured@24 or @26, which prepares them at version 4 or lower');
   const limits = current.review?.worstCaseLimits === true && minor === null;
   if (limits && event.version !== 4) throw invalid(event, `prepares a publication at version ${String(event.version)} in a run configured at review.configured@23, which prepares them at version 4`);
   if (!limits && event.version === 4) throw invalid(event, 'prepares a publication at version 4 in a run not configured at review.configured@23, which prepares them at version 3 or lower');

@@ -1339,6 +1339,37 @@ export function relatedConfigured(permitted: readonly string[] = permittedList, 
   return withRelated(configuredOnly, permitted);
 }
 
+/** The owner list of the histories of the related repositories of a listed owner. */
+export const ownerList = ['github.com/acme'];
+
+/**
+ * The same history as a run that records the owner list (R1, TD9 of the
+ * related repositories of a listed owner): a configuration of a run of no
+ * pull request, at version 19 or 21, recorded at version 25, and one of a
+ * run of a pull request, at version 20 or 24, recorded at version 26. A
+ * setting that the older record does not have gets its default.
+ */
+export function withOwners(history: History, owners: readonly string[] = ownerList): History {
+  const result = new History();
+  for (const event of history.events) {
+    if (event.kind !== 'review.configured') {
+      result.add(event.kind, event.payload, event.version);
+      continue;
+    }
+    const payload = event.payload as { readonly settings: { readonly values: Record<string, unknown>; readonly layers: Record<string, unknown> } };
+    assert.ok([19, 20, 21, 24].includes(event.version), 'a run that records the owner list was configured at version 19, 20, 21 or 24 before');
+    const pullRequest = event.version === 20 || event.version === 24;
+    const defaults: Record<string, unknown> = { 'related.context': [], ...(pullRequest ? { 'publish.minor.all': null, 'publish.minor.fix': 'individual', 'publish.minor.ask': 'individual' } : {}) };
+    const values = { ...defaults, ...payload.settings.values, 'related.owners': owners };
+    const layers = { ...Object.fromEntries(Object.keys(defaults).map((name) => [name, 'default'])), ...payload.settings.layers, 'related.owners': owners.length === 0 ? 'default' : 'repository' };
+    result.add(event.kind, { ...payload, settings: { ...payload.settings, values, layers } }, pullRequest ? 26 : 25);
+  }
+  return result;
+}
+
+/** A run configured with the owner list and, unless `permitted` gives it a value, the empty permitted list, up to the configuration: a read-only run of a pull request at version 26, or a fix run at version 25. */
+export const ownersConfigured = (owners: readonly string[] = ownerList, permitted: readonly string[] = [], pullRequest = true): History => withOwners(relatedConfigured(permitted, pullRequest), owners);
+
 /** An entry of the answer of the namer as `related.named@1` records it: accepted unless `change` says otherwise, from a commit message of the change. */
 export const namedEntry = (repository: string, change: Record<string, unknown> = {}): Record<string, unknown> => ({
   repository,

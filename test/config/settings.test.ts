@@ -13,7 +13,7 @@ import { InvalidScopeRequestError } from '../../src/scope/errors.ts';
 
 const policy = readPolicy(repositoryRolesRoot());
 
-/** The table of R12, the settings of R15 and R20 of the review on the pull request, and the setting of R1 of the review that approves, the 3 settings of R5 of what a review asks, the 2 settings of R1 and R9 of a review that reads related repositories, and the 3 settings of R1 and R16 of the minor findings in the posted review, one row per setting name the registry declares, with its owner and dedicated flag. */
+/** The table of R12, the settings of R15 and R20 of the review on the pull request, and the setting of R1 of the review that approves, the 3 settings of R5 of what a review asks, the 2 settings of R1 and R9 of a review that reads related repositories, the setting of R1 of the related repositories of a listed owner, and the 3 settings of R1 and R16 of the minor findings in the posted review, one row per setting name the registry declares, with its owner and dedicated flag. */
 const expected: Readonly<Record<string, { owner: Owner; flag: string | null }>> = {
   'review.base': { owner: 'operator-only', flag: '--base' },
   'review.language': { owner: 'repository-first', flag: null },
@@ -44,6 +44,7 @@ const expected: Readonly<Record<string, { owner: Owner; flag: string | null }>> 
   'github.executable': { owner: 'operator-only', flag: null },
   'github.args': { owner: 'operator-only', flag: null },
   'related.repositories': { owner: 'repository-first', flag: null },
+  'related.owners': { owner: 'repository-first', flag: null },
   'related.clones': { owner: 'operator-only', flag: null },
   'related.context': { owner: 'operator-only', flag: null },
   'publish.minor.all': { owner: 'repository-first', flag: null },
@@ -237,6 +238,39 @@ describe('the settings registry', () => {
     assert.ok(list.safeParse(Array.from({ length: maxRelatedEntries }, (_, index) => `github.com/acme/r${String(index)}`)).success);
     assert.ok(!list.safeParse(Array.from({ length: maxRelatedEntries + 1 }, (_, index) => `github.com/acme/r${String(index)}`)).success);
     assert.deepEqual(settings['related.repositories'].defaultOf(policy, 'claude'), [], 'an empty list: the run reads no related repository (R3)');
+  });
+
+  it('takes a list of at most 50 owners as related.owners, each a host and a path of 1 to 9 segments with no wildcard character, and each one time (R1, TD8 of the related repositories of a listed owner)', () => {
+    const declared = settings['related.owners'];
+    const list = declared.value;
+    assert.deepEqual(declared.defaultOf(policy, 'claude'), [], 'the empty list, which permits nothing');
+    const nine = `git.example.com/${Array.from({ length: 9 }, (_, index) => `g${String(index)}`).join('/')}`;
+    for (const owners of [[], ['git.example.com/shop'], ['github.com/acme', 'ghe.example.com:8443/team/core'], [nine]]) assert.ok(list.safeParse(owners).success, JSON.stringify(owners));
+    const refused: readonly (readonly [string, RegExp])[] = [
+      ['github.com/*', /an owner holds no wildcard character/],
+      ['github.com/acme-*', /an owner holds no wildcard character/],
+      ['*.example.com/shop', /an owner holds no wildcard character/],
+      [`${nine}/g9`, /the path of an owner has 1 to 9 segments, since the path of its repository has one more/],
+      ['https://github.com/acme', /is not an owner/],
+      ['github.com', /is not an owner/],
+      ['acme', /is not an owner/],
+      ['github.com/', /is not an owner/],
+      ['github.com/acme/../other', /is not an owner/],
+      ['', /is not an owner/],
+    ];
+    for (const [owner, message] of refused) {
+      const parsed = list.safeParse([owner]);
+      assert.ok(!parsed.success, JSON.stringify(owner));
+      assert.match(parsed.error.issues[0]!.message, message, JSON.stringify(owner));
+      assert.match(parsed.error.issues[0]!.message, /\. Give a host and a path, such as git\.example\.com\/shop$/, JSON.stringify(owner));
+    }
+    const twice = list.safeParse(['github.com/acme', 'GitHub.com/ACME']);
+    assert.ok(!twice.success, 'an owner given 2 times, with no difference of case');
+    assert.deepEqual(twice.error.issues.map((issue) => issue.message), ['remove the duplicate owner "GitHub.com/ACME" (case is ignored)']);
+    const owners = (count: number): string[] => Array.from({ length: count }, (_, index) => `github.com/o${String(index)}`);
+    assert.ok(list.safeParse(owners(maxRelatedEntries)).success);
+    assert.ok(!list.safeParse(owners(maxRelatedEntries + 1)).success);
+    assert.deepEqual(declared.normalize?.(['GitHub.com/Acme'], resolve('/work/tree')), ['github.com/Acme'], 'the record keeps the host in lower case and the path as given');
   });
 
   it('starts a path of related.clones at ~ in the home directory, and each other relative path at the root of the worktree (R9 of a review that reads related repositories)', () => {

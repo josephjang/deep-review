@@ -19,8 +19,10 @@ export interface LostTree {
 
 /** The related part of a run that has the phase `related`. */
 export interface RelatedState {
-  /** The permitted list as the run recorded it, never empty. */
+  /** The permitted list as the run recorded it. It is empty only in a run whose owner list has a value (R2 of the related repositories of a listed owner). */
   readonly permitted: readonly string[];
+  /** The owner list as the run recorded it, empty for a run recorded before the list existed (R1, R15 of the related repositories of a listed owner). */
+  readonly owners: readonly string[];
   readonly requested: readonly string[];
   readonly context: readonly RelatedContext[];
   readonly namerId: string | null;
@@ -36,8 +38,8 @@ export interface RelatedState {
   readonly citations: RelatedCited['citations'];
 }
 
-/** The empty related part of a run configured with a permitted list. */
-export const emptyRelatedState = (permitted: readonly string[], requested: readonly string[] = []): RelatedState => ({ permitted, requested, context: [], namerId: null, named: null, resolved: null, failure: null, lost: [], citations: [] });
+/** The empty related part of a run configured with a permitted list, an owner list or the two. */
+export const emptyRelatedState = (permitted: readonly string[], requested: readonly string[] = [], owners: readonly string[] = []): RelatedState => ({ permitted, owners, requested, context: [], namerId: null, named: null, resolved: null, failure: null, lost: [], citations: [] });
 
 /**
  * The pair of a citation and its place as one key: the same citation at

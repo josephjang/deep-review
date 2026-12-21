@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { addressOf, hasWildcard, identityProblem, isFullCommitName, matchesPattern, normalIdentity, normalRevision, parseAddress, patternProblem, refNameProblem, revisionProblem, sameIdentity } from '../../src/related/identity.ts';
+import { addressOf, hasWildcard, identityProblem, isFullCommitName, matchesPattern, normalIdentity, normalRevision, ownerOf, ownerProblem, parseAddress, patternProblem, refNameProblem, revisionProblem, sameIdentity } from '../../src/related/identity.ts';
 import { git } from '../helpers/git.ts';
 
 describe('identityProblem', () => {
@@ -76,6 +76,28 @@ describe('patternProblem and matchesPattern', () => {
   it('matches nothing when the identity is not in its form', () => {
     assert.equal(matchesPattern('git.example.com/**', 'git.example.com/a.git'), false);
     assert.equal(matchesPattern('git.example.com/**', 'https://git.example.com/a'), false);
+  });
+});
+
+// R1, R3 and TD8 of the related repositories of a listed owner.
+describe('ownerOf and ownerProblem', () => {
+  it('gives the host and the path without its last segment, in lower case, and null where there is no owner', () => {
+    assert.equal(ownerOf('GitHub.com/Acme/API'), 'github.com/acme');
+    assert.equal(ownerOf('git.example.com/shop/team/billing-db'), 'git.example.com/shop/team', 'a path of 3 segments has an owner of 2');
+    assert.equal(ownerOf('ghe.example.com:8443/team/core'), 'ghe.example.com:8443/team', 'the port is a part of the host');
+    assert.equal(ownerOf('git.example.com/billing-db'), null, 'a path of one segment');
+    assert.equal(ownerOf('billing-db'), null, 'no identity');
+    assert.equal(ownerOf('https://github.com/acme/api'), null, 'an address');
+  });
+
+  it('takes the owner of each identity as an owner, and refuses a wildcard character and a path that leaves no segment for a repository', () => {
+    const ten = `git.example.com/${Array.from({ length: 10 }, (_, index) => `s${String(index)}`).join('/')}`;
+    assert.equal(identityProblem(ten), null, 'the longest path of an identity');
+    for (const identity of ['github.com/acme/api', 'git.example.com/shop/team/billing-db', ten]) assert.equal(ownerProblem(ownerOf(identity)!), null, identity);
+    assert.match(ownerProblem(ten)!, /1 to 9 segments/, 'no identity has this owner');
+    assert.match(ownerProblem('github.com/*')!, /no wildcard character/);
+    assert.notEqual(ownerProblem('github.com'), null);
+    assert.notEqual(ownerProblem('github.com/acme/'), null);
   });
 });
 

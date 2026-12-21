@@ -353,6 +353,8 @@ export interface NamerTaskInput {
   readonly repository: string | null;
   /** The permitted list as the run recorded it. */
   readonly permitted: readonly string[];
+  /** The owner list as the run recorded it (R2 of the related repositories of a listed owner). */
+  readonly owners: readonly string[];
   /** The commit messages of the change, as the triage's task lists them. */
   readonly messages: ChangeMessages;
   /** In a run of a pull request, its title and its description, null for an empty one; null in each other run. */
@@ -363,11 +365,13 @@ export interface NamerTaskInput {
  * The namer's task (the section "The task of the namer" of the design of
  * a review that reads related repositories): the identity of the
  * repository under review, or that the engine does not know it; the
- * permitted list as the run recorded it; the commit messages of the
- * change, with no sentence about the reason of the change; in a run of a
- * pull request its title and its description, fenced and with their words
- * as they are, the description cut at `namerBodyLimitBytes`; and the
- * documents to read.
+ * permitted list as the run recorded it; the owner list when it has a
+ * value; the commit messages of the change, with no sentence about the
+ * reason of the change; in a run of a pull request its title and its
+ * description, fenced and with their words as they are, the description
+ * cut at `namerBodyLimitBytes`; and the documents to read. A run with the
+ * empty owner list gets the bytes of a run before the list existed (R2 of
+ * the related repositories of a listed owner).
  */
 export function namerTask(input: NamerTaskInput): string {
   const fenced = (text: string): string[] => {
@@ -391,6 +395,19 @@ export function namerTask(input: NamerTaskInput): string {
       ...(body.leftOut === 0 ? [] : ['', `${String(body.leftOut)} byte${body.leftOut === 1 ? '' : 's'} at the end of the description are left out at the limit of ${String(namerBodyLimitBytes / 1024)} KiB.`]),
     ]),
   ];
+  // With an owner list, the 2 sentences that call the permitted list the only permission name the owner list too, and the permitted list can be empty (R2 of the related repositories of a listed owner).
+  const owned = input.owners.length > 0;
+  const permission = indexed
+    ? `This list governs target code alone. In a pattern, \`*\` matches any characters of one part of a path and \`**\` matches any number of parts. A quote from context needs an exact target permission${owned ? ' or a target of an owner of the owner list below' : ''}. A wildcard can count only for a separate quote from a file at the reviewed base. Name relevant targets outside the list too.`
+    : `The run reads only a repository that a pattern of this list matches${owned ? ' or a repository of an owner of the owner list below' : ''}. In a pattern, \`*\` matches any characters of one part of a path, and \`**\` matches any number of parts. Name a repository outside the list too when a text states the relation: the report shows it.`;
+  const ownerList = owned ? [
+    '',
+    '### The owner list',
+    '',
+    'The run also reads a repository of one of these owners, from each kind of source. The owner of a repository is its identity without the last part of the path. In a run of a pull request, code must first confirm that each reader of the review can read the repository.',
+    '',
+    ...input.owners.map((owner) => `- ${codeSpan(owner)}`),
+  ] : [];
   return [
     indexed ? 'Name only repositories that a reviewer needs for this change. Quote a text below, a file of the reviewed repository or a supplied context document that states the relation. Explain how it applies to this change.' : 'Name the repositories outside the tree of the change that a reviewer of this change must read, and the revision of each, as your instructions say. Name each one only from the words of a text below or of a file of the repository, and quote those words.',
     '',
@@ -402,9 +419,8 @@ export function namerTask(input: NamerTaskInput): string {
     '',
     '### The permitted list',
     '',
-    indexed ? 'This list governs target code alone. In a pattern, `*` matches any characters of one part of a path and `**` matches any number of parts. A quote from context needs an exact target permission. A wildcard can count only for a separate quote from a file at the reviewed base. Name relevant targets outside the list too.' : 'The run reads only a repository that a pattern of this list matches. In a pattern, `*` matches any characters of one part of a path, and `**` matches any number of parts. Name a repository outside the list too when a text states the relation: the report shows it.',
-    '',
-    ...input.permitted.map((pattern) => `- ${codeSpan(pattern)}`),
+    ...(input.permitted.length === 0 ? ['The permitted list is empty.'] : [permission, '', ...input.permitted.map((pattern) => `- ${codeSpan(pattern)}`)]),
+    ...ownerList,
     '',
     '### The commit messages of the change',
     '',

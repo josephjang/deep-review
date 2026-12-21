@@ -12,7 +12,7 @@ import { homedir } from 'node:os';
 import { delimiter, resolve } from 'node:path';
 import { z } from 'zod';
 import { generalGave } from '../checkpoint/settings-state.ts';
-import { comparableIdentity, identityProblem, normalIdentity, patternProblem } from '../related/identity.ts';
+import { comparableIdentity, identityProblem, normalIdentity, ownerProblem, patternProblem } from '../related/identity.ts';
 import { maxConcurrency, type PolicyFile } from '../review/policy.ts';
 import { approvalPolicySchema, checkKinds, criticalResponseSchema, defaultMinorValue, existingResponseSchema, minorValueSchema, userRulesSettingSchema, type ApprovalPolicy, type CheckKind, type ExistingResponse, type Severity } from '../review/vocabulary.ts';
 import { windowsSandboxes } from '../runtime/codex.ts';
@@ -164,7 +164,7 @@ export interface SettingDeclaration<V extends z.ZodType = z.ZodType> {
 
 const declare = <V extends z.ZodType>(declaration: SettingDeclaration<V>): SettingDeclaration<V> => declaration;
 
-/** The most patterns `related.repositories` holds, and the most paths `related.clones` holds (R1, R9 of a review that reads related repositories). */
+/** The most patterns `related.repositories` holds, the most owners `related.owners` holds (R1 of the related repositories of a listed owner), and the most paths `related.clones` holds (R1, R9 of a review that reads related repositories). */
 export const maxRelatedEntries = 50;
 
 /** A pattern of `related.repositories` (R1 of a review that reads related repositories): an identity, such as git.example.com/shop/billing-db, whose path can hold `*` and `**`. */
@@ -370,10 +370,29 @@ export const settings = {
     owner: 'repository-first',
     value: z.array(relatedPatternSchema).max(maxRelatedEntries),
     defaultOf: () => [],
-    defaultWords: 'none: a run reads no related repository and starts no namer',
+    defaultWords: 'none: when related.owners is empty too, a run reads no related repository and starts no namer',
     example: ['git.example.com/shop/billing-db'],
     flag: null,
-    describe: 'The repositories a review can read beside the one under review, as identities such as git.example.com/shop/billing-db, where * matches a part of one segment of the path and ** zero or more segments. A worker names each related repository from the words of the change and the documents of the repository, and the run reads only one this list permits; a pattern with a wildcard character permits only a repository that a file at the base names. List a private repository only by its exact identity, and only when its code can go to each reader of the review.',
+    describe: 'The repositories a review can read beside the one under review, as identities such as git.example.com/shop/billing-db, where * matches a part of one segment of the path and ** zero or more segments. A worker names each related repository from the words of the change and the documents of the repository, and the run reads only one that this list or related.owners permits; a pattern with a wildcard character permits only a repository that a file at the base names. List a private repository only by its exact identity, and only when its code can go to each reader of the review.',
+  }),
+  'related.owners': declare({
+    owner: 'repository-first',
+    value: z.array(z.string()).max(maxRelatedEntries).superRefine((values, context) => {
+      const seen = new Set<string>();
+      for (const value of values) {
+        const problem = ownerProblem(value);
+        const key = comparableIdentity(value);
+        if (problem !== null) context.addIssue({ code: 'custom', message: `${JSON.stringify(value)} is not an owner: ${problem}. Give a host and a path, such as git.example.com/shop` });
+        else if (seen.has(key)) context.addIssue({ code: 'custom', message: `remove the duplicate owner ${JSON.stringify(value)} (case is ignored)` });
+        seen.add(key);
+      }
+    }),
+    normalize: (values) => values.map(normalIdentity),
+    defaultOf: () => [],
+    defaultWords: 'none: when related.repositories is empty too, a run reads no related repository and starts no namer',
+    example: ['git.example.com/shop'],
+    flag: null,
+    describe: 'The owners whose repositories a review can read beside the one under review, each a host and a path with no wildcard character, such as git.example.com/shop; on GitHub an owner is an organization or a personal account. A run reads a repository of a listed owner that a text of the change or a document names, when code confirms that each reader of the review can read it. In a run of a pull request, code asks GitHub for the visibility of the repository; in each other run, the operator is the reader. Give a private repository by its exact identity in related.repositories. List only an owner whose files you accept as the input of a review.',
   }),
   'related.clones': declare({
     owner: 'operator-only',
@@ -382,7 +401,7 @@ export const settings = {
     defaultWords: 'none',
     example: ['~/src'],
     flag: null,
-    describe: 'Clones on this machine of repositories in related.context or permitted by related.repositories, or directories that contain such clones, down to 3 levels; a run takes a commit from such a clone and fetches nothing for it. A path that starts with ~ starts in the home directory, and each other relative path is relative to the root of the worktree.',
+    describe: 'Clones on this machine of repositories in related.context or permitted by related.repositories or related.owners, or directories that contain such clones, down to 3 levels; a run takes a commit from such a clone and fetches nothing for it. A path that starts with ~ starts in the home directory, and each other relative path is relative to the root of the worktree.',
     normalize: (paths, worktree) => paths.map((path) => clonePath(path, worktree)),
   }),
   'related.context': declare({
@@ -402,7 +421,7 @@ export const settings = {
     defaultWords: 'none',
     example: ['git.example.com/shop/guidelines'],
     flag: null,
-    describe: 'Up to 5 exact host/path identities whose default branches supply Markdown documents to the namer when related.repositories is nonempty. Only related.repositories permits reading code. Quotes can reach everyone who reads a review.',
+    describe: 'Up to 5 exact host/path identities whose default branches supply Markdown documents to the namer when related.repositories or related.owners is nonempty. Only these 2 settings permit reading code. Quotes can reach everyone who reads a review.',
   }),
   'budget.usd': declare({
     owner: 'operator-first',
