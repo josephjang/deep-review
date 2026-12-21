@@ -6,6 +6,7 @@
  * answer, and, after a refused answer, what still fails.
  */
 import { listCauseWords, relatedGapText } from '../related/gaps.ts';
+import { causeSentences } from '../related/scope.ts';
 import type { CandidateChoice, DroppedPart, RecordedDecision } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { conditionsJudgeOf, conditionsOf, explanationVersionOf, versionHasRisk, type CandidateState, type ExplanationVersion, type ReviewState } from '../checkpoint/review-fold.ts';
@@ -221,7 +222,7 @@ function gapLine(gap: GapFacts, clean: (text: string) => string): string {
           // A tree a later invocation lost is still one the workers before the loss read.
           return gap.cause === 'lost'
             ? `- a related tree a later invocation lost, which the workers before the loss read: \`${clean(gap.repository)}\`, ${clean(gap.detail)}`
-            : `- a related repository the review did not read: \`${clean(gap.repository)}\`, cause ${gap.cause}${gap.cause === 'commit-not-confirmed' ? ' (GitHub did not confirm that the repository contains this commit)' : ''}, ${clean(gap.detail)}`;
+            : `- a related repository the review did not read: \`${clean(gap.repository)}\`, cause ${gap.cause}${gap.cause === 'commit-not-confirmed' ? ` (${causeSentences[gap.cause].replace(/[.]$/, '')})` : ''}, ${clean(gap.detail)}`;
         case 'list':
           // The words of `not-confirmed` ask for no reason, because a reason could say to each reader of the review that a repository exists (R11 of the related repositories of a listed owner).
           return `- related repositories the permitted list does not name: ${gap.additions.map((addition) => `\`${clean(addition.identity)}\` (${addition.cause === 'not-confirmed' ? `${listCauseWords[addition.cause]}. The engine gives no reason, so give none.` : addition.cause})`).join(', ')}`;
