@@ -67,7 +67,7 @@ Each person can read a `public` repository, so only one question is open for it.
 
 ### An enterprise can have 2 owners or more
 
-An enterprise on GitHub is an account that has organizations. It can have 2 organizations or more, and each member of the enterprise who is no guest can read the `internal` repositories of each of them. So a review of an `internal` repository of one organization gives its readers no new code from an `internal` repository of a second one.
+An enterprise on GitHub is an account that has organizations. It can have 2 organizations or more. Each member of the enterprise who is no guest can read the `internal` repositories of each of them. So a review of an `internal` repository of one organization gives its readers no new code from an `internal` repository of a second one.
 
 The measured week has at most one entry of this kind. Of the 4 entries with no pattern, 2 named a `private` repository of a second owner, and 1 named a repository on a different host. The last one named a repository of a third owner, and the author did not learn its visibility. On 2026-12-21 the author asked for a way to read an `internal` repository of a second owner.
 
@@ -117,7 +117,7 @@ The run reads at most 5 related trees, and the permitted list has at most 50 pat
 
 ### R1: The setting `related.owners` lists owners
 
-The value of the new setting `related.owners` is a list of owners, the owner list. Its default is the empty list, and it has at most 50 owners. Each value is a host, a slash and a path, in the form of an identity, with no wildcard character. For example, `github.com/shop` is the owner of `github.com/shop/storefront`.
+The value of the new setting `related.owners` is a list of owners, the owner list. Its default is the empty list, and it has at most 50 owners. Each value is a host, a slash and a path, in the form of an identity, with no wildcard character. The setting refuses a list that gives one owner 2 times, with no difference of case. For example, `github.com/shop` is the owner of `github.com/shop/storefront`.
 
 The setting follows the rules of `related.repositories` for the files that give a value ([R1](2026-12-09-related-repositories.requirements.md#r1-one-setting-lists-the-repositories-that-a-run-can-read) and [R2](2026-12-09-related-repositories.requirements.md#r2-a-change-cannot-extend-the-permitted-list) of the first proposal). The repository gives it first, from its file at the base of the change. The operator's file gives it when the repository gives none. Thus a change cannot add an owner for its own review. The run records the value and the file that gave it, as for each setting.
 
@@ -185,7 +185,7 @@ Code checks each entry in the order of the answer of the namer. The namer gives 
 
 The run records the answer of the namer before code asks the host. For an entry that needs an answer of the host, that record says so. The run then records the answer of the host for each repository. It records the result of the reader condition for each entry before code fetches a commit.
 
-Code asks the host one time for each repository of a run. It asks only for an entry that can still get one of the 5 places. A later invocation of the same run uses the record, and it does not ask the host again. A run with an answer of 5 entries asks for at most 6 repositories: the 5 of the answer and the repository under review. It also asks for at most 5 commits, one for each entry that R7 names.
+Code asks the host one time for the visibility of each repository of a run. A run that stopped before it recorded the answers asks again. It asks only for an entry that can still get one of the 5 places. A later invocation of the same run uses the record, and it does not ask the host again. A run with an answer of 5 entries asks for at most 6 repositories: the 5 of the answer and the repository under review. It also asks for at most 5 commits, one for each entry that R7 names.
 
 ### R10: Each surface says what permitted a related repository
 
@@ -217,7 +217,7 @@ The README also says what an owner list in the operator's file gives. In a run o
 
 The README names the risk of RK9. It tells a person not to list owners of 2 enterprises in one file, when the account of the run reads `internal` repositories of both. Such a person gives each repository its own owner list, in the file of that repository. The README names the risk of RK11 for a team with guests.
 
-The README and the 2 skills say before this change that `--set related.repositories=[]` stops each read of a related repository. An operator who reviews a repository of other persons uses that switch. With this change, they tell such an operator to give `--set related.repositories=[]` and `--set related.owners=[]` ([PD19](#pd19-the-2-settings-do-not-change-each-other)). The skills also say that a listed owner permits the target of a quote from a context document, and they name the new version of the JSON form.
+The README and the 2 skills say before this change that `--set related.repositories=[]` stops each read of a related repository. An operator who reviews a repository of other persons uses that switch. With this change, they tell such an operator to give `--set related.repositories=[]` and `--set related.owners=[]` ([PD19](#pd19-the-2-settings-do-not-change-each-other)). The skills also say that a listed owner permits the target of a quote from a context document. They name the new version of the JSON form.
 
 ### R14: The acceptance runs
 
@@ -229,7 +229,7 @@ A change to deep-review needs real runs before it merges (principle 12 of the vi
 4. A run with no pull request reviews the same change with the same lists. The run reads the 2 repositories, and it asks the host nothing.
 5. A run of a pull request reviews a change that names 4 more repositories. The first has an owner that is not in the owner list. The second is a `private` repository of a listed owner, and the account of the run can read it. The third is a name of a listed owner with no repository. The fourth is the old name of a `public` repository that moved from a listed owner to an owner that is not in the list. The run reads none of the 4, and the last 3 have the same words on each surface (R11).
 
-Open source repositories do not reach the second and the third row of Table 1, because an `internal` repository needs an enterprise. The author runs these cases outside this repository, and this proposal does not record those runs ([PD12](#pd12-the-case-of-an-internal-repository-runs-outside-this-repository)). The acceptance does not count them as passed.
+Open source repositories do not reach the second and the third row of Table 1, because an `internal` repository needs an enterprise. The author runs these cases outside this repository, and this proposal does not record those runs ([PD12](#pd12-the-case-of-an-internal-repository-runs-outside-this-repository)). The acceptance does not count them as passed. Four more cases are only in the tests, and the acceptance does not count them either. The first 2 are a context document as the source of an entry, and a call that fails. The others are a commit that only a local clone has, and a run that stops between the new events.
 
 ### R15: An older run and an older engine
 
@@ -327,11 +327,15 @@ R11 gives one text for each case in which the reader condition is not true. The 
 
 ### PD14: The gap gives the exact identity, and not the owner
 
-A gap for a refused entry gives the line to add to the permitted list, as before this change. The proposal examined a gap that also gives the line for the owner list. It rejects that. The exact identity is the smallest permission that lets the next review read the repository. A line for an owner permits each repository of that owner, and a report must not propose that for one refused name. The README tells a person when an owner is the right value. On 2026-12-21 the author confirmed this decision.
+A gap for a refused entry gives the line to add to the permitted list, as before this change. The proposal examined a gap that also gives the line for the owner list. It rejects that.
+
+The exact identity is the smallest permission that lets the next review read the repository. A line for an owner permits each repository of that owner, and a report must not propose that for one refused name. The README tells a person when an owner is the right value. On 2026-12-21 the author confirmed this decision.
 
 ### PD15: This proposal changes decisions of 2 earlier proposals
 
-This proposal changes R3 and R6 of the first proposal. The phase also runs for the owner list, and a listed owner is a second way to pass condition 3. It adds one cause to Table 4 of the first proposal. It changes R5 of the context repositories: a listed owner also permits the target of a quote from a context document. It also limits R9 of the first proposal. A commit of a local clone needs the confirmation of the host when only a listed owner permits the entry (R7). PD21 of the first proposal stays.
+This proposal changes R3 and R6 of the first proposal. The phase also runs for the owner list, and a listed owner is a second way to pass condition 3. It adds one cause to Table 4 of the first proposal.
+
+It changes R5 of the context repositories: a listed owner also permits the target of a quote from a context document. It also limits R9 of the first proposal. A commit of a local clone needs the confirmation of the host when only a listed owner permits the entry (R7). PD21 of the first proposal stays.
 
 It also changes the one switch that stops each read, which RK1 of the first proposal and R2 of the context repositories give. An operator now needs 2 switches (PD19). The earlier documents stay as written, and this document is the later decision.
 
@@ -381,7 +385,7 @@ This proposal adds no question to a person. A call to the host has a time limit,
 
 ### V4: Principles 5, 6 and 8, the gaps and their words
 
-A refused entry stays a gap near the top of each surface, with one action in plain words (R11). The words that say what permitted a repository are evidence, and they come with the related trees (R10). This proposal adds no text to the first part of a surface.
+A refused entry stays a gap in the place that each surface gives its gaps, with one action in plain words (R11). The words that say what permitted a repository come with the related trees (R10). They are in view, because principle 1 asks a review to say what code examined in place of the reader. This proposal adds no text to the first part of a surface.
 
 ### V5: Principles 9 and 13, a person writes the setting
 
@@ -397,7 +401,7 @@ This proposal builds no recovery. A call that fails gives the result that each e
 
 ### V8: Principle 12, a real run is the gate
 
-The acceptance runs are real runs on open source repositories (R14). They do not reach the second and the third row of Table 1. The acceptance names these cases as not reached.
+The acceptance runs are real runs on open source repositories (R14). They do not reach the second and the third row of Table 1, and 4 cases that R14 names. The acceptance names each of these cases as not reached.
 
 ## Risks
 
@@ -409,7 +413,7 @@ On 2026-12-21 the author accepted this risk (PD6). The README tells a person whe
 
 ### RK2: The visibility changes after the review
 
-A repository can become `private` after a review quoted it. An organization can also add an outside collaborator later. The posted review keeps the quoted lines. Code cannot prevent this. On 2026-12-21 the author accepted this risk.
+A repository can become `private` after a review quoted it. An organization can also add an outside collaborator later. The posted review keeps the quoted lines, and code cannot prevent this. A visibility can also change between the call and `publish`, and `publish` does not ask again. On 2026-12-21 the author accepted this risk.
 
 ### RK3: Whoever wrote the change selects each repository of a listed owner
 
@@ -417,7 +421,7 @@ Before this change, a text of the change selects only a repository that a person
 
 First, each wrong name costs one fetch and one place of the 5. A text can name 5 repositories, and a repository that the review needs then gets no place (PD11). Second, a file of a related tree can instruct a worker. For a commit that code confirmed, the persons of the listed owner accepted that file. Third, a pull request of each such repository gives an unconfirmed commit. Each person can open a pull request in a `public` repository, and that person writes its files.
 
-The proposal accepts these costs. In a run of a pull request, whoever wrote the change can read each repository that passes the reader condition, with the exceptions of RK1, RK9 and RK11. That person can also write the same instruction in the change. In a run with no pull request, that person can name a repository that only the operator can read, and RK7 gives that risk. M1 counts the wrong entries.
+The proposal accepts these costs. In a run of a pull request, whoever wrote the change can read each repository that passes the reader condition. RK1, RK9 and RK11 give the exceptions. That person can also write the same instruction in the change. In a run with no pull request, that person can name a repository that only the operator can read, and RK7 gives that risk. M1 counts the wrong entries.
 
 ### RK4: A different person takes the name of a listed owner
 
@@ -457,7 +461,7 @@ The report and the review say for such a tree that code did not confirm one ente
 
 A script or a person can continue to run with only `--set related.repositories=[]`. The repository under review can then give an owner list in its file, with an owner whose repositories the operator can read. The run starts the namer and reads repositories of that owner. In a run with no pull request, a `private` repository is one of them (R5).
 
-The persons who merge to the base of that repository write its file, so a change cannot add the owner for its own review (R1). The README and the 2 skills give the 2 switches (R13). On 2026-12-21 the author accepted this risk with PD19.
+The persons who merge to the base of that repository write its file. A change cannot add the owner for its own review (R1). The README and the 2 skills give the 2 switches (R13). On 2026-12-21 the author accepted this risk with PD19.
 
 ### RK11: A guest collaborator reads code of an internal repository
 
