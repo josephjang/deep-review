@@ -153,7 +153,7 @@ When the host gives no visibility for a repository, the reader condition is not 
 
 A repository can move to a different owner. The host then answers a call for the old name with the facts of the repository at its new place. But no person listed that new owner. So when the answer names a repository of a different owner, code uses it as an answer with no visibility.
 
-An entry can name the repository under review, for a commit that the change does not contain. Each reader of the pull request can read that repository. So the reader condition is true for such an entry, and code asks the host nothing for it.
+An entry can name the repository under review, for a commit that the change does not contain. Each reader of the pull request can read that repository. So the reader condition is true for such an entry, and code does not ask for its visibility.
 
 The third row follows PD6. On 2026-12-21 the author confirmed it ([PD17](#pd17-for-a-different-owner-the-repository-under-review-must-be-internal)).
 
@@ -197,7 +197,7 @@ An `internal` repository can have a different owner from the repository under re
 
 ### R11: The text for a refused entry does not say if a repository exists
 
-An entry of a listed owner is a gap when the reader condition is not true and the permitted list does not permit it. The gap gives the line to add to the permitted list, as before this change ([PD14](#pd14-the-gap-gives-the-exact-identity-and-not-the-owner)). Its text says only that code did not confirm that each reader of the review can read the repository.
+An entry of a listed owner is a gap when the reader condition is not true and the permitted list does not permit it. No surface shows such an entry when the run read the same revision of the repository for a different entry. The gap gives the line to add to the permitted list, as before this change ([PD14](#pd14-the-gap-gives-the-exact-identity-and-not-the-owner)). Its text says only that code did not confirm that each reader of the review can read the repository.
 
 No surface says if such a repository exists, and no surface gives its visibility. Before this change, a review says nothing about a repository that the list refuses, only the name that a text gave. This change keeps that ([RK6](#rk6-a-review-shows-that-a-private-repository-exists)).
 
@@ -207,7 +207,9 @@ An entry of an owner that is not in the owner list gets the cause that it got be
 
 ### R12: A failure of the host never stops a run
 
-A call that fails, or that passes its time limit, makes the reader condition not true for its entries. The run continues to its report, and the entries are gaps (R11). A call for a commit that fails gives its entry no commit, and that entry is a gap too (R7). Code makes no second call for a repository. After a call that passes its time limit, code asks the host no more in that run. The first proposal has the same rule for a fetch ([its R10](2026-12-09-related-repositories.requirements.md#r10-a-related-repository-never-stops-a-run)).
+A call that fails, or that passes its time limit, makes the reader condition not true for its entries. The run continues to its report, and the entries are gaps (R11). A call for a commit that fails gives its entry no commit, and that entry is a gap too (R7). Code does not repeat a call that failed.
+
+After a call for a visibility that passes its time limit, code asks for no more visibilities. The same is true for the calls for a commit. The first proposal has the same rule for a fetch ([its R10](2026-12-09-related-repositories.requirements.md#r10-a-related-repository-never-stops-a-run)).
 
 ### R13: The README and the skills
 
@@ -377,7 +379,7 @@ Second, for 2 `internal` repositories of different owners, code does not confirm
 
 ### V2: Principle 2, record before action
 
-The run records the answer of the namer before code asks the host, and the answer of the host before code fetches (R9). No step of this change edits a file of the change.
+The run records the answer of the namer before code asks the host, and each visibility before code fetches (R9). No step of this change edits a file of the change.
 
 ### V3: Principles 4 and 7, no question and no wait
 
