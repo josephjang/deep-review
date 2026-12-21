@@ -129,7 +129,13 @@ The time limit of each of these calls is 30 seconds. After the first call that p
 
 The controller then appends `related.readers@1`. The payload has 2 lists. `repositories` gives each repository that the controller asked for, in the order of the calls, with its visibility or null. For null it gives one line of detail, such as the status of GitHub. `entries` gives the place and the last state of each entry with `waits`. The log of the run gets one line for each entry that waited, with its place and one of 2 texts: code confirmed the readers, or code did not confirm them (TD6).
 
-The fold refuses `related.readers` in 4 cases: before `related.named`, a second time, with no entry that waits, and after `related.resolved`. It also refuses a payload that does not give one state for each entry with `waits`, or that gives a state for a different entry. It refuses more than 5 accepted entries in the 2 events together. It refuses `related.resolved` when an entry with `waits` has no last state.
+The fold before this change refuses an accepted entry of `related.named` that no pattern of the permitted list matches. For an entry of a context document, it needs an exact identity. For version 3, an accepted entry passes in one more case. Its owner is a listed owner, and the run has no pull request or the entry names the repository under review.
+
+The fold refuses `related.readers` in 4 cases: before `related.named`, a second time, with no entry that waits, and after `related.resolved`. It also refuses a payload that does not give one state for each entry with `waits`, or that gives a state for a different entry.
+
+An accepted entry of `related.readers` must have a permission in the record. Either the permitted list permits it as before this change, or its owner is a listed owner and the recorded visibilities make the reader condition true. The fold refuses each other accepted entry. It also refuses 2 accepted entries with one target, and more than 5 accepted entries, in the 2 events together. The function that applies Table 1 of the requirements is in a new file, `src/related/readers.ts`, so the step and the fold use the same one.
+
+The fold refuses `related.resolved` when an entry with `waits` has no last state.
 
 ### The commit on the host (R7, R12)
 
@@ -297,7 +303,7 @@ A test makes a local clone with a commit that the host does not give. It makes s
 
 ### R9 and R12: The record and the call
 
-Tests of the fold cover each refusal of `related.readers`. A test with a `gh` that a script replaces covers each answer. The answers are the 3 visibilities, a status 404, a body with no field, no account, and a time limit. One more answer names a repository of a different owner, and one names a new name under the same owner. It makes sure that the step makes no call after a call that passed its time limit. The contract test of resumable runs stops the engine between `related.named` and `related.readers`, and between `related.readers` and `related.resolved`. It makes sure that the second invocation makes no call when the record has the answers.
+Tests of the fold cover each refusal of `related.readers`, and each accepted entry of the 2 events that has no permission in the record. A test with a `gh` that a script replaces covers each answer. The answers are the 3 visibilities, a status 404, a body with no field, no account, and a time limit. One more answer names a repository of a different owner, and one names a new name under the same owner. It makes sure that the step makes no call after a call that passed its time limit. The contract test of resumable runs stops the engine between `related.named` and `related.readers`, and between `related.readers` and `related.resolved`. It makes sure that the second invocation makes no call when the record has the answers.
 
 ### R10 and R11: The words
 
