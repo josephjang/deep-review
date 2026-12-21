@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
+import { cpSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
+import { Checkpoint } from '../../src/checkpoint/checkpoint.ts';
 import { angleFailedV1, blockerSchema, groupUnverifiedV1, type ReviewLimits } from '../../src/checkpoint/events.ts';
 import { foldRun } from '../../src/checkpoint/fold.ts';
 import type { ReviewState, UnitState } from '../../src/checkpoint/review-fold.ts';
 import { noCheckSettings } from '../../src/review/checks/discover.ts';
 import { budgetBlocker, driftBlocker, dueCheck, groupsOf, maxAttempts, nextStep, truncated, unitsOf, workerFailedBlocker, type Live, type Step, type Unit } from '../../src/review/steps.ts';
 import { finderAngles, phases, unitName, type Phase } from '../../src/review/vocabulary.ts';
-import { baselined, candidate, checkRun, checksPhase, configured, decidedOf, namedEntry, permittedList, relatedConfigured, resolvedEntry, surveyAnswer, documentationAnswer, documentationItems, endCheck, type History, finding, fixAnswer, fixPlan, fixRevision, found, launch, leads, mergeRanked, noSecondRound, withDocumentationStep, withFixPass, ranked, ranking, reference, reported, statistics, swept, triaged, unlocated, verified, worker } from '../helpers/review-history.ts';
+import { baselined, candidate, checkRun, checksPhase, configured, decidedOf, namedEntry, ownerList, ownersConfigured, permittedList, relatedConfigured, resolvedEntry, surveyAnswer, documentationAnswer, documentationItems, endCheck, type History, finding, fixAnswer, fixPlan, fixRevision, found, launch, leads, mergeRanked, noSecondRound, withDocumentationStep, withFixPass, ranked, ranking, reference, reported, statistics, swept, triaged, unlocated, verified, worker } from '../helpers/review-history.ts';
+import { temporaryDirectory } from '../helpers/repository.ts';
 
 /** What the budget check counted: `usd`, with `charged` workers at their caps and `lost` ones named. */
 const counted = (usd: number, charged = 0, lost = 0): { usd: number; charged: number; lost: number } => ({ usd, charged, lost });
@@ -801,6 +805,40 @@ describe('the phase related (the section "The phase and the role" of a review th
     named.add('related.resolved', { entries: [resolvedEntry(1)], fetches: [] });
     assert.deepEqual(nextStep(named.review(), idle), { kind: 'finish-phase', phase: 'related', attempt: 1, outcome: 'completed', blocker: null });
     assert.deepEqual(nextStep(named.review(), live(spent(30))), { kind: 'finish-phase', phase: 'related', attempt: 1, outcome: 'completed', blocker: null });
+  });
+
+  it('asks GitHub about the readers once after an answer with an entry that waits, and then plans the fetch (R9 of the related repositories of a listed owner)', () => {
+    const history = ownersConfigured().start('survey').worker(30, 'survey').add('survey.recorded', surveyAnswer(worker(30))).finish('survey').start('related')
+      .add('worker.launched', launch(worker(31), 'namer related:related'))
+      .add('related.named', { workerId: worker(31), entries: [namedEntry('github.com/acme/api', { state: 'waits' }), namedEntry('gitlab.com/other/lib', { state: 'outside-list' })], note: '' }, 3);
+    assert.deepEqual(nextStep(history.review(), idle), { kind: 'check-readers' });
+    assert.deepEqual(nextStep(history.review(), live(spent(30))), { kind: 'check-readers' }, 'the step costs nothing, so the run budget does not stop it');
+    history.add('related.readers', { repositories: [{ repository: 'github.com/acme/api', visibility: 'private', detail: null }], entries: [{ place: 1, state: 'not-confirmed' }] });
+    assert.deepEqual(nextStep(history.review(), idle), { kind: 'resolve-related' });
+    history.add('related.resolved', { entries: [], fetches: [] }, 2);
+    assert.deepEqual(nextStep(history.review(), idle), { kind: 'finish-phase', phase: 'related', attempt: 1, outcome: 'completed', blocker: null });
+  });
+
+  it('asks GitHub nothing after an answer with no entry that waits, and in each recorded run whose answer has version 1 or 2 (R15 of the related repositories of a listed owner)', (t) => {
+    const accepted = ownersConfigured(ownerList, permittedList).start('survey').worker(30, 'survey').add('survey.recorded', surveyAnswer(worker(30))).finish('survey').start('related')
+      .add('worker.launched', launch(worker(31), 'namer related:related')).add('related.named', { workerId: worker(31), entries: [namedEntry('git.example.com/shop/billing-db')], note: '' }, 3);
+    assert.deepEqual(nextStep(accepted.review(), idle), { kind: 'resolve-related' });
+    // The fixture of the engine before the owner list, whose runs this engine can resume after the answer of their namer.
+    const copy = join(temporaryDirectory(t, 'dr-steps-'), 'checkpoint');
+    cpSync(join(import.meta.dirname, '../fixtures/checkpoints/schema-1-30'), copy, { recursive: true });
+    const checkpoint = Checkpoint.open(copy, { engine: 'steps-test' });
+    t.after(() => {
+      checkpoint.close();
+    });
+    const versions: number[] = [];
+    for (const { id } of checkpoint.foldRuns()) {
+      const events = checkpoint.ledger.events(id).map((row) => ({ ...row, payload: JSON.parse(row.payload) as unknown }));
+      const answer = events.findIndex((event) => event.kind === 'related.named');
+      if (answer === -1) continue;
+      versions.push(events[answer]!.version);
+      assert.deepEqual(nextStep(foldRun(events.slice(0, answer + 1)).review!, idle), { kind: 'resolve-related' }, `run ${id}`);
+    }
+    assert.deepEqual([...new Set(versions)].sort(), [1, 2]);
   });
 
   it('plans the namer a second time after a refused answer, records related.failed after the second, and then degrades the phase (R10)', () => {

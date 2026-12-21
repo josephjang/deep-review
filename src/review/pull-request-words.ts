@@ -636,9 +636,11 @@ const english: PullRequestWords = {
     'unreachable': 'the remote did not answer',
     'timeout': 'a call of git passed its time limit',
     'checkout': 'git did not write the files',
+    'commit-not-confirmed': 'GitHub did not confirm that the repository contains this commit',
     'lost': 'a later invocation lost the tree',
     'outside-list': 'not in the permitted list',
     'needs-exact': 'only a pattern with a wildcard matches',
+    'not-confirmed': 'not confirmed that each reader of this review can read it',
     'failed': 'the namer failed',
   },
   citationNotes: {
@@ -1112,9 +1114,11 @@ const korean: PullRequestWords = {
     'unreachable': '원격 저장소가 응답하지 않음',
     'timeout': 'git 호출이 시간 제한을 넘김',
     'checkout': 'git이 파일을 쓰지 못함',
+    'commit-not-confirmed': '저장소에 이 커밋이 있는지 GitHub에서 확인하지 못함',
     'lost': '나중 실행에서 트리를 잃음',
     'outside-list': '허용 목록에 없음',
     'needs-exact': '와일드카드 패턴만 일치함',
+    'not-confirmed': '이 리뷰를 읽는 사람이 모두 이 저장소를 읽을 수 있는지 확인하지 못함',
     'failed': '관련 저장소를 찾는 작업자가 실패함',
   },
   citationNotes: {

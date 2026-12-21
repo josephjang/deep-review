@@ -31,10 +31,12 @@
             "path": "rules/db|v2.md",
             "quote": "Originals are in git.example.com/shop/billing-db."
           },
-          "lost": null
+          "lost": null,
+          "permittedBy": "exact"
         }
       ],
       "notRead": [],
+      "repositories": [],
       "failure": null,
       "citations": []
     },
@@ -65,6 +67,7 @@
       ],
       "trees": [],
       "notRead": [],
+      "repositories": [],
       "failure": null,
       "citations": []
     },
@@ -117,10 +120,12 @@
             "path": "rules/db|v2.md",
             "quote": "Originals are in git.example.com/shop/billing-db."
           },
-          "lost": null
+          "lost": null,
+          "permittedBy": "exact"
         }
       ],
       "notRead": [],
+      "repositories": [],
       "failure": null,
       "citations": []
     },
@@ -200,6 +205,7 @@
       ],
       "trees": [],
       "notRead": [],
+      "repositories": [],
       "failure": "No valid answer",
       "citations": []
     },

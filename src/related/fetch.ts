@@ -217,7 +217,7 @@ export interface EntryToResolve {
   readonly revision: Revision | null;
 }
 
-/** What resolving one entry gave, as `related.resolved@1` records it: a commit with what gave it, or a cause with one line of detail. */
+/** What resolving one entry gave, as `related.resolved` records it: a commit with what gave it, or a cause with one line of detail. */
 export interface EntryResolution {
   readonly place: number;
   readonly commit: string | null;
@@ -226,7 +226,7 @@ export interface EntryResolution {
   readonly detail: string | null;
 }
 
-/** A fetch into the store, as `related.resolved@1` records it. */
+/** A fetch into the store, as `related.resolved` records it. */
 export interface EntryFetch {
   readonly place: number;
   readonly from: 'local' | 'remote';
@@ -234,14 +234,35 @@ export interface EntryFetch {
   readonly endedAt: string;
 }
 
-/** Find and get the commit of each accepted entry, one after another, in the order of the answer. */
-export async function resolveEntries(context: RelatedFetchContext, entries: readonly EntryToResolve[]): Promise<{ readonly entries: EntryResolution[]; readonly fetches: EntryFetch[] }> {
+/**
+ * The commits that GitHub must confirm in a run of a pull request (R7 of
+ * the related repositories of a listed owner): the places of the entries
+ * that a listed owner permitted, and the call that asks GitHub, which gives
+ * null for a commit that GitHub gives, else one line of detail.
+ */
+export interface CommitConfirmation {
+  readonly places: ReadonlySet<number>;
+  readonly unconfirmed: (repository: string, commit: string) => string | null;
+}
+
+/**
+ * Find and get the commit of each accepted entry, one after another, in the
+ * order of the answer. A commit that needs an answer of GitHub is asked for
+ * before code gets it, so no fetch and no local clone gives a commit that
+ * GitHub does not confirm.
+ */
+export async function resolveEntries(context: RelatedFetchContext, entries: readonly EntryToResolve[], confirmation: CommitConfirmation | null = null): Promise<{ readonly entries: EntryResolution[]; readonly fetches: EntryFetch[] }> {
   const resolutions: EntryResolution[] = [];
   const fetches: EntryFetch[] = [];
   for (const entry of entries) {
     const found = await findCommit(context, entry.repository, entry.revision);
     if (found.kind === 'cause') {
       resolutions.push({ place: entry.place, commit: null, by: null, cause: found.cause, detail: found.detail });
+      continue;
+    }
+    const missing = confirmation?.places.has(entry.place) === true ? confirmation.unconfirmed(entry.repository, found.commit) : null;
+    if (missing !== null) {
+      resolutions.push({ place: entry.place, commit: null, by: null, cause: 'commit-not-confirmed', detail: missing });
       continue;
     }
     const got = await getCommit(context, entry.repository, found.commit);

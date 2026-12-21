@@ -7,7 +7,7 @@ import { emptyRelatedState, type RelatedState } from '../../src/checkpoint/relat
 import { identityProblem } from '../../src/related/identity.ts';
 import { sourceWords } from '../../src/related/scope.ts';
 import { approvalOf } from '../../src/review/approval.ts';
-import { briefJson, briefJsonV9, briefJsonV10 } from '../../src/review/brief-json.ts';
+import { briefJson, briefJsonV9, briefJsonV11 } from '../../src/review/brief-json.ts';
 import { briefChatForm, briefLineLimit, briefMarkdown, briefOf, chatLineLimit } from '../../src/review/brief.ts';
 import { pullRequestWordTables } from '../../src/review/pull-request-words.ts';
 import { renderReport } from '../../src/review/report.ts';
@@ -92,7 +92,7 @@ describe('selection evidence and coverage', () => {
       const state = run(related);
       const brief = briefOf(state);
       const json = briefJson(brief, local, [], related);
-      briefJsonV10.parse(json);
+      briefJsonV11.parse(json);
       assert.doesNotMatch(JSON.stringify(json.related), /sha256|evidence|\.jsonl/);
       const report = renderReport(state, reportInput);
       assert.ok(briefMarkdown(brief).length <= briefLineLimit && briefChatForm(brief).length <= chatLineLimit);
@@ -142,11 +142,27 @@ describe('selection evidence and coverage', () => {
     }
   });
 
+  it('gives the writer the words of an entry whose readers code did not confirm and tells it to give no reason, and gives a commit that GitHub did not confirm its words (R11 of the related repositories of a listed owner)', (t) => {
+    const box = ReviewSandbox.forTest(t);
+    const entry = named.entries[0]!;
+    const related: RelatedState = {
+      ...emptyRelatedState([], [], ['git.example.com/shop']),
+      named: { ...named, entries: [{ ...entry, repository: 'git.example.com/shop/secret', source: { kind: 'pull-request', quote: 'shop/secret' }, state: 'not-confirmed' }, { ...entry, repository: 'git.example.com/other/lib', source: { kind: 'pull-request', quote: 'other/lib' }, state: 'outside-list' }, { ...entry, source: { kind: 'pull-request', quote: 'billing-db' } }] },
+      readers: { repositories: [{ repository: 'git.example.com/shop/secret', visibility: 'private', detail: null }], entries: [{ place: 1, state: 'not-confirmed' }, { place: 3, state: 'accepted' }] },
+      resolved: { entries: [{ place: 3, commit: null, by: null, cause: 'commit-not-confirmed', detail: 'GitHub answered with status 404' }], fetches: [] },
+    };
+    const current = approvingPullRequest('clean', lowRisk, leftAlone).fold();
+    const task = writerTask({ ...current, review: { ...current.review!, related } }, { worktree: box.repo, evidence: box.checkpoint.evidence, machine, commitMessages: { kind: 'read', messages: [], withTree: false } });
+    assert.match(task, /^- related repositories the permitted list does not name: `git\.example\.com\/shop\/secret` \(its owner is in the owner list, and code did not confirm that each reader of the review can read it\. The engine gives no reason, so give none\.\), `git\.example\.com\/other\/lib` \(outside-list\)$/m);
+    assert.match(task, /`git\.example\.com\/shop\/billing-db`, cause commit-not-confirmed \(GitHub did not confirm that the repository contains this commit\), GitHub answered with status 404$/m);
+    assert.doesNotMatch(task, /\bprivate\b/);
+  });
+
   it('keeps the three sources of version 9 frozen', () => {
     const json = briefJson(briefOf(run(selected)), local, [], selected);
     const { trees, notRead, citations, failure } = json.related!;
     const previous = (kind: string) => ({ ...json, version: 9, related: {
-      trees: trees.map((tree) => ({ ...tree, source: { kind, name: 'file', quote: 'text' } })), notRead, citations, failure,
+      trees: trees.map(({ permittedBy: _permittedBy, ...tree }) => ({ ...tree, source: { kind, name: 'file', quote: 'text' } })), notRead, citations, failure,
     } });
     assert.ok(briefJsonV9.safeParse(previous('file')).success);
     assert.ok(!briefJsonV9.safeParse(previous('context')).success);

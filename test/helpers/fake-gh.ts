@@ -9,15 +9,16 @@
 // the first. It exits 0 when the last page is a success, else 1 with gh's
 // line on stderr. A call that no step answers exits 1 with no answer.
 // Every call appends a line of JSON to `<FAKE_GH_SCRIPT>.calls` with its
-// arguments and its stdin (FakeGhCall), before it answers, and the steps
-// taken are listed in `<FAKE_GH_SCRIPT>.taken`. A step marked `held`
-// answers from the reviews the stand-in holds, in `<FAKE_GH_SCRIPT>.held`,
-// as GitHub holds what is posted to it: a post of a review is held and
-// answered with it, and a list of the reviews of a pull request or of the
-// comments of one review is answered with what is held, each review with
-// the state its event gives it and the account that posted it. A GraphQL
-// answer whose body holds `errors` exits 1, as gh does. fakeGhWith gives a
-// test a `gh` that runs it under a script of its own.
+// arguments and its stdin (FakeGhCall), before it answers, and a line with
+// its GH_TOKEN to `<FAKE_GH_SCRIPT>.tokens`; the steps taken are listed in
+// `<FAKE_GH_SCRIPT>.taken`. A step marked `held` answers from the reviews
+// the stand-in holds, in `<FAKE_GH_SCRIPT>.held`, as GitHub holds what is
+// posted to it: a post of a review is held and answered with it, and a
+// list of the reviews of a pull request or of the comments of one review
+// is answered with what is held, each review with the state its event
+// gives it and the account that posted it. A GraphQL answer whose body
+// holds `errors` exits 1, as gh does. fakeGhWith gives a test a `gh` that
+// runs it under a script of its own.
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -100,6 +101,13 @@ export function fakeGhCalls(script: string): FakeGhCall[] {
   const log = `${script}.calls`;
   if (!existsSync(log)) return [];
   return readFileSync(log, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as FakeGhCall);
+}
+
+/** The value of GH_TOKEN in the environment of each call the stand-in under `script` logged, null for a call with none, in order. */
+export function fakeGhTokens(script: string): (string | null)[] {
+  const log = `${script}.tokens`;
+  if (!existsSync(log)) return [];
+  return readFileSync(log, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as string | null);
 }
 
 /** Write `steps` as the script at `script`, for FAKE_GH_SCRIPT. */
@@ -221,6 +229,7 @@ function main(): number {
   if (step !== undefined) writeFileSync(takenFile, JSON.stringify([...taken, index]));
   if (step?.stop === 'before') stopParent(script);
   appendFileSync(`${script}.calls`, `${JSON.stringify({ args, stdin } satisfies FakeGhCall)}\n`);
+  appendFileSync(`${script}.tokens`, `${JSON.stringify(process.env.GH_TOKEN ?? null)}\n`);
   if (step === undefined) {
     process.stderr.write(`fake-gh: no step answers ${method} ${String(endpoint)}\n`);
     return 1;

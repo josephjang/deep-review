@@ -770,16 +770,27 @@ export const unitName = (phase: Phase, key: string): string => `${phase}:${key}`
 
 /**
  * The causes for which a run does not read an entry of the namer (Table 3
- * of the design of a review that reads related repositories): the first 6
- * from the check of the answer, the next 5 from the step that finds and
+ * of the design of a review that reads related repositories): the first 7
+ * from the check of the answer, the next 6 from the step that finds and
  * gets the commits, and `lost` from a later invocation of the run.
+ * `not-confirmed` is for an entry of a listed owner whose readers code did
+ * not confirm, and `commit-not-confirmed` for a commit that GitHub did not
+ * confirm (R4, R7, TD10 of the related repositories of a listed owner).
  */
-export const namedCauses = ['malformed', 'no-source', 'outside-list', 'needs-exact', 'duplicate', 'limit'] as const;
+export const namedCauses = ['malformed', 'no-source', 'outside-list', 'needs-exact', 'duplicate', 'limit', 'not-confirmed'] as const;
 export type NamedCause = (typeof namedCauses)[number];
-export const resolvedCauses = ['unresolved', 'not-found', 'unreachable', 'timeout', 'checkout'] as const;
+export const resolvedCauses = ['unresolved', 'not-found', 'unreachable', 'timeout', 'checkout', 'commit-not-confirmed'] as const;
 export type ResolvedCause = (typeof resolvedCauses)[number];
 export const relatedCauses = [...namedCauses, ...resolvedCauses, 'lost'] as const;
 export type RelatedCause = (typeof relatedCauses)[number];
+
+/** The visibilities that GitHub gives a repository (R4 of the related repositories of a listed owner). */
+export const visibilities = ['public', 'internal', 'private'] as const;
+export type Visibility = (typeof visibilities)[number];
+
+/** What permits an accepted entry (R10 of the related repositories of a listed owner): an exact identity or a wildcard pattern of the permitted list, or a listed owner. */
+export const relatedPermissions = ['exact', 'wildcard', 'owner'] as const;
+export type RelatedPermission = (typeof relatedPermissions)[number];
 
 /** The kinds of a revision an entry gives, and of the text that states the relation (Table 2 of the design). */
 export const relatedRevisionKinds = ['commit', 'tag', 'branch', 'pull-request'] as const;

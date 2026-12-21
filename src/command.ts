@@ -1037,6 +1037,8 @@ async function review(values: Values, io: CommandIo, root: string, worktree: str
       // A fixer's snapshot command runs this same entry: the bundle, or this file from the sources.
       engineEntry: io.engineEntry ?? sourceEntry,
       environment: io.environment,
+      // Made only when the run asks GitHub about a related repository, from pass 1 as it reads the files then, with the token of the command, which no worker gets (R12 of the related repositories of a listed owner).
+      github: () => githubOf(source.scopeSettings(), io, worktree),
       log: (line) => io.stderr(`${line}\n`),
     });
     return reviewEnded(outcome, io);

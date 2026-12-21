@@ -16,7 +16,7 @@ import type { RunState } from '../checkpoint/fold.ts';
 import { poolCandidates, type CandidateState, type ReviewState } from '../checkpoint/review-fold.ts';
 import { lastSurvey } from '../checkpoint/survey-state.ts';
 import type { ArtifactReference, EvidenceStore } from '../evidence/store.ts';
-import { hasDocuments } from '../checkpoint/related-state.ts';
+import { hasDocuments, namedVersion } from '../checkpoint/related-state.ts';
 import { checkNamerAnswer, type NamerCheckInput } from '../related/names.ts';
 import type { AssembledRole } from '../roles/assemble.ts';
 import type { InvocationInput } from '../runtime/contract.ts';
@@ -861,7 +861,7 @@ export function matchedDecisions(output: DeciderOutput | DeciderOutputV2, findin
 export interface ContributionContext extends AnswerContext {
   readonly survey: () => SurveyInputs;
   readonly claimsLost: boolean;
-  readonly related?: () => Omit<NamerCheckInput, 'permitted'>;
+  readonly related?: () => Omit<NamerCheckInput, 'permitted' | 'owners'>;
 }
 
 /**
@@ -912,7 +912,7 @@ type ContributionEvent =
   | { readonly kind: 'ranking.recorded'; readonly version: 1; readonly payload: RankingRecorded }
   | { readonly kind: 'decisions.recorded'; readonly version: 3; readonly payload: DecisionsRecordedV3 }
   | { readonly kind: 'decisions.recorded'; readonly version: 4; readonly payload: DecisionsRecordedV4 }
-  | { readonly kind: 'related.named'; readonly version: 1 | 2; readonly payload: RelatedNamed }
+  | { readonly kind: 'related.named'; readonly version: 1 | 2 | 3; readonly payload: RelatedNamed }
   | ExplanationEvent;
 
 /** The candidates of a finder or of the sweep, which give no account of the change, at the one version a run records its candidates at: 3 in a run that assesses the risk of its change, and 2 before (TD5 of the risk of a change). */
@@ -936,9 +936,9 @@ function contributionEvent(unit: Unit, receipt: WorkerReceipt, review: ReviewSta
     }
     case 'related': {
       // The check gives each entry a cause and refuses no entry; the schema alone refuses an answer (R5, R6 of a review that reads related repositories).
-      if (context.related === undefined || review.related === null) throw new Error('The namer\'s answer is checked against the texts of the change and the permitted list, and was given neither');
-      const checked = checkNamerAnswer(receipt.output as NamerOutput | IndexedNamerOutput, { ...context.related(), permitted: review.related.permitted });
-      return { kind: 'related.named', version: hasDocuments(review.related) ? 2 : 1, payload: { workerId: receipt.workerId, ...checked } };
+      if (context.related === undefined || review.related === null) throw new Error('The namer\'s answer is checked against the texts of the change and the 2 lists, and was given neither');
+      const checked = checkNamerAnswer(receipt.output as NamerOutput | IndexedNamerOutput, { ...context.related(), permitted: review.related.permitted, owners: review.related.owners });
+      return { kind: 'related.named', version: namedVersion(review.related), payload: { workerId: receipt.workerId, ...checked } };
     }
     case 'triage': {
       // The launcher held the answer to the schema of the run's triage (`unitOutputSchema`).

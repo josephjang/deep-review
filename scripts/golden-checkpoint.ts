@@ -3654,31 +3654,35 @@ try {
       });
     });
   });
+  /** The survey of a fix run of no pull request, with its 4 checks planned from the answer, whose worker is `workerKey`. */
+  const surveyedFixRun = (history: ReviewHistory, workerKey: string): void => {
+    history.phaseV6('survey', () => {
+      history.launch(workerKey, 'surveyor survey:survey');
+      history.finishWorker(workerKey);
+      history.add('survey.recorded', {
+        workerId: history.id(workerKey),
+        conventions: [],
+        userRules: [],
+        checks: [
+          { kind: 'build', command: comparedChecks.build, basis: 'stated', source: { path: 'package.json', quote: '"build"' }, missingTool: null, reason: null },
+          { kind: 'typecheck', command: null, basis: null, source: null, missingTool: null, reason: 'the project has no type checker' },
+          { kind: 'lint', command: null, basis: null, source: null, missingTool: null, reason: 'the project has no linter' },
+          { kind: 'test', command: comparedChecks.test, basis: 'stated', source: { path: 'package.json', quote: '"test"' }, missingTool: null, reason: null },
+        ],
+        note: '',
+      });
+      history.add('checks.planned', { checks: [
+        { kind: 'build', command: comparedChecks.build, origin: 'survey', layer: null, reason: null, source: { path: 'package.json', quote: '"build"', basis: 'stated' } },
+        { kind: 'typecheck', command: null, origin: 'none', layer: null, reason: 'the project has no type checker', source: null },
+        { kind: 'lint', command: null, origin: 'none', layer: null, reason: 'the project has no linter', source: null },
+        { kind: 'test', command: comparedChecks.test, origin: 'survey', layer: null, reason: null, source: { path: 'package.json', quote: '"test"', basis: 'stated' } },
+      ] }, 3);
+    });
+  };
   const failedRun = checkpoint.createRun({ worktree: '/fixture/related-failed' });
   const failed = new ReviewHistory(checkpoint, failedRun.id, checkpoint.append(failedRun.id, failedRun.lastSequence, [{ kind: 'scope.captured', version: 2, payload: { ...fixScope, request: { paths: [], exclude: [] }, excluded: { paths: [], count: 0 } } }]).lastSequence);
   failed.add('review.configured', withRelatedSettings({ ...documentedConfiguration, roles: [...documentedConfiguration.roles, assessorRole], settings: responseSettings(documentedConfiguration.settings) }, []), 19);
-  failed.phaseV6('survey', () => {
-    failed.launch('2901', 'surveyor survey:survey');
-    failed.finishWorker('2901');
-    failed.add('survey.recorded', {
-      workerId: failed.id('2901'),
-      conventions: [],
-      userRules: [],
-      checks: [
-        { kind: 'build', command: comparedChecks.build, basis: 'stated', source: { path: 'package.json', quote: '"build"' }, missingTool: null, reason: null },
-        { kind: 'typecheck', command: null, basis: null, source: null, missingTool: null, reason: 'the project has no type checker' },
-        { kind: 'lint', command: null, basis: null, source: null, missingTool: null, reason: 'the project has no linter' },
-        { kind: 'test', command: comparedChecks.test, basis: 'stated', source: { path: 'package.json', quote: '"test"' }, missingTool: null, reason: null },
-      ],
-      note: '',
-    });
-    failed.add('checks.planned', { checks: [
-      { kind: 'build', command: comparedChecks.build, origin: 'survey', layer: null, reason: null, source: { path: 'package.json', quote: '"build"', basis: 'stated' } },
-      { kind: 'typecheck', command: null, origin: 'none', layer: null, reason: 'the project has no type checker', source: null },
-      { kind: 'lint', command: null, origin: 'none', layer: null, reason: 'the project has no linter', source: null },
-      { kind: 'test', command: comparedChecks.test, origin: 'survey', layer: null, reason: null, source: { path: 'package.json', quote: '"test"', basis: 'stated' } },
-    ] }, 3);
-  });
+  surveyedFixRun(failed, '2901');
   relatedPhase(failed, 1, () => {
     for (const tag of ['2940', '2941']) {
       failed.launch(tag, 'namer related:related');
@@ -3870,6 +3874,72 @@ try {
   const ownedRun = checkpoint.createRun({ worktree: '/fixture/owner-list-fix' });
   const owned = checkpoint.append(ownedRun.id, ownedRun.lastSequence, [{ kind: 'scope.captured', version: 2, payload: { ...fixScope, request: { paths: [], exclude: [] }, excluded: { paths: [], count: 0 } } }]);
   new ReviewHistory(checkpoint, ownedRun.id, owned.lastSequence).add('review.configured', withOwners({ ...documentedConfiguration, roles: [...documentedConfiguration.roles, assessorRole], settings: responseSettings(documentedConfiguration.settings) }, permitted), 25);
+  // Two runs with an answer of the namer under an owner list (R3 to R9 of the
+  // related repositories of a listed owner). In the first, a read-only run of
+  // the pull request with the empty permitted list, 6 entries wait. GitHub
+  // gives 3 visibilities for them and none for a fourth repository, the
+  // repository under review needs none, and GitHub does not confirm the
+  // commit of one accepted entry. The second is a run of no pull request, in
+  // which the listed owner permits an entry with no answer of GitHub.
+  const withReaders = <T extends { readonly settings: { readonly values: object } }>(configuration: T, list: readonly string[]) => ({
+    ...configuration, settings: { ...configuration.settings, values: { ...configuration.settings.values, 'related.context': [], 'related.owners': list } },
+  });
+  relatedOnly('/fixture/owner-list-readers', '35', (history) => {
+    relatedPhase(history, 1, () => {
+      history.launch('3540', 'namer related:related');
+      history.finishWorker('3540');
+      const client = entry('github.com/fixture/client', { kind: 'tag', name: 'v1.0.0' }, pullSource('Port the parser of fixture/client v1.0.0'), 'waits');
+      history.add('related.named', {
+        workerId: history.id('3540'),
+        entries: [
+          client,
+          entry('github.com/fixture/tools', null, commitSource('Needs fixture/tools'), 'waits'),
+          entry('github.com/partner/shared', { kind: 'branch', name: 'main' }, fileSource('The format is in partner/shared.'), 'waits', { base: true, change: true }),
+          entry('github.com/fixture/changed', { kind: 'commit', name: '5'.repeat(40) }, pullSource(`Restores fixture/changed@${'5'.repeat(40)}`), 'waits'),
+          client,
+          entry('github.com/fixture/gone', null, pullSource('see fixture/gone'), 'waits'),
+          entry('git.example.com/shop/ledger', null, pullSource('the ledger in shop/ledger reads the same table'), 'not-confirmed'),
+          entry('gitlab.com/other/lib', { kind: 'tag', name: 'v1.0.0' }, pullSource('Port the parser from other/lib v1.0.0'), 'outside-list'),
+        ],
+        note: '',
+      }, 3);
+      history.add('related.readers', {
+        repositories: [
+          { repository: 'github.com/fixture/client', visibility: 'public', detail: null },
+          { repository: 'github.com/fixture/tools', visibility: 'private', detail: null },
+          { repository: 'github.com/partner/shared', visibility: 'internal', detail: null },
+          { repository: 'github.com/fixture/changed', visibility: 'internal', detail: null },
+          { repository: 'github.com/fixture/gone', visibility: null, detail: 'GitHub answered with status 404: Not Found' },
+        ],
+        entries: [
+          { place: 1, state: 'accepted' },
+          { place: 2, state: 'not-confirmed' },
+          { place: 3, state: 'accepted' },
+          { place: 4, state: 'accepted' },
+          { place: 5, state: 'duplicate' },
+          { place: 6, state: 'not-confirmed' },
+        ],
+      });
+      history.add('related.resolved', {
+        entries: [
+          { place: 1, commit: '1'.repeat(40), by: 'remote', cause: null, detail: null },
+          { place: 3, commit: null, by: null, cause: 'commit-not-confirmed', detail: 'GitHub answered with status 404: Not Found' },
+          { place: 4, commit: '5'.repeat(40), by: 'text', cause: null, detail: null },
+        ],
+        fetches: [{ place: 1, from: 'remote', startedAt: time(1), endedAt: time(2) }, { place: 4, from: 'local', startedAt: time(2), endedAt: time(3) }],
+      }, 2);
+    });
+  }, { configuration: withReaders(withOwners(minorConfiguration, []), ['github.com/fixture', 'github.com/partner', 'git.example.com/shop']), version: 26 });
+  const localRun = checkpoint.createRun({ worktree: '/fixture/owner-list-local' });
+  const local = new ReviewHistory(checkpoint, localRun.id, checkpoint.append(localRun.id, localRun.lastSequence, [{ kind: 'scope.captured', version: 2, payload: { ...fixScope, request: { paths: [], exclude: [] }, excluded: { paths: [], count: 0 } } }]).lastSequence);
+  local.add('review.configured', withReaders(withOwners({ ...documentedConfiguration, roles: [...documentedConfiguration.roles, assessorRole], settings: responseSettings(documentedConfiguration.settings) }, []), ['git.example.com/shop']), 25);
+  surveyedFixRun(local, '3601');
+  relatedPhase(local, 1, () => {
+    local.launch('3640', 'namer related:related');
+    local.finishWorker('3640');
+    local.add('related.named', { workerId: local.id('3640'), entries: [entry('git.example.com/shop/ledger', null, commitSource('the ledger in shop/ledger reads the same table'))], note: '' }, 3);
+    local.add('related.resolved', { entries: [{ place: 1, commit: '1'.repeat(40), by: 'remote', cause: null, detail: null }], fetches: [{ place: 1, from: 'remote', startedAt: time(1), endedAt: time(2) }] }, 2);
+  });
   const evidence = checkpoint.evidence.put('fixture evidence\r\nwith two lines\n');
   const expected = { runs: checkpoint.listRuns(), evidence: [evidence, scope.patch, finish.stdout, finish.stderr] };
   writeFileSync(join(output, 'expected.json'), `${JSON.stringify(expected, null, 2)}\n`);

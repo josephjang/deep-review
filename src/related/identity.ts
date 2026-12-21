@@ -96,6 +96,12 @@ export function ownerOf(identity: string): string | null {
   return end < 0 ? null : comparableIdentity(`${parsed.host}/${parsed.path.slice(0, end)}`);
 }
 
+/** Whether the owner of an identity is in an owner list, with no difference of case (R3 of the related repositories of a listed owner): only that whole owner, so a listed group permits no repository of its subgroups. */
+export function ownerListed(owners: readonly string[], identity: string): boolean {
+  const owner = ownerOf(identity);
+  return owner !== null && owners.some((listed) => comparableIdentity(listed) === owner);
+}
+
 /**
  * Why `text` is not an owner of the owner list (R1, TD8 of the related
  * repositories of a listed owner), or null when it is one: an identity with
@@ -109,6 +115,9 @@ export function ownerProblem(text: string): string | null {
   if (parsed.identity.path.split('/').length >= maxPathSegments) return `the path of an owner has 1 to ${String(maxPathSegments - 1)} segments, since the path of its repository has one more`;
   return null;
 }
+
+/** The identity of the repository of a pull request as the run recorded it. */
+export const pullRequestIdentity = (pullRequest: { readonly host: string; readonly owner: string; readonly repository: string }): string => `${pullRequest.host}/${pullRequest.owner}/${pullRequest.repository}`;
 
 /** The identity in the form the record keeps: its host in lower case and its path as given; the text itself when it is not an identity. */
 export function normalIdentity(text: string): string {
@@ -150,6 +159,50 @@ export function matchesPattern(pattern: string, identity: string): boolean {
   if ('problem' in parsedPattern || parsedIdentity === null) return false;
   if (parsedPattern.identity.host !== parsedIdentity.host) return false;
   return pathExpression(parsedPattern.identity.path).test(parsedIdentity.path.toLowerCase());
+}
+
+/** A text with each run of white space changed to one space, as the check compares a quote with its text. */
+export const spaced = (text: string): string => text.replaceAll(/\s+/g, ' ');
+
+/**
+ * Whether `text` names the path of the identity or the last segment of
+ * that path as a whole word, with no difference of case (PD21 of the
+ * requirements). Letters of the name inside a longer word name nothing:
+ * "rapid" does not name `api`.
+ */
+export function namesRepository(text: string, repository: string): boolean {
+  const identity = parseIdentity(repository);
+  if (identity === null) return false;
+  const words = spaced(text).toLowerCase();
+  const path = identity.path.toLowerCase();
+  return namesWhole(words, path) || namesWhole(words, path.split('/').at(-1)!);
+}
+
+/** A letter, a digit, `-` or `_`: a character that continues a word of a name. */
+const nameCharacter = /^[\p{L}\p{N}_-]$/u;
+
+/**
+ * Whether `text` holds `name` as a whole word: the character before it and
+ * the character after it, where there is one, are no character of a name.
+ * A `.` is a character of a name only when a letter or a digit follows it,
+ * so a name at the end of a sentence, as in "a copy of CPython.", counts.
+ * The suffix `.git` of a clone address ends a name, as in
+ * `https://github.com/python/cpython.git` and in a file `.gitmodules`.
+ */
+function namesWhole(text: string, name: string): boolean {
+  const continues = (at: number): boolean => {
+    const character = text[at];
+    if (character === undefined) return false;
+    if (character === '.') {
+      if (text.startsWith('.git', at) && !continues(at + '.git'.length)) return false;
+      return /^[\p{L}\p{N}]$/u.test(text[at + 1] ?? '');
+    }
+    return nameCharacter.test(character);
+  };
+  for (let at = text.indexOf(name); at !== -1; at = text.indexOf(name, at + 1)) {
+    if (!continues(at - 1) && !continues(at + name.length)) return true;
+  }
+  return false;
 }
 
 /** The kinds of a revision an entry can give (Table 2 of the design). */

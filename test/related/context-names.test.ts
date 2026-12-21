@@ -16,7 +16,7 @@ type Entry = IndexedNamerOutput['entries'][number];
 const file: Entry = { ...policyEntry, source: { ...policyEntry.source, kind: 'file', path: 'README.md', document: null } };
 function check(entries: Entry[], permitted = [identity]) {
   return checkNamerAnswer({ entries, note: '' }, {
-    permitted, commits: [{ commit, message: policyQuote }], pullRequest: { title: policyQuote, body: null },
+    permitted, owners: [], reviewed: null, commits: [{ commit, message: policyQuote }], pullRequest: { title: policyQuote, body: null },
     fileOf: () => ({ base: policyQuote, change: null }),
     documentText: (number) => number === 'C1D2' ? policyQuote + ' ' + 'x'.repeat(301) : null,
   });
@@ -30,7 +30,7 @@ describe('a policy as the fourth namer source', () => {
     let available = true;
     let corrupt = false;
     const input = {
-      permitted: [identity], commits: [], pullRequest: null, fileOf: () => assert.fail('unexpected file'),
+      permitted: [identity], owners: [], reviewed: null, commits: [], pullRequest: null, fileOf: () => assert.fail('unexpected file'),
       documentText: () => {
         reads++;
         if (corrupt) throw new Error('Evidence corruption');

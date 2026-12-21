@@ -4584,7 +4584,33 @@ const relatedEntrySchemaV1 = z.strictObject({
 }).refine((entry) => entry.found === null || entry.source.kind === 'file', { message: 'only a file source records where the quote is', path: ['found'] });
 const relatedEntrySchemaV2 = z.strictObject({ ...relatedEntrySchemaV1.shape, source: relatedSourceSchemaV2 })
   .refine((entry) => entry.found === null || entry.source.kind === 'file');
-export type RelatedEntry = z.infer<typeof relatedEntrySchemaV2>;
+
+/**
+ * The vocabulary version 21 of the review events records (TD9 of the
+ * related repositories of a listed owner): version 20's words, with the
+ * cause of an entry whose readers code did not confirm, the cause of a
+ * commit that GitHub did not confirm, and the 3 visibilities of a
+ * repository. Frozen here for the reason `reviewVocabularyV1` is: a test
+ * holds it equal to today's vocabulary.
+ */
+export const reviewVocabularyV21 = {
+  ...reviewVocabularyV20,
+  namedCauses: [...reviewVocabularyV19.namedCauses, 'not-confirmed'],
+  resolvedCauses: [...reviewVocabularyV19.resolvedCauses, 'commit-not-confirmed'],
+  visibilities: ['public', 'internal', 'private'],
+} as const;
+
+const vocabularyV21 = reviewVocabularyV21;
+
+/**
+ * An entry of a run whose owner list has a value (R9 of the related
+ * repositories of a listed owner): version 2's, whose state can also be
+ * `waits`, for an entry whose last state needs an answer of GitHub or
+ * follows one that does, and the cause `not-confirmed`.
+ */
+const relatedEntrySchemaV3 = z.strictObject({ ...relatedEntrySchemaV2.shape, state: z.union([z.literal('accepted'), z.literal('waits'), z.enum(vocabularyV21.namedCauses)]) })
+  .refine((entry) => entry.found === null || entry.source.kind === 'file', { message: 'only a file source records where the quote is', path: ['found'] });
+export type RelatedEntry = z.infer<typeof relatedEntrySchemaV3>;
 
 /**
  * The answer of the namer and the result of its check (R4 to R6, R15),
@@ -4601,13 +4627,48 @@ export const relatedNamedV2 = z.strictObject({
   ...relatedNamedV1.shape,
   entries: z.array(relatedEntrySchemaV2).max(relatedLimitsV1.entries),
 }).refine((named) => named.entries.filter((entry) => entry.state === 'accepted').length <= relatedLimitsV1.read);
-export type RelatedNamed = z.infer<typeof relatedNamedV2>;
+/**
+ * The answer of the namer in a run whose owner list has a value (R9, TD3 of
+ * the related repositories of a listed owner), recorded before code asks
+ * GitHub: each state that is not `waits` is the last one, and
+ * `related.readers@1` gives the last state of each other entry. The limit
+ * of the accepted entries does not count one that waits.
+ */
+export const relatedNamedV3 = z.strictObject({
+  ...relatedNamedV1.shape,
+  entries: z.array(relatedEntrySchemaV3).max(relatedLimitsV1.entries),
+}).refine((named) => named.entries.filter((entry) => entry.state === 'accepted').length <= relatedLimitsV1.read, { message: `at most ${String(relatedLimitsV1.read)} entries are accepted`, path: ['entries'] });
+export type RelatedNamed = z.infer<typeof relatedNamedV3>;
 
 /** The full name of a commit of SHA-1, in lower case. */
 const relatedCommitSchemaV1 = z.string().regex(/^[0-9a-f]{40}$/);
 
 /** One line of detail of a failure: the first line of the error of git, with no user, password or path of a local clone. */
 const relatedDetailSchemaV1 = z.string().min(1).max(relatedLimitsV1.detail);
+
+/**
+ * What GitHub answered about the readers of the review, and the last state
+ * of each entry that waited (R4, R9 of the related repositories of a listed
+ * owner), recorded before code finds a commit: each repository that code
+ * asked for, in the order of the calls, with its visibility, or null with
+ * one line of detail; and each entry that waited, by its place in the
+ * answer from 1, with its last state. One answer has at most 20 entries, so
+ * code asks for at most 21 repositories, the one under review included.
+ */
+export const relatedReadersV1 = z.strictObject({
+  repositories: z.array(z.strictObject({
+    repository: z.string().max(relatedLimitsV1.repository).refine((identity) => identityProblem(identity) === null && normalIdentity(identity) === identity),
+    visibility: z.enum(vocabularyV21.visibilities).nullable(),
+    detail: relatedDetailSchemaV1.nullable(),
+  }).refine((answer) => (answer.visibility === null) === (answer.detail !== null), { message: 'the detail is recorded exactly with no visibility', path: ['detail'] }))
+    .max(relatedLimitsV1.entries + 1)
+    .refine((answers) => new Set(answers.map((answer) => comparableIdentity(answer.repository))).size === answers.length, { message: 'code asks for each repository once' }),
+  entries: z.array(z.strictObject({
+    place: z.number().int().min(1).max(relatedLimitsV1.entries),
+    state: z.enum(['accepted', 'duplicate', 'limit', 'not-confirmed']),
+  })).min(1).max(relatedLimitsV1.entries),
+}).refine((readers) => new Set(readers.entries.map((entry) => entry.place)).size === readers.entries.length, { message: 'each entry gets one last state', path: ['entries'] });
+export type RelatedReaders = z.infer<typeof relatedReadersV1>;
 
 export const contextLimitsV1 = { documents: 128, bytes: 1024 * 1024, listing: 16 * 1024 * 1024 } as const;
 export const contextCausesV1 = ['unresolved', 'not-found', 'unreachable', 'timeout', 'no-documents', 'document-limit', 'invalid-document', 'read-failed'] as const;
@@ -4655,6 +4716,14 @@ export const relatedContextV1 = z.union([
 ]);
 export type RelatedContext = z.infer<typeof relatedContextV1>;
 
+/** Which fields of a resolution are recorded together, at each version of it. */
+const refineResolution = (entry: { readonly commit: string | null; readonly by: string | null; readonly cause: string | null; readonly detail: string | null }, context: z.RefinementCtx): void => {
+  if ((entry.commit === null) !== (entry.by === null)) context.addIssue({ code: 'custom', message: 'a commit is recorded exactly with what gave it', path: ['by'] });
+  if ((entry.cause === null) !== (entry.detail === null)) context.addIssue({ code: 'custom', message: 'a cause is recorded exactly with its detail', path: ['detail'] });
+  if (entry.cause === null && entry.commit === null) context.addIssue({ code: 'custom', message: 'an entry has a commit, a cause or both', path: ['cause'] });
+  if (entry.cause !== null && (entry.cause === 'checkout') !== (entry.commit !== null)) context.addIssue({ code: 'custom', message: 'only the cause checkout keeps the commit', path: ['commit'] });
+};
+
 /**
  * What the step that finds and gets the commits gave one accepted entry
  * (R7 to R9): its place in the answer from 1, the full name of the commit
@@ -4668,13 +4737,10 @@ const relatedResolutionSchemaV1 = z.strictObject({
   by: z.enum(vocabularyV19.commitMarks).nullable(),
   cause: z.enum(vocabularyV19.resolvedCauses).nullable(),
   detail: relatedDetailSchemaV1.nullable(),
-}).superRefine((entry, context) => {
-  if ((entry.commit === null) !== (entry.by === null)) context.addIssue({ code: 'custom', message: 'a commit is recorded exactly with what gave it', path: ['by'] });
-  if ((entry.cause === null) !== (entry.detail === null)) context.addIssue({ code: 'custom', message: 'a cause is recorded exactly with its detail', path: ['detail'] });
-  if (entry.cause === null && entry.commit === null) context.addIssue({ code: 'custom', message: 'an entry has a commit, a cause or both', path: ['cause'] });
-  if (entry.cause !== null && (entry.cause === 'checkout') !== (entry.commit !== null)) context.addIssue({ code: 'custom', message: 'only the cause checkout keeps the commit', path: ['commit'] });
-});
-export type RelatedResolution = z.infer<typeof relatedResolutionSchemaV1>;
+}).superRefine(refineResolution);
+/** The same in a run whose owner list has a value, with the cause of a commit that GitHub did not confirm (R7, TD10 of the related repositories of a listed owner). */
+const relatedResolutionSchemaV2 = z.strictObject({ ...relatedResolutionSchemaV1.shape, cause: z.enum(vocabularyV21.resolvedCauses).nullable() }).superRefine(refineResolution);
+export type RelatedResolution = z.infer<typeof relatedResolutionSchemaV2>;
 
 /** One fetch of a commit into the store: the entry, where the objects came from, and its start and its end. */
 const relatedFetchSchemaV1 = z.strictObject({
@@ -4693,7 +4759,12 @@ export const relatedResolvedV1 = z.strictObject({
   entries: z.array(relatedResolutionSchemaV1).max(relatedLimitsV1.read),
   fetches: z.array(relatedFetchSchemaV1).max(relatedLimitsV1.read),
 }).refine((resolved) => new Set(resolved.entries.map((entry) => entry.place)).size === resolved.entries.length, { message: 'each entry is resolved once', path: ['entries'] });
-export type RelatedResolved = z.infer<typeof relatedResolvedV1>;
+/** The commits of the accepted entries in a run whose owner list has a value (R7, TD10 of the related repositories of a listed owner): version 1's fields, whose cause can be `commit-not-confirmed`. */
+export const relatedResolvedV2 = z.strictObject({
+  entries: z.array(relatedResolutionSchemaV2).max(relatedLimitsV1.read),
+  fetches: z.array(relatedFetchSchemaV1).max(relatedLimitsV1.read),
+}).refine((resolved) => new Set(resolved.entries.map((entry) => entry.place)).size === resolved.entries.length, { message: 'each entry is resolved once', path: ['entries'] });
+export type RelatedResolved = z.infer<typeof relatedResolvedV2>;
 
 /** The namer failed 2 times, and the run goes on with no related tree (R10). */
 export const relatedFailedV1 = z.strictObject({ reason: recordedTextSchema });
@@ -4785,8 +4856,9 @@ export const eventRegistry = defineRegistry({
   'publish.posted': { 1: { schema: publishPostedV1 }, 2: { schema: publishPostedV2 } },
   'publish.dropped': { 1: { schema: publishDroppedV1 } },
   'related.context': { 1: { schema: relatedContextV1 } },
-  'related.named': { 1: { schema: relatedNamedV1 }, 2: { schema: relatedNamedV2 } },
-  'related.resolved': { 1: { schema: relatedResolvedV1 } },
+  'related.named': { 1: { schema: relatedNamedV1 }, 2: { schema: relatedNamedV2 }, 3: { schema: relatedNamedV3 } },
+  'related.readers': { 1: { schema: relatedReadersV1 } },
+  'related.resolved': { 1: { schema: relatedResolvedV1 }, 2: { schema: relatedResolvedV2 } },
   'related.failed': { 1: { schema: relatedFailedV1 } },
   'related.lost': { 1: { schema: relatedLostV1 } },
   'related.cited': { 1: { schema: relatedCitedV1 } },

@@ -87,8 +87,10 @@ import { budgetBlocker, nextStep, truncated, type DueCheck, type Live, type Unit
 import { checkSettingWords, resolveChecks, surveyFailure, type SurveyInputs } from './survey.ts';
 import { claimPathPlaceholder, namerBodyOf, snapshotIndexPlaceholder, type ChangeMessages } from './tasks.ts';
 import { changeFileStates, type NamerCheckInput } from '../related/names.ts';
+import { RelatedHost } from '../related/host.ts';
+import { pullRequestIdentity } from '../related/identity.ts';
 import { citedTexts } from '../related/citations.ts';
-import { documentOf, hasDocuments } from '../checkpoint/related-state.ts';
+import { documentOf, hasDocuments, resolvedVersion } from '../checkpoint/related-state.ts';
 import { RelatedRun } from '../related/run.ts';
 import { treePath } from '../related/trees.ts';
 import type { ExpectedMatch } from './tree.ts';
@@ -251,6 +253,15 @@ export interface ReviewOptions {
   /** The scope of a new run, or of an active one that has none yet; a run that captured one keeps it. */
   readonly scope: ScopeSource;
   readonly environment?: NodeJS.ProcessEnv;
+  /**
+   * What makes the `gh` of the command, for the questions about the related
+   * repositories of a listed owner in a run of a pull request (R4, R7 of
+   * the related repositories of a listed owner): called at the first
+   * question of an invocation, so a run with no question needs no `gh`.
+   * With none, or when it throws, GitHub gives no answer and the run
+   * continues.
+   */
+  readonly github?: () => Gh;
   readonly scratchRoot?: string;
   /** The home directory the reviewer's own rules files are looked for under; the user's by default. */
   readonly home?: string;
@@ -643,7 +654,7 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
   let state = opened.state;
   const runId = state.id;
   const { release, capture, configure, continuation } = opened;
-  // A run of a pull request launches its workers and its checks without the variables that hold a token for gh, since they run the code of the change; only the engine's own calls of gh need them, and those are made before here (R15 of the review on the pull request).
+  // A run of a pull request launches its workers and its checks without the variables that hold a token for gh, since they run the code of the change; only the engine's own calls of gh need them, which are the reads of the pull request before here and the questions about related repositories, whose gh the command makes from its own environment (R15 of the review on the pull request; R9 of the related repositories of a listed owner).
   const ofPullRequest = (capture === null ? state.scope?.pullRequest ?? null : capture.pullRequest) !== null;
   const environment = ofPullRequest ? withoutVariables(commandEnvironment, ghTokenVariables, platform) : commandEnvironment;
   const inFlight = new Map<string, InFlight>();
@@ -692,7 +703,7 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
   const directories = claimsDirectories({ scratchBase, runId, worktree: options.worktree, state: () => state, caseInsensitive, command: (key, directory) => claimCommandFor(engineEntry, key, directory), log });
   const { claims } = directories;
   /** The texts the check of the namer's answer reads, given once the run's scope is known. */
-  let relatedTexts: (() => Omit<NamerCheckInput, 'permitted'>) | null = null;
+  let relatedTexts: (() => Omit<NamerCheckInput, 'permitted' | 'owners'>) | null = null;
   /** What turning a worker's work into events reads, from the fold as it is now. */
   const revisionContext = (): RevisionContext => ({ state, worktree: options.worktree, evidence: checkpoint.evidence, match: content.match, claims });
   // The git common directory, which the writer's task is cleaned of with the other places of the run, asked of git once, when a writer first launches (R11 of the review on the pull request).
@@ -874,6 +885,10 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
      * the phase related alone.
      */
     const relatedRun = once(() => new RelatedRun({ runId, checkpointRoot: checkpoint.root, worktree: options.worktree, environment, platform, clones: relatedClones(), log }));
+    /** The identity of the repository of the pull request, whose readers read the review, or null in a run of no pull request, which asks GitHub nothing (R4, R5 of the related repositories of a listed owner). */
+    const reviewedRepository = scope.pullRequest === null ? null : pullRequestIdentity(scope.pullRequest);
+    /** What asks GitHub about the related repositories of a listed owner in this invocation, with the `gh` that the command makes at the first call. */
+    const relatedHost = once(() => new RelatedHost(options.github));
     /**
      * The paths of `related.clones` as the settings give them now: each
      * invocation reads them again, since a path is a fact of the machine of
@@ -899,14 +914,14 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
     });
     /** Check quotes against the change, the pull request as the task gave
      * it, both states of each file and the exact documents in the index. */
-    relatedTexts = (): Omit<NamerCheckInput, 'permitted'> => {
+    relatedTexts = (): Omit<NamerCheckInput, 'permitted' | 'owners'> => {
       const messages = changeMessages();
       const related = state.review!.related!;
       const documentText = (number: string): string | null => {
         const doc = documentOf(related, number);
         return doc === undefined ? null : checkpoint.evidence.read(doc.blob).toString('utf8');
       };
-      return { ...(hasDocuments(related) ? { documentText } : {}), commits: messages.kind === 'read' ? messages.messages : [], pullRequest: pullRequestText(), fileOf: changeFileStates(options.worktree, scope, changeShapeOf(scope) !== 'commit') };
+      return { ...(hasDocuments(related) ? { documentText } : {}), reviewed: reviewedRepository, commits: messages.kind === 'read' ? messages.messages : [], pullRequest: pullRequestText(), fileOf: changeFileStates(options.worktree, scope, changeShapeOf(scope) !== 'commit') };
     };
     const blocks: { survey?: string; namer?: string; rest?: string; withChange?: string; lost?: number } = {};
     /**
@@ -1136,13 +1151,21 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
           log(`phase related: ${step.repository}: ${payload.cause ?? String(payload.documents.length) + ' context documents'}`);
           break;
         }
+        case 'check-readers': {
+          // Code asks GitHub who can read the repository of each entry that only a listed owner permits, after the answer of the namer is on the record and before it finds a commit (R4, R9 of the related repositories of a listed owner). Other persons can read the log of a workflow, so a line says neither the visibility nor why there is none (R11, TD6 of it).
+          if (reviewedRepository === null) throw new Error(`Run ${runId} has an entry that waits for the readers of a review and no pull request`);
+          const { payload, settled } = relatedHost().checkReaders(state.review!.related!, reviewedRepository);
+          state = append(checkpoint, state, [{ kind: 'related.readers', version: 1, payload }]);
+          for (const entry of settled) log(`phase related: entry ${String(entry.place)}: ${entry.byReaders ? `code ${entry.state === 'accepted' ? 'confirmed' : 'did not confirm'} that each reader of the review can read the repository` : entry.state}`);
+          break;
+        }
         case 'resolve-related': {
-          // Code finds and gets the commit of each accepted entry and makes its tree, after each fetch, before the triage starts (R7 to R9, TD3 of a review that reads related repositories).
-          const resolved = await relatedRun().resolve(state.review!.related!);
+          // Code finds and gets the commit of each accepted entry and makes its tree, after each fetch, before the triage starts (R7 to R9, TD3 of a review that reads related repositories). In a run of a pull request, GitHub confirms the commit of each entry that a listed owner permitted (R7 of the related repositories of a listed owner).
+          const resolved = await relatedRun().resolve(state.review!.related!, reviewedRepository === null ? null : relatedHost().confirmCommits());
           const read = resolved.entries.filter((entry) => entry.cause === null).length;
           log(`phase related: ${String(read)} related repositor${read === 1 ? 'y' : 'ies'} read${resolved.entries.length === read ? '' : `, ${String(resolved.entries.length - read)} not read`}`);
           for (const entry of resolved.entries) if (entry.cause !== null) log(`phase related: entry ${String(entry.place)}: ${entry.cause}: ${entry.detail ?? ''}`);
-          state = append(checkpoint, state, [{ kind: 'related.resolved', version: 1, payload: resolved }]);
+          state = append(checkpoint, state, [{ kind: 'related.resolved', version: resolvedVersion(state.review!.related!), payload: resolved }]);
           break;
         }
         case 'plan-second-round': {
