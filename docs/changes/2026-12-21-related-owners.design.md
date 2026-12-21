@@ -165,7 +165,7 @@ A later invocation that makes a lost tree again uses the recorded commit, which 
 
 On `related.readers@1`, the fold writes the last state of each entry into `named.entries` of `RelatedState`, and it keeps the payload as the new field `readers`. Thus each reader of the entries reads one list with last states, as before this change. The step `resolve-related` then resolves each accepted entry of that list, and the fold examines `related.resolved` against the same list.
 
-Each form of `report` refuses a run with no finished report, and the phase `related` ends before a report. So no surface shows an entry with `waits`, and that state gets no words.
+Each form of `report` refuses a run with no finished report, and the phase `related` ends before a report. So no surface shows an entry with `waits`, and that state gets no words. `rejectedEntries` leaves such an entry out, so the type of a cause does not contain `waits`.
 
 A new function, `permittedBy`, in `src/checkpoint/related-state.ts` says what permitted an accepted entry. It examines these cases in this order:
 
@@ -221,7 +221,7 @@ Table 3. The words of the cause `not-confirmed`.
 
 An entry with `not-confirmed` is a part of the gap that the 2 causes `outside-list` and `needs-exact` make. The action of that gap does not change: it gives the line to add to `related.repositories` (PD14 of the requirements). For a gap with such an entry, the text gets one more sentence. It tells a person to add the exact identity only if the code of the repository can go to each reader. A gap with no such entry has the same bytes as before this change.
 
-The JSON form of the brief gets its next version, 11. For each related tree, it gives the value of `permittedBy`. Its entries can have the 2 new causes. It also gives the list `repositories` of `related.readers@1` as recorded, with each visibility. A program on the machine of the operator reads this form, and no command posts it.
+The JSON form of the brief gets its next version, 11. The schemas of the older versions keep their list of causes, so they do not get the 2 new ones. For each related tree, it gives the value of `permittedBy`. Its entries can have the 2 new causes. It also gives the list `repositories` of `related.readers@1` as recorded, with each visibility. A program on the machine of the operator reads this form, and no command posts it.
 
 ### The context documents (R6)
 
@@ -258,9 +258,9 @@ Two places of the README give the switch that stops each read, and each skill gi
 The work has these commits, in this order:
 
 1. The setting: `ownerOf`, `ownerProblem`, `related.owners`, the record of the settings, and `review.configured@25` and `@26`. It also has the phase for one of the 2 lists, and the task of the namer.
-2. The check and the step: the 2 new inputs, `waits`, `not-confirmed`, `settleReaders`, `check-readers`, the 2 calls to GitHub, `permittedBy`, the 2 events and their fold.
+2. The check and the step: the 2 new inputs, `waits`, `not-confirmed`, `settleReaders`, `check-readers`, the 2 calls to GitHub, `permittedBy`, the 3 events and their fold. It also has the words of the 2 new causes on each surface, because each table of words must have an entry for each cause.
 3. The contract test of resumable runs for the 2 stops of the test strategy.
-4. The words: the report, the gaps, the scope block, the review in 2 languages and the JSON form.
+4. The words that say what permitted a tree, in the report and in the review in 2 languages, and version 11 of the JSON form.
 5. The README, the 2 skills and `dist/`.
 
 Commit 2 is one commit, because a record with `waits` needs the step that gives its last state. Commits 1 and 2 each add one golden fixture.
