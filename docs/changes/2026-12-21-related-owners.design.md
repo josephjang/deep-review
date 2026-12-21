@@ -98,7 +98,7 @@ A run of this change can have the empty permitted list. The section "The permitt
 
 ### The check in 2 steps (R3 to R6, R8)
 
-`NamerCheckInput` gets 2 fields. `owners` is the owner list. `reviewed` is the identity of the repository under review, or null. The input already has `pullRequest`, which is null in a run with no pull request.
+`NamerCheckInput` gets 2 fields. `owners` is the owner list. `reviewed` is the identity of the repository of the pull request, which `scope.captured@3` gives, or null in a run with no pull request. The input already has `pullRequest`, which is null in such a run too.
 
 `checkNamerAnswer` changes only for an entry that the permitted list does not permit. Before this change, such an entry gets `outside-list` or `needs-exact`. With this change, the function first examines the owner of the entry. When that owner is not a listed owner, the entry gets the cause of before this change. For a listed owner, the function examines these cases in this order:
 
@@ -117,9 +117,9 @@ When the function needs a visibility that it does not have, it gives the identit
 
 ### `related.named@3` (R9)
 
-Version 3 of `related.named` adds 3 things to version 2. The state of an entry can be `waits`. The cause of an entry can be `not-confirmed`. And the payload has the field `reviewed`, the identity that the check used, or null. The schema keeps the limit of 5 accepted entries, and it does not count an entry that waits. The fold examines that limit again with the next event.
+Version 3 of `related.named` adds 2 values to version 2: the state `waits` and the cause `not-confirmed`. The schema keeps the limit of 5 accepted entries, and it does not count an entry that waits. The fold examines that limit again with the next event.
 
-The engine of this change writes version 3 for each run ([TD3](#td3-each-run-of-this-engine-records-relatednamed-at-version-3)). The fold reads versions 1 and 2 as before this change, with `reviewed` as null.
+The engine writes version 3 for a run whose recorded owner list has a value ([TD3](#td3-only-a-run-with-an-owner-list-records-relatednamed-at-version-3)). Each other run gets version 1 or 2, as before this change. The fold requires the version that this rule gives.
 
 ### The step `check-readers` and `related.readers@1` (R4, R9, R12)
 
@@ -263,9 +263,11 @@ The requirements say that the run records the answer of the namer before code as
 
 `duplicate` and `limit` use the accepted entries before an entry. When an earlier entry waits, code does not know these 2 states yet. The design examined a record of states that can change later. It rejects that, because a state on the ledger is then not the last state. With this decision, each state of `related.named@3` that is not `waits` is the last state. `settleReaders` gives the last state of each other entry in one pass.
 
-### TD3: Each run of this engine records `related.named` at version 3
+### TD3: Only a run with an owner list records `related.named` at version 3
 
-Before this change, the engine writes version 2 only for a run with context documents. The design examined version 3 only for an answer with an entry that waits. It rejects that, because the field `reviewed` is a fact of each check. A run with the empty owner list gets the same states as before this change, in a record of version 3.
+Only a run with an owner list can have an entry with one of the 2 new values. Before this change, the version also follows from the record: it is 2 for a run with context documents, and 1 for each other run. With this rule, a run that an older engine started keeps its version when this engine continues it.
+
+The design examined a field with the identity of the repository under review in each such event. It rejects that field. In a run of a pull request, `scope.captured@3` already gives that identity. In a run with no pull request, no rule uses it.
 
 ### TD4: Code computes what permitted an entry from the record
 
