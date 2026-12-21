@@ -400,6 +400,12 @@ export function namerTask(input: NamerTaskInput): string {
   const permission = indexed
     ? `This list governs target code alone. In a pattern, \`*\` matches any characters of one part of a path and \`**\` matches any number of parts. A quote from context needs an exact target permission${owned ? ' or a target of an owner of the owner list below' : ''}. A wildcard can count only for a separate quote from a file at the reviewed base. Name relevant targets outside the list too.`
     : `The run reads only a repository that a pattern of this list matches${owned ? ' or a repository of an owner of the owner list below' : ''}. In a pattern, \`*\` matches any characters of one part of a path, and \`**\` matches any number of parts. Name a repository outside the list too when a text states the relation: the report shows it.`;
+  // The empty permitted list keeps the request for repositories outside the lists, so the report gives the line to add for each (R14 of the related repositories).
+  const emptyList = [
+    'The permitted list is empty.',
+    ...(owned ? [indexed ? 'A quote from context needs a target of an owner of the owner list below.' : 'The run reads only a repository of an owner of the owner list below.'] : []),
+    indexed ? `Name relevant targets outside the ${owned ? '2 lists' : 'list'} too.` : `Name a repository outside the ${owned ? '2 lists' : 'list'} too when a text states the relation: the report shows it.`,
+  ].join(' ');
   const ownerList = owned ? [
     '',
     '### The owner list',
@@ -419,7 +425,7 @@ export function namerTask(input: NamerTaskInput): string {
     '',
     '### The permitted list',
     '',
-    ...(input.permitted.length === 0 ? ['The permitted list is empty.'] : [permission, '', ...input.permitted.map((pattern) => `- ${codeSpan(pattern)}`)]),
+    ...(input.permitted.length === 0 ? [emptyList] : [permission, '', ...input.permitted.map((pattern) => `- ${codeSpan(pattern)}`)]),
     ...ownerList,
     '',
     '### The commit messages of the change',
