@@ -518,7 +518,11 @@ describe('the namer\'s task (the section "The task of the namer" of a review tha
       // The rest of the task is the task of before the list existed.
       assert.equal(task.replace(words, old).replace(`${section.replace('### The commit messages of the change', '')}`, ''), before);
       const empty = namerTask({ ...base, index, permitted: [], owners });
-      assert.ok(empty.includes(`### The permitted list\n\nThe permitted list is empty.\n\n${section}`), empty);
+      // The empty permitted list still asks for repositories outside the 2 lists, so the report gives the line to add for each (R14 of the related repositories).
+      const emptyWords = index === null
+        ? 'The permitted list is empty. The run reads only a repository of an owner of the owner list below. Name a repository outside the 2 lists too when a text states the relation: the report shows it.'
+        : 'The permitted list is empty. A quote from context needs a target of an owner of the owner list below. Name relevant targets outside the 2 lists too.';
+      assert.ok(empty.includes(`### The permitted list\n\n${emptyWords}\n\n${section}`), empty);
       assert.doesNotMatch(empty, /a pattern of this list matches|exact target permission/);
     }
   });

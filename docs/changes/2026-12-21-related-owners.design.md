@@ -98,7 +98,7 @@ Two descriptions of settings name only the permitted list now. The one of `relat
 
 Two sentences of the section "The permitted list" are not true with an owner list. One says that the run reads only a repository that a pattern of the list matches. The other is for a run with context documents, and it says that a quote from them needs an exact target permission. When the owner list has a value, each of them also names the owner list as a permission.
 
-A run of this change can have the empty permitted list. The section "The permitted list" then has one line, which says that the list is empty. A run with the empty owner list gets the task of before this change, with the same bytes.
+A run of this change can have the empty permitted list. The section "The permitted list" then has one line. It says that the list is empty, and that the run reads only a repository of an owner of the owner list, or in a run with context documents that a quote from them needs a target of such an owner. It still asks the namer to name a repository outside the 2 lists, so the report gives the line to add for each (R14 of the related repositories). A run with the empty owner list gets the task of before this change, with the same bytes.
 
 ### The check in 2 steps (R3 to R6, R8)
 
