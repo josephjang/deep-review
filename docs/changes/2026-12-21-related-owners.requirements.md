@@ -37,7 +37,7 @@ Thus a wildcard pattern permits only an entry whose quoted words are in a file a
 
 ### The reason is not true for each repository
 
-GitHub gives each repository one visibility: `public`, `private` or `internal`. Each person can read a `public` repository. Each member of an enterprise can read each `internal` repository of that enterprise, and no person outside the enterprise can read one. The documents of GitHub say so ([About repositories](https://docs.github.com/en/enterprise-cloud@latest/repositories/creating-and-managing-repositories/about-repositories)).
+GitHub gives each repository one visibility: `public`, `private` or `internal`. Each person can read a `public` repository. The members of an enterprise can read each `internal` repository of that enterprise, and no person outside the enterprise can read one. The documents of GitHub say so ([About repositories](https://docs.github.com/en/enterprise-cloud@latest/repositories/creating-and-managing-repositories/about-repositories)). They name one exception, the guest collaborator, and [RK11](#rk11-a-guest-collaborator-reads-code-of-an-internal-repository) gives it.
 
 Thus 2 cases give no reader new code. In the first case, the related repository is `public`. In the second case, the related repository and the repository under review are `internal` repositories of one enterprise. In both cases, whoever wrote the change can read the related repository too. So that person selects only a repository that the person can read without deep-review.
 
@@ -67,7 +67,7 @@ Each person can read a `public` repository, so only one question is open for it.
 
 ### An enterprise can have 2 owners or more
 
-An enterprise on GitHub is an account that has organizations. It can have 2 organizations or more, and each member of the enterprise can read the `internal` repositories of each of them. So a review of an `internal` repository of one organization gives its readers no new code from an `internal` repository of a second one.
+An enterprise on GitHub is an account that has organizations. It can have 2 organizations or more, and each member of the enterprise who is no guest can read the `internal` repositories of each of them. So a review of an `internal` repository of one organization gives its readers no new code from an `internal` repository of a second one.
 
 The measured week has at most one entry of this kind. Of the 4 entries with no pattern, 2 named a `private` repository of a second owner, and 1 named a repository on a different host. The last one named a repository of a third owner, and the author did not learn its visibility. On 2026-12-21 the author asked for a way to read an `internal` repository of a second owner.
 
@@ -215,7 +215,7 @@ The section "Related repositories" of the README gets the owner list, with the e
 
 The README also says what an owner list in the operator's file gives. In a run of a pull request, Table 1 applies to each repository that the operator reviews. Thus a review of an `internal` repository gets the `internal` repositories of each listed owner that the account of the run can read. In a run with no pull request, the list gives each repository of a listed owner that the machine can fetch. The README tells an operator to read the commits of such a run with `--fix` before a push (RK7). The table of the causes gets the new cause of R11.
 
-The README names the risk of RK9. It tells a person not to list owners of 2 enterprises in one file, when the account of the run reads `internal` repositories of both. Such a person gives each repository its own owner list, in the file of that repository.
+The README names the risk of RK9. It tells a person not to list owners of 2 enterprises in one file, when the account of the run reads `internal` repositories of both. Such a person gives each repository its own owner list, in the file of that repository. The README names the risk of RK11 for a team with guests.
 
 The README and the 2 skills say before this change that `--set related.repositories=[]` stops each read of a related repository. An operator who reviews a repository of other persons uses that switch. With this change, they tell such an operator to give `--set related.repositories=[]` and `--set related.owners=[]` ([PD19](#pd19-the-2-settings-do-not-change-each-other)). The skills also say that a listed owner permits the target of a quote from a context document, and they name the new version of the JSON form.
 
@@ -285,7 +285,7 @@ A repository of a personal account is `public` or `private`. So in a run of a pu
 
 ### PD5: A different owner gives its internal repositories to a review of an internal repository
 
-Each person can read a `public` repository, so the owner of the repository under review does not change the answer. An `internal` repository is different, because its readers are the members of one enterprise. For 2 repositories of one owner, no question is open, because one owner is in one enterprise.
+Each person can read a `public` repository, so the owner of the repository under review does not change the answer. An `internal` repository is different, because its readers are the members of one enterprise, without its guests (RK11). For 2 repositories of one owner, no question is open, because one owner is in one enterprise.
 
 For 2 owners, the rule uses 2 facts. The host gives `internal` only for a repository that the account of the run can read. And most accounts can read the `internal` repositories of one enterprise only. For such an account, 2 repositories that the host gives as `internal` are in one enterprise.
 
@@ -369,7 +369,7 @@ The principle says that a review says so when a reader cannot open a piece of ev
 
 The proposal departs in 2 points. First, a surface gives the visibility as a fact. But an outside collaborator of the repository under review can lack the right to open the related repository (RK1). No surface says this for one review. The README says it (R13).
 
-Second, for 2 `internal` repositories of different owners, code does not confirm that the owners are in one enterprise (PD5). When they are not, a review shows its readers code that they cannot open (RK9). Each surface says for such a tree that code did not confirm this (R10). So the review says what code examined in place of the reader, and what it did not examine.
+Second, for 2 `internal` repositories of different owners, code does not confirm that the owners are in one enterprise (PD5). When they are not, a review shows its readers code that they cannot open (RK9). When they are, a guest collaborator of one owner still cannot open the code of the second (RK11). Each surface says for such a tree that code did not confirm this (R10). So the review says what code examined in place of the reader, and what it did not examine.
 
 ### V2: Principle 2, record before action
 
@@ -417,7 +417,7 @@ Before this change, a text of the change selects only a repository that a person
 
 First, each wrong name costs one fetch and one place of the 5. A text can name 5 repositories, and a repository that the review needs then gets no place (PD11). Second, a file of a related tree can instruct a worker. For a commit that code confirmed, the persons of the listed owner accepted that file. Third, a pull request of each such repository gives an unconfirmed commit. Each person can open a pull request in a `public` repository, and that person writes its files.
 
-The proposal accepts these costs. In a run of a pull request, whoever wrote the change can read each repository that passes the reader condition, with the exceptions of RK1 and RK9. That person can also write the same instruction in the change. In a run with no pull request, that person can name a repository that only the operator can read, and RK7 gives that risk. M1 counts the wrong entries.
+The proposal accepts these costs. In a run of a pull request, whoever wrote the change can read each repository that passes the reader condition, with the exceptions of RK1, RK9 and RK11. That person can also write the same instruction in the change. In a run with no pull request, that person can name a repository that only the operator can read, and RK7 gives that risk. M1 counts the wrong entries.
 
 ### RK4: A different person takes the name of a listed owner
 
@@ -459,6 +459,12 @@ A script or a person can continue to run with only `--set related.repositories=[
 
 The persons who merge to the base of that repository write its file, so a change cannot add the owner for its own review (R1). The README and the 2 skills give the 2 switches (R13). On 2026-12-21 the author accepted this risk with PD19.
 
+### RK11: A guest collaborator reads code of an internal repository
+
+An enterprise that manages the accounts of its members can give an account the role of guest collaborator. A guest reads the `internal` repositories of an organization only when that organization added the guest ([Enabling guest collaborators](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-accounts-and-repositories/managing-users-in-your-enterprise/enabling-guest-collaborators)). So a guest of `github.com/shop` can read a pull request of `shop/storefront` and cannot read `platform/billing-db`. With the 2 owners in the list, the review can show that guest its code.
+
+This occurs only for 2 different owners. On 2026-12-21 the author accepted this risk, as for an outside collaborator (RK1). The README tells a team with guests not to list a second owner whose code the guests must not read.
+
 ## Open Questions
 
 This document has no open question. On 2026-12-21 the author answered the questions of its first version, and PD13, PD14 and PD17 record the answers.
@@ -471,11 +477,12 @@ This document and its design use the terms of the vision note and of the first p
 - **Owner**: an identity without its last segment, such as `github.com/shop` for `github.com/shop/storefront`. On GitHub it is an organization or a personal account. These 2 documents do not use the word for the kind of a setting.
 - **Owner list**: the value of the setting `related.owners`.
 - **Listed owner**: an owner that the owner list contains.
-- **Enterprise**: on GitHub, an account that has organizations. Each member of an enterprise can read each `internal` repository of each of its organizations.
+- **Enterprise**: on GitHub, an account that has organizations. Each member of an enterprise who is no guest collaborator can read each `internal` repository of each of its organizations.
 - **Wildcard pattern**: a pattern of the permitted list that contains the wildcard character `*` or `**`.
 - **Exact identity**: a pattern of the permitted list with no wildcard character. It matches one repository.
 - **Visibility**: the value that the host gives for who can read a repository. On GitHub it is `public`, `private` or `internal`.
 - **Reader condition**: each reader of the review can read the repository of an entry, as code decides it by R4 and R5.
 - **Run of a pull request**: a run that `review --pr` started. Only such a run can go on a pull request.
 - **Outside collaborator**: a person who is not a member of an organization and who has access to one repository or more of it.
+- **Guest collaborator**: a member of an enterprise with managed accounts who reads `internal` repositories only in the organizations that added that member.
 - **Context document**: a document of a repository that the operator named in the setting `related.context`. The namer can quote it.
