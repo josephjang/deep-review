@@ -827,16 +827,18 @@ describe('the phase related (the section "The phase and the role" of a review th
     const copy = join(temporaryDirectory(t, 'dr-steps-'), 'checkpoint');
     cpSync(join(import.meta.dirname, '../fixtures/checkpoints/schema-1-30'), copy, { recursive: true });
     const checkpoint = Checkpoint.open(copy, { engine: 'steps-test' });
-    t.after(() => {
-      checkpoint.close();
-    });
     const versions: number[] = [];
-    for (const { id } of checkpoint.foldRuns()) {
-      const events = checkpoint.ledger.events(id).map((row) => ({ ...row, payload: JSON.parse(row.payload) as unknown }));
-      const answer = events.findIndex((event) => event.kind === 'related.named');
-      if (answer === -1) continue;
-      versions.push(events[answer]!.version);
-      assert.deepEqual(nextStep(foldRun(events.slice(0, answer + 1)).review!, idle), { kind: 'resolve-related' }, `run ${id}`);
+    // Closed here and not in a hook: the hook of the directory, registered first, runs first, and Windows does not remove an open database.
+    try {
+      for (const { id } of checkpoint.foldRuns()) {
+        const events = checkpoint.ledger.events(id).map((row) => ({ ...row, payload: JSON.parse(row.payload) as unknown }));
+        const answer = events.findIndex((event) => event.kind === 'related.named');
+        if (answer === -1) continue;
+        versions.push(events[answer]!.version);
+        assert.deepEqual(nextStep(foldRun(events.slice(0, answer + 1)).review!, idle), { kind: 'resolve-related' }, `run ${id}`);
+      }
+    } finally {
+      checkpoint.close();
     }
     assert.deepEqual([...new Set(versions)].sort(), [1, 2]);
   });
