@@ -190,7 +190,9 @@ The JSON form of the brief gets its next version, 11. For each related tree, it 
 
 ### The context documents (R6)
 
-An entry whose source is a context document gets the same check. Before this change, the permitted list permits such an entry only by an exact identity, and that stays. With this change, the entry also comes to the check of the owner list, as each other entry does. The rule of the context repositories that hides a `needs-exact` entry when a second entry has the same target stays. `rejectedEntries` applies it to the last states.
+An entry whose source is a context document gets the same check. Before this change, the permitted list permits such an entry only by an exact identity, and that stays. With this change, the entry also comes to the check of the owner list, as each other entry does.
+
+The context repositories gave a rule for a `needs-exact` entry: no surface shows it when an accepted entry has the same target. `rejectedEntries` applies this rule to the last states, and it now applies to a `not-confirmed` entry too. For example, a commit message and then a file at the base name one `private` repository. A wildcard pattern permits the second entry, so the run reads the repository. Without the rule, a gap says that the run did not read it.
 
 ### A resumed run, an older run and a replay (R9, R15)
 
@@ -287,7 +289,7 @@ Tests of the setting cover an owner in its form and a wildcard character. They c
 
 ### R3, R5 and R6: The check
 
-Tests of `checkNamerAnswer` cover each of the 4 cases of the design. They use entries with each kind of source, a context document included. They cover an owner that is not listed, an owner of 2 segments, a difference of case, and a null `reviewed`. They make sure that the permitted list gives the same states as before this change. They cover a run with no pull request: the entry is `accepted`, and no entry gets `waits`.
+Tests of `checkNamerAnswer` cover each of the 4 cases of the design. They use entries with each kind of source, a context document included. They cover an owner that is not listed, an owner of 2 segments, a difference of case, and a null `reviewed`. They make sure that the permitted list gives the same states as before this change. They cover a run with no pull request: the entry is `accepted`, and no entry gets `waits`. A test of `rejectedEntries` covers a `not-confirmed` entry with the target of an accepted one.
 
 ### R4: The reader condition
 
