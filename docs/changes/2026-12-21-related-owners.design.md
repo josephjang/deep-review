@@ -20,7 +20,7 @@ It adds no worker and no role, and it changes no prompt of a role. It changes th
 
 The fragments of the prompt of the namer say that the engine decides which repositories the run reads. That stays true. The task of the namer is text of the engine, and it gets one section ([its part of the design](#the-task-of-the-namer-r2)). With no change to a prompt of a role, the digest of the prompts stays. So this change gives no new reason for the flag `--roles` at a resume.
 
-### NG2: No second call for one repository
+### NG2: No second attempt of a call
 
 Code asks GitHub one time for the visibility of each repository of a run. It compares 2 identities with no difference of case. It builds no cache between runs, and it makes no second attempt after a failure (R12). Only a run that stopped before it recorded the answers asks again.
 
@@ -133,7 +133,7 @@ For each repository, the controller calls `GET /repos/{owner}/{repo}` with `runG
 
 The answer also has the field `full_name`. For the old name of a moved repository, GitHub gives the facts of the new place. `gh` follows the redirect with no message. So the owner in `full_name` must be the owner of the identity, with no difference of case. Else the answer gives no visibility. A repository that got a new name under the same owner passes, because the visibility and the fetch are then for that same repository.
 
-The controller has no value of `Gh` before this change, because only the capture of the scope uses one. The command now gives the controller a function that makes it, from the settings `github.executable` and `github.args` that the command reads. The controller calls the function at the first call to GitHub of an invocation, so a resumed run gets one too. A `gh` that the machine does not have gives no visibility, and it does not stop the run.
+The controller has no value of `Gh` before this change, because only the capture of the scope uses one. The command now gives the controller a function that makes it, from the settings `github.executable` and `github.args` that the command reads. The controller calls the function at the first call to GitHub of an invocation, so a resumed run gets one too. An error of that function gives no visibility, and it does not stop the run. Examples are a machine with no `gh`, and a file of settings that the engine cannot read.
 
 A run of a pull request removes the variables of the token of `gh` before it starts a worker. The value of `Gh` uses the environment of the command, which still has them. The workers do not get them, as before this change.
 
@@ -141,7 +141,7 @@ The time limit of each of these calls is 30 seconds. After the first call that p
 
 The controller then appends `related.readers@1`. The payload has 2 lists. `repositories` gives each repository that the controller asked for, in the order of the calls, with its visibility or null. For null it gives one line of detail, such as the status of GitHub. `entries` gives the place and the last state of each entry with `waits`.
 
-The log of the run gets one line for each entry that waited, with its place and one of 2 texts. They say that code confirmed the readers, or that code did not confirm them (TD6).
+The log of the run gets one line for each entry that waited, with its place and one of 2 texts. They say that code confirmed the readers, or that code did not confirm them (TD6). An entry whose last state did not need the reader condition gets its state in place of these texts.
 
 The fold before this change refuses an accepted entry of `related.named` that no pattern of the permitted list matches. For an entry of a context document, it needs an exact identity. For version 3, an accepted entry passes in one more case. Its owner is a listed owner, and the run has no pull request or the entry names the repository under review.
 
@@ -192,7 +192,7 @@ The table of the related trees in the report gets one column, "Permitted by", af
 
 Table 1. The words that say what permitted a related tree.
 
-Code finds the row from the record. `related.readers` gives the visibilities, and `scope.captured` gives the pull request and its repository. For the row of a different owner, code compares the owner of the tree with the owner of that repository, with `ownerOf`.
+Code finds the row from the record. `related.readers` gives the visibilities, and `scope.captured` gives the pull request and its repository. The row of the repository under review comes before the rows of a visibility, here and in Table 2. For the row of a different owner, code compares the owner of the tree with the owner of that repository, with `ownerOf`.
 
 The line of the related trees in the review, `relatedTreesLine` in `src/review/pull-request-form.ts`, gets a short note for a tree with `owner`. Table 2 gives the notes in English, and the table of Korean words gets each of them in Korean. The notes name GitHub, because a review is only on GitHub.
 
@@ -243,7 +243,7 @@ An engine before this change does not know the 2 new versions of `review.configu
 
 An older engine also refuses a file of settings that has a name it does not know. So when a repository adds `related.owners` to its file, each person with an older engine must update it before a review. The first proposal names the same cost for its setting ([its RK9](2026-12-09-related-repositories.requirements.md#rk9-an-older-engine-refuses-a-repository-that-sets-the-permitted-list)). Version 11 of the JSON form stops a program that reads only version 10.
 
-The golden test needs a new fixture for each commit that changes the kinds of events or their versions. The first commit of the work changes `review.configured`, and the second one adds `related.readers@1`, `related.named@3` and `related.resolved@2`. So the change adds 2 fixtures, `test/fixtures/checkpoints/schema-1-31` and `schema-1-32`. The older fixtures stay, and each must open and fold under the engine of this change.
+The golden test needs a new fixture for each commit that changes the kinds of events or their versions. The first commit of the work changes `review.configured`, and the second one adds `related.readers@1`, `related.named@3` and `related.resolved@2`. So the change adds 2 fixtures, `test/fixtures/checkpoints/schema-1-31` and `schema-1-32`. In the first one, no run with an owner list has an answer of the namer. The second commit changes the version of that answer. The older fixtures stay, and each must open and fold under the engine of this change.
 
 ### The README, the skills and the build (R13)
 
@@ -251,7 +251,11 @@ The section "Related repositories" of the README gets the text of R13, with the 
 
 The section says that a run of a pull request can call `GET /repos/{owner}/{repo}` for each repository that needs the reader condition. It names the call for a commit too. It says that the token needs read access to the metadata and to the contents of each of them.
 
-Two places of the README give the switch that stops each read, and each skill gives it one time: `skill/claude/skills/deep-review/SKILL.md` and `skill/codex/skills/deep-review/references/review.md`. Each of the 4 places gets the 2 switches. The skills also say that a quote from a policy needs an exact target, and that `report --json` needs a reader of version 10. Both sentences change. `npm run build` makes `dist/` again in the last commit of the series.
+Two places of the README give the switch that stops each read, and each skill gives it one time: `skill/claude/skills/deep-review/SKILL.md` and `skill/codex/skills/deep-review/references/review.md`. Each of the 4 places gets the 2 switches.
+
+Four more sentences of the skills change. They say that the documents go to the namer when `related.repositories` has a value, and that only this setting permits code. They also say that a quote from a policy needs an exact target, and that `report --json` needs a reader of version 10. A test limits the file `review.md` of the Codex skill to 8,000 bytes, and it has 7,895 now. So its text must become shorter in other places.
+
+`npm run build` makes `dist/` again in the last commit of the series.
 
 ### The steps of the work
 
@@ -291,7 +295,7 @@ One test compares it with the check for each case of the 2 lists. A second test 
 
 The time limit of each other call of `gh` is 120 seconds. A host that does not answer then costs 2 minutes for each repository, before the first finder starts. The call reads one small object, so 30 seconds is enough.
 
-A host that passed the limit one time is not likely to answer the next call. So the controller stops there, and a host that does not answer costs one wait of 30 seconds. A slow host that answers each call before the limit can cost more, at most 30 seconds for each call. The limit is a constant in `src/related/limits.ts`.
+A host that passed the limit one time is not likely to answer the next call. So the controller stops there. A host that does not answer costs one wait of 30 seconds in each of the 2 steps that ask it. A slow host that answers each call before the limit can cost more, at most 30 seconds for each call. The limit is a constant in `src/related/limits.ts`.
 
 ### TD6: The surfaces do not show the detail of a call
 
