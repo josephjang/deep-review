@@ -21345,6 +21345,23 @@ function parseIdentity(text3) {
   const parsed2 = split(text3, false);
   return "problem" in parsed2 ? null : parsed2.identity;
 }
+function ownerOf(identity) {
+  const parsed2 = parseIdentity(identity);
+  if (parsed2 === null) return null;
+  const end = parsed2.path.lastIndexOf("/");
+  return end < 0 ? null : comparableIdentity(`${parsed2.host}/${parsed2.path.slice(0, end)}`);
+}
+function ownerListed(owners, identity) {
+  const owner = ownerOf(identity);
+  return owner !== null && owners.some((listed2) => comparableIdentity(listed2) === owner);
+}
+function ownerProblem(text3) {
+  if (text3.includes("*")) return "an owner holds no wildcard character";
+  const parsed2 = split(text3, false);
+  if ("problem" in parsed2) return parsed2.problem;
+  if (parsed2.identity.path.split("/").length >= maxPathSegments) return `the path of an owner has 1 to ${String(maxPathSegments - 1)} segments, since the path of its repository has one more`;
+  return null;
+}
 function normalIdentity(text3) {
   const identity = parseIdentity(text3);
   return identity === null ? text3 : identityText(identity);
@@ -21368,6 +21385,28 @@ function matchesPattern(pattern, identity) {
   if ("problem" in parsedPattern || parsedIdentity === null) return false;
   if (parsedPattern.identity.host !== parsedIdentity.host) return false;
   return pathExpression(parsedPattern.identity.path).test(parsedIdentity.path.toLowerCase());
+}
+function namesRepository(text3, repository) {
+  const identity = parseIdentity(repository);
+  if (identity === null) return false;
+  const words = spaced(text3).toLowerCase();
+  const path = identity.path.toLowerCase();
+  return namesWhole(words, path) || namesWhole(words, path.split("/").at(-1));
+}
+function namesWhole(text3, name) {
+  const continues = (at) => {
+    const character = text3[at];
+    if (character === void 0) return false;
+    if (character === ".") {
+      if (text3.startsWith(".git", at) && !continues(at + ".git".length)) return false;
+      return /^[\p{L}\p{N}]$/u.test(text3[at + 1] ?? "");
+    }
+    return nameCharacter.test(character);
+  };
+  for (let at = text3.indexOf(name); at !== -1; at = text3.indexOf(name, at + 1)) {
+    if (!continues(at - 1) && !continues(at + name.length)) return true;
+  }
+  return false;
 }
 function refNameProblem(name) {
   if (name.length === 0 || name.length > 255) return "a name has 1 to 255 characters";
@@ -21436,7 +21475,7 @@ function addressOf(identity, template) {
   if (template.form === "scp") return `${user}${parsed2.host}:${parsed2.path}`;
   return `ssh://${user}${parsed2.host}${template.port === null ? "" : `:${String(template.port)}`}/${parsed2.path}`;
 }
-var maxIdentityLength, maxPathSegments, hostLabel, hostPattern, segmentPattern, patternSegmentPattern, identityText, comparableIdentity, sameIdentity, hasWildcard, escaped, shortestCommitName, fullCommitNameLength, commitNamePattern, normalRevision, isFullCommitName, hostOf;
+var maxIdentityLength, maxPathSegments, hostLabel, hostPattern, segmentPattern, patternSegmentPattern, identityText, comparableIdentity, sameIdentity, pullRequestIdentity, hasWildcard, escaped, spaced, nameCharacter, shortestCommitName, fullCommitNameLength, commitNamePattern, normalRevision, isFullCommitName, hostOf;
 var init_identity = __esm({
   "src/related/identity.ts"() {
     "use strict";
@@ -21449,8 +21488,11 @@ var init_identity = __esm({
     identityText = (identity) => `${identity.host}/${identity.path}`;
     comparableIdentity = (text3) => text3.toLowerCase();
     sameIdentity = (a, b) => comparableIdentity(a) === comparableIdentity(b);
+    pullRequestIdentity = (pullRequest) => `${pullRequest.host}/${pullRequest.owner}/${pullRequest.repository}`;
     hasWildcard = (pattern) => pattern.includes("*");
     escaped = (text3) => text3.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&");
+    spaced = (text3) => text3.replaceAll(/\s+/g, " ");
+    nameCharacter = /^[\p{L}\p{N}_-]$/u;
     shortestCommitName = 7;
     fullCommitNameLength = 40;
     commitNamePattern = /^[0-9a-f]+$/;
@@ -21680,7 +21722,7 @@ function refinePlacesV5(prepared2, context) {
     if (!accepted) context.addIssue({ code: "custom", message: `a finding has the place ${place.place} with the reason ${place.reason}, which Table 2 does not accept`, path: ["places", index2] });
   });
 }
-var reviewVocabularyV1, vocabulary, angleSchema, finderAngleSchema, phaseSchema, candidatePhaseSchema, deduplicationPhaseSchema, verificationPhaseSchema, phaseOutcomeSchema, recordedBlockerCodeSchema, verdictSchema, severitySchema, reviewIdentifiersV1, candidateIdSchema, groupIdSchema, unitKeySchema, recordedTextLengthV1, recordedTextSchema, runCreatedV1, runAbandonedV1, commitId, frozenFileSchema, scopeFileSchema, scopeRequestSchema, scopeModeSchema, scopeCapturedV1, effortSchema, accessSchema, deniedToolSchema, sessionIdSchema, workerLaunchedV1, workerOutcomeSchema, workerFinishedV1, workerLostV1, pinnedRoleSchema, reviewConfiguredV1, limitsChangedV1, phaseStartedV1, blockerSchema, phaseFinishedV1, worktreeCheckedV1, recordedCandidateSchema, leadSchema, candidatesRecordedFields, candidatesRecordedV1, changeTextLengthV1, changeTextSchema, changeSourceSchema, changeWhyFromCountV1, changeRestsOnCountV1, changeConditionFilesCountV1, changeConditionSchema, changeReadingSchema, candidatesRecordedV2, changeReadingSchemaV2, candidatesRecordedV3, attemptFailedV1, angleFailedV1, deduplicationRecordedV1, verificationPlannedV1, verdictsRecordedV1, groupUnverifiedV1, rankedFindingSchema, rankingRecordedV1, spendSchema, reportWrittenV1, reviewVocabularyV2, reviewIdentifiersV2, vocabularyV2, phaseSchemaV2, checkPhaseSchemaV2, editingPhaseSchemaV2, checkKindSchemaV2, clusterIdSchemaV2, batchKeySchemaV2, blockerSchemaV2, reviewConfiguredV2, phaseStartedV2, phaseFinishedV2, maxStraysPerCheck, worktreeCheckedV2, attemptFailedV2, workerLostV2, reportWrittenV2, fixesPlannedV1, fixesReplannedV1, plannedCheckSchema, checksPlannedV1, checkRanV1, commitMessageSchema, fixedFindingSchema, fixRecordedV1, revisedFileSchema, treeRevisedV1, unitUnattemptedV1, commitsCreatedV1, reviewVocabularyV3, vocabularyV3, phaseSchemaV3, checkKindSchemaV3, checkBaseSchemaV3, blockerSchemaV3, reviewConfiguredV3, codexWindowsSandboxesV4, reviewConfiguredV4, phaseStartedV3, phaseFinishedV3, worktreeCheckedV3, attemptFailedV3, workerLostV3, reportWrittenV3, surveyPathSchema, conventionSourceSchema, userRuleDecisionSchema, surveyedCheckSchema, surveyRecordedV1, surveyFailedV1, plannedCheckSchemaV2, checksPlannedV2, reviewVocabularyV4, vocabularyV4, phaseSchemaV4, reviewConfiguredV5, phaseStartedV4, phaseFinishedV4, worktreeCheckedV4, attemptFailedV4, workerLostV4, reportWrittenV4, decisionText, decidedFix, decidedLeave, decidedAsk, decidedDeparture, recordedDecisionSchema, decisionsRecordedV1, reviewVocabularyV5, vocabularyV5, blockerSchemaV5, phaseFinishedV5, attemptFailedV5, claimedPathSchema, maxClaimFilesPerEvent, pathsOnce, filesClaimedV1, claimsLostV1, fixPinnedV1, reviewVocabularyV6, vocabularyV6, phaseSchemaV6, editingPhaseSchemaV6, checkPhaseSchemaV6, phaseStartedV5, phaseFinishedV6, worktreeCheckedV5, attemptFailedV6, workerLostV5, reportWrittenV5, treeRevisedV2, fixRecordedV2, checkRanV2, answerSchemaV1, answerNoteLengthV1, answerRecordedV1, answerPassV1, recordedSettingsV1, settingLayerSchemaV1, fileLayerSchemaV1, settingNameSchemaV1, settingTextSchemaV1, recordedCheckSettingV1, settingLayersSchemaV1, runtimeLayersMatch, settingsSourcesShapeV1, sourcesProblem, refineSources, settingsRecordedV1, reviewConfiguredV6, scopeRequestSchemaV2, scopeCapturedV2, plannedCheckSchemaV3, checksPlannedV3, fixSettingsRecordedV1, fixPinnedV2, reviewVocabularyV7, vocabularyV7, attemptNumber, checkStartedV1, checkRanV3, restoredFileSchemaV1, treeRestoredV1, worktreeCheckedV6, attemptFailedV7, fixReopenedV1, commitsPreparedV1, commitsDroppedV1, reviewVocabularyV8, vocabularyV8, phaseSchemaV8, editingPhaseSchemaV8, reviewConfiguredV7, phaseStartedV6, phaseFinishedV7, worktreeCheckedV7, attemptFailedV8, workerLostV6, reportWrittenV6, treeRevisedV3, fixRecordedV3, unitUnattemptedV2, fixReopenedV2, documentationItemIdSchema, documentationSearchId, documentationItemSchemaV1, documentationPlannedV1, reviewVocabularyV9, vocabularyV9, phaseSchemaV9, checkPhaseSchemaV9, reviewConfiguredV8, phaseStartedV7, phaseFinishedV8, worktreeCheckedV8, checkStartedV2, checkRanV4, comparisonWordsLengthV1, fixRecordedV4, reportWrittenV7, reviewVocabularyV10, verdictBasisSchemaV10, reviewConfiguredV9, citedRunLimitsV1, frozenProbeSchemaV1, citedRunFieldsV1, foundRunFieldsV1, verdictsRecordedV2, validationRunSchemaV1, fixedFindingSchemaV2, fixRecordedV5, reviewVocabularyV11, vocabularyV11, phaseSchemaV11, phaseStartedV8, phaseFinishedV9, worktreeCheckedV9, attemptFailedV9, workerLostV7, reportWrittenV8, githubHostSchemaV1, githubNameSchemaV1, pullRequestTargetSchemaV1, githubUrlSchemaV1, scopeRequestSchemaV3, pullRequestFactsSchemaV1, scopeCapturedV3, recordedSettingsV2, settingNameSchemaV2, languageTagSchemaV1, settingsRecordedV2, reviewConfiguredV10, partFailuresSchemaV1, droppedPartSchemaV1, partName, refineExplanation, explanationRecordedV1, reviewVocabularyV12, vocabularyV12, reviewConfiguredV11, verifierNoteLengthV1, verifierNoteSchemaV1, unconfirmedSchemaV1, verdictsRecordedV3, droppedPartSchemaV2, explanationRecordedV2, publicationMarkerSchemaV1, publishPreparedShapeV1, publishPreparedV1, githubItemSchemaV1, publishPostedShapeV1, eachFindingOneComment, publishPostedV1, publishDroppedV1, reviewVocabularyV13, vocabularyV13, settledChoiceSchemaV1, settlementRulesV1, blankText, blankOriginText, recordedFixV1, recordedLeaveV1, recordedAskV1, decidedLeaveV2, recordedDecisionSchemaV2, decisionsRecordedV2, reviewVocabularyV14, vocabularyV14, reviewConfiguredV12, droppedPartSchemaV3, explanationRecordedV3, reviewVocabularyV15, vocabularyV15, reviewConfiguredV13, droppedPartSchemaV4, explanationRecordedV4, reviewVocabularyV16, vocabularyV16, riskGradeSchemaV1, reviewConfiguredV14, reviewConfiguredV15, assessmentLimitsV1, assessmentRecordedV1, assessmentFailedV1, riskGradedV1, droppedPartSchemaV5, explanationRecordedV5, recordedSettingsV3, settingNameSchemaV3, approvalPolicySchemaV1, settingsRecordedV3, reviewConfiguredV16, approvalVocabularyV1, reviewEventSchemaV1, approvalReasonSchemaV1, approvalLimitsV1, githubLoginSchemaV1, approvalFindingsLimitV1, conditionHolds, approvalConditionsSchemaV1, conditionReasonsV1, approvalDecisionSchemaV1, limitsV1Of, publishPreparedV2, publishPostedV2, reviewVocabularyV17, vocabularyV17, originSchemaV1, deciderOriginSchemaV1, recordedFixV2, recordedLeaveV2, recordedAskV2, recordedDecisionSchemaV3, decisionsRecordedV3, originJudgedV1, reviewVocabularyV18, vocabularyV18, existingSettingNamesV1, recordedSettingsV4, recordedSettingsV5, settingNameSchemaV4, settingNameSchemaV5, existingValuesShapeV1, refineExistingLayers, settingsRecordedV4, settingsRecordedV5, reviewConfiguredV17, reviewConfiguredV18, runIdSchemaV1, carriedEntriesLimitV1, carriedEntrySchemaV1, originsCarriedV1, decisionMatchSchemaV1, recordedFixV3, recordedLeaveV3, recordedAskV3, recordedDecisionSchemaV4, decisionsRecordedV4, originSourceSchemaV1, approvalConditionsSchemaV2, approvalDecisionSchemaV2, publishPreparedV3, reviewVocabularyV19, vocabularyV19, phaseSchemaV19, phaseStartedV9, phaseFinishedV10, worktreeCheckedV10, attemptFailedV10, workerLostV8, reportWrittenV9, relatedListLimitV1, relatedSettingNamesV1, recordedSettingsV6, recordedSettingsV7, settingNameSchemaV6, settingNameSchemaV7, relatedValuesShapeV1, refineRelatedLayers, settingsRecordedV6, settingsRecordedV7, reviewConfiguredV19, reviewConfiguredV20, recordedSettingsV8, recordedSettingsV9, contextIdentityV1, contextListV1, settingsRecordedV8, settingsRecordedV9, reviewConfiguredV21, reviewConfiguredV22, recordedSettingsV10, approvalPolicySchemaV2, settingsRecordedV10, reviewConfiguredV23, approvalLimitsV2, approvalDecisionSchemaV3, publishPreparedV4, reviewVocabularyV20, vocabularyV20, minorSettingNamesV1, recordedSettingsV11, minorValueSchemaV1, refineMinorLayers, settingsRecordedV11, reviewConfiguredV24, publishPreparedV5, relatedLimitsV1, relatedRevisionSchemaV1, relatedSourceSchemaV1, relatedSourceSchemaV2, relatedEntrySchemaV1, relatedEntrySchemaV2, relatedNamedV1, relatedNamedV2, relatedCommitSchemaV1, relatedDetailSchemaV1, contextLimitsV1, contextCausesV1, contextPreparationFieldsV1, contextCommitFieldsV1, contextObjectSourceV1, contextDocumentsV1, relatedContextV1, relatedResolutionSchemaV1, relatedFetchSchemaV1, relatedResolvedV1, relatedFailedV1, relatedLostV1, citedLimitV1, relatedCitedV1, eventRegistry;
+var reviewVocabularyV1, vocabulary, angleSchema, finderAngleSchema, phaseSchema, candidatePhaseSchema, deduplicationPhaseSchema, verificationPhaseSchema, phaseOutcomeSchema, recordedBlockerCodeSchema, verdictSchema, severitySchema, reviewIdentifiersV1, candidateIdSchema, groupIdSchema, unitKeySchema, recordedTextLengthV1, recordedTextSchema, runCreatedV1, runAbandonedV1, commitId, frozenFileSchema, scopeFileSchema, scopeRequestSchema, scopeModeSchema, scopeCapturedV1, effortSchema, accessSchema, deniedToolSchema, sessionIdSchema, workerLaunchedV1, workerOutcomeSchema, workerFinishedV1, workerLostV1, pinnedRoleSchema, reviewConfiguredV1, limitsChangedV1, phaseStartedV1, blockerSchema, phaseFinishedV1, worktreeCheckedV1, recordedCandidateSchema, leadSchema, candidatesRecordedFields, candidatesRecordedV1, changeTextLengthV1, changeTextSchema, changeSourceSchema, changeWhyFromCountV1, changeRestsOnCountV1, changeConditionFilesCountV1, changeConditionSchema, changeReadingSchema, candidatesRecordedV2, changeReadingSchemaV2, candidatesRecordedV3, attemptFailedV1, angleFailedV1, deduplicationRecordedV1, verificationPlannedV1, verdictsRecordedV1, groupUnverifiedV1, rankedFindingSchema, rankingRecordedV1, spendSchema, reportWrittenV1, reviewVocabularyV2, reviewIdentifiersV2, vocabularyV2, phaseSchemaV2, checkPhaseSchemaV2, editingPhaseSchemaV2, checkKindSchemaV2, clusterIdSchemaV2, batchKeySchemaV2, blockerSchemaV2, reviewConfiguredV2, phaseStartedV2, phaseFinishedV2, maxStraysPerCheck, worktreeCheckedV2, attemptFailedV2, workerLostV2, reportWrittenV2, fixesPlannedV1, fixesReplannedV1, plannedCheckSchema, checksPlannedV1, checkRanV1, commitMessageSchema, fixedFindingSchema, fixRecordedV1, revisedFileSchema, treeRevisedV1, unitUnattemptedV1, commitsCreatedV1, reviewVocabularyV3, vocabularyV3, phaseSchemaV3, checkKindSchemaV3, checkBaseSchemaV3, blockerSchemaV3, reviewConfiguredV3, codexWindowsSandboxesV4, reviewConfiguredV4, phaseStartedV3, phaseFinishedV3, worktreeCheckedV3, attemptFailedV3, workerLostV3, reportWrittenV3, surveyPathSchema, conventionSourceSchema, userRuleDecisionSchema, surveyedCheckSchema, surveyRecordedV1, surveyFailedV1, plannedCheckSchemaV2, checksPlannedV2, reviewVocabularyV4, vocabularyV4, phaseSchemaV4, reviewConfiguredV5, phaseStartedV4, phaseFinishedV4, worktreeCheckedV4, attemptFailedV4, workerLostV4, reportWrittenV4, decisionText, decidedFix, decidedLeave, decidedAsk, decidedDeparture, recordedDecisionSchema, decisionsRecordedV1, reviewVocabularyV5, vocabularyV5, blockerSchemaV5, phaseFinishedV5, attemptFailedV5, claimedPathSchema, maxClaimFilesPerEvent, pathsOnce, filesClaimedV1, claimsLostV1, fixPinnedV1, reviewVocabularyV6, vocabularyV6, phaseSchemaV6, editingPhaseSchemaV6, checkPhaseSchemaV6, phaseStartedV5, phaseFinishedV6, worktreeCheckedV5, attemptFailedV6, workerLostV5, reportWrittenV5, treeRevisedV2, fixRecordedV2, checkRanV2, answerSchemaV1, answerNoteLengthV1, answerRecordedV1, answerPassV1, recordedSettingsV1, settingLayerSchemaV1, fileLayerSchemaV1, settingNameSchemaV1, settingTextSchemaV1, recordedCheckSettingV1, settingLayersSchemaV1, runtimeLayersMatch, settingsSourcesShapeV1, sourcesProblem, refineSources, settingsRecordedV1, reviewConfiguredV6, scopeRequestSchemaV2, scopeCapturedV2, plannedCheckSchemaV3, checksPlannedV3, fixSettingsRecordedV1, fixPinnedV2, reviewVocabularyV7, vocabularyV7, attemptNumber, checkStartedV1, checkRanV3, restoredFileSchemaV1, treeRestoredV1, worktreeCheckedV6, attemptFailedV7, fixReopenedV1, commitsPreparedV1, commitsDroppedV1, reviewVocabularyV8, vocabularyV8, phaseSchemaV8, editingPhaseSchemaV8, reviewConfiguredV7, phaseStartedV6, phaseFinishedV7, worktreeCheckedV7, attemptFailedV8, workerLostV6, reportWrittenV6, treeRevisedV3, fixRecordedV3, unitUnattemptedV2, fixReopenedV2, documentationItemIdSchema, documentationSearchId, documentationItemSchemaV1, documentationPlannedV1, reviewVocabularyV9, vocabularyV9, phaseSchemaV9, checkPhaseSchemaV9, reviewConfiguredV8, phaseStartedV7, phaseFinishedV8, worktreeCheckedV8, checkStartedV2, checkRanV4, comparisonWordsLengthV1, fixRecordedV4, reportWrittenV7, reviewVocabularyV10, verdictBasisSchemaV10, reviewConfiguredV9, citedRunLimitsV1, frozenProbeSchemaV1, citedRunFieldsV1, foundRunFieldsV1, verdictsRecordedV2, validationRunSchemaV1, fixedFindingSchemaV2, fixRecordedV5, reviewVocabularyV11, vocabularyV11, phaseSchemaV11, phaseStartedV8, phaseFinishedV9, worktreeCheckedV9, attemptFailedV9, workerLostV7, reportWrittenV8, githubHostSchemaV1, githubNameSchemaV1, pullRequestTargetSchemaV1, githubUrlSchemaV1, scopeRequestSchemaV3, pullRequestFactsSchemaV1, scopeCapturedV3, recordedSettingsV2, settingNameSchemaV2, languageTagSchemaV1, settingsRecordedV2, reviewConfiguredV10, partFailuresSchemaV1, droppedPartSchemaV1, partName, refineExplanation, explanationRecordedV1, reviewVocabularyV12, vocabularyV12, reviewConfiguredV11, verifierNoteLengthV1, verifierNoteSchemaV1, unconfirmedSchemaV1, verdictsRecordedV3, droppedPartSchemaV2, explanationRecordedV2, publicationMarkerSchemaV1, publishPreparedShapeV1, publishPreparedV1, githubItemSchemaV1, publishPostedShapeV1, eachFindingOneComment, publishPostedV1, publishDroppedV1, reviewVocabularyV13, vocabularyV13, settledChoiceSchemaV1, settlementRulesV1, blankText, blankOriginText, recordedFixV1, recordedLeaveV1, recordedAskV1, decidedLeaveV2, recordedDecisionSchemaV2, decisionsRecordedV2, reviewVocabularyV14, vocabularyV14, reviewConfiguredV12, droppedPartSchemaV3, explanationRecordedV3, reviewVocabularyV15, vocabularyV15, reviewConfiguredV13, droppedPartSchemaV4, explanationRecordedV4, reviewVocabularyV16, vocabularyV16, riskGradeSchemaV1, reviewConfiguredV14, reviewConfiguredV15, assessmentLimitsV1, assessmentRecordedV1, assessmentFailedV1, riskGradedV1, droppedPartSchemaV5, explanationRecordedV5, recordedSettingsV3, settingNameSchemaV3, approvalPolicySchemaV1, settingsRecordedV3, reviewConfiguredV16, approvalVocabularyV1, reviewEventSchemaV1, approvalReasonSchemaV1, approvalLimitsV1, githubLoginSchemaV1, approvalFindingsLimitV1, conditionHolds, approvalConditionsSchemaV1, conditionReasonsV1, approvalDecisionSchemaV1, limitsV1Of, publishPreparedV2, publishPostedV2, reviewVocabularyV17, vocabularyV17, originSchemaV1, deciderOriginSchemaV1, recordedFixV2, recordedLeaveV2, recordedAskV2, recordedDecisionSchemaV3, decisionsRecordedV3, originJudgedV1, reviewVocabularyV18, vocabularyV18, existingSettingNamesV1, recordedSettingsV4, recordedSettingsV5, settingNameSchemaV4, settingNameSchemaV5, existingValuesShapeV1, refineExistingLayers, settingsRecordedV4, settingsRecordedV5, reviewConfiguredV17, reviewConfiguredV18, runIdSchemaV1, carriedEntriesLimitV1, carriedEntrySchemaV1, originsCarriedV1, decisionMatchSchemaV1, recordedFixV3, recordedLeaveV3, recordedAskV3, recordedDecisionSchemaV4, decisionsRecordedV4, originSourceSchemaV1, approvalConditionsSchemaV2, approvalDecisionSchemaV2, publishPreparedV3, reviewVocabularyV19, vocabularyV19, phaseSchemaV19, phaseStartedV9, phaseFinishedV10, worktreeCheckedV10, attemptFailedV10, workerLostV8, reportWrittenV9, relatedListLimitV1, relatedSettingNamesV1, recordedSettingsV6, recordedSettingsV7, settingNameSchemaV6, settingNameSchemaV7, relatedValuesShapeV1, refineRelatedLayers, settingsRecordedV6, settingsRecordedV7, reviewConfiguredV19, reviewConfiguredV20, recordedSettingsV8, recordedSettingsV9, contextIdentityV1, contextListV1, settingsRecordedV8, settingsRecordedV9, reviewConfiguredV21, reviewConfiguredV22, recordedSettingsV10, approvalPolicySchemaV2, settingsRecordedV10, reviewConfiguredV23, approvalLimitsV2, approvalDecisionSchemaV3, publishPreparedV4, reviewVocabularyV20, vocabularyV20, minorSettingNamesV1, recordedSettingsV11, minorValueSchemaV1, refineMinorLayers, settingsRecordedV11, reviewConfiguredV24, relatedSettingNamesV2, recordedSettingsV12, recordedSettingsV13, ownerListV1, refineOwnersLayer, settingsRecordedV12, settingsRecordedV13, reviewConfiguredV25, reviewConfiguredV26, publishPreparedV5, relatedLimitsV1, relatedRevisionSchemaV1, relatedSourceSchemaV1, relatedSourceSchemaV2, relatedEntrySchemaV1, relatedEntrySchemaV2, reviewVocabularyV21, vocabularyV21, relatedEntrySchemaV3, relatedNamedV1, relatedNamedV2, relatedNamedV3, relatedCommitSchemaV1, relatedDetailSchemaV1, relatedReadersV1, contextLimitsV1, contextCausesV1, contextPreparationFieldsV1, contextCommitFieldsV1, contextObjectSourceV1, contextDocumentsV1, relatedContextV1, refineResolution, relatedResolutionSchemaV1, relatedResolutionSchemaV2, relatedFetchSchemaV1, relatedResolvedV1, relatedResolvedV2, relatedFailedV1, relatedLostV1, citedLimitV1, relatedCitedV1, eventRegistry;
 var init_events = __esm({
   "src/checkpoint/events.ts"() {
     "use strict";
@@ -24062,6 +24104,80 @@ var init_events = __esm({
       "publish.minor.ask": minorValueSchemaV1
     }).superRefine(refineMinorLayers);
     reviewConfiguredV24 = external_exports.strictObject({ ...reviewConfiguredV4.shape, settings: settingsRecordedV11 }).superRefine(refineRecordedConfiguration);
+    relatedSettingNamesV2 = ["related.repositories", "related.owners", "related.clones", "related.context"];
+    recordedSettingsV12 = {
+      names: [
+        "review.base",
+        ...existingSettingNamesV1,
+        "scope.default",
+        "scope.exclude",
+        "checks.build",
+        "checks.typecheck",
+        "checks.lint",
+        "checks.test",
+        "checks.timeout_minutes",
+        "tools.path",
+        "conventions.user_rules",
+        ...relatedSettingNamesV2,
+        "budget.usd",
+        "run.concurrency",
+        "runtimes.claude.strong",
+        "runtimes.claude.fast",
+        "runtimes.claude.executable",
+        "runtimes.claude.args",
+        "runtimes.codex.strong",
+        "runtimes.codex.fast",
+        "runtimes.codex.executable",
+        "runtimes.codex.args",
+        "runtimes.codex.windows_sandbox"
+      ]
+    };
+    recordedSettingsV13 = {
+      names: [
+        "review.base",
+        "review.language",
+        "review.approval",
+        ...existingSettingNamesV1,
+        "scope.default",
+        "scope.exclude",
+        "checks.build",
+        "checks.typecheck",
+        "checks.lint",
+        "checks.test",
+        "checks.timeout_minutes",
+        "tools.path",
+        "conventions.user_rules",
+        ...relatedSettingNamesV2,
+        "budget.usd",
+        "run.concurrency",
+        "runtimes.claude.strong",
+        "runtimes.claude.fast",
+        "runtimes.claude.executable",
+        "runtimes.claude.args",
+        "runtimes.codex.strong",
+        "runtimes.codex.fast",
+        "runtimes.codex.executable",
+        "runtimes.codex.args",
+        "runtimes.codex.windows_sandbox",
+        "github.executable",
+        "github.args",
+        ...minorSettingNamesV1
+      ]
+    };
+    ownerListV1 = external_exports.array(external_exports.string().refine((owner) => ownerProblem(owner) === null && normalIdentity(owner) === owner)).max(relatedListLimitV1).refine((owners) => new Set(owners.map(comparableIdentity)).size === owners.length);
+    refineOwnersLayer = (recorded, context) => {
+      if (recorded.layers["related.owners"] === void 0) context.addIssue({ code: "custom", message: "the layer of related.owners is recorded", path: ["layers"] });
+    };
+    settingsRecordedV12 = contextSettingsSchema(recordedSettingsV12.names, {
+      ...settingsRecordedV8.shape.values.shape,
+      "related.owners": ownerListV1
+    }).superRefine(refineOwnersLayer);
+    settingsRecordedV13 = contextSettingsSchema(recordedSettingsV13.names, {
+      ...settingsRecordedV11.shape.values.shape,
+      "related.owners": ownerListV1
+    }).superRefine(refineMinorLayers).superRefine(refineOwnersLayer);
+    reviewConfiguredV25 = external_exports.strictObject({ ...reviewConfiguredV4.shape, settings: settingsRecordedV12 }).superRefine(refineRecordedConfiguration);
+    reviewConfiguredV26 = external_exports.strictObject({ ...reviewConfiguredV4.shape, settings: settingsRecordedV13 }).superRefine(refineRecordedConfiguration);
     publishPreparedV5 = external_exports.strictObject({
       ...publishPreparedShapeV1,
       places: external_exports.array(external_exports.strictObject({
@@ -24092,6 +24208,14 @@ var init_events = __esm({
       found: external_exports.strictObject({ base: external_exports.boolean(), change: external_exports.boolean() }).nullable()
     }).refine((entry) => entry.found === null || entry.source.kind === "file", { message: "only a file source records where the quote is", path: ["found"] });
     relatedEntrySchemaV2 = external_exports.strictObject({ ...relatedEntrySchemaV1.shape, source: relatedSourceSchemaV2 }).refine((entry) => entry.found === null || entry.source.kind === "file");
+    reviewVocabularyV21 = {
+      ...reviewVocabularyV20,
+      namedCauses: [...reviewVocabularyV19.namedCauses, "not-confirmed"],
+      resolvedCauses: [...reviewVocabularyV19.resolvedCauses, "commit-not-confirmed"],
+      visibilities: ["public", "internal", "private"]
+    };
+    vocabularyV21 = reviewVocabularyV21;
+    relatedEntrySchemaV3 = external_exports.strictObject({ ...relatedEntrySchemaV2.shape, state: external_exports.union([external_exports.literal("accepted"), external_exports.literal("waits"), external_exports.enum(vocabularyV21.namedCauses)]) }).refine((entry) => entry.found === null || entry.source.kind === "file", { message: "only a file source records where the quote is", path: ["found"] });
     relatedNamedV1 = external_exports.strictObject({
       workerId: external_exports.uuid(),
       entries: external_exports.array(relatedEntrySchemaV1).max(relatedLimitsV1.entries),
@@ -24101,8 +24225,23 @@ var init_events = __esm({
       ...relatedNamedV1.shape,
       entries: external_exports.array(relatedEntrySchemaV2).max(relatedLimitsV1.entries)
     }).refine((named) => named.entries.filter((entry) => entry.state === "accepted").length <= relatedLimitsV1.read);
+    relatedNamedV3 = external_exports.strictObject({
+      ...relatedNamedV1.shape,
+      entries: external_exports.array(relatedEntrySchemaV3).max(relatedLimitsV1.entries)
+    }).refine((named) => named.entries.filter((entry) => entry.state === "accepted").length <= relatedLimitsV1.read, { message: `at most ${String(relatedLimitsV1.read)} entries are accepted`, path: ["entries"] });
     relatedCommitSchemaV1 = external_exports.string().regex(/^[0-9a-f]{40}$/);
     relatedDetailSchemaV1 = external_exports.string().min(1).max(relatedLimitsV1.detail);
+    relatedReadersV1 = external_exports.strictObject({
+      repositories: external_exports.array(external_exports.strictObject({
+        repository: external_exports.string().max(relatedLimitsV1.repository).refine((identity) => identityProblem(identity) === null && normalIdentity(identity) === identity),
+        visibility: external_exports.enum(vocabularyV21.visibilities).nullable(),
+        detail: relatedDetailSchemaV1.nullable()
+      }).refine((answer3) => answer3.visibility === null === (answer3.detail !== null), { message: "the detail is recorded exactly with no visibility", path: ["detail"] })).max(relatedLimitsV1.entries + 1).refine((answers) => new Set(answers.map((answer3) => comparableIdentity(answer3.repository))).size === answers.length, { message: "code asks for each repository once" }),
+      entries: external_exports.array(external_exports.strictObject({
+        place: external_exports.number().int().min(1).max(relatedLimitsV1.entries),
+        state: external_exports.enum(["accepted", "duplicate", "limit", "not-confirmed"])
+      })).min(1).max(relatedLimitsV1.entries)
+    }).refine((readers) => new Set(readers.entries.map((entry) => entry.place)).size === readers.entries.length, { message: "each entry gets one last state", path: ["entries"] });
     contextLimitsV1 = { documents: 128, bytes: 1024 * 1024, listing: 16 * 1024 * 1024 };
     contextCausesV1 = ["unresolved", "not-found", "unreachable", "timeout", "no-documents", "document-limit", "invalid-document", "read-failed"];
     contextPreparationFieldsV1 = {
@@ -24155,18 +24294,20 @@ var init_events = __esm({
         detail: external_exports.null()
       })
     ]);
+    refineResolution = (entry, context) => {
+      if (entry.commit === null !== (entry.by === null)) context.addIssue({ code: "custom", message: "a commit is recorded exactly with what gave it", path: ["by"] });
+      if (entry.cause === null !== (entry.detail === null)) context.addIssue({ code: "custom", message: "a cause is recorded exactly with its detail", path: ["detail"] });
+      if (entry.cause === null && entry.commit === null) context.addIssue({ code: "custom", message: "an entry has a commit, a cause or both", path: ["cause"] });
+      if (entry.cause !== null && entry.cause === "checkout" !== (entry.commit !== null)) context.addIssue({ code: "custom", message: "only the cause checkout keeps the commit", path: ["commit"] });
+    };
     relatedResolutionSchemaV1 = external_exports.strictObject({
       place: external_exports.number().int().min(1).max(relatedLimitsV1.entries),
       commit: relatedCommitSchemaV1.nullable(),
       by: external_exports.enum(vocabularyV19.commitMarks).nullable(),
       cause: external_exports.enum(vocabularyV19.resolvedCauses).nullable(),
       detail: relatedDetailSchemaV1.nullable()
-    }).superRefine((entry, context) => {
-      if (entry.commit === null !== (entry.by === null)) context.addIssue({ code: "custom", message: "a commit is recorded exactly with what gave it", path: ["by"] });
-      if (entry.cause === null !== (entry.detail === null)) context.addIssue({ code: "custom", message: "a cause is recorded exactly with its detail", path: ["detail"] });
-      if (entry.cause === null && entry.commit === null) context.addIssue({ code: "custom", message: "an entry has a commit, a cause or both", path: ["cause"] });
-      if (entry.cause !== null && entry.cause === "checkout" !== (entry.commit !== null)) context.addIssue({ code: "custom", message: "only the cause checkout keeps the commit", path: ["commit"] });
-    });
+    }).superRefine(refineResolution);
+    relatedResolutionSchemaV2 = external_exports.strictObject({ ...relatedResolutionSchemaV1.shape, cause: external_exports.enum(vocabularyV21.resolvedCauses).nullable() }).superRefine(refineResolution);
     relatedFetchSchemaV1 = external_exports.strictObject({
       place: external_exports.number().int().min(1).max(relatedLimitsV1.entries),
       from: external_exports.enum(["local", "remote"]),
@@ -24175,6 +24316,10 @@ var init_events = __esm({
     });
     relatedResolvedV1 = external_exports.strictObject({
       entries: external_exports.array(relatedResolutionSchemaV1).max(relatedLimitsV1.read),
+      fetches: external_exports.array(relatedFetchSchemaV1).max(relatedLimitsV1.read)
+    }).refine((resolved) => new Set(resolved.entries.map((entry) => entry.place)).size === resolved.entries.length, { message: "each entry is resolved once", path: ["entries"] });
+    relatedResolvedV2 = external_exports.strictObject({
+      entries: external_exports.array(relatedResolutionSchemaV2).max(relatedLimitsV1.read),
       fetches: external_exports.array(relatedFetchSchemaV1).max(relatedLimitsV1.read)
     }).refine((resolved) => new Set(resolved.entries.map((entry) => entry.place)).size === resolved.entries.length, { message: "each entry is resolved once", path: ["entries"] });
     relatedFailedV1 = external_exports.strictObject({ reason: recordedTextSchema });
@@ -24201,7 +24346,7 @@ var init_events = __esm({
       "worker.launched": { 1: { schema: workerLaunchedV1 } },
       "worker.finished": { 1: { schema: workerFinishedV1 } },
       "worker.lost": { 1: { schema: workerLostV1 }, 2: { schema: workerLostV2 }, 3: { schema: workerLostV3 }, 4: { schema: workerLostV4 }, 5: { schema: workerLostV5 }, 6: { schema: workerLostV6 }, 7: { schema: workerLostV7 }, 8: { schema: workerLostV8 } },
-      "review.configured": { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 }, 16: { schema: reviewConfiguredV16 }, 17: { schema: reviewConfiguredV17 }, 18: { schema: reviewConfiguredV18 }, 19: { schema: reviewConfiguredV19 }, 20: { schema: reviewConfiguredV20 }, 21: { schema: reviewConfiguredV21 }, 22: { schema: reviewConfiguredV22 }, 23: { schema: reviewConfiguredV23 }, 24: { schema: reviewConfiguredV24 } },
+      "review.configured": { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 }, 16: { schema: reviewConfiguredV16 }, 17: { schema: reviewConfiguredV17 }, 18: { schema: reviewConfiguredV18 }, 19: { schema: reviewConfiguredV19 }, 20: { schema: reviewConfiguredV20 }, 21: { schema: reviewConfiguredV21 }, 22: { schema: reviewConfiguredV22 }, 23: { schema: reviewConfiguredV23 }, 24: { schema: reviewConfiguredV24 }, 25: { schema: reviewConfiguredV25 }, 26: { schema: reviewConfiguredV26 } },
       "limits.changed": { 1: { schema: limitsChangedV1 } },
       "phase.started": { 1: { schema: phaseStartedV1 }, 2: { schema: phaseStartedV2 }, 3: { schema: phaseStartedV3 }, 4: { schema: phaseStartedV4 }, 5: { schema: phaseStartedV5 }, 6: { schema: phaseStartedV6 }, 7: { schema: phaseStartedV7 }, 8: { schema: phaseStartedV8 }, 9: { schema: phaseStartedV9 } },
       "phase.finished": { 1: { schema: phaseFinishedV1 }, 2: { schema: phaseFinishedV2 }, 3: { schema: phaseFinishedV3 }, 4: { schema: phaseFinishedV4 }, 5: { schema: phaseFinishedV5 }, 6: { schema: phaseFinishedV6 }, 7: { schema: phaseFinishedV7 }, 8: { schema: phaseFinishedV8 }, 9: { schema: phaseFinishedV9 }, 10: { schema: phaseFinishedV10 } },
@@ -24247,8 +24392,9 @@ var init_events = __esm({
       "publish.posted": { 1: { schema: publishPostedV1 }, 2: { schema: publishPostedV2 } },
       "publish.dropped": { 1: { schema: publishDroppedV1 } },
       "related.context": { 1: { schema: relatedContextV1 } },
-      "related.named": { 1: { schema: relatedNamedV1 }, 2: { schema: relatedNamedV2 } },
-      "related.resolved": { 1: { schema: relatedResolvedV1 } },
+      "related.named": { 1: { schema: relatedNamedV1 }, 2: { schema: relatedNamedV2 }, 3: { schema: relatedNamedV3 } },
+      "related.readers": { 1: { schema: relatedReadersV1 } },
+      "related.resolved": { 1: { schema: relatedResolvedV1 }, 2: { schema: relatedResolvedV2 } },
       "related.failed": { 1: { schema: relatedFailedV1 } },
       "related.lost": { 1: { schema: relatedLostV1 } },
       "related.cited": { 1: { schema: relatedCitedV1 } }
@@ -24283,7 +24429,7 @@ function candidateIdPrefix(phase, key) {
 function singleUnitKey(phase) {
   return phase === "triage" ? triageUnitKey : phase;
 }
-var finderAngles, finderAngleSchema2, angles, angleSchema2, angleClasses, reviewRoles, isFinderRole, phases, phaseSchema2, fixPhases, answerPhases, checkPhases, checkPhaseSchema, editingPhases, editingPhaseSchema, treeCheckPhases, isCheckPhase, isTreeCheckPhase, isEditingPhase, fixPassEditingPhases, answeredUnits, answersFindings, repairUnitKey, documentationUnitKey, budgetDegradingPhases, isBudgetDegradingPhase, claimingPhases, isClaimingPhase, clusterIdSchema, batchKeySchema, checkOutcomes, checkOutcomeSchema, failedOrTimedOut, candidatePhases, candidatePhaseSchema2, deduplicationPhases, deduplicationPhaseSchema2, verificationPhases, verificationPhaseSchema2, phaseOutcomes, phaseOutcomeSchema2, recordedBlockerCodes, recordedBlockerCodeSchema2, lostClaimWords, blockerActions, continuedCheckUnavailableAction, surveyWorkerFailedAction, surveyWorkerFailedActions, checkKinds, checkKindSchema, checkOrigins, checkOriginSchema, checkBases, checkBaseSchema, conventionLevels, conventionLevelSchema, userRulesSettings, userRulesSettingSchema, fixStatuses, fixStatusSchema, baseReadings, baseReadingSchema, baseSkipReasons, baseSkipReasonKeys, validationMethods, validationMethodSchema, suiteResults, suiteResultSchema, verdicts, verdictSchema2, verdictBases, verdictBasisSchema, verdictBasisWords, changeConditions, riskGrades, riskGradeSchema, unconfirmedKinds, findingKinds, minorValues, minorValueSchema, defaultMinorValue, approvalPolicies, approvalPolicySchema, reviewStates, decisionKinds, decisionKindSchema, demandKinds, demandKindSchema, demandReasons, demandReasonSchema, existingResponses, existingResponseSchema, criticalResponses, criticalResponseSchema, decisionCountWords, leaveReasons, leaveReasonSchema, leaveReasonWords, origins, originSchema, originSources, settleSteps, settleStepSchema, settleStepWords, settledChoiceWords, severities, severitySchema2, candidateIdSchema2, groupIdSchema2, sweepIdPrefix, triageUnitKey, assessmentUnitKey, unitKeySchema2, maxRecordedTextLength, unitName, namedCauses, resolvedCauses, relatedCauses, relatedRevisionKinds, relatedSourceKinds, indexedSourceKinds, commitMarks, citationResults, citationPlaceKinds, namerUnitKey;
+var finderAngles, finderAngleSchema2, angles, angleSchema2, angleClasses, reviewRoles, isFinderRole, phases, phaseSchema2, fixPhases, answerPhases, checkPhases, checkPhaseSchema, editingPhases, editingPhaseSchema, treeCheckPhases, isCheckPhase, isTreeCheckPhase, isEditingPhase, fixPassEditingPhases, answeredUnits, answersFindings, repairUnitKey, documentationUnitKey, budgetDegradingPhases, isBudgetDegradingPhase, claimingPhases, isClaimingPhase, clusterIdSchema, batchKeySchema, checkOutcomes, checkOutcomeSchema, failedOrTimedOut, candidatePhases, candidatePhaseSchema2, deduplicationPhases, deduplicationPhaseSchema2, verificationPhases, verificationPhaseSchema2, phaseOutcomes, phaseOutcomeSchema2, recordedBlockerCodes, recordedBlockerCodeSchema2, lostClaimWords, blockerActions, continuedCheckUnavailableAction, surveyWorkerFailedAction, surveyWorkerFailedActions, checkKinds, checkKindSchema, checkOrigins, checkOriginSchema, checkBases, checkBaseSchema, conventionLevels, conventionLevelSchema, userRulesSettings, userRulesSettingSchema, fixStatuses, fixStatusSchema, baseReadings, baseReadingSchema, baseSkipReasons, baseSkipReasonKeys, validationMethods, validationMethodSchema, suiteResults, suiteResultSchema, verdicts, verdictSchema2, verdictBases, verdictBasisSchema, verdictBasisWords, changeConditions, riskGrades, riskGradeSchema, unconfirmedKinds, findingKinds, minorValues, minorValueSchema, defaultMinorValue, approvalPolicies, approvalPolicySchema, reviewStates, decisionKinds, decisionKindSchema, demandKinds, demandKindSchema, demandReasons, demandReasonSchema, existingResponses, existingResponseSchema, criticalResponses, criticalResponseSchema, decisionCountWords, leaveReasons, leaveReasonSchema, leaveReasonWords, origins, originSchema, originSources, settleSteps, settleStepSchema, settleStepWords, settledChoiceWords, severities, severitySchema2, candidateIdSchema2, groupIdSchema2, sweepIdPrefix, triageUnitKey, assessmentUnitKey, unitKeySchema2, maxRecordedTextLength, unitName, namedCauses, resolvedCauses, relatedCauses, visibilities, relatedPermissions, relatedRevisionKinds, relatedSourceKinds, indexedSourceKinds, commitMarks, citationResults, citationPlaceKinds, namerUnitKey;
 var init_vocabulary = __esm({
   "src/review/vocabulary.ts"() {
     "use strict";
@@ -24470,9 +24616,11 @@ var init_vocabulary = __esm({
     unitKeySchema2 = external_exports.string().regex(/^[A-Za-z0-9-]{1,40}$/, "a unit key is letters, digits and dashes");
     maxRecordedTextLength = 4e3;
     unitName = (phase, key) => `${phase}:${key}`;
-    namedCauses = ["malformed", "no-source", "outside-list", "needs-exact", "duplicate", "limit"];
-    resolvedCauses = ["unresolved", "not-found", "unreachable", "timeout", "checkout"];
+    namedCauses = ["malformed", "no-source", "outside-list", "needs-exact", "duplicate", "limit", "not-confirmed"];
+    resolvedCauses = ["unresolved", "not-found", "unreachable", "timeout", "checkout", "commit-not-confirmed"];
     relatedCauses = [...namedCauses, ...resolvedCauses, "lost"];
+    visibilities = ["public", "internal", "private"];
+    relatedPermissions = ["exact", "wildcard", "owner"];
     relatedRevisionKinds = ["commit", "tag", "branch", "pull-request"];
     relatedSourceKinds = ["commit", "pull-request", "file"];
     indexedSourceKinds = [...relatedSourceKinds, "context"];
@@ -25337,6 +25485,17 @@ var init_survey_state = __esm({
 });
 
 // src/checkpoint/related-state.ts
+function listPermission(permitted, entry) {
+  const matching = permitted.filter((pattern) => matchesPattern(pattern, entry.repository));
+  if (matching.length === 0) return "outside-list";
+  if (!matching.every(hasWildcard)) return "exact";
+  return entry.source.kind === "file" && entry.found?.base === true && namesRepository(entry.source.quote, entry.repository) ? "wildcard" : "needs-exact";
+}
+function permittedBy(state, entry) {
+  const listed2 = listPermission(state.permitted, entry);
+  if (listed2 === "exact" || listed2 === "wildcard") return listed2;
+  return ownerListed(state.owners, entry.repository) ? "owner" : "wildcard";
+}
 function resolvedEntries(related) {
   if (related.named === null || related.resolved === null) return [];
   return related.resolved.entries.flatMap((resolution) => {
@@ -25371,19 +25530,22 @@ function sameTarget(a, b) {
 function rejectedEntries(state) {
   const entries = state.named?.entries ?? [];
   return entries.flatMap((entry, index2) => {
-    if (entry.state === "accepted") return [];
-    if (entry.state === "needs-exact" && entries.some((other) => other.state === "accepted" && sameTarget(entry, other))) return [];
+    if (entry.state === "accepted" || entry.state === "waits") return [];
+    if ((entry.state === "needs-exact" || entry.state === "not-confirmed") && entries.some((other) => other.state === "accepted" && sameTarget(entry, other))) return [];
     return [{ place: index2 + 1, entry, cause: entry.state }];
   });
 }
-var emptyRelatedState, citationPairKey, entryAt, lostTreeOf, writtenTrees, treesAnyWorkerHad, isUnconfirmed, fromLocalFallback, hasDocuments, documentOf;
+var emptyRelatedState, citationPairKey, entryAt, namedVersion, resolvedVersion, waitsForReaders, lostTreeOf, writtenTrees, treesAnyWorkerHad, isUnconfirmed, fromLocalFallback, hasDocuments, documentOf;
 var init_related_state = __esm({
   "src/checkpoint/related-state.ts"() {
     "use strict";
     init_identity();
-    emptyRelatedState = (permitted, requested = []) => ({ permitted, requested, context: [], namerId: null, named: null, resolved: null, failure: null, lost: [], citations: [] });
+    emptyRelatedState = (permitted, requested = [], owners = []) => ({ permitted, owners, requested, context: [], namerId: null, named: null, readers: null, resolved: null, failure: null, lost: [], citations: [] });
     citationPairKey = (citation) => JSON.stringify([citation.text, citation.place.kind, citation.place.id]);
     entryAt = (related, place) => related.named?.entries[place - 1];
+    namedVersion = (state) => state.owners.length > 0 ? 3 : hasDocuments(state) ? 2 : 1;
+    resolvedVersion = (state) => state.owners.length > 0 ? 2 : 1;
+    waitsForReaders = (state) => state.named?.entries.some((entry) => entry.state === "waits") === true;
     lostTreeOf = (related, place) => related.lost.find((lost) => lost.place === place);
     writtenTrees = (related) => resolvedEntries(related).filter(({ resolution }) => resolution.commit !== null && resolution.cause === null);
     treesAnyWorkerHad = (related) => writtenTrees(related);
@@ -25464,11 +25626,11 @@ function withFailure(review2, drafts, { phase, key }, failure2) {
   ofPhase[key] = { answeredBy: state.answeredBy, failures: [...state.failures, failure2] };
   return { ...review2, units };
 }
-function configure(state, payload, event, { surveyed, decided, documented, compared, cited, explained, reportForm, coreForm, writtenForm, assessed, worstCaseLimits = false }, permitted = null) {
+function configure(state, payload, event, { surveyed, decided, documented, compared, cited, explained, reportForm, coreForm, writtenForm, assessed, worstCaseLimits = false }, permitted = null, owners = []) {
   const current = requireRun(state, event);
   if (current.scope === null) throw invalid(event, "is configured for review before its scope is captured");
   if (current.review !== null) throw invalid(event, "is configured for review twice");
-  const related = permitted === null || permitted.length === 0 ? null : emptyRelatedState(permitted, payload.settings !== null && "related.context" in payload.settings.values ? payload.settings.values["related.context"] : []);
+  const related = permitted === null || permitted.length === 0 && owners.length === 0 ? null : emptyRelatedState(permitted, payload.settings !== null && "related.context" in payload.settings.values ? payload.settings.values["related.context"] : [], owners);
   const skipped = /* @__PURE__ */ new Set([...payload.fix ? [] : fixPhases, ...surveyed ? [] : ["survey"], ...related === null ? ["related"] : [], ...decided ? [] : ["decision"], ...documented ? [] : ["documentation"], ...compared ? [] : ["base-checks"], ...explained ? [] : ["explanation"], ...answerPhases]);
   const review2 = {
     configuration: payload,
@@ -25514,10 +25676,10 @@ function configure(state, payload, event, { surveyed, decided, documented, compa
   };
   return withReview(current, review2, event);
 }
-function explainedConfiguration(state, payload, event, { reportForm, coreForm, writtenForm, assessed, worstCaseLimits = false }, fixVersion, permitted = null) {
+function explainedConfiguration(state, payload, event, { reportForm, coreForm, writtenForm, assessed, worstCaseLimits = false }, fixVersion, permitted = null, owners = []) {
   if (payload.fix) throw invalid(event, `is configured to explain its review in a run that fixes, which records version ${fixVersion}`);
   if (state !== void 0 && state.scope !== null && state.scope.pullRequest === null) throw invalid(event, "is configured to explain its review for a pull request, but its scope names none");
-  return configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: true, reportForm, coreForm, writtenForm, assessed, worstCaseLimits }, permitted);
+  return configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: true, reportForm, coreForm, writtenForm, assessed, worstCaseLimits }, permitted, owners);
 }
 function reopened(review2, drafts, phase, key) {
   const { units, ofPhase } = writableUnits(review2, drafts, phase);
@@ -25534,7 +25696,7 @@ function withFreshAttempts(review2, drafts, phase) {
 }
 function skipReason(phase, review2) {
   if (phase === "survey") return "it was configured before the survey existed";
-  if (phase === "related") return review2.relatedStep ? "its permitted list of related repositories is empty" : "it was configured before a review read related repositories";
+  if (phase === "related") return review2.relatedStep ? "its 2 lists of related repositories, the permitted list and the owner list, are empty" : "it was configured before a review read related repositories";
   if (phase === "decision") return "it was configured before the decision step existed";
   if (phase === "documentation" && !review2.documentationStep) return "it was configured before the documentation step existed";
   if (phase === "base-checks" && !review2.baseChecksStep) return "it was configured before the checks on the base existed";
@@ -25696,7 +25858,7 @@ function unverifiedGroupsOf(review2) {
     })
   );
 }
-var stoppedAtLimit, judgesConditions, conditionsJudgeOf, invalid, unsettled, unsurveyed, unpinnedCodex, configuredV20, configuredV22, configuredV23, configuredV19, configuredV18, configuredV17, configuredV16, configured, configuredV14, configuredV13, configuredV12, configuredV11, configuredV10, configuredV9, configuredV8, configuredV7, configuredV6, configuredV5, configuredV4, configuredV3, configuredV2, configuredV1, limitsChanged, phaseStarted, phaseFinished, worktreeChecked, worktreeCheckedV12, candidatesRecorded, candidatesRecordedV22, candidatesRecordedV12, attemptFailed, angleFailed, assessmentRecorded, assessmentFailed, deduplicationRecorded, verificationPlanned, verdictsVersionOf, verdictsRecorded, verdictsRecordedV22, verdictsRecordedV12, groupUnverified, rankingRecorded, decisionsRecorded, decisionsRecordedV32, decisionsRecordedV22, decisionsRecordedV12, explanationVersionOf, versionHasRisk, explanationConfiguredAt, explanationRecorded, explanationRecordedV42, explanationRecordedV32, explanationRecordedV22, explanationRecordedV12, reportWritten, reportWrittenV12, reviewReducers;
+var stoppedAtLimit, judgesConditions, conditionsJudgeOf, invalid, unsettled, unsurveyed, unpinnedCodex, configuredV20, configuredV22, configuredV23, configuredV26, configuredV19, configuredV25, configuredV18, configuredV17, configuredV16, configured, configuredV14, configuredV13, configuredV12, configuredV11, configuredV10, configuredV9, configuredV8, configuredV7, configuredV6, configuredV5, configuredV4, configuredV3, configuredV2, configuredV1, limitsChanged, phaseStarted, phaseFinished, worktreeChecked, worktreeCheckedV12, candidatesRecorded, candidatesRecordedV22, candidatesRecordedV12, attemptFailed, angleFailed, assessmentRecorded, assessmentFailed, deduplicationRecorded, verificationPlanned, verdictsVersionOf, verdictsRecorded, verdictsRecordedV22, verdictsRecordedV12, groupUnverified, rankingRecorded, decisionsRecorded, decisionsRecordedV32, decisionsRecordedV22, decisionsRecordedV12, explanationVersionOf, versionHasRisk, explanationConfiguredAt, explanationRecorded, explanationRecordedV42, explanationRecordedV32, explanationRecordedV22, explanationRecordedV12, reportWritten, reportWrittenV12, reviewReducers;
 var init_review_fold = __esm({
   "src/checkpoint/review-fold.ts"() {
     "use strict";
@@ -25717,7 +25879,9 @@ var init_review_fold = __esm({
     configuredV20 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, "19", payload.settings.values["related.repositories"]);
     configuredV22 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, "21", payload.settings.values["related.repositories"]);
     configuredV23 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true, worstCaseLimits: true }, "21", payload.settings.values["related.repositories"]);
+    configuredV26 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true, worstCaseLimits: true }, "25", payload.settings.values["related.repositories"], payload.settings.values["related.owners"]);
     configuredV19 = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: true }, payload.settings.values["related.repositories"]);
+    configuredV25 = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: true }, payload.settings.values["related.repositories"], payload.settings.values["related.owners"]);
     configuredV18 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, "17");
     configuredV17 = (state, payload, event) => configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: false, reportForm: false, coreForm: false, writtenForm: false, assessed: true });
     configuredV16 = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true }, "14");
@@ -25930,6 +26094,8 @@ var init_review_fold = __esm({
       "review.configured@22": configuredV22,
       "review.configured@23": configuredV23,
       "review.configured@24": configuredV23,
+      "review.configured@25": configuredV25,
+      "review.configured@26": configuredV26,
       "limits.changed@1": limitsChanged,
       "phase.started@1": phaseStarted,
       "phase.started@2": phaseStarted,
@@ -26725,8 +26891,8 @@ var init_publish_fold = __esm({
       if (policy !== null && version2 === 1) throw invalid(event, "prepares a publication at version 1 in a run that records the policy of its review, which prepares them at version 2");
       if (policy === null && version2 === 2) throw invalid(event, `prepares a publication at version ${String(event.version)} in a run that records no policy of its review, which prepares them at version 1`);
       const minor = current.review === null ? null : recordedMinorOf(current.review);
-      if (minor !== null && event.version !== 5) throw invalid(event, `prepares a publication at version ${String(event.version)} in a run configured at review.configured@24, which prepares them at version 5`);
-      if (minor === null && event.version === 5) throw invalid(event, "prepares a publication at version 5 in a run not configured at review.configured@24, which prepares them at version 4 or lower");
+      if (minor !== null && event.version !== 5) throw invalid(event, `prepares a publication at version ${String(event.version)} in a run configured at review.configured@24 or @26, which prepares them at version 5`);
+      if (minor === null && event.version === 5) throw invalid(event, "prepares a publication at version 5 in a run not configured at review.configured@24 or @26, which prepares them at version 4 or lower");
       const limits = current.review?.worstCaseLimits === true && minor === null;
       if (limits && event.version !== 4) throw invalid(event, `prepares a publication at version ${String(event.version)} in a run configured at review.configured@23, which prepares them at version 4`);
       if (!limits && event.version === 4) throw invalid(event, "prepares a publication at version 4 in a run not configured at review.configured@23, which prepares them at version 3 or lower");
@@ -26777,6 +26943,31 @@ var init_publish_fold = __esm({
   }
 });
 
+// src/related/readers.ts
+function readerCondition(repository, reviewed, visibilityOf) {
+  const own2 = visibilityOf(repository);
+  if (own2 === void 0) return { kind: "needs", repository };
+  if (own2 !== "internal") return { kind: "decided", holds: own2 === "public" };
+  const under = visibilityOf(reviewed);
+  if (under === void 0) return { kind: "needs", repository: reviewed };
+  return { kind: "decided", holds: under === "internal" || under === "private" && ownerOf(repository) === ownerOf(reviewed) };
+}
+function ownerGrounds(repository, reviewed, readers) {
+  if (sameIdentity(repository, reviewed)) return { kind: "under-review" };
+  const visibilityOf = (identity) => readers?.repositories.find((answer3) => sameIdentity(answer3.repository, identity))?.visibility ?? null;
+  const own2 = visibilityOf(repository);
+  if (own2 === "public") return { kind: "public" };
+  const under = visibilityOf(reviewed);
+  if (own2 !== "internal" || under === null || under === "public") throw new Error(`The record has no visibility that permits ${repository}`);
+  return { kind: "internal", reviewed: under, otherOwner: ownerOf(repository) !== ownerOf(reviewed) };
+}
+var init_readers = __esm({
+  "src/related/readers.ts"() {
+    "use strict";
+    init_identity();
+  }
+});
+
 // src/review/labels.ts
 function unitLabel(role, phase, key) {
   return `${role} ${phase}:${key}`;
@@ -26811,14 +27002,25 @@ function requireRelated(review2, event) {
   if (review2.related === null) throw invalid(event, `has ${event.kind} on a run that reads no related repository`);
   return review2.related;
 }
-var namerUnit, prepared, relatedNamed, relatedResolved, relatedFailed, relatedLost, relatedCited, relatedReducers;
+function ownerAccepts(related, entry, reviewed, visibilityOf) {
+  if (!ownerListed(related.owners, entry.repository)) return false;
+  if (reviewed === null || sameIdentity(entry.repository, reviewed)) return true;
+  const condition2 = readerCondition(entry.repository, reviewed, visibilityOf);
+  return condition2.kind === "decided" && condition2.holds;
+}
+function requireDistinctTargets(accepted, event) {
+  if (accepted.some((entry, i) => accepted.slice(0, i).some((other) => sameTarget(entry, other)))) throw invalid(event, "accepts 2 entries with the same identity and the same revision");
+}
+var namerUnit, prepared, reviewedOf, listAccepts, relatedNamed, relatedReaders, relatedResolved, relatedFailed, relatedLost, relatedCited, relatedReducers;
 var init_related_fold = __esm({
   "src/checkpoint/related-fold.ts"() {
     "use strict";
     init_identity();
+    init_readers();
     init_labels();
     init_vocabulary();
     init_errors4();
+    init_events();
     init_review_fold();
     init_related_state();
     namerUnit = { phase: "related", key: namerUnitKey };
@@ -26832,6 +27034,11 @@ var init_related_fold = __esm({
       }
       return withReview(current, { ...review2, related: { ...related, context: [...related.context, payload] } }, event);
     };
+    reviewedOf = (current) => {
+      const pullRequest = current.scope?.pullRequest ?? null;
+      return pullRequest === null ? null : pullRequestIdentity(pullRequest);
+    };
+    listAccepts = (related, entry) => related.permitted.some((pattern) => (entry.source.kind !== "context" || !hasWildcard(pattern)) && matchesPattern(pattern, entry.repository));
     relatedNamed = (state, payload, event, drafts) => {
       const { current, review: review2 } = requireReview(state, event);
       const related = requireRelated(review2, event);
@@ -26839,21 +27046,55 @@ var init_related_fold = __esm({
       if (related.named !== null) throw invalid(event, "records the answer of the namer twice");
       if (related.failure !== null) throw invalid(event, "records an answer of the namer after the namer failed");
       requireUnanswered(review2, event, namerUnit);
-      if (related.context.length !== related.requested.length || event.version !== (hasDocuments(related) ? 2 : 1)) throw invalid(event, "answer does not match the prepared documents");
+      if (related.owners.length > 0 && event.version !== namedVersion(related)) throw invalid(event, `records the answer of the namer at version ${String(event.version)} in a run whose owner list has a value, which records it at version ${String(namedVersion(related))}`);
+      if (related.context.length !== related.requested.length || event.version !== namedVersion(related)) throw invalid(event, "answer does not match the prepared documents");
       if (related.requested.length > 0) {
         const worker = current.workers[payload.workerId];
         if (payload.workerId !== related.namerId || worker?.status !== "finished" || worker.finish.outcome !== "completed") throw invalid(event, "answer requires the completed namer of this attempt");
       }
+      const permits = (entry) => listAccepts(related, entry) || ownerAccepts(related, entry, reviewedOf(current), () => void 0);
       for (const entry of payload.entries) {
         if (entry.source.kind !== "context") continue;
         if (entry.found !== null) throw invalid(event, "a policy is never a file of the change");
-        if (entry.state === "accepted" && (!documentOf(related, entry.source.document) || !related.permitted.some((pattern) => !hasWildcard(pattern) && matchesPattern(pattern, entry.repository)))) throw invalid(event, "accepts a policy without a known document and an exact target permission");
+        if (entry.state === "waits" && !documentOf(related, entry.source.document)) throw invalid(event, "keeps a policy without a known document waiting");
+        if (entry.state === "accepted" && (!documentOf(related, entry.source.document) || !permits(entry))) throw invalid(event, "accepts a policy without a known document and an exact target permission");
       }
       const accepted = payload.entries.filter((entry) => entry.state === "accepted");
-      const outside = accepted.find((entry) => !related.permitted.some((pattern) => matchesPattern(pattern, entry.repository)));
-      if (outside !== void 0) throw invalid(event, `accepts ${outside.repository}, which no pattern of the permitted list matches`);
-      if (accepted.some((entry, i) => accepted.slice(0, i).some((other) => sameTarget(entry, other)))) throw invalid(event, "accepts 2 entries with the same identity and the same revision");
+      const outside = accepted.find((entry) => !permits(entry));
+      if (outside !== void 0) throw invalid(event, `accepts ${outside.repository}, which no pattern of the permitted list matches${related.owners.length === 0 ? "" : " and no listed owner permits without an answer of GitHub"}`);
+      requireDistinctTargets(accepted, event);
       return withReview(current, { ...review2, related: { ...related, named: payload }, units: answered(review2, drafts, namerUnit, payload.workerId) }, event);
+    };
+    relatedReaders = (state, payload, event) => {
+      const { current, review: review2 } = requireReview(state, event);
+      const related = requireRelated(review2, event);
+      requireRunning(review2, event, "related");
+      if (related.named === null) throw invalid(event, "records the readers of the related repositories before the answer of the namer");
+      if (related.readers !== null) throw invalid(event, "records the readers of the related repositories twice");
+      if (related.resolved !== null) throw invalid(event, "records the readers of the related repositories after their commits");
+      if (!waitsForReaders(related)) throw invalid(event, "records the readers of the related repositories with no entry that waits");
+      for (const settled4 of payload.entries) {
+        if (entryAt(related, settled4.place)?.state !== "waits") throw invalid(event, `gives a last state to entry ${String(settled4.place)}, which does not wait`);
+      }
+      const lastStates = new Map(payload.entries.map((settled4) => [settled4.place, settled4.state]));
+      const left = related.named.entries.flatMap((entry, index2) => entry.state === "waits" && !lastStates.has(index2 + 1) ? [index2 + 1] : []);
+      if (left.length > 0) throw invalid(event, `leaves the entr${left.length === 1 ? "y" : "ies"} ${left.join(", ")} that wait${left.length === 1 ? "s" : ""} with no last state`);
+      const visibilities2 = new Map(payload.repositories.map((answer3) => [comparableIdentity(answer3.repository), answer3.visibility]));
+      const reviewed = reviewedOf(current);
+      const entries = related.named.entries.map((entry, index2) => {
+        const last = lastStates.get(index2 + 1);
+        return last === void 0 ? entry : { ...entry, state: last };
+      });
+      for (const { place, state: last } of payload.entries) {
+        const entry = entries[place - 1];
+        if (last === "accepted" && !listAccepts(related, entry) && !ownerAccepts(related, entry, reviewed, (identity) => visibilities2.get(comparableIdentity(identity)))) {
+          throw invalid(event, `accepts ${entry.repository}, which neither the permitted list nor a listed owner with its recorded visibility permits`);
+        }
+      }
+      const accepted = entries.filter((entry) => entry.state === "accepted");
+      requireDistinctTargets(accepted, event);
+      if (accepted.length > relatedLimitsV1.read) throw invalid(event, `accepts ${String(accepted.length)} entries with the answer of the namer, over the limit of ${String(relatedLimitsV1.read)}`);
+      return withReview(current, { ...review2, related: { ...related, named: { ...related.named, entries }, readers: payload } }, event);
     };
     relatedResolved = (state, payload, event) => {
       const { current, review: review2 } = requireReview(state, event);
@@ -26861,6 +27102,8 @@ var init_related_fold = __esm({
       requireRunning(review2, event, "related");
       if (related.named === null) throw invalid(event, "records the commits of the related repositories before the answer of the namer");
       if (related.resolved !== null) throw invalid(event, "records the commits of the related repositories twice");
+      if (waitsForReaders(related)) throw invalid(event, "records the commits of the related repositories while an entry waits for its last state");
+      if (event.version !== resolvedVersion(related)) throw invalid(event, `records the commits of the related repositories at version ${String(event.version)} in a run that records them at version ${String(resolvedVersion(related))}`);
       const accepted = related.named.entries.flatMap((entry, index2) => entry.state === "accepted" ? [index2 + 1] : []);
       for (const resolution of payload.entries) {
         if (entryAt(related, resolution.place)?.state !== "accepted") throw invalid(event, `resolves entry ${String(resolution.place)}, which the answer of the namer did not accept`);
@@ -26905,8 +27148,11 @@ var init_related_fold = __esm({
     };
     relatedReducers = {
       "related.context@1": prepared,
+      "related.named@3": relatedNamed,
       "related.named@2": relatedNamed,
       "related.named@1": relatedNamed,
+      "related.readers@1": relatedReaders,
+      "related.resolved@2": relatedResolved,
       "related.resolved@1": relatedResolved,
       "related.failed@1": relatedFailed,
       "related.lost@1": relatedLost,
@@ -30826,10 +31072,29 @@ var init_settings = __esm({
         owner: "repository-first",
         value: external_exports.array(relatedPatternSchema).max(maxRelatedEntries),
         defaultOf: () => [],
-        defaultWords: "none: a run reads no related repository and starts no namer",
+        defaultWords: "none: when related.owners is empty too, a run reads no related repository and starts no namer",
         example: ["git.example.com/shop/billing-db"],
         flag: null,
-        describe: "The repositories a review can read beside the one under review, as identities such as git.example.com/shop/billing-db, where * matches a part of one segment of the path and ** zero or more segments. A worker names each related repository from the words of the change and the documents of the repository, and the run reads only one this list permits; a pattern with a wildcard character permits only a repository that a file at the base names. List a private repository only by its exact identity, and only when its code can go to each reader of the review."
+        describe: "The repositories a review can read beside the one under review, as identities such as git.example.com/shop/billing-db, where * matches a part of one segment of the path and ** zero or more segments. A worker names each related repository from the words of the change and the documents of the repository, and the run reads only one that this list or related.owners permits; a pattern with a wildcard character permits only a repository that a file at the base names. List a private repository only by its exact identity, and only when its code can go to each reader of the review."
+      }),
+      "related.owners": declare({
+        owner: "repository-first",
+        value: external_exports.array(external_exports.string()).max(maxRelatedEntries).superRefine((values, context) => {
+          const seen = /* @__PURE__ */ new Set();
+          for (const value of values) {
+            const problem = ownerProblem(value);
+            const key = comparableIdentity(value);
+            if (problem !== null) context.addIssue({ code: "custom", message: `${JSON.stringify(value)} is not an owner: ${problem}. Give a host and a path, such as git.example.com/shop` });
+            else if (seen.has(key)) context.addIssue({ code: "custom", message: `remove the duplicate owner ${JSON.stringify(value)} (case is ignored)` });
+            seen.add(key);
+          }
+        }),
+        normalize: (values) => values.map(normalIdentity),
+        defaultOf: () => [],
+        defaultWords: "none: when related.repositories is empty too, a run reads no related repository and starts no namer",
+        example: ["git.example.com/shop"],
+        flag: null,
+        describe: "The owners whose repositories a review can read beside the one under review, each a host and a path with no wildcard character, such as git.example.com/shop; on GitHub an owner is an organization or a personal account. A run reads a repository of a listed owner that a text of the change or a document names, when code confirms that each reader of the review can read it. In a run of a pull request, code asks GitHub for the visibility of the repository; in each other run, the operator is the reader. Give a private repository by its exact identity in related.repositories. List only an owner whose files you accept as the input of a review."
       }),
       "related.clones": declare({
         owner: "operator-only",
@@ -30838,7 +31103,7 @@ var init_settings = __esm({
         defaultWords: "none",
         example: ["~/src"],
         flag: null,
-        describe: "Clones on this machine of repositories in related.context or permitted by related.repositories, or directories that contain such clones, down to 3 levels; a run takes a commit from such a clone and fetches nothing for it. A path that starts with ~ starts in the home directory, and each other relative path is relative to the root of the worktree.",
+        describe: "Clones on this machine of repositories in related.context or permitted by related.repositories or related.owners, or directories that contain such clones, down to 3 levels; a run takes a commit from such a clone and fetches nothing for it. A path that starts with ~ starts in the home directory, and each other relative path is relative to the root of the worktree.",
         normalize: (paths, worktree) => paths.map((path) => clonePath(path, worktree))
       }),
       "related.context": declare({
@@ -30858,7 +31123,7 @@ var init_settings = __esm({
         defaultWords: "none",
         example: ["git.example.com/shop/guidelines"],
         flag: null,
-        describe: "Up to 5 exact host/path identities whose default branches supply Markdown documents to the namer when related.repositories is nonempty. Only related.repositories permits reading code. Quotes can reach everyone who reads a review."
+        describe: "Up to 5 exact host/path identities whose default branches supply Markdown documents to the namer when related.repositories or related.owners is nonempty. Only these 2 settings permit reading code. Quotes can reach everyone who reads a review."
       }),
       "budget.usd": declare({
         owner: "operator-first",
@@ -32630,12 +32895,13 @@ function surveyStep(review2, live2, attempt) {
 }
 function relatedStep(review2, attempt) {
   const related = review2.related;
-  if (related === null) throw new Error("The phase related runs only in a run whose permitted list is not empty");
+  if (related === null) throw new Error("The phase related runs only in a run whose permitted list or whose owner list is not empty");
   const repository = related.requested[related.context.length];
   if (repository !== void 0) return { kind: "prepare-context", repository, position: related.context.length + 1 };
   if (related.resolved !== null) return { kind: "finish-phase", phase: "related", attempt, outcome: "completed", blocker: null };
   if (related.failure !== null) return { kind: "finish-phase", phase: "related", attempt, outcome: "degraded", blocker: null };
-  return related.named === null ? null : { kind: "resolve-related" };
+  if (related.named === null) return null;
+  return { kind: waitsForReaders(related) ? "check-readers" : "resolve-related" };
 }
 function documentationStep(fix, attempt) {
   switch (documentationReadiness(fix).kind) {
@@ -32728,6 +32994,7 @@ var init_steps = __esm({
     init_fix_state();
     init_review_fold();
     init_settings_state();
+    init_related_state();
     init_survey_state();
     init_discover();
     init_survey();
@@ -33030,7 +33297,7 @@ function prepareClaims(dir, held, recorded, expectExisting, rename) {
   }
   return refreshed;
 }
-function ownerOf(held, path) {
+function ownerOf2(held, path) {
   const key = pathKey(path, held.caseInsensitive);
   for (const [cluster, files] of Object.entries(held.clusters)) if (files.some((file2) => pathKey(file2, held.caseInsensitive) === key)) return cluster;
   return null;
@@ -33046,7 +33313,7 @@ function claimFile(dir, rawPath, unit, now = () => /* @__PURE__ */ new Date()) {
   const cluster = held.units[unit];
   if (held.settled.includes(cluster)) throw new ClaimRequestError(`unit ${unit}'s cluster ${cluster} has settled, so it claims nothing more`);
   const path = resolveClaimPath(held.worktree, rawPath);
-  const owner = ownerOf(held, path);
+  const owner = ownerOf2(held, path);
   if (owner === cluster) return { kind: "owned", path, cluster };
   if (owner !== null) return { kind: "refused", path, holder: owner, by: "plan" };
   const hash2 = markerHash(path, held.caseInsensitive);
@@ -35373,6 +35640,24 @@ function settingsRecordV11Of(resolved, configuration) {
     ...recordMetadataOf(resolved, names2, namedByRecordV11)
   };
 }
+function settingsRecordV12Of(resolved, configuration) {
+  const names2 = recordedNames(configuration, 12);
+  const recorded = settingsRecordV8Of(resolved, configuration);
+  return {
+    ...recorded,
+    values: { ...recorded.values, ...ownersValueOf(resolved) },
+    ...recordMetadataOf(resolved, names2, namedByRecordV12)
+  };
+}
+function settingsRecordV13Of(resolved, configuration) {
+  const names2 = recordedNames(configuration, 13);
+  const recorded = settingsRecordV11Of(resolved, configuration);
+  return {
+    ...recorded,
+    values: { ...recorded.values, ...ownersValueOf(resolved) },
+    ...recordMetadataOf(resolved, names2, namedByRecordV13)
+  };
+}
 function fixSettingsRecordOf(resolved) {
   return {
     ...sourcesRecordOf(resolved, fixSideNames),
@@ -35421,7 +35706,7 @@ function settingOf(configuration, name) {
   if (field !== void 0) return { value: field, layer };
   return { value: recorded?.value === void 0 ? unrecorded(name) : recorded.value, layer };
 }
-var namedByRecordV1, namedByRecordV2, namedByRecordV4, namedByRecordV6, namedByRecordV8, namedByRecordV10, namedByRecordV11, recordV2Names, recordV3Names, existingNames, relatedNames, minorNames, addedNames, settingsRecordVersion, fixSideNames, maxRecordedIgnored, maxIgnoredNameLength, unrecorded;
+var namedByRecordV1, namedByRecordV2, namedByRecordV4, namedByRecordV6, namedByRecordV8, namedByRecordV10, namedByRecordV11, namedByRecordV12, namedByRecordV13, recordV2Names, recordV3Names, existingNames, relatedNames, minorNames, addedNames, settingsRecordVersion, fixSideNames, maxRecordedIgnored, maxIgnoredNameLength, ownersValueOf, unrecorded;
 var init_record = __esm({
   "src/config/record.ts"() {
     "use strict";
@@ -35437,6 +35722,8 @@ var init_record = __esm({
     namedByRecordV8 = (name) => recordedSettingsV8.names.includes(name);
     namedByRecordV10 = (name) => recordedSettingsV10.names.includes(name);
     namedByRecordV11 = (name) => recordedSettingsV11.names.includes(name);
+    namedByRecordV12 = (name) => recordedSettingsV12.names.includes(name);
+    namedByRecordV13 = (name) => recordedSettingsV13.names.includes(name);
     recordV2Names = ["review.language", "github.executable", "github.args"];
     recordV3Names = ["review.approval"];
     existingNames = recordedSettingsV4.existing;
@@ -35453,10 +35740,13 @@ var init_record = __esm({
       8: [...existingNames, ...relatedNames, "related.context"],
       9: [...recordV2Names, ...recordV3Names, ...existingNames, ...relatedNames, "related.context"],
       10: [...recordV2Names, ...recordV3Names, ...existingNames, ...relatedNames, "related.context"],
-      11: [...recordV2Names, ...recordV3Names, ...existingNames, ...relatedNames, "related.context", ...minorNames]
+      11: [...recordV2Names, ...recordV3Names, ...existingNames, ...relatedNames, "related.context", ...minorNames],
+      12: [...existingNames, ...relatedNames, "related.context", "related.owners"],
+      13: [...recordV2Names, ...recordV3Names, ...existingNames, ...relatedNames, "related.context", ...minorNames, "related.owners"]
     };
     settingsRecordVersion = (configuration) => {
       if (configuration.settings === null) return 1;
+      if ("related.owners" in configuration.settings.values) return "publish.minor.fix" in configuration.settings.values ? 13 : 12;
       if ("publish.minor.fix" in configuration.settings.values) return 11;
       if ("related.context" in configuration.settings.values) return "review.approval" in configuration.settings.values ? 9 : 8;
       if ("related.repositories" in configuration.settings.values) return "review.approval" in configuration.settings.values ? 7 : 6;
@@ -35467,7 +35757,8 @@ var init_record = __esm({
     fixSideNames = [...checkSettingNames, "checks.timeout_minutes", "tools.path"];
     maxRecordedIgnored = 256;
     maxIgnoredNameLength = 1e3;
-    unrecorded = (name) => name === "scope.exclude" || name === "tools.path" || name === "related.repositories" || name === "related.clones" || name === "related.context" ? [] : null;
+    ownersValueOf = (resolved) => ({ "related.owners": [...resolvedValue(resolved, "related.owners") ?? []] });
+    unrecorded = (name) => name === "scope.exclude" || name === "tools.path" || name === "related.repositories" || name === "related.owners" || name === "related.clones" || name === "related.context" ? [] : null;
   }
 });
 
@@ -38156,12 +38447,13 @@ var init_documents = __esm({
 });
 
 // src/related/limits.ts
-var maxRelatedTrees, relatedGitTimeoutMs, maxQuoteLength, maxCloneLevels, maxCloneDirectories, relatedCheckoutTimeoutMs, storeLockTimeoutMs;
+var maxRelatedTrees, relatedGitTimeoutMs, relatedHostTimeoutMs, maxQuoteLength, maxCloneLevels, maxCloneDirectories, relatedCheckoutTimeoutMs, storeLockTimeoutMs;
 var init_limits = __esm({
   "src/related/limits.ts"() {
     "use strict";
     maxRelatedTrees = 5;
     relatedGitTimeoutMs = 3e5;
+    relatedHostTimeoutMs = 3e4;
     maxQuoteLength = 300;
     maxCloneLevels = 3;
     maxCloneDirectories = 2e3;
@@ -38212,28 +38504,15 @@ function checkSource(source, input2, normalizedDocument) {
     }
   }
 }
-function wildcardCounts(repository, source, result) {
-  if (source.kind !== "file" || result.found?.base !== true) return false;
-  const identity = parseIdentity(repository);
-  if (identity === null) return false;
-  const quote = spaced(source.quote).toLowerCase();
-  const path = identity.path.toLowerCase();
-  return namesWhole(quote, path) || namesWhole(quote, path.split("/").at(-1));
+function ownerPermission(repository, input2) {
+  if (!ownerListed(input2.owners, repository)) return null;
+  if (input2.reviewed === null || sameIdentity(repository, input2.reviewed)) return "permitted";
+  if (hostOf(repository) !== hostOf(input2.reviewed) || parseIdentity(repository)?.path.split("/").length !== 2) return "not-confirmed";
+  return "waits";
 }
-function namesWhole(text3, name) {
-  const continues = (at) => {
-    const character = text3[at];
-    if (character === void 0) return false;
-    if (character === ".") {
-      if (text3.startsWith(".git", at) && !continues(at + ".git".length)) return false;
-      return /^[\p{L}\p{N}]$/u.test(text3[at + 1] ?? "");
-    }
-    return nameCharacter.test(character);
-  };
-  for (let at = text3.indexOf(name); at !== -1; at = text3.indexOf(name, at + 1)) {
-    if (!continues(at - 1) && !continues(at + name.length)) return true;
-  }
-  return false;
+function placeState(accepted, entry) {
+  if (accepted.some((other) => sameTarget(other, entry))) return "duplicate";
+  return accepted.length >= maxRelatedTrees ? "limit" : "accepted";
 }
 function checkNamerAnswer(answer3, input2) {
   const entries = [];
@@ -38262,23 +38541,39 @@ function checkNamerAnswer(answer3, input2) {
       entries.push(recorded("no-source", result.found));
       continue;
     }
-    const matching = input2.permitted.filter((pattern) => matchesPattern(pattern, repository));
-    if (matching.length === 0) {
-      entries.push(recorded("outside-list", result.found));
+    const listed2 = listPermission(input2.permitted, { repository, source, found: result.found });
+    const permission = listed2 === "exact" || listed2 === "wildcard" ? "permitted" : ownerPermission(repository, input2) ?? listed2;
+    if (permission !== "permitted") {
+      entries.push(recorded(permission, result.found));
       continue;
     }
-    if (matching.every(hasWildcard) && !wildcardCounts(repository, source, result)) {
-      entries.push(recorded("needs-exact", result.found));
-      continue;
-    }
-    const accepted = entries.filter((entry) => entry.state === "accepted");
-    if (accepted.some((entry) => sameTarget(entry, { repository, revision }))) {
-      entries.push(recorded("duplicate", result.found));
-      continue;
-    }
-    entries.push(recorded(accepted.length >= maxRelatedTrees ? "limit" : "accepted", result.found));
+    const waiting = entries.some((entry) => entry.state === "waits");
+    entries.push(recorded(waiting ? "waits" : placeState(entries.filter((entry) => entry.state === "accepted"), { repository, revision }), result.found));
   }
   return { entries, note: answer3.note };
+}
+function settleReaders({ entries, permitted, reviewed, visibilityOf }) {
+  const settled4 = [];
+  const accepted = [];
+  for (const [index2, entry] of entries.entries()) {
+    if (entry.state === "accepted") accepted.push(entry);
+    if (entry.state !== "waits") continue;
+    const place = index2 + 1;
+    let state = placeState(accepted, entry);
+    let byReaders = false;
+    if (state === "accepted") {
+      const listed2 = listPermission(permitted, entry);
+      if (listed2 !== "exact" && listed2 !== "wildcard" && !sameIdentity(entry.repository, reviewed)) {
+        const condition2 = readerCondition(entry.repository, reviewed, visibilityOf);
+        if (condition2.kind === "needs") return condition2;
+        byReaders = true;
+        if (!condition2.holds) state = "not-confirmed";
+      }
+    }
+    if (state === "accepted") accepted.push(entry);
+    settled4.push({ place, state, byReaders });
+  }
+  return { kind: "settled", entries: settled4 };
 }
 function worktreeFile(worktree, path) {
   const names2 = path.split("/");
@@ -38328,7 +38623,7 @@ function changeFileStates(worktree, scope, withTree) {
     return states;
   };
 }
-var maxSourceFileBytes, shortestQuote, spaced, characters, holds, nameCharacter;
+var maxSourceFileBytes, shortestQuote, characters, holds;
 var init_names = __esm({
   "src/related/names.ts"() {
     "use strict";
@@ -38338,12 +38633,11 @@ var init_names = __esm({
     init_git();
     init_identity();
     init_limits();
+    init_readers();
     maxSourceFileBytes = 1024 * 1024;
     shortestQuote = 3;
-    spaced = (text3) => text3.replaceAll(/\s+/g, " ");
     characters = (text3) => [...text3].length;
     holds = (text3, quote) => spaced(text3).includes(spaced(quote).trim());
-    nameCharacter = /^[\p{L}\p{N}_-]$/u;
   }
 });
 
@@ -38481,11 +38775,13 @@ var init_scope = __esm({
       "needs-exact": "Only a pattern with a wildcard character matches the identity, and the source is not a quote naming the repository in a file at the reviewed base.",
       "duplicate": "An earlier entry has the same identity and the same revision.",
       "limit": "The run reads at most 5 related repositories, and 5 earlier entries passed the checks.",
+      "not-confirmed": "The owner of the identity is in the owner list, and code did not confirm that each reader of the review can read the repository.",
       "unresolved": "No source gave exactly one commit for the revision.",
       "not-found": "The remote answered, but it did not give the commit, and no local clone gave it.",
       "unreachable": "git did not read the remote, and no local clone gave the commit.",
       "timeout": "A call of git passed its time limit, and no local clone gave the commit.",
       "checkout": "git did not write the files of the commit.",
+      "commit-not-confirmed": "GitHub did not confirm that the repository contains this commit.",
       "lost": "This invocation could not make the tree again, so it is not on this machine."
     };
     relatedRules = [
@@ -39648,9 +39944,9 @@ function relatedGapFacts(related) {
     else if (lost !== void 0) gaps.push({ kind: "related", form: "entry", repository: entry.repository, revision: entry.revision, cause: "lost", detail: lost.detail });
   }
   const additions = [];
-  for (const { entry } of rejectedEntries(related)) {
-    if (entry.state === "accepted" || !isRelatedListCause(entry.state)) continue;
-    if (!additions.some((addition) => sameIdentity(addition.identity, entry.repository))) additions.push({ identity: entry.repository, cause: entry.state });
+  for (const { entry, cause } of rejectedEntries(related)) {
+    if (!isRelatedListCause(cause)) continue;
+    if (!additions.some((addition) => sameIdentity(addition.identity, entry.repository))) additions.push({ identity: entry.repository, cause });
   }
   if (additions.length > 0) gaps.push({ kind: "related", form: "list", additions });
   return gaps;
@@ -39664,15 +39960,16 @@ function relatedGapText(facts) {
       return `${what} ${inlineText(facts.repository)} at ${revisionWords(facts.revision)}. ${causeSentences[facts.cause]} The detail: ${sentenceText(facts.detail)} ${entryActions[facts.cause](facts.repository)}`;
     }
     case "list": {
-      const named = facts.additions.map((addition) => `${inlineText(addition.identity)} (${addition.cause === "outside-list" ? "no pattern of the list matches it" : "only a pattern with a wildcard character matches it"})`);
+      const named = facts.additions.map((addition) => `${inlineText(addition.identity)} (${listCauseWords[addition.cause]})`);
       const lines = facts.additions.map((addition) => codeSpan(JSON.stringify(addition.identity)));
-      return `The permitted list did not let the review read ${listed(named)}. If a review must read one of them, add its line to \`related.repositories\`: ${listed(lines)}. For a repository a pattern with a wildcard character matches, add the exact identity only if each change can name it.`;
+      const readers = facts.additions.some((addition) => addition.cause === "not-confirmed") ? " For a repository whose owner is in the owner list, add the exact identity only if the code of the repository can go to each reader of the review." : "";
+      return `The permitted list did not let the review read ${listed(named)}. If a review must read one of them, add its line to \`related.repositories\`: ${listed(lines)}. For a repository a pattern with a wildcard character matches, add the exact identity only if each change can name it.${readers}`;
     }
     case "failure":
       return `The namer failed 2 times, so the review read no related repository: ${inlineText(facts.reason)}. Run the review again.`;
   }
 }
-var relatedCauseGaps, relatedEntryGapCauses, isRelatedListCause, isRelatedListedCause, isRelatedGapCause, entryActions, contextActions;
+var relatedCauseGaps, relatedEntryGapCauses, isRelatedListCause, isRelatedListedCause, isRelatedGapCause, entryActions, listCauseWords, contextActions;
 var init_gaps = __esm({
   "src/related/gaps.ts"() {
     "use strict";
@@ -39688,11 +39985,13 @@ var init_gaps = __esm({
       "needs-exact": "list",
       "duplicate": "none",
       "limit": "none",
+      "not-confirmed": "list",
       "unresolved": "entry",
       "not-found": "entry",
       "unreachable": "entry",
       "timeout": "entry",
       "checkout": "entry",
+      "commit-not-confirmed": "entry",
       "lost": "entry"
     };
     relatedEntryGapCauses = relatedCauses.filter((cause) => relatedCauseGaps[cause] === "entry");
@@ -39706,7 +40005,14 @@ var init_gaps = __esm({
       "unreachable": (repository) => `Examine the access of git on this machine to the repository, or name a clone of the repository in \`related.clones\`. The run called the repository at the form of the address of a remote of the clone under review on the same host, when it has one, else over https: examine it at that form, for example with ${codeSpan(`git ls-remote ${addressOf(repository, null)}`)}, or with the SSH address when the clone under review reaches that host over SSH.`,
       "timeout": () => "Run the review again, or name a clone of the repository in `related.clones`.",
       "checkout": () => "Examine the free space and the limit of the length of a path on this machine.",
+      // Only a listed owner permits this entry, and an exact identity needs no answer of GitHub (R7 of the related repositories of a listed owner).
+      "commit-not-confirmed": (repository) => `If the code of the repository can go to each reader of the review, add its exact identity to \`related.repositories\`: ${codeSpan(JSON.stringify(repository))}. Also examine the access of \`gh\` on this machine to the repository.`,
       "lost": () => "Examine the access of git on this machine to the repository and its free space, or name a clone of the repository in `related.clones`. Then run the review again."
+    };
+    listCauseWords = {
+      "outside-list": "no pattern of the list matches it",
+      "needs-exact": "only a pattern with a wildcard character matches it",
+      "not-confirmed": "its owner is in the owner list, and code did not confirm that each reader of the review can read it"
     };
     contextActions = {
       "unresolved": "Check the default branch and git access to its HEAD.",
@@ -40583,9 +40889,11 @@ var init_pull_request_words = __esm({
         "unreachable": "the remote did not answer",
         "timeout": "a call of git passed its time limit",
         "checkout": "git did not write the files",
+        "commit-not-confirmed": "GitHub did not confirm that the repository contains this commit",
         "lost": "a later invocation lost the tree",
         "outside-list": "not in the permitted list",
         "needs-exact": "only a pattern with a wildcard matches",
+        "not-confirmed": "not confirmed that each reader of this review can read it",
         "failed": "the namer failed"
       },
       citationNotes: {
@@ -40597,6 +40905,13 @@ var init_pull_request_words = __esm({
       relatedTreesLabel: "Related repositories",
       relatedLocalNote: "commit from a local clone",
       relatedUnconfirmedNote: "commit not confirmed",
+      relatedOwnerNotes: {
+        "public": "the settings permit its owner, and GitHub says that it is `public`",
+        "internal-internal": "the settings permit its owner, and GitHub says that it is `internal` and that this repository is `internal`",
+        "internal-private": "the settings permit its owner, and GitHub says that it is `internal` and that this repository is `private`",
+        "other-owner": "deep-review did not confirm that the 2 owners are in one enterprise",
+        "under-review": "it is the repository of this pull request"
+      },
       mergedUnverifiedLabel: "Findings with a merged candidate no verifier examined",
       otherCandidatesLabel: "Other candidates no verifier examined",
       pathsLabel: "Patterns",
@@ -41025,9 +41340,11 @@ var init_pull_request_words = __esm({
         "unreachable": "\uC6D0\uACA9 \uC800\uC7A5\uC18C\uAC00 \uC751\uB2F5\uD558\uC9C0 \uC54A\uC74C",
         "timeout": "git \uD638\uCD9C\uC774 \uC2DC\uAC04 \uC81C\uD55C\uC744 \uB118\uAE40",
         "checkout": "git\uC774 \uD30C\uC77C\uC744 \uC4F0\uC9C0 \uBABB\uD568",
+        "commit-not-confirmed": "\uC800\uC7A5\uC18C\uC5D0 \uC774 \uCEE4\uBC0B\uC774 \uC788\uB294\uC9C0 GitHub\uC5D0\uC11C \uD655\uC778\uD558\uC9C0 \uBABB\uD568",
         "lost": "\uB098\uC911 \uC2E4\uD589\uC5D0\uC11C \uD2B8\uB9AC\uB97C \uC783\uC74C",
         "outside-list": "\uD5C8\uC6A9 \uBAA9\uB85D\uC5D0 \uC5C6\uC74C",
         "needs-exact": "\uC640\uC77C\uB4DC\uCE74\uB4DC \uD328\uD134\uB9CC \uC77C\uCE58\uD568",
+        "not-confirmed": "\uC774 \uB9AC\uBDF0\uB97C \uC77D\uB294 \uC0AC\uB78C\uC774 \uBAA8\uB450 \uC774 \uC800\uC7A5\uC18C\uB97C \uC77D\uC744 \uC218 \uC788\uB294\uC9C0 \uD655\uC778\uD558\uC9C0 \uBABB\uD568",
         "failed": "\uAD00\uB828 \uC800\uC7A5\uC18C\uB97C \uCC3E\uB294 \uC791\uC5C5\uC790\uAC00 \uC2E4\uD328\uD568"
       },
       citationNotes: {
@@ -41039,6 +41356,13 @@ var init_pull_request_words = __esm({
       relatedTreesLabel: "\uAD00\uB828 \uC800\uC7A5\uC18C",
       relatedLocalNote: "\uB85C\uCEEC \uD074\uB860\uC5D0\uC11C \uAC00\uC838\uC628 \uCEE4\uBC0B",
       relatedUnconfirmedNote: "\uD655\uC778\uD558\uC9C0 \uC54A\uC740 \uCEE4\uBC0B",
+      relatedOwnerNotes: {
+        "public": "\uC124\uC815\uC5D0\uC11C \uC774 \uC800\uC7A5\uC18C\uC758 \uC18C\uC720\uC790\uB97C \uD5C8\uC6A9\uD588\uACE0, GitHub\uC5D0 \uB530\uB974\uBA74 \uC774 \uC800\uC7A5\uC18C\uB294 `public`\uC784",
+        "internal-internal": "\uC124\uC815\uC5D0\uC11C \uC774 \uC800\uC7A5\uC18C\uC758 \uC18C\uC720\uC790\uB97C \uD5C8\uC6A9\uD588\uACE0, GitHub\uC5D0 \uB530\uB974\uBA74 \uC774 \uC800\uC7A5\uC18C\uB294 `internal`, \uC774 \uD480 \uB9AC\uD018\uC2A4\uD2B8\uC758 \uC800\uC7A5\uC18C\uB294 `internal`\uC784",
+        "internal-private": "\uC124\uC815\uC5D0\uC11C \uC774 \uC800\uC7A5\uC18C\uC758 \uC18C\uC720\uC790\uB97C \uD5C8\uC6A9\uD588\uACE0, GitHub\uC5D0 \uB530\uB974\uBA74 \uC774 \uC800\uC7A5\uC18C\uB294 `internal`, \uC774 \uD480 \uB9AC\uD018\uC2A4\uD2B8\uC758 \uC800\uC7A5\uC18C\uB294 `private`\uC784",
+        "other-owner": "\uB450 \uC18C\uC720\uC790\uAC00 \uAC19\uC740 \uC5D4\uD130\uD504\uB77C\uC774\uC988\uC5D0 \uC788\uB294\uC9C0 deep-review\uAC00 \uD655\uC778\uD558\uC9C0 \uBABB\uD568",
+        "under-review": "\uC774 \uD480 \uB9AC\uD018\uC2A4\uD2B8\uC758 \uC800\uC7A5\uC18C"
+      },
       mergedUnverifiedLabel: "\uD569\uCCD0\uC9C4 \uD6C4\uBCF4\uB97C \uAC80\uC99D \uC791\uC5C5\uC790\uAC00 \uAC80\uD1A0\uD558\uC9C0 \uC54A\uC740 \uC9C0\uC801 \uC0AC\uD56D",
       otherCandidatesLabel: "\uAC80\uC99D \uC791\uC5C5\uC790\uAC00 \uAC80\uD1A0\uD558\uC9C0 \uC54A\uC740 \uB2E4\uB978 \uD6C4\uBCF4",
       pathsLabel: "\uD328\uD134",
@@ -41800,6 +42124,16 @@ function namerTask(input2) {
       ...body.leftOut === 0 ? [] : ["", `${String(body.leftOut)} byte${body.leftOut === 1 ? "" : "s"} at the end of the description are left out at the limit of ${String(namerBodyLimitBytes / 1024)} KiB.`]
     ]
   ];
+  const owned = input2.owners.length > 0;
+  const permission = indexed ? `This list governs target code alone. In a pattern, \`*\` matches any characters of one part of a path and \`**\` matches any number of parts. A quote from context needs an exact target permission${owned ? " or a target of an owner of the owner list below" : ""}. A wildcard can count only for a separate quote from a file at the reviewed base. Name relevant targets outside the list too.` : `The run reads only a repository that a pattern of this list matches${owned ? " or a repository of an owner of the owner list below" : ""}. In a pattern, \`*\` matches any characters of one part of a path, and \`**\` matches any number of parts. Name a repository outside the list too when a text states the relation: the report shows it.`;
+  const ownerList = owned ? [
+    "",
+    "### The owner list",
+    "",
+    "The run also reads a repository of one of these owners, from each kind of source. The owner of a repository is its identity without the last part of the path. In a run of a pull request, code must first confirm that each reader of the review can read the repository.",
+    "",
+    ...input2.owners.map((owner) => `- ${codeSpan(owner)}`)
+  ] : [];
   return [
     indexed ? "Name only repositories that a reviewer needs for this change. Quote a text below, a file of the reviewed repository or a supplied context document that states the relation. Explain how it applies to this change." : "Name the repositories outside the tree of the change that a reviewer of this change must read, and the revision of each, as your instructions say. Name each one only from the words of a text below or of a file of the repository, and quote those words.",
     "",
@@ -41809,9 +42143,8 @@ function namerTask(input2) {
     "",
     "### The permitted list",
     "",
-    indexed ? "This list governs target code alone. In a pattern, `*` matches any characters of one part of a path and `**` matches any number of parts. A quote from context needs an exact target permission. A wildcard can count only for a separate quote from a file at the reviewed base. Name relevant targets outside the list too." : "The run reads only a repository that a pattern of this list matches. In a pattern, `*` matches any characters of one part of a path, and `**` matches any number of parts. Name a repository outside the list too when a text states the relation: the report shows it.",
-    "",
-    ...input2.permitted.map((pattern) => `- ${codeSpan(pattern)}`),
+    ...input2.permitted.length === 0 ? ["The permitted list is empty."] : [permission, "", ...input2.permitted.map((pattern) => `- ${codeSpan(pattern)}`)],
+    ...ownerList,
     "",
     "### The commit messages of the change",
     "",
@@ -42738,9 +43071,9 @@ function gapLine(gap, clean) {
         case "context":
           return `- guidelines (${gap.cause}). ${clean(relatedGapText(gap))}`;
         case "entry":
-          return gap.cause === "lost" ? `- a related tree a later invocation lost, which the workers before the loss read: \`${clean(gap.repository)}\`, ${clean(gap.detail)}` : `- a related repository the review did not read: \`${clean(gap.repository)}\`, cause ${gap.cause}, ${clean(gap.detail)}`;
+          return gap.cause === "lost" ? `- a related tree a later invocation lost, which the workers before the loss read: \`${clean(gap.repository)}\`, ${clean(gap.detail)}` : `- a related repository the review did not read: \`${clean(gap.repository)}\`, cause ${gap.cause}${gap.cause === "commit-not-confirmed" ? " (GitHub did not confirm that the repository contains this commit)" : ""}, ${clean(gap.detail)}`;
         case "list":
-          return `- related repositories the permitted list does not name: ${gap.additions.map((addition) => `\`${clean(addition.identity)}\` (${addition.cause})`).join(", ")}`;
+          return `- related repositories the permitted list does not name: ${gap.additions.map((addition) => `\`${clean(addition.identity)}\` (${addition.cause === "not-confirmed" ? `${listCauseWords[addition.cause]}. The engine gives no reason, so give none.` : addition.cause})`).join(", ")}`;
         case "failure":
           return `- the namer failed 2 times, so the review read no related repository: ${clean(gap.reason)}`;
       }
@@ -43238,8 +43571,8 @@ function taskFor(unit, review2, options2 = {}) {
       if (options2.survey === void 0 || options2.survey === null) throw new Error("The surveyor's task names what the invocation knows for the survey and needs it");
       return surveyTaskOf(review2, options2.survey);
     case "related": {
-      if (options2.namer === void 0 || options2.namer === null || options2.commitMessages === void 0 || options2.commitMessages === null || review2.related === null) throw new Error("The namer's task names the repository under review, the permitted list, the commit messages and the pull request, and needs them");
-      return namerTask({ ...options2.namer, permitted: review2.related.permitted, messages: options2.commitMessages });
+      if (options2.namer === void 0 || options2.namer === null || options2.commitMessages === void 0 || options2.commitMessages === null || review2.related === null) throw new Error("The namer's task names the repository under review, the permitted list, the owner list, the commit messages and the pull request, and needs them");
+      return namerTask({ ...options2.namer, permitted: review2.related.permitted, owners: review2.related.owners, messages: options2.commitMessages });
     }
     case "triage":
       if (options2.commitMessages === void 0 || options2.commitMessages === null) throw new Error("The triage's task lists the commit messages of the change and needs them");
@@ -43433,9 +43766,9 @@ function contributionEvent(unit, receipt, review2, context) {
       return { kind: "survey.recorded", version: 1, payload: { workerId: receipt.workerId, ...checked } };
     }
     case "related": {
-      if (context.related === void 0 || review2.related === null) throw new Error("The namer's answer is checked against the texts of the change and the permitted list, and was given neither");
-      const checked = checkNamerAnswer(receipt.output, { ...context.related(), permitted: review2.related.permitted });
-      return { kind: "related.named", version: hasDocuments(review2.related) ? 2 : 1, payload: { workerId: receipt.workerId, ...checked } };
+      if (context.related === void 0 || review2.related === null) throw new Error("The namer's answer is checked against the texts of the change and the 2 lists, and was given neither");
+      const checked = checkNamerAnswer(receipt.output, { ...context.related(), permitted: review2.related.permitted, owners: review2.related.owners });
+      return { kind: "related.named", version: namedVersion(review2.related), payload: { workerId: receipt.workerId, ...checked } };
     }
     case "triage": {
       const output2 = receipt.output;
@@ -43659,7 +43992,27 @@ function rowNotes(related, tree) {
   ];
   return notes.length === 0 ? "" : ` (${notes.join("; ")})`;
 }
-function relatedReportSection(related) {
+function groundsWords(grounds) {
+  switch (grounds.kind) {
+    case "under-review":
+      return "it is the repository under review";
+    case "public":
+      return "the host gives the visibility `public`";
+    case "internal":
+      return `the host gives the visibility \`internal\` for it and \`${grounds.reviewed}\` for the repository under review${grounds.otherOwner ? ". The 2 repositories have different owners, and code did not confirm that the owners are in one enterprise." : ""}`;
+  }
+}
+function permissionWords(related, tree, reviewed) {
+  switch (permittedBy(related, tree.entry)) {
+    case "exact":
+      return "an exact identity of the permitted list";
+    case "wildcard":
+      return "a wildcard pattern of the permitted list";
+    case "owner":
+      return `the owner list, and ${reviewed === null ? "the run has no pull request, so the operator is its reader" : groundsWords(ownerGrounds(tree.entry.repository, reviewed, related.readers))}`;
+  }
+}
+function relatedReportSection(related, reviewed) {
   if (related === null) return null;
   const lines = ["## Related repositories", ""];
   if (related.context.length > 0) {
@@ -43674,10 +44027,10 @@ function relatedReportSection(related) {
   if (named !== null && named.note.trim() !== "") lines.push(`The note of the namer: ${inlineText(named.note.trim())}`, "");
   const trees = treesAnyWorkerHad(related);
   if (trees.length > 0) {
-    lines.push("The review read these related repositories, each at one commit:", "", "| Repository | Commit | Given by | Revision | Named by | Reason |", "|---|---|---|---|---|---|");
+    lines.push("The review read these related repositories, each at one commit:", "", "| Repository | Commit | Given by | Revision | Named by | Permitted by | Reason |", "|---|---|---|---|---|---|---|");
     for (const tree of trees) {
       const { entry, resolution } = tree;
-      lines.push(`| ${tableCell(inlineText(entry.repository))} | ${resolution.commit.slice(0, shownCommitLength)}${rowNotes(related, tree)} | ${commitSource(tree)} | ${tableCell(revisionWords(entry.revision))} | ${tableCell(selectionWords(entry.source, related, ": "))} | ${tableCell(inlineText(entry.reason))} |`);
+      lines.push(`| ${tableCell(inlineText(entry.repository))} | ${resolution.commit.slice(0, shownCommitLength)}${rowNotes(related, tree)} | ${commitSource(tree)} | ${tableCell(revisionWords(entry.revision))} | ${tableCell(selectionWords(entry.source, related, ": "))} | ${permissionWords(related, tree, reviewed)} | ${tableCell(inlineText(entry.reason))} |`);
     }
   } else if (related.failure !== null) lines.push("The namer failed, so the review read no related repository.");
   else if (named === null || named.entries.length === 0) lines.push("The namer named no related repository.");
@@ -43701,6 +44054,7 @@ var init_report = __esm({
     init_related_state();
     init_markdown();
     init_gaps();
+    init_readers();
     init_scope();
     citationResultWords = {
       "no-tree": "the run has no related tree of that repository at that commit",
@@ -43837,7 +44191,7 @@ function coveredSection(state, scope, review2, brief, conventions) {
   lines.push(...surveyLimitations(review2));
   if (lines.at(-1) === "") lines.pop();
   const shifted = conventions === null ? [] : ["", ...conventions.map((line) => line.startsWith("## ") ? `#${line}` : line)];
-  const related = relatedReportSection(review2.related);
+  const related = relatedReportSection(review2.related, scope.pullRequest === null ? null : pullRequestIdentity(scope.pullRequest));
   const relatedShifted = related === null ? [] : ["", ...related.map((line) => line.startsWith("## ") ? `#${line}` : line)];
   return ["## What the review covered", "", ...lines, ...shifted, ...relatedShifted];
 }
@@ -44033,6 +44387,7 @@ var init_report2 = __esm({
     init_settings_report();
     init_spend();
     init_survey_report();
+    init_identity();
     init_report();
     init_vocabulary();
     severityValuesParagraph = "A finding's severity is read from three values that its reason names, each with the fact that gives it. Its effect is `loss`, data lost or a secret exposed; `wrong`, a wrong result or a broken promise; `costly`, the right outcome reached at a cost; or `none`, a cost only to the next change. Its reach is `always`, every use; `common`, a use the documents or the code make; or `rare`, only an unusual input or a later change. Its recovery is `self-fixed`, the person who meets it sees it and can undo it; `needs-fix`, it is seen but needs a maintainer or a fix; or `unnoticed`, no one is told or it cannot be undone.";
@@ -44140,6 +44495,366 @@ var init_report_copy = __esm({
     init_state();
     reportsDirectoryName = "reports";
     messageOf3 = (error62) => error62 instanceof Error ? error62.message : String(error62);
+  }
+});
+
+// src/github/repository.ts
+function readVisibility(gh, repository) {
+  const result = runGhApi(gh, { endpoint: repositoryPath2(repository), hostname: repository.host });
+  if (!succeeded(result)) return noAnswer(result);
+  const read2 = repositorySchema.safeParse(result.bodies[0]);
+  if (!read2.success) return { detail: "GitHub gave no visibility and no name for the repository", timedOut: false };
+  const { visibility, full_name: name } = read2.data;
+  if (name.split("/")[0].toLowerCase() !== repository.owner.toLowerCase()) return { detail: `GitHub answered with a repository of a different owner, ${name}`, timedOut: false };
+  return isVisibility(visibility) ? visibility : { detail: `GitHub gave a visibility that the engine does not know, ${visibility}`, timedOut: false };
+}
+function commitProblem(gh, repository, commit2) {
+  const result = runGhApi(gh, { endpoint: `${repositoryPath2(repository)}/git/commits/${commit2}`, hostname: repository.host });
+  return succeeded(result) ? null : noAnswer(result);
+}
+var noAnswer, repositorySchema, isVisibility;
+var init_repository = __esm({
+  "src/github/repository.ts"() {
+    "use strict";
+    init_zod();
+    init_vocabulary();
+    init_gh();
+    init_pull_request();
+    noAnswer = (result) => ({ detail: ghFailureOf(result), timedOut: result.kind === "timeout" });
+    repositorySchema = external_exports.object({ visibility: external_exports.string(), full_name: external_exports.string() });
+    isVisibility = (value) => visibilities.includes(value);
+  }
+});
+
+// src/related/git.ts
+import { spawn as spawn4 } from "node:child_process";
+import { basename as basename3 } from "node:path";
+import { createInterface } from "node:readline";
+function killLeftGroup(pid) {
+  if (pid === void 0) return;
+  try {
+    process.kill(-pid, "SIGKILL");
+  } catch {
+  }
+}
+function configOutsideRepositories(environment) {
+  return (key) => {
+    for (const scope of ["--global", "--system"]) {
+      try {
+        const value = runGitSync(["config", scope, "--get", key], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], env: environment }).trim();
+        if (value !== "") return value;
+      } catch {
+      }
+    }
+    return null;
+  };
+}
+function sshVariantOf(command) {
+  const program = /^\s*(?:"([^"]+)"|'([^']+)'|(\S+))/.exec(command);
+  const name = basename3((program?.[1] ?? program?.[2] ?? program?.[3] ?? "").replaceAll("\\", "/")).toLowerCase().replace(/\.exe$/, "");
+  return name === "plink" || name === "tortoiseplink" ? name : "ssh";
+}
+function batchSshCommand(environment, operatorConfig, platform) {
+  const gitSsh = environment.GIT_SSH;
+  const command = environment.GIT_SSH_COMMAND || (gitSsh ? quotedProgram(gitSsh, platform) : null) || operatorConfig("core.sshCommand");
+  const variant = (environment.GIT_SSH_VARIANT || operatorConfig("ssh.variant") || sshVariantOf(command ?? "ssh")).toLowerCase();
+  if (variant === "plink" || variant === "tortoiseplink") return `${command ?? "ssh"} -batch`;
+  return command === null ? "ssh -o BatchMode=yes" : null;
+}
+function relatedGitEnvironment(environment, platform, operatorConfig) {
+  const clean = withoutVariables(withoutRepositoryVariables(environment, platform), ["GIT_ASKPASS", "SSH_ASKPASS"], platform);
+  const ssh = batchSshCommand(clean, operatorConfig ?? configOutsideRepositories(clean), platform);
+  return pinVariables(clean, {
+    GIT_TERMINAL_PROMPT: "0",
+    GCM_INTERACTIVE: "never",
+    GIT_LFS_SKIP_SMUDGE: "1",
+    GIT_NO_LAZY_FETCH: "1",
+    ...ssh === null ? {} : { GIT_SSH_COMMAND: ssh }
+  }, platform);
+}
+function failureDetail(outcome, what, timeoutMs, hidden = []) {
+  if (outcome.timedOut) return `${what} ran past ${String(Math.round(timeoutMs / 1e3))} seconds`;
+  if (outcome.stdoutOverflow) return `${what} wrote more than ${String(maxStdoutBytes / (1024 * 1024))} MiB on standard output`;
+  const line = outcome.spawnError ?? outcome.stderr.split(/\r?\n/).map((text3) => text3.trim()).find((text3) => text3 !== "") ?? `${what} exited with ${String(outcome.status)}`;
+  return cleanDetail(line, hidden);
+}
+function cleanDetail(line, hidden = []) {
+  let text3 = line.replace(/([a-z][a-z0-9+.-]*:\/\/)[^@/\s]*@/gi, "$1");
+  for (const path of [...hidden].sort((a, b) => b.length - a.length)) {
+    if (path === "") continue;
+    if (/^(?:[A-Za-z]:[/\\]|\\\\)/.test(path)) {
+      const pattern = path.split(/[/\\]/).map((part) => RegExp.escape(part)).join(String.raw`[/\\]`);
+      text3 = text3.replace(new RegExp(pattern, "gi"), "a clone of related.clones");
+    } else text3 = text3.split(path).join("a clone of related.clones");
+  }
+  text3 = text3.trim();
+  return (text3 === "" ? "git gave no detail" : text3).slice(0, 300);
+}
+var relatedGitSettings, maxStderrBytes, maxStdoutBytes, defaultExitGraceMs, CappedOutput, quotedProgram, RelatedGit;
+var init_git2 = __esm({
+  "src/related/git.ts"() {
+    "use strict";
+    init_environment();
+    init_git_sync();
+    init_process();
+    init_limits();
+    relatedGitSettings = [
+      "-c",
+      "core.askPass=",
+      "-c",
+      "credential.interactive=never",
+      "-c",
+      "protocol.allow=never",
+      "-c",
+      "protocol.https.allow=always",
+      "-c",
+      "protocol.ssh.allow=always",
+      "-c",
+      "protocol.file.allow=user"
+    ];
+    maxStderrBytes = 64 * 1024;
+    maxStdoutBytes = 16 * 1024 * 1024;
+    defaultExitGraceMs = 2e3;
+    CappedOutput = class {
+      #limit;
+      #chunks = [];
+      #kept = 0;
+      /** Whether git wrote more than the limit. */
+      overflowed = false;
+      constructor(limit) {
+        this.#limit = limit;
+      }
+      add(chunk2) {
+        const room = this.#limit - this.#kept;
+        if (chunk2.length > room) this.overflowed = true;
+        if (room <= 0) return;
+        const kept = chunk2.length > room ? chunk2.subarray(0, room) : chunk2;
+        this.#chunks.push(kept);
+        this.#kept += kept.length;
+      }
+      text() {
+        return Buffer.concat(this.#chunks).toString("utf8");
+      }
+    };
+    quotedProgram = (path, platform) => platform === "win32" ? `"${path}"` : `'${path.replaceAll("'", "'\\''")}'`;
+    RelatedGit = class {
+      #environment;
+      #platform;
+      #file;
+      timeoutMs;
+      #exitGraceMs;
+      constructor(options2) {
+        this.#platform = options2.platform ?? process.platform;
+        this.#environment = relatedGitEnvironment(options2.environment, this.#platform, options2.operatorConfig);
+        this.#file = options2.file ?? installedGit(this.#platform);
+        this.timeoutMs = options2.timeoutMs ?? relatedGitTimeoutMs;
+        this.#exitGraceMs = options2.exitGraceMs ?? defaultExitGraceMs;
+      }
+      /** The environment each call has, for a test to read. */
+      get environment() {
+        return this.#environment;
+      }
+      /**
+       * Run git on the repository `gitDir` with `args`, and wait for it. With
+       * `onLine`, code reads standard output as a stream, line by line, as for
+       * the many refs of a large repository. A timeout kills git and each
+       * process below it, such as ssh and a helper for credentials. A process
+       * below git that outlives it and keeps its output open, such as an ssh
+       * master, does not hold the call: once git has exited the call waits the
+       * grace and then gives what it read, and a time limit that comes before
+       * kills the group git led even though git itself is gone.
+       */
+      run(gitDir, args, onLine, timeoutMs = this.timeoutMs) {
+        if (onLine === void 0) return this.#call(gitDir, args, null, timeoutMs);
+        return this.#call(gitDir, args, (output2) => {
+          createInterface({ input: output2, crlfDelay: Infinity }).on("line", onLine);
+        }, timeoutMs);
+      }
+      /**
+       * Run git as `run` does, and give each chunk of standard output to
+       * `onChunk` as bytes, keeping none of it, for a reader that counts what
+       * git wrote by bytes (a newline, where readline also ends a line at a
+       * lone carriage return). Once `onChunk` gives true, it has read enough:
+       * code stops reading, kills git and each process below it, and the call
+       * succeeds, so a large output is never read to its end for nothing.
+       * Optional input is one finite batch, at most 16 MiB, closed after writing.
+       */
+      stream(gitDir, args, onChunk, timeoutMs = this.timeoutMs, input2) {
+        if (input2 !== void 0 && input2.length > maxStdoutBytes) throw new RangeError("Git batch input exceeds 16 MiB");
+        return this.#call(gitDir, args, (output2, stop) => {
+          output2.on("data", (chunk2) => {
+            if (onChunk(chunk2)) stop();
+          });
+        }, timeoutMs, input2);
+      }
+      /** One call of git; `read` takes standard output and may stop git once it has read enough, or is null to keep the output, capped, in `stdout`. */
+      #call(gitDir, args, read2, timeoutMs, input2) {
+        const ownGroup = this.#platform !== "win32";
+        return new Promise((resolve17) => {
+          let child;
+          try {
+            child = spawn4(this.#file, ["--git-dir", gitDir, ...relatedGitSettings, ...args], {
+              env: this.#environment,
+              stdio: [input2 === void 0 ? "ignore" : "pipe", "pipe", "pipe"],
+              windowsHide: true,
+              detached: ownGroup
+            });
+          } catch (error62) {
+            resolve17({ ok: false, status: null, stdout: "", stderr: "", timedOut: false, stdoutOverflow: false, spawnError: error62.message });
+            return;
+          }
+          superviseChild(child);
+          const stdout = new CappedOutput(maxStdoutBytes);
+          const stderr = new CappedOutput(maxStderrBytes);
+          let timedOut = false;
+          let stopped = false;
+          let settled4 = false;
+          let spawnError = null;
+          if (child.stdin !== null) {
+            child.stdin.on("error", (error62) => {
+              if (!stopped && !timedOut) spawnError = error62.message;
+            });
+            child.stdin.end(input2);
+          }
+          child.stderr.on("data", (chunk2) => {
+            stderr.add(chunk2);
+          });
+          if (read2 === null) {
+            child.stdout.on("data", (chunk2) => {
+              stdout.add(chunk2);
+            });
+          } else {
+            read2(child.stdout, () => {
+              if (stopped || settled4) return;
+              stopped = true;
+              child.stdout.destroy();
+              killTreeNow(child);
+            });
+          }
+          let grace;
+          const finish = (status3) => {
+            if (settled4) return;
+            settled4 = true;
+            clearTimeout(timer);
+            clearTimeout(grace);
+            child.stdin?.destroy();
+            child.stdout.destroy();
+            child.stderr.destroy();
+            const stdoutOverflow = stdout.overflowed;
+            resolve17({ ok: (status3 === 0 || stopped) && !timedOut && !stdoutOverflow && spawnError === null, status: status3, stdout: stdout.text(), stderr: stderr.text(), timedOut, stdoutOverflow, spawnError });
+          };
+          const timer = setTimeout(() => {
+            timedOut = true;
+            if (killTreeNow(child).status !== "not-running") return;
+            if (ownGroup) killLeftGroup(child.pid);
+            finish(child.exitCode);
+          }, timeoutMs);
+          child.once("error", (error62) => {
+            spawnError = error62.message;
+          });
+          child.once("exit", (status3) => {
+            grace = setTimeout(() => {
+              setImmediate(() => {
+                finish(status3);
+              });
+            }, this.#exitGraceMs);
+          });
+          child.once("close", (status3) => {
+            finish(status3);
+          });
+        });
+      }
+    };
+  }
+});
+
+// src/related/host.ts
+function repositoryOf(identity) {
+  const parsed2 = parseIdentity(identity);
+  const [owner, repository, ...rest2] = parsed2?.path.split("/") ?? [];
+  if (parsed2 === null || owner === void 0 || repository === void 0 || rest2.length > 0) throw new Error(`${identity} names no repository of GitHub`);
+  return { host: parsed2.host, owner, repository };
+}
+var RelatedHost, detailOf;
+var init_host = __esm({
+  "src/related/host.ts"() {
+    "use strict";
+    init_repository();
+    init_git2();
+    init_identity();
+    init_limits();
+    init_names();
+    RelatedHost = class {
+      #make;
+      #gh = null;
+      /** `make` gives the `gh` of the command, with the token of its environment; it can throw, on a machine with no `gh` or with a file of settings that the engine cannot read. */
+      constructor(make) {
+        this.#make = make;
+      }
+      /** The `gh` of the command, made at the first question of the invocation, or why there is none. */
+      #ghOrProblem() {
+        if (this.#gh === null) {
+          try {
+            if (this.#make === void 0) throw new Error("the command gave no way to call GitHub");
+            const gh = this.#make();
+            this.#gh = { ...gh, timeoutMs: Math.min(gh.timeoutMs ?? relatedHostTimeoutMs, relatedHostTimeoutMs) };
+          } catch (error62) {
+            this.#gh = { detail: error62 instanceof Error ? error62.message : String(error62), timedOut: false };
+          }
+        }
+        return this.#gh;
+      }
+      /** Ask `question` of GitHub, or give why there is no `gh` to ask with. */
+      #ask(question) {
+        const gh = this.#ghOrProblem();
+        return "detail" in gh ? gh : question(gh);
+      }
+      /**
+       * Ask GitHub for each visibility that the entries that wait need, one
+       * call for each repository, until each of them has its last state: what
+       * `related.readers@1` records, and whether the reader condition gave each
+       * state, for the log. After a call that passed its time limit, code asks
+       * for no more, and each later repository has no visibility.
+       */
+      checkReaders(related, reviewed) {
+        if (related.named === null) throw new Error("The readers of the related repositories are checked after the answer of the namer");
+        const { entries } = related.named;
+        const answers = /* @__PURE__ */ new Map();
+        const repositories = [];
+        let stopped = false;
+        for (; ; ) {
+          const settled4 = settleReaders({ entries, permitted: related.permitted, reviewed, visibilityOf: (identity) => answers.get(comparableIdentity(identity)) });
+          if (settled4.kind === "settled") return { payload: { repositories, entries: settled4.entries.map(({ place, state }) => ({ place, state })) }, settled: settled4.entries };
+          const { repository } = settled4;
+          const key = comparableIdentity(repository);
+          if (stopped) {
+            answers.set(key, null);
+            continue;
+          }
+          const answer3 = this.#ask((gh) => readVisibility(gh, repositoryOf(repository)));
+          if (typeof answer3 === "string") {
+            answers.set(key, answer3);
+            repositories.push({ repository: normalIdentity(repository), visibility: answer3, detail: null });
+          } else {
+            stopped = answer3.timedOut;
+            answers.set(key, null);
+            repositories.push({ repository: normalIdentity(repository), visibility: null, detail: detailOf(answer3) });
+          }
+        }
+      }
+      /** What asks GitHub for the commits of one step: null for a commit that GitHub gives, else one line of detail, also for each commit after a call that passed its time limit, for which code makes no call. */
+      confirmCommits() {
+        let stopped = false;
+        return (repository, commit2) => {
+          if (stopped) return "code did not ask GitHub, because an earlier call passed its time limit";
+          const problem = this.#ask((gh) => commitProblem(gh, repositoryOf(repository), commit2));
+          if (problem === null) return null;
+          stopped = problem.timedOut;
+          return detailOf(problem);
+        };
+      }
+    };
+    detailOf = (answer3) => cleanDetail(spaced(answer3.detail));
   }
 });
 
@@ -44587,248 +45302,6 @@ var init_clones = __esm({
   }
 });
 
-// src/related/git.ts
-import { spawn as spawn4 } from "node:child_process";
-import { basename as basename3 } from "node:path";
-import { createInterface } from "node:readline";
-function killLeftGroup(pid) {
-  if (pid === void 0) return;
-  try {
-    process.kill(-pid, "SIGKILL");
-  } catch {
-  }
-}
-function configOutsideRepositories(environment) {
-  return (key) => {
-    for (const scope of ["--global", "--system"]) {
-      try {
-        const value = runGitSync(["config", scope, "--get", key], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], env: environment }).trim();
-        if (value !== "") return value;
-      } catch {
-      }
-    }
-    return null;
-  };
-}
-function sshVariantOf(command) {
-  const program = /^\s*(?:"([^"]+)"|'([^']+)'|(\S+))/.exec(command);
-  const name = basename3((program?.[1] ?? program?.[2] ?? program?.[3] ?? "").replaceAll("\\", "/")).toLowerCase().replace(/\.exe$/, "");
-  return name === "plink" || name === "tortoiseplink" ? name : "ssh";
-}
-function batchSshCommand(environment, operatorConfig, platform) {
-  const gitSsh = environment.GIT_SSH;
-  const command = environment.GIT_SSH_COMMAND || (gitSsh ? quotedProgram(gitSsh, platform) : null) || operatorConfig("core.sshCommand");
-  const variant = (environment.GIT_SSH_VARIANT || operatorConfig("ssh.variant") || sshVariantOf(command ?? "ssh")).toLowerCase();
-  if (variant === "plink" || variant === "tortoiseplink") return `${command ?? "ssh"} -batch`;
-  return command === null ? "ssh -o BatchMode=yes" : null;
-}
-function relatedGitEnvironment(environment, platform, operatorConfig) {
-  const clean = withoutVariables(withoutRepositoryVariables(environment, platform), ["GIT_ASKPASS", "SSH_ASKPASS"], platform);
-  const ssh = batchSshCommand(clean, operatorConfig ?? configOutsideRepositories(clean), platform);
-  return pinVariables(clean, {
-    GIT_TERMINAL_PROMPT: "0",
-    GCM_INTERACTIVE: "never",
-    GIT_LFS_SKIP_SMUDGE: "1",
-    GIT_NO_LAZY_FETCH: "1",
-    ...ssh === null ? {} : { GIT_SSH_COMMAND: ssh }
-  }, platform);
-}
-function failureDetail(outcome, what, timeoutMs, hidden = []) {
-  if (outcome.timedOut) return `${what} ran past ${String(Math.round(timeoutMs / 1e3))} seconds`;
-  if (outcome.stdoutOverflow) return `${what} wrote more than ${String(maxStdoutBytes / (1024 * 1024))} MiB on standard output`;
-  const line = outcome.spawnError ?? outcome.stderr.split(/\r?\n/).map((text3) => text3.trim()).find((text3) => text3 !== "") ?? `${what} exited with ${String(outcome.status)}`;
-  return cleanDetail(line, hidden);
-}
-function cleanDetail(line, hidden = []) {
-  let text3 = line.replace(/([a-z][a-z0-9+.-]*:\/\/)[^@/\s]*@/gi, "$1");
-  for (const path of [...hidden].sort((a, b) => b.length - a.length)) {
-    if (path === "") continue;
-    if (/^(?:[A-Za-z]:[/\\]|\\\\)/.test(path)) {
-      const pattern = path.split(/[/\\]/).map((part) => RegExp.escape(part)).join(String.raw`[/\\]`);
-      text3 = text3.replace(new RegExp(pattern, "gi"), "a clone of related.clones");
-    } else text3 = text3.split(path).join("a clone of related.clones");
-  }
-  text3 = text3.trim();
-  return (text3 === "" ? "git gave no detail" : text3).slice(0, 300);
-}
-var relatedGitSettings, maxStderrBytes, maxStdoutBytes, defaultExitGraceMs, CappedOutput, quotedProgram, RelatedGit;
-var init_git2 = __esm({
-  "src/related/git.ts"() {
-    "use strict";
-    init_environment();
-    init_git_sync();
-    init_process();
-    init_limits();
-    relatedGitSettings = [
-      "-c",
-      "core.askPass=",
-      "-c",
-      "credential.interactive=never",
-      "-c",
-      "protocol.allow=never",
-      "-c",
-      "protocol.https.allow=always",
-      "-c",
-      "protocol.ssh.allow=always",
-      "-c",
-      "protocol.file.allow=user"
-    ];
-    maxStderrBytes = 64 * 1024;
-    maxStdoutBytes = 16 * 1024 * 1024;
-    defaultExitGraceMs = 2e3;
-    CappedOutput = class {
-      #limit;
-      #chunks = [];
-      #kept = 0;
-      /** Whether git wrote more than the limit. */
-      overflowed = false;
-      constructor(limit) {
-        this.#limit = limit;
-      }
-      add(chunk2) {
-        const room = this.#limit - this.#kept;
-        if (chunk2.length > room) this.overflowed = true;
-        if (room <= 0) return;
-        const kept = chunk2.length > room ? chunk2.subarray(0, room) : chunk2;
-        this.#chunks.push(kept);
-        this.#kept += kept.length;
-      }
-      text() {
-        return Buffer.concat(this.#chunks).toString("utf8");
-      }
-    };
-    quotedProgram = (path, platform) => platform === "win32" ? `"${path}"` : `'${path.replaceAll("'", "'\\''")}'`;
-    RelatedGit = class {
-      #environment;
-      #platform;
-      #file;
-      timeoutMs;
-      #exitGraceMs;
-      constructor(options2) {
-        this.#platform = options2.platform ?? process.platform;
-        this.#environment = relatedGitEnvironment(options2.environment, this.#platform, options2.operatorConfig);
-        this.#file = options2.file ?? installedGit(this.#platform);
-        this.timeoutMs = options2.timeoutMs ?? relatedGitTimeoutMs;
-        this.#exitGraceMs = options2.exitGraceMs ?? defaultExitGraceMs;
-      }
-      /** The environment each call has, for a test to read. */
-      get environment() {
-        return this.#environment;
-      }
-      /**
-       * Run git on the repository `gitDir` with `args`, and wait for it. With
-       * `onLine`, code reads standard output as a stream, line by line, as for
-       * the many refs of a large repository. A timeout kills git and each
-       * process below it, such as ssh and a helper for credentials. A process
-       * below git that outlives it and keeps its output open, such as an ssh
-       * master, does not hold the call: once git has exited the call waits the
-       * grace and then gives what it read, and a time limit that comes before
-       * kills the group git led even though git itself is gone.
-       */
-      run(gitDir, args, onLine, timeoutMs = this.timeoutMs) {
-        if (onLine === void 0) return this.#call(gitDir, args, null, timeoutMs);
-        return this.#call(gitDir, args, (output2) => {
-          createInterface({ input: output2, crlfDelay: Infinity }).on("line", onLine);
-        }, timeoutMs);
-      }
-      /**
-       * Run git as `run` does, and give each chunk of standard output to
-       * `onChunk` as bytes, keeping none of it, for a reader that counts what
-       * git wrote by bytes (a newline, where readline also ends a line at a
-       * lone carriage return). Once `onChunk` gives true, it has read enough:
-       * code stops reading, kills git and each process below it, and the call
-       * succeeds, so a large output is never read to its end for nothing.
-       * Optional input is one finite batch, at most 16 MiB, closed after writing.
-       */
-      stream(gitDir, args, onChunk, timeoutMs = this.timeoutMs, input2) {
-        if (input2 !== void 0 && input2.length > maxStdoutBytes) throw new RangeError("Git batch input exceeds 16 MiB");
-        return this.#call(gitDir, args, (output2, stop) => {
-          output2.on("data", (chunk2) => {
-            if (onChunk(chunk2)) stop();
-          });
-        }, timeoutMs, input2);
-      }
-      /** One call of git; `read` takes standard output and may stop git once it has read enough, or is null to keep the output, capped, in `stdout`. */
-      #call(gitDir, args, read2, timeoutMs, input2) {
-        const ownGroup = this.#platform !== "win32";
-        return new Promise((resolve17) => {
-          let child;
-          try {
-            child = spawn4(this.#file, ["--git-dir", gitDir, ...relatedGitSettings, ...args], {
-              env: this.#environment,
-              stdio: [input2 === void 0 ? "ignore" : "pipe", "pipe", "pipe"],
-              windowsHide: true,
-              detached: ownGroup
-            });
-          } catch (error62) {
-            resolve17({ ok: false, status: null, stdout: "", stderr: "", timedOut: false, stdoutOverflow: false, spawnError: error62.message });
-            return;
-          }
-          superviseChild(child);
-          const stdout = new CappedOutput(maxStdoutBytes);
-          const stderr = new CappedOutput(maxStderrBytes);
-          let timedOut = false;
-          let stopped = false;
-          let settled4 = false;
-          let spawnError = null;
-          if (child.stdin !== null) {
-            child.stdin.on("error", (error62) => {
-              if (!stopped && !timedOut) spawnError = error62.message;
-            });
-            child.stdin.end(input2);
-          }
-          child.stderr.on("data", (chunk2) => {
-            stderr.add(chunk2);
-          });
-          if (read2 === null) {
-            child.stdout.on("data", (chunk2) => {
-              stdout.add(chunk2);
-            });
-          } else {
-            read2(child.stdout, () => {
-              if (stopped || settled4) return;
-              stopped = true;
-              child.stdout.destroy();
-              killTreeNow(child);
-            });
-          }
-          let grace;
-          const finish = (status3) => {
-            if (settled4) return;
-            settled4 = true;
-            clearTimeout(timer);
-            clearTimeout(grace);
-            child.stdin?.destroy();
-            child.stdout.destroy();
-            child.stderr.destroy();
-            const stdoutOverflow = stdout.overflowed;
-            resolve17({ ok: (status3 === 0 || stopped) && !timedOut && !stdoutOverflow && spawnError === null, status: status3, stdout: stdout.text(), stderr: stderr.text(), timedOut, stdoutOverflow, spawnError });
-          };
-          const timer = setTimeout(() => {
-            timedOut = true;
-            if (killTreeNow(child).status !== "not-running") return;
-            if (ownGroup) killLeftGroup(child.pid);
-            finish(child.exitCode);
-          }, timeoutMs);
-          child.once("error", (error62) => {
-            spawnError = error62.message;
-          });
-          child.once("exit", (status3) => {
-            grace = setTimeout(() => {
-              setImmediate(() => {
-                finish(status3);
-              });
-            }, this.#exitGraceMs);
-          });
-          child.once("close", (status3) => {
-            finish(status3);
-          });
-        });
-      }
-    };
-  }
-});
-
 // src/related/fetch.ts
 async function reviewedRemotes(git3, gitDir) {
   const outcome = await git3.run(gitDir, ["config", "--local", "-z", "--get-regexp", "^remote\\..+\\.url$"]);
@@ -44939,13 +45412,18 @@ async function getCommit(context, identity, commit2) {
     throw error62;
   }
 }
-async function resolveEntries(context, entries) {
+async function resolveEntries(context, entries, confirmation = null) {
   const resolutions = [];
   const fetches = [];
   for (const entry of entries) {
     const found = await findCommit(context, entry.repository, entry.revision);
     if (found.kind === "cause") {
       resolutions.push({ place: entry.place, commit: null, by: null, cause: found.cause, detail: found.detail });
+      continue;
+    }
+    const missing = confirmation?.places.has(entry.place) === true ? confirmation.unconfirmed(entry.repository, found.commit) : null;
+    if (missing !== null) {
+      resolutions.push({ place: entry.place, commit: null, by: null, cause: "commit-not-confirmed", detail: missing });
       continue;
     }
     const got = await getCommit(context, entry.repository, found.commit);
@@ -45263,7 +45741,7 @@ var init_trees = __esm({
 
 // src/related/run.ts
 import { existsSync as existsSync13 } from "node:fs";
-var pullRequestIdentity, RelatedRun;
+var RelatedRun;
 var init_run2 = __esm({
   "src/related/run.ts"() {
     "use strict";
@@ -45274,9 +45752,9 @@ var init_run2 = __esm({
     init_clones();
     init_fetch();
     init_git2();
+    init_identity();
     init_store2();
     init_trees();
-    pullRequestIdentity = (pullRequest) => `${pullRequest.host}/${pullRequest.owner}/${pullRequest.repository}`;
     RelatedRun = class {
       #options;
       #git;
@@ -45344,15 +45822,23 @@ var init_run2 = __esm({
       /**
        * Find and get the commit of each accepted entry, one after another, and
        * make the tree of each entry with a commit (R7 to R9): what
-       * `related.resolved@1` records. A tree that git does not write gives
-       * the cause `checkout`, which keeps the commit.
+       * `related.resolved` records. A tree that git does not write gives
+       * the cause `checkout`, which keeps the commit. In a run of a pull
+       * request, `unconfirmed` asks GitHub for a commit, and gives one line of
+       * detail when GitHub does not confirm it. The step asks for the commit of
+       * each entry that a listed owner permitted, because a local clone can
+       * have a commit that the repository on GitHub does not have (R7 of the
+       * related repositories of a listed owner). It is null in a run of no pull
+       * request, which asks GitHub for nothing.
        */
-      async resolve(related) {
+      async resolve(related, unconfirmed = null) {
         if (related.named === null) throw new Error("The commits of the related repositories are found after the answer of the namer");
         const entries = related.named.entries.flatMap((entry, index2) => entry.state === "accepted" ? [{ place: index2 + 1, repository: entry.repository, revision: entry.revision }] : []);
         if (entries.length === 0) return { entries: [], fetches: [] };
         const fetch = await this.fetchContext();
-        const found = await resolveEntries(fetch, entries);
+        const named = related.named;
+        const confirmation = unconfirmed === null ? null : { places: new Set(entries.flatMap(({ place }) => permittedBy(related, named.entries[place - 1]) === "owner" ? [place] : [])), unconfirmed };
+        const found = await resolveEntries(fetch, entries, confirmation);
         const trees = this.#trees();
         const resolutions = [];
         for (const resolution of found.entries) {
@@ -45397,7 +45883,7 @@ var init_run2 = __esm({
        * Remove each related tree of the run once its report is written, or
        * when the run is abandoned (R18); a later pass of the run prepares them
        * again. The trees are those of every accepted entry, not only those
-       * `related.resolved@1` records, since the step that finds the commits
+       * `related.resolved` records, since the step that finds the commits
        * makes each tree before that record and a stop between the two leaves
        * trees it does not name; removing a tree that was never made does
        * nothing. The directory of the run's trees is removed in every case.
@@ -45719,7 +46205,7 @@ async function runPass(options2, log, continuing) {
     if (configure2 !== null) {
       state = append(checkpoint, state, [{ kind: "review.configured", version: configure2.version, payload: configure2.payload }]);
       const pinnedNow = configure2.payload;
-      const language = configure2.version === 24 ? `; it explains its review in ${configure2.payload.settings.values["review.language"]}, its writer answering at version 5` : "";
+      const language = configure2.version === 26 ? `; it explains its review in ${configure2.payload.settings.values["review.language"]}, its writer answering at version 5` : "";
       const continues = (options2.fix ?? null) !== null && continuesAfterReport(state, options2.scope) ? `; ${continuedAfterReportWords}` : "";
       log(`run ${runId}: configured for ${pinnedNow.runtime} ${pinnedNow.version}, models ${pinnedNow.models.strong} and ${pinnedNow.models.fast}${pinnedNow.fix ? ", with the fix pass" : ""}${pinnedNow.codex === null ? "" : `, Codex Windows sandbox ${pinnedNow.codex.windowsSandbox}`}; the reviewer's own rules: ${pinnedNow.survey.userRules}${language}${continues}`);
       for (const line of configuredLines(runId, configure2.resolved)) log(line);
@@ -45750,6 +46236,8 @@ async function runPass(options2, log, continuing) {
       }
     });
     const relatedRun = once2(() => new RelatedRun({ runId, checkpointRoot: checkpoint.root, worktree: options2.worktree, environment, platform, clones: relatedClones(), log }));
+    const reviewedRepository = scope.pullRequest === null ? null : pullRequestIdentity(scope.pullRequest);
+    const relatedHost = once2(() => new RelatedHost(options2.github));
     const relatedClones = () => {
       try {
         const now = source.resolve({ base: scope.base, policy: readPolicy(options2.rolesRoot), runtime: adapter.name, costInUsd: adapter.capabilities.costInUsd });
@@ -45771,7 +46259,7 @@ async function runPass(options2, log, continuing) {
         const doc = documentOf(related, number5);
         return doc === void 0 ? null : checkpoint.evidence.read(doc.blob).toString("utf8");
       };
-      return { ...hasDocuments(related) ? { documentText } : {}, commits: messages.kind === "read" ? messages.messages : [], pullRequest: pullRequestText(), fileOf: changeFileStates(options2.worktree, scope, changeShapeOf(scope) !== "commit") };
+      return { ...hasDocuments(related) ? { documentText } : {}, reviewed: reviewedRepository, commits: messages.kind === "read" ? messages.messages : [], pullRequest: pullRequestText(), fileOf: changeFileStates(options2.worktree, scope, changeShapeOf(scope) !== "commit") };
     };
     const blocks2 = {};
     const scopeBlockFor = (phase) => {
@@ -45932,12 +46420,19 @@ async function runPass(options2, log, continuing) {
           log(`phase related: ${step.repository}: ${payload.cause ?? String(payload.documents.length) + " context documents"}`);
           break;
         }
+        case "check-readers": {
+          if (reviewedRepository === null) throw new Error(`Run ${runId} has an entry that waits for the readers of a review and no pull request`);
+          const { payload, settled: settled4 } = relatedHost().checkReaders(state.review.related, reviewedRepository);
+          state = append(checkpoint, state, [{ kind: "related.readers", version: 1, payload }]);
+          for (const entry of settled4) log(`phase related: entry ${String(entry.place)}: ${entry.byReaders ? `code ${entry.state === "accepted" ? "confirmed" : "did not confirm"} that each reader of the review can read the repository` : entry.state}`);
+          break;
+        }
         case "resolve-related": {
-          const resolved = await relatedRun().resolve(state.review.related);
+          const resolved = await relatedRun().resolve(state.review.related, reviewedRepository === null ? null : relatedHost().confirmCommits());
           const read2 = resolved.entries.filter((entry) => entry.cause === null).length;
           log(`phase related: ${String(read2)} related repositor${read2 === 1 ? "y" : "ies"} read${resolved.entries.length === read2 ? "" : `, ${String(resolved.entries.length - read2)} not read`}`);
           for (const entry of resolved.entries) if (entry.cause !== null) log(`phase related: entry ${String(entry.place)}: ${entry.cause}: ${entry.detail ?? ""}`);
-          state = append(checkpoint, state, [{ kind: "related.resolved", version: 1, payload: resolved }]);
+          state = append(checkpoint, state, [{ kind: "related.resolved", version: resolvedVersion(state.review.related), payload: resolved }]);
           break;
         }
         case "plan-second-round": {
@@ -46257,8 +46752,8 @@ async function openRun(context) {
       const version2 = await qualify2(context.adapter, executable, executableArgs, toolsPath, context, null);
       const { checks, fixes, survey, ...rest2 } = policyResolved;
       const payload = { ...rest2, roles: [...policyResolved.roles], executable, executableArgs, version: version2, fix: fix !== null, checks: fix === null ? null : checks, fixes: fix === null ? null : fixes, survey };
-      configure2 = explains ? { version: 24, payload: { ...payload, settings: settingsRecordV11Of(resolved, payload) }, resolved } : { version: 21, payload: { ...payload, settings: settingsRecordV8Of(resolved, payload) }, resolved };
-      const recordable = (configure2.version === 24 ? reviewConfiguredV24 : reviewConfiguredV21).safeParse(configure2.payload);
+      configure2 = explains ? { version: 26, payload: { ...payload, settings: settingsRecordV13Of(resolved, payload) }, resolved } : { version: 25, payload: { ...payload, settings: settingsRecordV12Of(resolved, payload) }, resolved };
+      const recordable = (configure2.version === 26 ? reviewConfiguredV26 : reviewConfiguredV25).safeParse(configure2.payload);
       if (!recordable.success) throw new Error(`The engine built a configuration its ledger refuses, so no run is created: ${recordable.error.message}`);
     }
     const state = found ?? checkpoint.createRun({ worktree: context.worktree });
@@ -46617,6 +47112,8 @@ var init_controller = __esm({
     init_survey();
     init_tasks();
     init_names();
+    init_host();
+    init_identity();
     init_citations();
     init_related_state();
     init_run2();
@@ -47855,6 +48352,18 @@ function nextLines(view) {
   const next = !asking ? [] : view.fixPass === "continued" ? [[words.nextNotices.continued]] : [[`${words.nextNotices["to-come"]} ${factsLine([[words.fixCommandLabel, fixCommand(view)]])}`]];
   return [...next, ...contradicted2 ? [[words.contradictedNextNotice]] : [], ...asking || contradicted2 ? [] : [[words.nextNotices.nothing]]];
 }
+function ownerNotes(view, related, repository) {
+  const words = view.words.relatedOwnerNotes;
+  const grounds = ownerGrounds(repository, pullRequestIdentity(view.pullRequest), related.readers);
+  switch (grounds.kind) {
+    case "under-review":
+      return [words["under-review"]];
+    case "public":
+      return [words.public];
+    case "internal":
+      return [words[`internal-${grounds.reviewed}`], ...grounds.otherOwner ? [words["other-owner"]] : []];
+  }
+}
 function relatedTreesLine(view) {
   const related = view.review.related;
   const trees = related === null ? [] : treesAnyWorkerHad(related);
@@ -47866,7 +48375,8 @@ function relatedTreesLine(view) {
     const text3 = codeSpan(`${tree.entry.repository}@${commit2.slice(0, shownCommitLength)}`);
     const linked = base === null ? text3 : `[${text3}](${base}/commit/${commit2})`;
     const notes = [...fromLocalFallback(tree) ? [words.relatedLocalNote] : [], ...isUnconfirmed(tree) ? [words.relatedUnconfirmedNote] : []];
-    return notes.length === 0 ? linked : `${linked} (${notes.join(", ")})`;
+    const owner = permittedBy(related, tree.entry) === "owner" ? ownerNotes(view, related, tree.entry.repository) : [];
+    return notes.length + owner.length === 0 ? linked : `${linked} (${[...notes, ...owner].join(owner.length === 0 ? ", " : "; ")})`;
   });
   return [factsLine([[words.relatedTreesLabel, valueList(shown)]])];
 }
@@ -48444,6 +48954,7 @@ var init_pull_request_form = __esm({
     init_related_state();
     init_citations();
     init_identity();
+    init_readers();
     init_scope();
     init_pull_request_fit();
     init_pull_request_view();
@@ -48677,7 +49188,7 @@ function settleFailure(error62, run2, prepared2) {
   if (kind === "missing" || kind === "no-account") return new ReviewRefusedError(`${error62.message}; the publication ${prepared2.marker} of run ${run2.id}, which a stop left open, stays open until publish can read the reviews of the pull request`);
   return new PublicationOpenError(`run ${run2.id}: the publication ${prepared2.marker}, which a stop left open, is not settled, since ${error62.message}; nothing is recorded, and deep-review publish looks for its review again`);
 }
-function reviewedOf(checkpoint, run2) {
+function reviewedOf2(checkpoint, run2) {
   const continuedFrom = run2.review?.continuedFrom ?? null;
   return continuedFrom === null ? run2 : checkpoint.foldBefore(run2.id, continuedFrom.sequence);
 }
@@ -48839,7 +49350,7 @@ function publishLocked(options2, runId, log) {
   }
   const earlier = run2.publications.find((publication) => publication.status === "posted");
   if (earlier?.status === "posted") return { kind: "posted", runId: run2.id, url: earlier.posted.review.url, how: "earlier", comments: earlier.posted.comments.length, approvalLine: approvalLineOf(run2) };
-  const reviewed = reviewedOf(checkpoint, run2);
+  const reviewed = reviewedOf2(checkpoint, run2);
   const why = whyNotPostable(run2, reviewed);
   if (why !== null) throw new ReviewRefusedError(why);
   const target = targetOf(reviewed);
@@ -49023,7 +49534,8 @@ function relatedJson(related) {
       unconfirmed: isUnconfirmed(tree),
       reason: entry.reason,
       source: entry.source.kind === "context" ? policySource(related, entry.source) : { kind: entry.source.kind, name: entry.source.kind === "commit" ? entry.source.commit : entry.source.kind === "file" ? entry.source.path : null, quote: entry.source.quote },
-      lost: lost === void 0 ? null : { phase: lost.phase, detail: lost.detail }
+      lost: lost === void 0 ? null : { phase: lost.phase, detail: lost.detail },
+      permittedBy: permittedBy(related, entry)
     };
   });
   const context = related.context.map(({ repository, commit: commit2, by, from, documents, cause, detail }) => ({
@@ -49044,7 +49556,8 @@ function relatedJson(related) {
     if (resolution.cause !== null) notRead.push({ place, repository: entry.repository, revision: revision(entry.revision), cause: resolution.cause, detail: resolution.detail, gap: isRelatedGapCause(resolution.cause) });
   }
   notRead.sort((a, b) => a.place - b.place);
-  return { context, trees, notRead, failure: related.failure, citations: related.citations.map((citation) => ({ ...citation, place: { ...citation.place } })) };
+  const repositories = (related.readers?.repositories ?? []).map((answer3) => ({ ...answer3 }));
+  return { context, trees, notRead, repositories, failure: related.failure, citations: related.citations.map((citation) => ({ ...citation, place: { ...citation.place } })) };
 }
 function originJson(given) {
   if (given === null) return null;
@@ -49080,7 +49593,7 @@ function conditionsJson(conditions) {
 function briefJson(brief, local, notShown2, related) {
   const { change } = brief;
   return {
-    version: 10,
+    version: 11,
     run: brief.run,
     title: brief.title,
     changeState: change.state,
@@ -49119,7 +49632,7 @@ function briefJson(brief, local, notShown2, related) {
     related: relatedJson(related)
   };
 }
-var text2, ids, condition, answer, gapKindsV1, gapKindsV2, gapKinds, lookConditions, changeV1, briefJsonV1, briefJsonV2, briefJsonV3, briefJsonV4, questionV5, departureV5, count, briefJsonV5, grade, personGrade, briefJsonV6, origin, briefJsonV7, v7Origin, briefJsonV8, relatedRevision, notReadCauses, briefJsonV9, previousRelated, previousTree, briefJsonV10, demandJson, answerJson;
+var text2, ids, condition, answer, gapKindsV1, gapKindsV2, gapKinds, lookConditions, changeV1, briefJsonV1, briefJsonV2, briefJsonV3, briefJsonV4, questionV5, departureV5, count, briefJsonV5, grade, personGrade, briefJsonV6, origin, briefJsonV7, v7Origin, briefJsonV8, relatedRevision, notReadCausesV9, briefJsonV9, previousRelated, previousTree, briefJsonV10, relatedV10, briefJsonV11, demandJson, answerJson;
 var init_brief_json = __esm({
   "src/review/brief-json.ts"() {
     "use strict";
@@ -49369,7 +49882,7 @@ var init_brief_json = __esm({
       }))
     });
     relatedRevision = external_exports.strictObject({ kind: external_exports.enum(relatedRevisionKinds), name: text2 }).nullable();
-    notReadCauses = [...namedCauses, ...resolvedCauses];
+    notReadCausesV9 = ["malformed", "no-source", "outside-list", "needs-exact", "duplicate", "limit", "unresolved", "not-found", "unreachable", "timeout", "checkout"];
     briefJsonV9 = external_exports.strictObject({
       ...briefJsonV8.shape,
       version: external_exports.literal(9),
@@ -49389,7 +49902,7 @@ var init_brief_json = __esm({
           place: external_exports.number().int().min(1),
           repository: text2,
           revision: relatedRevision,
-          cause: external_exports.enum(notReadCauses),
+          cause: external_exports.enum(notReadCausesV9),
           detail: text2.nullable(),
           gap: external_exports.boolean()
         })),
@@ -49423,6 +49936,15 @@ var init_brief_json = __esm({
         trees: external_exports.array(previousTree.extend({
           source: external_exports.union([previousTree.shape.source, external_exports.strictObject({ kind: external_exports.literal("context"), repository: text2, commit: text2, path: text2, quote: text2 })])
         }))
+      }).nullable()
+    });
+    relatedV10 = briefJsonV10.shape.related.unwrap();
+    briefJsonV11 = briefJsonV10.extend({
+      version: external_exports.literal(11),
+      related: relatedV10.extend({
+        trees: external_exports.array(relatedV10.shape.trees.element.extend({ permittedBy: external_exports.enum(relatedPermissions) })),
+        notRead: external_exports.array(relatedV10.shape.notRead.element.extend({ cause: external_exports.enum([...namedCauses, ...resolvedCauses]) })),
+        repositories: external_exports.array(external_exports.strictObject({ repository: text2, visibility: external_exports.enum(visibilities).nullable(), detail: text2.nullable() }))
       }).nullable()
     });
     demandJson = (given) => ({ kind: given.kind, reason: given.reason, setting: given.setting === null ? null : { ...given.setting }, kept: [...given.kept], later: given.later });
@@ -50400,6 +50922,8 @@ async function review(values, io, root, worktree, commonDir) {
       // A fixer's snapshot command runs this same entry: the bundle, or this file from the sources.
       engineEntry: io.engineEntry ?? sourceEntry,
       environment: io.environment,
+      // Made only when the run asks GitHub about a related repository, from pass 1 as it reads the files then, with the token of the command, which no worker gets (R12 of the related repositories of a listed owner).
+      github: () => githubOf(source.scopeSettings(), io, worktree),
       log: (line) => io.stderr(`${line}
 `)
     });
