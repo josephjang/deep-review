@@ -95,8 +95,8 @@ const relatedNamed: Reducer<RelatedNamed> = (state, payload, event, drafts: Fold
   if (related.named !== null) throw invalid(event, 'records the answer of the namer twice');
   if (related.failure !== null) throw invalid(event, 'records an answer of the namer after the namer failed');
   requireUnanswered(review, event, namerUnit);
-  if (related.owners.length > 0 && event.version !== namedVersion(related)) throw invalid(event, `records the answer of the namer at version ${String(event.version)} in a run whose owner list has a value, which records it at version ${String(namedVersion(related))}`);
-  if (related.context.length !== related.requested.length || event.version !== namedVersion(related)) throw invalid(event, 'answer does not match the prepared documents');
+  if (event.version !== namedVersion(related)) throw invalid(event, `records the answer of the namer at version ${String(event.version)} in a run ${related.owners.length > 0 ? 'whose owner list has a value, which records' : 'that records'} it at version ${String(namedVersion(related))}`);
+  if (related.context.length !== related.requested.length) throw invalid(event, 'answer does not match the prepared documents');
   if (related.requested.length > 0) {
     const worker = current.workers[payload.workerId];
     if (payload.workerId !== related.namerId || worker?.status !== 'finished' || worker.finish.outcome !== 'completed') throw invalid(event, 'answer requires the completed namer of this attempt');
