@@ -60,6 +60,8 @@ The fold keeps the answer as `named` in `RelatedState` (`src/checkpoint/related-
 
 - `rejectedEntries` in the same file, and the gaps in `src/related/gaps.ts`
 - the scope block in `src/related/scope.ts`, and the report in `src/related/report.ts`
+- the task of the writer in `src/review/writer-task.ts`, which gives the cause of each refused entry
+- the resolution and the removal of the trees in `src/related/run.ts`
 - the review in `src/review/pull-request-form.ts` and `src/review/pull-request-words.ts`
 - the JSON form of the brief in `src/review/brief-json.ts`
 - the replay in `src/replay/related.ts`.
@@ -203,6 +205,7 @@ The cause `not-confirmed` gets words on each surface that gives a cause. Table 3
 |---|---|
 | The scope block | "The owner of the identity is in the owner list, and code did not confirm that each reader of the review can read the repository." |
 | The gap of the report and of the brief, after the identity | "its owner is in the owner list, and code did not confirm that each reader of the review can read it" |
+| The task of the writer of the review, in its list of what the review did not examine | the words of the gap above, and then "The engine gives no reason, so give none." |
 | The review, in English | "not confirmed that each reader of this review can read it" |
 | The review, in Korean | the same meaning in Korean |
 
