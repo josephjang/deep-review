@@ -123,7 +123,7 @@ The answer also has the field `full_name`. GitHub answers a call for the old nam
 
 The time limit of each of these calls is 30 seconds. After the first call that passes it, the controller makes no more calls, and each later repository gets no visibility ([TD5](#td5-each-call-has-a-time-limit-of-30-seconds-and-the-first-one-that-passes-it-is-the-last-call)). The schema of the answer of the namer permits 20 entries, so one run asks for at most 21 repositories. An answer that follows the prompt of the namer has at most 5 entries, and such a run asks for at most 6.
 
-The controller then appends `related.readers@1`. The payload has 2 lists. `repositories` gives each repository that the controller asked for, in the order of the calls, with its visibility or null. For null it gives one line of detail, such as the status of GitHub. `entries` gives the place and the last state of each entry with `waits`. The log of the run gets one line for each repository.
+The controller then appends `related.readers@1`. The payload has 2 lists. `repositories` gives each repository that the controller asked for, in the order of the calls, with its visibility or null. For null it gives one line of detail, such as the status of GitHub. `entries` gives the place and the last state of each entry with `waits`. The log of the run gets one line for each entry that waited, with its place and one of 2 texts: code confirmed the readers, or code did not confirm them (TD6).
 
 The fold refuses `related.readers` in 4 cases: before `related.named`, a second time, with no entry that waits, and after `related.resolved`. It also refuses a payload that does not give one state for each entry with `waits`, or that gives a state for a different entry. It refuses more than 5 accepted entries in the 2 events together. It refuses `related.resolved` when an entry with `waits` has no last state.
 
@@ -239,7 +239,7 @@ The time limit of each other call of `gh` is 120 seconds. A host that does not a
 
 ### TD6: The surfaces do not show the detail of a call
 
-The detail of a call that gave no visibility goes to the ledger and to the log of the run. The report, the scope block and the review do not show it. A status 404 for one name and a visibility for a second name say which name is a repository that the account can read. PD13 of the requirements keeps that fact from the readers of a review.
+The visibility of a refused repository and the detail of a call go to the ledger and to the JSON form. The log of the run, the report, the scope block and the review do not show them. A workflow writes the log of the run to a place that each reader of a public repository can open. A status 404 for one name and a visibility for a second name say which name is a repository that the account can read. PD13 of the requirements keeps that fact from the readers of a review.
 
 ### TD7: Code gives `duplicate` or `limit` before it asks the host
 
@@ -297,7 +297,7 @@ Tests of the fold cover each refusal of `related.readers`. A test with a `gh` th
 
 ### R10 and R11: The words
 
-Tests of each surface and of the JSON form cover each row of Tables 1 and 2 of this design. The tests of the review cover English and Korean. One test makes sure that no surface contains a recorded visibility of a repository that the run did not read. One test makes sure that a review of a run with no tree of `owner` has the same bytes as before this change.
+Tests of each surface and of the JSON form cover each row of Tables 1 and 2 of this design. The tests of the review cover English and Korean. One test makes sure that no surface and no line of the log contains a recorded visibility, or the detail of a call, for a repository that the run did not read. One test makes sure that a review of a run with no tree of `owner` has the same bytes as before this change.
 
 ### R15: An older run
 
