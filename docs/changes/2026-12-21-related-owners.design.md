@@ -367,4 +367,50 @@ Each older golden fixture opens and folds. A test resumes a recorded run with `r
 
 ## Verification
 
-No checks have run yet.
+The checks below ran on Linux with Node 26. They used the sources of the commit "chore(dist): rebuild for the repositories of a listed owner". The work has these commits, in this order:
+
+1. "feat(config): add related.owners, a list of owners that a run can read" adds the setting, its record, `review.configured@25` and `review.configured@26`. It also adds the phase for one of the 2 lists, the task of the namer and the fixture `schema-1-31`.
+2. "feat(related): read the repositories of a listed owner" adds the check, the step `check-readers`, the 2 calls to GitHub and `permittedBy`. It also adds the 3 events and their fold, and the words of the 2 new causes. It adds version 11 of the JSON form and the fixture `schema-1-32`.
+3. "test(related): stop a run on each side of the check of the readers" adds the 2 stops to the contract test of resumable runs.
+4. "feat(related): say what permitted each related repository" adds the column of the report and the notes of the review in English and in Korean.
+5. "docs(related): describe the owner list in the README and the 2 skills" changes the README and the 2 skills.
+6. "chore(dist): rebuild for the repositories of a listed owner" builds `dist/`.
+7. "docs(changes): record the local checks of the related owners" writes this section.
+
+Each number of a version in TD9 was free, so the change uses the numbers of the design.
+
+### The checks that ran
+
+`npm run check` passed: lint, typecheck and 5236 tests. Of these tests, 5223 passed, 13 were skipped and none failed. The 13 skipped tests run only on Windows.
+
+The contract test of resumable runs passed with 181 tests and no failure. It ran as 4 parts at the same time, and the parts together are each test of `npm run test:contract`.
+
+Of these tests, 8 are new. They run a pull request with an owner list, in which GitHub gives `internal` for the 2 repositories. They stop the run between `related.named` and `related.readers`, and between `related.readers` and `related.resolved`, in 3 ways each. After each stop, the calls to GitHub of the 2 invocations together are the calls of the run with no stop.
+
+`npm run verify` passed: the 2 artifacts match `dist/`. No text under `roles/fragments/` changes.
+
+`npm run typecheck` and `npm run lint` passed at each of the commits 1 to 6. The whole of `npm run check` ran only with the sources of commit 6. Each of the commits 1 to 5 passed the tests that it touches.
+
+These tests cover the rules that keep a repository from a reader:
+
+- A run of a pull request names a `private` repository, a name with no repository and a moved repository of a listed owner. The test compares the 3 on the log, the report, the brief, the review in 2 languages and the prompt of each worker. The words are the same, and none of them gives a visibility.
+- The answer for a repository that moved to a different owner gives no visibility. The answer for a new name under the same owner gives one.
+- A local clone contains a commit that GitHub does not give. An entry of a listed owner gets `commit-not-confirmed`, and an entry with an exact identity still gets the commit.
+- Each call to GitHub gets the token of the command. No worker gets a variable with a token.
+
+### Where the implementation differs from this design
+
+None of these points changes a requirement or the format of a record.
+
+- Version 11 of the JSON form is in the second commit and not in the fourth. The table of the causes has the 2 new causes from the second commit, and the schema of version 10 cannot contain them.
+- The design names one new file, `src/related/readers.ts`. The change has 2 more. `src/github/repository.ts` makes the 2 calls, and `src/related/host.ts` asks the questions of one step.
+- `settleReaders` does not get the owner list. An entry with `waits` already has a listed owner or a permission of the permitted list, and the fold examines the owner list again.
+- After a call for a visibility that passed its time limit, code asks for no more repositories. `related.readers` does not list the repositories that code did not ask for.
+- The description and the words of the default of `related.repositories` also name the owner list. The design changes the descriptions of `related.context` and `related.clones` only, and the old words are not true with an owner list.
+- The section "The owner list" of the task of the namer has one more sentence, which says what the owner of a repository is.
+- The fold also refuses an entry with `waits` that quotes a context document that the run does not have.
+- In the line of the related trees, semicolons separate the notes of a tree of a listed owner, because these notes contain commas. The notes of each other tree keep their commas.
+
+### What did not run
+
+deep-review did not review the pull request of this change yet (part 2 of R14). The acceptance runs of the parts 3 to 5 of R14 did not run either, so M1, M3 and the answer to [OQ1](#oq1-does-the-token-of-a-workflow-get-the-visibility-of-a-second-repository) are open. The tests replace `gh` with a script, so no check of this section called GitHub.
