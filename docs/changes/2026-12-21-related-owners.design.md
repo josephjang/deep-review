@@ -10,7 +10,7 @@ Each run records the new setting, and the phase `related` runs when the permitte
 
 In a run with no pull request, the check decides alone. In a run of a pull request, the check gives an entry the new state `waits`. A new step then asks GitHub for the visibility of each repository. A new kind of event records the answers and the last state of each such entry.
 
-The change adds one setting, one cause, `not-confirmed`, and one step of the phase `related`. It adds one kind of event, `related.readers`, and new versions of `related.named`, of `review.configured` and of the record of the settings. It adds one call to GitHub, `GET /repos/{owner}/{repo}`. It adds one section to the task of the namer, and it changes fixed words of the report and of the review in 2 languages. `dist/` contains the bundle of the engine, so the change also builds `dist/` again.
+The change adds one setting, one cause, `not-confirmed`, and one step of the phase `related`. It adds one kind of event, `related.readers`, and new versions of `related.named`, of `review.configured` and of the record of the settings. It adds 2 calls to GitHub: `GET /repos/{owner}/{repo}` for the visibility, and `GET /repos/{owner}/{repo}/git/commits/{sha}` for a commit. It adds one section to the task of the namer, and it changes fixed words of the report and of the review in 2 languages. `dist/` contains the bundle of the engine, so the change also builds `dist/` again.
 
 It adds no worker and no role. It changes no prompt of a role and no text of a skill.
 
@@ -22,7 +22,7 @@ The fragments of the prompt of the namer say that the engine decides which repos
 
 ### NG2: No second call for one repository
 
-Code asks GitHub one time for each repository of a run. It builds no cache between runs, and it makes no second attempt after a failure (R12).
+Code asks GitHub one time for the visibility of each repository of a run. It builds no cache between runs, and it makes no second attempt after a failure (R12).
 
 ### NG3: No call for the outside collaborators
 
@@ -127,6 +127,14 @@ The controller then appends `related.readers@1`. The payload has 2 lists. `repos
 
 The fold refuses `related.readers` in 4 cases: before `related.named`, a second time, with no entry that waits, and after `related.resolved`. It also refuses a payload that does not give one state for each entry with `waits`, or that gives a state for a different entry. It refuses more than 5 accepted entries in the 2 events together. It refuses `related.resolved` when an entry with `waits` has no last state.
 
+### The commit on the host (R7, R12)
+
+`resolveEntries` in `src/related/fetch.ts` finds the commit of each accepted entry and then gets it into the store. In a run of a pull request, it gets a new input: the places whose value of `permittedBy` is `owner`, and the function that asks GitHub. For such a place, it asks GitHub between the 2 steps, with `GET /repos/{owner}/{repo}/git/commits/{sha}`. A run with no pull request makes no such call.
+
+An answer of a success confirms the commit. Each other answer gives the entry no commit and one of the recorded causes. A status 404 or 422 gives `not-found`, and a call that passes its time limit gives `timeout`. Each other failure gives `unreachable`. The detail says in one line that GitHub did not give the commit. After the first call that passes its limit, each later entry of this kind gets `timeout` with no call.
+
+`related.resolved@1` already records a commit or a cause for each entry, so this check needs no new event ([TD10](#td10-the-check-of-the-commit-uses-the-event-and-the-causes-that-exist)). A later invocation that makes a lost tree again uses the recorded commit, which GitHub confirmed one time.
+
 ### The state that the readers of the entries see (R10, R11)
 
 On `related.readers@1`, the fold writes the last state of each entry into `named.entries` of `RelatedState`, and it keeps the payload as the new field `readers`. Thus each reader of the entries reads one list with last states, as before this change. The step `resolve-related` then resolves each accepted entry of that list, and the fold examines `related.resolved` against the same list.
@@ -190,7 +198,7 @@ The change adds a kind of event, so the golden test needs a new fixture. The fix
 
 ### The README and the build (R13)
 
-The section "Related repositories" of the README gets the text of R13, with the example and Table 1 of the requirements. Its table of the causes gets the cause `not-confirmed`. The section says that a run of a pull request can call `GET /repos/{owner}/{repo}` for each repository that needs the reader condition. It says that the token needs read access to the metadata of each of them. `npm run build` makes `dist/` again in the last commit of the series.
+The section "Related repositories" of the README gets the text of R13, with the example and Table 1 of the requirements. Its table of the causes gets the cause `not-confirmed`. The section says that a run of a pull request can call `GET /repos/{owner}/{repo}` for each repository that needs the reader condition. It names the call for a commit too. It says that the token needs read access to the metadata and to the contents of each of them. `npm run build` makes `dist/` again in the last commit of the series.
 
 ### The steps of the work
 
@@ -243,6 +251,12 @@ The first proposal gives the limit of 5 as the last condition of an entry. In th
 
 `related.named` gets version 3, `review.configured` gets version 25, and the JSON form of the brief gets version 11. The golden fixture gets the serial 31. If a different change takes one of these numbers first, this change takes the next one.
 
+### TD10: The check of the commit uses the event and the causes that exist
+
+The design examined a check in the step `check-readers`, next to the visibility. It rejects that, because the engine finds the commit of a branch or a tag only in the step `resolve-related`. The causes `not-found`, `timeout` and `unreachable` already have words and an action on each surface. The entry passed the reader condition, so these words tell no reader about a repository that the reader cannot read.
+
+The check also asks for a commit that the remote gave in the same step. That call is not necessary, but a rule with one case is simpler, and the cost is at most 5 calls.
+
 ## Open Questions
 
 ### OQ1: Does the token of a workflow get the visibility of a second repository?
@@ -270,6 +284,10 @@ Tests of `settleReaders` cover each row of Table 1 of the requirements, for the 
 ### R8: The order
 
 Tests cover an answer in which a permitted entry comes after an entry that waits. They make sure that `limit` and `duplicate` follow the order of the answer after the last states. They make sure that code asks nothing for an entry after 5 accepted entries.
+
+### R7: The commit on the host
+
+A test makes a local clone with a commit that the host does not give. It makes sure that an entry with `owner` gets `not-found`, and that an entry with an exact identity still gets the commit. Tests cover a commit that the host gives, a time limit and a different failure. They make sure that a run with no pull request makes no call.
 
 ### R9 and R12: The record and the call
 
