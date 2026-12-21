@@ -4761,8 +4761,8 @@ export const relatedResolvedV1 = z.strictObject({
 }).refine((resolved) => new Set(resolved.entries.map((entry) => entry.place)).size === resolved.entries.length, { message: 'each entry is resolved once', path: ['entries'] });
 /** The commits of the accepted entries in a run whose owner list has a value (R7, TD10 of the related repositories of a listed owner): version 1's fields, whose cause can be `commit-not-confirmed`. */
 export const relatedResolvedV2 = z.strictObject({
+  ...relatedResolvedV1.shape,
   entries: z.array(relatedResolutionSchemaV2).max(relatedLimitsV1.read),
-  fetches: z.array(relatedFetchSchemaV1).max(relatedLimitsV1.read),
 }).refine((resolved) => new Set(resolved.entries.map((entry) => entry.place)).size === resolved.entries.length, { message: 'each entry is resolved once', path: ['entries'] });
 export type RelatedResolved = z.infer<typeof relatedResolvedV2>;
 
