@@ -22,7 +22,7 @@ The fragments of the prompt of the namer say that the engine decides which repos
 
 ### NG2: No second call for one repository
 
-Code asks GitHub one time for the visibility of each repository of a run. It builds no cache between runs, and it makes no second attempt after a failure (R12).
+Code asks GitHub one time for the visibility of each repository of a run. It compares 2 identities with no difference of case. It builds no cache between runs, and it makes no second attempt after a failure (R12). Only a run that stopped before it recorded the answers asks again.
 
 ### NG3: No call for the outside collaborators
 
@@ -80,13 +80,17 @@ The fold keeps the answer as `named` in `RelatedState` (`src/checkpoint/related-
 
 `src/config/settings.ts` declares `related.owners` with the kind `repository-first`, as `related.repositories`. Its value is a list of at most `maxRelatedEntries` owners, and its default is the empty list. A new function, `ownerProblem`, in `src/related/identity.ts` says why a text is not an owner. An owner has the form of an identity with no wildcard character ([TD8](#td8-an-owner-has-the-form-of-an-identity)). The setting refuses a list that gives one owner 2 times, with no difference of case. It records each owner with its host in lower case.
 
-The engine writes 2 versions of `review.configured` now: 24 for a run of a pull request, and 21 for each other run. Each gets a new version that adds `related.owners`. Version 25 is for a run with no pull request, with version 12 of the record of the settings, which has the names of version 8. Version 26 is for a run of a pull request, with version 13 of the record, which has the names of version 11. Its reducer keeps the limits of the worst case and the settings of the minor findings.
+The engine writes 2 versions of `review.configured` now: 24 for a run of a pull request, and 21 for each other run. Each gets a new version that adds `related.owners`.
+
+Version 25 is for a run with no pull request. It has version 12 of the record of the settings, which adds the name to version 8. Version 26 is for a run of a pull request. It has version 13 of the record, which adds the name to version 11. Its reducer keeps the limits of the worst case and the settings of the minor findings.
 
 `settingsRecordVersion` in `src/config/record.ts` finds a version of the record by its names. A record with `related.owners` has version 13 when it also has `publish.minor.fix`, and else version 12. The fold reads a run of an older version with the empty owner list.
 
 `deep-review config show`, `explain` and `init` list the new setting, as they list each setting.
 
-`RelatedState` gets the field `owners`. `configure` makes the state when one of the 2 lists has a value, and the run skips the phase `related` only when both are empty. The words for a skipped phase then say that the 2 lists are empty. The description of `related.context` says now that its documents go to the namer when the permitted list has a value. It gets the words for the 2 lists.
+`RelatedState` gets the field `owners`. `configure` makes the state when one of the 2 lists has a value, and the run skips the phase `related` only when both are empty. The words for a skipped phase then say that the 2 lists are empty.
+
+Two descriptions of settings name only the permitted list now. The one of `related.context` says that its documents go to the namer when that list has a value, and that only that list permits code. The one of `related.clones` names the repositories that the list permits. Each of them gets the words for the 2 lists.
 
 ### The task of the namer (R2)
 
@@ -127,7 +131,7 @@ The engine writes version 3 for a run whose recorded owner list has a value ([TD
 
 For each repository, the controller calls `GET /repos/{owner}/{repo}` with `runGhApi`, with the host of the identity as the host of the call. The answer of a success has the field `visibility`, with `public`, `private` or `internal`. Each other answer gives no visibility. Examples are a status that is not a success, a body without that field, and a different value. A call with no account, or one that passes its time limit, gives none too.
 
-The answer also has the field `full_name`. GitHub answers a call for the old name of a moved repository with the facts of the new place, and `gh` follows the redirect with no message. So the owner in `full_name` must be the owner of the identity, with no difference of case. Else the answer gives no visibility. A repository that got a new name under the same owner passes, because the visibility and the fetch are then for that same repository.
+The answer also has the field `full_name`. For the old name of a moved repository, GitHub gives the facts of the new place. `gh` follows the redirect with no message. So the owner in `full_name` must be the owner of the identity, with no difference of case. Else the answer gives no visibility. A repository that got a new name under the same owner passes, because the visibility and the fetch are then for that same repository.
 
 The controller has no value of `Gh` before this change, because only the capture of the scope uses one. The command now gives the controller a function that makes it, from the settings `github.executable` and `github.args` that the command reads. The controller calls the function at the first call to GitHub of an invocation, so a resumed run gets one too. A `gh` that the machine does not have gives no visibility, and it does not stop the run.
 
@@ -135,19 +139,21 @@ A run of a pull request removes the variables of the token of `gh` before it sta
 
 The time limit of each of these calls is 30 seconds. After the first call that passes it, the controller makes no more calls, and each later repository gets no visibility ([TD5](#td5-each-call-has-a-time-limit-of-30-seconds-and-the-first-one-that-passes-it-is-the-last-call)). The schema of the answer of the namer permits 20 entries, so one run asks for at most 21 repositories. An answer that follows the prompt of the namer has at most 5 entries, and such a run asks for at most 6.
 
-The controller then appends `related.readers@1`. The payload has 2 lists. `repositories` gives each repository that the controller asked for, in the order of the calls, with its visibility or null. For null it gives one line of detail, such as the status of GitHub. `entries` gives the place and the last state of each entry with `waits`. The log of the run gets one line for each entry that waited, with its place and one of 2 texts: code confirmed the readers, or code did not confirm them (TD6).
+The controller then appends `related.readers@1`. The payload has 2 lists. `repositories` gives each repository that the controller asked for, in the order of the calls, with its visibility or null. For null it gives one line of detail, such as the status of GitHub. `entries` gives the place and the last state of each entry with `waits`.
+
+The log of the run gets one line for each entry that waited, with its place and one of 2 texts. They say that code confirmed the readers, or that code did not confirm them (TD6).
 
 The fold before this change refuses an accepted entry of `related.named` that no pattern of the permitted list matches. For an entry of a context document, it needs an exact identity. For version 3, an accepted entry passes in one more case. Its owner is a listed owner, and the run has no pull request or the entry names the repository under review.
 
 The fold refuses `related.readers` in 4 cases: before `related.named`, a second time, with no entry that waits, and after `related.resolved`. It also refuses a payload that does not give one state for each entry with `waits`, or that gives a state for a different entry.
 
-An accepted entry of `related.readers` must have a permission in the record. Either the permitted list permits it as before this change, or its owner is a listed owner and the recorded visibilities make the reader condition true. The fold refuses each other accepted entry. It also refuses 2 accepted entries with one target, and more than 5 accepted entries, in the 2 events together. The function that applies Table 1 of the requirements is in a new file, `src/related/readers.ts`, so the step and the fold use the same one.
+An accepted entry of `related.readers` must have a permission in the record. The permitted list permits it as before this change. Or its owner is a listed owner, and the recorded visibilities make the reader condition true. The fold refuses each other accepted entry. It also refuses 2 accepted entries with one target, and more than 5 accepted entries, in the 2 events together. The function that applies Table 1 of the requirements is in a new file, `src/related/readers.ts`, so the step and the fold use the same one.
 
 The fold refuses `related.resolved` when an entry with `waits` has no last state.
 
 ### The commit on the host (R7, R12)
 
-`resolveEntries` in `src/related/fetch.ts` finds the commit of each accepted entry and then gets it into the store. In a run of a pull request, it gets a new input: the places whose value of `permittedBy` is `owner`, and the function that asks GitHub. For such a place, it asks GitHub between the 2 steps, with `GET /repos/{owner}/{repo}/git/commits/{sha}`. A run with no pull request makes no such call.
+`resolveEntries` in `src/related/fetch.ts` finds the commit of each accepted entry and then gets it into the store. In a run of a pull request, it gets 2 new inputs. They are the places whose value of `permittedBy` is `owner`, and the function that asks GitHub. For such a place, it asks GitHub between the 2 steps, with `GET /repos/{owner}/{repo}/git/commits/{sha}`. A run with no pull request makes no such call.
 
 An answer of a success confirms the commit. Each other answer gives the entry no commit and one of the recorded causes. A status 404 or 422 gives `not-found`, and a call that passes its time limit gives `timeout`. Each other failure gives `unreachable`. The detail says in one line that GitHub did not give the commit. After the first call that passes its limit, each later entry of this kind gets `timeout` with no call.
 
@@ -157,7 +163,7 @@ An answer of a success confirms the commit. Each other answer gives the entry no
 
 On `related.readers@1`, the fold writes the last state of each entry into `named.entries` of `RelatedState`, and it keeps the payload as the new field `readers`. Thus each reader of the entries reads one list with last states, as before this change. The step `resolve-related` then resolves each accepted entry of that list, and the fold examines `related.resolved` against the same list.
 
-A run can stop between the 2 events. A report of such a run shows an entry with `waits` as an entry that the run did not read. Its sentence says that the run stopped before code asked the host.
+Each form of `report` refuses a run with no finished report, and the phase `related` ends before a report. So no surface shows an entry with `waits`, and that state gets no words.
 
 A new function, `permittedBy`, in `src/checkpoint/related-state.ts` says what permitted an accepted entry. It examines these cases in this order:
 
@@ -184,7 +190,7 @@ The table of the related trees in the report gets one column, "Permitted by", af
 
 Table 1. The words that say what permitted a related tree.
 
-Code finds the case of the last 2 rows of the table from the record. It compares the owner of the tree with the owner of the repository under review, with `ownerOf`.
+Code finds the row from the record. `related.readers` gives the visibilities, and `scope.captured` gives the pull request and its repository. For the row of a different owner, code compares the owner of the tree with the owner of that repository, with `ownerOf`.
 
 The line of the related trees in the review, `relatedTreesLine` in `src/review/pull-request-form.ts`, gets a short note for a tree with `owner`. Table 2 gives the notes in English, and the table of Korean words gets each of them in Korean. The notes name GitHub, because a review is only on GitHub.
 
@@ -227,17 +233,21 @@ A later invocation of a run reads `related.readers` from the ledger. `relatedSte
 
 The engine of this change reads a run that an older engine started. Such a run has the empty owner list, and its `related.named` has version 1 or 2, with no entry that waits. So `relatedStep` never gives `check-readers` for it, and each entry keeps its recorded cause.
 
-No replay runs the namer. The replays of the later workers make the trees of the accepted entries from the state that the fold gives, and that state has the last states. So they change nothing, and they ask GitHub nothing. Before a replay makes a tree again, the run already confirmed its commit.
+No replay runs the namer. The replays of the later workers make the trees of the accepted entries from the fold, which gives the last states. So they change nothing, and they ask GitHub nothing. Before a replay makes a tree again, the run already confirmed its commit.
 
 ### Compatibility
 
 An engine before this change does not know the 2 new versions of `review.configured`. It refuses such a ledger with the error for a ledger of a newer engine. It does the same for each version that it does not know. Thus an older engine cannot continue a run of this engine. This is the same limit as for each earlier change that added a version of an event.
 
-The change adds a kind of event, so the golden test needs a new fixture. The fixture is `test/fixtures/checkpoints/schema-1-31`, the next serial. The older fixtures stay, and each must open and fold under the engine of this change.
+An older engine also refuses a file of settings that has a name it does not know. So when a repository adds `related.owners` to its file, each person with an older engine must update it before a review. The first proposal names the same cost for its setting ([its RK9](2026-12-09-related-repositories.requirements.md#rk9-an-older-engine-refuses-a-repository-that-sets-the-permitted-list)). Version 11 of the JSON form stops a program that reads only version 10.
+
+The golden test needs a new fixture for each commit that changes the kinds of events or their versions. The first commit of the work changes `review.configured`, and the second one adds `related.readers@1` and `related.named@3`. So the change adds 2 fixtures, `test/fixtures/checkpoints/schema-1-31` and `schema-1-32`. The older fixtures stay, and each must open and fold under the engine of this change.
 
 ### The README, the skills and the build (R13)
 
-The section "Related repositories" of the README gets the text of R13, with the example and Table 1 of the requirements. Its table of the causes gets the cause `not-confirmed`. The section says that a run of a pull request can call `GET /repos/{owner}/{repo}` for each repository that needs the reader condition. It names the call for a commit too. It says that the token needs read access to the metadata and to the contents of each of them.
+The section "Related repositories" of the README gets the text of R13, with the example and Table 1 of the requirements. Its table of the causes gets the cause `not-confirmed`. Some sentences of the README name the permitted list as the only permission, and each of them also names the owner list. The paragraph on the JSON form names version 11.
+
+The section says that a run of a pull request can call `GET /repos/{owner}/{repo}` for each repository that needs the reader condition. It names the call for a commit too. It says that the token needs read access to the metadata and to the contents of each of them.
 
 Two places of the README give the switch that stops each read, and each skill gives it one time: `skill/claude/skills/deep-review/SKILL.md` and `skill/codex/skills/deep-review/references/review.md`. Each of the 4 places gets the 2 switches. The skills also say that a quote from a policy needs an exact target, and that `report --json` needs a reader of version 10. Both sentences change. `npm run build` makes `dist/` again in the last commit of the series.
 
@@ -245,13 +255,13 @@ Two places of the README give the switch that stops each read, and each skill gi
 
 The work has these commits, in this order:
 
-1. The setting: `ownerOf`, `ownerProblem`, `related.owners`, the record of the settings, `review.configured@25` and `@26`, the phase for one of the 2 lists, and the task of the namer.
-2. The check and the step: the 2 new inputs, `waits`, `not-confirmed`, `settleReaders`, `check-readers`, the call to GitHub, the 2 events and their fold.
+1. The setting: `ownerOf`, `ownerProblem`, `related.owners`, the record of the settings, and `review.configured@25` and `@26`. It also has the phase for one of the 2 lists, and the task of the namer.
+2. The check and the step: the 2 new inputs, `waits`, `not-confirmed`, `settleReaders`, `check-readers`, the 2 calls to GitHub, `permittedBy`, the 2 events and their fold.
 3. The contract test of resumable runs for the 2 stops of the test strategy.
-4. The words: `permittedBy`, the report, the gaps, the scope block, the review in 2 languages and the JSON form.
+4. The words: the report, the gaps, the scope block, the review in 2 languages and the JSON form.
 5. The README, the 2 skills and `dist/`.
 
-Commit 2 is one commit, because a record with `waits` needs the step that gives its last state. The golden fixture comes with the first commit for which the golden test needs it.
+Commit 2 is one commit, because a record with `waits` needs the step that gives its last state. Commits 1 and 2 each add one golden fixture.
 
 ## Technical Decisions
 
@@ -271,11 +281,15 @@ The design examined a field with the identity of the repository under review in 
 
 ### TD4: Code computes what permitted an entry from the record
 
-The design examined a field on each entry with what permitted it. It rejects that field. The record already has the 2 lists, the source of the entry, the result for the base, and the 2 events of the states. So the value follows from the record, and a run of an older engine gets the column too. The function that computes it is next to the fold. One test compares it with the check for each case of the 2 lists. A second test reads each recorded fixture. It makes sure that no run with the empty owner list gives `owner`.
+The design examined a field on each entry with what permitted it. It rejects that field. The record already has the 2 lists, the source of the entry, the result for the base, and the 2 events of the states. So the value follows from the record, and a run of an older engine gets the column too. The function that computes it is next to the fold.
+
+One test compares it with the check for each case of the 2 lists. A second test reads each recorded fixture. It makes sure that no run with the empty owner list gives `owner`.
 
 ### TD5: Each call has a time limit of 30 seconds, and the first one that passes it is the last call
 
-The time limit of each other call of `gh` is 120 seconds. A host that does not answer then costs 2 minutes for each repository, before the first finder starts. The call reads one small object, so 30 seconds is enough. A host that passed the limit one time is not likely to answer the next call. So the controller stops there, and the worst case is one wait of 30 seconds. The limit is a constant in `src/related/limits.ts`.
+The time limit of each other call of `gh` is 120 seconds. A host that does not answer then costs 2 minutes for each repository, before the first finder starts. The call reads one small object, so 30 seconds is enough.
+
+A host that passed the limit one time is not likely to answer the next call. So the controller stops there, and a host that does not answer costs one wait of 30 seconds. A slow host that answers each call before the limit can cost more, at most 30 seconds for each call. The limit is a constant in `src/related/limits.ts`.
 
 ### TD6: The surfaces do not show the detail of a call
 
@@ -291,7 +305,7 @@ The first proposal gives the limit of 5 as the last condition of an entry. In th
 
 ### TD9: The numbers of the versions are the next free numbers
 
-`related.named` gets version 3, `review.configured` gets versions 25 and 26, the record of the settings gets versions 12 and 13, and the JSON form of the brief gets version 11. The golden fixture gets the serial 31. If a different change takes one of these numbers first, this change takes the next one.
+`related.named` gets version 3, and `review.configured` gets versions 25 and 26. The record of the settings gets versions 12 and 13, and the JSON form of the brief gets version 11. The golden fixtures get the serials 31 and 32. If a different change takes one of these numbers first, this change takes the next one.
 
 ### TD10: The check of the commit uses the event and the causes that exist
 
@@ -335,7 +349,7 @@ The test makes sure that the step makes no call after a call that passed its tim
 
 ### R10 and R11: The words
 
-Tests of each surface and of the JSON form cover each row of Tables 1, 2 and 3 of this design. The tests of the review cover English and Korean. One test makes sure that no surface and no line of the log contains a recorded visibility, or the detail of a call, for a repository that the run did not read. One test makes sure that a review of a run with the empty owner list has the same bytes as before this change.
+Tests of each surface and of the JSON form cover each row of Tables 1, 2 and 3 of this design. The tests of the review cover English and Korean. One test uses a repository that the run did not read. It makes sure that no surface and no line of the log contains its recorded visibility or the detail of its call. One test makes sure that a review of a run with the empty owner list has the same bytes as before this change.
 
 ### R15: An older run
 
