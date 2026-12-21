@@ -144,7 +144,7 @@ describe('briefJson (R13, TD8 of the report for the person; R16, TD8 of the brie
     const resolved = { fetches: [], entries: resolvedCauses.map((cause, index) => ({ place: namedCauses.length + index + 1, commit: null, by: null, cause, detail: 'd' })) };
     const related: RelatedState = { ...emptyRelatedState(['github.com/acme/**']), named, resolved };
     const gapRepositories = new Set(relatedGapFacts(related).flatMap((gap) => (gap.form === 'entry' ? [gap.repository] : gap.form === 'list' ? gap.additions.map((addition) => addition.identity) : [])));
-    const report = relatedReportSection(related)!.join('\n');
+    const report = relatedReportSection(related, null)!.join('\n');
     const notRead = relatedJson(related)!.notRead;
     assert.deepEqual(notRead.map((entry) => entry.cause), [...namedCauses, ...resolvedCauses]);
     for (const entry of notRead) {

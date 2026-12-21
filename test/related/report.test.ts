@@ -30,19 +30,52 @@ describe('the part of the related repositories in the report', () => {
       resolved: { entries: [{ place: 1, commit: '1'.repeat(40), by: 'local', cause: null, detail: null }, { place: 2, commit: 'd'.repeat(40), by: 'text', cause: null, detail: null }, { place: 3, commit: '3'.repeat(40), by: 'remote', cause: null, detail: null }], fetches: [] },
       lost: [{ place: 3, phase: 'fixes', detail: 'd', sequence: 70 }],
     });
-    assert.deepEqual(relatedReportSection(related), [
+    assert.deepEqual(relatedReportSection(related, null), [
       '## Related repositories',
       '',
       'The note of the namer: The description names 3 repositories.',
       '',
       'The review read these related repositories, each at one commit:',
       '',
-      '| Repository | Commit | Given by | Revision | Named by | Reason |',
-      '|---|---|---|---|---|---|',
-      '| git.example.com/shop/billing-db | 111111111111 | a local clone, because the remote did not answer | the tag v2.3.0 | a commit message of the change (9b1d44c0e2f7): `Port close_month` | The change ports close_month. |',
-      `| github.com/acme/api | dddddddddddd (code did not confirm that a branch or a tag of the repository contains this commit) | the text, by its full name | the commit ${'d'.repeat(40)} | the title or the description of the pull request: \`Same \\| fix\` | The change ports close_month. |`,
-      '| github.com/acme/web | 333333333333 (a later invocation lost this tree, so no worker from the phase fixes on read it) | the remote | the default branch | a commit message of the change (9b1d44c0e2f7): `Port close_month` | The change ports close_month. |',
+      '| Repository | Commit | Given by | Revision | Named by | Permitted by | Reason |',
+      '|---|---|---|---|---|---|---|',
+      '| git.example.com/shop/billing-db | 111111111111 | a local clone, because the remote did not answer | the tag v2.3.0 | a commit message of the change (9b1d44c0e2f7): `Port close_month` | a wildcard pattern of the permitted list | The change ports close_month. |',
+      `| github.com/acme/api | dddddddddddd (code did not confirm that a branch or a tag of the repository contains this commit) | the text, by its full name | the commit ${'d'.repeat(40)} | the title or the description of the pull request: \`Same \\| fix\` | a wildcard pattern of the permitted list | The change ports close_month. |`,
+      '| github.com/acme/web | 333333333333 (a later invocation lost this tree, so no worker from the phase fixes on read it) | the remote | the default branch | a commit message of the change (9b1d44c0e2f7): `Port close_month` | a wildcard pattern of the permitted list | The change ports close_month. |',
     ]);
+  });
+
+  it('says what permitted each tree, for each row of Table 1 of the design (R10 of the related repositories of a listed owner)', () => {
+    const file = { kind: 'file' as const, path: 'README.md', quote: 'Copied from acme/api' };
+    const named = [
+      entry('github.com/acme/lib'),
+      entry('github.com/acme/api', { source: file, found: { base: true, change: true } }),
+      entry('github.com/shop/api'),
+      entry('github.com/shop/store'),
+      entry('github.com/other/tools'),
+    ];
+    const reviewed = 'github.com/Shop/store';
+    const related = (visibility: 'internal' | 'private'): RelatedState => ({
+      ...emptyRelatedState(['github.com/acme/lib', 'github.com/acme/**'], [], ['github.com/shop', 'github.com/other']),
+      named: { workerId, entries: named, note: '' },
+      readers: { repositories: [{ repository: 'github.com/shop/api', visibility: 'public', detail: null }, { repository: 'github.com/other/tools', visibility: 'internal', detail: null }, { repository: 'github.com/shop/store', visibility, detail: null }], entries: [{ place: 3, state: 'accepted' }, { place: 4, state: 'accepted' }, { place: 5, state: 'accepted' }] },
+      resolved: { entries: named.map((_entry, index) => ({ place: index + 1, commit: String(index + 1).repeat(40), by: 'remote', cause: null, detail: null })), fetches: [] },
+    });
+    /** The column "Permitted by" of each row, the column before the last. */
+    const column = (state: RelatedState, of: string | null): string[] => relatedReportSection(state, of)!.filter((line) => /^\| github\.com/.test(line)).map((line) => line.split(' | ').at(-2)!);
+    const lists = ['an exact identity of the permitted list', 'a wildcard pattern of the permitted list'];
+    assert.deepEqual(column(related('internal'), reviewed), [
+      ...lists,
+      'the owner list, and the host gives the visibility `public`',
+      // GitHub gave its visibility for the last entry, but the repository under review needs none.
+      'the owner list, and it is the repository under review',
+      'the owner list, and the host gives the visibility `internal` for it and `internal` for the repository under review. The 2 repositories have different owners, and code did not confirm that the owners are in one enterprise.',
+    ]);
+    // A repository of the owner of the repository under review gets no sentence about 2 owners.
+    const own = { ...related('private'), named: { workerId, entries: [entry('github.com/shop/tools')], note: '' }, readers: { repositories: [{ repository: 'github.com/shop/tools', visibility: 'internal' as const, detail: null }, { repository: 'github.com/shop/store', visibility: 'private' as const, detail: null }], entries: [{ place: 1, state: 'accepted' as const }] }, resolved: { entries: [{ place: 1, commit: '1'.repeat(40), by: 'remote' as const, cause: null, detail: null }], fetches: [] } };
+    assert.deepEqual(column(own, reviewed), ['the owner list, and the host gives the visibility `internal` for it and `private` for the repository under review']);
+    const local = 'the owner list, and the run has no pull request, so the operator is its reader';
+    assert.deepEqual(column({ ...related('internal'), readers: null }, null), [...lists, local, local, local]);
   });
 
   it('escapes table pipes after delimiting the source path and checked quote independently', () => {
@@ -50,7 +83,7 @@ describe('the part of the related repositories in the report', () => {
     const related = state([entry('github.com/acme/api', { source })], {
       resolved: { entries: [{ place: 1, commit: '1'.repeat(40), by: 'remote', cause: null, detail: null }], fetches: [] },
     });
-    const row = relatedReportSection(related)!.find((line) => line.startsWith('| github.com/acme/api |'))!;
+    const row = relatedReportSection(related, null)!.find((line) => line.startsWith('| github.com/acme/api |'))!;
     assert.ok(row.includes('| the file ``docs/a`b\\|c d e f.md``: `<!-- original --> [upstream](https://example.com/repo) \\| text` |'), row);
     assert.doesNotMatch(row, /[\r\n\u2028\u2029]/);
   });
@@ -66,16 +99,16 @@ describe('the part of the related repositories in the report', () => {
       const related = state([entry('github.com/acme/api', { source })], {
         resolved: { entries: [{ place: 1, commit: '1'.repeat(40), by: 'remote', cause: null, detail: null }], fetches: [] },
       });
-      const row = relatedReportSection(related)!.find((line) => line.startsWith('| github.com/acme/api |'))!;
+      const row = relatedReportSection(related, null)!.find((line) => line.startsWith('| github.com/acme/api |'))!;
       assert.ok(row.includes(': `` <!-- original --> [upstream](https://example.com/repo) \\| `code` `` |'), row);
       assert.doesNotMatch(row, /[\r\n\u2028\u2029]/);
     }
   });
 
   it('says why no tree was read, and lists the entries that are not a gap and the citations not found', () => {
-    assert.equal(relatedReportSection(null), null);
-    assert.deepEqual(relatedReportSection(emptyRelatedState(['github.com/acme/**'])!), ['## Related repositories', '', 'The namer named no related repository.']);
-    assert.deepEqual(relatedReportSection({ ...emptyRelatedState(['github.com/acme/**']), failure: 'no JSON' }), ['## Related repositories', '', 'The namer failed, so the review read no related repository.']);
+    assert.equal(relatedReportSection(null, null), null);
+    assert.deepEqual(relatedReportSection(emptyRelatedState(['github.com/acme/**'])!, null), ['## Related repositories', '', 'The namer named no related repository.']);
+    assert.deepEqual(relatedReportSection({ ...emptyRelatedState(['github.com/acme/**']), failure: 'no JSON' }, null), ['## Related repositories', '', 'The namer failed, so the review read no related repository.']);
     const related = state([entry('github.com/acme/api', { state: 'no-source' }), entry('github.com/acme/web', { state: 'outside-list' }), entry('not\nan identity', { state: 'malformed', revision: null })], {
       resolved: { entries: [], fetches: [] },
       citations: [
@@ -84,7 +117,7 @@ describe('the part of the related repositories in the report', () => {
         { text: 'github.com/acme/api@aaaaaaa:a.ts:5', repository: 'github.com/acme/api', commit: 'aaaaaaa', path: 'a.ts', line: 5, place: { kind: 'decision', id: 'd1' }, result: 'unchecked' },
       ],
     });
-    assert.deepEqual(relatedReportSection(related), [
+    assert.deepEqual(relatedReportSection(related, null), [
       '## Related repositories',
       '',
       'The namer named related repositories, and the review read none of them.',

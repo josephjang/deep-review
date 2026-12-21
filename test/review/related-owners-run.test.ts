@@ -56,6 +56,9 @@ const visible = (repository: string, visibility: string, name = repository): Fak
 const absent = (endpoint: string): FakeGhStep => ({ endpoint, pages: [{ status: 404, body: { message: 'Not Found' } }] });
 const holds = (repository: string, commit: string): FakeGhStep => ({ endpoint: `repos/${repository}/git/commits/${commit}`, pages: [{ body: { sha: commit } }] });
 
+/** The column "Permitted by" of each related tree in a report, the column before the last. */
+const permittedColumn = (report: string): string[] => report.split('\n').filter((line) => /^\| [^|]+ \| [0-9a-f]{12} \|/.test(line)).map((line) => line.split(' | ').at(-2)!);
+
 /** The endpoints that `gh` was asked for after the 4 calls of the capture. */
 const asked = (gh: Gh): string[] => fakeGhCalls(gh.environment!.FAKE_GH_SCRIPT!).slice(4).map((call) => call.args.at(-1)!);
 
@@ -113,6 +116,10 @@ describe('a run with an owner list', { timeout: 600_000, concurrency: sandboxCon
       assert.deepEqual(moved, secret, name);
     }
     for (const name of ['report', 'brief', 'review en', 'review ko']) assert.ok(surfaces[name]!.includes('github.com/shop/secret'), `${name} names the gap`);
+    // The report and the review say what permitted each tree: the list and the visibility, or that it is the repository under review (R10).
+    assert.deepEqual(permittedColumn(report), ['the owner list, and the host gives the visibility `public`', 'the owner list, and it is the repository under review']);
+    assert.match(surfaces['review en']!, /\(the settings permit its owner, and GitHub says that it is `public`\), .*\(it is the repository of this pull request\)/);
+    assert.match(surfaces['review ko']!, /이 저장소는 `public`임\), .*\(이 풀 리퀘스트의 저장소\)/);
     // The JSON form gives each visibility as recorded, for a program on the machine of the operator.
     const json = briefJson(brief, { copy: null, record: 'r', repository: 'r', store: 's', continueCommand: null }, [], related).related!;
     assert.deepEqual(json.repositories, related.readers!.repositories);
@@ -184,11 +191,12 @@ describe('a run with an owner list', { timeout: 600_000, concurrency: sandboxCon
   it('reads each repository of a listed owner in a run of no pull request, on each host, and asks GitHub nothing', async (t) => {
     const { box, environment, commits, change } = ownersSandbox(t, ['github.com/shop/secret', 'git.example.com/team/lib'], ['github.com/shop', 'git.example.com/team']);
     box.script(namerOf(change, { repository: 'github.com/shop/secret' }, { repository: 'git.example.com/team/lib' }, { repository: 'github.com/other/lib' }));
-    reportText(await box.review('claude', { github: () => assert.fail('a run of no pull request makes no gh') }, environment));
+    const report = reportText(await box.review('claude', { github: () => assert.fail('a run of no pull request makes no gh') }, environment));
     const related = box.run().review!.related!;
     assert.deepEqual(related.named!.entries.map((entry) => entry.state), ['accepted', 'accepted', 'outside-list']);
     assert.equal(related.readers, null);
     assert.deepEqual(related.resolved!.entries.map(({ commit, cause }) => [commit, cause]), [[commits.get('github.com/shop/secret'), null], [commits.get('git.example.com/team/lib'), null]]);
+    assert.deepEqual(permittedColumn(report), Array.from({ length: 2 }, () => 'the owner list, and the run has no pull request, so the operator is its reader'));
   });
 
   it('asks GitHub nothing in a run of a pull request whose permitted list permits each entry', async (t) => {

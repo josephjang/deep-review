@@ -39,9 +39,10 @@ import { findingMarker, markerLine, publicationMarker } from './markers.ts';
 import { answerArguments, answerCommand } from './needs.ts';
 import { fenceFor } from './prompts.ts';
 import { markdownParts, publicCode, publicProse, publicWords, withoutSecrets, type MachineContext } from './public-text.ts';
-import { treesAnyWorkerHad, fromLocalFallback, isUnconfirmed } from '../checkpoint/related-state.ts';
+import { treesAnyWorkerHad, fromLocalFallback, isUnconfirmed, permittedBy, type RelatedState } from '../checkpoint/related-state.ts';
 import { findCitations, type FoundCitation } from '../related/citations.ts';
-import { parseIdentity, sameIdentity } from '../related/identity.ts';
+import { parseIdentity, pullRequestIdentity, sameIdentity } from '../related/identity.ts';
+import { ownerGrounds } from '../related/readers.ts';
 import { shownCommitLength } from '../related/scope.ts';
 import type { CitationResult } from './vocabulary.ts';
 import { firstFit, fitOrder, leftOutOf, nothingLeftOut, takes, waitsOnPerson, type FitStep, type LeftOut } from './pull-request-fit.ts';
@@ -1401,13 +1402,28 @@ function nextLines(view: FormView): string[][] {
   return [...next, ...(contradicted ? [[words.contradictedNextNotice]] : []), ...(asking || contradicted ? [] : [[words.nextNotices.nothing]])];
 }
 
+/** The notes of a related tree that only a listed owner permitted: why each reader of the pull request can read its repository, as the record has it (R10, Table 2 of the design of the related repositories of a listed owner). */
+function ownerNotes(view: FormView, related: RelatedState, repository: string): string[] {
+  const words = view.words.relatedOwnerNotes;
+  const grounds = ownerGrounds(repository, pullRequestIdentity(view.pullRequest), related.readers);
+  switch (grounds.kind) {
+    case 'under-review':
+      return [words['under-review']];
+    case 'public':
+      return [words.public];
+    case 'internal':
+      return [words[`internal-${grounds.reviewed}`], ...(grounds.otherOwner ? [words['other-owner']] : [])];
+  }
+}
+
 /**
  * The line of the related trees below the last line (R14 of a
  * review that reads related repositories): each tree by its identity and
  * commit, a link to the commit when its identity is on the host of the
  * pull request with 2 segments in its path, with a note for a commit a
- * local clone gave because the remote did not answer and for an
- * unconfirmed commit; none for a run with no tree. An identity holds only
+ * local clone gave because the remote did not answer, for an
+ * unconfirmed commit and for a tree that only a listed owner permitted;
+ * none for a run with no tree. An identity holds only
  * the characters of its form, so it is shown as code as it is.
  */
 function relatedTreesLine(view: FormView): string[] {
@@ -1421,7 +1437,9 @@ function relatedTreesLine(view: FormView): string[] {
     const text = codeSpan(`${tree.entry.repository}@${commit.slice(0, shownCommitLength)}`);
     const linked = base === null ? text : `[${text}](${base}/commit/${commit})`;
     const notes = [...(fromLocalFallback(tree) ? [words.relatedLocalNote] : []), ...(isUnconfirmed(tree) ? [words.relatedUnconfirmedNote] : [])];
-    return notes.length === 0 ? linked : `${linked} (${notes.join(', ')})`;
+    const owner = permittedBy(related!, tree.entry) === 'owner' ? ownerNotes(view, related!, tree.entry.repository) : [];
+    // A note of a listed owner holds commas of its own.
+    return notes.length + owner.length === 0 ? linked : `${linked} (${[...notes, ...owner].join(owner.length === 0 ? ', ' : '; ')})`;
   });
   return [factsLine([[words.relatedTreesLabel, valueList(shown)]])];
 }

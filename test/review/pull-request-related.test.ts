@@ -99,6 +99,57 @@ describe('the related repositories in the review on a pull request', () => {
     }
   });
 
+  it('says why the review read a repository of a listed owner, for each row of Table 2 of the design, in English and in Korean (R10 of the related repositories of a listed owner)', () => {
+    const named = [entry('github.com/acme/billing'), entry('github.com/shop/api'), entry('github.com/shop/tools'), entry('github.com/octo/parse'), entry('github.com/octo/docs')];
+    const related = (visibility: 'internal' | 'private', places: readonly number[]): RelatedState => ({
+      ...emptyRelatedState(['github.com/acme/billing'], [], ['github.com/octo', 'github.com/shop']),
+      named: { workerId: '00000000-0000-4000-8000-000000000031', note: '', entries: named },
+      readers: {
+        repositories: [{ repository: 'github.com/shop/api', visibility: 'public', detail: null }, { repository: 'github.com/shop/tools', visibility: 'internal', detail: null }, { repository: 'github.com/octo/parse', visibility, detail: null }, { repository: 'github.com/octo/docs', visibility: 'internal', detail: null }],
+        entries: places.map((place) => ({ place, state: 'accepted' })),
+      },
+      resolved: { entries: places.map((place) => ({ place, commit: String(place).repeat(40), by: place === 2 ? 'local' : 'remote', cause: null, detail: null })), fetches: [] },
+    });
+    const cases = [
+      {
+        language: 'en', visibility: 'internal' as const, places: [1, 2, 3, 4],
+        notes: [
+          null,
+          'commit from a local clone; the settings permit its owner, and GitHub says that it is `public`',
+          'the settings permit its owner, and GitHub says that it is `internal` and that this repository is `internal`; deep-review did not confirm that the 2 owners are in one enterprise',
+          'it is the repository of this pull request',
+        ],
+      },
+      { language: 'en', visibility: 'private' as const, places: [5], notes: ['the settings permit its owner, and GitHub says that it is `internal` and that this repository is `private`'] },
+      {
+        language: 'ko', visibility: 'internal' as const, places: [1, 2, 3, 4],
+        notes: [
+          null,
+          '로컬 클론에서 가져온 커밋; 설정에서 이 저장소의 소유자를 허용했고, GitHub에 따르면 이 저장소는 `public`임',
+          '설정에서 이 저장소의 소유자를 허용했고, GitHub에 따르면 이 저장소는 `internal`, 이 풀 리퀘스트의 저장소는 `internal`임; 두 소유자가 같은 엔터프라이즈에 있는지 deep-review가 확인하지 못함',
+          '이 풀 리퀘스트의 저장소',
+        ],
+      },
+      { language: 'ko', visibility: 'private' as const, places: [5], notes: ['설정에서 이 저장소의 소유자를 허용했고, GitHub에 따르면 이 저장소는 `internal`, 이 풀 리퀘스트의 저장소는 `private`임'] },
+    ];
+    for (const { language, visibility, places, notes } of cases) {
+      const state = withSettings(run(), { 'review.language': language }, { 'review.language': 'repository' }).fold();
+      const shown = formOf({ ...state, review: { ...state.review!, related: related(visibility, places) } }, null).body;
+      const trees = places.map((place, index) => {
+        const { repository } = named[place - 1]!;
+        const commit = String(place).repeat(40);
+        const link = `[\`${repository}@${commit.slice(0, 12)}\`](https://${repository}/commit/${commit})`;
+        return notes[index] === null ? link : `${link} (${notes[index]!})`;
+      });
+      assert.ok(shown.includes(trees.join(', ')), `${trees.join(', ')}\n${shown}`);
+    }
+  });
+
+  it('gives no note to a tree that the permitted list permitted, so the line of a run with the empty owner list keeps its bytes', () => {
+    assert.deepEqual(withRelated(run().fold()).review!.related!.owners, []);
+    assert.ok(body.split('\n').includes(`Related repositories: [\`github.com/acme/billing@aaaaaaaaaaaa\`](https://github.com/acme/billing/commit/${commitA}), \`git.example.com/shop/billing-db@bbbbbbbbbbbb\` (commit from a local clone).`), body);
+  });
+
   it('shows none of it for a run with no related part', () => {
     const plain = formOf(run().fold(), answer).body;
     assert.doesNotMatch(plain, /Related repositories/);

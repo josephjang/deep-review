@@ -23,7 +23,7 @@ import { capitalized, codeSpan } from './markdown.ts';
 import type { WholePiece } from './pull-request-fit.ts';
 import type { FixPass, Need, NeedKey } from './pull-request-view.ts';
 import type { RelatedEntryGapCause, RelatedListCause } from '../related/gaps.ts';
-import { leaveReasonWords, settleStepWords, type ApprovalReason, type CitationResult, type ApprovingPolicy, type ChangeConditionName, type FindingKind, type LeaveReason, type SettleStep, type VerdictBasis } from './vocabulary.ts';
+import { leaveReasonWords, settleStepWords, type ApprovalReason, type CitationResult, type ApprovingPolicy, type ChangeConditionName, type FindingKind, type LeaveReason, type SettleStep, type VerdictBasis, type Visibility } from './vocabulary.ts';
 
 /** The kinds of a gap of what the review did not examine, as the form labels each. */
 export type GapKind = GapFacts['kind'];
@@ -179,6 +179,8 @@ export interface PullRequestWords {
   readonly relatedTreesLabel: string;
   readonly relatedLocalNote: string;
   readonly relatedUnconfirmedNote: string;
+  /** The notes of a related tree that only a listed owner permitted (R10, Table 2 of the design of the related repositories of a listed owner): GitHub gave `public`; GitHub gave `internal`, by the visibility of the repository of the pull request; the 2 repositories have different owners; and the tree is of the repository of the pull request. */
+  readonly relatedOwnerNotes: Readonly<Record<'public' | `internal-${Exclude<Visibility, 'public'>}` | 'other-owner' | 'under-review', string>>;
   readonly mergedUnverifiedLabel: string;
   readonly otherCandidatesLabel: string;
   readonly pathsLabel: string;
@@ -652,6 +654,13 @@ const english: PullRequestWords = {
   relatedTreesLabel: 'Related repositories',
   relatedLocalNote: 'commit from a local clone',
   relatedUnconfirmedNote: 'commit not confirmed',
+  relatedOwnerNotes: {
+    'public': 'the settings permit its owner, and GitHub says that it is `public`',
+    'internal-internal': 'the settings permit its owner, and GitHub says that it is `internal` and that this repository is `internal`',
+    'internal-private': 'the settings permit its owner, and GitHub says that it is `internal` and that this repository is `private`',
+    'other-owner': 'deep-review did not confirm that the 2 owners are in one enterprise',
+    'under-review': 'it is the repository of this pull request',
+  },
   mergedUnverifiedLabel: 'Findings with a merged candidate no verifier examined',
   otherCandidatesLabel: 'Other candidates no verifier examined',
   pathsLabel: 'Patterns',
@@ -1130,6 +1139,13 @@ const korean: PullRequestWords = {
   relatedTreesLabel: '관련 저장소',
   relatedLocalNote: '로컬 클론에서 가져온 커밋',
   relatedUnconfirmedNote: '확인하지 않은 커밋',
+  relatedOwnerNotes: {
+    'public': '설정에서 이 저장소의 소유자를 허용했고, GitHub에 따르면 이 저장소는 `public`임',
+    'internal-internal': '설정에서 이 저장소의 소유자를 허용했고, GitHub에 따르면 이 저장소는 `internal`, 이 풀 리퀘스트의 저장소는 `internal`임',
+    'internal-private': '설정에서 이 저장소의 소유자를 허용했고, GitHub에 따르면 이 저장소는 `internal`, 이 풀 리퀘스트의 저장소는 `private`임',
+    'other-owner': '두 소유자가 같은 엔터프라이즈에 있는지 deep-review가 확인하지 못함',
+    'under-review': '이 풀 리퀘스트의 저장소',
+  },
   mergedUnverifiedLabel: '합쳐진 후보를 검증 작업자가 검토하지 않은 지적 사항',
   otherCandidatesLabel: '검증 작업자가 검토하지 않은 다른 후보',
   pathsLabel: '패턴',
