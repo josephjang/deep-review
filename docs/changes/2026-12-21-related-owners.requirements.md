@@ -173,6 +173,10 @@ The last kind of source changes one rule of [Context repositories for the namer]
 
 A listed owner with the reader condition permits a repository as an exact identity does. The entry can name each kind of revision of the first proposal ([its R7](2026-12-09-related-repositories.requirements.md#r7-code-finds-one-commit-for-each-entry-and-records-it)). The kinds are a commit, a tag, a branch, a pull request, or none. The commit of a full commit name or of a pull request stays an unconfirmed commit. Each surface says so, as before this change.
 
+The visibility is a fact of the repository on the host. But a local clone on the machine, or the store of an earlier run, can give a commit that the host does not have. For example, a team deletes a `private` repository and makes a `public` one with the same name and a new history. An old clone still has the `private` history, and a commit message can name a commit of it.
+
+So in a run of a pull request, code asks the host for the commit of each entry that only a listed owner permits. When the host does not give that commit, the run does not read the repository, and the entry is a gap. A local clone still saves the fetch of a commit that the host has. On 2026-12-21 the author decided this ([PD18](#pd18-the-host-confirms-the-commit-too)).
+
 ### R8: The order and the limit of 5 do not change
 
 Code checks each entry in the order of the answer of the namer. The namer gives the most important repository first, as its prompt says. The run reads the first 5 entries that pass each condition. The way in which an entry got its permission does not change its place. On 2026-12-21 the author decided that the importance gives the order ([PD11](#pd11-the-importance-gives-the-order-of-the-entries)).
@@ -181,7 +185,7 @@ Code checks each entry in the order of the answer of the namer. The namer gives 
 
 The run records the answer of the namer before code asks the host. For an entry that needs an answer of the host, that record says so. The run then records the answer of the host for each repository. It records the result of the reader condition for each entry before code fetches a commit.
 
-Code asks the host one time for each repository of a run. It asks only for an entry that can still get one of the 5 places. A later invocation of the same run uses the record, and it does not ask the host again. A run with an answer of 5 entries asks for at most 6 repositories: the 5 of the answer and the repository under review.
+Code asks the host one time for each repository of a run. It asks only for an entry that can still get one of the 5 places. A later invocation of the same run uses the record, and it does not ask the host again. A run with an answer of 5 entries asks for at most 6 repositories: the 5 of the answer and the repository under review. It also asks for at most 5 commits, one for each entry that R7 names.
 
 ### R10: Each surface says what permitted a related repository
 
@@ -201,7 +205,7 @@ An entry of an owner that is not in the owner list gets the cause that it got be
 
 ### R12: A failure of the host never stops a run
 
-A call that fails, or that passes its time limit, makes the reader condition not true for its entries. The run continues to its report, and the entries are gaps (R11). Code makes no second call for a repository. After a call that passes its time limit, code asks the host no more in that run. The first proposal has the same rule for a fetch ([its R10](2026-12-09-related-repositories.requirements.md#r10-a-related-repository-never-stops-a-run)).
+A call that fails, or that passes its time limit, makes the reader condition not true for its entries. The run continues to its report, and the entries are gaps (R11). A call for a commit that fails gives its entry no commit, and that entry is a gap too (R7). Code makes no second call for a repository. After a call that passes its time limit, code asks the host no more in that run. The first proposal has the same rule for a fetch ([its R10](2026-12-09-related-repositories.requirements.md#r10-a-related-repository-never-stops-a-run)).
 
 ### R13: The README and the skills
 
@@ -243,7 +247,7 @@ The other 4 have a different owner or a different host. Two of them name a `priv
 
 ### M3: The time that the calls add
 
-For parts 3 and 5 of the acceptance runs, the record gives the time of each call to the host. This metric has no target.
+For parts 3 and 5 of the acceptance runs, the record gives the time that the calls to the host took. This metric has no target.
 
 ## Product Decisions
 
@@ -323,7 +327,7 @@ A gap for a refused entry gives the line to add to the permitted list, as before
 
 ### PD15: This proposal changes decisions of 2 earlier proposals
 
-This proposal changes R3 and R6 of the first proposal. The phase also runs for the owner list, and a listed owner is a second way to pass condition 3. It adds one cause to Table 4 of the first proposal. It changes R5 of the context repositories: a listed owner also permits the target of a quote from a context document. PD21 of the first proposal stays. The earlier documents stay as written, and this document is the later decision.
+This proposal changes R3 and R6 of the first proposal. The phase also runs for the owner list, and a listed owner is a second way to pass condition 3. It adds one cause to Table 4 of the first proposal. It changes R5 of the context repositories: a listed owner also permits the target of a quote from a context document. It also limits R9 of the first proposal. A commit of a local clone needs the confirmation of the host when only a listed owner permits the entry (R7). PD21 of the first proposal stays. The earlier documents stay as written, and this document is the later decision.
 
 ### PD16: No setting declares an enterprise, and no call confirms one
 
@@ -338,6 +342,12 @@ Table 1 gives a `private` repository under review the `internal` repositories of
 An `internal` repository under review is in an enterprise, and its readers are the members of that enterprise. So the second row of Table 1 needs `internal` for the 2 repositories. On 2026-12-21 the author confirmed this limit. Its cost is one exact identity in the permitted list, for a `private` repository under review that needs an `internal` repository of a different owner.
 
 For one owner, the proposal gives a `private` repository under review the same row as an `internal` one. The members who can read the `private` repository are members of the enterprise, so each of them can read the `internal` repository. Only an outside collaborator cannot, and PD6 accepts that risk. On 2026-12-21 the author confirmed this row too.
+
+### PD18: The host confirms the commit too
+
+For a listed owner, the visibility on the host is the only proof that a reader can read the code. That proof is not for a commit that only the machine has (R7). The first proposal accepts such a commit for a repository that a person listed ([its RK16](2026-12-09-related-repositories.requirements.md#rk16-the-state-of-a-local-clone-differs-from-the-remote)). There, the decision of that person is the proof.
+
+The proposal examined 2 other designs. In the first, code gets each such commit from the remote again, with a fetch of the depth 1. It rejects that, because a run then transfers code that the machine already has, and the setting `related.clones` has no effect for a listed owner. In the second, a risk names the case and the behavior does not change. On 2026-12-21 the author decided for the call, which costs one call for each such entry.
 
 ## Against the vision note
 
