@@ -5,8 +5,8 @@
  * GitHub gave. The step that asks GitHub and the fold that checks its record
  * read this one function, so the two cannot disagree. Also why the run read
  * a tree that only a listed owner permitted, from the record, for the
- * report and for the review on the pull request (R10 of it). Pure: nothing
- * here talks to GitHub.
+ * report and for the review on the pull request (R10 of it), which calls
+ * the same function. Pure: nothing here talks to GitHub.
  */
 import type { RelatedReaders } from '../checkpoint/events.ts';
 import { ownerOf, sameIdentity } from './identity.ts';
@@ -47,14 +47,20 @@ export type OwnerGrounds =
   | { readonly kind: 'public' }
   | { readonly kind: 'internal'; readonly reviewed: Exclude<Visibility, 'public'>; readonly otherOwner: boolean };
 
-/** Why the run read the tree of `repository`, which only a listed owner permitted: `reviewed` is the repository of the pull request, and `readers` is what GitHub answered, as recorded. */
+/**
+ * Why the run read the tree of `repository`, which only a listed owner
+ * permitted: `reviewed` is the repository of the pull request, and
+ * `readers` is what GitHub answered, as recorded, a repository that it
+ * does not name having no visibility. The grounds come from
+ * `readerCondition`, which decides Table 1 for the step and the fold too.
+ */
 export function ownerGrounds(repository: string, reviewed: string, readers: RelatedReaders | null): OwnerGrounds {
   if (sameIdentity(repository, reviewed)) return { kind: 'under-review' };
   const visibilityOf = (identity: string): Visibility | null => readers?.repositories.find((answer) => sameIdentity(answer.repository, identity))?.visibility ?? null;
-  const own = visibilityOf(repository);
-  if (own === 'public') return { kind: 'public' };
-  const under = visibilityOf(reviewed);
+  const condition = readerCondition(repository, reviewed, visibilityOf);
   // The fold takes no other accepted entry of a listed owner.
-  if (own !== 'internal' || under === null || under === 'public') throw new Error(`The record has no visibility that permits ${repository}`);
-  return { kind: 'internal', reviewed: under, otherOwner: ownerOf(repository) !== ownerOf(reviewed) };
+  if (condition.kind !== 'decided' || !condition.holds) throw new Error(`The record has no visibility that permits ${repository}`);
+  if (visibilityOf(repository) === 'public') return { kind: 'public' };
+  // The condition holds for an `internal` repository only when the repository under review is `internal` or `private`.
+  return { kind: 'internal', reviewed: visibilityOf(reviewed) === 'internal' ? 'internal' : 'private', otherOwner: ownerOf(repository) !== ownerOf(reviewed) };
 }

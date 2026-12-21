@@ -5,9 +5,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { listPermission, permittedBy, sameTarget } from '../../src/checkpoint/related-state.ts';
-import type { RelatedEntry } from '../../src/checkpoint/events.ts';
+import type { RelatedEntry, RelatedReaders } from '../../src/checkpoint/events.ts';
 import { checkNamerAnswer, settleReaders, type NamerCheckInput, type Settled } from '../../src/related/names.ts';
-import { readerCondition } from '../../src/related/readers.ts';
+import { ownerGrounds, readerCondition } from '../../src/related/readers.ts';
 import type { Visibility } from '../../src/review/vocabulary.ts';
 import type { IndexedNamerOutput } from '../../src/review/schemas.ts';
 
@@ -179,6 +179,26 @@ describe('the last state of an entry that waits', () => {
       }
     });
   }
+
+  for (const { own, under, same, other } of table) {
+    it(`gives grounds only where Table 1 holds for an entry that is ${own ?? 'of no visibility'} under a review of a repository that is ${under ?? 'of no visibility'}`, () => {
+      for (const [repository, holds] of [['github.com/acme/lib', same], ['github.com/shop/api', other]] as const) {
+        // A repository with no visibility is one that the record does not name.
+        const answers = [[repository, own], [reviewed, under]] as const;
+        const readers: RelatedReaders = { repositories: answers.flatMap(([name, visibility]) => (visibility === null ? [] : [{ repository: name, visibility, detail: null }])), entries: [] };
+        if (!holds) {
+          assert.throws(() => ownerGrounds(repository, reviewed, readers), /The record has no visibility that permits/);
+          continue;
+        }
+        const expected = own === 'public' ? { kind: 'public' } : { kind: 'internal', reviewed: under, otherOwner: repository === 'github.com/shop/api' };
+        assert.deepEqual(ownerGrounds(repository, reviewed, readers), expected);
+      }
+    });
+  }
+
+  it('gives the grounds of the repository under review whatever the record has', () => {
+    assert.deepEqual(ownerGrounds('github.com/ACME/service', reviewed, null), { kind: 'under-review' });
+  });
 
   it('asks nothing for the repository under review, for the permitted list and for a target that an earlier entry has', () => {
     const permitted = ['github.com/tools/cli'];
