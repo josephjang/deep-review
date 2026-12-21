@@ -78,7 +78,11 @@ The fold keeps the answer as `named` in `RelatedState` (`src/checkpoint/related-
 
 `src/config/settings.ts` declares `related.owners` with the kind `repository-first`, as `related.repositories`. Its value is a list of at most `maxRelatedEntries` owners, and its default is the empty list. A new function, `ownerProblem`, in `src/related/identity.ts` says why a text is not an owner. An owner has the form of an identity with no wildcard character ([TD8](#td8-an-owner-has-the-form-of-an-identity)). The setting refuses a list that gives one owner 2 times, with no difference of case. It records each owner with its host in lower case.
 
-The record of the settings gets new versions that add `related.owners`, one for each version that the engine writes now. `review.configured` gets its next version, 25. The fold reads a run of an older version with the empty owner list. `deep-review config show`, `explain` and `init` list the new setting, as they list each setting.
+The engine writes 2 versions of `review.configured` now: 24 for a run of a pull request, and 21 for each other run. Each gets a new version that adds `related.owners`. Version 25 is for a run with no pull request, with version 12 of the record of the settings, which has the names of version 8. Version 26 is for a run of a pull request, with version 13 of the record, which has the names of version 11. Its reducer keeps the limits of the worst case and the settings of the minor findings.
+
+`settingsRecordVersion` in `src/config/record.ts` finds a version of the record by its names. A record with `related.owners` has version 13 when it also has `publish.minor.fix`, and else version 12. The fold reads a run of an older version with the empty owner list.
+
+`deep-review config show`, `explain` and `init` list the new setting, as they list each setting.
 
 `RelatedState` gets the field `owners`. `configure` makes the state when one of the 2 lists has a value, and the run skips the phase `related` only when both are empty. The words for a skipped phase then say that the 2 lists are empty. The description of `related.context` says now that its documents go to the namer when the permitted list has a value. It gets the words for the 2 lists.
 
@@ -192,7 +196,7 @@ The replay of the namer checks its answer against a recorded run, and it never w
 
 ### Compatibility
 
-An engine before this change does not know the new version of `review.configured`. It refuses such a ledger with the error for a ledger of a newer engine. It does the same for each version that it does not know. Thus an older engine cannot continue a run of this engine. This is the same limit as for each earlier change that added a version of an event.
+An engine before this change does not know the 2 new versions of `review.configured`. It refuses such a ledger with the error for a ledger of a newer engine. It does the same for each version that it does not know. Thus an older engine cannot continue a run of this engine. This is the same limit as for each earlier change that added a version of an event.
 
 The change adds a kind of event, so the golden test needs a new fixture. The fixture is `test/fixtures/checkpoints/schema-1-31`, the next serial. The older fixtures stay, and each must open and fold under the engine of this change.
 
@@ -206,7 +210,7 @@ Two places of the README give the switch that stops each read, and each skill gi
 
 The work has these commits, in this order:
 
-1. The setting: `ownerOf`, `ownerProblem`, `related.owners`, the record of the settings, `review.configured@25`, the phase for one of the 2 lists, and the task of the namer.
+1. The setting: `ownerOf`, `ownerProblem`, `related.owners`, the record of the settings, `review.configured@25` and `@26`, the phase for one of the 2 lists, and the task of the namer.
 2. The check and the step: the 2 new inputs, `waits`, `not-confirmed`, `settleReaders`, `check-readers`, the call to GitHub, the 2 events and their fold.
 3. The contract test of resumable runs for the 2 stops of the test strategy.
 4. The words: `permittedBy`, the report, the gaps, the scope block, the review in 2 languages and the JSON form.
@@ -251,7 +255,7 @@ The first proposal gives the limit of 5 as the last condition of an entry. In th
 
 ### TD9: The numbers of the versions are the next free numbers
 
-`related.named` gets version 3, `review.configured` gets version 25, and the JSON form of the brief gets version 11. The golden fixture gets the serial 31. If a different change takes one of these numbers first, this change takes the next one.
+`related.named` gets version 3, `review.configured` gets versions 25 and 26, the record of the settings gets versions 12 and 13, and the JSON form of the brief gets version 11. The golden fixture gets the serial 31. If a different change takes one of these numbers first, this change takes the next one.
 
 ### TD10: The check of the commit uses the event and the causes that exist
 
@@ -273,7 +277,7 @@ The function uses `found.base` and the test of the name in the quote. The older 
 
 ### R1, R2 and R15: The setting and the phase
 
-Tests of the setting cover an owner in its form and a wildcard character. They cover a duplicate with a difference of case, and a path of 10 segments. Tests of the record cover the new versions. Tests of the fold cover a run with only the owner list, a run with 2 empty lists, and a run of an older version. Tests of the task of the namer cover the 2 new texts. One test makes sure that a run with the empty owner list gets the task of before this change.
+Tests of the setting cover an owner in its form and a wildcard character. They cover a duplicate with a difference of case, and a path of 10 segments. Tests of the record cover the 2 new versions, for a run of a pull request and for a run with none. Tests of the fold cover a run with only the owner list, a run with 2 empty lists, and a run of an older version. Tests of the task of the namer cover the 2 new texts. One test makes sure that a run with the empty owner list gets the task of before this change.
 
 ### R3, R5 and R6: The check
 
