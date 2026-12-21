@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { addressOf, hasWildcard, identityProblem, isFullCommitName, matchesPattern, normalIdentity, normalRevision, ownerOf, ownerProblem, parseAddress, patternProblem, refNameProblem, revisionProblem, sameIdentity } from '../../src/related/identity.ts';
+import { addressOf, gitHubRepositoryOf, hasWildcard, identityProblem, isFullCommitName, matchesPattern, normalIdentity, normalRevision, ownerOf, ownerProblem, parseAddress, patternProblem, refNameProblem, revisionProblem, sameIdentity } from '../../src/related/identity.ts';
 import { git } from '../helpers/git.ts';
 
 describe('identityProblem', () => {
@@ -98,6 +98,20 @@ describe('ownerOf and ownerProblem', () => {
     assert.match(ownerProblem('github.com/*')!, /no wildcard character/);
     assert.notEqual(ownerProblem('github.com'), null);
     assert.notEqual(ownerProblem('github.com/acme/'), null);
+  });
+});
+
+describe('gitHubRepositoryOf', () => {
+  it('gives the host in lower case, the owner and the name of a path of 2 segments, as given', () => {
+    assert.deepEqual(gitHubRepositoryOf('GitHub.com/Acme/API'), { host: 'github.com', owner: 'Acme', repository: 'API' });
+    assert.deepEqual(gitHubRepositoryOf('ghe.example.com:8443/team/core'), { host: 'ghe.example.com:8443', owner: 'team', repository: 'core' }, 'the port is a part of the host');
+  });
+
+  it('gives null for a path of 1 segment or of 3, and for a text that is not an identity', () => {
+    assert.equal(gitHubRepositoryOf('github.com/api'), null, 'a path of one segment');
+    assert.equal(gitHubRepositoryOf('git.example.com/shop/team/billing-db'), null, 'a path of 3 segments');
+    assert.equal(gitHubRepositoryOf('github.com/acme/api.git'), null, 'not an identity');
+    assert.equal(gitHubRepositoryOf('https://github.com/acme/api'), null, 'an address');
   });
 });
 

@@ -16,16 +16,15 @@ import type { GitHubRepository } from '../github/pull-request.ts';
 import { commitProblem, readVisibility, type NoAnswer } from '../github/repository.ts';
 import type { Visibility } from '../review/vocabulary.ts';
 import { cleanDetail } from './git.ts';
-import { comparableIdentity, normalIdentity, parseIdentity, spaced } from './identity.ts';
+import { comparableIdentity, gitHubRepositoryOf, normalIdentity, spaced } from './identity.ts';
 import { relatedHostTimeoutMs } from './limits.ts';
 import { settleReaders, type SettledEntry } from './names.ts';
 
-/** The repository of GitHub that an identity names, whose path has 2 segments. */
+/** The repository of GitHub that an identity names; the check of the answer sends GitHub no other identity, so any other is a fault of the engine. */
 function repositoryOf(identity: string): GitHubRepository {
-  const parsed = parseIdentity(identity);
-  const [owner, repository, ...rest] = parsed?.path.split('/') ?? [];
-  if (parsed === null || owner === undefined || repository === undefined || rest.length > 0) throw new Error(`${identity} names no repository of GitHub`);
-  return { host: parsed.host, owner, repository };
+  const repository = gitHubRepositoryOf(identity);
+  if (repository === null) throw new Error(`${identity} names no repository of GitHub`);
+  return repository;
 }
 
 /** The questions of one invocation of a run. */
