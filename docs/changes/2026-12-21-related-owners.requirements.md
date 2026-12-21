@@ -191,7 +191,7 @@ Code asks the host one time for each repository of a run. It asks only for an en
 
 For each related tree, the report says what permitted it. The value is an exact identity, a wildcard pattern, or a listed owner. For a listed owner, the report gives the fact that code used. The fact is the visibility that the host gave, or that the run has no pull request.
 
-The review on a pull request gives the same facts with its related trees. The words give the visibility as the host gave it. They do not say that each reader can read the repository, because code did not examine the outside collaborators (RK1).
+The review on a pull request gives that fact for each related tree that a listed owner permitted. For a tree that the permitted list permits, the review gives the words of before this change. The words give the visibility as the host gave it. They do not say that each reader can read the repository, because code did not examine the outside collaborators (RK1).
 
 An `internal` repository can have a different owner from the repository under review. Each surface then also says that code did not confirm one enterprise for the 2 owners ([RK9](#rk9-the-account-of-the-run-reads-internal-repositories-of-2-enterprises)).
 

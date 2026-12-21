@@ -178,18 +178,29 @@ Table 1. The words that say what permitted a related tree.
 
 Code finds the case of the last 2 rows of the table from the record. It compares the owner of the tree with the owner of the repository under review, with `ownerOf`.
 
-The line of the related trees in the review, `relatedTreesLine` in `src/review/pull-request-form.ts`, gets a short note for a tree with `owner`. In English the note is "permitted by its owner and its visibility". For an `internal` tree of a different owner, the note is "permitted by its owner and its visibility, and one enterprise is not confirmed". The table of Korean words gets the 2 notes in Korean. The line gets no note for `exact` or `wildcard`. So a review of a run with no tree of `owner` has the same bytes as before this change.
+The line of the related trees in the review, `relatedTreesLine` in `src/review/pull-request-form.ts`, gets a short note for a tree with `owner`. Table 2 gives the notes in English, and the table of Korean words gets each of them in Korean. The notes name GitHub, because a review is only on GitHub.
 
-The cause `not-confirmed` gets words on each surface that gives a cause. Table 2 gives them. No form gives the visibility of a repository, and no form says if the repository exists (R11).
+| The case | The note |
+|---|---|
+| GitHub gave `public` | "the settings permit its owner, and GitHub says that it is `public`" |
+| GitHub gave `internal` | "the settings permit its owner, and GitHub says that it is `internal` and that this repository is `private`", with the 2 recorded values |
+| the row above, for a different owner | the note of the row above, and then "deep-review did not confirm that the 2 owners are in one enterprise" |
+| the entry names the repository under review | "it is the repository of this pull request" |
+
+Table 2. The notes of a related tree that a listed owner permitted.
+
+The line gets no note for `exact` or `wildcard`. So the line of a run with no tree of `owner` has the same bytes as before this change.
+
+The cause `not-confirmed` gets words on each surface that gives a cause. Table 3 gives them. No form gives the visibility of a repository, and no form says if the repository exists (R11).
 
 | The surface | The words for `not-confirmed` |
 |---|---|
 | The scope block | "The owner of the identity is in the owner list, and code did not confirm that each reader of the review can read the repository." |
 | The gap of the report and of the brief, after the identity | "its owner is in the owner list, and code did not confirm that each reader of the review can read it" |
-| The review, in English | "readers not confirmed" |
+| The review, in English | "not confirmed that each reader of this review can read it" |
 | The review, in Korean | the same meaning in Korean |
 
-Table 2. The words of the cause `not-confirmed`.
+Table 3. The words of the cause `not-confirmed`.
 
 An entry with `not-confirmed` is a part of the gap that the 2 causes `outside-list` and `needs-exact` make. The action of that gap does not change: it gives the line to add to `related.repositories` (PD14 of the requirements). For a gap with such an entry, the text gets one more sentence. It tells a person to add the exact identity only if the code of the repository can go to each reader. A gap with no such entry has the same bytes as before this change.
 
@@ -312,7 +323,7 @@ Tests of the fold cover each refusal of `related.readers`, and each accepted ent
 
 ### R10 and R11: The words
 
-Tests of each surface and of the JSON form cover each row of Tables 1 and 2 of this design. The tests of the review cover English and Korean. One test makes sure that no surface and no line of the log contains a recorded visibility, or the detail of a call, for a repository that the run did not read. One test makes sure that a review of a run with no tree of `owner` has the same bytes as before this change.
+Tests of each surface and of the JSON form cover each row of Tables 1, 2 and 3 of this design. The tests of the review cover English and Korean. One test makes sure that no surface and no line of the log contains a recorded visibility, or the detail of a call, for a repository that the run did not read. One test makes sure that a review of a run with the empty owner list has the same bytes as before this change.
 
 ### R15: An older run
 
