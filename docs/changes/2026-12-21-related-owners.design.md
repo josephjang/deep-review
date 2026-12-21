@@ -90,6 +90,8 @@ The engine writes 2 versions of `review.configured` now: 24 for a run of a pull 
 
 `namerTask` gets the owner list as an input. When the owner list has a value, the task gets the section "The owner list" after the section "The permitted list". The section says that the run also reads a repository of one of these owners, from each kind of source. It says that code must first confirm that each reader of the review can read the repository. Then it lists each owner.
 
+Two sentences of the section "The permitted list" are not true with an owner list. One says that the run reads only a repository that a pattern of the list matches. The other is for a run with context documents, and it says that a quote from them needs an exact target permission. When the owner list has a value, each of them also names the owner list as a permission.
+
 A run of this change can have the empty permitted list. The section "The permitted list" then has one line, which says that the list is empty. A run with the empty owner list gets the task of before this change, with the same bytes.
 
 ### The check in 2 steps (R3 to R6, R8)
@@ -303,7 +305,7 @@ The answer of `GET /repos/{owner}/{repo}` has the field `visibility`. The design
 
 ### R1, R2 and R15: The setting and the phase
 
-Tests of the setting cover an owner in its form and a wildcard character. They cover a duplicate with a difference of case, and a path of 10 segments. Tests of the record cover the 2 new versions, for a run of a pull request and for a run with none. Tests of the fold cover a run with only the owner list, a run with 2 empty lists, and a run of an older version. Tests of the task of the namer cover the 2 new texts. One test makes sure that a run with the empty owner list gets the task of before this change.
+Tests of the setting cover an owner in its form and a wildcard character. They cover a duplicate with a difference of case, and a path of 10 segments. Tests of the record cover the 2 new versions, for a run of a pull request and for a run with none. Tests of the fold cover a run with only the owner list, a run with 2 empty lists, and a run of an older version. Tests of the task of the namer cover the new texts, with context documents and with none. One test makes sure that a run with the empty owner list gets the task of before this change.
 
 ### R3, R5 and R6: The check
 
