@@ -6,6 +6,7 @@
  * network, so the settings, the check of the namer's answer, the local
  * clones and the fetch all read one grammar.
  */
+import type { GitHubRepository } from '../github/pull-request.ts';
 
 /** The most characters an identity or a pattern holds. */
 export const maxIdentityLength = 300;
@@ -340,3 +341,19 @@ export function addressOf(identity: string, template: RemoteAddress | null): str
 
 /** The host of an identity, which for an SSH address is a host with no port. */
 export const hostOf = (identity: string): string | null => parseIdentity(identity)?.host ?? null;
+
+/**
+ * The repository of GitHub that an identity names, the only kind GitHub can
+ * answer for (the section "The check in 2 steps" of the design of the
+ * related repositories of a listed owner): its host, its owner and its
+ * name, from a path of exactly 2 segments. Null for a path of 1 segment or
+ * of 3 and more, and for a text that is not an identity. The check of an
+ * entry that a listed owner permits and the questions to GitHub both read
+ * this one rule.
+ */
+export function gitHubRepositoryOf(identity: string): GitHubRepository | null {
+  const parsed = parseIdentity(identity);
+  const [owner, repository, ...rest] = parsed?.path.split('/') ?? [];
+  if (parsed === null || owner === undefined || repository === undefined || rest.length > 0) return null;
+  return { host: parsed.host, owner, repository };
+}
