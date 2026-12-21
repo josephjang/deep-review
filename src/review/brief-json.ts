@@ -18,7 +18,7 @@ import { leftReasonKinds } from './documents.ts';
 import type { PassedOver } from './report-choice.ts';
 import { needConditions } from './needs.ts';
 import { layers } from '../config/settings.ts';
-import { baseReadings, checkKinds, citationPlaceKinds, citationResults, commitMarks, demandKinds, demandReasons, existingResponses, namedCauses, origins, originSources, phases, relatedPermissions, relatedRevisionKinds, relatedSourceKinds, resolvedCauses, riskGrades, severities, validationMethods, visibilities } from './vocabulary.ts';
+import { baseReadings, checkKinds, citationPlaceKinds, citationResults, commitMarks, demandKinds, demandReasons, existingResponses, origins, originSources, phases, relatedRevisionKinds, relatedSourceKinds, riskGrades, severities, validationMethods } from './vocabulary.ts';
 import { contextCausesV1 } from '../checkpoint/events.ts';
 import { documentOf, rejectedEntries, isUnconfirmed, lostTreeOf, permittedBy, resolvedEntries, treesAnyWorkerHad, type RelatedState } from '../checkpoint/related-state.ts';
 import { isRelatedGapCause } from '../related/gaps.ts';
@@ -447,6 +447,19 @@ export const briefJsonV10 = briefJsonV9.extend({
 export type BriefJsonV10 = z.infer<typeof briefJsonV10>;
 
 const relatedV10 = briefJsonV10.shape.related.unwrap();
+
+/**
+ * The words version 11 of the JSON form holds, written out as
+ * `notReadCausesV9` is, because a new word is a new version: the causes an
+ * entry the run did not read can have, version 9's with `not-confirmed` and
+ * `commit-not-confirmed` in the order of the vocabulary, what permits a
+ * related tree, and the visibilities of a repository. A test holds them
+ * equal to today's vocabulary.
+ */
+export const notReadCausesV11 = ['malformed', 'no-source', 'outside-list', 'needs-exact', 'duplicate', 'limit', 'not-confirmed', 'unresolved', 'not-found', 'unreachable', 'timeout', 'checkout', 'commit-not-confirmed'] as const;
+export const relatedPermissionsV11 = ['exact', 'wildcard', 'owner'] as const;
+export const visibilitiesV11 = ['public', 'internal', 'private'] as const;
+
 /**
  * Version 11 of the JSON form of the brief (R10, R11 of the related
  * repositories of a listed owner): version 10, where each related tree says
@@ -460,9 +473,9 @@ const relatedV10 = briefJsonV10.shape.related.unwrap();
 export const briefJsonV11 = briefJsonV10.extend({
   version: z.literal(11),
   related: relatedV10.extend({
-    trees: z.array(relatedV10.shape.trees.element.extend({ permittedBy: z.enum(relatedPermissions) })),
-    notRead: z.array(relatedV10.shape.notRead.element.extend({ cause: z.enum([...namedCauses, ...resolvedCauses]) })),
-    repositories: z.array(z.strictObject({ repository: text, visibility: z.enum(visibilities).nullable(), detail: text.nullable() })),
+    trees: z.array(relatedV10.shape.trees.element.extend({ permittedBy: z.enum(relatedPermissionsV11) })),
+    notRead: z.array(relatedV10.shape.notRead.element.extend({ cause: z.enum(notReadCausesV11) })),
+    repositories: z.array(z.strictObject({ repository: text, visibility: z.enum(visibilitiesV11).nullable(), detail: text.nullable() })),
   }).nullable(),
 });
 export type BriefJsonV11 = z.infer<typeof briefJsonV11>;

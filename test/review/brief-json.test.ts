@@ -8,8 +8,8 @@ import type { RelatedEntry } from '../../src/checkpoint/events.ts';
 import { emptyRelatedState, type RelatedState } from '../../src/checkpoint/related-state.ts';
 import { relatedGapFacts } from '../../src/related/gaps.ts';
 import { relatedReportSection } from '../../src/related/report.ts';
-import { namedCauses, resolvedCauses } from '../../src/review/vocabulary.ts';
-import { briefJson, relatedJson, briefJsonV1, briefJsonV2, briefJsonV3, briefJsonV4, briefJsonV5, briefJsonV6, briefJsonV7, briefJsonV8, briefJsonV10, briefJsonV11, gapKinds, gapKindsV1, gapKindsV2, type BriefJsonV4, type BriefJsonV5 } from '../../src/review/brief-json.ts';
+import { namedCauses, relatedPermissions, resolvedCauses, visibilities } from '../../src/review/vocabulary.ts';
+import { briefJson, relatedJson, briefJsonV1, briefJsonV2, briefJsonV3, briefJsonV4, briefJsonV5, briefJsonV6, briefJsonV7, briefJsonV8, briefJsonV10, briefJsonV11, gapKinds, gapKindsV1, gapKindsV2, notReadCausesV11, relatedPermissionsV11, visibilitiesV11, type BriefJsonV4, type BriefJsonV5 } from '../../src/review/brief-json.ts';
 import { answeredRun, checkedRun, onBranch } from '../helpers/base-checks-history.ts';
 import { answer, answerableDecisions, assessedReported, assessment, assessorFails, changeReading, decidedFixRun, readOnlyReported } from '../helpers/review-history.ts';
 
@@ -135,6 +135,16 @@ describe('briefJson (R13, TD8 of the report for the person; R16, TD8 of the brie
     assert.equal(briefJsonV10.safeParse(older(['outside-list', 'timeout'])).success, true);
     for (const cause of ['not-confirmed', 'commit-not-confirmed']) assert.equal(briefJsonV10.safeParse(older([cause])).success, false, cause);
     assert.equal(briefJsonV10.safeParse(json).success, false, 'version 10 refuses version 11');
+  });
+
+  it('keeps the words of version 11 written out and equal to today\'s, so a new cause, permission or visibility is a new version', () => {
+    assert.deepEqual([...notReadCausesV11], [...namedCauses, ...resolvedCauses]);
+    assert.deepEqual([...relatedPermissionsV11], [...relatedPermissions]);
+    assert.deepEqual([...visibilitiesV11], [...visibilities]);
+    const related = briefJsonV11.shape.related.unwrap().shape;
+    assert.deepEqual(related.notRead.element.shape.cause.options, notReadCausesV11);
+    assert.deepEqual(related.trees.element.shape.permittedBy.options, relatedPermissionsV11);
+    assert.deepEqual(related.repositories.element.shape.visibility.unwrap().options, visibilitiesV11);
   });
 
   it('agrees with the gaps and the report on whether each cause of an entry not read is a gap', () => {
