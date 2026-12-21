@@ -5,7 +5,7 @@
  * the phase `related` has none, so every reader here takes the state of a
  * run that has the phase.
  */
-import { hasWildcard, hostOf, matchesPattern, namesRepository, normalRevision, ownerListed, parseIdentity, sameIdentity } from '../related/identity.ts';
+import { gitHubRepositoryOf, hasWildcard, hostOf, matchesPattern, namesRepository, normalRevision, ownerListed, sameIdentity } from '../related/identity.ts';
 import type { RelatedContext, RelatedCited, RelatedEntry, RelatedNamed, RelatedReaders, RelatedResolution, RelatedResolved } from './events.ts';
 import type { NamedCause, Phase, RelatedPermission } from '../review/vocabulary.ts';
 
@@ -105,7 +105,7 @@ export function listPermission(permitted: readonly string[], entry: Pick<Related
 export function ownerPermission(state: Pick<RelatedState, 'owners'>, reviewed: string | null, repository: string): 'permitted' | 'not-confirmed' | 'waits' | null {
   if (!ownerListed(state.owners, repository)) return null;
   if (reviewed === null || sameIdentity(repository, reviewed)) return 'permitted';
-  if (hostOf(repository) !== hostOf(reviewed) || parseIdentity(repository)?.path.split('/').length !== 2) return 'not-confirmed';
+  if (gitHubRepositoryOf(repository)?.host !== hostOf(reviewed)) return 'not-confirmed';
   return 'waits';
 }
 
