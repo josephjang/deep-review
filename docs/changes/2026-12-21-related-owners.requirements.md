@@ -151,6 +151,8 @@ For the second and the third row, code also asks the host for the visibility of 
 
 When the host gives no visibility for a repository, the reader condition is not true. This is the case for a repository that the host does not show to the account of the run. It is also the case for a call that fails or passes its time limit. For an entry on a different host from the pull request, the reader condition is not true, and code asks nothing (NG6).
 
+A repository can move to a different owner. The host then answers a call for the old name with the facts of the repository at its new place. But no person listed that new owner. So when the answer names a repository of a different owner, code uses it as an answer with no visibility.
+
 An entry can name the repository under review, for a commit that the change does not contain. Each reader of the pull request can read that repository. So the reader condition is true for such an entry, and code asks the host nothing for it.
 
 The third row follows PD6. On 2026-12-21 the author confirmed it ([PD17](#pd17-for-a-different-owner-the-repository-under-review-must-be-internal)).
@@ -217,7 +219,7 @@ A change to deep-review needs real runs before it merges (principle 12 of the vi
 2. deep-review reviews the pull request of this change, with the engine of the branch of this change.
 3. A run of a pull request reviews a change whose commit messages name 2 `public` repositories. The first has the owner of the repository under review, and the second has a different owner. The owner list has the 2 owners, and the permitted list is empty. The run reads the 2 repositories, and the report gives the visibility of each.
 4. A run with no pull request reviews the same change with the same lists. The run reads the 2 repositories, and it asks the host nothing.
-5. A run of a pull request reviews a change that names 3 more repositories. The first has an owner that is not in the owner list. The second is a `private` repository of a listed owner, and the account of the run can read it. The third is a name of a listed owner with no repository. The run reads none of the 3, and the second and the third have the same words on each surface (R11).
+5. A run of a pull request reviews a change that names 4 more repositories. The first has an owner that is not in the owner list. The second is a `private` repository of a listed owner, and the account of the run can read it. The third is a name of a listed owner with no repository. The fourth is the old name of a `public` repository that moved from a listed owner to an owner that is not in the list. The run reads none of the 4, and the last 3 have the same words on each surface (R11).
 
 Open source repositories do not reach the second and the third row of Table 1, because an `internal` repository needs an enterprise. The author runs these cases outside this repository, and this proposal does not record those runs ([PD12](#pd12-the-case-of-an-internal-repository-runs-outside-this-repository)). The acceptance does not count them as passed.
 
@@ -400,6 +402,8 @@ The proposal accepts these costs. In each case that passes the reader condition,
 ### RK4: A different person takes the name of a listed owner
 
 An owner can change its name or delete its account, and a different person can then take the name. A listed owner is a name. So the owner list then permits the `public` repositories of that person. The same is true for an exact identity of the permitted list before this change. Code cannot see this. The README names this risk next to its advice for the owner list (R13).
+
+A repository can also move from a listed owner to a different one. In a run of a pull request, code sees this in the answer of the host, and the entry does not pass (R4). In a run with no pull request, code asks the host nothing. The fetch then follows the old address, and the run reads the repository of the new owner. The proposal accepts this, because the operator is the reader of such a run and can read that repository.
 
 ### RK5: The operator's file gives the owner list to each repository of the operator
 

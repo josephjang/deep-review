@@ -119,6 +119,8 @@ The engine of this change writes version 3 for each run ([TD3](#td3-each-run-of-
 
 For each repository, the controller calls `GET /repos/{owner}/{repo}` with `runGhApi`, with the host of the identity as the host of the call. The answer of a success has the field `visibility`, with `public`, `private` or `internal`. Each other answer gives no visibility. Examples are a status that is not a success, a body without that field, and a different value. A call with no account, or one that passes its time limit, gives none too.
 
+The answer also has the field `full_name`. GitHub answers a call for the old name of a moved repository with the facts of the new place, and `gh` follows the redirect with no message. So the owner in `full_name` must be the owner of the identity, with no difference of case. Else the answer gives no visibility. A repository that got a new name under the same owner passes, because the visibility and the fetch are then for that same repository.
+
 The time limit of each of these calls is 30 seconds. After the first call that passes it, the controller makes no more calls, and each later repository gets no visibility ([TD5](#td5-each-call-has-a-time-limit-of-30-seconds-and-the-first-one-that-passes-it-is-the-last-call)). The schema of the answer of the namer permits 20 entries, so one run asks for at most 21 repositories. An answer that follows the prompt of the namer has at most 5 entries, and such a run asks for at most 6.
 
 The controller then appends `related.readers@1`. The payload has 2 lists. `repositories` gives each repository that the controller asked for, in the order of the calls, with its visibility or null. For null it gives one line of detail, such as the status of GitHub. `entries` gives the place and the last state of each entry with `waits`. The log of the run gets one line for each repository.
@@ -271,7 +273,7 @@ Tests cover an answer in which a permitted entry comes after an entry that waits
 
 ### R9 and R12: The record and the call
 
-Tests of the fold cover each refusal of `related.readers`. A test with a `gh` that a script replaces covers each answer. The answers are the 3 visibilities, a status 404, a body with no field, no account, and a time limit. It makes sure that the step makes no call after a call that passed its time limit. The contract test of resumable runs stops the engine between `related.named` and `related.readers`, and between `related.readers` and `related.resolved`. It makes sure that the second invocation makes no call when the record has the answers.
+Tests of the fold cover each refusal of `related.readers`. A test with a `gh` that a script replaces covers each answer. The answers are the 3 visibilities, a status 404, a body with no field, no account, and a time limit. One more answer names a repository of a different owner, and one names a new name under the same owner. It makes sure that the step makes no call after a call that passed its time limit. The contract test of resumable runs stops the engine between `related.named` and `related.readers`, and between `related.readers` and `related.resolved`. It makes sure that the second invocation makes no call when the record has the answers.
 
 ### R10 and R11: The words
 
