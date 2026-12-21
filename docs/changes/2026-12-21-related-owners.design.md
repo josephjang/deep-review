@@ -12,7 +12,7 @@ In a run with no pull request, the check decides alone. In a run of a pull reque
 
 The change adds one setting, one cause, `not-confirmed`, and one step of the phase `related`. It adds one kind of event, `related.readers`, and new versions of `related.named`, of `review.configured` and of the record of the settings. It adds 2 calls to GitHub: `GET /repos/{owner}/{repo}` for the visibility, and `GET /repos/{owner}/{repo}/git/commits/{sha}` for a commit. It adds one section to the task of the namer, and it changes fixed words of the report and of the review in 2 languages. `dist/` contains the bundle of the engine, so the change also builds `dist/` again.
 
-It adds no worker and no role. It changes no prompt of a role and no text of a skill.
+It adds no worker and no role, and it changes no prompt of a role. It changes the text of the 2 skills (R13).
 
 ## Non-Goals
 
@@ -196,9 +196,11 @@ An engine before this change does not know the new version of `review.configured
 
 The change adds a kind of event, so the golden test needs a new fixture. The fixture is `test/fixtures/checkpoints/schema-1-31`, the next serial. The older fixtures stay, and each must open and fold under the engine of this change.
 
-### The README and the build (R13)
+### The README, the skills and the build (R13)
 
-The section "Related repositories" of the README gets the text of R13, with the example and Table 1 of the requirements. Its table of the causes gets the cause `not-confirmed`. The section says that a run of a pull request can call `GET /repos/{owner}/{repo}` for each repository that needs the reader condition. It names the call for a commit too. It says that the token needs read access to the metadata and to the contents of each of them. `npm run build` makes `dist/` again in the last commit of the series.
+The section "Related repositories" of the README gets the text of R13, with the example and Table 1 of the requirements. Its table of the causes gets the cause `not-confirmed`. The section says that a run of a pull request can call `GET /repos/{owner}/{repo}` for each repository that needs the reader condition. It names the call for a commit too. It says that the token needs read access to the metadata and to the contents of each of them.
+
+Two places of the README give the switch that stops each read, and each skill gives it one time: `skill/claude/skills/deep-review/SKILL.md` and `skill/codex/skills/deep-review/references/review.md`. Each of the 4 places gets the 2 switches. The skills also say that a quote from a policy needs an exact target, and that `report --json` needs a reader of version 10. Both sentences change. `npm run build` makes `dist/` again in the last commit of the series.
 
 ### The steps of the work
 
@@ -209,7 +211,7 @@ The work has these commits, in this order:
 3. The contract test of resumable runs for the 2 stops of the test strategy.
 4. The words: `permittedBy`, the report, the gaps, the scope block, the review in 2 languages and the JSON form.
 5. The replay.
-6. The README and `dist/`.
+6. The README, the 2 skills and `dist/`.
 
 Commit 2 is one commit, because a record with `waits` needs the step that gives its last state. The golden fixture comes with the first commit for which the golden test needs it.
 
