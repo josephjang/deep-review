@@ -125,6 +125,10 @@ For each repository, the controller calls `GET /repos/{owner}/{repo}` with `runG
 
 The answer also has the field `full_name`. GitHub answers a call for the old name of a moved repository with the facts of the new place, and `gh` follows the redirect with no message. So the owner in `full_name` must be the owner of the identity, with no difference of case. Else the answer gives no visibility. A repository that got a new name under the same owner passes, because the visibility and the fetch are then for that same repository.
 
+The controller has no value of `Gh` before this change, because only the capture of the scope uses one. The command now gives the controller a function that makes it, from the settings `github.executable` and `github.args` that the command reads. The controller calls the function at the first call to GitHub of an invocation, so a resumed run gets one too. A `gh` that the machine does not have gives no visibility, and it does not stop the run.
+
+A run of a pull request removes the variables of the token of `gh` before it starts a worker. The value of `Gh` uses the environment of the command, which still has them. The workers do not get them, as before this change.
+
 The time limit of each of these calls is 30 seconds. After the first call that passes it, the controller makes no more calls, and each later repository gets no visibility ([TD5](#td5-each-call-has-a-time-limit-of-30-seconds-and-the-first-one-that-passes-it-is-the-last-call)). The schema of the answer of the namer permits 20 entries, so one run asks for at most 21 repositories. An answer that follows the prompt of the namer has at most 5 entries, and such a run asks for at most 6.
 
 The controller then appends `related.readers@1`. The payload has 2 lists. `repositories` gives each repository that the controller asked for, in the order of the calls, with its visibility or null. For null it gives one line of detail, such as the status of GitHub. `entries` gives the place and the last state of each entry with `waits`. The log of the run gets one line for each entry that waited, with its place and one of 2 texts: code confirmed the readers, or code did not confirm them (TD6).
@@ -319,7 +323,9 @@ A test makes a local clone with a commit that the host does not give. It makes s
 
 ### R9 and R12: The record and the call
 
-Tests of the fold cover each refusal of `related.readers`, and each accepted entry of the 2 events that has no permission in the record. A test with a `gh` that a script replaces covers each answer. The answers are the 3 visibilities, a status 404, a body with no field, no account, and a time limit. One more answer names a repository of a different owner, and one names a new name under the same owner. It makes sure that the step makes no call after a call that passed its time limit. The contract test of resumable runs stops the engine between `related.named` and `related.readers`, and between `related.readers` and `related.resolved`. It makes sure that the second invocation makes no call when the record has the answers.
+Tests of the fold cover each refusal of `related.readers`, and each accepted entry of the 2 events that has no permission in the record. A test with a `gh` that a script replaces covers each answer. The answers are the 3 visibilities, a status 404, a body with no field, no account, and a time limit. One more answer names a repository of a different owner, and one names a new name under the same owner.
+
+The test makes sure that the step makes no call after a call that passed its time limit. The contract test of resumable runs stops the engine between `related.named` and `related.readers`, and between `related.readers` and `related.resolved`. It makes sure that the second invocation makes no call when the record has the answers. A test gives the command a token in the variable `GH_TOKEN`. It makes sure that the call to GitHub gets the token and that no worker gets it. A test resumes a run on a machine with no `gh` and makes sure that the run continues.
 
 ### R10 and R11: The words
 
