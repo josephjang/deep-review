@@ -199,7 +199,9 @@ An `internal` repository can have a different owner from the repository under re
 
 An entry of a listed owner is a gap when the reader condition is not true and the permitted list does not permit it. The gap gives the line to add to the permitted list, as before this change ([PD14](#pd14-the-gap-gives-the-exact-identity-and-not-the-owner)). Its text says only that code did not confirm that each reader of the review can read the repository.
 
-No surface says if such a repository exists, and no surface gives its visibility. Before this change, a review says nothing about a repository that the list refuses, only the name that a text gave. This change keeps that ([RK6](#rk6-a-review-shows-that-a-private-repository-exists)). The ledger and the JSON form keep the answer of the host, and the log of the run gives it to the operator.
+No surface says if such a repository exists, and no surface gives its visibility. Before this change, a review says nothing about a repository that the list refuses, only the name that a text gave. This change keeps that ([RK6](#rk6-a-review-shows-that-a-private-repository-exists)).
+
+The log of the run follows the same rule. Each person who can read a public repository can also read the log of its workflow. So the log says for each entry only that code confirmed the readers or did not confirm them. The ledger and the JSON form keep the answer of the host, for the operator. The README tells a person not to print the JSON form in a workflow whose log other persons can read.
 
 An entry of an owner that is not in the owner list gets the cause that it got before this change.
 
@@ -429,7 +431,7 @@ The first proposal names this risk for the permitted list of the operator's file
 
 ### RK6: A review shows that a private repository exists
 
-Code asks the host with the account of the run, and that account can see `private` repositories. A text that says "this repository is `private`" confirms a name to each reader of the review. R11 prevents this: one text for each case, and no visibility of a refused repository on a surface.
+Code asks the host with the account of the run, and that account can see `private` repositories. A text that says "this repository is `private`" confirms a name to each reader of the review. R11 prevents this: one text for each case, and no visibility of a refused repository on a surface or in the log of the run.
 
 ### RK7: The operator gives the report of a run with no pull request to other persons
 
