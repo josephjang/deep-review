@@ -5,6 +5,7 @@ import { describe, it } from 'node:test';
 import { engineBundleName, engineDirectoryName } from '../src/build/bundle.ts';
 import { main } from '../src/command.ts';
 import { settingNames } from '../src/config/settings.ts';
+import { briefJsonV11 } from '../src/review/brief-json.ts';
 import { blockerActions, continuedCheckUnavailableAction } from '../src/review/vocabulary.ts';
 
 const root = resolve(import.meta.dirname, '..');
@@ -483,6 +484,14 @@ describe('the skill texts', () => {
   });
 
   // R1 of the skill surface corrections: a user who reads the description in a plugin or skill list learns what a run gives, not how the engine is built.
+  it('gives both skills the 2 switches that together stop each read of a related repository, and the version of the JSON form that the engine prints (R13 of the related repositories of a listed owner)', () => {
+    for (const path of ['skill/claude/skills/deep-review/SKILL.md', codexSkillPath]) {
+      const text = skillText(path).replaceAll(/\s+/g, ' ');
+      assert.ok(text.includes("give both `--set 'related.repositories=[]'` and `--set 'related.owners=[]'`"), path);
+      assert.ok(text.includes(`\`report --json\` requires a version ${String(briefJsonV11.shape.version.value)} reader.`), path);
+    }
+  });
+
   it('describes the plugin as carrying the engine and by what a run gives, in the plugin and the marketplace alike, and no longer as editing nothing', () => {
     for (const path of ['skill/claude/.claude-plugin/plugin.json', '.claude-plugin/marketplace.json', 'skill/claude/skills/deep-review/SKILL.md', 'skill/codex/skills/deep-review/SKILL.md', 'skill/codex/skills/deep-review/agents/openai.yaml']) {
       const text = skillText(path);
