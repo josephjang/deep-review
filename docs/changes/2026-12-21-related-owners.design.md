@@ -151,7 +151,14 @@ On `related.readers@1`, the fold writes the last state of each entry into `named
 
 A run can stop between the 2 events. A report of such a run shows an entry with `waits` as an entry that the run did not read. Its sentence says that the run stopped before code asked the host.
 
-A new function, `permittedBy`, in `src/checkpoint/related-state.ts` says what permitted an accepted entry. It gives `exact` when a pattern of the recorded permitted list with no wildcard character matches the identity. Else it gives `base` when a wildcard pattern matches, the source is a file, the base contains the quote, and the quote names the repository. Else it gives `owner`. The function uses only the record, so it gives a value for a run of an older engine too ([TD4](#td4-code-computes-what-permitted-an-entry-from-the-record)).
+A new function, `permittedBy`, in `src/checkpoint/related-state.ts` says what permitted an accepted entry. It examines these cases in this order:
+
+1. It gives `exact` when a pattern of the recorded permitted list with no wildcard character matches the identity.
+2. It gives `wildcard` when a wildcard pattern matches, the source is a file, the base contains the quote, and the quote names the repository.
+3. It gives `owner` when the owner of the identity is in the recorded owner list.
+4. It gives `wildcard` for each other entry.
+
+The last case is for a run of an older engine, whose rule for a wildcard pattern was different. The fold accepted such an entry because a pattern matches it, so the value is true. The function uses only the record ([TD4](#td4-code-computes-what-permitted-an-entry-from-the-record)). The test of a name in a quote moves from `src/related/names.ts` to `src/related/identity.ts`, because `names.ts` imports `related-state.ts`.
 
 ### The words of the surfaces (R10, R11)
 
@@ -160,7 +167,7 @@ The table of the related trees in the report gets one column, "Permitted by", af
 | `permittedBy` | The case | The words of the column |
 |---|---|---|
 | `exact` | each run | "an exact identity of the permitted list" |
-| `base` | each run | "a wildcard pattern, and a file at the base names the repository" |
+| `wildcard` | each run | "a wildcard pattern of the permitted list" |
 | `owner` | a run of a pull request, and the host gave `public` | "the owner list, and the host gives the visibility `public`" |
 | `owner` | a run of a pull request, and the host gave `internal` | "the owner list, and the host gives the visibility `internal` for it and `private` for the repository under review", with the 2 recorded values |
 | `owner` | the case of the row above, for a tree whose owner is not the owner of the repository under review | the words of the row above, and then "The 2 repositories have different owners, and code did not confirm that the owners are in one enterprise." |
@@ -171,7 +178,7 @@ Table 1. The words that say what permitted a related tree.
 
 Code finds the case of the last 2 rows of the table from the record. It compares the owner of the tree with the owner of the repository under review, with `ownerOf`.
 
-The line of the related trees in the review, `relatedTreesLine` in `src/review/pull-request-form.ts`, gets a short note for a tree with `owner`. In English the note is "permitted by its owner and its visibility". For an `internal` tree of a different owner, the note is "permitted by its owner and its visibility, and one enterprise is not confirmed". The table of Korean words gets the 2 notes in Korean. The line gets no note for `exact` or `base`. So a review of a run with no tree of `owner` has the same bytes as before this change.
+The line of the related trees in the review, `relatedTreesLine` in `src/review/pull-request-form.ts`, gets a short note for a tree with `owner`. In English the note is "permitted by its owner and its visibility". For an `internal` tree of a different owner, the note is "permitted by its owner and its visibility, and one enterprise is not confirmed". The table of Korean words gets the 2 notes in Korean. The line gets no note for `exact` or `wildcard`. So a review of a run with no tree of `owner` has the same bytes as before this change.
 
 The cause `not-confirmed` gets words on each surface that gives a cause. Table 2 gives them. No form gives the visibility of a repository, and no form says if the repository exists (R11).
 
@@ -243,7 +250,7 @@ Before this change, the engine writes version 2 only for a run with context docu
 
 ### TD4: Code computes what permitted an entry from the record
 
-The design examined a field on each entry with what permitted it. It rejects that field. The record already has the 2 lists, the source of the entry, the result for the base, and the 2 events of the states. So the value follows from the record, and a run of an older engine gets the column too. The function that computes it is next to the fold. One test compares it with the check for each case of the 2 lists.
+The design examined a field on each entry with what permitted it. It rejects that field. The record already has the 2 lists, the source of the entry, the result for the base, and the 2 events of the states. So the value follows from the record, and a run of an older engine gets the column too. The function that computes it is next to the fold. One test compares it with the check for each case of the 2 lists. A second test reads each recorded fixture. It makes sure that no run with the empty owner list gives `owner`.
 
 ### TD5: Each call has a time limit of 30 seconds, and the first one that passes it is the last call
 
@@ -276,10 +283,6 @@ The check also asks for a commit that the remote gave in the same step. That cal
 ### OQ1: Does the token of a workflow get the visibility of a second repository?
 
 The answer of `GET /repos/{owner}/{repo}` has the field `visibility`. The design confirmed it for 2 `public` repositories, with the token of a person. It did not confirm it for the token that a workflow gets, which has access to one repository. Part 3 of the acceptance runs gives the answer for a `public` repository. For an `internal` repository, the run of the author outside this repository gives it (PD12 of the requirements).
-
-### OQ2: Does `permittedBy` give `base` for each entry that the older check accepted by a wildcard pattern?
-
-The function uses `found.base` and the test of the name in the quote. The older check used the same 2 facts. The test of TD4 must show that the 2 agree on each recorded fixture.
 
 ## Test Strategy
 
