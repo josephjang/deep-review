@@ -44,7 +44,7 @@ import { checkKinds, repairUnitKey } from '../../src/review/vocabulary.ts';
 import { lastLineMarker } from '../../src/review/markers.ts';
 import { storePath } from '../../src/related/store.ts';
 import { relatedLockReason, treesDirectory } from '../../src/related/trees.ts';
-import { fakeGh, fakeGhHeld, writeFakeGhScript, type FakeGhStep } from './fake-gh.ts';
+import { fakeGh, fakeGhCalls, fakeGhHeld, writeFakeGhScript, type FakeGhStep } from './fake-gh.ts';
 import { deciderAnswer, fixerAnswer, type Script } from './fake-runtime.ts';
 import { fixedA, fixedB, reviewScript } from './fix-pass-fixture.ts';
 import { git } from './git.ts';
@@ -167,24 +167,37 @@ export interface Scenario {
  * the message of the change names the related repository, and its remote
  * is a local repository that the global configuration of git of every
  * command maps the address of its host to, so no fetch uses the network.
- * The namer names it at a tag of the remote, or fails 2 times.
+ * The namer names it at a tag of the remote, or fails 2 times. With
+ * `owners`, the base records an owner list in place of the permitted list
+ * (R4, R9 of the related repositories of a listed owner), and the
+ * repository is one of a listed owner on the host of the pull request, so
+ * code asks the stand-in for `gh` who can read it and for its commit.
  */
 export interface RelatedScenario {
   readonly namer: 'answers' | 'fails' | 'context';
+  readonly owners?: true;
 }
 
 /** The related repository of a scenario with a permitted list, and the words of the change that name it. */
 export const relatedIdentity = 'git.example.com/shop/billing-db';
 const relatedQuote = 'Port close_month from shop/billing-db v2.3.0';
 
-/** The date of each commit a scenario with a permitted list makes. */
+/** The owner a scenario with an owner list lists, and its repository, which the same words of the change name. */
+const relatedOwner = 'github.com/shop';
+const ownedPath = 'shop/billing-db';
+const ownedIdentity = `github.com/${ownedPath}`;
+
+/** The related repository of a scenario with either list. */
+const identityOf = (related: RelatedScenario | undefined): string => (related?.owners === true ? ownedIdentity : relatedIdentity);
+
+/** The date of each commit a scenario with either list makes. */
 const relatedCommitDate = '2026-09-27T00:00:00Z';
 
-/** The steps of the namer of a scenario with a permitted list, for the change `change`. */
+/** The steps of the namer of a scenario with either list, for the change `change`. */
 function namerSteps(related: RelatedScenario, change: string): Script[string] {
   if (related.namer === 'context') return { output: { entries: [{ repository: relatedIdentity, revision: null, reason: 'The policy names the original.', source: { kind: 'context', document: 'C1D1', commit: null, path: null, quote: relatedQuote } }], note: '' } };
   if (related.namer === 'fails') return [{ exit: 1 }, { exit: 1 }];
-  return { output: { entries: [{ repository: relatedIdentity, revision: { kind: 'tag', name: 'v2.3.0' }, reason: 'The change ports close_month from it.', source: { kind: 'commit', commit: change.slice(0, 12), path: null, quote: relatedQuote } }], note: '' } };
+  return { output: { entries: [{ repository: identityOf(related), revision: { kind: 'tag', name: 'v2.3.0' }, reason: 'The change ports close_month from it.', source: { kind: 'commit', commit: change.slice(0, 12), path: null, quote: relatedQuote } }], note: '' } };
 }
 
 /** The scenario of the fix pass: every check passes before the fixes, so no check runs on the base. */
@@ -231,6 +244,17 @@ export const relatedFailingScenario: Scenario = { name: 'related-failing', scrip
 
 /** The scenario of a fix run of a pull request with a permitted list, which reads the related tree in its read-only pass and again in its fix pass, at the same commit (R17 of a review that reads related repositories). */
 export const relatedPullRequestFixScenario: Scenario = { ...pullRequestFixScenario, name: 'related-pull-request-fix', related: { namer: 'answers' } };
+
+/**
+ * The scenario of a read-only run of a pull request with an owner list (R4,
+ * R7, R9 of the related repositories of a listed owner): GitHub gives the
+ * related repository and the one under review as `internal`, so code asks
+ * for 2 visibilities and then for the commit. The stand-in for `gh` answers
+ * each question one time. `npm run resume-test` does not run it, since its
+ * points but the 2 the contract stops are those of the scenario of a pull
+ * request.
+ */
+export const relatedOwnersScenario: Scenario = { ...pullRequestScenario, name: 'related-owners', related: { namer: 'answers', owners: true } };
 
 const policies = ['git.example.com/team/policies', 'git.example.com/team/missing'];
 export const contextScenario: Scenario = { ...relatedPullRequestFixScenario, name: 'context', related: { namer: 'context' } };
@@ -334,6 +358,15 @@ function pullRequestSteps(repo: string, stop: 'before' | 'after' | null = null, 
   ];
 }
 
+/** What the stand-in for `gh` answers for a scenario with an owner list, one time each: the visibility of the related repository and of the one under review, and the commit `commit` of the first. */
+const hostSteps = (commit: string): FakeGhStep[] => [
+  ...[ownedPath, 'acme/widgets'].map((path): FakeGhStep => ({ endpoint: `repos/${path}`, pages: [{ body: { full_name: path, visibility: 'internal' } }] })),
+  { endpoint: `repos/${ownedPath}/git/commits/${commit}`, pages: [{ body: { sha: commit } }] },
+];
+
+/** The endpoints of the 2 questions that code asks GitHub in a run with an owner list: the visibility of a repository, and a commit. */
+const hostQuestion = /^repos\/[^/]+\/[^/]+(?:\/git\/commits\/[0-9a-f]{40})?$/;
+
 /** What a command the helper ran did. */
 export interface Ran {
   readonly status: number | null;
@@ -376,6 +409,8 @@ export interface Outcome {
   readonly files: Readonly<Record<string, string | null>>;
   /** What the run recorded of its related repositories, in order, with no commit, since the commits of each sandbox differ: the state of each entry of the namer, the cause of each entry it resolved, its failure, and each tree it lost with the phase of the worker that found it lost. */
   readonly related: readonly string[];
+  /** What the run asked GitHub about its related repositories, in order: the endpoint of each call for a visibility or for a commit. */
+  readonly hostCalls: readonly string[];
   /** The related trees the run left: each entry git lists in the store locked with the run's reason, and each directory of one. */
   readonly relatedTrees: readonly string[];
 }
@@ -387,6 +422,8 @@ function relatedLine(kind: string, payload: Record<string, unknown>): string[] {
       return [`context ${String(payload.position)} ${String(payload.cause ?? payload.commit)}`];
     case 'related.named':
       return [`named ${(payload.entries as { state: string }[]).map((entry) => entry.state).join(', ')}`];
+    case 'related.readers':
+      return [`readers ${(payload.repositories as { repository: string; visibility: string | null }[]).map((answer) => `${answer.repository} ${answer.visibility ?? 'no visibility'}`).join(', ')}; ${(payload.entries as { place: number; state: string }[]).map((entry) => `${String(entry.place)} ${entry.state}`).join(', ')}`];
     case 'related.resolved':
       return [`resolved ${(payload.entries as { place: number; cause: string | null }[]).map((entry) => `${String(entry.place)} ${entry.cause ?? 'read'}`).join(', ')}`];
     case 'related.failed':
@@ -410,10 +447,12 @@ export class ContractSandbox {
   /** The script of the stand-in for `gh`, for the scenario of a pull request; null for the others. */
   readonly ghScript: string | null;
   readonly scenario: Scenario;
-  /** The global configuration of git that maps the host of the related repository to its local remote, for a scenario with a permitted list; null for the others. */
+  /** The global configuration of git that maps the host of the related repository to its local remote, for a scenario with a permitted list or an owner list; null for the others. */
   readonly relatedConfig: string | null;
-  /** The local remote of the related repository, for a scenario with a permitted list; null for the others. */
+  /** The local remote of the related repository, for a scenario with a permitted list or an owner list; null for the others. */
   readonly relatedRemote: string | null;
+  /** The answers of the stand-in for `gh` about the related repositories, for a scenario with an owner list; none for the others. */
+  readonly hostSteps: readonly FakeGhStep[];
 
   constructor(scenario: Scenario) {
     this.scenario = scenario;
@@ -425,30 +464,32 @@ export class ContractSandbox {
     if (scenario.related === undefined) {
       this.relatedConfig = null;
       this.relatedRemote = null;
+      this.hostSteps = [];
       this.box.script(scenario.script);
     } else {
-      // The base gets the permitted list, and the change the words that name the related repository, each commit at a fixed date, so every sandbox of the scenario has the same commits, as the copies of the template of the sandbox do.
+      // The base gets the permitted list or the owner list, and the change the words that name the related repository, each commit at a fixed date, so every sandbox of the scenario has the same commits, as the copies of the template of the sandbox do.
       const restore = { author: process.env.GIT_AUTHOR_DATE, committer: process.env.GIT_COMMITTER_DATE };
       process.env.GIT_AUTHOR_DATE = relatedCommitDate;
       process.env.GIT_COMMITTER_DATE = relatedCommitDate;
       try {
         const change = git(this.box.repo, 'rev-parse', 'HEAD');
         git(this.box.repo, 'reset', '-q', '--hard', 'HEAD~1');
-        write(this.box.repo, '.deep-review/config.toml', `schema = 1\n\n[related]\nrepositories = ["${relatedIdentity}"]\n`);
+        write(this.box.repo, '.deep-review/config.toml', `schema = 1\n\n[related]\n${scenario.related.owners === true ? `owners = ["${relatedOwner}"]` : `repositories = ["${relatedIdentity}"]`}\n`);
         commitAll(this.box.repo, 'Read the billing database beside a change');
         git(this.box.repo, 'cherry-pick', '-n', change);
         const head = commitAll(this.box.repo, `the change under review\n\n${relatedQuote}.`);
         const remotes = join(this.box.directory, 'remotes');
-        this.relatedRemote = createRepository(join(remotes, ...relatedIdentity.split('/')));
+        this.relatedRemote = createRepository(join(remotes, ...identityOf(scenario.related).split('/')));
         write(this.relatedRemote, 'sql/close_month.sql', 'select close_month();\n');
-        commitAll(this.relatedRemote, 'the procedure');
+        const procedure = commitAll(this.relatedRemote, 'the procedure');
+        this.hostSteps = scenario.related.owners === true ? hostSteps(procedure) : [];
         git(this.relatedRemote, 'tag', 'v2.3.0');
         if (scenario.related.namer === 'context') {
           const policy = createRepository(join(remotes, policies[0]!));
           write(policy, 'docs/db.md', relatedQuote);
           commitAll(policy, 'guidelines');
         }
-        this.relatedConfig = writeRemotesConfig(this.box.directory, remotes, ['git.example.com']);
+        this.relatedConfig = writeRemotesConfig(this.box.directory, remotes, ['git.example.com', 'github.com']);
         this.box.script({ ...scenario.script, namer: namerSteps(scenario.related, head) });
       } finally {
         for (const [name, value] of [['GIT_AUTHOR_DATE', restore.author], ['GIT_COMMITTER_DATE', restore.committer]] as const) {
@@ -464,7 +505,7 @@ export class ContractSandbox {
     for (const directory of [this.stopDirectory, this.startDirectory, this.temporary]) mkdirSync(directory);
     this.ghScript = scenario.pullRequest === true ? join(this.box.directory, 'gh.json') : null;
     if (this.ghScript !== null) {
-      writeFakeGhScript(this.ghScript, pullRequestSteps(this.box.repo, null, scenario.approval !== undefined, scenario.earlier !== undefined));
+      writeFakeGhScript(this.ghScript, [...pullRequestSteps(this.box.repo, null, scenario.approval !== undefined, scenario.earlier !== undefined), ...this.hostSteps]);
       // In the operator's file, since publish runs gh as the files name it now, not as the run recorded it.
       const operator = operatorConfigPath(this.environment(), process.platform, this.box.home)!;
       mkdirSync(dirname(operator), { recursive: true });
@@ -478,7 +519,7 @@ export class ContractSandbox {
 
   /** Make the first post of `publish` stop the engine `when` (R13 of the review on the pull request), before any command of the run. */
   stopPost(when: 'before' | 'after'): void {
-    writeFakeGhScript(this.ghScript!, pullRequestSteps(this.box.repo, when, this.scenario.approval !== undefined, this.scenario.earlier !== undefined));
+    writeFakeGhScript(this.ghScript!, [...pullRequestSteps(this.box.repo, when, this.scenario.approval !== undefined, this.scenario.earlier !== undefined), ...this.hostSteps]);
   }
 
   /** The run of the contract: the only run of the checkpoint, or the newest, after the earlier run of a scenario that has one. */
@@ -596,12 +637,13 @@ export class ContractSandbox {
     const posted = postedPublications.map((publication) => publication.posted.review.id);
     const postedApprovals = postedPublications.filter((publication) => ('event' in publication.prepared && publication.prepared.event === 'APPROVE') || ('state' in publication.posted && publication.posted.state === 'APPROVED')).map((publication) => publication.posted.review.id);
     const related = events.flatMap(([kind, payload]) => relatedLine(kind, payload));
-    return { ran, state, events, report, revised, checks, degraded, comparisons, cited, baseTrees: this.baseTrees(state.id), assessments, carried, decisions, explanation, reviews: { held, posted, heldApprovals, postedApprovals }, files, related, relatedTrees: this.relatedTrees(state.id) };
+    const hostCalls = this.ghScript === null ? [] : fakeGhCalls(this.ghScript).flatMap((call) => call.args.filter((arg) => hostQuestion.test(arg)));
+    return { ran, state, events, report, revised, checks, degraded, comparisons, cited, baseTrees: this.baseTrees(state.id), assessments, carried, decisions, explanation, reviews: { held, posted, heldApprovals, postedApprovals }, files, related, hostCalls, relatedTrees: this.relatedTrees(state.id) };
   }
 
   /** The related trees the run `runId` left: the entries of `git worktree list` of the store locked with its reason, and the directories of its trees. */
   relatedTrees(runId: string): string[] {
-    const store = storePath(this.box.checkpoint.root, relatedIdentity);
+    const store = storePath(this.box.checkpoint.root, identityOf(this.scenario.related));
     const entries = this.relatedRemote === null || !existsSync(store) ? [] : git(this.box.repo, '--git-dir', store, 'worktree', 'list', '--porcelain').split(/\n\n/).filter((entry) => entry.split('\n').includes(`locked ${relatedLockReason(runId)}`));
     const trees = treesDirectory(this.box.checkpoint.root, runId);
     const directories = existsSync(trees) ? readdirSync(trees) : [];
@@ -1007,6 +1049,8 @@ export function brokenParts(stopped: Stopped, expected: Reference): Map<Contract
   const cited = outcome.cited.filter((run) => !expected.outcome.cited.includes(run));
   // A stop never names or resolves the related repositories twice, nor loses a tree the run with no stop reads (R17 of a review that reads related repositories).
   if (JSON.stringify(outcome.related) !== JSON.stringify(expected.outcome.related)) falsehoods.push(`the related repositories ${JSON.stringify(outcome.related)} where the run with no stop has ${JSON.stringify(expected.outcome.related)}`);
+  // A stop after the record of what GitHub answered never asks it again (R9 of the related repositories of a listed owner).
+  if (JSON.stringify(outcome.hostCalls) !== JSON.stringify(expected.outcome.hostCalls)) falsehoods.push(`the calls to GitHub ${JSON.stringify(outcome.hostCalls)} where the run with no stop has ${JSON.stringify(expected.outcome.hostCalls)}`);
   if (cited.length > 0 || outcome.cited.length !== expected.outcome.cited.length) falsehoods.push(`cited runs ${outcome.cited.join(', ')} where the run with no stop cites ${expected.outcome.cited.join(', ')}`);
   const fix = outcome.state.review?.fix ?? null;
   for (const revision of fix?.revisions ?? []) {

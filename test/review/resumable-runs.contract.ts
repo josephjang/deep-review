@@ -34,11 +34,15 @@
 // stopped after it records the failure, and a fix run of a pull request
 // with a permitted list between its two passes. A run that loses its
 // related tree is stopped twice by name (R10, R17 of a review that reads
-// related repositories).
+// related repositories). The fixed set of a run of a pull request with an
+// owner list holds the point after the namer's answer is recorded and
+// before code asks GitHub, and the point after the record of what GitHub
+// answered and before code finds a commit (R9 of the related repositories
+// of a listed owner).
 // `npm run resume-test` runs every point of the first three.
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
-import { approvingScenario, baseScenario, contextScenario, brokenParts, carryingScenario, fixScenario, hasPoint, judgedAtStopScenario, loseRelatedTree, pointOf, postingAccount, pullRequestFixScenario, pullRequestScenario, reference, relatedFailingScenario, relatedPullRequestFixScenario, relatedScenario, stopAndResume, waysAt, type Reference, type Scenario } from '../helpers/resume-contract.ts';
+import { approvingScenario, baseScenario, contextScenario, brokenParts, carryingScenario, fixScenario, hasPoint, judgedAtStopScenario, loseRelatedTree, pointOf, postingAccount, pullRequestFixScenario, pullRequestScenario, reference, relatedFailingScenario, relatedOwnersScenario, relatedPullRequestFixScenario, relatedScenario, stopAndResume, waysAt, type Reference, type Scenario } from '../helpers/resume-contract.ts';
 import { marksOf, unexpected } from '../helpers/resume-marks.ts';
 import { sandboxConcurrency } from '../helpers/review-sandbox.ts';
 
@@ -120,6 +124,9 @@ const carryPoints = ['origins.carried'] as const;
 
 /** The points the suite stops the engine at in a run with a permitted list: after the namer's answer is recorded, before code talks to a remote, and after the related commits are recorded with the tree made (R17 of a review that reads related repositories). */
 const relatedPoints = ['worker.finished namer related:related', 'related.resolved'] as const;
+
+/** The points the suite stops the engine at in a run of a pull request with an owner list: between the records `related.named` and `related.readers`, before code asks GitHub, and between `related.readers` and `related.resolved` (R9 of the related repositories of a listed owner). */
+const relatedOwnersPoints = ['worker.finished namer related:related', 'related.readers'] as const;
 
 /** The point the suite stops the engine at in a run whose namer fails 2 times: after it records the failure (R10 of a review that reads related repositories). */
 const relatedFailingPoints = ['related.failed'] as const;
@@ -258,6 +265,19 @@ describe('the contract of resumable runs, with a permitted list', { timeout: 1_8
     assert.notEqual(lost.outcome.state.review!.report, null, 'the run wrote its report');
     assert.equal(lost.storeHasCommit, false, 'no invocation after the loss fetched the commit again');
     assert.deepEqual(lost.outcome.relatedTrees, []);
+  });
+});
+
+describe('the contract of resumable runs, in a pull request with an owner list', { timeout: 1_800_000, concurrency: sandboxConcurrency }, () => {
+  const expected = contractOf(relatedOwnersScenario, relatedOwnersPoints);
+
+  it('asks GitHub one time for each visibility and for the commit in the run with no stop, which every stop is held to (R4, R7, R9 of the related repositories of a listed owner)', () => {
+    const { outcome, children } = expected();
+    assert.deepEqual(outcome.related, ['named waits', 'readers github.com/shop/billing-db internal, github.com/acme/widgets internal; 1 accepted', 'resolved 1 read']);
+    assert.deepEqual(outcome.hostCalls.map((endpoint) => endpoint.replace(/[0-9a-f]{40}$/, '<commit>')), ['repos/shop/billing-db', 'repos/acme/widgets', 'repos/shop/billing-db/git/commits/<commit>']);
+    assert.deepEqual(children.filter((child) => child.startsWith('child namer ')), ['child namer related:related#1']);
+    assert.deepEqual(outcome.relatedTrees, []);
+    assert.equal(outcome.ran.status, 0);
   });
 });
 
