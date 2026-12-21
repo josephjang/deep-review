@@ -80,7 +80,7 @@ describe('the config command\'s text', () => {
 
   it('explains, writes and validates the 2 settings of the related repositories, related.clones only in a layer that can set it (R1, R9 of a review that reads related repositories)', () => {
     assert.deepEqual(explainLines('related.clones')!.slice(0, 3), ['related.clones', '  owner: operator-only: the repository\'s file cannot set it', '  default: none']);
-    assert.deepEqual(explainLines('related.repositories')!.slice(0, 3), ['related.repositories', '  owner: repository-first: the repository\'s file wins over the operator\'s file', '  default: none: a run reads no related repository and starts no namer']);
+    assert.deepEqual(explainLines('related.repositories')!.slice(0, 3), ['related.repositories', '  owner: repository-first: the repository\'s file wins over the operator\'s file', '  default: none: when related.owners is empty too, a run reads no related repository and starts no namer']);
     assert.match(initText('repository', policy), /^# related\.repositories = \[\]$/m);
     assert.doesNotMatch(initText('repository', policy), /related\.clones =/, 'the repository\'s file gets no line of related.clones');
     for (const layer of ['operator', 'clone'] as const) assert.match(initText(layer, policy), /^# related\.clones = \[\]$/m, layer);
@@ -90,6 +90,19 @@ describe('the config command\'s text', () => {
     assert.match(bad.lines.join('\n'), /related\.repositories: \[0\] "https:\/\/git\.example\.com\/shop\/billing-db" is not a pattern of a repository/);
     assert.match(bad.lines.join('\n'), /related\.clones: the repository's file cannot set it, since it is operator-only/);
     assert.equal(validateBytes('operator', 'o.toml', Buffer.from('schema = 1\nrelated.clones = ["~/src", "clones"]\n')).valid, true);
+  });
+
+  it('explains, writes and validates related.owners in each layer, and names the 2 lists for the settings that read both (R1 of the related repositories of a listed owner)', () => {
+    assert.deepEqual(explainLines('related.owners')!.slice(0, 3), ['related.owners', '  owner: repository-first: the repository\'s file wins over the operator\'s file', '  default: none: when related.repositories is empty too, a run reads no related repository and starts no namer']);
+    for (const layer of ['repository', 'operator', 'clone'] as const) assert.match(initText(layer, policy), /^# related\.owners = \[\]$/m, layer);
+    assert.deepEqual(validateBytes('repository', 'c.toml', Buffer.from('schema = 1\nrelated.owners = ["git.example.com/shop"]\n')), { valid: true, lines: ['valid: c.toml as the repository\'s file, setting related.owners'] });
+    const bad = validateBytes('repository', 'c.toml', Buffer.from('schema = 1\nrelated.owners = ["git.example.com/*"]\n'));
+    assert.equal(bad.valid, false);
+    assert.match(bad.lines.join('\n'), /"git\.example\.com\/\*" is not an owner: an owner holds no wildcard character\. Give a host and a path, such as git\.example\.com\/shop/);
+    for (const name of ['related.repositories', 'related.clones', 'related.context'] as const) {
+      const words = explainLines(name)!.join('\n');
+      assert.match(words, /related\.owners/, `${name} names the owner list as a permission too`);
+    }
   });
 
   it('explains review.approval with the 2 sentences of minor-ok-any-worst-case, and validates the value in each file that can set it (R1, R8 of a policy that approves with any worst case)', () => {
@@ -228,6 +241,16 @@ describe('deep-review config', () => {
     const operator = JSON.parse(out.join('')) as { values: Record<string, { value: unknown; layer: string }> };
     assert.deepEqual(operator.values['related.repositories'], { value: ['github.com/acme/*'], layer: 'operator' });
     assert.deepEqual(operator.values['related.clones'], { value: [], layer: 'default' });
+    assert.deepEqual(operator.values['related.owners'], { value: [], layer: 'default' });
+    // The owner list of the clone's file wins, and the record of the host is in lower case (R1 of the related repositories of a listed owner).
+    writeFileSync(join(operatorDirectory, 'config.toml'), 'schema = 1\nrelated.owners = ["github.com/acme"]\n');
+    out.length = 0;
+    assert.equal(await config('show', '--runtime', 'claude', '--json'), 0, err.join(''));
+    assert.deepEqual((JSON.parse(out.join('')) as typeof operator).values['related.owners'], { value: ['github.com/acme'], layer: 'operator' });
+    writeFileSync(join(locateCheckpoint(repo).commonDir, cloneConfigName), 'schema = 1\nrelated.owners = ["GitHub.com/Shop"]\n');
+    out.length = 0;
+    assert.equal(await config('show', '--runtime', 'claude', '--json'), 0, err.join(''));
+    assert.deepEqual((JSON.parse(out.join('')) as typeof operator).values['related.owners'], { value: ['github.com/Shop'], layer: 'clone' });
   });
 
   it('shows auto and the base git status gives with no scope flag, and says when the change is empty', async () => {

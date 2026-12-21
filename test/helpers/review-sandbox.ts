@@ -50,8 +50,8 @@ export const otherEngine = '9.9.9+newer';
 /** The event `addUnknownEvent` inserts: a kind this engine declares, at a version it does not, which is what a build with a newer registry writes. */
 export const unknownEvent = { kind: 'phase.finished', version: 99 } as const;
 
-/** The settings of the response to an `existing` finding, which only `review.configured@17` and later record, the settings of the related repositories, added in versions 19 through 22, and the settings of the minor findings, added in version 24. */
-const responseNames = ['findings.existing.critical', 'findings.existing.major', 'findings.existing.minor', 'related.repositories', 'related.clones', 'related.context', 'publish.minor.all', 'publish.minor.fix', 'publish.minor.ask'];
+/** The settings of the response to an `existing` finding, which only `review.configured@17` and later record, the settings of the related repositories, added in versions 19 through 22 and in versions 25 and 26, and the settings of the minor findings, added in version 24. */
+const responseNames = ['findings.existing.critical', 'findings.existing.major', 'findings.existing.minor', 'related.repositories', 'related.owners', 'related.clones', 'related.context', 'publish.minor.all', 'publish.minor.fix', 'publish.minor.ask'];
 
 /**
  * A configuration this engine pinned, as an engine before the responses

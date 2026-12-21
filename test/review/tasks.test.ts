@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { describe, it } from 'node:test';
 import type { CandidateState } from '../../src/checkpoint/review-fold.ts';
 import type { RecordedDecision } from '../../src/checkpoint/events.ts';
@@ -423,7 +424,7 @@ describe('the task texts', () => {
 describe('the namer\'s task (the section "The task of the namer" of a review that reads related repositories)', () => {
   const commit = 'b'.repeat(40);
   const messages: ChangeMessages = { kind: 'read', messages: [{ commit, message: 'Port close_month from shop/billing-db v2.3.0' }], withTree: false };
-  const base = { repository: 'git.example.com/shop/storefront', permitted: ['git.example.com/shop/billing-db', 'git.example.com/shop/api-*'], messages, pullRequest: null };
+  const base = { repository: 'git.example.com/shop/storefront', permitted: ['git.example.com/shop/billing-db', 'git.example.com/shop/api-*'], owners: [], messages, pullRequest: null };
 
   it('gives the identity under review, the permitted list, the commit messages and the documents to read, in this order', () => {
     const task = namerTask(base);
@@ -481,6 +482,45 @@ describe('the namer\'s task (the section "The task of the namer" of a review tha
       assert.ok(namerTask({ ...base, messages: words }).includes(section.join('\n')));
     }
     assert.deepEqual(commitMessagesSection({ kind: 'working-tree' }, false), ['The change has no commits: it is a change of the working tree.']);
+  });
+
+  it('gives a run with the empty owner list the task of before the list existed, byte for byte (R2 of the related repositories of a listed owner)', () => {
+    // The digests of the task of each input, as the engine before the owner list gave it.
+    const cases = [
+      { input: base, sha256: 'cfad59d6444e3100d3b95073603016fd52fa3c85423ff60372d42e3ce864ba3d' },
+      { input: { ...base, index: '/evidence/documents.jsonl' }, sha256: '9d560f7e505e015108bb91232755557c077e142cf58e40d61f70dd9913a38d0f' },
+      { input: { ...base, repository: null, pullRequest: { title: 'A title', body: 'A body' } }, sha256: '65d63265065430a4ce2be2f8a3fb9f6bfe267833a16db8a0ccf54a80633f5d5f' },
+    ];
+    for (const { input: before, sha256 } of cases) assert.equal(createHash('sha256').update(namerTask(before)).digest('hex'), sha256);
+  });
+
+  it('gives the owner list after the permitted list, and names it as a permission where the permitted list was the only one (R2 of the related repositories of a listed owner)', () => {
+    const owners = ['git.example.com/shop', 'github.com/acme'];
+    const section = [
+      '### The owner list',
+      '',
+      'The run also reads a repository of one of these owners, from each kind of source. The owner of a repository is its identity without the last part of the path. In a run of a pull request, code must first confirm that each reader of the review can read the repository.',
+      '',
+      '- `git.example.com/shop`',
+      '- `github.com/acme`',
+      '',
+      '### The commit messages of the change',
+    ].join('\n');
+    for (const index of [null, '/evidence/documents.jsonl']) {
+      const before = namerTask({ ...base, index });
+      const task = namerTask({ ...base, index, owners });
+      assert.ok(task.includes(`- \`git.example.com/shop/api-*\`\n\n${section}`), task);
+      const [old, words] = index === null
+        ? ['The run reads only a repository that a pattern of this list matches.', 'The run reads only a repository that a pattern of this list matches or a repository of an owner of the owner list below.']
+        : ['A quote from context needs an exact target permission.', 'A quote from context needs an exact target permission or a target of an owner of the owner list below.'];
+      assert.ok(before.includes(old));
+      assert.ok(task.includes(words));
+      // The rest of the task is the task of before the list existed.
+      assert.equal(task.replace(words, old).replace(`${section.replace('### The commit messages of the change', '')}`, ''), before);
+      const empty = namerTask({ ...base, index, permitted: [], owners });
+      assert.ok(empty.includes(`### The permitted list\n\nThe permitted list is empty.\n\n${section}`), empty);
+      assert.doesNotMatch(empty, /a pattern of this list matches|exact target permission/);
+    }
   });
 
   it('gives the title and the description of a pull request fenced and as they are, or says it has no description', () => {

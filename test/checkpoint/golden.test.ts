@@ -17,6 +17,7 @@ import { conditionsOf } from '../../src/checkpoint/review-fold.ts';
 import { relatedTrees } from '../../src/checkpoint/related-state.ts';
 import type { ArtifactReference } from '../../src/evidence/store.ts';
 import { frozenWrittenAnswerOf, recordedAnswerOf } from '../../src/review/explanation.ts';
+import { settingOf } from '../../src/config/record.ts';
 import { answerPhases, fixPhases } from '../../src/review/vocabulary.ts';
 
 const fixturesRoot = resolve(import.meta.dirname, '../fixtures/checkpoints');
@@ -751,13 +752,36 @@ describe('golden checkpoints', () => {
       const run = runs.find((candidate) => candidate.worktree === '/fixture/minor-findings');
       assert.ok(run?.review != null, 'the fixture holds /fixture/minor-findings');
       assert.deepEqual(recordedMinorOf(run.review), { fix: { value: 'counted', layer: 'repository', general: false }, ask: { value: 'listed', layer: 'repository', general: true } });
-      assert.deepEqual(runs.filter((candidate) => candidate.review != null && recordedMinorOf(candidate.review) !== null).map((candidate) => candidate.worktree), ['/fixture/minor-findings'], 'no other run is configured at version 24');
+      assert.deepEqual(runs.filter((candidate) => candidate.review != null && recordedMinorOf(candidate.review) !== null && settingOf(candidate.review.configuration, 'related.owners').layer === null).map((candidate) => candidate.worktree), ['/fixture/minor-findings'], 'no other run is configured at version 24');
       const versions = checkpoint.ledger.events(run.id).filter((row) => row.kind === 'review.configured' || row.kind.startsWith('publish.')).map((row) => [row.kind, row.version]);
       assert.deepEqual(versions, [['review.configured', 24], ['publish.prepared', 5], ['publish.posted', 2]]);
       const prepared = run.publications[0]!.prepared;
       assert.deepEqual(prepared.places.map((place) => [place.finding, place.place, place.reason]), [['SCAN-4', 'line', 'on-the-diff'], ['SCAN-1', 'not-in-the-review', 'on-the-diff'], ['SCAN-2', 'minor-list', 'on-the-diff'], ['SCAN-3', 'minor-list', 'on-the-diff']]);
       const publication = run.publications[0]!;
       assert.deepEqual(publication.status === 'posted' ? [postedReviewOf(run)?.state, publication.posted.comments.map((comment) => comment.finding)] : null, ['COMMENTED', ['SCAN-4']], 'the one line comment is the comment of SCAN-4');
+    });
+  }
+
+  // The runs that record the owner list, which every fixture from schema-1-31 on holds (R1, R2, TD9 of the related repositories of a listed owner).
+  for (const name of fixtures.filter((fixture) => Number(fixturePattern.exec(fixture)![2]) >= 31)) {
+    it(`folds ${name}'s runs configured at versions 25 and 26, the owner list of one with the empty permitted list`, () => {
+      const copy = join(sandbox, name);
+      cpSync(join(fixturesRoot, name), copy, { recursive: true });
+      const checkpoint = Checkpoint.open(copy, { engine: 'golden-test' });
+      opened.push(checkpoint);
+      const runs = checkpoint.foldRuns();
+      for (const { worktree, version, permitted, status } of [
+        { worktree: '/fixture/owner-list', version: 26, permitted: [], status: 'running' },
+        { worktree: '/fixture/owner-list-fix', version: 25, permitted: ['git.example.com/shop/billing-db', 'git.example.com/shop/*', 'github.com/fixture/**'], status: 'pending' },
+      ]) {
+        const run = runs.find((candidate) => candidate.worktree === worktree);
+        assert.ok(run?.review?.related != null, `the fixture holds ${worktree}`);
+        assert.equal(checkpoint.ledger.events(run.id).find((row) => row.kind === 'review.configured')!.version, version);
+        assert.deepEqual([run.review.related.permitted, run.review.related.owners], [permitted, ['git.example.com/shop']]);
+        assert.deepEqual(settingOf(run.review.configuration, 'related.owners'), { value: ['git.example.com/shop'], layer: 'repository' });
+        assert.equal(run.review.phases.related.status, status, 'one of the 2 lists gives the run the phase');
+        assert.equal(run.review.related.named, null, 'no answer of the namer in this run');
+      }
     });
   }
 

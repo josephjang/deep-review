@@ -5,7 +5,7 @@
  * recorded setting, which the report, `status` and the controller use
  * whichever version recorded the run.
  */
-import { recordedSettingsV1, recordedSettingsV2, recordedSettingsV3, recordedSettingsV4, recordedSettingsV5, recordedSettingsV6, recordedSettingsV7, recordedSettingsV8, recordedSettingsV9, recordedSettingsV10, recordedSettingsV11, type FixSettingsRecorded, type ReviewConfiguration, type ReviewConfigurationV5, type SettingsRecorded, type SettingsRecordedV2, type SettingsRecordedV3, type SettingsRecordedV4, type SettingsRecordedV5, type SettingsRecordedV6, type SettingsRecordedV7, type SettingsRecordedV8, type SettingsRecordedV9, type SettingsRecordedV10, type SettingsRecordedV11 } from '../checkpoint/events.ts';
+import { recordedSettingsV1, recordedSettingsV2, recordedSettingsV3, recordedSettingsV4, recordedSettingsV5, recordedSettingsV6, recordedSettingsV7, recordedSettingsV8, recordedSettingsV9, recordedSettingsV10, recordedSettingsV11, recordedSettingsV12, recordedSettingsV13, type FixSettingsRecorded, type ReviewConfiguration, type ReviewConfigurationV5, type SettingsRecorded, type SettingsRecordedV2, type SettingsRecordedV3, type SettingsRecordedV4, type SettingsRecordedV5, type SettingsRecordedV6, type SettingsRecordedV7, type SettingsRecordedV8, type SettingsRecordedV9, type SettingsRecordedV10, type SettingsRecordedV11, type SettingsRecordedV12, type SettingsRecordedV13 } from '../checkpoint/events.ts';
 import { recordedSetting } from '../checkpoint/settings-state.ts';
 import { resolvedValue, type ResolvedSettings } from './resolve.ts';
 import { defaultMinorValue } from '../review/vocabulary.ts';
@@ -38,6 +38,8 @@ type RecordedNameV8 = SettingsRecordedV8['notFollowed'][number]['name'];
 type RecordedNameV9 = SettingsRecordedV9['notFollowed'][number]['name'];
 type RecordedNameV10 = SettingsRecordedV10['notFollowed'][number]['name'];
 type RecordedNameV11 = SettingsRecordedV11['notFollowed'][number]['name'];
+type RecordedNameV12 = SettingsRecordedV12['notFollowed'][number]['name'];
+type RecordedNameV13 = SettingsRecordedV13['notFollowed'][number]['name'];
 
 /** Whether version 1 of the record names a setting, as it names every setting these records hold. */
 const namedByRecordV1 = (name: SettingName): name is RecordedNameV1 => (recordedSettingsV1.names as readonly string[]).includes(name);
@@ -63,6 +65,8 @@ const namedByRecordV8 = (name: SettingName): name is RecordedNameV8 => (recorded
 const namedByRecordV9 = (name: SettingName): name is RecordedNameV9 => (recordedSettingsV9.names as readonly string[]).includes(name);
 const namedByRecordV10 = (name: SettingName): name is RecordedNameV10 => (recordedSettingsV10.names as readonly string[]).includes(name);
 const namedByRecordV11 = (name: SettingName): name is RecordedNameV11 => (recordedSettingsV11.names as readonly string[]).includes(name);
+const namedByRecordV12 = (name: SettingName): name is RecordedNameV12 => (recordedSettingsV12.names as readonly string[]).includes(name);
+const namedByRecordV13 = (name: SettingName): name is RecordedNameV13 => (recordedSettingsV13.names as readonly string[]).includes(name);
 
 /** The settings version 2 of the record adds, which only a read-only run of a pull request records (R15, R20 of the review on the pull request). */
 const recordV2Names: readonly SettingName[] = ['review.language', 'github.executable', 'github.args'];
@@ -77,12 +81,12 @@ const existingNames: readonly SettingName[] = recordedSettingsV4.existing;
 const relatedNames: readonly SettingName[] = recordedSettingsV6.related;
 
 /** A version of the record of the settings. */
-export type SettingsRecordVersion = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
+export type SettingsRecordVersion = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
 
 /** The settings version 11 of the record adds to version 10's, which only a read-only run of a pull request records (R1, R16 of the minor findings in the posted review). */
 const minorNames: readonly SettingName[] = recordedSettingsV11.minor;
 
-/** The settings each version of the record names beyond version 1's, one entry for each version (R10 of what a review asks): version 3 names version 2's with the policy, version 4 version 1's with the 3 settings of the response, and version 5 version 3's with them; version 10 names version 9's, as it adds only a value of the policy (TD4 of a policy that approves with any worst case); version 11 names version 10's with the 3 settings of the minor findings (TD5 of the minor findings in the posted review). */
+/** The settings each version of the record names beyond version 1's, one entry for each version (R10 of what a review asks): version 3 names version 2's with the policy, version 4 version 1's with the 3 settings of the response, and version 5 version 3's with them; version 10 names version 9's, as it adds only a value of the policy (TD4 of a policy that approves with any worst case); version 11 names version 10's with the 3 settings of the minor findings (TD5 of the minor findings in the posted review); versions 12 and 13 name version 8's and version 11's with the owner list (TD9 of the related repositories of a listed owner). */
 const addedNames: Record<SettingsRecordVersion, readonly SettingName[]> = {
   1: [],
   2: recordV2Names,
@@ -95,6 +99,8 @@ const addedNames: Record<SettingsRecordVersion, readonly SettingName[]> = {
   9: [...recordV2Names, ...recordV3Names, ...existingNames, ...relatedNames, 'related.context'],
   10: [...recordV2Names, ...recordV3Names, ...existingNames, ...relatedNames, 'related.context'],
   11: [...recordV2Names, ...recordV3Names, ...existingNames, ...relatedNames, 'related.context', ...minorNames],
+  12: [...existingNames, ...relatedNames, 'related.context', 'related.owners'],
+  13: [...recordV2Names, ...recordV3Names, ...existingNames, ...relatedNames, 'related.context', ...minorNames, 'related.owners'],
 };
 
 /** Identify the frozen record by the fields each version added. Starting
@@ -103,10 +109,14 @@ const addedNames: Record<SettingsRecordVersion, readonly SettingName[]> = {
  * Version 10 has the names of version 9, so a record of version 10 reads
  * as version 9, whose names it holds; the fold tells the two apart by the
  * version of `review.configured` (TD7 of a policy that approves with any
- * worst case). Version 11 alone records the settings of the minor findings
- * (TD5 of the minor findings in the posted review). */
+ * worst case). Of the versions with no owner list, version 11 alone records
+ * the settings of the minor findings (TD5 of the minor findings in the
+ * posted review). Versions 12 and 13 record the owner list, and version 13
+ * the settings of the minor findings too (TD9 of the related repositories
+ * of a listed owner). */
 export const settingsRecordVersion = (configuration: Pick<ReviewConfiguration, 'settings'>): SettingsRecordVersion => {
   if (configuration.settings === null) return 1;
+  if ('related.owners' in configuration.settings.values) return 'publish.minor.fix' in configuration.settings.values ? 13 : 12;
   if ('publish.minor.fix' in configuration.settings.values) return 11;
   if ('related.context' in configuration.settings.values) return 'review.approval' in configuration.settings.values ? 9 : 8;
   // Versions 6 and 7, at `review.configured@19` and `@20`, record the 2 settings of the related repositories (TD9 of the design of a review that reads related repositories).
@@ -412,6 +422,41 @@ export function settingsRecordV11Of(resolved: ResolvedSettings, configuration: P
   };
 }
 
+/** The owner list as the settings resolved it, the empty list when no file sets it (R1 of the related repositories of a listed owner). */
+const ownersValueOf = (resolved: ResolvedSettings): Pick<SettingsRecordedV12['values'], 'related.owners'> => ({ 'related.owners': [...(resolvedValue(resolved, 'related.owners') ?? [])] });
+
+/**
+ * Version 12 of the block, which `review.configured@25` records for a run
+ * that fixes and a run whose scope names no pull request (R1, TD9 of the
+ * related repositories of a listed owner): version 8's, with the owner list
+ * and its layer. The fold reads the list from the record alone, a resumed
+ * run as well.
+ */
+export function settingsRecordV12Of(resolved: ResolvedSettings, configuration: Pick<ReviewConfigurationV5, 'runtime' | 'fix' | 'codex'>): SettingsRecordedV12 {
+  const names = recordedNames(configuration, 12);
+  const recorded = settingsRecordV8Of(resolved, configuration);
+  return {
+    ...recorded,
+    values: { ...recorded.values, ...ownersValueOf(resolved) },
+    ...recordMetadataOf(resolved, names, namedByRecordV12),
+  };
+}
+
+/**
+ * Version 13 of the block, which `review.configured@26` records for a
+ * read-only run of a pull request (R1, TD9 of the related repositories of a
+ * listed owner): version 11's, with the owner list and its layer.
+ */
+export function settingsRecordV13Of(resolved: ResolvedSettings, configuration: Pick<ReviewConfigurationV5, 'runtime' | 'fix' | 'codex'>): SettingsRecordedV13 {
+  const names = recordedNames(configuration, 13);
+  const recorded = settingsRecordV11Of(resolved, configuration);
+  return {
+    ...recorded,
+    values: { ...recorded.values, ...ownersValueOf(resolved) },
+    ...recordMetadataOf(resolved, names, namedByRecordV13),
+  };
+}
+
 /** The fix side a continuation records (R6, R7): the check commands and `tools.path` with their layers, the layer of the check timeout, whose value the pin's `checks` holds, and where it took them from: the files, the repository's file, the fix side's values not followed and the settings ignored. */
 export function fixSettingsRecordOf(resolved: ResolvedSettings): FixSettingsRecorded {
   return {
@@ -457,8 +502,8 @@ function fieldValue(configuration: ReviewConfiguration, name: SettingName): unkn
   }
 }
 
-/** A recorded setting no version 5 field holds, as a run recorded before the settings reads: nothing excluded, no tool directory, no base or default scope named, no check settled by a setting, and, for a run recorded before a review read related repositories, the empty permitted list and no local clone (R21 of it). */
-const unrecorded = (name: SettingName): unknown => (name === 'scope.exclude' || name === 'tools.path' || name === 'related.repositories' || name === 'related.clones' || name === 'related.context' ? [] : null);
+/** A recorded setting no version 5 field holds, as a run recorded before the settings reads: nothing excluded, no tool directory, no base or default scope named, no check settled by a setting, and, for a run recorded before a review read related repositories, the empty permitted list and no local clone (R21 of it), and for one recorded before the owner list, the empty owner list (R15 of the related repositories of a listed owner). */
+const unrecorded = (name: SettingName): unknown => (name === 'scope.exclude' || name === 'tools.path' || name === 'related.repositories' || name === 'related.owners' || name === 'related.clones' || name === 'related.context' ? [] : null);
 
 /**
  * One setting as a run recorded it (R6, R17), whichever version recorded

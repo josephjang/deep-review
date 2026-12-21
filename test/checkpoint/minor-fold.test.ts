@@ -160,9 +160,9 @@ describe('the places of publish.prepared@5', () => {
   it('is refused in a run at version 23, whose publications stay at version 4, and version 4 is refused in a run at version 24', () => {
     const places = placed([['RIPPLE-1', 'line', 'on-the-diff'], ['SWEEP-1', 'body', 'no-place']]);
     const older = worstCaseLimitsPullRequest('clean', lowRisk, fixAndAsk);
-    refuses(older.clone().add('publish.prepared', places, 5), /prepares a publication at version 5 in a run not configured at review.configured@24, which prepares them at version 4 or lower/);
+    refuses(older.clone().add('publish.prepared', places, 5), /prepares a publication at version 5 in a run not configured at review.configured@24 or @26, which prepares them at version 4 or lower/);
     assert.equal(older.clone().add('publish.prepared', places, 4).fold().publications.length, 1, 'a run at version 23 keeps version 4');
-    refuses(run({}).add('publish.prepared', places, 4), /prepares a publication at version 4 in a run configured at review.configured@24, which prepares them at version 5/);
+    refuses(run({}).add('publish.prepared', places, 4), /prepares a publication at version 4 in a run configured at review.configured@24 or @26, which prepares them at version 5/);
     assert.equal(run({}).add('publish.prepared', places, 5).add('publish.posted', posted([{ finding: 'RIPPLE-1', comment: { id: 11, url: 'https://github.com/octo/parse/pull/42#discussion_r11' } }]), 2).fold().publications.at(-1)?.status, 'posted');
   });
 

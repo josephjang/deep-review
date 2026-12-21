@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { InvalidHistoryError } from '../../src/checkpoint/errors.ts';
+import { recordedMinorOf } from '../../src/checkpoint/publish-fold.ts';
+import { settingOf } from '../../src/config/record.ts';
 import { citationPairKey, relatedTrees, resolvedEntries, treesAnyWorkerHad } from '../../src/checkpoint/related-state.ts';
-import { decidedOf, History, launch, mergeRanked, namedEntry, permittedList, pin, reference, relatedConfigured, resolvedEntry, respondingPullRequest, statistics, surveyAnswer, withAssessment, withBaseChecks, withCitedRuns, withDocumentationStep, withOrigins, withRelated, withResponses, worker } from '../helpers/review-history.ts';
+import { decidedOf, History, launch, mergeRanked, namedEntry, ownerList, ownersConfigured, permittedList, pin, reference, relatedConfigured, resolvedEntry, respondingPullRequest, statistics, surveyAnswer, withAssessment, withBaseChecks, withCitedRuns, withDocumentationStep, withOrigins, withRelated, withResponses, worker } from '../helpers/review-history.ts';
 
 const namer = worker(31);
 
@@ -43,9 +45,39 @@ describe('the fold of the related repositories', () => {
       assert.equal(empty.phases.related.status, 'skipped');
       const listed = relatedConfigured(permittedList, pullRequest).review();
       assert.equal(listed.relatedStep, true);
-      assert.deepEqual(listed.related, { permitted: permittedList, requested: [], context: [], namerId: null, named: null, resolved: null, failure: null, lost: [], citations: [] });
+      assert.deepEqual(listed.related, { permitted: permittedList, owners: [], requested: [], context: [], namerId: null, named: null, resolved: null, failure: null, lost: [], citations: [] });
       assert.equal(listed.phases.related.status, 'pending');
     }
+  });
+
+  it('gives a run at version 25 or 26 the phase when one of the 2 lists has a value, and skips it when both are empty, in words that name the 2 lists (R2 of the related repositories of a listed owner)', () => {
+    for (const pullRequest of [true, false]) {
+      const cases = [
+        { owners: ownerList, permitted: [] },
+        { owners: [], permitted: permittedList },
+        { owners: ownerList, permitted: permittedList },
+      ];
+      for (const { owners, permitted } of cases) {
+        const review = ownersConfigured(owners, permitted, pullRequest).review();
+        assert.equal(review.relatedStep, true);
+        assert.deepEqual([review.related?.permitted, review.related?.owners, review.phases.related.status], [permitted, owners, 'pending']);
+        assert.equal(review.worstCaseLimits, pullRequest, 'a run of a pull request keeps the 2 limits of each policy');
+        assert.equal(recordedMinorOf(review) === null, !pullRequest, 'and the settings of the minor findings');
+      }
+      const empty = ownersConfigured([], [], pullRequest);
+      assert.equal(empty.review().related, null);
+      assert.equal(empty.review().phases.related.status, 'skipped');
+      refuses(() => empty.clone().add('phase.started', { phase: 'related', attempt: 1 }, 9), /which this run skips: its 2 lists of related repositories, the permitted list and the owner list, are empty/);
+    }
+  });
+
+  it('reads the owner list of a run configured before it existed as the empty list (R15 of the related repositories of a listed owner)', () => {
+    for (const pullRequest of [true, false]) {
+      const review = relatedConfigured(permittedList, pullRequest).review();
+      assert.deepEqual(review.related?.owners, []);
+      assert.deepEqual(settingOf(review.configuration, 'related.owners'), { value: [], layer: null });
+    }
+    assert.deepEqual(settingOf(ownersConfigured().review().configuration, 'related.owners'), { value: ownerList, layer: 'repository' });
   });
 
   it('folds the answer, the commits, a lost tree and the citations, and gives the related trees in the order of the answer', () => {
