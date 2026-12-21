@@ -153,7 +153,7 @@ When the host gives no visibility for a repository, the reader condition is not 
 
 An entry can name the repository under review, for a commit that the change does not contain. Each reader of the pull request can read that repository. So the reader condition is true for such an entry, and code asks the host nothing for it.
 
-The third row follows PD6. The author did not confirm it yet ([OQ1](#oq1-does-a-private-repository-under-review-get-the-row-of-an-internal-repository)).
+The third row follows PD6. On 2026-12-21 the author confirmed it ([PD17](#pd17-for-a-different-owner-the-repository-under-review-must-be-internal)).
 
 ### R5: In a run with no pull request, the operator is the reader
 
@@ -313,11 +313,11 @@ On 2026-12-21 the author decided that the run for 2 `internal` repositories is o
 
 ### PD13: The words of a surface do not confirm a repository
 
-R11 gives one text for each case in which the reader condition is not true. The proposal examined a text with the cause, such as "the repository is `private`". It rejects that text. A person outside a `public` repository can then write names in a pull request and read from the review which names are `private` repositories.
+R11 gives one text for each case in which the reader condition is not true. The proposal examined a text with the cause, such as "the repository is `private`". It rejects that text. A person outside a `public` repository can then write names in a pull request and read from the review which names are `private` repositories. On 2026-12-21 the author confirmed this decision.
 
 ### PD14: The gap gives the exact identity, and not the owner
 
-A gap for a refused entry gives the line to add to the permitted list, as before this change. The proposal examined a gap that also gives the line for the owner list. It rejects that. The exact identity is the smallest permission that lets the next review read the repository. A line for an owner permits each repository of that owner, and a report must not propose that for one refused name. The README tells a person when an owner is the right value.
+A gap for a refused entry gives the line to add to the permitted list, as before this change. The proposal examined a gap that also gives the line for the owner list. It rejects that. The exact identity is the smallest permission that lets the next review read the repository. A line for an owner permits each repository of that owner, and a report must not propose that for one refused name. The README tells a person when an owner is the right value. On 2026-12-21 the author confirmed this decision.
 
 ### PD15: This proposal changes decisions of 2 earlier proposals
 
@@ -333,7 +333,9 @@ The proposal also examined a call that confirms the fact. In the GraphQL API of 
 
 Table 1 gives a `private` repository under review the `internal` repositories of its own owner only. A `private` repository can be outside each enterprise. A personal account has such repositories, and so does an organization with no enterprise. Its readers are then no members of the enterprise of the entry. For one owner, this case cannot occur, because an owner with an `internal` repository is in an enterprise.
 
-An `internal` repository under review is in an enterprise, and its readers are the members of that enterprise. So the second row of Table 1 needs `internal` for the 2 repositories. The author did not confirm this limit yet (OQ3).
+An `internal` repository under review is in an enterprise, and its readers are the members of that enterprise. So the second row of Table 1 needs `internal` for the 2 repositories. On 2026-12-21 the author confirmed this limit. Its cost is one exact identity in the permitted list, for a `private` repository under review that needs an `internal` repository of a different owner.
+
+For one owner, the proposal gives a `private` repository under review the same row as an `internal` one. The members who can read the `private` repository are members of the enterprise, so each of them can read the `internal` repository. Only an outside collaborator cannot, and PD6 accepts that risk. On 2026-12-21 the author confirmed this row too.
 
 ## Against the vision note
 
@@ -425,17 +427,7 @@ The report and the review say for such a tree that code did not confirm one ente
 
 ## Open Questions
 
-### OQ1: Does a private repository under review get the row of an internal repository?
-
-Table 1 gives the reader condition as true when the repository under review is `private`, the repository of the entry is `internal`, and the 2 have one owner. The members who can read the `private` repository are members of the enterprise, so each of them can read the `internal` repository. Only an outside collaborator cannot, and PD6 accepts that risk for an `internal` repository under review. The proposal applies the same decision here. The author did not confirm this row.
-
-### OQ2: Does the author accept PD13 and PD14?
-
-The author did not see these 2 decisions before this document. PD13 keeps the cause of a refusal out of each surface. PD14 keeps the owner list out of the line that a gap gives.
-
-### OQ3: Does the author accept the limit of PD17?
-
-On 2026-12-21 the author decided that a listed owner also gives its `internal` repositories to a review of a repository of a different owner. The words of that decision named an `internal` or a `private` repository under review. PD17 gives a `private` repository under review the `internal` repositories of its own owner only, because a `private` repository can be outside each enterprise. The author did not see this limit before this document. Without the limit, a review of a `private` repository of a personal account can show code of an `internal` repository.
+This document has no open question. On 2026-12-21 the author answered the questions of its first version, and PD13, PD14 and PD17 record the answers.
 
 ## Terms
 
