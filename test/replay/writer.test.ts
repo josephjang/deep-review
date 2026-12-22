@@ -5,8 +5,9 @@ import { after, before, describe, it } from 'node:test';
 import { ledgerFileName } from '../../src/checkpoint/ledger.ts';
 import { ReplayRefusedError } from '../../src/replay/errors.ts';
 import { replayCheckpointDirectoryName } from '../../src/replay/run.ts';
-import { replayWriter, textCharacters, writerAnswerFileName, writerFactsFileName, writerPromptFileName, type WriterFacts, type WriterReplayOptions, type WriterReplayOutcome } from '../../src/replay/writer.ts';
-import type { WriterOutputV5 } from '../../src/review/schemas.ts';
+import { replayWriter, textCharacters, writerAnswerFileName, writerFactsFileName, writerKeptAnswerFileName, writerPromptFileName, type WriterFacts, type WriterReplayOptions, type WriterReplayOutcome } from '../../src/replay/writer.ts';
+import { recordedAnswerSchemaV6 } from '../../src/review/explanation.ts';
+import type { WriterOutputV5, WriterOutputV6 } from '../../src/review/schemas.ts';
 import { reviewScript } from '../helpers/fix-pass-fixture.ts';
 import { assertWriterReads, assessorAnswer } from '../helpers/fake-runtime.ts';
 import { baseEnvironment, fakeClaude, fakeCodex, type Recorded } from '../helpers/launcher.ts';
@@ -32,6 +33,23 @@ function answerV5(): WriterOutputV5 {
     refuted: [],
     notExamined: '',
     risk: { text: 'A caller of the parser can meet another result.', unconfirmed: ['Nobody could see who calls it from outside.'] },
+  };
+}
+
+/** The answer above with the short texts of version 6: one problem with a semicolon, and a short text of SCAN-2 for a question, which the run decided to fix. */
+function answerV6(): WriterOutputV6 {
+  return {
+    ...answerV5(),
+    short: {
+      change: 'The change adds a guard to the parser.',
+      look: [{ path: 'src/a.ts', name: 'parse', condition: 'public-interface', text: 'Each user of the package calls this function.' }],
+      risk: ['A caller can get another result.'],
+      findings: [
+        { id: 'SCAN-1', title: 'The parser reads a null value.', problem: 'A caller gives null; the parser stops.', unconfirmed: 'No test gives null to the parser.', fix: { request: 'Add a guard before the read.', departure: null, choice: null, done: 'A null value gives no error.' }, ask: null },
+        { id: 'SCAN-2', title: 'The parser reads a null value.', problem: 'A caller gives null. The parser stops.', unconfirmed: 'No test gives null to the parser.', fix: null, ask: null },
+      ],
+      accepted: [],
+    },
   };
 }
 
@@ -127,9 +145,37 @@ describe('replayWriter', { timeout: 600_000 }, () => {
     assert.deepEqual(JSON.parse(read(output, writerAnswerFileName)), answer);
   });
 
-  it('refuses a version that the run was neither configured for nor is version 4: a run configured at version 15 takes versions 4 and 5 alone', async () => {
+  // R20 of the review that gives requests.
+  it('asks a run configured for version 5 for version 6, and writes the answer that the checks keep in the shape that a ledger freezes, with the failures of the language', async () => {
+    const answer = answerV6();
+    box.script({ writer: { output: answer } });
+    const output = newDirectory('six');
+    const ledgerBefore = readFileSync(join(box.checkpoint.root, ledgerFileName));
+
+    await replay({ output, version: 6 });
+
+    const prompt = read(output, writerPromptFileName);
+    assert.match(prompt, /and `short` as/, 'the task asks for the short texts');
+    const facts = JSON.parse(read(output, writerFactsFileName)) as WriterFacts;
+    assert.deepEqual([facts.version, facts.outcome], [6, 'completed']);
+    assert.deepEqual(facts.failed.map(({ part }) => part), ['not-examined', 'short-finding SCAN-2'], 'a piece that fails a check leaves the kept answer');
+    assert.deepEqual(facts.languageFailures, [{ part: 'short-finding', finding: 'SCAN-1', field: 'problem', rule: 'semicolon' }], 'a failure of the language removes no text');
+    assert.deepEqual(JSON.parse(read(output, writerAnswerFileName)), answer, 'the answer of the writer stays as it gave it');
+    const kept = recordedAnswerSchemaV6.parse(JSON.parse(read(output, writerKeptAnswerFileName)));
+    assert.equal(kept.notExamined, null);
+    assert.deepEqual(kept.short, { ...answer.short, findings: answer.short.findings.slice(0, 1) });
+    assert.deepEqual(readFileSync(join(box.checkpoint.root, ledgerFileName)), ledgerBefore, 'the recorded ledger is only read');
+
+    box.script({ writer: { output: answerV5() } });
+    const five = newDirectory('five');
+    await replay({ output: five });
+    assert.ok(!existsSync(join(five, writerKeptAnswerFileName)));
+    assert.equal((JSON.parse(read(five, writerFactsFileName)) as WriterFacts).languageFailures, null);
+  });
+
+  it('refuses a version that the run was neither configured for nor is version 4 nor the version 6 of a run configured for version 5', async () => {
     for (const version of [1, 2, 3] as const) {
-      await assert.rejects(replay({ output: newDirectory('older'), version }), (error: unknown) => error instanceof ReplayRefusedError && /configured for the writer's answer of version 5/.test(error.message), String(version));
+      await assert.rejects(replay({ output: newDirectory('older'), version }), (error: unknown) => error instanceof ReplayRefusedError && /configured for the writer's answer of version 5, so the replay asks it for version 4, 5 or 6, not for version/.test(error.message), String(version));
     }
   });
 

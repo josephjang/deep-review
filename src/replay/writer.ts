@@ -8,7 +8,10 @@
  * given, which may be one the run was not configured for, one writer is
  * launched with the prompt and the schema of that version, and its answer
  * is checked as the explanation phase checks it. What the replay writes is
- * the size of the answer, its time, its cost and each part that failed.
+ * the size of the answer, its time, its cost and each part that failed; at
+ * version 6 also the answer that the checks keep, in the shape that a
+ * ledger freezes, and the failures of the language of its short texts
+ * (R20 of the review that gives requests).
  *
  * A measurement tool, not part of a review: it reads a copy of the
  * recorded ledger and never writes to the recorded checkpoint, records its
@@ -18,7 +21,7 @@
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Checkpoint, evidenceDirectoryName } from '../checkpoint/checkpoint.ts';
-import { workerLaunchedV1, type DroppedPart, type ScopeState, type WorkerLaunch } from '../checkpoint/events.ts';
+import { workerLaunchedV1, type DroppedPart, type LanguageFailure, type ScopeState, type WorkerLaunch } from '../checkpoint/events.ts';
 import { firstUnknownEvent, foldRun, type DecodedEvent, type RunState } from '../checkpoint/fold.ts';
 import { locateCheckpoint } from '../checkpoint/locate.ts';
 import { changeReadingOf, explanationVersionOf, type ExplanationVersion } from '../checkpoint/review-fold.ts';
@@ -26,8 +29,9 @@ import { conventionsKnown } from '../checkpoint/survey-state.ts';
 import { EvidenceStore } from '../evidence/store.ts';
 import { ghTokenVariables } from '../github/gh.ts';
 import { changeShapeOf } from '../review/brief.ts';
-import { checkedAnswers, checkedWrittenAnswers, findingsLeftAsIs, findingsToExplain, mergeAnswers, mergedForRun, partNameOf, reviewLanguage, writesReview, type AnyWriterOutput, type WrittenOutput } from '../review/explanation.ts';
+import { checkedAnswers, checkedWrittenAnswers, findingsLeftAsIs, findingsToExplain, mergeAnswers, mergedForRun, partNameOf, reviewLanguage, writesReview, writtenExplanationRecord, type AnyWriterOutput, type WrittenOutput } from '../review/explanation.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
+import { counted, listed } from '../review/markdown.ts';
 import { pinnedRole, readPolicy, resolvePolicy, type ResolvedPolicy } from '../review/policy.ts';
 import { composeWorkerPrompt, scopeBlock } from '../review/prompts.ts';
 import { machineContextOf } from '../review/public-text.ts';
@@ -58,6 +62,9 @@ export const writerPromptFileName = 'prompt.md';
 
 /** The file of the output directory that holds the writer's answer as it gave it. */
 export const writerAnswerFileName = 'answer.json';
+
+/** The file of the output directory that holds the answer of version 6 that the checks keep, in the shape that a ledger freezes, which `npm run form-of` takes as `--answer`. */
+export const writerKeptAnswerFileName = 'kept-answer.json';
 
 /** The role and the unit the replayed writer runs as, those of the explanation phase. */
 const role = 'writer';
@@ -181,6 +188,8 @@ export interface WriterFacts {
   readonly costUsd: number | null;
   /** Each part of the answer the checks would drop, with its failures; empty when every part passed or no answer came. */
   readonly failed: readonly FailedPart[];
+  /** The failures of the language that stay in the short texts of an answer of version 6, as the ledger records them; null at each other version and when no answer came. */
+  readonly languageFailures: readonly LanguageFailure[] | null;
 }
 
 /** The characters of every text an answer holds, as Unicode code points, keys left out: how much the writer wrote. */
@@ -205,7 +214,7 @@ export interface WriterReplayOptions {
   readonly executableArgs?: readonly string[];
   /** The roles directory whose writer prompt the replay runs with. Its policy gives the launch settings only on another runtime than the run's writer ran on, or for a run that recorded no writer launch. */
   readonly rolesRoot: string;
-  /** The version of the answer to ask for: 4, or the version the run was configured for; by default the run's own where its answer writes the whole review, and 4 for any other run. */
+  /** The version of the answer to ask for: 4, the version the run was configured for, or 6 for a run configured for 5; by default the run's own where its answer writes the whole review, and 4 for any other run. */
   readonly version?: ExplanationVersion;
   /** The language to ask the writer to write in, as a language tag: the run's by default. */
   readonly language?: string;
@@ -234,7 +243,8 @@ export interface WriterReplayOutcome {
  * inside it or holding anything; build the prompt with the roles given and
  * the task of the version asked for, in the language asked for; then, unless only printing the task,
  * launch one writer, check its answer as the explanation phase would, and
- * write the answer and the facts. The prompt and the answer are written as
+ * write the answer, at version 6 the answer the checks keep, and the
+ * facts. The prompt and the answer are written as
  * they are made. Nothing is appended to the recorded run's ledger.
  */
 export async function replayWriter(options: WriterReplayOptions): Promise<WriterReplayOutcome> {
@@ -248,7 +258,9 @@ export async function replayWriter(options: WriterReplayOptions): Promise<Writer
   const evidence = new EvidenceStore(join(root, evidenceDirectoryName));
   const configured = explanationVersionOf(review);
   const version = options.version ?? (writesReview(configured) ? configured : 4);
-  if (version !== 4 && version !== configured) throw new ReplayRefusedError(`Run ${state.id} was configured for the writer's answer of version ${String(configured)}, so the replay asks it for that version or for version 4, not for version ${String(version)}`);
+  // An answer of version 6 is one of version 5 with the short texts, so a run configured for 5 has all that its task and its checks read.
+  const permitted: readonly ExplanationVersion[] = [...new Set<ExplanationVersion>([4, configured, ...(configured === 5 ? [6 as const] : [])])].sort((one, other) => one - other);
+  if (!permitted.includes(version)) throw new ReplayRefusedError(`Run ${state.id} was configured for the writer's answer of version ${String(configured)}, so the replay asks it for version ${listed(permitted.map(String), 'or')}, not for version ${String(version)}`);
   if (scope.pullRequest === null) throw new ReplayRefusedError(`Run ${state.id} reviewed no pull request, so its writer wrote no review to replay`);
 
   const { tree, output } = replayPlaces(state, options, 'where the writer would read the replay\'s files and they would read as changes to the tree; give it an output directory outside the tree');
@@ -322,11 +334,19 @@ export async function replayWriter(options: WriterReplayOptions): Promise<Writer
     const answerText = answered ? `${JSON.stringify(receipt.output, null, 2)}\n` : null;
     if (answerText !== null) write(writerAnswerFileName, answerText);
     let dropped: readonly DroppedPart[] = [];
+    let languageFailures: readonly LanguageFailure[] | null = null;
     if (answered) {
       const context = { worktree: tree, evidence };
-      dropped = writesReview(version)
-        ? mergedForRun(review, version, checkedWrittenAnswers(state, review, context, ids, [receipt.output as WrittenOutput], version)).dropped
-        : mergeAnswers(version, checkedAnswers(state, review, context, ids, receipt.output as AnyWriterOutput), ids).dropped;
+      if (writesReview(version)) {
+        const merged = mergedForRun(review, version, checkedWrittenAnswers(state, review, context, ids, [receipt.output as WrittenOutput], version));
+        dropped = merged.dropped;
+        // The record the run would hold, made in the replay's own store, so the kept answer has the shape that a ledger freezes.
+        const recordedAs = writtenExplanationRecord(version, receipt.workerId, merged, replay.evidence, language);
+        if (recordedAs.version === 6) {
+          languageFailures = recordedAs.payload.language;
+          write(writerKeptAnswerFileName, replay.evidence.read(recordedAs.payload.answer!).toString('utf8'));
+        }
+      } else dropped = mergeAnswers(version, checkedAnswers(state, review, context, ids, receipt.output as AnyWriterOutput), ids).dropped;
     }
     const settled = settledWorkers(replay.fold(run.id)).filter((worker) => worker.launch.workerId === receipt.workerId);
     const spend = spendOf(settled, adapter);
@@ -349,10 +369,12 @@ export async function replayWriter(options: WriterReplayOptions): Promise<Writer
       seconds: spend.seconds,
       costUsd: spend.costUsd,
       failed: dropped.map((part) => ({ part: partNameOf(part), failures: part.failures })),
+      languageFailures,
     };
     write(writerFactsFileName, `${JSON.stringify(facts, null, 2)}\n`);
     log(`the writer ${receipt.outcome === 'completed' ? 'answered' : `ended ${receipt.outcome}: ${receipt.error ?? 'no reason recorded'}`} in ${String(spend.seconds)} s, ${spend.costUsd === null ? 'no cost reported' : `${spend.costUsd.toFixed(2)} USD`}${facts.answerBytes === null ? '' : `, an answer of ${String(facts.answerBytes)} bytes`}`);
     for (const part of facts.failed) log(`would drop ${part.part}: ${part.failures.join('; ')}`);
+    if (languageFailures !== null) log(`the short texts that the checks keep have ${counted(languageFailures.length, 'failure', 'failures')} of the language; the kept answer is at ${join(output, writerKeptAnswerFileName)}`);
     return { runId: state.id, facts };
   } finally {
     replay.close();
