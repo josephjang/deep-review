@@ -171,7 +171,7 @@ describe('the explanation of a run that assesses (TD9 of the risk of a change)',
     const at4 = withWriter({});
     const index = at4.events.findIndex((event) => event.kind === 'explanation.recorded');
     at4.events[index] = { ...at4.events[index]!, version: 4 };
-    refuses(at4, /records an explanation at version 4, which a run configured at review\.configured@15 or @16 records at version 5/);
+    refuses(at4, /records an explanation at version 4, which a run configured at review\.configured@15 or later records at version 5/);
   });
 
   it('drops what is at stake only where an assessment was recorded, and with no answer does', () => {

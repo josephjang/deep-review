@@ -16,7 +16,7 @@ import { postedReviewOf, recordedMinorOf, recordedPolicyOf } from '../../src/che
 import { conditionsOf } from '../../src/checkpoint/review-fold.ts';
 import { permittedBy, rejectedEntries, relatedTrees, resolvedEntries } from '../../src/checkpoint/related-state.ts';
 import type { ArtifactReference } from '../../src/evidence/store.ts';
-import { frozenWrittenAnswerOf, recordedAnswerOf } from '../../src/review/explanation.ts';
+import { findingsAccepted, frozenWrittenAnswerOf, partNameOf, recordedAnswerOf, shortLanguageFailures } from '../../src/review/explanation.ts';
 import { settingOf } from '../../src/config/record.ts';
 import { answerPhases, fixPhases } from '../../src/review/vocabulary.ts';
 
@@ -780,6 +780,31 @@ describe('golden checkpoints', () => {
       const older = runs.find((candidate) => candidate.worktree === '/fixture/minor-findings')!;
       assert.equal(recordedFormOf(older.review!), null, 'a run at version 24 recorded no form');
       assert.deepEqual(prepared.places, older.publications[0]!.prepared.places);
+      assert.equal(postedReviewOf(run)?.state, 'COMMENTED');
+    });
+  }
+
+  // The run of the form requests, which every fixture from schema-1-34 on holds (R9, R13, R17, TD6, TD10 of the review that gives requests).
+  for (const name of fixtures.filter((fixture) => Number(fixturePattern.exec(fixture)![2]) >= 34)) {
+    it(`folds ${name}'s run configured at version 27 with the form requests: the short texts with one failure of the language and one dropped piece, and a publication that leaves 2 findings out`, () => {
+      const copy = join(sandbox, name);
+      cpSync(join(fixturesRoot, name), copy, { recursive: true });
+      const checkpoint = Checkpoint.open(copy, { engine: 'golden-test' });
+      opened.push(checkpoint);
+      const run = checkpoint.foldRuns().find((candidate) => candidate.worktree === '/fixture/requests-form');
+      assert.ok(run?.review != null, 'the fixture holds /fixture/requests-form');
+      assert.deepEqual(recordedFormOf(run.review), { value: 'requests', layer: 'repository' });
+      const versions = checkpoint.ledger.events(run.id).filter((row) => row.kind === 'review.configured' || row.kind === 'explanation.recorded' || row.kind.startsWith('publish.')).map((row) => [row.kind, row.version]);
+      assert.deepEqual(versions, [['review.configured', 27], ['explanation.recorded', 6], ['publish.prepared', 6], ['publish.posted', 2]]);
+      assert.deepEqual(run.explanation?.language, [{ part: 'short-finding', finding: 'SCAN-4', field: 'problem', rule: 'sentence-length' }]);
+      assert.deepEqual(run.explanation?.dropped.map(partNameOf), ['short-finding SCAN-3']);
+      const answer = frozenWrittenAnswerOf(run.explanation!, checkpoint.evidence);
+      assert.deepEqual([answer?.short?.findings.map((entry) => entry.id), answer?.short?.accepted.map((entry) => entry.id)], [['SCAN-4', 'SCAN-1'], ['SCAN-2']]);
+      assert.deepEqual(shortLanguageFailures(answer!.short!, 'en'), run.explanation?.language, 'the check of today gives the recorded failure');
+      assert.deepEqual(findingsAccepted(run.review), ['SCAN-2']);
+      const { prepared } = run.publications[0]!;
+      assert.equal('form' in prepared ? prepared.form : null, 'requests');
+      assert.deepEqual(prepared.places.map((place) => [place.finding, place.place, place.reason]), [['SCAN-4', 'line', 'on-the-diff'], ['SCAN-3', 'line', 'on-the-diff'], ['SCAN-2', 'body', 'left'], ['SCAN-1', 'not-in-the-review', 'on-the-diff'], ['SCAN-5', 'not-in-the-review', 'left']]);
       assert.equal(postedReviewOf(run)?.state, 'COMMENTED');
     });
   }

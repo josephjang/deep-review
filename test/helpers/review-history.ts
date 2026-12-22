@@ -1371,11 +1371,18 @@ export function withOwners(history: History, owners: readonly string[] = ownerLi
  * The same history as a run configured at `review.configured@27` (TD1,
  * TD2 of the review that gives requests): a configuration at version 26
  * recorded at version 27, with its settings at version 14 of the record,
- * whose form of the review is `form`, set by `layer`.
+ * whose form of the review is `form`, set by `layer`. With `requests`, an
+ * explanation at version 5 is recorded at version 6, with no failure of the
+ * language, since the writer of such a run gives the short texts too.
  */
 export function withForm(history: History, form: PublishForm = 'report', layer = 'repository'): History {
   const result = new History();
   for (const event of history.events) {
+    if (event.kind === 'explanation.recorded' && form === 'requests') {
+      assert.equal(event.version, 5, 'a run at version 26 recorded its explanation at version 5');
+      result.add(event.kind, { ...(event.payload as Record<string, unknown>), language: [] }, 6);
+      continue;
+    }
     if (event.kind !== 'review.configured') {
       result.add(event.kind, event.payload, event.version);
       continue;

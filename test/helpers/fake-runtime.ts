@@ -135,6 +135,9 @@ const writtenFormWords = 'Return `core`, `conditions`, `summary`, `areas`, `find
 /** The words a writer's task ends with when it answers in the fifth form, which adds what is at stake in the change (TD9 of the risk of a change). */
 const riskFormWords = 'Return `core`, `risk`, `conditions`, `summary`, `areas`, `findings`, `left`, `refuted` and `notExamined`';
 
+/** The words that follow the parts of the fifth form in the last line of a writer's task that also asks for the short texts of the form `requests` (TD5 of the review that gives requests). */
+const shortFormWords = 'as your role prompt defines them, and `short` as';
+
 /** The conditions a writer's task asks it to explain, by name, none when it asks for none. */
 const conditionsOf = (prompt: string): string[] => [...prompt.matchAll(/^- `(public-interface|wide-effect)`, /gm)].map((match) => match[1]!);
 
@@ -207,6 +210,42 @@ function riskFormAnswer(output: Record<string, unknown>, prompt: string): Record
   const facts = [...prompt.matchAll(/^- fact (\d+) not confirmed: /gm)].map((match) => `fake: fact ${match[1]!} in plain words.`);
   const risk = prompt.includes('so give `risk` as null') ? null : { text: 'fake: what is at stake in the change, and why.', unconfirmed: facts };
   return { ...writtenFormAnswer(output, prompt), risk: Object.hasOwn(output, 'risk') ? output.risk : risk };
+}
+
+/**
+ * A writer's answer in the sixth form, from one scripted in an earlier form
+ * (`riskFormAnswer`): the short texts of the form `requests`, unless the
+ * script gives them. It has one place to look for each condition the task
+ * lists, one sentence for each fact not confirmed, an entry for each
+ * finding the answer explains, with the fields its decision needs, and one
+ * for each finding that the change accepts.
+ */
+function shortFormAnswer(output: Record<string, unknown>, prompt: string): Record<string, unknown> {
+  const written = riskFormAnswer(output, prompt);
+  if (Object.hasOwn(output, 'short')) return { ...written, short: output.short };
+  const dueFor = (field: string): string[] => listedIds(prompt, new RegExp(`^ *- \`${field}\`: .*Give it for (.+?), and give null for each other finding\\.$`, 'm'));
+  const unconfirmed = dueFor('unconfirmed');
+  const departures = dueFor('departure');
+  const choices = dueFor('choice');
+  const lookAt = /^- a reason: .* \(files: ([^,)]+)/m.exec(prompt)?.[1] ?? 'src/a.ts';
+  const explained = (written.findings as readonly { readonly id: string; readonly explanation: { readonly fix: unknown; readonly ask: { readonly options: readonly { readonly number: number }[] } | null } | null }[]).filter((entry) => entry.explanation !== null);
+  return {
+    ...written,
+    short: {
+      change: 'This is the short text of the change.',
+      look: conditionsOf(prompt).map((condition) => ({ path: lookAt, name: null, text: `This is the place of ${condition}.`, condition })),
+      risk: [...prompt.matchAll(/^- fact (\d+) not confirmed: /gm)].map((match) => `This is fact ${match[1]!} of the risk.`),
+      findings: explained.map(({ id, explanation }) => ({
+        id,
+        title: `This is the short title of ${id}`,
+        problem: `This is the short problem of ${id}.`,
+        unconfirmed: unconfirmed.includes(id) ? `Is the fact of ${id} true?` : null,
+        fix: explanation!.fix === null ? null : { request: `Make the change of ${id}.`, done: `the test of ${id} passes.`, departure: departures.includes(id) ? `This is the rule of ${id}.` : null, choice: choices.includes(id) ? `This is the choice of ${id}.` : null },
+        ask: explanation!.ask === null ? null : { question: `Which option is correct for ${id}?`, options: explanation!.ask.options.map(({ number }) => ({ number, means: `This is option ${String(number)}.`, cost: 'This is its cost.', rule: 'This is its rule.' })), recommendation: 'This is the reason.' },
+      })),
+      accepted: listedIds(prompt, /^- `accepted`: one entry for each of these \d+ findings?, by its `id`, and for no other: (.+?)\. /m).map((id) => ({ id, text: `This is the result of ${id}.` })),
+    },
+  };
 }
 
 /**
@@ -563,7 +602,8 @@ export async function applyEdits(host: FakeHost, edits: readonly ScriptEdit[], p
  * of the change also gives the core and the conditions
  * (`coreFormAnswer`), and one of a run whose writer writes the review
  * answers in the fourth form (`writtenFormAnswer`), or in a run that
- * assesses the risk in the fifth (`riskFormAnswer`). The triage of a run
+ * assesses the risk in the fifth (`riskFormAnswer`), or in a run of the
+ * form `requests` in the sixth (`shortFormAnswer`). The triage of a run
  * that assesses the risk of its change gives an account with no condition,
  * so a scripted account loses the ones it names.
  */
@@ -574,6 +614,7 @@ function answerFor(output: unknown, prompt: string): unknown {
     const noted = (verdict: Record<string, unknown>): object => (!prompt.includes(notesWords) || 'unconfirmed' in verdict ? verdict : { ...verdict, unconfirmed: verdict.verdict === 'PLAUSIBLE' ? { kind: 'fact', text: 'fake: one condition is not settled here.' } : null, authorChoice: null });
     return { ...output, verdicts: (output as { readonly verdicts: readonly Record<string, unknown>[] }).verdicts.map((verdict) => noted('basis' in verdict ? verdict : { ...verdict, basis: 'traced', runs: [] })) };
   }
+  if (prompt.includes(`${riskFormWords} ${shortFormWords}`) && Object.hasOwn(output, 'findings') && Object.hasOwn(output, 'conclusion')) return shortFormAnswer(output as Record<string, unknown>, prompt);
   if (prompt.includes(riskFormWords) && Object.hasOwn(output, 'findings') && Object.hasOwn(output, 'conclusion')) return riskFormAnswer(output as Record<string, unknown>, prompt);
   if (prompt.includes(writtenFormWords) && Object.hasOwn(output, 'findings') && Object.hasOwn(output, 'conclusion')) return writtenFormAnswer(output as Record<string, unknown>, prompt);
   if (prompt.includes(coreFormWords) && Object.hasOwn(output, 'findings') && Object.hasOwn(output, 'conclusion')) return coreFormAnswer(output as Record<string, unknown>, prompt);

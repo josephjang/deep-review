@@ -128,10 +128,10 @@ describe('the explanation of a run that assesses the risk of its change', () => 
     assert.ok(task.includes('### The commit messages of the change') && task.includes('### The counts of the run'), 'and keeps what version 4 gives');
   });
 
-  it('is a part of version 5 alone, whose facts an answer of an earlier version of the same run does not restate', () => {
+  it('is a part of version 5 and later, whose facts an answer of an earlier version of the same run does not restate', () => {
     const review = explaining().review();
-    assert.deepEqual(versionHasRisk, { 1: false, 2: false, 3: false, 4: false, 5: true });
-    assert.deepEqual(([1, 2, 3, 4, 5] as const).map((version) => riskFactsOf(review, version)), [null, null, null, null, 1]);
+    assert.deepEqual(versionHasRisk, { 1: false, 2: false, 3: false, 4: false, 5: true, 6: true });
+    assert.deepEqual(([1, 2, 3, 4, 5, 6] as const).map((version) => riskFactsOf(review, version)), [null, null, null, null, 1, 1]);
     assert.equal(riskFactsOf(explaining(assessorFails).review(), 5), null, 'a failed assessment has no fact to restate');
   });
 

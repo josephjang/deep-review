@@ -13,7 +13,7 @@
  * form. A failure removes no text and starts no second writer (PD16).
  */
 import { codeSpans } from './markdown.ts';
-import { languageRules, type LanguageRule } from './vocabulary.ts';
+import { languageRules, type LanguageRule, type ShortField } from './vocabulary.ts';
 
 /** The limits of one text (Table 6 of the requirements): its characters, its sentences and, for a text with a limit of its own, the words of a sentence in English. */
 export interface TextLimits {
@@ -21,6 +21,25 @@ export interface TextLimits {
   readonly sentences?: number;
   readonly englishWords?: number;
 }
+
+/** The limits of each short text of the writer (Table 6 of the requirements), by its field. The task of the writer gives them, and the engine counts them (TD12). */
+export const shortLimits = {
+  change: { characters: 400, sentences: 2 },
+  text: { characters: 300 },
+  risk: { characters: 200, sentences: 1 },
+  title: { characters: 120, sentences: 1 },
+  problem: { characters: 600 },
+  unconfirmed: { characters: 300 },
+  request: { characters: 300, englishWords: 20 },
+  done: { characters: 200, sentences: 1, englishWords: 16 },
+  departure: { characters: 400 },
+  choice: { characters: 300 },
+  question: { characters: 300 },
+  means: { characters: 200 },
+  cost: { characters: 200 },
+  rule: { characters: 200 },
+  recommendation: { characters: 300 },
+} as const satisfies Readonly<Record<ShortField, TextLimits & { readonly characters: number }>>;
 
 /** What takes the place of a code span before the count: one word, which fails no rule. */
 const spanWord = 'code';

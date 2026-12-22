@@ -472,7 +472,7 @@ export const verdictBasisWords: Readonly<Record<VerdictBasis, string>> = {
  * change could not drop what is at stake in the change, `risk`, which
  * `reviewVocabularyV15` keeps.
  */
-export const explanationParts = ['conclusion', 'areas', 'refuted', 'finding', 'core', 'conditions', 'left', 'not-examined', 'risk'] as const;
+export const explanationParts = ['conclusion', 'areas', 'refuted', 'finding', 'core', 'conditions', 'left', 'not-examined', 'risk', 'short-change', 'short-look', 'short-risk', 'short-finding', 'short-accepted'] as const;
 export type ExplanationPart = (typeof explanationParts)[number];
 
 /**
@@ -484,6 +484,16 @@ export type ExplanationPart = (typeof explanationParts)[number];
  */
 export const languageRules = ['length', 'sentences', 'sentence-length', 'word', 'semicolon', 'contraction', 'name'] as const;
 export type LanguageRule = (typeof languageRules)[number];
+
+/**
+ * The fields of the short texts of the writer (R13 of the review that
+ * gives requests; Table 1 of its design), each named as the part `short`
+ * of the answer names it: `text` is the text of a place to look and of
+ * what the change accepts. The record names a failure of the language by
+ * its field.
+ */
+export const shortFields = ['change', 'text', 'risk', 'title', 'problem', 'unconfirmed', 'request', 'done', 'departure', 'choice', 'question', 'means', 'cost', 'rule', 'recommendation'] as const;
+export type ShortField = (typeof shortFields)[number];
 
 /**
  * The conditions of principle 8 that a worker judges from the code and

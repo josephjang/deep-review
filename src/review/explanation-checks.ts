@@ -10,12 +10,12 @@ import { repositoryPath } from '../related/paths.ts';
 import type { ScopeState } from '../checkpoint/events.ts';
 import { conditionsOf, type ExplanationVersion, type JudgedConditions, type ReviewState } from '../checkpoint/review-fold.ts';
 import { blobsRaw, treeEntries, type TreeEntry } from '../scope/git.ts';
-import type { Account, AnyWriterOutput, Area, CitedLines, ConditionSentence, Conclusion, Core, FindingExplanation, FindingExplanationV4, LeftLine, RefutedLine, RiskText, UnexplainedFinding, WriterAsk, WriterFix } from './explanation.ts';
+import type { Account, AnyWriterOutput, Area, CitedLines, ConditionSentence, Conclusion, Core, FindingExplanation, FindingExplanationV4, LeftLine, RefutedLine, RiskText, ShortAccepted, ShortAnswer, ShortFinding, ShortLook, UnexplainedFinding, WriterAsk, WriterFix } from './explanation.ts';
 import { idsIn } from './finding-names.ts';
 import { codeSpans, counted } from './markdown.ts';
-import type { CitedSide, WriterOutputV4, WriterOutputV5 } from './schemas.ts';
+import type { CitedSide, WriterOutputV4, WriterOutputV5, WriterOutputV6 } from './schemas.ts';
 import { truncated } from './steps.ts';
-import { changeConditions, verdicts, type ChangeConditionName } from './vocabulary.ts';
+import { changeConditions, verdicts, type ChangeConditionName, type ShortField } from './vocabulary.ts';
 
 /**
  * What an answer of version 2 is held to beyond the findings it explains
@@ -723,15 +723,49 @@ export interface WrittenAnswerCheckInput {
   readonly decided: ReadonlyMap<string, DecisionFacts>;
   readonly left: readonly string[];
   readonly unconfirmed: number | null;
+  /** What the run holds the short texts of an answer of version 6 to; absent for an answer of version 4 or 5, which has none. */
+  readonly short?: ShortCheckInput;
 }
 
 /**
- * An answer of version 4 or 5 checked part by part (TD2, TD7 of the review in
+ * What the short texts of an answer of version 6 are held to beyond the
+ * facts of the other parts (Table 3 of the design of the review that
+ * gives requests): the findings that the change accepts
+ * (`acceptedByTheChange`), by id in rank order; the findings to explain
+ * whose decision left a choice open; the count of the facts not confirmed
+ * of the risk, 0 in a run with no recorded assessment; and the paths that
+ * the change removed, which the head does not hold and a person can still
+ * be told to look at.
+ */
+export interface ShortCheckInput {
+  readonly accepted: readonly string[];
+  readonly openChoices: ReadonlySet<string>;
+  readonly unconfirmed: number;
+  readonly removed: ReadonlySet<string>;
+}
+
+/**
+ * The part `short` of an answer of version 6 checked piece by piece (TD5
+ * of the review that gives requests), each piece kept or dropped alone. A
+ * finding that the same answer marks unexplained has null, since the
+ * answer has no short texts for it to give.
+ */
+export interface CheckedShort {
+  readonly change: CheckedPart<string>;
+  readonly look: CheckedPart<ShortLook[]>;
+  readonly risk: CheckedPart<string[]>;
+  readonly findings: ReadonlyMap<string, CheckedPart<ShortFinding> | null>;
+  readonly accepted: ReadonlyMap<string, CheckedPart<ShortAccepted>>;
+}
+
+/**
+ * An answer of version 4 to 6 checked part by part (TD2, TD7 of the review in
  * the writer's words): the core, the conditions, the summary, which keeps
  * the part name `conclusion` as the text that names the areas, the areas,
  * each finding to explain by id, the findings left as is, the refuted
- * lines and what the review did not examine; and what is at stake in the
- * change, null where it is no part of the answer.
+ * lines and what the review did not examine; what is at stake in the
+ * change, null where it is no part of the answer; and the short texts,
+ * null in an answer of version 4 or 5.
  */
 export interface CheckedWrittenAnswer {
   readonly core: CheckedPart<Core>;
@@ -743,7 +777,8 @@ export interface CheckedWrittenAnswer {
   readonly refuted: CheckedPart<RefutedLine[]>;
   readonly notExamined: CheckedPart<string>;
   readonly risk: CheckedPart<RiskText> | null;
-  /** The ids of the entries of `findings` that name no finding to explain: refused, so never kept, and they cost no part. */
+  readonly short: CheckedShort | null;
+  /** The ids of the entries of `findings` that name no finding to explain, and of the entries of the short texts that name no finding they are asked for: refused, so never kept, and they cost no part. */
   readonly strays: readonly string[];
 }
 
@@ -794,18 +829,25 @@ function checkLeft(lines: readonly LeftLine[], leftIds: readonly string[], actin
   ];
 }
 
-/** The failures of the options of a question against the count its decision records: one entry for each, numbered from 1, each number once, each with what it means, what it costs and its rule. */
-function optionFailures(id: string, ask: WriterAsk, recorded: number): string[] {
+/** The failures of the numbers of a question's options against the count its decision records: one entry for each, numbered from 1, each number once; `what` names the question. */
+function optionNumberFailures(what: string, ask: WriterAsk, recorded: number): string[] {
   const expected = Array.from({ length: recorded }, (_, index) => index + 1);
   const numbers = ask.options.map((option) => option.number);
   const range = `the decision records options 1 to ${String(recorded)}`;
   return [
-    ...expected.filter((number) => !numbers.includes(number)).map((number) => `the question of ${id} gives no option ${String(number)}; ${range}`),
+    ...expected.filter((number) => !numbers.includes(number)).map((number) => `${what} gives no option ${String(number)}; ${range}`),
     ...expected.flatMap((number) => {
       const count = numbers.filter((given) => given === number).length;
-      return count > 1 ? [`the question of ${id} gives option ${String(number)} ${String(count)} times, and an option has one entry`] : [];
+      return count > 1 ? [`${what} gives option ${String(number)} ${String(count)} times, and an option has one entry`] : [];
     }),
-    ...[...new Set(numbers)].filter((number) => !expected.includes(number)).map((number) => `the question of ${id} gives option ${String(number)}, which the decision does not record; ${range}`),
+    ...[...new Set(numbers)].filter((number) => !expected.includes(number)).map((number) => `${what} gives option ${String(number)}, which the decision does not record; ${range}`),
+  ];
+}
+
+/** The failures of the options of a question against the count its decision records: their numbers, and each with what it means, what it costs and its rule. */
+function optionFailures(id: string, ask: WriterAsk, recorded: number): string[] {
+  return [
+    ...optionNumberFailures(`the question of ${id}`, ask, recorded),
     ...ask.options.flatMap((option) => {
       const what = `option ${String(option.number)} of ${id}`;
       return [
@@ -894,17 +936,178 @@ function checkFindingV4(id: string, entries: readonly FindingEntryV4[], lineCoun
   return { value: { id, unexplained: false, title, problem, cases, diagram, checked, kind, action, unconfirmed, fix, ask }, failures };
 }
 
+/** One short text of an answer: the field of Table 1 that holds it, how a failure names it, and the text. */
+export interface ShortText {
+  readonly field: ShortField;
+  readonly what: string;
+  readonly text: string;
+}
+
+/** The text of a field that can be null, or none where the answer gives null. */
+const textOrNone = (field: ShortField, what: string, text: string | null): ShortText[] => (text === null ? [] : [{ field, what, text }]);
+
+/** The short texts of the entry of one finding, in the order of Table 1. */
+function shortFindingTexts({ id, title, problem, unconfirmed, fix, ask }: ShortFinding): ShortText[] {
+  return [
+    { field: 'title', what: `the short title of ${id}`, text: title },
+    { field: 'problem', what: `the short problem of ${id}`, text: problem },
+    ...textOrNone('unconfirmed', `the short \`unconfirmed\` of ${id}`, unconfirmed),
+    ...(fix === null ? [] : [
+      { field: 'request' as const, what: `the request of ${id}`, text: fix.request },
+      { field: 'done' as const, what: `the condition \`done\` of ${id}`, text: fix.done },
+      ...textOrNone('departure', `the short departure of ${id}`, fix.departure),
+      ...textOrNone('choice', `the short choice of ${id}`, fix.choice),
+    ]),
+    ...(ask === null ? [] : [
+      { field: 'question' as const, what: `the short question of ${id}`, text: ask.question },
+      ...ask.options.flatMap((option): ShortText[] => {
+        const what = `the short option ${String(option.number)} of ${id}`;
+        return [
+          { field: 'means', what: `what ${what} means`, text: option.means },
+          { field: 'cost', what: `the cost of ${what}`, text: option.cost },
+          { field: 'rule', what: `the rule of ${what}`, text: option.rule },
+        ];
+      }),
+      { field: 'recommendation' as const, what: `the short recommendation of ${id}`, text: ask.recommendation },
+    ]),
+  ];
+}
+
 /**
- * An answer of version 4 or 5 checked part by part (R2, R3, PD11, TD2, TD7,
+ * The texts of each piece of the short texts, by the piece, each text with
+ * its field (Table 1 of the design of the review that gives requests). The
+ * checks of the facts and the count of the language both read the texts
+ * from here, so no text of a piece escapes either. A piece that `short`
+ * does not have gives no text.
+ */
+export const shortTexts = {
+  change: (change: ShortAnswer['change']): ShortText[] => textOrNone('change', '`short.change`', change),
+  look: (look: ShortAnswer['look']): ShortText[] => (look ?? []).map((item, index) => ({ field: 'text', what: `the text of item ${String(index + 1)} of \`short.look\``, text: item.text })),
+  risk: (risk: ShortAnswer['risk']): ShortText[] => (risk ?? []).map((text, index) => ({ field: 'risk', what: `sentence ${String(index + 1)} of \`short.risk\``, text })),
+  finding: shortFindingTexts,
+  accepted: ({ id, text }: ShortAccepted): ShortText[] => [{ field: 'text', what: `what the change accepts for ${id}`, text }],
+} as const;
+
+/** The failures of a fact that each short text can have (Table 3): it is empty, it holds a verdict of the review outside a code span, or it holds an escaped line break. */
+function shortTextFailures(texts: readonly ShortText[]): string[] {
+  return texts.flatMap(({ what, text }) => [...(blank(text) ? [`${what} is empty`] : []), ...verdictFailures(what, [text.replaceAll(codeSpans, '')]), ...escapedBreakFailures(what, [text])]);
+}
+
+/** The most places to look that the short texts give (R8 of the review that gives requests). */
+export const maxShortLook = 3;
+
+/**
+ * The places to look checked: 3 at most; each path a file at the head, or
+ * one the change removed; each condition one that is true for the run,
+ * with one item; and an item for each true condition but one that the same
+ * answer could not explain from the code, for which `conditions` says what
+ * the code shows.
+ */
+function checkShortLook(look: readonly ShortLook[], conditions: readonly ConditionSentence[], input: WrittenAnswerCheckInput, removed: ReadonlySet<string>): string[] {
+  const held = input.core.held.map((entry) => entry.condition);
+  const unexplained = new Set(conditions.filter((entry) => entry.unexplained !== null).map((entry) => entry.condition));
+  const { missing, repeated, stray } = idCoverage(look.flatMap((item) => item.condition ?? []), held);
+  return [
+    ...(look.length > maxShortLook ? [`\`short.look\` has ${String(look.length)} items, and it has ${String(maxShortLook)} at most`] : []),
+    ...look.flatMap(({ path, name }, index) => {
+      const what = `item ${String(index + 1)} of \`short.look\``;
+      if (!repositoryPath(path)) return [`${what} names ${JSON.stringify(path)}, which is not a path from the root of the repository`];
+      return [
+        ...(input.lineCount('head', path) === null && !removed.has(path) ? [`${what} names ${path}, which is no file at the head and no file that the change removes`] : []),
+        ...(name !== null && blank(name) ? [`the name of ${what} is empty; give null for a place with no name`] : []),
+      ];
+    }),
+    ...stray.map((condition) => `\`short.look\` gives ${condition}, which the ${input.core.judge} did not judge to hold`),
+    ...repeated.map(([condition, count]) => `\`short.look\` gives ${condition} in ${String(count)} items, and a condition has one`),
+    ...missing.filter((condition) => !unexplained.has(condition as ChangeConditionName)).map((condition) => `\`short.look\` has no item for ${condition}, which the ${input.core.judge} judged to hold`),
+    ...shortTextFailures(shortTexts.look([...look])),
+  ];
+}
+
+/** Whether a field that is given only where the decision or the verdict needs it is given there and nowhere else: `missing` says that it is due and absent, and `extra` that it is given and not due. */
+function dueFailures(due: boolean, text: string | null, missing: string, extra: string): string[] {
+  if (due) return text === null ? [missing] : [];
+  return text === null ? [] : [extra];
+}
+
+/**
+ * The short texts of one finding that the review asks about, checked from
+ * the entries the answer gives for its id: one entry; `fix` or `ask` as
+ * the decision says; `unconfirmed`, `departure` and `choice` exactly where
+ * the verdict, the decision and the open choices need them; and the
+ * numbers of the options as the decision records them.
+ */
+function checkShortFinding(id: string, entries: readonly ShortFinding[], facts: DecisionFacts, openChoice: boolean): CheckedPart<ShortFinding> {
+  if (entries.length === 0) return { value: null, failures: [`\`short.findings\` has no entry for ${id}`] };
+  if (entries.length > 1) return { value: null, failures: [`\`short.findings\` has ${String(entries.length)} entries for ${id}, and a finding has one`] };
+  const entry = entries[0]!;
+  const { unconfirmed, fix, ask } = entry;
+  const decided = facts.decision === 'fix' ? { due: fix, other: ask, dueName: 'fix', otherName: 'ask' } : { due: ask, other: fix, dueName: 'ask', otherName: 'fix' };
+  return {
+    value: entry,
+    failures: [
+      ...(decided.due === null ? [`${id} is decided ${decided.dueName} and its entry of \`short.findings\` gives no \`${decided.dueName}\``] : []),
+      ...(decided.other === null ? [] : [`${id} is decided ${decided.dueName} and its entry of \`short.findings\` gives \`${decided.otherName}\`, which only a finding decided ${decided.otherName} has`]),
+      ...dueFailures(facts.unconfirmed, unconfirmed, `the entry of ${id} in \`short.findings\` does not say why its PLAUSIBLE verdict is not confirmed, which its verifier recorded`, `the entry of ${id} in \`short.findings\` gives \`unconfirmed\`, which only a finding whose PLAUSIBLE verdict records why has`),
+      ...(facts.decision !== 'fix' || fix === null ? [] : [
+        ...dueFailures(facts.departs, fix.departure, `${id} departs from a written rule, and its entry of \`short.findings\` does not say the rule, the fact against it and what the fix does`, `${id} departs from no written rule, and its entry of \`short.findings\` gives a \`departure\``),
+        ...dueFailures(openChoice, fix.choice, `${id} has a choice that no decision settled, and its entry of \`short.findings\` does not give it`, `${id} has no choice that the decision left open, and its entry of \`short.findings\` gives a \`choice\``),
+      ]),
+      ...(facts.decision !== 'ask' || ask === null ? [] : optionNumberFailures(`the entry of ${id} in \`short.findings\``, ask, facts.options)),
+      ...shortTextFailures(shortTexts.finding(entry)),
+    ],
+  };
+}
+
+/** What the change accepts for one finding, checked: one entry for its id, and `strays`, the failures that the entries for other ids give each piece. */
+function checkShortAccepted(id: string, entries: readonly ShortAccepted[], strays: readonly string[]): CheckedPart<ShortAccepted> {
+  const own = entries.filter((entry) => entry.id === id);
+  if (own.length === 0) return { value: null, failures: [`\`short.accepted\` has no entry for ${id}`, ...strays] };
+  if (own.length > 1) return { value: null, failures: [`\`short.accepted\` has ${String(own.length)} entries for ${id}, and a finding has one`, ...strays] };
+  return { value: own[0]!, failures: [...shortTextFailures(shortTexts.accepted(own[0]!)), ...strays] };
+}
+
+/**
+ * The short texts of an answer of version 6 checked piece by piece against
+ * the facts of the run (R13, TD5, Table 3 of the review that gives
+ * requests). An entry of `findings` that names no finding the review asks
+ * about is a stray one, as in the other parts; so is an entry of
+ * `accepted` in a run where the change accepts no finding. No failure of
+ * the language is here: the engine counts those after the merge, since
+ * they remove no text (TD6).
+ */
+function checkShort(output: WriterOutputV6, input: WrittenAnswerCheckInput, held: ShortCheckInput, factsOf: (id: string) => DecisionFacts): { readonly short: CheckedShort; readonly strays: readonly string[] } {
+  const { change, look, risk, findings, accepted } = output.short;
+  const unexplained = new Set(output.findings.filter((entry) => entry.explanation === null && entry.unexplained !== null).map((entry) => entry.id));
+  const notAccepted = [...new Set(accepted.map((entry) => entry.id))].filter((id) => !held.accepted.includes(id));
+  const acceptedStrays = notAccepted.map((id) => `\`short.accepted\` names ${JSON.stringify(id)}, which is no finding that the stated intent of the change settled`);
+  return {
+    short: {
+      change: { value: change, failures: [...shortTextFailures(shortTexts.change(change)), ...idsIn(change, input.core.candidates).map((id) => `\`short.change\` names ${id}, an id of this review; it is about the change as submitted, and names no finding or candidate`)] },
+      look: { value: look, failures: checkShortLook(look, output.conditions, input, held.removed) },
+      risk: { value: risk, failures: [...(risk.length === held.unconfirmed ? [] : [`\`short.risk\` has ${String(risk.length)} sentences, and the assessor did not confirm ${counted(held.unconfirmed, 'fact', 'facts')}; give one sentence for each, in their order, and no other`]), ...shortTextFailures(shortTexts.risk(risk))] },
+      findings: new Map(input.ids.map((id) => [id, unexplained.has(id) ? null : checkShortFinding(id, findings.filter((entry) => entry.id === id), factsOf(id), held.openChoices.has(id))])),
+      accepted: new Map(held.accepted.map((id) => [id, checkShortAccepted(id, accepted, acceptedStrays)])),
+    },
+    strays: [...findings.map((entry) => entry.id).filter((id) => !input.ids.includes(id)), ...(held.accepted.length === 0 ? notAccepted : [])],
+  };
+}
+
+/**
+ * An answer of version 4 to 6 checked part by part (R2, R3, PD11, TD2, TD7,
  * TD8 of the review in the writer's words; R11 of the risk of a change):
  * each part of version 3 that
  * it keeps as version 3 checks it; the summary and what the review did
  * not examine said, with no verdict; each finding to explain against its
  * decision; and one entry of `left` for each finding left as is. Every
  * text but a diagram is held to no escaped line break, which version 3
- * is not. No check holds a text to a length (TD7) or to a form (TD8).
+ * is not. No check holds a text to a length (TD7) or to a form (TD8). The
+ * short texts of an answer of version 6 are checked against `input.short`,
+ * each piece alone, so a failure in them never drops one of these parts,
+ * and none of these drops one of them (TD5 of the review that gives
+ * requests).
  */
-export function checkWrittenAnswer(output: WriterOutputV4 | WriterOutputV5, input: WrittenAnswerCheckInput): CheckedWrittenAnswer {
+export function checkWrittenAnswer(output: WriterOutputV4 | WriterOutputV5 | WriterOutputV6, input: WrittenAnswerCheckInput): CheckedWrittenAnswer {
   const entries = new Map(input.ids.map((id): [string, FindingEntryV4[]] => [id, []]));
   const strays: string[] = [];
   for (const entry of output.findings) {
@@ -920,6 +1123,8 @@ export function checkWrittenAnswer(output: WriterOutputV4 | WriterOutputV5, inpu
   };
   const { core, conditions, areas, refuted } = output;
   const risk = 'risk' in output ? output.risk : null;
+  if ('short' in output && input.short === undefined) throw new Error('An answer with the short texts of the form `requests` is checked against the findings the change accepts, the open choices and the facts not confirmed of its run');
+  const short = 'short' in output ? checkShort(output, input, input.short!, facts) : null;
   return {
     core: { value: core, failures: [...checkCore(core, input.core), ...escapedBreakFailures('the core', [core.title, core.what, core.why ?? ''])] },
     conditions: { value: conditions, failures: [...checkConditions(conditions, input.core.held, input.core.judge), ...conditions.flatMap((entry) => escapedBreakFailures(`the entry for ${entry.condition}`, [entry.explanation ?? '', entry.unexplained ?? '']))] },
@@ -930,6 +1135,7 @@ export function checkWrittenAnswer(output: WriterOutputV4 | WriterOutputV5, inpu
     refuted: { value: refuted, failures: [...checkRefuted(refuted, refutedIds), ...refuted.flatMap((line) => escapedBreakFailures(`the refuted line for ${line.id}`, [line.claim, line.why]))] },
     notExamined: { value: output.notExamined, failures: checkText('what the review did not examine', output.notExamined) },
     risk: input.unconfirmed === null ? null : { value: risk, failures: checkRisk(risk, input.unconfirmed, input.core.candidates) },
-    strays,
+    short: short?.short ?? null,
+    strays: short === null ? strays : [...new Set([...strays, ...short.strays])],
   };
 }

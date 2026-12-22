@@ -176,6 +176,22 @@ export function shownChoiceLines(candidates: readonly CandidateChoice[], settled
     : [...verifiers.map((choice) => `        the verifier's choice for the author: ${said(choice)}`), `        ${label}: ${settledChoiceWords(said(entry.choice), entry.by, said(entry.source))}`]));
 }
 
+/**
+ * Whether `entry` is a finding of the exception of R9 of the review that
+ * gives requests: a critical or major finding that deep-review leaves
+ * because the stated intent of the change settled its choice. The change
+ * then accepts a result that a reader of the pull request must know, so
+ * the form `requests` gives it in the body and asks for nothing. The
+ * decision holds 4 facts for it (TD9): the severity, the kind `leave`,
+ * the reason `intended`, and a settled choice whose step is `intent`. The
+ * task of the writer, the places and the form all ask this; the ledger
+ * has the test in code of its own.
+ */
+export function acceptedByTheChange(review: Pick<ReviewState, 'decisions'>, entry: ReportFinding): boolean {
+  const decision = (review.decisions ?? []).find((candidate) => candidate.id === entry.finding.id);
+  return entry.finding.severity !== 'minor' && decision?.decision === 'leave' && decision.leave.reason === 'intended' && decision.settled.some((choice) => choice.by === 'intent');
+}
+
 /** The number in a candidate id, for an order that puts `RIPPLE-2` before `RIPPLE-10`. */
 const idParts = (id: string): [string, number] => {
   const dash = id.lastIndexOf('-');

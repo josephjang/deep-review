@@ -26,12 +26,12 @@ import { conventionsKnown } from '../checkpoint/survey-state.ts';
 import { EvidenceStore } from '../evidence/store.ts';
 import { ghTokenVariables } from '../github/gh.ts';
 import { changeShapeOf } from '../review/brief.ts';
-import { checkedAnswers, checkedWrittenAnswers, findingsLeftAsIs, findingsToExplain, mergeAnswers, mergeWrittenAnswers, partNameOf, reviewLanguage, riskFactsOf, writesReview, type AnyWriterOutput } from '../review/explanation.ts';
+import { checkedAnswers, checkedWrittenAnswers, findingsLeftAsIs, findingsToExplain, mergeAnswers, mergedForRun, partNameOf, reviewLanguage, writesReview, type AnyWriterOutput, type WrittenOutput } from '../review/explanation.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
 import { pinnedRole, readPolicy, resolvePolicy, type ResolvedPolicy } from '../review/policy.ts';
 import { composeWorkerPrompt, scopeBlock } from '../review/prompts.ts';
 import { machineContextOf } from '../review/public-text.ts';
-import { writerOutputSchemaOf, type WriterOutputV4, type WriterOutputV5 } from '../review/schemas.ts';
+import { writerOutputSchemaOf } from '../review/schemas.ts';
 import { settledWorkers, spendOf } from '../review/spend.ts';
 import type { ChangeMessages } from '../review/tasks.ts';
 import { singleUnitKey } from '../review/vocabulary.ts';
@@ -325,7 +325,7 @@ export async function replayWriter(options: WriterReplayOptions): Promise<Writer
     if (answered) {
       const context = { worktree: tree, evidence };
       dropped = writesReview(version)
-        ? mergeWrittenAnswers(checkedWrittenAnswers(state, review, context, ids, [receipt.output as WriterOutputV4 | WriterOutputV5], version), ids, [], riskFactsOf(review, version) !== null).dropped
+        ? mergedForRun(review, version, checkedWrittenAnswers(state, review, context, ids, [receipt.output as WrittenOutput], version)).dropped
         : mergeAnswers(version, checkedAnswers(state, review, context, ids, receipt.output as AnyWriterOutput), ids).dropped;
     }
     const settled = settledWorkers(replay.fold(run.id)).filter((worker) => worker.launch.workerId === receipt.workerId);

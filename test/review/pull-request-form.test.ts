@@ -35,7 +35,7 @@ const section = (body: string, heading: string): string => {
 };
 
 /** An answer that kept no part. */
-const empty: WriterAnswer = { core: null, conditions: null, summary: null, areas: null, findings: [], left: null, refuted: null, notExamined: null, risk: null };
+const empty: WriterAnswer = { core: null, conditions: null, summary: null, areas: null, findings: [], left: null, refuted: null, notExamined: null, risk: null, short: null };
 
 describe('the place of a finding (R10, TD4)', () => {
   const placesOf = (decided: readonly unknown[], files: PullRequestFile[]) => placeFindings(run(decided).review(), files, individualValues);
