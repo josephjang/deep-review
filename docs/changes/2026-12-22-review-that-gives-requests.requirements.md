@@ -588,6 +588,7 @@ Table 8. The fixed words of the form `requests`.
 | Note, a different owner | deep-review did not confirm that the 2 owners are in one enterprise | 두 소유자가 같은 엔터프라이즈에 있는지 확인하지 못함 |
 | Note, the repository of the pull request | it is the repository of this pull request | 이 PR의 저장소 |
 | First line of a finding | **Finding {n}: {title}** ({severity}, {checked}) | **지적 사항 {n}: {title}** ({severity}, {checked}) |
+| First line of a finding with no title of the writer, and of a comment that is too long | **Finding {n}** ({severity}, {checked}) | **지적 사항 {n}** ({severity}, {checked}) |
 | Need, an answer | This question waits for an answer. | 미답변 질문입니다. |
 | Need, accept or reject | This fix goes against a written rule. An engineer accepts it or rejects it. | 이 수정은 적힌 규칙과 다릅니다. 엔지니어가 수락하거나 거부합니다. |
 | Need, a choice | The author of the change must make the choice below before the fix. | 수정하기 전에 변경의 작성자가 아래의 선택을 정해야 합니다. |
@@ -616,7 +617,7 @@ Table 8. The fixed words of the form `requests`.
 | Line of a finding that the fix removes | This fix also removes finding {n} ({severity}). | 이 수정으로 지적 사항 {n}({severity})도 없어집니다. |
 | Heading of the findings in the body | Findings with no line comment | 줄 코멘트가 없는 지적 사항 |
 | Notice of the pieces that left | This review is too long for GitHub. The list below gives the texts that are not in it. | 리뷰가 GitHub의 길이 제한을 넘습니다. 이 리뷰에 없는 내용은 아래 목록에 있습니다. |
-| Pieces | the texts of {n} minor findings, the texts of {n} findings with no line comment, the places to look, the titles of the requests, some texts of {n} comments | minor 지적 사항 {n}건의 내용, 줄 코멘트가 없는 지적 사항 {n}건의 내용, 살펴볼 곳, 요청의 제목, 코멘트 {n}건의 일부 내용 |
+| Pieces | the texts of {n} minor findings, the texts of {n} findings with no line comment, the places to look, the titles of the requests, the text of the change, the names and the facts of what this review did not examine, some texts of {n} comments | minor 지적 사항 {n}건의 내용, 줄 코멘트가 없는 지적 사항 {n}건의 내용, 살펴볼 곳, 요청의 제목, 변경에 대한 설명, 이 리뷰가 검토하지 않은 것의 이름과 사실, 코멘트 {n}건의 일부 내용 |
 | Title of the list | Minor findings: {n} | minor 지적 사항: {n}건 |
 | Last line | Run `{run}`. Commits: {range}. deep-review {version}. | 실행 `{run}`. 커밋: {range}. deep-review {version}. |
 
