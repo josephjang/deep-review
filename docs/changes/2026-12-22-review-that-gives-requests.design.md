@@ -620,4 +620,35 @@ No unit test replaces a real run. The acceptance runs of R24 give the first data
 
 ## Verification
 
-No checks have run yet.
+The checks below ran on Linux with Node 26, on the sources of the commit "docs: replace the vision note for a review that gives requests", with `dist/` built from those sources. The acceptance runs of R24 have not run. Thus no real run has used the form `requests`, and no model has written a short text for it. The work has these commits, in this order:
+
+1. "feat(config): add publish.form and record the form of each review" adds the list of the forms, the setting and its description, version 14 of the record of the settings, `review.configured@27`, `recordedFormOf`, `publish.prepared@6` and the golden fixture `schema-1-33`. The schema of the setting accepts only `report`.
+2. "feat(checkpoint): hold the places of the form requests to the run" adds the rules of the reducer for the places of the form `requests`.
+3. "feat(review): add the check of the language of the short texts" adds `languageFailures` and its lists.
+4. "feat(review): ask the writer for the short texts of the form requests" adds version 6 of the answer: the schema, the section of the task, the checks, the merge, `explanation.recorded@6` and the golden fixture `schema-1-34`.
+5. "docs(changes): name the 2 fixtures of the review that gives requests" amends this design.
+6. "feat(review): add the form requests of the posted review" adds the words, the view, the body, the line comment, the places and the order in which the pieces leave.
+7. "docs(changes): add the fixed words that the shortest review needs" amends Table 8 of the requirements.
+8. "feat(review): post the form that the run recorded" makes the setting accept `requests`, and makes `publish`, the dry run and the log use the recorded form.
+9. "test(review): share the pull request of the tests that post a review" moves the pull request of `test/review/publish.test.ts` to a helper.
+10. "feat(replay): replay the writer at version 6 of its answer" changes `npm run replay-writer`.
+11. "feat(replay): add npm run form-of for the 2 forms of one run" adds the script.
+12. "docs(readme): describe the 2 forms of the posted review" changes the README.
+13. "docs(changes): say what form-of prints and which answers it refuses" amends this design.
+14. "chore(dist): rebuild the plugins for the review that gives requests" builds `dist/`.
+15. "docs: replace the vision note for a review that gives requests" adds the new vision note and its Korean copy, and changes the 2 places of `AGENTS.md`.
+16. "docs(changes): record the local checks of the review that gives requests" writes this section.
+
+Each number of a version in this design was free, so the change uses the numbers of the design.
+
+`npm run check` passed: lint, typecheck and 5517 tests. Of these tests, 5504 passed, 13 were skipped and none failed. The 13 skipped tests run only on Windows. `npm run check` also passed at each of the commits 1 to 4, 6 and 8, with 5295, 5303, 5312, 5401, 5501 and 5508 tests, 13 of them skipped each time and none failed. It passed on the sources of commit 13 too, with 5517 tests, 13 of them skipped and none failed. `npm run typecheck` and `npm run lint` passed at each of the commits 9 to 15.
+
+`npm run test:contract` passed with 181 tests and no failure.
+
+`npm run verify` passed: both artifacts match `dist/`. The build changes only the bundle of the engine, its hash and the version of the Codex plugin. No file under `skill/` or `roles/` changes.
+
+The golden fixture `schema-1-33` has the run `/fixture/publish-form`, which records `report`. The fixture `schema-1-34` has that run and the run `/fixture/requests-form`, which records `requests` from the file of its repository. The second run has an `explanation.recorded@6` record with one failure of the language and one dropped piece. Its `publish.prepared@6` record gives a major fix and a question the place `line`, and it gives the finding of the exception of R9 the place `body`. A minor fix with the value `counted` and a finding with the reason `settled` have the place `not-in-the-review`. Each older fixture still opens and folds, and no older run records a form.
+
+For R2, `test/review/explanation-v6.test.ts` compares the task of the writer of a run at version 26 with the task of the same run at version 27 with `report`, and the bytes are the same. `test/review/publish-form.test.ts` compares the body, each comment and each place of 2 such runs, for each value of the settings of the minor findings. These tests run in one engine, so they do not take the place of part 6 of R24. No test of a text that the form `report` posts changes its expected text. Some exact expectations of the dry run and of the log in `test/review/publish.test.ts` get the line that names the form (R18).
+
+Among the other new tests, `test/checkpoint/form-fold.test.ts` appends each record that the reducer must refuse, and it folds an approval of each approving policy at `publish.prepared@6`. `test/review/language-rules.test.ts` has the texts for each rule of Table 2. `test/review/explanation-v6.test.ts` also has the task, each failure of Table 3, the merge and the rows of Table 4. `test/review/requests-body.test.ts`, `test/review/requests-comment.test.ts` and `test/review/requests-gaps.test.ts` render the parts of the review. `test/review/requests-places.test.ts` gives the places for each pair of values of the minor settings. `test/review/requests-fit.test.ts` makes a body and a comment too long, and `test/review/requests-words.test.ts` applies the check of the language to the fixed words and to rendered reviews in the 2 languages. `test/replay/form-of.test.ts` runs the script on runs that a test posted, and `test/replay/writer.test.ts` replays a writer at version 6 with a runtime that starts no model.
