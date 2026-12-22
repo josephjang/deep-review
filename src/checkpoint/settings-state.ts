@@ -5,7 +5,7 @@
  * settings all read, so a change to the precedence of the fix side or to
  * what counts as recorded reaches them alike.
  */
-import type { ExistingResponse, Severity } from '../review/vocabulary.ts';
+import type { ExistingResponse, PublishForm, Severity } from '../review/vocabulary.ts';
 import type { ReviewConfiguration, SettingsRecorded } from './events.ts';
 
 /** The layer a record names for a setting. */
@@ -86,3 +86,21 @@ export const recordsResponses = (configuration: Pick<ReviewConfiguration, 'setti
  * when a newer engine resumes it (R29).
  */
 export const carriesJudgments = (configuration: Pick<ReviewConfiguration, 'settings' | 'fixSettings'>): boolean => recordsResponses(configuration) && recordedSetting(configuration, 'review.approval') !== undefined;
+
+/** The form of the posted review as a run recorded it, with its layer. */
+export interface RecordedForm {
+  readonly value: PublishForm;
+  readonly layer: RecordedLayer;
+}
+
+/**
+ * The form of the posted review that a run recorded (R1, R19 of the review
+ * that gives requests): a run configured at `review.configured@27`, or
+ * null for each other run, whose review has the form `report`. It is here
+ * and not beside `recordedMinorOf` in `publish-fold.ts`, since
+ * `review-fold.ts`, which `publish-fold.ts` imports, reads it too.
+ */
+export function recordedFormOf(review: { readonly configuration: Pick<ReviewConfiguration, 'settings' | 'fixSettings'> }): RecordedForm | null {
+  const recorded = recordedSetting(review.configuration, 'publish.form');
+  return recorded === undefined ? null : { value: recorded.value as PublishForm, layer: recorded.layer };
+}

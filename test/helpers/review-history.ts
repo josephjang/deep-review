@@ -8,7 +8,7 @@ import { foldRun, type DecodedEvent, type RunState } from '../../src/checkpoint/
 import { normalizeFileName } from '../../src/review/locations.ts';
 import { responsesRecord, type Responses } from './demand.ts';
 import type { ReviewState } from '../../src/checkpoint/review-fold.ts';
-import { answerPhases, baseSkipReasons, finderAngles, fixPhases, type BaseSkipReason, type MinorValue } from '../../src/review/vocabulary.ts';
+import { answerPhases, baseSkipReasons, finderAngles, fixPhases, type BaseSkipReason, type MinorValue, type PublishForm } from '../../src/review/vocabulary.ts';
 
 export const reference = (fill: string, bytes = 1): { sha256: string; bytes: number } => ({ sha256: fill.repeat(64), bytes });
 export const worker = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -1366,6 +1366,30 @@ export function withOwners(history: History, owners: readonly string[] = ownerLi
   }
   return result;
 }
+
+/**
+ * The same history as a run configured at `review.configured@27` (TD1,
+ * TD2 of the review that gives requests): a configuration at version 26
+ * recorded at version 27, with its settings at version 14 of the record,
+ * whose form of the review is `form`, set by `layer`.
+ */
+export function withForm(history: History, form: PublishForm = 'report', layer = 'repository'): History {
+  const result = new History();
+  for (const event of history.events) {
+    if (event.kind !== 'review.configured') {
+      result.add(event.kind, event.payload, event.version);
+      continue;
+    }
+    const payload = event.payload as { readonly settings: { readonly values: Record<string, unknown>; readonly layers: Record<string, unknown> } };
+    assert.equal(event.version, 26, 'a run configured at version 27 was configured at version 26 before');
+    result.add(event.kind, { ...payload, settings: { ...payload.settings, values: { ...payload.settings.values, 'publish.form': form }, layers: { ...payload.settings.layers, 'publish.form': layer } } }, 27);
+  }
+  return result;
+}
+
+/** The run of `minorPullRequest` configured at version 27 with `form`, set by the repository's file, and the empty owner list. */
+export const formPullRequest = (form: PublishForm = 'report', minor: MinorSettings = {}, decided: readonly Record<string, unknown>[] = originDecisions, policy = 'clean', assess: (history: History) => History = lowRisk): History =>
+  withForm(withOwners(minorPullRequest(minor, decided, policy, assess), []), form);
 
 /** A run configured with the owner list and, unless `permitted` gives it a value, the empty permitted list, up to the configuration: a read-only run of a pull request at version 26, or a fix run at version 25. */
 export const ownersConfigured = (owners: readonly string[] = ownerList, permitted: readonly string[] = [], pullRequest = true): History => withOwners(relatedConfigured(permitted, pullRequest), owners);

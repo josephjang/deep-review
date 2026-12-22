@@ -86,6 +86,7 @@ import type {
   ReviewConfigurationV24,
   ReviewConfigurationV25,
   ReviewConfigurationV26,
+  ReviewConfigurationV27,
   ReviewLimits,
   RiskGraded,
   Unconfirmed,
@@ -399,7 +400,8 @@ export interface ReviewState extends AnswerState, OriginState {
    * `review.configured@23`, which prepares each publication at
    * `publish.prepared@4`, or at `review.configured@24`, which prepares
    * each at `publish.prepared@5` with the same limits (R10 of the minor
-   * findings in the posted review); false for every other run. Version 10
+   * findings in the posted review), or later; false for every other run.
+   * Version 10
    * of the record adds no name, so the settings do not show it.
    */
   readonly worstCaseLimits: boolean;
@@ -635,8 +637,11 @@ const configuredV23: Reducer<ReviewConfigurationV23 | ReviewConfigurationV24> = 
  * version 24: the two limits of each policy, and publications prepared at
  * `publish.prepared@5`. A run whose permitted list or whose owner list has
  * a value has the phase `related` (R2 of it).
+ * Version 27 shares this reducer with settings record 14, which also holds
+ * the form of the posted review (R1, TD2 of the review that gives
+ * requests), as its publications are prepared at `publish.prepared@6`.
  */
-const configuredV26: Reducer<ReviewConfigurationV26> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true, worstCaseLimits: true }, '25', payload.settings.values['related.repositories'], payload.settings.values['related.owners']);
+const configuredV26: Reducer<ReviewConfigurationV26 | ReviewConfigurationV27> = (state, payload, event) => explainedConfiguration(state, payload, event, { reportForm: true, coreForm: true, writtenForm: true, assessed: true, worstCaseLimits: true }, '25', payload.settings.values['related.repositories'], payload.settings.values['related.owners']);
 
 /**
  * Version 19 of the configuration: version 17's payload with its settings
@@ -729,7 +734,7 @@ const configuredV10: Reducer<ReviewConfigurationV10> = (state, payload, event) =
  * whose scope names no pull request. `fixVersion` is the version a run that
  * fixes records in its place, which the refusal names.
  */
-function explainedConfiguration(state: RunState | undefined, payload: ReviewConfigurationV10 | ReviewConfigurationV16 | ReviewConfigurationV18 | ReviewConfigurationV20 | ReviewConfigurationV22 | ReviewConfigurationV23 | ReviewConfigurationV24 | ReviewConfigurationV26, event: DecodedEvent, { reportForm, coreForm, writtenForm, assessed, worstCaseLimits = false }: Pick<ConfiguredSteps, 'reportForm' | 'coreForm' | 'writtenForm' | 'assessed' | 'worstCaseLimits'>, fixVersion: '9' | '14' | '17' | '19' | '21' | '25', permitted: readonly string[] | null = null, owners: readonly string[] = []): RunState {
+function explainedConfiguration(state: RunState | undefined, payload: ReviewConfigurationV10 | ReviewConfigurationV16 | ReviewConfigurationV18 | ReviewConfigurationV20 | ReviewConfigurationV22 | ReviewConfigurationV23 | ReviewConfigurationV24 | ReviewConfigurationV26 | ReviewConfigurationV27, event: DecodedEvent, { reportForm, coreForm, writtenForm, assessed, worstCaseLimits = false }: Pick<ConfiguredSteps, 'reportForm' | 'coreForm' | 'writtenForm' | 'assessed' | 'worstCaseLimits'>, fixVersion: '9' | '14' | '17' | '19' | '21' | '25', permitted: readonly string[] | null = null, owners: readonly string[] = []): RunState {
   if (payload.fix) throw invalid(event, `is configured to explain its review in a run that fixes, which records version ${fixVersion}`);
   if (state !== undefined && state.scope !== null && state.scope.pullRequest === null) throw invalid(event, 'is configured to explain its review for a pull request, but its scope names none');
   return configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: true, reportForm, coreForm, writtenForm, assessed, worstCaseLimits }, permitted, owners);
@@ -1286,6 +1291,7 @@ export const reviewReducers = {
   'review.configured@24': configuredV23,
   'review.configured@25': configuredV25,
   'review.configured@26': configuredV26,
+  'review.configured@27': configuredV26,
   'limits.changed@1': limitsChanged,
   'phase.started@1': phaseStarted,
   'phase.started@2': phaseStarted,

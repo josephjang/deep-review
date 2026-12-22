@@ -178,8 +178,8 @@ describe('the context permissions in a run', { concurrency: sandboxConcurrency }
       const history = rows.slice(1, stop).map((row) => {
         const payload = JSON.parse(row.payload) as { settings: { values: Record<string, unknown>; layers: Record<string, unknown> } };
         if (row.kind !== 'review.configured') return { kind: row.kind, version: row.version, payload };
-        // Versions 19 and 20 record neither the context repositories, the owner list nor the settings of the minor findings.
-        for (const name of ['related.context', 'related.owners', 'publish.minor.all', 'publish.minor.fix', 'publish.minor.ask']) {
+        // Versions 19 and 20 record neither the context repositories, the owner list, the settings of the minor findings nor the form of the review.
+        for (const name of ['related.context', 'related.owners', 'publish.minor.all', 'publish.minor.fix', 'publish.minor.ask', 'publish.form']) {
           delete payload.settings.values[name];
           delete payload.settings.layers[name];
         }

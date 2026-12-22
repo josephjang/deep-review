@@ -1291,7 +1291,7 @@ export type ReviewConfigurationV5 = z.infer<typeof reviewConfiguredV5>;
  * of the fix side, or null for a run not continued at that version (R6,
  * R17 of the configuration).
  */
-export type ReviewConfiguration = ReviewConfigurationV5 & { readonly settings: SettingsRecorded | SettingsRecordedV2 | SettingsRecordedV3 | SettingsRecordedV4 | SettingsRecordedV5 | SettingsRecordedV6 | SettingsRecordedV7 | SettingsRecordedV8 | SettingsRecordedV9 | SettingsRecordedV10 | SettingsRecordedV11 | SettingsRecordedV12 | SettingsRecordedV13 | null; readonly fixSettings: FixSettingsRecorded | null };
+export type ReviewConfiguration = ReviewConfigurationV5 & { readonly settings: SettingsRecorded | SettingsRecordedV2 | SettingsRecordedV3 | SettingsRecordedV4 | SettingsRecordedV5 | SettingsRecordedV6 | SettingsRecordedV7 | SettingsRecordedV8 | SettingsRecordedV9 | SettingsRecordedV10 | SettingsRecordedV11 | SettingsRecordedV12 | SettingsRecordedV13 | SettingsRecordedV14 | null; readonly fixSettings: FixSettingsRecorded | null };
 
 /** `phase.started` over the sixteen phases. */
 export const phaseStartedV4 = z.strictObject({
@@ -2859,8 +2859,13 @@ const publishPreparedShapeV1 = {
   secrets: z.number().int().nonnegative(),
 };
 
+/** The places of a publication, as the rules of each version read them. */
+interface PlacedFindings {
+  readonly places: readonly { readonly finding: string; readonly place: string; readonly reason: string }[];
+}
+
 /** The rules of the places of a publication, which versions 1 to 4 of `publish.prepared` keep: each finding has one place, on its line exactly when its line is on the diff. Version 5 keeps `refinePlacesV5` instead, which also lets a minor finding whose line is on the diff take the place `minor-list` or `not-in-the-review`. */
-function refinePlaces(prepared: { readonly places: readonly { readonly finding: string; readonly place: string; readonly reason: string }[] }, context: z.RefinementCtx): void {
+function refinePlaces(prepared: PlacedFindings, context: z.RefinementCtx): void {
   const findings = prepared.places.map((place) => place.finding);
   if (new Set(findings).size !== findings.length) context.addIssue({ code: 'custom', message: 'each finding has one place', path: ['places'] });
   prepared.places.forEach((place, index) => {
@@ -3555,8 +3560,8 @@ export const publishPreparedV2 = z.strictObject({
 });
 export type PublishPreparedV2 = z.infer<typeof publishPreparedV2>;
 
-/** A publication before its post, at any version: version 2 has its event and its approval decision, version 3 has the findings a setting leaves in that decision, and version 4 has the 2 limits of each policy and the policy `minor-ok-any-worst-case` in it. */
-export type PublishPrepared = PublishPreparedV1 | PublishPreparedV2 | PublishPreparedV3 | PublishPreparedV4 | PublishPreparedV5;
+/** A publication before its post, at any version: version 2 has its event and its approval decision, version 3 has the findings a setting leaves in that decision, version 4 has the 2 limits of each policy and the policy `minor-ok-any-worst-case` in it, version 5 has the 4 places of a finding, and version 6 has the form of the review. */
+export type PublishPrepared = PublishPreparedV1 | PublishPreparedV2 | PublishPreparedV3 | PublishPreparedV4 | PublishPreparedV5 | PublishPreparedV6;
 
 /**
  * A publication of version 2 that GitHub made (R8, R15 of the review that
@@ -3971,8 +3976,8 @@ export type ApprovalDecisionRecordV2 = z.infer<typeof approvalDecisionSchemaV2>;
  * left by a setting. A later rule of each version goes here; a rule of
  * one version only goes in its own schema.
  */
-function refineApprovalPublication<Approving extends string>(limitsOf: (policy: Approving) => ApprovalLimits, placesRule: typeof refinePlaces = refinePlaces) {
-  return (prepared: Parameters<typeof refinePlaces>[0] & { readonly event: z.infer<typeof reviewEventSchemaV1>; readonly approval: Omit<ApprovalDecisionRecordV2, 'policy'> & { readonly policy: 'never' | Approving } }, context: z.RefinementCtx): void => {
+function refineApprovalPublication<Approving extends string, Placed extends PlacedFindings = PlacedFindings>(limitsOf: (policy: Approving) => ApprovalLimits, placesRule: (prepared: Placed, context: z.RefinementCtx) => void = refinePlaces) {
+  return (prepared: Placed & { readonly event: z.infer<typeof reviewEventSchemaV1>; readonly approval: Omit<ApprovalDecisionRecordV2, 'policy'> & { readonly policy: 'never' | Approving } }, context: z.RefinementCtx): void => {
     placesRule(prepared, context);
     const problem = approvalProblem(prepared.event, prepared.approval, limitsOf);
     if (problem !== null) context.addIssue({ code: 'custom', message: problem, path: ['approval'] });
@@ -4505,6 +4510,46 @@ export const reviewConfiguredV26 = z.strictObject({ ...reviewConfiguredV4.shape,
 export type ReviewConfigurationV26 = z.infer<typeof reviewConfiguredV26>;
 
 /**
+ * The settings version 14 of the record holds (R1, TD2 of the review that
+ * gives requests): version 13's names with the form of the posted review,
+ * in the registry's order, and the 2 forms it takes. Only a read-only run
+ * of a pull request records them. Frozen here for the reason
+ * `recordedSettingsV1` is: a test holds it equal to the settings registry.
+ */
+export const recordedSettingsV14 = {
+  names: [...recordedSettingsV13.names, 'publish.form'],
+  publishForms: ['report', 'requests'],
+} as const;
+
+const publishFormSchemaV1 = z.enum(recordedSettingsV14.publishForms);
+
+/** Whether a record names the layer of the form of the posted review, which every run that records its value does. */
+const refineFormLayer = (recorded: { readonly layers: Readonly<Partial<Record<string, unknown>>> }, context: z.RefinementCtx): void => {
+  if (recorded.layers['publish.form'] === undefined) context.addIssue({ code: 'custom', message: 'the layer of publish.form is recorded', path: ['layers'] });
+};
+
+/**
+ * Version 14 of the record of the settings (R1, TD2 of the review that
+ * gives requests): version 13's, with the form of the posted review and
+ * its layer. Only a read-only run of a pull request records it, at
+ * `review.configured@27`.
+ */
+export const settingsRecordedV14 = contextSettingsSchema(recordedSettingsV14.names, {
+  ...settingsRecordedV13.shape.values.shape, 'publish.form': publishFormSchemaV1,
+}).superRefine(refineMinorLayers).superRefine(refineOwnersLayer).superRefine(refineFormLayer);
+export type SettingsRecordedV14 = z.infer<typeof settingsRecordedV14>;
+
+/**
+ * `review.configured` of a read-only run of a pull request, with the form
+ * of the posted review (R1, R19, TD2 of the review that gives requests):
+ * version 26's payload with its settings at version 14 of the record. Such
+ * a run prepares each publication at `publish.prepared@6`, whatever the
+ * form.
+ */
+export const reviewConfiguredV27 = z.strictObject({ ...reviewConfiguredV4.shape, settings: settingsRecordedV14 }).superRefine(refineRecordedConfiguration);
+export type ReviewConfigurationV27 = z.infer<typeof reviewConfiguredV27>;
+
+/**
  * The rules of the places of a publication of version 5 (Table 2, R10,
  * TD2 of the minor findings in the posted review): each finding has one
  * place; a finding on its line has its line on the diff; a finding in the
@@ -4513,12 +4558,19 @@ export type ReviewConfigurationV26 = z.infer<typeof reviewConfiguredV26>;
  * reason but `left`. The fold holds the 2 new places to the settings the
  * run recorded.
  */
-function refinePlacesV5(prepared: Parameters<typeof refinePlaces>[0], context: z.RefinementCtx): void {
+function refinePlacesV5(prepared: PlacedFindings, context: z.RefinementCtx): void {
+  refineAcceptedPlaces(prepared, acceptsPlaceV5, context);
+}
+
+/** Whether Table 2 of the minor findings in the posted review accepts a place with its reason. */
+const acceptsPlaceV5 = (place: PlacedFindings['places'][number]): boolean => (place.place === 'line' ? place.reason === 'on-the-diff' : place.place === 'body' ? place.reason !== 'on-the-diff' : place.reason !== 'left');
+
+/** The one rule of versions 5 and 6 of the places: each finding has one place, and `accepts` takes each place with its reason. */
+function refineAcceptedPlaces(prepared: PlacedFindings, accepts: typeof acceptsPlaceV5, context: z.RefinementCtx): void {
   const findings = prepared.places.map((place) => place.finding);
   if (new Set(findings).size !== findings.length) context.addIssue({ code: 'custom', message: 'each finding has one place', path: ['places'] });
   prepared.places.forEach((place, index) => {
-    const accepted = place.place === 'line' ? place.reason === 'on-the-diff' : place.place === 'body' ? place.reason !== 'on-the-diff' : place.reason !== 'left';
-    if (!accepted) context.addIssue({ code: 'custom', message: `a finding has the place ${place.place} with the reason ${place.reason}, which Table 2 does not accept`, path: ['places', index] });
+    if (!accepts(place)) context.addIssue({ code: 'custom', message: `a finding has the place ${place.place} with the reason ${place.reason}, which Table 2 does not accept`, path: ['places', index] });
   });
 }
 
@@ -4541,6 +4593,29 @@ export const publishPreparedV5 = z.strictObject({
   approval: approvalDecisionSchemaV3,
 }).superRefine(refineApprovalPublication((policy: keyof typeof approvalLimitsV2) => approvalLimitsV2[policy], refinePlacesV5));
 export type PublishPreparedV5 = z.infer<typeof publishPreparedV5>;
+
+/**
+ * The rules of the places of a publication of version 6 (R17, TD10 of the
+ * review that gives requests): with the form `report`, the rules of
+ * version 5; with the form `requests`, those rules, and the place
+ * `not-in-the-review` with each reason, so also `left`, for a finding the
+ * review only counts. The fold holds the places to what the run recorded.
+ */
+function refinePlacesV6(prepared: PlacedFindings & { readonly form: (typeof recordedSettingsV14.publishForms)[number] }, context: z.RefinementCtx): void {
+  refineAcceptedPlaces(prepared, prepared.form === 'report' ? acceptsPlaceV5 : (place) => place.place === 'not-in-the-review' || acceptsPlaceV5(place), context);
+}
+
+/**
+ * A publication of a run configured at `review.configured@27`, before its
+ * post (R17, TD2, TD10 of the review that gives requests): version 5's
+ * fields with the form of the posted review, and the places under the rule
+ * of `refinePlacesV6`.
+ */
+export const publishPreparedV6 = z.strictObject({
+  ...publishPreparedV5.shape,
+  form: publishFormSchemaV1,
+}).superRefine(refineApprovalPublication((policy: keyof typeof approvalLimitsV2) => approvalLimitsV2[policy], refinePlacesV6));
+export type PublishPreparedV6 = z.infer<typeof publishPreparedV6>;
 
 /** The most entries the namer's answer holds, and the most a run reads (TD11, PD17 of a review that reads related repositories). */
 export const relatedLimitsV1 = { entries: 20, read: 5, repository: 300, revision: 300, reason: 500, quote: 1000, note: 1000, path: 1000, detail: 300 } as const;
@@ -4810,7 +4885,7 @@ export const eventRegistry = defineRegistry({
   'worker.launched': { 1: { schema: workerLaunchedV1 } },
   'worker.finished': { 1: { schema: workerFinishedV1 } },
   'worker.lost': { 1: { schema: workerLostV1 }, 2: { schema: workerLostV2 }, 3: { schema: workerLostV3 }, 4: { schema: workerLostV4 }, 5: { schema: workerLostV5 }, 6: { schema: workerLostV6 }, 7: { schema: workerLostV7 }, 8: { schema: workerLostV8 } },
-  'review.configured': { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 }, 16: { schema: reviewConfiguredV16 }, 17: { schema: reviewConfiguredV17 }, 18: { schema: reviewConfiguredV18 }, 19: { schema: reviewConfiguredV19 }, 20: { schema: reviewConfiguredV20 }, 21: { schema: reviewConfiguredV21 }, 22: { schema: reviewConfiguredV22 }, 23: { schema: reviewConfiguredV23 }, 24: { schema: reviewConfiguredV24 }, 25: { schema: reviewConfiguredV25 }, 26: { schema: reviewConfiguredV26 } },
+  'review.configured': { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 }, 16: { schema: reviewConfiguredV16 }, 17: { schema: reviewConfiguredV17 }, 18: { schema: reviewConfiguredV18 }, 19: { schema: reviewConfiguredV19 }, 20: { schema: reviewConfiguredV20 }, 21: { schema: reviewConfiguredV21 }, 22: { schema: reviewConfiguredV22 }, 23: { schema: reviewConfiguredV23 }, 24: { schema: reviewConfiguredV24 }, 25: { schema: reviewConfiguredV25 }, 26: { schema: reviewConfiguredV26 }, 27: { schema: reviewConfiguredV27 } },
   'limits.changed': { 1: { schema: limitsChangedV1 } },
   'phase.started': { 1: { schema: phaseStartedV1 }, 2: { schema: phaseStartedV2 }, 3: { schema: phaseStartedV3 }, 4: { schema: phaseStartedV4 }, 5: { schema: phaseStartedV5 }, 6: { schema: phaseStartedV6 }, 7: { schema: phaseStartedV7 }, 8: { schema: phaseStartedV8 }, 9: { schema: phaseStartedV9 } },
   'phase.finished': { 1: { schema: phaseFinishedV1 }, 2: { schema: phaseFinishedV2 }, 3: { schema: phaseFinishedV3 }, 4: { schema: phaseFinishedV4 }, 5: { schema: phaseFinishedV5 }, 6: { schema: phaseFinishedV6 }, 7: { schema: phaseFinishedV7 }, 8: { schema: phaseFinishedV8 }, 9: { schema: phaseFinishedV9 }, 10: { schema: phaseFinishedV10 } },
@@ -4852,7 +4927,7 @@ export const eventRegistry = defineRegistry({
   'origin.judged': { 1: { schema: originJudgedV1 } },
   'origins.carried': { 1: { schema: originsCarriedV1 } },
   'explanation.recorded': { 1: { schema: explanationRecordedV1 }, 2: { schema: explanationRecordedV2 }, 3: { schema: explanationRecordedV3 }, 4: { schema: explanationRecordedV4 }, 5: { schema: explanationRecordedV5 } },
-  'publish.prepared': { 1: { schema: publishPreparedV1 }, 2: { schema: publishPreparedV2 }, 3: { schema: publishPreparedV3 }, 4: { schema: publishPreparedV4 }, 5: { schema: publishPreparedV5 } },
+  'publish.prepared': { 1: { schema: publishPreparedV1 }, 2: { schema: publishPreparedV2 }, 3: { schema: publishPreparedV3 }, 4: { schema: publishPreparedV4 }, 5: { schema: publishPreparedV5 }, 6: { schema: publishPreparedV6 } },
   'publish.posted': { 1: { schema: publishPostedV1 }, 2: { schema: publishPostedV2 } },
   'publish.dropped': { 1: { schema: publishDroppedV1 } },
   'related.context': { 1: { schema: relatedContextV1 } },
