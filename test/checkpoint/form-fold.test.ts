@@ -5,18 +5,25 @@ import { publishPreparedV5, publishPreparedV6, reviewConfiguredV26, reviewConfig
 import { preparedVersion, recordedMinorOf } from '../../src/checkpoint/publish-fold.ts';
 import { recordedFormOf } from '../../src/checkpoint/settings-state.ts';
 import { settingsRecordVersion } from '../../src/config/record.ts';
-import { findingPlaces, placeReasons, publishForms } from '../../src/review/vocabulary.ts';
+import { findingPlaces, placeReasons, publishForms, type PublishForm } from '../../src/review/vocabulary.ts';
+import type { Responses } from '../helpers/demand.ts';
 import {
+  answer,
   askDecision,
   assessorAnswers,
   formPullRequest,
+  lowRisk,
   minorPullRequest,
   originDecisions,
   originOfValue,
   ownersConfigured,
+  pin,
   publication,
   withForm,
+  withMinorSettings,
   withOwners,
+  withSeverity,
+  worstCaseLimitsPullRequest,
   type History,
   type MinorSettings,
 } from '../helpers/review-history.ts';
@@ -148,6 +155,115 @@ describe('the versions of publish.prepared around the form of the review', () =>
     refuses(run({ fix: 'listed' }).add('publish.prepared', placed('report', at('not-in-the-review')), 6), /gives RIPPLE-1 the place not-in-the-review, but the run recorded publish\.minor\.fix = listed/);
     assert.equal(run({ fix: 'counted' }).add('publish.prepared', placed('report', at('not-in-the-review')), 6).fold().publications.length, 1);
     refuses(formPullRequest('report', { all: 'counted' }).add('publish.prepared', placed('report', [['RIPPLE-1', 'line', 'on-the-diff'], ['SWEEP-1', 'not-in-the-review', 'outside-the-diff']]), 6), /gives SWEEP-1 the place not-in-the-review, but its decision is leave, not fix or ask/);
+  });
+});
+
+// R17 of the review that gives requests: "The second check of the ledger" of its design.
+describe('the second check of the places in the form requests', () => {
+  /** The decision to leave `id` for `reason`, with the choices it settled, as version 3 of the decisions records it. */
+  const leaveOf = (id: string, reason: string, settled: readonly unknown[] = [], supersededBy: string | null = null, origin = 'existing'): Record<string, unknown> => ({
+    id, decision: 'leave', grounds: 'the record gives the reason', fix: null, leave: { reason, supersededBy }, ask: null, departure: null, settled, origin: originOfValue(origin),
+  });
+  /** The decision to fix `id`, whose defect has `origin`. */
+  const fixOf = (id: string, origin = 'introduced'): Record<string, unknown> => ({ ...originDecisions[0]!, id, origin: originOfValue(origin) });
+  /** The question of `id`, whose first option keeps the code and whose second one edits it. */
+  const askOf = (id: string, origin = 'introduced'): Record<string, unknown> => ({ ...askDecision(id, false), settled: [], origin: originOfValue(origin) });
+  /** The choice that the stated intent of the change settled. */
+  const intended = { for: [], choice: 'an empty input gives null', by: 'intent', source: 'the commit message' };
+
+  /** A run at version 27 with the form requests, RIPPLE-1 critical and SWEEP-1 of `severity`, with `responses` and `minor`, decided as `decided` says. */
+  const run = (decided: readonly Record<string, unknown>[], { responses = {}, minor = {}, severity = 'major', form = 'requests' }: { responses?: Responses; minor?: MinorSettings; severity?: string; form?: PublishForm } = {}): History =>
+    withForm(withOwners(withMinorSettings(withSeverity(withSeverity(worstCaseLimitsPullRequest('clean', lowRisk, decided, responses), 'RIPPLE-1', 'critical'), 'SWEEP-1', severity), minor), []), form);
+  /** The run with a publication that gives RIPPLE-1 and SWEEP-1 their place. */
+  const publishing = (history: History, ripple: readonly [place: string, reason: string], sweep: readonly [place: string, reason: string] = ['line', 'on-the-diff']): History =>
+    history.add('publish.prepared', placed('requests', [['RIPPLE-1', ...ripple], ['SWEEP-1', ...sweep]]), 6);
+  const accepts = (history: History, why: string): void => {
+    assert.equal(history.fold().publications.length, 1, why);
+  };
+  const out = ['not-in-the-review', 'left'] as const;
+  const outOnDiff = ['not-in-the-review', 'on-the-diff'] as const;
+  const inBody = ['body', 'left'] as const;
+  const noFact = (id: string, severity: string, decision: string): RegExp => new RegExp(`leaves ${id}, a ${severity} finding with the decision ${decision}, out of the review, but no fact of the run permits it`);
+  const judged = (history: History, id: string, value: string): History => history.add('origin.judged', { id, value, note: null });
+
+  it('leaves out a finding that the decider left, of each severity and for each reason, unless a person said that the change made its defect', () => {
+    for (const reason of ['outside-change-not-regression', 'settled', 'intended'] as const) {
+      accepts(publishing(run([leaveOf('RIPPLE-1', reason, reason === 'settled' ? [{ ...intended, by: 'shape' }] : []), fixOf('SWEEP-1')]), out), reason);
+    }
+    accepts(publishing(run([leaveOf('RIPPLE-1', 'superseded', [], 'SWEEP-1', 'introduced'), fixOf('SWEEP-1')]), out), 'the review leaves out a finding that the fix of another finding removes');
+    const outside = (): History => run([leaveOf('RIPPLE-1', 'outside-change-not-regression'), fixOf('SWEEP-1')]);
+    for (const value of ['introduced', 'worsened'] as const) {
+      refuses(publishing(judged(outside(), 'RIPPLE-1', value), out), noFact('RIPPLE-1', 'critical', 'leave'));
+      accepts(publishing(judged(outside(), 'RIPPLE-1', value), inBody), `a finding that a person judged ${value} is in the body`);
+    }
+    accepts(publishing(judged(outside(), 'RIPPLE-1', 'existing'), out), 'an origin existing contradicts nothing');
+    accepts(publishing(judged(run([leaveOf('RIPPLE-1', 'settled', [{ ...intended, by: 'shape' }]), fixOf('SWEEP-1')]), 'RIPPLE-1', 'introduced'), out), 'an origin contradicts only the reason outside-change-not-regression');
+  });
+
+  it('leaves out a finding that a recorded setting leaves, and refuses it with act, with a different origin, or after an answer', () => {
+    const later = { critical: 'follow-up' } as const;
+    const existingFix = [fixOf('RIPPLE-1', 'existing'), fixOf('SWEEP-1')];
+    accepts(publishing(run(existingFix, { responses: later }), outOnDiff), 'the setting leaves the fix');
+    refuses(publishing(run(existingFix), outOnDiff), noFact('RIPPLE-1', 'critical', 'fix'));
+    refuses(publishing(run(existingFix, { responses: { major: 'follow-up' } }), outOnDiff), noFact('RIPPLE-1', 'critical', 'fix'));
+    refuses(publishing(run([fixOf('RIPPLE-1', 'introduced'), fixOf('SWEEP-1')], { responses: later }), outOnDiff), noFact('RIPPLE-1', 'critical', 'fix'));
+    refuses(publishing(judged(run(existingFix, { responses: later }), 'RIPPLE-1', 'worsened'), outOnDiff), noFact('RIPPLE-1', 'critical', 'fix'));
+    accepts(publishing(judged(run([fixOf('RIPPLE-1', 'introduced'), fixOf('SWEEP-1')], { responses: later }), 'RIPPLE-1', 'existing'), outOnDiff), 'the origin of the person applies');
+    const question = [askOf('RIPPLE-1', 'existing'), fixOf('SWEEP-1')];
+    accepts(publishing(run(question, { responses: later }), outOnDiff), 'the setting leaves the question');
+    refuses(publishing(run(question, { responses: later }).add('answer.recorded', answer('RIPPLE-1', 1)), outOnDiff), noFact('RIPPLE-1', 'critical', 'ask'));
+  });
+
+  it('refuses a fix that a setting leaves when it removes a superseded finding for which one of the 3 conditions is false', () => {
+    const responses = { critical: 'follow-up', major: 'follow-up' } as const;
+    const removing = (origin: string): Record<string, unknown>[] => [fixOf('RIPPLE-1', 'existing'), leaveOf('SWEEP-1', 'superseded', [], 'RIPPLE-1', origin)];
+    accepts(publishing(run(removing('existing'), { responses }), outOnDiff, out), 'the setting leaves the 2 findings');
+    refuses(publishing(run(removing('introduced'), { responses }), outOnDiff, out), noFact('RIPPLE-1', 'critical', 'fix'));
+    refuses(publishing(run(removing('existing'), { responses: { critical: 'follow-up' } }), outOnDiff, out), noFact('RIPPLE-1', 'critical', 'fix'));
+  });
+
+  it('leaves out a question that a person answered with an option that keeps the code, and refuses it with an option that edits the code or with no answer', () => {
+    const asked = (): History => run([askOf('RIPPLE-1'), fixOf('SWEEP-1')]);
+    accepts(publishing(asked().add('answer.recorded', answer('RIPPLE-1', 0)), outOnDiff), 'the option keeps the code');
+    refuses(publishing(asked().add('answer.recorded', answer('RIPPLE-1', 1)), outOnDiff), noFact('RIPPLE-1', 'critical', 'ask'));
+    refuses(publishing(asked(), outOnDiff), noFact('RIPPLE-1', 'critical', 'ask'));
+    refuses(publishing(asked().add('answer.recorded', answer('RIPPLE-1', 0)).add('answer.recorded', answer('RIPPLE-1', 1)), outOnDiff), noFact('RIPPLE-1', 'critical', 'ask'));
+  });
+
+  it('leaves out a minor finding by the rules of the value counted, and refuses a critical or major one', () => {
+    const decided = [fixOf('RIPPLE-1'), askOf('SWEEP-1')];
+    accepts(publishing(run(decided, { minor: { all: 'counted' }, severity: 'minor' }), ['line', 'on-the-diff'], outOnDiff), 'a minor question with counted');
+    refuses(publishing(run(decided, { minor: { all: 'listed' }, severity: 'minor' }), ['line', 'on-the-diff'], outOnDiff), noFact('SWEEP-1', 'minor', 'ask'));
+    refuses(publishing(run([fixOf('RIPPLE-1'), fixOf('SWEEP-1')], { minor: { all: 'counted' }, severity: 'minor' }), ['line', 'on-the-diff'], outOnDiff), noFact('SWEEP-1', 'minor', 'fix'));
+    refuses(publishing(run(decided, { minor: { all: 'counted' } }), ['line', 'on-the-diff'], outOnDiff), noFact('SWEEP-1', 'major', 'ask'));
+    accepts(publishing(run(decided, { minor: { all: 'listed' }, severity: 'minor' }), ['line', 'on-the-diff'], ['minor-list', 'on-the-diff']), 'the list takes a minor question with listed');
+    refuses(publishing(run(decided, { severity: 'minor' }), ['line', 'on-the-diff'], ['minor-list', 'on-the-diff']), /gives SWEEP-1 the place minor-list, but the run recorded publish\.minor\.ask = individual/);
+    refuses(publishing(run(decided, { minor: { all: 'listed' } }), ['line', 'on-the-diff'], ['minor-list', 'on-the-diff']), /gives SWEEP-1, a major finding, the place minor-list, which only a minor finding takes/);
+  });
+
+  it('refuses each place but the body for a critical or major finding that the stated intent of the change accepts (R9)', () => {
+    const accepted = (by = 'intent'): readonly Record<string, unknown>[] => [leaveOf('RIPPLE-1', 'intended', [{ ...intended, by }], null, 'introduced'), leaveOf('SWEEP-1', 'intended', [intended], null, 'introduced')];
+    accepts(publishing(run(accepted()), inBody, inBody), 'the 2 findings are in the body');
+    for (const place of [out, ['line', 'on-the-diff']] as const) {
+      refuses(publishing(run(accepted()), place, inBody), new RegExp(`gives RIPPLE-1 the place ${place[0]}, but it is a critical finding that the stated intent of the change accepts`));
+      refuses(publishing(run(accepted()), inBody, place), new RegExp(`gives SWEEP-1 the place ${place[0]}, but it is a major finding that the stated intent of the change accepts`));
+    }
+    accepts(publishing(run(accepted(), { severity: 'minor' }), inBody, out), 'the review leaves out a minor one');
+    accepts(publishing(run(accepted('contract')), out, inBody), 'a different step settled the choice');
+    accepts(publishing(run([leaveOf('RIPPLE-1', 'superseded', [intended], 'SWEEP-1', 'introduced'), fixOf('SWEEP-1')]), out), 'a different reason, with a choice that the intent settled');
+  });
+
+  it('refuses a line and the list of the minor findings for a finding with the decision leave', () => {
+    const decided = [fixOf('RIPPLE-1'), leaveOf('SWEEP-1', 'outside-change-not-regression')];
+    for (const place of ['line', 'minor-list']) refuses(publishing(run(decided, { minor: { all: 'listed' }, severity: 'minor' }), ['line', 'on-the-diff'], [place, 'on-the-diff']), new RegExp(`gives SWEEP-1 the place ${place}, but its decision is leave`));
+  });
+
+  it('reads no answer and no origin in a run that went on into its fix pass, where only the decision, the setting and the severity count', () => {
+    const outside = [leaveOf('RIPPLE-1', 'outside-change-not-regression'), fixOf('SWEEP-1')];
+    accepts(publishing(judged(run(outside), 'RIPPLE-1', 'worsened').add('fix.pinned', pin()), out), 'an origin that a person can have recorded after the point that publish reads');
+    accepts(publishing(run([askOf('RIPPLE-1'), fixOf('SWEEP-1')]).add('answer.recorded', answer('RIPPLE-1', 1)).add('fix.pinned', pin()), outOnDiff), 'a question, with the answer that applies now');
+    accepts(publishing(run([fixOf('RIPPLE-1', 'introduced'), fixOf('SWEEP-1')], { responses: { critical: 'follow-up' } }).add('fix.pinned', pin()), outOnDiff), 'the setting alone');
+    refuses(publishing(run([fixOf('RIPPLE-1'), fixOf('SWEEP-1')]).add('fix.pinned', pin()), outOnDiff), noFact('RIPPLE-1', 'critical', 'fix'));
   });
 });
 
