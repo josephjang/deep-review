@@ -133,6 +133,22 @@ describe('the config command\'s text', () => {
     assert.match(bad.lines.join('\n'), /publish\.minor\.all/);
   });
 
+  it('explains publish.form with the 2 forms, and validates it in each file that can set it (R1 of the review that gives requests)', () => {
+    assert.deepEqual(explainLines('publish.form'), [
+      'publish.form',
+      '  owner: repository-first: the repository\'s file wins over the operator\'s file',
+      '  default: report',
+      '  The form of the review that deep-review publish posts on a pull request. report gives the report of the run: each finding in full, the findings left as is, the refuted candidates and the reasons for the grade of the risk. requests gives only what a reader of the pull request must do or decide, in short texts, and the count of each other finding. With each value, the record keeps each finding and the report of the run shows it. The setting is an experiment, and a later version keeps one of the 2 forms.',
+    ]);
+    for (const layer of fileLayers) {
+      assert.equal(validateBytes(layer, 'c.toml', Buffer.from('schema = 1\npublish.form = "report"\n')).valid, true, layer);
+      assert.match(initText(layer, policy), /^# publish\.form = "report"$/m, layer);
+      const bad = validateBytes(layer, 'c.toml', Buffer.from('schema = 1\npublish.form = "short"\n'));
+      assert.equal(bad.valid, false, layer);
+      assert.match(bad.lines.join('\n'), /publish\.form/, layer);
+    }
+  });
+
   it('writes a value as TOML takes it back', () => {
     assert.equal(tomlValue(['dist/**', 'a "b"']), '[ "dist/**", "a \\"b\\"" ]');
     assert.equal(tomlValue(false), 'false');

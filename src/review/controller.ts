@@ -19,10 +19,10 @@ import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { Checkpoint, NewEvent } from '../checkpoint/checkpoint.ts';
-import type { Blocker, CheckRan, CheckStarted, ClaimsLost, DecisionsRecorded, ExplanationRecorded, FilesClaimed, FixPinnedV2, FixReopened, PlannedCheckV3, PullRequestFacts, ReviewConfiguration, ReviewConfigurationV25, ReviewConfigurationV26, ReviewLimits, ScopeRequest, SurveyRecorded, TreeRestored, TreeRevised } from '../checkpoint/events.ts';
-import { carriedEntriesLimitV1, isDocumentItem, reviewConfiguredV25, reviewConfiguredV26 } from '../checkpoint/events.ts';
+import type { Blocker, CheckRan, CheckStarted, ClaimsLost, DecisionsRecorded, ExplanationRecorded, FilesClaimed, FixPinnedV2, FixReopened, PlannedCheckV3, PullRequestFacts, ReviewConfiguration, ReviewConfigurationV25, ReviewConfigurationV27, ReviewLimits, ScopeRequest, SurveyRecorded, TreeRestored, TreeRevised } from '../checkpoint/events.ts';
+import { carriedEntriesLimitV1, isDocumentItem, reviewConfiguredV25, reviewConfiguredV27 } from '../checkpoint/events.ts';
 import { locateCheckpoint } from '../checkpoint/locate.ts';
-import { fixSettingsRecordOf, settingOf, settingsRecordV12Of, settingsRecordV13Of } from '../config/record.ts';
+import { fixSettingsRecordOf, settingOf, settingsRecordV12Of, settingsRecordV14Of } from '../config/record.ts';
 import { earlierJudgments } from './earlier-judgments.ts';
 import { resolvedValue, withChangedPaths, type ResolvedSettings } from '../config/resolve.ts';
 import { isConfiguredRuntime, runtimeSettingNames } from '../config/settings.ts';
@@ -30,7 +30,7 @@ import type { ConfigurationSource } from '../config/source.ts';
 import { batchPosition, budgetStoppedUnits, documentationItemsOf, heldFindings, killedRun, revisionMessageOf, routeOf, secondCut, type CutShortCheck, type FixState } from '../checkpoint/fix-state.ts';
 import { UnreadableRunError } from '../checkpoint/errors.ts';
 import type { RunState } from '../checkpoint/fold.ts';
-import { changeReadingOf, type TriageReading } from '../checkpoint/review-fold.ts';
+import { changeReadingOf, explanationVersionOf, type TriageReading } from '../checkpoint/review-fold.ts';
 import { conventionsKnown, lastSurvey, type SurveyState } from '../checkpoint/survey-state.ts';
 import { assembleRoles, type AssembledRole } from '../roles/assemble.ts';
 import type { RuntimeAdapter } from '../runtime/adapter.ts';
@@ -827,10 +827,11 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
     }
     if (configure !== null) {
       // Pin both permissions before the survey. The read-only pull request
-      // configuration also records the writer's language and approval policy.
+      // configuration also records the writer's language, the approval policy
+      // and the form of the review.
       state = append(checkpoint, state, [{ kind: 'review.configured', version: configure.version, payload: configure.payload }]);
       const pinnedNow = configure.payload;
-      const language = configure.version === 26 ? `; it explains its review in ${configure.payload.settings.values['review.language']}, its writer answering at version 5` : '';
+      const language = configure.version === 27 ? `; it explains its review in ${configure.payload.settings.values['review.language']}, its writer answering at version ${String(explanationVersionOf(state.review!))}` : '';
       // A run of a pull request is configured read-only with --fix too, and this command continues it once its report is written (R1 of the review of a fix run): said by the rule runReview continues it by, not by the version of its configuration.
       const continues = (options.fix ?? null) !== null && continuesAfterReport(state, options.scope) ? `; ${continuedAfterReportWords}` : '';
       log(`run ${runId}: configured for ${pinnedNow.runtime} ${pinnedNow.version}, models ${pinnedNow.models.strong} and ${pinnedNow.models.fast}${pinnedNow.fix ? ', with the fix pass' : ''}${pinnedNow.codex === null ? '' : `, Codex Windows sandbox ${pinnedNow.codex.windowsSandbox}`}; the reviewer's own rules: ${pinnedNow.survey.userRules}${language}${continues}`);
@@ -1470,7 +1471,7 @@ interface OpenedRun {
   /** The scope to capture, for a run that has none yet, with the patterns `scope.exclude` leaves out, the base its configuration was read at and the pull request whose change it is, if any; null for one that captured it. */
   readonly capture: { readonly request: ScopeRequest; readonly exclude: readonly string[]; readonly base: string; readonly pullRequest: CapturedPullRequest | null } | null;
   /** The configuration to pin, for a run not yet configured, at the version that says what the run plans, with the settings it was resolved from; null for one whose configuration is pinned. */
-  readonly configure: ({ readonly version: 25; readonly payload: ReviewConfigurationV25 } | { readonly version: 26; readonly payload: ReviewConfigurationV26 }) & { readonly resolved: ResolvedSettings } | null;
+  readonly configure: ({ readonly version: 25; readonly payload: ReviewConfigurationV25 } | { readonly version: 27; readonly payload: ReviewConfigurationV27 }) & { readonly resolved: ResolvedSettings } | null;
   /** The continuation to pin, for a finished read-only run this command continues into the fix pass, with where its read-only report is; null otherwise (R1 of fix pass continuation). */
   readonly continuation: { readonly pin: FixPinnedV2; readonly report: string } | null;
 }
@@ -1697,10 +1698,10 @@ async function openRun(context: OpenContext): Promise<OpenedRun> {
       const { checks, fixes, survey, ...rest } = policyResolved;
       const payload = { ...rest, roles: [...policyResolved.roles], executable, executableArgs, version, fix: fix !== null, checks: fix === null ? null : checks, fixes: fix === null ? null : fixes, survey };
       // The operator's context list is pinned independently of the permitted targets in both configurations, and each records the owner list, which permits targets too (R1, TD9 of the related repositories of a listed owner).
-      // A run of a pull request records its policy from the 4 values and the settings of the minor findings, so it prepares its publications at version 5 (TD4 of a policy that approves with any worst case; TD5 of the minor findings in the posted review).
-      configure = explains ? { version: 26, payload: { ...payload, settings: settingsRecordV13Of(resolved, payload) }, resolved } : { version: 25, payload: { ...payload, settings: settingsRecordV12Of(resolved, payload) }, resolved };
+      // A run of a pull request records its policy from the 4 values the settings of the minor findings and the form of its review, so it prepares its publications at version 6 (TD4 of a policy that approves with any worst case; TD5 of the minor findings in the posted review; TD2 of the review that gives requests).
+      configure = explains ? { version: 27, payload: { ...payload, settings: settingsRecordV14Of(resolved, payload) }, resolved } : { version: 25, payload: { ...payload, settings: settingsRecordV12Of(resolved, payload) }, resolved };
       // Checked before the run exists: a configuration the ledger would refuse must not leave a run with its scope and no configuration behind.
-      const recordable = (configure.version === 26 ? reviewConfiguredV26 : reviewConfiguredV25).safeParse(configure.payload);
+      const recordable = (configure.version === 27 ? reviewConfiguredV27 : reviewConfiguredV25).safeParse(configure.payload);
       if (!recordable.success) throw new Error(`The engine built a configuration its ledger refuses, so no run is created: ${recordable.error.message}`);
     }
     const state = found ?? checkpoint.createRun({ worktree: context.worktree });

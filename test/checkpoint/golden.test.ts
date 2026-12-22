@@ -11,7 +11,7 @@ import { ledgerFileName } from '../../src/checkpoint/ledger.ts';
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import { originOf } from '../../src/checkpoint/answer-state.ts';
 import { demandOf } from '../../src/checkpoint/demand-state.ts';
-import { recordedResponse, recordsResponses } from '../../src/checkpoint/settings-state.ts';
+import { recordedFormOf, recordedResponse, recordsResponses } from '../../src/checkpoint/settings-state.ts';
 import { postedReviewOf, recordedMinorOf, recordedPolicyOf } from '../../src/checkpoint/publish-fold.ts';
 import { conditionsOf } from '../../src/checkpoint/review-fold.ts';
 import { permittedBy, rejectedEntries, relatedTrees, resolvedEntries } from '../../src/checkpoint/related-state.ts';
@@ -759,6 +759,28 @@ describe('golden checkpoints', () => {
       assert.deepEqual(prepared.places.map((place) => [place.finding, place.place, place.reason]), [['SCAN-4', 'line', 'on-the-diff'], ['SCAN-1', 'not-in-the-review', 'on-the-diff'], ['SCAN-2', 'minor-list', 'on-the-diff'], ['SCAN-3', 'minor-list', 'on-the-diff']]);
       const publication = run.publications[0]!;
       assert.deepEqual(publication.status === 'posted' ? [postedReviewOf(run)?.state, publication.posted.comments.map((comment) => comment.finding)] : null, ['COMMENTED', ['SCAN-4']], 'the one line comment is the comment of SCAN-4');
+    });
+  }
+
+  // The run that records the form of its review, which every fixture from schema-1-33 on holds (R1, R17, TD1, TD2 of the review that gives requests).
+  for (const name of fixtures.filter((fixture) => Number(fixturePattern.exec(fixture)![2]) >= 33)) {
+    it(`folds ${name}'s run configured at version 27 with the form report, whose publication at version 6 names the form and has the places of the run at version 24`, () => {
+      const copy = join(sandbox, name);
+      cpSync(join(fixturesRoot, name), copy, { recursive: true });
+      const checkpoint = Checkpoint.open(copy, { engine: 'golden-test' });
+      opened.push(checkpoint);
+      const runs = checkpoint.foldRuns();
+      const run = runs.find((candidate) => candidate.worktree === '/fixture/publish-form');
+      assert.ok(run?.review != null, 'the fixture holds /fixture/publish-form');
+      assert.deepEqual(recordedFormOf(run.review), { value: 'report', layer: 'repository' });
+      const versions = checkpoint.ledger.events(run.id).filter((row) => row.kind === 'review.configured' || row.kind.startsWith('publish.')).map((row) => [row.kind, row.version]);
+      assert.deepEqual(versions, [['review.configured', 27], ['publish.prepared', 6], ['publish.posted', 2]]);
+      const { prepared } = run.publications[0]!;
+      assert.equal('form' in prepared ? prepared.form : null, 'report');
+      const older = runs.find((candidate) => candidate.worktree === '/fixture/minor-findings')!;
+      assert.equal(recordedFormOf(older.review!), null, 'a run at version 24 recorded no form');
+      assert.deepEqual(prepared.places, older.publications[0]!.prepared.places);
+      assert.equal(postedReviewOf(run)?.state, 'COMMENTED');
     });
   }
 

@@ -2,18 +2,21 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { z } from 'zod';
-import { fixSettingsRecordedV1, languageTagSchemaV1, recordedSettingsV1, recordedSettingsV2, recordedSettingsV3, recordedSettingsV4, recordedSettingsV5, recordedSettingsV6, recordedSettingsV7, recordedSettingsV8, recordedSettingsV9, recordedSettingsV10, recordedSettingsV11, recordedSettingsV12, recordedSettingsV13, reviewConfiguredV6, reviewConfiguredV9, reviewConfiguredV15, reviewConfiguredV16, reviewConfiguredV22, reviewConfiguredV21, reviewConfiguredV23, reviewConfiguredV24, reviewConfiguredV25, reviewConfiguredV26, settingsRecordedV1, type ReviewConfiguration } from '../../src/checkpoint/events.ts';
+import { fixSettingsRecordedV1, languageTagSchemaV1, recordedSettingsV1, recordedSettingsV2, recordedSettingsV3, recordedSettingsV4, recordedSettingsV5, recordedSettingsV6, recordedSettingsV7, recordedSettingsV8, recordedSettingsV9, recordedSettingsV10, recordedSettingsV11, recordedSettingsV12, recordedSettingsV13, recordedSettingsV14, reviewConfiguredV6, reviewConfiguredV9, reviewConfiguredV15, reviewConfiguredV16, reviewConfiguredV22, reviewConfiguredV21, reviewConfiguredV23, reviewConfiguredV24, reviewConfiguredV25, reviewConfiguredV26, reviewConfiguredV27, settingsRecordedV1, type ReviewConfiguration } from '../../src/checkpoint/events.ts';
 import { recordedSetting } from '../../src/checkpoint/settings-state.ts';
 import { repositoryConfigPath, type ConfigFile } from '../../src/config/files.ts';
-import { fixSettingsRecordOf, recordedNames, settingOf, settingsRecordOf, settingsRecordV2Of, settingsRecordV3Of, settingsRecordV9Of, settingsRecordV8Of, settingsRecordV10Of, settingsRecordV11Of, settingsRecordV12Of, settingsRecordV13Of, settingsRecordVersion } from '../../src/config/record.ts';
+import { fixSettingsRecordOf, recordedNames, settingOf, settingsRecordOf, settingsRecordV2Of, settingsRecordV3Of, settingsRecordV9Of, settingsRecordV8Of, settingsRecordV10Of, settingsRecordV11Of, settingsRecordV12Of, settingsRecordV13Of, settingsRecordV14Of, settingsRecordVersion } from '../../src/config/record.ts';
 import { flagLayerOf, noFlags, resolveSettings, type FlagLayer } from '../../src/config/resolve.ts';
-import { checkSettingNames, languageTagSchema, layers, fileLayers, scopeDefaults, settingNames, type SettingName } from '../../src/config/settings.ts';
+import { checkSettingNames, languageTagSchema, layers, fileLayers, scopeDefaults, settingNames, settings, type SettingName } from '../../src/config/settings.ts';
 import { repositoryRolesRoot } from '../../src/roles/assemble.ts';
 import { readPolicy } from '../../src/review/policy.ts';
-import { approvalPolicies, minorValues } from '../../src/review/vocabulary.ts';
+import { approvalPolicies, minorValues, publishForms } from '../../src/review/vocabulary.ts';
 import { configuration, pin, readOnlyReported, settingsBlock, settingsConfigured } from '../helpers/review-history.ts';
 
 const policy = readPolicy(repositoryRolesRoot());
+
+/** The values the setting of the form of the review takes. */
+const formsTaken = publishForms.filter((form) => settings['publish.form'].value.safeParse(form).success);
 const commit = '1'.repeat(40);
 
 const file = (layer: ConfigFile['layer'], values: Partial<Record<SettingName, unknown>>): ConfigFile => ({
@@ -51,15 +54,17 @@ describe('the record of the settings', () => {
     const existing = ['findings.existing.critical', 'findings.existing.major', 'findings.existing.minor'];
     const related = ['related.repositories', 'related.clones'];
     const minor = ['publish.minor.all', 'publish.minor.fix', 'publish.minor.ask'];
-    assert.deepEqual([...recordedSettingsV13.names], settingNames, 'version 13 of the record has each name of the registry');
+    assert.deepEqual([...recordedSettingsV14.names], settingNames, 'version 14 of the record has each name of the registry');
+    assert.deepEqual([...recordedSettingsV14.names], [...recordedSettingsV13.names, 'publish.form'], 'version 14 of the record added the form of the review to version 13, and nothing else');
+    assert.deepEqual([...recordedSettingsV14.publishForms], [...publishForms], 'the record takes the values the form of the review has');
     assert.deepEqual([...recordedSettingsV11.names], recordedSettingsV13.names.filter((name) => name !== 'related.owners'), 'version 13 of the record added the owner list to version 11, and nothing else');
     assert.deepEqual([...recordedSettingsV8.names], recordedSettingsV12.names.filter((name) => name !== 'related.owners'), 'version 12 of the record added the owner list to version 8, and nothing else');
     assert.deepEqual([...recordedSettingsV11.names], [...recordedSettingsV10.names, ...minor], 'version 11 of the record added the 3 settings of the minor findings to version 10, and nothing else');
     assert.deepEqual([...recordedSettingsV11.minor], minor, 'version 11 of the record lists the 3 settings of the minor findings it added');
     assert.deepEqual([...recordedSettingsV11.minorValues], [...minorValues],'the record takes the values the settings of the minor findings take');
-    assert.deepEqual([...recordedSettingsV9.names], settingNames.filter((name) => name !== 'related.owners' && !minor.includes(name)), 'version 9 of the record has each name of the registry but the owner list and the 3 settings of the minor findings');
+    assert.deepEqual([...recordedSettingsV9.names], settingNames.filter((name) => name !== 'related.owners' && name !== 'publish.form' && !minor.includes(name)), 'version 9 of the record has each name of the registry but the owner list, the 3 settings of the minor findings and the form of the review');
     assert.deepEqual(recordedSettingsV8.names.filter((name) => name !== 'related.context'), recordedSettingsV6.names);
-    assert.deepEqual([...recordedSettingsV7.names], settingNames.filter((name) => name !== 'related.context' && name !== 'related.owners' && !minor.includes(name)));
+    assert.deepEqual([...recordedSettingsV7.names], settingNames.filter((name) => name !== 'related.context' && name !== 'related.owners' && name !== 'publish.form' && !minor.includes(name)));
     assert.deepEqual([...recordedSettingsV6.names], recordedSettingsV7.names.filter((name) => !['review.language', 'review.approval', 'github.executable', 'github.args'].includes(name)), 'version 6 of the record added the 2 settings of the related repositories to version 4, and nothing else');
     assert.deepEqual([...recordedSettingsV5.names], recordedSettingsV7.names.filter((name) => !related.includes(name)), 'version 7 of the record added the 2 settings of the related repositories to version 5, and nothing else');
     assert.deepEqual([...recordedSettingsV4.names], recordedSettingsV5.names.filter((name) => !['review.language', 'review.approval', 'github.executable', 'github.args'].includes(name)), 'version 4 of the record added the 3 settings of the response to version 1, and nothing else');
@@ -107,6 +112,7 @@ describe('the record of the settings', () => {
       { version: 11, record: recordedSettingsV11, added: [...v2, 'review.approval', ...existing, ...related, 'related.context', 'publish.minor.all', 'publish.minor.fix', 'publish.minor.ask'] },
       { version: 12, record: recordedSettingsV12, added: [...existing, ...related, 'related.context', 'related.owners'] },
       { version: 13, record: recordedSettingsV13, added: [...v2, 'review.approval', ...existing, ...related, 'related.context', 'publish.minor.all', 'publish.minor.fix', 'publish.minor.ask', 'related.owners'] },
+      { version: 14, record: recordedSettingsV14, added: [...v2, 'review.approval', ...existing, ...related, 'related.context', 'publish.minor.all', 'publish.minor.fix', 'publish.minor.ask', 'related.owners', 'publish.form'] },
     ] as const;
     for (const configuration of [v5(true), v5(true, 'codex')]) {
       const first = recordedNames(configuration);
@@ -255,6 +261,35 @@ describe('the record of the settings', () => {
         assert.equal(schema.safeParse({ ...v5(fix), settings: { ...nothing, layers: recordedLayers } }).success, false, 'the layer of the owner list is recorded');
       }
     }
+  });
+
+  it('records the form of the review with its layer at version 14 of the record, from each layer, which review.configured@27 holds (R1, TD1 of the review that gives requests)', () => {
+    const recorded = (settings: ReturnType<typeof resolved>) => {
+      const block = settingsRecordV14Of(settings, v5(false));
+      const parsed = reviewConfiguredV27.safeParse({ ...v5(false), settings: block });
+      assert.ok(parsed.success, parsed.success ? '' : parsed.error.message);
+      assert.equal(settingsRecordVersion({ settings: block }), 14);
+      assert.equal(reviewConfiguredV26.safeParse({ ...v5(false), settings: block }).success, false, 'version 26 does not take the form');
+      return block;
+    };
+    const nothing = recorded(resolved());
+    assert.deepEqual([nothing.values['publish.form'], nothing.layers['publish.form']], ['report', 'default']);
+    const without = (record: object): Record<string, unknown> => Object.fromEntries(Object.entries(record).filter(([name]) => name !== 'publish.form'));
+    assert.deepEqual({ ...nothing, values: without(nothing.values), layers: without(nothing.layers) }, settingsRecordV13Of(resolved(), v5(false)), 'the rest of the record is version 13\'s');
+    for (const value of formsTaken) {
+      const fromFiles = (['repository', 'operator', 'clone', 'invocation'] as const).map((layer) => [layer, resolved([file(layer, { 'publish.form': value })])] as const);
+      const fromFlag = ['flag', resolved([], flagLayerOf([{ name: 'publish.form', value, flag: '--set' }]))] as const;
+      for (const [layer, settings] of [...fromFiles, fromFlag]) {
+        const block = recorded(settings);
+        assert.deepEqual([block.values['publish.form'], block.layers['publish.form']], [value, layer], `${value} from ${layer}`);
+      }
+    }
+    // The record takes both forms and no other value, and the record of version 13 stays without the form.
+    const withForm = (value: unknown): boolean => reviewConfiguredV27.safeParse({ ...v5(false), settings: { ...nothing, values: { ...nothing.values, 'publish.form': value } } }).success;
+    for (const value of publishForms) assert.equal(withForm(value), true, value);
+    for (const value of ['Report', 'request', '', null, true]) assert.equal(withForm(value), false, JSON.stringify(value));
+    assert.equal(reviewConfiguredV27.safeParse({ ...v5(false), settings: { ...nothing, layers: without(nothing.layers) } }).success, false, 'the layer of the form is recorded');
+    assert.equal(reviewConfiguredV27.safeParse({ ...v5(false), settings: settingsRecordV13Of(resolved(), v5(false)) }).success, false, 'and a record without the form is not version 14\'s');
   });
 
   it('builds the fix side a version 2 pin records', () => {

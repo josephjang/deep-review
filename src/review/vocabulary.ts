@@ -548,6 +548,21 @@ export type MinorValue = z.infer<typeof minorValueSchema>;
 export const defaultMinorValue: MinorValue = 'individual';
 
 /**
+ * The form of the review that `deep-review publish` posts, the value of
+ * `publish.form` (R1 of the review that gives requests): `report`, the
+ * report of the run as before the setting; `requests`, only what a reader
+ * of the pull request must do or decide, in short texts, and the count of
+ * each other finding. The setting is an experiment, which a later version
+ * ends with one of the 2 forms (R22 of it).
+ */
+export const publishForms = ['report', 'requests'] as const;
+export const publishFormSchema = z.enum(publishForms);
+export type PublishForm = z.infer<typeof publishFormSchema>;
+
+/** The value of `publish.form` that no layer sets (R1, R2 of the review that gives requests): each review is as before the setting. */
+export const defaultPublishForm = 'report' as const satisfies PublishForm;
+
+/**
  * Why a publication was not posted (R13 of the review on the pull
  * request): GitHub refused the post, or the settle of a publication that
  * a stop left open found no review that carries its marker.

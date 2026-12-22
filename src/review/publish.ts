@@ -18,6 +18,7 @@ import type { Checkpoint } from '../checkpoint/checkpoint.ts';
 import { recordedTextLengthV1, type PublishPosted, type PublishPostedV2, type PublishPrepared } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { minorSettingNames, postedPublicationOf, preparedVersion, publicationVersion, recordedMinorOf, recordedPolicyOf, type RecordedMinor, type RecordedMinorValue } from '../checkpoint/publish-fold.ts';
+import { recordedFormOf } from '../checkpoint/settings-state.ts';
 import { layerWords } from '../config/settings.ts';
 import { GitHubCallError, refusingGitHub, type GitHubRefusal } from '../github/errors.ts';
 import { accountAction, rateLimitOf, type Gh, type GhAnswer, type RateLimit } from '../github/gh.ts';
@@ -633,7 +634,9 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
       secrets: form.secrets,
     };
     // The run gives the version of the record (preparedVersion), and the ledger checks the places and the approval decision against the schema of that version.
-    const prepared = (decision === null ? base : { ...base, event, approval: decision.approval }) as PublishPrepared;
+    // The form of the review, only in a run that records it (R17 of the review that gives requests).
+    const recorded = recordedFormOf(run.review!);
+    const prepared = (decision === null ? base : { ...base, event, approval: decision.approval, ...(recorded === null ? {} : { form: recorded.value }) }) as PublishPrepared;
     run = checkpoint.append(run.id, run.lastSequence, [{ kind: 'publish.prepared', version: preparedVersion(run.review!, prepared), payload: prepared }]);
     options.beforePost?.();
 

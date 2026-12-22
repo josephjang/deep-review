@@ -5,10 +5,10 @@
  * recorded setting, which the report, `status` and the controller use
  * whichever version recorded the run.
  */
-import { recordedSettingsV1, recordedSettingsV2, recordedSettingsV3, recordedSettingsV4, recordedSettingsV5, recordedSettingsV6, recordedSettingsV7, recordedSettingsV8, recordedSettingsV9, recordedSettingsV10, recordedSettingsV11, recordedSettingsV12, recordedSettingsV13, type FixSettingsRecorded, type ReviewConfiguration, type ReviewConfigurationV5, type SettingsRecorded, type SettingsRecordedV2, type SettingsRecordedV3, type SettingsRecordedV4, type SettingsRecordedV5, type SettingsRecordedV6, type SettingsRecordedV7, type SettingsRecordedV8, type SettingsRecordedV9, type SettingsRecordedV10, type SettingsRecordedV11, type SettingsRecordedV12, type SettingsRecordedV13 } from '../checkpoint/events.ts';
+import { recordedSettingsV1, recordedSettingsV2, recordedSettingsV3, recordedSettingsV4, recordedSettingsV5, recordedSettingsV6, recordedSettingsV7, recordedSettingsV8, recordedSettingsV9, recordedSettingsV10, recordedSettingsV11, recordedSettingsV12, recordedSettingsV13, recordedSettingsV14, type FixSettingsRecorded, type ReviewConfiguration, type ReviewConfigurationV5, type SettingsRecorded, type SettingsRecordedV2, type SettingsRecordedV3, type SettingsRecordedV4, type SettingsRecordedV5, type SettingsRecordedV6, type SettingsRecordedV7, type SettingsRecordedV8, type SettingsRecordedV9, type SettingsRecordedV10, type SettingsRecordedV11, type SettingsRecordedV12, type SettingsRecordedV13, type SettingsRecordedV14 } from '../checkpoint/events.ts';
 import { recordedSetting } from '../checkpoint/settings-state.ts';
 import { resolvedValue, type ResolvedSettings } from './resolve.ts';
-import { defaultMinorValue } from '../review/vocabulary.ts';
+import { defaultMinorValue, defaultPublishForm } from '../review/vocabulary.ts';
 import { checkSettingNames, checkTimeoutMinutes, defaultApprovalPolicy, defaultExistingResponse, defaultGithubExecutable, defaultLanguage, defaultScope, isConfiguredRuntime, runtimeSettingNames, type Layer, type SettingName, type SettingValue } from './settings.ts';
 
 /** A value as the record holds one: what a file or a flag gives is JSON-like. */
@@ -40,6 +40,7 @@ type RecordedNameV10 = SettingsRecordedV10['notFollowed'][number]['name'];
 type RecordedNameV11 = SettingsRecordedV11['notFollowed'][number]['name'];
 type RecordedNameV12 = SettingsRecordedV12['notFollowed'][number]['name'];
 type RecordedNameV13 = SettingsRecordedV13['notFollowed'][number]['name'];
+type RecordedNameV14 = SettingsRecordedV14['notFollowed'][number]['name'];
 
 /** Whether version 1 of the record names a setting, as it names every setting these records hold. */
 const namedByRecordV1 = (name: SettingName): name is RecordedNameV1 => (recordedSettingsV1.names as readonly string[]).includes(name);
@@ -67,6 +68,7 @@ const namedByRecordV10 = (name: SettingName): name is RecordedNameV10 => (record
 const namedByRecordV11 = (name: SettingName): name is RecordedNameV11 => (recordedSettingsV11.names as readonly string[]).includes(name);
 const namedByRecordV12 = (name: SettingName): name is RecordedNameV12 => (recordedSettingsV12.names as readonly string[]).includes(name);
 const namedByRecordV13 = (name: SettingName): name is RecordedNameV13 => (recordedSettingsV13.names as readonly string[]).includes(name);
+const namedByRecordV14 = (name: SettingName): name is RecordedNameV14 => (recordedSettingsV14.names as readonly string[]).includes(name);
 
 /** The settings version 2 of the record adds, which only a read-only run of a pull request records (R15, R20 of the review on the pull request). */
 const recordV2Names: readonly SettingName[] = ['review.language', 'github.executable', 'github.args'];
@@ -81,12 +83,12 @@ const existingNames: readonly SettingName[] = recordedSettingsV4.existing;
 const relatedNames: readonly SettingName[] = recordedSettingsV6.related;
 
 /** A version of the record of the settings. */
-export type SettingsRecordVersion = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
+export type SettingsRecordVersion = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;
 
 /** The settings version 11 of the record adds to version 10's, which only a read-only run of a pull request records (R1, R16 of the minor findings in the posted review). */
 const minorNames: readonly SettingName[] = recordedSettingsV11.minor;
 
-/** The settings each version of the record names beyond version 1's, one entry for each version (R10 of what a review asks): version 3 names version 2's with the policy, version 4 version 1's with the 3 settings of the response, and version 5 version 3's with them; version 10 names version 9's, as it adds only a value of the policy (TD4 of a policy that approves with any worst case); version 11 names version 10's with the 3 settings of the minor findings (TD5 of the minor findings in the posted review); versions 12 and 13 name version 8's and version 11's with the owner list (TD9 of the related repositories of a listed owner). */
+/** The settings each version of the record names beyond version 1's, one entry for each version (R10 of what a review asks): version 3 names version 2's with the policy, version 4 version 1's with the 3 settings of the response, and version 5 version 3's with them; version 10 names version 9's, as it adds only a value of the policy (TD4 of a policy that approves with any worst case); version 11 names version 10's with the 3 settings of the minor findings (TD5 of the minor findings in the posted review); versions 12 and 13 name version 8's and version 11's with the owner list (TD9 of the related repositories of a listed owner); version 14 names version 13's with the form of the posted review (TD2 of the review that gives requests). */
 const addedNames: Record<SettingsRecordVersion, readonly SettingName[]> = {
   1: [],
   2: recordV2Names,
@@ -101,6 +103,7 @@ const addedNames: Record<SettingsRecordVersion, readonly SettingName[]> = {
   11: [...recordV2Names, ...recordV3Names, ...existingNames, ...relatedNames, 'related.context', ...minorNames],
   12: [...existingNames, ...relatedNames, 'related.context', 'related.owners'],
   13: [...recordV2Names, ...recordV3Names, ...existingNames, ...relatedNames, 'related.context', ...minorNames, 'related.owners'],
+  14: [...recordV2Names, ...recordV3Names, ...existingNames, ...relatedNames, 'related.context', ...minorNames, 'related.owners', 'publish.form'],
 };
 
 /** Identify the frozen record by the fields each version added. Starting
@@ -113,9 +116,11 @@ const addedNames: Record<SettingsRecordVersion, readonly SettingName[]> = {
  * the settings of the minor findings (TD5 of the minor findings in the
  * posted review). Versions 12 and 13 record the owner list, and version 13
  * the settings of the minor findings too (TD9 of the related repositories
- * of a listed owner). */
+ * of a listed owner). Version 14 alone records the form of the posted
+ * review (TD2 of the review that gives requests). */
 export const settingsRecordVersion = (configuration: Pick<ReviewConfiguration, 'settings'>): SettingsRecordVersion => {
   if (configuration.settings === null) return 1;
+  if ('publish.form' in configuration.settings.values) return 14;
   if ('related.owners' in configuration.settings.values) return 'publish.minor.fix' in configuration.settings.values ? 13 : 12;
   if ('publish.minor.fix' in configuration.settings.values) return 11;
   if ('related.context' in configuration.settings.values) return 'review.approval' in configuration.settings.values ? 9 : 8;
@@ -454,6 +459,23 @@ export function settingsRecordV13Of(resolved: ResolvedSettings, configuration: P
     ...recorded,
     values: { ...recorded.values, ...ownersValueOf(resolved) },
     ...recordMetadataOf(resolved, names, namedByRecordV13),
+  };
+}
+
+/**
+ * Version 14 of the block, which `review.configured@27` records for a
+ * read-only run of a pull request (R1, TD2 of the review that gives
+ * requests): version 13's, with the form of the posted review and its
+ * layer, which `publish` and the writer's task read from the record alone,
+ * whatever the files say by then.
+ */
+export function settingsRecordV14Of(resolved: ResolvedSettings, configuration: Pick<ReviewConfigurationV5, 'runtime' | 'fix' | 'codex'>): SettingsRecordedV14 {
+  const names = recordedNames(configuration, 14);
+  const recorded = settingsRecordV13Of(resolved, configuration);
+  return {
+    ...recorded,
+    values: { ...recorded.values, 'publish.form': resolvedValue(resolved, 'publish.form') ?? defaultPublishForm },
+    ...recordMetadataOf(resolved, names, namedByRecordV14),
   };
 }
 

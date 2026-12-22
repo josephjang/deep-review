@@ -3764,86 +3764,90 @@ try {
       layers: { ...anyWorstCaseConfiguration.settings.layers, 'publish.minor.all': 'repository', 'publish.minor.fix': 'repository', 'publish.minor.ask': 'repository' },
     },
   };
-  const minorCreated = checkpoint.createRun({ worktree: '/fixture/minor-findings' });
-  const minorRun = new ReviewHistory(checkpoint, minorCreated.id, checkpoint.append(minorCreated.id, minorCreated.lastSequence, [{ kind: 'scope.captured', version: 3, payload: { ...pullRequestScope, pullRequest: { ...pullRequestScope.pullRequest, body: null } } }]).lastSequence);
-  minorRun.add('review.configured', minorConfiguration, 24);
-  assessedToFinders(minorRun, '33', ['SCAN-1', 'SCAN-2', 'SCAN-3', 'SCAN-4'].map((id, at) => minorRun.candidate(id, 'SCAN', at + 1)), () => {
-    minorRun.launch('3305', 'assessor finders:assessment');
-    minorRun.finishWorker('3305');
-    minorRun.add('assessment.recorded', { workerId: minorRun.id('3305'), ...lowAnswer });
-  }, 'completed');
-  minorRun.phaseV6('deduplication', () => {});
-  minorRun.phaseV6('verification', () => {
-    minorRun.add('verification.planned', { phase: 'verification', groups: [{ id: 'g1', candidateIds: ['SCAN-1', 'SCAN-2', 'SCAN-3', 'SCAN-4'] }] });
-    minorRun.launch('3321', 'verifier verification:g1');
-    minorRun.finishWorker('3321');
-    minorRun.add('verdicts.recorded', { phase: 'verification', groupId: 'g1', workerId: minorRun.id('3321'), verdicts: [
-      { id: 'SCAN-1', verdict: 'CONFIRMED', evidence: 'line 1 names the input "s", which says nothing', basis: 'read', runs: [], unconfirmed: null, authorChoice: null },
-      { id: 'SCAN-2', verdict: 'PLAUSIBLE', evidence: 'line 2 logs the raw value', basis: 'read', runs: [], unconfirmed: { kind: 'fact', text: 'whether the log reaches a person outside the team is not settled here' }, authorChoice: null },
-      { id: 'SCAN-3', verdict: 'CONFIRMED', evidence: 'line 3 and line 4 parse the input the same way', basis: 'read', runs: [], unconfirmed: null, authorChoice: null },
-      { id: 'SCAN-4', verdict: 'CONFIRMED', evidence: 'line 4 dereferences the null an empty input gives', basis: 'traced', runs: [], unconfirmed: null, authorChoice: null },
-    ] }, 3);
-  });
-  assessedSweep(minorRun, '33');
-  minorRun.phaseV6('merge-rank', () => {
-    minorRun.launch('3331', 'merge-rank merge-rank:merge-rank');
-    minorRun.finishWorker('3331');
-    minorRun.add('ranking.recorded', { workerId: minorRun.id('3331'), findings: [
-      { id: 'SCAN-4', members: [], severity: 'major', summary: 'changed() dereferences a null', reason: 'a crash on reachable input' },
-      { id: 'SCAN-1', members: [], severity: 'minor', summary: 'the input of changed() has a name that says nothing', reason: 'a name a reader must guess' },
-      { id: 'SCAN-2', members: [], severity: 'minor', summary: 'changed() logs the raw value', reason: 'a value in the log' },
-      { id: 'SCAN-3', members: [], severity: 'minor', summary: 'the same parsing is written twice', reason: 'one change in two places' },
-    ] });
-  });
-  const minorOrigin = { value: 'introduced', basis: 'The change adds the line, and the base has no such line.' };
-  minorRun.phaseV6('decision', () => {
-    minorRun.launch('3332', 'decider decision:decision');
-    minorRun.finishWorker('3332');
-    minorRun.add('decisions.recorded', { workerId: minorRun.id('3332'), decisions: [
-      { id: 'SCAN-4', decision: 'fix', grounds: 'an empty input reaches the dereference', fix: { approach: 'guard the null in changed() before it is read', rejected: [] }, leave: null, ask: null, departure: null, settled: [], origin: minorOrigin },
-      { id: 'SCAN-1', decision: 'fix', grounds: 'the name says nothing of the input', fix: { approach: 'rename the input to text', rejected: [] }, leave: null, ask: null, departure: null, settled: [], origin: minorOrigin },
-      { id: 'SCAN-2', decision: 'fix', grounds: 'the log can hold a value a person must not read', fix: { approach: 'log the length of the value in place of the value', rejected: [] }, leave: null, ask: null, departure: null, settled: [], origin: minorOrigin },
-      { id: 'SCAN-3', decision: 'ask', grounds: 'nothing states whether a helper is wanted', fix: null, leave: null, ask: {
-        question: 'Should the parsing move to one private helper?',
-        options: [
-          { option: 'keep the two copies', cost: 'a change to the parsing must be made twice', rule: 'short code stays where it is used', edits: false },
-          { option: 'extract a private helper', cost: 'one more function to read', rule: 'shared code moves to a private helper', edits: true },
-        ],
-        recommended: 1,
-        applied: 0,
-        searched: ['the change\'s commit message', 'src/changed.ts'],
-      }, departure: null, settled: [], origin: minorOrigin },
-    ], addedLines: [] }, 3);
-  });
-  minorRun.add('phase.started', { phase: 'explanation', attempt: 1 }, 8);
-  minorRun.add('worktree.checked', { phase: 'explanation', attempt: 1, moment: 'start', drifted: false, head: null, files: [], strays: [] }, 9);
-  minorRun.launch('3340', 'writer explanation:explanation');
-  minorRun.finishWorker('3340');
-  minorRun.add('explanation.recorded', { workerId: minorRun.id('3340'), answer: checkpoint.evidence.put(`${JSON.stringify({ ...assessedWriting, summary: 'The review found a crash on an empty input and 3 minor findings.' })}\n`), dropped: [], unexplained: ['SCAN-2', 'SCAN-3', 'SCAN-4'] }, 5);
-  minorRun.add('phase.finished', { phase: 'explanation', attempt: 1, outcome: 'completed', blocker: null }, 9);
-  minorRun.phaseV6('report', () => {
-    minorRun.add('report.written', {
-      report: checkpoint.evidence.put('# Deep review report\n\nfixture report of a run of a pull request that records the settings of the minor findings\n'),
-      statistics: { phases: [...reviewVocabularyV11.phases.slice(0, reviewVocabularyV11.phases.indexOf('explanation') + 1), 'report' as const].map((phase) => ({ phase, ...documentedSpend(({ survey: 1, triage: 1, finders: 10, verification: 1, sweep: 1, 'merge-rank': 1, decision: 1, explanation: 1 } as Partial<Record<Phase, number>>)[phase] ?? 0) })), total: documentedSpend(17), budgetApplied: true },
-      patches: [],
-    }, 8);
-  });
-  minorRun.add('publish.prepared', {
-    ...approvalPublication(minorCreated.id, 1, 'COMMENT', { ...approvalCondition, findings: { holds: false, findings: ['SCAN-4', 'SCAN-1', 'SCAN-2', 'SCAN-3'], answers: [], left: [] }, account: null, author: null }, ['findings']),
-    places: [
-      { finding: 'SCAN-4', place: 'line', reason: 'on-the-diff' },
-      { finding: 'SCAN-1', place: 'not-in-the-review', reason: 'on-the-diff' },
-      { finding: 'SCAN-2', place: 'minor-list', reason: 'on-the-diff' },
-      { finding: 'SCAN-3', place: 'minor-list', reason: 'on-the-diff' },
-    ],
-  }, 5);
-  minorRun.add('publish.posted', {
-    marker: `deep-review publication ${minorCreated.id} 1`,
-    review: { id: 2_400_000_105, url: 'https://github.com/fixture/changed/pull/42#pullrequestreview-2400000105' },
-    comments: [{ finding: 'SCAN-4', comment: { id: 2_500_000_105, url: 'https://github.com/fixture/changed/pull/42#discussion_r2500000105' } }],
-    state: 'COMMENTED',
-    account: 'fixture-review-bot[bot]',
-  }, 2);
+  const minorReview = (worktree: string, prefix: string, configuration: object, version: number, prepared: { readonly version: number; readonly fields: object }, review: number): void => {
+    const minorCreated = checkpoint.createRun({ worktree });
+    const minorRun = new ReviewHistory(checkpoint, minorCreated.id, checkpoint.append(minorCreated.id, minorCreated.lastSequence, [{ kind: 'scope.captured', version: 3, payload: { ...pullRequestScope, pullRequest: { ...pullRequestScope.pullRequest, body: null } } }]).lastSequence);
+    minorRun.add('review.configured', configuration, version);
+    assessedToFinders(minorRun, prefix, ['SCAN-1', 'SCAN-2', 'SCAN-3', 'SCAN-4'].map((id, at) => minorRun.candidate(id, 'SCAN', at + 1)), () => {
+      minorRun.launch(`${prefix}05`, 'assessor finders:assessment');
+      minorRun.finishWorker(`${prefix}05`);
+      minorRun.add('assessment.recorded', { workerId: minorRun.id(`${prefix}05`), ...lowAnswer });
+    }, 'completed');
+    minorRun.phaseV6('deduplication', () => {});
+    minorRun.phaseV6('verification', () => {
+      minorRun.add('verification.planned', { phase: 'verification', groups: [{ id: 'g1', candidateIds: ['SCAN-1', 'SCAN-2', 'SCAN-3', 'SCAN-4'] }] });
+      minorRun.launch(`${prefix}21`, 'verifier verification:g1');
+      minorRun.finishWorker(`${prefix}21`);
+      minorRun.add('verdicts.recorded', { phase: 'verification', groupId: 'g1', workerId: minorRun.id(`${prefix}21`), verdicts: [
+        { id: 'SCAN-1', verdict: 'CONFIRMED', evidence: 'line 1 names the input "s", which says nothing', basis: 'read', runs: [], unconfirmed: null, authorChoice: null },
+        { id: 'SCAN-2', verdict: 'PLAUSIBLE', evidence: 'line 2 logs the raw value', basis: 'read', runs: [], unconfirmed: { kind: 'fact', text: 'whether the log reaches a person outside the team is not settled here' }, authorChoice: null },
+        { id: 'SCAN-3', verdict: 'CONFIRMED', evidence: 'line 3 and line 4 parse the input the same way', basis: 'read', runs: [], unconfirmed: null, authorChoice: null },
+        { id: 'SCAN-4', verdict: 'CONFIRMED', evidence: 'line 4 dereferences the null an empty input gives', basis: 'traced', runs: [], unconfirmed: null, authorChoice: null },
+      ] }, 3);
+    });
+    assessedSweep(minorRun, prefix);
+    minorRun.phaseV6('merge-rank', () => {
+      minorRun.launch(`${prefix}31`, 'merge-rank merge-rank:merge-rank');
+      minorRun.finishWorker(`${prefix}31`);
+      minorRun.add('ranking.recorded', { workerId: minorRun.id(`${prefix}31`), findings: [
+        { id: 'SCAN-4', members: [], severity: 'major', summary: 'changed() dereferences a null', reason: 'a crash on reachable input' },
+        { id: 'SCAN-1', members: [], severity: 'minor', summary: 'the input of changed() has a name that says nothing', reason: 'a name a reader must guess' },
+        { id: 'SCAN-2', members: [], severity: 'minor', summary: 'changed() logs the raw value', reason: 'a value in the log' },
+        { id: 'SCAN-3', members: [], severity: 'minor', summary: 'the same parsing is written twice', reason: 'one change in two places' },
+      ] });
+    });
+    const minorOrigin = { value: 'introduced', basis: 'The change adds the line, and the base has no such line.' };
+    minorRun.phaseV6('decision', () => {
+      minorRun.launch(`${prefix}32`, 'decider decision:decision');
+      minorRun.finishWorker(`${prefix}32`);
+      minorRun.add('decisions.recorded', { workerId: minorRun.id(`${prefix}32`), decisions: [
+        { id: 'SCAN-4', decision: 'fix', grounds: 'an empty input reaches the dereference', fix: { approach: 'guard the null in changed() before it is read', rejected: [] }, leave: null, ask: null, departure: null, settled: [], origin: minorOrigin },
+        { id: 'SCAN-1', decision: 'fix', grounds: 'the name says nothing of the input', fix: { approach: 'rename the input to text', rejected: [] }, leave: null, ask: null, departure: null, settled: [], origin: minorOrigin },
+        { id: 'SCAN-2', decision: 'fix', grounds: 'the log can hold a value a person must not read', fix: { approach: 'log the length of the value in place of the value', rejected: [] }, leave: null, ask: null, departure: null, settled: [], origin: minorOrigin },
+        { id: 'SCAN-3', decision: 'ask', grounds: 'nothing states whether a helper is wanted', fix: null, leave: null, ask: {
+          question: 'Should the parsing move to one private helper?',
+          options: [
+            { option: 'keep the two copies', cost: 'a change to the parsing must be made twice', rule: 'short code stays where it is used', edits: false },
+            { option: 'extract a private helper', cost: 'one more function to read', rule: 'shared code moves to a private helper', edits: true },
+          ],
+          recommended: 1,
+          applied: 0,
+          searched: ['the change\'s commit message', 'src/changed.ts'],
+        }, departure: null, settled: [], origin: minorOrigin },
+      ], addedLines: [] }, 3);
+    });
+    minorRun.add('phase.started', { phase: 'explanation', attempt: 1 }, 8);
+    minorRun.add('worktree.checked', { phase: 'explanation', attempt: 1, moment: 'start', drifted: false, head: null, files: [], strays: [] }, 9);
+    minorRun.launch(`${prefix}40`, 'writer explanation:explanation');
+    minorRun.finishWorker(`${prefix}40`);
+    minorRun.add('explanation.recorded', { workerId: minorRun.id(`${prefix}40`), answer: checkpoint.evidence.put(`${JSON.stringify({ ...assessedWriting, summary: 'The review found a crash on an empty input and 3 minor findings.' })}\n`), dropped: [], unexplained: ['SCAN-2', 'SCAN-3', 'SCAN-4'] }, 5);
+    minorRun.add('phase.finished', { phase: 'explanation', attempt: 1, outcome: 'completed', blocker: null }, 9);
+    minorRun.phaseV6('report', () => {
+      minorRun.add('report.written', {
+        report: checkpoint.evidence.put('# Deep review report\n\nfixture report of a run of a pull request that records the settings of the minor findings\n'),
+        statistics: { phases: [...reviewVocabularyV11.phases.slice(0, reviewVocabularyV11.phases.indexOf('explanation') + 1), 'report' as const].map((phase) => ({ phase, ...documentedSpend(({ survey: 1, triage: 1, finders: 10, verification: 1, sweep: 1, 'merge-rank': 1, decision: 1, explanation: 1 } as Partial<Record<Phase, number>>)[phase] ?? 0) })), total: documentedSpend(17), budgetApplied: true },
+        patches: [],
+      }, 8);
+    });
+    minorRun.add('publish.prepared', {
+      ...approvalPublication(minorCreated.id, 1, 'COMMENT', { ...approvalCondition, findings: { holds: false, findings: ['SCAN-4', 'SCAN-1', 'SCAN-2', 'SCAN-3'], answers: [], left: [] }, account: null, author: null }, ['findings']),
+      places: [
+        { finding: 'SCAN-4', place: 'line', reason: 'on-the-diff' },
+        { finding: 'SCAN-1', place: 'not-in-the-review', reason: 'on-the-diff' },
+        { finding: 'SCAN-2', place: 'minor-list', reason: 'on-the-diff' },
+        { finding: 'SCAN-3', place: 'minor-list', reason: 'on-the-diff' },
+      ],
+      ...prepared.fields,
+    }, prepared.version);
+    minorRun.add('publish.posted', {
+      marker: `deep-review publication ${minorCreated.id} 1`,
+      review: { id: review, url: `https://github.com/fixture/changed/pull/42#pullrequestreview-${String(review)}` },
+      comments: [{ finding: 'SCAN-4', comment: { id: review + 100_000_000, url: `https://github.com/fixture/changed/pull/42#discussion_r${String(review + 100_000_000)}` } }],
+      state: 'COMMENTED',
+      account: 'fixture-review-bot[bot]',
+    }, 2);
+  };
+  minorReview('/fixture/minor-findings', '33', minorConfiguration, 24, { version: 5, fields: {} }, 2_400_000_105);
   // Two runs with an owner list (R1, R2, TD9 of the related repositories of
   // a listed owner). The first is a read-only run of the pull request
   // configured at version 26, its settings at version 13 of the record, with
@@ -3940,6 +3944,16 @@ try {
     local.add('related.named', { workerId: local.id('3640'), entries: [entry('git.example.com/shop/ledger', null, commitSource('the ledger in shop/ledger reads the same table'))], note: '' }, 3);
     local.add('related.resolved', { entries: [{ place: 1, commit: '1'.repeat(40), by: 'remote', cause: null, detail: null }], fetches: [{ place: 1, from: 'remote', startedAt: time(1), endedAt: time(2) }] }, 2);
   });
+  // The run of the settings of the minor findings again, configured at
+  // version 27 with its settings at version 14 of the record (R1, R17, TD2
+  // of the review that gives requests): the repository's file sets
+  // publish.form to report, and its publication at version 6 names the form.
+  const ownedMinor = withReaders(withOwners(minorConfiguration, []), []);
+  const withForm = (form: 'report' | 'requests') => ({
+    ...ownedMinor,
+    settings: { ...ownedMinor.settings, values: { ...ownedMinor.settings.values, 'publish.form': form }, layers: { ...ownedMinor.settings.layers, 'publish.form': 'repository' } },
+  });
+  minorReview('/fixture/publish-form', '37', withForm('report'), 27, { version: 6, fields: { form: 'report' } }, 2_400_000_106);
   const evidence = checkpoint.evidence.put('fixture evidence\r\nwith two lines\n');
   const expected = { runs: checkpoint.listRuns(), evidence: [evidence, scope.patch, finish.stdout, finish.stderr] };
   writeFileSync(join(output, 'expected.json'), `${JSON.stringify(expected, null, 2)}\n`);

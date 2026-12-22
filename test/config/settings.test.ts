@@ -50,6 +50,7 @@ const expected: Readonly<Record<string, { owner: Owner; flag: string | null }>> 
   'publish.minor.all': { owner: 'repository-first', flag: null },
   'publish.minor.fix': { owner: 'repository-first', flag: null },
   'publish.minor.ask': { owner: 'repository-first', flag: null },
+  'publish.form': { owner: 'repository-first', flag: null },
 };
 
 describe('the settings registry', () => {

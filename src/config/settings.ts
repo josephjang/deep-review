@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { generalGave } from '../checkpoint/settings-state.ts';
 import { comparableIdentity, identityProblem, normalIdentity, ownerProblem, patternProblem } from '../related/identity.ts';
 import { maxConcurrency, type PolicyFile } from '../review/policy.ts';
-import { approvalPolicySchema, checkKinds, criticalResponseSchema, defaultMinorValue, existingResponseSchema, minorValueSchema, userRulesSettingSchema, type ApprovalPolicy, type CheckKind, type ExistingResponse, type Severity } from '../review/vocabulary.ts';
+import { approvalPolicySchema, checkKinds, criticalResponseSchema, defaultMinorValue, defaultPublishForm, existingResponseSchema, minorValueSchema, publishFormSchema, userRulesSettingSchema, type ApprovalPolicy, type CheckKind, type ExistingResponse, type Severity } from '../review/vocabulary.ts';
 import { windowsSandboxes } from '../runtime/codex.ts';
 import { maxTimeoutMs } from '../runtime/contract.ts';
 import { hasParentSegment, isAbsolutePattern, isMagicPattern, maxExcludePatterns } from '../scope/capture.ts';
@@ -489,6 +489,16 @@ export const settings = {
   }),
   'publish.minor.fix': minorSetting('fix'),
   'publish.minor.ask': minorSetting('ask'),
+  'publish.form': declare({
+    owner: 'repository-first',
+    // Only `report` until the engine has the form `requests`, so no run records a form that no code gives.
+    value: publishFormSchema.extract(['report']),
+    defaultOf: () => defaultPublishForm,
+    defaultWords: defaultPublishForm,
+    example: 'report',
+    flag: null,
+    describe: 'The form of the review that deep-review publish posts on a pull request. report gives the report of the run: each finding in full, the findings left as is, the refuted candidates and the reasons for the grade of the risk. requests gives only what a reader of the pull request must do or decide, in short texts, and the count of each other finding. With each value, the record keeps each finding and the report of the run shows it. The setting is an experiment, and a later version keeps one of the 2 forms.',
+  }),
 } as const;
 
 export type Settings = typeof settings;

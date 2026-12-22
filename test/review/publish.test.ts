@@ -8,7 +8,7 @@ import { dedicatedFlagValues } from '../../src/config/flags.ts';
 import { flagLayerOf, parseSetFlag } from '../../src/config/resolve.ts';
 import { configurationSource } from '../../src/config/source.ts';
 import type { NewEvent } from '../../src/checkpoint/checkpoint.ts';
-import type { PublishPosted, PublishPostedV2, PublishPrepared, PublishPreparedV5 } from '../../src/checkpoint/events.ts';
+import type { PublishPosted, PublishPostedV2, PublishPrepared, PublishPreparedV6 } from '../../src/checkpoint/events.ts';
 import { GitHubCallError } from '../../src/github/errors.ts';
 import type { Gh } from '../../src/github/gh.ts';
 import { resolvePullRequestScope, type ReviewOptions, type ReviewOutcome, type ScopeSource } from '../../src/review/controller.ts';
@@ -532,7 +532,7 @@ function copiedAt15(box: ReviewSandbox, runId: string): string {
   const events: NewEvent[] = box.checkpoint.ledger.events(runId).slice(1).map((row) => {
     const payload = JSON.parse(row.payload) as Record<string, unknown>;
     if (row.kind !== 'review.configured') return { kind: row.kind, version: row.version, payload };
-    assert.equal(row.version, 26);
+    assert.equal(row.version, 27);
     const settings = (withoutResponses(payload) as { settings: { values: Record<string, unknown>; layers: Record<string, unknown> } }).settings;
     const values = { ...settings.values };
     const layers = { ...settings.layers };
@@ -551,10 +551,10 @@ function copiedRun(box: ReviewSandbox, runId: string): string {
   return box.checkpoint.append(created.id, created.lastSequence, events).id;
 }
 
-/** A configuration pinned at `review.configured@26` with its record of the settings at version 10: without the 3 settings of the minor findings, which versions 11 and 13 record, and without the owner list, which versions 12 and 13 record. */
+/** A configuration pinned at `review.configured@27` with its record of the settings at version 10: without the 3 settings of the minor findings, which versions 11, 13 and 14 record, without the owner list, which versions 12 to 14 record, and without the form of the review, which version 14 records. */
 function withoutMinor(payload: Record<string, unknown>): Record<string, unknown> {
   const settings = payload.settings as { values: Record<string, unknown>; layers: Record<string, unknown>; notFollowed: { name: string }[] };
-  const older = (name: string): boolean => !name.startsWith('publish.minor.') && name !== 'related.owners';
+  const older = (name: string): boolean => !name.startsWith('publish.') && name !== 'related.owners';
   const kept = (record: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(record).filter(([name]) => older(name)));
   return { ...payload, settings: { ...settings, values: kept(settings.values), layers: kept(settings.layers), notFollowed: settings.notFollowed.filter((entry) => older(entry.name)) } };
 }
@@ -570,7 +570,7 @@ function withoutMinor(payload: Record<string, unknown>): Record<string, unknown>
 function copiedAt22(box: ReviewSandbox, runId: string, version: 22 | 23 = 22): string {
   const events: NewEvent[] = box.checkpoint.ledger.events(runId).slice(1).filter((row) => !row.kind.startsWith('publish.')).map((row) => {
     if (row.kind !== 'review.configured') return { kind: row.kind, version: row.version, payload: JSON.parse(row.payload) as unknown };
-    assert.equal(row.version, 26);
+    assert.equal(row.version, 27);
     return { kind: row.kind, version, payload: withoutMinor(JSON.parse(row.payload) as Record<string, unknown>) };
   });
   const created = box.checkpoint.createRun({ worktree: box.repo });
@@ -612,10 +612,10 @@ describe('publish with a policy that approves', { timeout: 900_000, concurrency:
     assert.equal(held!.event, 'APPROVE');
     assert.match(held!.body, /Approval/);
     assert.ok(held!.body.includes('No person read the diff to give this approval.'), held!.body);
-    // publish.prepared@5 holds the event and the decision with the findings a setting leaves and the 2 limits of the policy; publish.posted@2 the state and the account.
+    // publish.prepared@6 holds the form of the review, the event and the decision with the findings a setting leaves and the 2 limits of the policy; publish.posted@2 the state and the account.
     const events = versionedPublications(box, runId);
-    assert.deepEqual(events.map(([kind, version]) => [kind, version]), [['publish.prepared', 5], ['publish.posted', 2]]);
-    const prepared = events[0]![2] as PublishPreparedV5;
+    assert.deepEqual(events.map(([kind, version]) => [kind, version]), [['publish.prepared', 6], ['publish.posted', 2]]);
+    const prepared = events[0]![2] as PublishPreparedV6;
     assert.equal(prepared.event, 'APPROVE');
     assert.deepEqual([prepared.approval.policy, prepared.approval.layer, prepared.approval.author, prepared.approval.reasons], ['clean', 'flag', 'octo-author', []]);
     assert.deepEqual(prepared.approval.conditions.account, { holds: true, login: 'review-bot' });
@@ -661,12 +661,12 @@ describe('publish with a policy that approves', { timeout: 900_000, concurrency:
     assert.match(held!.body, /Not met/);
     const events = versionedPublications(box, runId);
     assert.deepEqual(events.map(([kind, version, payload]) => [kind, version, payload.marker, payload.event ?? payload.status ?? payload.state]), [
-      ['publish.prepared', 5, publicationMarker(runId, 1), 'APPROVE'],
+      ['publish.prepared', 6, publicationMarker(runId, 1), 'APPROVE'],
       ['publish.dropped', 1, publicationMarker(runId, 1), 422],
-      ['publish.prepared', 5, publicationMarker(runId, 2), 'COMMENT'],
+      ['publish.prepared', 6, publicationMarker(runId, 2), 'COMMENT'],
       ['publish.posted', 2, publicationMarker(runId, 2), 'COMMENTED'],
     ]);
-    const comment = events[2]![2] as PublishPreparedV5;
+    const comment = events[2]![2] as PublishPreparedV6;
     assert.deepEqual(comment.approval.reasons, ['github-refused']);
     assert.deepEqual([comment.approval.conditions.refusal, comment.approval.conditions.account, comment.approval.conditions.author], [{ holds: false }, null, null]);
     assert.ok(logs.includes(`run ${runId}: GitHub refused the approval of pull request #42 of acme/widgets with 422: Unprocessable Entity; the publication ${publicationMarker(runId, 1)} is recorded as not posted, and the review is decided again and tried as a comment`), logs.join('\n'));
@@ -720,7 +720,7 @@ describe('publish with a policy that approves', { timeout: 900_000, concurrency:
     assert.equal(fakeGhHeld(script)[0]!.event, 'COMMENT');
     assert.ok(logs.includes(`run ${runId}: deep-review cannot name the account that posts, so the review is a comment: GitHub gave no login for the account of the token`), logs.join('\n'));
     assert.ok(logs.includes(`run ${runId}: - account: not true; no name.`), logs.join('\n'));
-    const prepared = versionedPublications(box, runId)[0]![2] as PublishPreparedV5;
+    const prepared = versionedPublications(box, runId)[0]![2] as PublishPreparedV6;
     assert.deepEqual([prepared.event, prepared.approval.reasons, prepared.approval.conditions.account, prepared.approval.conditions.author], ['COMMENT', ['account-unknown'], { holds: false, login: null }, null]);
   });
 
@@ -792,7 +792,7 @@ describe('publish with a policy that approves', { timeout: 900_000, concurrency:
     assert.equal(box.checkpoint.fold(older).review!.worstCaseLimits, false);
   });
 
-  it('posts for the policy never the review of a run with no policy, at version 5 with the reason policy-never, reading no account and printing no line of the decision (R2)', async (t) => {
+  it('posts for the policy never the review of a run with no policy, at version 6 with the reason policy-never, reading no account and printing no line of the decision (R2)', async (t) => {
     const { box, runId } = await approvingRun(t, 'never');
     const original = copiedAt15(box, runId);
     const body = (held: string, id: string): string => held.replaceAll(id, '<run>').replaceAll(id.slice(0, 8), '<run>');
@@ -810,8 +810,8 @@ describe('publish with a policy that approves', { timeout: 900_000, concurrency:
     assert.deepEqual(logs, []);
     assert.equal(fakeGhCalls(script).filter((call) => call.args.includes('graphql')).length, 0);
     const events = versionedPublications(box, runId);
-    const prepared = events[0]![2] as PublishPreparedV5;
-    assert.deepEqual([events[0]![1], prepared.event, prepared.approval.reasons, Object.values(prepared.approval.conditions).every((entry) => entry === null)], [5, 'COMMENT', ['policy-never'], true]);
+    const prepared = events[0]![2] as PublishPreparedV6;
+    assert.deepEqual([events[0]![1], prepared.event, prepared.approval.reasons, Object.values(prepared.approval.conditions).every((entry) => entry === null)], [6, 'COMMENT', ['policy-never'], true]);
     assert.deepEqual([events[1]![1], (events[1]![2] as PublishPostedV2).state], [2, 'COMMENTED']);
     // The body is the body of the same run with no policy on its record, as an engine before the review that approves configured it.
     const before = publishGh(t, publishSteps(box));
@@ -902,14 +902,15 @@ describe('publish with the settings of the minor findings', { timeout: 900_000, 
     assert.deepEqual(versionedPublications(counted.box, counted.runId), []);
   });
 
-  it('posts the review with the places the recorded values give, records them at version 5, and logs no line of the settings with individual', async (t) => {
+  it('posts the review with the places the recorded values give, records them at version 6 with the form of the run, and logs no line of the settings with individual', async (t) => {
     const { box, runId } = await minorRun(t, { 'publish.minor.fix': 'counted', 'publish.minor.ask': 'listed' });
     const { gh } = publishGh(t, publishSteps(box));
     const { outcome } = publishWith(box, gh, { runId });
     assert.equal(outcome.kind, 'posted');
     assert.equal(outcome.kind === 'posted' ? outcome.comments : -1, 0);
     const events = versionedPublications(box, runId);
-    assert.deepEqual(events.map(([kind, version]) => [kind, version]), [['publish.prepared', 5], ['publish.posted', 2]]);
+    assert.deepEqual(events.map(([kind, version]) => [kind, version]), [['publish.prepared', 6], ['publish.posted', 2]]);
+    assert.equal(events[0]![2].form, 'report');
     assert.deepEqual(events[0]![2].places, [{ finding: 'SCAN-1', place: 'not-in-the-review', reason: 'on-the-diff' }, { finding: 'SCAN-2', place: 'minor-list', reason: 'on-the-diff' }, { finding: 'SWEEP-1', place: 'body', reason: 'left' }]);
 
     const plain = await minorRun(t, {});
