@@ -576,7 +576,7 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
   const files = refusingGitHub(() => listPullRequestFiles(ghOf(), { ...target, changedFiles }), readRefusal(target, unrecorded));
   // The values of the settings of the minor findings that the run recorded, `individual` for each in a run that recorded none (R2, R12 of the minor findings in the posted review).
   const minor = recordedMinorOf(reviewed.review!);
-  const placements = placeFindings(reviewed.review!, files, recordedValuesOf(reviewed.review!));
+  const placements = placeFindings(reviewed.review!, files, recordedValuesOf(reviewed.review!), 'report');
   for (const line of minorLogLines(minor, placements)) log(`run ${run.id}: ${line}`);
   // The commits a source of the core's reason names, which the body links by their full ids (TD4 of the core of the change on the pull request); a history git cannot read names them as code, and posts all the same, as the log says.
   const commits = commitIdsOrNull(options.worktree, scope.base, scope.head, (reason) => {

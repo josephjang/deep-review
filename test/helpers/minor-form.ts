@@ -73,7 +73,7 @@ export function recording(state: RunState, values: MinorValues, layer = 'reposit
 /** The review of `state` with `values` recorded and applied, against `files`, with `answer`, in English or, with `language`, in the language the run recorded. */
 export function minorForm(state: RunState, values: MinorValues, answer: WriterAnswer | null = writerAnswer(), files: PullRequestFile[] = filesWith(), general: MinorValue | null = null): PullRequestForm {
   const recorded = recording(state, values, 'repository', general);
-  return renderedOf(recorded, answer, files, { places: placeFindings(recorded.review!, files, values) });
+  return renderedOf(recorded, answer, files, { places: placeFindings(recorded.review!, files, values, 'report') });
 }
 
 /** The same state in Korean, as the repository's file sets `review.language`. */

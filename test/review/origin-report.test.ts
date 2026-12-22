@@ -95,7 +95,7 @@ const resultsOf = (state: RunState): unknown => {
   const review = state.review!;
   const brief = briefOf(state);
   return {
-    places: placeFindings(review, filesWith(), individualValues),
+    places: placeFindings(review, filesWith(), individualValues, 'report'),
     plan: planFixes(rankedFindings(review), review, 4),
     status: [brief.status, brief.findings.map((finding) => [finding.number, finding.status])],
   };
