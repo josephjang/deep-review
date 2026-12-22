@@ -417,7 +417,7 @@ The new versions change the identity of the checkpoint, so the golden test fails
 
 The run has an `explanation.recorded@6` record with one failure of the language and one dropped piece. Its findings include a major fix on the diff, a question and a minor fix. They also include a finding of the exception of R9 and a finding that deep-review left as `settled`. Its publication has a `publish.prepared@6` record with the form `requests` and with the places `line`, `body` and `not-in-the-review`.
 
-`npm run golden -- --output test/fixtures/checkpoints/schema-1-33` writes the fixture. The fixtures up to `schema-1-32` stay, and the current engine continues to open and fold each of them.
+The work needs 2 fixtures, because 2 commits add versions of events. `schema-1-33` has the first run at `review.configured@27`, with the form `report`. `schema-1-34` has that run and the run with the form `requests`. `npm run golden -- --output test/fixtures/checkpoints/schema-1-34` writes the second one. The fixtures up to `schema-1-33` stay, and the current engine continues to open and fold each of them.
 
 ### The README (R21)
 
@@ -434,9 +434,9 @@ The new note uses the 4 figures of the note of 2026-12-20 by their paths, becaus
 1. The list of the forms, the setting and its description, with their tests.
 2. The frozen lists, the record of the settings at version 14, `review.configured@27`, `recordedFormOf`, and `publish.prepared@6` with the form `report` for each run.
 3. The check of the language, with its tests.
-4. The answer of version 6: the schema, the task, the checks, the merge and `explanation.recorded@6`.
+4. The answer of version 6: the schema, the task, the checks, the merge and `explanation.recorded@6`. The golden fixture gets its new run.
 5. The form `requests`: the words, the view of the short texts, the body and the line comment. Also the places, the order of the pieces and the second check of the ledger.
-6. `publish` selects the form. The dry run and the log name it. The golden fixture gets its new run.
+6. `publish` selects the form. The dry run and the log name it.
 7. The script, the replay of the writer at version 6, and the README.
 8. `npm run build`, and then `npm run check`, `npm run verify` and `npm run test:contract`.
 9. The new vision note and the 2 edits of `AGENTS.md`.
@@ -604,7 +604,7 @@ The tests of the fold use one ledger for each of the 5 cases that the reducer re
 
 The reducer must accept a left finding with the reason `settled` and the origin `introduced`. It must refuse a finding that a setting leaves and that a person then answered with an edit. They also make sure that the fold refuses version 5 in a run at version 27, and version 6 in a run at version 26.
 
-The golden test folds the new run of the fixture `schema-1-33`.
+The golden test folds the new run of the fixture `schema-1-34`.
 
 ### R20: The script
 
