@@ -491,8 +491,7 @@ export const settings = {
   'publish.minor.ask': minorSetting('ask'),
   'publish.form': declare({
     owner: 'repository-first',
-    // Only `report` until the engine has the form `requests`, so no run records a form that no code gives.
-    value: publishFormSchema.extract(['report']),
+    value: publishFormSchema,
     defaultOf: () => defaultPublishForm,
     defaultWords: defaultPublishForm,
     example: 'report',

@@ -7,7 +7,7 @@ import { recordedSetting } from '../../src/checkpoint/settings-state.ts';
 import { repositoryConfigPath, type ConfigFile } from '../../src/config/files.ts';
 import { fixSettingsRecordOf, recordedNames, settingOf, settingsRecordOf, settingsRecordV2Of, settingsRecordV3Of, settingsRecordV9Of, settingsRecordV8Of, settingsRecordV10Of, settingsRecordV11Of, settingsRecordV12Of, settingsRecordV13Of, settingsRecordV14Of, settingsRecordVersion } from '../../src/config/record.ts';
 import { flagLayerOf, noFlags, resolveSettings, type FlagLayer } from '../../src/config/resolve.ts';
-import { checkSettingNames, languageTagSchema, layers, fileLayers, scopeDefaults, settingNames, settings, type SettingName } from '../../src/config/settings.ts';
+import { checkSettingNames, languageTagSchema, layers, fileLayers, scopeDefaults, settingNames, type SettingName } from '../../src/config/settings.ts';
 import { repositoryRolesRoot } from '../../src/roles/assemble.ts';
 import { readPolicy } from '../../src/review/policy.ts';
 import { approvalPolicies, minorValues, publishForms } from '../../src/review/vocabulary.ts';
@@ -15,8 +15,6 @@ import { configuration, pin, readOnlyReported, settingsBlock, settingsConfigured
 
 const policy = readPolicy(repositoryRolesRoot());
 
-/** The values the setting of the form of the review takes. */
-const formsTaken = publishForms.filter((form) => settings['publish.form'].value.safeParse(form).success);
 const commit = '1'.repeat(40);
 
 const file = (layer: ConfigFile['layer'], values: Partial<Record<SettingName, unknown>>): ConfigFile => ({
@@ -276,7 +274,7 @@ describe('the record of the settings', () => {
     assert.deepEqual([nothing.values['publish.form'], nothing.layers['publish.form']], ['report', 'default']);
     const without = (record: object): Record<string, unknown> => Object.fromEntries(Object.entries(record).filter(([name]) => name !== 'publish.form'));
     assert.deepEqual({ ...nothing, values: without(nothing.values), layers: without(nothing.layers) }, settingsRecordV13Of(resolved(), v5(false)), 'the rest of the record is version 13\'s');
-    for (const value of formsTaken) {
+    for (const value of publishForms) {
       const fromFiles = (['repository', 'operator', 'clone', 'invocation'] as const).map((layer) => [layer, resolved([file(layer, { 'publish.form': value })])] as const);
       const fromFlag = ['flag', resolved([], flagLayerOf([{ name: 'publish.form', value, flag: '--set' }]))] as const;
       for (const [layer, settings] of [...fromFiles, fromFlag]) {

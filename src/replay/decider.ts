@@ -261,8 +261,9 @@ export function deciderFacts(state: RunState): DeciderFacts {
 /**
  * The lines `publish --dry-run` prints for a decided run of a pull request
  * that records no value of the settings of the minor findings, with no
- * writer's answer: each finding is placed with `individual`, so for a run
- * that recorded `listed` or `counted` the lines differ from what
+ * writer's answer: each finding is placed with `individual`, and the
+ * review has the form `report`, so for a run that recorded `listed`,
+ * `counted` or the form `requests` the lines differ from what
  * `publish --dry-run` prints for it.
  */
 function renderedReview(state: RunState, scope: ScopeState, context: { readonly root: string; readonly tree: string; readonly evidence: EvidenceStore; readonly engine: string; readonly environment: NodeJS.ProcessEnv; readonly platform: NodeJS.Platform }): string[] {
@@ -280,7 +281,7 @@ function renderedReview(state: RunState, scope: ScopeState, context: { readonly 
     // A replay reads no GitHub, so its review gives no approval decision.
     approval: null,
   });
-  return dryRunLines(state, places, form, []);
+  return dryRunLines(state, places, { form: 'report', review: form }, []);
 }
 
 /** The settings a replayed decider runs with, and whether they are the recorded decider's launch's or the role policy's. */
