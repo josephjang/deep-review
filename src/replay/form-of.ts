@@ -1,0 +1,248 @@
+/**
+ * The posted review of a recorded run in a form that a person names (R20,
+ * TD11 of the review that gives requests), as `npm run form-of` prints it.
+ * It reads a copy of the ledger, appends nothing, starts no worker and
+ * calls no GitHub: the files of the change come from the patch that the
+ * run froze, and the approval decision, the serial and the engine from the
+ * record of the publication. It reads the run as `publish` read it for
+ * that publication (`postedRunOf`). In the recorded form, it compares the
+ * places and the text with those of the post, so a person sees if this
+ * engine gives the same review.
+ */
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import * as z from 'zod';
+import { evidenceDirectoryName } from '../checkpoint/checkpoint.ts';
+import { recordedFormOf } from '../checkpoint/settings-state.ts';
+import { EvidenceStore } from '../evidence/store.ts';
+import type { ApprovalOutcome } from '../review/approval.ts';
+import { briefOf } from '../review/brief.ts';
+import { recordedAnswerOf, recordedAnswerSchemaV6, type WriterAnswer } from '../review/explanation.ts';
+import { capitalized, counted, listed } from '../review/markdown.ts';
+import { findingMarker, lastLineMarker } from '../review/markers.ts';
+import { capturedFiles } from '../review/patch-files.ts';
+import { machineContextOf } from '../review/public-text.ts';
+import { formOfReview } from '../review/publish.ts';
+import { placeFindings, recordedValuesOf } from '../review/pull-request-view.ts';
+import { rankedFindings } from '../review/state.ts';
+import { defaultPublishForm, publishForms, type PublishForm } from '../review/vocabulary.ts';
+import { commitIdsOrNull } from '../scope/git.ts';
+import { readRecordedRun } from './decider.ts';
+import { ReplayRefusedError } from './errors.ts';
+import { postedRunOf, type PostedRun } from './posted.ts';
+import { writeWhole } from './run.ts';
+
+/** What the script reads: the checkpoint, the run and the form; a clone with the commits of the change, or null; the file of a kept answer of version 6, or null; and the directory for the text, or null. */
+export interface FormOfOptions {
+  readonly checkpoint: string;
+  readonly run: string;
+  readonly form: string;
+  readonly tree: string | null;
+  readonly answer: string | null;
+  readonly output: string | null;
+  /** The environment whose secret values the text does not hold, this process's by default. */
+  readonly environment?: NodeJS.ProcessEnv;
+}
+
+/** A text of the review: its name, such as `the body`, the name of its file, and its 2 counts. */
+export interface FormText {
+  readonly name: string;
+  readonly file: string;
+  readonly text: string;
+  readonly characters: number;
+  readonly inView: number;
+}
+
+/** What the comparison of the recorded form with the post gives: the places that differ, one line each, and the first difference of the texts, as lines, or null for equal texts. */
+export interface PostComparison {
+  readonly places: readonly string[];
+  readonly difference: readonly string[] | null;
+}
+
+/** What the script gives: the 2 forms, the body and the line comments, what a reader of them must know, and the comparison with the post, null in the form that the run did not record. */
+export interface FormOfResult {
+  readonly runId: string;
+  /** The form that the run recorded, or null for a run that recorded none, whose review has the form `report`. */
+  readonly recorded: PublishForm | null;
+  readonly given: PublishForm;
+  readonly texts: readonly FormText[];
+  readonly notes: readonly string[];
+  readonly compared: PostComparison | null;
+}
+
+/** `--form` as a value of `publish.form`. */
+function formOfFlag(value: string): PublishForm {
+  if (!(publishForms as readonly string[]).includes(value)) throw new ReplayRefusedError(`--form takes ${listed(publishForms, 'or')}; not ${JSON.stringify(value)}`);
+  return value as PublishForm;
+}
+
+/** `text` without its `<details>` elements: what a reader sees before opening one. A tag counts only at the start of a line, where each form writes it, so a tag that a text names in code is no element. */
+export function textInView(text: string): string {
+  let depth = 0;
+  let from = 0;
+  let shown = '';
+  for (const match of text.matchAll(/^[ \t]*(<details>|<\/details>)/gm)) {
+    if (match[1] === '<details>') {
+      if (depth === 0) shown += text.slice(from, match.index);
+      depth += 1;
+    } else if (depth > 0) {
+      depth -= 1;
+      if (depth === 0) from = match.index + match[0].length;
+    }
+  }
+  return depth === 0 ? shown + text.slice(from) : shown;
+}
+
+/** The answer of version 6 in the file that `npm run replay-writer` wrote; refused when it is not one, or when it explains a finding that the run did not rank. */
+function answerOfFile(path: string, posted: PostedRun): WriterAnswer {
+  if (!existsSync(path)) throw new ReplayRefusedError(`--answer names no file: ${path}`);
+  let read: unknown;
+  try {
+    read = JSON.parse(readFileSync(path, 'utf8'));
+  } catch (error) {
+    throw new ReplayRefusedError(`${path} is not JSON: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  const parsed = recordedAnswerSchemaV6.safeParse(read);
+  if (!parsed.success) throw new ReplayRefusedError(`${path} is not a kept answer of version 6, which npm run replay-writer writes with --version 6: ${z.prettifyError(parsed.error)}`);
+  const ranked = new Set(rankedFindings(posted.reviewed.review!).map((entry) => entry.finding.id));
+  const strange = parsed.data.findings.map((finding) => finding.id).filter((id) => !ranked.has(id));
+  if (strange.length > 0) throw new ReplayRefusedError(`${path} explains ${strange.join(', ')}, which run ${posted.run.id} did not rank, so it is the answer of another run`);
+  return parsed.data;
+}
+
+/**
+ * The writer's answer that the form reads: the recorded one for `report`;
+ * for `requests`, the recorded one when it has version 6, else the one of
+ * `--answer`. Refused when the form `requests` has no answer of version 6,
+ * since the comparison of the 2 forms is about its short texts, and when
+ * `--answer` would not be read.
+ */
+function answerFor(form: PublishForm, posted: PostedRun, evidence: EvidenceStore, file: string | null): WriterAnswer | null {
+  const { explanation, review } = posted.reviewed;
+  const recorded = explanation === null ? null : recordedAnswerOf(explanation, evidence, review!);
+  if (form === 'report') {
+    if (file !== null) throw new ReplayRefusedError('--answer is for the form requests; the form report always reads the recorded answer');
+    return recorded;
+  }
+  if (explanation?.version === 6 && recorded !== null) {
+    if (file !== null) throw new ReplayRefusedError(`Run ${posted.run.id} has an answer of version 6 in its record, which the form requests reads, so --answer has no use`);
+    return recorded;
+  }
+  if (file === null) throw new ReplayRefusedError(`Run ${posted.run.id} has no answer of version 6 in its record, so it has no short text for the form requests; run npm run replay-writer with --version 6 on it, and give --answer the file of the kept answer`);
+  return answerOfFile(resolve(file), posted);
+}
+
+/** What the script reads of the recorded text of a post, the JSON body that `reviewInput` gave. */
+const postedInputSchema = z.looseObject({ body: z.string(), comments: z.array(z.looseObject({ path: z.string(), line: z.number(), body: z.string() })) });
+
+/** A text of a post or of a form, by the name of the text and, for a comment, its line. */
+interface PlacedText {
+  readonly name: string;
+  readonly text: string;
+}
+
+/** The first line on which 2 texts differ, as lines that show each one there; null for equal texts. */
+function firstDifference(name: string, posted: string, given: string): string[] | null {
+  if (posted === given) return null;
+  const [before, after] = [posted.split('\n'), given.split('\n')];
+  const at = before.findIndex((line, index) => line !== after[index]);
+  const line = at === -1 ? before.length : at;
+  const shown = (lines: readonly string[]): string => (line < lines.length ? JSON.stringify(lines[line]) : 'no such line');
+  return [`The first difference from the text of the post is in line ${String(line + 1)} of ${name}.`, `- The post: ${shown(before)}`, `- This text: ${shown(after)}`];
+}
+
+/** The first difference between the texts of the post and the given ones, by finding for a comment, or null. */
+function textDifference(posted: ReadonlyMap<string, PlacedText>, given: ReadonlyMap<string, PlacedText>): string[] | null {
+  for (const [key, text] of given) {
+    const other = posted.get(key);
+    if (other === undefined) return [`The post has no text for ${text.name}, which this review has.`];
+    if (other.name !== text.name) return [`The post has ${other.name}, where this review has ${text.name}.`];
+    const difference = firstDifference(text.name, other.text, text.text);
+    if (difference !== null) return difference;
+  }
+  const missing = [...posted].find(([key]) => !given.has(key));
+  return missing === undefined ? null : [`The post has ${missing[1].name}, which this review does not have.`];
+}
+
+/** The review of the posted publication of run `options.run` of `options.checkpoint` in the given form, with its counts and, in the recorded form, what differs from the post. With `output`, each text is written there. */
+export function formOfRecorded(options: FormOfOptions): FormOfResult {
+  const root = resolve(options.checkpoint);
+  const given = formOfFlag(options.form);
+  const posted = postedRunOf(readRecordedRun(root, options.run));
+  const { publication, run, reviewed } = posted;
+  const { prepared } = publication;
+  const review = reviewed.review!;
+  const scope = reviewed.scope!;
+  const evidence = new EvidenceStore(join(root, evidenceDirectoryName));
+  const recorded = recordedFormOf(review)?.value ?? null;
+  const answer = answerFor(given, posted, evidence, options.answer);
+  const output = options.output === null ? null : resolve(options.output);
+  if (output !== null && existsSync(output) && readdirSync(output).length > 0) throw new ReplayRefusedError(`The output directory ${output} is not empty; give each review a directory of its own`);
+
+  const notes: string[] = [];
+  if (options.tree === null) notes.push('With no --tree, a commit in the reason of the core is code with no link.');
+  const commits = options.tree === null ? null : commitIdsOrNull(resolve(options.tree), scope.base, scope.head, (reason) => {
+    notes.push(`Git could not read the commits of the change in ${options.tree!}, so a commit in the reason of the core is code with no link: ${reason}`);
+  });
+  const places = placeFindings(review, capturedFiles(scope, evidence), recordedValuesOf(review), given);
+  const made = formOfReview(given, {
+    state: reviewed,
+    fixPass: run.review!.continuedFrom === null ? 'to-come' : 'continued',
+    answer,
+    places,
+    // The checkpoint of a run is in the git directory of its repository.
+    machine: machineContextOf({ worktree: run.worktree, checkpoint: root, gitCommon: dirname(root), engine: join(import.meta.dirname, '..'), workers: run.workers, environment: options.environment ?? process.env, platform: process.platform }),
+    engine: posted.event.engine,
+    // The publications of a run have the serials 1, 2 and so on, in their order.
+    serial: run.publications.length + 1,
+    commits,
+    approval: 'approval' in prepared ? ({ event: prepared.event, approval: prepared.approval } satisfies ApprovalOutcome) : null,
+  }).review;
+
+  const numbers = briefOf(reviewed).numbers;
+  const commentName = (finding: string, path: string, line: number): string => `the comment of finding ${String(numbers.get(finding) ?? '?')} (${finding}) on ${path}:${String(line)}`;
+  const comments = made.comments.map((comment) => ({ finding: comment.finding, name: commentName(comment.finding, comment.path, comment.line), text: comment.body }));
+  const sized = (name: string, file: string, text: string): FormText => ({ name, file, text, characters: text.length, inView: textInView(text).length });
+  const texts = [sized('the body', 'body.md', made.body), ...comments.map(({ finding, name, text }) => sized(name, `comment-${String(numbers.get(finding) ?? 0)}-${finding}.md`, text))];
+
+  let compared: PostComparison | null = null;
+  if (given === (recorded ?? defaultPublishForm)) {
+    const input = postedInputSchema.parse(JSON.parse(evidence.read(prepared.payload).toString('utf8')));
+    const findingOf = new Map(prepared.places.map((place) => [findingMarker(run.id, place.finding), place.finding]));
+    const postedTexts = new Map<string, PlacedText>([['', { name: 'the body', text: input.body }]]);
+    for (const comment of input.comments) {
+      const finding = findingOf.get(lastLineMarker(comment.body) ?? '') ?? `${comment.path}:${String(comment.line)}`;
+      postedTexts.set(finding, { name: commentName(finding, comment.path, comment.line), text: comment.body });
+    }
+    const words = (place: { readonly place: string; readonly reason: string } | undefined): string => (place === undefined ? 'none' : `${place.place} (${place.reason})`);
+    const placed = new Map(places.map((place) => [place.finding, words(place)]));
+    const before = new Map(prepared.places.map((place) => [place.finding, words(place)]));
+    compared = {
+      places: [...new Set([...before.keys(), ...placed.keys()])].filter((finding) => before.get(finding) !== placed.get(finding)).map((finding) => `The place of ${finding} is ${placed.get(finding) ?? words(undefined)}, and the record has ${before.get(finding) ?? words(undefined)}.`),
+      difference: textDifference(postedTexts, new Map([['', { name: 'the body', text: made.body }], ...comments.map(({ finding, name, text }): [string, PlacedText] => [finding, { name, text }])])),
+    };
+  }
+
+  if (output !== null) {
+    mkdirSync(output, { recursive: true });
+    for (const { file, text } of texts) writeWhole(join(output, file), text);
+  }
+  return { runId: run.id, recorded, given, texts, notes, compared };
+}
+
+/** The lines that the script prints: the 2 forms, the 2 counts of each text, the comparison with the post, and, unless they are in files, the texts. */
+export function formOfLines(result: FormOfResult, output: string | null): string[] {
+  const { compared } = result;
+  return [
+    `Run ${result.runId}. The recorded form: ${result.recorded ?? `none, which gives ${defaultPublishForm}`}. The given form: ${result.given}.`,
+    ...result.notes,
+    ...result.texts.map((text) => `${capitalized(text.name)}: ${counted(text.characters, 'character', 'characters')}, ${String(text.inView)} in view.`),
+    ...(compared === null ? [] : [
+      ...(compared.places.length === 0 ? ['Each finding has the recorded place.'] : compared.places),
+      ...(compared.difference ?? ['The text is the same as the text of the post.']),
+    ]),
+    ...(output === null
+      ? result.texts.flatMap(({ name, text }) => ['', `--- ${capitalized(name)} ---`, text, `--- The end of ${name} ---`])
+      : [`The text is in ${output}: ${result.texts.map(({ file }) => file).join(', ')}.`]),
+  ];
+}

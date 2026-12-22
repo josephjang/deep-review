@@ -22,6 +22,7 @@
     "approval-of": "node scripts/approval-of.ts",
     "demand-of": "node scripts/demand-of.ts",
     "place-of": "node scripts/place-of.ts",
+    "form-of": "node scripts/form-of.ts",
     "resume-test": "node --import ./test/setup.ts scripts/resume-test.ts",
     "review": "node src/cli.ts",
     "test": "node --import ./test/setup.ts --test \"test/**/*.test.ts\"",
