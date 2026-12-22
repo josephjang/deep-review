@@ -7,8 +7,9 @@
  * review, so a run is posted at most once.
  */
 import { publicationMarker } from '../review/markers.ts';
-import type { MinorValue } from '../review/vocabulary.ts';
-import { approvalLimitsV1, approvalLimitsV2, reviewVocabularyV16, type PublishDropped, type PublishPosted, type PublishPostedV1, type PublishPostedV2, type PublishPrepared, type PublishPreparedV1, type PublishPreparedV2, type PublishPreparedV3, type PublishPreparedV4, type PublishPreparedV5, type PublishPreparedV6, type ScopeState } from './events.ts';
+import type { MinorValue, Severity } from '../review/vocabulary.ts';
+import { decisionOf, originOf, personOriginLifts, standingAnswer } from './answer-state.ts';
+import { approvalLimitsV1, approvalLimitsV2, reviewVocabularyV16, type FoldedDecision, type PublishDropped, type PublishPosted, type PublishPostedV1, type PublishPostedV2, type PublishPrepared, type PublishPreparedV1, type PublishPreparedV2, type PublishPreparedV3, type PublishPreparedV4, type PublishPreparedV5, type PublishPreparedV6, type ScopeState } from './events.ts';
 import type { DecodedEvent, Reducer, RunState } from './fold.ts';
 import { invalid, requireRun, type ReviewState } from './review-fold.ts';
 import { existingSettingNames, generalGave, recordedFormOf, recordedSetting, recordsResponses, type RecordedForm, type RecordedLayer } from './settings-state.ts';
@@ -200,8 +201,10 @@ function minimumProblem(review: ReviewState, scope: ScopeState, policy: string, 
  * no other run does (R10, TD4, TD5 of the minor findings in the posted
  * review). A run configured at `review.configured@27` prepares it at
  * version 6, held to every rule of version 5 and to the form it recorded
- * (`requireForm`), and no other run does (R17, TD2 of the review that
- * gives requests).
+ * (`requireForm`), and no other run does; with the form `requests`, the
+ * places are held to the facts of the run that permit them
+ * (`requireRequestedPlaces`) in place of the settings of the minor
+ * findings alone (R17, TD2 of the review that gives requests).
  */
 const publishPrepared: Reducer<PublishPrepared> = (state, payload, event) => {
   const current = requireRun(state, event);
@@ -242,7 +245,8 @@ const publishPrepared: Reducer<PublishPrepared> = (state, payload, event) => {
   if (!responses && event.version === 3) throw invalid(event, 'prepares a publication at version 3 in a run that records no setting of the response to an existing finding, which prepares them at version 2');
   if (event.version >= 3) requireLeftBySettings(current.review!, payload as PreparedWithLeft, event);
   if (event.version === 6) requireForm(form!, payload as PublishPreparedV6, event);
-  if (event.version === 5 || event.version === 6) requireMinorPlaces(current.review!, minor!, payload as PublishPreparedV5 | PublishPreparedV6, event);
+  if ('form' in payload && payload.form === 'requests') requireRequestedPlaces(current.review!, minor!, payload, event);
+  else if (event.version === 5 || event.version === 6) requireMinorPlaces(current.review!, minor!, payload as PublishPreparedV5 | PublishPreparedV6, event);
   if ('approval' in payload && policy !== null) {
     const { approval } = payload;
     if (approval.policy !== policy.policy || approval.layer !== policy.layer) throw invalid(event, `decides with the policy ${approval.policy} set by ${approval.layer}, not the run's, ${policy.policy} set by ${policy.layer}`);
@@ -284,9 +288,22 @@ function requireLeftBySettings(review: ReviewState, payload: PreparedWithLeft, e
 }
 
 /**
- * Hold the 2 places of a minor finding in a publication of version 5 or 6
- * to the settings the run recorded (R10, TD4 of the minor findings in the
- * posted review), with lines of its own and not with the functions that
+ * Hold the 2 places of a minor finding in a publication of version 5, or
+ * of version 6 in the form `report`, to the settings the run recorded
+ * (R10, TD4 of the minor findings in the posted review)
+ * (`minorPlaceProblem`).
+ */
+function requireMinorPlaces(review: ReviewState, minor: RecordedMinor, payload: PublishPreparedV5 | PublishPreparedV6, event: DecodedEvent): void {
+  for (const { finding, place } of payload.places) {
+    if (place !== 'minor-list' && place !== 'not-in-the-review') continue;
+    const problem = minorPlaceProblem(review, minor, finding, place);
+    if (problem !== null) throw invalid(event, problem);
+  }
+}
+
+/**
+ * Why the run does not permit one of the 2 places of a minor finding, or
+ * null, with lines of its own and not with the functions that
  * place a finding, so a defect there cannot record a review that leaves
  * out a critical or major finding, a fix against a written rule or a fix
  * on a PLAUSIBLE verdict. A finding with the place `minor-list` or
@@ -297,25 +314,84 @@ function requireLeftBySettings(review: ReviewState, payload: PreparedWithLeft, e
  * verifier confirmed one of its candidates. It reads the values, the
  * severity, the decision and the verdict from the run, not from the event.
  */
-function requireMinorPlaces(review: ReviewState, minor: RecordedMinor, payload: PublishPreparedV5 | PublishPreparedV6, event: DecodedEvent): void {
-  const ranked = new Map((review.ranking ?? []).map((finding) => [finding.id, finding]));
-  const decisions = new Map((review.decisions ?? []).map((decision) => [decision.id, decision]));
-  for (const { finding, place } of payload.places) {
-    if (place !== 'minor-list' && place !== 'not-in-the-review') continue;
-    const ranking = ranked.get(finding)!;
-    if (ranking.severity !== 'minor') throw invalid(event, `gives ${finding}, a ${ranking.severity} finding, the place ${place}, which only a minor finding takes`);
-    const decision = decisions.get(finding);
-    if (decision?.decision !== 'fix' && decision?.decision !== 'ask') throw invalid(event, `gives ${finding} the place ${place}, but its decision is ${decision?.decision ?? 'none'}, not fix or ask`);
-    const setting = minor[decision.decision];
-    const name = minorSettingNames[decision.decision];
-    if (place === 'minor-list' && setting.value === 'individual') throw invalid(event, `gives ${finding} the place minor-list, but the run recorded ${name} = individual`);
-    if (place === 'not-in-the-review' && setting.value !== 'counted') throw invalid(event, `gives ${finding} the place not-in-the-review, but the run recorded ${name} = ${setting.value}`);
-    if (place === 'not-in-the-review' && decision.decision === 'fix') {
-      if (decision.departure !== null) throw invalid(event, `leaves ${finding} out of the review, but its fix departs from a written rule`);
-      const confirmed = [ranking.id, ...ranking.members].some((id) => review.candidates[id]?.verdict?.verdict === 'CONFIRMED');
-      if (!confirmed) throw invalid(event, `leaves ${finding} out of the review, but its verdict is not CONFIRMED`);
-    }
+function minorPlaceProblem(review: ReviewState, minor: RecordedMinor, finding: string, place: 'minor-list' | 'not-in-the-review'): string | null {
+  const ranking = review.ranking!.find((entry) => entry.id === finding)!;
+  if (ranking.severity !== 'minor') return `gives ${finding}, a ${ranking.severity} finding, the place ${place}, which only a minor finding takes`;
+  const decision = decisionOf(review, finding);
+  if (decision?.decision !== 'fix' && decision?.decision !== 'ask') return `gives ${finding} the place ${place}, but its decision is ${decision?.decision ?? 'none'}, not fix or ask`;
+  const setting = minor[decision.decision];
+  const name = minorSettingNames[decision.decision];
+  if (place === 'minor-list' && setting.value === 'individual') return `gives ${finding} the place minor-list, but the run recorded ${name} = individual`;
+  if (place === 'not-in-the-review' && setting.value !== 'counted') return `gives ${finding} the place not-in-the-review, but the run recorded ${name} = ${setting.value}`;
+  if (place === 'not-in-the-review' && decision.decision === 'fix') {
+    if (decision.departure !== null) return `leaves ${finding} out of the review, but its fix departs from a written rule`;
+    const confirmed = [ranking.id, ...ranking.members].some((id) => review.candidates[id]?.verdict?.verdict === 'CONFIRMED');
+    if (!confirmed) return `leaves ${finding} out of the review, but its verdict is not CONFIRMED`;
   }
+  return null;
+}
+
+/**
+ * Hold each place of a publication in the form `requests` to the run (R17
+ * of the review that gives requests), with lines of its own and not with
+ * the functions that place a finding, so a defect there cannot record a
+ * review that leaves out a critical fix. A finding is not in the review
+ * only when a fact of the run permits it (`canLeaveOut`). A critical or
+ * major finding that the stated intent of the change accepts is in the
+ * body (R9). A finding the decider left has no line and no place in the
+ * list of the minor findings. That list takes only what the settings of
+ * the minor findings give it, as in the form `report`.
+ */
+function requireRequestedPlaces(review: ReviewState, minor: RecordedMinor, payload: PublishPreparedV6, event: DecodedEvent): void {
+  for (const { finding, place } of payload.places) {
+    const { severity } = review.ranking!.find((entry) => entry.id === finding)!;
+    const decision = decisionOf(review, finding);
+    if (decision?.decision === 'leave') {
+      const accepted = severity !== 'minor' && decision.leave.reason === 'intended' && decision.settled.some((choice) => choice.by === 'intent');
+      if (accepted && place !== 'body') throw invalid(event, `gives ${finding} the place ${place}, but it is a ${severity} finding that the stated intent of the change accepts, which the form requests gives in the body`);
+      if (place === 'line' || place === 'minor-list') throw invalid(event, `gives ${finding} the place ${place}, but its decision is leave`);
+    }
+    if (place === 'minor-list') {
+      const problem = minorPlaceProblem(review, minor, finding, place);
+      if (problem !== null) throw invalid(event, problem);
+    }
+    if (place === 'not-in-the-review' && !canLeaveOut(review, minor, finding, severity, decision)) throw invalid(event, `leaves ${finding}, a ${severity} finding with the decision ${decision?.decision ?? 'none'}, out of the review, but no fact of the run permits it`);
+  }
+}
+
+/**
+ * Whether one of 4 facts of the run permits the form `requests` to leave
+ * the finding `finding` out of the review (R17 of the review that gives
+ * requests): the decider left it, and no person said in this run that the
+ * change made the defect or made it worse; the recorded response for its
+ * severity leaves it, and leaves each finding its fix removes; a person
+ * answered its question with an option that keeps the code; or the value
+ * `counted` of the settings of the minor findings applies to it.
+ *
+ * `publish` reads a run that went on into its fix pass as it stood before
+ * that point, and a person can record an answer or an origin between the
+ * 2. So in such a run this reads no answer and no origin: the decision
+ * `leave`, the setting and the decision `ask` alone permit the place.
+ */
+function canLeaveOut(review: ReviewState, minor: RecordedMinor, finding: string, severity: Severity, decision: FoldedDecision | undefined): boolean {
+  const continued = review.continuedFrom !== null;
+  if (decision?.decision === 'leave') {
+    const contradicted = decision.leave.reason === 'outside-change-not-regression' && personOriginLifts(review, finding);
+    if (continued || !contradicted) return true;
+  }
+  const setsAside = (id: string): boolean => {
+    const ranked = review.ranking!.find((entry) => entry.id === id);
+    const recorded = ranked === undefined ? undefined : recordedSetting(review.configuration, existingSettingNames[ranked.severity]);
+    if (recorded === undefined || recorded.value === 'act') return false;
+    return continued || (originOf(review, id)?.value === 'existing' && standingAnswer(review, id) === null);
+  };
+  const removed = (review.decisions ?? []).filter((entry) => entry.decision === 'leave' && entry.leave.supersededBy === finding);
+  if (setsAside(finding) && (continued || removed.every((entry) => setsAside(entry.id)))) return true;
+  if (decision?.decision === 'ask') {
+    const answered = standingAnswer(review, finding)?.answer;
+    if (continued || (answered?.kind === 'option' && decision.ask.options[answered.option]?.edits === false)) return true;
+  }
+  return severity === 'minor' && minorPlaceProblem(review, minor, finding, 'not-in-the-review') === null;
 }
 
 /** The open publication, which must be the one `marker` names; `verb` names what the event does with it. */
