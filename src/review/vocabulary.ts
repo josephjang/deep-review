@@ -476,6 +476,16 @@ export const explanationParts = ['conclusion', 'areas', 'refuted', 'finding', 'c
 export type ExplanationPart = (typeof explanationParts)[number];
 
 /**
+ * The rules of the language that code counts in a text of the form
+ * `requests` (R14, TD7 of the review that gives requests): the length of
+ * the text, the count of its sentences, the length of a sentence, the 6
+ * words such as "may", the semicolon, the contraction, and the names of
+ * the parts of deep-review. `language-rules.ts` finds them.
+ */
+export const languageRules = ['length', 'sentences', 'sentence-length', 'word', 'semicolon', 'contraction', 'name'] as const;
+export type LanguageRule = (typeof languageRules)[number];
+
+/**
  * The conditions of principle 8 that a worker judges from the code and
  * the writer explains for a reader (R6, R8 of the core of the change on
  * the pull request): a change to a public interface, and a change that

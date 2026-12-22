@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { englishModals, englishNames, koreanNames, languageFailures } from '../../src/review/language-rules.ts';
+
+/** A sentence of `count` words with a period, in English or in Korean. */
+const sentence = (count: number, word: string): string => `${Array.from({ length: count }, () => word).join(' ')}.`;
+
+// R14, TD7 of the review that gives requests: each rule of Table 2 of its design.
+describe('languageFailures', () => {
+  it('counts the characters of the full text, its code spans too, against the limit of the text', () => {
+    for (const language of ['en', 'ko', 'ja']) {
+      assert.deepEqual(languageFailures('a'.repeat(120), language, { characters: 120 }), [], language);
+      assert.deepEqual(languageFailures('a'.repeat(121), language, { characters: 120 }), ['length'], language);
+      assert.deepEqual(languageFailures(`Call \`${'a'.repeat(120)}\`.`, language, { characters: 120 }), ['length'], `${language}: a code span has its characters`);
+      assert.deepEqual(languageFailures('가'.repeat(120), language, { characters: 120 }), [], `${language}: a character of Korean is one`);
+    }
+  });
+
+  it('counts the sentences by a mark before a space, a bracket, a quotation mark or `**`, at the end, and by a line break', () => {
+    const two = { sentences: 2 };
+    for (const text of [
+      'The export stops. The user sees no message.',
+      'Does the export stop? It does!',
+      'The export (it stops.) gives no message.',
+      'The log says "it stopped." The user sees no message.',
+      '**The export stops.** The user sees no message.',
+      'The export stops\nThe user sees no message',
+      '내보내기가 멈춥니다. 사용자는 메시지를 보지 못합니다.',
+    ]) {
+      assert.deepEqual(languageFailures(text, 'en', two), [], text);
+      assert.deepEqual(languageFailures(text, 'en', { sentences: 1 }), ['sentences'], text);
+      assert.deepEqual(languageFailures(text, 'ja', { sentences: 1 }), ['sentences'], text);
+    }
+    assert.deepEqual(languageFailures('The version 1.2.3 of src/a.ts stops.', 'en', { sentences: 1 }), [], 'a period in a number or a path ends no sentence');
+    assert.deepEqual(languageFailures('The export stops (always).', 'en', { sentences: 1 }), [], 'a bracket alone is no sentence');
+    assert.deepEqual(languageFailures('A tool, e.g. an editor, stops.', 'en', { sentences: 1 }), ['sentences'], 'a known wrong failure: the period of an abbreviation');
+  });
+
+  it('holds a sentence to 25 words in English, or to the limit of its field, and to 20 word units in Korean', () => {
+    assert.deepEqual(languageFailures(sentence(25, 'word'), 'en'), []);
+    assert.deepEqual(languageFailures(sentence(26, 'word'), 'en'), ['sentence-length']);
+    assert.deepEqual(languageFailures(sentence(20, 'word'), 'en', { englishWords: 20 }), []);
+    assert.deepEqual(languageFailures(sentence(21, 'word'), 'en', { englishWords: 20 }), ['sentence-length']);
+    assert.deepEqual(languageFailures(sentence(17, 'word'), 'en-US', { englishWords: 16 }), ['sentence-length']);
+    assert.deepEqual(languageFailures(sentence(20, '단어를'), 'ko', { englishWords: 16 }), [], 'the limit of a field is a limit of English');
+    assert.deepEqual(languageFailures(sentence(21, '단어를'), 'ko-KR'), ['sentence-length']);
+    assert.deepEqual(languageFailures(`${sentence(25, 'word')} ${sentence(25, 'word')}`, 'en'), [], 'each sentence is counted alone');
+    assert.deepEqual(languageFailures(sentence(40, 'word'), 'ja'), [], 'a language with no list has no limit of a sentence');
+  });
+
+  it('finds each of the 6 words in English, in upper or lower case, and not in a different word or language', () => {
+    for (const word of englishModals) {
+      assert.deepEqual(languageFailures(`The export ${word} stop.`, 'en'), ['word'], word);
+      assert.deepEqual(languageFailures(`${word[0]!.toUpperCase()}${word.slice(1)} the export stop?`, 'en'), ['word'], word);
+      assert.deepEqual(languageFailures(`내보내기가 ${word} 멈춥니다.`, 'ko'), [], word);
+    }
+    assert.deepEqual(languageFailures('The mayor shoulders the work.', 'en'), []);
+  });
+
+  it('finds a semicolon in each language', () => {
+    for (const [text, language] of [['The export stops; the user waits.', 'en'], ['내보내기가 멈춥니다; 사용자는 기다립니다.', 'ko'], ['書き出しが止まる; 利用者は待つ', 'ja']] as const) assert.deepEqual(languageFailures(text, language), ['semicolon'], language);
+  });
+
+  it('finds a contraction in English and no possessive', () => {
+    for (const text of ['The export doesn\'t stop.', 'They\'re late.', 'It\'ll stop.', 'We\'ve seen it.', 'They\'d stop.', 'It\'s late.', 'That\'s the case.', 'There\'s a case.', 'The export doesn’t stop.']) assert.deepEqual(languageFailures(text, 'en'), ['contraction'], text);
+    for (const text of ['The author\'s file stops.', 'The users\' files stop.', 'The file \'rest\' stops.']) assert.deepEqual(languageFailures(text, 'en'), [], text);
+  });
+
+  it('finds each name of a part of deep-review as a full word, in English in upper or lower case and in Korean with or without particles', () => {
+    for (const name of englishNames) {
+      assert.deepEqual(languageFailures(`Read what ${name} says.`, 'en'), ['name'], name);
+      assert.deepEqual(languageFailures(`${name.toUpperCase()} is here.`, 'en'), ['name'], name);
+      assert.deepEqual(languageFailures(`이것은 ${name} 입니다.`, 'ko'), [], `${name} is a name of the English list`);
+    }
+    assert.deepEqual(languageFailures('A writer closes the file, and a finder of files reads it.', 'en'), [], 'without "the" the 2 words are words of the repository');
+    for (const name of koreanNames) {
+      for (const after of ['', '이', '를', '에서는', '으로도']) assert.deepEqual(languageFailures(`여기서 ${name}${after} 봅니다.`, 'ko'), ['name'], `${name}${after}`);
+      assert.deepEqual(languageFailures(`여기서 새${name} 봅니다.`, 'ko'), [], `새${name} is a different word`);
+      assert.deepEqual(languageFailures(`여기서 ${name}판 봅니다.`, 'ko'), [], `${name}판 is a different word`);
+      assert.deepEqual(languageFailures(`Read ${name} here.`, 'en'), []);
+    }
+  });
+
+  it('fails no rule for the text of a code span and counts it as one word', () => {
+    const span = '`the verifier may stop; it doesn\'t. And. The fix pass; 병합 댓글`';
+    for (const [language, before, after] of [['en', 'Call', 'here.'], ['ko', '여기서', '봅니다.']] as const) {
+      assert.deepEqual(languageFailures(`${before} ${span} ${after}`, language, { sentences: 1 }), [], language);
+    }
+    assert.deepEqual(languageFailures(`${sentence(24, 'word').slice(0, -1)} ${span}.`, 'en'), []);
+    assert.deepEqual(languageFailures(`${sentence(25, 'word').slice(0, -1)} ${span}.`, 'en'), ['sentence-length']);
+    assert.deepEqual(languageFailures('Call ``a ` b; c`` here.', 'en'), [], 'a span of 2 backticks');
+    assert.deepEqual(languageFailures('Call `a; b here.', 'en'), ['semicolon'], 'one backtick opens no span');
+  });
+
+  it('gives each failed rule once, in the order of the rules', () => {
+    assert.deepEqual(languageFailures('It doesn\'t stop; the verifier should stop; the writer may stop. And again.', 'en', { characters: 10, sentences: 1 }), ['length', 'sentences', 'word', 'semicolon', 'contraction', 'name']);
+  });
+});

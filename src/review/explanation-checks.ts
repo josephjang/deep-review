@@ -12,7 +12,7 @@ import { conditionsOf, type ExplanationVersion, type JudgedConditions, type Revi
 import { blobsRaw, treeEntries, type TreeEntry } from '../scope/git.ts';
 import type { Account, AnyWriterOutput, Area, CitedLines, ConditionSentence, Conclusion, Core, FindingExplanation, FindingExplanationV4, LeftLine, RefutedLine, RiskText, UnexplainedFinding, WriterAsk, WriterFix } from './explanation.ts';
 import { idsIn } from './finding-names.ts';
-import { counted } from './markdown.ts';
+import { codeSpans, counted } from './markdown.ts';
 import type { CitedSide, WriterOutputV4, WriterOutputV5 } from './schemas.ts';
 import { truncated } from './steps.ts';
 import { changeConditions, verdicts, type ChangeConditionName } from './vocabulary.ts';
@@ -175,9 +175,6 @@ function verdictFailures(what: string, texts: readonly string[]): string[] {
 }
 
 const blank = (text: string): boolean => text.trim() === '';
-
-/** A code span of Markdown: a whole run of backticks, then the text to the next run of as many, in which a writer quotes code as it is. */
-const codeSpans = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g;
 
 /**
  * The failure of the texts of a part of an answer of version 4 that hold

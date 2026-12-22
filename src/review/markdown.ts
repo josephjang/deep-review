@@ -50,6 +50,9 @@ export function codeSpan(text: string): string {
   return `${delimiter}${pad}${text}${pad}${delimiter}`;
 }
 
+/** Each code span of a text in Markdown: a whole run of backticks, then the text to the next run of as many, in which a writer quotes code as it is. */
+export const codeSpans = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g;
+
 /**
  * A fact as the review on the pull request shows it (R1, TD3 of the review
  * in the writer's words): its label, a colon and its value, as `Verdict:

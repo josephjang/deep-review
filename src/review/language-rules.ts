@@ -1,0 +1,96 @@
+/**
+ * The rules of the language that code can count, for a text of the form
+ * `requests` (R14, TD7 of the review that gives requests): the length of
+ * a text and of its sentences, the words of a condition or a wish, the
+ * semicolon, the contraction, and the names of the parts of deep-review
+ * that a reader of the pull request does not know. The check counts and
+ * parses no sentence, so it gives the same result for each run, and it
+ * gives a wrong failure in known cases: an abbreviation with a period,
+ * such as "e.g.", ends a sentence for it.
+ *
+ * The engine applies it to the short texts of the writer, whose failures
+ * the record keeps (M5), and a test applies it to each fixed word of the
+ * form. A failure removes no text and starts no second writer (PD16).
+ */
+import { codeSpans } from './markdown.ts';
+import { languageRules, type LanguageRule } from './vocabulary.ts';
+
+/** The limits of one text (Table 6 of the requirements): its characters, its sentences and, for a text with a limit of its own, the words of a sentence in English. */
+export interface TextLimits {
+  readonly characters?: number;
+  readonly sentences?: number;
+  readonly englishWords?: number;
+}
+
+/** What takes the place of a code span before the count: one word, which fails no rule. */
+const spanWord = 'code';
+
+/**
+ * The end of a sentence: a period, a question mark or an exclamation mark
+ * that is before a space, a bracket, a quotation mark or `**`, or at the
+ * end of the text, with the closing marks after it; or a line break.
+ */
+const sentenceEnd = /[.?!]+(?=\s|$|[()[\]{}"'“”‘’«»「」『』]|\*\*)(?:[)\]}"'”’»」』]|\*\*)*|\n/gu;
+
+/** A run of characters that has a letter or a number, so a mark alone is no sentence. */
+const hasWord = /[\p{L}\p{N}]/u;
+
+const words = (sentence: string): number => sentence.split(/\s+/u).filter((word) => word !== '').length;
+
+/** The words of a sentence in English and the word units (어절) of a sentence in Korean at most. */
+export const sentenceWords = { en: 25, ko: 20 } as const;
+
+/** The words that say a thing is possible, wished or expected, which the rules for English refuse. The task of the writer names them. */
+export const englishModals = ['may', 'might', 'should', 'shall', 'would', 'could'] as const;
+
+/** A contraction: a word that ends in n't, 're, 'll, 've or 'd, and it's, that's and there's. A possessive, such as "the author's", is none. */
+const englishContraction = /\b(?:\p{L}+n['’]t|\p{L}+['’](?:re|ll|ve|d)|(?:it|that|there)['’]s)\b/iu;
+
+/** The names of the parts of deep-review in English (the list below Table 7 of the requirements), found in upper or lower case. The task of the writer names them. */
+export const englishNames = ['verifier', 'decider', 'assessor', 'fixer', 'the finder', 'the writer', 'fix pass', 'left as is', 'the ledger', 'the checkpoint'] as const;
+
+/** The particles that can follow a Korean noun, one or more. */
+const koreanParticles = '(?:은|는|이|가|을|를|과|와|의|에|에서|에게|께|로|으로|도|만|까지|부터|보다|마다|처럼|조차|밖에|나|이나|라도|이라도|들)*';
+
+/** The names of the parts of deep-review in Korean, and the 3 words that an engineer writes in a different way, each found as a full word that a particle can follow. The task of the writer names them. */
+export const koreanNames = ['작업자', '수정 단계', '체크포인트', '풀 리퀘스트', '병합', '댓글'] as const;
+
+/** Any of `list` as a full word of English, in upper or lower case. */
+const englishWord = (list: readonly string[]): RegExp => new RegExp(`\\b(?:${list.join('|')})\\b`, 'iu');
+
+/** What a language adds to the 3 rules that each language has. */
+interface LanguageLists {
+  /** The words of a sentence at most. */
+  readonly sentenceWords: (limits: TextLimits) => number;
+  readonly fails: readonly (readonly [rule: LanguageRule, pattern: RegExp])[];
+}
+
+/** The lists of each language that has them, by the primary subtag of its tag; a different language gets the rules `length`, `sentences` and `semicolon` alone. */
+const lists: Readonly<Record<string, LanguageLists>> = {
+  en: { sentenceWords: (limits) => limits.englishWords ?? sentenceWords.en, fails: [['word', englishWord(englishModals)], ['contraction', englishContraction], ['name', englishWord(englishNames)]] },
+  ko: { sentenceWords: () => sentenceWords.ko, fails: [['name', new RegExp(`(?<!\\p{Script=Hangul})(?:${koreanNames.join('|')})${koreanParticles}(?!\\p{Script=Hangul})`, 'u')]] },
+};
+
+/** The sentences of `text`, whose code spans the caller replaced. */
+const sentencesOf = (text: string): string[] => text.split(sentenceEnd).filter((sentence) => hasWord.test(sentence));
+
+/**
+ * The rules of the language that `text` fails, each once and in the order
+ * of `languageRules`, in `language`, a tag such as `ko-KR`, and with
+ * `limits`. A code span counts as one word and fails no rule, but its
+ * characters count for `length`.
+ */
+export function languageFailures(text: string, language: string, limits: TextLimits = {}): LanguageRule[] {
+  const plain = text.replaceAll(codeSpans, spanWord);
+  const sentences = sentencesOf(plain);
+  const list = lists[language.split('-')[0]!.toLowerCase()];
+  const failed = new Set<LanguageRule>();
+  if (limits.characters !== undefined && [...text].length > limits.characters) failed.add('length');
+  if (limits.sentences !== undefined && sentences.length > limits.sentences) failed.add('sentences');
+  if (plain.includes(';')) failed.add('semicolon');
+  if (list !== undefined) {
+    if (sentences.some((sentence) => words(sentence) > list.sentenceWords(limits))) failed.add('sentence-length');
+    for (const [rule, pattern] of list.fails) if (pattern.test(plain)) failed.add(rule);
+  }
+  return languageRules.filter((rule) => failed.has(rule));
+}
