@@ -10,8 +10,6 @@
  * no effect.
  */
 import { resolve } from 'node:path';
-import { foldRun, type RunState } from '../checkpoint/fold.ts';
-import { postedPublicationOf } from '../checkpoint/publish-fold.ts';
 import type { ReviewState } from '../checkpoint/review-fold.ts';
 import { listed } from '../review/markdown.ts';
 import { minorPlaceOf, minorValueOf, recordedValuesOf, type MinorValues } from '../review/pull-request-view.ts';
@@ -19,6 +17,7 @@ import { rankedFindings, type ReportFinding } from '../review/state.ts';
 import { minorValues, type FindingPlace, type MinorValue, type PlaceReason } from '../review/vocabulary.ts';
 import { readRecordedRun } from './decider.ts';
 import { ReplayRefusedError } from './errors.ts';
+import { postedRunOf } from './posted.ts';
 
 /** What the script reads: the checkpoint, the run, and the value of each setting to apply, or null for the recorded one. */
 export interface PlaceOfOptions {
@@ -45,18 +44,6 @@ function valueOf(name: 'fix' | 'ask', value: string | null, recorded: MinorValue
 }
 
 /**
- * The run as `publish` read it for the publication whose `publish.prepared`
- * has `sequence`: the run as it stood before that event, and for a run
- * that had continued into its fix pass then, the run as it stood before
- * the continuation, as `reviewedOf` in `src/review/publish.ts` reads it.
- */
-function reviewedAt(events: Parameters<typeof foldRun>[0], sequence: number): RunState {
-  const atPublish = foldRun(events.filter((event) => event.sequence < sequence));
-  const continuedFrom = atPublish.review?.continuedFrom ?? null;
-  return continuedFrom === null ? atPublish : foldRun(events.filter((event) => event.sequence < continuedFrom.sequence));
-}
-
-/**
  * The place of a finding with the given values: `minor-list` for `listed`
  * and `not-in-the-review` for `counted`, as `placeFindings` places them
  * (`minorPlaceOf`); for `individual`, `line` when its
@@ -76,12 +63,7 @@ function givenPlace(review: ReviewState, ranked: ReadonlyMap<string, ReportFindi
 /** The places of the findings of the posted review of run `options.run` of `options.checkpoint`, with the given values. */
 export function placeOfRecorded(options: PlaceOfOptions): PlaceOfResult {
   const recordedRun = readRecordedRun(resolve(options.checkpoint), options.run);
-  const run = foldRun(recordedRun.events);
-  const publication = postedPublicationOf(run);
-  if (publication === null) throw new ReplayRefusedError(`Run ${recordedRun.runId} has no posted review, so it has no recorded place; run deep-review publish first`);
-  const prepared = recordedRun.events.find((event) => event.kind === 'publish.prepared' && (event.payload as { readonly marker: string }).marker === publication.prepared.marker);
-  if (prepared === undefined) throw new ReplayRefusedError(`Run ${recordedRun.runId} holds no publish.prepared of its posted review`);
-  const reviewed = reviewedAt(recordedRun.events, prepared.sequence);
+  const { publication, reviewed } = postedRunOf(recordedRun);
   const review = reviewed.review!;
   const recorded = recordedValuesOf(review);
   const given = { fix: valueOf('fix', options.fix, recorded.fix), ask: valueOf('ask', options.ask, recorded.ask) };

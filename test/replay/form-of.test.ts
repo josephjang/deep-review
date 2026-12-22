@@ -1,0 +1,167 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { describe, it, type TestContext } from 'node:test';
+import { ledgerFileName } from '../../src/checkpoint/ledger.ts';
+import { ReplayRefusedError } from '../../src/replay/errors.ts';
+import { formOfLines, formOfRecorded, textInView, type FormOfOptions, type FormOfResult } from '../../src/replay/form-of.ts';
+import { replayWriter, writerAnswerFileName, writerKeptAnswerFileName } from '../../src/replay/writer.ts';
+import type { Script } from '../helpers/fake-runtime.ts';
+import { fakeGhHeld } from '../helpers/fake-gh.ts';
+import { found } from '../helpers/fix-pass-fixture.ts';
+import { baseEnvironment, fakeClaude } from '../helpers/launcher.ts';
+import { minorRun, minorScript, patchedFiles, publishGh, publishSteps, publishWith } from '../helpers/publish-sandbox.ts';
+import { git } from '../helpers/repository.ts';
+import { sandboxConcurrency, type ReviewSandbox } from '../helpers/review-sandbox.ts';
+
+// R20, TD11 of the review that gives requests: the script that gives the posted review of a recorded run in each form.
+
+const script = resolve(import.meta.dirname, '../../scripts/form-of.ts');
+
+/** The review of `minorRun` with SCAN-1 on line 7 of src/a.ts, which git gives as a line in the diff that the change does not edit. */
+const contextScript: Script = {
+  ...minorScript,
+  triage: { output: { ...(minorScript.triage as { readonly output: Record<string, unknown> }).output, candidates: [found('src/a.ts', 7, 'other ends with no guard'), found('src/b.ts', 1, 'b calls parse without importing it')] } },
+};
+
+/** A run of pull request #42 whose review is posted in the form `form`, with what GitHub got. */
+async function postedRun(t: TestContext, form: 'report' | 'requests', change: Script = minorScript): Promise<{ box: ReviewSandbox; runId: string; body: string; comments: readonly { readonly path: string; readonly line: number; readonly body: string }[] }> {
+  const { box, runId } = await minorRun(t, { 'publish.form': form }, change);
+  // GitHub gives the patch of each file as git makes it, which is what the run froze.
+  const files = patchedFiles.map((file) => ({ ...file, patch: git(box.repo, 'diff', 'HEAD~1', 'HEAD', '--', file.filename).replace(/^[\s\S]*?(?=^@@ )/m, '').trimEnd() }));
+  const { gh, script: held } = publishGh(t, publishSteps(box, { files }));
+  assert.equal(publishWith(box, gh, { runId }).outcome.kind, 'posted');
+  const { body, comments } = fakeGhHeld(held)[0] as unknown as { body: string; comments: { path: string; line: number; body: string }[] };
+  return { box, runId, body, comments };
+}
+
+/** The review of the run of `box` in `form`. */
+const formOf = (box: ReviewSandbox, form: string, change: Partial<FormOfOptions> = {}): FormOfResult => formOfRecorded({ checkpoint: box.checkpoint.root, run: change.run ?? box.run().id, form, tree: box.repo, answer: null, output: null, environment: {}, ...change });
+
+/** The refusal of `act`, which must say `message`. */
+const refuses = (act: () => unknown, message: RegExp): void => {
+  assert.throws(act, (error: unknown) => error instanceof ReplayRefusedError && message.test(error.message), message.source);
+};
+
+describe('form-of', { timeout: 900_000, concurrency: sandboxConcurrency }, () => {
+  it('gives each form of a run with requests, with the 2 counts of each text, and the text of the post in the recorded form', async (t) => {
+    const { box, runId, body, comments } = await postedRun(t, 'requests');
+    const ledger = readFileSync(join(box.checkpoint.root, ledgerFileName));
+
+    const requests = formOf(box, 'requests');
+    assert.deepEqual([requests.runId, requests.recorded, requests.given, requests.notes], [runId, 'requests', 'requests', []]);
+    assert.deepEqual(requests.compared, { places: [], difference: null });
+    assert.deepEqual(requests.texts.map(({ name, text }) => [name, text]), [
+      ['the body', body],
+      ['the comment of finding 1 (SCAN-1) on src/a.ts:2', comments[0]!.body],
+      ['the comment of finding 2 (SCAN-2) on src/b.ts:1', comments[1]!.body],
+    ]);
+    for (const { text, characters, inView } of requests.texts) assert.deepEqual([characters, inView], [text.length, textInView(text).length]);
+
+    const report = formOf(box, 'report');
+    assert.deepEqual([report.recorded, report.given, report.compared], ['requests', 'report', null], 'the other form has no text of the post to compare');
+    assert.match(report.texts[0]!.text, /^## deep-review's review of this pull request\n/);
+    assert.ok(report.texts[0]!.inView < report.texts[0]!.characters, 'the form report has parts in folds');
+
+    assert.deepEqual(readFileSync(join(box.checkpoint.root, ledgerFileName)), ledger, 'the script appends nothing');
+  });
+
+  for (const form of ['report', 'requests'] as const) {
+    it(`gives the text of the post in the form ${form} for a finding on a line that the change does not edit`, async (t) => {
+      const { box, body, comments } = await postedRun(t, form, contextScript);
+      const result = formOf(box, form);
+      assert.equal(comments[0]!.line, 7);
+      assert.match(comments[0]!.body, /does not change this line|not changed by this pull request/, 'the comment says that the pull request does not change its line');
+      assert.deepEqual(result.compared, { places: [], difference: null });
+      assert.deepEqual(result.texts.map(({ text }) => text), [body, ...comments.map((comment) => comment.body)]);
+    });
+  }
+
+  it('prints the forms, the counts, the comparison and the texts, or writes the texts to files, as scripts/form-of.ts runs it', async (t) => {
+    const { box, runId, body } = await postedRun(t, 'requests');
+    const run = (...args: string[]) => spawnSync(process.execPath, [script, '--checkpoint', box.checkpoint.root, '--run', runId.slice(0, 8), ...args], { encoding: 'utf8' });
+    const printed = run('--form', 'requests');
+    assert.equal(printed.status, 0, printed.stderr);
+    const lines = printed.stdout.split('\n');
+    assert.deepEqual(lines.slice(0, 3), [
+      `Run ${runId}. The recorded form: requests. The given form: requests.`,
+      'With no --tree, a commit in the reason of the core is code with no link.',
+      `The body: ${body.length.toLocaleString('en').replace(',', '')} characters, ${String(textInView(body).length)} in view.`,
+    ]);
+    assert.ok(lines.includes('Each finding has the recorded place.') && lines.includes('The text is the same as the text of the post.'), printed.stdout);
+    assert.ok(printed.stdout.includes(`--- The body ---\n${body}\n--- The end of the body ---`));
+
+    const output = join(box.directory, 'text');
+    const written = run('--form', 'requests', '--tree', box.repo, '--output', output);
+    assert.equal(written.status, 0, written.stderr);
+    assert.ok(!written.stdout.includes('--- The body ---') && !written.stdout.includes('With no --tree'), written.stdout);
+    assert.deepEqual(readdirSync(output).sort(), ['body.md', 'comment-1-SCAN-1.md', 'comment-2-SCAN-2.md']);
+    assert.equal(readFileSync(join(output, 'body.md'), 'utf8'), body);
+    const again = run('--form', 'requests', '--output', output);
+    assert.equal(again.status, 1);
+    assert.match(again.stderr, /is not empty/);
+  });
+
+  it('prints the first difference from the post, and each place that differs', async (t) => {
+    const { box, runId } = await postedRun(t, 'requests');
+    // The same run as another engine would have posted it: one line of its body and one place are others.
+    const created = box.checkpoint.createRun({ worktree: box.repo });
+    const events = box.checkpoint.ledger.events(runId).slice(1).map((row) => {
+      const payload = JSON.parse(row.payload.replaceAll(runId, created.id)) as Record<string, unknown>;
+      if (row.kind === 'publish.posted') return { kind: row.kind, version: row.version, payload: { ...payload, comments: (payload.comments as { finding: string }[]).filter((comment) => comment.finding !== 'SCAN-2') } };
+      if (row.kind !== 'publish.prepared') return { kind: row.kind, version: row.version, payload };
+      const input = JSON.parse(box.checkpoint.evidence.read(payload.payload as Parameters<typeof box.checkpoint.evidence.read>[0]).toString('utf8').replaceAll(runId, created.id)) as { body: string; comments: unknown[] };
+      const [first, second, ...rest] = input.body.split('\n');
+      const changed = { ...input, body: [first, second, 'Another line.', ...rest].join('\n') };
+      return { kind: row.kind, version: row.version, payload: { ...payload, payload: box.checkpoint.evidence.put(JSON.stringify(changed)), places: (payload.places as { finding: string }[]).map((place) => (place.finding === 'SCAN-2' ? { ...place, place: 'body', reason: 'outside-the-diff' } : place)) } };
+    });
+    const copied = box.checkpoint.append(created.id, created.lastSequence, events).id;
+    const result = formOf(box, 'requests', { run: copied });
+    assert.deepEqual(result.compared!.places, ['The place of SCAN-2 is line (on-the-diff), and the record has body (outside-the-diff).']);
+    const lines = formOfLines(result, null);
+    const at = lines.indexOf('The first difference from the text of the post is in line 3 of the body.');
+    assert.ok(at > 0, lines.slice(0, 10).join('\n'));
+    assert.equal(lines[at + 1], '- The post: "Another line."');
+    assert.match(lines[at + 2]!, /^- This text: "/);
+  });
+
+  it('refuses a form that is no value of the setting, and a run with no posted review', async (t) => {
+    const { box } = await minorRun(t, {});
+    refuses(() => formOf(box, 'all'), /--form takes report or requests; not "all"/);
+    refuses(() => formOf(box, 'report'), /has no posted review to read/);
+  });
+
+  it('counts as in view what no fold holds, a fold in a fold included, and reads no tag that a line names in code', () => {
+    assert.equal(textInView('one\n<details><summary>two</summary>\n\n<details><summary>three</summary>\n\nfour\n\n</details>\n\nfive\n\n</details>\nsix'), 'one\n\nsix');
+    assert.equal(textInView('a line with `<details>` in code\nand another'), 'a line with `<details>` in code\nand another');
+    assert.equal(textInView('  <details><summary>in a list</summary>\n\n  text\n\n  </details>\nafter'), '\nafter');
+  });
+});
+
+// Alone and after the tests above, as the other replays of a worker: its worker starts as a real process, whose version check has a time limit that a busy machine can pass.
+describe('form-of with the kept answer of a replay of the writer', { timeout: 900_000 }, () => {
+  it('gives the text of the post for a run with report, and refuses the form requests until a replay of the writer gave the short texts', async (t) => {
+    const { box, runId, body, comments } = await postedRun(t, 'report');
+    const report = formOf(box, 'report');
+    assert.deepEqual(report.compared, { places: [], difference: null });
+    assert.deepEqual(report.texts.map(({ text }) => text), [body, ...comments.map((comment) => comment.body)]);
+    refuses(() => formOf(box, 'requests'), /has no answer of version 6 in its record.*--version 6.*--answer/);
+
+    const output = join(box.directory, 'replayed');
+    await replayWriter({ checkpoint: box.checkpoint.root, run: runId, tree: box.repo, output, version: 6, runtime: 'claude', executable: process.execPath, executableArgs: [fakeClaude], rolesRoot: box.rolesRoot, engine: '0.0.0-test', log: () => {}, environment: { ...baseEnvironment, FAKE_SCRIPT: box.scriptFile }, scratchRoot: box.scratchRoot });
+    const requests = formOf(box, 'requests', { answer: join(output, writerKeptAnswerFileName) });
+    assert.deepEqual([requests.recorded, requests.given, requests.compared], ['report', 'requests', null]);
+    assert.ok(requests.texts[0]!.text.startsWith('## deep-review: 1 minor fix, 1 open question\n'), requests.texts[0]!.text);
+    assert.ok(requests.texts[0]!.text.includes('This is the short text of the change.'), requests.texts[0]!.text);
+    assert.equal(requests.texts.length, 3);
+
+    // A file that is not the kept answer of this run is no answer for it, and a file that no form reads is refused.
+    refuses(() => formOf(box, 'requests', { answer: join(output, writerAnswerFileName) }), /is not a kept answer of version 6/);
+    refuses(() => formOf(box, 'requests', { answer: join(output, 'absent.json') }), /--answer names no file/);
+    refuses(() => formOf(box, 'report', { answer: join(output, writerKeptAnswerFileName) }), /--answer is for the form requests/);
+    const other = JSON.parse(readFileSync(join(output, writerKeptAnswerFileName), 'utf8')) as { findings: Record<string, unknown>[] };
+    writeFileSync(join(box.directory, 'other.json'), JSON.stringify({ ...other, findings: other.findings.map((finding) => ({ ...finding, id: 'SCAN-9' })) }));
+    refuses(() => formOf(box, 'requests', { answer: join(box.directory, 'other.json') }), /explains SCAN-9, SCAN-9, which run .* did not rank/);
+  });
+});
