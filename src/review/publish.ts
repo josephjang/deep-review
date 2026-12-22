@@ -9,7 +9,8 @@
  * repository waits on GitHub. Under the run's lock it settles a
  * publication a stop left open by the marker its body carries (TD5),
  * refuses what it cannot post truthfully, renders the review from the
- * run (pull-request-form.ts), records it before the post and records what
+ * run in the form the run recorded (pull-request-form.ts for `report`,
+ * requests-form.ts for `requests`), records it before the post and records what
  * GitHub made after, or that GitHub refused it. A dry run makes every
  * read and check and prints what it would post, recording nothing.
  */
@@ -18,7 +19,7 @@ import type { Checkpoint } from '../checkpoint/checkpoint.ts';
 import { recordedTextLengthV1, type PublishPosted, type PublishPostedV2, type PublishPrepared } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { minorSettingNames, postedPublicationOf, preparedVersion, publicationVersion, recordedMinorOf, recordedPolicyOf, type RecordedMinor, type RecordedMinorValue } from '../checkpoint/publish-fold.ts';
-import { recordedFormOf } from '../checkpoint/settings-state.ts';
+import { recordedFormOf, type RecordedForm } from '../checkpoint/settings-state.ts';
 import { layerWords } from '../config/settings.ts';
 import { GitHubCallError, refusingGitHub, type GitHubRefusal } from '../github/errors.ts';
 import { accountAction, rateLimitOf, type Gh, type GhAnswer, type RateLimit } from '../github/gh.ts';
@@ -34,13 +35,14 @@ import { counted } from './markdown.ts';
 import { findingMarker, lastLineMarker, publicationMarker } from './markers.ts';
 import { machineContextOf } from './public-text.ts';
 import { pullRequestForm, type PullRequestForm } from './pull-request-form.ts';
-import type { FindingPiece, FitStep, WholeStepPiece } from './pull-request-fit.ts';
-import { placeFindings, recordedValuesOf, type FindingPlacement } from './pull-request-view.ts';
+import type { FindingPiece, WholeStepPiece } from './pull-request-fit.ts';
+import { asksAtThePost, placeFindings, recordedValuesOf, type FindingPlacement, type PullRequestFormInput } from './pull-request-view.ts';
 import { pullRequestWords } from './pull-request-words.ts';
 import { chooseReportRun, noReportWords } from './report-choice.ts';
+import { requestsForm, type RequestsCommentCut, type RequestsForm, type RequestsStep } from './requests-form.ts';
 import { runIdOf } from './runs.ts';
 import { hasCurrentReport } from './state.ts';
-import { reviewStates, type ApprovalReason, type ApprovingPolicy, type GitHubReviewState } from './vocabulary.ts';
+import { defaultPublishForm, reviewStates, type ApprovalReason, type ApprovingPolicy, type GitHubReviewState, type PublishForm } from './vocabulary.ts';
 
 export interface PublishOptions {
   readonly checkpoint: Checkpoint;
@@ -392,15 +394,45 @@ function findingPieceWords(piece: FindingPiece, numbers: readonly number[]): str
   }
 }
 
+/** What a comment of the form `report` left out, as a dry run and the log name it. */
+const commentWords: Readonly<Record<PullRequestForm['leftOut']['comments'][number]['piece'], string>> = {
+  record: 'its recorded decision',
+  text: 'its text, so it posts its facts alone',
+};
+
+/** A piece of the body of the form `requests` that leaves whole, and one taken from a finding. */
+type RequestsWholePiece = Exclude<RequestsStep, { readonly finding: string }>['piece'];
+type RequestsTakenPiece = Extract<RequestsStep, { readonly finding: string }>['piece'];
+
+/** The pieces of the form `requests` that leave whole, as a dry run and the log name them (R16 of the review that gives requests). */
+const requestsWholeWords = {
+  looks: 'the places to look',
+  shortest: 'everything but the shortest form',
+} as const satisfies Readonly<Record<RequestsWholePiece, string>>;
+
+/** What each of the last 3 forms of a comment of the form `requests` left out, as a dry run and the log name it. */
+const requestsCommentWords: Readonly<Record<RequestsCommentCut, string>> = {
+  unconfirmed: 'what is not confirmed',
+  problem: 'its problem and what is not confirmed',
+  text: 'its text, so it has only its fixed lines',
+};
+
+/** The review of a run in one of the 2 forms, with the name of the form: its body, its comments and its places, which `publish` posts and records alike, and what it left out, which each form names in its own pieces (R2, R16 of the review that gives requests). */
+export type FormOfReview = { readonly form: 'report'; readonly review: PullRequestForm } | { readonly form: 'requests'; readonly review: RequestsForm };
+
+/** The review of `input` in `form`, whose places `input` holds. */
+export const formOfReview = (form: PublishForm, input: PullRequestFormInput): FormOfReview => (form === 'requests' ? { form, review: requestsForm(input) } : { form, review: pullRequestForm(input) });
+
 /**
  * What the form left out of the body, in the order it left (R9 of the
  * review that always posts): each run of steps of one piece as one item,
  * with the numbers of the findings it took that piece from, in the order
- * taken; `nothing` for a body with nothing left out.
+ * taken; `nothing` for a body with nothing left out. `whole` names a piece
+ * that leaves whole, and `taken` one taken from the findings with `numbers`.
  */
-function bodyLeftOutWords(run: RunState, steps: readonly FitStep[]): string {
+function bodyLeftOutWords<Whole extends string, Taken extends string>(run: RunState, steps: readonly ({ readonly piece: Whole } | { readonly piece: Taken; readonly finding: string })[], whole: Readonly<Record<Whole, string>>, taken: (piece: Taken, numbers: readonly number[]) => string): string {
   const numbers = briefOf(run).numbers;
-  const items: ({ readonly whole: WholeStepPiece } | { readonly piece: FindingPiece; readonly findings: number[] })[] = [];
+  const items: ({ readonly whole: Whole } | { readonly piece: Taken; readonly findings: number[] })[] = [];
   for (const step of steps) {
     if (!('finding' in step)) {
       items.push({ whole: step.piece });
@@ -412,29 +444,44 @@ function bodyLeftOutWords(run: RunState, steps: readonly FitStep[]): string {
     else items.push({ piece: step.piece, findings: [number] });
   }
   if (items.length === 0) return 'nothing';
-  return items.map((item) => ('whole' in item ? wholeWords[item.whole] : findingPieceWords(item.piece, item.findings))).join(', then ');
+  return items.map((item) => ('whole' in item ? whole[item.whole] : taken(item.piece, item.findings))).join(', then ');
 }
 
 /** What the form left out to fit, as lines of a dry run and of the log: the body's, then each comment that lost a piece (R9 of the review that always posts). */
-function leftOutLines(run: RunState, form: PullRequestForm): string[] {
+function leftOutLines(run: RunState, { form, review }: FormOfReview): string[] {
   const numbers = briefOf(run).numbers;
+  const body = form === 'report'
+    ? bodyLeftOutWords(run, review.leftOut.body, wholeWords, findingPieceWords)
+    : bodyLeftOutWords<RequestsWholePiece, RequestsTakenPiece>(run, review.leftOut.body, requestsWholeWords, (_piece, findings) => findingPieceWords('text', findings));
+  const comments = form === 'report'
+    ? review.leftOut.comments.map(({ finding, piece }) => ({ finding, words: commentWords[piece] }))
+    : review.leftOut.comments.map(({ finding, piece }) => ({ finding, words: requestsCommentWords[piece] }));
   return [
-    `Left out of the body to fit: ${bodyLeftOutWords(run, form.leftOut.body)}.`,
-    ...form.leftOut.comments.map((comment) => `Left out of the comment of finding ${String(numbers.get(comment.finding) ?? '?')} (${comment.finding}) to fit: ${comment.piece === 'record' ? 'its recorded decision' : 'its text, so it posts its facts alone'}.`),
+    `Left out of the body to fit: ${body}.`,
+    ...comments.map(({ finding, words }) => `Left out of the comment of finding ${String(numbers.get(finding) ?? '?')} (${finding}) to fit: ${words}.`),
   ];
 }
 
-/** Where a finding goes, as a dry run names it. */
-function placeWords(placement: FindingPlacement, setting: () => string): string {
+/**
+ * Where a finding goes, as a dry run names it. With the form `requests`,
+ * the setting of the minor findings gave the place `not-in-the-review` only
+ * to a finding that the review asks about (`asks`), and a finding of the
+ * reason `left` is in the body since a person brought it back or since the
+ * change accepts its result (R9, R18 of the review that gives requests).
+ */
+function placeWords(placement: FindingPlacement, form: PublishForm, asks: boolean, setting: () => string): string {
   const location = placement.location === null ? '' : `${placement.location.path}:${String(placement.location.line)}`;
+  if (form === 'requests' && placement.place === 'not-in-the-review' && !asks) return 'not in the review, because the review asks nothing about it';
   // A place a setting of the minor findings gave reads by the setting, not by the reason the diff gives (R11 of the minor findings in the posted review).
   if (placement.place === 'minor-list') return `in the list of the minor findings, because ${setting()}`;
   if (placement.place === 'not-in-the-review') return `not in the review, because ${setting()}`;
   switch (placement.reason) {
     case 'on-the-diff':
       return `a comment on ${location}${placement.diff === 'context' ? ', a line the pull request does not change' : ''}`;
-    case 'left':
-      return `in the body, left as is${location === '' ? '' : ` (${location})`}`;
+    case 'left': {
+      const why = form === 'report' ? 'left as is' : asks ? 'because a person brought it back' : 'because the change accepts its result';
+      return `in the body, ${why}${location === '' ? '' : ` (${location})`}`;
+    }
     case 'outside-the-diff':
       return `in the body, since its line is not on the new side of the diff (${location})`;
     case 'no-patch':
@@ -443,6 +490,9 @@ function placeWords(placement: FindingPlacement, setting: () => string): string 
       return 'in the body, since it has no place in the repository';
   }
 }
+
+/** The form of the review that the run recorded, with its layer, as a dry run and the log name it (R18 of the review that gives requests); none for a run that recorded none. */
+const formLines = (recorded: RecordedForm | null): string[] => (recorded === null ? [] : [`The form of the review: publish.form = ${recorded.value}, set by ${layerWords[recorded.layer]}.`]);
 
 /** The layer of a recorded setting of the minor findings, in parentheses, naming the general setting when it gave the value (R11, R16 of the minor findings in the posted review). */
 const minorLayerWords = (recorded: RecordedMinorValue): string => (recorded.general ? `(set by ${minorSettingNames.all} in ${layerWords[recorded.layer]})` : `(${layerWords[recorded.layer]})`);
@@ -455,23 +505,27 @@ function minorSettingWords(run: RunState, minor: RecordedMinor | null, finding: 
 }
 
 /** What a dry run prints (R14): what it would post, where each finding goes and why, what was left out to fit, and the body and each comment in full; `minor` is the record of the settings of the minor findings, which names the setting of a place they gave. */
-export function dryRunLines(run: RunState, placements: readonly FindingPlacement[], form: PullRequestForm, notes: readonly string[], approval: ApprovalOutcome | null = null, minor: RecordedMinor | null = null): string[] {
+export function dryRunLines(run: RunState, placements: readonly FindingPlacement[], made: FormOfReview, notes: readonly string[], approval: ApprovalOutcome | null = null, minor: RecordedMinor | null = null): string[] {
   const scope = run.scope!;
+  const { form, review } = made;
   const numbers = briefOf(run).numbers;
+  // The replay of the decider shows the form `report` of each run, so the recorded form is named only for a review in that form.
+  const recorded = recordedFormOf(run.review!);
   const numbered = (finding: string): string => `${String(numbers.get(finding) ?? '?')} (${finding})`;
   return [
     `Dry run: run ${run.id} would post one review to ${scope.pullRequest!.url}, on its head ${scope.head}; nothing is posted or recorded.`,
     ...approvalDecisionLines(approval),
     ...notes,
+    ...formLines(recorded?.value === form ? recorded : null),
     'Where each finding goes:',
-    ...(placements.length === 0 ? ['- no finding'] : placements.map((placement) => `- ${numbered(placement.finding)}: ${placeWords(placement, () => minorSettingWords(run, minor, placement.finding))}`)),
-    ...leftOutLines(run, form),
-    `Secrets replaced by the cleaning: ${String(form.secrets)}.`,
+    ...(placements.length === 0 ? ['- no finding'] : placements.map((placement) => `- ${numbered(placement.finding)}: ${placeWords(placement, form, asksAtThePost(run.review!, placement.finding), () => minorSettingWords(run, minor, placement.finding))}`)),
+    ...leftOutLines(run, made),
+    `Secrets replaced by the cleaning: ${String(review.secrets)}.`,
     '',
-    `--- The body of the review, ${counted(form.body.length, 'character', 'characters')} ---`,
-    form.body,
+    `--- The body of the review, ${counted(review.body.length, 'character', 'characters')} ---`,
+    review.body,
     '--- The end of the body ---',
-    ...form.comments.flatMap((comment) => [
+    ...review.comments.flatMap((comment) => [
       '',
       `--- The comment of finding ${numbered(comment.finding)} on ${comment.path}:${String(comment.line)}, ${counted(comment.body.length, 'character', 'characters')} ---`,
       comment.body,
@@ -485,10 +539,12 @@ export function dryRunLines(run: RunState, placements: readonly FindingPlacement
  * the 2 recorded values is not `individual`: the 2 values with their
  * layers, and the count of the findings with each of the 2 places they
  * give (R11 of the minor findings in the posted review). None otherwise.
+ * With the form `requests`, a finding that the review asks nothing about is
+ * not in the review for that reason, so the count leaves it out.
  */
-function minorLogLines(minor: RecordedMinor | null, placements: readonly FindingPlacement[]): string[] {
+function minorLogLines(run: RunState, minor: RecordedMinor | null, form: PublishForm, placements: readonly FindingPlacement[]): string[] {
   if (minor === null || (minor.fix.value === 'individual' && minor.ask.value === 'individual')) return [];
-  const count = (place: FindingPlacement['place']): string => String(placements.filter((placement) => placement.place === place).length);
+  const count = (place: FindingPlacement['place']): string => String(placements.filter((placement) => placement.place === place && (form === 'report' || asksAtThePost(run.review!, placement.finding))).length);
   const setting = (decision: 'fix' | 'ask'): string => `${minorSettingNames[decision]} = ${minor[decision].value} ${minorLayerWords(minor[decision])}`;
   return [`the settings of the minor findings: ${setting('fix')}, ${setting('ask')}; findings in the list of the minor findings: ${count('minor-list')}; findings not in the review: ${count('not-in-the-review')}`];
 }
@@ -576,8 +632,13 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
   const files = refusingGitHub(() => listPullRequestFiles(ghOf(), { ...target, changedFiles }), readRefusal(target, unrecorded));
   // The values of the settings of the minor findings that the run recorded, `individual` for each in a run that recorded none (R2, R12 of the minor findings in the posted review).
   const minor = recordedMinorOf(reviewed.review!);
-  const placements = placeFindings(reviewed.review!, files, recordedValuesOf(reviewed.review!), 'report');
-  for (const line of minorLogLines(minor, placements)) log(`run ${run.id}: ${line}`);
+  // The form that the run recorded, and `report` for a run that recorded none (R1, R19 of the review that gives requests).
+  const recordedForm = recordedFormOf(reviewed.review!);
+  const form = recordedForm?.value ?? defaultPublishForm;
+  const placements = placeFindings(reviewed.review!, files, recordedValuesOf(reviewed.review!), form);
+  // A dry run prints this line among its own.
+  for (const line of dryRun ? [] : formLines(recordedForm)) log(`run ${run.id}: ${line}`);
+  for (const line of minorLogLines(reviewed, minor, form, placements)) log(`run ${run.id}: ${line}`);
   // The commits a source of the core's reason names, which the body links by their full ids (TD4 of the core of the change on the pull request); a history git cannot read names them as code, and posts all the same, as the log says.
   const commits = commitIdsOrNull(options.worktree, scope.base, scope.head, (reason) => {
     log(`run ${run.id}: could not read the commits of the change, so the review names each commit of the core's reason as code with no link: ${reason}`);
@@ -594,7 +655,7 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
   };
   // `reviewed` gives the review and the scope, which no event of a publication changes; `run`, as it is at each decision, gives the publications and the continuation.
   const decide = (): ApprovalOutcome | null => (policy === null ? null : approvalOf({ reviewed, run, policy, author, readAccount }));
-  const formOf = (serial: number, approval: ApprovalOutcome | null): PullRequestForm => pullRequestForm({
+  const formOf = (serial: number, approval: ApprovalOutcome | null): FormOfReview => formOfReview(form, {
     state: reviewed,
     fixPass: run.review!.continuedFrom === null ? 'to-come' : 'continued',
     answer: reviewed.explanation === null ? null : recordedAnswerOf(reviewed.explanation, checkpoint.evidence, reviewed.review!),
@@ -620,23 +681,23 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
    */
   const prepareAndPost = (decision: ApprovalOutcome | null): { readonly kind: 'posted'; readonly url: string; readonly comments: number } | { readonly kind: 'refused'; readonly failure: GhAnswer; readonly prepared: PublishPrepared } => {
     const serial = run.publications.length + 1;
-    const form = formOf(serial, decision);
+    const formed = formOf(serial, decision);
+    const rendered = formed.review;
     for (const line of approvalDecisionLines(decision)) log(`run ${run.id}: ${line}`);
-    if (form.leftOut.body.length > 0 || form.leftOut.comments.length > 0) log(`run ${run.id}: the review leaves out pieces to fit the length GitHub takes, as the notice at its top says. ${leftOutLines(reviewed, form).join(' ')}`);
+    if (rendered.leftOut.body.length > 0 || rendered.leftOut.comments.length > 0) log(`run ${run.id}: the review leaves out pieces to fit the length GitHub takes, as the notice at its top says. ${leftOutLines(reviewed, formed).join(' ')}`);
     const event = decision?.event ?? 'COMMENT';
-    const review: NewReview = { commit: scope.head, event, body: form.body, comments: form.comments.map(({ path, line, body }) => ({ path, line, body })) };
+    const review: NewReview = { commit: scope.head, event, body: rendered.body, comments: rendered.comments.map(({ path, line, body }) => ({ path, line, body })) };
     const base = {
       marker: publicationMarker(run.id, serial),
       target,
       commit: scope.head,
       payload: checkpoint.evidence.put(JSON.stringify(reviewInput(review))),
-      places: form.places.map(({ finding, place, reason }) => ({ finding, place, reason })),
-      secrets: form.secrets,
+      places: rendered.places.map(({ finding, place, reason }) => ({ finding, place, reason })),
+      secrets: rendered.secrets,
     };
     // The run gives the version of the record (preparedVersion), and the ledger checks the places and the approval decision against the schema of that version.
     // The form of the review, only in a run that records it (R17 of the review that gives requests).
-    const recorded = recordedFormOf(run.review!);
-    const prepared = (decision === null ? base : { ...base, event, approval: decision.approval, ...(recorded === null ? {} : { form: recorded.value }) }) as PublishPrepared;
+    const prepared = (decision === null ? base : { ...base, event, approval: decision.approval, ...(recordedForm === null ? {} : { form }) }) as PublishPrepared;
     run = checkpoint.append(run.id, run.lastSequence, [{ kind: 'publish.prepared', version: preparedVersion(run.review!, prepared), payload: prepared }]);
     options.beforePost?.();
 
@@ -666,7 +727,7 @@ function publishLocked(options: PublishOptions, runId: string, log: (line: strin
       throw new PublicationOpenError(`run ${run.id}: the review is posted as ${made.url}, but ${error.message}; the publication ${prepared.marker} stays open, and deep-review publish records it from its marker`);
     }
     run = checkpoint.append(run.id, run.lastSequence, [{ kind: 'publish.posted', version: publicationVersion(prepared), payload: posted }]);
-    if (posted.comments.length !== form.comments.length) log(`run ${run.id}: the review has ${counted(posted.comments.length, 'comment', 'comments')} that carry the marker of a finding, of the ${String(form.comments.length)} posted`);
+    if (posted.comments.length !== rendered.comments.length) log(`run ${run.id}: the review has ${counted(posted.comments.length, 'comment', 'comments')} that carry the marker of a finding, of the ${String(rendered.comments.length)} posted`);
     for (const differs of stateDiffersLine(run.id, prepared, posted, made.state)) log(differs);
     return { kind: 'posted', url: made.url, comments: posted.comments.length };
   };

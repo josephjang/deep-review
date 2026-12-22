@@ -696,9 +696,9 @@ describe('the parts of the writer\'s answer and of the verifiers\' notes (R2 to 
     const state = withDecision(withVerdict(run([leftIntended, decisions[1]]).fold(), 'RIPPLE-1', { authorChoice: choice }), 'SWEEP-1', { grounds: 'g'.repeat(maxPostedLength) });
     const form = formOf(state);
     assert.deepEqual(stepsOf(form), ['static-explanation', 'refuted', 'left:SWEEP-1']);
-    const lines = dryRunLines(state, [], form, []);
+    const lines = dryRunLines(state, [], { form: 'report', review: form }, []);
     assert.ok(lines.includes('Left out of the body to fit: the explanation that is the same in each review, then the refuted candidates, then finding 2, left as is.'), lines.join('\n'));
-    assert.ok(dryRunLines(run().fold(), [], formOf(run().fold()), []).includes('Left out of the body to fit: nothing.'));
+    assert.ok(dryRunLines(run().fold(), [], { form: 'report', review: formOf(run().fold()) }, []).includes('Left out of the body to fit: nothing.'));
   });
 });
 
@@ -1007,7 +1007,7 @@ describe('the fit of the review (R2, R6 of the review that always posts)', () =>
 
   it('names the diagrams in a dry run by what is true of every run, here one whose core has none (R9)', () => {
     const form = samples(true).forms.find((sampled) => stepsOf(sampled).at(-1) === 'diagrams')!;
-    const lines = dryRunLines(state, [], form, []);
+    const lines = dryRunLines(state, [], { form: 'report', review: form }, []);
     assert.ok(lines.includes('Left out of the body to fit: the explanation that is the same in each review, then the recorded decision of finding 1, then the refuted candidates, then finding 3, left as is, then the diagrams.'), lines.join('\n'));
   });
 
@@ -1038,7 +1038,7 @@ describe('the fit of the review (R2, R6 of the review that always posts)', () =>
     includes(comment, '**What goes wrong.** A caller that passes an empty file meets a crash.');
     markedLast(over);
     includes(over.body, 'Comments without their recorded decision: 1.');
-    assert.equal(dryRunLines(state, [], over, []).filter((line) => line.startsWith('Left out of the comment')).join('\n'), 'Left out of the comment of finding 1 (RIPPLE-1) to fit: its recorded decision.');
+    assert.equal(dryRunLines(state, [], { form: 'report', review: over }, []).filter((line) => line.startsWith('Left out of the comment')).join('\n'), 'Left out of the comment of finding 1 (RIPPLE-1) to fit: its recorded decision.');
   });
 
   it('posts a comment whose text alone is over the limit as its facts, the notice and the command, holding no text of a worker, and changes no other comment (R7)', () => {

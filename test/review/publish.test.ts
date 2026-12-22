@@ -137,6 +137,9 @@ const reviewPosts = (script: string): number => fakeGhCalls(script).filter((call
 
 const reviewUrl = 'https://github.com/acme/widgets/pull/42#pullrequestreview-1';
 
+/** The line that names the form of the review of a run that recorded the default, in a dry run and, after the name of the run, in the log (R18 of the review that gives requests). */
+const formLine = 'The form of the review: publish.form = report, set by the default.';
+
 // R7, R8, R13, R14 of the review on the pull request, and "Publish" of its design.
 describe('publish', { timeout: 900_000, concurrency: sandboxConcurrency }, () => {
   it('posts the title from the Codex writer on the line it read even when another read exits 1', async (t) => {
@@ -184,7 +187,7 @@ describe('publish', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
     });
     assert.deepEqual(locks, ['start lock free', 'run lock held']);
     assert.deepEqual(outcome, { kind: 'posted', runId, url: reviewUrl, how: 'posted', comments: 2, approvalLine: null });
-    assert.deepEqual(logs, []);
+    assert.deepEqual(logs, [`run ${runId}: ${formLine}`]);
     // GitHub holds one review, a comment on the head, with a comment on the line of each fix, each marked on its last line.
     const { head } = commitsOf(box);
     const [held, ...more] = fakeGhHeld(script);
@@ -225,7 +228,7 @@ describe('publish', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
     assert.equal(outcome.kind, 'dry-run');
     const text = outcome.kind === 'dry-run' ? outcome.lines.join('\n') : '';
     const runId = box.run().id;
-    assert.ok(text.startsWith(`Dry run: run ${runId} would post one review to https://github.com/acme/widgets/pull/42, on its head ${commitsOf(box).head}; nothing is posted or recorded.\nWhere each finding goes:\n- 1 (SCAN-1): a comment on src/a.ts:2\n- 2 (SCAN-2): a comment on src/b.ts:1\n- 3 (SWEEP-1): in the body, left as is (src/a.ts:5)\nLeft out of the body to fit: nothing.\nSecrets replaced by the cleaning: 0.\n`), text);
+    assert.ok(text.startsWith(`Dry run: run ${runId} would post one review to https://github.com/acme/widgets/pull/42, on its head ${commitsOf(box).head}; nothing is posted or recorded.\n${formLine}\nWhere each finding goes:\n- 1 (SCAN-1): a comment on src/a.ts:2\n- 2 (SCAN-2): a comment on src/b.ts:1\n- 3 (SWEEP-1): in the body, left as is (src/a.ts:5)\nLeft out of the body to fit: nothing.\nSecrets replaced by the cleaning: 0.\n`), text);
     assert.match(text, /^--- The body of the review, \d+ characters ---\n## deep-review's review of this pull request/m);
     assert.ok(text.includes(`<!-- ${publicationMarker(runId, 1)} -->\n--- The end of the body ---`), text);
     assert.match(text, /^--- The comment of finding 1 \(SCAN-1\) on src\/a\.ts:2, \d+ characters ---$/m);
@@ -253,7 +256,7 @@ describe('publish', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
     assert.ok(held!.body.includes('This review does not hold all of the run'), held!.body.slice(0, 2000));
     assert.equal(lastLineMarker(held!.body), publicationMarker(box.run().id, 1));
     assert.deepEqual(publications(box).map(([kind]) => kind), ['publish.prepared', 'publish.posted']);
-    assert.deepEqual(logs, [`run ${box.run().id}: the review leaves out pieces to fit the length GitHub takes, as the notice at its top says. ${leftOut}`]);
+    assert.deepEqual(logs, [`run ${box.run().id}: ${formLine}`, `run ${box.run().id}: the review leaves out pieces to fit the length GitHub takes, as the notice at its top says. ${leftOut}`]);
   });
 
   it('posts the review all the same when git cannot read the commits of the change, and logs why (TD4 of the core of the change on the pull request)', async (t) => {
@@ -266,8 +269,9 @@ describe('publish', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
     const { outcome, logs } = publishWith(box, gh, { runId, worktree: unreadable });
     assert.deepEqual(outcome, { kind: 'posted', runId, url: reviewUrl, how: 'posted', comments: 2, approvalLine: null });
     assert.equal(writes(script), 1);
-    assert.equal(logs.length, 1, logs.join('\n'));
-    assert.ok(logs[0]!.startsWith(`run ${runId}: could not read the commits of the change, so the review names each commit of the core's reason as code with no link: git rev-list `), logs.join('\n'));
+    assert.equal(logs.length, 2, logs.join('\n'));
+    assert.equal(logs[0], `run ${runId}: ${formLine}`);
+    assert.ok(logs[1]!.startsWith(`run ${runId}: could not read the commits of the change, so the review names each commit of the core's reason as code with no link: git rev-list `), logs.join('\n'));
   });
 
   it('leaves the publication open with exit 1 on a timeout; a dry run says the next publish records it as not found, and the next publish does, then posts once', async (t) => {
@@ -428,7 +432,7 @@ describe('publish', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
     const printed = publishWith(box, dry.gh, { dryRun: true }).outcome;
     const text = printed.kind === 'dry-run' ? printed.lines.join('\n') : '';
     // The findings go where they go in the review of the read-only run of the same head.
-    assert.ok(text.startsWith(`Dry run: run ${runId} would post one review to https://github.com/acme/widgets/pull/42, on its head ${commitsOf(box).head}; nothing is posted or recorded.\nWhere each finding goes:\n- 1 (SCAN-1): a comment on src/a.ts:2\n- 2 (SCAN-2): a comment on src/b.ts:1\n- 3 (SWEEP-1): in the body, left as is (src/a.ts:5)\n`), text);
+    assert.ok(text.startsWith(`Dry run: run ${runId} would post one review to https://github.com/acme/widgets/pull/42, on its head ${commitsOf(box).head}; nothing is posted or recorded.\n${formLine}\nWhere each finding goes:\n- 1 (SCAN-1): a comment on src/a.ts:2\n- 2 (SCAN-2): a comment on src/b.ts:1\n- 3 (SWEEP-1): in the body, left as is (src/a.ts:5)\n`), text);
     assert.ok(text.includes('|\n\nThe fix pass ran on the machine of the person who ran the review. Its edits are not part of this review'), text);
     assert.ok(text.includes('After the review: the run went on into its fix pass.'), text);
     assert.ok(text.includes('What the fix pass changes reaches this branch only when the person who ran the review pushes it.'), text);
@@ -624,6 +628,7 @@ describe('publish with a policy that approves', { timeout: 900_000, concurrency:
     assert.deepEqual([posted.state, posted.account], ['APPROVED', 'review-bot']);
     // The log gives the decision with each condition and its data.
     assert.deepEqual(logs, [
+      `run ${runId}: ${formLine}`,
       `run ${runId}: Approval decision: an approval. Policy: review.approval = clean, set by a flag. Account: review-bot.`,
       `run ${runId}: - findings: true; findings that prevent an approval: none.`,
       `run ${runId}: - graded: true; grade from the assessment.`,
@@ -748,7 +753,7 @@ describe('publish with a policy that approves', { timeout: 900_000, concurrency:
     assert.equal(outcome.kind, 'dry-run');
     const lines = outcome.kind === 'dry-run' ? outcome.lines : [];
     assert.match(lines[0]!, /^Dry run: run \S+ would post one review/);
-    assert.deepEqual(lines.slice(1, 12), [
+    assert.deepEqual(lines.slice(1, 13), [
       'Approval decision: an approval. Policy: review.approval = clean, set by a flag. Account: review-bot.',
       '- findings: true; findings that prevent an approval: none.',
       '- graded: true; grade from the assessment.',
@@ -759,6 +764,7 @@ describe('publish with a policy that approves', { timeout: 900_000, concurrency:
       '- refusal: true.',
       '- account: true; login review-bot.',
       '- author: true; the pull request was opened by octo-author.',
+      formLine,
       'Where each finding goes:',
     ]);
     assert.equal(fakeGhCalls(script).filter((call) => call.args.includes('graphql')).length, 1);
@@ -796,18 +802,19 @@ describe('publish with a policy that approves', { timeout: 900_000, concurrency:
     const { box, runId } = await approvingRun(t, 'never');
     const original = copiedAt15(box, runId);
     const body = (held: string, id: string): string => held.replaceAll(id, '<run>').replaceAll(id.slice(0, 8), '<run>');
-    // The dry run prints what it prints for the run with no policy, and reads no account.
+    // The dry run prints what it prints for the run with no policy, which recorded no form of the review either, and the line of the form; and it reads no account.
     const dryRuns = [runId, original].map((id) => {
       const dry = publishGh(t, publishSteps(box));
       const { outcome } = publishWith(box, dry.gh, { runId: id, dryRun: true });
       assert.equal(fakeGhCalls(dry.script).filter((call) => call.args.includes('graphql')).length, 0);
       return outcome.kind === 'dry-run' ? body(outcome.lines.join('\n'), id) : 'not a dry run';
     });
-    assert.equal(dryRuns[0], dryRuns[1]);
+    assert.equal(dryRuns[0]!.replace(`${formLine}\n`, ''), dryRuns[1]);
+    assert.ok(dryRuns[0]!.includes(formLine) && !dryRuns[1]!.includes('publish.form'));
     const { gh, script } = publishGh(t, publishSteps(box));
     const { outcome, logs } = publishWith(box, gh, { runId });
     assert.deepEqual(outcome, { kind: 'posted', runId, url: reviewUrl, how: 'posted', comments: 0, approvalLine: null });
-    assert.deepEqual(logs, []);
+    assert.deepEqual(logs, [`run ${runId}: ${formLine}`]);
     assert.equal(fakeGhCalls(script).filter((call) => call.args.includes('graphql')).length, 0);
     const events = versionedPublications(box, runId);
     const prepared = events[0]![2] as PublishPreparedV6;
@@ -916,5 +923,38 @@ describe('publish with the settings of the minor findings', { timeout: 900_000, 
     const plain = await minorRun(t, {});
     const dry = publishWith(plain.box, publishGh(t, publishSteps(plain.box)).gh, { runId: plain.runId, dryRun: true });
     assert.ok(!dry.logs.some((line) => line.includes('the settings of the minor findings')), dry.logs.join('\n'));
+  });
+});
+
+// R2, R17 and R18 of the review that gives requests.
+describe('publish with the form that the run recorded', { timeout: 900_000, concurrency: sandboxConcurrency }, () => {
+  it('posts the form requests of a run that recorded it, with its texts by the writer, records the form and the places, and names the form in the log and not in a file that a person edited later', async (t) => {
+    const { box, runId } = await minorRun(t, { 'publish.form': 'requests' });
+    const explained = box.checkpoint.ledger.events(runId).filter((row) => row.kind === 'explanation.recorded');
+    assert.deepEqual(explained.map((row) => row.version), [6], 'the writer of the run gave the short texts');
+
+    const dry = publishWith(box, publishGh(t, publishSteps(box)).gh, { runId, dryRun: true });
+    const lines = dry.outcome.kind === 'dry-run' ? dry.outcome.lines : [];
+    assert.ok(lines.includes('The form of the review: publish.form = requests, set by a flag.'), lines.slice(0, 6).join('\n'));
+    assert.ok(!dry.logs.some((line) => line.includes('publish.form')), 'the dry run prints the line itself');
+
+    const { gh, script } = publishGh(t, publishSteps(box));
+    const { outcome, logs } = publishWith(box, gh, { runId });
+    assert.equal(outcome.kind === 'posted' ? outcome.comments : -1, 2);
+    assert.ok(logs.includes(`run ${runId}: The form of the review: publish.form = requests, set by a flag.`), logs.join('\n'));
+    const [prepared, posted] = versionedPublications(box, runId);
+    assert.deepEqual([prepared![0], prepared![1], posted![0]], ['publish.prepared', 6, 'publish.posted']);
+    assert.equal(prepared![2].form, 'requests');
+    assert.deepEqual(prepared![2].places, [{ finding: 'SCAN-1', place: 'line', reason: 'on-the-diff' }, { finding: 'SCAN-2', place: 'line', reason: 'on-the-diff' }, { finding: 'SWEEP-1', place: 'not-in-the-review', reason: 'left' }]);
+    const review = fakeGhHeld(script)[0] as { readonly body: string };
+    assert.ok(review.body.startsWith('## deep-review: 1 minor fix, 1 open question\n'), review.body);
+    assert.ok(review.body.includes('**What this review understands of the change.** This is the short text of the change.'), review.body);
+    assert.ok(!review.body.includes('deep-review report'), review.body);
+  });
+
+  it('names the form report in the log of a run that recorded it by default', async (t) => {
+    const { box, runId } = await minorRun(t, {});
+    const { logs } = publishWith(box, publishGh(t, publishSteps(box)).gh, { runId });
+    assert.ok(logs.includes(`run ${runId}: The form of the review: publish.form = report, set by the default.`), logs.join('\n'));
   });
 });
