@@ -44,6 +44,7 @@ import {
   explanationRecordedV3,
   explanationRecordedV4,
   explanationRecordedV5,
+  explanationRecordedV6,
   filesClaimedV1,
   fixPinnedV1,
   fixRecordedV1,
@@ -120,6 +121,7 @@ import {
   reviewVocabularyV19,
   reviewVocabularyV20,
   reviewVocabularyV21,
+  reviewVocabularyV22,
   relatedNamedV2,
   relatedNamedV3,
   relatedReadersV1,
@@ -229,6 +231,9 @@ import {
   relatedSourceKinds,
   resolvedCauses,
   visibilities,
+  languageRules,
+  publishForms,
+  shortFields,
 } from '../../src/review/vocabulary.ts';
 
 // The review events freeze the vocabulary they record. If a test against
@@ -240,6 +245,8 @@ import {
 const phasesBeforeRelated = phases.filter((phase) => phase !== 'related');
 /** The places of a finding that versions 1 to 4 of a publication record: a fixed list, since the settings of the minor findings added 2 (R10 of the minor findings in the posted review). */
 const placesBeforeMinor: readonly string[] = ['line', 'body'];
+/** The parts of the writer's answer that versions 16 to 21 record: today's less the 5 pieces of the short texts, which version 22 added. */
+const explanationPartsBeforeShort = explanationParts.filter((part) => !part.startsWith('short-'));
 /** Today's phases less the related repositories' and the explanation, which version 11 added and every earlier version lacks. */
 const phasesBeforeExplanation = phasesBeforeRelated.filter((phase) => phase !== 'explanation');
 /** Today's phases less the explanation and the checks on the base, which version 9 added and every earlier version lacks. */
@@ -1333,7 +1340,7 @@ describe('the review vocabulary frozen by the v16 events', () => {
   const accepts = (change: Record<string, unknown>): boolean => assessmentRecordedV1.safeParse({ ...assessed, ...change }).success;
 
   it('is today\'s vocabulary, word for word and in order', () => {
-    assert.deepEqual(reviewVocabularyV16, { explanationParts, changeConditions, riskGrades });
+    assert.deepEqual(reviewVocabularyV16, { explanationParts: explanationPartsBeforeShort, changeConditions, riskGrades });
   });
 
   it('records review.configured@14 exactly as version 9 and @15 exactly as version 13: the version alone says the run assesses the risk of its change', () => {
@@ -1377,7 +1384,8 @@ describe('the review vocabulary frozen by the v16 events', () => {
 
   it('names the dropped parts of explanation.recorded@5 by those of version 4 and what is at stake, which an explanation with no answer need not drop', () => {
     const explained = (change: Record<string, unknown>): boolean => explanationRecordedV5.safeParse({ workerId, answer: blob, dropped: [], unexplained: [], ...change }).success;
-    assert.equal(explained({ dropped: parts(...explanationParts) }), true);
+    assert.equal(explained({ dropped: parts(...explanationPartsBeforeShort) }), true);
+    assert.equal(explained({ dropped: parts('short-change') }), false, 'version 5 has no short text');
     assert.equal(explained({ dropped: parts('account') }), false);
     assert.equal(explained({ dropped: parts('risk', 'risk') }), false, 'each part once');
     assert.equal(explained({ workerId: null, answer: null, dropped: parts('conclusion', 'areas', 'refuted', 'core', 'conditions', 'left', 'not-examined') }), true);
@@ -1513,7 +1521,7 @@ describe('the review vocabulary frozen by the v17 events', () => {
   const accepts = (change: Record<string, unknown>): boolean => decisionsRecordedV3.safeParse({ workerId, decisions: [fix], addedLines: [], ...change }).success;
 
   it('is today\'s vocabulary, word for word and in order', () => {
-    assert.deepEqual(reviewVocabularyV17, { explanationParts, changeConditions, riskGrades, origins });
+    assert.deepEqual(reviewVocabularyV17, { explanationParts: explanationPartsBeforeShort, changeConditions, riskGrades, origins });
   });
 
   it('records each decision of version 3 with an origin of one of the values and a basis of 1 to 400 characters, and the added lines by id', () => {
@@ -1643,5 +1651,49 @@ describe('the review vocabulary frozen by the v21 events', () => {
       'a cause of a different check': { ...readers, entries: [{ place: 1, state: 'outside-list' }] },
       'one more field': { ...readers, entries: [{ place: 1, state: 'accepted', visibility: 'public' }] },
     })) assert.equal(accepts(value), false, name);
+  });
+});
+
+// Version 22 of the review events records the pieces and the fields of the
+// short texts, the rules of their language and the forms of the posted
+// review (TD6 of the review that gives requests); the same rule holds them
+// to today's.
+describe('the review vocabulary frozen by the v22 events', () => {
+  const workerId = '00000000-0000-4000-8000-000000000001';
+  const blob = { sha256: 'a'.repeat(64), bytes: 120 };
+  const accepts = (change: Record<string, unknown>): boolean => explanationRecordedV6.safeParse({ workerId, answer: blob, dropped: [], unexplained: [], language: [], ...change }).success;
+  const withFinding = ['finding', 'short-finding', 'short-accepted'];
+  const parts = (...names: string[]) => names.map((part) => ({ part, ...(withFinding.includes(part) ? { finding: 'RIPPLE-1' } : {}), failures: ['f'] }));
+  const failure = (part: string, field = 'text', rule = 'length') => ({ part, ...(withFinding.includes(part) ? { finding: 'RIPPLE-1' } : {}), field, rule });
+  const unanswered = ['conclusion', 'areas', 'refuted', 'core', 'conditions', 'left', 'not-examined', 'short-change', 'short-look', 'short-risk'];
+
+  it('is today\'s vocabulary, word for word and in order', () => {
+    assert.deepEqual(reviewVocabularyV22, { ...reviewVocabularyV21, explanationParts, shortFields, languageRules, publishForms });
+    assert.deepEqual(reviewVocabularyV21.explanationParts, explanationPartsBeforeShort);
+  });
+
+  it('names the dropped parts of explanation.recorded@6 by those of version 5 and the 5 pieces, 2 of them with their finding', () => {
+    assert.equal(accepts({ dropped: parts(...explanationParts) }), true);
+    assert.equal(accepts({ dropped: parts('account') }), false);
+    assert.equal(accepts({ dropped: parts('short-look', 'short-look') }), false, 'each piece once');
+    assert.equal(accepts({ dropped: [{ part: 'short-finding', failures: ['f'] }] }), false, 'a piece of one finding names it');
+    assert.equal(accepts({ dropped: [{ part: 'short-change', finding: 'RIPPLE-1', failures: ['f'] }] }), false);
+    assert.equal(accepts({ dropped: [...parts('short-finding'), { part: 'short-finding', finding: 'RIPPLE-2', failures: ['f'] }] }), true, 'the same piece of 2 findings');
+    assert.equal(accepts({ dropped: parts('short-finding'), unexplained: ['RIPPLE-1'] }), false, 'an unexplained finding has no short texts to drop');
+  });
+
+  it('records each failure of the language by its piece, its field and its rule, and none for a dropped piece or with no answer', () => {
+    for (const part of explanationParts.slice(-5)) for (const field of shortFields) for (const rule of languageRules) assert.equal(accepts({ language: [failure(part, field, rule)] }), true, `${part} ${field} ${rule}`);
+    assert.equal(accepts({ language: [failure('short-look'), failure('short-look')] }), true, '2 texts of one piece can fail the same rule');
+    assert.equal(accepts({ language: [failure('core')] }), false, 'a part of the form report has none');
+    assert.equal(accepts({ language: [failure('short-look', 'path')] }), false);
+    assert.equal(accepts({ language: [failure('short-look', 'text', 'tone')] }), false);
+    assert.equal(accepts({ language: [{ ...failure('short-look'), text: 'the text' }] }), false, 'no text of the writer');
+    assert.equal(accepts({ dropped: parts('short-look'), language: [failure('short-look')] }), false, 'a dropped piece shows no text');
+    assert.equal(accepts({ dropped: parts('short-finding'), language: [{ ...failure('short-finding'), finding: 'RIPPLE-2' }] }), true, 'a piece of a different finding does');
+    assert.equal(accepts({ workerId: null, answer: null, dropped: parts(...unanswered) }), true);
+    assert.equal(accepts({ workerId: null, answer: null, dropped: parts(...unanswered.slice(0, -1)) }), false, 'with no answer, each short text of the review is dropped too');
+    assert.equal(accepts({ workerId: null, answer: null, dropped: parts(...unanswered), language: [{ ...failure('short-finding') }] }), false);
+    assert.equal(explanationRecordedV6.safeParse({ workerId, answer: blob, dropped: [], unexplained: [] }).success, false, 'the list is required');
   });
 });

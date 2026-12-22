@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { changeReadingSchema, changeTextLengthV1, citedRunLimitsV1, verdictsRecordedV2, type CandidateChoice } from '../../src/checkpoint/events.ts';
-import { explanationVersionOf } from '../../src/checkpoint/review-fold.ts';
+import { explanationVersionOf, type ReviewState } from '../../src/checkpoint/review-fold.ts';
 import { StructuralCheckError, structuralCheckPrefix } from '../../src/review/errors.ts';
 import {
   changeSourceLimits,
@@ -34,6 +34,7 @@ import {
   writerOutputSchemaOf,
   writerOutputSchemaV4,
   writerOutputSchemaV5,
+  writerOutputSchemaV6,
   type DeciderOutput,
 } from '../../src/review/schemas.ts';
 import { finderAngles, maxRecordedTextLength, reviewRoles } from '../../src/review/vocabulary.ts';
@@ -73,12 +74,15 @@ describe('the output schemas', () => {
   });
 
   it('gives the writer the schema of the version of explanation.recorded its run asks for, as the fold reads that version', () => {
+    const settings = (value: string | null) => ({ configuration: { settings: value === null ? null : { values: { 'publish.form': value }, layers: { 'publish.form': 'repository' } }, fixSettings: null } }) as unknown as Pick<ReviewState, 'configuration'>;
     const forms = [
-      { review: { reportForm: false, coreForm: false, writtenForm: false, assessmentStep: false }, schema: writerOutputSchema, version: 1 },
-      { review: { reportForm: true, coreForm: false, writtenForm: false, assessmentStep: false }, schema: writerOutputSchemaV2, version: 2 },
-      { review: { reportForm: true, coreForm: true, writtenForm: false, assessmentStep: false }, schema: writerOutputSchemaV3, version: 3 },
-      { review: { reportForm: true, coreForm: true, writtenForm: true, assessmentStep: false }, schema: writerOutputSchemaV4, version: 4 },
-      { review: { reportForm: true, coreForm: true, writtenForm: true, assessmentStep: true }, schema: writerOutputSchemaV5, version: 5 },
+      { review: { reportForm: false, coreForm: false, writtenForm: false, assessmentStep: false, ...settings(null) }, schema: writerOutputSchema, version: 1 },
+      { review: { reportForm: true, coreForm: false, writtenForm: false, assessmentStep: false, ...settings(null) }, schema: writerOutputSchemaV2, version: 2 },
+      { review: { reportForm: true, coreForm: true, writtenForm: false, assessmentStep: false, ...settings(null) }, schema: writerOutputSchemaV3, version: 3 },
+      { review: { reportForm: true, coreForm: true, writtenForm: true, assessmentStep: false, ...settings(null) }, schema: writerOutputSchemaV4, version: 4 },
+      { review: { reportForm: true, coreForm: true, writtenForm: true, assessmentStep: true, ...settings(null) }, schema: writerOutputSchemaV5, version: 5 },
+      { review: { reportForm: true, coreForm: true, writtenForm: true, assessmentStep: true, ...settings('report') }, schema: writerOutputSchemaV5, version: 5 },
+      { review: { reportForm: true, coreForm: true, writtenForm: true, assessmentStep: true, ...settings('requests') }, schema: writerOutputSchemaV6, version: 6 },
     ] as const;
     for (const { review, schema, version } of forms) {
       assert.equal(explanationVersionOf(review), version, JSON.stringify(review));

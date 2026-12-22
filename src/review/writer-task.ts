@@ -13,11 +13,12 @@ import { conditionsJudgeOf, conditionsOf, explanationVersionOf, versionHasRisk, 
 import type { EvidenceStore } from '../evidence/store.ts';
 import { briefMarkdown, briefOf, passNames, type GapFacts } from './brief.ts';
 import { heldConditions, type ReportCheckInput } from './explanation-checks.ts';
-import { checkedAnswers, checkedWrittenAnswers, decisionFactsOf, findingsLeftAsIs, findingsToExplain, isMajor, mergeAnswers, mergeWrittenAnswers, partNameOf, reportCheckInputOf, requireReview, reviewLanguage, riskFactsOf, writesReview } from './explanation.ts';
+import { checkedAnswers, checkedWrittenAnswers, decisionFactsOf, findingsLeftAsIs, findingsToExplain, isMajor, mergeAnswers, mergedForRun, partNameOf, reportCheckInputOf, requireReview, reviewLanguage, writesReview } from './explanation.ts';
 import { counted, findingWords, inlineText } from './markdown.ts';
 import { fenceFor } from './prompts.ts';
 import { publicCode, publicWords, type MachineContext } from './public-text.ts';
 import { decisionCountsOf, leftNoticeOf, reviewCountsOf } from './pull-request-view.ts';
+import { shortAsks } from './short-asks.ts';
 import { findingNumbers, rankedFindings, refuted, resolutionOf, shownChoiceLines, type ReportFinding } from './state.ts';
 import { commitMessagesSection, describeLocation, type ChangeMessages } from './tasks.ts';
 import { verdictBases, verdictBasisWords, type ChangeConditionName } from './vocabulary.ts';
@@ -232,8 +233,12 @@ function gapLine(gap: GapFacts, clean: (text: string) => string): string {
   }
 }
 
-/** A dropped part as the task of a writer of `version` names it: by the field of the answer that holds it, `summary` and `notExamined` in an answer of version 4. */
+/** A dropped piece of the short texts by the field of `short` that holds it. */
+const shortPartFields = { 'short-change': 'short.change', 'short-look': 'short.look', 'short-risk': 'short.risk', 'short-finding': 'short.findings', 'short-accepted': 'short.accepted' } as const;
+
+/** A dropped part as the task of a writer of `version` names it: by the field of the answer that holds it, `summary` and `notExamined` in an answer of version 4 or later, and `short.look` or `short.findings <id>` for a piece of the short texts. */
 function droppedPartWords(part: DroppedPart, version: ExplanationVersion): string {
+  if (Object.hasOwn(shortPartFields, part.part)) return `${shortPartFields[part.part as keyof typeof shortPartFields]}${'finding' in part ? ` ${part.finding}` : ''}`;
   if (writesReview(version) && part.part === 'conclusion') return 'summary';
   if (part.part === 'not-examined') return 'notExamined';
   return partNameOf(part);
@@ -354,11 +359,17 @@ function riskAsks(review: ReviewState, clean: (text: string) => string): string[
   ];
 }
 
+/** The scope of a run whose writer answers at version 6, which its configuration follows. */
+function scopeOf(state: RunState): NonNullable<RunState['scope']> {
+  if (state.scope === null) throw new Error(`Run ${state.id} has no scope`);
+  return state.scope;
+}
+
 /**
  * Whether an answer of `version` gives the core of the change, so that the
  * writer's task of it lists the commit messages of the change and needs
- * them (TD7 of the core of the change on the pull request): versions 3 and
- * 4. Each caller that supplies the messages asks this of the version it
+ * them (TD7 of the core of the change on the pull request): version 3 and
+ * each later one. Each caller that supplies the messages asks this of the version it
  * passes, so the requirement and its supply are one reading.
  */
 export const hasCore = (version: ExplanationVersion): boolean => version === 3 || writesReview(version);
@@ -370,6 +381,7 @@ const returnLines: Readonly<Record<ExplanationVersion, string>> = {
   3: 'Return `conclusion`, `areas`, `findings`, `refuted`, `core` and `conditions` as your role prompt defines them.',
   4: 'Return `core`, `conditions`, `summary`, `areas`, `findings`, `left`, `refuted` and `notExamined` as your role prompt defines them.',
   5: 'Return `core`, `risk`, `conditions`, `summary`, `areas`, `findings`, `left`, `refuted` and `notExamined` as your role prompt defines them.',
+  6: 'Return `core`, `risk`, `conditions`, `summary`, `areas`, `findings`, `left`, `refuted` and `notExamined` as your role prompt defines them, and `short` as the section "The short form of the review" of this task defines it.',
 };
 
 /**
@@ -389,6 +401,9 @@ const returnLines: Readonly<Record<ExplanationVersion, string>> = {
  * of the run as data, counted by what deep-review decided, and each gap
  * of what the review did not examine as its kind and facts. In an answer
  * of version 5, as in version 4, and the risk of the change (`riskAsks`).
+ * In an answer of version 6, as in version 5, and after the findings the
+ * short texts of the form `requests` (`shortAsks`); no other line of the
+ * task differs but the last, which names them.
  * The task is
  * built from the run's state while the explanation runs, which holds no
  * answer and no continuation, and it gives no place of a finding in the
@@ -401,6 +416,7 @@ const returnLines: Readonly<Record<ExplanationVersion, string>> = {
 export function writerTask(state: RunState, input: WriterTaskInput): string {
   const review = requireReview(state);
   const version: ExplanationVersion = input.version ?? explanationVersionOf(review);
+  const language = input.language ?? reviewLanguage(review);
   const ids = findingsToExplain(review);
   const left = writesReview(version) ? findingsLeftAsIs(review) : [];
   const clean = (text: string): string => inlineText(publicWords(text, input.machine).text);
@@ -413,7 +429,7 @@ export function writerTask(state: RunState, input: WriterTaskInput): string {
   let unconfirmed: readonly string[] = [];
   if (writesReview(version)) {
     const answers = checkedWrittenAnswers(state, review, input, ids, [], version);
-    dropped = answers.length === 0 ? [] : mergeWrittenAnswers(answers, ids, [], riskFactsOf(review, version) !== null).dropped;
+    dropped = answers.length === 0 ? [] : mergedForRun(review, version, answers).dropped;
     // The facts are built once: each build ranks every finding twice, and they do not depend on the finding asked about.
     const facts = decisionFactsOf(review);
     unconfirmed = ids.filter((id) => facts.get(id)?.unconfirmed === true);
@@ -427,7 +443,7 @@ export function writerTask(state: RunState, input: WriterTaskInput): string {
   const core = cored ? coreAsks(review, input.commitMessages!, clean) : [];
   const refutedCandidates = refuted(review);
   return [
-    `Write every text of your answer in the language ${languageWords(input.language ?? reviewLanguage(review))}.`,
+    `Write every text of your answer in the language ${languageWords(language)}.`,
     '',
     ...(writesReview(version) ? writtenAsks(ids, left, unconfirmed) : [
       ids.length === 0
@@ -465,6 +481,7 @@ export function writerTask(state: RunState, input: WriterTaskInput): string {
     `The review's ${counted(ranked.length, 'finding', 'findings')}, in rank order, each with its decision, every candidate merged into it and its verifier's evidence.${ranked.some((entry) => (decided.get(entry.finding.id)?.settled.length ?? 0) > 0) ? ' A choice a decision settles, on its line `settled by the decision`, is the decision\'s and not the author\'s to make, whatever a verifier\'s note says: explain it as decided.' : ''}`,
     '',
     ...ranked.flatMap((entry) => [...findingLines(entry, numbers.get(entry.finding.id) ?? 0, ids.includes(entry.finding.id) ? explainWords(entry, version) : left.includes(entry.finding.id) ? (demandTaskLines(review, entry.finding.id, clean).length > 0 ? leftByDemandWords : leftWords) : null, decided.get(entry.finding.id), demandTaskLines(review, entry.finding.id, clean), clean, quote), '']),
+    ...(version === 6 ? shortAsks(review, scopeOf(state), language) : []),
     ...(report === null || refutedCandidates.length === 0 ? [] : [
       '### The refuted candidates',
       '',

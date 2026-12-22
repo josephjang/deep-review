@@ -49,6 +49,7 @@ import type {
   ExplanationRecordedV3,
   ExplanationRecordedV4,
   ExplanationRecordedV5,
+  ExplanationRecordedV6,
   FoldedDecision,
   FrozenFile,
   GroupUnverified,
@@ -102,6 +103,7 @@ import { originFaultsV1, originFaultsV2, settlementFaultsV1, type CandidateChoic
 import { matchedEntry, type AnswerState, type OriginState } from './answer-state.ts';
 import { emptyFixState, type FixState } from './fix-state.ts';
 import type { DecodedEvent, FoldDrafts, Reducer, RunState } from './fold.ts';
+import { recordedFormOf } from './settings-state.ts';
 import { emptySurveyState, surveyBlocker, type SurveyState } from './survey-state.ts';
 import { emptyRelatedState, type RelatedState } from './related-state.ts';
 
@@ -1186,22 +1188,30 @@ const decisionsRecordedV1: Reducer<DecisionsRecordedV1> = (state, payload, event
   recordDecisions(state, { ...payload, decisions: payload.decisions.map((decision) => ({ ...decision, settled: [], origin: null, match: null })), addedLines: [] }, event, drafts, 1);
 
 /** A version of `explanation.recorded`, which is also the version of the writer's answer it records and of the schema the writer answers in. */
-export type ExplanationVersion = 1 | 2 | 3 | 4 | 5;
+export type ExplanationVersion = 1 | 2 | 3 | 4 | 5 | 6;
 
-/** The version of `explanation.recorded` a run's configuration asks for, also when this engine resumes it: 5 at `review.configured@15` or `@16`, 4 at version 13, 3 at version 12, 2 at version 11, and 1 at version 10. The fold, the writer's schema and the explanation all read it here, so a later version is added in one place. */
-export const explanationVersionOf = (review: Pick<ReviewState, 'reportForm' | 'coreForm' | 'writtenForm' | 'assessmentStep'>): ExplanationVersion => (review.writtenForm ? (review.assessmentStep ? 5 : 4) : review.coreForm ? 3 : review.reportForm ? 2 : 1);
+/** What the version of a run's explanation depends on: the steps its configuration gave it, and the form of its posted review among the recorded settings. */
+export type ExplainingReview = Pick<ReviewState, 'reportForm' | 'coreForm' | 'writtenForm' | 'assessmentStep'> & { readonly configuration: Pick<ReviewState['configuration'], 'settings' | 'fixSettings'> };
+
+/** The version of `explanation.recorded` a run's configuration asks for, also when this engine resumes it: 6 at `review.configured@27` with the form `requests` (TD3 of the review that gives requests), 5 at `review.configured@15` and each later version with another form or none, 4 at version 13, 3 at version 12, 2 at version 11, and 1 at version 10. The fold, the writer's schema and the explanation all read it here, so a later version is added in one place. */
+export const explanationVersionOf = (review: ExplainingReview): ExplanationVersion => {
+  if (recordedFormOf(review)?.value === 'requests') return 6;
+  return review.writtenForm ? (review.assessmentStep ? 5 : 4) : review.coreForm ? 3 : review.reportForm ? 2 : 1;
+};
 
 /** Whether an answer of each version has the part `risk`, what is at stake in the change (R11 of the risk of a change), stated for each, so a later version says it or fails to type-check. */
-export const versionHasRisk: Readonly<Record<ExplanationVersion, boolean>> = { 1: false, 2: false, 3: false, 4: false, 5: true };
+export const versionHasRisk: Readonly<Record<ExplanationVersion, boolean>> = { 1: false, 2: false, 3: false, 4: false, 5: true, 6: true };
 
 /** The configuration that asks for each version of `explanation.recorded`, named rather than worked out, so a later configuration that keeps a version or skips a number is named as it is. */
-const explanationConfiguredAt: Record<ExplanationVersion, string> = { 1: 'review.configured@10', 2: 'review.configured@11', 3: 'review.configured@12', 4: 'review.configured@13', 5: 'review.configured@15 or @16' };
+const explanationConfiguredAt: Record<ExplanationVersion, string> = { 1: 'review.configured@10', 2: 'review.configured@11', 3: 'review.configured@12', 4: 'review.configured@13', 5: 'review.configured@15 or later', 6: 'review.configured@27 with publish.form = requests' };
 
 /**
  * The writer's explanation (R18, R19 of the review on the pull request),
  * once, in a run that explains its review while its `explanation` runs,
  * naming only findings the run ranked, at the version its configuration
- * asks for: 5 in a run configured at `review.configured@15` or `@16`, whose writer
+ * asks for: 6 in a run configured at `review.configured@27` with the form
+ * `requests`, whose writer also gives the short texts of that form; 5 in another
+ * one configured at `review.configured@15` or later, whose writer
  * also says what is at stake in the change; 4 in one configured at
  * version 13, whose writer writes every sentence of the review; 3 in one configured at version 12,
  * whose writer also gives the core of the change and the sentences of the
@@ -1214,7 +1224,7 @@ const explanationConfiguredAt: Record<ExplanationVersion, string> = { 1: 'review
  * answers none. The fold holds
  * it with its version, which says the shape of its frozen answer.
  */
-function recordExplanation(state: RunState | undefined, payload: ExplanationRecordedV1 | ExplanationRecordedV2 | ExplanationRecordedV3 | ExplanationRecordedV4 | ExplanationRecordedV5, event: DecodedEvent, drafts: FoldDrafts, version: ExplanationVersion): RunState {
+function recordExplanation(state: RunState | undefined, payload: ExplanationRecordedV1 | ExplanationRecordedV2 | ExplanationRecordedV3 | ExplanationRecordedV4 | ExplanationRecordedV5 | ExplanationRecordedV6, event: DecodedEvent, drafts: FoldDrafts, version: ExplanationVersion): RunState {
   const { current, review } = requireReview(state, event);
   if (!review.explanationStep) throw invalid(event, 'records an explanation, which only a run configured at review.configured@10 or later has');
   const asked = explanationVersionOf(review);
@@ -1222,7 +1232,8 @@ function recordExplanation(state: RunState | undefined, payload: ExplanationReco
   if (current.explanation !== null) throw invalid(event, 'records its explanation twice');
   requireRunning(review, event, 'explanation');
   const ranked = new Set((review.ranking ?? []).map((finding) => finding.id));
-  const named = [...payload.dropped.flatMap((part) => (part.part === 'finding' ? [part.finding] : [])), ...payload.unexplained];
+  const namedIn = (entries: readonly { readonly part: string; readonly finding?: string }[]): string[] => entries.flatMap((entry) => (entry.finding === undefined ? [] : [entry.finding]));
+  const named = [...namedIn(payload.dropped), ...payload.unexplained, ...('language' in payload ? namedIn(payload.language) : [])];
   const stray = named.find((id) => !ranked.has(id));
   if (stray !== undefined) throw invalid(event, `explains ${stray}, which is not a finding of the run`);
   if (versionHasRisk[version]) {
@@ -1235,7 +1246,10 @@ function recordExplanation(state: RunState | undefined, payload: ExplanationReco
   return { ...withReview(current, { ...review, units, explanationDegraded: payload.workerId === null || payload.dropped.length > 0 }, event), explanation: { ...payload, version } };
 }
 
-/** Version 5, in a run configured at `review.configured@15` or `@16`: the answer in the fifth form, which may also drop what is at stake in the change (TD9 of the risk of a change). */
+/** Version 6, in a run configured at `review.configured@27` with the form `requests`: the answer of version 5 with the short texts of that form, which may also drop a piece of them, and the failures of the language that stay in the kept pieces (R13, TD6 of the review that gives requests). */
+const explanationRecordedV6: Reducer<ExplanationRecordedV6> = (state, payload, event, drafts) => recordExplanation(state, payload, event, drafts, 6);
+
+/** Version 5, in a run configured at `review.configured@15` or later whose recorded form is not `requests`: the answer in the fifth form, which may also drop what is at stake in the change (TD9 of the risk of a change). */
 const explanationRecorded: Reducer<ExplanationRecordedV5> = (state, payload, event, drafts) => recordExplanation(state, payload, event, drafts, 5);
 
 /** Version 4, in a run configured at `review.configured@13`: the answer in the fourth form, which may also drop the findings left as is and what the review did not examine (TD2 of the review in the writer's words). */
@@ -1363,6 +1377,7 @@ export const reviewReducers = {
   'explanation.recorded@3': explanationRecordedV3,
   'explanation.recorded@4': explanationRecordedV4,
   'explanation.recorded@5': explanationRecorded,
+  'explanation.recorded@6': explanationRecordedV6,
 } as const;
 
 /** Whether the unit `key` of `phase` has contributed: a worker's answer is recorded for it. */

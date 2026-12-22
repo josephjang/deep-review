@@ -3764,64 +3764,90 @@ try {
       layers: { ...anyWorstCaseConfiguration.settings.layers, 'publish.minor.all': 'repository', 'publish.minor.fix': 'repository', 'publish.minor.ask': 'repository' },
     },
   };
-  const minorReview = (worktree: string, prefix: string, configuration: object, version: number, prepared: { readonly version: number; readonly fields: object }, review: number): void => {
+  const minorOrigin = { value: 'introduced', basis: 'The change adds the line, and the base has no such line.' };
+  /** What one run of the settings of the minor findings records beside its configuration: its verdicts, in the order of its candidates, its findings and decisions, the writer's answer as the evidence store freezes it with the rest of its record, the findings the approval waits for, and the places of its publication. */
+  interface MinorContent {
+    readonly verdicts: readonly { readonly id: string; readonly [field: string]: unknown }[];
+    readonly findings: readonly object[];
+    readonly decisions: readonly object[];
+    readonly answer: object;
+    readonly explained: { readonly dropped: readonly object[]; readonly unexplained: readonly string[]; readonly language?: readonly object[] };
+    readonly explanationVersion: number;
+    readonly asked: readonly string[];
+    readonly places: readonly { readonly finding: string; readonly place: string; readonly reason: string }[];
+  }
+  const minorContent: MinorContent = {
+    verdicts: [
+      { id: 'SCAN-1', verdict: 'CONFIRMED', evidence: 'line 1 names the input "s", which says nothing', basis: 'read', runs: [], unconfirmed: null, authorChoice: null },
+      { id: 'SCAN-2', verdict: 'PLAUSIBLE', evidence: 'line 2 logs the raw value', basis: 'read', runs: [], unconfirmed: { kind: 'fact', text: 'whether the log reaches a person outside the team is not settled here' }, authorChoice: null },
+      { id: 'SCAN-3', verdict: 'CONFIRMED', evidence: 'line 3 and line 4 parse the input the same way', basis: 'read', runs: [], unconfirmed: null, authorChoice: null },
+      { id: 'SCAN-4', verdict: 'CONFIRMED', evidence: 'line 4 dereferences the null an empty input gives', basis: 'traced', runs: [], unconfirmed: null, authorChoice: null },
+    ],
+    findings: [
+      { id: 'SCAN-4', members: [], severity: 'major', summary: 'changed() dereferences a null', reason: 'a crash on reachable input' },
+      { id: 'SCAN-1', members: [], severity: 'minor', summary: 'the input of changed() has a name that says nothing', reason: 'a name a reader must guess' },
+      { id: 'SCAN-2', members: [], severity: 'minor', summary: 'changed() logs the raw value', reason: 'a value in the log' },
+      { id: 'SCAN-3', members: [], severity: 'minor', summary: 'the same parsing is written twice', reason: 'one change in two places' },
+    ],
+    decisions: [
+      { id: 'SCAN-4', decision: 'fix', grounds: 'an empty input reaches the dereference', fix: { approach: 'guard the null in changed() before it is read', rejected: [] }, leave: null, ask: null, departure: null, settled: [], origin: minorOrigin },
+      { id: 'SCAN-1', decision: 'fix', grounds: 'the name says nothing of the input', fix: { approach: 'rename the input to text', rejected: [] }, leave: null, ask: null, departure: null, settled: [], origin: minorOrigin },
+      { id: 'SCAN-2', decision: 'fix', grounds: 'the log can hold a value a person must not read', fix: { approach: 'log the length of the value in place of the value', rejected: [] }, leave: null, ask: null, departure: null, settled: [], origin: minorOrigin },
+      { id: 'SCAN-3', decision: 'ask', grounds: 'nothing states whether a helper is wanted', fix: null, leave: null, ask: {
+        question: 'Should the parsing move to one private helper?',
+        options: [
+          { option: 'keep the two copies', cost: 'a change to the parsing must be made twice', rule: 'short code stays where it is used', edits: false },
+          { option: 'extract a private helper', cost: 'one more function to read', rule: 'shared code moves to a private helper', edits: true },
+        ],
+        recommended: 1,
+        applied: 0,
+        searched: ['the change\'s commit message', 'src/changed.ts'],
+      }, departure: null, settled: [], origin: minorOrigin },
+    ],
+    answer: { ...assessedWriting, summary: 'The review found a crash on an empty input and 3 minor findings.' },
+    explained: { dropped: [], unexplained: ['SCAN-2', 'SCAN-3', 'SCAN-4'] },
+    explanationVersion: 5,
+    asked: ['SCAN-4', 'SCAN-1', 'SCAN-2', 'SCAN-3'],
+    places: [
+      { finding: 'SCAN-4', place: 'line', reason: 'on-the-diff' },
+      { finding: 'SCAN-1', place: 'not-in-the-review', reason: 'on-the-diff' },
+      { finding: 'SCAN-2', place: 'minor-list', reason: 'on-the-diff' },
+      { finding: 'SCAN-3', place: 'minor-list', reason: 'on-the-diff' },
+    ],
+  };
+  const minorReview = (worktree: string, prefix: string, configuration: object, version: number, prepared: { readonly version: number; readonly fields: object }, review: number, content: MinorContent = minorContent): void => {
     const minorCreated = checkpoint.createRun({ worktree });
     const minorRun = new ReviewHistory(checkpoint, minorCreated.id, checkpoint.append(minorCreated.id, minorCreated.lastSequence, [{ kind: 'scope.captured', version: 3, payload: { ...pullRequestScope, pullRequest: { ...pullRequestScope.pullRequest, body: null } } }]).lastSequence);
     minorRun.add('review.configured', configuration, version);
-    assessedToFinders(minorRun, prefix, ['SCAN-1', 'SCAN-2', 'SCAN-3', 'SCAN-4'].map((id, at) => minorRun.candidate(id, 'SCAN', at + 1)), () => {
+    assessedToFinders(minorRun, prefix, content.verdicts.map(({ id }, at) => minorRun.candidate(id, 'SCAN', at + 1)), () => {
       minorRun.launch(`${prefix}05`, 'assessor finders:assessment');
       minorRun.finishWorker(`${prefix}05`);
       minorRun.add('assessment.recorded', { workerId: minorRun.id(`${prefix}05`), ...lowAnswer });
     }, 'completed');
     minorRun.phaseV6('deduplication', () => {});
     minorRun.phaseV6('verification', () => {
-      minorRun.add('verification.planned', { phase: 'verification', groups: [{ id: 'g1', candidateIds: ['SCAN-1', 'SCAN-2', 'SCAN-3', 'SCAN-4'] }] });
+      minorRun.add('verification.planned', { phase: 'verification', groups: [{ id: 'g1', candidateIds: content.verdicts.map(({ id }) => id) }] });
       minorRun.launch(`${prefix}21`, 'verifier verification:g1');
       minorRun.finishWorker(`${prefix}21`);
-      minorRun.add('verdicts.recorded', { phase: 'verification', groupId: 'g1', workerId: minorRun.id(`${prefix}21`), verdicts: [
-        { id: 'SCAN-1', verdict: 'CONFIRMED', evidence: 'line 1 names the input "s", which says nothing', basis: 'read', runs: [], unconfirmed: null, authorChoice: null },
-        { id: 'SCAN-2', verdict: 'PLAUSIBLE', evidence: 'line 2 logs the raw value', basis: 'read', runs: [], unconfirmed: { kind: 'fact', text: 'whether the log reaches a person outside the team is not settled here' }, authorChoice: null },
-        { id: 'SCAN-3', verdict: 'CONFIRMED', evidence: 'line 3 and line 4 parse the input the same way', basis: 'read', runs: [], unconfirmed: null, authorChoice: null },
-        { id: 'SCAN-4', verdict: 'CONFIRMED', evidence: 'line 4 dereferences the null an empty input gives', basis: 'traced', runs: [], unconfirmed: null, authorChoice: null },
-      ] }, 3);
+      minorRun.add('verdicts.recorded', { phase: 'verification', groupId: 'g1', workerId: minorRun.id(`${prefix}21`), verdicts: content.verdicts }, 3);
     });
     assessedSweep(minorRun, prefix);
     minorRun.phaseV6('merge-rank', () => {
       minorRun.launch(`${prefix}31`, 'merge-rank merge-rank:merge-rank');
       minorRun.finishWorker(`${prefix}31`);
-      minorRun.add('ranking.recorded', { workerId: minorRun.id(`${prefix}31`), findings: [
-        { id: 'SCAN-4', members: [], severity: 'major', summary: 'changed() dereferences a null', reason: 'a crash on reachable input' },
-        { id: 'SCAN-1', members: [], severity: 'minor', summary: 'the input of changed() has a name that says nothing', reason: 'a name a reader must guess' },
-        { id: 'SCAN-2', members: [], severity: 'minor', summary: 'changed() logs the raw value', reason: 'a value in the log' },
-        { id: 'SCAN-3', members: [], severity: 'minor', summary: 'the same parsing is written twice', reason: 'one change in two places' },
-      ] });
+      minorRun.add('ranking.recorded', { workerId: minorRun.id(`${prefix}31`), findings: content.findings });
     });
-    const minorOrigin = { value: 'introduced', basis: 'The change adds the line, and the base has no such line.' };
     minorRun.phaseV6('decision', () => {
       minorRun.launch(`${prefix}32`, 'decider decision:decision');
       minorRun.finishWorker(`${prefix}32`);
-      minorRun.add('decisions.recorded', { workerId: minorRun.id(`${prefix}32`), decisions: [
-        { id: 'SCAN-4', decision: 'fix', grounds: 'an empty input reaches the dereference', fix: { approach: 'guard the null in changed() before it is read', rejected: [] }, leave: null, ask: null, departure: null, settled: [], origin: minorOrigin },
-        { id: 'SCAN-1', decision: 'fix', grounds: 'the name says nothing of the input', fix: { approach: 'rename the input to text', rejected: [] }, leave: null, ask: null, departure: null, settled: [], origin: minorOrigin },
-        { id: 'SCAN-2', decision: 'fix', grounds: 'the log can hold a value a person must not read', fix: { approach: 'log the length of the value in place of the value', rejected: [] }, leave: null, ask: null, departure: null, settled: [], origin: minorOrigin },
-        { id: 'SCAN-3', decision: 'ask', grounds: 'nothing states whether a helper is wanted', fix: null, leave: null, ask: {
-          question: 'Should the parsing move to one private helper?',
-          options: [
-            { option: 'keep the two copies', cost: 'a change to the parsing must be made twice', rule: 'short code stays where it is used', edits: false },
-            { option: 'extract a private helper', cost: 'one more function to read', rule: 'shared code moves to a private helper', edits: true },
-          ],
-          recommended: 1,
-          applied: 0,
-          searched: ['the change\'s commit message', 'src/changed.ts'],
-        }, departure: null, settled: [], origin: minorOrigin },
-      ], addedLines: [] }, 3);
+      minorRun.add('decisions.recorded', { workerId: minorRun.id(`${prefix}32`), decisions: content.decisions, addedLines: [] }, 3);
     });
     minorRun.add('phase.started', { phase: 'explanation', attempt: 1 }, 8);
     minorRun.add('worktree.checked', { phase: 'explanation', attempt: 1, moment: 'start', drifted: false, head: null, files: [], strays: [] }, 9);
     minorRun.launch(`${prefix}40`, 'writer explanation:explanation');
     minorRun.finishWorker(`${prefix}40`);
-    minorRun.add('explanation.recorded', { workerId: minorRun.id(`${prefix}40`), answer: checkpoint.evidence.put(`${JSON.stringify({ ...assessedWriting, summary: 'The review found a crash on an empty input and 3 minor findings.' })}\n`), dropped: [], unexplained: ['SCAN-2', 'SCAN-3', 'SCAN-4'] }, 5);
-    minorRun.add('phase.finished', { phase: 'explanation', attempt: 1, outcome: 'completed', blocker: null }, 9);
+    minorRun.add('explanation.recorded', { workerId: minorRun.id(`${prefix}40`), answer: checkpoint.evidence.put(`${JSON.stringify(content.answer)}\n`), ...content.explained }, content.explanationVersion);
+    minorRun.add('phase.finished', { phase: 'explanation', attempt: 1, outcome: content.explained.dropped.length === 0 ? 'completed' : 'degraded', blocker: null }, 9);
     minorRun.phaseV6('report', () => {
       minorRun.add('report.written', {
         report: checkpoint.evidence.put('# Deep review report\n\nfixture report of a run of a pull request that records the settings of the minor findings\n'),
@@ -3830,19 +3856,14 @@ try {
       }, 8);
     });
     minorRun.add('publish.prepared', {
-      ...approvalPublication(minorCreated.id, 1, 'COMMENT', { ...approvalCondition, findings: { holds: false, findings: ['SCAN-4', 'SCAN-1', 'SCAN-2', 'SCAN-3'], answers: [], left: [] }, account: null, author: null }, ['findings']),
-      places: [
-        { finding: 'SCAN-4', place: 'line', reason: 'on-the-diff' },
-        { finding: 'SCAN-1', place: 'not-in-the-review', reason: 'on-the-diff' },
-        { finding: 'SCAN-2', place: 'minor-list', reason: 'on-the-diff' },
-        { finding: 'SCAN-3', place: 'minor-list', reason: 'on-the-diff' },
-      ],
+      ...approvalPublication(minorCreated.id, 1, 'COMMENT', { ...approvalCondition, findings: { holds: false, findings: content.asked, answers: [], left: [] }, account: null, author: null }, ['findings']),
+      places: content.places,
       ...prepared.fields,
     }, prepared.version);
     minorRun.add('publish.posted', {
       marker: `deep-review publication ${minorCreated.id} 1`,
       review: { id: review, url: `https://github.com/fixture/changed/pull/42#pullrequestreview-${String(review)}` },
-      comments: [{ finding: 'SCAN-4', comment: { id: review + 100_000_000, url: `https://github.com/fixture/changed/pull/42#discussion_r${String(review + 100_000_000)}` } }],
+      comments: content.places.filter(({ place }) => place === 'line').map(({ finding }, at) => ({ finding, comment: { id: review + 100_000_000 + at, url: `https://github.com/fixture/changed/pull/42#discussion_r${String(review + 100_000_000 + at)}` } })),
       state: 'COMMENTED',
       account: 'fixture-review-bot[bot]',
     }, 2);
@@ -3954,6 +3975,73 @@ try {
     settings: { ...ownedMinor.settings, values: { ...ownedMinor.settings.values, 'publish.form': form }, layers: { ...ownedMinor.settings.layers, 'publish.form': 'repository' } },
   });
   minorReview('/fixture/publish-form', '37', withForm('report'), 27, { version: 6, fields: { form: 'report' } }, 2_400_000_106);
+  // A run of the form `requests` (R9, R13, R17, TD6, TD10 of the review that
+  // gives requests), configured as the run before it, but for the form. Of
+  // its 5 findings, SCAN-4 is a major fix and SCAN-3 a major question, both
+  // on the diff; SCAN-2 is a major finding that deep-review left because the
+  // stated intent of the change settled its choice; SCAN-1 is a minor fix
+  // that the setting `counted` leaves out; and SCAN-5 is a minor finding
+  // left as settled. The writer's explanation at version 6 has the short
+  // texts, drops those of SCAN-3, and holds one failure of the language in
+  // the short problem of SCAN-4. The publication at version 6 names the form
+  // and leaves SCAN-1 and SCAN-5 out of the review.
+  const [verdictOne, verdictTwo, verdictThree, verdictFour] = minorContent.verdicts;
+  const [decisionFour, decisionOne, , decisionThree] = minorContent.decisions;
+  const explainedFour = assessedWriting.findings[0]!;
+  const leftOf = (id: string, reason: string, by: string, choice: string, source: string): object => ({ id, decision: 'leave', grounds: source, fix: null, leave: { reason, supersededBy: null }, ask: null, departure: null, settled: [{ for: [], choice, by, source }], origin: minorOrigin });
+  minorReview('/fixture/requests-form', '38', withForm('requests'), 27, { version: 6, fields: { form: 'requests' } }, 2_400_000_107, {
+    verdicts: [verdictOne!, { ...verdictTwo!, verdict: 'CONFIRMED', evidence: 'line 2 returns null for an empty input', unconfirmed: null }, verdictThree!, verdictFour!, { id: 'SCAN-5', verdict: 'CONFIRMED', evidence: 'line 5 reads the length in a loop', basis: 'read', runs: [], unconfirmed: null, authorChoice: null }],
+    findings: [
+      { id: 'SCAN-4', members: [], severity: 'major', summary: 'changed() dereferences a null', reason: 'a crash on reachable input' },
+      { id: 'SCAN-3', members: [], severity: 'major', summary: 'the same parsing is written twice', reason: 'one change in two places' },
+      { id: 'SCAN-2', members: [], severity: 'major', summary: 'a caller gets null for an empty input', reason: 'a caller that does not test the result' },
+      { id: 'SCAN-1', members: [], severity: 'minor', summary: 'the input of changed() has a name that says nothing', reason: 'a name a reader must guess' },
+      { id: 'SCAN-5', members: [], severity: 'minor', summary: 'the length is read in a loop', reason: 'a second form of the loop' },
+    ],
+    decisions: [
+      decisionFour!,
+      decisionThree!,
+      leftOf('SCAN-2', 'intended', 'intent', 'an empty input gives null', 'the commit message says that an empty file gives null'),
+      decisionOne!,
+      leftOf('SCAN-5', 'settled', 'shape', 'the loop keeps its form', 'the rule for a choice between 2 shapes keeps the code'),
+    ],
+    answer: {
+      ...assessedWriting,
+      summary: 'The review found a crash on an empty input and asks one question.',
+      areas: [{ title: 'An empty input', intro: 'What changed() does with an empty input.', diagram: null, findings: ['SCAN-4', 'SCAN-3'] }],
+      findings: [
+        { ...explainedFour, id: 'SCAN-4' },
+        { ...writtenAnswer.findings[1]!, kind: null, unconfirmed: null, cases: [{ sentence: 'Line 3 and line 4 parse the input.', lines: { side: 'head', path: 'src/changed.ts', from: 3, to: 4 } }] },
+        { ...explainedFour, id: 'SCAN-1', title: 'The name of the input says nothing', kind: 'code' },
+      ],
+      left: [{ id: 'SCAN-2', title: 'A caller gets null for an empty input', why: 'The commit message states this result.' }, { id: 'SCAN-5', title: 'The loop reads the length', why: 'The rule for the shape of the code keeps it.' }],
+      risk: { text: 'A program that reads the result of changed() can meet an empty result.', unconfirmed: [] },
+      short: {
+        change: 'The function `changed()` now returns null for an empty input.',
+        look: [{ path: 'src/changed.ts', name: 'changed', text: 'A caller that does not test the result stops with an error.', condition: 'public-interface' }],
+        risk: [],
+        findings: [
+          { id: 'SCAN-4', title: 'An empty input stops the caller', problem: 'The function reads its input before it tests if the input is empty, and thus each caller that gives it an empty file stops with an error and does not write its result.', unconfirmed: null, fix: { request: 'Test the input before the function reads it.', done: 'a test with an empty input passes.', departure: null, choice: null }, ask: null },
+          { id: 'SCAN-1', title: 'The name of the input does not say what it is', problem: 'A reader of the function must find a call to know what the input is.', unconfirmed: null, fix: { request: 'Give the input the name `text`.', done: 'the input has the name `text`.', departure: null, choice: null }, ask: null },
+        ],
+        accepted: [{ id: 'SCAN-2', text: 'A caller gets null for an empty input. The commit message states this result.' }],
+      },
+    },
+    explained: {
+      dropped: [{ part: 'short-finding', finding: 'SCAN-3', failures: ['the entry of SCAN-3 in `short.findings` gives no option 2; the decision records options 1 to 2'] }],
+      unexplained: [],
+      language: [{ part: 'short-finding', finding: 'SCAN-4', field: 'problem', rule: 'sentence-length' }],
+    },
+    explanationVersion: 6,
+    asked: ['SCAN-4', 'SCAN-3', 'SCAN-1'],
+    places: [
+      { finding: 'SCAN-4', place: 'line', reason: 'on-the-diff' },
+      { finding: 'SCAN-3', place: 'line', reason: 'on-the-diff' },
+      { finding: 'SCAN-2', place: 'body', reason: 'left' },
+      { finding: 'SCAN-1', place: 'not-in-the-review', reason: 'on-the-diff' },
+      { finding: 'SCAN-5', place: 'not-in-the-review', reason: 'left' },
+    ],
+  });
   const evidence = checkpoint.evidence.put('fixture evidence\r\nwith two lines\n');
   const expected = { runs: checkpoint.listRuns(), evidence: [evidence, scope.patch, finish.stdout, finish.stderr] };
   writeFileSync(join(output, 'expected.json'), `${JSON.stringify(expected, null, 2)}\n`);

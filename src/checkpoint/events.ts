@@ -2691,8 +2691,8 @@ interface ExplanationFields {
   readonly unexplained: readonly string[];
 }
 
-/** A dropped part as one word: its kind, or `finding <id>` for the explanation of a finding. */
-const partName = (part: ExplanationFields['dropped'][number]): string => (part.part === 'finding' ? `finding ${String(part.finding)}` : part.part);
+/** A dropped part as one text: its kind, with the id of its finding for a part of one finding, as `finding <id>` for the explanation of a finding. */
+const partName = (part: ExplanationFields['dropped'][number]): string => (part.finding === undefined ? part.part : `${part.part} ${part.finding}`);
 
 /**
  * The rules every version of an explanation keeps: each part dropped
@@ -2801,8 +2801,8 @@ const droppedPartSchemaV2 = z.discriminatedUnion('part', [
   z.strictObject({ part: z.literal(vocabularyV12.explanationParts[3]), finding: candidateIdSchema, failures: partFailuresSchemaV1 }),
 ]);
 export type DroppedPartV2 = z.infer<typeof droppedPartSchemaV2>;
-/** A dropped part as the fold holds it, of any version: version 1 can drop the account, version 2 the areas and the refuted lines, version 3 also the core of the change and the sentences of the conditions, version 4 also the findings left as is and what the review did not examine, and version 5 also what is at stake in the change. */
-export type DroppedPart = DroppedPartV1 | DroppedPartV2 | DroppedPartV3 | DroppedPartV4 | DroppedPartV5;
+/** A dropped part as the fold holds it, of any version: version 1 can drop the account, version 2 the areas and the refuted lines, version 3 also the core of the change and the sentences of the conditions, version 4 also the findings left as is and what the review did not examine, version 5 also what is at stake in the change, and version 6 also a piece of the short texts. */
+export type DroppedPart = DroppedPartV1 | DroppedPartV2 | DroppedPartV3 | DroppedPartV4 | DroppedPartV5 | DroppedPartV6;
 
 /**
  * The writer's explanation of a run configured at `review.configured@11`
@@ -2826,8 +2826,10 @@ export type ExplanationRecordedV2 = z.infer<typeof explanationRecordedV2>;
  * frozen answer (`recordedAnswerOf`).
  */
 export interface ExplanationRecorded extends Omit<ExplanationRecordedV2, 'dropped'> {
-  readonly version: 1 | 2 | 3 | 4 | 5;
+  readonly version: 1 | 2 | 3 | 4 | 5 | 6;
   readonly dropped: readonly DroppedPart[];
+  /** The failures of the language that stay in the kept short texts, which only version 6 records (M5 of the review that gives requests). */
+  readonly language?: readonly LanguageFailure[];
 }
 
 /**
@@ -4678,6 +4680,93 @@ export const reviewVocabularyV21 = {
 const vocabularyV21 = reviewVocabularyV21;
 
 /**
+ * The vocabulary version 22 of the review events records (R13, R14, TD6 of
+ * the review that gives requests): version 21's words, with the 5 pieces
+ * of the short texts among the parts of the writer's answer, the fields of
+ * those texts, the rules of the language that the engine counts in them,
+ * and the 2 forms of the posted review, which version 14 of the recorded
+ * settings also names. Frozen here for the reason `reviewVocabularyV1`
+ * is: a test holds it equal to today's vocabulary.
+ */
+export const reviewVocabularyV22 = {
+  ...reviewVocabularyV21,
+  explanationParts: [...reviewVocabularyV21.explanationParts, 'short-change', 'short-look', 'short-risk', 'short-finding', 'short-accepted'],
+  shortFields: ['change', 'text', 'risk', 'title', 'problem', 'unconfirmed', 'request', 'done', 'departure', 'choice', 'question', 'means', 'cost', 'rule', 'recommendation'],
+  languageRules: ['length', 'sentences', 'sentence-length', 'word', 'semicolon', 'contraction', 'name'],
+  publishForms: recordedSettingsV14.publishForms,
+} as const;
+
+const vocabularyV22 = reviewVocabularyV22;
+
+/**
+ * A part of the writer's answer that no answer passed, as version 6 of
+ * the explanation names it (R13 of the review that gives requests): those
+ * of version 5, or a piece of the short texts: the change, the places to
+ * look, the facts not confirmed of the risk, the texts of one finding that
+ * the review asks about, or what the change accepts for one finding.
+ */
+const droppedPartSchemaV6 = z.discriminatedUnion('part', [
+  ...droppedPartSchemaV5.options,
+  z.strictObject({ part: z.literal(vocabularyV22.explanationParts[9]), failures: partFailuresSchemaV1 }),
+  z.strictObject({ part: z.literal(vocabularyV22.explanationParts[10]), failures: partFailuresSchemaV1 }),
+  z.strictObject({ part: z.literal(vocabularyV22.explanationParts[11]), failures: partFailuresSchemaV1 }),
+  z.strictObject({ part: z.literal(vocabularyV22.explanationParts[12]), finding: candidateIdSchema, failures: partFailuresSchemaV1 }),
+  z.strictObject({ part: z.literal(vocabularyV22.explanationParts[13]), finding: candidateIdSchema, failures: partFailuresSchemaV1 }),
+]);
+export type DroppedPartV6 = z.infer<typeof droppedPartSchemaV6>;
+
+const languageFieldsV1 = { field: z.enum(vocabularyV22.shortFields), rule: z.enum(vocabularyV22.languageRules) };
+
+/**
+ * One rule of the language that one text of a kept piece fails (TD6, M5 of
+ * the review that gives requests): the piece, its finding when it has one,
+ * the field of the text and the rule, and no text of the writer. Two texts
+ * of one piece in the same field, such as 2 places to look or 2 options,
+ * give 2 equal entries.
+ */
+const languageFailureSchemaV1 = z.discriminatedUnion('part', [
+  z.strictObject({ part: z.literal(vocabularyV22.explanationParts[9]), ...languageFieldsV1 }),
+  z.strictObject({ part: z.literal(vocabularyV22.explanationParts[10]), ...languageFieldsV1 }),
+  z.strictObject({ part: z.literal(vocabularyV22.explanationParts[11]), ...languageFieldsV1 }),
+  z.strictObject({ part: z.literal(vocabularyV22.explanationParts[12]), finding: candidateIdSchema, ...languageFieldsV1 }),
+  z.strictObject({ part: z.literal(vocabularyV22.explanationParts[13]), finding: candidateIdSchema, ...languageFieldsV1 }),
+]);
+export type LanguageFailure = z.infer<typeof languageFailureSchemaV1>;
+
+/** The most failures of the language one explanation records. */
+export const recordedLanguageFailuresV1 = 10_000;
+
+const refineExplanationV6 = refineExplanation(
+  ['conclusion', 'areas', 'refuted', 'core', 'conditions', 'left', 'not-examined', 'short-change', 'short-look', 'short-risk'],
+  'its summary, its areas, its refuted lines, its core, its conditions, its findings left as is, what the review did not examine and the short texts of the review',
+);
+
+/**
+ * The writer's explanation of a run configured at `review.configured@27`
+ * with the form `requests` (R13, TD6 of the review that gives requests):
+ * version 5's fields, its answer frozen in the shape of the writer's sixth
+ * answer, its dropped parts named by version 6, and `language`, the
+ * failures of the language that stay in the pieces it keeps. A dropped
+ * piece shows no text, so it has none; and so has an explanation with no
+ * answer. A finding marked unexplained has no short texts, so its piece is
+ * not dropped. The fold holds it to such a run, once.
+ */
+export const explanationRecordedV6 = z.strictObject({
+  workerId: z.uuid().nullable(),
+  answer: artifactReferenceSchema.nullable(),
+  dropped: z.array(droppedPartSchemaV6).max(6011),
+  unexplained: z.array(candidateIdSchema).max(2000),
+  language: z.array(languageFailureSchemaV1).max(recordedLanguageFailuresV1),
+}).superRefine((recorded, context) => {
+  refineExplanationV6(recorded, context);
+  const dropped = new Set(recorded.dropped.map(partName));
+  if (recorded.unexplained.some((id) => dropped.has(`short-finding ${id}`))) context.addIssue({ code: 'custom', message: 'a finding marked unexplained has no short texts to drop', path: ['unexplained'] });
+  if (recorded.language.some((failure) => dropped.has(partName(failure)))) context.addIssue({ code: 'custom', message: 'a dropped piece has no failure of the language', path: ['language'] });
+  if (recorded.answer === null && recorded.language.length > 0) context.addIssue({ code: 'custom', message: 'an explanation with no answer has no failure of the language', path: ['language'] });
+});
+export type ExplanationRecordedV6 = z.infer<typeof explanationRecordedV6>;
+
+/**
  * An entry of a run whose owner list has a value (R9 of the related
  * repositories of a listed owner): version 2's, whose state can also be
  * `waits`, for an entry whose last state needs an answer of GitHub or
@@ -4926,7 +5015,7 @@ export const eventRegistry = defineRegistry({
   'risk.graded': { 1: { schema: riskGradedV1 } },
   'origin.judged': { 1: { schema: originJudgedV1 } },
   'origins.carried': { 1: { schema: originsCarriedV1 } },
-  'explanation.recorded': { 1: { schema: explanationRecordedV1 }, 2: { schema: explanationRecordedV2 }, 3: { schema: explanationRecordedV3 }, 4: { schema: explanationRecordedV4 }, 5: { schema: explanationRecordedV5 } },
+  'explanation.recorded': { 1: { schema: explanationRecordedV1 }, 2: { schema: explanationRecordedV2 }, 3: { schema: explanationRecordedV3 }, 4: { schema: explanationRecordedV4 }, 5: { schema: explanationRecordedV5 }, 6: { schema: explanationRecordedV6 } },
   'publish.prepared': { 1: { schema: publishPreparedV1 }, 2: { schema: publishPreparedV2 }, 3: { schema: publishPreparedV3 }, 4: { schema: publishPreparedV4 }, 5: { schema: publishPreparedV5 }, 6: { schema: publishPreparedV6 } },
   'publish.posted': { 1: { schema: publishPostedV1 }, 2: { schema: publishPostedV2 } },
   'publish.dropped': { 1: { schema: publishDroppedV1 } },

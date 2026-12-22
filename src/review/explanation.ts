@@ -5,7 +5,10 @@
  * merge of an answer, checked part by part in `explanation-checks.ts`,
  * with the earlier one of its unit, and what `explanation.recorded`
  * records of them; `writer-task.ts` gives the writer's task. A run
- * configured at `review.configured@15` has its writer answer in the fifth
+ * configured at `review.configured@27` with the form `requests` has its
+ * writer answer in the sixth form, which adds the short texts of that form
+ * (R13, TD5 of the review that gives requests), recorded at version 6; any
+ * other run configured at `review.configured@15` or later keeps the fifth
  * form, which adds what is at stake in the change (R11, TD9 of the risk of
  * a change), recorded at version 5; a run configured at version 13 keeps
  * the fourth form, in which it writes every sentence of the review (TD1,
@@ -23,7 +26,7 @@
  */
 import { z } from 'zod';
 import type { NewEvent } from '../checkpoint/checkpoint.ts';
-import { recordedTextLengthV1, type DroppedPart, type DroppedPartV1, type DroppedPartV2, type DroppedPartV3, type DroppedPartV4, type DroppedPartV5, type ExplanationRecorded, type ExplanationRecordedV1, type ExplanationRecordedV2, type ExplanationRecordedV3, type ExplanationRecordedV4, type ExplanationRecordedV5, type ScopeState } from '../checkpoint/events.ts';
+import { recordedLanguageFailuresV1, recordedTextLengthV1, type DroppedPart, type DroppedPartV1, type DroppedPartV2, type DroppedPartV3, type DroppedPartV4, type DroppedPartV5, type DroppedPartV6, type ExplanationRecorded, type ExplanationRecordedV1, type ExplanationRecordedV2, type ExplanationRecordedV3, type ExplanationRecordedV4, type ExplanationRecordedV5, type ExplanationRecordedV6, type LanguageFailure, type ScopeState } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { actsOf } from '../checkpoint/demand-state.ts';
 import { conditionsJudgeOf, explanationVersionOf, versionHasRisk, type ExplanationVersion, type ReviewState, type UnitFailure, type UnitState } from '../checkpoint/review-fold.ts';
@@ -31,9 +34,10 @@ import { defaultLanguage } from '../config/settings.ts';
 import type { ArtifactReference, EvidenceStore } from '../evidence/store.ts';
 import { commitIdsOrNull } from '../scope/git.ts';
 import { StructuralCheckError } from './errors.ts';
-import { checkAnswer, checkWrittenAnswer, gitLineCounts, heldConditions, type AnswerCheckInput, type CheckedAnswer, type CheckedPart, type CheckedWrittenAnswer, type CoreCheckInput, type DecisionFacts, type ReportCheckInput } from './explanation-checks.ts';
-import { writerOutputSchema, writerOutputSchemaOf, writerOutputSchemaV2, writerOutputSchemaV3, writerOutputSchemaV4, writerOutputSchemaV5, type CitedSide, type WriterOutput, type WriterOutputV2, type WriterOutputV3, type WriterOutputV4, type WriterOutputV5 } from './schemas.ts';
-import { rankedFindings, refuted, type ReportFinding } from './state.ts';
+import { checkAnswer, checkWrittenAnswer, gitLineCounts, heldConditions, shortTexts, type AnswerCheckInput, type CheckedAnswer, type CheckedPart, type CheckedWrittenAnswer, type CoreCheckInput, type DecisionFacts, type ReportCheckInput, type ShortCheckInput, type ShortText } from './explanation-checks.ts';
+import { languageFailures, shortLimits } from './language-rules.ts';
+import { writerOutputSchema, writerOutputSchemaOf, writerOutputSchemaV2, writerOutputSchemaV3, writerOutputSchemaV4, writerOutputSchemaV5, writerOutputSchemaV6, type CitedSide, type WriterOutput, type WriterOutputV2, type WriterOutputV3, type WriterOutputV4, type WriterOutputV5, type WriterOutputV6 } from './schemas.ts';
+import { acceptedByTheChange, choicesShown, rankedFindings, refuted, type ReportFinding } from './state.ts';
 import { degradesOnNextFailure, truncated } from './steps.ts';
 import { singleUnitKey, type FindingKind } from './vocabulary.ts';
 
@@ -92,6 +96,12 @@ export type WriterAsk = NonNullable<NonNullable<WriterOutputV4['findings'][numbe
 export type LeftLine = WriterOutputV4['left'][number];
 /** What is at stake in the change and why, in the writer's words, with a sentence for each fact the assessor did not confirm, in an answer of version 5 (R11 of the risk of a change). */
 export type RiskText = NonNullable<WriterOutputV5['risk']>;
+/** A place where a person must look, in the short texts of an answer of version 6 (R8 of the review that gives requests): its file, a name from the code or null, what to look at, and the condition of principle 8 it is about or null. */
+export type ShortLook = WriterOutputV6['short']['look'][number];
+/** The short texts of a finding that the review asks about, in an answer of version 6 (R11 of the review that gives requests): its title, its problem, the fact not confirmed or null, and its fix or its question. */
+export type ShortFinding = WriterOutputV6['short']['findings'][number];
+/** What the change accepts for a finding that its stated intent settled, in an answer of version 6 (R9 of the review that gives requests). */
+export type ShortAccepted = WriterOutputV6['short']['accepted'][number];
 
 /**
  * A finding the writer explained in an answer of version 4 (R2, R3 of the
@@ -135,6 +145,31 @@ export interface AnswerV4 {
 /** The parts of an answer of version 5 that a merge keeps: those of version 4, and what is at stake in the change, null when no answer passed it, or in a run with no recorded assessment, which has no such part (TD9 of the risk of a change). */
 export interface AnswerV5 extends AnswerV4 {
   readonly risk: RiskText | null;
+}
+
+/**
+ * The short texts that a merge keeps of the answers of version 6 (R13, TD5
+ * of the review that gives requests): the change, the places to look and
+ * the facts not confirmed of the risk, each null when no answer passed it,
+ * and an entry for each finding and each accepted finding whose piece
+ * passed, in rank order.
+ */
+export interface ShortAnswer {
+  readonly change: string | null;
+  readonly look: ShortLook[] | null;
+  readonly risk: string[] | null;
+  readonly findings: ShortFinding[];
+  readonly accepted: ShortAccepted[];
+}
+
+/** The parts of an answer of version 6 that a merge keeps: those of version 5, and the short texts. */
+export interface AnswerV6 extends AnswerV5 {
+  readonly short: ShortAnswer;
+}
+
+/** The parts of an answer of version 4, 5 or 6 that a merge keeps, with null for the short texts of a version that has none. */
+export interface WrittenAnswer extends AnswerV5 {
+  readonly short: ShortAnswer | null;
 }
 
 /**
@@ -183,12 +218,21 @@ export const recordedAnswerSchemaV5 = z.strictObject({
   risk: writerOutputSchemaV5.shape.risk,
 }) satisfies z.ZodType<AnswerV5>;
 
-/** The answer `explanation.recorded@4` or `@5` froze, or null when no answer passed any part; one of version 4 says nothing of what is at stake. */
-export function frozenWrittenAnswerOf(recorded: Pick<ExplanationRecorded, 'answer' | 'version'>, evidence: Pick<EvidenceStore, 'read'>): AnswerV5 | null {
-  if (!writesReview(recorded.version)) throw new Error(`An explanation recorded at version ${String(recorded.version)} froze no answer of version 4 or 5`);
+const shortShapeV6 = writerOutputSchemaV6.shape.short.shape;
+
+/** The writer's answer as the evidence store freezes it at version 6, the reference `explanation.recorded@6` holds: `AnswerV6`. */
+export const recordedAnswerSchemaV6 = z.strictObject({
+  ...recordedAnswerSchemaV5.shape,
+  short: z.strictObject({ change: shortShapeV6.change.nullable(), look: shortShapeV6.look.nullable(), risk: shortShapeV6.risk.nullable(), findings: shortShapeV6.findings, accepted: shortShapeV6.accepted }),
+}) satisfies z.ZodType<AnswerV6>;
+
+/** The answer `explanation.recorded@4`, `@5` or `@6` froze, or null when no answer passed any part; one of version 4 says nothing of what is at stake, and only one of version 6 has the short texts. */
+export function frozenWrittenAnswerOf(recorded: Pick<ExplanationRecorded, 'answer' | 'version'>, evidence: Pick<EvidenceStore, 'read'>): WrittenAnswer | null {
+  if (!writesReview(recorded.version)) throw new Error(`An explanation recorded at version ${String(recorded.version)} froze no answer of version 4, 5 or 6`);
   if (recorded.answer === null) return null;
   const frozen: unknown = JSON.parse(evidence.read(recorded.answer).toString('utf8'));
-  return recorded.version === 5 ? recordedAnswerSchemaV5.parse(frozen) : { ...recordedAnswerSchemaV4.parse(frozen), risk: null };
+  if (recorded.version === 6) return recordedAnswerSchemaV6.parse(frozen);
+  return recorded.version === 5 ? { ...recordedAnswerSchemaV5.parse(frozen), short: null } : { ...recordedAnswerSchemaV4.parse(frozen), risk: null, short: null };
 }
 
 /**
@@ -233,7 +277,7 @@ export interface RecordedFinding {
 /**
  * The writer's answer as the form reads it, whatever version froze it
  * (R10, TD5 of the review in the writer's words): the parts of version 5,
- * each null when the answer has none, because the checks dropped it or
+ * and the short texts of version 6, each null when the answer has none, because the checks dropped it or
  * its version does not have it. `recordedAnswerOf` reads an answer of
  * any version into it, so the form has no branch by version.
  */
@@ -247,13 +291,15 @@ export interface WriterAnswer {
   readonly refuted: readonly RefutedLine[] | null;
   readonly notExamined: string | null;
   readonly risk: RiskText | null;
+  readonly short: ShortAnswer | null;
 }
 
 /**
  * The recorded answer of an explanation, read by the version of its event
  * into the one shape the form reads (TD5 of the review in the writer's
- * words), or null when no answer passed any part. An answer of version 5
- * is that shape, and one of version 4 is but for what is at stake. From an older one it takes what the older version
+ * words), or null when no answer passed any part. An answer of version 6
+ * is that shape, one of version 5 is but for the short texts, and one of
+ * version 4 also but for what is at stake. From an older one it takes what the older version
  * holds: from version 3 the core and the conditions; from versions 2 and
  * 3 the areas, the refuted lines and each finding's `checked` and `kind`;
  * from every version the summary, as `conclusion.why`, and each finding's
@@ -297,6 +343,7 @@ export function recordedAnswerOf(recorded: Pick<ExplanationRecorded, 'answer' | 
     refuted: older.refuted,
     notExamined: null,
     risk: null,
+    short: null,
   };
 }
 
@@ -332,8 +379,8 @@ export function reportCheckInputOf(review: ReviewState): ReportCheckInput {
   };
 }
 
-/** A part of the answer as `explanation.recorded` names a dropped one: the conclusion, the account, the areas, the refuted lines, the core, the conditions, or `finding <id>`. */
-export type PartName = 'conclusion' | 'account' | 'areas' | 'refuted' | 'core' | 'conditions' | 'left' | 'not-examined' | 'risk' | `finding ${string}`;
+/** A part of the answer as `explanation.recorded` names a dropped one: the conclusion, the account, the areas, the refuted lines, the core, the conditions, and so on, with the id of its finding for a part of one finding, as `finding <id>`. */
+export type PartName = 'conclusion' | 'account' | 'areas' | 'refuted' | 'core' | 'conditions' | 'left' | 'not-examined' | 'risk' | 'short-change' | 'short-look' | 'short-risk' | `${'finding' | 'short-finding' | 'short-accepted'} ${string}`;
 
 /** The most failures a dropped part records, as `explanation.recorded` holds them. */
 const maxPartFailures = 100;
@@ -381,9 +428,11 @@ function summarySource<A extends { readonly conclusion: CheckedPart<unknown> | n
 }
 
 /** A version of the answer before the writer wrote every sentence of the review, whose merge and record differ from those of version 4 and later. */
-export type OlderVersion = Exclude<ExplanationVersion, 4 | 5>;
-/** Whether an answer of `version` writes every sentence of the review, as version 4 and version 5 do. */
-export const writesReview = (version: ExplanationVersion): version is 4 | 5 => version === 4 || version === 5;
+export type OlderVersion = Exclude<ExplanationVersion, 4 | 5 | 6>;
+/** A version of the answer in which the writer writes every sentence of the review. */
+export type WrittenVersion = Exclude<ExplanationVersion, OlderVersion>;
+/** Whether an answer of `version` writes every sentence of the review, as version 4 and each later one do. */
+export const writesReview = (version: ExplanationVersion): version is WrittenVersion => version >= 4;
 
 /** What the merge of a unit's answers keeps, and each part none of them passed. */
 export interface MergedAnswer {
@@ -428,14 +477,14 @@ export function mergeAnswers(version: OlderVersion, answers: readonly CheckedAns
   return { answer: { conclusion, account, areas, refuted: lines, core, conditions, findings }, dropped };
 }
 
-/** What the merge of a unit's answers of version 4 or 5 keeps, and each part none of them passed. */
+/** What the merge of a unit's answers of version 4 to 6 keeps, and each part none of them passed. */
 export interface MergedWrittenAnswer {
-  readonly answer: AnswerV5;
+  readonly answer: WrittenAnswer;
   readonly dropped: readonly DroppedPart[];
 }
 
 /**
- * The answers of version 4 or 5 of one unit merged, in the order they were
+ * The answers of version 4 to 6 of one unit merged, in the order they were
  * given (TD2 of the review in the writer's words), as `mergeAnswers`
  * merges an answer of version 3: each part taken from the first answer
  * that passed it, and a part that no answer passed dropped with the
@@ -448,9 +497,11 @@ export interface MergedWrittenAnswer {
  * then withholds it. What is at stake in the change is picked only where
  * the answer has the part (`riskFactsOf`), so a run whose assessment failed
  * drops nothing for it and asks no second writer for it (TD9 of the risk
- * of a change).
+ * of a change). In answers of version 6, `accepted` names the findings the
+ * change accepts, and each piece of the short texts is picked alone
+ * (`mergeShortTexts`); it is null for a version that has none.
  */
-export function mergeWrittenAnswers(answers: readonly CheckedWrittenAnswer[], ids: readonly string[], extra: readonly string[], hasRisk: boolean): MergedWrittenAnswer {
+export function mergeWrittenAnswers(answers: readonly CheckedWrittenAnswer[], ids: readonly string[], extra: readonly string[], hasRisk: boolean, accepted: readonly string[] | null = null): MergedWrittenAnswer {
   const { pick, dropped } = merger(extra);
   const pairedSource = summarySource(answers);
   const summary = pick(pairedSource.map((answer) => answer.conclusion), (failures) => ({ part: 'conclusion', failures }));
@@ -465,14 +516,54 @@ export function mergeWrittenAnswers(answers: readonly CheckedWrittenAnswer[], id
   const lines = pick(answers.map((answer) => answer.refuted), (failures) => ({ part: 'refuted', failures }));
   const notExamined = pick(answers.map((answer) => answer.notExamined), (failures) => ({ part: 'not-examined', failures }));
   const risk = hasRisk ? pick(answers.map((answer) => answer.risk), (failures) => ({ part: 'risk', failures })) : null;
-  return { answer: { core, conditions, summary, areas, findings, left, refuted: lines, notExamined, risk }, dropped };
+  const short = accepted === null ? null : mergeShortTexts(pick, answers, ids, accepted, new Set(findings.filter((finding) => finding.unexplained).map((finding) => finding.id)));
+  return { answer: { core, conditions, summary, areas, findings, left, refuted: lines, notExamined, risk, short }, dropped };
+}
+
+/**
+ * The short texts of the answers of version 6 of one unit merged (TD5 of
+ * the review that gives requests): each piece, which for a finding is its
+ * whole entry, from the first answer that passed it. A finding that the
+ * merge keeps as unexplained has no short texts, so its piece is neither
+ * kept nor dropped.
+ */
+function mergeShortTexts(pick: PickPart, answers: readonly CheckedWrittenAnswer[], ids: readonly string[], accepted: readonly string[], unexplained: ReadonlySet<string>): ShortAnswer {
+  const given = answers.map((answer) => {
+    if (answer.short === null) throw new Error('An answer merged with its short texts was checked without them');
+    return answer.short;
+  });
+  const change = pick(given.map((short) => short.change), (failures) => ({ part: 'short-change', failures }));
+  const look = pick(given.map((short) => short.look), (failures) => ({ part: 'short-look', failures }));
+  const risk = pick(given.map((short) => short.risk), (failures) => ({ part: 'short-risk', failures }));
+  const findings = ids.filter((id) => !unexplained.has(id)).flatMap((id) => pick(given.map((short) => short.findings.get(id)!), (failures) => ({ part: 'short-finding', finding: id, failures })) ?? []);
+  const entries = accepted.flatMap((id) => pick(given.map((short) => short.accepted.get(id)!), (failures) => ({ part: 'short-accepted', finding: id, failures })) ?? []);
+  return { change, look, risk, findings, accepted: entries };
+}
+
+/**
+ * The failures of the language that stay in the short texts a merge keeps
+ * (R14, TD6 of the review that gives requests), with the limits of each
+ * field: one entry for each text and each rule it fails, and no text. They
+ * are counted after the merge, so none of them can drop a piece or ask for
+ * a second writer. No more are given than the ledger records.
+ */
+export function shortLanguageFailures(short: ShortAnswer, language: string): LanguageFailure[] {
+  const failuresOf = <P extends object>(piece: P, texts: readonly ShortText[]): (P & Pick<LanguageFailure, 'field' | 'rule'>)[] =>
+    texts.flatMap(({ field, text }) => languageFailures(text, language, shortLimits[field]).map((rule) => ({ ...piece, field, rule })));
+  return [
+    ...failuresOf({ part: 'short-change' as const }, shortTexts.change(short.change)),
+    ...failuresOf({ part: 'short-look' as const }, shortTexts.look(short.look)),
+    ...failuresOf({ part: 'short-risk' as const }, shortTexts.risk(short.risk)),
+    ...short.findings.flatMap((entry) => failuresOf({ part: 'short-finding' as const, finding: entry.id }, shortTexts.finding(entry))),
+    ...short.accepted.flatMap((entry) => failuresOf({ part: 'short-accepted' as const, finding: entry.id }, shortTexts.accepted(entry))),
+  ].slice(0, recordedLanguageFailuresV1);
 }
 
 /** Whether the merge kept any part. */
 const keptAny = ({ answer }: MergedAnswer): boolean => answer.conclusion !== null || answer.account !== null || answer.areas !== null || answer.refuted !== null || answer.core !== null || answer.conditions !== null || answer.findings.length > 0;
 
-/** A dropped part by its name, as the reason of a refused answer and the next writer's task give it: `conclusion`, `account`, `areas`, `refuted`, `core`, `conditions`, `left`, `not-examined`, `risk` or `finding <id>`. */
-export const partNameOf = (part: DroppedPart): PartName => (part.part === 'finding' ? `finding ${part.finding}` : part.part);
+/** A dropped part by its name, as the reason of a refused answer and the next writer's task give it: its kind, such as `conclusion` or `short-look`, with the id of its finding for a part of one finding, as `finding <id>`. */
+export const partNameOf = (part: DroppedPart): PartName => ('finding' in part ? `${part.part} ${part.finding}` : part.part);
 
 /** The event that records a writer's explanation, at the version of its answer, typed as a pair. */
 export type ExplanationEvent =
@@ -480,7 +571,8 @@ export type ExplanationEvent =
   | { readonly kind: 'explanation.recorded'; readonly version: 2; readonly payload: ExplanationRecordedV2 }
   | { readonly kind: 'explanation.recorded'; readonly version: 3; readonly payload: ExplanationRecordedV3 }
   | { readonly kind: 'explanation.recorded'; readonly version: 4; readonly payload: ExplanationRecordedV4 }
-  | { readonly kind: 'explanation.recorded'; readonly version: 5; readonly payload: ExplanationRecordedV5 };
+  | { readonly kind: 'explanation.recorded'; readonly version: 5; readonly payload: ExplanationRecordedV5 }
+  | { readonly kind: 'explanation.recorded'; readonly version: 6; readonly payload: ExplanationRecordedV6 };
 
 /** Whether a dropped part is one version 1 names. */
 const isPartV1 = (part: DroppedPart): part is DroppedPartV1 => part.part === 'conclusion' || part.part === 'account' || part.part === 'finding';
@@ -488,10 +580,12 @@ const isPartV1 = (part: DroppedPart): part is DroppedPartV1 => part.part === 'co
 const isPartV2 = (part: DroppedPart): part is DroppedPartV2 => part.part === 'conclusion' || part.part === 'areas' || part.part === 'refuted' || part.part === 'finding';
 /** Whether a dropped part is one version 3 names. */
 const isPartV3 = (part: DroppedPart): part is DroppedPartV3 => part.part === 'conclusion' || part.part === 'areas' || part.part === 'refuted' || part.part === 'finding' || part.part === 'core' || part.part === 'conditions';
-/** Whether a dropped part is one version 4 names: any but the account and what is at stake in the change. */
-const isPartV4 = (part: DroppedPart): part is DroppedPartV4 => part.part !== 'account' && part.part !== 'risk';
-/** Whether a dropped part is one version 5 names: any but the account. */
-const isPartV5 = (part: DroppedPart): part is DroppedPartV5 => part.part !== 'account';
+/** Whether a dropped part is one version 6 names: any but the account. */
+const isPartV6 = (part: DroppedPart): part is DroppedPartV6 => part.part !== 'account';
+/** Whether a dropped part is one version 5 names: any of version 6 but a piece of the short texts. */
+const isPartV5 = (part: DroppedPart): part is DroppedPartV5 => isPartV6(part) && part.part !== 'short-change' && part.part !== 'short-look' && part.part !== 'short-risk' && part.part !== 'short-finding' && part.part !== 'short-accepted';
+/** Whether a dropped part is one version 4 names: any of version 5 but what is at stake in the change. */
+const isPartV4 = (part: DroppedPart): part is DroppedPartV4 => isPartV5(part) && part.part !== 'risk';
 
 /**
  * What `explanation.recorded` records of a merge, at `version`: the writer
@@ -509,21 +603,31 @@ export function explanationRecord(version: OlderVersion, workerId: string | null
   return { kind: 'explanation.recorded', version: 1, payload: { workerId, answer, dropped: merged.dropped.filter(isPartV1), unexplained } };
 }
 
-/** Whether the merge of answers of version 4 or 5 kept any part. */
-const keptAnyWritten = ({ answer }: MergedWrittenAnswer): boolean => answer.core !== null || answer.conditions !== null || answer.summary !== null || answer.areas !== null || answer.findings.length > 0 || answer.left !== null || answer.refuted !== null || answer.notExamined !== null || answer.risk !== null;
+/** Whether a merge kept any piece of the short texts. */
+const keptAnyShort = (short: ShortAnswer | null): boolean => short !== null && (short.change !== null || short.look !== null || short.risk !== null || short.findings.length > 0 || short.accepted.length > 0);
+
+/** Whether the merge of answers of version 4 to 6 kept any part. */
+const keptAnyWritten = ({ answer }: MergedWrittenAnswer): boolean => keptAnyShort(answer.short) || answer.core !== null || answer.conditions !== null || answer.summary !== null || answer.areas !== null || answer.findings.length > 0 || answer.left !== null || answer.refuted !== null || answer.notExamined !== null || answer.risk !== null;
 
 /**
- * What `explanation.recorded@4` or `@5`, by `version`, records of a merge
+ * What `explanation.recorded@4`, `@5` or `@6`, by `version`, records of a merge
  * of such answers (TD2 of the review in the writer's words; TD9 of the
  * risk of a change), as `explanationRecord` records an older one: the
  * writer whose answer completed the unit, or null; the kept answer frozen
- * as `AnswerV4` or `AnswerV5`, each part null that no answer passed; each
- * part dropped with its failures; and the findings marked unexplained.
+ * as `AnswerV4`, `AnswerV5` or `AnswerV6`, each part null that no answer passed; each
+ * part dropped with its failures; the findings marked unexplained; and at
+ * version 6 the failures of the language, the review's, that stay in the
+ * short texts it keeps (TD6 of the review that gives requests).
  */
-export function writtenExplanationRecord(version: 4 | 5, workerId: string | null, merged: MergedWrittenAnswer, evidence: Pick<EvidenceStore, 'put'>): ExplanationEvent {
-  const { risk, ...answerV4 } = merged.answer;
-  const answer: ArtifactReference | null = workerId !== null || keptAnyWritten(merged) ? evidence.put(`${JSON.stringify(version === 5 ? { ...answerV4, risk } : answerV4)}\n`) : null;
+export function writtenExplanationRecord(version: WrittenVersion, workerId: string | null, merged: MergedWrittenAnswer, evidence: Pick<EvidenceStore, 'put'>, language: string): ExplanationEvent {
+  const { risk, short, ...answerV4 } = merged.answer;
+  const frozen = { 4: answerV4, 5: { ...answerV4, risk }, 6: { ...answerV4, risk, short } }[version];
+  const answer: ArtifactReference | null = workerId !== null || keptAnyWritten(merged) ? evidence.put(`${JSON.stringify(frozen)}\n`) : null;
   const unexplained = merged.answer.findings.filter((finding) => finding.unexplained).map((finding) => finding.id);
+  if (version === 6) {
+    if (short === null) throw new Error('An explanation of version 6 records the short texts, which this merge does not have');
+    return { kind: 'explanation.recorded', version: 6, payload: { workerId, answer, dropped: merged.dropped.filter(isPartV6), unexplained, language: shortLanguageFailures(short, language) } };
+  }
   if (version === 5) return { kind: 'explanation.recorded', version: 5, payload: { workerId, answer, dropped: merged.dropped.filter(isPartV5), unexplained } };
   return { kind: 'explanation.recorded', version: 4, payload: { workerId, answer, dropped: merged.dropped.filter(isPartV4), unexplained } };
 }
@@ -560,23 +664,24 @@ function earlierAnswers<T>(state: RunState, review: ReviewState, evidence: Pick<
   });
 }
 
-/** An answer of any version, as far as the lines its cases cite. */
+/** An answer of any version, as far as the lines its cases cite and, in one of version 6, the places it tells a person to look at. */
 interface CitingAnswer {
+  readonly short?: { readonly look: readonly { readonly path: string }[] };
   readonly findings: readonly { readonly explanation: { readonly cases: readonly { readonly lines: { readonly side: CitedSide; readonly path: string } }[] } | null }[];
 }
 
-/** The line counts of every path the cases of `answers` cite, read at once on the side each cites. */
+/** The line counts of every path the cases of `answers` cite, read at once on the side each cites, and of every place to look, at the head. */
 function citedLineCounts(worktree: string, scope: ScopeState, answers: readonly CitingAnswer[]): AnswerCheckInput['lineCount'] {
   const cited = answers.flatMap((answer) => answer.findings.flatMap((entry) => entry.explanation?.cases ?? []).map((cited) => cited.lines));
   const citedAt = (side: CitedSide): string[] => cited.filter((lines) => lines.side === side).map((lines) => lines.path);
-  return gitLineCounts(worktree, scope, { head: citedAt('head'), base: citedAt('base') });
+  return gitLineCounts(worktree, scope, { head: [...citedAt('head'), ...answers.flatMap((answer) => answer.short?.look ?? []).map((item) => item.path)], base: citedAt('base') });
 }
 
 /** The answers of the unit's earlier attempts and `latest`, checked against the run, in order, the lines of every path their cases cite read at once. */
 export function checkedAnswers(state: RunState, review: ReviewState, context: { readonly worktree: string; readonly evidence: Pick<EvidenceStore, 'read'> }, ids: readonly string[], latest: AnyWriterOutput | null): CheckedAnswer[] {
   if (state.scope === null) throw new Error(`Run ${state.id} has no scope`);
   const version = explanationVersionOf(review);
-  if (writesReview(version)) throw new Error(`Run ${state.id} has its writer answer in the fourth or the fifth form, whose answers \`checkedWrittenAnswers\` reads`);
+  if (writesReview(version)) throw new Error(`Run ${state.id} has its writer answer in the fourth form or a later one, whose answers \`checkedWrittenAnswers\` reads`);
   const answers = [...earlierAnswers<AnyWriterOutput>(state, review, context.evidence, writerOutputSchemaOf(version)), ...(latest === null ? [] : [latest])];
   const lineCount = citedLineCounts(context.worktree, state.scope, answers);
   const report = version === 1 ? {} : { report: reportCheckInputOf(review) };
@@ -624,18 +729,56 @@ export const riskFactsOf = (review: Pick<ReviewState, 'assessment'>, version: Ex
   (versionHasRisk[version] && review.assessment?.kind === 'recorded' ? review.assessment.assessment.unconfirmed.length : null);
 
 /**
- * Answers of `version`, 4 or 5, checked against the run, in order, the
+ * What the run holds the short texts of an answer of version 6 to
+ * (`ShortCheckInput`): the findings the change accepts, in rank order;
+ * the findings to explain that are decided `fix` and whose decision left a
+ * choice of a verifier open, by the same reading as the view's
+ * (`choicesShown`); the count of the facts not confirmed that the
+ * assessment recorded; and the paths the change removed.
+ */
+export function shortCheckInputOf(review: ReviewState, scope: Pick<ScopeState, 'files'>): ShortCheckInput {
+  const fixes = new Map((review.decisions ?? []).flatMap((decision) => (decision.decision === 'fix' ? [[decision.id, decision] as const] : [])));
+  return {
+    accepted: findingsAccepted(review),
+    openChoices: new Set(rankedFindings(review).flatMap((entry) => {
+      const decision = fixes.get(entry.finding.id);
+      return decision !== undefined && choicesShown(entry.choices, decision.settled).some((choice) => choice.settled === null) ? [entry.finding.id] : [];
+    })),
+    unconfirmed: review.assessment?.kind === 'recorded' ? review.assessment.assessment.unconfirmed.length : 0,
+    removed: new Set(scope.files.filter((file) => file.status === 'deleted').map((file) => file.path)),
+  };
+}
+
+/** The findings that the change accepts by its stated intent (`acceptedByTheChange`), by id in rank order: an answer of version 6 says what the change accepts for each (R9 of the review that gives requests). */
+export const findingsAccepted = (review: ReviewState): string[] => rankedFindings(review).filter((entry) => acceptedByTheChange(review, entry)).map((entry) => entry.finding.id);
+
+/** The answer of a writer in which it writes every sentence of the review, as it gave it. */
+export type WrittenOutput = WriterOutputV4 | WriterOutputV5 | WriterOutputV6;
+
+/**
+ * Answers of `version`, 4 to 6, checked against the run, in order, the
  * lines of every path their cases cite read at once: the answers of the
  * unit's earlier attempts that parse at the version, then `latest`. The
  * replay of the writer gives a run whose unit has no earlier attempt, and
  * the answers its own writers gave.
  */
-export function checkedWrittenAnswers(state: RunState, review: ReviewState, context: { readonly worktree: string; readonly evidence: Pick<EvidenceStore, 'read'> }, ids: readonly string[], latest: readonly (WriterOutputV4 | WriterOutputV5)[], version: 4 | 5): CheckedWrittenAnswer[] {
+export function checkedWrittenAnswers(state: RunState, review: ReviewState, context: { readonly worktree: string; readonly evidence: Pick<EvidenceStore, 'read'> }, ids: readonly string[], latest: readonly WrittenOutput[], version: WrittenVersion): CheckedWrittenAnswer[] {
   if (state.scope === null) throw new Error(`Run ${state.id} has no scope`);
-  const answers = [...earlierAnswers<WriterOutputV4 | WriterOutputV5>(state, review, context.evidence, writerOutputSchemaOf(version)), ...latest];
+  const answers = [...earlierAnswers<WrittenOutput>(state, review, context.evidence, writerOutputSchemaOf(version)), ...latest];
   if (answers.length === 0) return [];
-  const input = { ids, lineCount: citedLineCounts(context.worktree, state.scope, answers), report: reportCheckInputOf(review), core: coreCheckInputOf(review, state.scope, context.worktree), decided: decisionFactsOf(review), left: findingsLeftAsIs(review), unconfirmed: riskFactsOf(review, version) };
+  const input = { ids, lineCount: citedLineCounts(context.worktree, state.scope, answers), report: reportCheckInputOf(review), core: coreCheckInputOf(review, state.scope, context.worktree), decided: decisionFactsOf(review), left: findingsLeftAsIs(review), unconfirmed: riskFactsOf(review, version), ...(version === 6 ? { short: shortCheckInputOf(review, state.scope) } : {}) };
   return answers.map((answer) => checkWrittenAnswer(answer, input));
+}
+
+/**
+ * Checked answers of `version` merged as the run holds them: with `risk`
+ * where it is a part of the answer, and with the short texts at version 6.
+ * The record of an answer, the record of a phase that degraded, the task
+ * of the next writer and the replay all merge here, so a part of a version
+ * is taken into account by each of them. `extra` is as in `mergeAnswers`.
+ */
+export function mergedForRun(review: ReviewState, version: WrittenVersion, answers: readonly CheckedWrittenAnswer[], extra: readonly string[] = []): MergedWrittenAnswer {
+  return mergeWrittenAnswers(answers, findingsToExplain(review), extra, riskFactsOf(review, version) !== null, version === 6 ? findingsAccepted(review) : null);
 }
 
 /**
@@ -681,11 +824,11 @@ export function writerContribution(state: RunState, receipt: { readonly workerId
   };
   // The launcher held the answer to the schema of the run's version (`writerOutputSchemaFor`).
   if (writesReview(version)) {
-    const answers = checkedWrittenAnswers(state, review, context, ids, [receipt.output as WriterOutputV4 | WriterOutputV5], version);
+    const answers = checkedWrittenAnswers(state, review, context, ids, [receipt.output as WrittenOutput], version);
     logStrays(answers.at(-1)!.strays);
-    const merged = mergeWrittenAnswers(answers, ids, [], riskFactsOf(review, version) !== null);
+    const merged = mergedForRun(review, version, answers);
     refuseOnFailure(review, merged.dropped);
-    return writtenExplanationRecord(version, receipt.workerId, merged, context.evidence);
+    return writtenExplanationRecord(version, receipt.workerId, merged, context.evidence, reviewLanguage(review));
   }
   const answers = checkedAnswers(state, review, context, ids, receipt.output as AnyWriterOutput);
   logStrays(answers.at(-1)!.strays);
@@ -711,7 +854,7 @@ export function droppedExplanation(state: RunState, context: ExplanationContext,
   const review = requireReview(state);
   const ids = findingsToExplain(review);
   const version = explanationVersionOf(review);
-  if (writesReview(version)) return writtenExplanationRecord(version, null, mergeWrittenAnswers(checkedWrittenAnswers(state, review, context, ids, [], version), ids, [reason], riskFactsOf(review, version) !== null), context.evidence);
+  if (writesReview(version)) return writtenExplanationRecord(version, null, mergedForRun(review, version, checkedWrittenAnswers(state, review, context, ids, [], version), [reason]), context.evidence, reviewLanguage(review));
   return explanationRecord(version, null, mergeAnswers(version, checkedAnswers(state, review, context, ids, null), ids, [reason]), context.evidence);
 }
 

@@ -24,7 +24,7 @@ import {
   withOwners,
   withSeverity,
   worstCaseLimitsPullRequest,
-  type History,
+  History,
   type MinorSettings,
 } from '../helpers/review-history.ts';
 
@@ -111,6 +111,35 @@ describe('review.configured@27', () => {
       assert.equal(after.phases.related.status, before.phases.related.status);
       assert.deepEqual(after.related, before.related);
     }
+  });
+});
+
+// R13, TD3, TD6 of the review that gives requests.
+describe('the version of explanation.recorded around the form of the review', () => {
+  /** The history with its explanation recorded at `version` with the payload that `change` gives. */
+  const explained = (history: History, version: number, change: (payload: Record<string, unknown>) => Record<string, unknown>): History => {
+    const result = new History();
+    for (const event of history.events) {
+      const isExplanation = event.kind === 'explanation.recorded';
+      result.add(event.kind, isExplanation ? change(event.payload as Record<string, unknown>) : event.payload, isExplanation ? version : event.version);
+    }
+    return result;
+  };
+  const withoutLanguage = ({ language: _language, ...payload }: Record<string, unknown>): Record<string, unknown> => payload;
+  const failure = (finding: string): Record<string, unknown> => ({ part: 'short-finding', finding, field: 'title', rule: 'length' });
+
+  it('is 6 in a run with requests and 5 in a run with report, and the fold refuses the other one', () => {
+    assert.equal(formPullRequest('requests').fold().explanation?.version, 6);
+    assert.equal(formPullRequest('report').fold().explanation?.version, 5);
+    refuses(explained(formPullRequest('requests'), 5, withoutLanguage), /records an explanation at version 5, which a run configured at review\.configured@27 with publish\.form = requests records at version 6/);
+    refuses(explained(formPullRequest('report'), 6, (payload) => ({ ...payload, language: [] })), /records an explanation at version 6, which a run configured at review\.configured@15 or later records at version 5/);
+  });
+
+  it('names only findings of the run in the failures of the language and in the dropped pieces', () => {
+    const named = explained(formPullRequest('requests'), 6, (payload) => ({ ...payload, language: [failure('RIPPLE-1')] }));
+    assert.deepEqual(named.fold().explanation?.language, [failure('RIPPLE-1')]);
+    refuses(explained(formPullRequest('requests'), 6, (payload) => ({ ...payload, language: [failure('SCAN-9')] })), /explains SCAN-9, which is not a finding of the run/);
+    refuses(explained(formPullRequest('requests'), 6, (payload) => ({ ...payload, dropped: [{ part: 'short-accepted', finding: 'SCAN-9', failures: ['f'] }] })), /explains SCAN-9, which is not a finding of the run/);
   });
 });
 

@@ -9,7 +9,7 @@
 import { z } from 'zod';
 import { assessmentLimitsV1, changeConditionFilesCountV1, changeRestsOnCountV1, changeTextLengthV1, changeWhyFromCountV1, citedRunLimitsV1, comparisonWordsLengthV1, originFaultsV1, originFaultsV2, settlementFaultsV1, verifierNoteLengthV1, type CandidateChoice, type CarriedEntry, type ChangeCondition, type ChangeReading, type ChangeReadingV2 } from '../checkpoint/events.ts';
 import { decisionsVersionOf } from '../checkpoint/answer-state.ts';
-import { explanationVersionOf, type ExplanationVersion, type ReviewState } from '../checkpoint/review-fold.ts';
+import { explanationVersionOf, type ExplainingReview, type ExplanationVersion, type ReviewState } from '../checkpoint/review-fold.ts';
 import { isBlankCitedLine } from './cited-runs.ts';
 import { StructuralCheckError, structuralCheckPrefix } from './errors.ts';
 import { truncated } from './steps.ts';
@@ -519,16 +519,54 @@ export const writerOutputSchemaV5 = z.strictObject({
 });
 export type WriterOutputV5 = z.infer<typeof writerOutputSchemaV5>;
 
+/**
+ * The short texts of the form `requests` (R6, R8 to R11, R13 of the
+ * review that gives requests; Table 1 of its design): `change`, the
+ * change in 1 or 2 sentences; `look`, the places where a person must
+ * look, each a file with a name from the code or null, what to look at
+ * there, and the condition of principle 8 it is about or null; `risk`,
+ * one sentence for each fact not confirmed of the risk; `findings`, for
+ * each finding that the review asks about its title, its problem, the
+ * fact not confirmed or null, and exactly one of `fix` and `ask`; and
+ * `accepted`, what the change accepts for each finding that its stated
+ * intent settled. No text has a limit here: one long sentence would make
+ * each part of the answer fail (TD12), and the check of the language
+ * counts the limits.
+ */
+const writerShortSchemaV6 = z.strictObject({
+  change: writerTextV4,
+  look: z.array(z.strictObject({ path: writerTextV4, name: writerTextV4.nullable(), text: writerTextV4, condition: z.enum(changeConditions).nullable() })),
+  risk: z.array(writerTextV4),
+  findings: z.array(z.strictObject({
+    id: writerTextV4,
+    title: writerTextV4,
+    problem: writerTextV4,
+    unconfirmed: writerTextV4.nullable(),
+    fix: z.strictObject({ request: writerTextV4, done: writerTextV4, departure: writerTextV4.nullable(), choice: writerTextV4.nullable() }).nullable(),
+    ask: writerAskSchemaV4.nullable(),
+  })),
+  accepted: z.array(z.strictObject({ id: writerTextV4, text: writerTextV4 })),
+});
+
+/**
+ * What the writer returns in a run whose review has the form `requests`
+ * (R13, PD14, TD5 of the review that gives requests): the answer of
+ * version 5, which holds the texts of the form `report`, with `short`,
+ * the texts of the form `requests`.
+ */
+export const writerOutputSchemaV6 = z.strictObject({ ...writerOutputSchemaV5.shape, short: writerShortSchemaV6 });
+export type WriterOutputV6 = z.infer<typeof writerOutputSchemaV6>;
+
 /** The schema of each version of the writer's answer, by the version of `explanation.recorded` that records it. */
-const writerOutputSchemas = { 1: writerOutputSchema, 2: writerOutputSchemaV2, 3: writerOutputSchemaV3, 4: writerOutputSchemaV4, 5: writerOutputSchemaV5 } as const satisfies Record<ExplanationVersion, z.ZodType>;
+const writerOutputSchemas = { 1: writerOutputSchema, 2: writerOutputSchemaV2, 3: writerOutputSchemaV3, 4: writerOutputSchemaV4, 5: writerOutputSchemaV5, 6: writerOutputSchemaV6 } as const satisfies Record<ExplanationVersion, z.ZodType>;
 
 /** The schema of the writer's answer at `version`, as the replay of the writer asks for one (PD9, OQ1 of the review in the writer's words). */
 export function writerOutputSchemaOf<V extends ExplanationVersion>(version: V): (typeof writerOutputSchemas)[V] {
   return writerOutputSchemas[version];
 }
 
-/** The schema the writer of a run answers in, the one the run was configured with, also when this engine resumes it: the schema of the version `explanationVersionOf` gives, 5 in a run that assesses the risk of its change, 4 in one whose writer writes every sentence of the review, 3 in one whose review opens with the core of the change, 2 in one whose review reads as a report, 1 before. */
-export function writerOutputSchemaFor(review: Pick<ReviewState, 'reportForm' | 'coreForm' | 'writtenForm' | 'assessmentStep'>): (typeof writerOutputSchemas)[ExplanationVersion] {
+/** The schema the writer of a run answers in, the one the run was configured with, also when this engine resumes it: the schema of the version `explanationVersionOf` gives, 6 in a run whose review has the form `requests`, 5 in another one that assesses the risk of its change, 4 in one whose writer writes every sentence of the review, 3 in one whose review opens with the core of the change, 2 in one whose review reads as a report, 1 before. */
+export function writerOutputSchemaFor(review: ExplainingReview): (typeof writerOutputSchemas)[ExplanationVersion] {
   return writerOutputSchemas[explanationVersionOf(review)];
 }
 
