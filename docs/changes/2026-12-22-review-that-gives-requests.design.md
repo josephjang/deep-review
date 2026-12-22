@@ -385,7 +385,7 @@ The replay of the decider in `src/replay/decider.ts` keeps the form `report`.
 
 A run before `review.configured@27` has no value of the setting. `recordedFormOf` gives null, `publish` posts the form `report`, and the publication stays at the version of that run.
 
-An engine before this change does not know the name `publish.form`. It refuses a file of settings with that name, and it stops at an event of a version that it does not know.
+An engine before this change does not know the name `publish.form`. It refuses the file of the repository and the file of `--config` with that name, and it ignores the name in the file of the operator and in the file of the clone. It stops at an event of a version that it does not know.
 
 ### The script (R20, TD11)
 

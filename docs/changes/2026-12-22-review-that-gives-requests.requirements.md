@@ -654,7 +654,7 @@ When the engine reads the ledger, a second check refuses 2 kinds of publication.
 
 A run that an engine before this change recorded has no value of the setting. `publish` posts it in the form `report`.
 
-An engine before this change refuses a file of settings that has `publish.form`, as it refuses each setting that it does not know.
+An engine before this change treats `publish.form` as each setting that it does not know. It refuses the file of the repository and the file of `--config` with that name. It ignores the name in the file of the operator and in the file of the clone.
 
 ### R20: A script gives the 2 forms of one recorded run
 
