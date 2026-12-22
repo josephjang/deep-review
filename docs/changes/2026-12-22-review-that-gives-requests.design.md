@@ -399,17 +399,17 @@ The script reads a copy of the ledger. It reads the run as `publish` read it for
 
 It gives the form the approval decision and the version of the engine of the recorded publication. It reads the commits of the change with git from the clone that `--tree` names. With no `--tree`, a commit in the reason of the core is code with no link, and the script says so.
 
-The script prints the recorded form and the given form. It then prints 2 counts for the body and for each line comment: the characters, and the characters in view. A character is in view when it is not inside a `<details>` element. With `--output`, it writes the body and each comment to a file.
+The script prints the recorded form and the given form. It then prints 2 counts for the body and for each line comment: the characters, and the characters in view. A character is in view when it is not inside a `<details>` element. After the counts, it prints the body and each comment. With `--output`, it writes each of them to a file in an empty directory and does not print them.
 
 When the given form is the recorded form, the script also compares its text with the recorded text of the post. It prints that the 2 texts are the same, or it prints the first difference.
 
-For the form `requests`, the script needs an answer of version 6. A run with `requests` has one in its record. For a run with `report`, the person gives `--answer` with the file of the kept answer that `npm run replay-writer` wrote at version 6. The form `requests` then reads each text of the writer from that file. The form `report` always reads the recorded answer. The script refuses the form `requests` when it has no answer of version 6.
+For the form `requests`, the script needs an answer of version 6. A run with `requests` has one in its record. For a run with `report`, the person gives `--answer` with the file of the kept answer that `npm run replay-writer` wrote at version 6. The form `requests` then reads each text of the writer from that file. The form `report` always reads the recorded answer. The script refuses the form `requests` when it has no answer of version 6. It also refuses `--answer` when the form does not read the file, and a file that explains a finding that the run did not rank.
 
 ### The replay of the writer (R20)
 
 `src/replay/writer.ts` accepts version 6. It builds the task of version 6 for the recorded run, and it starts one writer. Before this change, it permits only version 4 and the version of the run. It now also permits version 6 for a run whose own answer has version 5.
 
-The replay checks the answer with the checks of version 6 and merges it as the engine does. It writes the kept answer to a second file, in the shape that the ledger of a run freezes. Its file of facts gets the failures of the language.
+The replay checks the answer with the checks of version 6 and merges it as the engine does. It writes the kept answer to a second file, `kept-answer.json`, in the shape that the ledger of a run freezes. Its file of facts gets the failures of the language.
 
 ### The golden fixture
 
