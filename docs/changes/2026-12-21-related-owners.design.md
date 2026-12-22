@@ -98,7 +98,11 @@ Two descriptions of settings name only the permitted list now. The one of `relat
 
 Two sentences of the section "The permitted list" are not true with an owner list. One says that the run reads only a repository that a pattern of the list matches. The other is for a run with context documents, and it says that a quote from them needs an exact target permission. When the owner list has a value, each of them also names the owner list as a permission.
 
-A run of this change can have the empty permitted list. The section "The permitted list" then has one line. It says that the list is empty, and that the run reads only a repository of an owner of the owner list, or in a run with context documents that a quote from them needs a target of such an owner. It still asks the namer to name a repository outside the 2 lists, so the report gives the line to add for each (R14 of the related repositories). A run with the empty owner list gets the task of before this change, with the same bytes.
+A run of this change can have the empty permitted list. The section "The permitted list" then has one line. It says that the list is empty.
+
+It also says that the run reads only a repository of an owner of the owner list. In a run with context documents, it says that a quote from them needs a target of such an owner. It still asks the namer to name a repository outside the 2 lists. Then the report gives the line to add for each (R14 of the related repositories).
+
+A run with the empty owner list gets the task of before this change, with the same bytes.
 
 ### The check in 2 steps (R3 to R6, R8)
 
@@ -143,11 +147,15 @@ The controller then appends `related.readers@1`. The payload has 2 lists. `repos
 
 The log of the run gets one line for each entry that waited, with its place and one of 2 texts. They say that code confirmed the readers, or that code did not confirm them (TD6). An entry whose last state did not need the reader condition gets its state in place of these texts.
 
-The fold before this change refuses an accepted entry of `related.named` that no pattern of the permitted list matches. For an entry of a context document, it needs an exact identity. Versions 1 and 2 keep this rule. For version 3, the fold judges the permitted list by `listPermission`, the rule of the check, and an accepted entry needs `exact` or `wildcard` from it. An accepted entry of version 3 passes in one more case. `ownerPermission` gives it `permitted`: its owner is a listed owner, and the run has no pull request or the entry names the repository under review.
+The fold before this change refuses an accepted entry of `related.named` that no pattern of the permitted list matches. For an entry of a context document, it needs an exact identity. Versions 1 and 2 keep this rule.
+
+For version 3, the fold judges the permitted list by `listPermission`, the rule of the check. An accepted entry needs `exact` or `wildcard` from it. An accepted entry of version 3 passes in one more case. `ownerPermission` gives it `permitted`: its owner is a listed owner, and the run has no pull request or the entry names the repository under review.
 
 The fold refuses `related.readers` in 4 cases: before `related.named`, a second time, with no entry that waits, and after `related.resolved`. It also refuses a payload that does not give one state for each entry with `waits`, or that gives a state for a different entry.
 
-An accepted entry of `related.readers` must have a permission in the record. `listPermission` gives it `exact` or `wildcard`, as for `related.named@3`. Or `ownerPermission` gives it `permitted`. Or `ownerPermission` gives it `waits`, and the recorded visibilities make the reader condition true. An entry gets `waits` only when its owner is a listed owner, its host is the host of the pull request, and its path has 2 segments. The fold refuses each other accepted entry. It also refuses 2 accepted entries with one target, and more than 5 accepted entries, in the 2 events together. The function that applies Table 1 of the requirements is in a new file, `src/related/readers.ts`, so the step and the fold use the same one. `ownerPermission` is in `src/checkpoint/related-state.ts` beside `listPermission`, so the check of the answer and the fold use the same rule of a listed owner too.
+An accepted entry of `related.readers` must have a permission in the record. `listPermission` gives it `exact` or `wildcard`, as for `related.named@3`. Or `ownerPermission` gives it `permitted`. Or `ownerPermission` gives it `waits`, and the recorded visibilities make the reader condition true. An entry gets `waits` only in one case. Its owner is a listed owner, its host is the host of the pull request, and its path has 2 segments.
+
+The fold refuses each other accepted entry. It also refuses 2 accepted entries with one target, and more than 5 accepted entries, in the 2 events together. The function that applies Table 1 of the requirements is in a new file, `src/related/readers.ts`, so the step and the fold use the same one. `ownerPermission` is in `src/checkpoint/related-state.ts` beside `listPermission`, so the check of the answer and the fold use the same rule of a listed owner too.
 
 The fold refuses `related.resolved` when an entry with `waits` has no last state.
 
@@ -411,6 +419,47 @@ None of these points changes a requirement or the format of a record.
 - The fold also refuses an entry with `waits` that quotes a context document that the run does not have.
 - In the line of the related trees, semicolons separate the notes of a tree of a listed owner, because these notes contain commas. The notes of each other tree keep their commas.
 
+### The review of the pull request (part 2 of R14)
+
+deep-review reviewed the pull request of this change, [#177](https://github.com/josephjang/deep-review/pull/177), with the engine of its branch and Claude Code on Linux. The run took 33 minutes and 26.68 USD, and its fix pass took 7.25 USD more.
+
+It gave 18 findings: 7 to fix, 1 question and 10 left as is. One finding is major, and the run left it as is. It is about a commit that GitHub gives at the address of the repository. R7 of the requirements reads such a commit with the note of an unconfirmed commit. The question asked if the namer of a run with the empty permitted list must still name a repository outside the 2 lists. The author answered yes.
+
+The review is posted on the pull request, and the fix pass made the 11 commits of the review on the branch.
+
+The lint check before the fix pass failed. A copy of the engine was in an ignored directory of the worktree, and eslint read it. The copy then moved out of the worktree, and the lint check after the fixes passed.
+
+After the fixes, `npm run check` passed with 5258 tests: 5245 passed, 13 were skipped and none failed. `npm run verify` passed, the contract test passed with 181 tests, and typecheck and lint passed at each commit of the fix pass.
+
+### The acceptance runs (parts 3 to 5 of R14)
+
+The runs used the engine of the branch after the fixes of its review, with Claude Code on Linux. The pull requests are in [deep-review/click](https://github.com/deep-review/click), a public copy of pallets/click, which reviews in Korean. Each run gave the owner list in a file of `--config`, and the permitted list was empty. No run posted its review: `publish --dry-run` gave the review on the pull request.
+
+| Part | Run | The owner list | Time and cost | The result |
+|---|---|---|---|---|
+| 3 | deep-review/click#6 | `github.com/deep-review`, `github.com/pallets` | 18 min, 6.88 USD | read `pallets/jinja` at the tag `3.1.4` and `deep-review/cpython` at the branch `main`, each `public` |
+| 4 | the branch of part 3, with no pull request | the same | 5.76 USD; stopped in the phase `decision` | read the same 2 repositories, with no call to GitHub |
+| 5 | deep-review/click#7 | the list of part 3 and `github.com/facebook` | 14 min, 5.33 USD | read none of `python/cpython`, `deep-review/deep-review-gate` and `facebook/jest` |
+| 5 | deep-review/click#8 | the list of part 3 | 13 min, 5.73 USD | read none of `deep-review/click-test-helpers` and `deep-review/deep-review-gate` |
+
+Table 4. The acceptance runs.
+
+Part 3: for each of the 2 trees, the report gives "the owner list, and the host gives the visibility `public`". The review gives the same in Korean. `report --json` gives `permittedBy` `owner` and the 2 visibilities.
+
+Part 4: the run had `github.executable` set to a path with no file, so each call to GitHub fails and gives `commit-not-confirmed`. The 2 entries got `accepted` in `related.named@3`, with no `related.readers`, and `related.resolved@2` gives the 2 commits. The decider of the run then failed 4 times on its own structural check, which this change does not touch, and the run was abandoned. The phase `related` ended before the decider started, so the part has its result.
+
+Part 5: the namer of the run of deep-review/click#7 did not name `deep-review/no-such-repository`.
+
+Its note gives 2 reasons. It names a limit of 5 entries, and the name suggests a repository that does not exist. The limit of 5 is for the trees that a run reads, and an answer can have 20 entries.
+
+So the run of deep-review/click#8 named a name with no repository that does not suggest it, `deep-review/click-test-helpers`, beside the `private` repository. In the 2 runs, `python/cpython` got `outside-list`. The `private` repository, the name with no repository and the moved repository got `not-confirmed`. GitHub gave `private`, a status 404, and an answer for `jestjs/jest`, which is the repository of a different owner.
+
+The log, the report, the brief and the review in Korean give the same words for the 3 repositories. No surface gives a visibility, a status or the new place of the moved repository.
+
+M1: the author read the 4 entries that a listed owner permitted in parts 3 and 4, 2 in each part. Each one names the original of code that the change ports, and the author judged none of them as wrong. The target of 0 is met.
+
+M3: the times between `related.named` and `related.readers` give the calls for the visibility. They took 1.2 s for 2 repositories in part 3. They took 3.0 s for 4 repositories in the run of deep-review/click#7, and 2.4 s for 4 in the run of deep-review/click#8. The calls for the commits are in the step that also finds the commit of each revision. The record does not give their own time. That step took 5.4 s in each run of part 5, with no fetch, because the store had the 2 commits from part 3.
+
 ### What did not run
 
-deep-review did not review the pull request of this change yet (part 2 of R14). The acceptance runs of the parts 3 to 5 of R14 did not run either, so M1, M3 and the answer to [OQ1](#oq1-does-the-token-of-a-workflow-get-the-visibility-of-a-second-repository) are open. The tests replace `gh` with a script, so no check of this section called GitHub.
+The cases of an `internal` repository did not run here, as [PD12](2026-12-21-related-owners.requirements.md#pd12-the-case-of-an-internal-repository-runs-outside-this-repository) of the requirements says. No run used the token of a workflow, so [OQ1](#oq1-does-the-token-of-a-workflow-get-the-visibility-of-a-second-repository) has no answer yet. Nothing ran on Windows or macOS except the checks of CI.
