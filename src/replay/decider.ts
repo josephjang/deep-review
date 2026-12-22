@@ -267,7 +267,7 @@ export function deciderFacts(state: RunState): DeciderFacts {
  */
 function renderedReview(state: RunState, scope: ScopeState, context: { readonly root: string; readonly tree: string; readonly evidence: EvidenceStore; readonly engine: string; readonly environment: NodeJS.ProcessEnv; readonly platform: NodeJS.Platform }): string[] {
   // A replay places each finding as a run with no value of the settings of the minor findings (R3 of the minor findings in the posted review).
-  const places = placeFindings(state.review!, capturedFiles(scope, context.evidence), individualValues);
+  const places = placeFindings(state.review!, capturedFiles(scope, context.evidence), individualValues, 'report');
   const form = pullRequestForm({
     state,
     // A replay decides a copy of the run again and runs no fix pass.

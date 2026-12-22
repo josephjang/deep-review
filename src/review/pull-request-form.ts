@@ -56,7 +56,7 @@ import { approvalPolicies, riskGrades, severities, type ApprovingPolicy, type Ch
 export const maxPostedLength = 60_000;
 
 /** A commit as the form names it, by its first 8 characters, as the brief names a run. */
-const shortCommit = (commit: string): string => commit.slice(0, 8);
+export const shortCommit = (commit: string): string => commit.slice(0, 8);
 
 /** A comment on a line of the new side of the diff, with the finding it is for. */
 export interface FormComment {
@@ -95,7 +95,7 @@ export interface PullRequestForm {
 }
 
 /** A text as the cleaning gives it, with the secrets it replaced. */
-interface Cleaned {
+export interface Cleaned {
   readonly text: string;
   readonly secrets: number;
 }
@@ -114,7 +114,7 @@ interface Cleaned {
  * and one that no longer passes is left out with the line that says so
  * (R19).
  */
-interface Speaker {
+export interface Speaker {
   readonly words: (text: string) => string;
   readonly prose: (text: string) => string;
   readonly paragraphs: (text: string) => string[];
@@ -133,14 +133,14 @@ interface Speaker {
  * of its tree, and the full commit of a tree of the run by its identity
  * and a name the commit starts with.
  */
-interface CitationLinks {
+export interface CitationLinks {
   readonly host: string;
   readonly checked: ReadonlyMap<string, { readonly repository: string; readonly result: CitationResult }>;
   readonly commitOf: (repository: string, name: string) => string | null;
 }
 
 /** What the form needs to show the citations of related trees of the run of `view`, or null for a run with no related part. */
-function citationLinksOf(view: FormView): CitationLinks | null {
+export function citationLinksOf(view: FormView): CitationLinks | null {
   const related = view.review.related;
   if (related === null) return null;
   const trees = treesAnyWorkerHad(related);
@@ -174,7 +174,7 @@ const citationMark = (index: number): string => `\uE000${String(index)}\uE001`;
  * splits no secret, and before the rest of the cleaning. Code a worker
  * quotes as code, given to `code`, keeps its ids.
  */
-function speakerOf(machine: MachineContext, words: PullRequestWords, names: ReadonlyMap<string, NamedId>, cache: Map<string, Cleaned> = new Map(), links: CitationLinks | null = null): Speaker {
+export function speakerOf(machine: MachineContext, words: PullRequestWords, names: ReadonlyMap<string, NamedId>, cache: Map<string, Cleaned> = new Map(), links: CitationLinks | null = null): Speaker {
   let secrets = 0;
   /** A text cleaned once for the form, with every secret its cleaning replaced, those of the parts cleaned inside it included. */
   const cleanedOnce = (kind: string, text: string, clean: (count: (cleaned: Cleaned) => string) => string): Cleaned => {
@@ -285,10 +285,10 @@ function fenced(diagram: string): string {
 }
 
 /** Blocks of lines with one blank line between each two, an empty block left out. */
-const blocks = (...parts: readonly (readonly string[])[]): string[] => parts.filter((part) => part.length > 0).flatMap((part, index) => (index === 0 ? [...part] : ['', ...part]));
+export const blocks = (...parts: readonly (readonly string[])[]): string[] => parts.filter((part) => part.length > 0).flatMap((part, index) => (index === 0 ? [...part] : ['', ...part]));
 
 /** A fold with its summary over blocks, the blank line after the summary that GitHub needs to read them as Markdown. */
-const details = (summary: string, ...parts: readonly (readonly string[])[]): string[] => blocks([`<details><summary>${summary}</summary>`], ...parts, ['</details>']);
+export const details = (summary: string, ...parts: readonly (readonly string[])[]): string[] => blocks([`<details><summary>${summary}</summary>`], ...parts, ['</details>']);
 
 /** A path from the root of the repository as a URL path, each name percent-encoded, its parentheses too, so no `)` of a name closes the Markdown link the URL is put in. */
 const urlPath = (path: string): string => path.split('/').map((name) => encodeURIComponent(name).replace(/\(/g, '%28').replace(/\)/g, '%29')).join('/');
@@ -336,7 +336,7 @@ function sourceLink(view: FormView, source: string, say: Speaker): string {
 const headUrl = (view: FormView, location: FindingLocation): string => blobUrl(view.pullRequest, view.scope.head, location.path, location.line, location.line);
 
 /** A location as a link to its line at the head, its text on one line whatever line break its path holds. */
-const locationLink = (view: FormView, location: FindingLocation): string => `[${codeSpan(inlineText(`${location.path}:${String(location.line)}`))}](${headUrl(view, location)})`;
+export const locationLink = (view: FormView, location: FindingLocation): string => `[${codeSpan(inlineText(`${location.path}:${String(location.line)}`))}](${headUrl(view, location)})`;
 
 /** The forms a finding takes in a body, as `shownAs` gives them. */
 type ShownAs = 'block' | 'item' | 'line' | 'none';
@@ -476,7 +476,7 @@ function decisionValue(finding: FindingView): DecisionValue {
 }
 
 /** What the pull request does to a finding's line, or that it has no place; none for an added line. */
-function lineNoteOf(placement: FindingPlacement): LineNote | null {
+export function lineNoteOf(placement: FindingPlacement): LineNote | null {
   if (placement.reason === 'no-place') return 'no-place';
   switch (placement.diff) {
     case 'context':
@@ -992,8 +992,14 @@ interface Section {
   readonly lines: readonly string[];
 }
 
-/** The command that continues the run into its fix pass. */
-const fixCommand = (view: FormView): string => codeSpan(`deep-review review --pr ${String(view.pullRequest.number)} --fix`);
+/** The command that continues the run into its fix pass, as a person types it. */
+export const fixCommandText = (view: FormView): string => `deep-review review --pr ${String(view.pullRequest.number)} --fix`;
+
+/** The same command as code. */
+const fixCommand = (view: FormView): string => codeSpan(fixCommandText(view));
+
+/** The command that answers a question or a fix against a written rule, with the place of the number of the finding and no flag, as a person types it. */
+export const answerCommandText = (view: FormView): string => `deep-review ${answerArguments(view.state.id, '<n>', '').trimEnd()}`;
 
 /** The heading and the status table with the lines below it (R2 of the review body that gives the status first), then the approval block or the line of no approval (TD6 of the review that approves), then the notice of what was left out to fit (R6, PD10 of the review that always posts). */
 function headingSection(view: Page, say: Speaker): Section {
@@ -1001,7 +1007,7 @@ function headingSection(view: Page, say: Speaker): Section {
 }
 
 /** An approval decision of a policy that is not `never`, the only one the body renders. */
-interface DecidedApproval extends ApprovalOutcome {
+export interface DecidedApproval extends ApprovalOutcome {
   readonly approval: ApprovalDecision & { readonly policy: ApprovingPolicy };
 }
 
@@ -1009,7 +1015,7 @@ interface DecidedApproval extends ApprovalOutcome {
 const decides = (outcome: ApprovalOutcome): outcome is DecidedApproval => outcome.approval.policy !== 'never';
 
 /** The approval decision of the review when the run records a policy that is not `never`, else null: the review is then rendered as before the review that approves (R2 of it). This is the one place the body leaves out `never`. */
-const decidedApproval = (view: FormView): DecidedApproval | null => (view.input.approval !== null && decides(view.input.approval) ? view.input.approval : null);
+export const decidedApproval = (view: FormView): DecidedApproval | null => (view.input.approval !== null && decides(view.input.approval) ? view.input.approval : null);
 
 /**
  * Whether an approval used data that `deep-review answer` recorded: an
@@ -1018,7 +1024,7 @@ const decidedApproval = (view: FormView): DecidedApproval | null => (view.input.
  * finding, recorded in the run or carried from an earlier run (R15, PD14
  * of what a review asks).
  */
-const approvalSourceOf = (approval: ApprovalDecision): ApprovalSource => {
+export const approvalSourceOf = (approval: ApprovalDecision): ApprovalSource => {
   const { findings, graded } = approval.conditions;
   return (findings?.answers.length ?? 0) > 0 || graded?.source === 'person' || leftBySettingOf(findings).some((entry) => entry.source !== 'decider') ? 'person' : 'code';
 };
@@ -1026,7 +1032,7 @@ const approvalSourceOf = (approval: ApprovalDecision): ApprovalSource => {
 type ApprovalConditions = ApprovalDecision['conditions'];
 
 /** An approving decision as the approval block reads it: its record, its policy, and the conditions the block gives, each evaluated, with the login of the posting account. */
-interface ApprovedDecision {
+export interface ApprovedDecision {
   readonly approval: ApprovalDecision;
   readonly policy: ApprovingPolicy;
   readonly findings: NonNullable<ApprovalConditions['findings']>;
@@ -1043,7 +1049,7 @@ interface ApprovedDecision {
  * narrows it, so the approval block and the sentence on trust read the
  * conditions with no assertion.
  */
-function approvedOf(view: FormView): ApprovedDecision | null {
+export function approvedOf(view: FormView): ApprovedDecision | null {
   const decided = decidedApproval(view);
   if (decided?.event !== 'APPROVE') return null;
   const { approval } = decided;
@@ -1270,7 +1276,7 @@ function noApprovalLine(view: FormView): string[] {
  * run also leaves paths it excluded unnamed; else, when it leaves some
  * unnamed, the file can be among them, which the run cannot tell.
  */
-function policyFileCase(scope: FormView['scope']): 'edits' | 'unnamed' {
+export function policyFileCase(scope: FormView['scope']): 'edits' | 'unnamed' {
   const named = scope.files.some((file) => file.path === repositoryConfigPath) || scope.excluded.paths.includes(repositoryConfigPath);
   return named || scope.excluded.count === scope.excluded.paths.length ? 'edits' : 'unnamed';
 }
@@ -1402,9 +1408,15 @@ function nextLines(view: FormView): string[][] {
   return [...next, ...(contradicted ? [[words.contradictedNextNotice]] : []), ...(asking || contradicted ? [] : [[words.nextNotices.nothing]])];
 }
 
+/** The words of the notes of a related tree, in the table of the form that shows it. */
+export interface TreeNotes {
+  readonly local: string;
+  readonly unconfirmed: string;
+  readonly owner: PullRequestWords['relatedOwnerNotes'];
+}
+
 /** The notes of a related tree that only a listed owner permitted: why each reader of the pull request can read its repository, as the record has it (R10, Table 2 of the design of the related repositories of a listed owner). */
-function ownerNotes(view: FormView, related: RelatedState, repository: string): string[] {
-  const words = view.words.relatedOwnerNotes;
+function ownerNotes(view: FormView, related: RelatedState, repository: string, words: TreeNotes['owner']): string[] {
   const grounds = ownerGrounds(repository, pullRequestIdentity(view.pullRequest), related.readers);
   switch (grounds.kind) {
     case 'under-review':
@@ -1417,31 +1429,38 @@ function ownerNotes(view: FormView, related: RelatedState, repository: string): 
 }
 
 /**
- * The line of the related trees below the last line (R14 of a
- * review that reads related repositories): each tree by its identity and
+ * The related trees that a review names (R14 of a review that reads
+ * related repositories): each tree by its identity and
  * commit, a link to the commit when its identity is on the host of the
  * pull request with 2 segments in its path, with a note for a commit a
  * local clone gave because the remote did not answer, for an
  * unconfirmed commit and for a tree that only a listed owner permitted;
  * none for a run with no tree. An identity holds only
- * the characters of its form, so it is shown as code as it is.
+ * the characters of its form, so it is shown as code as it is. The 2
+ * forms give the same facts, each with its own words and its own marks
+ * between the notes, so this gives the notes apart: those of the commit,
+ * and those of a listed owner, which hold commas of their own.
  */
-function relatedTreesLine(view: FormView): string[] {
+export function relatedTreesShown(view: FormView, words: TreeNotes): { readonly tree: string; readonly commit: readonly string[]; readonly owner: readonly string[] }[] {
   const related = view.review.related;
   const trees = related === null ? [] : treesAnyWorkerHad(related);
-  if (trees.length === 0) return [];
-  const { words } = view;
-  const shown = trees.map((tree) => {
+  return trees.map((tree) => {
     const base = repositoryWebBase(tree.entry.repository, view.pullRequest.host);
     const commit = tree.resolution.commit!;
     const text = codeSpan(`${tree.entry.repository}@${commit.slice(0, shownCommitLength)}`);
     const linked = base === null ? text : `[${text}](${base}/commit/${commit})`;
-    const notes = [...(fromLocalFallback(tree) ? [words.relatedLocalNote] : []), ...(isUnconfirmed(tree) ? [words.relatedUnconfirmedNote] : [])];
-    const owner = permittedBy(related!, tree.entry) === 'owner' ? ownerNotes(view, related!, tree.entry.repository) : [];
-    // A note of a listed owner holds commas of its own.
-    return notes.length + owner.length === 0 ? linked : `${linked} (${[...notes, ...owner].join(owner.length === 0 ? ', ' : '; ')})`;
+    const notes = [...(fromLocalFallback(tree) ? [words.local] : []), ...(isUnconfirmed(tree) ? [words.unconfirmed] : [])];
+    const owner = permittedBy(related!, tree.entry) === 'owner' ? ownerNotes(view, related!, tree.entry.repository, words.owner) : [];
+    return { tree: linked, commit: notes, owner };
   });
-  return [factsLine([[words.relatedTreesLabel, valueList(shown)]])];
+}
+
+/** The line of the related trees below the last line, none for a run with no tree. */
+function relatedTreesLine(view: FormView): string[] {
+  const { words } = view;
+  const shown = relatedTreesShown(view, { local: words.relatedLocalNote, unconfirmed: words.relatedUnconfirmedNote, owner: words.relatedOwnerNotes })
+    .map(({ tree, commit, owner }) => (commit.length + owner.length === 0 ? tree : `${tree} (${[...commit, ...owner].join(owner.length === 0 ? ', ' : '; ')})`));
+  return shown.length === 0 ? [] : [factsLine([[words.relatedTreesLabel, valueList(shown)]])];
 }
 
 /**
@@ -1658,17 +1677,17 @@ const riskTrust = (view: FormView): string[] => (view.brief.risk.state === 'asse
 const repositoryPathLike = (path: string): boolean => path !== '' && !path.includes('\\') && !/^[A-Za-z]:/.test(path) && path.split('/').every((name) => name !== '' && name !== '.' && name !== '..');
 
 /** A file a worker named, as code linked at the reviewed head, or at the merge base for one the change removed; as code alone when it is no path of the repository, or its cleaning changed it, so no link carries what the cleaning took out. */
-function fileLink(view: FormView, path: string, say: Speaker): string {
+export function fileLink(view: FormView, path: string, say: Speaker): string {
   const shown = say.code(path);
   if (!repositoryPathLike(path) || shown !== codeSpan(inlineText(path))) return shown;
   return `[${shown}](${fileSideUrl(view, path)})`;
 }
 
 /** The writer's sentences on a condition, or null when its answer kept none for it. */
-const writerConditionOf = (view: FormView, condition: ChangeConditionName): ConditionSentence | null => view.conditions?.find((entry) => entry.condition === condition) ?? null;
+export const writerConditionOf = (view: FormView, condition: ChangeConditionName): ConditionSentence | null => view.conditions?.find((entry) => entry.condition === condition) ?? null;
 
 /** The conditions judged to hold, by the assessor or, in an older run, the triage, in the order of `changeConditions`; none for a run in which nobody judged them. */
-const heldConditionsOf = (view: FormView): HeldCondition[] => heldIn(view.brief.conditions.state === 'judged' ? view.brief.conditions : null);
+export const heldConditionsOf = (view: FormView): HeldCondition[] => heldIn(view.brief.conditions.state === 'judged' ? view.brief.conditions : null);
 
 /** The value of the conditions when none holds: none when someone judged them, not judged for a run in which nobody did; the approval block, the floor, the reasons to look and what needs a person each give it. */
 const noConditionsValue = (view: FormView): string => (view.brief.conditions.state === 'judged' ? view.words.none : view.words.notJudged);
@@ -1789,7 +1808,7 @@ function answerLine(view: FormView): string[] {
   const departures = shown.some(openDeparture);
   if (!questions && !departures) return [];
   const flags = [...(questions ? ['--option <k>'] : []), ...(departures ? ['--accept', '--reject'] : [])].map(codeSpan);
-  return [`${words.bodyAnswerNotices[view.fixPass]} ${factsLine([[words.commandLabel, codeSpan(`deep-review ${answerArguments(view.state.id, '<n>', '').trimEnd()}`)], [words.flagsLabel, valueList(flags)]])}`];
+  return [`${words.bodyAnswerNotices[view.fixPass]} ${factsLine([[words.commandLabel, codeSpan(answerCommandText(view))], [words.flagsLabel, valueList(flags)]])}`];
 }
 
 /** A gap of what the review did not examine as facts under the label of its kind (R5, R8 of the review in the writer's words). */

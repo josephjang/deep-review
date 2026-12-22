@@ -20,7 +20,7 @@ const withVerdict = (state: RunState, id: string, change: Record<string, unknown
 
 /** The place of finding `id` in `state`, against `files`, with `values`. */
 const placeOf = (state: RunState, id: string, values: MinorValues, files: PullRequestFile[] = filesWith()): Omit<FindingPlacement, 'location' | 'diff'> => {
-  const placed = placeFindings(state.review!, files, values).find((placement) => placement.finding === id)!;
+  const placed = placeFindings(state.review!, files, values, 'report').find((placement) => placement.finding === id)!;
   return { finding: placed.finding, place: placed.place, reason: placed.reason } as Omit<FindingPlacement, 'location' | 'diff'>;
 };
 
@@ -92,7 +92,7 @@ describe('the place of each minor finding with each value of its setting (Table 
 
   it('places each finding as before the settings with individual for each setting', () => {
     for (const state of [plainFix(), fixAgainstRule().fold(), minorQuestion().fold(), run().fold()]) {
-      const before = placeFindings(state.review!, filesWith(), individualValues);
+      const before = placeFindings(state.review!, filesWith(), individualValues, 'report');
       assert.ok(before.every((placement) => placement.place === 'line' || placement.place === 'body'));
     }
   });
@@ -116,7 +116,7 @@ describe('the value of a minor finding and what it needs from a person (TD1 of t
     ];
     let counted = 0;
     for (const state of states) {
-      const view = formViewOf({ state, fixPass: 'to-come', answer: null, places: placeFindings(state.review!, filesWith(), individualValues), machine, engine: '0.0.0+dev', serial: 1, approval: null });
+      const view = formViewOf({ state, fixPass: 'to-come', answer: null, places: placeFindings(state.review!, filesWith(), individualValues, 'report'), machine, engine: '0.0.0+dev', serial: 1, approval: null });
       for (const finding of view.findings) {
         const value = minorValueOf(view.review, finding.entry, { fix: 'counted', ask: 'listed' });
         const expected = finding.finding.severity === 'minor' && finding.decision?.decision === 'fix' && finding.decision.departure === null && acts(finding) && finding.entry.resolution.verdict === 'CONFIRMED' && needOf(finding) === 'nothing';

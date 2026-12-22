@@ -23,8 +23,8 @@ import { reviewLanguage, type ConditionSentence, type Core, type LeftLine, type 
 import type { NamedId } from './finding-names.ts';
 import type { MachineContext } from './public-text.ts';
 import { pullRequestWords, type PullRequestWords } from './pull-request-words.ts';
-import { choicesShown, mergeRankInput, rankedFindings, refuted, type ReportFinding } from './state.ts';
-import { verdictBases, type ExistingResponse, type FindingKind, type MinorValue, type PlaceReason, type Severity, type VerdictBasis } from './vocabulary.ts';
+import { acceptedByTheChange, choicesShown, mergeRankInput, rankedFindings, refuted, type ReportFinding } from './state.ts';
+import { verdictBases, type ExistingResponse, type FindingKind, type MinorValue, type PlaceReason, type PublishForm, type Severity, type VerdictBasis } from './vocabulary.ts';
 
 /** Where a finding points in the repository: its path from the root and its line at the head. */
 export interface FindingLocation {
@@ -48,12 +48,16 @@ export type DiffState = NewLineKind | 'outside-the-hunks' | 'not-in-the-pull-req
  * minor findings moves is in the list of the minor findings or not in the
  * review (R2, TD2 of the minor findings in the posted review), and keeps
  * the reason the diff gives, so a reader of the record can place it with
- * each value of the settings.
+ * each value of the settings. In the form `requests`, each finding that the
+ * review asks nothing about is not in the review either, with the reason
+ * `left` when it asked nothing as decided (Table 4 of the design of the
+ * review that gives requests).
  */
 export type FindingPlacement =
   | { readonly finding: string; readonly place: 'line'; readonly reason: 'on-the-diff'; readonly location: FindingLocation; readonly diff: NewLineKind }
   | { readonly finding: string; readonly place: 'body'; readonly reason: Exclude<PlaceReason, 'on-the-diff'>; readonly location: FindingLocation | null; readonly diff: DiffState | null }
-  | { readonly finding: string; readonly place: 'minor-list' | 'not-in-the-review'; readonly reason: Exclude<PlaceReason, 'left'>; readonly location: FindingLocation | null; readonly diff: DiffState | null };
+  | { readonly finding: string; readonly place: 'minor-list' | 'not-in-the-review'; readonly reason: Exclude<PlaceReason, 'left'>; readonly location: FindingLocation | null; readonly diff: DiffState | null }
+  | { readonly finding: string; readonly place: 'not-in-the-review'; readonly reason: 'left'; readonly location: FindingLocation | null; readonly diff: DiffState | null };
 
 /** The place the diff gives a finding that acts by its demand, on its line or in the body, which is never `left`; the settings of the minor findings may then move it. */
 type DiffPlacement = Extract<FindingPlacement, { readonly place: 'line' | 'body' }> & { readonly reason: Exclude<PlaceReason, 'left'> };
@@ -121,6 +125,19 @@ export function diffStateOf(file: PullRequestFile | undefined, line: number): Di
 }
 
 /**
+ * Whether the review asks something about the finding `id` as its demand
+ * stands (Table 4 of the design of the review that gives requests): a fix
+ * of its own, an answer to its question, or a new review. It reads the
+ * state of the review, since the places come before the views that
+ * `editsNow`, `openQuestion` and `contradictedNow` read, and a test holds
+ * the two equal.
+ */
+export function asksAtThePost(review: ReviewState, id: string): boolean {
+  const { kind, reason } = demandOf(review, id);
+  return kind === 'answer' || reason === 'contradicted' || (kind === 'edit' && reason !== 'removed-by-fix');
+}
+
+/**
  * The place of each ranked finding, in rank order ("The place of a
  * finding" of the design): on its line when it acts by its demand as
  * decided (`actsOf`, Table 2 of what a review asks), which a decided
@@ -134,20 +151,30 @@ export function diffStateOf(file: PullRequestFile | undefined, line: number): Di
  * and one with `counted` out of the review, each with the reason the diff
  * gave (R2 of the minor findings in the posted review); `individualValues`
  * places each finding as before the settings.
+ *
+ * With the form `requests` (R9, Table 4 of the design of the review that
+ * gives requests), these places are those of a finding that the review
+ * asks about, as decided and as its demand stands. A finding that asked
+ * nothing as decided goes in the body when a person brought it back or
+ * the change accepts its result (`acceptedByTheChange`), and else it is
+ * not in the review; and one that no longer asks anything is not in the
+ * review, with the reason the diff gave.
  */
-export function placeFindings(review: ReviewState, files: readonly PullRequestFile[], values: MinorValues): FindingPlacement[] {
+export function placeFindings(review: ReviewState, files: readonly PullRequestFile[], values: MinorValues, form: PublishForm): FindingPlacement[] {
   const byPath = new Map(files.map((file) => [file.path, file]));
   return rankedFindings(review).map((entry): FindingPlacement => {
     const { finding, primary } = entry;
     const location = repositoryLocation(primary) === null ? null : { path: primary.file!, line: primary.line! };
     const diff = location === null ? null : diffStateOf(byPath.get(location.path), location.line);
-    if (!actsOf(review, finding.id)) return { finding: finding.id, place: 'body', reason: 'left', location, diff };
+    const asks = form === 'report' || asksAtThePost(review, finding.id);
+    if (!actsOf(review, finding.id)) return { finding: finding.id, place: asks || acceptedByTheChange(review, entry) ? 'body' : 'not-in-the-review', reason: 'left', location, diff };
     const placed: DiffPlacement =
       location === null || diff === null
         ? { finding: finding.id, place: 'body', reason: 'no-place', location: null, diff: null }
         : diff === 'added' || diff === 'context'
           ? { finding: finding.id, place: 'line', reason: 'on-the-diff', location, diff }
           : { finding: finding.id, place: 'body', reason: diff === 'no-patch' ? 'no-patch' : 'outside-the-diff', location, diff };
+    if (!asks) return { ...placed, place: 'not-in-the-review' };
     const minorPlace = minorPlaceOf(minorValueOf(review, entry, values));
     return minorPlace === null ? placed : { ...placed, place: minorPlace };
   });
@@ -162,8 +189,8 @@ export function placeFindings(review: ReviewState, files: readonly PullRequestFi
  * in `decisions.recorded@3`, and `originOf` reads them.
  */
 export function addedLinesOf(review: ReviewState, files: readonly PullRequestFile[]): string[] {
-  // It reads only the state of the diff, which no value of the settings of the minor findings changes.
-  return placeFindings(review, files, individualValues).filter((place) => place.diff === 'added').map((place) => place.finding);
+  // It reads only the state of the diff, which no value of the settings of the minor findings and no form changes.
+  return placeFindings(review, files, individualValues, 'report').filter((place) => place.diff === 'added').map((place) => place.finding);
 }
 
 /**

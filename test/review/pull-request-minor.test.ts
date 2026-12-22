@@ -340,7 +340,7 @@ describe('a review with individual (R3 of the minor findings in the posted revie
     assert.deepEqual(recordedValuesOf(newer.review!), individualValues);
     for (const language of languages) {
       const before = renderedOf(speaking(older, language), writerAnswer(), filesWith());
-      const after = renderedOf(speaking(newer, language), writerAnswer(), filesWith(), { places: placeFindings(newer.review!, filesWith(), recordedValuesOf(newer.review!)) });
+      const after = renderedOf(speaking(newer, language), writerAnswer(), filesWith(), { places: placeFindings(newer.review!, filesWith(), recordedValuesOf(newer.review!), 'report') });
       assert.equal(after.body, before.body);
       assert.deepEqual(after.comments, before.comments);
       assert.deepEqual(commented(after), ['RIPPLE-1']);
@@ -382,7 +382,7 @@ describe('the approval decision with each pair of values', () => {
       const words = pullRequestWordTables.en;
       const heads = states.map((state, index) => {
         const values = { fix: pairs[index]!.fix, ask: pairs[index]!.ask };
-        return head(renderedOf(state, null, filesWith(), { approval: decisions[index]!, places: placeFindings(state.review!, filesWith(), values) }).body, words);
+        return head(renderedOf(state, null, filesWith(), { approval: decisions[index]!, places: placeFindings(state.review!, filesWith(), values, 'report') }).body, words);
       });
       for (const each of heads) assert.deepEqual(each, heads[0]);
     });
@@ -398,7 +398,7 @@ describe('the approval decision with each pair of values', () => {
       assert.ok(decided.event === 'APPROVE' && findings !== null, 'an approval with the condition of the findings');
       // The spread keeps the version of the recorded decision, which a union of the versions cannot say.
       const approval = { ...decided, approval: { ...decided.approval, conditions: { ...decided.approval.conditions, findings: { ...findings, answers: [{ finding: 'SWEEP-1', option: 0, edits: false }] } } } } as ApprovalOutcome;
-      const body = renderedOf(state, null, filesWith(), { approval, places: placeFindings(state.review!, filesWith(), { fix: 'individual', ask }) }).body;
+      const body = renderedOf(state, null, filesWith(), { approval, places: placeFindings(state.review!, filesWith(), { fix: 'individual', ask }, 'report') }).body;
       return body.split('\n').find((line) => line.includes(words.answersUsedLabel)) ?? '';
     };
     includes(answersLine('counted'), `${words.findingLabel} 2: ${words.optionLabel} 1`);

@@ -38,7 +38,7 @@ const section = (body: string, heading: string): string => {
 const empty: WriterAnswer = { core: null, conditions: null, summary: null, areas: null, findings: [], left: null, refuted: null, notExamined: null, risk: null, short: null };
 
 describe('the place of a finding (R10, TD4)', () => {
-  const placesOf = (decided: readonly unknown[], files: PullRequestFile[]) => placeFindings(run(decided).review(), files, individualValues);
+  const placesOf = (decided: readonly unknown[], files: PullRequestFile[]) => placeFindings(run(decided).review(), files, individualValues, 'report');
 
   it('puts a fix on its line when its line is on the new side of a hunk, added or context', () => {
     // RIPPLE-1 points at src/a.ts:4.

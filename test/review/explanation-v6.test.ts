@@ -14,28 +14,16 @@ import { englishModals, englishNames, koreanNames, shortLimits } from '../../src
 import type { MachineContext } from '../../src/review/public-text.ts';
 import { writerOutputSchemaFor, writerOutputSchemaV6, type WriterOutputV5, type WriterOutputV6 } from '../../src/review/schemas.ts';
 import { acceptedByTheChange, rankedFindings } from '../../src/review/state.ts';
-import { shortFields, type PublishForm } from '../../src/review/vocabulary.ts';
+import { shortFields } from '../../src/review/vocabulary.ts';
 import { hasCore, writerTask } from '../../src/review/writer-task.ts';
 import { compileOutputSchema } from '../../src/runtime/contract.ts';
-import { askDecision, assessorAnswers, assessorFails, departure, formPullRequest, originDecisions, originOfValue, rewritten, unconfirmedFact, withForm, withMinorSettings, withOwners, withSeverity, worker, worstCaseLimitsPullRequest, History } from '../helpers/review-history.ts';
+import { assessorFails, formPullRequest, originDecisions, originOfValue, withSeverity, worker, History } from '../helpers/review-history.ts';
 import { commitAll, createRepository, write } from '../helpers/repository.ts';
+import { intended, requestsRun, threeDecisions, type RequestsRun } from '../helpers/requests-form.ts';
 
 // The writer's sixth form: the short texts of the form `requests` (R13, R14, TD3 to TD6 of the review that gives requests).
 
 type Short = WriterOutputV6['short'];
-
-/** The choice that the stated intent of the change settled. */
-const intended = { for: [], choice: 'an empty input gives null', by: 'intent', source: 'the commit message' };
-
-/** RIPPLE-1 a fix against a written rule, SWEEP-1 a question, and SWEEP-2 left because the change accepts its result. */
-const decided: readonly Record<string, unknown>[] = [
-  { ...originDecisions[0]!, departure },
-  { ...askDecision('SWEEP-1', false), settled: [], origin: originOfValue('introduced') },
-  { id: 'SWEEP-2', decision: 'leave', grounds: 'the commit message states it', fix: null, leave: { reason: 'intended', supersededBy: null }, ask: null, departure: null, settled: [intended], origin: originOfValue('introduced') },
-];
-
-/** The verdict of RIPPLE-1 as a verifier gives it that did not confirm one fact and left a choice to the author. */
-const plausible = { verdict: 'PLAUSIBLE', unconfirmed: unconfirmedFact, authorChoice: 'whether an empty input gives null or an error' };
 
 /** A history up to the start of its explanation. */
 function untilExplanation(history: History): History {
@@ -47,24 +35,8 @@ function untilExplanation(history: History): History {
   throw new Error('the history explains no review');
 }
 
-/** The run while its explanation runs, with `form`: RIPPLE-1 critical with one fact not confirmed and one open choice, SWEEP-1 minor, SWEEP-2 major. */
-function explaining({ form = 'requests', assess = assessorAnswers(), verdict = plausible, language = 'en' }: { form?: PublishForm | null; assess?: (history: History) => History; verdict?: Record<string, unknown>; language?: string } = {}): History {
-  const three = rewritten(worstCaseLimitsPullRequest('clean', assess, decided), (kind, payload) => {
-    if (kind === 'ranking.recorded') {
-      const findings = (payload.findings as Record<string, unknown>[]).map((finding) => ({ ...finding, members: [] }));
-      return { ...payload, findings: [...findings.slice(0, 1), { id: 'SWEEP-2', members: [], severity: 'major', summary: 'an empty input gives null', reason: 'one defect' }, ...findings.slice(1)] };
-    }
-    if (kind === 'verdicts.recorded' && payload.phase === 'verification') return { ...payload, verdicts: (payload.verdicts as Record<string, unknown>[]).map((entry) => ({ ...entry, ...verdict })) };
-    return undefined;
-  });
-  const owned = withOwners(withMinorSettings(withSeverity(three, 'RIPPLE-1', 'critical')), []);
-  const configured = form === null ? owned : withForm(owned, form);
-  return untilExplanation(rewritten(configured, (kind, payload) => {
-    if (kind !== 'review.configured') return undefined;
-    const settings = payload.settings as { readonly values: Record<string, unknown> };
-    return { ...payload, settings: { ...settings, values: { ...settings.values, 'review.language': language } } };
-  }));
-}
+/** The run while its explanation runs (`requestsRun`). */
+const explaining = (change: RequestsRun = {}): History => untilExplanation(requestsRun(change));
 
 describe('the short texts of the writer', () => {
   let directory = '';
@@ -446,7 +418,7 @@ describe('the short texts of the writer', () => {
   // R9, TD9 of the review that gives requests.
   describe('of the findings that the change accepts', () => {
     const accepts = (change: Record<string, unknown>, severity = 'major'): readonly string[] => {
-      const history = withSeverity(formPullRequest('requests', {}, [{ ...originDecisions[0]! }, { ...decided[2]!, id: 'SWEEP-1', ...change }]), 'SWEEP-1', severity);
+      const history = withSeverity(formPullRequest('requests', {}, [{ ...originDecisions[0]! }, { ...threeDecisions[2]!, id: 'SWEEP-1', ...change }]), 'SWEEP-1', severity);
       return findingsAccepted(history.review());
     };
     const leave = (reason: string): Record<string, unknown> => ({ leave: { reason, supersededBy: null } });
