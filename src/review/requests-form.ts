@@ -29,11 +29,11 @@ import { findingMarker, markerLine, publicationMarker } from './markers.ts';
 import { firstFit } from './pull-request-fit.ts';
 import type { LineNote } from './pull-request-words.ts';
 import { answerCommandText, approvalSourceOf, approvedOf, blocks, citationLinksOf, decidedApproval, details, fileLink, fixCommandText, heldConditionsOf, lineNoteOf, locationLink, maxPostedLength, policyFileCase, relatedTreesShown, shortCommit, speakerOf, unconfirmedOfApproval, writerConditionOf, type Cleaned, type FormComment, type RecordedPlace, type Speaker } from './pull-request-form.ts';
-import { editsNow, isMinor, needLineOf, openDeparture, openQuestion, unsettledChoices, type FindingPlacement, type FindingView, type PullRequestFormInput } from './pull-request-view.ts';
+import { editsNow, isMinor, needLineOf, openDeparture, openQuestion, type FindingPlacement, type FindingView, type PullRequestFormInput } from './pull-request-view.ts';
 import { checkedOf, minorFixes, requestOf, requestsViewOf, waits, type RequestsView } from './requests-view.ts';
 import { countedText, filled, requestsNaming, requestsWords, type LeftPiece, type NeedLine, type RequestKind, type RequestsWords } from './requests-words.ts';
 import { shortRunId } from './runs.ts';
-import { choicesShown } from './state.ts';
+import { openChoices } from './state.ts';
 import { reviewLanguage } from './explanation.ts';
 import { findingPlaces, severities, type ChangeConditionName, type Severity } from './vocabulary.ts';
 
@@ -556,7 +556,7 @@ function requestBlocks(page: Page, finding: FindingView, say: Speaker): string[]
     ? [`${label} ${filled(fixed.requestOfRejection, { rule: say.sentence(departure.rule) })}`]
     : labeled(page, fixed.requestLabel, short?.request ?? finding.written?.action ?? null, () => say.sentence(decision.fix.approach), say);
   const rule = departure === null || rejected(finding) ? [] : labeled(page, fixed.ruleLabel, short?.departure ?? finding.written?.fix?.departure ?? null, () => [departure.rule, departure.source, departure.fact].map((text) => say.sentence(text)).join(' '), say);
-  const open = unsettledChoices(finding) === 0 ? [] : choicesShown(finding.choices, decision.settled).filter((choice) => choice.settled === null).flatMap((choice) => choice.verifiers);
+  const open = openChoices(finding.choices, decision.settled);
   const choice = open.length === 0 ? [] : labeled(page, fixed.choiceLabel, short?.choice ?? null, () => open.map((text) => say.sentence(text)).join(' '), say);
   return [request, rule, choice];
 }

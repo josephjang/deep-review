@@ -37,7 +37,7 @@ import { StructuralCheckError } from './errors.ts';
 import { checkAnswer, checkWrittenAnswer, gitLineCounts, heldConditions, shortTexts, type AnswerCheckInput, type CheckedAnswer, type CheckedPart, type CheckedWrittenAnswer, type CoreCheckInput, type DecisionFacts, type ReportCheckInput, type ShortCheckInput, type ShortText } from './explanation-checks.ts';
 import { languageFailures, shortLimits } from './language-rules.ts';
 import { writerOutputSchema, writerOutputSchemaOf, writerOutputSchemaV2, writerOutputSchemaV3, writerOutputSchemaV4, writerOutputSchemaV5, writerOutputSchemaV6, type CitedSide, type WriterOutput, type WriterOutputV2, type WriterOutputV3, type WriterOutputV4, type WriterOutputV5, type WriterOutputV6 } from './schemas.ts';
-import { acceptedByTheChange, choicesShown, rankedFindings, refuted, type ReportFinding } from './state.ts';
+import { acceptedByTheChange, openChoices, rankedFindings, refuted, type ReportFinding } from './state.ts';
 import { degradesOnNextFailure, truncated } from './steps.ts';
 import { singleUnitKey, type ExplanationPart, type FindingKind } from './vocabulary.ts';
 
@@ -739,8 +739,8 @@ export const riskFactsOf = (review: Pick<ReviewState, 'assessment'>, version: Ex
  * What the run holds the short texts of an answer of version 6 to
  * (`ShortCheckInput`): the findings the change accepts, in rank order;
  * the findings to explain that are decided `fix` and whose decision left a
- * choice of a verifier open, by the same reading as the view's
- * (`choicesShown`); the count of the facts not confirmed that the
+ * choice of a verifier open, by the same reading as the form's
+ * (`openChoices`); the count of the facts not confirmed that the
  * assessment recorded; and the paths the change removed.
  */
 export function shortCheckInputOf(review: ReviewState, scope: Pick<ScopeState, 'files'>): ShortCheckInput {
@@ -749,7 +749,7 @@ export function shortCheckInputOf(review: ReviewState, scope: Pick<ScopeState, '
     accepted: findingsAccepted(review),
     openChoices: new Set(rankedFindings(review).flatMap((entry) => {
       const decision = fixes.get(entry.finding.id);
-      return decision !== undefined && choicesShown(entry.choices, decision.settled).some((choice) => choice.settled === null) ? [entry.finding.id] : [];
+      return decision !== undefined && openChoices(entry.choices, decision.settled).length > 0 ? [entry.finding.id] : [];
     })),
     unconfirmed: review.assessment?.kind === 'recorded' ? review.assessment.assessment.unconfirmed.length : 0,
     removed: new Set(scope.files.filter((file) => file.status === 'deleted').map((file) => file.path)),

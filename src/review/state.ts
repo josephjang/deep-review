@@ -163,6 +163,10 @@ export function choicesShown(candidates: readonly CandidateChoice[], settled: re
   return [...answered, ...open.map((choice) => ({ verifiers: [choice], settled: null }))];
 }
 
+/** The verifiers' choices that `choicesShown` gives with no settlement, in its order: the choices still open beside a decision of `fix` or `leave`. */
+export const openChoices = (candidates: readonly CandidateChoice[], settled: readonly SettledChoice[]): string[] =>
+  choicesShown(candidates, settled).flatMap((shown) => (shown.settled === null ? shown.verifiers : []));
+
 /**
  * The choices beside a decision as the writer's and the fixer's tasks give
  * them, one line each (PD8, PD9 of the settled choice), in the order
