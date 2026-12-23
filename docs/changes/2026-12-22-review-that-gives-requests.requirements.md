@@ -316,7 +316,7 @@ Table 4. What the form `requests` gives for a finding that deep-review left.
 
 | Reason in the record | What it means | What the form gives |
 |---|---|---|
-| `superseded` | The fix of a second finding removes this finding. | No text. The request of the second finding gets one line of code that names this finding and its severity. When the setting `counted` leaves out the second finding, only the count lines have this finding. |
+| `superseded` | The fix of a second finding removes this finding. | No text. The request of the second finding gets one line of code that names this finding and its severity, but not after a person rejected that fix. When the setting `counted` leaves out the second finding, only the count lines have this finding. |
 | `settled` | The finding is a choice between 2 shapes of the code, and the rule for shapes keeps the code. | No text. |
 | `intended`, and no choice of the decision has the step `intent` | The decision rests on what the repository states, such as a document, a comment or a test. | No text. |
 | `intended`, and a choice of the decision has the step `intent` | The decision rests on what the change itself states. The change decided a question for the person. | One line in "Where an engineer must look", for a critical or major finding. |
@@ -362,7 +362,7 @@ A person can answer a question before the post. When the answer edits the code, 
 
 A person can also review a fix against a written rule before the post. When the person accepted the fix, the second line says so, and the comment has the request and the condition of the writer.
 
-When the person rejected the fix, the fix must follow the rule. The second line says so, and the request is the recorded rule. The comment then does not have the request and the condition of the writer, because they describe the fix that the person rejected. Code writes the condition: the branch has a fix that follows the rule.
+When the person rejected the fix, the fix must follow the rule. The second line says so, and the request is the recorded rule. The comment then does not have the request and the condition of the writer, because they describe the fix that the person rejected. For the same reason, it has no line about a finding that the rejected fix removes. Code writes the condition: the branch has a fix that follows the rule.
 
 When the fix of the finding also removes a finding that deep-review left as `superseded`, one line of code says so. It gives the number and the severity of that finding.
 

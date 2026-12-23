@@ -351,7 +351,7 @@ The second line, the request and the condition depend on what a person recorded.
 
 For the key `choice` with a value in `departure`, the second line gives the result of that review and then the need for the choice. The text of an option comes from the short text of that option, and the rule comes from the recorded decision.
 
-When the fix of a finding also removes a finding that deep-review left as `superseded`, the decision of that finding names the first finding. The form reads that name, and it adds the line of code of R11.
+When the fix of a finding also removes a finding that deep-review left as `superseded`, the decision of that finding names the first finding. The form reads that name, and it adds the line of code of R11. It adds no such line after a person rejected the fix, because the decision says it of the rejected fix.
 
 The marker of the finding ends each comment. Thus `publish` matches the comments of a review in the form `requests` as it does in the form `report`.
 
