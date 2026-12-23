@@ -1698,7 +1698,7 @@ async function openRun(context: OpenContext): Promise<OpenedRun> {
       const { checks, fixes, survey, ...rest } = policyResolved;
       const payload = { ...rest, roles: [...policyResolved.roles], executable, executableArgs, version, fix: fix !== null, checks: fix === null ? null : checks, fixes: fix === null ? null : fixes, survey };
       // The operator's context list is pinned independently of the permitted targets in both configurations, and each records the owner list, which permits targets too (R1, TD9 of the related repositories of a listed owner).
-      // A run of a pull request records its policy from the 4 values the settings of the minor findings and the form of its review, so it prepares its publications at version 6 (TD4 of a policy that approves with any worst case; TD5 of the minor findings in the posted review; TD2 of the review that gives requests).
+      // A run of a pull request records its policy from the 4 values, and it records the settings of the minor findings and the form of its review, so it prepares its publications at version 6 (TD4 of a policy that approves with any worst case; TD5 of the minor findings in the posted review; TD2 of the review that gives requests).
       configure = explains ? { version: 27, payload: { ...payload, settings: settingsRecordV14Of(resolved, payload) }, resolved } : { version: 25, payload: { ...payload, settings: settingsRecordV12Of(resolved, payload) }, resolved };
       // Checked before the run exists: a configuration the ledger would refuse must not leave a run with its scope and no configuration behind.
       const recordable = (configure.version === 27 ? reviewConfiguredV27 : reviewConfiguredV25).safeParse(configure.payload);
