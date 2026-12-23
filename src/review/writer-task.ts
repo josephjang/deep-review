@@ -9,7 +9,7 @@ import { listCauseWords, relatedGapText } from '../related/gaps.ts';
 import { causeSentences } from '../related/scope.ts';
 import type { CandidateChoice, DroppedPart, RecordedDecision } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
-import { conditionsJudgeOf, conditionsOf, explanationVersionOf, versionHasRisk, type CandidateState, type ExplanationVersion, type ReviewState } from '../checkpoint/review-fold.ts';
+import { conditionsJudgeOf, conditionsOf, explanationVersionOf, versionHasRisk, versionHasShort, type CandidateState, type ExplanationVersion, type ReviewState } from '../checkpoint/review-fold.ts';
 import type { EvidenceStore } from '../evidence/store.ts';
 import { briefMarkdown, briefOf, passNames, type GapFacts } from './brief.ts';
 import { heldConditions, type ReportCheckInput } from './explanation-checks.ts';
@@ -476,7 +476,7 @@ export function writerTask(state: RunState, input: WriterTaskInput): string {
     `The review's ${counted(ranked.length, 'finding', 'findings')}, in rank order, each with its decision, every candidate merged into it and its verifier's evidence.${ranked.some((entry) => (decided.get(entry.finding.id)?.settled.length ?? 0) > 0) ? ' A choice a decision settles, on its line `settled by the decision`, is the decision\'s and not the author\'s to make, whatever a verifier\'s note says: explain it as decided.' : ''}`,
     '',
     ...ranked.flatMap((entry) => [...findingLines(entry, numbers.get(entry.finding.id) ?? 0, ids.includes(entry.finding.id) ? explainWords(entry, version) : left.includes(entry.finding.id) ? (demandTaskLines(review, entry.finding.id, clean).length > 0 ? leftByDemandWords : leftWords) : null, decided.get(entry.finding.id), demandTaskLines(review, entry.finding.id, clean), clean, quote), '']),
-    ...(version === 6 ? shortAsks(review, state.scope, language) : []),
+    ...(versionHasShort[version] ? shortAsks(review, state.scope, language) : []),
     ...(report === null || refutedCandidates.length === 0 ? [] : [
       '### The refuted candidates',
       '',

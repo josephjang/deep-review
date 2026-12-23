@@ -1202,6 +1202,9 @@ export const explanationVersionOf = (review: ExplainingReview): ExplanationVersi
 /** Whether an answer of each version has the part `risk`, what is at stake in the change (R11 of the risk of a change), stated for each, so a later version says it or fails to type-check. */
 export const versionHasRisk: Readonly<Record<ExplanationVersion, boolean>> = { 1: false, 2: false, 3: false, 4: false, 5: true, 6: true };
 
+/** Whether an answer of each version has the part `short`, the short texts of the form `requests` (R13 of the review that gives requests), stated for each, so a later version says it or fails to type-check. */
+export const versionHasShort: Readonly<Record<ExplanationVersion, boolean>> = { 1: false, 2: false, 3: false, 4: false, 5: false, 6: true };
+
 /** The configuration that asks for each version of `explanation.recorded`, named rather than worked out, so a later configuration that keeps a version or skips a number is named as it is. */
 const explanationConfiguredAt: Record<ExplanationVersion, string> = { 1: 'review.configured@10', 2: 'review.configured@11', 3: 'review.configured@12', 4: 'review.configured@13', 5: 'review.configured@15 or later', 6: 'review.configured@27 with publish.form = requests' };
 
