@@ -359,12 +359,6 @@ function riskAsks(review: ReviewState, clean: (text: string) => string): string[
   ];
 }
 
-/** The scope of a run whose writer answers at version 6, which its configuration follows. */
-function scopeOf(state: RunState): NonNullable<RunState['scope']> {
-  if (state.scope === null) throw new Error(`Run ${state.id} has no scope`);
-  return state.scope;
-}
-
 /**
  * Whether an answer of `version` gives the core of the change, so that the
  * writer's task of it lists the commit messages of the change and needs
@@ -414,6 +408,7 @@ const returnLines: Readonly<Record<ExplanationVersion, string>> = {
  * nor the body of the pull request is in it (PD8).
  */
 export function writerTask(state: RunState, input: WriterTaskInput): string {
+  if (state.scope === null) throw new Error(`Run ${state.id} has no scope`);
   const review = requireReview(state);
   const version: ExplanationVersion = input.version ?? explanationVersionOf(review);
   const language = input.language ?? reviewLanguage(review);
@@ -481,7 +476,7 @@ export function writerTask(state: RunState, input: WriterTaskInput): string {
     `The review's ${counted(ranked.length, 'finding', 'findings')}, in rank order, each with its decision, every candidate merged into it and its verifier's evidence.${ranked.some((entry) => (decided.get(entry.finding.id)?.settled.length ?? 0) > 0) ? ' A choice a decision settles, on its line `settled by the decision`, is the decision\'s and not the author\'s to make, whatever a verifier\'s note says: explain it as decided.' : ''}`,
     '',
     ...ranked.flatMap((entry) => [...findingLines(entry, numbers.get(entry.finding.id) ?? 0, ids.includes(entry.finding.id) ? explainWords(entry, version) : left.includes(entry.finding.id) ? (demandTaskLines(review, entry.finding.id, clean).length > 0 ? leftByDemandWords : leftWords) : null, decided.get(entry.finding.id), demandTaskLines(review, entry.finding.id, clean), clean, quote), '']),
-    ...(version === 6 ? shortAsks(review, scopeOf(state), language) : []),
+    ...(version === 6 ? shortAsks(review, state.scope, language) : []),
     ...(report === null || refutedCandidates.length === 0 ? [] : [
       '### The refuted candidates',
       '',
