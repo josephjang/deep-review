@@ -63,6 +63,17 @@ describe('the dry run of each form (R18)', () => {
     assert.ok(requests.join('\n').includes('**Where an engineer must look**') && !report.join('\n').includes('**Where an engineer must look**'));
   });
 
+  it('names the recorded form and the form of its text when the 2 differ, as the replay of the decider makes them', () => {
+    const settingLine = 'The form of the review: publish.form = requests, set by the repository\'s file.';
+    const otherLine = 'The text below has the form report, and the run would post the form requests.';
+    const state = requestsRun().fold();
+    const places = placeFindings(state.review!, filesWith(), recordedValuesOf(state.review!), 'report');
+    const made = formOfReview('report', { state, fixPass: 'to-come', answer: null, places, machine, engine: '0.0.0+dev', serial: 1, approval: null });
+    const lines = dryRunLines(state, places, made, []);
+    assert.deepEqual(lines.slice(1, 4), [settingLine, otherLine, 'Where each finding goes:']);
+    assert.deepEqual(dryRunOf(state).slice(1, 3), [settingLine, 'Where each finding goes:'], 'the dry run of publish has the recorded form, so it names no other');
+  });
+
   it('says why a finding that deep-review left is in the body', () => {
     assert.equal(placesOf(dryRunOf(requestsRun().fold()))[1], '- 2 (SWEEP-2): in the body, because the change accepts its result (src/a.ts:7)');
     const brought = requestsRun({ decided: [threeDecisions[0]!, threeDecisions[1]!, { ...originDecisions[1]!, id: 'SWEEP-2' }] }).add('origin.judged', { id: 'SWEEP-2', value: 'introduced', note: null });

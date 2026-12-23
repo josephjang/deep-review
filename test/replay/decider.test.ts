@@ -177,6 +177,29 @@ describe('replayDecider', { timeout: 600_000 }, () => {
     assert.deepEqual(facts.addedLines, ['SCAN-1', 'SCAN-2', 'SWEEP-1'], 'each finding of the recorded review is on a line its change added');
   });
 
+  it('renders the form report for a run that recorded requests, and says that the run would post requests', async () => {
+    const rows = recordedRows().map((row) => {
+      if (row.kind !== 'review.configured') return row;
+      const payload = JSON.parse(row.payload) as { settings: { values: Record<string, string>; layers: Record<string, string> } };
+      payload.settings.values['publish.form'] = 'requests';
+      payload.settings.layers['publish.form'] = 'repository';
+      return { ...row, payload: JSON.stringify(payload) };
+    });
+    box.script({ decider: { output: deciderAnswer([{}, {}, { decision: 'leave', reason: 'outside-change-not-regression' }]) } });
+    const output = newDirectory('recorded-requests');
+
+    const outcome = await replay({ checkpoint: checkpointOf(rows), output });
+
+    assert.deepEqual(outcome.attempts.map((attempt) => attempt.outcome), ['accepted']);
+    const review = read(output, reviewFileName);
+    assert.deepEqual(review.split('\n').slice(1, 4), [
+      'The form of the review: publish.form = requests, set by the repository\'s file.',
+      'The text below has the form report, and the run would post the form requests.',
+      'Where each finding goes:',
+    ]);
+    assert.ok(!review.includes('**Where an engineer must look**'), 'the text has the form report');
+  });
+
   it('writes and names no review for a run that reviewed no pull request', async () => {
     const local = new ReviewSandbox();
     try {
