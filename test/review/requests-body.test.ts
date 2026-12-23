@@ -395,6 +395,16 @@ describe('the lines of an approving policy (R5)', () => {
     assert.equal(approvalOfBody(state, decisionOf(state)).at(-1), 'deep-review did not confirm 1 fact, and the worst case of the risk is high. This did not prevent the approval, because the policy has no limit for the worst case.');
   });
 
+  it('give no line of the facts not confirmed for a policy with a limit for the worst case, or when the grade of a person replaces both grades', () => {
+    const limited = approved('minor-ok', assessorAnswers({ grade: 'low', worstCase: 'medium' }));
+    const graded = worstCaseLimitsPullRequest('minor-ok-any-worst-case', assessorAnswers(), leftExisting).add('risk.graded', { grade: 'medium', note: null }).fold();
+    for (const [state, by] of [[limited, 'code'], [graded, 'person']] as const) {
+      const approval = decisionOf(state);
+      assert.equal(approval.event, 'APPROVE');
+      assert.equal(approvalOfBody(state, approval).at(-1), requestsWordTables.en.approvedBy[by]);
+    }
+  });
+
   it('give the reasons of no approval as a list', () => {
     const state = requestsRun({ policy: 'clean' }).fold();
     const [block, ...rest] = approvalOfBody(state, decisionOf(state));

@@ -1059,6 +1059,20 @@ export function approvedOf(view: FormView): ApprovedDecision | null {
   return { approval, policy, findings, grade, worstCase, login: account.login };
 }
 
+/**
+ * The count of the facts not confirmed that an approving review names, in
+ * each form of the review: the ones of the recorded assessment when the
+ * decision sets no limit for the worst case, which is the limit `high`, and
+ * its worst case is above its grade (R5, TD5 of a policy that approves with
+ * any worst case); 0 in any other case, and the review then names none. The
+ * ledger takes an assessment whose 2 grades differ only with a fact not
+ * confirmed, so the count is 1 or more in the first case.
+ */
+export function unconfirmedOfApproval(view: FormView, { grade, worstCase }: ApprovedDecision): number {
+  if (worstCase.limit !== 'high' || riskGrades.indexOf(worstCase.worstCase) <= riskGrades.indexOf(grade.grade)) return 0;
+  return view.brief.risk.state === 'assessed' ? view.brief.risk.unconfirmed.length : 0;
+}
+
 /** The most answers the approval block names one by one; it counts the others. */
 const maxNamedAnswers = 5;
 
@@ -1110,23 +1124,18 @@ function approvalBlock(view: FormView, say: Speaker | null): string[][] {
 /**
  * The line of the facts not confirmed of an approval under a policy that
  * sets no limit for the worst case (R5, TD5 of a policy that approves with
- * any worst case), none in any other case: when the limit of the worst
- * case of the decision is `high` and its worst case is above its grade,
- * the count of the facts the recorded assessment did not confirm, a link
- * to where to look but in the floor (`say` null), which lists no fact;
- * the worst case; and the 2 fixed sentences, in their form for one fact
- * or for more. Each value is a number, a grade or a fixed text, so the
- * line has a length no run decides.
+ * any worst case), none when `unconfirmedOfApproval` counts none: that
+ * count, a link to where to look but in the floor (`say` null), which
+ * lists no fact; the worst case; and the 2 fixed sentences, in their form
+ * for one fact or for more. Each value is a number, a grade or a fixed
+ * text, so the line has a length no run decides.
  */
 function unconfirmedLine(view: FormView, approved: ApprovedDecision, say: Speaker | null): string[] {
-  const { grade, worstCase } = approved;
-  if (worstCase.limit !== 'high' || riskGrades.indexOf(worstCase.worstCase) <= riskGrades.indexOf(grade.grade)) return [];
-  const count = view.brief.risk.state === 'assessed' ? view.brief.risk.unconfirmed.length : 0;
-  // The ledger takes an assessment whose 2 grades differ only with a fact not confirmed, so the count is 1 or more here.
+  const count = unconfirmedOfApproval(view, approved);
   if (count === 0) return [];
   const { words } = view;
   const number = say === null ? String(count) : `[${String(count)}](#${looksAnchor})`;
-  return [`${factsLine([[words.unconfirmedLabel, number], [words.riskWorstCaseLabel, codeSpan(worstCase.worstCase)]])} ${words.unconfirmedNotices[count === 1 ? 'one' : 'many']}`];
+  return [`${factsLine([[words.unconfirmedLabel, number], [words.riskWorstCaseLabel, codeSpan(approved.worstCase.worstCase)]])} ${words.unconfirmedNotices[count === 1 ? 'one' : 'many']}`];
 }
 
 /**

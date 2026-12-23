@@ -28,14 +28,14 @@ import { boldLine, inlineText, paragraphText, sentenceText, valueList } from './
 import { findingMarker, markerLine, publicationMarker } from './markers.ts';
 import { firstFit } from './pull-request-fit.ts';
 import type { LineNote } from './pull-request-words.ts';
-import { answerCommandText, approvalSourceOf, approvedOf, blocks, citationLinksOf, decidedApproval, details, fileLink, fixCommandText, heldConditionsOf, lineNoteOf, locationLink, maxPostedLength, policyFileCase, relatedTreesShown, shortCommit, speakerOf, writerConditionOf, type Cleaned, type FormComment, type RecordedPlace, type Speaker } from './pull-request-form.ts';
+import { answerCommandText, approvalSourceOf, approvedOf, blocks, citationLinksOf, decidedApproval, details, fileLink, fixCommandText, heldConditionsOf, lineNoteOf, locationLink, maxPostedLength, policyFileCase, relatedTreesShown, shortCommit, speakerOf, unconfirmedOfApproval, writerConditionOf, type Cleaned, type FormComment, type RecordedPlace, type Speaker } from './pull-request-form.ts';
 import { editsNow, isMinor, needLineOf, openDeparture, openQuestion, unsettledChoices, type FindingPlacement, type FindingView, type PullRequestFormInput } from './pull-request-view.ts';
 import { checkedOf, minorFixes, requestOf, requestsViewOf, waits, type RequestsView } from './requests-view.ts';
 import { countedText, filled, requestsNaming, requestsWords, type LeftPiece, type NeedLine, type RequestKind, type RequestsWords } from './requests-words.ts';
 import { shortRunId } from './runs.ts';
 import { choicesShown } from './state.ts';
 import { reviewLanguage } from './explanation.ts';
-import { findingPlaces, riskGrades, severities, type ChangeConditionName, type Severity } from './vocabulary.ts';
+import { findingPlaces, severities, type ChangeConditionName, type Severity } from './vocabulary.ts';
 
 /**
  * A piece that the body leaves out to fit, in the order of R16: the text of
@@ -173,14 +173,13 @@ function approvalLines(page: Page): string[][] {
   const { fixed } = page;
   const approved = approvedOf(page);
   if (approved !== null) {
-    const { approval, policy, grade, worstCase, login } = approved;
-    const facts = unconfirmedFacts(page).length;
-    const above = worstCase.limit === 'high' && riskGrades.indexOf(worstCase.worstCase) > riskGrades.indexOf(grade.grade) && facts > 0;
+    const { approval, policy, worstCase, login } = approved;
+    const facts = unconfirmedOfApproval(page, approved);
     return [
       [filled(fixed.approved, { policy, file: page.words.layers[approval.layer], login })],
       [fixed.policyMeanings[policy]],
       [fixed.approvedBy[approvalSourceOf(approval)]],
-      ...(above ? [[countedText(fixed.approvedWorstCase, facts, { grade: fixed.grades[worstCase.worstCase] })]] : []),
+      ...(facts === 0 ? [] : [[countedText(fixed.approvedWorstCase, facts, { grade: fixed.grades[worstCase.worstCase] })]]),
     ];
   }
   const decided = decidedApproval(page);
