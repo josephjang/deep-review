@@ -1,18 +1,19 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, it, type TestContext } from 'node:test';
 import { ledgerFileName } from '../../src/checkpoint/ledger.ts';
+import type { ExplanationVersion } from '../../src/checkpoint/review-fold.ts';
 import { ReplayRefusedError } from '../../src/replay/errors.ts';
 import { formOfLines, formOfRecorded, textInView, type FormOfOptions, type FormOfResult } from '../../src/replay/form-of.ts';
-import { replayWriter, writerAnswerFileName, writerFactsFileName, writerKeptAnswerFileName } from '../../src/replay/writer.ts';
+import { replayVersionsOf, replayWriter, writerAnswerFileName, writerFactsFileName, writerKeptAnswerFileName } from '../../src/replay/writer.ts';
 import type { Script } from '../helpers/fake-runtime.ts';
 import { fakeGhHeld } from '../helpers/fake-gh.ts';
 import { found } from '../helpers/fix-pass-fixture.ts';
 import { baseEnvironment, fakeClaude } from '../helpers/launcher.ts';
 import { minorRun, minorScript, patchedFiles, publishGh, publishSteps, publishWith } from '../helpers/publish-sandbox.ts';
-import { git } from '../helpers/repository.ts';
+import { git, temporaryDirectory } from '../helpers/repository.ts';
 import { sandboxConcurrency, type ReviewSandbox } from '../helpers/review-sandbox.ts';
 
 // R20, TD11 of the review that gives requests: the script that gives the posted review of a recorded run in each form.
@@ -209,6 +210,24 @@ describe('form-of', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
       'short-accepted': keptAnswer({ short: { ...short, accepted: [{ id: 'SCAN-9', text: 'A text.' }] } }),
     };
     for (const [name, answer] of Object.entries(parts)) refuses(() => formOf(box, 'requests', { answer: answerFile(box, name, answer) }), /explains SCAN-9, which run .* did not rank/);
+  });
+
+  it('refuses the form requests for a run that no replay of the writer can ask for the short texts, with no advice to replay it', async (t) => {
+    // The posted run of the golden fixtures that was configured for version 1 of the writer's answer.
+    const checkpoint = join(temporaryDirectory(t, 'deep-review-form-of-'), 'checkpoint');
+    cpSync(resolve(import.meta.dirname, '../fixtures/checkpoints/schema-1-34'), checkpoint, { recursive: true });
+    const run = '00000000-0000-4000-8000-000000000017';
+    for (const answer of [null, join(checkpoint, 'absent.json')]) {
+      assert.throws(() => formOfRecorded({ checkpoint, run, form: 'requests', tree: null, answer, output: null, environment: {} }), (error: unknown) => {
+        assert.ok(error instanceof ReplayRefusedError);
+        assert.match(error.message, /configured for the writer's answer of version 1, .*cannot give it an answer of version 6.*only the form report/);
+        assert.doesNotMatch(error.message, /--version 6/);
+        return true;
+      });
+    }
+    // The replay of the writer refuses that version for the same run, before it reads its tree.
+    await assert.rejects(replayWriter({ checkpoint, run, tree: checkpoint, output: join(checkpoint, 'replayed'), version: 6, runtime: 'claude', executable: process.execPath, rolesRoot: resolve(import.meta.dirname, '../../roles'), engine: '0.0.0-test', log: () => {} }), /asks it for version 1 or 4, not for version 6/);
+    assert.deepEqual([1, 2, 3, 4, 5, 6].map((version) => replayVersionsOf(version as ExplanationVersion).includes(6)), [false, false, false, false, true, true]);
   });
 
   it('refuses a form that is no value of the setting, and a run with no posted review', async (t) => {

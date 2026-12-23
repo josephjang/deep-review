@@ -200,6 +200,15 @@ export function textCharacters(value: unknown): number {
   return 0;
 }
 
+/**
+ * The versions of the answer that a replay asks a run for, lowest first,
+ * by the version that the run was configured for: 4, the run's own, and 6
+ * for a run configured for 5. An answer of version 6 is one of version 5
+ * with the short texts, so such a run has all that its task and its checks
+ * read. `npm run form-of` reads here which runs can get the short texts.
+ */
+export const replayVersionsOf = (configured: ExplanationVersion): readonly ExplanationVersion[] => [...new Set<ExplanationVersion>([4, configured, ...(configured === 5 ? [6 as const] : [])])].sort((one, other) => one - other);
+
 export interface WriterReplayOptions {
   /** The `deep-review-checkpoint` directory that holds the recorded run. Only a copy of its ledger is read, and its evidence. */
   readonly checkpoint: string;
@@ -258,8 +267,7 @@ export async function replayWriter(options: WriterReplayOptions): Promise<Writer
   const evidence = new EvidenceStore(join(root, evidenceDirectoryName));
   const configured = explanationVersionOf(review);
   const version = options.version ?? (writesReview(configured) ? configured : 4);
-  // An answer of version 6 is one of version 5 with the short texts, so a run configured for 5 has all that its task and its checks read.
-  const permitted: readonly ExplanationVersion[] = [...new Set<ExplanationVersion>([4, configured, ...(configured === 5 ? [6 as const] : [])])].sort((one, other) => one - other);
+  const permitted = replayVersionsOf(configured);
   if (!permitted.includes(version)) throw new ReplayRefusedError(`Run ${state.id} was configured for the writer's answer of version ${String(configured)}, so the replay asks it for version ${listed(permitted.map(String), 'or')}, not for version ${String(version)}`);
   if (scope.pullRequest === null) throw new ReplayRefusedError(`Run ${state.id} reviewed no pull request, so its writer wrote no review to replay`);
 
