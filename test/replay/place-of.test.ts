@@ -3,13 +3,15 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { after, before, describe, it } from 'node:test';
-import { Checkpoint } from '../../src/checkpoint/checkpoint.ts';
+import { after, before, describe, it, type TestContext } from 'node:test';
+import { Checkpoint, type NewEvent } from '../../src/checkpoint/checkpoint.ts';
 import { ReplayRefusedError } from '../../src/replay/errors.ts';
 import { placeOfRecorded } from '../../src/replay/place-of.ts';
 import { minorValues } from '../../src/review/vocabulary.ts';
+import { deciderAnswer } from '../helpers/fake-runtime.ts';
+import { minorRun, minorScript, publishGh, publishSteps, publishWith } from '../helpers/publish-sandbox.ts';
 
-// The script that applies values of the settings of the minor findings to a posted review (R13, TD6 of the minor findings in the posted review), on the runs of the newest golden fixture.
+// The script that applies values of the settings of the minor findings to a posted review (R13, TD6 of the minor findings in the posted review), on the runs of the newest golden fixture and on posted reviews in the form `requests`.
 
 const script = resolve(import.meta.dirname, '../../scripts/place-of.ts');
 const fixturesRoot = resolve(import.meta.dirname, '../fixtures/checkpoints');
@@ -64,6 +66,40 @@ describe('place-of', () => {
     assert.equal(result.status, 0, result.stderr);
     const printed = JSON.parse(result.stdout) as { given: unknown; counts: unknown };
     assert.deepEqual([printed.given, printed.counts], [{ fix: 'individual', ask: 'listed' }, { comments: 3, list: 1, notInTheReview: 0 }]);
+  });
+
+  /** The places of a posted review in the form `requests`, whose minor findings were individual: SCAN-1, a fix; SCAN-2, a question whose option 0 keeps the code; and SWEEP-1, left as is. A person recorded `record` before the post. */
+  const requestsReview = async (t: TestContext, record: NewEvent) => {
+    const script = { ...minorScript, decider: { output: deciderAnswer([{}, { decision: 'ask', edits: false }, { decision: 'leave' }]) } };
+    const { box, runId } = await minorRun(t, { 'publish.form': 'requests', 'publish.minor.fix': 'individual', 'publish.minor.ask': 'individual', 'findings.existing.minor': 'leave' }, script);
+    box.checkpoint.append(runId, box.checkpoint.fold(runId).lastSequence, [record]);
+    const { outcome } = publishWith(box, publishGh(t, publishSteps(box)).gh);
+    assert.equal(outcome.kind, 'posted');
+    return {
+      posted: outcome.kind === 'posted' ? outcome.comments : null,
+      with: (fix: string | null, ask: string | null) => {
+        const { places, counts } = placeOfRecorded({ checkpoint: box.checkpoint.root, run: runId, fix, ask });
+        return { places: places.map((place) => [place.finding, place.reason, place.recorded, place.given]), counts };
+      },
+    };
+  };
+
+  it('keeps a minor question that a person answered with an option that keeps the code out of a review in the form requests, with each value', async (t) => {
+    const review = await requestsReview(t, { kind: 'answer.recorded', version: 1, payload: { id: 'SCAN-2', answer: { kind: 'option', option: 0 }, note: null } });
+    const places = (fix: string) => [['SCAN-1', 'on-the-diff', 'line', fix], ['SCAN-2', 'on-the-diff', 'not-in-the-review', 'not-in-the-review'], ['SWEEP-1', 'left', 'not-in-the-review', 'not-in-the-review']];
+    assert.equal(review.posted, 1);
+    assert.deepEqual(review.with(null, null), { places: places('line'), counts: { comments: 1, list: 0, notInTheReview: 2 } });
+    for (const ask of minorValues) assert.deepEqual(review.with(null, ask), review.with(null, null), ask);
+    assert.deepEqual(review.with('listed', 'listed'), { places: places('minor-list'), counts: { comments: 0, list: 1, notInTheReview: 2 } });
+  });
+
+  it('keeps a minor fix that a setting leaves after a person recorded the origin existing out of a review in the form requests, with each value', async (t) => {
+    const review = await requestsReview(t, { kind: 'origin.judged', version: 1, payload: { id: 'SCAN-1', value: 'existing', note: null } });
+    const places = (question: string) => [['SCAN-1', 'on-the-diff', 'not-in-the-review', 'not-in-the-review'], ['SCAN-2', 'on-the-diff', 'line', question], ['SWEEP-1', 'left', 'not-in-the-review', 'not-in-the-review']];
+    assert.equal(review.posted, 1);
+    assert.deepEqual(review.with(null, null), { places: places('line'), counts: { comments: 1, list: 0, notInTheReview: 2 } });
+    for (const fix of minorValues) assert.deepEqual(review.with(fix, null), review.with(null, null), fix);
+    assert.deepEqual(review.with('listed', 'listed'), { places: places('minor-list'), counts: { comments: 0, list: 1, notInTheReview: 2 } });
   });
 
   it('refuses a run with no posted review', () => {
