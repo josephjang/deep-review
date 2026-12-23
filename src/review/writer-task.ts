@@ -13,7 +13,7 @@ import { conditionsJudgeOf, conditionsOf, explanationVersionOf, versionHasRisk, 
 import type { EvidenceStore } from '../evidence/store.ts';
 import { briefMarkdown, briefOf, passNames, type GapFacts } from './brief.ts';
 import { heldConditions, type ReportCheckInput } from './explanation-checks.ts';
-import { checkedAnswers, checkedWrittenAnswers, decisionFactsOf, findingsLeftAsIs, findingsToExplain, isMajor, mergeAnswers, mergedForRun, partNameOf, reportCheckInputOf, requireReview, reviewLanguage, writesReview } from './explanation.ts';
+import { checkedAnswers, checkedWrittenAnswers, decisionFactsOf, findingsLeftAsIs, findingsToExplain, isMajor, isShortPart, mergeAnswers, mergedForRun, partNameOf, reportCheckInputOf, requireReview, reviewLanguage, shortPartFields, writesReview } from './explanation.ts';
 import { counted, findingWords, inlineText } from './markdown.ts';
 import { fenceFor } from './prompts.ts';
 import { publicCode, publicWords, type MachineContext } from './public-text.ts';
@@ -233,12 +233,9 @@ function gapLine(gap: GapFacts, clean: (text: string) => string): string {
   }
 }
 
-/** A dropped piece of the short texts by the field of `short` that holds it. */
-const shortPartFields = { 'short-change': 'short.change', 'short-look': 'short.look', 'short-risk': 'short.risk', 'short-finding': 'short.findings', 'short-accepted': 'short.accepted' } as const;
-
 /** A dropped part as the task of a writer of `version` names it: by the field of the answer that holds it, `summary` and `notExamined` in an answer of version 4 or later, and `short.look` or `short.findings <id>` for a piece of the short texts. */
 function droppedPartWords(part: DroppedPart, version: ExplanationVersion): string {
-  if (Object.hasOwn(shortPartFields, part.part)) return `${shortPartFields[part.part as keyof typeof shortPartFields]}${'finding' in part ? ` ${part.finding}` : ''}`;
+  if (isShortPart(part)) return `${shortPartFields[part.part]}${'finding' in part ? ` ${part.finding}` : ''}`;
   if (writesReview(version) && part.part === 'conclusion') return 'summary';
   if (part.part === 'not-examined') return 'notExamined';
   return partNameOf(part);
