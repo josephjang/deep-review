@@ -62,8 +62,8 @@ export const sentenceWords = { en: 25, ko: 20 } as const;
 /** The words that say a thing is possible, wished or expected, which the rules for English refuse. The task of the writer names them. */
 export const englishModals = ['may', 'might', 'should', 'shall', 'would', 'could'] as const;
 
-/** A contraction: a word that ends in n't, 're, 'll, 've or 'd, and it's, that's and there's. A possessive, such as "the author's", is none. */
-const englishContraction = /\b(?:\p{L}+n['’]t|\p{L}+['’](?:re|ll|ve|d)|(?:it|that|there)['’]s)\b/iu;
+/** A contraction: a word that ends in n't, 're, 'll, 've or 'd, I'm, and 's after a word that has no possessive with 's, such as it's, let's or who's. A possessive, such as "the author's", is none. */
+const englishContraction = /\b(?:\p{L}+n['’]t|\p{L}+['’](?:re|ll|ve|d)|I['’]m|(?:it|that|there|let|what|who|here|where|how|he|she)['’]s)\b/iu;
 
 /** The names of the parts of deep-review in English (the list below Table 7 of the requirements), found in upper or lower case, in the singular or the plural. The task of the writer names them in the singular. */
 export const englishNames = ['verifier', 'decider', 'assessor', 'fixer', 'the finder', 'the writer', 'fix pass', 'left as is', 'the ledger', 'the checkpoint'] as const;
