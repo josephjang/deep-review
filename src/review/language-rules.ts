@@ -47,9 +47,14 @@ const spanWord = 'code';
 /**
  * The end of a sentence: a period, a question mark or an exclamation mark
  * that is before a space, a bracket, a quotation mark or `**`, or at the
- * end of the text, with the closing marks after it; or a line break.
+ * end of the text; a full-width stop of Japanese or Chinese, which no
+ * space follows, before any character; each with the closing marks after
+ * it; or a line break.
  */
-const sentenceEnd = /[.?!]+(?=\s|$|[()[\]{}"'“”‘’«»「」『』]|\*\*)(?:[)\]}"'”’»」』]|\*\*)*|\n/gu;
+const sentenceEnd = /(?:[.?!]+(?=\s|$|[()[\]{}"'“”‘’«»「」『』]|\*\*)|[。！？．]+)(?:[)\]}"'”’»」』）］｝】》〉]|\*\*)*|\n/gu;
+
+/** A semicolon, or the full-width one of Japanese and Chinese. */
+const semicolon = /[;；]/u;
 
 /** A run of characters that has a letter or a number, so a mark alone is no sentence. */
 const hasWord = /[\p{L}\p{N}]/u;
@@ -115,7 +120,7 @@ export function languageFailures(text: string, language: string, limits: TextLim
   const failed = new Set<LanguageRule>();
   if (limits.characters !== undefined && [...text].length > limits.characters) failed.add('length');
   if (limits.sentences !== undefined && sentences.length > limits.sentences) failed.add('sentences');
-  if (plain.includes(';')) failed.add('semicolon');
+  if (semicolon.test(plain)) failed.add('semicolon');
   if (list !== undefined) {
     if (sentences.some((sentence) => words(sentence) > list.sentenceWords(limits))) failed.add('sentence-length');
     for (const [rule, pattern] of list.fails) if (pattern.test(plain)) failed.add(rule);

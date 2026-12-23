@@ -16,7 +16,7 @@ describe('languageFailures', () => {
     }
   });
 
-  it('counts the sentences by a mark before a space, a bracket, a quotation mark or `**`, at the end, and by a line break', () => {
+  it('counts the sentences by a mark before a space, a bracket, a quotation mark or `**`, at the end, by a full-width stop, and by a line break', () => {
     const two = { sentences: 2 };
     for (const text of [
       'The export stops. The user sees no message.',
@@ -31,6 +31,12 @@ describe('languageFailures', () => {
       assert.deepEqual(languageFailures(text, 'en', { sentences: 1 }), ['sentences'], text);
       assert.deepEqual(languageFailures(text, 'ja', { sentences: 1 }), ['sentences'], text);
     }
+    for (const [language, text] of [['ja', '保存に失敗します。再試行も失敗します！ログも残りません。'], ['zh', '保存失败。重试也失败！没有日志？']] as const) {
+      assert.deepEqual(languageFailures(text, language, { sentences: 3 }), [], text);
+      assert.deepEqual(languageFailures(text, language, two), ['sentences'], text);
+      assert.deepEqual(languageFailures(text, language, { sentences: 1 }), ['sentences'], text);
+    }
+    for (const text of ['保存に失敗します。', '（保存に失敗します。）', '「保存に失敗します。」', '保存に失敗しますか？！']) assert.deepEqual(languageFailures(text, 'ja', { sentences: 1 }), [], `${text} is one sentence`);
     assert.deepEqual(languageFailures('The version 1.2.3 of src/a.ts stops.', 'en', { sentences: 1 }), [], 'a period in a number or a path ends no sentence');
     assert.deepEqual(languageFailures('The export stops (always).', 'en', { sentences: 1 }), [], 'a bracket alone is no sentence');
     assert.deepEqual(languageFailures('A tool, e.g. an editor, stops.', 'en', { sentences: 1 }), ['sentences'], 'a known wrong failure: the period of an abbreviation');
@@ -58,7 +64,7 @@ describe('languageFailures', () => {
   });
 
   it('finds a semicolon in each language', () => {
-    for (const [text, language] of [['The export stops; the user waits.', 'en'], ['내보내기가 멈춥니다; 사용자는 기다립니다.', 'ko'], ['書き出しが止まる; 利用者は待つ', 'ja']] as const) assert.deepEqual(languageFailures(text, language), ['semicolon'], language);
+    for (const [text, language] of [['The export stops; the user waits.', 'en'], ['내보내기가 멈춥니다; 사용자는 기다립니다.', 'ko'], ['書き出しが止まる; 利用者は待つ', 'ja'], ['書き出しが止まる；利用者は待つ', 'ja'], ['保存失败；用户等待', 'zh']] as const) assert.deepEqual(languageFailures(text, language), ['semicolon'], text);
   });
 
   it('finds a contraction in English and no possessive', () => {
