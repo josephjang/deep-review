@@ -11,8 +11,9 @@
  */
 import { resolve } from 'node:path';
 import type { ReviewState } from '../checkpoint/review-fold.ts';
+import { recordedFormOf } from '../checkpoint/settings-state.ts';
 import { listed } from '../review/markdown.ts';
-import { minorPlaceOf, minorValueOf, recordedValuesOf, type MinorValues } from '../review/pull-request-view.ts';
+import { asksAtThePost, minorPlaceOf, minorValueOf, recordedValuesOf, type MinorValues } from '../review/pull-request-view.ts';
 import { rankedFindings, type ReportFinding } from '../review/state.ts';
 import { minorValues, type FindingPlace, type MinorValue, type PlaceReason } from '../review/vocabulary.ts';
 import { readRecordedRun } from './decider.ts';
@@ -47,14 +48,17 @@ function valueOf(name: 'fix' | 'ask', value: string | null, recorded: MinorValue
  * The place of a finding with the given values: `minor-list` for `listed`
  * and `not-in-the-review` for `counted`, as `placeFindings` places them
  * (`minorPlaceOf`); for `individual`, `line` when its
- * recorded reason is `on-the-diff` and `body` otherwise; and the recorded
- * place when no setting applies to it (`minorValueOf` gives null).
- * `ranked` holds the ranked findings of the run by id, built once for all
- * the places of the publication.
+ * recorded reason is `on-the-diff` and `body` otherwise. It is the recorded
+ * place in 2 cases: no setting applies to the finding (`minorValueOf` gives
+ * null), or the run recorded the form `requests` and the review asked
+ * nothing about the finding at the post (`asksAtThePost`), which no value of
+ * the settings moves. `ranked` holds the ranked findings of the run by id,
+ * built once for all the places of the publication.
  */
 function givenPlace(review: ReviewState, ranked: ReadonlyMap<string, ReportFinding>, finding: string, recorded: { readonly place: FindingPlace; readonly reason: PlaceReason }, given: MinorValues): FindingPlace {
   const entry = ranked.get(finding);
   if (entry === undefined) throw new ReplayRefusedError(`The posted publication places ${finding}, which the run did not rank`);
+  if (recordedFormOf(review)?.value === 'requests' && !asksAtThePost(review, finding)) return recorded.place;
   const value = minorValueOf(review, entry, given);
   if (value === null) return recorded.place;
   return minorPlaceOf(value) ?? (recorded.reason === 'on-the-diff' ? 'line' : 'body');
