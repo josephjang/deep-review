@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { homedir } from 'node:os';
 import { describe, it } from 'node:test';
-import { machineContextOf, publicCode, publicProse, publicWords, withOnePlaceMark, type MachineContext } from '../../src/review/public-text.ts';
+import { equalButForPlaceMarks, machineContextOf, publicCode, publicProse, publicWords, type MachineContext } from '../../src/review/public-text.ts';
 
 const rootEntries = ['bin', 'etc', 'home', 'private', 'tmp', 'usr', 'var'];
 
@@ -252,7 +252,7 @@ describe('the machine a review cleans its text of', () => {
   });
 });
 
-describe('withOnePlaceMark', () => {
+describe('equalButForPlaceMarks', () => {
   /** The machine as a reader of a copy of the ledger knows it: the worktree, and no other place of the run. */
   const unknown = (machine: MachineContext): MachineContext => ({ ...machine, checkpoint: '/tmp/copy/deep-review-checkpoint', gitCommon: '', engine: '' });
 
@@ -267,18 +267,27 @@ describe('withOnePlaceMark', () => {
         for (const clean of [publicWords, publicProse, publicCode]) {
           const [known, copied] = [clean(text, machine).text, clean(text, unknown(machine)).text];
           assert.notEqual(known, copied);
-          assert.equal(withOnePlaceMark(copied), withOnePlaceMark(known));
+          assert.ok(equalButForPlaceMarks(copied, known), `${copied}\n${known}`);
         }
       }
     }
-    assert.equal(withOnePlaceMark('reads \\<git>/config, then \\<checkpoint>/evidence/ab.'), 'reads <local path>, then <local path>.');
+    assert.ok(equalButForPlaceMarks('reads \\<git>/config, then \\<checkpoint>/evidence/ab.', 'reads \\<local path>, then \\<local path>.'));
   });
 
-  it('keeps a text with no mark, a name that only starts as .git does, and another tag', () => {
-    for (const text of ['', 'see src/a.ts:12.', 'see .gitignore, .github/workflows/ci.yml and widgets.git/config', 'a \\<details> tag']) assert.equal(withOnePlaceMark(text), text);
+  it('reads no mark in a name that only starts as .git does, and in another tag', () => {
+    for (const name of ['src/a.ts:12', '.gitignore', '.github/workflows/ci.yml', 'widgets.git/config', '\\<details>']) {
+      assert.ok(equalButForPlaceMarks(`see ${name} here`, `see ${name} here`), name);
+      assert.ok(!equalButForPlaceMarks(`see ${name} here`, 'see \\<local path> here'), name);
+    }
   });
 
   it('keeps a difference in the words next to a path', () => {
-    assert.notEqual(withOnePlaceMark('reads \\<git>/config twice'), withOnePlaceMark('reads \\<local path> once'));
+    assert.ok(!equalButForPlaceMarks('reads \\<git>/config twice', 'reads \\<local path> once'));
+  });
+
+  it('keeps a difference in the paths after one mark that the 2 texts have', () => {
+    assert.ok(!equalButForPlaceMarks('The hook `.git/hooks/pre-commit` runs.', 'The hook `.git/hooks/pre-push` runs.'));
+    assert.ok(!equalButForPlaceMarks('reads \\<checkpoint>/ledger.sqlite', 'reads \\<checkpoint>/evidence/a.json'));
+    assert.ok(equalButForPlaceMarks('reads \\<checkpoint>/ledger.sqlite', 'reads \\<checkpoint>/ledger.sqlite'));
   });
 });

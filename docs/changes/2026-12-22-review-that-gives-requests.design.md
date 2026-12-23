@@ -538,7 +538,7 @@ The script does not start a worker and does not read GitHub, as `place-of` does 
 
 The comparison with the recorded text of the post is the check of part 6 of the acceptance runs. It also shows a difference that the record cannot remove. One example is a file whose patch GitHub did not give to `publish`, but which the run froze. The section "Verification" names each such difference.
 
-A second example is the marks of local paths. The form writes a mark such as `<git>`, `<checkpoint>` or `<engine>` in the place of a path of the machine that posted, and the record does not hold these paths. Thus the comparison reads each of these marks as the same mark. One case can still show as a difference: a path of an engine that is inside the worktree, which the script gives as a path of the worktree.
+A second example is the marks of local paths. The form writes a mark such as `<git>`, `<checkpoint>` or `<engine>` in the place of a path of the machine that posted, and the record does not hold these paths. Thus the comparison reads each of these marks as the same mark. When the 2 texts have the same mark in one place, it also compares the paths after that mark. One case can still show as a difference: a path of an engine that is inside the worktree, which the script gives as a path of the worktree.
 
 ### TD12: The limits of the short texts are not in the schema
 

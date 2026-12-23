@@ -25,7 +25,7 @@ import { recordedAnswerOf, recordedAnswerSchemaV6, type WriterAnswer } from '../
 import { capitalized, counted, listed } from '../review/markdown.ts';
 import { findingMarker, lastLineMarker } from '../review/markers.ts';
 import { capturedFiles } from '../review/patch-files.ts';
-import { machineContextOf, withOnePlaceMark } from '../review/public-text.ts';
+import { equalButForPlaceMarks, machineContextOf } from '../review/public-text.ts';
 import { formOfReview } from '../review/publish.ts';
 import { placeFindings, recordedValuesOf } from '../review/pull-request-view.ts';
 import { rankedFindings } from '../review/state.ts';
@@ -197,7 +197,7 @@ interface PlacedText {
 /** The first line on which 2 texts differ in more than the marks of local paths, as lines that show each one there; null when there is none. */
 function firstDifference(name: string, posted: string, given: string): string[] | null {
   const [before, after] = [posted.split('\n'), given.split('\n')];
-  const at = before.findIndex((line, index) => index >= after.length || withOnePlaceMark(line) !== withOnePlaceMark(after[index]!));
+  const at = before.findIndex((line, index) => index >= after.length || !equalButForPlaceMarks(line, after[index]!));
   if (at === -1 && before.length === after.length) return null;
   const line = at === -1 ? before.length : at;
   const shown = (lines: readonly string[]): string => (line < lines.length ? JSON.stringify(lines[line]) : 'no such line');
