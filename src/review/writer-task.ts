@@ -14,7 +14,7 @@ import type { EvidenceStore } from '../evidence/store.ts';
 import { briefMarkdown, briefOf, passNames, type GapFacts } from './brief.ts';
 import { heldConditions, type ReportCheckInput } from './explanation-checks.ts';
 import { checkedAnswers, checkedWrittenAnswers, decisionFactsOf, findingsLeftAsIs, findingsToExplain, isMajor, isShortPart, mergeAnswers, mergedForRun, partNameOf, reportCheckInputOf, requireReview, reviewLanguage, shortPartFields, writesReview } from './explanation.ts';
-import { counted, findingWords, inlineText } from './markdown.ts';
+import { counted, findingWords, idList, inlineText } from './markdown.ts';
 import { fenceFor } from './prompts.ts';
 import { publicCode, publicWords, type MachineContext } from './public-text.ts';
 import { decisionCountsOf, leftNoticeOf, reviewCountsOf } from './pull-request-view.ts';
@@ -240,9 +240,6 @@ function droppedPartWords(part: DroppedPart, version: ExplanationVersion): strin
   if (part.part === 'not-examined') return 'notExamined';
   return partNameOf(part);
 }
-
-/** A list of ids in a sentence. */
-const idList = (ids: readonly string[]): string => ids.join(', ');
 
 /**
  * What an answer of version 2 is asked beyond the findings it explains

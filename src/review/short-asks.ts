@@ -16,11 +16,10 @@ import type { ScopeState } from '../checkpoint/events.ts';
 import { heldConditions, maxShortLook } from './explanation-checks.ts';
 import { decisionFactsOf, findingsToExplain, shortCheckInputOf } from './explanation.ts';
 import { englishModals, englishNames, koreanNames, primarySubtag, sentenceWords, shortLimits } from './language-rules.ts';
-import { counted } from './markdown.ts';
+import { counted, idList } from './markdown.ts';
 import { requestsWords, type RequestsWords } from './requests-words.ts';
 import type { ShortField } from './vocabulary.ts';
 
-const idList = (ids: readonly string[]): string => ids.join(', ');
 const quoted = (words: readonly string[]): string => words.map((word) => `"${word}"`).join(', ');
 
 /** The limit of one short text in words, from the limits the engine counts; the words of a sentence only in English, which alone has that limit. */

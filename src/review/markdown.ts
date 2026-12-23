@@ -21,6 +21,9 @@ export const counted = (n: number, one: string, many: string): string => `${Stri
 /** Words in a list, the last two joined by the conjunction, `and` unless another is given, and any before them by commas. */
 export const listed = (words: readonly string[], conjunction = 'and'): string => (words.length <= 2 ? words.join(` ${conjunction} `) : `${words.slice(0, -1).join(', ')} ${conjunction} ${words.at(-1)!}`);
 
+/** A list of ids in a sentence. */
+export const idList = (ids: readonly string[]): string => ids.join(', ');
+
 /** Text with its first character in upper case, to start a sentence. */
 export const capitalized = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
