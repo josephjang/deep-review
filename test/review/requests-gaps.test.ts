@@ -71,6 +71,50 @@ describe('the lines of the gaps (R10)', () => {
       '- deep-review ran no check of the repository, such as a test or a build.',
     ]);
   });
+
+  describe('that no verifier examined', () => {
+    const long = shortAnswer({ findings: [{ ...shortFix, title: `${'x'.repeat(70_000)}.` }, shortAsk] });
+    /** The run with `groups` of the sweep, each left with no verifier, and `merged` as members of RIPPLE-1, which is finding 1; `first` leaves the group of RIPPLE-1 with no verifier too. */
+    const unexamined = (groups: readonly (readonly string[])[], { merged = [], first = false }: { readonly merged?: readonly string[]; readonly first?: boolean } = {}): RunState => {
+      const base = requestsRun().fold();
+      const review = base.review!;
+      const plan = groups.map((candidateIds, index) => ({ id: `g${String(index + 1)}`, candidateIds: [...candidateIds] }));
+      return {
+        ...base,
+        review: {
+          ...review,
+          candidates: first ? { ...review.candidates, 'RIPPLE-1': { ...review.candidates['RIPPLE-1']!, verdict: null, unverified: true } } : review.candidates,
+          plans: { ...review.plans, 'sweep-verification': plan },
+          unverifiedGroups: { verification: first ? { g1: 'the attempts failed' } : {}, 'sweep-verification': Object.fromEntries(plan.map(({ id }) => [id, 'the attempts failed'])) },
+          ranking: review.ranking!.filter(({ id }) => !merged.includes(id)).map((finding) => (finding.id === 'RIPPLE-1' ? { ...finding, members: [...merged] } : finding)),
+          decisions: review.decisions!.filter(({ id }) => !merged.includes(id)),
+        } as RunState['review'],
+      };
+    };
+    const unexaminedOf = (state: RunState, answer: typeof long | null = null): string[] => itemsOf(requestsOf(state, answer).body).filter((line) => /not examine[ d]/.test(line));
+
+    it('name a finding one time when 2 candidates of one group merged into it', () => {
+      assert.deepEqual(unexaminedOf(unexamined([['SWEEP-1', 'SWEEP-2']], { merged: ['SWEEP-1', 'SWEEP-2'] })), ['- deep-review did not examine one part of the evidence of this finding: 1.']);
+    });
+
+    it('are one line for the findings of 2 groups, in their order, and one count of the other defects', () => {
+      assert.deepEqual(unexaminedOf(unexamined([['SWEEP-1'], ['SWEEP-2']])), ['- deep-review did not examine the evidence of these findings: 2, 3.']);
+      const others = itemsOf(requestsOf(unexamined([['SWEEP-1', 'OTHER-1'], ['SWEEP-2', 'OTHER-2', 'OTHER-3']]), null).body);
+      assert.deepEqual(others.filter((line) => line.includes('other possible')), ['- deep-review did not examine 3 other possible defects.']);
+    });
+
+    it('name and count a finding one time when 2 groups have a candidate of it', () => {
+      const both = unexamined([['SWEEP-1'], ['SWEEP-2']], { merged: ['SWEEP-1', 'SWEEP-2'] });
+      assert.deepEqual(unexaminedOf(both), ['- deep-review did not examine one part of the evidence of this finding: 1.']);
+      assert.deepEqual(unexaminedOf(both, long), ['- Findings with evidence not examined: 1.']);
+    });
+
+    it('count a finding one time when its own candidate is in one group and a merged one in another', () => {
+      const own = unexamined([['SWEEP-1', 'SWEEP-2']], { merged: ['SWEEP-2'], first: true });
+      assert.deepEqual(unexaminedOf(own), ['- deep-review did not examine the evidence of these findings: 1, 2.', '- deep-review did not examine one part of the evidence of this finding: 1.']);
+      assert.deepEqual(unexaminedOf(own, long), ['- Findings with evidence not examined: 2.']);
+    });
+  });
 });
 
 describe('the line of the related repositories (R3)', () => {
