@@ -536,7 +536,11 @@ export type FindingKind = (typeof findingKinds)[number];
  * pull request): in a comment on its line, or in the body of the review;
  * and, for a minor finding that a setting of the minor findings moves
  * (R2, R10, TD2 of the minor findings in the posted review), in the list
- * of the minor findings, in full, or not in the review, with a count.
+ * of the minor findings, in full, or not in the review, with a count. In
+ * the form `requests`, a finding of any severity that the review asks
+ * nothing about is not in the review either, and the count lines count it
+ * (R9, R17 of the review that gives requests); the exception of R9, a
+ * finding whose result the change accepts, is in the body.
  */
 export const findingPlaces = ['line', 'body', 'minor-list', 'not-in-the-review'] as const;
 export type FindingPlace = (typeof findingPlaces)[number];
