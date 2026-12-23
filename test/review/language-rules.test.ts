@@ -96,13 +96,13 @@ describe('languageFailures', () => {
     assert.deepEqual(languageFailures('Two writers close the files, and the prefix passes.', 'en'), [], 'a plural without "the", and a word that ends in a part of a name');
     assert.deepEqual(languageFailures('A writer closes the file, and a finder of files reads it.', 'en'), [], 'without "the" the 2 words are words of the repository');
     for (const name of koreanNames) {
-      for (const after of ['', '이', '를', '에서는', '으로도', '에게서', '께서', '로서', '이란', '이나', '이라도', '입니다', '이며', '이라는', '이지만', '이었습니다', '인']) assert.deepEqual(languageFailures(`여기서 ${name}${after} 봅니다.`, 'ko'), ['name'], `${name}${after}`);
+      for (const after of ['', '이', '를', '에서는', '으로도', '에게서', '께서', '로서', '이란', '이나', '이라도', '입니다', '이며', '이라는', '이지만', '이었습니다', '인', '뿐', '만큼', '마저', '대로', '에겐', '이야말로', '이든지', '이었던', '임', '이거나', '이면서', '이에요', '이기']) assert.deepEqual(languageFailures(`여기서 ${name}${after} 봅니다.`, 'ko'), ['name'], `${name}${after}`);
       assert.deepEqual(languageFailures(`여기서 새${name} 봅니다.`, 'ko'), [], `새${name} is a different word`);
       assert.deepEqual(languageFailures(`여기서 ${name}판 봅니다.`, 'ko'), [], `${name}판 is a different word`);
       assert.deepEqual(languageFailures(`Read ${name} here.`, 'en'), []);
     }
-    for (const text of ['작업자란 말입니다.', '작업자였습니다.', '작업자하고 봅니다.']) assert.deepEqual(languageFailures(text, 'ko'), ['name'], text);
-    for (const text of ['병합합니다.', '병합하면 멈춥니다.', '병합하고 멈춥니다.', '병합됩니다.', '댓글란에 씁니다.']) assert.deepEqual(languageFailures(text, 'ko'), [], `${text} has a different word`);
+    for (const text of ['작업자란 말입니다.', '작업자였습니다.', '작업자하고 봅니다.', '작업자예요.', '작업자였던 것입니다.']) assert.deepEqual(languageFailures(text, 'ko'), ['name'], text);
+    for (const text of ['병합합니다.', '병합하면 멈춥니다.', '병합하고 멈춥니다.', '병합됩니다.', '댓글란에 씁니다.', '병합기를 씁니다.']) assert.deepEqual(languageFailures(text, 'ko'), [], `${text} has a different word`);
   });
 
   it('fails no rule for the text of a code span and counts it as one word', () => {
