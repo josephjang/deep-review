@@ -577,9 +577,7 @@ function completeBlock(page: Page, finding: FindingView, say: Speaker, surface: 
   else if (openQuestion(finding) || openDeparture(finding)) condition = fixed.completeWhen.answer;
   else if (editsNow(finding) && done !== null) condition = sentenceText(say.prose(done));
   else return [];
-  // The words before the condition are in bold, as each label is.
-  const [lead] = fixed.complete[surface].split('{condition}');
-  return [`${bold(lead!.trimEnd())} ${condition}`];
+  return [`${bold(fixed.complete[surface])} ${condition}`];
 }
 
 /** What a finding loses to fit: nothing, what a comment loses, or for one in the body its text, which leaves its first line and its place. */

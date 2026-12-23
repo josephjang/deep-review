@@ -147,7 +147,7 @@ export interface RequestsWords {
   readonly ruledOut: Counted;
   readonly lineNotes: Readonly<Record<LineNote, string>>;
   readonly codePlace: string;
-  /** The last text of a finding, for one with a thread and for one in the body, before its condition. */
+  /** The label of the last text of a finding, for one with a thread and for one in the body, which its condition follows. */
   readonly complete: Readonly<Record<'thread' | 'body', string>>;
   /** The conditions that code writes: for a question and an open fix against a rule, after an answer, and after a rejected fix. */
   readonly completeWhen: Readonly<Record<'answer' | 'answer-edits' | 'rejected', string>>;
@@ -389,7 +389,7 @@ const english: RequestsWords = {
     'no-place': 'This finding has no place in the repository.',
   },
   codePlace: 'Code: {place}.',
-  complete: { thread: 'Close this thread when {condition}', body: 'This finding is complete when {condition}' },
+  complete: { thread: 'Close this thread when', body: 'This finding is complete when' },
   completeWhen: {
     answer: 'the answer is on the record of the run.',
     'answer-edits': 'the branch has the change of option {n}.',
@@ -607,7 +607,7 @@ const korean: RequestsWords = {
     'no-place': '저장소에 해당하는 위치가 없습니다.',
   },
   codePlace: '코드: {place}.',
-  complete: { thread: '이 스레드를 닫는 조건: {condition}', body: '이 지적 사항의 완료 조건: {condition}' },
+  complete: { thread: '이 스레드를 닫는 조건:', body: '이 지적 사항의 완료 조건:' },
   completeWhen: {
     answer: '답변이 실행 기록에 있습니다.',
     'answer-edits': '선택지 {n}의 수정이 브랜치에 있습니다.',
