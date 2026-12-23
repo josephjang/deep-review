@@ -333,6 +333,26 @@ const unconfirmedFacts = (page: Page): readonly { readonly fact: string; readonl
 /** The numbers of findings, in order. */
 const numbered = (findings: readonly number[]): string => valueList([...findings].sort((a, b) => a - b).map(String));
 
+/**
+ * The gaps of the review, with one gap for all that no verifier examined
+ * (R10). The brief has one for each group of candidates, with a number for
+ * each candidate, so 2 groups can name one finding, and one group can name
+ * it 2 times. The joined gap is at the place of the first and names each
+ * finding one time.
+ */
+function gapsOf(page: Page): GapFacts[] {
+  const gaps = page.brief.notExamined.map((gap) => gap.facts);
+  const unverified = gaps.filter((gap) => gap.kind === 'unverified');
+  if (unverified.length === 0) return gaps;
+  const joined: GapFacts = {
+    kind: 'unverified',
+    findings: [...new Set(unverified.flatMap((gap) => gap.findings))],
+    merged: [...new Set(unverified.flatMap((gap) => gap.merged))],
+    others: unverified.reduce((total, gap) => total + gap.others, 0),
+  };
+  return gaps.flatMap((gap): GapFacts[] => (gap.kind !== 'unverified' ? [gap] : gap === unverified[0] ? [joined] : []));
+}
+
 /** The lines of a gap of the review (R10): none for a gap of the fix pass, which a review on a pull request does not have. */
 function gapLine(page: Page, gap: GapFacts, say: Speaker): string[] {
   const { fixed, words } = page;
@@ -373,9 +393,7 @@ function gapLine(page: Page, gap: GapFacts, say: Speaker): string[] {
 }
 
 /** The lines of the gaps in the shortest form (R16): the count of each kind whose line has a name, a path or a pattern, then each fixed line. */
-function gapCountLines(page: Page): string[] {
-  const { fixed } = page;
-  const gaps = page.brief.notExamined.map((gap) => gap.facts);
+function gapCountLines({ fixed }: Page, gaps: readonly GapFacts[]): string[] {
   const sum = (count: (gap: GapFacts) => number): number => gaps.reduce((total, gap) => total + count(gap), 0);
   const counts: Readonly<Record<keyof RequestsWords['gapCounts'], number>> = {
     excluded: sum((gap) => (gap.kind === 'excluded' ? gap.count : 0)),
@@ -395,7 +413,7 @@ function gapCountLines(page: Page): string[] {
 /** "What this review did not examine" (R10): a line for each gap, the line of the checks, and each fact of the risk that is not confirmed. */
 function gapLines(page: Page, say: Speaker): string[][] {
   const { fixed } = page;
-  const gaps = page.shortest ? gapCountLines(page) : page.brief.notExamined.flatMap((gap) => gapLine(page, gap.facts, say));
+  const gaps = page.shortest ? gapCountLines(page, gapsOf(page)) : gapsOf(page).flatMap((gap) => gapLine(page, gap, say));
   const facts = page.shortest ? [] : unconfirmedFacts(page).map((entry, index) => {
     const written = page.short.risk?.[index];
     const text = written === undefined ? `${fixed.recordedLabel} ${say.sentence(entry.fact)} ${say.sentence(entry.effect)}` : sentenceText(say.prose(written));

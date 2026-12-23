@@ -335,7 +335,7 @@ The change (R6) and the places to look (R8) come from the piece `short-change` a
 
 "To do" (R7) reads `needOf` for each finding that the review asks about. The value of `needOf` gives the kind of the request, and the value `nothing` gives a fix. The heading reads the same kinds. The 2 paragraphs below the list and the line of the checks read the field `fixPass` of the input. For the value `continued`, they give the words of Table 8 of the requirements for a run that continued into its fix pass. The paragraph about how to answer gives the command that the form `report` gives.
 
-"What this review did not examine" (R10) reads the gaps of the brief of the run as data, and then the piece `short-risk`.
+"What this review did not examine" (R10) reads the gaps of the brief of the run as data, and then the piece `short-risk`. The brief has one gap for each group of candidates that no verifier examined. The form joins them into one gap that names each finding one time. The brief and the form `report` keep one gap for each group.
 
 The last part gives the last line, the line of the related repositories and the marker of the publication. The 2 forms use the same function for the marker. The line of the related repositories gives the same facts as in the form `report`, with the words of the new table.
 
