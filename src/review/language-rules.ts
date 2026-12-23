@@ -77,10 +77,10 @@ const englishContraction = /\b(?:\p{L}+n['’]t|\p{L}+['’](?:re|ll|ve|d)|I['�
 export const englishNames = ['verifier', 'decider', 'assessor', 'fixer', 'the finder', 'the writer', 'fix pass', 'left as is', 'the ledger', 'the checkpoint'] as const;
 
 /** The particles that follow a Korean noun, but for the copula. 란 follows a vowel alone, so 댓글란, the field of a comment, is a different word. 하고 after 병합 is the verb 병합하다. */
-const koreanCaseParticles = ['은', '는', '이', '가', '을', '를', '과', '와', '의', '에', '에서', '에게', '에게서', '한테', '한테서', '께', '께서', '로', '으로', '로서', '으로서', '로써', '으로써', '도', '만', '까지', '부터', '보다', '마다', '처럼', '조차', '밖에', '나', '라도', '들', '(?<![글합])란', '랑', '(?<!병합)하고', '든', '야'];
+const koreanCaseParticles = ['은', '는', '이', '가', '을', '를', '과', '와', '의', '에', '에서', '에게', '에게서', '한테', '한테서', '께', '께서', '로', '으로', '로서', '으로서', '로써', '으로써', '도', '만', '까지', '부터', '보다', '마다', '처럼', '조차', '밖에', '나', '라도', '들', '(?<![글합])란', '랑', '(?<!병합)하고', '든', '든지', '야', '야말로', '뿐', '만큼', '마저', '대로', '에겐'];
 
-/** The forms of the copula 이다 after a noun, which Korean grammar counts among the particles. A form such as 이며 is here without its 이, which is one of the particles above, because the form has no 이 after a vowel, as in 작업자며. */
-const koreanCopula = ['입니다', '입니까', '다', '며', '고', '면', '라면', '라는', '라고', '라서', '어서', '여서', '지만', '므로', '인', '인데', '인지', '일', '었습니다', '였습니다', '었다', '였다'];
+/** The forms of the copula 이다 after a noun, which Korean grammar counts among the particles. A form such as 이며 is here without its 이, which is one of the particles above, because the form has no 이 after a vowel, as in 작업자며. 기 is here only after 이, so 병합기, a machine that merges, is a different word. */
+const koreanCopula = ['입니다', '입니까', '다', '며', '고', '면', '라면', '라는', '라고', '라서', '어서', '여서', '지만', '므로', '인', '인데', '인지', '일', '었습니다', '였습니다', '었다', '였다', '었던', '였던', '임', '거나', '면서', '에요', '예요', '(?<=이)기'];
 
 /** What can follow a Korean noun in the same word: its particles, none or more, with the copula among them. A verb made from the noun, such as 병합하다, is a different word, so no form of 하다 or 되다 is here. */
 const koreanParticles = `(?:${[...koreanCaseParticles, ...koreanCopula].join('|')})*`;
