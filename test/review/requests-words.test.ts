@@ -89,6 +89,9 @@ describe('the name of a refuted candidate (Table 7)', () => {
       ['See an refuted RIPPLE-2 candidate.', 'See a ruled-out possible defect.'],
       ['See the RIPPLE-2 candidates.', 'See the ruled-out possible defects.'],
       ['The check refuted RIPPLE-2.', 'The check refuted a ruled-out possible defect.'],
+      ['The test that refuted RIPPLE-2 stays.', 'The test that refuted ruled-out possible defect stays.'],
+      ['This refuted RIPPLE-2.', 'This refuted ruled-out possible defect.'],
+      ['The 2 tests each refuted RIPPLE-2.', 'The 2 tests each refuted ruled-out possible defect.'],
       ['See the line of RIPPLE-2\'s guard and a RIPPLE-2-like one.', 'See the line of a ruled-out possible defect\'s guard and a ruled-out possible defect-like one.'],
     ] as const) assert.equal(named(text, 'en'), expected);
   });

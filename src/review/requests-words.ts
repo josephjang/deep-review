@@ -649,10 +649,12 @@ export const requestsWords = (language: string): RequestsWords => requestsWordTa
  * The word for `refuted` that a writer put before an id, as in `the
  * refuted DESIGN-1` or `the refuted candidate DESIGN-1`, which the name of
  * this form takes in. In English only after a word that determines the
- * noun, since `the check refuted DESIGN-1` has a verb there.
+ * noun and cannot be the subject of a verb, since `the check refuted
+ * DESIGN-1`, `the check that refuted DESIGN-1` and `this refuted DESIGN-1`
+ * have a verb there, which must stay.
  */
 const refutedBefore = {
-  en: /(?<=\b(?:the|a|an|this|that|its|our|their|each|every|another|any|no)\s+)refuted\s+(?=(?:(?:candidate|finding)\s+)?$)/i,
+  en: /(?<=\b(?:the|a|an|its|our|their|every|no)\s+)refuted\s+(?=(?:(?:candidate|finding)\s+)?$)/i,
   ko: /(?<!\p{Script=Hangul})반박된\s*(?=(?:(?:후보|지적\s*사항)\s*)?$)/u,
 } as const satisfies Readonly<Record<keyof typeof requestsWordTables, RegExp>>;
 
