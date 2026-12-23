@@ -72,6 +72,8 @@ describe('languageFailures', () => {
       assert.deepEqual(languageFailures(`${name.toUpperCase()} is here.`, 'en'), ['name'], name);
       assert.deepEqual(languageFailures(`이것은 ${name} 입니다.`, 'ko'), [], `${name} is a name of the English list`);
     }
+    for (const text of ['The 2 verifiers disagree.', 'The finders report it.', 'The deciders stop.', 'The fix passes change the file.', 'The writers of the library stop.']) assert.deepEqual(languageFailures(text, 'en'), ['name'], `${text} has the plural of a name`);
+    assert.deepEqual(languageFailures('Two writers close the files, and the prefix passes.', 'en'), [], 'a plural without "the", and a word that ends in a part of a name');
     assert.deepEqual(languageFailures('A writer closes the file, and a finder of files reads it.', 'en'), [], 'without "the" the 2 words are words of the repository');
     for (const name of koreanNames) {
       for (const after of ['', '이', '를', '에서는', '으로도', '에게서', '께서', '로서', '이란', '이나', '이라도', '입니다', '이며', '이라는', '이지만', '이었습니다', '인']) assert.deepEqual(languageFailures(`여기서 ${name}${after} 봅니다.`, 'ko'), ['name'], `${name}${after}`);
