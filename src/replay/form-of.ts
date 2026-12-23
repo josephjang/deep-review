@@ -32,6 +32,7 @@ import { readRecordedRun } from './decider.ts';
 import { ReplayRefusedError } from './errors.ts';
 import { postedRunOf, type PostedRun } from './posted.ts';
 import { writeWhole } from './run.ts';
+import { writerFactsFileName } from './writer.ts';
 
 /** What the script reads: the checkpoint, the run and the form; a clone with the commits of the change, or null; the file of a kept answer of version 6, or null; and the directory for the text, or null. */
 export interface FormOfOptions {
@@ -94,19 +95,44 @@ export function textInView(text: string): string {
   return depth === 0 ? shown + text.slice(from) : shown;
 }
 
-/** The answer of version 6 in the file that `npm run replay-writer` wrote; refused when it is not one, or when it explains a finding that the run did not rank. */
-function answerOfFile(path: string, posted: PostedRun): WriterAnswer {
-  if (!existsSync(path)) throw new ReplayRefusedError(`--answer names no file: ${path}`);
-  let read: unknown;
+/** What the script reads of the facts of a replay of the writer: the run that it replayed. */
+const replayFactsSchema = z.looseObject({ run: z.string().optional() });
+
+/** The parsed JSON of the file `path`, refused when the file is no JSON. */
+function jsonOf(path: string): unknown {
   try {
-    read = JSON.parse(readFileSync(path, 'utf8'));
+    return JSON.parse(readFileSync(path, 'utf8')) as unknown;
   } catch (error) {
     throw new ReplayRefusedError(`${path} is not JSON: ${error instanceof Error ? error.message : String(error)}`);
   }
-  const parsed = recordedAnswerSchemaV6.safeParse(read);
+}
+
+/** The run that the facts of the replay in `directory` name, or null when it has no facts, as for a kept answer that a person copied alone, or when they name no run. */
+function replayedRunOf(directory: string): string | null {
+  const path = join(directory, writerFactsFileName);
+  if (!existsSync(path)) return null;
+  const facts = replayFactsSchema.safeParse(jsonOf(path));
+  if (!facts.success) throw new ReplayRefusedError(`${path} is not the facts of a replay of the writer: ${z.prettifyError(facts.error)}`);
+  return facts.data.run ?? null;
+}
+
+/**
+ * The answer of version 6 in the file that `npm run replay-writer` wrote.
+ * Refused when it is not one; when the facts of the replay, in the same
+ * directory, name another run; and when the answer or its short texts name
+ * a finding that the run did not rank. The ids alone do not tell 2 runs
+ * apart, since most runs have a finding such as SCAN-1.
+ */
+function answerOfFile(path: string, posted: PostedRun): WriterAnswer {
+  if (!existsSync(path)) throw new ReplayRefusedError(`--answer names no file: ${path}`);
+  const parsed = recordedAnswerSchemaV6.safeParse(jsonOf(path));
   if (!parsed.success) throw new ReplayRefusedError(`${path} is not a kept answer of version 6, which npm run replay-writer writes with --version 6: ${z.prettifyError(parsed.error)}`);
+  const directory = dirname(path);
+  const replayed = replayedRunOf(directory);
+  if (replayed !== null && replayed !== posted.run.id) throw new ReplayRefusedError(`${directory} holds a replay of run ${replayed}, not of run ${posted.run.id}`);
   const ranked = new Set(rankedFindings(posted.reviewed.review!).map((entry) => entry.finding.id));
-  const strange = parsed.data.findings.map((finding) => finding.id).filter((id) => !ranked.has(id));
+  const { findings, short } = parsed.data;
+  const strange = [...new Set([...findings, ...short.findings, ...short.accepted].map(({ id }) => id))].filter((id) => !ranked.has(id));
   if (strange.length > 0) throw new ReplayRefusedError(`${path} explains ${strange.join(', ')}, which run ${posted.run.id} did not rank, so it is the answer of another run`);
   return parsed.data;
 }

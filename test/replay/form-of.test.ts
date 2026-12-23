@@ -6,7 +6,7 @@ import { describe, it, type TestContext } from 'node:test';
 import { ledgerFileName } from '../../src/checkpoint/ledger.ts';
 import { ReplayRefusedError } from '../../src/replay/errors.ts';
 import { formOfLines, formOfRecorded, textInView, type FormOfOptions, type FormOfResult } from '../../src/replay/form-of.ts';
-import { replayWriter, writerAnswerFileName, writerKeptAnswerFileName } from '../../src/replay/writer.ts';
+import { replayWriter, writerAnswerFileName, writerFactsFileName, writerKeptAnswerFileName } from '../../src/replay/writer.ts';
 import type { Script } from '../helpers/fake-runtime.ts';
 import { fakeGhHeld } from '../helpers/fake-gh.ts';
 import { found } from '../helpers/fix-pass-fixture.ts';
@@ -170,6 +170,29 @@ describe('form-of', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
     assert.ok(absent.includes('Recorded during the review:') && !absent.includes('cannot explain this'), absent);
   });
 
+  it('refuses a kept answer whose facts name another run, also when each id is common, and one that names a finding that the run did not rank in any part', async (t) => {
+    const { box, runId } = await postedRun(t, 'report');
+    const withFacts = (name: string, facts: string): string => {
+      const path = answerFile(box, name, keptAnswer());
+      writeFileSync(join(box.directory, name, writerFactsFileName), facts);
+      return path;
+    };
+    const other = '00000000-0000-4000-8000-000000000000';
+    refuses(() => formOf(box, 'requests', { answer: withFacts('other', JSON.stringify({ run: other })) }), new RegExp(`holds a replay of run ${other}, not of run ${runId}`));
+    refuses(() => formOf(box, 'requests', { answer: withFacts('no-json', '{') }), /facts\.json is not JSON/);
+    refuses(() => formOf(box, 'requests', { answer: withFacts('no-facts', '[]') }), /facts\.json is not the facts of a replay of the writer/);
+    // The facts of this run, facts that name no run, and no facts, as for a file that a person copied alone.
+    for (const answer of [withFacts('same', JSON.stringify({ run: runId })), withFacts('no-run', '{}'), answerFile(box, 'alone', keptAnswer())]) assert.equal(formOf(box, 'requests', { answer }).texts.length, 3);
+
+    const short = keptAnswer().short as Record<string, unknown>;
+    const parts = {
+      findings: keptAnswer({ findings: [{ id: 'SCAN-9', unexplained: true, reason: 'the reason.' }] }),
+      'short-findings': keptAnswer({ short: { ...short, findings: [{ id: 'SCAN-9', title: 'A title', problem: 'A problem.', unconfirmed: null, fix: null, ask: null }] } }),
+      'short-accepted': keptAnswer({ short: { ...short, accepted: [{ id: 'SCAN-9', text: 'A text.' }] } }),
+    };
+    for (const [name, answer] of Object.entries(parts)) refuses(() => formOf(box, 'requests', { answer: answerFile(box, name, answer) }), /explains SCAN-9, which run .* did not rank/);
+  });
+
   it('refuses a form that is no value of the setting, and a run with no posted review', async (t) => {
     const { box } = await minorRun(t, {});
     refuses(() => formOf(box, 'all'), /--form takes report or requests; not "all"/);
@@ -206,6 +229,6 @@ describe('form-of with the kept answer of a replay of the writer', { timeout: 90
     refuses(() => formOf(box, 'report', { answer: join(output, writerKeptAnswerFileName) }), /--answer is for the form requests/);
     const other = JSON.parse(readFileSync(join(output, writerKeptAnswerFileName), 'utf8')) as { findings: Record<string, unknown>[] };
     writeFileSync(join(box.directory, 'other.json'), JSON.stringify({ ...other, findings: other.findings.map((finding) => ({ ...finding, id: 'SCAN-9' })) }));
-    refuses(() => formOf(box, 'requests', { answer: join(box.directory, 'other.json') }), /explains SCAN-9, SCAN-9, which run .* did not rank/);
+    refuses(() => formOf(box, 'requests', { answer: join(box.directory, 'other.json') }), /explains SCAN-9, which run .* did not rank/);
   });
 });
