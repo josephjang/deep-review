@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { homedir } from 'node:os';
 import { describe, it } from 'node:test';
-import { machineContextOf, publicCode, publicProse, publicWords, type MachineContext } from '../../src/review/public-text.ts';
+import { machineContextOf, publicCode, publicProse, publicWords, withOnePlaceMark, type MachineContext } from '../../src/review/public-text.ts';
 
 const rootEntries = ['bin', 'etc', 'home', 'private', 'tmp', 'usr', 'var'];
 
@@ -249,5 +249,36 @@ describe('the machine a review cleans its text of', () => {
     const machine = machineContextOf({ ...places, worktree: 'D:\\work\\repo', checkpoint: 'D:\\work\\repo\\.git\\deep-review-checkpoint', gitCommon: 'D:\\work\\repo\\.git', engine: 'c:\\tools\\deep-review', environment: { SystemDrive: 'C:' }, platform: 'win32', readDirectory: (directory) => (read.push(directory), entries[directory] ?? []) });
     assert.deepEqual(read, ['C:\\', 'D:\\']);
     assert.deepEqual(machine.rootEntries, ['c', 'd', 'Users', 'Windows', 'work']);
+  });
+});
+
+describe('withOnePlaceMark', () => {
+  /** The machine as a reader of a copy of the ledger knows it: the worktree, and no other place of the run. */
+  const unknown = (machine: MachineContext): MachineContext => ({ ...machine, checkpoint: '/tmp/copy/deep-review-checkpoint', gitCommon: '', engine: '' });
+
+  it('makes the cleaning with and without the places of the run equal, for words and for code, with the text around each path kept', () => {
+    const texts = (repo: string): string[] => [
+      `reads ${repo}/.git/config, then ${repo}/.git/deep-review-checkpoint/evidence/ab.`,
+      `(${repo}/.git) and ${repo}/.git/a__b__c/*.ts`,
+      `\`cat ${repo}/.git/hooks/pre-commit\` ran /home/ada/.claude/plugins/cache/deep-review/engine/main.mjs!`,
+    ];
+    for (const machine of [linked, main]) {
+      for (const text of texts('/home/ada/src/repo')) {
+        for (const clean of [publicWords, publicProse, publicCode]) {
+          const [known, copied] = [clean(text, machine).text, clean(text, unknown(machine)).text];
+          assert.notEqual(known, copied);
+          assert.equal(withOnePlaceMark(copied), withOnePlaceMark(known));
+        }
+      }
+    }
+    assert.equal(withOnePlaceMark('reads \\<git>/config, then \\<checkpoint>/evidence/ab.'), 'reads <local path>, then <local path>.');
+  });
+
+  it('keeps a text with no mark, a name that only starts as .git does, and another tag', () => {
+    for (const text of ['', 'see src/a.ts:12.', 'see .gitignore, .github/workflows/ci.yml and widgets.git/config', 'a \\<details> tag']) assert.equal(withOnePlaceMark(text), text);
+  });
+
+  it('keeps a difference in the words next to a path', () => {
+    assert.notEqual(withOnePlaceMark('reads \\<git>/config twice'), withOnePlaceMark('reads \\<local path> once'));
   });
 });

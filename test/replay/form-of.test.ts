@@ -8,6 +8,7 @@ import type { ExplanationVersion } from '../../src/checkpoint/review-fold.ts';
 import { ReplayRefusedError } from '../../src/replay/errors.ts';
 import { formOfLines, formOfRecorded, textInView, type FormOfOptions, type FormOfResult } from '../../src/replay/form-of.ts';
 import { replayVersionsOf, replayWriter, writerAnswerFileName, writerFactsFileName, writerKeptAnswerFileName } from '../../src/replay/writer.ts';
+import type { PublishOptions } from '../../src/review/publish.ts';
 import type { Script } from '../helpers/fake-runtime.ts';
 import { fakeGhHeld } from '../helpers/fake-gh.ts';
 import { found } from '../helpers/fix-pass-fixture.ts';
@@ -26,19 +27,26 @@ const contextScript: Script = {
   triage: { output: { ...(minorScript.triage as { readonly output: Record<string, unknown> }).output, candidates: [found('src/a.ts', 7, 'other ends with no guard'), found('src/b.ts', 1, 'b calls parse without importing it')] } },
 };
 
-/** A run of pull request #42 whose review is posted in the form `form`, with what GitHub got. */
-async function postedRun(t: TestContext, form: 'report' | 'requests', change: Script = minorScript): Promise<{ box: ReviewSandbox; runId: string; body: string; comments: readonly { readonly path: string; readonly line: number; readonly body: string }[] }> {
+/** A run of pull request #42 whose review is posted in the form `form`, by a `publish` with `options`, with what GitHub got. */
+async function postedRun(t: TestContext, form: 'report' | 'requests', change: Script | ((box: ReviewSandbox) => Script) = minorScript, options: Partial<PublishOptions> = {}): Promise<{ box: ReviewSandbox; runId: string; body: string; comments: readonly { readonly path: string; readonly line: number; readonly body: string }[] }> {
   const { box, runId } = await minorRun(t, { 'publish.form': form }, change);
   // GitHub gives the patch of each file as git makes it, which is what the run froze.
   const files = patchedFiles.map((file) => ({ ...file, patch: git(box.repo, 'diff', 'HEAD~1', 'HEAD', '--', file.filename).replace(/^[\s\S]*?(?=^@@ )/m, '').trimEnd() }));
   const { gh, script: held } = publishGh(t, publishSteps(box, { files }));
-  assert.equal(publishWith(box, gh, { runId }).outcome.kind, 'posted');
+  assert.equal(publishWith(box, gh, { runId, ...options }).outcome.kind, 'posted');
   const { body, comments } = fakeGhHeld(held)[0] as unknown as { body: string; comments: { path: string; line: number; body: string }[] };
   return { box, runId, body, comments };
 }
 
 /** The review of the run of `box` in `form`. */
 const formOf = (box: ReviewSandbox, form: string, change: Partial<FormOfOptions> = {}): FormOfResult => formOfRecorded({ checkpoint: box.checkpoint.root, run: change.run ?? box.run().id, form, tree: box.repo, answer: null, output: null, environment: {}, ...change });
+
+/** The review of `minorRun` whose SCAN-1 has the detail `detail`, which the review posts as the recorded words, since the writer gives no answer. */
+function detailScript(detail: string): Script {
+  const { output } = minorScript.triage as { readonly output: { readonly candidates: readonly Record<string, unknown>[] } };
+  const [first, ...rest] = output.candidates;
+  return { ...failedWriterScript, triage: { output: { ...output, candidates: [{ ...first, detail }, ...rest] } } };
+}
 
 /** The review of `minorRun` whose writer fails each attempt, so its explanation has no answer and drops each part. */
 const failedWriterScript: Script = { ...minorScript, writer: { exit: 1, stderr: 'boom' } };
@@ -82,7 +90,7 @@ describe('form-of', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
 
     const requests = formOf(box, 'requests');
     assert.deepEqual([requests.runId, requests.recorded, requests.given, requests.notes], [runId, 'requests', 'requests', []]);
-    assert.deepEqual(requests.compared, { places: [], difference: null });
+    assert.deepEqual(requests.compared, { places: [], difference: null, onlyPlaceMarks: false });
     assert.deepEqual(requests.texts.map(({ name, text }) => [name, text]), [
       ['the body', body],
       ['the comment of finding 1 (SCAN-1) on src/a.ts:2', comments[0]!.body],
@@ -104,7 +112,7 @@ describe('form-of', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
       const result = formOf(box, form);
       assert.equal(comments[0]!.line, 7);
       assert.match(comments[0]!.body, /does not change this line|not changed by this pull request/, 'the comment says that the pull request does not change its line');
-      assert.deepEqual(result.compared, { places: [], difference: null });
+      assert.deepEqual(result.compared, { places: [], difference: null, onlyPlaceMarks: false });
       assert.deepEqual(result.texts.map(({ text }) => text), [body, ...comments.map((comment) => comment.body)]);
     });
   }
@@ -172,6 +180,30 @@ describe('form-of', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
     assert.match(lines[at + 2]!, /^- This text: "/);
   });
 
+  for (const place of ['in the worktree', 'outside the worktree'] as const) {
+    it(`finds no difference from the post when only the marks of local paths differ, from a copy of the ledger, for a git directory ${place}`, async (t) => {
+      const elsewhere = temporaryDirectory(t, 'deep-review-form-of-');
+      const engine = join(elsewhere, 'engine');
+      const { box, runId, comments } = await postedRun(t, 'requests', (made) => {
+        const common = join(place === 'in the worktree' ? made.repo : elsewhere, '.git');
+        return detailScript(`reads ${join(common, 'config')} and ${join(common, 'deep-review-checkpoint', 'ledger.sqlite')} and ${join(engine, 'cli.js')} for ${join(made.repo, 'src', 'a.ts')}.`);
+      }, { engineEntry: join(engine, 'cli.js'), ...(place === 'in the worktree' ? {} : { gitCommon: join(elsewhere, '.git') }) });
+      assert.match(comments[0]!.body, /<git>.*<engine>.* for src/, comments[0]!.body);
+
+      // A copy next to the worktree, whose directory is no git directory though it holds the worktree.
+      const copy = join(box.directory, 'deep-review-checkpoint');
+      cpSync(box.checkpoint.root, copy, { recursive: true });
+      const result = formOf(box, 'requests', { checkpoint: copy, run: runId });
+      assert.deepEqual(result.compared, { places: [], difference: null, onlyPlaceMarks: true });
+      const { text } = result.texts[1]!;
+      assert.match(text, /<local path>.* for src/, 'the printed text is the rendered one, and a path of the worktree stays a path from its root');
+      assert.ok(!text.includes(box.directory) && !text.includes(elsewhere), text);
+      const lines = formOfLines(result, null);
+      assert.ok(lines.some((line) => line.startsWith('The text differs from the text of the post only in the marks of local paths, because ')), lines.slice(0, 8).join('\n'));
+      assert.ok(!lines.includes('The text is the same as the text of the post.'));
+    });
+  }
+
   it('reads each text of the writer from the file of --answer, also for a finding whose text the recorded explanation dropped', async (t) => {
     const { box } = await postedRun(t, 'report', failedWriterScript);
     const { explanation } = box.run();
@@ -190,7 +222,7 @@ describe('form-of', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
     const { box, body, comments } = await postedRun(t, 'requests', failedWriterScript);
     assert.equal(box.run().explanation!.answer, null, 'the record has no answer of the writer');
     const result = formOf(box, 'requests');
-    assert.deepEqual([result.recorded, result.given, result.compared], ['requests', 'requests', { places: [], difference: null }]);
+    assert.deepEqual([result.recorded, result.given, result.compared], ['requests', 'requests', { places: [], difference: null, onlyPlaceMarks: false }]);
     assert.deepEqual(result.texts.map(({ text }) => text), [body, ...comments.map((comment) => comment.body)]);
     assert.ok(comments[0]!.body.includes('Recorded during the review:'), comments[0]!.body);
 
@@ -263,7 +295,7 @@ describe('form-of with the kept answer of a replay of the writer', { timeout: 90
   it('gives the text of the post for a run with report, and refuses the form requests until a replay of the writer gave the short texts', async (t) => {
     const { box, runId, body, comments } = await postedRun(t, 'report');
     const report = formOf(box, 'report');
-    assert.deepEqual(report.compared, { places: [], difference: null });
+    assert.deepEqual(report.compared, { places: [], difference: null, onlyPlaceMarks: false });
     assert.deepEqual(report.texts.map(({ text }) => text), [body, ...comments.map((comment) => comment.body)]);
     refuses(() => formOf(box, 'requests'), /has no answer of version 6 in its record.*--version 6.*--answer/);
 

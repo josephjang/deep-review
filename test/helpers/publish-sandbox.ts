@@ -121,9 +121,10 @@ export const minorScript: Script = {
   decider: { output: deciderAnswer([{}, { decision: 'ask' }, { decision: 'leave' }]) },
 };
 
-/** A sandbox whose read-only run of pull request #42 reviewed `script`, by default `minorScript`, with `settings` given as flags, and the id of its run. */
-export async function minorRun(t: TestContext, settings: Readonly<Record<string, string>>, script: Script = minorScript): Promise<{ box: ReviewSandbox; runId: string }> {
-  const box = ReviewSandbox.forTest(t, script);
+/** A sandbox whose read-only run of pull request #42 reviewed `script`, by default `minorScript`, or what `script` gives for the sandbox, whose paths it can name, with `settings` given as flags, and the id of its run. */
+export async function minorRun(t: TestContext, settings: Readonly<Record<string, string>>, script: Script | ((box: ReviewSandbox) => Script) = minorScript): Promise<{ box: ReviewSandbox; runId: string }> {
+  const box = ReviewSandbox.forTest(t);
+  box.script(typeof script === 'function' ? script(box) : script);
   const flags = flagLayerOf([...dedicatedFlagValues({ runtime: 'claude', policy: {}, checks: null, executableArgs: [fakeClaude] }), ...Object.entries(settings).map(([name, value]) => parseSetFlag(`${name}=${JSON.stringify(value)}`))]);
   const configuration = configurationSource({ worktree: box.repo, locations: null, repositoryConfig: true, flags });
   const { gh } = fakeGhWith(t, [...reviewSteps(box), ...reviewSteps(box)]);
