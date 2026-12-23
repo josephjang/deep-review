@@ -4,7 +4,7 @@ import type { FixState } from '../../src/checkpoint/fix-state.ts';
 import type { VerdictRun } from '../../src/checkpoint/events.ts';
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import type { CandidateState } from '../../src/checkpoint/review-fold.ts';
-import { budgetStoppedRun, choicesShown, compareFindings, currentPhase, findingIdOf, hasCurrentReport, mergeRankInput, mergedResolution, nextPendingPhase, noFindingPastTheLast, ranAgain, rankedFindings, refuted, resolutionOf, reviewStatus, shownChoiceLines, survivors, workingList, type ReportFinding } from '../../src/review/state.ts';
+import { budgetStoppedRun, choicesShown, compareFindings, currentPhase, findingIdOf, hasCurrentReport, mergeRankInput, mergedResolution, nextPendingPhase, noFindingPastTheLast, openChoices, ranAgain, rankedFindings, refuted, resolutionOf, reviewStatus, shownChoiceLines, survivors, workingList, type ReportFinding } from '../../src/review/state.ts';
 import { baselined, configured, mergeRanked, ranked, reported, swept, triaged, verified, worker } from '../helpers/review-history.ts';
 
 const candidate = (id: string, angle: CandidateState['angle'], change: Partial<CandidateState> = {}): CandidateState => ({
@@ -162,6 +162,15 @@ describe('mergedResolution and the ranking order', () => {
     ]);
     assert.deepEqual(choicesShown(candidates, []), [{ verifiers: ['throw, or return null'], settled: null }, { verifiers: ['guard the helper, or not'], settled: null }]);
     assert.deepEqual(choicesShown([{ id: 'A-1', choice: 'x' }, { id: 'A-2', choice: 'x' }], [settled(['A-1'], 'X.')]), [{ verifiers: ['x'], settled: settled(['A-1'], 'X.') }], 'a choice an entry already shows is not shown again as unsettled');
+  });
+
+  it('gives as open the verifiers\' choices that no settled choice answers, each once', () => {
+    const candidates = [{ id: 'A-1', choice: 'throw, or return null' }, { id: 'A-2', choice: 'guard the helper, or not' }, { id: 'A-3', choice: 'guard the helper, or not' }, { id: 'A-4', choice: null }];
+    const settled = (ids: readonly string[]) => ({ for: [...ids], choice: 'Settled.', by: 'intent' as const, source: 'the change says so' });
+    assert.deepEqual(openChoices(candidates, []), ['throw, or return null', 'guard the helper, or not']);
+    assert.deepEqual(openChoices(candidates, [settled(['A-1']), settled([])]), ['guard the helper, or not'], 'a settled choice for no verifier answers none');
+    assert.deepEqual(openChoices(candidates, [settled(['A-1', 'A-2'])]), [], 'the same choice of 2 verifiers is answered once');
+    assert.deepEqual(openChoices([], []), []);
   });
 
   it('gives the choices beside a decision one line each, in the order choicesShown gives them, each text as said cleans it (PD8, PD9 of the settled choice)', () => {
