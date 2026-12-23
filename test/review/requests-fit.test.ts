@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { RunState } from '../../src/checkpoint/fold.ts';
+import { emptyRelatedState } from '../../src/checkpoint/related-state.ts';
 import type { ShortFinding, WriterAnswer } from '../../src/review/explanation.ts';
 import { maxPostedLength } from '../../src/review/pull-request-form.ts';
 import type { RequestsForm } from '../../src/review/requests-form.ts';
 import { minorState } from '../helpers/minor-form.ts';
 import { filesWith, pullRequestRun as run } from '../helpers/pull-request-review.ts';
-import { decisions } from '../helpers/review-history.ts';
-import { commentFor, requestsOf, requestsRun, shortAnswer, shortAsk, shortFix } from '../helpers/requests-form.ts';
+import { assessorFails, decisions } from '../helpers/review-history.ts';
+import { commentFor, partOf, requestsOf, requestsRun, shortAnswer, shortAsk, shortFix } from '../helpers/requests-form.ts';
 
 // R16: what a review in the form `requests` leaves out when it is too long for GitHub, in which order, and its shortest form.
 
@@ -130,6 +131,54 @@ describe('the shortest form (R16)', () => {
     const form = requestsOf(state(), shortAnswer({ findings: [{ ...fixOf('BODY-1', 10), title: `${longText(70_000)}.` }] }), filesWith(), {}, listed);
     assert.equal(stepsOf(form).at(-1), 'shortest');
     includes(form.body, '- Questions to answer: 2.\n- Fixes to make: 2 major, 2 minor.');
+  });
+
+  describe('names the gaps in its notice', () => {
+    const notice = '- the names and the facts of what this review did not examine';
+    const long = shortAnswer({ findings: [{ ...shortFix, title: `${longText(70_000)}.` }, shortAsk] });
+    /** The run with a failed assessment as its only gap, so it has no fact that is not confirmed, and `change` over its review. */
+    const onlyAssessment = (change: Partial<NonNullable<RunState['review']>> = {}): RunState => {
+      const base = requestsRun({ assess: assessorFails }).fold();
+      return { ...base, review: { ...base.review!, unverifiedGroups: { verification: {}, 'sweep-verification': {} }, anglesNotRun: {}, ...change } };
+    };
+    /** The lines of the part of the gaps, in the full form and in the shortest. */
+    const gapsIn = (state: RunState, answer: WriterAnswer): string => partOf(requestsOf(state, answer).body, 'What this review did not examine');
+    /** The run with one group of the sweep that no verifier examined, with `candidateIds`. */
+    const unexamined = (candidateIds: string[]): RunState => {
+      const { plans } = requestsRun({ assess: assessorFails }).fold().review!;
+      return onlyAssessment({ plans: { ...plans, 'sweep-verification': [{ id: 'g1', candidateIds }] }, unverifiedGroups: { verification: {}, 'sweep-verification': { g1: 'the attempts failed' } } } as Partial<NonNullable<RunState['review']>>);
+    };
+
+    it('not when each gap has the same fixed line in the full form', () => {
+      const base = onlyAssessment();
+      const lost = { ...Object.values(base.workers)[0]!, id: 'lost', key: 'finders:lost', status: 'lost' } as never;
+      const related = { ...emptyRelatedState(['github.com/acme/**'], [], []), failure: 'the worker gave no answer' };
+      const every = { ...base, workers: { ...base.workers, lost }, review: { ...base.review!, related } };
+      for (const [state, count] of [[base, 2], [every, 4]] as const) {
+        const form = requestsOf(state, long);
+        assert.equal(stepsOf(form).at(-1), 'shortest');
+        assert.equal(gapsIn(state, long), gapsIn(state, shortAnswer()));
+        assert.equal(gapsIn(state, long).split('\n').length, count);
+        assert.ok(noticeOf(form).length > 0 && !noticeOf(form).includes(notice), noticeOf(form).join());
+      }
+    });
+
+    it('not for a count of the other possible defects alone, and for the number of a finding', () => {
+      const others = unexamined(['OTHER-1', 'OTHER-2']);
+      includes(gapsIn(others, long), '- Other possible defects not examined: 2.');
+      assert.ok(!noticeOf(requestsOf(others, long)).includes(notice));
+      const numbered = unexamined(['SWEEP-1', 'OTHER-1']);
+      includes(gapsIn(numbered, long), '- Findings with evidence not examined: 1.');
+      assert.ok(noticeOf(requestsOf(numbered, long)).includes(notice));
+    });
+
+    it('for a fact of the risk that is not confirmed, with no other gap', () => {
+      const base = requestsRun().fold();
+      const state = { ...base, review: { ...base.review!, unverifiedGroups: { verification: {}, 'sweep-verification': {} }, anglesNotRun: {} } };
+      includes(gapsIn(state, shortAnswer()), '- Not confirmed:');
+      assert.equal(gapsIn(state, long), '- deep-review ran no check of the repository, such as a test or a build.');
+      assert.ok(noticeOf(requestsOf(state, long)).includes(notice));
+    });
   });
 
   it('gives the patterns of a gap as their count, for a run whose patterns alone are over the limit', () => {

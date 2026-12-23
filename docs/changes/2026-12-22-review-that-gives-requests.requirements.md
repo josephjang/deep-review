@@ -636,7 +636,7 @@ A body of the form `requests` that is too long for GitHub loses its pieces in th
 
 After these 4 steps, the body has the heading, the count lines, the approval lines and "To do". It also has the text of the change and each other line that no step takes.
 
-If the body is still too long, it is the shortest form. The shortest form gives fixed words, numbers and values of closed lists only, so it always fits. "To do" then gives one line for each kind of request with its count. The part of the gaps gives each line with its count and with no name, path or pattern. A notice below the count lines says which pieces the review left out. It names no command.
+If the body is still too long, it is the shortest form. The shortest form gives fixed words, numbers and values of closed lists only, so it always fits. "To do" then gives one line for each kind of request with its count. The part of the gaps gives each line with its count and with no name, path or pattern. A notice below the count lines says which pieces the review left out. It names the part of the gaps only when a name, a path, a pattern, a number of a finding or a fact left that part. It names no command.
 
 The first of the 4 steps does not take the text of a minor finding that waits for a person. Such a text leaves with the last step.
 
