@@ -18,6 +18,7 @@
  * (`requestsNaming`).
  */
 import type { FindingNaming } from './finding-names.ts';
+import { primarySubtag } from './language-rules.ts';
 import { pullRequestWords, type ApprovalSource, type LineNote } from './pull-request-words.ts';
 import type { FixPass, Need } from './pull-request-view.ts';
 import type { ApprovalReason, ApprovingPolicy, ChangeConditionName, FindingPlace, RiskGrade, Severity } from './vocabulary.ts';
@@ -635,9 +636,9 @@ const korean: RequestsWords = {
 /** The table of each language of the form, which the tests of the tables read whole. */
 export const requestsWordTables = { en: english, ko: korean } as const satisfies Readonly<Record<string, RequestsWords>>;
 
-/** The language of the tables for a language tag, by its primary subtag, as `pullRequestWords` reads it; English for a language with no table. */
+/** The language of the tables for a language tag, by its primary subtag; English for a language with no table. */
 function tableLanguage(language: string): keyof typeof requestsWordTables {
-  const primary = language.split('-')[0]!.toLowerCase();
+  const primary = primarySubtag(language);
   return Object.hasOwn(requestsWordTables, primary) ? primary as keyof typeof requestsWordTables : 'en';
 }
 
