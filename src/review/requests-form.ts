@@ -480,11 +480,14 @@ function problemBlocks(page: Page, finding: FindingView, say: Speaker, titled: b
 /** A labeled paragraph: the writer's text, or else the recorded words after the label that says so. */
 const labeled = (page: Page, label: string, written: string | null, recorded: () => string, say: Speaker): string[] => [`${bold(label)} ${written === null ? `${page.fixed.recordedLabel} ${recorded()}` : sentenceText(say.prose(written))}`];
 
-/** Whether a person rejected the fix of a finding, which must then follow the rule (R11). */
-const rejected = (finding: FindingView): boolean => needsOf(finding).includes('rejected');
+/** Whether a person rejected the fix of a finding, which must then follow the rule (R11), also when a choice is still open beside the rejection. */
+const rejected = (finding: FindingView): boolean => {
+  const { key, departure } = needLineOf(finding);
+  return key === 'rejected' || departure === 'rejected';
+};
 
 /** The option that a person chose for a question whose answer edits the code, or null. */
-const chosenOption = (finding: FindingView): number | null => (needsOf(finding).includes('answer-edits') ? finding.question?.answer?.option ?? null : null);
+const chosenOption = (finding: FindingView): number | null => (needLineOf(finding).key === 'answerEdits' ? finding.question?.answer?.option ?? null : null);
 
 /**
  * The request of a fix (R11): what to change, by the writer, or the
