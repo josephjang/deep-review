@@ -634,7 +634,7 @@ No unit test replaces a real run. The acceptance runs of R24 give the first data
 
 ## Verification
 
-The checks below ran on Linux with Node 26, on the sources of the commit "docs: replace the vision note for a review that gives requests", with `dist/` built from those sources. The acceptance runs of R24 have not run. Thus no real run has used the form `requests`, and no model has written a short text for it. The work has these commits, in this order:
+The checks below ran on Linux with Node 26, on the sources of the commit "docs: replace the vision note for a review that gives requests", with `dist/` built from those sources. The part "The review of the pull request" below gives what ran after them. The work has these commits, in this order:
 
 1. "feat(config): add publish.form and record the form of each review" adds the list of the forms, the setting and its description, version 14 of the record of the settings, `review.configured@27`, `recordedFormOf`, `publish.prepared@6` and the golden fixture `schema-1-33`. The schema of the setting accepts only `report`.
 2. "feat(checkpoint): hold the places of the form requests to the run" adds the rules of the reducer for the places of the form `requests`.
@@ -666,3 +666,32 @@ The golden fixture `schema-1-33` has the run `/fixture/publish-form`, which reco
 For R2, `test/review/explanation-v6.test.ts` compares the task of the writer of a run at version 26 with the task of the same run at version 27 with `report`, and the bytes are the same. `test/review/publish-form.test.ts` compares the body, each comment and each place of 2 such runs, for each value of the settings of the minor findings. These tests run in one engine, so they do not take the place of part 6 of R24. No test of a text that the form `report` posts changes its expected text. Some exact expectations of the dry run and of the log in `test/review/publish.test.ts` get the line that names the form (R18).
 
 Among the other new tests, `test/checkpoint/form-fold.test.ts` appends each record that the reducer must refuse, and it folds an approval of each approving policy at `publish.prepared@6`. `test/review/language-rules.test.ts` has the texts for each rule of Table 2. `test/review/explanation-v6.test.ts` also has the task, each failure of Table 3, the merge and the rows of Table 4. `test/review/requests-body.test.ts`, `test/review/requests-comment.test.ts` and `test/review/requests-gaps.test.ts` render the parts of the review. `test/review/requests-places.test.ts` gives the places for each pair of values of the minor settings. `test/review/requests-fit.test.ts` makes a body and a comment too long, and `test/review/requests-words.test.ts` applies the check of the language to the fixed words and to rendered reviews in the 2 languages. `test/replay/form-of.test.ts` runs the script on runs that a test posted, and `test/replay/writer.test.ts` replays a writer at version 6 with a runtime that starts no model.
+
+### The review of the pull request
+
+deep-review reviewed the pull request of this change, [#179](https://github.com/josephjang/deep-review/pull/179), with the engine of the pull request and `publish.form=requests` (run `ae0ffdaa`). The run had 46 findings: it fixed 38, it asked one question, and it left 7. The author answered the question with the option that keeps the code, and accepted the one fix against a written rule. `publish` then posted the review in the form `requests`, with 36 line comments. A second `publish` posted nothing. The same run then made the 38 fixes. The review cost 50.91 USD, and the full run cost 76.64 USD.
+
+A separate review of the riskier fixes found 4 more defects. Three commits correct 3 of them and one part of the fourth: "fix(review): keep the verb before the name of a refuted candidate", "fix(review): find more particles and forms of the copula" and "fix(replay): compare the paths after one mark in form-of". The part that stays is the limit on the word "refuted" that this design states.
+
+At the head of the fixes, `npm run check` passed with 5561 tests, of which 13 were skipped and none failed. `npm run test:contract` passed with 181 tests, and `npm run verify` passed. `npm run typecheck` and `npm run lint` passed at each commit of the fixes.
+
+### The acceptance runs
+
+Parts 1 and 6 of R24 ran, but for the part of the author. Parts 2, 3, 4, 5 and 7 have not run.
+
+For part 1, the run above is the run in English. Table 5 gives the 2 forms of it, from `npm run form-of` (M1). The script gives the form `requests` with the same text and the same places as the post.
+
+Table 5. The 2 forms of the review of this change.
+
+| | `report` | `requests` |
+| --- | --- | --- |
+| Characters of the body | 59,994 | 6,493 |
+| Characters of the body in view | 17,759 | 6,493 |
+| Line comments | 37 | 36 |
+| Characters of the body and the comments | 191,984 | 37,620 |
+| Characters of the body and the comments in view | 68,724 | 37,620 |
+| Median characters of a line comment | 3,554 | 839 |
+
+The body does not meet the aim of 2,000 characters in view. It names 7 requests one by one, and it gives the text of 2 findings that have no line comment. Three of the 36 comments have more than 1,000 characters. The record has no failure of the language, no dropped piece and no finding that the writer did not explain (M5). M6, what a reader knows after 30 seconds, has no result yet.
+
+For part 6, `npm run form-of -- --form report` gave the reviews of pull requests #171, #176 and #177, which older engines posted. Each text and each place is the same as in the post.
