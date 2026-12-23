@@ -15,7 +15,7 @@ import type { ReviewState } from '../checkpoint/review-fold.ts';
 import type { ScopeState } from '../checkpoint/events.ts';
 import { heldConditions, maxShortLook } from './explanation-checks.ts';
 import { decisionFactsOf, findingsToExplain, shortCheckInputOf } from './explanation.ts';
-import { englishModals, englishNames, koreanNames, sentenceWords, shortLimits } from './language-rules.ts';
+import { englishModals, englishNames, koreanNames, primarySubtag, sentenceWords, shortLimits } from './language-rules.ts';
 import { counted } from './markdown.ts';
 import { requestsWords, type RequestsWords } from './requests-words.ts';
 import type { ShortField } from './vocabulary.ts';
@@ -71,7 +71,7 @@ const koreanWordsFor = (fixed: RequestsWords): string[] => [
 
 /** The rules of the language of `short`, those the engine counts first, for the language the writer writes in (R14): English, Korean, or another, which has only the rules that do not depend on English. `fixed` has the words of the form in that language. */
 function languageAsks(language: string, fixed: RequestsWords): string[] {
-  const primary = language.split('-')[0]!.toLowerCase();
+  const primary = primarySubtag(language);
   const countedLine = 'The engine counts these rules in each text of `short`, and the record of the run keeps each failure. A code span counts as one word, and no word in it is a failure:';
   if (primary === 'en') {
     return [
@@ -140,7 +140,7 @@ export function shortAsks(review: ReviewState, scope: Pick<ScopeState, 'files'>,
   const { accepted, openChoices, unconfirmed } = shortCheckInputOf(review, scope);
   const held = heldConditions(review).map((entry) => `\`${entry.condition}\``);
   const having = (test: (id: string) => boolean): string[] => ids.filter(test);
-  const primary = language.split('-')[0]!.toLowerCase();
+  const primary = primarySubtag(language);
   const fixed = requestsWords(language);
   const limit = (field: ShortField): string => limitWords(field, primary === 'en');
   const fixes = having((id) => facts.get(id)?.decision === 'fix');

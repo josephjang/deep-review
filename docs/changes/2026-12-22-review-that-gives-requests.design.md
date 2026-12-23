@@ -182,7 +182,7 @@ The text of the section is a prompt. A test holds its exact sentences, as `test/
 
 ### The check of the language (R14, TD7)
 
-A new module, `src/review/language-rules.ts`, exports one function. The function takes a text, the language of the review and the limits of the text, and it returns the failures. Each failure names one rule. Table 2 gives the rules.
+A new module, `src/review/language-rules.ts`, exports the function of the check, `languageFailures`. The function takes a text, the language of the review and the limits of the text, and it returns the failures. Each failure names one rule. Table 2 gives the rules.
 
 Table 2. The rules that code counts.
 
@@ -200,7 +200,7 @@ Before it counts, the function replaces each code span with one word. Thus an id
 
 The rule `length` counts the characters of the full text, with its code spans. The rule `contraction` finds a word that ends in "n't", "'re", "'ll", "'ve" or "'d", and the words "it's", "that's" and "there's". It does not find a possessive, such as "the author's".
 
-A language for which the module has no list gets the rules `length`, `sentences` and `semicolon` only.
+A language for which the module has no list gets the rules `length`, `sentences` and `semicolon` only. The module also exports `primarySubtag`, which gives the primary subtag of a language tag, such as `ko` for `ko-KR`. The check, the task of the writer and the fixed words of the form `requests` read the language with it.
 
 ### The checks of the short texts (R13, TD5, TD6)
 

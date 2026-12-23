@@ -1,9 +1,23 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { englishModals, englishNames, koreanNames, languageFailures } from '../../src/review/language-rules.ts';
+import { englishModals, englishNames, koreanNames, languageFailures, primarySubtag } from '../../src/review/language-rules.ts';
+import { requestsWords, requestsWordTables } from '../../src/review/requests-words.ts';
 
 /** A sentence of `count` words with a period, in English or in Korean. */
 const sentence = (count: number, word: string): string => `${Array.from({ length: count }, () => word).join(' ')}.`;
+
+describe('primarySubtag', () => {
+  it('gives the language of a tag in lower case, with or without a region', () => {
+    assert.deepEqual(['en', 'ko-KR', 'KO-kr', 'zh-Hant-TW', ''].map(primarySubtag), ['en', 'ko', 'ko', 'zh', '']);
+  });
+
+  it('gives the rules of a tag and the fixed words of the form one language', () => {
+    for (const tag of ['ko', 'ko-KR', 'KO-kr']) {
+      assert.deepEqual(languageFailures(`여기서 ${koreanNames[0]} 봅니다.`, tag), ['name'], tag);
+      assert.equal(requestsWords(tag), requestsWordTables.ko, tag);
+    }
+  });
+});
 
 // R14, TD7 of the review that gives requests: each rule of Table 2 of its design.
 describe('languageFailures', () => {

@@ -41,6 +41,9 @@ export const shortLimits = {
   recommendation: { characters: 300 },
 } as const satisfies Readonly<Record<ShortField, TextLimits & { readonly characters: number }>>;
 
+/** The primary subtag of a language tag in lower case, as `ko` of `ko-KR`, read as `pullRequestWords` reads it. The rules here, the task of the writer and the fixed words of the form `requests` all read a tag with it, so one tag gives one language to each. */
+export const primarySubtag = (language: string): string => language.split('-')[0]!.toLowerCase();
+
 /** What takes the place of a code span before the count: one word, which fails no rule. */
 const spanWord = 'code';
 
@@ -116,7 +119,7 @@ const sentencesOf = (text: string): string[] => text.split(sentenceEnd).filter((
 export function languageFailures(text: string, language: string, limits: TextLimits = {}): LanguageRule[] {
   const plain = text.replaceAll(codeSpans, spanWord);
   const sentences = sentencesOf(plain);
-  const list = lists[language.split('-')[0]!.toLowerCase()];
+  const list = lists[primarySubtag(language)];
   const failed = new Set<LanguageRule>();
   if (limits.characters !== undefined && [...text].length > limits.characters) failed.add('length');
   if (limits.sentences !== undefined && sentences.length > limits.sentences) failed.add('sentences');
