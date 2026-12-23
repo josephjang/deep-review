@@ -62,8 +62,8 @@ describe('languageFailures', () => {
   });
 
   it('finds a contraction in English and no possessive', () => {
-    for (const text of ['The export doesn\'t stop.', 'They\'re late.', 'It\'ll stop.', 'We\'ve seen it.', 'They\'d stop.', 'It\'s late.', 'That\'s the case.', 'There\'s a case.', 'The export doesn’t stop.']) assert.deepEqual(languageFailures(text, 'en'), ['contraction'], text);
-    for (const text of ['The author\'s file stops.', 'The users\' files stop.', 'The file \'rest\' stops.']) assert.deepEqual(languageFailures(text, 'en'), [], text);
+    for (const text of ['The export doesn\'t stop.', 'They\'re late.', 'It\'ll stop.', 'We\'ve seen it.', 'They\'d stop.', 'It\'s late.', 'That\'s the case.', 'There\'s a case.', 'The export doesn’t stop.', 'I\'m sure.', 'I’m sure.', 'Let\'s guard the input.', 'What\'s this?', 'Who\'s the caller?', 'Who’s the caller?', 'Here\'s a case.', 'Where\'s the file?', 'How\'s it called?', 'He\'s late.', 'She\'s late.']) assert.deepEqual(languageFailures(text, 'en'), ['contraction'], text);
+    for (const text of ['The author\'s file stops.', 'The users\' files stop.', 'The file \'rest\' stops.', 'The cache\'s size grows.', 'The outlet\'s name changes.']) assert.deepEqual(languageFailures(text, 'en'), [], text);
   });
 
   it('finds each name of a part of deep-review as a full word, in English in upper or lower case and in Korean with or without particles', () => {
