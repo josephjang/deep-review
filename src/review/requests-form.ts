@@ -397,36 +397,78 @@ function gapLine(page: Page, gap: GapFacts, say: Speaker): string[] {
   }
 }
 
-/** The count of each kind of gap that the shortest form gives as a count (R16). A gap of a different kind has the same fixed line in each form. */
-function gapCountsOf(gaps: readonly GapFacts[]): Readonly<Record<keyof RequestsWords['gapCounts'], number>> {
-  const sum = (count: (gap: GapFacts) => number): number => gaps.reduce((total, gap) => total + count(gap), 0);
-  return {
-    excluded: sum((gap) => (gap.kind === 'excluded' ? gap.count : 0)),
-    oversized: sum((gap) => (gap.kind === 'oversized' ? gap.paths.length : 0)),
-    unverified: sum((gap) => (gap.kind === 'unverified' ? new Set([...gap.findings, ...gap.merged]).size : 0)),
-    others: sum((gap) => (gap.kind === 'unverified' ? gap.others : 0)),
-    angles: sum((gap) => (gap.kind === 'angle' ? 1 : 0)),
-    related: sum((gap) => (gap.kind !== 'related' ? 0 : gap.form === 'entry' ? 1 : gap.form === 'list' ? gap.additions.length : 0)),
-    contexts: sum((gap) => (gap.kind === 'related' && gap.form === 'context' ? 1 : 0)),
-  };
+/** The counts of the shortest form, by the kind of what it counts. */
+type GapCounts = Readonly<Record<keyof RequestsWords['gapCounts'], number>>;
+
+/**
+ * What a gap adds to the shortest form (R16): a number to a count, or a
+ * fixed line, the same as in the full form; nothing for a gap of the fix
+ * pass. The switch names each kind, as that of `gapLine` does, so a new
+ * kind or a new form of a related gap does not compile until it has a
+ * place here. It stands apart from `gapLine` since the Speaker counts the
+ * secrets of each text it cleans, and this form posts none of those texts.
+ */
+function shortestGap({ fixed }: Page, gap: GapFacts): { readonly counts?: Partial<GapCounts>; readonly line?: string } {
+  switch (gap.kind) {
+    case 'excluded':
+      return { counts: { excluded: gap.count } };
+    case 'oversized':
+      return { counts: { oversized: gap.paths.length } };
+    case 'angle':
+      return { counts: { angles: 1 } };
+    case 'unverified':
+      return { counts: { unverified: new Set([...gap.findings, ...gap.merged]).size, others: gap.others } };
+    case 'workers':
+      return { line: countedText(fixed.gapWorkers, gap.count) };
+    case 'assessment':
+      return { line: fixed.gapAssessment };
+    case 'check':
+    case 'budget':
+    case 'series':
+    case 'documentation':
+      return {};
+    // Last, so that a form with no case reaches the end of the function, which does not compile, and not the case of a different kind.
+    case 'related':
+      switch (gap.form) {
+        case 'context':
+          return { counts: { contexts: 1 } };
+        case 'entry':
+          return { counts: { related: 1 } };
+        case 'list':
+          return { counts: { related: gap.additions.length } };
+        case 'failure':
+          return { line: fixed.gapRelatedFailure };
+      }
+  }
+}
+
+/** The counts of the gaps in the shortest form, in the order of their lines (R16). */
+function gapCountsOf(page: Page): GapCounts {
+  const counts: Record<keyof GapCounts, number> = { excluded: 0, oversized: 0, unverified: 0, others: 0, angles: 0, related: 0, contexts: 0 };
+  const keys = Object.keys(counts) as (keyof GapCounts)[];
+  for (const gap of gapsOf(page)) {
+    const added = shortestGap(page, gap).counts;
+    for (const key of keys) counts[key] += added?.[key] ?? 0;
+  }
+  return counts;
 }
 
 /** Whether the full form names something in a gap, a path, a pattern or a number, which the shortest form leaves out: each kind with a count but the other possible defects, whose line has only a count in the 2 forms. */
-const namesGap = (page: Page): boolean => Object.entries(gapCountsOf(gapsOf(page))).some(([kind, count]) => kind !== 'others' && count > 0);
+const namesGap = (page: Page): boolean => Object.entries(gapCountsOf(page)).some(([kind, count]) => kind !== 'others' && count > 0);
 
 /** The lines of the gaps in the shortest form (R16): each count, then each fixed line. */
-function gapCountLines({ fixed }: Page, gaps: readonly GapFacts[]): string[] {
-  const counts = gapCountsOf(gaps);
+function gapCountLines(page: Page): string[] {
+  const counts = gapCountsOf(page);
   return [
-    ...(Object.keys(counts) as (keyof typeof counts)[]).filter((key) => counts[key] > 0).map((key) => filled(fixed.gapCounts[key], { n: String(counts[key]) })),
-    ...gaps.flatMap((gap) => (gap.kind === 'workers' ? [countedText(fixed.gapWorkers, gap.count)] : gap.kind === 'assessment' ? [fixed.gapAssessment] : gap.kind === 'related' && gap.form === 'failure' ? [fixed.gapRelatedFailure] : [])),
+    ...(Object.keys(counts) as (keyof GapCounts)[]).filter((key) => counts[key] > 0).map((key) => filled(page.fixed.gapCounts[key], { n: String(counts[key]) })),
+    ...gapsOf(page).flatMap((gap) => shortestGap(page, gap).line ?? []),
   ];
 }
 
 /** "What this review did not examine" (R10): a line for each gap, the line of the checks, and each fact of the risk that is not confirmed. */
 function gapLines(page: Page, say: Speaker): string[][] {
   const { fixed } = page;
-  const gaps = page.shortest ? gapCountLines(page, gapsOf(page)) : gapsOf(page).flatMap((gap) => gapLine(page, gap, say));
+  const gaps = page.shortest ? gapCountLines(page) : gapsOf(page).flatMap((gap) => gapLine(page, gap, say));
   const facts = page.shortest ? [] : unconfirmedFacts(page).map((entry, index) => {
     const written = page.short.risk?.[index];
     const text = written === undefined ? `${fixed.recordedLabel} ${say.sentence(entry.fact)} ${say.sentence(entry.effect)}` : sentenceText(say.prose(written));
