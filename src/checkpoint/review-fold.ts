@@ -732,7 +732,7 @@ const configuredV10: Reducer<ReviewConfigurationV10> = (state, payload, event) =
 
 /**
  * A configuration that explains its review, at version 10 to 13, 15, 16 or
- * 18, 20, 22, 23, 24 or 26, with the forms its version says: refused on a run that fixes, or
+ * 18, 20, 22, 23, 24, 26 or 27, with the forms its version says: refused on a run that fixes, or
  * whose scope names no pull request. `fixVersion` is the version a run that
  * fixes records in its place, which the refusal names.
  */
