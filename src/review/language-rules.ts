@@ -65,7 +65,7 @@ export const englishModals = ['may', 'might', 'should', 'shall', 'would', 'could
 /** A contraction: a word that ends in n't, 're, 'll, 've or 'd, and it's, that's and there's. A possessive, such as "the author's", is none. */
 const englishContraction = /\b(?:\p{L}+n['’]t|\p{L}+['’](?:re|ll|ve|d)|(?:it|that|there)['’]s)\b/iu;
 
-/** The names of the parts of deep-review in English (the list below Table 7 of the requirements), found in upper or lower case. The task of the writer names them. */
+/** The names of the parts of deep-review in English (the list below Table 7 of the requirements), found in upper or lower case, in the singular or the plural. The task of the writer names them in the singular. */
 export const englishNames = ['verifier', 'decider', 'assessor', 'fixer', 'the finder', 'the writer', 'fix pass', 'left as is', 'the ledger', 'the checkpoint'] as const;
 
 /** The particles that follow a Korean noun, but for the copula. 란 follows a vowel alone, so 댓글란, the field of a comment, is a different word. 하고 after 병합 is the verb 병합하다. */
@@ -80,8 +80,11 @@ const koreanParticles = `(?:${[...koreanCaseParticles, ...koreanCopula].join('|'
 /** The names of the parts of deep-review in Korean, and the 3 words that an engineer writes in a different way, each found as a full word that a particle can follow. The task of the writer names them. */
 export const koreanNames = ['작업자', '수정 단계', '체크포인트', '풀 리퀘스트', '병합', '댓글'] as const;
 
-/** Any of `list` as a full word of English, in upper or lower case. */
-const englishWord = (list: readonly string[]): RegExp => new RegExp(`\\b(?:${list.join('|')})\\b`, 'iu');
+/** Any of `list` as a full word of English, in upper or lower case, with `ending`, a pattern, after it. */
+const englishWord = (list: readonly string[], ending = ''): RegExp => new RegExp(`\\b(?:${list.join('|')})${ending}\\b`, 'iu');
+
+/** The ending of a plural, which a name can have: "verifiers" and "fix passes" are the names too. */
+const pluralEnding = '(?:e?s)?';
 
 /** What a language adds to the 3 rules that each language has. */
 interface LanguageLists {
@@ -92,7 +95,7 @@ interface LanguageLists {
 
 /** The lists of each language that has them, by the primary subtag of its tag; a different language gets the rules `length`, `sentences` and `semicolon` alone. */
 const lists: Readonly<Record<string, LanguageLists>> = {
-  en: { sentenceWords: (limits) => limits.englishWords ?? sentenceWords.en, fails: [['word', englishWord(englishModals)], ['contraction', englishContraction], ['name', englishWord(englishNames)]] },
+  en: { sentenceWords: (limits) => limits.englishWords ?? sentenceWords.en, fails: [['word', englishWord(englishModals)], ['contraction', englishContraction], ['name', englishWord(englishNames, pluralEnding)]] },
   ko: { sentenceWords: () => sentenceWords.ko, fails: [['name', new RegExp(`(?<!\\p{Script=Hangul})(?:${koreanNames.join('|')})${koreanParticles}(?!\\p{Script=Hangul})`, 'u')]] },
 };
 
