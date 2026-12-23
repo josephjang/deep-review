@@ -354,6 +354,16 @@ describe('"What this review did not examine" (R10)', () => {
     assert.equal(items.at(-1), '- Not confirmed: Recorded during the review: Whether code outside the repository calls parse(). A caller that stores the result would lose what it stored, which is hard to undo.');
     assert.equal(items.length, 4);
   });
+
+  it('gives the recorded words for what is not confirmed of a finding when its short text is absent, and no text that the writer wrote for the form report', () => {
+    const base = fullAnswer({ findings: [shortAsk] });
+    const answer = { ...base, findings: base.findings.map((finding) => (finding.id === 'RIPPLE-1' ? { ...finding, unconfirmed: 'A long text of the finding.' } : finding)) } as typeof base;
+    const form = requestsOf(requestsRun().fold(), answer);
+    const { body } = form.comments.find((comment) => comment.finding === 'RIPPLE-1')!;
+    includes(body, 'A caller that passes an empty file meets a crash.');
+    includes(body, '**Not confirmed.** Recorded during the review: Whether a caller outside the change passes an empty input is not settled here.');
+    for (const text of [form.body, body]) excludes(text, 'A long text of the finding.');
+  });
 });
 
 describe('the lines of an approving policy (R5)', () => {

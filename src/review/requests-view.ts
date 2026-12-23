@@ -15,7 +15,9 @@ import { acceptedByTheChange } from './state.ts';
  * The short texts of a review (R13). A piece is null, or has no entry, when
  * the record does not have it: the engine dropped it, the writer gave no
  * answer, or the answer is of a version before 6. The form then takes the
- * text of version 5 that takes its place.
+ * text of version 5 for the pieces that the header of `requests-form.ts`
+ * names, and for a fact not confirmed and an open choice the recorded words
+ * of the run.
  */
 export interface ShortTexts {
   readonly change: string | null;

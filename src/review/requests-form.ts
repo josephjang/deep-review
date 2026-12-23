@@ -6,11 +6,17 @@
  * `pull-request-form.ts`, and both read one view of the run.
  *
  * Code writes each fact with the fixed words of `requests-words.ts`. The
- * writer writes the rest, from the part `short` of its answer. When a
- * short text is absent, the form gives the text that the writer wrote for
- * the form `report`, and when that one is absent too, the recorded words
- * of the worker below one label (R13). Each text of a worker passes the
- * Speaker, which cleans it, as in the form `report`.
+ * writer writes the rest, from the part `short` of its answer. When one of
+ * these short texts is absent, the form gives the text that the writer
+ * wrote for the form `report` (R6, R13): the title of the change; the
+ * title, the problem and the action of a finding, and the parts of its
+ * question or of its fix against a written rule; and the title and the
+ * reason of a finding whose result the change accepts. When that text is
+ * absent too, the form gives the recorded words of the run below one label.
+ * For a fact that is not confirmed, and for a choice that no decision
+ * settled, an absent short text gives the recorded words at once, also when
+ * the writer wrote a text for the form `report`. Each text of a worker
+ * passes the Speaker, which cleans it, as in the form `report`.
  *
  * The form names no command of the report of the run, since a reader of
  * the pull request does not have that report: the count lines are the one
