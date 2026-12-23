@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, it, type TestContext } from 'node:test';
 import { ledgerFileName } from '../../src/checkpoint/ledger.ts';
@@ -38,6 +38,36 @@ async function postedRun(t: TestContext, form: 'report' | 'requests', change: Sc
 
 /** The review of the run of `box` in `form`. */
 const formOf = (box: ReviewSandbox, form: string, change: Partial<FormOfOptions> = {}): FormOfResult => formOfRecorded({ checkpoint: box.checkpoint.root, run: change.run ?? box.run().id, form, tree: box.repo, answer: null, output: null, environment: {}, ...change });
+
+/** The review of `minorRun` whose writer fails each attempt, so its explanation has no answer and drops each part. */
+const failedWriterScript: Script = { ...minorScript, writer: { exit: 1, stderr: 'boom' } };
+
+/** A kept answer of version 6, as `npm run replay-writer` writes it, that explains SCAN-1 and says why it cannot explain SCAN-2, with no short text, but for `change`. */
+const keptAnswer = (change: Record<string, unknown> = {}): Record<string, unknown> => ({
+  core: null,
+  conditions: null,
+  summary: null,
+  areas: null,
+  findings: [
+    { id: 'SCAN-1', unexplained: false, title: 'The title of the file', problem: 'The problem of the file.', cases: [], diagram: null, checked: 'The check of the file.', kind: null, action: 'The action of the file.', unconfirmed: null, fix: null, ask: null },
+    { id: 'SCAN-2', unexplained: true, reason: 'the reason of the file.' },
+  ],
+  left: null,
+  refuted: null,
+  notExamined: null,
+  risk: null,
+  short: { change: null, look: null, risk: null, findings: [], accepted: [] },
+  ...change,
+});
+
+/** `answer` in a file of the directory `name` of `box`, by its path. */
+function answerFile(box: ReviewSandbox, name: string, answer: Record<string, unknown>): string {
+  const directory = join(box.directory, name);
+  mkdirSync(directory);
+  const path = join(directory, writerKeptAnswerFileName);
+  writeFileSync(path, JSON.stringify(answer));
+  return path;
+}
 
 /** The refusal of `act`, which must say `message`. */
 const refuses = (act: () => unknown, message: RegExp): void => {
@@ -124,6 +154,20 @@ describe('form-of', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
     assert.ok(at > 0, lines.slice(0, 10).join('\n'));
     assert.equal(lines[at + 1], '- The post: "Another line."');
     assert.match(lines[at + 2]!, /^- This text: "/);
+  });
+
+  it('reads each text of the writer from the file of --answer, also for a finding whose text the recorded explanation dropped', async (t) => {
+    const { box } = await postedRun(t, 'report', failedWriterScript);
+    const { explanation } = box.run();
+    assert.ok(explanation!.dropped.some((part) => part.part === 'finding' && part.finding === 'SCAN-1'), 'the record drops the text of SCAN-1');
+    const [, first, second] = formOf(box, 'requests', { answer: answerFile(box, 'kept', keptAnswer()) }).texts.map(({ text }) => text) as [string, string, string];
+    assert.ok(first.includes('The problem of the file.'), first);
+    assert.ok(!first.includes('Recorded during the review:'), first);
+    assert.match(second, /deep-review cannot explain this from the code: the reason of the file\.\n\nRecorded during the review:/);
+
+    // A finding that the file does not hold has only the recorded words.
+    const [, , absent] = formOf(box, 'requests', { answer: answerFile(box, 'part', keptAnswer({ findings: [] })) }).texts.map(({ text }) => text) as [string, string, string];
+    assert.ok(absent.includes('Recorded during the review:') && !absent.includes('cannot explain this'), absent);
   });
 
   it('refuses a form that is no value of the setting, and a run with no posted review', async (t) => {

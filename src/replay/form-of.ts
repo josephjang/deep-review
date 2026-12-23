@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import * as z from 'zod';
 import { evidenceDirectoryName } from '../checkpoint/checkpoint.ts';
+import type { RunState } from '../checkpoint/fold.ts';
 import { recordedFormOf } from '../checkpoint/settings-state.ts';
 import { EvidenceStore } from '../evidence/store.ts';
 import type { ApprovalOutcome } from '../review/approval.ts';
@@ -132,6 +133,19 @@ function answerFor(form: PublishForm, posted: PostedRun, evidence: EvidenceStore
   return answerOfFile(resolve(file), posted);
 }
 
+/**
+ * `state` with an explanation that describes the answer of `--answer` in
+ * place of the recorded one: version 6 with no dropped part, so the form
+ * reads each text of that answer, also one of a part that the recorded
+ * explanation dropped. A finding that the answer does not hold still reads
+ * as unexplained. The answer is not in the evidence store of the run, so
+ * the explanation names none; the form gets it beside the state.
+ */
+function describedBy(state: RunState, answer: WriterAnswer): RunState {
+  const unexplained = answer.findings.filter((finding) => finding.unexplained).map((finding) => finding.id);
+  return { ...state, explanation: { version: 6, workerId: null, answer: null, dropped: [], unexplained, language: [] } };
+}
+
 /** What the script reads of the recorded text of a post, the JSON body that `reviewInput` gave. */
 const postedInputSchema = z.looseObject({ body: z.string(), comments: z.array(z.looseObject({ path: z.string(), line: z.number(), body: z.string() })) });
 
@@ -176,6 +190,8 @@ export function formOfRecorded(options: FormOfOptions): FormOfResult {
   const evidence = new EvidenceStore(join(root, evidenceDirectoryName));
   const recorded = recordedFormOf(review)?.value ?? null;
   const answer = answerFor(given, posted, evidence, options.answer);
+  // `answerFor` refuses a file that the form does not read, so with a file the answer is the one of the file.
+  const state = options.answer === null || answer === null ? reviewed : describedBy(reviewed, answer);
   const output = options.output === null ? null : resolve(options.output);
   if (output !== null && existsSync(output) && readdirSync(output).length > 0) throw new ReplayRefusedError(`The output directory ${output} is not empty; give each review a directory of its own`);
 
@@ -186,7 +202,7 @@ export function formOfRecorded(options: FormOfOptions): FormOfResult {
   });
   const places = placeFindings(review, capturedFiles(scope, evidence), recordedValuesOf(review), given);
   const made = formOfReview(given, {
-    state: reviewed,
+    state,
     fixPass: run.review!.continuedFrom === null ? 'to-come' : 'continued',
     answer,
     places,
