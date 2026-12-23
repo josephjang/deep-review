@@ -40,7 +40,9 @@ export const publicationVersion = (prepared: PublishPrepared): 1 | 2 => ('approv
  * policy (TD7 of a policy that approves with any worst case); else 3 in a
  * run that records the 3 settings of the response (R15, TD6 of what a
  * review asks), which names the findings a setting leaves; else the
- * version of the publication.
+ * version of the publication. `publish` and the reducer of
+ * `publish.prepared` both read it here, so a later version is added in
+ * one place.
  */
 export function preparedVersion(review: Pick<ReviewState, 'configuration' | 'worstCaseLimits'>, prepared: PublishPrepared): 1 | 2 | 3 | 4 | 5 | 6 {
   if (!('approval' in prepared)) return publicationVersion(prepared);
@@ -229,20 +231,10 @@ const publishPrepared: Reducer<PublishPrepared> = (state, payload, event) => {
   const version = publicationVersion(payload);
   if (policy !== null && version === 1) throw invalid(event, 'prepares a publication at version 1 in a run that records the policy of its review, which prepares them at version 2');
   if (policy === null && version === 2) throw invalid(event, `prepares a publication at version ${String(event.version)} in a run that records no policy of its review, which prepares them at version 1`);
-  // A run records the form of its review exactly when the engine configured it at version 27, whose state also has the settings of the minor findings of version 26 and the limits of version 23.
+  const prepares = current.review === null ? event.version : preparedVersion(current.review, payload);
+  if (event.version !== prepares) throw invalid(event, `prepares a publication at version ${String(event.version)} in a run whose configuration prepares them at version ${String(prepares)}`);
   const form = current.review === null ? null : recordedFormOf(current.review);
-  if (form !== null && event.version !== 6) throw invalid(event, `prepares a publication at version ${String(event.version)} in a run configured at review.configured@27, which prepares them at version 6`);
-  if (form === null && event.version === 6) throw invalid(event, 'prepares a publication at version 6 in a run not configured at review.configured@27, which prepares them at version 5 or lower');
-  // A run records the settings of the minor findings exactly when the engine configured it at version 24, 26 or 27.
   const minor = current.review === null ? null : recordedMinorOf(current.review);
-  if (minor !== null && form === null && event.version !== 5) throw invalid(event, `prepares a publication at version ${String(event.version)} in a run configured at review.configured@24 or @26, which prepares them at version 5`);
-  if (minor === null && event.version === 5) throw invalid(event, 'prepares a publication at version 5 in a run not configured at review.configured@24 or @26, which prepares them at version 4 or lower');
-  const limits = current.review?.worstCaseLimits === true && minor === null;
-  if (limits && event.version !== 4) throw invalid(event, `prepares a publication at version ${String(event.version)} in a run configured at review.configured@23, which prepares them at version 4`);
-  if (!limits && event.version === 4) throw invalid(event, 'prepares a publication at version 4 in a run not configured at review.configured@23, which prepares them at version 3 or lower');
-  const responses = current.review !== null && recordsResponses(current.review.configuration);
-  if (responses && event.version === 2) throw invalid(event, 'prepares a publication at version 2 in a run that records the 3 settings of the response to an existing finding, which prepares them at version 3');
-  if (!responses && event.version === 3) throw invalid(event, 'prepares a publication at version 3 in a run that records no setting of the response to an existing finding, which prepares them at version 2');
   if (event.version >= 3) requireLeftBySettings(current.review!, payload as PreparedWithLeft, event);
   if (event.version === 6) requireForm(form!, payload as PublishPreparedV6, event);
   if ('form' in payload && payload.form === 'requests') requireRequestedPlaces(current.review!, minor!, payload, event);

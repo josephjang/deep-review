@@ -202,8 +202,8 @@ describe('publish.prepared@3', () => {
     const v2 = approving([]);
     const conditions = v2.conditions as { findings: Record<string, unknown> };
     const findings = Object.fromEntries(Object.entries(conditions.findings).filter(([name]) => name !== 'left'));
-    refuses(responding().add('publish.prepared', publication(1, { event: 'APPROVE', approval: { ...v2, conditions: { ...conditions, findings } } }), 2), /prepares a publication at version 2 in a run that records the 3 settings of the response/);
-    refuses(approvingPullRequest('clean').add('publish.prepared', publication(1, { event: 'APPROVE', approval: approving([]) }), 3), /prepares a publication at version 3 in a run that records no setting of the response/);
+    refuses(responding().add('publish.prepared', publication(1, { event: 'APPROVE', approval: { ...v2, conditions: { ...conditions, findings } } }), 2), /prepares a publication at version 2 in a run whose configuration prepares them at version 3/);
+    refuses(approvingPullRequest('clean').add('publish.prepared', publication(1, { event: 'APPROVE', approval: approving([]) }), 3), /prepares a publication at version 3 in a run whose configuration prepares them at version 2/);
   });
 
   it('holds each finding a setting leaves to the run: a ranked finding, the setting of its severity, and the value and the layer the run recorded', () => {

@@ -9,7 +9,9 @@ import { findingPlaces, placeReasons, publishForms, type PublishForm } from '../
 import type { Responses } from '../helpers/demand.ts';
 import {
   answer,
+  approvingPullRequest,
   askDecision,
+  assessedPullRequest,
   assessorAnswers,
   formPullRequest,
   lowRisk,
@@ -19,6 +21,7 @@ import {
   ownersConfigured,
   pin,
   publication,
+  respondingPullRequest,
   withForm,
   withMinorSettings,
   withOwners,
@@ -152,9 +155,34 @@ describe('the versions of publish.prepared around the form of the review', () =>
   });
 
   it('refuses version 5 in a run at version 27, and version 6 in a run at version 26', () => {
-    refuses(formPullRequest('report', {}, fixAndAsk).add('publish.prepared', withoutForm(lineAndBody), 5), /prepares a publication at version 5 in a run configured at review\.configured@27, which prepares them at version 6/);
-    refuses(withOwners(minorPullRequest({}, fixAndAsk), []).add('publish.prepared', placed('report', lineAndBody), 6), /prepares a publication at version 6 in a run not configured at review\.configured@27, which prepares them at version 5 or lower/);
+    refuses(formPullRequest('report', {}, fixAndAsk).add('publish.prepared', withoutForm(lineAndBody), 5), /prepares a publication at version 5 in a run whose configuration prepares them at version 6/);
+    refuses(withOwners(minorPullRequest({}, fixAndAsk), []).add('publish.prepared', placed('report', lineAndBody), 6), /prepares a publication at version 6 in a run whose configuration prepares them at version 5/);
     assert.equal(withOwners(minorPullRequest({}, fixAndAsk), []).add('publish.prepared', withoutForm(lineAndBody), 5).fold().publications.length, 1, 'a run at version 26 keeps version 5');
+  });
+
+  it('takes in a run of each configuration the one version that it prepares, and refuses each other version', () => {
+    const later = withoutForm(lineAndBody);
+    const { conditions, ...approval } = commenting() as { conditions: Record<string, unknown> };
+    const findings = Object.fromEntries(Object.entries(conditions.findings as object).filter(([name]) => name !== 'left'));
+    const payloads = [publication(1), { ...later, approval: { ...approval, conditions: { ...conditions, findings } } }, later, later, later, placed('report', lineAndBody)];
+    const runs: readonly (readonly [name: string, run: History, prepares: number])[] = [
+      ['no policy', assessedPullRequest(lowRisk), 1],
+      ['version 16', approvingPullRequest('clean', lowRisk), 2],
+      ['version 18', respondingPullRequest(), 3],
+      ['version 22', worstCaseLimitsPullRequest('clean', lowRisk, originDecisions, {}, 22), 3],
+      ['version 23', worstCaseLimitsPullRequest('clean'), 4],
+      ['version 24', minorPullRequest(), 5],
+      ['version 26', withOwners(minorPullRequest(), []), 5],
+      ['version 27', formPullRequest('report'), 6],
+    ];
+    for (const [name, run, prepares] of runs) {
+      for (const [index, payload] of payloads.entries()) {
+        const version = index + 1;
+        const history = run.clone().add('publish.prepared', payload, version);
+        if (version === prepares) assert.equal(history.fold().publications.length, 1, `${name} takes version ${String(version)}`);
+        else assert.throws(() => history.fold(), (error: unknown) => error instanceof InvalidHistoryError && error.message.includes(`prepares a publication at version ${String(version)} in a run`), `${name} refuses version ${String(version)}`);
+      }
+    }
   });
 
   it('accepts the form the run recorded and refuses the other one', () => {

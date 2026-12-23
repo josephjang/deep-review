@@ -116,12 +116,12 @@ describe('publish.prepared@4', () => {
 
   it('is refused in a run at version 22, and versions 2 and 3 are refused in a run at version 23, with the same settings', () => {
     const clean = approving('clean', 'low', 'low');
-    refuses(configured('clean', lowRisk, leftExisting, {}, 22).add('publish.prepared', prepared(clean), 4), /prepares a publication at version 4 in a run not configured at review.configured@23, which prepares them at version 3 or lower/);
+    refuses(configured('clean', lowRisk, leftExisting, {}, 22).add('publish.prepared', prepared(clean), 4), /prepares a publication at version 4 in a run whose configuration prepares them at version 3/);
     assert.equal(configured('clean', lowRisk, leftExisting, {}, 22).add('publish.prepared', prepared(clean), 3).fold().publications.length, 1, 'a run at version 22 keeps version 3');
-    refuses(configured('clean', lowRisk, leftExisting, {}, 23).add('publish.prepared', prepared(clean), 3), /prepares a publication at version 3 in a run configured at review.configured@23, which prepares them at version 4/);
+    refuses(configured('clean', lowRisk, leftExisting, {}, 23).add('publish.prepared', prepared(clean), 3), /prepares a publication at version 3 in a run whose configuration prepares them at version 4/);
     const conditions = clean.conditions as { findings: Record<string, unknown> };
     const findings = Object.fromEntries(Object.entries(conditions.findings).filter(([name]) => name !== 'left'));
-    refuses(configured('clean', lowRisk, leftExisting, {}, 23).add('publish.prepared', prepared({ ...clean, conditions: { ...conditions, findings } }), 2), /prepares a publication at version 2 in a run configured at review.configured@23, which prepares them at version 4/);
+    refuses(configured('clean', lowRisk, leftExisting, {}, 23).add('publish.prepared', prepared({ ...clean, conditions: { ...conditions, findings } }), 2), /prepares a publication at version 2 in a run whose configuration prepares them at version 4/);
   });
 
   it('is the version publish prepares with an approval decision in a run at version 23, and no run at version 22 (preparedVersion)', () => {
