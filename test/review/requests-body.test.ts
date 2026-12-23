@@ -310,6 +310,13 @@ describe('"Where an engineer must look" (R8, R9)', () => {
     assert.deepEqual(itemsOf(lookOf(both)[1]!).slice(0, 2), ['- The change alters a public interface.', '- The change has an effect on many files.']);
   });
 
+  it('gives the name of a condition that is true when the items of the writer name another place and nothing says why', () => {
+    const answer = { ...fullAnswer({ look: [{ path: 'src/b.ts', name: null, condition: null, text: 'The import stops with an error.' }], accepted: [] }), conditions: null };
+    assert.deepEqual(itemsOf(lookOf(requestsRun().fold(), answer)[1]!).slice(0, 2), [`- ${link('src/b.ts')}: The import stops with an error.`, '- The change alters a public interface.']);
+    const named = { ...answer, short: { ...answer.short!, look: [{ ...answer.short!.look![0]!, condition: 'public-interface' as const }] } };
+    excludes(lookOf(requestsRun().fold(), named)[1]!, 'The change alters a public interface.');
+  });
+
   it('gives what the writer said of a condition that it cannot explain, and the recorded words', () => {
     const answer = { ...fullAnswer({ look: [] }), conditions: [{ condition: 'public-interface', explanation: null, unexplained: 'No file of the change shows the caller.' }] as never };
     assert.equal(itemsOf(lookOf(requestsRun().fold(), answer)[1]!)[0], '- The change alters a public interface. deep-review cannot explain this from the code: No file of the change shows the caller. Recorded during the review: parse() can now return null.');

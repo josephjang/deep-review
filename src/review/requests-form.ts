@@ -310,7 +310,8 @@ function lookLines(page: Page, say: Speaker): string[][] {
   const conditions = heldConditionsOf(page).flatMap(({ condition, what }) => {
     if (looks.some((look) => look.condition === condition)) return [];
     const unexplained = taken ? null : unexplainedCondition(page, condition);
-    if (unexplained === null) return looks.length === 0 ? [`- ${fixed.conditions[condition]}`] : [];
+    // Also when the writer gave another place: the merge takes the items and the texts of the conditions from different answers, so neither is sure to name a true condition.
+    if (unexplained === null) return [`- ${fixed.conditions[condition]}`];
     const recorded = what === null ? [] : [`${fixed.recordedLabel} ${say.sentence(what)}`];
     return [`- ${[fixed.conditions[condition], `${fixed.unexplainedLabel} ${sentenceText(say.prose(unexplained))}`, ...recorded].join(' ')}`];
   });

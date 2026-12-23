@@ -19,7 +19,7 @@ import { hasCore, writerTask } from '../../src/review/writer-task.ts';
 import { compileOutputSchema } from '../../src/runtime/contract.ts';
 import { assessorFails, formPullRequest, originDecisions, originOfValue, withSeverity, worker, History } from '../helpers/review-history.ts';
 import { commitAll, createRepository, write } from '../helpers/repository.ts';
-import { intended, requestsRun, threeDecisions, type RequestsRun } from '../helpers/requests-form.ts';
+import { intended, partOf, requestsOf, requestsRun, threeDecisions, type RequestsRun } from '../helpers/requests-form.ts';
 
 // The writer's sixth form: the short texts of the form `requests` (R13, R14, TD3 to TD6 of the review that gives requests).
 
@@ -309,6 +309,19 @@ describe('the short texts of the writer', () => {
     const kept = frozenWrittenAnswerOf({ answer: payload.answer, version: 6 }, evidence)!.short!;
     assert.deepEqual(kept.findings.map((entry) => entry.id), ['SWEEP-1']);
     assert.deepEqual(kept.look, []);
+  });
+
+  it('leave no true condition out of the review when the places to look come from an answer whose text of the condition failed (R8)', () => {
+    // The first answer cannot explain the condition, so its places need no item for it, and a verdict word fails its text.
+    const elsewhere = answer((given) => ({ ...given, look: given.look.slice(1) }), { conditions: [{ condition: 'public-interface', explanation: null, unexplained: 'It is CONFIRMED that the code exports nothing.' }] });
+    for (const [last, dropped] of [[answer(), []], [elsewhere, ['conditions']]] as const) {
+      const { payload } = recorded(retried(elsewhere), last);
+      assert.deepEqual(payload.dropped.map((entry) => entry.part), dropped);
+      const merged = frozenWrittenAnswerOf({ answer: payload.answer, version: 6 }, evidence)!;
+      assert.deepEqual(merged.short!.look!.map((entry) => entry.condition), [null]);
+      const part = partOf(requestsOf(requestsRun().fold(), merged).body, 'Where an engineer must look');
+      assert.ok(part.split('\n').includes('- The change alters a public interface.'), part);
+    }
   });
 
   it('keep a finding that is unexplained in the answer that the merge takes with no short texts, and drop none for it', () => {
