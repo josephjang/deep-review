@@ -677,7 +677,7 @@ At the head of the fixes, `npm run check` passed with 5561 tests, of which 13 we
 
 ### The acceptance runs
 
-Parts 1 and 6 of R24 ran, but for the part of the author. Parts 2, 3, 4, 5 and 7 have not run.
+Each part of R24 ran, but for the steps of a reader: the author has not read the Korean texts of part 2 yet, and M6 has no result.
 
 For part 1, the run above is the run in English. Table 5 gives the 2 forms of it, from `npm run form-of` (M1). The script gives the form `requests` with the same text and the same places as the post.
 
@@ -692,6 +692,45 @@ Table 5. The 2 forms of the review of this change.
 | Characters of the body and the comments in view | 68,724 | 37,620 |
 | Median characters of a line comment | 3,554 | 839 |
 
-The body does not meet the aim of 2,000 characters in view. It names 7 requests one by one, and it gives the text of 2 findings that have no line comment. Three of the 36 comments have more than 1,000 characters. The record has no failure of the language, no dropped piece and no finding that the writer did not explain (M5). M6, what a reader knows after 30 seconds, has no result yet.
+The body does not meet the aim of 2,000 characters in view. It names 7 requests one by one, and it gives the text of 2 findings that have no line comment. Three of the 36 comments have more than 1,000 characters. The record has no failure of the language, no dropped piece and no finding that the writer did not explain (M5).
 
 For part 6, `npm run form-of -- --form report` gave the reviews of pull requests #171, #176 and #177, which older engines posted. Each text and each place is the same as in the post.
+
+Parts 2 to 5 used the engine of the commit "docs(changes): record the review and the first acceptance runs", on the public copy [deep-review/linkding](https://github.com/deep-review/linkding). The author approved their cost, with a limit of 60 USD. Each review used the runtime `claude` and a budget of 12 USD. Each `publish` used a token of the GitHub App of earlier acceptance runs, with the login `deep-review-reviewer[bot]`. The account `josephjang` opened each pull request, so the author of the change is not the account that posted. Pull requests 17 and 18 of the copy are new and have changes of earlier acceptance runs. Table 6 gives each run.
+
+Table 6. The runs of parts 2 to 5.
+
+| Run | Pull request of the copy | Settings with `requests` | Fix, ask, left | Cost |
+| --- | --- | --- | --- | --- |
+| 0e869234 | 3, the latest snapshot in the API | `review.language=ko` | 5, 2, 2 | 8.37 USD |
+| 0fdf42d6 | 17, the domain of a bookmark in the API | `publish.minor.all=listed` | 4, 1, 1 | 5.30 USD |
+| 093e55d3 | 17, the same head | `publish.minor.all=counted` | 3, 1, 1 | 4.92 USD |
+| 6bd6cfab | 18, a docstring of one line | none | 3, 1, 3 | 5.61 USD |
+| 27f332c3 | 1, a page of the documentation | `review.approval=minor-ok` | 1, 0, 1 | 3.70 USD |
+
+The 5 runs cost 27.90 USD. Run 6bd6cfab was the first attempt of part 4. It found defects that the function already had, and one of them is a major question, so the policy `clean` gave no approval. No `publish` ran for it. For each other run, `publish` posted the review of the dry run, and a second `publish` posted nothing.
+
+For part 2, [the review of run 0e869234](https://github.com/deep-review/linkding/pull/3#pullrequestreview-6476816403) is in Korean. It has 2 open questions and 3 major fixes.
+
+For part 3, [the review of run 0fdf42d6](https://github.com/deep-review/linkding/pull/17#pullrequestreview-6476754712) has a major fix in a line comment and an open question. Its body says who can answer the question, and it gives the command of the answer.
+
+For part 4, [the review of run 27f332c3](https://github.com/deep-review/linkding/pull/1#pullrequestreview-6476833313) is an approval on GitHub. Its body gives the policy, the account and the statement that no person read the diff. It also asks for one minor fix.
+
+For part 5, the review of run 0fdf42d6 holds the 4 minor findings that ask something in a fold at the end of the body. [The review of run 093e55d3](https://github.com/deep-review/linkding/pull/17#pullrequestreview-6476745855) gives only the counts of 2 minor fixes and one minor question. It names the 2 settings.
+
+Table 7 gives the 2 forms of each posted review (M1). For each one, `npm run form-of` gave the form `requests` with the same text and the same places as the post.
+
+Table 7. The characters of the 2 forms of each posted review of parts 2 to 5.
+
+| Run | Body in view, `report` | Body in view, `requests` | Body and comments, `report` | Body and comments, `requests` |
+| --- | --- | --- | --- | --- |
+| 0e869234 | 6,244 | 3,023 | 44,484 | 9,458 |
+| 0fdf42d6 | 7,982 | 2,941 | 41,616 | 8,990 |
+| 093e55d3 | 7,585 | 2,578 | 25,182 | 3,501 |
+| 27f332c3 | 4,723 | 1,979 | 19,322 | 3,003 |
+
+Only the body of the approval meets the aim of 2,000 characters in view.
+
+For part 7, the check of the language read each short text again, in the answers of the run of part 1 and of the 5 runs of Table 6. These are 329 texts, and 55 of them are in Korean. No text fails a rule (M5).
+
+These runs did not reach some cases. No posted review has a critical finding, a fix that a person rejected, a finding that the writer did not explain, a dropped piece, a part of the review that did not run, or a text that the length limit takes out. The tests cover these cases, and no real run does.
