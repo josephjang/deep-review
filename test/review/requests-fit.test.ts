@@ -78,6 +78,20 @@ describe('the order in which a body too long for GitHub loses its texts (R16)', 
     includes(formWith({ body: 65_000 }).body, 'What must `parse()` do with an empty input?');
   });
 
+  it('names the places to look as left only when the writer gave some, in the steps as in the notice', () => {
+    const findings = [shortFix, { ...shortAsk, problem: longText(70_000) }];
+    for (const look of [[], null]) {
+      const form = requestsOf(requestsRun().fold(), shortAnswer({ look, findings }), []);
+      assert.deepEqual(stepsOf(form), ['waiting-text:SWEEP-1']);
+      assert.deepEqual(noticeOf(form), ['- the text of 1 finding with no line comment']);
+    }
+    // What the writer says of a condition that it cannot explain is a text of the places to look too.
+    const unexplained = { ...shortAnswer({ look: [], findings }), conditions: [{ condition: 'public-interface' as const, explanation: null, unexplained: 'No file of the change shows the caller.' }] };
+    const form = requestsOf(requestsRun().fold(), unexplained, []);
+    assert.deepEqual(stepsOf(form), ['looks', 'waiting-text:SWEEP-1']);
+    assert.deepEqual(noticeOf(form), ['- the text of 1 finding with no line comment', '- the places to look']);
+  });
+
   it('gives the names of the true conditions when the items of the writer left', () => {
     const answer = shortAnswer({ look: [{ path: 'src/a.ts', name: 'parse', condition: 'public-interface', text: longText(65_000) }] });
     const form = requestsOf(requestsRun().fold(), answer);
