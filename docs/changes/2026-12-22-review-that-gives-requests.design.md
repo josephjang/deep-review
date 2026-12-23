@@ -192,13 +192,13 @@ Table 2. The rules that code counts.
 | `sentences` | The text has more sentences than its limit. | English, Korean |
 | `sentence-length` | A sentence has more than 25 words in English, or more than 20 word units in Korean. For the field `request`, the limit in English is 20, and for the field `done` it is 16. | English, Korean |
 | `word` | The text has "may", "might", "should", "shall", "would" or "could". | English |
-| `semicolon` | The text has a semicolon. | English, Korean |
+| `semicolon` | The text has a semicolon, or the full-width semicolon ； of Japanese and Chinese. | English, Korean |
 | `contraction` | The text has a contraction, such as "don't". | English |
 | `name` | The text has a name of the list below Table 7 of the requirements. | English, Korean |
 
-Before it counts, the function replaces each code span with one word. Thus an identifier or a path adds one word to a sentence, and a word in a code span fails no rule. A sentence ends at a period, a question mark or an exclamation mark that is before a space or at the end of the text. A word is a run of characters between spaces. A line break also ends a sentence. A period, a question mark or an exclamation mark before a bracket, a quotation mark or `**` ends a sentence too.
+Before it counts, the function replaces each code span with one word. Thus an identifier or a path adds one word to a sentence, and a word in a code span fails no rule. A sentence ends at a period, a question mark or an exclamation mark that is before a space or at the end of the text. A word is a run of characters between spaces. A line break also ends a sentence. A period, a question mark or an exclamation mark before a bracket, a quotation mark or `**` ends a sentence too. One or more of the full-width stops 。 ！ ？ ． end a sentence in each language, with no space after them. The closing marks that follow the end of a sentence are part of that sentence.
 
-The rule `length` counts the characters of the full text, with its code spans. The rule `contraction` finds a word that ends in "n't", "'re", "'ll", "'ve" or "'d", and the words "it's", "that's" and "there's". It does not find a possessive, such as "the author's".
+The rule `length` counts the characters of the full text, with its code spans. The rule `contraction` finds a word that ends in "n't", "'re", "'ll", "'ve" or "'d", and the word "I'm". It also finds "'s" after a word that has no possessive with "'s": "it", "that", "there", "let", "what", "who", "here", "where", "how", "he" and "she". It does not find a possessive, such as "the author's".
 
 A language for which the module has no list gets the rules `length`, `sentences` and `semicolon` only. The module also exports `primarySubtag`, which gives the primary subtag of a language tag, such as `ko` for `ko-KR`. The check, the task of the writer and the fixed words of the form `requests` read the language with it.
 
@@ -270,7 +270,7 @@ Table 4. The places of the form `requests`.
 | Something | Nothing | `not-in-the-review` | The reason that the diff gives |
 | Something | Something | The place that the diff and the settings of the minor findings give | The reason that the diff gives |
 
-A finding asks something at the post in 3 cases: it needs a fix of its own, its question is open, or it needs a new review. The view has these tests as `editsNow`, `openQuestion` and `contradictedNow`. The places come before the view, so `placeFindings` reads the same facts from the state of the run. A test makes sure that the 2 agree.
+A finding asks something at the post in 3 cases: it needs a fix of its own, its question is open, or it needs a new review. `demandAsks` in `src/checkpoint/demand-state.ts` is the one place of this rule. The places come before the view, so `placeFindings` applies the rule to the state of the run, through `asksAtThePost`. `requestOf` in `src/review/requests-view.ts` applies it to the demand that the view holds. The view also has the 3 cases as `editsNow`, `openQuestion` and `contradictedNow`, and a test makes sure that they agree with the rule.
 
 The settings of the minor findings apply as before this change (R12). The reason of a finding is the same in the 2 forms.
 
@@ -311,7 +311,7 @@ Version 6 keeps each rule of version 5 about the approval. Three places in `src/
 
 - `frozenLimits` gives the limits of `approvalLimitsV2`.
 - `publishPrepared` calls `requireLeftBySettings`.
-- `publishPrepared` ties the recorded settings of the minor findings to version 5. A run at version 27 also records them.
+- `publishPrepared` compares the version of the event with the version that `preparedVersion` gives for the run. `preparedVersion` is the one place that ties the configuration of a run to a version, and `publish` reads it too.
 
 The reducer also refuses `publish.prepared@5` in a run at version 27, and version 6 in a run before version 27. For each other place, it applies the rules of the settings of the minor findings, as `requireMinorPlaces` does before this change.
 
@@ -329,7 +329,7 @@ A test applies the check of the language to each fixed word of the 2 tables. Bef
 
 A new module, `src/review/requests-form.ts`, exports `requestsForm`. It has the input type of `pullRequestForm`, and an output with the same fields. It calls `formViewOf` for the view, and it builds the 9 parts of R3 in their order.
 
-The heading and the count lines (R4) come from the view and from the demand at the post (`editsNow`, `openQuestion`, `contradictedNow` and `needOf`). They do not use `decisionCountsOf`, which counts the demand as decided. They are the number of the ranked findings, the findings that the review asks about by decision and severity, and what each of them needs. For each setting that left findings, the demand of a finding names the setting, and the form counts the findings by that name. The form writes the lines of the value `counted` with its own words. It counts only the minor findings that ask something at the post and have the place `not-in-the-review`.
+The heading and the count lines (R4) come from the view and from the demand at the post (`demandAsks`, `editsNow`, `openQuestion` and `needOf`). They do not use `decisionCountsOf`, which counts the demand as decided. They are the number of the ranked findings, the findings that the review asks about by decision and severity, and what each of them needs. For each setting that left findings, the demand of a finding names the setting, and the form counts the findings by that name. The form writes the lines of the value `counted` with its own words. It counts only the minor findings that ask something at the post and have the place `not-in-the-review`.
 
 The approval lines (R5) come from the approval decision of the input, as in the form `report`. The form builds them with the words of the new table, and it adds no fold.
 
@@ -381,7 +381,7 @@ Three readers in the code give the place `not-in-the-review` its meaning of befo
 
 With `requests`, the first 2 apply that meaning only to a minor finding that asks something at the post. For each other finding with the place, the dry run says that the review asks nothing about it. For a finding with the place `body` and the reason `left`, the dry run says why it is there. The change accepts its result, or a person brought it back. `notShownOf` is a reader too, but only the form `report` calls it.
 
-The replay of the decider in `src/replay/decider.ts` keeps the form `report`.
+The replay of the decider in `src/replay/decider.ts` keeps the form `report`. Its lines name the recorded form too. When that form is `requests`, one more line says that the text has the form `report` and that the run would post the form `requests`.
 
 ### An older run and an older engine (R19)
 
@@ -399,13 +399,21 @@ npm run form-of -- --checkpoint <dir> --run <id> --form <report|requests> [--tre
 
 The script reads a copy of the ledger. It reads the run as `publish` read it for the posted publication, with the function that `place-of` uses for that purpose. It reads the files of the change from the patch that the run froze, with `capturedFiles` in `src/review/patch-files.ts`, as the replay of the decider does. It then calls `placeFindings` with these files, the recorded values of the settings of the minor findings and the given form. In the recorded form, it compares the places with the recorded places, and it prints each difference.
 
-It gives the form the approval decision and the version of the engine of the recorded publication. It reads the commits of the change with git from the clone that `--tree` names. With no `--tree`, a commit in the reason of the core is code with no link, and the script says so.
+It gives the form the approval decision and the version of the engine of the recorded publication. It reads the commits of the change with git from the clone that `--tree` names. With no `--tree`, a commit in the reason of the core is code with no link in the form `report`, and the script says so. The form `requests` does not show that reason, so the script says nothing about it for that form.
 
 The script prints the recorded form and the given form. It then prints 2 counts for the body and for each line comment: the characters, and the characters in view. A character is in view when it is not inside a `<details>` element. After the counts, it prints the body and each comment. With `--output`, it writes each of them to a file in an empty directory and does not print them.
 
-When the given form is the recorded form, the script also compares its text with the recorded text of the post. It prints that the 2 texts are the same, or it prints the first difference.
+When the given form is the recorded form, the script also compares its text with the recorded text of the post. It prints one of 3 results: the 2 texts are the same, the 2 texts differ only in the marks of local paths, or the first difference. The second result occurs because the script does not know the paths of the machine that posted (TD11).
 
-For the form `requests`, the script needs an answer of version 6. A run with `requests` has one in its record. For a run with `report`, the person gives `--answer` with the file of the kept answer that `npm run replay-writer` wrote at version 6. The form `requests` then reads each text of the writer from that file. The form `report` always reads the recorded answer. The script refuses the form `requests` when it has no answer of version 6. It also refuses `--answer` when the form does not read the file, and a file that explains a finding that the run did not rank.
+For the form `requests`, the script needs an answer of version 6. A run with `requests` has one in its record, but not when its writer gave no usable answer. In that case, the script gives the review as it was posted, and it compares that review with the post. When the person gives `--answer` for such a run, the script reads the file and compares nothing, because the post did not use that answer. For a run with `report`, the person gives `--answer` with the file of the kept answer that `npm run replay-writer` wrote at version 6. The form `requests` then reads each text of the writer from that file. The form `report` always reads the recorded answer.
+
+The script refuses these cases:
+
+- The form is `requests`, the run did not record that form, and the person gives no `--answer`.
+- The form is `requests`, and the run was configured for version 4 or earlier of the answer. The replay of the writer cannot give such a run an answer of version 6 (`replayVersionsOf` in `src/replay/writer.ts`), so the script gives only the form `report` for it, also with `--answer`.
+- The person gives `--answer`, and the form does not read the file.
+- The file of the facts of the replay, `facts.json` in the directory of the kept answer, names a different run.
+- The kept answer names a finding that the run did not rank, in its findings, in `short.findings` or in `short.accepted`. When there is no `facts.json`, this is the only check that the answer is of the run.
 
 ### The replay of the writer (R20)
 
@@ -529,6 +537,8 @@ The field `form` is necessary, because the same places can come from 2 forms. A 
 The script does not start a worker and does not read GitHub, as `place-of` does not. It reads the same record as `publish` read, so its text of the recorded form must be the text of the post.
 
 The comparison with the recorded text of the post is the check of part 6 of the acceptance runs. It also shows a difference that the record cannot remove. One example is a file whose patch GitHub did not give to `publish`, but which the run froze. The section "Verification" names each such difference.
+
+A second example is the marks of local paths. The form writes a mark such as `<git>`, `<checkpoint>` or `<engine>` in the place of a path of the machine that posted, and the record does not hold these paths. Thus the comparison reads each of these marks as the same mark. One case can still show as a difference: a path of an engine that is inside the worktree, which the script gives as a path of the worktree.
 
 ### TD12: The limits of the short texts are not in the schema
 
