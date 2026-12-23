@@ -486,8 +486,8 @@ A name from the code of the reviewed repository is not a word of an engineer who
 
 Code checks the rules that a program can count: the length of a sentence, the 6 words, the semicolon, the contraction and some names of Table 7. It finds a name only as a full word outside a code span.
 
-- In English, in upper or lower case: "verifier", "decider", "assessor", "fixer", "the finder", "the writer", "fix pass", "left as is", "the ledger", "the checkpoint".
-- In Korean: 작업자, 수정 단계, 체크포인트, 풀 리퀘스트, 병합, 댓글. A particle can follow the word.
+- In English, in upper or lower case: "verifier", "decider", "assessor", "fixer", "the finder", "the writer", "fix pass", "left as is", "the ledger", "the checkpoint". The plural of a name counts too, such as "verifiers" and "fix passes".
+- In Korean: 작업자, 수정 단계, 체크포인트, 풀 리퀘스트, 병합, 댓글. A particle can follow the word. The forms of the copula 이다, such as 입니다 and 이며, count as particles. A verb made from a name, such as 병합하다, is a different word and does not count.
 
 The words `CONFIRMED`, `PLAUSIBLE` and `REFUTED` outside a code span are a failure of a fact and not of the language. They give a verdict of the record. A text of the writer with such a word gets one more attempt. If it fails again, the texts of [R13](#r13-the-writer-writes-the-short-texts-in-a-run-with-requests) take its place.
 
