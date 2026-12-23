@@ -290,7 +290,7 @@ After the items of the writer, the part gives one line for each finding of the e
 
 The part does not list the fixes on a `PLAUSIBLE` verdict. The line comment of such a fix says what deep-review did not confirm.
 
-When the writer gave no item, the part gives the grade line and the name of each condition that is true.
+When no item of the writer names a condition that is true, the part gives the name of that condition, also when the writer gave a different item. Thus, when the writer gave no item, the part gives the grade line and the name of each condition that is true.
 
 ### R9: A finding that deep-review left has no text, with one exception
 
