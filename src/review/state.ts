@@ -5,6 +5,7 @@
  * merge and rank pass works on, and in what order the report lists the
  * findings.
  */
+import { decisionOf } from '../checkpoint/answer-state.ts';
 import type { CandidateChoice, RankedFinding, SettledChoice, Unconfirmed, VerdictRun } from '../checkpoint/events.ts';
 import { budgetStoppedUnits } from '../checkpoint/fix-state.ts';
 import type { RunState } from '../checkpoint/fold.ts';
@@ -188,7 +189,7 @@ export function shownChoiceLines(candidates: readonly CandidateChoice[], settled
  * has the test in code of its own.
  */
 export function acceptedByTheChange(review: Pick<ReviewState, 'decisions'>, entry: ReportFinding): boolean {
-  const decision = (review.decisions ?? []).find((candidate) => candidate.id === entry.finding.id);
+  const decision = decisionOf(review, entry.finding.id);
   return entry.finding.severity !== 'minor' && decision?.decision === 'leave' && decision.leave.reason === 'intended' && decision.settled.some((choice) => choice.by === 'intent');
 }
 
