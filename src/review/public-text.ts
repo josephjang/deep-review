@@ -324,17 +324,21 @@ function withoutLocalPaths(text: string, roots: ReadonlySet<string> | null): str
 const localPathMark = (path: string): string => `<local path>${/[.!]*$/.exec(path)![0]}`;
 
 /** Each mark of a place of the machine in a cleaned text, its `<` escaped or not, or the `.git` of a path from the root of the worktree, with the path after it. */
-const placeMark = new RegExp(String.raw`(?:\\?<(?:checkpoint|git|engine|scratch|local path)>|(?<![\p{L}\p{N}_.~/\\-])\.git(?![\p{L}\p{N}_-]|\.[\p{L}\p{N}_-]))${rest}`, 'gu');
+const placeMark = new RegExp(String.raw`(?<mark>\\?<(?:checkpoint|git|engine|scratch|local path)>|(?<![\p{L}\p{N}_.~/\\-])\.git(?![\p{L}\p{N}_-]|\.[\p{L}\p{N}_-]))${rest}`, 'gu');
 
 /**
- * A cleaned text with one common mark for each local path, so 2 cleanings
- * of the same words compare as equal when only the known places of the
+ * Whether 2 cleaned texts are equal but for the marks of local paths, as 2
+ * cleanings of the same words are when only the known places of the
  * machine differ: one that knows the git directory writes `<git>/config`,
  * and one that does not writes `<local path>`, or `.git/config` when the
- * directory is in the worktree. For a comparison only, never for a post.
+ * directory is in the worktree. Where the 2 texts have the same mark, the
+ * paths after it must be equal too, since both then name the path from one
+ * place.
  */
-export function withOnePlaceMark(text: string): string {
-  return text.replace(placeMark, localPathMark);
+export function equalButForPlaceMarks(one: string, other: string): boolean {
+  if (one.replace(placeMark, localPathMark) !== other.replace(placeMark, localPathMark)) return false;
+  const [marks, others] = [[...one.matchAll(placeMark)], [...other.matchAll(placeMark)]];
+  return marks.every((found, index) => found.groups!.mark !== others[index]?.groups!.mark || found[0] === others[index]![0]);
 }
 
 /**
