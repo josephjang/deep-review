@@ -13,9 +13,12 @@
  *
  * The form takes 3 lists of words from `pull-request-words.ts`: the names
  * of the files that set a setting, and the causes of a related repository
- * and of guidelines not read.
+ * and of guidelines not read. It takes the naming of a finding by its id
+ * from there too, with its own name for a refuted candidate
+ * (`requestsNaming`).
  */
-import type { ApprovalSource, LineNote } from './pull-request-words.ts';
+import type { FindingNaming } from './finding-names.ts';
+import { pullRequestWords, type ApprovalSource, type LineNote } from './pull-request-words.ts';
 import type { FixPass, Need } from './pull-request-view.ts';
 import type { ApprovalReason, ApprovingPolicy, ChangeConditionName, FindingPlace, RiskGrade, Severity } from './vocabulary.ts';
 
@@ -140,6 +143,8 @@ export interface RequestsWords {
   readonly optionMarks: Readonly<Record<'recommended' | 'stands' | 'chosen' | 'edits' | 'keeps', string>>;
   readonly recordedLabel: string;
   readonly unexplainedLabel: string;
+  /** The name of a candidate that a verifier refuted, in place of its id in a worker's text, with no article: Table 7 has no `refuted`, and the form has no list of these candidates. */
+  readonly ruledOut: Counted;
   readonly lineNotes: Readonly<Record<LineNote, string>>;
   readonly codePlace: string;
   /** The last text of a finding, for one with a thread and for one in the body, before its condition. */
@@ -376,6 +381,7 @@ const english: RequestsWords = {
   optionMarks: { recommended: 'recommended', stands: 'applies until an answer', chosen: 'chosen by an engineer', edits: 'edits the code', keeps: 'keeps the code' },
   recordedLabel: 'Recorded during the review:',
   unexplainedLabel: 'deep-review cannot explain this from the code:',
+  ruledOut: { one: 'ruled-out possible defect', other: 'ruled-out possible defects' },
   lineNotes: {
     'line-not-changed': 'This pull request does not change this line.',
     'file-not-changed': 'This pull request does not change this file.',
@@ -593,6 +599,7 @@ const korean: RequestsWords = {
   optionMarks: { recommended: '권장', stands: '미답변 시 적용', chosen: '엔지니어가 선택함', edits: '코드 수정', keeps: '코드 변경 없음' },
   recordedLabel: '리뷰 중에 기록한 내용:',
   unexplainedLabel: 'deep-review가 코드에서 설명하지 못한 내용:',
+  ruledOut: same('deep-review가 결함이 아니라고 판단한 후보'),
   lineNotes: {
     'line-not-changed': '이 PR이 바꾸지 않은 줄입니다.',
     'file-not-changed': '이 PR이 바꾸지 않은 파일입니다.',
@@ -628,10 +635,48 @@ const korean: RequestsWords = {
 /** The table of each language of the form, which the tests of the tables read whole. */
 export const requestsWordTables = { en: english, ko: korean } as const satisfies Readonly<Record<string, RequestsWords>>;
 
-/** The fixed words of the form `requests` for a language tag, by its primary subtag, as `pullRequestWords` gives those of the form `report`; English for a language with no table. */
-export function requestsWords(language: string): RequestsWords {
+/** The language of the tables for a language tag, by its primary subtag, as `pullRequestWords` reads it; English for a language with no table. */
+function tableLanguage(language: string): keyof typeof requestsWordTables {
   const primary = language.split('-')[0]!.toLowerCase();
-  return Object.hasOwn(requestsWordTables, primary) ? requestsWordTables[primary as keyof typeof requestsWordTables] : english;
+  return Object.hasOwn(requestsWordTables, primary) ? primary as keyof typeof requestsWordTables : 'en';
+}
+
+/** The fixed words of the form `requests` for a language tag. */
+export const requestsWords = (language: string): RequestsWords => requestsWordTables[tableLanguage(language)];
+
+/**
+ * The word for `refuted` that a writer put before an id, as in `the
+ * refuted DESIGN-1` or `the refuted candidate DESIGN-1`, which the name of
+ * this form takes in. In English only after a word that determines the
+ * noun, since `the check refuted DESIGN-1` has a verb there.
+ */
+const refutedBefore = {
+  en: /(?<=\b(?:the|a|an|this|that|its|our|their|each|every|another|any|no)\s+)refuted\s+(?=(?:(?:candidate|finding)\s+)?$)/i,
+  ko: /(?<!\p{Script=Hangul})반박된\s*(?=(?:(?:후보|지적\s*사항)\s*)?$)/u,
+} as const satisfies Readonly<Record<keyof typeof requestsWordTables, RegExp>>;
+
+/** The name of a refuted candidate as the form `report` writes it, without its article. */
+const reportName = { en: /(?:refuted )?candidate(s?)$/i, ko: /(?:반박된 )?후보()$/ } as const satisfies typeof refutedBefore;
+
+/**
+ * How the form names a finding by its id in a worker's text: as the form
+ * `report` does, with `ruledOut` for a refuted candidate. The rules for
+ * the article, and for a noun written before or after the id, are those of
+ * the form `report`.
+ */
+export function requestsNaming(language: string): FindingNaming {
+  const key = tableLanguage(language);
+  const { naming } = pullRequestWords(language);
+  const { ruledOut } = requestsWordTables[key];
+  return {
+    ...naming,
+    refuted: (before, after) => {
+      const said = refutedBefore[key].exec(before);
+      const unsaid = said === null ? before : before.slice(0, said.index) + before.slice(said.index + said[0].length);
+      const given = naming.refuted(unsaid, after);
+      return { ...given, name: given.name.replace(reportName[key], (_, plural: string) => (plural === '' ? ruledOut.one : ruledOut.other)), before: given.before + (said?.[0].length ?? 0) };
+    },
+  };
 }
 
 /** `text` with each name in braces replaced by its value, once, so a value that has braces of its own stays as it is. A name with no value is a defect of the form. */

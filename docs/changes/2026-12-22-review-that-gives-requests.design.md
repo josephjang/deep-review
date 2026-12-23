@@ -321,6 +321,8 @@ A new module, `src/review/requests-words.ts`, holds the fixed words of the form 
 
 Three lists come from `src/review/pull-request-words.ts`: the names of the files that set a setting, the causes of a related repository, and the causes of guidelines not read. The test of the language reads them too. The cause `failed` names a worker, and the form does not use it, because Table 8 has a line for that case.
 
+The naming of a finding by its id in a text of a worker comes from that file too. The form changes only the name of a refuted candidate, because Table 7 does not permit the word "refuted" and the form has no list of these candidates. `requestsNaming` puts the name of Table 8 in its place, also when the text says "the refuted candidate" before the id. The form `report` keeps its name.
+
 A test applies the check of the language to each fixed word of the 2 tables. Before the check, it puts a sample value in the place of each value in braces.
 
 ### The form: the body (R3 to R10)

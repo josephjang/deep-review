@@ -25,7 +25,7 @@ import type { LineNote } from './pull-request-words.ts';
 import { answerCommandText, approvalSourceOf, approvedOf, blocks, citationLinksOf, decidedApproval, details, fileLink, fixCommandText, heldConditionsOf, lineNoteOf, locationLink, maxPostedLength, policyFileCase, relatedTreesShown, shortCommit, speakerOf, writerConditionOf, type Cleaned, type FormComment, type RecordedPlace, type Speaker } from './pull-request-form.ts';
 import { editsNow, isMinor, needLineOf, openDeparture, openQuestion, unsettledChoices, type FindingPlacement, type FindingView, type PullRequestFormInput } from './pull-request-view.ts';
 import { checkedOf, minorFixes, requestOf, requestsViewOf, waits, type RequestsView } from './requests-view.ts';
-import { countedText, filled, requestsWords, type LeftPiece, type NeedLine, type RequestKind, type RequestsWords } from './requests-words.ts';
+import { countedText, filled, requestsNaming, requestsWords, type LeftPiece, type NeedLine, type RequestKind, type RequestsWords } from './requests-words.ts';
 import { shortRunId } from './runs.ts';
 import { choicesShown } from './state.ts';
 import { reviewLanguage } from './explanation.ts';
@@ -711,11 +711,14 @@ function commentOf(page: Page, finding: FindingView & { readonly placement: Extr
  */
 export function requestsForm(input: PullRequestFormInput): RequestsForm {
   const view = requestsViewOf(input);
-  const fixed = requestsWords(reviewLanguage(view.review));
+  const language = reviewLanguage(view.review);
+  const fixed = requestsWords(language);
+  // The words of the form `report`, with the name that this form gives a refuted candidate.
+  const words = { ...view.words, naming: requestsNaming(language) };
   // The cleaned texts are kept between renders, which changes no result.
   const cache = new Map<string, Cleaned>();
   const links = citationLinksOf(view);
-  const speaker = (): Speaker => speakerOf(input.machine, view.words, view.names, cache, links);
+  const speaker = (): Speaker => speakerOf(input.machine, words, view.names, cache, links);
   const comments: FormComment[] = [];
   const cuts: { readonly finding: string; readonly piece: RequestsCommentCut }[] = [];
   let secrets = 0;
