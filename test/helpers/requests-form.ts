@@ -1,7 +1,8 @@
 // The review of a pull request in the form `requests`, for the tests of
 // its body, its comments, its fit and its language: a run with 3 findings
-// that records the form, the writer's answer of version 6, and the form of
-// a state against the files given.
+// that records the form, the writer's answer of version 6, the form of a
+// state against the files given, and the assertions on its texts.
+import assert from 'node:assert/strict';
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import type { PullRequestFile } from '../../src/github/pull-request.ts';
 import type { ShortFinding, WriterAnswer } from '../../src/review/explanation.ts';
@@ -12,6 +13,14 @@ import type { PublishForm, Severity } from '../../src/review/vocabulary.ts';
 import type { Responses } from './demand.ts';
 import { filesWith, machine, writerAnswer, type WholeAnswer } from './pull-request-review.ts';
 import { askDecision, assessorAnswers, departure, originDecisions, originOfValue, reranked, rewritten, unconfirmedFact, withForm, withMinorSettings, withOwners, worstCaseLimitsPullRequest, type History } from './review-history.ts';
+
+/** The head commit of the pull request, which each link to its code names. */
+export const head = '2'.repeat(40);
+
+/** Assert that a text holds a part. A failure shows only the start of the text, because a review can have 60,000 characters. */
+export const includes = (text: string, part: string): void => assert.ok(text.includes(part), `${JSON.stringify(part)} in:\n${text.slice(0, 3_000)}`);
+/** Assert that a text does not hold a part, and show as much of it as `includes` does. */
+export const excludes = (text: string, part: string): void => assert.ok(!text.includes(part), `no ${JSON.stringify(part)} in:\n${text.slice(0, 3_000)}`);
 
 /** The choice that the stated intent of the change settled. */
 export const intended = { for: [], choice: 'an empty input gives null', by: 'intent', source: 'the commit message' };

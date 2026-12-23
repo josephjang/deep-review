@@ -8,14 +8,11 @@ import { minorValues, type MinorValue } from '../../src/review/vocabulary.ts';
 import { inKorean, minorState, recording } from '../helpers/minor-form.ts';
 import { filesWith, pullRequestRun as run } from '../helpers/pull-request-review.ts';
 import { assessorAnswers, assessorFails, answer, askDecision, decisions, departure, leftExisting, lowRisk, originDecisions, originOfValue, respondingPullRequest, worstCaseLimitsPullRequest } from '../helpers/review-history.ts';
-import { partOf, plausible, requestsOf, requestsRun, shortAnswer, shortAsk, shortFix } from '../helpers/requests-form.ts';
+import { excludes, head, includes, partOf, plausible, requestsOf, requestsRun, shortAnswer, shortAsk, shortFix } from '../helpers/requests-form.ts';
 
 // R3 to R10 and R12: the body of a review in the form `requests`.
 
-const head = '2'.repeat(40);
 const link = (path: string, line: number | null = null): string => `[\`${path}${line === null ? '' : `:${String(line)}`}\`](https://github.com/octo/parse/blob/${head}/${path}${line === null ? '' : `#L${String(line)}`})`;
-const includes = (text: string, part: string): void => assert.ok(text.includes(part), `${JSON.stringify(part)} in:\n${text}`);
-const excludes = (text: string, part: string): void => assert.ok(!text.includes(part), `no ${JSON.stringify(part)} in:\n${text}`);
 
 /** The heading of a body and its count lines, each paragraph an entry. */
 const topOf = (form: RequestsForm): string[] => {

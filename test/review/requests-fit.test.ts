@@ -8,12 +8,10 @@ import type { RequestsForm } from '../../src/review/requests-form.ts';
 import { minorState } from '../helpers/minor-form.ts';
 import { filesWith, pullRequestRun as run } from '../helpers/pull-request-review.ts';
 import { assessorFails, decisions } from '../helpers/review-history.ts';
-import { commentFor, partOf, requestsOf, requestsRun, shortAnswer, shortAsk, shortFix } from '../helpers/requests-form.ts';
+import { commentFor, excludes, includes, partOf, requestsOf, requestsRun, shortAnswer, shortAsk, shortFix } from '../helpers/requests-form.ts';
 
 // R16: what a review in the form `requests` leaves out when it is too long for GitHub, in which order, and its shortest form.
 
-const includes = (text: string, part: string): void => assert.ok(text.includes(part), `${JSON.stringify(part)} in:\n${text.slice(0, 3_000)}`);
-const excludes = (text: string, part: string): void => assert.ok(!text.includes(part), `no ${JSON.stringify(part)} in:\n${text.slice(0, 3_000)}`);
 const stepsOf = (form: RequestsForm): string[] => form.leftOut.body.map((step) => ('finding' in step ? `${step.piece}:${step.finding}` : step.piece));
 /** The list of the texts that left, below the notice. */
 const noticeOf = (form: RequestsForm): string[] => {

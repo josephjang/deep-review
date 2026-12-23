@@ -7,13 +7,9 @@ import type { RequestsForm } from '../../src/review/requests-form.ts';
 import { inKorean, minorState } from '../helpers/minor-form.ts';
 import { filesWith, pullRequestRun as run } from '../helpers/pull-request-review.ts';
 import { answer, askDecision, decisions, originDecisions, originOfValue, respondingPullRequest } from '../helpers/review-history.ts';
-import { commentFor, partOf, plausible, requestsOf, requestsRun, shortAnswer, shortAsk, shortFix } from '../helpers/requests-form.ts';
+import { commentFor, excludes, head, includes, partOf, plausible, requestsOf, requestsRun, shortAnswer, shortAsk, shortFix } from '../helpers/requests-form.ts';
 
 // R11 and R13: a line comment of the form `requests`, and a finding with no line comment; and each of them after a person answered, reviewed or judged before the post.
-
-const head = '2'.repeat(40);
-const includes = (text: string, part: string): void => assert.ok(text.includes(part), `${JSON.stringify(part)} in:\n${text}`);
-const excludes = (text: string, part: string): void => assert.ok(!text.includes(part), `no ${JSON.stringify(part)} in:\n${text}`);
 
 /** A short text for each part of the fix of RIPPLE-1. */
 const wholeFix: ShortFinding = { ...shortFix, unconfirmed: 'Does an import job give an empty file to `parse()`?', fix: { ...shortFix.fix!, choice: 'Give null or an error for an empty file.' } };
