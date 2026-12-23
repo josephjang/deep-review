@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import type { ShortFinding } from '../../src/review/explanation.ts';
+import { namedFindings, type NamedId } from '../../src/review/finding-names.ts';
 import { languageFailures } from '../../src/review/language-rules.ts';
 import { pullRequestWordTables } from '../../src/review/pull-request-words.ts';
-import { countedText, filled, requestsWords, requestsWordTables } from '../../src/review/requests-words.ts';
+import { countedText, filled, requestsNaming, requestsWords, requestsWordTables } from '../../src/review/requests-words.ts';
 import { inKorean, minorState, recording } from '../helpers/minor-form.ts';
-import { filesWith } from '../helpers/pull-request-review.ts';
-import { answer } from '../helpers/review-history.ts';
+import { filesWith, korean, pullRequestRun } from '../helpers/pull-request-review.ts';
+import { answer, decisions } from '../helpers/review-history.ts';
 import { requestsOf, requestsRun, shortAnswer, shortAsk, shortFix } from '../helpers/requests-form.ts';
 
 // R14, R15 and TD8 of the review that gives requests: the fixed words of the form `requests`, in English and in Korean, follow the rules of the language that code counts.
@@ -72,6 +73,53 @@ describe('a fixed text with its values', () => {
     const { findings } = requestsWordTables.en;
     assert.deepEqual([0, 1, 2].map((n) => countedText(findings, n)), ['deep-review has 0 findings for this change.', 'deep-review has 1 finding for this change.', 'deep-review has 2 findings for this change.']);
   });
+});
+
+describe('the name of a refuted candidate (Table 7)', () => {
+  const names = new Map<string, NamedId>([['RIPPLE-1', { kind: 'finding', number: 1 }], ['RIPPLE-2', { kind: 'refuted' }]]);
+  const named = (text: string, language: string): string => namedFindings(text, names, requestsNaming(language));
+
+  it('is that of the form in English, with one article and with no word of the writer said twice', () => {
+    for (const [text, expected] of [
+      ['RIPPLE-2 names this function.', 'A ruled-out possible defect names this function.'],
+      ['See RIPPLE-2.', 'See a ruled-out possible defect.'],
+      ['See an RIPPLE-2.', 'See a ruled-out possible defect.'],
+      ['See this RIPPLE-2 and the candidate RIPPLE-2.', 'See this ruled-out possible defect and the ruled-out possible defect.'],
+      ['See the refuted RIPPLE-2 and the refuted candidate `RIPPLE-2`.', 'See the ruled-out possible defect and the ruled-out possible defect.'],
+      ['See an refuted RIPPLE-2 candidate.', 'See a ruled-out possible defect.'],
+      ['See the RIPPLE-2 candidates.', 'See the ruled-out possible defects.'],
+      ['The check refuted RIPPLE-2.', 'The check refuted a ruled-out possible defect.'],
+      ['See the line of RIPPLE-2\'s guard and a RIPPLE-2-like one.', 'See the line of a ruled-out possible defect\'s guard and a ruled-out possible defect-like one.'],
+    ] as const) assert.equal(named(text, 'en'), expected);
+  });
+
+  it('is that of the form in Korean, with the particle that agrees with it', () => {
+    for (const [text, expected] of [
+      ['RIPPLE-2은 이 함수를 씁니다.', 'deep-review가 결함이 아니라고 판단한 후보는 이 함수를 씁니다.'],
+      ['후보 RIPPLE-2을 봅니다.', 'deep-review가 결함이 아니라고 판단한 후보를 봅니다.'],
+      ['반박된 RIPPLE-2과 반박된 후보 RIPPLE-2을 봅니다.', 'deep-review가 결함이 아니라고 판단한 후보와 deep-review가 결함이 아니라고 판단한 후보를 봅니다.'],
+    ] as const) assert.equal(named(text, 'ko-KR'), expected);
+  });
+
+  it('changes no other name', () => {
+    assert.equal(named('An RIPPLE-1 finding stays.', 'en'), 'Finding 1 stays.');
+    assert.equal(named('RIPPLE-1은 남습니다.', 'ko'), '지적 사항 1은 남습니다.');
+    assert.equal(named('RIPPLE-2 stays.', 'ja'), 'A ruled-out possible defect stays.');
+  });
+
+  for (const [language, name] of [['en', 'A ruled-out possible defect'], ['ko', 'deep-review가 결함이 아니라고 판단한 후보']] as const) {
+    it(`is in a short text and in a recorded text of the review, in ${language}`, () => {
+      const decided = [{ ...decisions[0]!, fix: { ...decisions[0]!.fix!, approach: 'RIPPLE-2 has the same guard.' } }, decisions[1]!];
+      const history = pullRequestRun(decided);
+      const state = (language === 'ko' ? korean(history) : history).fold();
+      const look = [{ path: 'src/a.ts', name: 'parse', condition: null, text: 'RIPPLE-2 names this function.' }];
+      const short = requestsOf(state, shortAnswer({ look })).body;
+      assert.ok(short.includes(`: ${name} names this function.`), short);
+      const recorded = requestsOf(state, null).comments.map((comment) => comment.body).join('\n');
+      assert.ok(recorded.includes(`${requestsWordTables[language].recordedLabel} ${name} has the same guard.`), recorded);
+      for (const text of [short, recorded]) assert.doesNotMatch(text, /refuted|반박|RIPPLE-2/i);
+    });
+  }
 });
 
 /** The short texts in Korean, for the review of a run in Korean. */

@@ -474,7 +474,8 @@ Table 7. The names that the form `requests` does not use.
 |---|---|---|
 | A worker of deep-review: verifier, decider, assessor, finder, fixer, writer | deep-review | deep-review |
 | The fix pass | "deep-review makes the fixes", or the command | "deep-review가 수정합니다", 또는 명령 |
-| `CONFIRMED`, `PLAUSIBLE`, refuted | The words of Table 5 | Table 5의 단어 |
+| `CONFIRMED`, `PLAUSIBLE` | The words of Table 5 | Table 5의 단어 |
+| A refuted candidate | a ruled-out possible defect | deep-review가 결함이 아니라고 판단한 후보 |
 | The person, as the role with the right to decide | engineer | 엔지니어 |
 | Departure | a fix against a written rule | 적힌 규칙과 다른 수정 |
 | Left as is | asks for no fix | 수정을 요청하지 않음 |
@@ -607,6 +608,7 @@ Table 8. The fixed words of the form `requests`.
 | Marks of an option | recommended, applies until an answer, chosen by an engineer, edits the code, keeps the code | 권장, 미답변 시 적용, 엔지니어가 선택함, 코드 수정, 코드 변경 없음 |
 | Label of the recorded words | Recorded during the review: | 리뷰 중에 기록한 내용: |
 | Label of a thing that the writer cannot explain | deep-review cannot explain this from the code: | deep-review가 코드에서 설명하지 못한 내용: |
+| Name of a refuted candidate, in place of its id in a text of a worker | ruled-out possible defect, ruled-out possible defects | deep-review가 결함이 아니라고 판단한 후보 |
 | Line about the place | This pull request does not change this line. This pull request does not change this file. GitHub shows no diff of this file. This finding has no place in the repository. | 이 PR이 바꾸지 않은 줄입니다. 이 PR이 바꾸지 않은 파일입니다. GitHub가 이 파일의 diff를 보여 주지 않습니다. 저장소에 해당하는 위치가 없습니다. |
 | Place of a finding in the body | Code: {path}:{line}. | 코드: {path}:{line}. |
 | Condition of a fix | Close this thread when {condition} | 이 스레드를 닫는 조건: {condition} |
