@@ -291,10 +291,10 @@ function gradeLine(page: Page): string {
 }
 
 /** What the writer said of a condition that it cannot explain from the code, or null (R13). */
-const unexplainedCondition = (page: Page, condition: ChangeConditionName): string | null => writerConditionOf(page, condition)?.unexplained ?? null;
+const unexplainedCondition = (view: RequestsView, condition: ChangeConditionName): string | null => writerConditionOf(view, condition)?.unexplained ?? null;
 
-/** Whether the places to look have a text of the writer, which a step of the fit takes. */
-const writtenLooks = (page: Page): boolean => (page.short.look ?? []).length > 0 || heldConditionsOf(page).some(({ condition }) => unexplainedCondition(page, condition) !== null);
+/** Whether the places to look have a text of the writer, which a step of the fit takes: the order has that step only then. */
+const writtenLooks = (view: RequestsView): boolean => (view.short.look ?? []).length > 0 || heldConditionsOf(view).some(({ condition }) => unexplainedCondition(view, condition) !== null);
 
 /**
  * "Where an engineer must look" (R8, R9): the grade; each item of the
@@ -644,9 +644,9 @@ function renderBody(page: Page, speaker: () => Speaker): { readonly text: string
 /**
  * The order in which a body too long for GitHub loses its texts (R16):
  * the minor findings of the list, the findings with no line comment that
- * wait for nobody, the items of the writer in the places to look, and
- * each finding that waits for a person, the last-ranked finding first in
- * each; then the shortest form.
+ * wait for nobody, the items of the writer in the places to look, when it
+ * gave some, and each finding that waits for a person, the last-ranked
+ * finding first in each; then the shortest form.
  */
 export function requestsFitOrder(view: RequestsView): RequestsStep[] {
   const lastFirst = (findings: readonly FindingView[]): string[] => [...findings].sort((a, b) => b.finding.number - a.finding.number).map((finding) => finding.finding.id);
@@ -656,7 +656,7 @@ export function requestsFitOrder(view: RequestsView): RequestsStep[] {
   return [
     ...steps('minor-text', listed.filter((finding) => !waits(finding))),
     ...steps('text', inBody.filter((finding) => !waits(finding))),
-    { piece: 'looks' },
+    ...(writtenLooks(view) ? [{ piece: 'looks' } as const] : []),
     ...steps('waiting-text', [...inBody, ...listed].filter(waits)),
     { piece: 'shortest' },
   ];
@@ -664,8 +664,8 @@ export function requestsFitOrder(view: RequestsView): RequestsStep[] {
 
 /** The page after the first steps of the order. */
 function pageOf(view: RequestsView, fixed: RequestsWords, steps: readonly RequestsStep[], commentsCut: number): Page {
-  const page: Page = { ...view, fixed, texts: new Set(steps.flatMap((step) => ('finding' in step ? [step.finding] : []))), looksLeft: false, shortest: steps.some((step) => step.piece === 'shortest'), commentsCut };
-  return { ...page, looksLeft: steps.some((step) => step.piece === 'looks') && writtenLooks(page) };
+  const took = (piece: RequestsStep['piece']): boolean => steps.some((step) => step.piece === piece);
+  return { ...view, fixed, texts: new Set(steps.flatMap((step) => ('finding' in step ? [step.finding] : []))), looksLeft: took('looks'), shortest: took('shortest'), commentsCut };
 }
 
 /** What a step changes in the body beside the text it takes: the notice of the pieces and its counts, far under this bound in each language. */
