@@ -8,17 +8,20 @@
 // takes a run id or the start of one. The run must have a posted review.
 // --form is the form to give. For the recorded form, the script compares
 // the places and the text with those of the post, and prints that they are
-// the same or the first difference. --tree is a clone with the commits of
-// the change, which the body of the form `report` links; without it, a
-// commit in the reason of the core is code with no link in that form. The
-// form `requests` does not show that reason. It needs an answer of the
-// writer of version 6: a run with `requests` has it in its record, or,
-// when its writer gave no usable answer, gives the review as it was
-// posted. For a run with `report`, --answer names the kept answer that
-// `npm run replay-writer` wrote with --version 6, which it can do only for
-// a run configured for version 5 of the answer. --output takes a
-// directory that is absent or empty, and the script writes the body and
-// each line comment to a file there and does not print them.
+// the same or the first difference. The record does not hold the paths of
+// the machine that posted, so when the texts differ only in the marks of
+// local paths, such as `<git>`, the script says so. --tree is a clone
+// with the commits of the change, which the body of the form `report`
+// links; without it, a commit in the reason of the core is code with no
+// link in that form. The form `requests` does not show that reason. It
+// needs an answer of the writer of version 6: a run with `requests` has
+// it in its record, or, when its writer gave no usable answer, gives the
+// review as it was posted. For a run with `report`, --answer names the
+// kept answer that `npm run replay-writer` wrote with --version 6, which
+// it can do only for a run configured for version 5 of the answer.
+// --output takes a directory that is absent or empty, and the script
+// writes the body and each line comment to a file there and does not
+// print them.
 import { parseArgs } from 'node:util';
 import { formOfLines, formOfRecorded } from '../src/replay/form-of.ts';
 

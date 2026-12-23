@@ -7,7 +7,9 @@
  * record of the publication. It reads the run as `publish` read it for
  * that publication (`postedRunOf`). In the recorded form, it compares the
  * places and the text with those of the post, so a person sees if this
- * engine gives the same review.
+ * engine gives the same review. The record does not hold the paths of the
+ * machine that posted, so the comparison reads each mark of a local path
+ * as the same mark.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -23,7 +25,7 @@ import { recordedAnswerOf, recordedAnswerSchemaV6, type WriterAnswer } from '../
 import { capitalized, counted, listed } from '../review/markdown.ts';
 import { findingMarker, lastLineMarker } from '../review/markers.ts';
 import { capturedFiles } from '../review/patch-files.ts';
-import { machineContextOf } from '../review/public-text.ts';
+import { machineContextOf, withOnePlaceMark } from '../review/public-text.ts';
 import { formOfReview } from '../review/publish.ts';
 import { placeFindings, recordedValuesOf } from '../review/pull-request-view.ts';
 import { rankedFindings } from '../review/state.ts';
@@ -56,10 +58,11 @@ export interface FormText {
   readonly inView: number;
 }
 
-/** What the comparison of the recorded form with the post gives: the places that differ, one line each, and the first difference of the texts, as lines, or null for equal texts. */
+/** What the comparison of the recorded form with the post gives: the places that differ, one line each; the first difference of the texts, as lines, or null for texts that are equal but for the marks of local paths; and whether those marks are all that differs. */
 export interface PostComparison {
   readonly places: readonly string[];
   readonly difference: readonly string[] | null;
+  readonly onlyPlaceMarks: boolean;
 }
 
 /** What the script gives: the 2 forms, the body and the line comments, what a reader of them must know, and the comparison with the post, null in the form that the run did not record and with `--answer`, which the post did not use. */
@@ -191,11 +194,11 @@ interface PlacedText {
   readonly text: string;
 }
 
-/** The first line on which 2 texts differ, as lines that show each one there; null for equal texts. */
+/** The first line on which 2 texts differ in more than the marks of local paths, as lines that show each one there; null when there is none. */
 function firstDifference(name: string, posted: string, given: string): string[] | null {
-  if (posted === given) return null;
   const [before, after] = [posted.split('\n'), given.split('\n')];
-  const at = before.findIndex((line, index) => line !== after[index]);
+  const at = before.findIndex((line, index) => index >= after.length || withOnePlaceMark(line) !== withOnePlaceMark(after[index]!));
+  if (at === -1 && before.length === after.length) return null;
   const line = at === -1 ? before.length : at;
   const shown = (lines: readonly string[]): string => (line < lines.length ? JSON.stringify(lines[line]) : 'no such line');
   return [`The first difference from the text of the post is in line ${String(line + 1)} of ${name}.`, `- The post: ${shown(before)}`, `- This text: ${shown(after)}`];
@@ -212,6 +215,17 @@ function textDifference(posted: ReadonlyMap<string, PlacedText>, given: Readonly
   }
   const missing = [...posted].find(([key]) => !given.has(key));
   return missing === undefined ? null : [`The post has ${missing[1].name}, which this review does not have.`];
+}
+
+/**
+ * The git directory of the repository when `root` is its checkpoint, else
+ * an empty name, which the cleaning reads as none: a copy of a checkpoint
+ * can be in any directory, also in one that holds the worktree, and each
+ * path of the worktree would then get the mark of the git directory.
+ */
+function gitCommonOf(root: string): string {
+  const directory = dirname(root);
+  return existsSync(join(directory, 'HEAD')) ? directory : '';
 }
 
 /** The review of the posted publication of run `options.run` of `options.checkpoint` in the given form, with its counts and, in the recorded form, what differs from the post. With `output`, each text is written there. */
@@ -244,8 +258,8 @@ export function formOfRecorded(options: FormOfOptions): FormOfResult {
     fixPass: run.review!.continuedFrom === null ? 'to-come' : 'continued',
     answer,
     places,
-    // The checkpoint of a run is in the git directory of its repository.
-    machine: machineContextOf({ worktree: run.worktree, checkpoint: root, gitCommon: dirname(root), engine: join(import.meta.dirname, '..'), workers: run.workers, environment: options.environment ?? process.env, platform: process.platform }),
+    // The engine that posted is not this one, and the record does not name its directory, so the cleaning gets none.
+    machine: machineContextOf({ worktree: run.worktree, checkpoint: root, gitCommon: gitCommonOf(root), engine: '', workers: run.workers, environment: options.environment ?? process.env, platform: process.platform }),
     engine: posted.event.engine,
     // The publications of a run have the serials 1, 2 and so on, in their order.
     serial: run.publications.length + 1,
@@ -271,9 +285,12 @@ export function formOfRecorded(options: FormOfOptions): FormOfResult {
     const words = (place: { readonly place: string; readonly reason: string } | undefined): string => (place === undefined ? 'none' : `${place.place} (${place.reason})`);
     const placed = new Map(places.map((place) => [place.finding, words(place)]));
     const before = new Map(prepared.places.map((place) => [place.finding, words(place)]));
+    const givenTexts = new Map<string, PlacedText>([['', { name: 'the body', text: made.body }], ...comments.map(({ finding, name, text }): [string, PlacedText] => [finding, { name, text }])]);
+    const difference = textDifference(postedTexts, givenTexts);
     compared = {
       places: [...new Set([...before.keys(), ...placed.keys()])].filter((finding) => before.get(finding) !== placed.get(finding)).map((finding) => `The place of ${finding} is ${placed.get(finding) ?? words(undefined)}, and the record has ${before.get(finding) ?? words(undefined)}.`),
-      difference: textDifference(postedTexts, new Map([['', { name: 'the body', text: made.body }], ...comments.map(({ finding, name, text }): [string, PlacedText] => [finding, { name, text }])])),
+      difference,
+      onlyPlaceMarks: difference === null && [...givenTexts].some(([key, { text }]) => postedTexts.get(key)!.text !== text),
     };
   }
 
@@ -282,6 +299,13 @@ export function formOfRecorded(options: FormOfOptions): FormOfResult {
     for (const { file, text } of texts) writeWhole(join(output, file), text);
   }
   return { runId: run.id, recorded, given, texts, notes, compared };
+}
+
+/** The lines on the text of the post in the recorded form: the first difference, or that there is none, and if the marks of local paths differ. */
+function differenceLines({ difference, onlyPlaceMarks }: PostComparison): readonly string[] {
+  if (difference !== null) return difference;
+  if (!onlyPlaceMarks) return ['The text is the same as the text of the post.'];
+  return ['The text differs from the text of the post only in the marks of local paths, because the script reads a copy of the ledger and does not know the paths of the machine that posted.'];
 }
 
 /** The lines that the script prints: the 2 forms, the 2 counts of each text, the comparison with the post, and, unless they are in files, the texts. */
@@ -293,7 +317,7 @@ export function formOfLines(result: FormOfResult, output: string | null): string
     ...result.texts.map((text) => `${capitalized(text.name)}: ${counted(text.characters, 'character', 'characters')}, ${String(text.inView)} in view.`),
     ...(compared === null ? [] : [
       ...(compared.places.length === 0 ? ['Each finding has the recorded place.'] : compared.places),
-      ...(compared.difference ?? ['The text is the same as the text of the post.']),
+      ...differenceLines(compared),
     ]),
     ...(output === null
       ? result.texts.flatMap(({ name, text }) => ['', `--- ${capitalized(name)} ---`, text, `--- The end of ${name} ---`])

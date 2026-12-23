@@ -323,6 +323,20 @@ function withoutLocalPaths(text: string, roots: ReadonlySet<string> | null): str
 /** A local path as its mark, with the marks that end a sentence after it, which a name can also end with. */
 const localPathMark = (path: string): string => `<local path>${/[.!]*$/.exec(path)![0]}`;
 
+/** Each mark of a place of the machine in a cleaned text, its `<` escaped or not, or the `.git` of a path from the root of the worktree, with the path after it. */
+const placeMark = new RegExp(String.raw`(?:\\?<(?:checkpoint|git|engine|scratch|local path)>|(?<![\p{L}\p{N}_.~/\\-])\.git(?![\p{L}\p{N}_-]|\.[\p{L}\p{N}_-]))${rest}`, 'gu');
+
+/**
+ * A cleaned text with one common mark for each local path, so 2 cleanings
+ * of the same words compare as equal when only the known places of the
+ * machine differ: one that knows the git directory writes `<git>/config`,
+ * and one that does not writes `<local path>`, or `.git/config` when the
+ * directory is in the worktree. For a comparison only, never for a post.
+ */
+export function withOnePlaceMark(text: string): string {
+  return text.replace(placeMark, localPathMark);
+}
+
 /**
  * The parts of a text that GitHub shows as code and as Markdown: each fenced
  * block that closes, and in each paragraph outside them, the code spans of
