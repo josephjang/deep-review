@@ -791,7 +791,7 @@ A repository-first setting says what the review that `publish` posts gives to it
 |---|---|---|
 | `publish.form` | `report`, `requests` | `report` |
 
-`report` gives the report of the run, as [Posting the review](#posting-the-review) describes it. `requests` gives the requests of the run: what the author of the change and an engineer must do, and where an engineer must look. The setting is an experiment, which compares the 2 forms on real pull requests. A later change then keeps one form, or keeps the 2 forms and gives the reason. See [The review that gives requests](docs/changes/2026-12-22-review-that-gives-requests.requirements.md) and its design.
+`report` gives the report of the run, as [Posting the review](#posting-the-review) describes it. `requests` gives the requests of the run: what the author of the change and an engineer must do, and where an engineer must look. The setting is an experiment, which compares the 2 forms on real pull requests. A later change then keeps one form, or keeps the 2 forms and gives the reason. See [The review that gives requests](docs/changes/2026-12-22-review-that-gives-requests.requirements.md) and its design, and [Plainer words of the form `requests`](docs/changes/2026-12-23-plainer-words-of-the-requests-form.md).
 
 ```toml
 [publish]
@@ -802,17 +802,19 @@ The form `requests` does not show the record of the run. It gives no status tabl
 
 | Number | Part | Who writes it |
 |---|---|---|
-| 1 | The heading with the conclusion, such as `## deep-review: 1 major fix, 2 minor fixes, 1 open question`, and the count lines: how many findings the run has, how many the review asks about, and how many it asks nothing about, by severity | Code, from the record |
+| 1 | The heading with the conclusion, such as `## deep-review: 1 major fix, 2 minor fixes, 1 open question`, and the count lines: how many findings the run has, how many the review asks about, and how many it asks nothing about | Code, from the record |
 | 2 | The lines of an approval, or the line of no approval, for a policy other than `never` | Code, from the record |
 | 3 | "What this review understands of the change.": the change in 1 or 2 sentences | The writer, below a label of code |
-| 4 | "To do": one line for each question, each fix against a written rule, each choice, each finding that needs a new review and each critical or major fix, then one line for the minor fixes, and how the fixes and the answers are made | Code, with the short titles of the writer |
+| 4 | "To do": one line for each kind of request, with its findings in a list below it: the questions, the fixes against a written rule, the choices, the findings that need a new review, and the critical and major fixes. One line for the minor fixes follows | Code, with the short titles of the writer |
 | 5 | "Where an engineer must look": the grade of the risk, 3 places at most, and one line for each critical or major finding whose result the change states that it accepts | Code for the grade, the writer for the places |
 | 6 | "What this review did not examine": one line for each kind of gap, and one for each fact of the risk that deep-review did not confirm | Code, with one sentence of the writer for each fact not confirmed |
 | 7 | "Findings with no line comment", each in the form of a line comment | The same as a line comment |
 | 8 | The list of the minor findings, in a fold | The same as a line comment |
 | 9 | The run, the commits that the review read and the version of deep-review, the line of the related repositories, and the marker | Code |
 
-A line comment gives the number and the short title of the finding, its severity, and how deep-review checked it: "reproduced", "confirmed in the code", "confirmed", "not confirmed" or "not examined". The problem follows, then the request, or the question with its options and the recommendation. A paragraph gives the fact that deep-review did not confirm, when the record has one. The last text is the condition that closes the thread, such as "**Close this thread when** the 2 tests are on the branch and pass."
+A line comment gives the number and the short title of the finding, its severity, and how deep-review checked it: "reproduced", "confirmed in the code", "confirmed", "not confirmed" or "not examined". The problem follows, then the request, or the question with its options and the recommendation. A paragraph gives the fact that deep-review did not confirm, when the record has one. The last text is the condition that closes the thread, such as "**Close this thread when** the 2 tests are on the branch and pass." For an open question, the condition is that the answer is in the thread.
+
+The form tells its reader to run no command, because only the person who ran the review has the run. deep-review does not read the answers on the pull request. The person who ran the review records each one with `deep-review answer`. The severity and the grade of the risk are in English in each language.
 
 The form reads what the review asks of each finding at the post. A question with an answer that edits the code is thus a request for a fix. A finding that asks for nothing after an answer has no comment. A finding that deep-review left, and that a person brought back with an answer or an origin, is in "To do" and in "Findings with no line comment".
 

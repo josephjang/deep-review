@@ -136,4 +136,8 @@ The count does not say that one of the findings with no request is major. A crit
 
 ## Verification
 
-No checks have run yet.
+`npm run check` passes with the change: 5,563 tests, 5,550 pass, no failure, and 13 tests for Windows only are skipped. `npm run verify` passes. The tests of the form read the body and the comments in the 2 languages, before and after the start of a fix pass, and find no command of deep-review that a reader is told to run.
+
+`npm run form-of` gave the changed form for 4 recorded acceptance runs of the review that gives requests, with no call of a model. For the first Korean review, the body went from 3,023 to 2,710 characters. Of its 7 line comments, the 2 questions have the new condition, and the other 5 are the same byte for byte.
+
+No review in the changed form is on a pull request yet.

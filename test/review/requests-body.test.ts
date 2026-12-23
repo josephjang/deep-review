@@ -73,14 +73,14 @@ describe('the conclusion and the count lines (R4)', () => {
     {
       name: 'a fix, with no question',
       state: () => run([plain, decisions[1]]).fold(),
-      en: ['## deep-review: 1 major fix, no open question', 'deep-review has 2 findings for this change. It asks for a fix of 1 of them. It asks nothing about 1 of them (1 minor).'],
-      ko: ['## deep-review: major 수정 1건, 미답변 질문 없음', 'deep-review는 이 변경에서 지적 사항 2건을 찾았습니다. 그중 1건에 수정을 요청합니다. 그중 1건에는 아무것도 요청하지 않습니다(minor 1건).'],
+      en: ['## deep-review: 1 major fix, no open question', 'deep-review has 2 findings for this change. It asks for a fix of 1 of them. It asks nothing about 1 of them.'],
+      ko: ['## deep-review: major 수정 1건, 미답변 질문 없음', 'deep-review는 이 변경에서 지적 사항 2건을 찾았습니다. 그중 1건에 수정을 요청합니다. 그중 1건에는 아무것도 요청하지 않습니다.'],
     },
     {
       name: 'a question alone',
       state: () => run([{ ...decisions[1]!, id: 'RIPPLE-1' }, askDecision('SWEEP-1', false)]).fold(),
-      en: ['## deep-review: 1 open question', 'deep-review has 2 findings for this change. It asks a question about 1 of them. It asks nothing about 1 of them (1 major). No critical or major finding needs a fix or an answer.'],
-      ko: ['## deep-review: 미답변 질문 1건', 'deep-review는 이 변경에서 지적 사항 2건을 찾았습니다. 그중 1건은 질문입니다. 그중 1건에는 아무것도 요청하지 않습니다(major 1건). critical이나 major 지적 사항 가운데 수정이나 답변이 필요한 것은 없습니다.'],
+      en: ['## deep-review: 1 open question', 'deep-review has 2 findings for this change. It asks a question about 1 of them. It asks nothing about 1 of them. No critical or major finding needs a fix or an answer.'],
+      ko: ['## deep-review: 미답변 질문 1건', 'deep-review는 이 변경에서 지적 사항 2건을 찾았습니다. 그중 1건은 질문입니다. 그중 1건에는 아무것도 요청하지 않습니다. critical이나 major 지적 사항 가운데 수정이나 답변이 필요한 것은 없습니다.'],
     },
     {
       name: 'a fix against a written rule and a question',
@@ -91,8 +91,8 @@ describe('the conclusion and the count lines (R4)', () => {
     {
       name: 'a fix with a choice that no decision settled',
       state: () => choice(run([plain, decisions[1]]).fold()),
-      en: ['## deep-review: no open question, 1 choice to settle', 'deep-review has 2 findings for this change. It asks for a fix of 1 of them. It asks nothing about 1 of them (1 minor).'],
-      ko: ['## deep-review: 미답변 질문 없음, 정할 선택 1건', 'deep-review는 이 변경에서 지적 사항 2건을 찾았습니다. 그중 1건에 수정을 요청합니다. 그중 1건에는 아무것도 요청하지 않습니다(minor 1건).'],
+      en: ['## deep-review: no open question, 1 choice to settle', 'deep-review has 2 findings for this change. It asks for a fix of 1 of them. It asks nothing about 1 of them.'],
+      ko: ['## deep-review: 미답변 질문 없음, 정할 선택 1건', 'deep-review는 이 변경에서 지적 사항 2건을 찾았습니다. 그중 1건에 수정을 요청합니다. 그중 1건에는 아무것도 요청하지 않습니다.'],
     },
     {
       name: 'a finding that needs a new review',
@@ -103,8 +103,8 @@ describe('the conclusion and the count lines (R4)', () => {
     {
       name: 'no request',
       state: () => run([{ ...decisions[1]!, id: 'RIPPLE-1' }, decisions[1]]).fold(),
-      en: ['## deep-review: no request', 'deep-review has 2 findings for this change. It asks nothing about 2 of them (1 major, 1 minor). No critical or major finding needs a fix or an answer.'],
-      ko: ['## deep-review: 요청 없음', 'deep-review는 이 변경에서 지적 사항 2건을 찾았습니다. 그중 2건에는 아무것도 요청하지 않습니다(major 1건, minor 1건). critical이나 major 지적 사항 가운데 수정이나 답변이 필요한 것은 없습니다.'],
+      en: ['## deep-review: no request', 'deep-review has 2 findings for this change. It asks nothing about 2 of them. No critical or major finding needs a fix or an answer.'],
+      ko: ['## deep-review: 요청 없음', 'deep-review는 이 변경에서 지적 사항 2건을 찾았습니다. 그중 2건에는 아무것도 요청하지 않습니다. critical이나 major 지적 사항 가운데 수정이나 답변이 필요한 것은 없습니다.'],
     },
     {
       name: 'the fixes of each severity',
@@ -112,8 +112,8 @@ describe('the conclusion and the count lines (R4)', () => {
         const state = minorState([{ id: 'MAJOR-1', line: 5, decision: 'fix', severity: 'major' }, { id: 'MINOR-1', line: 6, decision: 'fix' }], 'leave');
         return { ...state, review: { ...state.review!, ranking: state.review!.ranking!.map((finding) => (finding.id === 'RIPPLE-1' ? { ...finding, severity: 'critical' as const } : finding)) } };
       },
-      en: ['## deep-review: 1 critical fix, 1 major fix, 1 minor fix, no open question', 'deep-review has 4 findings for this change. It asks for a fix of 3 of them. It asks nothing about 1 of them (1 minor).'],
-      ko: ['## deep-review: critical 수정 1건, major 수정 1건, minor 수정 1건, 미답변 질문 없음', 'deep-review는 이 변경에서 지적 사항 4건을 찾았습니다. 그중 3건에 수정을 요청합니다. 그중 1건에는 아무것도 요청하지 않습니다(minor 1건).'],
+      en: ['## deep-review: 1 critical fix, 1 major fix, 1 minor fix, no open question', 'deep-review has 4 findings for this change. It asks for a fix of 3 of them. It asks nothing about 1 of them.'],
+      ko: ['## deep-review: critical 수정 1건, major 수정 1건, minor 수정 1건, 미답변 질문 없음', 'deep-review는 이 변경에서 지적 사항 4건을 찾았습니다. 그중 3건에 수정을 요청합니다. 그중 1건에는 아무것도 요청하지 않습니다.'],
     },
   ];
   for (const { name, state, en, ko } of cases) {
@@ -133,7 +133,7 @@ describe('the conclusion and the count lines (R4)', () => {
     const removed = { ...originDecisions[1]!, id: 'RIPPLE-1', leave: { reason: 'superseded', supersededBy: 'SWEEP-1' } };
     const fix = { ...originDecisions[0]!, id: 'SWEEP-1' };
     const [, counts] = topOf(requestsOf(respondingPullRequest({}, [removed, fix]).fold(), null));
-    assert.equal(counts, 'deep-review has 2 findings for this change. It asks for a fix of 1 of them. It asks nothing about 1 of them (1 major).');
+    assert.equal(counts, 'deep-review has 2 findings for this change. It asks for a fix of 1 of them. It asks nothing about 1 of them.');
   });
 
   it('name each setting that left findings, with their count', () => {
@@ -168,10 +168,9 @@ describe('the minor findings by their settings (R4, R7, R12)', () => {
       'The setting `publish.minor.ask` has the value `counted`. Thus this review gives no text of 1 minor question.',
     ]);
     assert.deepEqual(itemsOf(partOf(counted.body, 'To do')), ['- Make the 3 minor fixes. List at the end: 1. No text in this review: 2.']);
-    excludes(counted.body, 'To answer, run');
     const listed = formWith('listed', 'listed');
     assert.equal(topOf(listed).length, 2);
-    includes(listed.body, 'To answer, run');
+    assert.equal(itemsOf(partOf(listed.body, 'To do'))[0], '- Answer this question:');
   });
 
   it('counts a question answered with an edit by the setting of the questions, as a fix', () => {
@@ -234,48 +233,55 @@ describe('"To do" (R7)', () => {
   };
   const everyLine: Parameters<typeof requestsOf>[2] = [{ path: 'src/a.ts', status: 'modified', previousPath: null, patch: '@@ -1,6 +1,6 @@\n-old\n+new 1\n line 2\n line 3\n line 4\n line 5\n line 6' }];
 
-  it('gives each request in one line, in the order of R7, then the 2 paragraphs', () => {
+  it('gives the requests of each kind below one line, in the order of R7, with each phrase one time', () => {
     const form = requestsOf(everyKind(), null, everyLine);
-    const items = itemsOf(partOf(form.body, 'To do'));
-    assert.deepEqual(items.map((item) => item.replace(/ of finding \d+| for finding \d+/, '').replace(/ \(comment on .*$/, ' (line)')), [
-      '- Answer the question (major): Recorded during the review: The first request (line)',
-      '- Accept or reject the fix (major): Recorded during the review: Null dereference (line)',
-      '- Make the choice (major): Recorded during the review: The third request (line)',
-      '- Start a new review (minor): Recorded during the review: Extract the helper (below).',
-      '- Make the fix (critical): Recorded during the review: The fifth request (line)',
-      '- Make the fix (major): Recorded during the review: An empty input gives null (below).',
+    const [items, ...rest] = partOf(form.body, 'To do').split('\n\n');
+    assert.deepEqual(items!.split('\n').map((item) => item.replace(/Finding \d+/, 'Finding').replace(/\(\[`src\/a\.ts:\d+`\]\(https:[^)]*\)\)$/, '(line)')), [
+      '- Answer this question:',
+      '  - Finding (major): Recorded during the review: The first request (line)',
+      '- Accept or reject this fix:',
+      '  - Finding (major): Recorded during the review: Null dereference (line)',
+      '- Make this choice:',
+      '  - Finding (major): Recorded during the review: The third request (line)',
+      '- Start a new review for this finding:',
+      '  - Finding (minor): Recorded during the review: Extract the helper (below)',
+      '- Make these fixes:',
+      '  - Finding (critical): Recorded during the review: The fifth request (line)',
+      '  - Finding (major): Recorded during the review: An empty input gives null (below)',
       '- Make the 1 minor fix. It has a comment on its line.',
     ]);
-    const paragraphs = partOf(form.body, 'To do').split('\n\n').slice(1);
-    assert.deepEqual(paragraphs, [
-      'The person who ran the review can apply all fixes with `deep-review review --pr 42 --fix`. The author of the change can also make each fix by hand.',
-      'To answer, run `deep-review answer --run run-1 --finding <n>` in the clone that ran the review. deep-review does not read a reply on this pull request. If you did not run the review, give your answer to the person who ran it. Add `--option <k>` to answer a question. Add `--accept` or `--reject` for a fix against a written rule.',
-    ]);
+    assert.deepEqual(rest, []);
   });
 
-  it('gives only the paragraph and the flag that a request needs', () => {
-    const fixOnly = partOf(requestsOf(run([decisions[0], decisions[1]]).fold(), null).body, 'To do');
-    excludes(fixOnly, 'To answer');
-    const question = partOf(requestsOf(run([{ ...decisions[1]!, id: 'RIPPLE-1' }, askDecision('SWEEP-1', false)]).fold(), null).body, 'To do');
-    excludes(question, '--fix');
-    includes(question, 'Add `--option <k>` to answer a question.');
-    excludes(question, '--accept');
-    const departed = partOf(requestsOf(run([{ ...decisions[0]!, departure }, decisions[1]]).fold(), null).body, 'To do');
-    includes(departed, 'Add `--accept` or `--reject`');
-    excludes(departed, '--option');
+  it('gives the line of a kind in Korean, with the severity in English', () => {
+    const items = partOf(requestsOf(inKorean(everyKind()), null, everyLine).body, requestsWordTables.ko.requestsHeading).split('\n');
+    assert.deepEqual(items.filter((item) => item.startsWith('- ')), ['- 다음 질문에 답변합니다.', '- 다음 수정을 수락하거나 거부합니다.', '- 다음 선택을 정합니다.', '- 다음 지적 사항 때문에 새 리뷰를 실행합니다.', '- 다음 문제를 수정합니다.', '- minor 수정 1건을 반영합니다. 각각 해당 줄에 코멘트가 있습니다.']);
+    assert.match(items.find((item) => item.startsWith('  - '))!, /^ {2}- 지적 사항 \d+\(major\): /);
   });
 
-  it('claims no result of a fix pass that the run continued into, and says when an answer can follow', () => {
+  it('tells the reader to run no command, before and after the start of a fix pass', () => {
+    for (const fixPass of ['to-come', 'continued'] as const) {
+      const form = requestsOf(everyKind(), fullAnswer(), everyLine, { fixPass });
+      for (const text of [form.body, ...form.comments.map((comment) => comment.body)]) for (const command of ['deep-review review', 'deep-review answer', '--fix', '--option', '--accept', '--reject']) excludes(text, command);
+    }
+  });
+
+  it('claims no result of a fix pass that the run continued into', () => {
+    const started = 'deep-review started to make the fixes in the clone of the person who ran the review. This review does not say which fixes are complete. A fix reaches this branch when that person pushes it.';
     const body = requestsOf(requestsRun().fold(), fullAnswer(), filesWith(), { fixPass: 'continued' }).body;
-    includes(body, 'deep-review started to make the fixes in the clone of the person who ran the review. This review does not say which fixes are complete. A fix reaches this branch when that person pushes it.');
-    includes(body, 'To answer, wait until deep-review completes the fixes. Then run `deep-review answer --run run-1 --finding <n>`');
+    includes(body, started);
     includes(body, '- This review has no result of a check of the repository, such as a test or a build.');
-    excludes(body, 'can apply all fixes');
     excludes(body, 'deep-review ran no check');
+    excludes(requestsOf(requestsRun().fold(), fullAnswer()).body, started);
   });
 });
 
 describe('"Where an engineer must look" (R8, R9)', () => {
+  it('gives the grade and the worst case in English in a Korean review, as the severity', () => {
+    const [grade] = partOf(requestsOf(inKorean(requestsRun().fold()), null).body, requestsWordTables.ko.looksHeading).split('\n\n');
+    assert.equal(grade, '변경의 위험 등급: medium. 확인하지 못한 사실이 1건 있어서 최악의 경우는 high입니다.');
+  });
+
   const lookOf = (state: RunState, answer: Parameters<typeof requestsOf>[1] = fullAnswer({ look: null, accepted: [] })): string[] => partOf(requestsOf(state, answer).body, 'Where an engineer must look').split('\n\n');
   const assessed = (change: Record<string, unknown>) => requestsRun({ assess: assessorAnswers(change) });
 

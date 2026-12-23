@@ -47,7 +47,7 @@ describe('a line comment (R11)', () => {
       '**Rule.** Each caller must guard its input. This fix puts one guard in `parse()`.',
       '**Choice.** Give null or an error for an empty file.',
       '**Not confirmed.** Does an import job give an empty file to `parse()`?',
-      '**Close this thread when** the answer is on the record of the run.',
+      '**Close this thread when** the answer is in this thread.',
       marker,
     ]);
   });
@@ -61,7 +61,7 @@ describe('a line comment (R11)', () => {
       `**Option 1.** (applies until an answer, keeps the code)\n${optionTexts[0]}`,
       `**Option 2.** (recommended, edits the code)\n${optionTexts[1]}`,
       '**Recommendation.** Option 2 gives one result to each caller.',
-      '**Close this thread when** the answer is on the record of the run.',
+      '**Close this thread when** the answer is in this thread.',
       marker,
     ]);
   });
@@ -185,15 +185,14 @@ describe('a finding after a person answered, reviewed or judged it before the po
       '**Close this thread when** the branch has the change of option 2.',
       marker,
     ]);
-    includes(partOf(form.body, 'To do'), '- Make the fix of finding 1 (major): The behavior for an empty input is not clear (comment on ');
-    excludes(form.body, 'To answer');
+    includes(partOf(form.body, 'To do'), '- Make this fix:\n  - Finding 1 (major): The behavior for an empty input is not clear ([');
   });
 
   it('has no text when the answer keeps the code, and the count lines count it', () => {
     const form = requestsOf(asked().add('answer.recorded', answer('RIPPLE-1', 0)).fold(), askedAnswer);
     assert.equal(headingOf(form), '## deep-review: no request');
     assert.deepEqual(form.comments, []);
-    includes(form.body, 'It asks nothing about 2 of them (1 major, 1 minor).');
+    includes(form.body, 'It asks nothing about 2 of them.');
     excludes(form.body, 'The behavior for an empty input');
   });
 
@@ -213,7 +212,6 @@ describe('a finding after a person answered, reviewed or judged it before the po
       '**Close this thread when** `parse()` returns no error for an empty file.',
       marker,
     ]);
-    excludes(form.body, '--accept');
   });
 
   it('asks for the choice after the result of the review of the fix, when a person accepted the fix and a choice is open', () => {
@@ -223,7 +221,7 @@ describe('a finding after a person answered, reviewed or judged it before the po
     assert.equal(blocks[1], 'This fix goes against a written rule. An engineer accepted it. The author of the change must make the choice below before the fix.');
     assert.equal(blocks[5], '**Choice.** Give null or an error for an empty file.');
     assert.equal(blocks.at(-2), '**Close this thread when** `parse()` returns no error for an empty file.');
-    includes(partOf(form.body, 'To do'), '- Make the choice of finding 1 (critical): ');
+    includes(partOf(form.body, 'To do'), '- Make this choice:\n  - Finding 1 (critical): ');
   });
 
   for (const open of [false, true]) {
@@ -249,7 +247,7 @@ describe('a finding after a person answered, reviewed or judged it before the po
       'Recorded during the review:',
       'Finding 2 detail.',
     ]);
-    includes(partOf(form.body, 'To do'), '- Start a new review for finding 2 (minor): A second copy of the helper (below).');
+    includes(partOf(form.body, 'To do'), '- Start a new review for this finding:\n  - Finding 2 (minor): A second copy of the helper (below)');
     excludes(form.body, 'It is outside the change.');
   });
 

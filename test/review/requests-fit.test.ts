@@ -103,18 +103,16 @@ describe('the shortest form (R16)', () => {
   /** A review whose titles alone are over the limit, with every finding in the body. */
   const shortest = (): RequestsForm => requestsOf(requestsRun().fold(), shortAnswer({ findings: [{ ...shortFix, title: `${longText(70_000)}.` }, shortAsk], accepted: [{ id: 'SWEEP-2', text: 'A caller gets null.' }] }), []);
 
-  it('has the heading, the count lines, the notice, the counts of the requests, the 2 paragraphs, the grade, the names of the conditions, the counts of the gaps and the last lines, and no text of a model', () => {
+  it('has the heading, the count lines, the notice, the counts of the requests, the grade, the names of the conditions, the counts of the gaps and the last lines, and no text of a model', () => {
     const form = shortest();
     assert.equal(stepsOf(form).at(-1), 'shortest');
     assert.deepEqual(form.body.split('\n\n'), [
       '## deep-review: 1 open question, 1 fix to accept or reject',
-      'deep-review has 3 findings for this change. It asks for a fix of 1 of them. It asks a question about 1 of them. It asks nothing about 1 of them (1 major).',
+      'deep-review has 3 findings for this change. It asks for a fix of 1 of them. It asks a question about 1 of them. It asks nothing about 1 of them.',
       'This review is too long for GitHub. The list below gives the texts that are not in it.',
       '- the text of the change\n- the titles of the requests\n- the texts of 2 findings with no line comment\n- the places to look\n- the names and the facts of what this review did not examine',
       '**To do**',
       '- Questions to answer: 1.\n- Fixes to accept or reject: 1.',
-      'The person who ran the review can apply all fixes with `deep-review review --pr 42 --fix`. The author of the change can also make each fix by hand.',
-      'To answer, run `deep-review answer --run run-1 --finding <n>` in the clone that ran the review. deep-review does not read a reply on this pull request. If you did not run the review, give your answer to the person who ran it. Add `--option <k>` to answer a question. Add `--accept` or `--reject` for a fix against a written rule.',
       '**Where an engineer must look**',
       'Risk grade of the change: medium. The worst case is high, because deep-review did not confirm 1 fact.',
       '- The change alters a public interface.',
