@@ -527,9 +527,9 @@ function questionBlocks(page: Page, finding: FindingView, say: Speaker): string[
   ];
 }
 
-/** A line for each finding that the fix of this one removes, which deep-review left for that reason (R9, R11). */
+/** A line for each finding that the fix of this one removes, which deep-review left for that reason (R9, R11). None after a person rejected the fix: the decision says it of that fix alone, and nobody established it for the one that must follow the rule. */
 function removedLines(page: Page, finding: FindingView): string[] {
-  if (!editsNow(finding)) return [];
+  if (!editsNow(finding) || rejected(finding)) return [];
   const removed = page.findings.filter((other) => other.decision?.decision === 'leave' && other.decision.leave.supersededBy === finding.finding.id);
   return removed.map((other) => filled(page.fixed.alsoRemoves, { n: String(other.finding.number), severity: other.finding.severity }));
 }
