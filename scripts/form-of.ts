@@ -11,8 +11,9 @@
 // the same or the first difference. --tree is a clone with the commits of
 // the change, which the body links; without it, a commit in the reason of
 // the core is code with no link. The form `requests` needs an answer of
-// the writer of version 6: a run with `requests` has it in its record. For
-// a run with `report`, --answer names the kept answer that
+// the writer of version 6: a run with `requests` has it in its record, or,
+// when its writer gave no usable answer, gives the review as it was
+// posted. For a run with `report`, --answer names the kept answer that
 // `npm run replay-writer` wrote with --version 6. --output takes a
 // directory that is absent or empty, and the script writes the body and
 // each line comment to a file there and does not print them.

@@ -170,6 +170,24 @@ describe('form-of', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
     assert.ok(absent.includes('Recorded during the review:') && !absent.includes('cannot explain this'), absent);
   });
 
+  it('gives the review as it was posted for a run with requests whose writer gave no answer, and compares no text of --answer with the post', async (t) => {
+    const { box, body, comments } = await postedRun(t, 'requests', failedWriterScript);
+    assert.equal(box.run().explanation!.answer, null, 'the record has no answer of the writer');
+    const result = formOf(box, 'requests');
+    assert.deepEqual([result.recorded, result.given, result.compared], ['requests', 'requests', { places: [], difference: null }]);
+    assert.deepEqual(result.texts.map(({ text }) => text), [body, ...comments.map((comment) => comment.body)]);
+    assert.ok(comments[0]!.body.includes('Recorded during the review:'), comments[0]!.body);
+
+    const answered = formOf(box, 'requests', { answer: answerFile(box, 'kept', keptAnswer()) });
+    assert.equal(answered.compared, null, 'the post did not use the answer of the file');
+    assert.ok(answered.texts[1]!.text.includes('The problem of the file.'), answered.texts[1]!.text);
+  });
+
+  it('refuses --answer for a run whose record has an answer of version 6', async (t) => {
+    const { box } = await postedRun(t, 'requests');
+    refuses(() => formOf(box, 'requests', { answer: answerFile(box, 'kept', keptAnswer()) }), /has an answer of version 6 in its record.*--answer has no use/);
+  });
+
   it('refuses a kept answer whose facts name another run, also when each id is common, and one that names a finding that the run did not rank in any part', async (t) => {
     const { box, runId } = await postedRun(t, 'report');
     const withFacts = (name: string, facts: string): string => {

@@ -61,7 +61,7 @@ export interface PostComparison {
   readonly difference: readonly string[] | null;
 }
 
-/** What the script gives: the 2 forms, the body and the line comments, what a reader of them must know, and the comparison with the post, null in the form that the run did not record. */
+/** What the script gives: the 2 forms, the body and the line comments, what a reader of them must know, and the comparison with the post, null in the form that the run did not record and with `--answer`, which the post did not use. */
 export interface FormOfResult {
   readonly runId: string;
   /** The form that the run recorded, or null for a run that recorded none, whose review has the form `report`. */
@@ -139,10 +139,13 @@ function answerOfFile(path: string, posted: PostedRun): WriterAnswer {
 
 /**
  * The writer's answer that the form reads: the recorded one for `report`;
- * for `requests`, the recorded one when it has version 6, else the one of
- * `--answer`. Refused when the form `requests` has no answer of version 6,
- * since the comparison of the 2 forms is about its short texts, and when
- * `--answer` would not be read.
+ * for `requests`, the recorded one in a run that recorded that form, else
+ * the one of `--answer`. A run that recorded `requests` can have no kept
+ * answer, since its writer gave no part that passed: the form then has the
+ * recorded words of the run, as `publish` posted it, unless `--answer`
+ * gives an answer. Refused when a run that did not record `requests` has no
+ * `--answer`, since the comparison of the 2 forms is about the short texts,
+ * and when `--answer` would not be read.
  */
 function answerFor(form: PublishForm, posted: PostedRun, evidence: EvidenceStore, file: string | null): WriterAnswer | null {
   const { explanation, review } = posted.reviewed;
@@ -151,11 +154,10 @@ function answerFor(form: PublishForm, posted: PostedRun, evidence: EvidenceStore
     if (file !== null) throw new ReplayRefusedError('--answer is for the form requests; the form report always reads the recorded answer');
     return recorded;
   }
-  if (explanation?.version === 6 && recorded !== null) {
-    if (file !== null) throw new ReplayRefusedError(`Run ${posted.run.id} has an answer of version 6 in its record, which the form requests reads, so --answer has no use`);
-    return recorded;
-  }
-  if (file === null) throw new ReplayRefusedError(`Run ${posted.run.id} has no answer of version 6 in its record, so it has no short text for the form requests; run npm run replay-writer with --version 6 on it, and give --answer the file of the kept answer`);
+  if (recordedFormOf(review!)?.value === 'requests') {
+    if (file === null) return recorded;
+    if (recorded !== null) throw new ReplayRefusedError(`Run ${posted.run.id} has an answer of version 6 in its record, which the form requests reads, so --answer has no use`);
+  } else if (file === null) throw new ReplayRefusedError(`Run ${posted.run.id} has no answer of version 6 in its record, so it has no short text for the form requests; run npm run replay-writer with --version 6 on it, and give --answer the file of the kept answer`);
   return answerOfFile(resolve(file), posted);
 }
 
@@ -248,7 +250,7 @@ export function formOfRecorded(options: FormOfOptions): FormOfResult {
   const texts = [sized('the body', 'body.md', made.body), ...comments.map(({ finding, name, text }) => sized(name, `comment-${String(numbers.get(finding) ?? 0)}-${finding}.md`, text))];
 
   let compared: PostComparison | null = null;
-  if (given === (recorded ?? defaultPublishForm)) {
+  if (given === (recorded ?? defaultPublishForm) && options.answer === null) {
     const input = postedInputSchema.parse(JSON.parse(evidence.read(prepared.payload).toString('utf8')));
     const findingOf = new Map(prepared.places.map((place) => [findingMarker(run.id, place.finding), place.finding]));
     const postedTexts = new Map<string, PlacedText>([['', { name: 'the body', text: input.body }]]);
