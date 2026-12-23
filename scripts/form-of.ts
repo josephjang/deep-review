@@ -16,12 +16,13 @@
 // link in that form. The form `requests` does not show that reason. It
 // needs an answer of the writer of version 6: a run with `requests` has
 // it in its record, or, when its writer gave no usable answer, gives the
-// review as it was posted. For a run with `report`, --answer names the
-// kept answer that `npm run replay-writer` wrote with --version 6, which
-// it can do only for a run configured for version 5 of the answer.
-// --output takes a directory that is absent or empty, and the script
-// writes the body and each line comment to a file there and does not
-// print them.
+// review as it was posted, or with --answer the review with the texts of
+// that file, which the script does not compare with the post. For a run
+// with `report`, --answer names the kept answer that
+// `npm run replay-writer` wrote with --version 6, which it can do only for
+// a run configured for version 5 of the answer. --output takes a directory
+// that is absent or empty, and the script writes the body and each line
+// comment to a file there and does not print them.
 import { parseArgs } from 'node:util';
 import { formOfLines, formOfRecorded } from '../src/replay/form-of.ts';
 

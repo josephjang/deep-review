@@ -5,11 +5,11 @@
  * calls no GitHub: the files of the change come from the patch that the
  * run froze, and the approval decision, the serial and the engine from the
  * record of the publication. It reads the run as `publish` read it for
- * that publication (`postedRunOf`). In the recorded form, it compares the
- * places and the text with those of the post, so a person sees if this
- * engine gives the same review. The record does not hold the paths of the
- * machine that posted, so the comparison reads each mark of a local path
- * as the same mark.
+ * that publication (`postedRunOf`). In the recorded form, and with no
+ * `--answer`, it compares the places and the text with those of the post,
+ * so a person sees if this engine gives the same review. The record does
+ * not hold the paths of the machine that posted, so the comparison reads
+ * each mark of a local path as the same mark.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -228,7 +228,7 @@ function gitCommonOf(root: string): string {
   return existsSync(join(directory, 'HEAD')) ? directory : '';
 }
 
-/** The review of the posted publication of run `options.run` of `options.checkpoint` in the given form, with its counts and, in the recorded form, what differs from the post. With `output`, each text is written there. */
+/** The review of the posted publication of run `options.run` of `options.checkpoint` in the given form, with its counts and, in the recorded form with no `answer`, what differs from the post. With `output`, each text is written there. */
 export function formOfRecorded(options: FormOfOptions): FormOfResult {
   const root = resolve(options.checkpoint);
   const given = formOfFlag(options.form);
