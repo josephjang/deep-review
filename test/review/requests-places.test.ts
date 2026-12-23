@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { RunState } from '../../src/checkpoint/fold.ts';
-import { formViewOf, placeFindings, type FindingPlacement, type MinorValues } from '../../src/review/pull-request-view.ts';
+import { asksNow, contradictedNow, formViewOf, placeFindings, type FindingPlacement, type MinorValues } from '../../src/review/pull-request-view.ts';
 import { requestOf } from '../../src/review/requests-view.ts';
 import { minorValues, type MinorValue } from '../../src/review/vocabulary.ts';
 import { minorState } from '../helpers/minor-form.ts';
@@ -101,7 +101,11 @@ describe('what the places and the view say that the review asks', () => {
     for (const state of states) {
       const places = placesOf(state, { fix: 'individual', ask: 'individual' });
       const view = formViewOf({ state, fixPass: 'to-come', answer: null, places, machine, engine: 'e', serial: 1, approval: null });
-      for (const finding of view.findings) assert.equal(finding.placement.place !== 'not-in-the-review', requestOf(finding) !== null, `${finding.finding.id} at ${finding.placement.place}`);
+      for (const finding of view.findings) {
+        assert.equal(finding.placement.place !== 'not-in-the-review', requestOf(finding) !== null, `${finding.finding.id} at ${finding.placement.place}`);
+        // The places and the requests read one rule, `demandAsks`, so the tests of the view, which `needOf` and the counts read, are compared with it here.
+        assert.equal(asksNow(finding) || contradictedNow(finding), requestOf(finding) !== null, finding.finding.id);
+      }
     }
   });
 });
