@@ -142,13 +142,12 @@ function countedOutLines(page: Page): string[][] {
 function tooLongNotice(page: Page): string[] {
   const { fixed } = page;
   const taken = (place: FindingPlacement['place']): number => page.asked.filter((finding) => finding.placement.place === place && (page.shortest || page.texts.has(finding.finding.id))).length;
-  const gaps = page.brief.notExamined.length > 0 || unconfirmedFacts(page).length > 0;
   const pieces: readonly (readonly [LeftPiece, number])[] = [
     ['change', page.shortest && hasChange(page) ? 1 : 0],
     ['titles', page.shortest && listedRequests(page).length > 0 ? 1 : 0],
     ['texts', taken('body')],
     ['looks', page.looksLeft || (page.shortest && (writtenLooks(page) || page.accepted.length > 0)) ? 1 : 0],
-    ['gaps', page.shortest && gaps ? 1 : 0],
+    ['gaps', page.shortest && (namesGap(page) || unconfirmedFacts(page).length > 0) ? 1 : 0],
     ['minor-texts', taken('minor-list')],
     ['comments', page.commentsCut],
   ];
@@ -392,10 +391,10 @@ function gapLine(page: Page, gap: GapFacts, say: Speaker): string[] {
   }
 }
 
-/** The lines of the gaps in the shortest form (R16): the count of each kind whose line has a name, a path or a pattern, then each fixed line. */
-function gapCountLines({ fixed }: Page, gaps: readonly GapFacts[]): string[] {
+/** The count of each kind of gap that the shortest form gives as a count (R16). A gap of a different kind has the same fixed line in each form. */
+function gapCountsOf(gaps: readonly GapFacts[]): Readonly<Record<keyof RequestsWords['gapCounts'], number>> {
   const sum = (count: (gap: GapFacts) => number): number => gaps.reduce((total, gap) => total + count(gap), 0);
-  const counts: Readonly<Record<keyof RequestsWords['gapCounts'], number>> = {
+  return {
     excluded: sum((gap) => (gap.kind === 'excluded' ? gap.count : 0)),
     oversized: sum((gap) => (gap.kind === 'oversized' ? gap.paths.length : 0)),
     unverified: sum((gap) => (gap.kind === 'unverified' ? new Set([...gap.findings, ...gap.merged]).size : 0)),
@@ -404,6 +403,14 @@ function gapCountLines({ fixed }: Page, gaps: readonly GapFacts[]): string[] {
     related: sum((gap) => (gap.kind !== 'related' ? 0 : gap.form === 'entry' ? 1 : gap.form === 'list' ? gap.additions.length : 0)),
     contexts: sum((gap) => (gap.kind === 'related' && gap.form === 'context' ? 1 : 0)),
   };
+}
+
+/** Whether the full form names something in a gap, a path, a pattern or a number, which the shortest form leaves out: each kind with a count but the other possible defects, whose line has only a count in the 2 forms. */
+const namesGap = (page: Page): boolean => Object.entries(gapCountsOf(gapsOf(page))).some(([kind, count]) => kind !== 'others' && count > 0);
+
+/** The lines of the gaps in the shortest form (R16): each count, then each fixed line. */
+function gapCountLines({ fixed }: Page, gaps: readonly GapFacts[]): string[] {
+  const counts = gapCountsOf(gaps);
   return [
     ...(Object.keys(counts) as (keyof typeof counts)[]).filter((key) => counts[key] > 0).map((key) => filled(fixed.gapCounts[key], { n: String(counts[key]) })),
     ...gaps.flatMap((gap) => (gap.kind === 'workers' ? [countedText(fixed.gapWorkers, gap.count)] : gap.kind === 'assessment' ? [fixed.gapAssessment] : gap.kind === 'related' && gap.form === 'failure' ? [fixed.gapRelatedFailure] : [])),
