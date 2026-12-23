@@ -14,6 +14,7 @@ import { dirname, join, resolve } from 'node:path';
 import * as z from 'zod';
 import { evidenceDirectoryName } from '../checkpoint/checkpoint.ts';
 import type { RunState } from '../checkpoint/fold.ts';
+import { explanationVersionOf } from '../checkpoint/review-fold.ts';
 import { recordedFormOf } from '../checkpoint/settings-state.ts';
 import { EvidenceStore } from '../evidence/store.ts';
 import type { ApprovalOutcome } from '../review/approval.ts';
@@ -32,7 +33,7 @@ import { readRecordedRun } from './decider.ts';
 import { ReplayRefusedError } from './errors.ts';
 import { postedRunOf, type PostedRun } from './posted.ts';
 import { writeWhole } from './run.ts';
-import { writerFactsFileName } from './writer.ts';
+import { replayVersionsOf, writerFactsFileName } from './writer.ts';
 
 /** What the script reads: the checkpoint, the run and the form; a clone with the commits of the change, or null; the file of a kept answer of version 6, or null; and the directory for the text, or null. */
 export interface FormOfOptions {
@@ -144,20 +145,27 @@ function answerOfFile(path: string, posted: PostedRun): WriterAnswer {
  * answer, since its writer gave no part that passed: the form then has the
  * recorded words of the run, as `publish` posted it, unless `--answer`
  * gives an answer. Refused when a run that did not record `requests` has no
- * `--answer`, since the comparison of the 2 forms is about the short texts,
- * and when `--answer` would not be read.
+ * `--answer`, since the comparison of the 2 forms is about the short texts;
+ * when no replay of the writer can give the run those texts, as for a run
+ * configured for version 4 or earlier; and when `--answer` would not be
+ * read.
  */
 function answerFor(form: PublishForm, posted: PostedRun, evidence: EvidenceStore, file: string | null): WriterAnswer | null {
   const { explanation, review } = posted.reviewed;
-  const recorded = explanation === null ? null : recordedAnswerOf(explanation, evidence, review!);
+  const recordedAnswer = (): WriterAnswer | null => (explanation === null ? null : recordedAnswerOf(explanation, evidence, review!));
   if (form === 'report') {
     if (file !== null) throw new ReplayRefusedError('--answer is for the form requests; the form report always reads the recorded answer');
-    return recorded;
+    return recordedAnswer();
   }
   if (recordedFormOf(review!)?.value === 'requests') {
+    const recorded = recordedAnswer();
     if (file === null) return recorded;
     if (recorded !== null) throw new ReplayRefusedError(`Run ${posted.run.id} has an answer of version 6 in its record, which the form requests reads, so --answer has no use`);
-  } else if (file === null) throw new ReplayRefusedError(`Run ${posted.run.id} has no answer of version 6 in its record, so it has no short text for the form requests; run npm run replay-writer with --version 6 on it, and give --answer the file of the kept answer`);
+  } else {
+    const configured = explanationVersionOf(review!);
+    if (!replayVersionsOf(configured).includes(6)) throw new ReplayRefusedError(`Run ${posted.run.id} was configured for the writer's answer of version ${String(configured)}, and npm run replay-writer cannot give it an answer of version 6, so it has no short text for the form requests; the script gives only the form report for it`);
+    if (file === null) throw new ReplayRefusedError(`Run ${posted.run.id} has no answer of version 6 in its record, so it has no short text for the form requests; run npm run replay-writer with --version 6 on it, and give --answer the file of the kept answer`);
+  }
   return answerOfFile(resolve(file), posted);
 }
 

@@ -14,7 +14,8 @@
 // the writer of version 6: a run with `requests` has it in its record, or,
 // when its writer gave no usable answer, gives the review as it was
 // posted. For a run with `report`, --answer names the kept answer that
-// `npm run replay-writer` wrote with --version 6. --output takes a
+// `npm run replay-writer` wrote with --version 6, which it can do only for
+// a run configured for version 5 of the answer. --output takes a
 // directory that is absent or empty, and the script writes the body and
 // each line comment to a file there and does not print them.
 import { parseArgs } from 'node:util';
