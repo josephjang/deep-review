@@ -29,7 +29,7 @@ import type { NewEvent } from '../checkpoint/checkpoint.ts';
 import { recordedLanguageFailuresV1, recordedTextLengthV1, type DroppedPart, type DroppedPartV1, type DroppedPartV2, type DroppedPartV3, type DroppedPartV4, type DroppedPartV5, type DroppedPartV6, type ExplanationRecorded, type ExplanationRecordedV1, type ExplanationRecordedV2, type ExplanationRecordedV3, type ExplanationRecordedV4, type ExplanationRecordedV5, type ExplanationRecordedV6, type LanguageFailure, type ScopeState } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { actsOf } from '../checkpoint/demand-state.ts';
-import { conditionsJudgeOf, explanationVersionOf, versionHasRisk, type ExplanationVersion, type ReviewState, type UnitFailure, type UnitState } from '../checkpoint/review-fold.ts';
+import { conditionsJudgeOf, explanationVersionOf, versionHasRisk, versionHasShort, type ExplanationVersion, type ReviewState, type UnitFailure, type UnitState } from '../checkpoint/review-fold.ts';
 import { defaultLanguage } from '../config/settings.ts';
 import type { ArtifactReference, EvidenceStore } from '../evidence/store.ts';
 import { commitIdsOrNull } from '../scope/git.ts';
@@ -766,19 +766,20 @@ export function checkedWrittenAnswers(state: RunState, review: ReviewState, cont
   if (state.scope === null) throw new Error(`Run ${state.id} has no scope`);
   const answers = [...earlierAnswers<WrittenOutput>(state, review, context.evidence, writerOutputSchemaOf(version)), ...latest];
   if (answers.length === 0) return [];
-  const input = { ids, lineCount: citedLineCounts(context.worktree, state.scope, answers), report: reportCheckInputOf(review), core: coreCheckInputOf(review, state.scope, context.worktree), decided: decisionFactsOf(review), left: findingsLeftAsIs(review), unconfirmed: riskFactsOf(review, version), ...(version === 6 ? { short: shortCheckInputOf(review, state.scope) } : {}) };
+  const input = { ids, lineCount: citedLineCounts(context.worktree, state.scope, answers), report: reportCheckInputOf(review), core: coreCheckInputOf(review, state.scope, context.worktree), decided: decisionFactsOf(review), left: findingsLeftAsIs(review), unconfirmed: riskFactsOf(review, version), ...(versionHasShort[version] ? { short: shortCheckInputOf(review, state.scope) } : {}) };
   return answers.map((answer) => checkWrittenAnswer(answer, input));
 }
 
 /**
  * Checked answers of `version` merged as the run holds them: with `risk`
- * where it is a part of the answer, and with the short texts at version 6.
- * The record of an answer, the record of a phase that degraded, the task
- * of the next writer and the replay all merge here, so a part of a version
- * is taken into account by each of them. `extra` is as in `mergeAnswers`.
+ * where it is a part of the answer, and with the short texts where they
+ * are one (`versionHasShort`). The record of an answer, the record of a
+ * phase that degraded, the task of the next writer and the replay all
+ * merge here, so a part of a version is taken into account by each of
+ * them. `extra` is as in `mergeAnswers`.
  */
 export function mergedForRun(review: ReviewState, version: WrittenVersion, answers: readonly CheckedWrittenAnswer[], extra: readonly string[] = []): MergedWrittenAnswer {
-  return mergeWrittenAnswers(answers, findingsToExplain(review), extra, riskFactsOf(review, version) !== null, version === 6 ? findingsAccepted(review) : null);
+  return mergeWrittenAnswers(answers, findingsToExplain(review), extra, riskFactsOf(review, version) !== null, versionHasShort[version] ? findingsAccepted(review) : null);
 }
 
 /**

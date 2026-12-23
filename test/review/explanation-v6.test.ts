@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { explanationRecordedV6 } from '../../src/checkpoint/events.ts';
 import type { RunState } from '../../src/checkpoint/fold.ts';
-import { explanationVersionOf } from '../../src/checkpoint/review-fold.ts';
+import { explanationVersionOf, versionHasShort } from '../../src/checkpoint/review-fold.ts';
 import { EvidenceStore } from '../../src/evidence/store.ts';
 import { StructuralCheckError } from '../../src/review/errors.ts';
 import { checkWrittenAnswer, maxShortLook } from '../../src/review/explanation-checks.ts';
@@ -110,6 +110,7 @@ describe('the short texts of the writer', () => {
     assert.deepEqual((['requests', 'report', null] as const).map((form) => explanationVersionOf(explaining({ form }).review())), [6, 5, 5]);
     assert.equal(writerOutputSchemaFor(explaining().review()), writerOutputSchemaV6);
     assert.equal(hasCore(6), true);
+    assert.deepEqual(versionHasShort, { 1: false, 2: false, 3: false, 4: false, 5: false, 6: true });
   });
 
   it('are one more part of the schema of version 5, with no limit of a length or a count that a runtime would enforce (TD12)', () => {
