@@ -33,7 +33,7 @@ const taken = (language: Language): [string, string][] => {
 const sample: Readonly<Record<string, string>> = {
   n: '12', severity: 'critical', severities: '12 critical, 12 major, 12 minor', title: 'the export stops', place: '`src/a.ts:4`', command: 'x', policy: 'clean', file: 'x', login: 'x', name: '`x`', value: 'x',
   grade: 'medium', worst: 'high', own: 'medium', patterns: '`dist/**`, `docs/**`', paths: '`src/a.ts`', numbers: '1, 2, 3', names: '`github.com/acme/billing`', causes: 'x', cause: 'x', list: '`github.com/acme/billing`', visibility: 'private',
-  condition: 'x.', text: 'Return a value.', rule: 'Return a value.', run: 'x', range: '11111111..22222222', version: '0.0.0', conclusion: 'x',
+  text: 'Return a value.', rule: 'Return a value.', run: 'x', range: '11111111..22222222', version: '0.0.0', conclusion: 'x',
 };
 
 describe('the tables of the fixed words', () => {
