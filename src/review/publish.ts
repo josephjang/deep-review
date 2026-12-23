@@ -509,14 +509,15 @@ export function dryRunLines(run: RunState, placements: readonly FindingPlacement
   const scope = run.scope!;
   const { form, review } = made;
   const numbers = briefOf(run).numbers;
-  // The replay of the decider shows the form `report` of each run, so the recorded form is named only for a review in that form.
+  // `publish` renders the recorded form, and the replay of the decider renders `report` for each run, so a text in another form than the recorded one says so.
   const recorded = recordedFormOf(run.review!);
   const numbered = (finding: string): string => `${String(numbers.get(finding) ?? '?')} (${finding})`;
   return [
     `Dry run: run ${run.id} would post one review to ${scope.pullRequest!.url}, on its head ${scope.head}; nothing is posted or recorded.`,
     ...approvalDecisionLines(approval),
     ...notes,
-    ...formLines(recorded?.value === form ? recorded : null),
+    ...formLines(recorded),
+    ...(recorded === null || recorded.value === form ? [] : [`The text below has the form ${form}, and the run would post the form ${recorded.value}.`]),
     'Where each finding goes:',
     ...(placements.length === 0 ? ['- no finding'] : placements.map((placement) => `- ${numbered(placement.finding)}: ${placeWords(placement, form, asksAtThePost(run.review!, placement.finding), () => minorSettingWords(run, minor, placement.finding))}`)),
     ...leftOutLines(run, made),
