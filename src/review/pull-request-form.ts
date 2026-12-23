@@ -993,13 +993,13 @@ interface Section {
 }
 
 /** The command that continues the run into its fix pass, as a person types it. */
-export const fixCommandText = (view: FormView): string => `deep-review review --pr ${String(view.pullRequest.number)} --fix`;
+const fixCommandText = (view: FormView): string => `deep-review review --pr ${String(view.pullRequest.number)} --fix`;
 
 /** The same command as code. */
 const fixCommand = (view: FormView): string => codeSpan(fixCommandText(view));
 
 /** The command that answers a question or a fix against a written rule, with the place of the number of the finding and no flag, as a person types it. */
-export const answerCommandText = (view: FormView): string => `deep-review ${answerArguments(view.state.id, '<n>', '').trimEnd()}`;
+const answerCommandText = (view: FormView): string => `deep-review ${answerArguments(view.state.id, '<n>', '').trimEnd()}`;
 
 /** The heading and the status table with the lines below it (R2 of the review body that gives the status first), then the approval block or the line of no approval (TD6 of the review that approves), then the notice of what was left out to fit (R6, PD10 of the review that always posts). */
 function headingSection(view: Page, say: Speaker): Section {

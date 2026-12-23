@@ -43439,7 +43439,7 @@ var init_requests_words = __esm({
       asksFixes: "It asks for a fix of {n} of them.",
       asksQuestions: "It asks a question about {n} of them.",
       asksNewReviews: "A new review is necessary for {n} of them.",
-      asksNothing: "It asks nothing about {n} of them ({severities}).",
+      asksNothing: "It asks nothing about {n} of them.",
       severityCount: "{n} {severity}",
       noMajor: "No critical or major finding needs a fix or an answer.",
       leftBySetting: {
@@ -43459,12 +43459,13 @@ var init_requests_words = __esm({
       changeLabel: "What this review understands of the change.",
       requestsHeading: "To do",
       requests: {
-        answer: "Answer the question of finding {n} ({severity}): {title} ({place}).",
-        "accept-or-reject": "Accept or reject the fix of finding {n} ({severity}): {title} ({place}).",
-        choice: "Make the choice of finding {n} ({severity}): {title} ({place}).",
-        "new-review": "Start a new review for finding {n} ({severity}): {title} ({place}).",
-        fix: "Make the fix of finding {n} ({severity}): {title} ({place})."
+        answer: { one: "Answer this question:", other: "Answer these questions:" },
+        "accept-or-reject": { one: "Accept or reject this fix:", other: "Accept or reject these fixes:" },
+        choice: { one: "Make this choice:", other: "Make these choices:" },
+        "new-review": { one: "Start a new review for this finding:", other: "Start a new review for these findings:" },
+        fix: { one: "Make this fix:", other: "Make these fixes:" }
       },
+      request: "Finding {n} ({severity}): {title} ({place})",
       requestCounts: {
         answer: "Questions to answer: {n}.",
         "accept-or-reject": "Fixes to accept or reject: {n}.",
@@ -43486,26 +43487,13 @@ var init_requests_words = __esm({
         "not-in-the-review": "No text in this review: {n}"
       },
       minorFixesPlacesBetween: ". ",
-      commentPlace: "comment on {place}",
       bodyPlace: "below",
-      howFixes: {
-        "to-come": "The person who ran the review can apply all fixes with `{command}`. The author of the change can also make each fix by hand.",
-        continued: "deep-review started to make the fixes in the clone of the person who ran the review. This review does not say which fixes are complete. A fix reaches this branch when that person pushes it."
-      },
-      howAnswers: {
-        "to-come": "To answer, run `{command}` in the clone that ran the review. deep-review does not read a reply on this pull request. If you did not run the review, give your answer to the person who ran it.",
-        continued: "To answer, wait until deep-review completes the fixes. Then run `{command}` in the clone that ran the review. deep-review does not read a reply on this pull request. If you did not run the review, give your answer to the person who ran it."
-      },
-      answerFlags: {
-        answer: "Add `--option <k>` to answer a question.",
-        "accept-or-reject": "Add `--accept` or `--reject` for a fix against a written rule."
-      },
+      fixesStarted: "deep-review started to make the fixes in the clone of the person who ran the review. This review does not say which fixes are complete. A fix reaches this branch when that person pushes it.",
       looksHeading: "Where an engineer must look",
       conditions: {
         "public-interface": "The change alters a public interface.",
         "wide-effect": "The change has an effect on many files."
       },
-      grades: { low: "low", medium: "medium", high: "high" },
       grade: "Risk grade of the change: {grade}.",
       gradeWorstCase: {
         one: "Risk grade of the change: {grade}. The worst case is {worst}, because deep-review did not confirm {n} fact.",
@@ -43603,7 +43591,7 @@ var init_requests_words = __esm({
       codePlace: "Code: {place}.",
       complete: { thread: "Close this thread when", body: "This finding is complete when" },
       completeWhen: {
-        answer: "the answer is on the record of the run.",
+        answer: { thread: "the answer is in this thread.", body: "the answer is in a comment on this pull request." },
         "answer-edits": "the branch has the change of option {n}.",
         rejected: "the branch has a fix that follows the rule."
       },
@@ -43637,9 +43625,9 @@ var init_requests_words = __esm({
       },
       approved: "deep-review\uAC00 \uC815\uCC45 `{policy}`\uC5D0 \uB530\uB77C \uC774 \uBCC0\uACBD\uC744 \uC2B9\uC778\uD588\uC2B5\uB2C8\uB2E4. \uC815\uCC45\uC744 \uC124\uC815\uD55C \uACF3\uC740 {file}\uC785\uB2C8\uB2E4. GitHub\uC5D0\uC11C \uC774 \uC2B9\uC778\uC740 \uACC4\uC815 `{login}`\uC758 \uC2B9\uC778\uC785\uB2C8\uB2E4.",
       policyMeanings: {
-        clean: "\uC774 \uC815\uCC45\uC73C\uB85C \uC2B9\uC778\uD558\uB824\uBA74 \uC218\uC815\uC774\uB098 \uB2F5\uBCC0\uC774 \uD544\uC694\uD55C \uC9C0\uC801 \uC0AC\uD56D\uC774 \uC5C6\uC5B4\uC57C \uD569\uB2C8\uB2E4. \uC704\uD5D8 \uB4F1\uAE09\uACFC \uCD5C\uC545\uC758 \uACBD\uC6B0\uAC00 \uBAA8\uB450 \uB0AE\uC74C\uC774\uC5B4\uC57C \uD569\uB2C8\uB2E4. \uBCC0\uACBD\uC774 \uC800\uC7A5\uC18C\uC758 \uC124\uC815 \uD30C\uC77C\uC744 \uACE0\uCE58\uC9C0 \uC54A\uC544\uC57C \uD569\uB2C8\uB2E4.",
-        "minor-ok": "\uC774 \uC815\uCC45\uC73C\uB85C \uC2B9\uC778\uD558\uB824\uBA74 \uC218\uC815\uC774\uB098 \uB2F5\uBCC0\uC774 \uD544\uC694\uD55C critical\uC774\uB098 major \uC9C0\uC801 \uC0AC\uD56D\uC774 \uC5C6\uC5B4\uC57C \uD569\uB2C8\uB2E4. \uC704\uD5D8 \uB4F1\uAE09\uACFC \uCD5C\uC545\uC758 \uACBD\uC6B0\uAC00 \uBAA8\uB450 \uC911\uAC04 \uC774\uD558\uC5EC\uC57C \uD569\uB2C8\uB2E4. \uBCC0\uACBD\uC774 \uC800\uC7A5\uC18C\uC758 \uC124\uC815 \uD30C\uC77C\uC744 \uACE0\uCE58\uC9C0 \uC54A\uC544\uC57C \uD569\uB2C8\uB2E4.",
-        "minor-ok-any-worst-case": "\uC774 \uC815\uCC45\uC73C\uB85C \uC2B9\uC778\uD558\uB824\uBA74 \uC218\uC815\uC774\uB098 \uB2F5\uBCC0\uC774 \uD544\uC694\uD55C critical\uC774\uB098 major \uC9C0\uC801 \uC0AC\uD56D\uC774 \uC5C6\uC5B4\uC57C \uD569\uB2C8\uB2E4. \uC704\uD5D8 \uB4F1\uAE09\uC774 \uC911\uAC04 \uC774\uD558\uC5EC\uC57C \uD558\uBA70, \uCD5C\uC545\uC758 \uACBD\uC6B0\uC5D0\uB294 \uD55C\uB3C4\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4. \uBCC0\uACBD\uC774 \uC800\uC7A5\uC18C\uC758 \uC124\uC815 \uD30C\uC77C\uC744 \uACE0\uCE58\uC9C0 \uC54A\uC544\uC57C \uD569\uB2C8\uB2E4."
+        clean: "\uC774 \uC815\uCC45\uC73C\uB85C \uC2B9\uC778\uD558\uB824\uBA74 \uC218\uC815\uC774\uB098 \uB2F5\uBCC0\uC774 \uD544\uC694\uD55C \uC9C0\uC801 \uC0AC\uD56D\uC774 \uC5C6\uC5B4\uC57C \uD569\uB2C8\uB2E4. \uC704\uD5D8 \uB4F1\uAE09\uACFC \uCD5C\uC545\uC758 \uACBD\uC6B0\uAC00 \uBAA8\uB450 low\uC5EC\uC57C \uD569\uB2C8\uB2E4. \uBCC0\uACBD\uC774 \uC800\uC7A5\uC18C\uC758 \uC124\uC815 \uD30C\uC77C\uC744 \uACE0\uCE58\uC9C0 \uC54A\uC544\uC57C \uD569\uB2C8\uB2E4.",
+        "minor-ok": "\uC774 \uC815\uCC45\uC73C\uB85C \uC2B9\uC778\uD558\uB824\uBA74 \uC218\uC815\uC774\uB098 \uB2F5\uBCC0\uC774 \uD544\uC694\uD55C critical\uC774\uB098 major \uC9C0\uC801 \uC0AC\uD56D\uC774 \uC5C6\uC5B4\uC57C \uD569\uB2C8\uB2E4. \uC704\uD5D8 \uB4F1\uAE09\uACFC \uCD5C\uC545\uC758 \uACBD\uC6B0\uAC00 \uBAA8\uB450 medium \uC774\uD558\uC5EC\uC57C \uD569\uB2C8\uB2E4. \uBCC0\uACBD\uC774 \uC800\uC7A5\uC18C\uC758 \uC124\uC815 \uD30C\uC77C\uC744 \uACE0\uCE58\uC9C0 \uC54A\uC544\uC57C \uD569\uB2C8\uB2E4.",
+        "minor-ok-any-worst-case": "\uC774 \uC815\uCC45\uC73C\uB85C \uC2B9\uC778\uD558\uB824\uBA74 \uC218\uC815\uC774\uB098 \uB2F5\uBCC0\uC774 \uD544\uC694\uD55C critical\uC774\uB098 major \uC9C0\uC801 \uC0AC\uD56D\uC774 \uC5C6\uC5B4\uC57C \uD569\uB2C8\uB2E4. \uC704\uD5D8 \uB4F1\uAE09\uC774 medium \uC774\uD558\uC5EC\uC57C \uD558\uBA70, \uCD5C\uC545\uC758 \uACBD\uC6B0\uC5D0\uB294 \uD55C\uB3C4\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4. \uBCC0\uACBD\uC774 \uC800\uC7A5\uC18C\uC758 \uC124\uC815 \uD30C\uC77C\uC744 \uACE0\uCE58\uC9C0 \uC54A\uC544\uC57C \uD569\uB2C8\uB2E4."
       },
       approvedBy: {
         code: "deep-review\uC758 \uCF54\uB4DC\uAC00 \uC2E4\uD589 \uAE30\uB85D\uC5D0 \uB530\uB77C \uC2B9\uC778\uD588\uC2B5\uB2C8\uB2E4. \uC774 \uC2B9\uC778\uC744 \uC704\uD574 diff\uB97C \uC77D\uC740 \uC0AC\uB78C\uC740 \uC5C6\uC2B5\uB2C8\uB2E4. \uB4F1\uAE09\uACFC \uACB0\uC815\uC740 \uBAA8\uB378\uC774 \uC815\uD588\uACE0, \uC0AC\uB78C\uC774 \uD655\uC778\uD558\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.",
@@ -43670,7 +43658,7 @@ var init_requests_words = __esm({
       asksFixes: "\uADF8\uC911 {n}\uAC74\uC5D0 \uC218\uC815\uC744 \uC694\uCCAD\uD569\uB2C8\uB2E4.",
       asksQuestions: "\uADF8\uC911 {n}\uAC74\uC740 \uC9C8\uBB38\uC785\uB2C8\uB2E4.",
       asksNewReviews: "\uADF8\uC911 {n}\uAC74\uC740 \uC0C8 \uB9AC\uBDF0\uAC00 \uD544\uC694\uD569\uB2C8\uB2E4.",
-      asksNothing: "\uADF8\uC911 {n}\uAC74\uC5D0\uB294 \uC544\uBB34\uAC83\uB3C4 \uC694\uCCAD\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4({severities}).",
+      asksNothing: "\uADF8\uC911 {n}\uAC74\uC5D0\uB294 \uC544\uBB34\uAC83\uB3C4 \uC694\uCCAD\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.",
       severityCount: "{severity} {n}\uAC74",
       noMajor: "critical\uC774\uB098 major \uC9C0\uC801 \uC0AC\uD56D \uAC00\uC6B4\uB370 \uC218\uC815\uC774\uB098 \uB2F5\uBCC0\uC774 \uD544\uC694\uD55C \uAC83\uC740 \uC5C6\uC2B5\uB2C8\uB2E4.",
       leftBySetting: same("\uC124\uC815 `{name}`\uC758 \uAC12\uC774 `{value}`\uC785\uB2C8\uB2E4. \uADF8\uB798\uC11C \uC9C0\uC801 \uC0AC\uD56D {n}\uAC74\uC5D0\uB294 \uC218\uC815\uC774\uB098 \uB2F5\uBCC0\uC744 \uC694\uCCAD\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4."),
@@ -43681,12 +43669,13 @@ var init_requests_words = __esm({
       changeLabel: "\uC774 \uB9AC\uBDF0\uAC00 \uC774\uD574\uD55C \uBCC0\uACBD.",
       requestsHeading: "\uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uD560 \uC77C",
       requests: {
-        answer: "\uC9C0\uC801 \uC0AC\uD56D {n}({severity})\uC758 \uC9C8\uBB38\uC5D0 \uB2F5\uBCC0\uD569\uB2C8\uB2E4: {title} ({place}).",
-        "accept-or-reject": "\uC9C0\uC801 \uC0AC\uD56D {n}({severity})\uC758 \uC218\uC815\uC744 \uC218\uB77D\uD558\uAC70\uB098 \uAC70\uBD80\uD569\uB2C8\uB2E4: {title} ({place}).",
-        choice: "\uC9C0\uC801 \uC0AC\uD56D {n}({severity})\uC758 \uC120\uD0DD\uC744 \uC815\uD569\uB2C8\uB2E4: {title} ({place}).",
-        "new-review": "\uC9C0\uC801 \uC0AC\uD56D {n}({severity}) \uB54C\uBB38\uC5D0 \uC0C8 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD569\uB2C8\uB2E4: {title} ({place}).",
-        fix: "\uC9C0\uC801 \uC0AC\uD56D {n}({severity})\uC758 \uBB38\uC81C\uB97C \uC218\uC815\uD569\uB2C8\uB2E4: {title} ({place})."
+        answer: same("\uB2E4\uC74C \uC9C8\uBB38\uC5D0 \uB2F5\uBCC0\uD569\uB2C8\uB2E4."),
+        "accept-or-reject": same("\uB2E4\uC74C \uC218\uC815\uC744 \uC218\uB77D\uD558\uAC70\uB098 \uAC70\uBD80\uD569\uB2C8\uB2E4."),
+        choice: same("\uB2E4\uC74C \uC120\uD0DD\uC744 \uC815\uD569\uB2C8\uB2E4."),
+        "new-review": same("\uB2E4\uC74C \uC9C0\uC801 \uC0AC\uD56D \uB54C\uBB38\uC5D0 \uC0C8 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD569\uB2C8\uB2E4."),
+        fix: same("\uB2E4\uC74C \uBB38\uC81C\uB97C \uC218\uC815\uD569\uB2C8\uB2E4.")
       },
+      request: "\uC9C0\uC801 \uC0AC\uD56D {n}({severity}): {title} ({place})",
       requestCounts: {
         answer: "\uB2F5\uBCC0\uD560 \uC9C8\uBB38: {n}\uAC74.",
         "accept-or-reject": "\uC218\uB77D\uD558\uAC70\uB098 \uAC70\uBD80\uD560 \uC218\uC815: {n}\uAC74.",
@@ -43708,26 +43697,13 @@ var init_requests_words = __esm({
         "not-in-the-review": "\uC774 \uB9AC\uBDF0\uC5D0 \uB0B4\uC6A9\uC774 \uC5C6\uB294 \uAC83 {n}\uAC74"
       },
       minorFixesPlacesBetween: ", ",
-      commentPlace: "{place}\uC758 \uCF54\uBA58\uD2B8",
       bodyPlace: "\uC544\uB798",
-      howFixes: {
-        "to-come": "\uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC740 `{command}`\uB85C \uC218\uC815\uC744 \uBAA8\uB450 \uBC18\uC601\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uBCC0\uACBD\uC758 \uC791\uC131\uC790\uAC00 \uC9C1\uC811 \uACE0\uCCD0\uB3C4 \uB429\uB2C8\uB2E4.",
-        continued: "deep-review\uAC00 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC758 \uD074\uB860\uC5D0\uC11C \uC218\uC815\uC744 \uC2DC\uC791\uD588\uC2B5\uB2C8\uB2E4. \uC774 \uB9AC\uBDF0\uB294 \uC5B4\uB5A4 \uC218\uC815\uC774 \uB05D\uB0AC\uB294\uC9C0 \uC54C\uB824 \uC8FC\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uADF8 \uC0AC\uB78C\uC774 \uD478\uC2DC\uD558\uBA74 \uC218\uC815\uC774 \uC774 \uBE0C\uB79C\uCE58\uC5D0 \uBC18\uC601\uB429\uB2C8\uB2E4."
-      },
-      howAnswers: {
-        "to-come": "\uB2F5\uBCC0\uD558\uB824\uBA74 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uD074\uB860\uC5D0\uC11C `{command}`\uB97C \uC2E4\uD589\uD569\uB2C8\uB2E4. deep-review\uB294 \uC774 PR\uC758 \uB2F5\uAE00\uC744 \uC77D\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uB9AC\uBDF0\uB97C \uC9C1\uC811 \uC2E4\uD589\uD558\uC9C0 \uC54A\uC558\uB2E4\uBA74, \uC2E4\uD589\uD55C \uC0AC\uB78C\uC5D0\uAC8C \uB2F5\uBCC0\uC744 \uC804\uD569\uB2C8\uB2E4.",
-        continued: "\uB2F5\uBCC0\uD558\uB824\uBA74 deep-review\uAC00 \uC218\uC815\uC744 \uB9C8\uCE60 \uB54C\uAE4C\uC9C0 \uAE30\uB2E4\uB9BD\uB2C8\uB2E4. \uADF8\uB2E4\uC74C \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uD074\uB860\uC5D0\uC11C `{command}`\uB97C \uC2E4\uD589\uD569\uB2C8\uB2E4. deep-review\uB294 \uC774 PR\uC758 \uB2F5\uAE00\uC744 \uC77D\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uB9AC\uBDF0\uB97C \uC9C1\uC811 \uC2E4\uD589\uD558\uC9C0 \uC54A\uC558\uB2E4\uBA74, \uC2E4\uD589\uD55C \uC0AC\uB78C\uC5D0\uAC8C \uB2F5\uBCC0\uC744 \uC804\uD569\uB2C8\uB2E4."
-      },
-      answerFlags: {
-        answer: "\uC9C8\uBB38\uC5D0\uB294 `--option <k>`\uB97C \uBD99\uC785\uB2C8\uB2E4.",
-        "accept-or-reject": "\uC801\uD78C \uADDC\uCE59\uACFC \uB2E4\uB978 \uC218\uC815\uC5D0\uB294 `--accept`\uB098 `--reject`\uB97C \uBD99\uC785\uB2C8\uB2E4."
-      },
+      fixesStarted: "deep-review\uAC00 \uB9AC\uBDF0\uB97C \uC2E4\uD589\uD55C \uC0AC\uB78C\uC758 \uD074\uB860\uC5D0\uC11C \uC218\uC815\uC744 \uC2DC\uC791\uD588\uC2B5\uB2C8\uB2E4. \uC774 \uB9AC\uBDF0\uB294 \uC5B4\uB5A4 \uC218\uC815\uC774 \uB05D\uB0AC\uB294\uC9C0 \uC54C\uB824 \uC8FC\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uADF8 \uC0AC\uB78C\uC774 \uD478\uC2DC\uD558\uBA74 \uC218\uC815\uC774 \uC774 \uBE0C\uB79C\uCE58\uC5D0 \uBC18\uC601\uB429\uB2C8\uB2E4.",
       looksHeading: "\uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uC0B4\uD3B4\uBCFC \uACF3",
       conditions: {
         "public-interface": "\uBCC0\uACBD\uC774 \uACF5\uAC1C \uC778\uD130\uD398\uC774\uC2A4\uB97C \uBC14\uAFC9\uB2C8\uB2E4.",
         "wide-effect": "\uBCC0\uACBD\uC774 \uB9CE\uC740 \uD30C\uC77C\uC5D0 \uC601\uD5A5\uC744 \uC90D\uB2C8\uB2E4."
       },
-      grades: { low: "\uB0AE\uC74C", medium: "\uC911\uAC04", high: "\uB192\uC74C" },
       grade: "\uBCC0\uACBD\uC758 \uC704\uD5D8 \uB4F1\uAE09: {grade}.",
       gradeWorstCase: same("\uBCC0\uACBD\uC758 \uC704\uD5D8 \uB4F1\uAE09: {grade}. \uD655\uC778\uD558\uC9C0 \uBABB\uD55C \uC0AC\uC2E4\uC774 {n}\uAC74 \uC788\uC5B4\uC11C \uCD5C\uC545\uC758 \uACBD\uC6B0\uB294 {worst}\uC785\uB2C8\uB2E4."),
       gradeOfPerson: "\uBCC0\uACBD\uC758 \uC704\uD5D8 \uB4F1\uAE09: {grade}. \uC5D4\uC9C0\uB2C8\uC5B4\uAC00 \uAE30\uB85D\uD55C \uB4F1\uAE09\uC785\uB2C8\uB2E4. deep-review\uAC00 \uB9E4\uAE34 \uB4F1\uAE09\uC740 {own}\uC785\uB2C8\uB2E4.",
@@ -43810,7 +43786,7 @@ var init_requests_words = __esm({
       codePlace: "\uCF54\uB4DC: {place}.",
       complete: { thread: "\uC774 \uC2A4\uB808\uB4DC\uB97C \uB2EB\uB294 \uC870\uAC74:", body: "\uC774 \uC9C0\uC801 \uC0AC\uD56D\uC758 \uC644\uB8CC \uC870\uAC74:" },
       completeWhen: {
-        answer: "\uB2F5\uBCC0\uC774 \uC2E4\uD589 \uAE30\uB85D\uC5D0 \uC788\uC2B5\uB2C8\uB2E4.",
+        answer: { thread: "\uB2F5\uBCC0\uC774 \uC774 \uC2A4\uB808\uB4DC\uC5D0 \uC788\uC2B5\uB2C8\uB2E4.", body: "\uB2F5\uBCC0\uC774 \uC774 PR\uC758 \uCF54\uBA58\uD2B8\uC5D0 \uC788\uC2B5\uB2C8\uB2E4." },
         "answer-edits": "\uC120\uD0DD\uC9C0 {n}\uC758 \uC218\uC815\uC774 \uBE0C\uB79C\uCE58\uC5D0 \uC788\uC2B5\uB2C8\uB2E4.",
         rejected: "\uADDC\uCE59\uC5D0 \uB9DE\uB294 \uC218\uC815\uC774 \uBE0C\uB79C\uCE58\uC5D0 \uC788\uC2B5\uB2C8\uB2E4."
       },
@@ -50243,13 +50219,12 @@ function severityCounts2(page, findings) {
 function countLines3(page) {
   const { fixed, findings, asked } = page;
   const line = (n, text3) => n === 0 ? [] : [filled(text3, { n: String(n) })];
-  const quiet = findings.filter((finding) => requestOf(finding) === null);
   const counts = [
     findings.length === 0 ? fixed.noFinding : countedText(fixed.findings, findings.length),
     ...line(asked.filter(editsNow).length, fixed.asksFixes),
     ...line(asked.filter(openQuestion).length, fixed.asksQuestions),
     ...line(asked.filter((finding) => requestOf(finding) === "new-review").length, fixed.asksNewReviews),
-    ...quiet.length === 0 ? [] : [filled(fixed.asksNothing, { n: String(quiet.length), severities: severityCounts2(page, quiet) })],
+    ...line(findings.filter((finding) => requestOf(finding) === null).length, fixed.asksNothing),
     ...findings.every((finding) => isMinor(finding) || finding.demand.current.kind === "nothing") ? [fixed.noMajor] : []
   ];
   const settings2 = /* @__PURE__ */ new Map();
@@ -50295,7 +50270,7 @@ function approvalLines(page) {
       [filled(fixed.approved, { policy: policy2, file: page.words.layers[approval.layer], login })],
       [fixed.policyMeanings[policy2]],
       [fixed.approvedBy[approvalSourceOf(approval)]],
-      ...facts === 0 ? [] : [[countedText(fixed.approvedWorstCase, facts, { grade: fixed.grades[worstCase.worstCase] })]]
+      ...facts === 0 ? [] : [[countedText(fixed.approvedWorstCase, facts, { grade: worstCase.worstCase })]]
     ];
   }
   const decided = decidedApproval(page);
@@ -50310,10 +50285,10 @@ function approvalLines(page) {
       case "policy-file":
         return [fixed.notApprovedPolicyFile[policyFileCase(page.scope)]];
       case "grade":
-        return conditions.grade === null ? [] : [filled(fixed.notApprovedReasons.grade, { grade: fixed.grades[conditions.grade.grade] })];
+        return conditions.grade === null ? [] : [filled(fixed.notApprovedReasons.grade, { grade: conditions.grade.grade })];
       case "worst-case": {
         const worstCase = conditions["worst-case"];
-        return worstCase === null ? [] : [filled(fixed.notApprovedReasons["worst-case"], { grade: fixed.grades[worstCase.worstCase] })];
+        return worstCase === null ? [] : [filled(fixed.notApprovedReasons["worst-case"], { grade: worstCase.worstCase })];
       }
       default:
         return [fixed.notApprovedReasons[reason]];
@@ -50345,7 +50320,7 @@ function minorFixesLine(page) {
 function requestCountLines(page) {
   const { fixed } = page;
   const listed2 = [...listedRequests(page), ...minorFixes(page)];
-  return ["answer", "accept-or-reject", "choice", "new-review", "fix"].flatMap((kind) => {
+  return requestKinds.flatMap((kind) => {
     const findings = listed2.filter((finding) => requestOf(finding) === kind);
     return findings.length === 0 ? [] : [`- ${filled(fixed.requestCounts[kind], { n: String(findings.length), severities: severityCounts2(page, findings) })}`];
   });
@@ -50355,26 +50330,26 @@ function requestLines(page, say) {
   const line = (finding) => {
     const { placement } = finding;
     const title = writtenTitle2(page, finding, say) ?? `${fixed.recordedLabel} ${asTitle(recordedTitle(finding, say))}`;
-    const place = placement.place === "line" ? filled(fixed.commentPlace, { place: locationLink(page, placement.location) }) : fixed.bodyPlace;
-    return `- ${filled(fixed.requests[requestOf(finding)], { n: String(finding.finding.number), severity: finding.finding.severity, title, place })}`;
+    const place = placement.place === "line" ? locationLink(page, placement.location) : fixed.bodyPlace;
+    return `  - ${filled(fixed.request, { n: String(finding.finding.number), severity: finding.finding.severity, title, place })}`;
   };
-  const items = page.shortest ? requestCountLines(page) : [...listedRequests(page).map(line), ...minorFixesLine(page)];
-  const shown = page.asked.filter((finding) => finding.placement.place !== "not-in-the-review");
-  const questions = shown.some(openQuestion);
-  const departures = shown.some(openDeparture);
-  const fixes = page.asked.some(editsNow) ? [filled(fixed.howFixes[page.fixPass], { command: fixCommandText(page) })] : [];
-  const answers = questions || departures ? [[filled(fixed.howAnswers[page.fixPass], { command: answerCommandText(page) }), ...questions ? [fixed.answerFlags.answer] : [], ...departures ? [fixed.answerFlags["accept-or-reject"]] : []].join(" ")] : [];
-  return items.length === 0 ? [] : [[bold(fixed.requestsHeading)], items, fixes, answers];
+  const kindLines = (kind) => {
+    const findings = listedRequests(page).filter((finding) => requestOf(finding) === kind);
+    return findings.length === 0 ? [] : [`- ${countedText(fixed.requests[kind], findings.length)}`, ...findings.map(line)];
+  };
+  const items = page.shortest ? requestCountLines(page) : [...requestKinds.flatMap(kindLines), ...minorFixesLine(page)];
+  const started = page.fixPass === "continued" && page.asked.some(editsNow) ? [fixed.fixesStarted] : [];
+  return items.length === 0 ? [] : [[bold(fixed.requestsHeading)], items, started];
 }
 function gradeLine(page) {
   const { fixed } = page;
   const { risk } = page.brief;
   const person = risk.state === "older" ? null : risk.person;
-  if (risk.state !== "assessed") return person === null ? fixed.noGrade : filled(fixed.gradeOfPersonOnly, { grade: fixed.grades[person.grade] });
-  const own2 = fixed.grades[risk.grade];
-  if (person !== null) return filled(fixed.gradeOfPerson, { grade: fixed.grades[person.grade], own: own2 });
+  if (risk.state !== "assessed") return person === null ? fixed.noGrade : filled(fixed.gradeOfPersonOnly, { grade: person.grade });
+  const own2 = risk.grade;
+  if (person !== null) return filled(fixed.gradeOfPerson, { grade: person.grade, own: own2 });
   if (risk.worstCase === risk.grade) return filled(fixed.grade, { grade: own2 });
-  return countedText(fixed.gradeWorstCase, risk.unconfirmed.length, { grade: own2, worst: fixed.grades[risk.worstCase] });
+  return countedText(fixed.gradeWorstCase, risk.unconfirmed.length, { grade: own2, worst: risk.worstCase });
 }
 function lookLines(page, say) {
   const { fixed } = page;
@@ -50598,7 +50573,7 @@ function completeBlock(page, finding, say, surface) {
   let condition2;
   if (chosen !== null) condition2 = filled(fixed.completeWhen["answer-edits"], { n: String(chosen) });
   else if (rejected(finding)) condition2 = fixed.completeWhen.rejected;
-  else if (openQuestion(finding) || openDeparture(finding)) condition2 = fixed.completeWhen.answer;
+  else if (openQuestion(finding) || openDeparture(finding)) condition2 = fixed.completeWhen.answer[surface];
   else if (editsNow(finding) && done !== null) condition2 = sentenceText(say.prose(done));
   else return [];
   return [`${bold(fixed.complete[surface])} ${condition2}`];
@@ -50729,7 +50704,7 @@ function requestsForm(input2) {
     leftOut: { body: order.slice(0, made), comments: cuts }
   };
 }
-var bold, hasChange, asTitle, recordedTitle, listedRequests, unexplainedCondition, writtenLooks, unconfirmedFacts, numbered, namesGap, firstLine2, codeLine, labeled, rejected, chosenOption, writtenAsk, bodyFinding, askedAt, stepElsewhere2;
+var bold, hasChange, asTitle, recordedTitle, requestKinds, listedRequests, unexplainedCondition, writtenLooks, unconfirmedFacts, numbered, namesGap, firstLine2, codeLine, labeled, rejected, chosenOption, writtenAsk, bodyFinding, askedAt, stepElsewhere2;
 var init_requests_form = __esm({
   "src/review/requests-form.ts"() {
     "use strict";
@@ -50750,7 +50725,8 @@ var init_requests_form = __esm({
     hasChange = (page) => page.short.change !== null || page.core.kind !== "none";
     asTitle = (text3) => text3.replace(/(?<![.。])[.。]$/, "");
     recordedTitle = (finding, say) => say.sentence(firstSentence(finding.entry.finding.summary));
-    listedRequests = (page) => ["answer", "accept-or-reject", "choice", "new-review", "fix"].flatMap((kind) => page.asked.filter((finding) => requestOf(finding) === kind && finding.placement.place !== "not-in-the-review" && (kind !== "fix" || !isMinor(finding))));
+    requestKinds = ["answer", "accept-or-reject", "choice", "new-review", "fix"];
+    listedRequests = (page) => requestKinds.flatMap((kind) => page.asked.filter((finding) => requestOf(finding) === kind && finding.placement.place !== "not-in-the-review" && (kind !== "fix" || !isMinor(finding))));
     unexplainedCondition = (view, condition2) => writerConditionOf(view, condition2)?.unexplained ?? null;
     writtenLooks = (view) => (view.short.look ?? []).length > 0 || heldConditionsOf(view).some(({ condition: condition2 }) => unexplainedCondition(view, condition2) !== null);
     unconfirmedFacts = (page) => page.brief.risk.state === "assessed" ? page.brief.risk.unconfirmed : [];

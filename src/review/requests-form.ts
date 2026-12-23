@@ -18,8 +18,8 @@
  * the writer wrote a text for the form `report`. Each text of a worker
  * passes the Speaker, which cleans it, as in the form `report`.
  *
- * The form names no command of the report of the run, since a reader of
- * the pull request does not have that report: the count lines are the one
+ * The form tells its reader to run no command, since a reader of the pull
+ * request has neither the run nor its report: the count lines are the one
  * place that says how many findings the review does not show (R4).
  */
 import { minorSettingNames } from '../checkpoint/publish-fold.ts';
@@ -28,7 +28,7 @@ import { boldLine, inlineText, paragraphText, sentenceText, valueList } from './
 import { findingMarker, markerLine, publicationMarker } from './markers.ts';
 import { firstFit } from './pull-request-fit.ts';
 import type { LineNote } from './pull-request-words.ts';
-import { answerCommandText, approvalSourceOf, approvedOf, blocks, citationLinksOf, decidedApproval, details, fileLink, fixCommandText, heldConditionsOf, lineNoteOf, locationLink, maxPostedLength, policyFileCase, relatedTreesShown, shortCommit, speakerOf, unconfirmedOfApproval, writerConditionOf, type Cleaned, type FormComment, type RecordedPlace, type Speaker } from './pull-request-form.ts';
+import { approvalSourceOf, approvedOf, blocks, citationLinksOf, decidedApproval, details, fileLink, heldConditionsOf, lineNoteOf, locationLink, maxPostedLength, policyFileCase, relatedTreesShown, shortCommit, speakerOf, unconfirmedOfApproval, writerConditionOf, type Cleaned, type FormComment, type RecordedPlace, type Speaker } from './pull-request-form.ts';
 import { editsNow, isMinor, needLineOf, openDeparture, openQuestion, type FindingPlacement, type FindingView, type PullRequestFormInput } from './pull-request-view.ts';
 import { checkedOf, minorFixes, requestOf, requestsViewOf, waits, type RequestsView } from './requests-view.ts';
 import { countedText, filled, requestsNaming, requestsWords, type LeftPiece, type NeedLine, type RequestKind, type RequestsWords } from './requests-words.ts';
@@ -114,13 +114,12 @@ function severityCounts(page: Page, findings: readonly FindingView[]): string {
 function countLines(page: Page): string[][] {
   const { fixed, findings, asked } = page;
   const line = (n: number, text: string): string[] => (n === 0 ? [] : [filled(text, { n: String(n) })]);
-  const quiet = findings.filter((finding) => requestOf(finding) === null);
   const counts = [
     findings.length === 0 ? fixed.noFinding : countedText(fixed.findings, findings.length),
     ...line(asked.filter(editsNow).length, fixed.asksFixes),
     ...line(asked.filter(openQuestion).length, fixed.asksQuestions),
     ...line(asked.filter((finding) => requestOf(finding) === 'new-review').length, fixed.asksNewReviews),
-    ...(quiet.length === 0 ? [] : [filled(fixed.asksNothing, { n: String(quiet.length), severities: severityCounts(page, quiet) })]),
+    ...line(findings.filter((finding) => requestOf(finding) === null).length, fixed.asksNothing),
     ...(findings.every((finding) => isMinor(finding) || finding.demand.current.kind === 'nothing') ? [fixed.noMajor] : []),
   ];
   const settings = new Map<string, { readonly value: string; count: number }>();
@@ -179,7 +178,7 @@ function approvalLines(page: Page): string[][] {
       [filled(fixed.approved, { policy, file: page.words.layers[approval.layer], login })],
       [fixed.policyMeanings[policy]],
       [fixed.approvedBy[approvalSourceOf(approval)]],
-      ...(facts === 0 ? [] : [[countedText(fixed.approvedWorstCase, facts, { grade: fixed.grades[worstCase.worstCase] })]]),
+      ...(facts === 0 ? [] : [[countedText(fixed.approvedWorstCase, facts, { grade: worstCase.worstCase })]]),
     ];
   }
   const decided = decidedApproval(page);
@@ -194,10 +193,10 @@ function approvalLines(page: Page): string[][] {
       case 'policy-file':
         return [fixed.notApprovedPolicyFile[policyFileCase(page.scope)]];
       case 'grade':
-        return conditions.grade === null ? [] : [filled(fixed.notApprovedReasons.grade, { grade: fixed.grades[conditions.grade.grade] })];
+        return conditions.grade === null ? [] : [filled(fixed.notApprovedReasons.grade, { grade: conditions.grade.grade })];
       case 'worst-case': {
         const worstCase = conditions['worst-case'];
-        return worstCase === null ? [] : [filled(fixed.notApprovedReasons['worst-case'], { grade: fixed.grades[worstCase.worstCase] })];
+        return worstCase === null ? [] : [filled(fixed.notApprovedReasons['worst-case'], { grade: worstCase.worstCase })];
       }
       default:
         return [fixed.notApprovedReasons[reason]];
@@ -232,8 +231,11 @@ function writtenTitle(page: Page, finding: FindingView, say: Speaker): string | 
 /** The one sentence that the run recorded of a finding, for a finding with no title of the writer. */
 const recordedTitle = (finding: FindingView, say: Speaker): string => say.sentence(firstSentence(finding.entry.finding.summary));
 
+/** The kinds of request, in the order of "To do" (R7). */
+const requestKinds = ['answer', 'accept-or-reject', 'choice', 'new-review', 'fix'] as const satisfies readonly RequestKind[];
+
 /** The requests that get a line of their own in "To do", in the order of R7: each question, fix against a rule, choice and new review, then each critical or major fix. A question of which the review gives no text has no line. */
-const listedRequests = (page: Page): FindingView[] => (['answer', 'accept-or-reject', 'choice', 'new-review', 'fix'] as const).flatMap((kind) => page.asked.filter((finding) => requestOf(finding) === kind && finding.placement.place !== 'not-in-the-review' && (kind !== 'fix' || !isMinor(finding))));
+const listedRequests = (page: Page): FindingView[] => requestKinds.flatMap((kind) => page.asked.filter((finding) => requestOf(finding) === kind && finding.placement.place !== 'not-in-the-review' && (kind !== 'fix' || !isMinor(finding))));
 
 /** The line of the minor fixes: their count, and where their texts are (R7). */
 function minorFixesLine(page: Page): string[] {
@@ -251,35 +253,34 @@ function minorFixesLine(page: Page): string[] {
 function requestCountLines(page: Page): string[] {
   const { fixed } = page;
   const listed = [...listedRequests(page), ...minorFixes(page)];
-  return (['answer', 'accept-or-reject', 'choice', 'new-review', 'fix'] as const).flatMap((kind) => {
+  return requestKinds.flatMap((kind) => {
     const findings = listed.filter((finding) => requestOf(finding) === kind);
     return findings.length === 0 ? [] : [`- ${filled(fixed.requestCounts[kind], { n: String(findings.length), severities: severityCounts(page, findings) })}`];
   });
 }
 
 /**
- * "To do" (R7): each request in one line, then how the fixes reach the
- * branch, when the review asks for one, and how to answer, when it shows
- * an open question or an open fix against a written rule. Absent when the
- * review asks for nothing that it shows or counts here.
+ * "To do" (R7): the requests of each kind below one line that says what to
+ * do, then the line of the minor fixes, and what a reader must know when
+ * deep-review started to make the fixes before the post. It names no
+ * command, since a reader of the pull request does not have the run. Absent
+ * when the review asks for nothing that it shows or counts here.
  */
 function requestLines(page: Page, say: Speaker): string[][] {
   const { fixed } = page;
   const line = (finding: FindingView): string => {
     const { placement } = finding;
     const title = writtenTitle(page, finding, say) ?? `${fixed.recordedLabel} ${asTitle(recordedTitle(finding, say))}`;
-    const place = placement.place === 'line' ? filled(fixed.commentPlace, { place: locationLink(page, placement.location) }) : fixed.bodyPlace;
-    return `- ${filled(fixed.requests[requestOf(finding)!], { n: String(finding.finding.number), severity: finding.finding.severity, title, place })}`;
+    const place = placement.place === 'line' ? locationLink(page, placement.location) : fixed.bodyPlace;
+    return `  - ${filled(fixed.request, { n: String(finding.finding.number), severity: finding.finding.severity, title, place })}`;
   };
-  const items = page.shortest ? requestCountLines(page) : [...listedRequests(page).map(line), ...minorFixesLine(page)];
-  const shown = page.asked.filter((finding) => finding.placement.place !== 'not-in-the-review');
-  const questions = shown.some(openQuestion);
-  const departures = shown.some(openDeparture);
-  const fixes = page.asked.some(editsNow) ? [filled(fixed.howFixes[page.fixPass], { command: fixCommandText(page) })] : [];
-  const answers = questions || departures
-    ? [[filled(fixed.howAnswers[page.fixPass], { command: answerCommandText(page) }), ...(questions ? [fixed.answerFlags.answer] : []), ...(departures ? [fixed.answerFlags['accept-or-reject']] : [])].join(' ')]
-    : [];
-  return items.length === 0 ? [] : [[bold(fixed.requestsHeading)], items, fixes, answers];
+  const kindLines = (kind: RequestKind): string[] => {
+    const findings = listedRequests(page).filter((finding) => requestOf(finding) === kind);
+    return findings.length === 0 ? [] : [`- ${countedText(fixed.requests[kind], findings.length)}`, ...findings.map(line)];
+  };
+  const items = page.shortest ? requestCountLines(page) : [...requestKinds.flatMap(kindLines), ...minorFixesLine(page)];
+  const started = page.fixPass === 'continued' && page.asked.some(editsNow) ? [fixed.fixesStarted] : [];
+  return items.length === 0 ? [] : [[bold(fixed.requestsHeading)], items, started];
 }
 
 /** The line of the risk grade in its 5 cases (R8): the grade, with the worst case when it is above it; a person's grade beside the one of deep-review, or alone; or that deep-review gave none. */
@@ -287,11 +288,11 @@ function gradeLine(page: Page): string {
   const { fixed } = page;
   const { risk } = page.brief;
   const person = risk.state === 'older' ? null : risk.person;
-  if (risk.state !== 'assessed') return person === null ? fixed.noGrade : filled(fixed.gradeOfPersonOnly, { grade: fixed.grades[person.grade] });
-  const own = fixed.grades[risk.grade];
-  if (person !== null) return filled(fixed.gradeOfPerson, { grade: fixed.grades[person.grade], own });
+  if (risk.state !== 'assessed') return person === null ? fixed.noGrade : filled(fixed.gradeOfPersonOnly, { grade: person.grade });
+  const own = risk.grade;
+  if (person !== null) return filled(fixed.gradeOfPerson, { grade: person.grade, own });
   if (risk.worstCase === risk.grade) return filled(fixed.grade, { grade: own });
-  return countedText(fixed.gradeWorstCase, risk.unconfirmed.length, { grade: own, worst: fixed.grades[risk.worstCase] });
+  return countedText(fixed.gradeWorstCase, risk.unconfirmed.length, { grade: own, worst: risk.worstCase });
 }
 
 /** What the writer said of a condition that it cannot explain from the code, or null (R13). */
@@ -624,7 +625,7 @@ function completeBlock(page: Page, finding: FindingView, say: Speaker, surface: 
   let condition: string;
   if (chosen !== null) condition = filled(fixed.completeWhen['answer-edits'], { n: String(chosen) });
   else if (rejected(finding)) condition = fixed.completeWhen.rejected;
-  else if (openQuestion(finding) || openDeparture(finding)) condition = fixed.completeWhen.answer;
+  else if (openQuestion(finding) || openDeparture(finding)) condition = fixed.completeWhen.answer[surface];
   else if (editsNow(finding) && done !== null) condition = sentenceText(say.prose(done));
   else return [];
   return [`${bold(fixed.complete[surface])} ${condition}`];

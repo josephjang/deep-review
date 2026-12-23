@@ -1,15 +1,19 @@
 /**
  * The fixed words of a review in the form `requests` (R14, R15, TD8 of
  * the review that gives requests): one table in English and one in
- * Korean, each with the text of Table 8 of the requirements. A key that a
- * later change adds goes into Table 8 too, where a reader of Korean reads
- * its text.
+ * Korean, each with the text of Table 8 of the requirements, or of Table 1
+ * of the proposal of the plainer words of this form, which replaces some
+ * rows. A key that a later change adds goes into the table of its proposal,
+ * where a reader of Korean reads its text.
  *
  * Every entry is a string, with each value of the record in braces, which
  * `filled` puts in. So a table shows each text as a reader sees it, and
  * one test applies the rules of the language (`language-rules.ts`) to
  * every entry. A text whose English form changes with a number has 2
  * forms (`Counted`).
+ *
+ * A severity and a grade of the risk stay in English in each language, as
+ * the values of closed lists that they are, so no table has words for them.
  *
  * The form takes 3 lists of words from `pull-request-words.ts`: the names
  * of the files that set a setting, and the causes of a related repository
@@ -21,7 +25,7 @@ import type { FindingNaming } from './finding-names.ts';
 import { primarySubtag } from './language-rules.ts';
 import { pullRequestWords, type ApprovalSource, type LineNote } from './pull-request-words.ts';
 import type { FixPass, Need } from './pull-request-view.ts';
-import type { ApprovalReason, ApprovingPolicy, ChangeConditionName, FindingPlace, RiskGrade, Severity } from './vocabulary.ts';
+import type { ApprovalReason, ApprovingPolicy, ChangeConditionName, FindingPlace, Severity } from './vocabulary.ts';
 
 /** A text with one form for the number 1 and one for each other number. A Korean text has the same form for both. */
 export interface Counted {
@@ -72,7 +76,7 @@ export interface RequestsWords {
   readonly asksQuestions: string;
   readonly asksNewReviews: string;
   readonly asksNothing: string;
-  /** The count of one severity, an item of `asksNothing` and of the fixes of the shortest form. */
+  /** The count of one severity, an item of the fixes of the shortest form. */
   readonly severityCount: string;
   readonly noMajor: string;
   readonly leftBySetting: Counted;
@@ -82,7 +86,9 @@ export interface RequestsWords {
   readonly changeLabel: string;
 
   readonly requestsHeading: string;
-  readonly requests: Readonly<Record<RequestKind, string>>;
+  /** The line above the requests of one kind, by their number, and the line of each of them (R7). */
+  readonly requests: Readonly<Record<RequestKind, Counted>>;
+  readonly request: string;
   /** The lines of the requests in the shortest form: a count for each kind. */
   readonly requestCounts: Readonly<Record<RequestKind, string>>;
   readonly minorFixes: Counted;
@@ -90,15 +96,12 @@ export interface RequestsWords {
   /** The places of the minor fixes when they have more than one: an item for each place, and the text between 2 items. A period ends the last item. */
   readonly minorFixesPlaces: Readonly<Record<FindingPlace, string>>;
   readonly minorFixesPlacesBetween: string;
-  readonly commentPlace: string;
   readonly bodyPlace: string;
-  readonly howFixes: Readonly<Record<FixPass, string>>;
-  readonly howAnswers: Readonly<Record<FixPass, string>>;
-  readonly answerFlags: Readonly<Record<'answer' | 'accept-or-reject', string>>;
+  /** What a reader must know of the fixes in a run that continued into its fix pass before the post. */
+  readonly fixesStarted: string;
 
   readonly looksHeading: string;
   readonly conditions: Readonly<Record<ChangeConditionName, string>>;
-  readonly grades: Readonly<Record<RiskGrade, string>>;
   readonly grade: string;
   readonly gradeWorstCase: Counted;
   readonly gradeOfPerson: string;
@@ -150,8 +153,8 @@ export interface RequestsWords {
   readonly codePlace: string;
   /** The label of the last text of a finding, for one with a thread and for one in the body, which its condition follows. */
   readonly complete: Readonly<Record<'thread' | 'body', string>>;
-  /** The conditions that code writes: for a question and an open fix against a rule, after an answer, and after a rejected fix. */
-  readonly completeWhen: Readonly<Record<'answer' | 'answer-edits' | 'rejected', string>>;
+  /** The conditions that code writes: for a question and an open fix against a rule, which says where the answer goes, after an answer, and after a rejected fix. */
+  readonly completeWhen: Readonly<Record<'answer-edits' | 'rejected', string>> & { readonly answer: Readonly<Record<'thread' | 'body', string>> };
   readonly alsoRemoves: string;
   readonly bodyFindingsHeading: string;
   readonly minorListTitle: string;
@@ -222,7 +225,7 @@ const english: RequestsWords = {
   asksFixes: 'It asks for a fix of {n} of them.',
   asksQuestions: 'It asks a question about {n} of them.',
   asksNewReviews: 'A new review is necessary for {n} of them.',
-  asksNothing: 'It asks nothing about {n} of them ({severities}).',
+  asksNothing: 'It asks nothing about {n} of them.',
   severityCount: '{n} {severity}',
   noMajor: 'No critical or major finding needs a fix or an answer.',
   leftBySetting: {
@@ -244,12 +247,13 @@ const english: RequestsWords = {
 
   requestsHeading: 'To do',
   requests: {
-    answer: 'Answer the question of finding {n} ({severity}): {title} ({place}).',
-    'accept-or-reject': 'Accept or reject the fix of finding {n} ({severity}): {title} ({place}).',
-    choice: 'Make the choice of finding {n} ({severity}): {title} ({place}).',
-    'new-review': 'Start a new review for finding {n} ({severity}): {title} ({place}).',
-    fix: 'Make the fix of finding {n} ({severity}): {title} ({place}).',
+    answer: { one: 'Answer this question:', other: 'Answer these questions:' },
+    'accept-or-reject': { one: 'Accept or reject this fix:', other: 'Accept or reject these fixes:' },
+    choice: { one: 'Make this choice:', other: 'Make these choices:' },
+    'new-review': { one: 'Start a new review for this finding:', other: 'Start a new review for these findings:' },
+    fix: { one: 'Make this fix:', other: 'Make these fixes:' },
   },
+  request: 'Finding {n} ({severity}): {title} ({place})',
   requestCounts: {
     answer: 'Questions to answer: {n}.',
     'accept-or-reject': 'Fixes to accept or reject: {n}.',
@@ -271,27 +275,14 @@ const english: RequestsWords = {
     'not-in-the-review': 'No text in this review: {n}',
   },
   minorFixesPlacesBetween: '. ',
-  commentPlace: 'comment on {place}',
   bodyPlace: 'below',
-  howFixes: {
-    'to-come': 'The person who ran the review can apply all fixes with `{command}`. The author of the change can also make each fix by hand.',
-    continued: 'deep-review started to make the fixes in the clone of the person who ran the review. This review does not say which fixes are complete. A fix reaches this branch when that person pushes it.',
-  },
-  howAnswers: {
-    'to-come': 'To answer, run `{command}` in the clone that ran the review. deep-review does not read a reply on this pull request. If you did not run the review, give your answer to the person who ran it.',
-    continued: 'To answer, wait until deep-review completes the fixes. Then run `{command}` in the clone that ran the review. deep-review does not read a reply on this pull request. If you did not run the review, give your answer to the person who ran it.',
-  },
-  answerFlags: {
-    answer: 'Add `--option <k>` to answer a question.',
-    'accept-or-reject': 'Add `--accept` or `--reject` for a fix against a written rule.',
-  },
+  fixesStarted: 'deep-review started to make the fixes in the clone of the person who ran the review. This review does not say which fixes are complete. A fix reaches this branch when that person pushes it.',
 
   looksHeading: 'Where an engineer must look',
   conditions: {
     'public-interface': 'The change alters a public interface.',
     'wide-effect': 'The change has an effect on many files.',
   },
-  grades: { low: 'low', medium: 'medium', high: 'high' },
   grade: 'Risk grade of the change: {grade}.',
   gradeWorstCase: {
     one: 'Risk grade of the change: {grade}. The worst case is {worst}, because deep-review did not confirm {n} fact.',
@@ -392,7 +383,7 @@ const english: RequestsWords = {
   codePlace: 'Code: {place}.',
   complete: { thread: 'Close this thread when', body: 'This finding is complete when' },
   completeWhen: {
-    answer: 'the answer is on the record of the run.',
+    answer: { thread: 'the answer is in this thread.', body: 'the answer is in a comment on this pull request.' },
     'answer-edits': 'the branch has the change of option {n}.',
     rejected: 'the branch has a fix that follows the rule.',
   },
@@ -430,9 +421,9 @@ const korean: RequestsWords = {
 
   approved: 'deep-review가 정책 `{policy}`에 따라 이 변경을 승인했습니다. 정책을 설정한 곳은 {file}입니다. GitHub에서 이 승인은 계정 `{login}`의 승인입니다.',
   policyMeanings: {
-    clean: '이 정책으로 승인하려면 수정이나 답변이 필요한 지적 사항이 없어야 합니다. 위험 등급과 최악의 경우가 모두 낮음이어야 합니다. 변경이 저장소의 설정 파일을 고치지 않아야 합니다.',
-    'minor-ok': '이 정책으로 승인하려면 수정이나 답변이 필요한 critical이나 major 지적 사항이 없어야 합니다. 위험 등급과 최악의 경우가 모두 중간 이하여야 합니다. 변경이 저장소의 설정 파일을 고치지 않아야 합니다.',
-    'minor-ok-any-worst-case': '이 정책으로 승인하려면 수정이나 답변이 필요한 critical이나 major 지적 사항이 없어야 합니다. 위험 등급이 중간 이하여야 하며, 최악의 경우에는 한도가 없습니다. 변경이 저장소의 설정 파일을 고치지 않아야 합니다.',
+    clean: '이 정책으로 승인하려면 수정이나 답변이 필요한 지적 사항이 없어야 합니다. 위험 등급과 최악의 경우가 모두 low여야 합니다. 변경이 저장소의 설정 파일을 고치지 않아야 합니다.',
+    'minor-ok': '이 정책으로 승인하려면 수정이나 답변이 필요한 critical이나 major 지적 사항이 없어야 합니다. 위험 등급과 최악의 경우가 모두 medium 이하여야 합니다. 변경이 저장소의 설정 파일을 고치지 않아야 합니다.',
+    'minor-ok-any-worst-case': '이 정책으로 승인하려면 수정이나 답변이 필요한 critical이나 major 지적 사항이 없어야 합니다. 위험 등급이 medium 이하여야 하며, 최악의 경우에는 한도가 없습니다. 변경이 저장소의 설정 파일을 고치지 않아야 합니다.',
   },
   approvedBy: {
     code: 'deep-review의 코드가 실행 기록에 따라 승인했습니다. 이 승인을 위해 diff를 읽은 사람은 없습니다. 등급과 결정은 모델이 정했고, 사람이 확인하지 않았습니다.',
@@ -464,7 +455,7 @@ const korean: RequestsWords = {
   asksFixes: '그중 {n}건에 수정을 요청합니다.',
   asksQuestions: '그중 {n}건은 질문입니다.',
   asksNewReviews: '그중 {n}건은 새 리뷰가 필요합니다.',
-  asksNothing: '그중 {n}건에는 아무것도 요청하지 않습니다({severities}).',
+  asksNothing: '그중 {n}건에는 아무것도 요청하지 않습니다.',
   severityCount: '{severity} {n}건',
   noMajor: 'critical이나 major 지적 사항 가운데 수정이나 답변이 필요한 것은 없습니다.',
   leftBySetting: same('설정 `{name}`의 값이 `{value}`입니다. 그래서 지적 사항 {n}건에는 수정이나 답변을 요청하지 않습니다.'),
@@ -477,12 +468,13 @@ const korean: RequestsWords = {
 
   requestsHeading: '엔지니어가 할 일',
   requests: {
-    answer: '지적 사항 {n}({severity})의 질문에 답변합니다: {title} ({place}).',
-    'accept-or-reject': '지적 사항 {n}({severity})의 수정을 수락하거나 거부합니다: {title} ({place}).',
-    choice: '지적 사항 {n}({severity})의 선택을 정합니다: {title} ({place}).',
-    'new-review': '지적 사항 {n}({severity}) 때문에 새 리뷰를 실행합니다: {title} ({place}).',
-    fix: '지적 사항 {n}({severity})의 문제를 수정합니다: {title} ({place}).',
+    answer: same('다음 질문에 답변합니다.'),
+    'accept-or-reject': same('다음 수정을 수락하거나 거부합니다.'),
+    choice: same('다음 선택을 정합니다.'),
+    'new-review': same('다음 지적 사항 때문에 새 리뷰를 실행합니다.'),
+    fix: same('다음 문제를 수정합니다.'),
   },
+  request: '지적 사항 {n}({severity}): {title} ({place})',
   requestCounts: {
     answer: '답변할 질문: {n}건.',
     'accept-or-reject': '수락하거나 거부할 수정: {n}건.',
@@ -504,27 +496,14 @@ const korean: RequestsWords = {
     'not-in-the-review': '이 리뷰에 내용이 없는 것 {n}건',
   },
   minorFixesPlacesBetween: ', ',
-  commentPlace: '{place}의 코멘트',
   bodyPlace: '아래',
-  howFixes: {
-    'to-come': '리뷰를 실행한 사람은 `{command}`로 수정을 모두 반영할 수 있습니다. 변경의 작성자가 직접 고쳐도 됩니다.',
-    continued: 'deep-review가 리뷰를 실행한 사람의 클론에서 수정을 시작했습니다. 이 리뷰는 어떤 수정이 끝났는지 알려 주지 않습니다. 그 사람이 푸시하면 수정이 이 브랜치에 반영됩니다.',
-  },
-  howAnswers: {
-    'to-come': '답변하려면 리뷰를 실행한 클론에서 `{command}`를 실행합니다. deep-review는 이 PR의 답글을 읽지 않습니다. 리뷰를 직접 실행하지 않았다면, 실행한 사람에게 답변을 전합니다.',
-    continued: '답변하려면 deep-review가 수정을 마칠 때까지 기다립니다. 그다음 리뷰를 실행한 클론에서 `{command}`를 실행합니다. deep-review는 이 PR의 답글을 읽지 않습니다. 리뷰를 직접 실행하지 않았다면, 실행한 사람에게 답변을 전합니다.',
-  },
-  answerFlags: {
-    answer: '질문에는 `--option <k>`를 붙입니다.',
-    'accept-or-reject': '적힌 규칙과 다른 수정에는 `--accept`나 `--reject`를 붙입니다.',
-  },
+  fixesStarted: 'deep-review가 리뷰를 실행한 사람의 클론에서 수정을 시작했습니다. 이 리뷰는 어떤 수정이 끝났는지 알려 주지 않습니다. 그 사람이 푸시하면 수정이 이 브랜치에 반영됩니다.',
 
   looksHeading: '엔지니어가 살펴볼 곳',
   conditions: {
     'public-interface': '변경이 공개 인터페이스를 바꿉니다.',
     'wide-effect': '변경이 많은 파일에 영향을 줍니다.',
   },
-  grades: { low: '낮음', medium: '중간', high: '높음' },
   grade: '변경의 위험 등급: {grade}.',
   gradeWorstCase: same('변경의 위험 등급: {grade}. 확인하지 못한 사실이 {n}건 있어서 최악의 경우는 {worst}입니다.'),
   gradeOfPerson: '변경의 위험 등급: {grade}. 엔지니어가 기록한 등급입니다. deep-review가 매긴 등급은 {own}입니다.',
@@ -610,7 +589,7 @@ const korean: RequestsWords = {
   codePlace: '코드: {place}.',
   complete: { thread: '이 스레드를 닫는 조건:', body: '이 지적 사항의 완료 조건:' },
   completeWhen: {
-    answer: '답변이 실행 기록에 있습니다.',
+    answer: { thread: '답변이 이 스레드에 있습니다.', body: '답변이 이 PR의 코멘트에 있습니다.' },
     'answer-edits': '선택지 {n}의 수정이 브랜치에 있습니다.',
     rejected: '규칙에 맞는 수정이 브랜치에 있습니다.',
   },
