@@ -3,7 +3,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import type { PersonOrigin, RecordedAnswer } from '../../src/checkpoint/answer-state.ts';
-import { actsOf, demandOf, leavingResponseOf, type Demand } from '../../src/checkpoint/demand-state.ts';
+import { actsOf, demandAsks, demandOf, leavingResponseOf, type Demand } from '../../src/checkpoint/demand-state.ts';
+import { demandReasons } from '../../src/review/vocabulary.ts';
 import { askDecision, carriedEntry } from '../helpers/review-history.ts';
 import { demandStateOf, recordedAnswer, type DemandParts, type Responses } from '../helpers/demand.ts';
 
@@ -148,6 +149,13 @@ describe('actsOf (Table 2 of the design)', () => {
       answers: [recordedAnswer('Q-1', { kind: 'option', option: 0 })],
     });
     assert.deepEqual(['F-1', 'Q-1', 'Q-2', 'L-1', 'S-1', 'N-1'].map((id) => actsOf(review, id)), [true, true, true, false, false, false]);
+  });
+});
+
+describe('demandAsks (Table 4 of the design of the review that gives requests)', () => {
+  it('asks for a fix of the finding, an answer and a new review, and for no other reason of a demand', () => {
+    const kinds: Readonly<Record<Demand['reason'], Demand['kind']>> = { fix: 'edit', 'answer-edits': 'edit', 'removed-by-fix': 'edit', question: 'answer', left: 'nothing', 'answer-keeps': 'nothing', setting: 'nothing', 'no-decision': 'undecided', contradicted: 'undecided' };
+    assert.deepEqual(demandReasons.filter((reason) => demandAsks(plain(kinds[reason], reason))), ['fix', 'answer-edits', 'question', 'contradicted']);
   });
 });
 

@@ -162,6 +162,16 @@ export function leavingResponseOf(review: DemandState, id: string, demand: Pick<
 export const demandActs = ({ kind, reason }: Pick<Demand, 'kind' | 'reason'>): boolean => kind === 'answer' || (kind === 'edit' && reason === 'fix');
 
 /**
+ * Whether a demand as it stands is one of a finding that the review asks
+ * something about (Table 4 of the design of the review that gives
+ * requests): a fix of its own, the edit an answer chose included; an
+ * answer to its question; or a new review. The one place this rule is, for
+ * the places of the findings (`asksAtThePost`) and for the requests of the
+ * view (`requestOf`), so the two cannot disagree.
+ */
+export const demandAsks = ({ kind, reason }: Pick<Demand, 'kind' | 'reason'>): boolean => kind === 'answer' || reason === 'contradicted' || (kind === 'edit' && reason !== 'removed-by-fix');
+
+/**
  * Whether a finding acts, by its demand as decided (`demandActs`). The
  * writer explains each such finding and the form of the pull request
  * posts it as an action; a finding left as is, one whose removal is the

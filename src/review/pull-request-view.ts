@@ -14,7 +14,7 @@ import type { RunState } from '../checkpoint/fold.ts';
 import { recordedMinorOf } from '../checkpoint/publish-fold.ts';
 import type { RecordedResponse } from '../checkpoint/settings-state.ts';
 import type { ApprovalOutcome } from './approval.ts';
-import { actsOf, demandActs, demandOf, leavingResponseOf, type Demand } from '../checkpoint/demand-state.ts';
+import { actsOf, demandActs, demandAsks, demandOf, leavingResponseOf, type Demand } from '../checkpoint/demand-state.ts';
 import { repositoryLocation, type CandidateState, type ReviewState } from '../checkpoint/review-fold.ts';
 import type { NewLineKind, PullRequestFile } from '../github/pull-request.ts';
 import { newLinesOf } from '../github/pull-request.ts';
@@ -126,15 +126,13 @@ export function diffStateOf(file: PullRequestFile | undefined, line: number): Di
 
 /**
  * Whether the review asks something about the finding `id` as its demand
- * stands (Table 4 of the design of the review that gives requests): a fix
- * of its own, an answer to its question, or a new review. It reads the
- * state of the review, since the places come before the views that
- * `editsNow`, `openQuestion` and `contradictedNow` read, and a test holds
- * the two equal.
+ * stands (`demandAsks`): a fix of its own, an answer to its question, or a
+ * new review. It reads the state of the review, since the places come
+ * before the views; `requestOf` applies the same rule to the demand that a
+ * view holds.
  */
 export function asksAtThePost(review: ReviewState, id: string): boolean {
-  const { kind, reason } = demandOf(review, id);
-  return kind === 'answer' || reason === 'contradicted' || (kind === 'edit' && reason !== 'removed-by-fix');
+  return demandAsks(demandOf(review, id));
 }
 
 /**

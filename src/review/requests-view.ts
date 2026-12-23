@@ -5,7 +5,8 @@
  * R7, R13 of the review that gives requests). The forms differ in what
  * they show, so this module selects and `requests-form.ts` writes.
  */
-import { asksNow, contradictedNow, formViewOf, isMinor, needOf, type FindingView, type FormView, type PullRequestFormInput } from './pull-request-view.ts';
+import { demandAsks } from '../checkpoint/demand-state.ts';
+import { formViewOf, isMinor, needOf, type FindingView, type FormView, type PullRequestFormInput } from './pull-request-view.ts';
 import type { ShortFinding, ShortLook, WriterAnswer } from './explanation.ts';
 import type { Checked, RequestKind } from './requests-words.ts';
 import { acceptedByTheChange } from './state.ts';
@@ -38,12 +39,12 @@ export function shortTextsOf(answer: WriterAnswer | null): ShortTexts {
 
 /**
  * What the review asks about a finding as its demand stands, or null when
- * it asks nothing (R4): the first need of `needOf`, and `fix` for a fix
- * that waits for nobody. So each finding has one kind of request, and the
- * heading, the count lines and "To do" count it one time.
+ * it asks nothing (R4, `demandAsks`): the first need of `needOf`, and `fix`
+ * for a fix that waits for nobody. So each finding has one kind of request,
+ * and the heading, the count lines and "To do" count it one time.
  */
 export function requestOf(finding: FindingView): RequestKind | null {
-  if (!asksNow(finding) && !contradictedNow(finding)) return null;
+  if (!demandAsks(finding.demand.current)) return null;
   const need = needOf(finding);
   return need === 'nothing' ? 'fix' : need;
 }
