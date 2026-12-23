@@ -456,7 +456,9 @@ The contract test is a part of step 8, because the change adds versions of event
 
 The 2 forms share the view, the places, the markers, the functions that clean a text and the fit. They share no layout and almost no word. Thus `requestsForm` is in its own module with its own table of words.
 
-Rejected: branches by the form inside `pull-request-form.ts`. That file has about 2,400 lines, and each branch is a place where a change to one form can change the other. At the end of the experiment, the removal of a form is then an edit of many functions. With 2 modules, it is the removal of one module and one table.
+Rejected: branches by the form inside `pull-request-form.ts`. That file has about 2,400 lines, and each branch is a place where a change to one form can change the other. At the end of the experiment, the removal of a form is then an edit of many functions. With 2 modules, the removal of the form `requests` is the removal of its modules and its table.
+
+The removal of the form `report` needs one more step first, because the form `requests` calls helpers of `pull-request-form.ts` (NG1). That step moves the shared helpers out of this file: the cleaning of a text, the links, the limit of the length and the reading of the approval. It also moves the lists of words that the form `requests` takes from `pull-request-words.ts`. This change does not do that step, because the decision about which form leaves comes after the experiment.
 
 ### TD2: Each new run of a pull request uses the new versions, and the numbers are the next free numbers
 
