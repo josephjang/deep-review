@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { capitalized, codeSpan, counted, escapedText, factsLine, factsTable, findingAnchor, findingLink, inlineText, labeledValue, listed, localPathWords, paragraphText, quoted, sentenceText, tableCell, valueList } from '../../src/review/markdown.ts';
+import { capitalized, codeSpan, counted, escapedText, factsLine, factsTable, findingAnchor, findingLink, idList, inlineText, labeledValue, listed, localPathWords, paragraphText, quoted, sentenceText, tableCell, valueList } from '../../src/review/markdown.ts';
 
 describe('codeSpan', () => {
   it('quotes plain text in single backticks', () => {
@@ -32,6 +32,14 @@ describe('inlineText', () => {
     assert.equal(inlineText('a  \n\n  ## b'), 'a ## b');
     assert.equal(inlineText('no break'), 'no break');
     assert.equal(inlineText(''), '');
+  });
+});
+
+describe('idList', () => {
+  it('joins the ids by commas in the order given, one id alone, and no id as an empty text', () => {
+    assert.equal(idList(['SWEEP-2', 'RIPPLE-1', 'SCAN-3']), 'SWEEP-2, RIPPLE-1, SCAN-3');
+    assert.equal(idList(['SCAN-3']), 'SCAN-3');
+    assert.equal(idList([]), '');
   });
 });
 
