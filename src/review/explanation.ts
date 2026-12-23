@@ -39,7 +39,7 @@ import { languageFailures, shortLimits } from './language-rules.ts';
 import { writerOutputSchema, writerOutputSchemaOf, writerOutputSchemaV2, writerOutputSchemaV3, writerOutputSchemaV4, writerOutputSchemaV5, writerOutputSchemaV6, type CitedSide, type WriterOutput, type WriterOutputV2, type WriterOutputV3, type WriterOutputV4, type WriterOutputV5, type WriterOutputV6 } from './schemas.ts';
 import { acceptedByTheChange, choicesShown, rankedFindings, refuted, type ReportFinding } from './state.ts';
 import { degradesOnNextFailure, truncated } from './steps.ts';
-import { singleUnitKey, type FindingKind } from './vocabulary.ts';
+import { singleUnitKey, type ExplanationPart, type FindingKind } from './vocabulary.ts';
 
 const writerOutputShape = writerOutputSchema.shape;
 const writerOutputShapeV2 = writerOutputSchemaV2.shape;
@@ -574,6 +574,13 @@ export type ExplanationEvent =
   | { readonly kind: 'explanation.recorded'; readonly version: 5; readonly payload: ExplanationRecordedV5 }
   | { readonly kind: 'explanation.recorded'; readonly version: 6; readonly payload: ExplanationRecordedV6 };
 
+/** The name of each piece of the short texts among the parts of an answer. */
+type ShortPart = Extract<ExplanationPart, `short-${string}`>;
+/** The field of the answer that holds each piece of the short texts, stated for each, so a later piece says it or fails to type-check. */
+export const shortPartFields = { 'short-change': 'short.change', 'short-look': 'short.look', 'short-risk': 'short.risk', 'short-finding': 'short.findings', 'short-accepted': 'short.accepted' } as const satisfies Readonly<Record<ShortPart, string>>;
+/** Whether a dropped part is a piece of the short texts. */
+export const isShortPart = (part: DroppedPart): part is Extract<DroppedPart, { readonly part: ShortPart }> => Object.hasOwn(shortPartFields, part.part);
+
 /** Whether a dropped part is one version 1 names. */
 const isPartV1 = (part: DroppedPart): part is DroppedPartV1 => part.part === 'conclusion' || part.part === 'account' || part.part === 'finding';
 /** Whether a dropped part is one version 2 names. */
@@ -583,7 +590,7 @@ const isPartV3 = (part: DroppedPart): part is DroppedPartV3 => part.part === 'co
 /** Whether a dropped part is one version 6 names: any but the account. */
 const isPartV6 = (part: DroppedPart): part is DroppedPartV6 => part.part !== 'account';
 /** Whether a dropped part is one version 5 names: any of version 6 but a piece of the short texts. */
-const isPartV5 = (part: DroppedPart): part is DroppedPartV5 => isPartV6(part) && part.part !== 'short-change' && part.part !== 'short-look' && part.part !== 'short-risk' && part.part !== 'short-finding' && part.part !== 'short-accepted';
+const isPartV5 = (part: DroppedPart): part is DroppedPartV5 => isPartV6(part) && !isShortPart(part);
 /** Whether a dropped part is one version 4 names: any of version 5 but what is at stake in the change. */
 const isPartV4 = (part: DroppedPart): part is DroppedPartV4 => isPartV5(part) && part.part !== 'risk';
 
