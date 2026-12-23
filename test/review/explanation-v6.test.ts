@@ -13,6 +13,7 @@ import { checkedWrittenAnswers, droppedExplanation, findingsAccepted, findingsTo
 import { englishModals, englishNames, koreanNames, shortLimits } from '../../src/review/language-rules.ts';
 import type { MachineContext } from '../../src/review/public-text.ts';
 import { writerOutputSchemaFor, writerOutputSchemaV6, type WriterOutputV5, type WriterOutputV6 } from '../../src/review/schemas.ts';
+import { requestsWords } from '../../src/review/requests-words.ts';
 import { acceptedByTheChange, rankedFindings } from '../../src/review/state.ts';
 import { shortFields } from '../../src/review/vocabulary.ts';
 import { hasCore, writerTask } from '../../src/review/writer-task.ts';
@@ -202,6 +203,22 @@ describe('the short texts of the writer', () => {
       const french = section(taskOf(explaining(), { language: 'fr' }));
       assert.match(french, /^- No text has a semicolon\.$/m);
       assert.ok(!french.includes('"may"') && !french.includes('어절') && !french.includes('words at most'));
+    });
+
+    it('quote the fixed words that the review shows, in the language of the review', () => {
+      const korean = section(taskOf(explaining({ language: 'ko-KR' })));
+      assert.match(korean, /^- `risk`: .* The review shows it after the words "미확인:"\.$/m);
+      assert.ok(!korean.includes('Not confirmed:'), 'no label of the English form');
+      const english = section(taskOf(explaining()));
+      assert.match(english, /^- `risk`: .* The review shows it after the words "Not confirmed:"\.$/m);
+      assert.match(english, /^- A verdict: "reproduced", "confirmed in the code", "confirmed", "not confirmed" or "not examined"\.$/m);
+      for (const [text, language] of [[english, 'en'], [korean, 'ko']] as const) {
+        const { unconfirmedRisk, complete, checked } = requestsWords(language);
+        assert.ok(text.includes(`The review shows it after the words "${unconfirmedRisk}".`), unconfirmedRisk);
+        assert.match(text, new RegExp(`^ {2}- \`done\`: .* The review shows it after the words "${complete.thread}"`, 'm'));
+        const verdicts = /^- A verdict: (.*)\.$/m.exec(text)![1]!;
+        assert.deepEqual([...verdicts.matchAll(/"([^"]*)"/g)].map(([, word]) => word).sort(), Object.values(checked).sort());
+      }
     });
 
     it('name a dropped piece by its field, with what failed', () => {

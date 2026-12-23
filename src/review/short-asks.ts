@@ -6,6 +6,8 @@
  * language, and says which statements of the role prompt do not apply to
  * it. The limits and the lists of words come from `language-rules.ts`,
  * which the engine counts with, so the task and the check are one reading.
+ * The fixed words of the form that the task quotes come from
+ * `requests-words.ts`, so the task names the words that the review shows.
  *
  * The text is a prompt: a change to it changes what a writer is asked.
  */
@@ -15,6 +17,7 @@ import { heldConditions, maxShortLook } from './explanation-checks.ts';
 import { decisionFactsOf, findingsToExplain, shortCheckInputOf } from './explanation.ts';
 import { englishModals, englishNames, koreanNames, sentenceWords, shortLimits } from './language-rules.ts';
 import { counted } from './markdown.ts';
+import { requestsWords, type RequestsWords } from './requests-words.ts';
 import type { ShortField } from './vocabulary.ts';
 
 const idList = (ids: readonly string[]): string => ids.join(', ');
@@ -38,31 +41,36 @@ const commonRules = [
   '- One word names one thing in all the texts of `short`.',
 ] as const;
 
+/** The line of a verdict in the words to use: each way deep-review checked a finding, as the form says it in `fixed`, with the finding that no verifier examined last. */
+function verdictLine({ checked: { 'not-examined': notExamined, ...examined } }: RequestsWords): string {
+  return `- A verdict: ${quoted(Object.values(examined))} or "${notExamined}".`;
+}
+
 /** The names of deep-review that a reader of the pull request does not know, each with the words to use in English. */
-const englishWordsFor = [
+const englishWordsFor = (fixed: RequestsWords): string[] => [
   '- A part of deep-review, such as the verifier, the decider, the assessor, the finder, the fixer or the writer: "deep-review".',
   '- The fix pass: "deep-review makes the fixes".',
-  '- A verdict: "reproduced", "confirmed in the code", "confirmed", "not confirmed" or "not examined".',
+  verdictLine(fixed),
   '- The person with the right to decide: "engineer".',
   '- A departure: "a fix against a written rule".',
   '- A finding left as is: deep-review "asks for no fix".',
   '- The ledger or the checkpoint: "the record of the run".',
-] as const;
+];
 
 /** The same names with the words to use in Korean. */
-const koreanWordsFor = [
+const koreanWordsFor = (fixed: RequestsWords): string[] => [
   '- A part of deep-review, such as the verifier, the decider, the assessor, the finder, the fixer or the writer: "deep-review".',
   '- The fix pass: "deep-review가 수정합니다".',
-  '- A verdict: "재현함", "코드에서 확인함", "확인함", "미확인" or "미검토".',
+  verdictLine(fixed),
   '- The person with the right to decide: "엔지니어".',
   '- A departure: "적힌 규칙과 다른 수정".',
   '- A finding left as is: "수정을 요청하지 않음".',
   '- The ledger or the checkpoint: "실행 기록".',
   '- A pull request, a merge and a comment: "PR", "머지" and "코멘트".',
-] as const;
+];
 
-/** The rules of the language of `short`, those the engine counts first, for the language the writer writes in (R14): English, Korean, or another, which has only the rules that do not depend on English. */
-function languageAsks(language: string): string[] {
+/** The rules of the language of `short`, those the engine counts first, for the language the writer writes in (R14): English, Korean, or another, which has only the rules that do not depend on English. `fixed` has the words of the form in that language. */
+function languageAsks(language: string, fixed: RequestsWords): string[] {
   const primary = language.split('-')[0]!.toLowerCase();
   const countedLine = 'The engine counts these rules in each text of `short`, and the record of the run keeps each failure. A code span counts as one word, and no word in it is a failure:';
   if (primary === 'en') {
@@ -82,7 +90,7 @@ function languageAsks(language: string): string[] {
       '',
       'Use these words for the things of deep-review:',
       '',
-      ...englishWordsFor,
+      ...englishWordsFor(fixed),
     ];
   }
   if (primary === 'ko') {
@@ -102,7 +110,7 @@ function languageAsks(language: string): string[] {
       '',
       'Use these words for the things of deep-review:',
       '',
-      ...koreanWordsFor,
+      ...koreanWordsFor(fixed),
     ];
   }
   return [
@@ -133,6 +141,7 @@ export function shortAsks(review: ReviewState, scope: Pick<ScopeState, 'files'>,
   const held = heldConditions(review).map((entry) => `\`${entry.condition}\``);
   const having = (test: (id: string) => boolean): string[] => ids.filter(test);
   const primary = language.split('-')[0]!.toLowerCase();
+  const fixed = requestsWords(language);
   const limit = (field: ShortField): string => limitWords(field, primary === 'en');
   const fixes = having((id) => facts.get(id)?.decision === 'fix');
   const asks = having((id) => facts.get(id)?.decision === 'ask');
@@ -156,7 +165,7 @@ export function shortAsks(review: ReviewState, scope: Pick<ScopeState, 'files'>,
       : `${held.length === 1 ? 'This condition is' : 'These conditions are'} true for this change: ${held.join(', ')}. Give one item for each of them, with its name in \`condition\`, and give null in each other item. When you give \`unexplained\` for a condition in \`conditions\`, it needs no item here.`} ${review.assessment?.kind === 'recorded' ? 'Take the other items from the reasons for the grade of the risk.' : 'Take the other items from the code of the change.'}`,
     unconfirmed === 0
       ? '- `risk`: this run has no fact not confirmed of the risk, so give it empty.'
-      : `- \`risk\`: one sentence for ${unconfirmed === 1 ? 'the one fact' : `each of the ${String(unconfirmed)} facts`} not confirmed of the risk, in the order of your task. ${limit('risk')} for each. The review shows it after the words "Not confirmed:".`,
+      : `- \`risk\`: one sentence for ${unconfirmed === 1 ? 'the one fact' : `each of the ${String(unconfirmed)} facts`} not confirmed of the risk, in the order of your task. ${limit('risk')} for each. The review shows it after the words "${fixed.unconfirmedRisk}".`,
     ids.length === 0
       ? '- `findings`: the review asks about no finding, so give it empty.'
       : `- \`findings\`: one entry for each of these ${counted(ids.length, 'finding', 'findings')}, by its \`id\`, and for no other: ${idList(ids)}. When you give \`unexplained\` for a finding in the part \`findings\`, give it no entry here.`,
@@ -174,8 +183,8 @@ export function shortAsks(review: ReviewState, scope: Pick<ScopeState, 'files'>,
         `- \`fix\`, for a finding decided \`fix\` (${idList(fixes)}), with \`ask\` null. Give:`,
         `  - \`request\`: what to change, as an instruction to the engineer. ${limit('request')}.`,
         primary === 'ko'
-          ? `  - \`done\`: one condition that a reader can test, such as a test that passes, as a full sentence. The review shows it after the words "이 스레드를 닫는 조건:". ${limit('done')}.`
-          : `  - \`done\`: one condition that a reader can test, such as "the 2 tests are on the branch and pass.". The review shows it after the words "Close this thread when", and the two make one sentence. ${limit('done')}.`,
+          ? `  - \`done\`: one condition that a reader can test, such as a test that passes, as a full sentence. The review shows it after the words "${fixed.complete.thread}". ${limit('done')}.`
+          : `  - \`done\`: one condition that a reader can test, such as "the 2 tests are on the branch and pass.". The review shows it after the words "${fixed.complete.thread}", and the two make one sentence. ${limit('done')}.`,
         `  - \`departure\`: the written rule, the fact against it, and what the fix does. ${limit('departure')}. ${dueFor(having((id) => facts.get(id)?.departs === true), 'No fix goes against a written rule, so give null.')}`,
         `  - \`choice\`: each choice that the decision did not settle, and what each side of it means. ${limit('choice')}. ${dueFor(having((id) => openChoices.has(id)), 'No fix has such a choice, so give null.')}`,
       ]),
@@ -189,7 +198,7 @@ export function shortAsks(review: ReviewState, scope: Pick<ScopeState, 'files'>,
     '',
     'No text of `short` is empty, and no text of `short` has the word CONFIRMED, PLAUSIBLE or REFUTED, also not in `unconfirmed`. The review says in other words how deep-review checked a finding. An entry that fails one of these 2 checks, or that does not agree with the lists above, goes back to a new writer one time, as each other part does.',
     '',
-    ...languageAsks(language),
+    ...languageAsks(language, fixed),
     '',
   ];
 }
