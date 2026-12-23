@@ -115,9 +115,8 @@ describe('form-of', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
     const printed = run('--form', 'requests');
     assert.equal(printed.status, 0, printed.stderr);
     const lines = printed.stdout.split('\n');
-    assert.deepEqual(lines.slice(0, 3), [
+    assert.deepEqual(lines.slice(0, 2), [
       `Run ${runId}. The recorded form: requests. The given form: requests.`,
-      'With no --tree, a commit in the reason of the core is code with no link.',
       `The body: ${body.length.toLocaleString('en').replace(',', '')} characters, ${String(textInView(body).length)} in view.`,
     ]);
     assert.ok(lines.includes('Each finding has the recorded place.') && lines.includes('The text is the same as the text of the post.'), printed.stdout);
@@ -126,12 +125,28 @@ describe('form-of', { timeout: 900_000, concurrency: sandboxConcurrency }, () =>
     const output = join(box.directory, 'text');
     const written = run('--form', 'requests', '--tree', box.repo, '--output', output);
     assert.equal(written.status, 0, written.stderr);
-    assert.ok(!written.stdout.includes('--- The body ---') && !written.stdout.includes('With no --tree'), written.stdout);
+    assert.ok(!written.stdout.includes('--- The body ---'), written.stdout);
     assert.deepEqual(readdirSync(output).sort(), ['body.md', 'comment-1-SCAN-1.md', 'comment-2-SCAN-2.md']);
     assert.equal(readFileSync(join(output, 'body.md'), 'utf8'), body);
     const again = run('--form', 'requests', '--output', output);
     assert.equal(again.status, 1);
     assert.match(again.stderr, /is not empty/);
+  });
+
+  it('says that a commit in the reason of the core has no link only in the form report, which shows that reason', async (t) => {
+    const { box } = await postedRun(t, 'requests');
+    const absent = join(box.directory, 'absent');
+    assert.deepEqual(formOf(box, 'report', { tree: null }).notes, ['With no --tree, a commit in the reason of the core is code with no link.']);
+    const [unread, ...rest] = formOf(box, 'report', { tree: absent }).notes;
+    assert.ok(unread!.startsWith(`Git could not read the commits of the change in ${absent}, so a commit in the reason of the core is code with no link: `), String(unread));
+    assert.deepEqual(rest, []);
+    assert.deepEqual(formOf(box, 'report').notes, []);
+    // The form `requests` has the same texts with and without the clone, so it warns of nothing.
+    const { texts } = formOf(box, 'requests');
+    for (const tree of [null, absent]) {
+      const requests = formOf(box, 'requests', { tree });
+      assert.deepEqual([requests.notes, requests.texts], [[], texts]);
+    }
   });
 
   it('prints the first difference from the post, and each place that differs', async (t) => {

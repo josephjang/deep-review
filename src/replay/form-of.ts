@@ -232,9 +232,11 @@ export function formOfRecorded(options: FormOfOptions): FormOfResult {
   if (output !== null && existsSync(output) && readdirSync(output).length > 0) throw new ReplayRefusedError(`The output directory ${output} is not empty; give each review a directory of its own`);
 
   const notes: string[] = [];
-  if (options.tree === null) notes.push('With no --tree, a commit in the reason of the core is code with no link.');
+  // Only the form `report` shows the reason of the core, so only its text can hold a commit of that reason.
+  const showsReason = given === 'report';
+  if (options.tree === null && showsReason) notes.push('With no --tree, a commit in the reason of the core is code with no link.');
   const commits = options.tree === null ? null : commitIdsOrNull(resolve(options.tree), scope.base, scope.head, (reason) => {
-    notes.push(`Git could not read the commits of the change in ${options.tree!}, so a commit in the reason of the core is code with no link: ${reason}`);
+    if (showsReason) notes.push(`Git could not read the commits of the change in ${options.tree!}, so a commit in the reason of the core is code with no link: ${reason}`);
   });
   const places = placeFindings(review, capturedFiles(scope, evidence), recordedValuesOf(review), given);
   const made = formOfReview(given, {
