@@ -4993,8 +4993,10 @@ const reviewValueSchemaV1 = z.enum(vocabularyV23.reviewValues);
  * valuer (R1, TD2 of the review value of a finding): version 27 unchanged.
  * The version alone says that the run has the valuer among the units of
  * its explanation's phase, and that a person can record the review value
- * of a finding (`value.judged@1`). A run that fixes, or whose scope names
- * no pull request, records version 25 as before, and has none.
+ * of a finding (`value.judged@1`). A run of a pull request records it also
+ * when the command gives `--fix`, since such a run is configured read-only
+ * and continued into the fix pass after its report. A run whose scope names
+ * no pull request records version 25 as before, and has no valuer.
  */
 export const reviewConfiguredV28 = reviewConfiguredV27;
 export type ReviewConfigurationV28 = ReviewConfigurationV27;
