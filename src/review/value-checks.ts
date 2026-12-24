@@ -13,7 +13,7 @@ import type { ReviewState } from '../checkpoint/review-fold.ts';
 import { findingsToValue, hasOpenFact } from '../checkpoint/value-state.ts';
 import { spaced } from '../related/identity.ts';
 import { maxQuoteLength } from '../related/limits.ts';
-import { changeFileStates, characters, commitNamed, holds, shortestQuote, spacedHolds, type FileStates } from '../related/names.ts';
+import { changeFileStates, characters, commitNamed, holds, pullRequestHolds, shortestQuote, spacedHolds, type FileStates } from '../related/names.ts';
 import { documentPath, sourcePath } from '../related/paths.ts';
 import { filesNotIgnored, type CommitMessage } from '../scope/git.ts';
 import { changeShapeOf } from './brief.ts';
@@ -246,11 +246,8 @@ function checkedFile(given: NonNullable<ValuerEntry['addedInformation']['source'
 /** The source of a statement, with only the fields of its kind, once its text contains the quote. */
 function checkedSource(given: NonNullable<ValuerEntry['addedInformation']['source']>, quote: string, input: AnswerCheckInput): Checked<{ source: StatementSource; older: boolean }> {
   switch (given.kind) {
-    case 'pull-request': {
-      const request = input.pullRequest;
-      const contains = request !== null && (holds(request.title, quote) || (request.body !== null && holds(request.body, quote)));
-      return contains ? { value: { source: { kind: 'pull-request' }, older: false } } : { faults: ['the title and the description of the pull request do not contain the quote'] };
-    }
+    case 'pull-request':
+      return pullRequestHolds(input.pullRequest, quote) ? { value: { source: { kind: 'pull-request' }, older: false } } : { faults: ['the title and the description of the pull request do not contain the quote'] };
     case 'commit': {
       if (given.commit === null) return { faults: ['the source is a commit and gives no name of a commit'] };
       const commit = given.commit.toLowerCase();
