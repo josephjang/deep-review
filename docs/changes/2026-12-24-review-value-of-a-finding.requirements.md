@@ -365,7 +365,9 @@ The valuer has 2 attempts. If an entry of its second answer still fails a check 
 
 If the valuer gives no answer that code can read after its second attempt, no finding of the run has a review value. The run continues. The report has a part that says what the review did not examine. That part says that no worker judged the review value, and it gives the reason. The line is only in that part. The top of the report, its short form and the posted review do not get it.
 
-The same is true when the budget of the run does not permit the valuer. A failure of the valuer never stops a run, and it changes no other part of the report.
+The same is true when the budget of the run does not permit the valuer, also when its first answer had valid entries. A failure of the valuer does not stop the run. It changes no other part of the report, except the totals of the run.
+
+An interruption is not a failure. Its 3 causes are a limit of the provider, a worker that the engine lost, and a kill from outside. A limit of the provider stops the run at once. After each other interruption, the valuer uses the attempt that it has left, and the run stops if that attempt fails too. The same command then continues the run, and the valuer gets new attempts ([PD27](#pd27-an-interruption-of-the-valuer-stops-the-run)).
 
 ### R10: A person records their own value
 
@@ -465,7 +467,7 @@ For the same decisions, these things are the same with the engine before this ch
 
 The tasks of the writer and of the fixer do not contain the review value or the facts of the valuer.
 
-The cost of the valuer counts in the budget of the run. [RK6](#rk6-each-run-of-a-pull-request-costs-more) gives the one case in which that cost changes a run.
+The cost of the valuer counts in the budget of the run. [RK6](#rk6-each-run-of-a-pull-request-costs-more) gives the 2 cases in which the valuer changes the course of a run: its cost and its interruption.
 
 ### R16: An older run shows no review value
 
@@ -807,6 +809,12 @@ On 2026-12-24 the author decided the form of R11. An earlier draft gave the name
 
 The proposal gave 2 other options. The first was the earlier form. The second was one line with the values only, with each basis in `report --finding` and in the JSON form. The selected form is about 15 words longer than the earlier form.
 
+### PD27: An interruption of the valuer stops the run
+
+On 2026-12-24 the author decided that an interruption of the valuer has the rule of each other worker. The run stops before its report, and the same command continues it after the cause is gone. The run then gets the facts.
+
+The other option was a record of the failure. The run then continues to its report with no review value, also after a limit of the provider. That option loses the facts of the run, and a person cannot record a value in such a run. The cost of the selected option is a later report, because of a record that no behavior uses.
+
 ## Against the vision note
 
 This section compares the proposal with [the vision note of 2026-12-23](../2026-12-23-vision.md).
@@ -839,7 +847,7 @@ The field gives each fact as a plain sentence, and the name of the value is in p
 
 ### V6: Principle 7, nothing waits for a person
 
-The valuer never stops a run, and a failure of the valuer does not stop it either. A person records a value later, with a command.
+The valuer asks a person nothing, and a failure of the valuer does not stop the run. An interruption stops it, as an interruption of each other worker does ([PD27](#pd27-an-interruption-of-the-valuer-stops-the-run)). A person records a value later, with a command.
 
 ### V7: Principle 8, say what was not examined
 
@@ -859,7 +867,9 @@ The judgment of the outside step is a judgment of a model. The proposal uses it 
 
 ### V10: Principle 11, recovery without a person
 
-A failure of the valuer uses a path that exists. The engine starts the worker a second time. If that attempt fails too, the run continues, and the report has no review value. The writer has the same path. The proposal adds no new way to stop a run.
+A failure of the valuer uses a path that exists. The engine starts the worker a second time. If that attempt fails too, the run continues, and the report has no review value. The writer has the same path. The record of the valid entries of a last answer is one more step of that path, and this is the fourth of the 4 things that the principle names.
+
+The proposal adds no new kind of stop. But one more worker can meet an interruption, and the run then stops before its report. The blocker names the action, which is the same command again.
 
 ### V11: Principle 12, a real run is the gate
 
@@ -910,6 +920,8 @@ One more worker runs in each run of a pull request. The proposal expects a cost 
 The cost counts in the budget of the run, which is 60 USD by default on Claude Code. The engine starts the writer before the valuer. But a run near its budget can reach the budget earlier because of the valuer. Then a second attempt of the writer does not start, or the fix pass corrects fewer findings.
 
 The run also waits for the valuer when the writer completes first. The longest wait is 2 attempts of 10 minutes.
+
+An interruption of the valuer delays the report ([PD27](#pd27-an-interruption-of-the-valuer-stops-the-run)). For example, a limit of the provider can stop the valuer after the writer gave its answer. The run then has no report until the same command starts again.
 
 ### RK7: The valuer follows the decision
 
