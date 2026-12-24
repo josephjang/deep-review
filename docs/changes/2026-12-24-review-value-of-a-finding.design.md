@@ -105,7 +105,9 @@ The line of a failure is only in `coveredSection` of `src/review/report.ts`, the
 
 The role has 2 new fragments under `roles/fragments/`, a brief and a rubric. The brief says what the valuer is and what it must not do. The rubric has the 3 questions, their values, the examples of Tables 3 to 5 of the requirements, and the rule of R6. It also has the rule of R5 for evidence in more than one place.
 
-The rubric also says how to copy a quote from a file. The valuer copies the text of the file exactly, with each sign of a comment between 2 lines, or it copies one line. When the file already had that line before the change, the valuer adds the lines near it that the change added. The quote is then new in the file. `roles/manifest.json` and `roles/policy.json` get an entry for the role.
+The rubric also says how to copy a quote from a file. The valuer copies the text of the file exactly, with each sign of a comment between 2 lines, or it copies one line. When the file already had that line before the change, the valuer adds the lines near it that the change added. The quote is then new in the file.
+
+`roles/manifest.json` and `roles/policy.json` get an entry for the role.
 
 The task is code of the engine. It contains these parts:
 
@@ -115,7 +117,7 @@ The task is code of the engine. It contains these parts:
 - for each such finding, the decision with its grounds, and the plan of the fix or the question with its options
 - the title and the description of the pull request, between fences, with the label that R2 requires
 - the commit messages of the change
-- in a second attempt, what the engine refused in the earlier answer, with the reason for each entry, as the task of the decider gives it.
+- in a second attempt, each refused entry of the earlier answer with its reason, as the task of the decider gives its refusals.
 
 The task tells the valuer to give the 3 facts "as your role prompt defines them". Thus the rubric has one text, as the rubric for the severity has ([its PD4](2026-11-05-severity-rubric.md#pd4-the-rubric-is-in-the-role-prompt-and-the-task-points-to-it)).
 
@@ -147,15 +149,23 @@ One of these faults of an entry also fails a first attempt:
 
 On its last attempt, the unit does not fail for a fault of an entry. The phase records each entry with no fault. It drops an entry for a finding that the task does not have, and the log of the run says so. It records each other finding of the task in a list `refused`, with the reason ([TD15](#td15-on-its-last-attempt-the-valuer-keeps-each-valid-entry)).
 
-The check of the quote uses `holds` of `src/related/names.ts`, which this change exports, with the same texts that the task gave. For a source of the kind `file`, the check is new code. The phase asks `changeFileStates` only for a path that `sourcePath` accepted, because git gives an error for a path outside the repository. `changeFileStates` gives it the file at the base and the file as the change leaves it, and it reads 1 MiB of a file at most. The quote must be in the second text. It must not be in the first text, unless the file is a document that the change names ([TD16](#td16-the-change-names-a-document-by-its-path-or-by-its-first-heading)). The entry records if the first text had the quote, so M5 reads that count from the ledger.
+The check of the quote uses `holds` of `src/related/names.ts`, which this change exports, with the same texts that the task gave.
+
+For a source of the kind `file`, the check is new code. The phase asks `changeFileStates` only for a path that `sourcePath` accepted, because git gives an error for a path outside the repository. That function gives the file at the base and the file as the change leaves it. It reads 1 MiB of a file at most. The quote must be in the second text. It must not be in the first text, unless the file is a document that the change names ([TD16](#td16-the-change-names-a-document-by-its-path-or-by-its-first-heading)).
+
+The entry records if the first text had the quote, so M5 reads that count from the ledger.
 
 The reducer checks each of these rules again, except the rules of the quote, because the ledger does not hold the texts of the change.
 
 ### The events (R1, R9, R10, TD3)
 
-`values.recorded@1` holds the entries of the answer, with the id of each finding in place of its index. It also holds the list `refused`: the id of each finding with a refused entry, and the reason. `values.failed@1` holds a reason. `value.judged@1` holds the id of a finding, the value `high` or `low`, and a note or null. It also holds the value that code read from the facts at that time, or null for a finding of the list `refused`. Thus the label stays complete when a later engine has a different table.
+`values.recorded@1` holds the id of the worker, and it answers the unit of the valuer. It holds the entries of the answer, with the id of each finding in place of its index.
 
-The reducers of `values.recorded` and `values.failed` are in `src/checkpoint/review-fold.ts`, beside the reducer of `assessment.failed`. The reducer of `value.judged` is in `src/checkpoint/answer-fold.ts`, beside the reducers of `origin.judged` and `risk.graded`. A run has at most one of `values.recorded` and `values.failed`. The reducer refuses each of the 3 kinds in a run that has no `valueStep`. It refuses `value.judged` for a finding that is in neither list of `values.recorded`. It refuses a `values.recorded` that has one finding in both lists.
+The event also holds the list `refused`: the id of each finding with a refused entry, and the reason. `values.failed@1` holds a reason. `value.judged@1` holds the id of a finding, the value `high` or `low`, and a note or null. It also holds the value that code read from the facts at that time, or null for a finding of the list `refused`. Thus the label stays complete when a later engine has a different table.
+
+The reducers of `values.recorded` and `values.failed` are in `src/checkpoint/review-fold.ts`, beside the reducer of `assessment.failed`. The reducer of `value.judged` is in `src/checkpoint/answer-fold.ts`, beside the reducers of `origin.judged` and `risk.graded`. A run has at most one of `values.recorded` and `values.failed`.
+
+The reducer refuses each of the 3 kinds in a run that has no `valueStep`. It refuses `value.judged` for a finding that is in neither list of `values.recorded`. It refuses a `values.recorded` that has one finding in both lists. The 2 lists together must have exactly the findings that act as decided. The first 2 kinds need the phase `explanation` in progress and a unit with no answer. `value.judged` needs a complete run with its report, as `origin.judged` does.
 
 `related.cited@2` has the shape of version 1 with one more kind of place, `valuer`. Its id is the id of the worker ([TD17](#td17-a-citation-in-a-text-of-the-valuer-needs-a-new-version-of-relatedcited)).
 
@@ -183,7 +193,7 @@ Each reader of the review value calls this function: the report, the JSON form, 
 
 `findingBlock` in `src/review/report.ts` builds the block of a finding. It gets one more field, `Review value` of R11, after the lines of the decision and before the lines of the fix. The sentences of Table 7 of the requirements are data in `src/review/vocabulary.ts`, one for each row. Code builds the field from the start that applies, these sentences and each basis of the valuer. Each basis, reason and note goes through `said`, as each other text of the block does. A quote is a code span with a delimiter of its own, as `sourceSpan` in `src/related/scope.ts` makes it.
 
-The section of the report that lists the findings gets one paragraph before the first block that has the field. The paragraph explains the review value and the 2 parts of the action cost. `coveredSection` in the same file gets one line when the run has `values.failed`. `report --finding` prints the block with that paragraph.
+The section of the report that lists the findings gets one paragraph before the first block that has the field. The paragraph explains the review value and the 2 parts of the action cost. `coveredSection` in the same file gets one line when the run has `values.failed`. `report --finding` prints the block with that paragraph. `report --stats` gets a line for the valuer with its state, its time and its cost. The row of the phase counts it with the writer.
 
 `src/review/brief-json.ts` prints version 12 of the JSON form: version 11 with the field `reviewValue` in each finding. Version 12 also has one field of the run. It says if the run has `values.recorded`, `values.failed` or none, and it gives the reason of a failure. The kind of the place of a citation can also be `valuer`. The field of a finding of the list `refused` gives the reason, and its facts are null.
 
@@ -191,7 +201,9 @@ The top of the report, its short form, the brief and each text of `publish` do n
 
 ### The command of a person (R10)
 
-`src/command.ts` gets the flag `--review-value` of `deep-review answer`, with `--finding`, `--note`, `--run` and `--repo`. It does not go with an answer to a question, with `--origin` or with `--risk`. Without `--run`, the command selects the newest complete run of the worktree, and it refuses that run when it has no `values.recorded`. `src/review/answer.ts` records `value.judged@1` and writes the copy of the report again. The command starts no worker, and it owes no edit.
+`src/command.ts` gets the flag `--review-value` of `deep-review answer`, with `--finding`, `--note`, `--run` and `--repo`. It does not go with an answer to a question, with `--origin` or with `--risk`. It also refuses `--record-only`, `--budget-usd` and `--roles`, as `--origin` does. The flags `--origin` and `--risk` refuse `--review-value` too. Without `--run`, the command selects the newest complete run of the worktree, and it refuses that run when it has no `values.recorded`.
+
+`src/review/answer.ts` records `value.judged@1` and writes the copy of the report again. The command starts no worker, and it owes no edit. It prints the run, the number of the finding and the value, then the block of the finding and the path of the copy.
 
 The command accepts a finding of the list `refused`, and it accepts `low` for a `critical` finding. The event then holds what code read for that finding: null in the first case, and `high` in the second.
 
@@ -199,15 +211,19 @@ The command accepts a finding of the list `refused`, and it accepts `low` for a 
 
 `scripts/value-of.ts` and a file under `src/replay/` read a copy of the ledger, as `place-of` does. The script takes `--checkpoint <dir>` and `--run <id>`. For the first set of counts, it calls the code of `approval-of` for each approving policy.
 
-For the second set, the script makes a copy of the review state in memory. In the copy, each finding whose facts give `low` has the severity `minor`. Each finding that the decider left as superseded by such a finding has the severity `minor` too. A value of a person does not change the copy, and a finding of the list `refused` keeps its severity. The script calls the same code on the copy. That code also selects the setting `findings.existing.minor` for such a finding, and the object marks each finding whose demand differs between the 2 sets. Thus the second set uses the real rules of the demand and of the approval, and the script has no rules of its own.
+For the second set, the script makes a copy of the review state in memory. In the copy, each finding whose facts give `low` has the severity `minor`. Each finding that the decider left as superseded by such a finding has the severity `minor` too. A value of a person does not change the copy, and a finding of the list `refused` keeps its severity. The script calls the same code on the copy.
 
-`--values <file>` gives one answer of a replay in place of `values.recorded`. With it, the script also reads a run that has no `valueStep`. `--table <file>` gives a table in place of the table of the engine. The script prints one JSON object: each finding with the data of R13, the part `response` and its demand, and the 2 sets of counts.
+That code also selects the setting `findings.existing.minor` for such a finding, and the object marks each finding whose demand differs between the 2 sets. Thus the second set uses the real rules of the demand and of the approval, and the script has no rules of its own.
+
+`--values <file>` gives one answer of a replay in place of `values.recorded`. With it, the script also reads a run that has no `valueStep`. `--table <file>` gives a table in place of the table of the engine. The script reads a continued run as it was before its continuation, as `approval-of` does. `approvalOfRecorded` reads the ledger itself, so this change moves the count of the conditions into a function that takes a state.
+
+The script prints one JSON object: each finding with the data of R13, the part `response` and its demand, and the 2 sets of counts.
 
 ### The replay (R14, TD12)
 
 `scripts/replay-valuer.ts` and a file under `src/replay/` build the task of the valuer from the record of a run, up to its decisions. They read the title of the pull request from `scope.captured` and the description from the evidence store of the checkpoint. They start the valuer with the prompts of the current engine. They check each answer as the phase checks the answer of a last attempt. Thus the output has each valid entry, and each refused entry with its reason. For a run that read related repositories, the replay makes the related trees again under its output directory.
 
-The flags are those of `npm run replay-assessor`. `--tree <dir>` is a checkout at the head that the run reviewed, with no change. `--samples <n>` starts n workers, and the replay writes each answer to a file in the output directory. It also writes the count of the findings whose facts differ between the answers.
+The replay builds its task from the fold, as `npm run replay-writer` does. The replay of the assessor sends the recorded prompt again, and a run of an older engine has no prompt for a valuer. The prompt and the policy of the valuer come from `--roles`, by default the roles of the current checkout. `--tree <dir>` is a checkout at the head that the run reviewed, with no change. `--samples <n>` starts n workers, and the replay writes each answer to a file in the output directory. It also writes, for each severity, the count of the findings whose review value differs between the answers, and the count for each fact.
 
 The replay does not need `valueStep`. Thus it works on a run of a pull request that an engine before this change recorded.
 
@@ -221,10 +237,10 @@ A run with `valueStep` recorded a digest that contains the role `valuer`. Thus e
 
 The change is a series of commits, and `npm run check` passes at each:
 
-1. The 2 fragments of the role, with its entry in the manifest. This commit changes no other text. The manifest can declare a role that no review runs.
+1. The 2 fragments of the role, with its entry in the manifest. This commit changes no other text, but the test of the repository's roles gets the new role. The manifest can declare a role that no review runs.
 2. The lists of the values, the 3 kinds of event, version 28 of `review.configured` and the reducers. Also `reviewValueOf`, the table with its test, and the golden fixture.
-3. The role in `reviewRoles` and its entry in the policy, in one commit. The policy must name exactly the roles of `reviewRoles`. Also the answer schema, the checks of the phase, the unit, the task and the fake runtime of the tests.
-4. The report and the JSON form. Also the sentence of the 2 skills that names the version of the JSON form, with its test, which then reads the version that the engine prints.
+3. The role in `reviewRoles` and its entry in the policy, in one commit. The policy must name exactly the roles of `reviewRoles`. Also the answer schema, the checks of the phase, the unit, the task and the fake runtime of the tests. `npm run test:contract` runs before this commit, because the engine launches one more child.
+4. The report and the JSON form. Also the sentence of the 2 skills that names the version of the JSON form, and its test. The test then reads the version that the engine prints.
 5. `answer --review-value`.
 6. The scripts `value-of` and `replay-valuer`.
 7. The contract test of resumable runs, the README and the skills, and the build of `dist/`. The text of the skills is a commit of its own.
@@ -370,7 +386,11 @@ A test reads the rubric of the valuer and holds its values to the lists of the v
 
 The section "The answer and its checks" lists the faults. For each fault, one test gives an answer with that fault to the phase on a first attempt, and the attempt fails. A second test gives the same fault to the reducer as an event, except for the quote. They make sure of R7.
 
-The quote has tests for each kind of source. They also give a quote that is too short, a quote that is too long, an absolute path and a path with `..`. Each of them fails the entry, and none stops the engine. For a file, one quote is new in the change, and the phase accepts it. A second quote is from before the change, and the phase refuses it. The phase accepts that second quote when the file is a document that the change names by its path, by a link of GitHub or by its first heading. A heading of one word does not name the document, and `docs/README.md` does not name `README.md`. The phase refuses an older comment of a file of code, also when a commit message gives the path of that file.
+The quote has tests for each kind of source. Other tests give a quote that is too short, a quote that is too long, an absolute path and a path with `..`. Each of them fails the entry, and none stops the engine.
+
+For a file, one quote is new in the change, and the phase accepts it. A second quote is from before the change, and the phase refuses it. The phase accepts that second quote when the file is a document that the change names. The tests name it by its path, by a link of GitHub and by its first heading.
+
+A heading of one word does not name the document, and `docs/README.md` does not name `README.md`. The phase refuses an older comment of a file of code, also when a commit message gives the path of that file.
 
 The tests of `outside-fact` have a member of each kind of `unconfirmed`. They also have a member with a verdict of version 2, which has no such field. A member that no verifier examined does not permit the value.
 
@@ -380,7 +400,7 @@ A test makes sure of R1 with a run of 5 findings. The decider gave a `fix` to th
 
 ### T5: The failure of the valuer
 
-A test fails the valuer 2 times. The run completes, the ledger has `values.failed`, and the report says that no worker judged the review value. Each other part of the report is the same as in a run with no valuer. The top of the report, the list `notExamined`, the task of the writer and the texts of `publish` are the same too. A second test reaches the budget of the run before the valuer starts, and the run records `values.failed` with that reason. They make sure of R9.
+A test fails the valuer 2 times. The run completes, the ledger has `values.failed`, and the report says that no worker judged the review value. Each other part of the report is the same as in a run with no valuer, except the totals of the run. The top of the report, the list `notExamined`, the task of the writer and the texts of `publish` are the same too. A second test reaches the budget of the run before the valuer starts, and the run records `values.failed` with that reason. They make sure of R9.
 
 A third test gives a fault in one entry on each of the 2 attempts. The ledger has `values.recorded` with the other entries, and the finding of the fault is in the list `refused` with the reason. The ledger has no `values.failed`. In the same answer, an entry for a finding that the task does not have changes nothing. The report gives the fifth start of R11 for that finding.
 
@@ -388,21 +408,23 @@ A fourth test stops the valuer at a limit of the provider after the writer gave 
 
 ### T6: No other part reads the review value
 
-For one recorded run with decisions, a test compares the 5 outputs that R15 lists, with `values.recorded` and without it. Each output is the same byte for byte. The test repeats this with a value of a person.
+For one recorded run with decisions, a test compares the 5 outputs that R15 lists, with `values.recorded` and without it. Each output is the same byte for byte. The test repeats this with a value of a person. It also holds the task of the fixer to the same bytes.
 
 ### T7: The value of a person
 
-Tests of `answer --review-value` make sure of R10. They hold the event, the value that applies, a second value for the same finding, and each refusal with its reason. They also record `low` for a `critical` finding, and a value for a finding of the list `refused`.
+Tests of `answer --review-value` make sure of R10. They hold the event, the value that applies, a second value for the same finding, and each refusal with its reason. They also record `low` for a `critical` finding, and a value for a finding of the list `refused`. The report then says that deep-review read `high` because the severity is `critical`.
 
 ### T8: The report and the JSON form
 
-Tests hold the 6 starts of the field of R11 and each sentence of Table 7. They also hold the paragraph that explains the review value, and the line of a failure. Each field with facts shows the 2 parts of the action cost. A quote and a basis with signs of Markdown do not change the text after them. They also hold the field `reviewValue` of version 12. A run of an older fixture prints no field and a null.
+Tests hold the 6 starts of the field of R11 and each sentence of Table 7. They also hold the paragraph that explains the review value, and the line of a failure. Each field with facts shows the 2 parts of the action cost.
+
+A quote and a basis with signs of Markdown do not change the text after them. They also hold the field `reviewValue` of version 12. A run of an older fixture prints no field and a null. The field of the run has a test for a run with an answer, with a failure and with no valuer.
 
 A test gives a basis with a citation of a related repository. One citation names a line that exists, and one does not. The run records `related.cited@2`, and the report marks the second one.
 
 ### T9: An older ledger
 
-Each older golden fixture opens and folds under the new engine. A test continues a run that an older engine configured, with the roles of that run, and the run records no review value. It makes sure of R16.
+Each older golden fixture opens and folds under the new engine. A test continues a run that an older engine configured, with the roles of that run, and the run records no review value. A second test gives a directory of roles with no `valuer`, and the engine refuses the new run and names the role. They make sure of R16.
 
 ### T10: The scripts
 
@@ -418,7 +440,9 @@ The contract test stops the engine during the unit of the valuer, and it resumes
 
 R18 of the requirements gives the 5 parts. The real run of part 3 does not reach 3 cases, and the record of the verification must name them:
 
-- a failure of the valuer
+- a failure or an interruption of the valuer
+- a refused entry
+- a run that reaches its budget before the valuer starts
 - a run on Codex, when part 5 does not run
 - a run of an older engine that this engine continues.
 
