@@ -13,7 +13,7 @@ import { explanationVersionOf, type ExplainingReview, type ExplanationVersion, t
 import { isBlankCitedLine } from './cited-runs.ts';
 import { StructuralCheckError, structuralCheckPrefix } from './errors.ts';
 import { truncated } from './steps.ts';
-import { angleSchema, baseReadingSchema, changeConditions, checkBaseSchema, checkKinds, checkKindSchema, conventionLevelSchema, decisionKinds, decisionKindSchema, finderAngles, finderAngleSchema, findingKinds, fixStatusSchema, isFinderRole, leaveReasonSchema, maxRecordedTextLength, originSchema, relatedRevisionKinds, indexedSourceKinds, relatedSourceKinds, riskGrades, settleStepSchema, severitySchema, suiteResultSchema, unconfirmedKinds, validationMethodSchema, verdictBasisSchema, verdictSchema, type DecisionKind, type ReviewRole } from './vocabulary.ts';
+import { actionabilityValues, actionCostChecks, addedInformationValues, angleSchema, baseReadingSchema, changeConditions, checkBaseSchema, checkKinds, checkKindSchema, conventionLevelSchema, decisionKinds, decisionKindSchema, finderAngles, finderAngleSchema, findingKinds, fixStatusSchema, isFinderRole, leaveReasonSchema, maxRecordedTextLength, originSchema, relatedRevisionKinds, indexedSourceKinds, relatedSourceKinds, riskGrades, settleStepSchema, severitySchema, statementParts, statementSourceKinds, suiteResultSchema, unconfirmedKinds, validationMethodSchema, verdictBasisSchema, verdictSchema, type DecisionKind, type ReviewRole } from './vocabulary.ts';
 
 /** Every field of a candidate is required, as the runtime contract demands; the fourth field is one name whatever the angle calls it. */
 const candidateFields = {
@@ -765,6 +765,36 @@ export function checkFixerAnswer(output: FixerOutput, count: number, blocks = tr
   if (missing.length > 0) throw new StructuralCheckError(`The answer leaves out finding ${missing.map((position) => `[${String(position)}]`).join(', ')} of the ${String(count)} the task gave`);
 }
 
+/**
+ * What the valuer returns (R3 to R7 of the review value of a finding): one
+ * entry for each finding of its task, by index, with the 3 facts, each
+ * with its basis, and for a result that the change already states the
+ * statement and its source. The answer has no part `response`, which code
+ * reads from the decision (TD14). No text has a limit here, and a quote, a
+ * source and their parts can be null whatever the value: a bound in the
+ * schema fails the whole answer, and `checkValues` finds the fault of the
+ * one entry, so each other entry keeps its facts (TD15).
+ */
+export const valuerOutputSchema = z.strictObject({
+  entries: z.array(z.strictObject({
+    index,
+    addedInformation: z.strictObject({
+      value: z.enum(addedInformationValues),
+      basis: z.string(),
+      quote: z.string().nullable(),
+      source: z.strictObject({
+        kind: z.enum(statementSourceKinds),
+        commit: z.string().nullable(),
+        path: z.string().nullable(),
+        part: z.enum(statementParts).nullable(),
+      }).nullable(),
+    }),
+    actionability: z.strictObject({ value: z.enum(actionabilityValues), basis: z.string() }),
+    actionCost: z.strictObject({ check: z.enum(actionCostChecks), basis: z.string() }),
+  })),
+});
+export type ValuerOutput = z.infer<typeof valuerOutputSchema>;
+
 /** The output schema of each role the review runs; every finder shares one. A role the review does not run does not compile. */
 export function outputSchemaOf(role: ReviewRole): z.ZodType {
   if (isFinderRole(role)) return finderOutputSchema;
@@ -789,6 +819,8 @@ export function outputSchemaOf(role: ReviewRole): z.ZodType {
       return deciderOutputSchema;
     case 'writer':
       return writerOutputSchema;
+    case 'valuer':
+      return valuerOutputSchema;
     case 'fixer':
     case 'documentation':
       return fixerOutputSchema;
@@ -913,7 +945,7 @@ function decisionFaults(entry: DeciderOutput['decisions'][number] | DeciderOutpu
  * would not fit. A first fault too long to fit on its own is truncated, so
  * the refusal still names the start of what the next attempt must change.
  */
-function faultsMessage(faults: readonly string[]): string {
+export function faultsMessage(faults: readonly string[]): string {
   if (faults.length === 1) return faults[0]!;
   const room = maxRecordedTextLength - structuralCheckPrefix.length;
   const head = `The answer breaks ${String(faults.length)} rules: `;

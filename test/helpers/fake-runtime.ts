@@ -360,9 +360,29 @@ export function defaultOutput(role: string, prompt: string): unknown {
   // The documentation worker finds every document already in line, so it edits nothing unless a script says it does.
   if (role === 'documentation') return fixerAnswer(Array.from({ length: numberedCount(prompt) }, () => ({ status: 'already-applied' as const })));
   if (role === 'writer') return writerAnswer(findingsToExplainOf(prompt));
+  if (role === 'valuer') return valuerAnswer(Array.from({ length: numberedCount(prompt) }, () => ({})));
   // The namer names no related repository unless a script says it does.
   if (role === 'namer') return { entries: [], note: '' };
   return { answer: 'ok' };
+}
+
+/** The 3 facts a scripted valuer gives of one finding: those the change does not state, that an edit of it removes and that the cited lines show, unless told (R4, R5 of the review value of a finding). */
+export interface ValuedFinding {
+  readonly addedInformation?: Readonly<Record<string, unknown>>;
+  readonly actionability?: Readonly<Record<string, unknown>>;
+  readonly actionCost?: Readonly<Record<string, unknown>>;
+}
+
+/** A valuer's answer that passes the engine's checks unless `findings` says otherwise: one entry for each, in the order of the task. */
+export function valuerAnswer(findings: readonly ValuedFinding[]): { entries: unknown[] } {
+  return {
+    entries: findings.map((finding, index) => ({
+      index,
+      addedInformation: { value: 'not-stated', basis: 'fake: no text of the change names this result.', quote: null, source: null, ...finding.addedInformation },
+      actionability: { value: 'removes', basis: 'fake: an edit of the change removes the defect.', ...finding.actionability },
+      actionCost: { check: 'cited-lines', basis: 'fake: the cited lines show the trigger and the result.', ...finding.actionCost },
+    })),
+  };
 }
 
 /** Check only the role. The patch in the task can quote the old instructions. */

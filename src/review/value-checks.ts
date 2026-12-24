@@ -1,0 +1,195 @@
+/**
+ * The checks of the valuer's answer (R7, R9, TD6, TD7, TD15, TD16 of the
+ * review value of a finding): one entry for each finding of the task, each
+ * basis with words, a quote that its source contains, and `outside-fact`
+ * only for a finding with an open fact. The engine refuses an answer with
+ * a fault while the valuer has an attempt left. On its last attempt, each
+ * entry with no fault is recorded, and each other finding of the task is
+ * recorded as refused, with the reason (`valuerContribution` in
+ * `phases.ts`; the replay of the valuer checks its answers here too).
+ */
+import { valueLimitsV1, type RankedFinding, type RecordedValue, type StatementSource, type ValuesRecorded } from '../checkpoint/events.ts';
+import type { ReviewState } from '../checkpoint/review-fold.ts';
+import { findingsToValue, hasOpenFact } from '../checkpoint/value-state.ts';
+import { maxQuoteLength } from '../related/limits.ts';
+import { characters, commitNamed, holds, shortestQuote, type FileStates } from '../related/names.ts';
+import { documentPath, sourcePath } from '../related/paths.ts';
+import type { CommitMessage } from '../scope/git.ts';
+import { inlineText } from './markdown.ts';
+import { faultsMessage, type ValuerOutput } from './schemas.ts';
+import { truncated } from './steps.ts';
+import { maxRecordedTextLength } from './vocabulary.ts';
+
+/** The texts of the change that a statement can come from (R2), as the valuer's task gave them. */
+export interface ValueCheckInput {
+  /** The commits of the change from the base to the head, with their messages; none for a history git could not read. */
+  readonly commits: readonly CommitMessage[];
+  /** The title and the description of the pull request, the description cut as the task cut it; null in a run of no pull request. */
+  readonly pullRequest: { readonly title: string; readonly body: string | null } | null;
+  /** The 2 states of a path from the root of the repository, which the check asks only for a path that `sourcePath` accepts, since git gives an error for a path outside the repository. */
+  readonly fileOf: (path: string) => FileStates;
+}
+
+type ValuerEntry = ValuerOutput['entries'][number];
+
+/** The answer of the valuer after its checks: what the record holds of it, and the indexes it gives that no finding of the task has, in the order of the answer. */
+export interface CheckedValues extends Pick<ValuesRecorded, 'entries' | 'refused'> {
+  readonly strays: readonly number[];
+}
+
+/** A check that found its value, or the faults that keep it from one, each a clause for a reader who did not see the answer. */
+type Checked<T> = { readonly value: T } | { readonly faults: readonly string[] };
+
+/** What keeps a basis from the record, if anything. */
+function basisFaults(fact: string, basis: string): string[] {
+  if (basis.trim() === '') return [`the basis of the ${fact} is blank`];
+  return basis.length > valueLimitsV1.basis ? [`the basis of the ${fact} has more than ${String(valueLimitsV1.basis)} characters`] : [];
+}
+
+/** The text of the first heading of a document in Markdown, or null for one with none: an ATX heading, or the paragraph above a line of `=` or `-`; the front matter and each fenced block have none. */
+export function firstHeading(document: string): string | null {
+  const lines = document.replace(/^\uFEFF/, '').split(/\r?\n/);
+  let at = 0;
+  if (lines[0]?.trimEnd() === '---') {
+    const end = lines.findIndex((line, index) => index > 0 && /^(---|\.\.\.)\s*$/.test(line));
+    if (end !== -1) at = end + 1;
+  }
+  let fence: string | null = null;
+  let paragraph: string[] = [];
+  for (; at < lines.length; at += 1) {
+    const line = lines[at]!;
+    const mark = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    if (fence !== null) {
+      if (mark !== null && mark[1]!.startsWith(fence) && mark[2]!.trim() === '') fence = null;
+      continue;
+    }
+    if (mark !== null) {
+      fence = mark[1]!;
+      paragraph = [];
+      continue;
+    }
+    const heading = /^ {0,3}#{1,6}(?:[ \t]+(.*))?$/.exec(line);
+    if (heading !== null) return (heading[1] ?? '').replace(/(^|[ \t]+)#+[ \t]*$/, '').trim();
+    if (paragraph.length > 0 && /^ {0,3}(=+|-+)[ \t]*$/.test(line)) return paragraph.join(' ').trim();
+    // A list item, a quote, a table, HTML and indented code start no paragraph that a line below can turn into a heading.
+    if (line.trim() === '' || (paragraph.length === 0 && /^(\s{4}|\t| {0,3}([-*+>|<]|\d+[.)]))/.test(line))) paragraph = [];
+    else paragraph.push(line.trim());
+  }
+  return null;
+}
+
+/** Whether a text names a document by its complete path (TD16): no character of a longer path before it, or a link of GitHub, whose path follows `/blob/` and one name; and none after it, where a period counts only with a letter or a digit after it. */
+function namesPath(text: string, path: string): boolean {
+  for (let at = text.indexOf(path); at !== -1; at = text.indexOf(path, at + 1)) {
+    const before = text.slice(0, at);
+    const after = text.slice(at + path.length);
+    const starts = !/[\p{L}\p{N}_\-./]$/u.test(before) || /\/blob\/[^/\s]+\/$/.test(before);
+    if (starts && !/^(?:[\p{L}\p{N}_\-/]|\.[\p{L}\p{N}])/u.test(after)) return true;
+  }
+  return false;
+}
+
+/**
+ * Whether the change names a document (R2, TD16): its title, its
+ * description or a commit message contains the complete path of the
+ * document, or its complete first heading as the change leaves it. A
+ * heading of one word names nothing, since a text can contain that word
+ * for a different reason.
+ */
+export function namesDocument(input: Pick<ValueCheckInput, 'commits' | 'pullRequest'>, path: string, document: string): boolean {
+  const texts = [...(input.pullRequest === null ? [] : [input.pullRequest.title, input.pullRequest.body ?? '']), ...input.commits.map((commit) => commit.message)];
+  if (texts.some((text) => namesPath(text, path))) return true;
+  const heading = firstHeading(document);
+  return heading !== null && heading.split(/\s+/).length >= 2 && texts.some((text) => holds(text, heading));
+}
+
+/** A source of the kind `file` (R7, TD16): the file as the change leaves it contains the quote, and the file before the change does not, unless it is a document that the change names, whose older words are recorded as `older`. */
+function checkedFile(given: NonNullable<ValuerEntry['addedInformation']['source']>, quote: string, input: ValueCheckInput): Checked<{ source: StatementSource; older: boolean }> {
+  const { path, part } = given;
+  if (path === null || part === null) return { faults: [`the source is a file and gives no ${path === null ? 'path' : 'part'}`] };
+  const named = `the file ${truncated(inlineText(path), 200)}`;
+  if (path.length > valueLimitsV1.path) return { faults: [`the path of the source has more than ${String(valueLimitsV1.path)} characters`] };
+  if (!sourcePath(path)) return { faults: [`${named} is not named by its path from the root of the repository`] };
+  if (part === 'document' && !documentPath(path)) return { faults: [`${named} is no Markdown file, so it is no document`] };
+  const states = input.fileOf(path);
+  if (states.change === null) return { faults: [`the change leaves no file at ${truncated(inlineText(path), 200)}`] };
+  if (!holds(states.change, quote)) return { faults: [`${named} does not contain the quote`] };
+  const older = states.base !== null && holds(states.base, quote);
+  if (older && part !== 'document') return { faults: [`${named} already contained the quote before the change`] };
+  if (older && !namesDocument(input, path, states.change)) return { faults: [`${named} already contained the quote before the change, and no text of the change names this document`] };
+  return { value: { source: { kind: 'file', path, part }, older } };
+}
+
+/** The source of a statement, with only the fields of its kind, once its text contains the quote. */
+function checkedSource(given: NonNullable<ValuerEntry['addedInformation']['source']>, quote: string, input: ValueCheckInput): Checked<{ source: StatementSource; older: boolean }> {
+  switch (given.kind) {
+    case 'pull-request': {
+      const request = input.pullRequest;
+      const contains = request !== null && (holds(request.title, quote) || (request.body !== null && holds(request.body, quote)));
+      return contains ? { value: { source: { kind: 'pull-request' }, older: false } } : { faults: ['the title and the description of the pull request do not contain the quote'] };
+    }
+    case 'commit': {
+      if (given.commit === null) return { faults: ['the source is a commit and gives no name of a commit'] };
+      const commit = given.commit.toLowerCase();
+      const named = commitNamed(input.commits, commit);
+      if (named === null) return { faults: [`${truncated(inlineText(given.commit), 80) || 'a blank text'} is not the start of the name of exactly one commit of the change`] };
+      return holds(named.message, quote) ? { value: { source: { kind: 'commit', commit }, older: false } } : { faults: [`the message of the commit ${commit} does not contain the quote`] };
+    }
+    case 'file':
+      return checkedFile(given, quote, input);
+  }
+}
+
+/** The added information of an entry, with its statement and its source for `already-stated` and neither for `not-stated`. */
+function checkedAddedInformation({ value, basis, quote, source }: ValuerEntry['addedInformation'], input: ValueCheckInput): Checked<RecordedValue['addedInformation']> {
+  const faults = basisFaults('added information', basis);
+  if (value === 'not-stated') {
+    if (quote !== null || source !== null) faults.push(`the added information is \`not-stated\` and gives a ${quote === null ? 'source' : 'quote'}`);
+    return faults.length > 0 ? { faults } : { value: { value, basis } };
+  }
+  if (quote === null || source === null) return { faults: [...faults, `the added information is \`already-stated\` and gives no ${quote === null ? 'quote' : 'source'}`] };
+  if (characters(quote.replaceAll(/\s/g, '')) < shortestQuote) return { faults: [...faults, `the quote has fewer than ${String(shortestQuote)} characters that are not white space`] };
+  if (characters(quote) > maxQuoteLength) return { faults: [...faults, `the quote has more than ${String(maxQuoteLength)} characters`] };
+  const found = checkedSource(source, quote, input);
+  if ('faults' in found) return { faults: [...faults, ...found.faults] };
+  return faults.length > 0 ? { faults } : { value: { value, basis, quote, ...found.value } };
+}
+
+/** One entry of the answer as the record holds it, or its faults. */
+function checkedEntry(entry: ValuerEntry, finding: RankedFinding, review: Pick<ReviewState, 'candidates'>, input: ValueCheckInput): Checked<RecordedValue> {
+  const { actionability, actionCost } = entry;
+  const addedInformation = checkedAddedInformation(entry.addedInformation, input);
+  const faults = [...('faults' in addedInformation ? addedInformation.faults : []), ...basisFaults('actionability', actionability.basis), ...basisFaults('action cost', actionCost.basis)];
+  if (actionCost.check === 'outside-fact' && !hasOpenFact(review, finding)) faults.push('the action cost is `outside-fact`, and no verifier of the finding left a fact open');
+  if ('faults' in addedInformation || faults.length > 0) return { faults };
+  return { value: { id: finding.id, addedInformation: addedInformation.value, actionability: { ...actionability }, actionCost: { ...actionCost } } };
+}
+
+/**
+ * The valuer's answer against the findings of its task, which its indexes
+ * number (`findingsToValue`): each entry with no fault as the record holds
+ * it, each other finding of the task with why its entry is refused, both
+ * in the order of the findings, and each index that names no finding.
+ */
+export function checkValues(output: ValuerOutput, review: ReviewState, input: ValueCheckInput): CheckedValues {
+  const findings = findingsToValue(review);
+  const entries: RecordedValue[] = [];
+  const refused: ValuesRecorded['refused'] = [];
+  for (const [index, finding] of findings.entries()) {
+    const given = output.entries.filter((entry) => entry.index === index);
+    const checked = given.length === 1 ? checkedEntry(given[0]!, finding, review, input) : { faults: [given.length === 0 ? 'the answer has no entry for the finding' : `the answer has ${String(given.length)} entries for the finding`] };
+    if ('value' in checked) entries.push(checked.value);
+    else refused.push({ id: finding.id, reason: truncated(checked.faults.join('; '), maxRecordedTextLength) });
+  }
+  return { entries, refused, strays: output.entries.map((entry) => entry.index).filter((index) => index >= findings.length) };
+}
+
+/** Why an answer with a fault fails an attempt that is not the last one: each index that names no finding, and each refused finding by its index with the reason, which the next attempt is told. Null for an answer with no fault. */
+export function valueFaults({ refused, strays }: CheckedValues, review: ReviewState): string | null {
+  const ids = findingsToValue(review).map((finding) => finding.id);
+  const faults = [
+    ...strays.map((index) => `Entry [${String(index)}] names no finding of the task, whose findings are numbered [0] to [${String(ids.length - 1)}]`),
+    ...refused.map(({ id, reason }) => `Finding [${String(ids.indexOf(id))}]: ${reason}`),
+  ];
+  return faults.length === 0 ? null : faultsMessage(faults);
+}

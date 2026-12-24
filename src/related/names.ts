@@ -62,10 +62,17 @@ export interface NamerCheckInput {
 export { sourcePath };
 
 /** The characters of a text, each code point once, as a limit of characters counts them. */
-const characters = (text: string): number => [...text].length;
+export const characters = (text: string): number => [...text].length;
 
-/** Whether a text holds the quote once both have each run of white space as one space; the quote is also trimmed at both ends. */
-const holds = (text: string, quote: string): boolean => spaced(text).includes(spaced(quote).trim());
+/** Whether a text holds the quote once both have each run of white space as one space; the quote is also trimmed at both ends. The check of a statement of the valuer reads its quotes with it too (R7 of the review value of a finding). */
+export const holds = (text: string, quote: string): boolean => spaced(text).includes(spaced(quote).trim());
+
+/** The one commit of the change whose name starts with `prefix`, in lower case; null when the prefix is no hexadecimal text, and when no commit or more than one starts with it. */
+export function commitNamed(commits: readonly CommitMessage[], prefix: string): CommitMessage | null {
+  if (!/^[0-9a-f]+$/.test(prefix)) return null;
+  const named = commits.filter((commit) => commit.commit.startsWith(prefix));
+  return named.length === 1 ? named[0]! : null;
+}
 
 /** One entry of the answer as the record keeps its source: the field of its kind alone, and the name of a commit in lower case when it is hexadecimal. */
 function recordedSource(source: (NamerOutput | IndexedNamerOutput)['entries'][number]['source']): RelatedSource {
@@ -97,10 +104,8 @@ function checkSource(source: RelatedSource, input: NamerCheckInput, normalizedDo
       return { holds: text !== null && text.includes(spaced(source.quote).trim()), found: null };
     }
     case 'commit': {
-      if (source.commit === null || !/^[0-9a-f]+$/.test(source.commit)) return { holds: false, found: null };
-      const prefix = source.commit;
-      const named = input.commits.filter((commit) => commit.commit.startsWith(prefix));
-      return { holds: named.length === 1 && holds(named[0]!.message, source.quote), found: null };
+      const named = source.commit === null ? null : commitNamed(input.commits, source.commit);
+      return { holds: named !== null && holds(named.message, source.quote), found: null };
     }
     case 'pull-request': {
       const request = input.pullRequest;

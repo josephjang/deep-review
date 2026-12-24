@@ -436,14 +436,14 @@ async function approvingRun(t: TestContext, policy: 'never' | 'clean' | 'minor-o
  * The id of a second run of `box` whose ledger is a copy of run `runId`
  * with `review.configured` at version 15 and its settings at version 2 of
  * their record: the run an engine before the review that approves
- * configured, with no policy and no response on its record, built from
- * a history.
+ * configured, with no policy, no response and no answer of a valuer on
+ * its record, built from a history.
  */
 function copiedAt15(box: ReviewSandbox, runId: string): string {
-  const events: NewEvent[] = box.checkpoint.ledger.events(runId).slice(1).map((row) => {
+  const events: NewEvent[] = box.checkpoint.ledger.events(runId).slice(1).filter((row) => row.kind !== 'values.recorded').map((row) => {
     const payload = JSON.parse(row.payload) as Record<string, unknown>;
     if (row.kind !== 'review.configured') return { kind: row.kind, version: row.version, payload };
-    assert.equal(row.version, 27);
+    assert.equal(row.version, 28);
     const settings = (withoutResponses(payload) as { settings: { values: Record<string, unknown>; layers: Record<string, unknown> } }).settings;
     const values = { ...settings.values };
     const layers = { ...settings.layers };
@@ -462,7 +462,7 @@ function copiedRun(box: ReviewSandbox, runId: string): string {
   return box.checkpoint.append(created.id, created.lastSequence, events).id;
 }
 
-/** A configuration pinned at `review.configured@27` with its record of the settings at version 10: without the 3 settings of the minor findings, which versions 11, 13 and 14 record, without the owner list, which versions 12 to 14 record, and without the form of the review, which version 14 records. */
+/** A configuration pinned at `review.configured@28` with its record of the settings at version 10: without the 3 settings of the minor findings, which versions 11, 13 and 14 record, without the owner list, which versions 12 to 14 record, and without the form of the review, which version 14 records. */
 function withoutMinor(payload: Record<string, unknown>): Record<string, unknown> {
   const settings = payload.settings as { values: Record<string, unknown>; layers: Record<string, unknown>; notFollowed: { name: string }[] };
   const older = (name: string): boolean => !name.startsWith('publish.') && name !== 'related.owners';
@@ -476,12 +476,12 @@ function withoutMinor(payload: Record<string, unknown>): Record<string, unknown>
  * 23, and its settings without the settings of the minor findings: the run
  * an engine before a policy that approves with any worst case configured,
  * at 22, or an engine before the settings of the minor findings, at 23,
- * with the same other settings.
+ * with the same other settings and no answer of a valuer.
  */
 function copiedAt22(box: ReviewSandbox, runId: string, version: 22 | 23 = 22): string {
-  const events: NewEvent[] = box.checkpoint.ledger.events(runId).slice(1).filter((row) => !row.kind.startsWith('publish.')).map((row) => {
+  const events: NewEvent[] = box.checkpoint.ledger.events(runId).slice(1).filter((row) => !row.kind.startsWith('publish.') && row.kind !== 'values.recorded').map((row) => {
     if (row.kind !== 'review.configured') return { kind: row.kind, version: row.version, payload: JSON.parse(row.payload) as unknown };
-    assert.equal(row.version, 27);
+    assert.equal(row.version, 28);
     return { kind: row.kind, version, payload: withoutMinor(JSON.parse(row.payload) as Record<string, unknown>) };
   });
   const created = box.checkpoint.createRun({ worktree: box.repo });
