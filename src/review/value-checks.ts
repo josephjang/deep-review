@@ -256,7 +256,8 @@ function checkedSource(given: NonNullable<ValuerEntry['addedInformation']['sourc
       const commit = given.commit.toLowerCase();
       const named = commitNamed(input.commits, commit);
       if (named === null) return { faults: [`${truncated(inlineText(given.commit), 80) || 'a blank text'} is not the start of the name of exactly one commit of the change`] };
-      return holds(named.message, quote) ? { value: { source: { kind: 'commit', commit }, older: false } } : { faults: [`the message of the commit ${commit} does not contain the quote`] };
+      // The record has the full name, since the start that the answer gave can be too short for a reader to find the commit.
+      return holds(named.message, quote) ? { value: { source: { kind: 'commit', commit: named.commit }, older: false } } : { faults: [`the message of the commit ${commit} does not contain the quote`] };
     }
     case 'file':
       return checkedFile(given, quote, input);
