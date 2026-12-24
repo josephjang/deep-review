@@ -101,7 +101,7 @@ The line of a failure is only in `coveredSection` of `src/review/report.ts`, the
 
 ### The task and the prompt (R2 to R6, TD9)
 
-The role has 2 new fragments under `roles/fragments/`, a brief and a rubric. The brief says what the valuer is and what it must not do. The rubric has the 3 questions, their values, the examples of Tables 3 to 5 of the requirements, and the rule of R6. `roles/manifest.json` and `roles/policy.json` get an entry for the role.
+The role has 2 new fragments under `roles/fragments/`, a brief and a rubric. The brief says what the valuer is and what it must not do. The rubric has the 3 questions, their values, the examples of Tables 3 to 5 of the requirements, and the rule of R6. It also has the rule of R5 for evidence in more than one place. `roles/manifest.json` and `roles/policy.json` get an entry for the role.
 
 The task is code of the engine. It contains these parts:
 
