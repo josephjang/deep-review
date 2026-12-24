@@ -16,12 +16,13 @@
  * publication, does not apply to them.
  */
 import { resolve } from 'node:path';
-import { foldRun } from '../checkpoint/fold.ts';
-import type { ApprovalDecisionRecord } from '../checkpoint/events.ts';
+import { foldRun, type RunState } from '../checkpoint/fold.ts';
+import type { ApprovalDecisionRecord, ScopeState } from '../checkpoint/events.ts';
+import type { ReviewState } from '../checkpoint/review-fold.ts';
 import { ledgerConditions, ledgerInputsOf, reasonsOf, usedGradesOf, type LedgerConditions, type UsedGrades } from '../review/approval.ts';
 import { listed } from '../review/markdown.ts';
 import { approvalPolicies, riskGrades, type ApprovingPolicy, type RiskGrade } from '../review/vocabulary.ts';
-import { readRecordedRun } from './decider.ts';
+import { readRecordedRun, type RecordedRun } from './decider.ts';
 import { decidedRun, responsesOf, withResponses } from './demand-of.ts';
 import { ReplayRefusedError } from './errors.ts';
 
@@ -65,6 +66,27 @@ function gradesOf(value: string): UsedGrades {
   return { source: 'assessor', grade, worstCase, assessor: null };
 }
 
+/** The seven conditions of one review under one policy, with the reason of each that is not true, in their order. */
+export type ApprovalConditions = Pick<ApprovalOfResult, 'conditions' | 'reasons'>;
+
+/**
+ * The seven conditions of `reviewed`, the review as `publish` reads it,
+ * under `policy` with `grades`; `run` is the full run, whose publications
+ * and continuation they read. The script evaluates a recorded run with it,
+ * and `value-of` also a copy of the state in which some findings have
+ * another severity (TD11 of the review value of a finding).
+ */
+export function approvalConditions(reviewed: { readonly review: ReviewState; readonly scope: ScopeState }, run: Pick<RunState, 'review' | 'publications'>, policy: ApprovingPolicy, grades: UsedGrades | null): ApprovalConditions {
+  const conditions = ledgerConditions(ledgerInputsOf(reviewed, run, policy, grades));
+  return { conditions, reasons: reasonsOf(conditions) };
+}
+
+/** The run whose review `publish` reads for `run`, the whole of `recorded`: `run` itself, or, when the engine continued it, the run before its continuation. */
+export function beforeContinuation(recorded: RecordedRun, run: RunState): RunState {
+  const continuedFrom = run.review?.continuedFrom ?? null;
+  return continuedFrom === null ? run : foldRun(recorded.events.filter((event) => event.sequence < continuedFrom.sequence));
+}
+
 /** The seven conditions of the run `options.run` of `options.checkpoint` under `options.policy`. */
 export function approvalOfRecorded(options: ApprovalOfOptions): ApprovalOfResult {
   const policy = policyOf(options.policy);
@@ -76,13 +98,10 @@ export function approvalOfRecorded(options: ApprovalOfOptions): ApprovalOfResult
   if (decisions !== null && options.personGrade === true) throw new ReplayRefusedError('--decisions reads the run as it stood at its decisions, before a person can grade its risk, so it takes no --person-grade');
   const recorded = readRecordedRun(resolve(options.checkpoint), options.run);
   const run = withResponses(decidedRun(recorded, decisions), responses);
-  const continuedFrom = run.review?.continuedFrom ?? null;
   // A continued run is read as it stood before its continuation, as publish reads it, with the given responses too. The run at the decisions of a replay is never continued.
-  const reviewed = continuedFrom === null ? run : withResponses(foldRun(recorded.events.filter((event) => event.sequence < continuedFrom.sequence)), responses);
+  const reviewed = withResponses(beforeContinuation(recorded, run), responses);
   if (reviewed.review === null || reviewed.scope === null) throw new ReplayRefusedError(`Run ${recorded.runId} has no review, so no condition applies to it`);
   // The assessor's grades by default, which M2 and M5 measure; a person's grade, the one publish uses, only with --person-grade.
   const grades = given ?? usedGradesOf({ assessment: reviewed.review.assessment, personGrade: options.personGrade === true ? reviewed.review.personGrade : null });
-  const conditions = ledgerConditions(ledgerInputsOf({ review: reviewed.review, scope: reviewed.scope }, run, policy, grades));
-  const reasons = reasonsOf(conditions);
-  return { runId: recorded.runId, decisions: decisions === null ? 'run' : 'replay', policy, grades, conditions, reasons };
+  return { runId: recorded.runId, decisions: decisions === null ? 'run' : 'replay', policy, grades, ...approvalConditions({ review: reviewed.review, scope: reviewed.scope }, run, policy, grades) };
 }

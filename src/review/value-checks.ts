@@ -8,16 +8,18 @@
  * recorded as refused, with the reason (`valuerContribution` in
  * `phases.ts`; the replay of the valuer checks its answers here too).
  */
-import { valueLimitsV1, type RankedFinding, type RecordedValue, type StatementSource, type ValuesRecorded } from '../checkpoint/events.ts';
+import { valueLimitsV1, type RankedFinding, type RecordedValue, type ScopeState, type StatementSource, type ValuesRecorded } from '../checkpoint/events.ts';
 import type { ReviewState } from '../checkpoint/review-fold.ts';
 import { findingsToValue, hasOpenFact } from '../checkpoint/value-state.ts';
 import { maxQuoteLength } from '../related/limits.ts';
-import { characters, commitNamed, holds, shortestQuote, type FileStates } from '../related/names.ts';
+import { changeFileStates, characters, commitNamed, holds, shortestQuote, type FileStates } from '../related/names.ts';
 import { documentPath, sourcePath } from '../related/paths.ts';
 import type { CommitMessage } from '../scope/git.ts';
+import { changeShapeOf } from './brief.ts';
 import { inlineText } from './markdown.ts';
 import { faultsMessage, type ValuerOutput } from './schemas.ts';
 import { truncated } from './steps.ts';
+import type { ChangeMessages, PullRequestText } from './tasks.ts';
 import { maxRecordedTextLength } from './vocabulary.ts';
 
 /** The texts of the change that a statement can come from (R2), as the valuer's task gave them. */
@@ -25,10 +27,17 @@ export interface ValueCheckInput {
   /** The commits of the change from the base to the head, with their messages; none for a history git could not read. */
   readonly commits: readonly CommitMessage[];
   /** The title and the description of the pull request, the description cut as the task cut it; null in a run of no pull request. */
-  readonly pullRequest: { readonly title: string; readonly body: string | null } | null;
+  readonly pullRequest: PullRequestText | null;
   /** The 2 states of a path from the root of the repository, which the check asks only for a path that `sourcePath` accepts, since git gives an error for a path outside the repository. */
   readonly fileOf: (path: string) => FileStates;
 }
+
+/** The texts of the change `scope` as the checks read them: `messages` and `pullRequest` as the task gave them, and the 2 states of each file in `worktree`, whose uncommitted files count for a change that holds them. */
+export const changeTextsOf = (worktree: string, scope: ScopeState, messages: ChangeMessages, pullRequest: PullRequestText | null): ValueCheckInput => ({
+  commits: messages.kind === 'read' ? messages.messages : [],
+  pullRequest,
+  fileOf: changeFileStates(worktree, scope, changeShapeOf(scope) !== 'commit'),
+});
 
 type ValuerEntry = ValuerOutput['entries'][number];
 

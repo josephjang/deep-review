@@ -7,7 +7,8 @@
  */
 import { appliedOptionOf, type PlannedCheck, type SpelledHolder } from '../checkpoint/fix-state.ts';
 import { rawLocation, repositoryLocation, type CandidateState } from '../checkpoint/review-fold.ts';
-import { assessmentLimitsV1, comparisonWordsLengthV1, settlementRulesV1, type Answer, type CandidateChoice, type CarriedEntry, type Lead, type RecordedDecision, type SettledChoice, type SettlementCase, type SurveyedSources } from '../checkpoint/events.ts';
+import { assessmentLimitsV1, comparisonWordsLengthV1, settlementRulesV1, type Answer, type CandidateChoice, type CarriedEntry, type Lead, type RecordedDecision, type ScopeState, type SettledChoice, type SettlementCase, type SurveyedSources } from '../checkpoint/events.ts';
+import type { EvidenceStore } from '../evidence/store.ts';
 import type { CheckHint } from './checks/discover.ts';
 import type { ReviewerAuthorship } from './conventions.ts';
 import { codeSpan, inlineText } from './markdown.ts';
@@ -353,6 +354,12 @@ const fenced = (text: string): string[] => {
 export interface PullRequestText {
   readonly title: string;
   readonly body: string | null;
+}
+
+/** The texts of the pull request that a scope froze, the description read from the evidence store and cut at the limit of the tasks, so the checks of a quote read what the task gave; null for a change of no pull request. */
+export function pullRequestTextOf(request: ScopeState['pullRequest'], evidence: Pick<EvidenceStore, 'read'>): PullRequestText | null {
+  if (request === null) return null;
+  return { title: request.title, body: request.body === null ? null : namerBodyOf(evidence.read(request.body).toString('utf8')).text };
 }
 
 /** The title and the description of the pull request as the tasks of the namer and of the valuer give them, each in a fence of its own, the description cut at `namerBodyLimitBytes` with the count of what is left out. */

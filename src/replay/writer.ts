@@ -90,17 +90,17 @@ export function foldAtExplanation(run: RecordedRun): RunState {
   return state;
 }
 
-/** The scope block the writer receives (`scopeBlockFor` of the controller): the conventions the survey recorded, the related trees at the replay's directories under `output`, the triage's account of the change, and the patch. */
-function scopeBlockOf(state: RunState, scope: ScopeState, tree: string, evidence: EvidenceStore, output: string): string {
+/** The scope block the workers of the explanation phase, the writer and the valuer, receive (`scopeBlockFor` of the controller): the conventions the survey recorded, the related trees at the replay's directories under `output`, the triage's account of the change, and the patch. */
+export function scopeBlockOf(state: RunState, scope: ScopeState, tree: string, evidence: EvidenceStore, output: string): string {
   const review = state.review!;
   const conventions = conventionsKnown(review.survey);
-  // A run that explains its review is surveyed, so its conventions never predate the survey.
-  if (conventions.status === 'predates-survey') throw new Error(`Run ${state.id} explains its review and predates the survey`);
+  // A run that explains its review, or decides its findings, is surveyed, so its conventions never predate the survey.
+  if (conventions.status === 'predates-survey') throw new Error(`Run ${state.id} decides its findings and predates the survey`);
   return scopeBlock({ worktree: tree, scope, evidence, conventions, change: changeReadingOf(review.change), related: replayRelatedScope(review.related, output, state.id) });
 }
 
-/** The commit messages of the change, as the controller reads them for the writer (`changeMessages`), from the tree, which holds the run's commits. */
-function changeMessagesOf(scope: ScopeState, tree: string): ChangeMessages {
+/** The commit messages of the change, as the controller reads them for the writer and the valuer (`changeMessages`), from the tree, which holds the run's commits. */
+export function changeMessagesOf(scope: ScopeState, tree: string): ChangeMessages {
   const shape = changeShapeOf(scope);
   if (shape === 'working-tree') return { kind: 'working-tree' };
   try {

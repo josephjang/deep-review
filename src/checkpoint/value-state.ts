@@ -62,6 +62,24 @@ export function hasOpenFact(review: Pick<ReviewState, 'candidates'>, finding: Pi
   });
 }
 
+/**
+ * Why a record of the valuer's answer does not fit the run, or null (R7,
+ * R9, TD6, TD7): its 2 lists together hold each finding that the review
+ * asks about as decided and no other, and `outside-fact` is only for a
+ * finding with an open fact. The fold checks `values.recorded` with it, and
+ * `value-of` the answer of a replay.
+ */
+export function valuesFault(review: DemandState & Pick<ReviewState, 'candidates'>, values: Pick<ValuesRecorded, 'entries' | 'refused'>): string | null {
+  const asked = new Map(findingsToValue(review).map((finding) => [finding.id, finding]));
+  const named = new Set([...values.entries, ...values.refused].map((entry) => entry.id));
+  const stray = [...named].find((id) => !asked.has(id));
+  if (stray !== undefined) return `records the review value of ${stray}, which the review does not ask about`;
+  const missing = [...asked.keys()].filter((id) => !named.has(id));
+  if (missing.length > 0) return `records no review value and no refused entry for ${missing.join(', ')}`;
+  const closed = values.entries.find((entry) => entry.actionCost.check === 'outside-fact' && !hasOpenFact(review, asked.get(entry.id)!));
+  return closed === undefined ? null : `records outside-fact for ${closed.id}, whose verdicts leave no fact open`;
+}
+
 /** The value that code reads from the severity and the facts, by the first of the 3 rules of R8 that applies: a critical finding is `high`; one whose result the change already states is `low`; each other one has its cell of the table. */
 export function valueOfFacts(severity: Severity, facts: ValueFacts, table: ReviewValueTable = reviewValueTable): ReviewValue {
   if (severity === 'critical') return 'high';
