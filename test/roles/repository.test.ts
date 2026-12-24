@@ -434,6 +434,10 @@ describe('the repository\'s roles/', () => {
     for (const rule of [
       '**When two values of one question fit, give the one that comes first in its list**, and name the other in the basis.',
       'These are the texts of the change, and no other text counts',
+      'by its complete path from the root of the repository with nothing joined before it',
+      'by a GitHub link in which that path follows `/blob/` and one name of a branch or a commit',
+      'or by its complete first heading, of two words or more',
+      'A relative link such as `./docs/x.md`, a path with a slash before it, a `/tree/` link and a link whose branch has a slash in its name do not count',
       'an intent alone names no result',
       'the text names a different case',
       'A line of code that is no test and no comment is no statement',

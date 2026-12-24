@@ -36,7 +36,7 @@ describe('the first heading that names a document', () => {
   it('permits the older words of the document only when it is whole', () => {
     const files = (): FileStates => unchanged('# Release 1\n\nparse stops for null.\n');
     const answer = [stated('parse stops for null.', 'docs/r1.md'), {}];
-    assert.deepEqual(check(answer, files, 'prepare Release 12').refused, [{ id: 'RIPPLE-1', reason: 'the file docs/r1.md already contained the quote before the change, and no text of the change names this document' }]);
+    assert.deepEqual(check(answer, files, 'prepare Release 12').refused, [{ id: 'RIPPLE-1', reason: 'the file docs/r1.md already contained the quote before the change, and no text of the change names this document by its complete path from the root or by its complete title of 2 words or more' }]);
     assert.deepEqual(check(answer, files, 'prepare Release 1').refused, []);
   });
 });
