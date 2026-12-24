@@ -274,7 +274,7 @@ A request gives information to the author of the change. The information is not 
 
 Table 3. The 2 values of the added information.
 
-This document names a sentence or a line of the change that states the result a statement. The value `already-stated` says one thing: the author of the change wrote the result down. It does not say that the result is acceptable. It does not say that a fact in the text is true. The severity and the verdict of the finding do not change.
+This document names a sentence or a line of the change that states the result a statement. The value `already-stated` says one thing: a text of the change states the result. The author of the change wrote that text, or named the document that holds it. It does not say that the result is acceptable. It does not say that a fact in the text is true. The severity and the verdict of the finding do not change.
 
 ### R4: The actionability says what the author of the change can do in this change
 
@@ -397,6 +397,7 @@ The report has one block for each finding. After this change, the block of a fin
 |---|---|---|
 | Added information | `not-stated` | The change does not state this result (`not-stated`). |
 | Added information | `already-stated` | The change already states this result (`already-stated`), in <source>: "<quote>". The author of the change stated this, and the review did not confirm it. |
+| Added information, with a quote that is older than the change | `already-stated` | A document that the change names already states this result (`already-stated`), in <source>: "<quote>". These words are older than the change, and the review did not confirm them. |
 | Actionability | `removes` | This change can remove the defect (`removes`). |
 | Actionability | `limits` | This change can only limit the defect (`limits`). |
 | Action cost, part `check` | `cited-lines` | The evidence is in the cited lines (`cited-lines`). |
@@ -407,7 +408,7 @@ The report has one block for each finding. After this change, the block of a fin
 
 Table 7. The sentence of the report for each value.
 
-The field gives the 4 sentences in the order of Table 7. The basis of a fact comes after its sentence. The sentence of `already-stated` has the quote and no basis, and the sentence of the part `response` has no basis.
+The field gives 4 sentences, one for each part of the record, in the order of Table 7. The basis of a fact comes after its sentence. The sentence of `already-stated` has the quote and no basis, and the sentence of the part `response` has no basis.
 
 The field starts in one of 6 ways:
 
@@ -684,7 +685,7 @@ The quote makes this a thing that a person can check in one step. Code checks th
 
 ### PD12: A statement confirms nothing
 
-The value `already-stated` never says that the result is correct. The report says that the author of the change stated the result and that the review did not confirm it. The risk of a change has the same rule for the assessor.
+The value `already-stated` never says that the result is correct. The report says who stated the result or that the words are older than the change, and that the review did not confirm it. The risk of a change has the same rule for the assessor.
 
 ### PD13: The ledger holds the facts, and code computes the value
 

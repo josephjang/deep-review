@@ -176,7 +176,7 @@ Each reader of the review value calls this function: the report, the JSON form, 
 
 ### The report and the JSON form (R11, R12, TD10)
 
-`findingBlock` in `src/review/report.ts` builds the block of a finding. It gets one more field, `Review value` of R11, after the lines of the decision and before the lines of the fix. The sentences of Table 7 of the requirements are data in `src/review/vocabulary.ts`, one for each value. Code builds the field from the start that applies, these sentences and each basis of the valuer.
+`findingBlock` in `src/review/report.ts` builds the block of a finding. It gets one more field, `Review value` of R11, after the lines of the decision and before the lines of the fix. The sentences of Table 7 of the requirements are data in `src/review/vocabulary.ts`, one for each row. Code builds the field from the start that applies, these sentences and each basis of the valuer.
 
 The section of the report that lists the findings gets one paragraph before the first block that has the field. The paragraph explains the review value and the 2 parts of the action cost. `coveredSection` in the same file gets one line when the run has `values.failed`. `report --finding` prints the block with that paragraph.
 
