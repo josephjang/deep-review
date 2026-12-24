@@ -458,4 +458,45 @@ A test holds the task of the valuer to R2. In a second attempt after a refused a
 
 ## Verification
 
-No checks have run yet.
+The checks below ran on Linux with Node 26, on the sources of the commit "docs(changes): say who reads the record of the valuer". The work has these commits after the commits of this proposal, in this order:
+
+1. "feat(roles): add the prompt of the valuer"
+2. "feat(checkpoint): record the review value of a finding", with the fixture `schema-1-35`
+3. "feat(review): ask the valuer for the facts of each finding"
+4. "feat(report): show the review value of each finding"
+5. "feat(answer): record a person's review value of a finding"
+6. "feat(replay): count what a review asks with the review value"
+7. "test(review): stop the engine while the valuer runs"
+8. "docs(readme): describe the review value of a finding"
+9. "feat(skill): record the user's review value of a finding"
+10. "chore(dist): rebuild the plugins for the review value of a finding"
+11. "fix(answer): say which reviews start a valuer"
+12. "docs(changes): say who reads the record of the valuer"
+
+### The checks that ran (part 1 of R18)
+
+`npm run lint` and `npm run typecheck` passed. `npm test` passed with 5718 tests: 5705 passed, 13 were skipped and none failed. The commit before this change also has 13 skipped tests.
+
+The contract test of resumable runs passed with 192 tests and no failure. It ran as 4 parts at the same time, and the parts together are each test of `npm run test:contract`.
+
+`npm run verify` passed: the 2 artifacts match `dist/`.
+
+Lint, typecheck and `npm test` also passed at each of the commits 1 to 10.
+
+These checks use a fake runtime. They do not show what a real model answers with the prompt of the valuer.
+
+### Where the implementation says more than this design
+
+None of these points changes a requirement.
+
+- The phase also refuses a basis that is too long for the ledger. It also refuses the start of a commit that names no commit of the change, or more than one.
+- Only a document can have words that are older than the change. The phase refuses older words of a test or of a comment.
+- A link of GitHub to a different repository also names a document when the path after `/blob/<name>/` is the same. A link with a slash in the name of its branch does not name it.
+- The ledger does not say if a quote from the pull request is in its title or in its description. The report names the title when the title contains the quote, and the description in each other case.
+- `value-of` has one more list, `removed`. It gives each finding that the fix of a finding with facts removes.
+- `value-of` marks a finding when the kind of its demand differs between the 2 sets. A different reason for the same kind is no difference.
+- For a continued run, `value-of` counts from the state before the continuation. It also shows a value that a person recorded later.
+
+### The acceptance runs (parts 2 to 5 of R18)
+
+These runs did not start yet.
