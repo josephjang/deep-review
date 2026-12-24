@@ -11,6 +11,7 @@ This design builds the change with these parts:
 - a second unit in the phase `explanation`, with the role `valuer`
 - 3 new kinds of event: `values.recorded`, `values.failed` and `value.judged`
 - version 28 of `review.configured`, which says that a run has the valuer
+- version 2 of `related.cited`, which permits a citation in a text of the valuer
 - one function, `reviewValueOf`, that each reader of the review value uses
 - a field in the block of a finding in the report, and version 12 of the JSON form
 - a flag `--review-value` of `deep-review answer`
@@ -151,7 +152,9 @@ The reducer checks each of these rules again, except the rules of the quote, bec
 
 The reducers of `values.recorded` and `values.failed` are in `src/checkpoint/review-fold.ts`, beside the reducer of `assessment.failed`. The reducer of `value.judged` is in `src/checkpoint/answer-fold.ts`, beside the reducers of `origin.judged` and `risk.graded`. A run has at most one of `values.recorded` and `values.failed`. The reducer refuses each of the 3 kinds in a run that has no `valueStep`. It refuses `value.judged` for a finding that is in neither list of `values.recorded`. It refuses a `values.recorded` that has one finding in both lists.
 
-Each new kind and the new version of `review.configured` need a new golden fixture, `schema-1-35`. The older fixtures stay.
+`related.cited@2` has the shape of version 1 with one more kind of place, `valuer`. Its id is the id of the worker ([TD17](#td17-a-citation-in-a-text-of-the-valuer-needs-a-new-version-of-relatedcited)).
+
+The new kinds and the 2 new versions need a new golden fixture, `schema-1-35`. The older fixtures stay.
 
 ### The function that gives the review value (R5, R8, R10, TD4, TD5, TD14)
 
@@ -177,7 +180,7 @@ Each reader of the review value calls this function: the report, the JSON form, 
 
 The section of the report that lists the findings gets one paragraph before the first block that has the field. The paragraph explains the review value and the 2 parts of the action cost. `coveredSection` in the same file gets one line when the run has `values.failed`. `report --finding` prints the block with that paragraph.
 
-`src/review/brief-json.ts` prints version 12 of the JSON form: version 11 with the field `reviewValue` in each finding. Version 12 also has one field of the run. It says if the run has `values.recorded`, `values.failed` or none, and it gives the reason of a failure. The field of a finding of the list `refused` gives the reason, and its facts are null.
+`src/review/brief-json.ts` prints version 12 of the JSON form: version 11 with the field `reviewValue` in each finding. Version 12 also has one field of the run. It says if the run has `values.recorded`, `values.failed` or none, and it gives the reason of a failure. The kind of the place of a citation can also be `valuer`. The field of a finding of the list `refused` gives the reason, and its facts are null.
 
 The top of the report, its short form, the brief and each text of `publish` do not call `reviewValueOf`.
 
@@ -236,7 +239,7 @@ This place has a limit. The writer starts with the valuer, so the writer cannot 
 
 The reducer must know if a run can hold `values.recorded`. The version of `review.configured` already gives such facts, for example `assessmentStep`. Version 28 has the fields of version 27, and a run of a pull request records it. A run with no pull request records version 25 as before, and it has no valuer. A run that an engine before this change configured stays without the valuer when a newer engine continues it.
 
-### TD3: Three kinds of event, and none of them changes a kind that exists
+### TD3: Three kinds of event for the facts, their failure and the value of a person
 
 The facts of the valuer are an event of their own, and not a new version of `decisions.recorded`. The decider and the valuer are 2 workers, and each records when it completes. The value of a person is a kind of its own, as the origin of a person is. The failure is a kind of its own too, and it follows `assessment.failed`.
 
@@ -318,6 +321,12 @@ For a Markdown file, code also searches the same texts for the first heading of 
 
 A wrong match permits a quote from before the change, and such a quote can give a wrong `low`. Thus the test is narrow. It matches only the complete path and the complete heading.
 
+### TD17: A citation in a text of the valuer needs a new version of `related.cited`
+
+`citedTexts` in `src/related/citations.ts` lists each text of a worker in which code looks for a citation. It gets the texts of `values.recorded`. The kinds of place are a closed list in the schema of `related.cited@1`, so a new kind needs version 2. The engine writes version 2 when a citation is in a text of the valuer, and version 1 in each other case. `placeWords` in `src/related/report.ts` gets the words for the new kind.
+
+The other option was no check for the texts of the valuer. The report then shows a citation that no code examined, against R13 of a review that reads related repositories.
+
 ## Open Questions
 
 ### OQ1: Does a second unit of the phase `explanation` change an event of the phase?
@@ -377,6 +386,8 @@ Tests of `answer --review-value` make sure of R10. They hold the event, the valu
 ### T8: The report and the JSON form
 
 Tests hold the 6 starts of the field of R11 and each sentence of Table 7. They also hold the paragraph that explains the review value, and the line of a failure. Each field with facts shows the 2 parts of the action cost. They also hold the field `reviewValue` of version 12. A run of an older fixture prints no field and a null.
+
+A test gives a basis with a citation of a related repository. One citation names a line that exists, and one does not. The run records `related.cited@2`, and the report marks the second one.
 
 ### T9: An older ledger
 
