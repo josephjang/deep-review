@@ -24,21 +24,21 @@ export type ValueFacts = Pick<RecordedValue, 'addedInformation' | 'actionability
 /**
  * The review value of a finding that the valuer got (R5, R8 to R10): the
  * value that applies, the last person's if a person recorded one and the
- * value of the facts otherwise, and who gave it; the value that the table
- * gives for the facts; the facts, or the reason for which the engine
- * refused the entry of the finding, one of the 2 null; the part `response`
- * of the action cost; and the value of the person, or null. A finding with
- * a refused entry has no value until a person records one.
+ * value of the facts otherwise, and who gave it; the part `response` of the
+ * action cost; the value of the person, or null; and the facts with the
+ * value that the table gives for them, or the reason for which the engine
+ * refused the entry of the finding. A finding with a refused entry has no
+ * value until a person records one.
  */
-export interface FindingValue {
+export type FindingValue = {
   readonly value: ReviewValue | null;
   readonly by: 'facts' | 'person' | null;
-  readonly read: ReviewValue | null;
-  readonly facts: ValueFacts | null;
-  readonly refused: string | null;
   readonly response: ActionResponse;
   readonly person: PersonValue | null;
-}
+} & (
+  | { readonly read: ReviewValue; readonly facts: ValueFacts; readonly refused: null }
+  | { readonly read: null; readonly facts: null; readonly refused: string }
+);
 
 /** What the review value reads of the review state. */
 export type ValueReading = DemandState & Pick<ReviewState, 'values' | 'personValues'>;
@@ -112,9 +112,13 @@ export function reviewValueOf(review: ValueReading, id: string, table: ReviewVal
   const entry = entries.find((candidate) => candidate.id === id) ?? null;
   const reason = refused.find((candidate) => candidate.id === id)?.reason ?? null;
   const severity = review.ranking?.find((finding) => finding.id === id)?.severity;
-  if ((entry === null && reason === null) || severity === undefined) return null;
-  const facts = entry === null ? null : { addedInformation: entry.addedInformation, actionability: entry.actionability, actionCost: entry.actionCost };
-  const read = facts === null ? null : valueOfFacts(severity, facts, table);
+  if (severity === undefined) return null;
   const person = Object.hasOwn(review.personValues, id) ? review.personValues[id]! : null;
-  return { value: person?.value ?? read, by: person !== null ? 'person' : read !== null ? 'facts' : null, read, facts, refused: reason, response: responseOfDemand(review, id), person };
+  if (entry !== null) {
+    const facts = { addedInformation: entry.addedInformation, actionability: entry.actionability, actionCost: entry.actionCost };
+    const read = valueOfFacts(severity, facts, table);
+    return { value: person?.value ?? read, by: person === null ? 'facts' : 'person', read, facts, refused: null, response: responseOfDemand(review, id), person };
+  }
+  if (reason === null) return null;
+  return { value: person?.value ?? null, by: person === null ? null : 'person', read: null, facts: null, refused: reason, response: responseOfDemand(review, id), person };
 }
