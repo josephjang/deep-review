@@ -14,6 +14,7 @@ import { demandOf } from '../../src/checkpoint/demand-state.ts';
 import { recordedFormOf, recordedResponse, recordsResponses } from '../../src/checkpoint/settings-state.ts';
 import { postedReviewOf, recordedMinorOf, recordedPolicyOf } from '../../src/checkpoint/publish-fold.ts';
 import { conditionsOf } from '../../src/checkpoint/review-fold.ts';
+import { reviewValueOf } from '../../src/checkpoint/value-state.ts';
 import { permittedBy, rejectedEntries, relatedTrees, resolvedEntries } from '../../src/checkpoint/related-state.ts';
 import type { ArtifactReference } from '../../src/evidence/store.ts';
 import { findingsAccepted, frozenWrittenAnswerOf, partNameOf, recordedAnswerOf, shortLanguageFailures } from '../../src/review/explanation.ts';
@@ -230,6 +231,11 @@ describe('golden checkpoints', () => {
           // A review recorded before a policy that approves with any worst case reads as one not configured at review.configured@23, whose publications are prepared at version 3 or lower (TD7 of that policy).
           if (review !== null && !('worstCaseLimits' in ((recorded as { review?: object | null }).review ?? {}))) {
             assert.equal(review.worstCaseLimits, false, `${name} run ${String(index)} worstCaseLimits`);
+          }
+          // A review recorded before the review value of a finding reads as one with no valuer, no facts and no value of a person (R16 of the review value of a finding).
+          if (review !== null && !('valueStep' in ((recorded as { review?: object | null }).review ?? {}))) {
+            assert.deepEqual([review.valueStep, review.values, review.personValues], [false, null, {}], `${name} run ${String(index)} review value`);
+            for (const finding of review.ranking ?? []) assert.equal(reviewValueOf(review, finding.id), null, `${name} run ${String(index)} ${finding.id}`);
           }
         }
       }
@@ -852,6 +858,37 @@ describe('golden checkpoints', () => {
       const local = relatedOf('/fixture/owner-list-local');
       assert.equal(local.readers, null, 'a run of no pull request asks GitHub nothing');
       assert.deepEqual(relatedTrees(local).map(({ place, entry }) => [place, permittedBy(local, entry)]), [[1, 'owner']]);
+    });
+  }
+
+  // The 2 runs with the valuer, which every fixture from schema-1-35 on holds (R1, R9, R10, TD2, TD3, TD15, TD17 of the review value of a finding).
+  for (const name of fixtures.filter((fixture) => Number(fixturePattern.exec(fixture)![2]) >= 35)) {
+    it(`folds ${name}'s 2 runs configured at version 28: the facts of 3 findings with one refused entry and the values of a person, and a valuer that failed`, () => {
+      const copy = join(sandbox, name);
+      cpSync(join(fixturesRoot, name), copy, { recursive: true });
+      const checkpoint = Checkpoint.open(copy, { engine: 'golden-test' });
+      opened.push(checkpoint);
+      const runs = checkpoint.foldRuns();
+      const valued = runs.find((candidate) => candidate.worktree === '/fixture/review-value');
+      assert.ok(valued?.review != null, 'the fixture holds /fixture/review-value');
+      assert.deepEqual(runs.filter((candidate) => candidate.review?.valueStep === true).map((candidate) => candidate.worktree), ['/fixture/review-value', '/fixture/review-value-failed'], 'no other run has the valuer');
+      const versions = checkpoint.ledger.events(valued.id).filter((row) => row.kind === 'review.configured' || row.kind === 'related.cited' || /^values?\./.test(row.kind)).map((row) => [row.kind, row.version]);
+      assert.deepEqual(versions, [['review.configured', 28], ['values.recorded', 1], ['related.cited', 2], ['value.judged', 1], ['value.judged', 1], ['value.judged', 1]]);
+      const given = (valued.review.ranking ?? []).map((finding) => {
+        const value = reviewValueOf(valued.review!, finding.id);
+        return [finding.id, value?.value, value?.by, value?.read, value?.response, value?.refused, value?.person?.note ?? null];
+      });
+      assert.deepEqual(given, [
+        ['SCAN-4', 'high', 'person', 'low', 'edit', null, 'the document is old, and no reader of the change knows it'],
+        ['SCAN-1', 'low', 'facts', 'low', 'edit', null, null],
+        ['SCAN-2', 'low', 'facts', 'low', 'edit', null, null],
+        ['SCAN-3', 'low', 'person', null, 'answer', 'the source of the statement does not contain the quote', null],
+      ]);
+      assert.deepEqual(valued.review.related?.citations.map((citation) => [citation.place.kind, citation.result]), [['valuer', 'found']]);
+      const failed = runs.find((candidate) => candidate.worktree === '/fixture/review-value-failed');
+      assert.deepEqual(failed?.review?.values, { kind: 'failed', reason: 'failed: The answer does not match the output schema' });
+      assert.equal(failed?.review?.explanationDegraded, false, 'a failure of the valuer is no degradation of the explanation');
+      assert.equal(reviewValueOf(failed!.review!, 'SCAN-4'), null);
     });
   }
 

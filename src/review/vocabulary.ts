@@ -686,6 +686,56 @@ export const criticalResponseSchema = z.enum(criticalResponses);
 export const answerKinds = ['option', 'accept', 'reject'] as const;
 export type AnswerKind = (typeof answerKinds)[number];
 
+/**
+ * The 3 facts that the valuer gives for a finding that a review asks about
+ * (R4 to R6 of the review value of a finding): whether a text of the
+ * change states the result of the finding, what the response can do to the
+ * defect, and where the evidence is that a reader must open, the part
+ * `check` of the action cost. Each list has the order in which R6 prefers
+ * its values when 2 of them fit, which is their order in the rubric too.
+ */
+export const addedInformationValues = ['not-stated', 'already-stated'] as const;
+export type AddedInformation = (typeof addedInformationValues)[number];
+export const actionabilityValues = ['removes', 'limits'] as const;
+export type Actionability = (typeof actionabilityValues)[number];
+export const actionCostChecks = ['cited-lines', 'other-code', 'outside-fact'] as const;
+export type ActionCostCheck = (typeof actionCostChecks)[number];
+
+/** The part `response` of the action cost, which code reads from the decision: the 2 demands of a finding that acts (R5, TD14 of the review value of a finding). */
+export type ActionResponse = Extract<DemandKind, 'edit' | 'answer'>;
+
+/** Where the words are that state a result (R7 of the review value of a finding): the title or the description of the pull request, a commit message, or a file, whose words are in a document, a test or a comment. */
+export const statementSourceKinds = ['pull-request', 'commit', 'file'] as const;
+export type StatementSourceKind = (typeof statementSourceKinds)[number];
+export const statementParts = ['document', 'test', 'comment'] as const;
+export type StatementPart = (typeof statementParts)[number];
+
+/** The review value of a finding (R8 of the review value of a finding): whether its request is worth the time of its reader. */
+export const reviewValues = ['high', 'low'] as const;
+export const reviewValueSchema = z.enum(reviewValues);
+export type ReviewValue = z.infer<typeof reviewValueSchema>;
+
+/** A table of the review value: one cell for each combination of a severity below `critical`, an actionability and a part `check`. */
+export type ReviewValueTable = Readonly<Record<Exclude<Severity, 'critical'>, Readonly<Record<Actionability, Readonly<Record<ActionCostCheck, ReviewValue>>>>>>;
+
+/**
+ * Table 6 of the review value of a finding (R8, TD5): the value of a
+ * `major` or `minor` finding whose result no text of the change states.
+ * The 2 rules before the table, for a critical finding and for one whose
+ * result the change already states, are code in `reviewValueOf`. The
+ * ledger holds the facts, so a changed cell needs no new event.
+ */
+export const reviewValueTable: ReviewValueTable = {
+  major: {
+    removes: { 'cited-lines': 'high', 'other-code': 'high', 'outside-fact': 'high' },
+    limits: { 'cited-lines': 'high', 'other-code': 'high', 'outside-fact': 'low' },
+  },
+  minor: {
+    removes: { 'cited-lines': 'high', 'other-code': 'high', 'outside-fact': 'low' },
+    limits: { 'cited-lines': 'high', 'other-code': 'low', 'outside-fact': 'low' },
+  },
+};
+
 /** How many of the decisions are of each kind (R8 of the decision step). */
 export function decisionCounts(decisions: readonly { readonly decision: DecisionKind }[]): Record<DecisionKind, number> {
   return Object.fromEntries(decisionKinds.map((kind) => [kind, decisions.filter((entry) => entry.decision === kind).length])) as Record<DecisionKind, number>;
@@ -787,6 +837,9 @@ export const triageUnitKey = 'SCAN';
 /** The unit key of the assessor, a unit of the finders' phase beside the nine finder angles (TD1 of the risk of a change). */
 export const assessmentUnitKey = 'assessment';
 
+/** The unit key of the valuer, a unit of the explanation's phase beside the writer's (TD1 of the review value of a finding). */
+export const valueUnitKey = 'value';
+
 /** The unit key of a phase with one worker: the phase's own name, except the triage's, which is the `SCAN` angle. */
 export function singleUnitKey(phase: Phase): string {
   return phase === 'triage' ? triageUnitKey : phase;
@@ -845,8 +898,8 @@ export type CommitMark = (typeof commitMarks)[number];
 export const citationResults = ['found', 'no-tree', 'no-file', 'no-line', 'unchecked'] as const;
 export type CitationResult = (typeof citationResults)[number];
 
-/** The kinds of text a citation is in, which its place names (the design's section "The citations"). */
-export const citationPlaceKinds = ['candidate', 'finding', 'verdict', 'decision', 'triage', 'assessor', 'writer', 'fixer', 'documentation'] as const;
+/** The kinds of text a citation is in, which its place names (the design's section "The citations"; TD17 of the review value of a finding for the texts of the valuer). */
+export const citationPlaceKinds = ['candidate', 'finding', 'verdict', 'decision', 'triage', 'assessor', 'writer', 'fixer', 'documentation', 'valuer'] as const;
 export type CitationPlaceKind = (typeof citationPlaceKinds)[number];
 
 /** The unit key of the one namer, its phase's name as `singleUnitKey` gives it. */

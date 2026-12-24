@@ -44,6 +44,8 @@ export function placeWords(place: RelatedCited['citations'][number]['place']): s
       return 'the answer of a fixer';
     case 'documentation':
       return 'the answer of the documentation worker';
+    case 'valuer':
+      return 'the facts of the valuer';
   }
 }
 

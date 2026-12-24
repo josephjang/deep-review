@@ -30,8 +30,8 @@ export const publicationVersion = (prepared: PublishPrepared): 1 | 2 => ('approv
 /**
  * The version of the `publish.prepared` that records `prepared` in a run
  * of `review`: for an approval decision, 6 in a run that records the form
- * of its review, configured at `review.configured@27`, whose publication
- * names the form (R17, TD2 of the review that gives requests); 5 in a run
+ * of its review, configured at `review.configured@27` or `@28`, whose
+ * publication names the form (R17, TD2 of the review that gives requests); 5 in a run
  * that records the settings of the minor findings and no form, configured
  * at `review.configured@24` or `@26`, whose places can hold the 2 places
  * of a minor finding (R10, TD5 of the minor findings in the posted
@@ -103,7 +103,7 @@ export interface RecordedMinor {
  * The 2 values of the settings of the minor findings a run recorded, with
  * their layers, or null for a run whose record holds none: a run that an
  * engine before the settings configured, and each run that is not
- * configured at `review.configured@24`, `@26` or `@27` (R1, R12, TD5 of
+ * configured at `review.configured@24` or `@26` to `@28` (R1, R12, TD5 of
  * the minor findings in the posted review). `publish`, the reducer and the form read the
  * settings only here. The general setting gave a value when `generalGave`
  * says so, the test `generalThatGave` of the configuration reads too: it
@@ -201,7 +201,7 @@ function minimumProblem(review: ReviewState, scope: ScopeState, policy: string, 
  * prepares it at version 5, held to every rule of version 4 and to the
  * settings of the minor findings it recorded (`requireMinorPlaces`), and
  * no other run does (R10, TD4, TD5 of the minor findings in the posted
- * review). A run configured at `review.configured@27` prepares it at
+ * review). A run configured at `review.configured@27` or `@28` prepares it at
  * version 6, held to every rule of version 5 and to the form it recorded
  * (`requireForm`), and no other run does; with the form `requests`, the
  * places are held to the facts of the run that permit them

@@ -4534,7 +4534,7 @@ const refineFormLayer = (recorded: { readonly layers: Readonly<Partial<Record<st
  * Version 14 of the record of the settings (R1, TD2 of the review that
  * gives requests): version 13's, with the form of the posted review and
  * its layer. Only a read-only run of a pull request records it, at
- * `review.configured@27`.
+ * `review.configured@27` or `@28`.
  */
 export const settingsRecordedV14 = contextSettingsSchema(recordedSettingsV14.names, {
   ...settingsRecordedV13.shape.values.shape, 'publish.form': publishFormSchemaV1,
@@ -4608,10 +4608,10 @@ function refinePlacesV6(prepared: PlacedFindings & { readonly form: (typeof reco
 }
 
 /**
- * A publication of a run configured at `review.configured@27`, before its
- * post (R17, TD2, TD10 of the review that gives requests): version 5's
- * fields with the form of the posted review, and the places under the rule
- * of `refinePlacesV6`.
+ * A publication of a run configured at `review.configured@27` or `@28`,
+ * before its post (R17, TD2, TD10 of the review that gives requests):
+ * version 5's fields with the form of the posted review, and the places
+ * under the rule of `refinePlacesV6`.
  */
 export const publishPreparedV6 = z.strictObject({
   ...publishPreparedV5.shape,
@@ -4743,8 +4743,8 @@ const refineExplanationV6 = refineExplanation(
 
 /**
  * The writer's explanation of a run configured at `review.configured@27`
- * with the form `requests` (R13, TD6 of the review that gives requests):
- * version 5's fields, its answer frozen in the shape of the writer's sixth
+ * or `@28` with the form `requests` (R13, TD6 of the review that gives
+ * requests): version 5's fields, its answer frozen in the shape of the writer's sixth
  * answer, its dropped parts named by version 6, and `language`, the
  * failures of the language that stay in the pieces it keeps. A dropped
  * piece shows no text, so it has none; and so has an explanation with no
@@ -4964,7 +4964,129 @@ export const relatedCitedV1 = z.strictObject({
     result: z.enum(vocabularyV19.citationResults),
   })).min(1).max(citedLimitV1),
 });
-export type RelatedCited = z.infer<typeof relatedCitedV1>;
+
+/**
+ * The vocabulary version 23 of the review events records (R4 to R8, TD3,
+ * TD17 of the review value of a finding): version 22's words, with the
+ * values of the 3 facts that the valuer gives, the kinds of the source of
+ * a statement and the parts of a file that hold one, the 2 review values,
+ * and the texts of the valuer among the kinds of text a citation is in.
+ * Frozen here for the reason `reviewVocabularyV1` is: a test holds it equal
+ * to today's vocabulary.
+ */
+export const reviewVocabularyV23 = {
+  ...reviewVocabularyV22,
+  addedInformationValues: ['not-stated', 'already-stated'],
+  actionabilityValues: ['removes', 'limits'],
+  actionCostChecks: ['cited-lines', 'other-code', 'outside-fact'],
+  statementSourceKinds: ['pull-request', 'commit', 'file'],
+  statementParts: ['document', 'test', 'comment'],
+  reviewValues: ['high', 'low'],
+  citationPlaceKinds: [...reviewVocabularyV19.citationPlaceKinds, 'valuer'],
+} as const;
+
+const vocabularyV23 = reviewVocabularyV23;
+const reviewValueSchemaV1 = z.enum(vocabularyV23.reviewValues);
+
+/**
+ * `review.configured` of a read-only run of a pull request that has the
+ * valuer (R1, TD2 of the review value of a finding): version 27 unchanged.
+ * The version alone says that the run has the valuer among the units of
+ * its explanation's phase, and that a person can record the review value
+ * of a finding (`value.judged@1`). A run that fixes, or whose scope names
+ * no pull request, records version 25 as before, and has none.
+ */
+export const reviewConfiguredV28 = reviewConfiguredV27;
+export type ReviewConfigurationV28 = ReviewConfigurationV27;
+
+/** The longest basis of a fact, the most UTF-16 units of a quote of at most 300 characters, and the longest path of a source, as the ledger records them (R7 of the review value of a finding). */
+export const valueLimitsV1 = { basis: 2000, quote: 600, path: 1000 } as const;
+
+/** The basis of one fact: one sentence, which is not blank. */
+const valueBasisSchemaV1 = z.string().min(1).max(valueLimitsV1.basis).regex(/\S/, 'a basis is not blank');
+
+/** Where the words of a statement are: the texts of the pull request, a commit message by the start of the commit's name, or a file by its path and the part that holds them. */
+const statementSourceSchemaV1 = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal(vocabularyV23.statementSourceKinds[0]) }),
+  z.strictObject({ kind: z.literal(vocabularyV23.statementSourceKinds[1]), commit: z.string().regex(/^[0-9a-f]{1,64}$/, 'a commit is the start of its name in lower case') }),
+  z.strictObject({ kind: z.literal(vocabularyV23.statementSourceKinds[2]), path: z.string().min(1).max(valueLimitsV1.path), part: z.enum(vocabularyV23.statementParts) }),
+]);
+export type StatementSource = z.infer<typeof statementSourceSchemaV1>;
+
+/**
+ * The 3 facts of one finding as the engine checked them (R4 to R7 of the
+ * review value of a finding), with the finding by its id: the added
+ * information, whose statement has its quote, its source, and `older`,
+ * whether the file already held the quote before the change, which only a
+ * document that the change names can; the actionability; and the part
+ * `check` of the action cost. The part `response` is no field, since code
+ * reads it from the decision (TD14), and neither is the review value, which
+ * code reads from the facts (TD4).
+ */
+const recordedValueSchemaV1 = z.strictObject({
+  id: candidateIdSchema,
+  addedInformation: z.discriminatedUnion('value', [
+    z.strictObject({ value: z.literal(vocabularyV23.addedInformationValues[0]), basis: valueBasisSchemaV1 }),
+    z.strictObject({
+      value: z.literal(vocabularyV23.addedInformationValues[1]),
+      basis: valueBasisSchemaV1,
+      quote: z.string().min(1).max(valueLimitsV1.quote).regex(/\S/, 'a quote is not blank'),
+      source: statementSourceSchemaV1,
+      older: z.boolean(),
+    }).refine((stated) => !stated.older || (stated.source.kind === 'file' && stated.source.part === 'document'), { message: 'only a document has words that are older than the change', path: ['older'] }),
+  ]),
+  actionability: z.strictObject({ value: z.enum(vocabularyV23.actionabilityValues), basis: valueBasisSchemaV1 }),
+  actionCost: z.strictObject({ check: z.enum(vocabularyV23.actionCostChecks), basis: valueBasisSchemaV1 }),
+});
+export type RecordedValue = z.infer<typeof recordedValueSchemaV1>;
+
+/**
+ * The valuer's answer as the engine checked it (R7, R9, TD3, TD15 of the
+ * review value of a finding): the worker; the facts of each finding whose
+ * entry passed the checks; and each other finding of its task, with the
+ * reason for which the engine refused its entry on the last attempt. Each
+ * finding is in one of the 2 lists, once, and the fold holds the 2
+ * together to the findings that the review asks about.
+ */
+export const valuesRecordedV1 = z.strictObject({
+  workerId: z.uuid(),
+  entries: z.array(recordedValueSchemaV1).max(2000),
+  refused: z.array(z.strictObject({ id: candidateIdSchema, reason: recordedTextSchema })).max(2000),
+}).superRefine(({ entries, refused }, context) => {
+  const ids = [...entries, ...refused].map((entry) => entry.id);
+  if (ids.length === 0) context.addIssue({ code: 'custom', message: 'the answer of the valuer names a finding', path: ['entries'] });
+  if (new Set(ids).size !== ids.length) context.addIssue({ code: 'custom', message: 'each finding is in one of the 2 lists, once', path: ['entries'] });
+});
+export type ValuesRecorded = z.infer<typeof valuesRecordedV1>;
+
+/** The valuer gave no answer that code can read after its 2 attempts, or the budget did not permit it, so no finding of the run has a review value (R9 of the review value of a finding): the reason, as `assessment.failed@1` gives one. */
+export const valuesFailedV1 = z.strictObject({ reason: recordedTextSchema });
+export type ValuesFailed = z.infer<typeof valuesFailedV1>;
+
+/**
+ * The review value of a person for one finding (R10, TD3 of the review
+ * value of a finding): the finding's id, the value, and the person's note
+ * or null for none. `read` is the value that code read from the facts when
+ * the person recorded theirs, or null for a finding whose entry the engine
+ * refused, so the label stays complete when a later engine has a different
+ * table. It owes no edit and opens no pass.
+ */
+export const valueJudgedV1 = z.strictObject({
+  id: candidateIdSchema,
+  value: reviewValueSchemaV1,
+  note: z.string().min(1).max(answerNoteLengthV1).nullable(),
+  read: reviewValueSchemaV1.nullable(),
+});
+export type ValueJudged = z.infer<typeof valueJudgedV1>;
+
+/** `related.cited` with a citation in a text of the valuer (TD17 of the review value of a finding): version 1's fields, whose place can have the kind `valuer`, with the id of the worker. */
+export const relatedCitedV2 = z.strictObject({
+  citations: z.array(z.strictObject({
+    ...relatedCitedV1.shape.citations.element.shape,
+    place: z.strictObject({ kind: z.enum(vocabularyV23.citationPlaceKinds), id: z.string().min(1).max(200) }),
+  })).min(1).max(citedLimitV1),
+});
+export type RelatedCited = z.infer<typeof relatedCitedV2>;
 
 /** Every event kind this engine can write or read. Later elements add theirs here. */
 export const eventRegistry = defineRegistry({
@@ -4974,7 +5096,7 @@ export const eventRegistry = defineRegistry({
   'worker.launched': { 1: { schema: workerLaunchedV1 } },
   'worker.finished': { 1: { schema: workerFinishedV1 } },
   'worker.lost': { 1: { schema: workerLostV1 }, 2: { schema: workerLostV2 }, 3: { schema: workerLostV3 }, 4: { schema: workerLostV4 }, 5: { schema: workerLostV5 }, 6: { schema: workerLostV6 }, 7: { schema: workerLostV7 }, 8: { schema: workerLostV8 } },
-  'review.configured': { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 }, 16: { schema: reviewConfiguredV16 }, 17: { schema: reviewConfiguredV17 }, 18: { schema: reviewConfiguredV18 }, 19: { schema: reviewConfiguredV19 }, 20: { schema: reviewConfiguredV20 }, 21: { schema: reviewConfiguredV21 }, 22: { schema: reviewConfiguredV22 }, 23: { schema: reviewConfiguredV23 }, 24: { schema: reviewConfiguredV24 }, 25: { schema: reviewConfiguredV25 }, 26: { schema: reviewConfiguredV26 }, 27: { schema: reviewConfiguredV27 } },
+  'review.configured': { 1: { schema: reviewConfiguredV1 }, 2: { schema: reviewConfiguredV2 }, 3: { schema: reviewConfiguredV3 }, 4: { schema: reviewConfiguredV4 }, 5: { schema: reviewConfiguredV5 }, 6: { schema: reviewConfiguredV6 }, 7: { schema: reviewConfiguredV7 }, 8: { schema: reviewConfiguredV8 }, 9: { schema: reviewConfiguredV9 }, 10: { schema: reviewConfiguredV10 }, 11: { schema: reviewConfiguredV11 }, 12: { schema: reviewConfiguredV12 }, 13: { schema: reviewConfiguredV13 }, 14: { schema: reviewConfiguredV14 }, 15: { schema: reviewConfiguredV15 }, 16: { schema: reviewConfiguredV16 }, 17: { schema: reviewConfiguredV17 }, 18: { schema: reviewConfiguredV18 }, 19: { schema: reviewConfiguredV19 }, 20: { schema: reviewConfiguredV20 }, 21: { schema: reviewConfiguredV21 }, 22: { schema: reviewConfiguredV22 }, 23: { schema: reviewConfiguredV23 }, 24: { schema: reviewConfiguredV24 }, 25: { schema: reviewConfiguredV25 }, 26: { schema: reviewConfiguredV26 }, 27: { schema: reviewConfiguredV27 }, 28: { schema: reviewConfiguredV28 } },
   'limits.changed': { 1: { schema: limitsChangedV1 } },
   'phase.started': { 1: { schema: phaseStartedV1 }, 2: { schema: phaseStartedV2 }, 3: { schema: phaseStartedV3 }, 4: { schema: phaseStartedV4 }, 5: { schema: phaseStartedV5 }, 6: { schema: phaseStartedV6 }, 7: { schema: phaseStartedV7 }, 8: { schema: phaseStartedV8 }, 9: { schema: phaseStartedV9 } },
   'phase.finished': { 1: { schema: phaseFinishedV1 }, 2: { schema: phaseFinishedV2 }, 3: { schema: phaseFinishedV3 }, 4: { schema: phaseFinishedV4 }, 5: { schema: phaseFinishedV5 }, 6: { schema: phaseFinishedV6 }, 7: { schema: phaseFinishedV7 }, 8: { schema: phaseFinishedV8 }, 9: { schema: phaseFinishedV9 }, 10: { schema: phaseFinishedV10 } },
@@ -5012,6 +5134,9 @@ export const eventRegistry = defineRegistry({
   'documentation.planned': { 1: { schema: documentationPlannedV1 } },
   'answer.recorded': { 1: { schema: answerRecordedV1 } },
   'answer.pass': { 1: { schema: answerPassV1 } },
+  'values.recorded': { 1: { schema: valuesRecordedV1 } },
+  'values.failed': { 1: { schema: valuesFailedV1 } },
+  'value.judged': { 1: { schema: valueJudgedV1 } },
   'risk.graded': { 1: { schema: riskGradedV1 } },
   'origin.judged': { 1: { schema: originJudgedV1 } },
   'origins.carried': { 1: { schema: originsCarriedV1 } },
@@ -5025,7 +5150,7 @@ export const eventRegistry = defineRegistry({
   'related.resolved': { 1: { schema: relatedResolvedV1 }, 2: { schema: relatedResolvedV2 } },
   'related.failed': { 1: { schema: relatedFailedV1 } },
   'related.lost': { 1: { schema: relatedLostV1 } },
-  'related.cited': { 1: { schema: relatedCitedV1 } },
+  'related.cited': { 1: { schema: relatedCitedV1 }, 2: { schema: relatedCitedV2 } },
 });
 
 export type EventRegistry = typeof eventRegistry;

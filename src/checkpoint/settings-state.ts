@@ -95,8 +95,8 @@ export interface RecordedForm {
 
 /**
  * The form of the posted review that a run recorded (R1, R19 of the review
- * that gives requests): a run configured at `review.configured@27`, or
- * null for each other run, whose review has the form `report`. It is here
+ * that gives requests): a run configured at `review.configured@27` or
+ * `@28`, or null for each other run, whose review has the form `report`. It is here
  * and not beside `recordedMinorOf` in `publish-fold.ts`, since
  * `review-fold.ts`, which `publish-fold.ts` imports, reads it too.
  */

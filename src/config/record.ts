@@ -463,7 +463,7 @@ export function settingsRecordV13Of(resolved: ResolvedSettings, configuration: P
 }
 
 /**
- * Version 14 of the block, which `review.configured@27` records for a
+ * Version 14 of the block, which `review.configured@27` and `@28` record for a
  * read-only run of a pull request (R1, TD2 of the review that gives
  * requests): version 13's, with the form of the posted review and its
  * layer, which `publish` and the writer's task read from the record alone,
