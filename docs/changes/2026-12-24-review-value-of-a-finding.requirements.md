@@ -303,7 +303,7 @@ Table 5. The 3 values of the part `check` of the action cost.
 
 The part `check` does not say how sure the review is. It says what the reader of the request must have to see the defect. That is the cited lines, more code, or a fact from outside the repository.
 
-Evidence in a related repository that the run read has the value `other-code`. The basis then names that repository.
+Evidence in a related repository that the run read has the value `other-code`. The basis then cites the line in the form that each worker uses for such a repository. Code checks that citation before the report, and the report marks a citation that fails the check ([R13 of a review that reads related repositories](2026-12-09-related-repositories.requirements.md#r13-a-citation-of-a-related-tree-has-one-form-and-code-checks-it)).
 
 Code gives the part `response`, and no worker judges it. The part says what the request asks of its reader after the check. It has 2 values:
 
@@ -433,7 +433,7 @@ The block of a finding that the valuer did not get has no such field.
 - for the added information `already-stated`, the statement and its source
 - the value of a person, with its note and its time.
 
-The field is null for a finding that the valuer did not get. For a finding whose entry the engine refused, the field has no facts and no value from them. It gives the reason, and the value of a person when the ledger has one. Version 12 also has one field for the run. It says if the valuer gave an answer, and it gives the reason of a failure.
+The field is null for a finding that the valuer did not get. For a finding whose entry the engine refused, the field has no facts and no value from them. It gives the reason, and the value of a person when the ledger has one. Version 12 also has one field for the run. It says if the valuer gave an answer, and it gives the reason of a failure. The list of the citations of related repositories has one more kind of place, `valuer`.
 
 ### R13: A script counts what a review asks with the review value and without it
 
@@ -825,7 +825,7 @@ A model gives the 3 facts, and no verifier examines them. The principle permits 
 
 The proposal follows 3 of them: the notice, the data from the record, and the value of a person. The field of the report says that a model gave the facts and that no verifier examined them. A person can record a value that replaces the value of deep-review, and the record keeps both. Each count, verdict, severity and status of the report comes from the record as before.
 
-The proposal follows the condition of the sources in part. The record keeps each fact with its basis, and code checks that the quote of a statement exists in its source. Code does not check the basis of the actionability or of the part `check`, because such a check needs a judgment. This is a departure, and the origin of a finding has the same one for its basis.
+The proposal follows the condition of the sources in part. The record keeps each fact with its basis, and code checks that the quote of a statement exists in its source. Code does not check if a basis is true, also for the value `not-stated`, because such a check needs a judgment. It checks only a citation of a related repository in a basis. This is a departure, and the origin of a finding has the same one for its basis.
 
 ### V2: Principle 2, record before action
 
