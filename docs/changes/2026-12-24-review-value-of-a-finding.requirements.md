@@ -301,6 +301,8 @@ The valuer gives the part `check`. It answers one question: where is the evidenc
 
 Table 5. The 3 values of the part `check` of the action cost.
 
+The evidence can be in more than one place. The valuer then records the farthest place that a reader must open to see both the trigger and the wrong result. The order of the places is the order of R6. In the example of the payment service, the code that fails is in the cited lines. But only the payment service shows that the trigger occurs, so the value is `outside-fact` ([PD28](#pd28-the-part-check-is-the-farthest-place-of-the-evidence)).
+
 The part `check` does not say how sure the review is. It says what the reader of the request must have to see the defect. That is the cited lines, more code, or a fact from outside the repository.
 
 Evidence in a related repository that the run read has the value `other-code`. The basis then cites the line in the form that each worker uses for such a repository. Code checks that citation before the report, and the report marks a citation that fails the check ([R13 of a review that reads related repositories](2026-12-09-related-repositories.requirements.md#r13-a-citation-of-a-related-tree-has-one-form-and-code-checks-it)).
@@ -317,6 +319,8 @@ The record does not hold the size of the response. No worker judges how large th
 ### R6: When 2 values fit, the valuer records the value that gives the higher review value
 
 For each fact, the values have an order: `not-stated` before `already-stated`, `removes` before `limits`, and `cited-lines` before `other-code` before `outside-fact`. When 2 values of one fact fit, the valuer records the value that comes first, and it names the other value in the basis.
+
+This rule is for a doubt about the answer. For the part `check`, evidence in 2 places is not such a doubt, because R5 says which place counts.
 
 A wrong `low` costs more than a wrong `high`. With a wrong `low`, a later behavior does not tell the author of the change about a real defect. With a wrong `high`, the review asks as it asks before this change.
 
@@ -814,6 +818,12 @@ The proposal gave 2 other options. The first was the earlier form. The second wa
 On 2026-12-24 the author decided that an interruption of the valuer has the rule of each other worker. The run stops before its report, and the same command continues it after the cause is gone. The run then gets the facts.
 
 The other option was a record of the failure. The run then continues to its report with no review value, also after a limit of the provider. That option loses the facts of the run, and a person cannot record a value in such a run. The cost of the selected option is a later report, because of a record that no behavior uses.
+
+### PD28: The part `check` is the farthest place of the evidence
+
+On 2026-12-24 the author decided that the farthest place counts when the evidence of a finding is in more than one place. The value then says what the check costs the reader.
+
+The other option was the place of the wrong result alone. Then `outside-fact` is almost never recorded, and its cells of Table 6 have almost no use. The cost of the selected option is more findings with `outside-fact`, and thus possibly more findings with the value `low`. M1 counts the wrong ones.
 
 ## Against the vision note
 
