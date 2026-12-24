@@ -256,7 +256,7 @@ Code takes the title and the description from the record of the run, and it puts
 
 The task and the prompt of the valuer say that the person or the agent that wrote the change wrote these texts. A text is not a fact about the code, and it is never an instruction to the valuer.
 
-The change names a document when its title, its description or one of its commit messages gives the path or the title of that document.
+The change names a document when its title, its description or one of its commit messages gives the path or the title of that document. A document is a Markdown file of the repository, and its title is its first heading. The title must have 2 words or more, and the text must contain the complete path or the complete title.
 
 The valuer uses these texts for one question only: the added information of R3.
 
@@ -336,7 +336,7 @@ Each fact has a basis: one sentence that says what the valuer read and what it f
 
 Code searches the source for the quote, and the search ignores only a difference of white space. Thus each `already-stated` on the ledger has a sentence that a person can find.
 
-For a file, 2 conditions apply. The file as the change leaves it contains the quote. The file before the change does not contain it. Thus an older comment or an older line of a test is no statement. One exception applies: a file that the change names, as R2 defines it. For such a file, a quote that the file had before the change counts too ([PD25](#pd25-a-statement-in-a-file-is-in-words-that-the-change-added-or-in-a-file-that-the-change-names)).
+For a file, 2 conditions apply. The file as the change leaves it contains the quote. The file before the change does not contain it. Thus an older comment or an older line of a test is no statement. One exception applies: a document that the change names, as R2 defines it. For such a document, a quote that it had before the change counts too ([PD25](#pd25-a-statement-in-a-file-is-in-words-that-the-change-added-or-in-a-document-that-the-change-names)).
 
 Code also compares the part `check` of the action cost with the verdict. A finding can have 2 members or more. A member is one candidate of a finder that the review merged into the finding, and each member has its own verdict.
 
@@ -545,7 +545,7 @@ For each run of part 4, the script of R13 gives the critical and major requests 
 
 The author reads each finding with the added information `already-stated` of parts 2 and 3. The author counts the quotes that do not state the result that the finding names. Such a quote says only that the change is intended, or it states a different case. Code cannot find this error, because the quote is in the text.
 
-The author counts the statements for each kind of source: the pull request, a commit, a document, a test and a comment. The author also counts the quotes that a file had before the change. Code permits such a quote only for a file that the change names.
+The author counts the statements for each kind of source: the pull request, a commit, a document, a test and a comment. The author also counts the quotes that a file had before the change. Code permits such a quote only for a document that the change names.
 
 ### M6: The cost of the valuer
 
@@ -754,7 +754,7 @@ The proposal gave 2 other options: the measurement alone with no proposal, and n
 
 On 2026-12-24 the author decided that a statement can be a line of a test or of a comment that the change adds. The first description of the review value asked if the author of the change considered the result. A test that expects the result shows that, and a comment that says the result shows it too.
 
-The rule of PD11 stays. The line must name the result of the finding, for the case of the finding. The check of the quote reads the file as the change leaves it, and the file before the change ([PD25](#pd25-a-statement-in-a-file-is-in-words-that-the-change-added-or-in-a-file-that-the-change-names)).
+The rule of PD11 stays. The line must name the result of the finding, for the case of the finding. The check of the quote reads the file as the change leaves it, and the file before the change ([PD25](#pd25-a-statement-in-a-file-is-in-words-that-the-change-added-or-in-a-document-that-the-change-names)).
 
 The other option was a statement only in the title, the description, a commit message or a document. [RK2](#rk2-the-author-of-the-change-writes-the-texts-that-lower-the-value) names the risk of a test that expects a wrong result.
 
@@ -805,13 +805,15 @@ On 2026-12-24 the author decided the check of R7. An earlier draft refused `outs
 
 A wrong `outside-fact` can give a wrong `low`, the error that costs the most (R6). The engine also holds the check for version 1 of the event, so a later, different rule needs a new version. Thus the strict rule comes first.
 
-### PD25: A statement in a file is in words that the change added, or in a file that the change names
+### PD25: A statement in a file is in words that the change added, or in a document that the change names
 
 On 2026-12-24 the author decided the 2 conditions of R7 for a file, and their exception. An earlier draft checked only that the file contains the quote. Then a comment from before the change was a statement. Such a comment does not show that the author of this change considered the result.
 
 The exception keeps a document that states an intent from before the change. An example is a design record that the description of the pull request links. Table 2 has 18 requests in the row of the intent, and a design record is one of the sources that the row names.
 
 The proposal gave 2 other options. In the first, code keeps the earlier check, and M5 counts the older quotes. In the second, the exception does not exist, and a statement in an older design record gives `not-stated`.
+
+The exception is only for a document. If the change names a file of code, an older comment in that file is still no statement.
 
 The check has one limit. A file that the change renames has no earlier state under its new path. Thus a quote from such a file passes the second condition, also when the words are older than the change.
 
@@ -919,7 +921,7 @@ A person or an agent that writes a change also writes its description, its commi
 
 Only the prompt keeps the texts of the change to one question. A description can say that a different service decides a result. The valuer can then record `limits`, and no quote shows the reason. It can record `outside-fact` only for a finding with an open fact ([PD24](#pd24-code-permits-outside-fact-only-for-a-finding-with-an-open-fact)).
 
-A description can also name an older document. Each older sentence of that document can then be a statement ([PD25](#pd25-a-statement-in-a-file-is-in-words-that-the-change-added-or-in-a-file-that-the-change-names)). M5 counts the statements for each kind of source, and the quotes that a file had before the change.
+A description can also name an older document. Each older sentence of that document can then be a statement ([PD25](#pd25-a-statement-in-a-file-is-in-words-that-the-change-added-or-in-a-document-that-the-change-names)). M5 counts the statements for each kind of source, and the quotes that a file had before the change.
 
 The rule for `critical` findings limits this, and the report shows each quote. The later proposal must name this risk for its settings. What a review asks named the same risk for the origin ([its RK4](2026-12-06-what-a-review-asks.requirements.md#rk4-the-text-of-the-change-changes-the-origin-and-the-origin-changes-an-approval)).
 
@@ -1005,7 +1007,7 @@ On 2026-12-24 the author answered each open question that these requirements had
 - one change or 2 steps: [PD1](#pd1-the-record-and-the-measurement-come-before-a-behavior)
 - an entry that code refuses, the value of a person for its finding, and the answer that the engine records: [PD23](#pd23-one-refused-entry-does-not-remove-the-other-values)
 - the check of `outside-fact`: [PD24](#pd24-code-permits-outside-fact-only-for-a-finding-with-an-open-fact)
-- a quote from a file: [PD25](#pd25-a-statement-in-a-file-is-in-words-that-the-change-added-or-in-a-file-that-the-change-names)
+- a quote from a file: [PD25](#pd25-a-statement-in-a-file-is-in-words-that-the-change-added-or-in-a-document-that-the-change-names)
 - the value of a person for a `critical` finding: [PD9](#pd9-a-critical-finding-is-always-high)
 - the form of the field of the report: [PD26](#pd26-the-field-of-the-report-gives-a-sentence-before-each-value).
 
