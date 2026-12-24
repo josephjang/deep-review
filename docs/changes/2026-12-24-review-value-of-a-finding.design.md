@@ -132,13 +132,11 @@ The answer has no part `response`. Code reads that part from the decision ([TD14
 
 A source has a kind, `pull-request`, `commit` or `file`. A commit has the start of its hash. A file has its path and its part, `document`, `test` or `comment`.
 
-The phase checks each answer. One of these faults of the answer fails the attempt:
-
-- The answer does not match its schema.
-- An entry names a finding that the task does not have.
+The phase checks each answer. An answer that does not match its schema fails the attempt.
 
 One of these faults of an entry also fails a first attempt:
 
+- The entry names a finding that the task does not have.
 - A finding of the task has no entry, or it has 2 entries.
 - A basis is blank.
 - The added information `already-stated` has no quote or no source, or the added information `not-stated` has one.
@@ -147,7 +145,7 @@ One of these faults of an entry also fails a first attempt:
 - The source does not contain the quote, or a quote from a file fails a condition of R7.
 - The part `check` is `outside-fact`, and no member of the finding has a `PLAUSIBLE` verdict of the kind `fact`.
 
-On its last attempt, the unit does not fail for a fault of an entry. The phase records each entry with no fault. It records each other finding of the task in a list `refused`, with the reason ([TD15](#td15-on-its-last-attempt-the-valuer-keeps-each-valid-entry)).
+On its last attempt, the unit does not fail for a fault of an entry. The phase records each entry with no fault. It drops an entry for a finding that the task does not have, and the log of the run says so. It records each other finding of the task in a list `refused`, with the reason ([TD15](#td15-on-its-last-attempt-the-valuer-keeps-each-valid-entry)).
 
 The check of the quote uses `holds` of `src/related/names.ts`, which this change exports, with the same texts that the task gave. For a source of the kind `file`, the check is new code. The phase asks `changeFileStates` only for a path that `sourcePath` accepted, because git gives an error for a path outside the repository. `changeFileStates` gives it the file at the base and the file as the change leaves it, and it reads 1 MiB of a file at most. The quote must be in the second text. It must not be in the first text, unless the file is a document that the change names ([TD16](#td16-the-change-names-a-document-by-its-path-or-by-its-first-heading)). The entry records if the first text had the quote, so M5 reads that count from the ledger.
 
@@ -384,7 +382,7 @@ A test makes sure of R1 with a run of 5 findings. The decider gave a `fix` to th
 
 A test fails the valuer 2 times. The run completes, the ledger has `values.failed`, and the report says that no worker judged the review value. Each other part of the report is the same as in a run with no valuer. The top of the report, the list `notExamined`, the task of the writer and the texts of `publish` are the same too. A second test reaches the budget of the run before the valuer starts, and the run records `values.failed` with that reason. They make sure of R9.
 
-A third test gives a fault in one entry on each of the 2 attempts. The ledger has `values.recorded` with the other entries, and the finding of the fault is in the list `refused` with the reason. The ledger has no `values.failed`. The report gives the fifth start of R11 for that finding.
+A third test gives a fault in one entry on each of the 2 attempts. The ledger has `values.recorded` with the other entries, and the finding of the fault is in the list `refused` with the reason. The ledger has no `values.failed`. In the same answer, an entry for a finding that the task does not have changes nothing. The report gives the fifth start of R11 for that finding.
 
 A fourth test stops the valuer at a limit of the provider after the writer gave its answer. The run stops with the blocker `worker-failed`, and it has none of the 2 events. The same command then completes the run. When that command reaches the budget before the valuer starts, the run records `values.failed`, and `notExamined` is the same as with no valuer. A fifth test has a lost worker first and an answer with one fault second, with the same result.
 
