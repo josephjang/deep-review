@@ -125,7 +125,7 @@ The answer of the valuer has one entry for each finding of the task. An entry ha
 
 The answer has no part `response`. Code reads that part from the decision ([TD14](#td14-code-reads-the-part-response-from-the-demand-as-decided)).
 
-A source has a kind, `pull-request`, `commit` or `file`. A commit has the start of its hash, and a file has its path.
+A source has a kind, `pull-request`, `commit` or `file`. A commit has the start of its hash. A file has its path and its part, `document`, `test` or `comment`.
 
 The phase checks each answer. One of these faults of the answer fails the attempt:
 
@@ -137,12 +137,14 @@ One of these faults of an entry also fails a first attempt:
 - A finding of the task has no entry, or it has 2 entries.
 - A basis is blank.
 - The added information `already-stated` has no quote or no source, or the added information `not-stated` has one.
+- The quote has fewer characters than `shortestQuote` or more than `maxQuoteLength`, the 2 limits of the namer.
+- The path of a file is no path that `sourcePath` of `src/related/paths.ts` accepts, or the part is `document` and `documentPath` does not accept the path.
 - The source does not contain the quote, or a quote from a file fails a condition of R7.
 - The part `check` is `outside-fact`, and no member of the finding has a `PLAUSIBLE` verdict of the kind `fact`.
 
 On its last attempt, the unit does not fail for a fault of an entry. The phase records each entry with no fault. It records each other finding of the task in a list `refused`, with the reason ([TD15](#td15-on-its-last-attempt-the-valuer-keeps-each-valid-entry)).
 
-The check of the quote uses `holds` of `src/related/names.ts`, which this change exports, with the same texts that the task gave. For a source of the kind `file`, the check is new code. `changeFileStates` gives it the file at the base and the file as the change leaves it. The quote must be in the second text. It must not be in the first text, unless the file is a document that the change names ([TD16](#td16-the-change-names-a-document-by-its-path-or-by-its-first-heading)). The entry records if the first text had the quote, so M5 reads that count from the ledger.
+The check of the quote uses `holds` of `src/related/names.ts`, which this change exports, with the same texts that the task gave. For a source of the kind `file`, the check is new code. The phase asks `changeFileStates` only for a path that `sourcePath` accepted, because git gives an error for a path outside the repository. `changeFileStates` gives it the file at the base and the file as the change leaves it, and it reads 1 MiB of a file at most. The quote must be in the second text. It must not be in the first text, unless the file is a document that the change names ([TD16](#td16-the-change-names-a-document-by-its-path-or-by-its-first-heading)). The entry records if the first text had the quote, so M5 reads that count from the ledger.
 
 The reducer checks each of these rules again, except the rules of the quote, because the ledger does not hold the texts of the change.
 
@@ -363,7 +365,7 @@ A test reads the rubric of the valuer and holds its values to the lists of the v
 
 The section "The answer and its checks" lists the faults. For each fault, one test gives an answer with that fault to the phase on a first attempt, and the attempt fails. A second test gives the same fault to the reducer as an event, except for the quote. They make sure of R7.
 
-The quote has tests for each kind of source. For a file, one quote is new in the change, and the phase accepts it. A second quote is from before the change, and the phase refuses it. The phase accepts that second quote when the file is a document that the change names by its path, by a link of GitHub or by its first heading. A heading of one word does not name the document, and `docs/README.md` does not name `README.md`. The phase refuses an older comment of a file of code, also when a commit message gives the path of that file.
+The quote has tests for each kind of source. They also give a quote that is too short, a quote that is too long, an absolute path and a path with `..`. Each of them fails the entry, and none stops the engine. For a file, one quote is new in the change, and the phase accepts it. A second quote is from before the change, and the phase refuses it. The phase accepts that second quote when the file is a document that the change names by its path, by a link of GitHub or by its first heading. A heading of one word does not name the document, and `docs/README.md` does not name `README.md`. The phase refuses an older comment of a file of code, also when a commit message gives the path of that file.
 
 The tests of `outside-fact` have a member of each kind of `unconfirmed`. They also have a member with a verdict of version 2, which has no such field.
 

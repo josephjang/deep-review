@@ -332,9 +332,11 @@ A wrong `low` costs more than a wrong `high`. With a wrong `low`, a later behavi
 
 ### R7: Each fact has a basis, and code checks what it can
 
-Each fact has a basis: one sentence that says what the valuer read and what it found. For the value `already-stated`, the valuer also gives the statement, word for word, and its source. A source is the title or the description of the pull request, a commit, or a file of the repository.
+Each fact has a basis: one sentence that says what the valuer read and what it found. For the value `already-stated`, the valuer also gives the statement, word for word, and its source. A source is the title or the description of the pull request, a commit, or a file of the repository. For a file, the valuer also says if the words are in a document, a test or a comment.
 
-Code searches the source for the quote, and the search ignores only a difference of white space. Thus each `already-stated` on the ledger has a sentence that a person can find.
+Code searches the source for the quote, and the search ignores only a difference of white space. A quote has 3 characters or more that are not white space, and 300 characters at most. Thus each `already-stated` on the ledger has words that a person can find.
+
+A line of code that is no test and no comment is not a statement, because the line can be the defect itself. The prompt says so. Code cannot separate such a line from a comment, and M5 counts this error.
 
 For a file, 2 conditions apply. The file as the change leaves it contains the quote. The file before the change does not contain it. Thus an older comment or an older line of a test is no statement. One exception applies: a document that the change names, as R2 defines it. For such a document, a quote that it had before the change counts too ([PD25](#pd25-a-statement-in-a-file-is-in-words-that-the-change-added-or-in-a-document-that-the-change-names)).
 
@@ -544,7 +546,7 @@ For each run of part 4, the script of R13 gives the critical and major requests 
 
 ### M5: Quotes that do not state the result
 
-The author reads each finding with the added information `already-stated` of parts 2 and 3. The author counts the quotes that do not state the result that the finding names. Such a quote says only that the change is intended, or it states a different case. Code cannot find this error, because the quote is in the text.
+The author reads each finding with the added information `already-stated` of parts 2 and 3. The author counts the quotes that do not state the result that the finding names. Such a quote says only that the change is intended, it states a different case, or it is a line of plain code. Code cannot find this error, because the quote is in the text.
 
 The author counts the statements for each kind of source: the pull request, a commit, a document, a test and a comment. The author also counts the quotes that a file had before the change. Code permits such a quote only for a document that the change names.
 
