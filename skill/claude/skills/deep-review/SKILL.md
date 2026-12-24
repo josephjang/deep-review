@@ -208,6 +208,19 @@ Bash tool from then on.
    request gets the origin, so the user need not give it again there. It
    edits nothing, so offer nothing to commit. Exit code 2: show stderr
    verbatim and stop.
+   When the user gives their own review value of a finding, `high` or
+   `low`, run this from the repository and wait for it to exit:
+
+   node "${CLAUDE_PLUGIN_ROOT}/engine/main.mjs" answer --run <run> --finding <number> --review-value <value>
+
+   with the run and the finding's number as the brief shows them, and
+   `--note <text>` with what the user said beyond the value. Run it only
+   for a review value that the user states, and never choose one for
+   them. Exit code 0: the first line of stdout says that the review
+   value is recorded, and the block of the finding and the report's path
+   follow: show them. The review value changes nothing that the review
+   asks, and a later review does not get it. It edits nothing, so offer
+   nothing to commit. Exit code 2: show stderr verbatim and stop.
 7. Exit code 2: the run is blocked or was refused, and stderr ends with
    the blocker and the operator's action. Show both verbatim in a code
    block and stop, with no account of your own of what the run did,

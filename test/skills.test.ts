@@ -150,6 +150,16 @@ describe('the skill texts', () => {
       assert.ok(read('src/command.ts').includes("'risk'"), 'a flag of answer');
     });
 
+    it(`${name}: records the user's own review value of a finding with answer --review-value, and chooses none (R17 of the review value of a finding)`, () => {
+      const text = skillText(path);
+      assert.ok(text.includes(`${engineDirectoryName}/${engineBundleName}" answer --run <run> --finding <number> --review-value <value>`), 'the answer subcommand of the same bundle');
+      assert.match(text, /When the user gives their own review value of a finding, `high` or\s+`low`, run this from the repository/);
+      assert.match(text, /Run it only\s+for a review value that the user states, and never choose one for\s+them\./);
+      assert.match(text, /the first line of stdout says that the review\s+value is recorded, and the block of the finding and the report's path\s+follow: show them\. The review value changes nothing that the review\s+asks, and a later review does not get it\. It edits nothing, so offer\s+nothing to commit\./);
+      assert.ok(text.indexOf('--origin <value>') < text.indexOf('--review-value <value>') && text.indexOf('--review-value <value>') < text.indexOf('Exit code 2: the run is blocked'), 'in the step of the answers');
+      assert.ok(read('src/command.ts').includes("'review-value'"), 'a flag of answer');
+    });
+
     // R9, R15 of the configuration: the engine applies the default scope, and the skill names a scope only when the user does.
     it(`${name}: gives a scope flag only for a scope the user names, and leaves the rest to the engine's configuration`, () => {
       const text = skillText(path);
@@ -343,7 +353,7 @@ describe('the skill texts', () => {
     // A rule matches the command text as Claude writes it, quotes included, so every command of the skill starts with the rules' text before its `*`.
     const prefix = engine.slice(0, -1);
     const commands = text.split('\n').filter((line) => line.trimStart().startsWith('node '));
-    assert.equal(commands.length, 7, 'status, config show, review, commit, answer, answer --risk and answer --origin');
+    assert.equal(commands.length, 8, 'status, config show, review, commit, answer, answer --risk, answer --origin and answer --review-value');
     for (const command of commands) assert.ok(command.trimStart().startsWith(prefix), `${command.trim()} is a command the rules approve`);
     assert.ok(text.includes(`${engineDirectoryName}/${engineBundleName}`));
     // The host picks the shell tool, and both are approved; the skill names one only for the fault of the Store PowerShell, where the PowerShell tool cannot check a command (R12).
