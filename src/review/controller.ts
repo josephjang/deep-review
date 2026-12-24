@@ -59,7 +59,7 @@ import { runCheck } from './checks/run.ts';
 import { gitContent } from './content.ts';
 import { existingUserRulesFiles, reviewerAuthorship } from './conventions.ts';
 import { drifted, expectedTreeOf, findDrift, phaseCheck, restoredFiles, worktreeChecked, writeBack, type DriftFound, type RestoredFile } from './drift.ts';
-import { checkRanEvent, writtenVersion } from './event-versions.ts';
+import { checkRanEvent, citedVersion, writtenVersion } from './event-versions.ts';
 import { droppedExplanation } from './explanation.ts';
 import { isFile, sameDirectory } from '../paths.ts';
 import { ReviewRefusedError } from './errors.ts';
@@ -1303,8 +1303,7 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
             if (cited.length > 0) {
               const missed = cited.filter((citation) => citation.result !== 'found').length;
               log(`phase report: ${String(cited.length)} citation${cited.length === 1 ? '' : 's'} of related trees checked${missed === 0 ? '' : `, ${String(missed)} not found as written`}`);
-              // Version 1 has no place in a text of the valuer, so a run with no such citation keeps the record that an older engine reads (TD17 of the review value of a finding).
-              state = append(checkpoint, state, [{ kind: 'related.cited', version: cited.some((citation) => citation.place.kind === 'valuer') ? 2 : 1, payload: { citations: cited } }]);
+              state = append(checkpoint, state, [{ kind: 'related.cited', version: citedVersion(cited), payload: { citations: cited } }]);
             }
           }
           // One patch per revision of the run (R13 of the fix pass).

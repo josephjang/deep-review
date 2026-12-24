@@ -5,9 +5,11 @@
  * phases it knew before. A run that never enters a later phase then holds
  * no event an older engine cannot read. Adding a phase is one row of
  * `phaseVersions`, and adding a carried word one row of `carriedVersions`.
+ * The citations of related trees name no phase, and their version comes
+ * from the schemas of the event registry by the same rule (`citedVersion`).
  */
 import type { NewEvent } from '../checkpoint/checkpoint.ts';
-import type { CheckRan } from '../checkpoint/events.ts';
+import { eventRegistry, type CheckRan, type RelatedCited } from '../checkpoint/events.ts';
 import type { AttemptFault, Phase, worktreeMoments } from './vocabulary.ts';
 
 /** The kinds whose version a writer asks for here. */
@@ -75,4 +77,17 @@ export function writtenVersion<K extends VersionedKind>(kind: K, phases: readonl
 export function checkRanEvent({ skipReason, ...ran }: CheckRan): NewEvent {
   const version = writtenVersion('check.ran', [ran.phase]);
   return { kind: 'check.ran', version, payload: version < 4 ? ran : { ...ran, skipReason } };
+}
+
+/**
+ * The version to write a `related.cited` of `citations` at: the oldest one
+ * whose schema accepts them. Version 1 has no place in a text of the
+ * valuer, so a run with no such citation keeps the record that an older
+ * engine reads (TD17 of the review value of a finding), and a later kind of
+ * place gets the version that first holds it. Citations that no version
+ * accepts get the newest, whose schema then refuses the append.
+ */
+export function citedVersion(citations: RelatedCited['citations']): number {
+  const versions = Object.entries(eventRegistry['related.cited']).map(([version, { schema }]) => ({ version: Number(version), schema })).sort((a, b) => a.version - b.version);
+  return (versions.find(({ schema }) => schema.safeParse({ citations }).success) ?? versions.at(-1)!).version;
 }
