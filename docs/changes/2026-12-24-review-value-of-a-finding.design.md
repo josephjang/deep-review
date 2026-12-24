@@ -47,7 +47,7 @@ The phase `finders` shows how a second kind of unit joins a phase. When `review.
 
 `shellless` in `src/review/phases.ts` names the units that get no shell on a runtime that can withhold one: each unit of the phases `explanation` and `related`. Each other worker of a read-only phase gets a shell, and it gets read-only access to the repository. A worker with no shell keeps the tools that read and search files. Claude Code can withhold a shell, and Codex cannot.
 
-Five places take each unit of the phase `explanation` for the writer. Three are in `src/review/steps.ts`: `degradationOf`, the read of a recorded degradation, and the degradations of the budget. Two are in `src/review/phases.ts`: the commit messages of the task, and `writerLaunchOf`.
+Seven places take each unit of the phase `explanation` for the writer. Three are in `src/review/steps.ts`: `degradationOf`, the read of a recorded degradation, and the degradations of the budget. Four are in `src/review/phases.ts`: the commit messages of the task, `writerLaunchOf`, `taskFor` and `contributionEvent`. The type check finds none of the 7.
 
 ### The texts of the change
 
@@ -91,7 +91,7 @@ The unit of the writer is first in the list of the phase. Thus the writer starts
 
 The unit of the valuer gets read-only access, and it gets no shell where the runtime can withhold one ([TD8](#td8-the-valuer-gets-no-shell-where-the-runtime-can-withhold-one)). `shellless` already names each unit of the phase `explanation`, so it does not change.
 
-The 5 places that take a unit of the phase `explanation` for the writer read the role of the unit with this change. Thus a failure of the valuer does not record a degradation of the explanation, and the valuer does not get the task of the writer.
+The 7 places that take a unit of the phase `explanation` for the writer read the role of the unit with this change. The step `degrade` of `src/review/controller.ts` gets a case for `values.failed`, and the schema of the answer follows the role. Thus a failure of the valuer does not record a degradation of the explanation, and the valuer does not get the task of the writer.
 
 A failure of the valuer does not stop the run. An attempt fails when the worker gives no answer, or when the phase refuses the answer. When the unit fails 2 times, the engine records `values.failed` with the reason, and the run continues. When the budget of the run does not permit the unit, the engine records the same event with that reason. The report then says that no worker judged the review value.
 
