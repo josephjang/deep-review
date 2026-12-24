@@ -726,7 +726,7 @@ export type ReviewValueTable = Readonly<Record<Exclude<Severity, 'critical'>, Re
  * Table 6 of the review value of a finding (R8, TD5): the value of a
  * `major` or `minor` finding whose result no text of the change states.
  * The 2 rules before the table, for a critical finding and for one whose
- * result the change already states, are code in `reviewValueOf`. The
+ * result the change already states, are code in `valueOfFacts`. The
  * ledger holds the facts, so a changed cell needs no new event.
  */
 export const reviewValueTable: ReviewValueTable = {
