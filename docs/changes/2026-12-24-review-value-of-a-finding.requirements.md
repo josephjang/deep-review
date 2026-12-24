@@ -456,7 +456,7 @@ For a finding whose entry the engine refused, the object gives the reason in pla
 
 The object also gives 2 sets of counts for the run. The first set is the run as it is: the critical and major requests, and the conditions of an approval for each approving policy. These are the 7 conditions that use the ledger, as `npm run approval-of` gives them.
 
-The second set counts each `low` finding as a `minor` finding. It uses the value that code reads from the facts, and not a value of a person. The difference between the 2 sets is an estimate of what a later behavior can change. The object gives each count also for each value of the part `response`.
+The second set counts each `low` finding as a `minor` finding. A finding that the fix of a `low` finding removes counts as a `minor` finding too, because it has no request of its own. The set uses the value that code reads from the facts, and not a value of a person. The difference between the 2 sets is an estimate of what a later behavior can change. The object gives each count also for each value of the part `response`.
 
 The script also takes the answer of a replay (R14) in place of the recorded answer. With such an answer, it also reads a run that has no valuer. It also takes a file with a different table in place of Table 6. A different table changes the cells only, and the 2 rules before the table stay.
 
@@ -722,6 +722,8 @@ The script of R13 needs one rule for its second set of counts. The rule is that 
 The outside step did the same thing with a different method: it lowered 91 requests to minor. But it changed the severity, and this rule does not. The rule is a calculation for the measurement. The later proposal decides what a setting does.
 
 The second set uses the severity `minor` in each place where the engine reads the severity. One such place is the setting `findings.existing.minor`. Thus a `low` finding with the origin `existing` can get a different demand in the second set, and the object marks each such finding.
+
+A setting of what a review asks leaves a finding and each finding that its fix removes together, or it leaves none of them. The second set follows that rule.
 
 ### PD17: No setting starts or stops the valuer
 
