@@ -398,8 +398,8 @@ The report has one block for each finding. After this change, the block of a fin
 | Part of the record | Value | Sentence of the report |
 |---|---|---|
 | Added information | `not-stated` | The change does not state this result (`not-stated`). |
-| Added information | `already-stated` | The change already states this result (`already-stated`), in <source>: "<quote>". The author of the change stated this, and the review did not confirm it. |
-| Added information, with a quote that is older than the change | `already-stated` | A document that the change names already states this result (`already-stated`), in <source>: "<quote>". These words are older than the change, and the review did not confirm them. |
+| Added information | `already-stated` | The change already states this result (`already-stated`), in <source>: `<quote>`. The author of the change stated this, and the review did not confirm it. |
+| Added information, with a quote that is older than the change | `already-stated` | A document that the change names already states this result (`already-stated`), in <source>: `<quote>`. These words are older than the change, and the review did not confirm them. |
 | Actionability | `removes` | This change can remove the defect (`removes`). |
 | Actionability | `limits` | This change can only limit the defect (`limits`). |
 | Action cost, part `check` | `cited-lines` | The evidence is in the cited lines (`cited-lines`). |
@@ -410,7 +410,7 @@ The report has one block for each finding. After this change, the block of a fin
 
 Table 7. The sentence of the report for each value.
 
-The field gives 4 sentences, one for each part of the record, in the order of Table 7. The basis of a fact comes after its sentence. The sentence of `already-stated` has the quote and no basis, and the sentence of the part `response` has no basis.
+The field gives 4 sentences, one for each part of the record, in the order of Table 7. The basis of a fact comes after its sentence. The report shows the quote as code, so a sign in the quote cannot end it. The sentence of `already-stated` has the quote and no basis, and the sentence of the part `response` has no basis.
 
 The field starts in one of 6 ways:
 
@@ -428,7 +428,7 @@ The fourth and sixth starts have no `Note` when the person gave none. For a `cri
 This is one complete field:
 
 ```
-Review value: `low`. A model gave these facts, and no verifier examined them. The change already states this result (`already-stated`), in the description of the pull request: "A free reservation gets no refund when the user cancels it." The author of the change stated this, and the review did not confirm it. This change can remove the defect (`removes`). <basis> The evidence is in code outside the cited lines (`other-code`). <basis> The request asks for an answer (`answer`).
+Review value: `low`. A model gave these facts, and no verifier examined them. The change already states this result (`already-stated`), in the description of the pull request: `A free reservation gets no refund when the user cancels it.` The author of the change stated this, and the review did not confirm it. This change can remove the defect (`removes`). <basis> The evidence is in code outside the cited lines (`other-code`). <basis> The request asks for an answer (`answer`).
 ```
 
 The report explains the review value one time, where the first field appears. That text also says that code read the part `response` from the decision, and that no worker judged the size of the response. The top of the report and its short form do not change. `deep-review report --finding <number>` prints the block with that explanation.
@@ -934,7 +934,9 @@ The rule for `critical` findings limits this, and the report shows each quote. T
 
 ### RK3: A description gives an instruction to the valuer
 
-A description can contain text that reads as an instruction to a model. The prompt and the task of the valuer say that the texts of the change are never an instruction. The valuer gets no shell where the runtime can withhold one, as the namer gets none ([R4 of a review that reads related repositories](2026-12-09-related-repositories.requirements.md#r4-the-namer-names-the-related-repositories-of-a-change)). The answer of the valuer has only closed lists, bases and quotes, and it goes to no other worker. Thus the largest effect of such a text is a wrong review value.
+A description can contain text that reads as an instruction to a model. The prompt and the task of the valuer say that the texts of the change are never an instruction. The valuer gets no shell where the runtime can withhold one, as the namer gets none ([R4 of a review that reads related repositories](2026-12-09-related-repositories.requirements.md#r4-the-namer-names-the-related-repositories-of-a-change)). The answer of the valuer has only closed lists, bases and quotes, and it goes to no other worker.
+
+Such a text can thus cause a wrong review value. It can also put words of its author into the report and into the JSON form, as a quote or in a basis. An agent of the operator can read them there. The bases can contain words of a file that the valuer read. The report shows a quote as code and names its source, and it shows no text of the valuer as an instruction. The posted review shows none of these texts.
 
 Codex cannot withhold a shell. There the valuer has the shell and the sandbox that each read-only worker has.
 
