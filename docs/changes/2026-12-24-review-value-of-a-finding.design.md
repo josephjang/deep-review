@@ -94,7 +94,7 @@ The 5 places that take a unit of the phase `explanation` for the writer read the
 
 A failure of the valuer does not stop the run. An attempt fails when the worker gives no answer, or when the phase refuses the answer. When the unit fails 2 times, the engine records `values.failed` with the reason, and the run continues. When the budget of the run does not permit the unit, the engine records the same event with that reason. The report then says that no worker judged the review value.
 
-An interruption is not a failure of the unit. Examples are a worker that the engine lost and a kill from outside. As for each other unit, the run then stops with the blocker `worker-failed`, and the next run gives the unit new attempts. This change keeps that rule.
+An interruption is not a failure of the unit. Its causes are a limit of the provider, a worker that the engine lost, and a kill from outside. A limit blocks the phase at once. A unit with no attempt left and with an interruption among its failures blocks the phase too. The run then stops with the blocker `worker-failed`, and the same command gives the unit new attempts. This is the rule of each other unit, and this change keeps it (PD27 of the requirements).
 
 The line of a failure is only in `coveredSection` of `src/review/report.ts`, the section that says what the review did not examine. The list `notExamined` of the brief does not get it. The top of the report, the short form, the task of the writer and the posted review read that list. R9 and R15 keep them as they are.
 
@@ -302,6 +302,8 @@ The other option was a copy of the part in `values.recorded`. A copy on the ledg
 
 This is PD23 of the requirements. The writer has a rule of the same kind. If its unit has an attempt left, the engine refuses an answer with a part that fails a check. On the last attempt, the engine drops that part and keeps the others (`refuseOnFailure` in `src/review/explanation.ts`). `degradesOnNextFailure` in `src/review/steps.ts` says if a unit is on its last attempt, and the check of the valuer reads it too.
 
+After an interruption, a fault of the unit blocks the phase and records no degradation. Thus `degradesOnNextFailure` is false, and the phase refuses an answer with a fault in one entry. The run stops, and the same command gives the unit 2 new attempts. The writer has the same rule.
+
 The phase records only the answer of the last attempt. If that attempt gives no answer that code can read, the engine records `values.failed`, also when the first answer had valid entries.
 
 The writer has a wider rule. It takes each part of its explanation from the first answer that passed the checks for that part. It does so also when its last attempt gives no answer. `earlierAnswers` and `mergeAnswers` in `src/review/explanation.ts` do this. The engine keeps the answer of a failed attempt in the evidence store, so the valuer can use the same rule.
@@ -361,6 +363,8 @@ A test makes sure of R1 with a run of 5 findings. The decider gave a `fix` to th
 A test fails the valuer 2 times. The run completes, the ledger has `values.failed`, and the report says that no worker judged the review value. Each other part of the report is the same as in a run with no valuer. The top of the report, the list `notExamined`, the task of the writer and the texts of `publish` are the same too. A second test reaches the budget of the run before the valuer starts, and the run records `values.failed` with that reason. They make sure of R9.
 
 A third test gives a fault in one entry on each of the 2 attempts. The ledger has `values.recorded` with the other entries, and the finding of the fault is in the list `refused` with the reason. The ledger has no `values.failed`. The report gives the fifth start of R11 for that finding.
+
+A fourth test stops the valuer at a limit of the provider after the writer gave its answer. The run stops with the blocker `worker-failed`, and it has none of the 2 events. The same command then completes the run. A fifth test has a lost worker first and an answer with one fault second, with the same result.
 
 ### T6: No other part reads the review value
 
