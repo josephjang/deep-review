@@ -199,7 +199,7 @@ The command accepts a finding of the list `refused`, and it accepts `low` for a 
 
 `scripts/value-of.ts` and a file under `src/replay/` read a copy of the ledger, as `place-of` does. The script takes `--checkpoint <dir>` and `--run <id>`. For the first set of counts, it calls the code of `approval-of` for each approving policy.
 
-For the second set, the script makes a copy of the review state in memory. In the copy, each finding whose facts give `low` has the severity `minor`. A value of a person does not change the copy, and a finding of the list `refused` keeps its severity. The script calls the same code on the copy. That code also selects the setting `findings.existing.minor` for such a finding, and the object marks each finding whose demand differs between the 2 sets. Thus the second set uses the real rules of the demand and of the approval, and the script has no rules of its own.
+For the second set, the script makes a copy of the review state in memory. In the copy, each finding whose facts give `low` has the severity `minor`. Each finding that the decider left as superseded by such a finding has the severity `minor` too. A value of a person does not change the copy, and a finding of the list `refused` keeps its severity. The script calls the same code on the copy. That code also selects the setting `findings.existing.minor` for such a finding, and the object marks each finding whose demand differs between the 2 sets. Thus the second set uses the real rules of the demand and of the approval, and the script has no rules of its own.
 
 `--values <file>` gives one answer of a replay in place of `values.recorded`. With it, the script also reads a run that has no `valueStep`. `--table <file>` gives a table in place of the table of the engine. The script prints one JSON object: each finding with the data of R13, the part `response` and its demand, and the 2 sets of counts.
 
@@ -406,7 +406,7 @@ Each older golden fixture opens and folds under the new engine. A test continues
 
 ### T10: The scripts
 
-A test runs `value-of` on a fixture with a `low` major finding. The first set of counts has one major request, and the second set has none. With the policy `minor-ok`, none of the 7 conditions of the second set prevents an approval. The test also gives a table from a file and the answer of a replay. It gives that answer also for a run with no `valueStep`.
+A test runs `value-of` on a fixture with a `low` major finding. The first set of counts has one major request, and the second set has none. With the policy `minor-ok`, none of the 7 conditions of the second set prevents an approval. In a second fixture, the `low` finding also removes a major finding, and the result is the same. The test also gives a table from a file and the answer of a replay. It gives that answer also for a run with no `valueStep`.
 
 A second test builds the task of the replay from a recorded run. It holds that task to the task of the phase for the same record.
 
