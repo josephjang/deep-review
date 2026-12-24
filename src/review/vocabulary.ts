@@ -53,11 +53,13 @@ export function roleOfAngle(angle: Angle): 'triage' | FinderRole {
  * repositories), every angle's role, the `assessor`, which runs beside the finders (R1 of the
  * risk of a change), the later read-only phases', the decision step's
  * `decider`, the explanation's `writer` (TD8 of the review on the pull
- * request), the fix pass's `fixer`, which runs the fixes, the repair and
- * an answer pass, and the documentation step's `documentation` (PD8 of
- * the documentation step). The role policy must name exactly these.
+ * request), the `valuer`, which runs beside the writer (R1 of the review
+ * value of a finding), the fix pass's `fixer`, which runs the fixes, the
+ * repair and an answer pass, and the documentation step's `documentation`
+ * (PD8 of the documentation step). The role policy must name exactly
+ * these.
  */
-export const reviewRoles = ['surveyor', 'namer', ...angles.map(roleOfAngle), 'assessor', 'deduplication', 'verifier', 'sweep', 'merge-rank', 'decider', 'writer', 'fixer', 'documentation'] as const;
+export const reviewRoles = ['surveyor', 'namer', ...angles.map(roleOfAngle), 'assessor', 'deduplication', 'verifier', 'sweep', 'merge-rank', 'decider', 'writer', 'valuer', 'fixer', 'documentation'] as const;
 export type ReviewRole = (typeof reviewRoles)[number];
 
 /** Whether a review role is one of the nine finders'. */
@@ -170,9 +172,11 @@ export const budgetDegradingPhases = ['fixes', 'documentation', 'repair'] as con
  * Whether a phase degrades at the run budget instead of blocking: an
  * editing phase of `budgetDegradingPhases`, whose units are left not
  * attempted, or the explanation, which records each part that no answer
- * of its writer passed as dropped, so a step that decides nothing never
- * holds the report back (R18 of the review on the pull request). Every
- * other phase blocks at the budget.
+ * of its writer passed as dropped, and that no worker judged the review
+ * value when its valuer did not answer, so a step that decides nothing
+ * never holds the report back (R18 of the review on the pull request; R9
+ * of the review value of a finding). Every other phase blocks at the
+ * budget.
  */
 export const isBudgetDegradingPhase = (phase: Phase): boolean => phase === 'explanation' || (budgetDegradingPhases as readonly string[]).includes(phase);
 

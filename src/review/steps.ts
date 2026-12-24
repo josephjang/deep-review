@@ -14,6 +14,7 @@ import { isAnswered, isUnverified, poolCandidates, stoppedAtLimit, type ReviewSt
 import { carriesJudgments } from '../checkpoint/settings-state.ts';
 import { waitsForReaders } from '../checkpoint/related-state.ts';
 import { lastSurvey } from '../checkpoint/survey-state.ts';
+import { findingsToValue } from '../checkpoint/value-state.ts';
 import { settledByFlagsOnly, unsettledKinds, type CheckSettings } from './checks/discover.ts';
 import { resolveChecks, type UnavailableCheck } from './survey.ts';
 import { planFixes, planSecondRound, type FixPlan, type SecondRoundPlan } from './fixes.ts';
@@ -39,6 +40,7 @@ import {
   surveyWorkerFailedAction,
   surveyWorkerFailedActions,
   unitName,
+  valueUnitKey,
   type BaseSkipReason,
   type CheckKind,
   type CheckPhase,
@@ -62,6 +64,9 @@ export interface Unit {
 /** Whether a unit is the assessor's, the one unit of the finders' phase whose key is no angle (TD1 of the risk of a change). Every reader of a `finders` unit's key asks this first. */
 export const isAssessorUnit = (unit: Pick<Unit, 'role'>): boolean => unit.role === 'assessor';
 
+/** Whether a unit is the valuer's, the second unit of the explanation's phase, beside the writer's (TD1 of the review value of a finding). Every reader of an `explanation` unit asks this first, since the two answer in different schemas and record different events. */
+export const isValuerUnit = (unit: Pick<Unit, 'role'>): boolean => unit.role === 'valuer';
+
 /** What the controller knows that the ledger does not. */
 export interface Live {
   /** The unit names (`phase:key`) whose worker this engine has in flight, launched or about to be. */
@@ -76,7 +81,7 @@ export interface Live {
   readonly claimsLost: string | null;
 }
 
-/** What a degrading role records for a unit that failed twice: its angle not run, the run's assessment failed, its group unverified, its batch's findings not attempted, the run going on without its survey, or the explanation with each part no answer passed dropped. */
+/** What a degrading role records for a unit that failed twice: its angle not run, the run's assessment failed, its group unverified, its batch's findings not attempted, the run going on without its survey, the explanation with each part no answer passed dropped, or no worker's facts for the review value. */
 type DegradationTarget =
   | { readonly kind: 'survey.failed' }
   | { readonly kind: 'angle.failed'; readonly angle: string }
@@ -84,6 +89,7 @@ type DegradationTarget =
   | { readonly kind: 'group.unverified'; readonly phase: VerificationPhase; readonly groupId: string }
   | { readonly kind: 'unit.unattempted'; readonly phase: EditingPhase; readonly key: string; readonly cause: 'failures' | 'budget' }
   | { readonly kind: 'explanation.dropped' }
+  | { readonly kind: 'values.failed' }
   | { readonly kind: 'related.failed' };
 
 /** A degradation the planner asks for: the event that records a unit exhausted under a degrading role, or one the run budget stopped, with the reason. The controller builds each event; the explanation's from the evidence store and the commits of the run (`droppedExplanation`). */
@@ -168,7 +174,7 @@ export function secondRoundOf(review: ReviewState): SecondRoundPlan {
   return planSecondRound(fix.plan, (id) => lastAnswerOf(fix, id)?.finding ?? null, batchSize, claimsOfRound(fix, 1));
 }
 
-/** The units of a phase (R2; R1, R11, R18, R21 of the fix pass; R5 of answers; R1 of the documentation step; R18 of the review on the pull request; R1 of the risk of a change): what its workers are asked, in the order they are launched. */
+/** The units of a phase (R2; R1, R11, R18, R21 of the fix pass; R5 of answers; R1 of the documentation step; R18 of the review on the pull request; R1 of the risk of a change; R1 of the review value of a finding): what its workers are asked, in the order they are launched. */
 export function unitsOf(review: ReviewState, phase: Phase): Unit[] {
   const single = (role: ReviewRole): Unit[] => [{ phase, key: singleUnitKey(phase), role }];
   switch (phase) {
@@ -195,8 +201,8 @@ export function unitsOf(review: ReviewState, phase: Phase): Unit[] {
     case 'decision':
       return rankedFindings(review).length > 0 ? single('decider') : [];
     case 'explanation':
-      // One writer, whatever the findings: with none to explain, it still writes the conclusion and the account (R18 of the review on the pull request).
-      return single('writer');
+      // One writer, whatever the findings: with none to explain, it still writes the conclusion and the account (R18 of the review on the pull request). The valuer comes second, so the writer starts first when one worker runs at a time, and only for the findings that act (R1, TD1 of the review value of a finding).
+      return [...single('writer'), ...(review.valueStep && findingsToValue(review).length > 0 ? [{ phase, key: valueUnitKey, role: 'valuer' as const }] : [])];
     case 'fixes':
       return [...fixPlanOf(review).batches, ...(review.fix?.secondRound?.batches ?? [])].map((batch) => ({ phase, key: batch.key, role: 'fixer' }));
     case 'documentation':
@@ -278,10 +284,12 @@ function listWithin(items: readonly string[], limit: number): string {
 /**
  * What a unit's role records once the unit has failed twice (R5, PD6; R12
  * of the fix pass; R9, PD6 of the repository survey; R18 of the review on
- * the pull request; R13 of the risk of a change): a finder's angle is not
+ * the pull request; R13 of the risk of a change; R9 of the review value
+ * of a finding): a finder's angle is not
  * run, the run has no assessment, a verifier's group is unverified, a fixer's batch is not attempted, a read-only review goes on
- * without its survey, and the explanation is recorded with each part no
- * answer of its writer passed dropped. Null for
+ * without its survey, the explanation is recorded with each part no
+ * answer of its writer passed dropped, and the run has no facts of its
+ * valuer. Null for
  * every other role, the decider among them, since no fixer may act on a
  * finding nobody decided (R9 of the decision step), the answer pass's
  * fixer, since an answer is the person's act and nothing else waits on it
@@ -308,7 +316,7 @@ function degradationOf(review: ReviewState, unit: Unit): DegradationTarget | nul
     case 'repair':
       return { kind: 'unit.unattempted', phase: unit.phase, key: unit.key, cause: 'failures' };
     case 'explanation':
-      return { kind: 'explanation.dropped' };
+      return isValuerUnit(unit) ? { kind: 'values.failed' } : { kind: 'explanation.dropped' };
     case 'related':
       return { kind: 'related.failed' };
     case 'triage':
@@ -331,7 +339,8 @@ function degradationOf(review: ReviewState, unit: Unit): DegradationTarget | nul
 /**
  * Whether a unit's degradation is already on the ledger: an angle recorded
  * as not run, an assessment recorded as failed, a group marked
- * unverified, a fixer batch not attempted. A
+ * unverified, a fixer batch not attempted, the facts of the valuer
+ * recorded as failed. A
  * degraded unit is settled for the rest of the run; the fold refuses any
  * later contribution from it, so it is never launched again, even when a
  * re-entered phase gives its units fresh attempts.
@@ -352,6 +361,8 @@ function degraded(review: ReviewState, unit: Unit): boolean {
       return review.fix !== null && isNotAttempted(review.fix, target.phase, target.key);
     case 'explanation.dropped':
       return review.explanationDegraded;
+    case 'values.failed':
+      return review.values?.kind === 'failed';
     case 'related.failed':
       return (review.related?.failure ?? null) !== null;
   }
@@ -452,12 +463,17 @@ export function checkUnavailableBlocker(unavailable: readonly UnavailableCheck[]
  * attempted, with the budget as the cause, whether it was waiting for a
  * launch, for a retry, or for its cluster's earlier batch; the
  * explanation's writer records the explanation with each part no answer
- * passed dropped (R18 of the review on the pull request).
+ * passed dropped (R18 of the review on the pull request), and its valuer
+ * records that no worker gave its facts (R9 of the review value of a
+ * finding).
  */
 function budgetDegradations(review: ReviewState, units: readonly Unit[], live: Live, spent: string): Degradation[] {
   return units
     .filter((unit) => !settled(review, unit) && !live.running.has(unitName(unit.phase, unit.key)))
-    .map((unit): Degradation => (unit.phase === 'explanation' ? { kind: 'explanation.dropped', reason: spent } : { kind: 'unit.unattempted', phase: unit.phase as EditingPhase, key: unit.key, cause: 'budget', reason: spent }));
+    .map((unit): Degradation => {
+      if (unit.phase !== 'explanation') return { kind: 'unit.unattempted', phase: unit.phase as EditingPhase, key: unit.key, cause: 'budget', reason: spent };
+      return isValuerUnit(unit) ? { kind: 'values.failed', reason: spent } : { kind: 'explanation.dropped', reason: spent };
+    });
 }
 
 /** The blocker a phase finishes with when the spend the budget check counts reached the run budget, naming the workers it counted at their caps and the lost ones it left out. */
@@ -777,7 +793,7 @@ export function nextStep(review: ReviewState, live: Live): Step {
     if (runBudgetUsd !== null && countedUsd !== null && countedUsd >= runBudgetUsd) {
       const spend = { ...live.spend, usd: countedUsd };
       // The fixes, the documentation step and the repair stop launching instead and go on to the report, so their edits are never left unreported (R19, PD16 of the fix pass); the answer pass blocks instead, as a reading phase does (TD8 of answers), and a block on its retry leaves the edits its failed attempt recorded unreported until the run is resumed with --budget-usd, or abandoned.
-      // The explanation goes on to the report too, with each part that no answer of its writer passed dropped (R18 of the review on the pull request).
+      // The explanation goes on to the report too, with each part that no answer of its writer passed dropped (R18 of the review on the pull request), and with no facts of a valuer that did not answer (R9 of the review value of a finding).
       if (isBudgetDegradingPhase(phase)) return { kind: 'degrade', phase, degradations: budgetDegradations(review, units, live, budgetBlocker(spend, runBudgetUsd).detail) };
       return running.length > 0 ? { kind: 'await' } : { kind: 'finish-phase', phase, attempt, outcome: 'blocked', blocker: budgetBlocker(spend, runBudgetUsd) };
     }

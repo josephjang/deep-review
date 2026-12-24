@@ -25,10 +25,10 @@ const changed = (change: (policy: { roles: Record<string, Record<string, unknown
 };
 
 describe('the committed roles/policy.json', () => {
-  it('names exactly the twenty-one roles the review runs, the checks block, and only the two runtimes', () => {
+  it('names exactly the twenty-two roles the review runs, the checks block, and only the two runtimes', () => {
     assert.deepEqual(Object.keys(committed.roles).sort(), [...reviewRoles].sort());
-    assert.equal(reviewRoles.length, 21);
-    assert.deepEqual(reviewRoles, ['surveyor', 'namer', 'triage', 'finder-REMOVALS', 'finder-RIPPLE', 'finder-FOOTGUNS', 'finder-WRAPPERS', 'finder-EFFICIENCY', 'finder-DESIGN', 'finder-DUPLICATION', 'finder-ALTITUDE', 'finder-CONVENTIONS', 'assessor', 'deduplication', 'verifier', 'sweep', 'merge-rank', 'decider', 'writer', 'fixer', 'documentation'], 'the survey\'s role, the namer of the related repositories, the role of every angle in launch order, the assessor, then the roles of the later phases, the decision, the explanation, the fix pass and its documentation step');
+    assert.equal(reviewRoles.length, 22);
+    assert.deepEqual(reviewRoles, ['surveyor', 'namer', 'triage', 'finder-REMOVALS', 'finder-RIPPLE', 'finder-FOOTGUNS', 'finder-WRAPPERS', 'finder-EFFICIENCY', 'finder-DESIGN', 'finder-DUPLICATION', 'finder-ALTITUDE', 'finder-CONVENTIONS', 'assessor', 'deduplication', 'verifier', 'sweep', 'merge-rank', 'decider', 'writer', 'valuer', 'fixer', 'documentation'], 'the survey\'s role, the namer of the related repositories, the role of every angle in launch order, the assessor, then the roles of the later phases, the decision, the explanation and the valuer beside it, the fix pass and its documentation step');
     assert.deepEqual(committed.checks, { timeoutMs: 1_200_000 });
     assert.deepEqual(Object.keys(committed.runtimes).sort(), ['claude', 'codex']);
     assert.equal(committed.concurrency, 4);
@@ -59,6 +59,7 @@ describe('the committed roles/policy.json', () => {
     assert.throws(() => resolvePolicy(changed((copy) => { delete copy.roles.documentation; }), roles, claudeAdapter, {}, 'win32'), /must name exactly the roles the review runs: it does not name documentation$/);
     assert.throws(() => resolvePolicy(changed((copy) => { delete copy.roles.assessor; }), roles, claudeAdapter, {}, 'win32'), /must name exactly the roles the review runs: it does not name assessor$/);
     assert.deepEqual(committed.roles.assessor, committed.roles.triage, 'the assessor starts from the triage\'s policy (OQ4 of the risk of a change)');
+    assert.deepEqual(committed.roles.valuer, committed.roles.assessor, 'the valuer has the assessor\'s policy (TD13 of the review value of a finding)');
     assert.deepEqual(committed.roles.documentation, committed.roles.fixer, 'the documentation step has the fixer\'s policy');
     assert.throws(() => parsePolicy(changed((copy) => { delete (copy as { checks?: unknown }).checks; })), (error: unknown) => error instanceof InvalidPolicyError && /checks/.test(error.message));
     for (const timeoutMs of [999, maxTimeoutMs + 1, 1.5]) {
@@ -438,9 +439,9 @@ describe('rolesDigest', () => {
     assert.notEqual(rolesDigest(fixer), before);
   });
 
-  it('is one digest over every role, not only the twenty-one the review runs', () => {
+  it('is one digest over every role, not only the twenty-two the review runs', () => {
     assert.notEqual(rolesDigest(roles), rolesDigest(roles.filter((role) => (reviewRoles as readonly string[]).includes(role.key))));
-    assert.equal(finderAngles.length + 12, reviewRoles.length);
+    assert.equal(finderAngles.length + 13, reviewRoles.length);
     // The decider's prompt is one of them, so a changed decision rubric stops a pinned run from resuming under other prompts.
     const decider = roles.map((role) => (role.key === 'decider' ? { ...role, sha256: '0'.repeat(64) } : role));
     assert.notEqual(rolesDigest(decider), rolesDigest(roles));

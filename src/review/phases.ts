@@ -9,12 +9,13 @@
  */
 import { join } from 'node:path';
 import type { NewEvent } from '../checkpoint/checkpoint.ts';
-import { isDocumentItem, recordedDecisionSchemaV3, type AssessmentRecorded, type CandidatesRecorded, type CandidatesRecordedV2, type DecisionsRecordedV3, type DecisionsRecordedV4, type DeduplicationRecorded, type Lead, type PinnedRole, type RankedFinding, type RankingRecorded, type RecordedCandidate, type RecordedDecision, type RecordedDecisionV3, type RecordedDecisionV4, type CarriedEntry, type RelatedNamed, type ReviewConfiguration, type SurveyRecorded, type TreeRevised, type VerdictsRecorded, type VerdictsRecordedV2, type VerdictsRecordedV3 } from '../checkpoint/events.ts';
+import { isDocumentItem, recordedDecisionSchemaV3, type AssessmentRecorded, type CandidatesRecorded, type CandidatesRecordedV2, type DecisionsRecordedV3, type DecisionsRecordedV4, type DeduplicationRecorded, type Lead, type PinnedRole, type RankedFinding, type RankingRecorded, type RecordedCandidate, type RecordedDecision, type RecordedDecisionV3, type RecordedDecisionV4, type CarriedEntry, type RelatedNamed, type ReviewConfiguration, type SurveyRecorded, type TreeRevised, type ValuesRecorded, type VerdictsRecorded, type VerdictsRecordedV2, type VerdictsRecordedV3 } from '../checkpoint/events.ts';
 import { decisionOf, decisionsVersionOf, passOf, standingAnswer } from '../checkpoint/answer-state.ts';
 import { allBatches, clusterClaims, exactPath, failedAtBaseline, failingBaselineRun, fixPassRevisedPaths, heldByOthers, kindsTakenToBase, lastAnswerOf, lastClaimOf, lastFreshRun, ownedFiles, repairTargets, roundOf, unitRevisions, type CheckRunState, type SpelledHolder } from '../checkpoint/fix-state.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import { poolCandidates, type CandidateState, type ReviewState } from '../checkpoint/review-fold.ts';
 import { lastSurvey } from '../checkpoint/survey-state.ts';
+import { findingsToValue } from '../checkpoint/value-state.ts';
 import type { ArtifactReference, EvidenceStore } from '../evidence/store.ts';
 import { hasDocuments, namedVersion } from '../checkpoint/related-state.ts';
 import { checkNamerAnswer, type NamerCheckInput } from '../related/names.ts';
@@ -67,6 +68,7 @@ import {
   type SweepOutput,
   type TriageOutput,
   type TriageOutputV2,
+  type ValuerOutput,
   type VerifierOutput,
   type VerifierOutputV2,
   type VerifierOutputV3,
@@ -75,9 +77,10 @@ import { settledKinds, unsettledKinds } from './checks/discover.ts';
 import { checkSurveyAnswer, offeredUserFiles, type SurveyInputs } from './survey.ts';
 import { mergeRankInput, rankedFindings, refutedIn, resolutionOf, survivors, type ReportFinding, type Resolved } from './state.ts';
 import type { PlannedBatch } from './fixes.ts';
-import { fixPlanOf, isAssessorUnit, truncated, type Unit } from './steps.ts';
-import { assessorTask, deciderTask, deduplicationTask, describeLocation, documentationTask, finderTask, fixerTask, mergeRankTask, namerTask, repairTailBytes, repairTask, surveyTask, sweepTask, triageTask, verifierTask, type AnsweredFinding, type BaselineFailure, type ChangeMessages, type DeciderTaskFinding, type DocumentationTaskDecided, type DocumentationTaskFix, type FixerDecision, type FixerTaskEarlier, type FixerTaskFinding, type NamerTaskInput, type RepairTaskBase, type RepairTaskCheck, type TaskCandidate } from './tasks.ts';
-import { candidateIdPrefix, documentationUnitKey, finderAngles, isEditingPhase, maxRecordedTextLength, repairUnitKey, singleUnitKey, type Angle, type AttemptFault, type CandidatePhase, type EditingPhase, type FinderAngle, type VerificationPhase } from './vocabulary.ts';
+import { degradesOnNextFailure, fixPlanOf, isAssessorUnit, isValuerUnit, truncated, type Unit } from './steps.ts';
+import { assessorTask, deciderTask, deduplicationTask, describeLocation, documentationTask, finderTask, fixerTask, mergeRankTask, namerTask, repairTailBytes, repairTask, surveyTask, sweepTask, triageTask, valuerTask, verifierTask, type AnsweredFinding, type BaselineFailure, type ChangeMessages, type DeciderTaskFinding, type DocumentationTaskDecided, type DocumentationTaskFix, type FixerDecision, type FixerTaskEarlier, type FixerTaskFinding, type NamerTaskInput, type RepairTaskBase, type RepairTaskCheck, type TaskCandidate, type ValuerTaskFinding, type ValuerTaskTexts } from './tasks.ts';
+import { checkValues, valueFaults, type ValueCheckInput } from './value-checks.ts';
+import { candidateIdPrefix, documentationUnitKey, finderAngles, isEditingPhase, maxRecordedTextLength, repairUnitKey, singleUnitKey, valueUnitKey, type Angle, type AttemptFault, type CandidatePhase, type EditingPhase, type FinderAngle, type VerificationPhase } from './vocabulary.ts';
 import { writerTask } from './writer-task.ts';
 
 /**
@@ -102,7 +105,7 @@ export interface PhaseContext {
   readonly scopeBlock: (phase: Unit['phase']) => string;
   /** What this invocation knows for the survey, for the surveyor's task. */
   readonly survey: () => SurveyInputs;
-  /** The commit messages of the change, for the tasks of the triage, of the assessor and of a writer that gives the core of the change, read when first asked for (R6 of the brief of a run; PD8 of the risk of a change; TD7 of the core of the change on the pull request). */
+  /** The commit messages of the change, for the tasks of the triage, of the namer, of the assessor, of a writer that gives the core of the change and of the valuer, read when first asked for (R6 of the brief of a run; PD8 of the risk of a change; TD7 of the core of the change on the pull request; R2 of the review value of a finding). */
   readonly commitMessages: () => ChangeMessages;
   /** The evidence store, for the frozen logs a repair task quotes. */
   readonly evidence: Pick<EvidenceStore, 'read' | 'pathOf'>;
@@ -122,13 +125,16 @@ export interface PhaseContext {
   readonly writer?: () => WriterLaunch;
   /** What the namer's task names beyond the fold and the commit messages, asked for when it launches; a run with the phase `related` is given it, and the launch of a namer without it is refused. */
   readonly namer?: () => NamerLaunch;
+  /** What the valuer's task names beyond the fold and the commit messages, asked for when it launches; a run with the valuer is given it, and the launch of a valuer without it is refused. */
+  readonly valuer?: () => ValuerLaunch;
   /**
    * Whether the runtime can run a worker without a shell
    * (`Capabilities.withholdShell`), so the writer, which cites lines and
-   * runs no code, and the namer, which reads the words of the change, get
-   * none where it can, and elsewhere the read-only sandbox of a verifier
-   * (TD8 of the review on the pull request; the section "The phase and the
-   * role" of the design of a review that reads related repositories).
+   * runs no code, and the namer and the valuer, which read the words of
+   * the change, get none where it can, and elsewhere the read-only sandbox
+   * of a verifier (TD8 of the review on the pull request; the section "The
+   * phase and the role" of the design of a review that reads related
+   * repositories; TD8 of the review value of a finding).
    */
   readonly withholdShell: boolean;
 }
@@ -146,7 +152,10 @@ export interface WriterLaunch {
 /** What the namer's task names beyond the fold and the commit messages: the identity of the repository under review, and the title and the description of the pull request (`NamerTaskInput`). */
 export type NamerLaunch = Pick<NamerTaskInput, 'repository' | 'pullRequest' | 'index'>;
 
-/** The roles that read and run no code, and so get no shell where the runtime can withhold one. */
+/** What the valuer's task names beyond the fold and the commit messages: the title and the description of the pull request (`ValuerTaskTexts`). */
+export type ValuerLaunch = Pick<ValuerTaskTexts, 'pullRequest'>;
+
+/** The roles that read and run no code, the writer and the valuer of the explanation and the namer, and so get no shell where the runtime can withhold one. */
 const shellless = (unit: Unit): boolean => unit.phase === 'explanation' || unit.phase === 'related';
 
 function requireReview(state: RunState): ReviewState {
@@ -252,15 +261,50 @@ export function deciderFindings(review: ReviewState): DeciderTaskFinding[] {
 }
 
 /**
- * What the engine refused the decision unit's earlier answers for (R9 of
- * the settled choice): the reason of each failure of the unit's own whose
- * answer a structural check refused, without its prefix, in order. A
- * resume clears the unit's failures, so a resumed decider is told none.
+ * The findings that the valuer gets as its task numbers them (R1, R2 of
+ * the review value of a finding), in the order that `checkValues` reads its
+ * indexes in, each with every candidate of it, what keeps the verdict of
+ * each from CONFIRMED, and its decision. A verdict recorded with no words
+ * for that is marked as a fact, as `hasOpenFact` counts it, and a candidate
+ * that no verifier examined has no mark.
  */
-export function refusedDecisions(review: ReviewState): string[] {
-  const failures = review.units.decision[singleUnitKey('decision')]?.failures ?? [];
+export function valuerFindings(review: ReviewState): ValuerTaskFinding[] {
+  const ranked = new Map(rankedFindings(review).map((entry) => [entry.finding.id, entry]));
+  return findingsToValue(review).map((finding): ValuerTaskFinding => {
+    const entry = ranked.get(finding.id)!;
+    const decision = decisionOf(review, finding.id);
+    if (decision === undefined || decision.decision === 'leave') throw new Error(`Finding ${finding.id} acts with no fix and no question decided`);
+    return {
+      id: finding.id,
+      severity: finding.severity,
+      summary: finding.summary,
+      reason: finding.reason,
+      candidates: [entry.primary, ...entry.members].map((candidate) => {
+        const { verdict } = candidate;
+        const open = verdict === null || verdict.verdict !== 'PLAUSIBLE' ? null : verdict.unconfirmed === null ? { kind: 'fact' as const, text: null } : verdict.unconfirmed;
+        return { ...taskCandidate(candidate), open };
+      }),
+      decision,
+    };
+  });
+}
+
+/**
+ * What the engine refused a unit's earlier answers for: the reason of each
+ * failure of the unit's own whose answer a structural check refused,
+ * without its prefix, in order. A resume clears the unit's failures, so a
+ * resumed worker is told none.
+ */
+function refusedAnswers(review: ReviewState, phase: Unit['phase'], key: string): string[] {
+  const failures = review.units[phase][key]?.failures ?? [];
   return failures.filter((failure) => failure.cause === 'unit' && failure.reason.startsWith(structuralCheckPrefix)).map((failure) => failure.reason.slice(structuralCheckPrefix.length));
 }
+
+/** What the engine refused the decision unit's earlier answers for (R9 of the settled choice). */
+export const refusedDecisions = (review: ReviewState): string[] => refusedAnswers(review, 'decision', singleUnitKey('decision'));
+
+/** What the engine refused the valuer's earlier answer for (R7 of the review value of a finding): each entry with a fault, with the fault. */
+export const refusedValues = (review: ReviewState): string[] => refusedAnswers(review, 'explanation', valueUnitKey);
 
 /**
  * What a fixer is told of the author's answer to a finding (R4, R5, R7 of
@@ -560,7 +604,7 @@ export interface DocumentationPatch {
   readonly subject: string;
 }
 
-/** What a unit's task may need beyond the fold: an editing unit's snapshot command, the evidence store a fixer or repair task names frozen output from, the survey's inputs, the commit messages of the change, which the tasks of the triage, of the assessor and of a writer that gives the core of the change list, and the documentation step's patches and patterns. */
+/** What a unit's task may need beyond the fold: an editing unit's snapshot command, the evidence store a fixer or repair task names frozen output from, the survey's inputs, the commit messages of the change, which the tasks of the triage, of the namer, of the assessor, of a writer that gives the core of the change and of the valuer list, and the documentation step's patches and patterns. */
 export interface TaskOptions {
   readonly editing?: EditingTaskInput | null;
   /** Whether a read-only worker is given a scratch directory, which a verifier's task of a run with runs on the record names (`PhaseContext.readerScratch`). */
@@ -573,6 +617,8 @@ export interface TaskOptions {
   readonly writer?: { readonly state: RunState; readonly worktree: string; readonly machine: MachineContext } | null;
   /** The namer's: the identity of the repository under review, and the title and the description of the pull request. */
   readonly namer?: NamerLaunch | null;
+  /** The valuer's: the title and the description of the pull request. */
+  readonly valuer?: ValuerLaunch | null;
 }
 
 /**
@@ -686,6 +732,10 @@ export function taskFor(unit: Unit, review: ReviewState, options: TaskOptions = 
     case 'report':
       throw new Error('The report phase has no worker');
     case 'explanation':
+      if (isValuerUnit(unit)) {
+        if (options.valuer === undefined || options.valuer === null || options.commitMessages === undefined || options.commitMessages === null) throw new Error('The valuer\'s task gives the title and the description of the pull request and the commit messages of the change, and needs them');
+        return valuerTask(valuerFindings(review), { ...options.valuer, messages: options.commitMessages }, refusedValues(review));
+      }
       if (evidence === null || options.writer === undefined || options.writer === null) throw new Error('The writer\'s task renders the brief from the fold, checks an earlier answer in the evidence store and cleans what it quotes, and needs them');
       return writerTask(options.writer.state, { worktree: options.writer.worktree, evidence, machine: options.writer.machine, commitMessages: options.commitMessages ?? null });
   }
@@ -693,8 +743,8 @@ export function taskFor(unit: Unit, review: ReviewState, options: TaskOptions = 
 
 /**
  * The launcher's invocation for a unit: the pinned model, effort, budget
- * and timeout of its role, with a shell but for the writer where its
- * runtime can withhold one (`WriterLaunch`), labelled with its unit. A unit
+ * and timeout of its role, with a shell but for the workers that run no
+ * code where its runtime can withhold one (`shellless`), labelled with its unit. A unit
  * of an editing phase has edit access and its own scratch directory,
  * which its task names as where its snapshots go (TD7 of the fix pass);
  * every other unit is read-only. A fixes-phase unit also shares its
@@ -713,13 +763,14 @@ export function invocationFor(unit: Unit, context: PhaseContext): InvocationInpu
   const review = requireReview(live === null ? context.state : settleClaims(context.state, unit.key, live, context.worktree).state);
   const editing = scratch === null ? null : { snapshotCommand: context.snapshotCommand(join(scratch, snapshotsDirectoryName)), claimCommand: shared === null ? null : context.claims.command(unit.key, shared), unelevatedSandbox: context.unelevatedEditors };
   const survey = unit.phase === 'survey' ? context.survey() : null;
-  // The triage, the assessor (PD8 of the risk of a change), and a writer that gives the core of the change, read the same commit messages (TD7 of the core of the change on the pull request).
-  const commitMessages = unit.phase === 'triage' || unit.phase === 'related' || isAssessorUnit(unit) || (unit.phase === 'explanation' && review.coreForm) ? context.commitMessages() : null;
+  // The triage, the namer, the assessor (PD8 of the risk of a change), the valuer (R2 of the review value of a finding), and a writer that gives the core of the change, read the same commit messages (TD7 of the core of the change on the pull request).
+  const commitMessages = unit.phase === 'triage' || unit.phase === 'related' || isAssessorUnit(unit) || isValuerUnit(unit) || (unit.phase === 'explanation' && review.coreForm) ? context.commitMessages() : null;
   const documentation = unit.phase === 'documentation' ? context.documentation() : null;
-  const writer = unit.phase === 'explanation' ? writerLaunchOf(context) : null;
+  const writer = unit.role === 'writer' ? writerLaunchOf(context) : null;
   const writerTaskInput = writer === null ? null : { state: context.state, worktree: context.worktree, machine: writer.machine };
   const namer = unit.phase === 'related' ? namerLaunchOf(context) : null;
-  const prompt = composeWorkerPrompt(role.prompt, { role: unit.role, phase: unit.phase, unitKey: unit.key, task: taskFor(unit, review, { editing, evidence: context.evidence, survey, commitMessages, documentation, readerScratch: context.readerScratch, writer: writerTaskInput, namer }) }, context.scopeBlock(unit.phase));
+  const valuer = isValuerUnit(unit) ? valuerLaunchOf(context) : null;
+  const prompt = composeWorkerPrompt(role.prompt, { role: unit.role, phase: unit.phase, unitKey: unit.key, task: taskFor(unit, review, { editing, evidence: context.evidence, survey, commitMessages, documentation, readerScratch: context.readerScratch, writer: writerTaskInput, namer, valuer }) }, context.scopeBlock(unit.phase));
   return {
     runtime: context.configuration.runtime,
     executable: context.configuration.executable,
@@ -748,6 +799,12 @@ function writerLaunchOf(context: PhaseContext): WriterLaunch {
 function namerLaunchOf(context: PhaseContext): NamerLaunch {
   if (context.namer === undefined) throw new Error('The namer is launched with the repository under review and the pull request, and was given neither');
   return context.namer();
+}
+
+/** What the valuer's launch needs, which the controller gives a run with the valuer. */
+function valuerLaunchOf(context: PhaseContext): ValuerLaunch {
+  if (context.valuer === undefined) throw new Error('The valuer is launched with the title and the description of the pull request, and was given neither');
+  return context.valuer();
 }
 
 /**
@@ -857,11 +914,12 @@ export function matchedDecisions(output: DeciderOutput | DeciderOutputV2, findin
   });
 }
 
-/** What recording a contribution needs: the answer context, for the survey what the invocation knew when it launched the surveyor, whether a fixes-phase unit's claims directory was removed while it ran, and for the namer the texts its check reads. */
+/** What recording a contribution needs: the answer context, for the survey what the invocation knew when it launched the surveyor, whether a fixes-phase unit's claims directory was removed while it ran, and for the namer and for the valuer the texts that the check of each reads. */
 export interface ContributionContext extends AnswerContext {
   readonly survey: () => SurveyInputs;
   readonly claimsLost: boolean;
   readonly related?: () => Omit<NamerCheckInput, 'permitted' | 'owners'>;
+  readonly values?: () => ValueCheckInput;
 }
 
 /**
@@ -913,11 +971,32 @@ type ContributionEvent =
   | { readonly kind: 'decisions.recorded'; readonly version: 3; readonly payload: DecisionsRecordedV3 }
   | { readonly kind: 'decisions.recorded'; readonly version: 4; readonly payload: DecisionsRecordedV4 }
   | { readonly kind: 'related.named'; readonly version: 1 | 2 | 3; readonly payload: RelatedNamed }
+  | { readonly kind: 'values.recorded'; readonly version: 1; readonly payload: ValuesRecorded }
   | ExplanationEvent;
 
 /** The candidates of a finder or of the sweep, which give no account of the change, at the one version a run records its candidates at: 3 in a run that assesses the risk of its change, and 2 before (TD5 of the risk of a change). */
 const withoutAccount = (review: ReviewState, recorded: Omit<CandidatesRecorded, 'change'>): ContributionEvent =>
   ({ kind: 'candidates.recorded', version: review.assessmentStep ? 3 : 2, payload: { ...recorded, change: null } });
+
+/**
+ * The record of the valuer's answer (R7, R9, TD15 of the review value of a
+ * finding). An answer with a fault in an entry is refused while the unit
+ * has an attempt left, and after an interruption, whose unit is given
+ * fresh attempts, as `refuseOnFailure` refuses the writer's. On the unit's
+ * last attempt, each entry with no fault is recorded, each other finding
+ * of the task is recorded as refused with the reason, and an entry that
+ * names no finding is dropped, which the log says. Throws
+ * `StructuralCheckError` for an answer refused.
+ */
+function valuerContribution(receipt: WorkerReceipt, review: ReviewState, context: ContributionContext): ContributionEvent {
+  if (context.values === undefined) throw new Error('The valuer\'s answer is checked against the texts of the change, and was given none');
+  const checked = checkValues(receipt.output as ValuerOutput, review, context.values());
+  const faults = valueFaults(checked, review);
+  if (faults !== null && !degradesOnNextFailure(review.units.explanation[valueUnitKey])) throw new StructuralCheckError(faults);
+  for (const index of checked.strays) context.log(`the answer has an entry for [${String(index)}], which is no finding of its task; not kept`);
+  for (const { id, reason } of checked.refused) context.log(`no review value for ${id}: ${reason}`);
+  return { kind: 'values.recorded', version: 1, payload: { workerId: receipt.workerId, entries: checked.entries, refused: checked.refused } };
+}
 
 /**
  * The contribution event of a completed unit whose answer passes its
@@ -1011,6 +1090,7 @@ function contributionEvent(unit: Unit, receipt: WorkerReceipt, review: ReviewSta
       return { kind: 'decisions.recorded', version: 4, payload: { workerId: receipt.workerId, decisions: matchedDecisions(output, findings, carried), addedLines } };
     }
     case 'explanation':
+      if (isValuerUnit(unit)) return valuerContribution(receipt, review, context);
       // The answer is merged with the earlier one of its unit, and a part that fails on the unit's last attempt is dropped rather than refused (R19 of the review on the pull request).
       return writerContribution(state, receipt, context);
     case 'fixes':

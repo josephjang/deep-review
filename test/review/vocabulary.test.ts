@@ -27,14 +27,14 @@ describe('roleOfAngle', () => {
 });
 
 describe('the review roles', () => {
-  it('are the surveyor, the namer, the triage, the nine finders in launch order, the assessor, then the roles of the later phases, the decider, the fix pass\'s fixer and the documentation step\'s worker, each once', () => {
-    assert.deepEqual(reviewRoles, ['surveyor', 'namer', 'triage', ...finderAngles.map((angle) => `finder-${angle}`), 'assessor', 'deduplication', 'verifier', 'sweep', 'merge-rank', 'decider', 'writer', 'fixer', 'documentation']);
+  it('are the surveyor, the namer, the triage, the nine finders in launch order, the assessor, then the roles of the later phases, the decider, the writer, the valuer, the fix pass\'s fixer and the documentation step\'s worker, each once', () => {
+    assert.deepEqual(reviewRoles, ['surveyor', 'namer', 'triage', ...finderAngles.map((angle) => `finder-${angle}`), 'assessor', 'deduplication', 'verifier', 'sweep', 'merge-rank', 'decider', 'writer', 'valuer', 'fixer', 'documentation']);
     assert.equal(new Set(reviewRoles).size, reviewRoles.length, 'no role is listed twice');
   });
 
   it('name the nine finders, and only them, as finder roles', () => {
     assert.deepEqual(reviewRoles.filter(isFinderRole), finderAngles.map((angle) => `finder-${angle}`));
-    assert.deepEqual(reviewRoles.filter((role) => !isFinderRole(role)), ['surveyor', 'namer', 'triage', 'assessor', 'deduplication', 'verifier', 'sweep', 'merge-rank', 'decider', 'writer', 'fixer', 'documentation']);
+    assert.deepEqual(reviewRoles.filter((role) => !isFinderRole(role)), ['surveyor', 'namer', 'triage', 'assessor', 'deduplication', 'verifier', 'sweep', 'merge-rank', 'decider', 'writer', 'valuer', 'fixer', 'documentation']);
   });
 });
 

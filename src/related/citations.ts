@@ -72,7 +72,8 @@ export interface PlacedText {
  * shows, with its place (the section "The citations" of the design): each
  * candidate and its verdict by the candidate's id, each finding by its
  * number, each decision by its id, the account of the triage, the
- * assessment, the explanation of the writer and the answer of each fixer
+ * assessment, the explanation of the writer, the facts of the valuer (TD17
+ * of the review value of a finding) and the answer of each fixer
  * and of the documentation worker by the id of its worker, or by the name
  * of its kind when the record names none. Each string of a record counts,
  * so a field added later is read too.
@@ -91,6 +92,7 @@ export function citedTexts(state: RunState): PlacedText[] {
   if (review.change.kind === 'given') texts.push({ kind: 'triage', id: 'triage', text: stringsOf(review.change.reading) });
   if (review.assessment?.kind === 'recorded') texts.push({ kind: 'assessor', id: review.assessment.assessment.workerId, text: stringsOf(review.assessment.assessment) });
   if (state.explanation !== null) texts.push({ kind: 'writer', id: state.explanation.workerId ?? 'writer', text: stringsOf(state.explanation) });
+  if (review.values?.kind === 'recorded') texts.push({ kind: 'valuer', id: review.values.values.workerId, text: stringsOf(review.values.values.entries) });
   for (const [phase, answers] of Object.entries(review.fix?.answers ?? {})) {
     for (const answer of Object.values(answers)) texts.push({ kind: phase === 'documentation' ? 'documentation' : 'fixer', id: answer.workerId, text: stringsOf(answer) });
   }
@@ -119,7 +121,7 @@ export function citedRepository(related: Pick<RelatedState, 'named' | 'resolved'
   return identities.size === 1 ? [...identities.values()][0]! : repository;
 }
 
-/** One citation of `related.cited@1`. */
+/** One citation of `related.cited`. */
 export type CheckedCitation = RelatedCited['citations'][number];
 
 /** Whether the store at a path contains a commit. */
