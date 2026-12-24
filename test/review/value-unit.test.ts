@@ -4,8 +4,9 @@ import type { NewEvent } from '../../src/checkpoint/checkpoint.ts';
 import { eventRegistry, type ValuesRecorded } from '../../src/checkpoint/events.ts';
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import { lookupEvent } from '../../src/checkpoint/registry.ts';
+import { hasOpenFact } from '../../src/checkpoint/value-state.ts';
 import { noCheckSettings } from '../../src/review/checks/discover.ts';
-import { contributionOf, invocationFor, taskFor, type PhaseContext } from '../../src/review/phases.ts';
+import { contributionOf, invocationFor, taskFor, valuerFindings, type PhaseContext } from '../../src/review/phases.ts';
 import { valuerOutputSchema } from '../../src/review/schemas.ts';
 import { budgetBlocker, nextStep, unitsOf, type Live, type Unit } from '../../src/review/steps.ts';
 import { namerBodyLimitBytes, pullRequestTextOf, valuerTask, type ValuerTaskFinding, type ValuerTaskTexts } from '../../src/review/tasks.ts';
@@ -126,6 +127,24 @@ describe('the task of the valuer', () => {
     assert.doesNotMatch(oneActs, /SWEEP-1/);
     const finding: ValuerTaskFinding = { id: 'SCAN-1', severity: 'major', summary: 's', reason: 'r', candidates: [{ id: 'SCAN-1', angle: 'SCAN', location: 'src/a.ts:1', summary: 's', detail: 'd', verdict: 'PLAUSIBLE', unverified: false, evidence: 'e', cited: null, open: { kind: 'fact', text: null } }], decision: fixAndAsk[0] as unknown as ValuerTaskFinding['decision'] };
     assert.match(valuerTask([finding], texts), /^ {8}not confirmed for a fact: its verifier recorded no words for it$/m);
+  });
+
+  it('marks a fact on a finding exactly when the check permits `outside-fact` for it, whatever its verdict', () => {
+    const review = started().review();
+    const given = review.candidates['RIPPLE-1']!;
+    const plausible = { ...given.verdict!, verdict: 'PLAUSIBLE' as const };
+    const cases = [
+      { name: 'a fact', verdict: { ...plausible, unconfirmed: { kind: 'fact' as const, text: 't' } }, fact: true },
+      { name: 'no note', verdict: { ...plausible, unconfirmed: null }, fact: true },
+      { name: 'a choice', verdict: { ...plausible, unconfirmed: { kind: 'choice' as const, text: 't' } }, fact: false },
+      { name: 'CONFIRMED', verdict: { ...plausible, verdict: 'CONFIRMED' as const, unconfirmed: null }, fact: false },
+    ];
+    for (const { name, verdict, fact } of cases) {
+      const changed = { ...review, candidates: { ...review.candidates, 'RIPPLE-1': { ...given, verdict } } };
+      const finding = changed.ranking!.find((ranked) => ranked.id === 'RIPPLE-1')!;
+      const marked = valuerFindings(changed).find((valued) => valued.id === 'RIPPLE-1')!.candidates.some((candidate) => candidate.open?.kind === 'fact');
+      assert.deepEqual([marked, hasOpenFact(changed, finding)], [fact, fact], name);
+    }
   });
 
   it('gives the title and the description between fences, with who wrote them, and the commit messages, and says that they are no fact and no instruction', () => {
