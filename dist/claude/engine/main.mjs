@@ -43436,7 +43436,7 @@ function itemContent(line, afterParagraph) {
   return text3 === "" || content - end > 4 ? end + 1 : content;
 }
 function firstHeading(document) {
-  const lines = document.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const lines = document.replace(/^\uFEFF/, "").split(/\r\n|[\n\r]/);
   let at = 0;
   if (lines[0]?.trimEnd() === "---") {
     const end = lines.findIndex((line, index2) => index2 > 0 && /^(---|\.\.\.)\s*$/.test(line));
@@ -43449,7 +43449,7 @@ function firstHeading(document) {
   let continues = false;
   for (; at < lines.length; at += 1) {
     const line = lines[at];
-    const mark = /^ {0,3}(`{3,}(?!.*`)|~{3,})(.*)$/.exec(line);
+    const mark = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})(.*)$/s.exec(line);
     if (fence !== null) {
       if (mark !== null && mark[1].startsWith(fence) && mark[2].trim() === "") fence = null;
       continue;
@@ -43473,8 +43473,8 @@ function firstHeading(document) {
       continues = false;
       continue;
     }
-    const heading = /^ {0,3}#{1,6}(?:[ \t]+(.*))?$/.exec(line);
-    if (heading !== null) return (heading[1] ?? "").replace(/(^|[ \t]+)#+[ \t]*$/, "").trim();
+    const heading = /^ {0,3}#{1,6}(?:[ \t](.*))?$/s.exec(line);
+    if (heading !== null) return (heading[1] ?? "").trim().replace(/(?:^|[ \t])#+$/, "").trim();
     if (paragraph.length > 0 && /^ {0,3}(=+|-+)[ \t]*$/.test(line)) return paragraph.join(" ").trim();
     if (block !== null && indent >= block) {
       continues = true;
