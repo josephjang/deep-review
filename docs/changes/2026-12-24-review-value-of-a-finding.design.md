@@ -440,13 +440,7 @@ The contract test stops the engine during the unit of the valuer, and it resumes
 
 ### T12: The acceptance runs
 
-R18 of the requirements gives the 5 parts. The real run of part 3 does not reach 3 cases, and the record of the verification must name them:
-
-- a failure or an interruption of the valuer
-- a refused entry
-- a run that reaches its budget before the valuer starts
-- a run on Codex, when part 5 does not run
-- a run of an older engine that this engine continues.
+R18 of the requirements gives the 5 parts. The real run of part 3 does not reach 5 cases, and the record of the verification must name them. The first case is a failure or an interruption of the valuer. The second is a refused entry. The third is a run that reaches its budget before the valuer starts. The fourth is a run on Codex, when part 5 does not run. The fifth is a run of an older engine that this engine continues.
 
 ### T13: The part `response`
 

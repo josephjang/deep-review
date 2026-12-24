@@ -243,12 +243,7 @@ A run of a pull request reviews before it fixes, also when the command gives `--
 
 ### R2: The valuer reads the texts of the change, and a text confirms nothing
 
-The valuer gets 4 kinds of text of the change:
-
-- the title and the description of the pull request, as GitHub gave them when the run started
-- the commit messages of the change
-- each document that the change adds, edits or names, which the valuer reads in the repository
-- each test and each comment that the change adds, which the valuer reads in the repository.
+The valuer gets 4 kinds of text of the change. The first kind is the title and the description of the pull request, as GitHub gave them when the run started. The second kind is the commit messages of the change. The third kind is each document that the change adds, edits or names. The fourth kind is each test and each comment that the change adds. The valuer reads the documents, the tests and the comments in the repository.
 
 In a document that the change edits and does not name, only the words that the change added can be a statement (R7).
 
@@ -313,10 +308,7 @@ The part `check` does not say how sure the review is. It says what the reader of
 
 Evidence in a related repository that the run read has the value `other-code`. The basis then cites the line in the form that each worker uses for such a repository. Code checks that citation before the report, and the report marks a citation that fails the check ([R13 of a review that reads related repositories](2026-12-09-related-repositories.requirements.md#r13-a-citation-of-a-related-tree-has-one-form-and-code-checks-it)).
 
-Code gives the part `response`, and no worker judges it. The part says what the request asks of its reader after the check. It has 2 values:
-
-- `answer`, for a finding with the decision `ask`: the reader answers a question
-- `edit`, for a finding with the decision `fix`: the request asks for an edit of the change.
+Code gives the part `response`, and no worker judges it. The part says what the request asks of its reader after the check. It has 2 values. The value is `answer` for a finding with the decision `ask`: the reader answers a question. The value is `edit` for a finding with the decision `fix`: the request asks for an edit of the change.
 
 Code reads the part from the decision of the run. Thus an answer that a person records later does not change it. A question can lead to an edit after its answer, and the part does not hold that edit.
 
@@ -350,11 +342,9 @@ Code does not check the basis of the actionability or of the part `check`. The s
 
 ### R8: Code reads the review value from a table
 
-The review value has 2 values, `high` and `low`. One function reads it from the severity of the finding and the 3 facts. It reads a value only for a finding with valid facts (R9). It uses these 3 rules in this order:
+The review value has 2 values, `high` and `low`. One function reads it from the severity of the finding and the 3 facts. It reads a value only for a finding with valid facts (R9).
 
-1. A `critical` finding has the value `high`.
-2. A `major` or `minor` finding with the added information `already-stated` has the value `low`.
-3. Each other finding has the value of Table 6.
+The function uses 3 rules in this order. By the first rule, a `critical` finding has the value `high`. By the second rule, a `major` or `minor` finding with the added information `already-stated` has the value `low`. By the third rule, each other finding has the value of Table 6.
 
 | Severity, actionability | `cited-lines` | `other-code` | `outside-fact` |
 |---|---|---|---|
@@ -439,14 +429,9 @@ The block of a finding that the valuer did not get has no such field. In a run w
 
 ### R12: The JSON form gives the review value as data
 
-`deep-review report --json` prints version 12 of the JSON form. Version 12 is version 11 with a field `reviewValue` in each finding. The field contains these parts:
+`deep-review report --json` prints version 12 of the JSON form. Version 12 is version 11 with a field `reviewValue` in each finding.
 
-- the value that applies, and who gave it
-- the value that code reads from the facts
-- the 3 facts of the valuer, each with its value and its basis
-- the part `response` of the action cost
-- for the added information `already-stated`, the statement and its source
-- the value of a person, with its note and its time.
+The field gives the value that applies, and who gave it. It also gives the value that code reads from the facts. It contains the 3 facts of the valuer, each with its value and its basis, and the part `response` of the action cost. For the added information `already-stated`, it contains the statement and its source. It also contains the value of a person, with its note and its time.
 
 The field is null for a finding that the valuer did not get. For a finding whose entry the engine refused, the field has no facts and no value from them. It gives the reason, and the value of a person when the ledger has one.
 
@@ -474,13 +459,7 @@ The replay also works on a run that an engine before this change recorded, if th
 
 ### R15: No other part of a review reads the review value
 
-For the same decisions, these things are the same with the engine before this change and with the engine after it:
-
-- each text and each place of the review that `publish` prints with `--dry-run`, in each of the 2 forms
-- the findings that the fix pass plans to correct
-- the demand of each finding
-- the approval decision
-- the status of each finding in the report and in the JSON form.
+For the same decisions, 5 things are the same with the engine before this change and with the engine after it. The first is each text and each place of the review that `publish` prints with `--dry-run`, in each of the 2 forms. The second is the findings that the fix pass plans to correct. The third is the demand of each finding, and the fourth is the approval decision. The fifth is the status of each finding in the report and in the JSON form.
 
 The tasks of the writer and of the fixer do not contain the review value or the facts of the valuer.
 
@@ -500,13 +479,17 @@ The README describes the review value, its 2 values, the 3 facts and the field o
 
 ### R18: The acceptance runs
 
-A change to deep-review needs real runs before it merges (principle 12 of the vision note). The acceptance runs of this change have 5 parts:
+A change to deep-review needs real runs before it merges (principle 12 of the vision note). The acceptance runs of this change have 5 parts.
 
-1. `npm run check` and `npm run test:contract` pass at the head of the branch.
-2. The author selects at least 5 recorded runs of pull requests from earlier acceptance runs. The author replays the valuer 2 times on each. The author compares the 2 answers for each finding ([M3](#m3-the-same-finding-in-2-answers-of-the-valuer)), and the author reads each statement ([M5](#m5-quotes-that-do-not-state-the-result)).
-3. deep-review reviews the pull request of this change with the engine of the branch of this change. The author reads the review value of each finding of that run. Where the author disagrees, the author records a value with `answer --review-value`.
-4. The author replays the valuer on the runs of the 51 reviews of Table 1. The replay runs on the machine that holds their records. The author compares each value with what people did ([M1](#m1-findings-with-the-value-low-that-a-person-acted-on), [M2](#m2-findings-with-the-value-high-that-nobody-acted-on), [M4](#m4-what-a-review-asks-with-the-review-value-and-without-it)). The record of the verification gives only counts, because the repositories are private.
-5. If no run of part 2 used Codex, deep-review reviews one pull request on Codex. It uses the engine of this change.
+In part 1, `npm run check` and `npm run test:contract` pass at the head of the branch.
+
+In part 2, the author selects at least 5 recorded runs of pull requests from earlier acceptance runs. The author replays the valuer 2 times on each. The author compares the 2 answers for each finding ([M3](#m3-the-same-finding-in-2-answers-of-the-valuer)), and the author reads each statement ([M5](#m5-quotes-that-do-not-state-the-result)).
+
+In part 3, deep-review reviews the pull request of this change with the engine of the branch of this change. The author reads the review value of each finding of that run. Where the author disagrees, the author records a value with `answer --review-value`.
+
+In part 4, the author replays the valuer on the runs of the 51 reviews of Table 1. The replay runs on the machine that holds their records. The author compares each value with what people did ([M1](#m1-findings-with-the-value-low-that-a-person-acted-on), [M2](#m2-findings-with-the-value-high-that-nobody-acted-on), [M4](#m4-what-a-review-asks-with-the-review-value-and-without-it)). The record of the verification gives only counts, because the repositories are private.
+
+Part 5 is necessary only if no run of part 2 used Codex. In part 5, deep-review reviews one pull request on Codex. It uses the engine of this change.
 
 Parts 2 to 5 start a model. Before each of them starts, the author gets the expected cost and decides. The merge does not wait for part 4, and a later commit adds its counts to the record of the verification. The later proposal of NG1 waits for part 4.
 
@@ -528,7 +511,7 @@ Each measurement that uses data outside this repository says so, and it gives ea
 
 This is the count of the error that costs the most. A person acted on a finding in one of 2 cases. The author of the change made its fix, or a human reviewer wrote the same defect as a finding that prevents the merge. A `low` value for such a finding is wrong.
 
-Part 4 of the acceptance runs gives this count for each severity, and for rule 2 and each `low` cell of Table 6. It also gives the count for each value of the part `response`. This change sets no limit for the count, because no behavior uses the value. The later proposal uses the count to select its settings and their defaults.
+Part 4 of the acceptance runs gives this count for each severity, for the second rule of R8 and for each `low` cell of Table 6. It also gives the count for each value of the part `response`. This change sets no limit for the count, because no behavior uses the value. The later proposal uses the count to select its settings and their defaults.
 
 ### M2: Findings with the value `high` that nobody acted on
 
@@ -608,12 +591,15 @@ The reason for the order is evidence. The reviews of Table 1 give data for the r
 
 ### PD6: A new worker records the facts, and not the decider
 
-On 2026-12-24 the author selected a new worker. The proposal recommended it for 4 reasons:
+On 2026-12-24 the author selected a new worker. The proposal recommended it for 4 reasons.
 
-- The description of a pull request is text that the author of the change controls. If the decider gets it, the text can change a decision, and a decision changes what a review asks. With a worker of its own, the text can change only the 3 facts.
-- The prompt and the task of the decider do not change. Thus the decisions of a run do not change, and R15 is true with no measurement of the decisions. The origin of a finding changed the rubric of the decider, and it needed such a measurement ([its M3](2026-12-06-origin-of-a-finding.requirements.md#m3-decisions-that-the-new-rubric-changes)).
-- A replay of the valuer alone measures the review value on a recorded run, 2 times or more, at the cost of one worker.
-- A failure of the valuer loses only the review value. A failure of the decider stops the run.
+The first reason is that the description of a pull request is text that the author of the change controls. If the decider gets it, the text can change a decision, and a decision changes what a review asks. With a worker of its own, the text can change only the 3 facts.
+
+The second reason is that the prompt and the task of the decider do not change. Thus the decisions of a run do not change, and R15 is true with no measurement of the decisions. The origin of a finding changed the rubric of the decider, and it needed such a measurement ([its M3](2026-12-06-origin-of-a-finding.requirements.md#m3-decisions-that-the-new-rubric-changes)).
+
+The third reason is the replay. A replay of the valuer alone measures the review value on a recorded run, 2 times or more, at the cost of one worker.
+
+The fourth reason is that a failure of the valuer loses only the review value. A failure of the decider stops the run.
 
 The cost is one more worker in each run of a pull request ([RK6](#rk6-each-run-of-a-pull-request-costs-more)). The other option is 3 new fields in the answer of the decider. It has no new worker, and the decider already reads the commit messages and the documents.
 
