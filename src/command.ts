@@ -38,7 +38,7 @@ import { flagLayerOf, parseSetFlag, requireBase, resolvedValue, withChangedPaths
 import { checkSettingNames, fileLayers, type FileLayer } from './config/settings.ts';
 import { configurationSource, type ConfigurationSource } from './config/source.ts';
 import { EngineError } from './errors.ts';
-import { answeredName, answerRun, gradeRun, judgeOrigin, recordedAnswerWords } from './review/answer.ts';
+import { answeredName, answerRun, gradeRun, judgeOrigin, judgeValue, recordedAnswerWords } from './review/answer.ts';
 import { findActiveRun, resolvePullRequestScope, runReview, type RequestedScope, type ReviewOutcome, type ScopeSource } from './review/controller.ts';
 import { gitContent } from './review/content.ts';
 import { ReviewRefusedError } from './review/errors.ts';
@@ -49,7 +49,7 @@ import { acquireRunLock, acquireStartLock, type ReleaseLock } from './review/loc
 import { assembleRoles } from './roles/assemble.ts';
 import { codexWindowsSandboxFlagProblem, invocationFlagProblem, maxConcurrency, readPolicy, rolesDigest, type PolicyFlags } from './review/policy.ts';
 import { findingIdOf, findingNumberPattern, findingNumbers, noFindingPastTheLast, reviewStatus } from './review/state.ts';
-import { candidateIdSchema, checkKinds, checkKindSchema, origins, originSchema, riskGrades, riskGradeSchema, type CheckKind } from './review/vocabulary.ts';
+import { candidateIdSchema, checkKinds, checkKindSchema, origins, originSchema, reviewValues, reviewValueSchema, riskGrades, riskGradeSchema, type CheckKind } from './review/vocabulary.ts';
 import { removeBaseTrees } from './review/checks/base.ts';
 import { RelatedRun } from './related/run.ts';
 import { flagCheckSettings, noCheckSettings, type CheckSettings } from './review/checks/discover.ts';
@@ -98,6 +98,7 @@ export const usage = `usage:
                       [--record-only] [--run <id>] [--budget-usd <usd>] [--roles <dir>] [--repo <dir>]
   deep-review answer  --risk ${riskGrades.join('|')} [--note <text>] [--run <id>] [--repo <dir>]   (your own grade of the risk of the change, beside deep-review's)
   deep-review answer  --finding <number> --origin ${origins.join('|')} [--note <text>] [--run <id>] [--repo <dir>]   (your own origin of a finding, beside deep-review's)
+  deep-review answer  --finding <number> --review-value ${reviewValues.join('|')} [--note <text>] [--run <id>] [--repo <dir>]   (your own review value of a finding, beside the one deep-review read from the facts)
   deep-review snapshot --finding <index> --into <dir> [--repo <dir>]   (run by a fix worker after each finding, by its index in its batch from 0)
   deep-review claim   --path <path> --unit <key> --in <dir>   (run by a fix worker from the repository root before its first edit of a file outside its cluster)
   deep-review hook    session-start   (run by the Claude Code plugin when a session starts; prints a warning for the user, or nothing, and exits 0)
@@ -144,6 +145,7 @@ const options = {
   reject: { type: 'boolean' },
   risk: { type: 'string' },
   origin: { type: 'string' },
+  'review-value': { type: 'string' },
   note: { type: 'string' },
   'record-only': { type: 'boolean' },
   'dry-run': { type: 'boolean' },
@@ -189,7 +191,7 @@ const allowed: Record<string, readonly (keyof Values)[]> = {
   abandon: ['reason', 'run', 'repo', 'help'],
   commit: ['run', 'change-message', 'repo', 'help'],
   publish: ['run', 'dry-run', 'repo', 'help'],
-  answer: ['finding', 'option', 'accept', 'reject', 'risk', 'origin', 'note', 'record-only', 'run', 'budget-usd', 'roles', 'repo', 'help'],
+  answer: ['finding', 'option', 'accept', 'reject', 'risk', 'origin', 'review-value', 'note', 'record-only', 'run', 'budget-usd', 'roles', 'repo', 'help'],
   report: ['run', 'json', 'brief', 'fixes', 'stats', 'finding', 'repo', 'help'],
   snapshot: ['finding', 'into', 'repo', 'help'],
   claim: ['path', 'unit', 'in', 'help'],
@@ -622,7 +624,7 @@ function reviewEnded(outcome: ReviewOutcome, io: CommandIo): number {
 }
 
 /** The flags of `answer` that apply to a finding or to the pass that edits, and so never to a grade, which is about the run and owes no edit. */
-const answerOnlyFlags = ['finding', 'option', 'accept', 'reject', 'record-only', 'budget-usd', 'roles'] as const satisfies readonly (keyof Values)[];
+const answerOnlyFlags = ['finding', 'option', 'accept', 'reject', 'record-only', 'budget-usd', 'roles', 'review-value'] as const satisfies readonly (keyof Values)[];
 
 /**
  * Record a person's own grade of the risk of the change on a complete run
@@ -662,8 +664,8 @@ function gradeRisk(values: Values, io: CommandIo, root: string, worktree: string
   }
 }
 
-/** The flags of `answer` that an origin of a person does not take: those of an answer and its pass, and the grade of the change. */
-const notWithOrigin = ['option', 'accept', 'reject', 'record-only', 'budget-usd', 'roles', 'risk'] as const satisfies readonly (keyof Values)[];
+/** The flags of `answer` that an origin of a person does not take: those of an answer and its pass, the grade of the change and the review value of a finding. */
+const notWithOrigin = ['option', 'accept', 'reject', 'record-only', 'budget-usd', 'roles', 'risk', 'review-value'] as const satisfies readonly (keyof Values)[];
 
 /**
  * Record a person's own origin of a finding on a complete run (R8 of the
@@ -709,6 +711,53 @@ function recordOrigin(values: Values, io: CommandIo, root: string, worktree: str
   }
 }
 
+/** The flags of `answer` that a review value of a person does not take: those an origin does not take, and the origin; `--origin` and `--risk` are looked at first, and refuse `--review-value` themselves. */
+const notWithReviewValue = ['option', 'accept', 'reject', 'record-only', 'budget-usd', 'roles'] as const satisfies readonly (keyof Values)[];
+
+/**
+ * Record a person's own review value of a finding on a complete run (R10
+ * of the review value of a finding): print a `Not shown:` line for each
+ * later run of the worktree that is not complete, as `report` does, the
+ * run, the finding by its number and the value it recorded, then the
+ * block of the finding and the path of the copy, which is written again
+ * with the value. It starts no worker and edits no file of the worktree.
+ */
+function recordReviewValue(values: Values, io: CommandIo, root: string, worktree: string): number {
+  const stray = notWithReviewValue.filter((flag) => values[flag] !== undefined).map((flag) => `--${flag}`);
+  if (stray.length > 0) throw new UsageError(`--review-value records your review value of a finding, which is no answer and owes no edit, so it does not go with ${stray.join(', ')}`);
+  const finding = values.finding;
+  if (finding === undefined || !findingGiven(finding)) throw new UsageError(`--review-value needs --finding with a finding's number as the report prints it, such as 2, or its id, such as RIPPLE-2, not ${JSON.stringify(finding ?? '')}`);
+  const value = reviewValueSchema.safeParse(values['review-value']);
+  if (!value.success) throw new UsageError(`--review-value takes one of ${reviewValues.join(', ')}, not ${JSON.stringify(values['review-value'])}`);
+  const note = noteOf(values);
+  const checkpoint = openCheckpoint(root, false);
+  if (checkpoint === null) throw new UsageError('this repository has no checkpoint, so there is no run to record a review value on');
+  try {
+    const log = (line: string): void => io.stderr(`${line}\n`);
+    let copy: string | null = null;
+    const { state, id, passedOver } = judgeValue({
+      checkpoint,
+      worktree,
+      ...(values.run === undefined ? {} : { runId: values.run }),
+      finding,
+      value: value.data,
+      note,
+      log,
+      refreshCopy: (judged) => {
+        copy = refreshReportCopy(checkpoint, judged, copyContextOf(io, judged), log);
+      },
+    });
+    const number = findingNumbers(state.review!).get(id)!;
+    io.stdout(`${[...notShownLines(passedOver), `review value recorded: run ${state.id}, finding ${String(number)}, ${value.data}`, ...findingBlockOf(state, id)!, copy ?? checkpoint.evidence.pathOf(state.review!.report!.report)].join('\n')}\n`);
+    return 0;
+  } catch (error) {
+    if (error instanceof UnknownRunError) throw new UsageError(error.message);
+    throw error;
+  } finally {
+    checkpoint.close();
+  }
+}
+
 /**
  * Record a person's answer on a complete run (R1 to R6 of answers), and
  * on a run that fixed, unless `--record-only`, run the answer pass that
@@ -721,6 +770,7 @@ function recordOrigin(values: Values, io: CommandIo, root: string, worktree: str
 async function answer(values: Values, io: CommandIo, root: string, worktree: string): Promise<number> {
   if (values.origin !== undefined) return recordOrigin(values, io, root, worktree);
   if (values.risk !== undefined) return gradeRisk(values, io, root, worktree);
+  if (values['review-value'] !== undefined) return recordReviewValue(values, io, root, worktree);
   const finding = values.finding;
   if (finding === undefined || !findingGiven(finding)) throw new UsageError(`--finding takes a finding's number as the report prints it, such as 2, or its id, such as RIPPLE-2, not ${JSON.stringify(finding ?? '')}`);
   const given = answerOf(values);
