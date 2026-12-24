@@ -112,7 +112,8 @@ The task is code of the engine. It contains these parts:
 - for each such finding, each member with its verdict, its evidence and its field `unconfirmed`
 - for each such finding, the decision with its grounds, and the plan of the fix or the question with its options
 - the title and the description of the pull request, between fences, with the label that R2 requires
-- the commit messages of the change.
+- the commit messages of the change
+- in a second attempt, what the engine refused in the earlier answer, with the reason for each entry, as the task of the decider gives it.
 
 The task tells the valuer to give the 3 facts "as your role prompt defines them". Thus the rubric has one text, as the rubric for the severity has ([its PD4](2026-11-05-severity-rubric.md#pd4-the-rubric-is-in-the-role-prompt-and-the-task-points-to-it)).
 
@@ -427,7 +428,7 @@ A test holds the part `response` to the decision: `answer` for a question, and `
 
 ### T14: The texts of the change in the task
 
-A test holds the task of the valuer to R2. The title and the description are between fences with their label, and the task cuts a description of more than 32 KiB. The task of each other worker except the namer has no title and no description. A second test starts the valuer with no shell on a runtime that can withhold one.
+A test holds the task of the valuer to R2. In a second attempt after a refused answer, the task names each refused entry and its reason. The title and the description are between fences with their label, and the task cuts a description of more than 32 KiB. The task of each other worker except the namer has no title and no description. A second test starts the valuer with no shell on a runtime that can withhold one.
 
 ## Verification
 

@@ -794,7 +794,7 @@ The labels of M1 and M2 can show a need for the first candidate. An example is a
 
 On 2026-12-24 the author decided that the engine records the valid entries of the second answer. An earlier draft refused the answer as a whole. Then one quote with an error removed the review value of each finding of the run, and the run paid for the worker.
 
-The first failure still starts a second attempt, because the valuer can correct an entry. The proposal gave 2 other options. In the first, a second failure fails the answer as a whole, as for the other workers. In the second, code records a safe value for a refused fact, such as `not-stated` for a quote that the source does not contain. Then code changes the answer of a model, and the record does not show what the model gave.
+The first failure still starts a second attempt, because the valuer can correct an entry. The task of that attempt gives the reason of each refusal. The proposal gave 2 other options. In the first, a second failure fails the answer as a whole, as for the other workers. In the second, code records a safe value for a refused fact, such as `not-stated` for a quote that the source does not contain. Then code changes the answer of a model, and the record does not show what the model gave.
 
 On the same day the author decided that the engine records only the last answer. If the second attempt gives no answer that code can read, no finding has a review value, also when the first answer had valid entries.
 
