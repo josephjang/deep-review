@@ -460,7 +460,7 @@ For a finding whose entry the engine refused, the object gives the reason in pla
 
 The object also gives 2 sets of counts for the run. The first set is the run as it is: the critical and major requests, and the conditions of an approval for each approving policy. These are the 7 conditions that use the ledger, as `npm run approval-of` gives them.
 
-The second set counts each `low` finding as a `minor` finding. A finding that the fix of a `low` finding removes counts as a `minor` finding too, because it has no request of its own. The set uses the value that code reads from the facts, and not a value of a person. The difference between the 2 sets is an estimate of what a later behavior can change. The object gives each count also for each value of the part `response`.
+The second set counts each `low` finding as a `minor` finding. A finding that the fix of a `low` finding removes counts as a `minor` finding too, because it has no request of its own. The set uses the value that code reads from the facts, and not a value of a person. The difference between the 2 sets is an estimate of what a later behavior can change. The object gives each count also for each value of the part `response`. A finding that was left has no such part. When it prevents an approval, only the total counts it.
 
 The script also takes the answer of a replay (R14) in place of the recorded answer. With such an answer, it also reads a run that has no valuer. Without it, the script refuses a run with no recorded answer of the valuer. It also takes a file with a different table in place of Table 6. A different table changes the cells only, and the 2 rules before the table stay.
 

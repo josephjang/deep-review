@@ -187,7 +187,9 @@ The part `response` is the kind of the demand of the finding as decided. `demand
 
 The table of R8 is data in `src/review/vocabulary.ts`. A test reads the table and fails if a combination of a severity, an actionability and a value of the part `check` has no cell. The same test holds the lists of the values to the lists in the rubric of the valuer, in their order. The rubric for the severity has such a test for its table.
 
-Each reader of the review value calls this function: the report, the JSON form, the command `answer` and the script `value-of`. No other code reads `values.recorded`.
+Each reader of the review value calls this function: the report, the JSON form, the command `answer` and the script `value-of`. No other code reads a value from the facts.
+
+Other code reads `values.recorded` for a different purpose. It looks for citations in the texts of the valuer. It tells if the run has an answer of the valuer or a failure, for the report, its statistics, the JSON form and the refusals of `answer`.
 
 ### The report and the JSON form (R11, R12, TD10)
 
