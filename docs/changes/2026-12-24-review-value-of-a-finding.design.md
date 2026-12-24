@@ -342,11 +342,11 @@ The other option was no check for the texts of the valuer. The report then shows
 
 ### OQ1: Does a second unit of the phase `explanation` change an event of the phase?
 
-The design expects that it does not. The phase `finders` already has units of 2 roles, and the events `phase.started` and `phase.finished` do not differ for it. This design did not read each version of the 2 events. The golden test shows the answer when the implementation starts.
+No. `phase.started` and `phase.finished` hold the phase, the attempt, the outcome and the blocker, and they name no unit. `attempt.failed` and `worker.lost` hold the key of a unit, and their schema accepts the key `value`. The phase `finders` already has units of 2 roles.
 
 ### OQ2: Can the contract test stop the engine during the unit of the valuer?
 
-The contract test of resumable runs stops the engine at a fixed place and resumes the run. With 2 units in one phase, the test must select the unit at which the engine stops. This design did not read the fake runtime of that test.
+Yes. The test names the place of a stop by the label of a worker, which has its role and its unit. It runs one worker at a time, so the writer comes first and the valuer second. The fake runtime needs an answer for the role `valuer`, and the test must also compare the recorded facts.
 
 ### OQ3: Does the valuer complete on Codex?
 
