@@ -149,7 +149,7 @@ One of these faults of an entry also fails a first attempt:
 
 On its last attempt, the unit does not fail for a fault of an entry. The phase records each entry with no fault. It drops an entry for a finding that the task does not have, and the log of the run says so. It records each other finding of the task in a list `refused`, with the reason ([TD15](#td15-on-its-last-attempt-the-valuer-keeps-each-valid-entry)).
 
-The check of the quote uses `holds` of `src/related/names.ts`, which this change exports, with the same texts that the task gave.
+For the pull request and for a commit message, the check of the quote uses `holds` of `src/related/names.ts`, which this change exports, with the same texts that the task gave. For a file, it uses `spacedHolds` of the same module, which searches a text whose white space is already normalized. The check normalizes each file one time for each answer, because the entries can quote one file many times.
 
 For a source of the kind `file`, the check is new code. The phase asks `changeFileStates` only for a path that `sourcePath` accepted, because git gives an error for a path outside the repository. That function gives the file at the base and the file as the change leaves it. It reads 1 MiB of a file at most. The quote must be in the second text. It must not be in the first text, unless the file is a document that the change names ([TD16](#td16-the-change-names-a-document-by-its-path-or-by-its-first-heading)).
 
@@ -217,7 +217,7 @@ For the second set, the script makes a copy of the review state in memory. In th
 
 That code also selects the setting `findings.existing.minor` for such a finding, and the object marks each finding whose demand differs between the 2 sets. Thus the second set uses the real rules of the demand and of the approval, and the script has no rules of its own.
 
-`--values <file>` gives one answer of a replay in place of `values.recorded`. With it, the script also reads a run that has no `valueStep`. `--table <file>` gives a table in place of the table of the engine. The script reads a continued run as it was before its continuation, as `approval-of` does. `approvalOfRecorded` reads the ledger itself, so this change moves the count of the conditions into a function that takes a state.
+`--values <file>` gives one answer of a replay in place of `values.recorded`. With it, the script also reads a run that has no `valueStep`. The script refuses a run that asks about none of its findings, with and without `--values`. The reason says so, and it names `npm run approval-of` for the conditions of an approval. `--table <file>` gives a table in place of the table of the engine. The script reads a continued run as it was before its continuation, as `approval-of` does. `approvalOfRecorded` reads the ledger itself, so this change moves the count of the conditions into a function that takes a state.
 
 The script prints one JSON object: each finding with the data of R13, the part `response` and its demand, and the 2 sets of counts.
 
@@ -272,13 +272,15 @@ This is PD13 of the requirements. The reducer does not store a value. A reader t
 
 ### TD5: The table is data, and a test holds each cell
 
-The table is a constant with one entry for each combination of Table 6, and the 2 rules before it are code in `reviewValueOf`. A table as data lets `value-of` read a different table from a file of the same shape.
+The table is a constant with one entry for each combination of Table 6, and the 2 rules before it are code in `valueOfFacts`. A table as data lets `value-of` read a different table from a file of the same shape.
 
 ### TD6: The phase checks the quote, and the reducer does not
 
 The reducer reads only the ledger. The texts of the change are in the repository and in the evidence store. Thus only the phase can search a source for a quote. The namer has the same limit for its quotes.
 
 For a file, the phase reads the 2 texts that `changeFileStates` gives. A file that the change renames has no text at the base under its new path. Thus each quote from such a file passes the second condition of R7, also a quote from before the change. The design accepts this limit. The record keeps the path of the file, and the report shows the quote with its source.
+
+When the change holds the working tree, a file counts as left by the change only when git tracks it or lists it as untracked and not ignored. Thus the phase refuses a quote from a file that git ignores. It also refuses a quote from a file inside a submodule, because the change holds a submodule only as a commit.
 
 ### TD7: Code compares the part `check` with the verdict
 
@@ -346,7 +348,9 @@ Code searches 3 kinds of text: the title of the pull request, its description as
 
 A link of GitHub to the document also names it. In such a link, the path follows `/blob/` and one name of a commit or of a branch. Thus `docs/README.md` does not name the `README.md` of the root.
 
-Code also searches the same texts for the first heading of the document as the change leaves it, with `holds`. A heading of one word names no document, because a text can contain that word for a different reason. A heading in a language that writes no spaces between words has one word for this test.
+Code also searches the same texts for the first heading of the document as the change leaves it. The search ignores a difference of white space, and the heading must stand as whole words. Directly before it and after it, there is no letter of any script, no digit and no `_`. No `.` and no `-` joins it to a letter or a digit, but a period that ends a sentence can follow it. Thus "Release 12" and "Release 1.2" do not name a document with the heading "Release 1".
+
+A heading of one word names no document, because a text can contain that word for a different reason. A heading in a language that writes no spaces between words has one word for this test.
 
 A wrong match permits a quote from before the change, and such a quote can give a wrong `low`. Thus the test is narrow. It matches only the complete path and the complete heading. A name that the test does not find gives `not-stated`, which is the direction that R6 prefers.
 
