@@ -756,13 +756,14 @@ const configuredV10: Reducer<ReviewConfigurationV10> = (state, payload, event) =
 /**
  * A configuration that explains its review, at version 10 to 13, 15, 16 or
  * 18, 20, 22, 23, 24, 26, 27 or 28, with the forms its version says: refused on a run that fixes, or
- * whose scope names no pull request. `fixVersion` is the version a run that
+ * whose scope names no pull request. `steps` goes to `configure` whole, which
+ * alone says what an absent step is. `fixVersion` is the version a run that
  * fixes records in its place, which the refusal names.
  */
-function explainedConfiguration(state: RunState | undefined, payload: ReviewConfigurationV10 | ReviewConfigurationV16 | ReviewConfigurationV18 | ReviewConfigurationV20 | ReviewConfigurationV22 | ReviewConfigurationV23 | ReviewConfigurationV24 | ReviewConfigurationV26 | ReviewConfigurationV27 | ReviewConfigurationV28, event: DecodedEvent, { reportForm, coreForm, writtenForm, assessed, worstCaseLimits = false, valued = false }: Pick<ConfiguredSteps, 'reportForm' | 'coreForm' | 'writtenForm' | 'assessed' | 'worstCaseLimits' | 'valued'>, fixVersion: '9' | '14' | '17' | '19' | '21' | '25', permitted: readonly string[] | null = null, owners: readonly string[] = []): RunState {
+function explainedConfiguration(state: RunState | undefined, payload: ReviewConfigurationV10 | ReviewConfigurationV16 | ReviewConfigurationV18 | ReviewConfigurationV20 | ReviewConfigurationV22 | ReviewConfigurationV23 | ReviewConfigurationV24 | ReviewConfigurationV26 | ReviewConfigurationV27 | ReviewConfigurationV28, event: DecodedEvent, steps: Pick<ConfiguredSteps, 'reportForm' | 'coreForm' | 'writtenForm' | 'assessed' | 'worstCaseLimits' | 'valued'>, fixVersion: '9' | '14' | '17' | '19' | '21' | '25', permitted: readonly string[] | null = null, owners: readonly string[] = []): RunState {
   if (payload.fix) throw invalid(event, `is configured to explain its review in a run that fixes, which records version ${fixVersion}`);
   if (state !== undefined && state.scope !== null && state.scope.pullRequest === null) throw invalid(event, 'is configured to explain its review for a pull request, but its scope names none');
-  return configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: true, reportForm, coreForm, writtenForm, assessed, worstCaseLimits, valued }, permitted, owners);
+  return configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: true, ...steps }, permitted, owners);
 }
 
 /** Version 9 of the configuration, recorded before the risk of a change: version 8's payload, on a run whose verdicts give their basis and cite their runs (TD6 of runs on the record). */
