@@ -217,7 +217,9 @@ For the second set, the script makes a copy of the review state in memory. In th
 
 That code also selects the setting `findings.existing.minor` for such a finding, and the object marks each finding whose demand differs between the 2 sets. Thus the second set uses the real rules of the demand and of the approval, and the script has no rules of its own.
 
-`--values <file>` gives one answer of a replay in place of `values.recorded`. With it, the script also reads a run that has no `valueStep`. The script refuses a run that asks about none of its findings, with and without `--values`. The reason says so, and it names `npm run approval-of` for the conditions of an approval. `--table <file>` gives a table in place of the table of the engine. The script reads a continued run as it was before its continuation, as `approval-of` does. `approvalOfRecorded` reads the ledger itself, so this change moves the count of the conditions into a function that takes a state.
+`--values <file>` gives one answer of a replay in place of `values.recorded`. With it, the script also reads a run that has no `valueStep`.
+
+The script refuses a run that asks about none of its findings, with and without `--values`. The reason says so, and it names `npm run approval-of` for the conditions of an approval. `--table <file>` gives a table in place of the table of the engine. The script reads a continued run as it was before its continuation, as `approval-of` does. `approvalOfRecorded` reads the ledger itself, so this change moves the count of the conditions into a function that takes a state.
 
 The script prints one JSON object: each finding with the data of R13, the part `response` and its demand, and the 2 sets of counts.
 
@@ -444,7 +446,9 @@ The contract test stops the engine during the unit of the valuer, and it resumes
 
 ### T12: The acceptance runs
 
-R18 of the requirements gives the 5 parts. The real run of part 3 does not reach 5 cases, and the record of the verification must name them. The first case is a failure or an interruption of the valuer. The second is a refused entry. The third is a run that reaches its budget before the valuer starts. The fourth is a run on Codex, when part 5 does not run. The fifth is a run of an older engine that this engine continues.
+R18 of the requirements gives the 5 parts. The real run of part 3 does not reach 5 cases, and the record of the verification must name them.
+
+The first case is a failure or an interruption of the valuer. The second is a refused entry. The third is a run that reaches its budget before the valuer starts. The fourth is a run on Codex, when part 5 does not run. The fifth is a run of an older engine that this engine continues.
 
 ### T13: The part `response`
 
@@ -495,6 +499,22 @@ None of these points changes a requirement.
 - `value-of` marks a finding when the kind of its demand differs between the 2 sets. A different reason for the same kind is no difference.
 - For a continued run, `value-of` counts from the state before the continuation. It also shows a value that a person recorded later.
 
-### The acceptance runs (parts 2 to 5 of R18)
+### The review of the pull request (part 3 of R18)
+
+deep-review reviewed the pull request of this change, [#181](https://github.com/josephjang/deep-review/pull/181), on Claude Code with the engine of the pull request (run `dd8c91f9`). The run had 37 findings: 4 major and 33 minor. It fixed 30, it left 7, and it asked no question.
+
+`publish` then posted the review in the form `report`, with 28 line comments. A second `publish` posted nothing. The same run then made the fixes. The review took 25 minutes and cost 47.18 USD, and the full run cost 66.09 USD.
+
+The valuer got the 30 findings with the decision `fix`. It gave valid facts for each of them in its first answer, in 157 seconds and for 2.46 USD. The value was `high` for 28 findings and `low` for 2 minor findings. For these 2, the change can only limit the defect, and the evidence is in other code.
+
+The added information was `not-stated` for each finding, so this run has no statement to read for [M5](2026-12-24-review-value-of-a-finding.requirements.md#m5-quotes-that-do-not-state-the-result). Part 2 must show if the valuer finds a statement. The author did not read the 30 values at the time of this record.
+
+The run did not reach the 5 cases that the test strategy names. The tests with a fake runtime are the only check of these cases.
+
+A separate read of the fixes found one more defect. The time to find the first heading of a document grew with the square of the length of a line. A heading with 100,000 blanks took 11 seconds. The commit "fix(review): find the first heading in linear time" corrects it. For 10 million random documents, the function gave the same heading before that commit and after it.
+
+After the fixes, `npm run lint`, `npm run typecheck`, `npm run verify` and the 2 sets of tests ran again, on the sources of the commit "chore(dist): rebuild the plugins for the linear heading check". `npm test` passed with 5753 tests: 5740 passed, 13 were skipped and none failed. The contract test passed with 192 tests and no failure. Lint and typecheck also passed at each commit of the fixes.
+
+### The other acceptance runs (parts 2, 4 and 5 of R18)
 
 These runs did not start yet.
