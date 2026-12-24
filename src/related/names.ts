@@ -77,6 +77,10 @@ export function commitNamed(commits: readonly CommitMessage[], prefix: string): 
   return named.length === 1 ? named[0]! : null;
 }
 
+/** Whether the title or the description of the pull request holds the quote; false in a run of no pull request, and a pull request with no description has its title alone. */
+export const pullRequestHolds = (request: NamerCheckInput['pullRequest'], quote: string): boolean =>
+  request !== null && (holds(request.title, quote) || (request.body !== null && holds(request.body, quote)));
+
 /** One entry of the answer as the record keeps its source: the field of its kind alone, and the name of a commit in lower case when it is hexadecimal. */
 function recordedSource(source: (NamerOutput | IndexedNamerOutput)['entries'][number]['source']): RelatedSource {
   switch (source.kind) {
@@ -110,11 +114,8 @@ function checkSource(source: RelatedSource, input: NamerCheckInput, normalizedDo
       const named = source.commit === null ? null : commitNamed(input.commits, source.commit);
       return { holds: named !== null && holds(named.message, source.quote), found: null };
     }
-    case 'pull-request': {
-      const request = input.pullRequest;
-      if (request === null) return { holds: false, found: null };
-      return { holds: holds(request.title, source.quote) || (request.body !== null && holds(request.body, source.quote)), found: null };
-    }
+    case 'pull-request':
+      return { holds: pullRequestHolds(input.pullRequest, source.quote), found: null };
     case 'file': {
       if (source.path === null || !sourcePath(source.path)) return { holds: false, found: null };
       const states = input.fileOf(source.path);
