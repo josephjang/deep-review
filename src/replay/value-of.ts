@@ -15,7 +15,7 @@
  * finding in the second set. The second set is a calculation for the
  * measurement, and no part of the engine does what it counts.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 import { decisionOf } from '../checkpoint/answer-state.ts';
@@ -31,6 +31,7 @@ import { approvalConditions, beforeContinuation, type ApprovalConditions } from 
 import { readRecordedRun, type RecordedRun } from './decider.ts';
 import { decidedRun } from './demand-of.ts';
 import { ReplayRefusedError } from './errors.ts';
+import { jsonOf } from './form-of.ts';
 import { replayedValuesSchema } from './valuer.ts';
 
 /** What the script reads: the checkpoint, the run, a file with one answer of a replay of the valuer to use in place of the recorded one, or null, and a file with a table to use in place of the engine's, or null. */
@@ -100,14 +101,10 @@ export interface ValueOfResult {
   readonly lowAsMinor: ReviewCounts;
 }
 
-/** The parsed JSON of the file at `path`, which the flag `flag` names. */
+/** The parsed JSON of the file at `path`, which the flag `flag` names, refused when the file is absent or is no JSON. */
 function jsonFile(flag: string, path: string): unknown {
   if (!existsSync(path)) throw new ReplayRefusedError(`${flag} names ${path}, which does not exist`);
-  try {
-    return JSON.parse(readFileSync(path, 'utf8')) as unknown;
-  } catch (error) {
-    throw new ReplayRefusedError(`${path} is not JSON: ${error instanceof Error ? error.message : String(error)}`);
-  }
+  return jsonOf(path);
 }
 
 const rowSchema = z.strictObject({ 'cited-lines': reviewValueSchema, 'other-code': reviewValueSchema, 'outside-fact': reviewValueSchema } satisfies Record<ActionCostCheck, typeof reviewValueSchema>);

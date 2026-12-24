@@ -103,7 +103,7 @@ export function textInView(text: string): string {
 const replayFactsSchema = z.looseObject({ run: z.string().optional() });
 
 /** The parsed JSON of the file `path`, refused when the file is no JSON. */
-function jsonOf(path: string): unknown {
+export function jsonOf(path: string): unknown {
   try {
     return JSON.parse(readFileSync(path, 'utf8')) as unknown;
   } catch (error) {
