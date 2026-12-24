@@ -11,10 +11,10 @@ import { describe, it, type TestContext } from 'node:test';
 import { operatorConfigPath } from '../../src/config/files.ts';
 import type { Gh } from '../../src/github/gh.ts';
 import { main } from '../../src/command.ts';
-import { briefJson } from '../../src/review/brief-json.ts';
 import { briefChatForm, briefMarkdown, briefOf } from '../../src/review/brief.ts';
 import type { ReviewOptions } from '../../src/review/controller.ts';
 import { ghTokenVariables } from '../../src/github/gh.ts';
+import { jsonOf } from '../helpers/brief-json.ts';
 import { baseEnvironment, fakeClaude } from '../helpers/launcher.ts';
 import { fakeGh, fakeGhCalls, fakeGhTokens, type FakeGhStep } from '../helpers/fake-gh.ts';
 import type { Script } from '../helpers/fake-runtime.ts';
@@ -121,7 +121,7 @@ describe('a run with an owner list', { timeout: 600_000, concurrency: sandboxCon
     assert.match(surfaces['review en']!, /\(the settings permit its owner, and GitHub says that it is `public`\), .*\(it is the repository of this pull request\)/);
     assert.match(surfaces['review ko']!, /이 저장소는 `public`임\), .*\(이 풀 리퀘스트의 저장소\)/);
     // The JSON form gives each visibility as recorded, for a program on the machine of the operator.
-    const json = briefJson(brief, { copy: null, record: 'r', repository: 'r', store: 's', continueCommand: null }, [], related).related!;
+    const json = jsonOf(state, { copy: null, record: 'r', repository: 'r', store: 's', continueCommand: null }, [], related).related!;
     assert.deepEqual(json.repositories, related.readers!.repositories);
     assert.deepEqual(json.trees.map((tree) => [tree.repository, tree.permittedBy]), [['github.com/shop/api', 'owner'], [reviewed, 'owner']]);
   });

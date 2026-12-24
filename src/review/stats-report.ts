@@ -45,6 +45,9 @@ function angleRow(review: ReviewState, angle: Angle): string {
   return `| ${angle} | ${status} | ${lead === null ? 'none' : tableCell(lead)} |`;
 }
 
+/** What one role spent, as its line of the statistics says it: its workers, their wall seconds and their cost. */
+const spendWords = (spend: Spend): string => `${counted(spend.workers, 'worker', 'workers')}, ${spend.seconds.toFixed(1)} wall seconds, ${spend.costUsd === null ? 'no cost reported' : `cost ${costCell(spend)} USD`}`;
+
 /**
  * The line under the angles of a run that assesses the risk of its change
  * (R10, M6 of the risk of a change): whether the assessor answered, or why
@@ -55,7 +58,19 @@ function angleRow(review: ReviewState, angle: Angle): string {
 function assessorLine(review: ReviewState, spend: Spend): string[] {
   if (!review.assessmentStep) return [];
   const status = review.assessment === null ? 'not run' : review.assessment.kind === 'recorded' ? 'run' : `not run (${inlineText(shownFailure(review.assessment.reason))})`;
-  return ['', `The assessor of the risk: ${status}; ${counted(spend.workers, 'worker', 'workers')}, ${spend.seconds.toFixed(1)} wall seconds, ${spend.costUsd === null ? 'no cost reported' : `cost ${costCell(spend)} USD`}.`];
+  return ['', `The assessor of the risk: ${status}; ${spendWords(spend)}.`];
+}
+
+/**
+ * The line under the statistics of a run that has the valuer (R11 of the
+ * review value of a finding): whether the valuer answered, or why not,
+ * with its wall seconds and its cost, which the row of the explanation's
+ * phase counts together with the writer's; none for a run with no valuer.
+ */
+function valuerLine(review: ReviewState, spend: Spend): string[] {
+  if (!review.valueStep) return [];
+  const status = review.values === null ? 'not run, since the review asks about no finding' : review.values.kind === 'recorded' ? 'run' : `not run (${inlineText(review.values.reason)})`;
+  return ['', `The valuer of the findings: ${status}; ${spendWords(spend)}.`];
 }
 
 /**
@@ -137,14 +152,14 @@ function citedRunsPart(review: ReviewState): string[] {
   return [...lines, '', 'The runs the validations of the editing workers cite, by whether the worker\'s record holds each:', '', '| Phase | Found | Not found |', '|---|---|---|', ...rows];
 }
 
-/** The Markdown of `report --stats`: the statistics, the angles and the assessor with what it spent (`assessorSpendOf`), the digest of the roles, for a run with runs on the record its runs, and for a fix run its fix pass. The run must be configured for review. */
-export function renderStats(state: RunState, statistics: ReportInput['statistics'], assessor: Spend): string[] {
+/** The Markdown of `report --stats`: the statistics with what the valuer spent, the angles with what the assessor spent (`roleSpendOf`), the digest of the roles, for a run with runs on the record its runs, and for a fix run its fix pass. The run must be configured for review. */
+export function renderStats(state: RunState, statistics: ReportInput['statistics'], spent: Readonly<Record<'assessor' | 'valuer', Spend>>): string[] {
   const review = state.review;
   if (review === null) throw new Error(`Run ${state.id} has no review to report on`);
   const parts = [
     [`# Statistics of run ${state.id}`],
-    ['## Statistics', '', ...statisticsTable(review, statistics)],
-    ['## Angles', '', '| Angle | Ran | Lead from SCAN |', '|---|---|---|', ...angles.map((angle) => angleRow(review, angle)), ...assessorLine(review, assessor)],
+    ['## Statistics', '', ...statisticsTable(review, statistics), ...valuerLine(review, spent.valuer)],
+    ['## Angles', '', '| Angle | Ran | Lead from SCAN |', '|---|---|---|', ...angles.map((angle) => angleRow(review, angle)), ...assessorLine(review, spent.assessor)],
     ['## Roles', '', `Roles digest: ${review.configuration.rolesDigest}`],
     // A run configured before runs on the record says nothing of runs (R9 of runs on the record).
     ...(review.citedRuns ? [citedRunsPart(review)] : []),

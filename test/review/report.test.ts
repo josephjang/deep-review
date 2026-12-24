@@ -5,9 +5,9 @@ import { resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { codexWindowsSandboxesV4, type FoldedDecision, type ReviewConfiguration, type ValidationRun, type VerdictRun } from '../../src/checkpoint/events.ts';
 import type { RunState } from '../../src/checkpoint/fold.ts';
-import { briefJson } from '../../src/review/brief-json.ts';
 import { briefMarkdown, briefOf } from '../../src/review/brief.ts';
 import { renderReport, type ReportInput } from '../../src/review/report.ts';
+import { jsonOf } from '../helpers/brief-json.ts';
 import { answer, askDecision, configurationV3, decidedFixRun, passToReport, configured, continuedToReport, decidedOf, decisions, fixRun, History, ranked, readOnlyReported, reference, reported, scope, statistics, triaged, verdictRun, withCitedRuns, worker, reportInput, launch, finish } from '../helpers/review-history.ts';
 import { checkedRun } from '../helpers/base-checks-history.ts';
 import { statsText } from '../helpers/stats.ts';
@@ -668,10 +668,10 @@ describe('the runs on the record in the report', () => {
 
   it('leaves the brief, its short form and its JSON form as they are for the same run without its runs (PD7)', () => {
     const local = { copy: '/r/copy.md', record: '/r/artifacts/abc', repository: '/r', store: '/r/artifacts', continueCommand: null };
-    const withRuns = briefOf(validated(cited(ran), [found(4), missing]));
-    const without = briefOf(validated(checkedRun().fold(), []));
+    const states = [validated(cited(ran), [found(4), missing]), validated(checkedRun().fold(), [])] as const;
+    const [withRuns, without] = [briefOf(states[0]), briefOf(states[1])];
     assert.deepEqual(withRuns, without);
     assert.deepEqual(briefMarkdown(withRuns, 'chat'), briefMarkdown(without, 'chat'));
-    assert.deepEqual(briefJson(withRuns, local, [], null), briefJson(without, local, [], null));
+    assert.deepEqual(jsonOf(states[0], local), jsonOf(states[1], local));
   });
 });

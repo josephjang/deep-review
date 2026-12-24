@@ -5,7 +5,7 @@ import { describe, it } from 'node:test';
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import { briefChatForm, briefLineLimit, briefMarkdown, briefOf, chatLineLimit, riskMeanings, riskNotAssessed, riskOlder } from '../../src/review/brief.ts';
 import { renderReport } from '../../src/review/report.ts';
-import { assessorSpendOf } from '../../src/review/spend.ts';
+import { roleSpendOf } from '../../src/review/spend.ts';
 import { renderStats } from '../../src/review/stats-report.ts';
 import { riskGrades } from '../../src/review/vocabulary.ts';
 import { fragmentsDirectoryName, repositoryRolesRoot } from '../../src/roles/assemble.ts';
@@ -137,7 +137,7 @@ describe('the report and its statistics (R10, M6 of the risk of a change)', () =
     assert.match(statsText(assessedReported().fold(), statistics), /^The assessor of the risk: run; 1 worker, [0-9.]+ wall seconds, cost 0\.50 USD\.$/m);
     assert.match(statsText(assessedReported(assessorFails).fold(), statistics), /^The assessor of the risk: not run \(2 attempts did not complete: .*\); 2 workers, [0-9.]+ wall seconds, cost [0-9.]+ USD.*\.$/m);
     assert.doesNotMatch(statsText(older(), statistics), /assessor/);
-    const spend = assessorSpendOf(assessedReported().fold(), claudeAdapter);
-    assert.match(renderStats(assessedReported().fold(), statistics, { ...spend, costUsd: null, costUnreported: null }).join('\n'), /^The assessor of the risk: run; 1 worker, [0-9.]+ wall seconds, no cost reported\.$/m, 'a runtime that reports no cost');
+    const spend = roleSpendOf(assessedReported().fold(), 'assessor', claudeAdapter);
+    assert.match(renderStats(assessedReported().fold(), statistics, { assessor: { ...spend, costUsd: null, costUnreported: null }, valuer: spend }).join('\n'), /^The assessor of the risk: run; 1 worker, [0-9.]+ wall seconds, no cost reported\.$/m, 'a runtime that reports no cost');
   });
 });

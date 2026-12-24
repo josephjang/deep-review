@@ -5,7 +5,7 @@ import { describe, it } from 'node:test';
 import { engineBundleName, engineDirectoryName } from '../src/build/bundle.ts';
 import { main } from '../src/command.ts';
 import { settingNames } from '../src/config/settings.ts';
-import { briefJsonV11 } from '../src/review/brief-json.ts';
+import { printedBriefJson } from '../src/review/brief-json.ts';
 import { blockerActions, continuedCheckUnavailableAction } from '../src/review/vocabulary.ts';
 
 const root = resolve(import.meta.dirname, '..');
@@ -488,7 +488,7 @@ describe('the skill texts', () => {
     for (const path of ['skill/claude/skills/deep-review/SKILL.md', codexSkillPath]) {
       const text = skillText(path).replaceAll(/\s+/g, ' ');
       assert.ok(text.includes("give both `--set 'related.repositories=[]'` and `--set 'related.owners=[]'`"), path);
-      assert.ok(text.includes(`\`report --json\` requires a version ${String(briefJsonV11.shape.version.value)} reader.`), path);
+      assert.ok(text.includes(`\`report --json\` requires a version ${String(printedBriefJson.shape.version.value)} reader.`), path);
     }
   });
 

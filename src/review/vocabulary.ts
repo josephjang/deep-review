@@ -740,6 +740,40 @@ export const reviewValueTable: ReviewValueTable = {
   },
 };
 
+/**
+ * The sentences of the report for the record of a review value (R11,
+ * Table 7 of the review value of a finding), one for each row of the
+ * table: each names its value in parentheses. A result that the change
+ * already states has 2, which take the words for the place of the
+ * statement and the statement as a code span: one for the words of the
+ * change, and one for the words that a document held before the change.
+ */
+export const valueSentences = {
+  addedInformation: {
+    'not-stated': 'The change does not state this result (`not-stated`).',
+    'already-stated': (place: string, quote: string): string => `The change already states this result (\`already-stated\`), in ${place}: ${quote} The author of the change stated this, and the review did not confirm it.`,
+    'already-stated-before': (place: string, quote: string): string => `A document that the change names already states this result (\`already-stated\`), in ${place}: ${quote} These words are older than the change, and the review did not confirm them.`,
+  },
+  actionability: {
+    removes: 'This change can remove the defect (`removes`).',
+    limits: 'This change can only limit the defect (`limits`).',
+  },
+  check: {
+    'cited-lines': 'The evidence is in the cited lines (`cited-lines`).',
+    'other-code': 'The evidence is in code outside the cited lines (`other-code`).',
+    'outside-fact': 'The evidence needs a fact from outside the repository (`outside-fact`).',
+  },
+  response: {
+    edit: 'The review asked for an edit (`edit`).',
+    answer: 'The review asked for an answer (`answer`).',
+  },
+} as const satisfies {
+  readonly addedInformation: Readonly<Record<AddedInformation | 'already-stated-before', string | ((place: string, quote: string) => string)>>;
+  readonly actionability: Readonly<Record<Actionability, string>>;
+  readonly check: Readonly<Record<ActionCostCheck, string>>;
+  readonly response: Readonly<Record<ActionResponse, string>>;
+};
+
 /** How many of the decisions are of each kind (R8 of the decision step). */
 export function decisionCounts(decisions: readonly { readonly decision: DecisionKind }[]): Record<DecisionKind, number> {
   return Object.fromEntries(decisionKinds.map((kind) => [kind, decisions.filter((entry) => entry.decision === kind).length])) as Record<DecisionKind, number>;

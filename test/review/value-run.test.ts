@@ -9,12 +9,14 @@ import { dedicatedFlagValues } from '../../src/config/flags.ts';
 import { flagLayerOf, parseSetFlag } from '../../src/config/resolve.ts';
 import { configurationSource, type ConfigurationSource } from '../../src/config/source.ts';
 import type { ReviewOptions, ReviewOutcome } from '../../src/review/controller.ts';
+import { briefOf } from '../../src/review/brief.ts';
 import { InvalidPolicyError } from '../../src/review/errors.ts';
 import { policyFileName, rolesDigest } from '../../src/review/policy.ts';
 import { assembleRoles } from '../../src/roles/assemble.ts';
 import { deciderAnswer, valuerAnswer, type Script } from '../helpers/fake-runtime.ts';
 import { found, noLeads, reviewScript } from '../helpers/fix-pass-fixture.ts';
 import { fakeClaude, type Recorded } from '../helpers/launcher.ts';
+import { identity, namerScript, relatedSandbox } from '../helpers/related-sandbox.ts';
 import { pullRequestGh, pullRequestSource } from '../helpers/replay-pull-request.ts';
 import { reportText, ReviewSandbox, sandboxConcurrency } from '../helpers/review-sandbox.ts';
 
@@ -37,6 +39,13 @@ function settingsOf(box: ReviewSandbox, sets: readonly string[]): ConfigurationS
   return configurationSource({ worktree: box.repo, locations: { operator: join(directory, 'operator.toml'), clone: join(directory, 'clone.toml'), invocation: null }, repositoryConfig: true, flags });
 }
 
+/** The text of the report of a complete run. */
+const reportOf = (box: ReviewSandbox, state: RunState): string => box.checkpoint.evidence.read(state.review!.report!.report).toString('utf8');
+/** What the brief of a run says that it did not examine, and what it says of the run with no worker of the valuer. */
+const gapsOf = (state: RunState): [string[], string[]] => {
+  const without = { ...state, workers: Object.fromEntries(Object.entries(state.workers).filter(([, worker]) => worker.launch.label !== label)) };
+  return [briefOf(state).notExamined.map((gap) => gap.text), briefOf(without).notExamined.map((gap) => gap.text)];
+};
 const workersOf = (state: RunState, name = label) => Object.values(state.workers).filter((worker) => worker.launch.label === name);
 const kindsOf = (box: ReviewSandbox, runId: string, kind: string): { version: number; payload: Record<string, unknown> }[] =>
   box.checkpoint.ledger.events(runId).filter((event) => event.kind === kind).map((event) => ({ version: event.version, payload: JSON.parse(event.payload) as Record<string, unknown> }));
@@ -102,6 +111,10 @@ describe('a valuer that gives no valid facts', { timeout: 600_000, concurrency: 
     assert.deepEqual([state.review!.values, state.review!.phases.explanation.status, state.review!.explanationDegraded], [{ kind: 'failed', reason: failed!.payload.reason }, 'degraded', false]);
     assert.deepEqual(kindsOf(box, state.id, 'explanation.recorded')[0]!.payload.dropped, []);
     assert.ok(box.logs.some((line) => line.startsWith('phase explanation: no worker judged the review value of a finding: 2 attempts did not complete: ')), box.logs.join('\n'));
+    assert.match(reportOf(box, state), /^- No worker judged the review value of the findings, so no block of a finding gives one\. Why: 2 attempts did not complete: /m);
+    assert.doesNotMatch(reportOf(box, state), /^- Review value: /m);
+    const [given, without] = gapsOf(state);
+    assert.deepEqual(given, without);
   });
 
   it('is recorded as failed when the run reaches its budget before it starts, after the writer answered', async (t) => {
@@ -128,6 +141,7 @@ describe('a valuer that gives no valid facts', { timeout: 600_000, concurrency: 
     assert.ok(second!.includes(`\n- The answer breaks 2 rules: Entry [2] names no finding of the task, whose findings are numbered [0] to [1]; Finding [1]: ${reason}\n`), second ?? 'no second attempt');
     assert.ok(box.logs.includes('worker valuer explanation:value: the answer has an entry for [2], which is no finding of its task; not kept'), box.logs.join('\n'));
     assert.equal(state.review!.phases.explanation.status, 'completed');
+    assert.ok(reportOf(box, state).includes(`- Review value: none. A model gave no valid facts for this finding: ${reason}.\n`));
   });
 
   it('stops the run at a limit of the provider with none of the 2 events, and the same command completes it with the answer of the writer kept', async (t) => {
@@ -152,6 +166,8 @@ describe('a valuer that gives no valid facts', { timeout: 600_000, concurrency: 
     const state = box.run();
     assert.match(kindsOf(box, state.id, 'values.failed')[0]!.payload.reason as string, /^spent \d+\.\d\d USD of the 5\.00 USD run budget/);
     assert.equal(workersOf(state).length, 1, 'no second valuer launched');
+    const [given, without] = gapsOf(state);
+    assert.deepEqual(given, without);
   });
 });
 
@@ -196,5 +212,26 @@ describe('a run of an engine before the valuer', { timeout: 600_000, concurrency
     withoutValuer(box);
     await assert.rejects(review(), (error: unknown) => error instanceof InvalidPolicyError && /must name exactly the roles the review runs: it does not name valuer$/.test(error.message));
     assert.deepEqual(box.checkpoint.listRuns(), [], 'no run is created');
+  });
+});
+
+// R13 of a review that reads related repositories; T8, TD17 of the review value of a finding.
+describe('a citation of a related repository in a basis of the valuer', { timeout: 600_000 }, () => {
+  it('is checked like that of each other worker, recorded at version 2 with its place, and marked in the report when the file has no such line', async (t) => {
+    const box = ReviewSandbox.forTest(t);
+    const { environment, commit, change } = relatedSandbox(box);
+    const cited = `${identity}@${commit.slice(0, 7)}:sql/close_month.sql`;
+    const basis = `The procedure ${cited}:1 gives the result, and ${cited}:9 does not.`;
+    box.script({ ...reviewScript, ...namerScript(change), valuer: { output: valuerAnswer([{ actionability: { value: 'removes', basis } }, {}]) } });
+    reportText(await box.review('claude', { scope: pullRequestSource(box, pullRequestGh(box)) }, environment));
+    const state = box.run();
+    const [event, ...more] = kindsOf(box, state.id, 'related.cited');
+    assert.deepEqual([event?.version, more.length], [2, 0]);
+    const place = { kind: 'valuer', id: workersOf(state)[0]!.launch.workerId };
+    assert.deepEqual(state.review!.related!.citations.map((citation) => [citation.text, citation.place, citation.result]), [[`${cited}:1`, place, 'found'], [`${cited}:9`, place, 'no-line']]);
+    const report = reportOf(box, state);
+    assert.ok(report.includes(`This change can remove the defect (\`removes\`). ${basis}`), report);
+    assert.ok(report.includes(`- \`${cited}:9\` in the facts of the valuer: the file has fewer lines.`), report);
+    assert.ok(!report.includes(`- \`${cited}:1\``), 'the citation that the file holds has no mark');
   });
 });

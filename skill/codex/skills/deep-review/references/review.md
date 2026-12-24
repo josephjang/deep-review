@@ -103,7 +103,7 @@
    report can name a related repository that the run did not read, and
    it gives the action for it. Missing guidelines are a separate gap.
    The full report gives policy quotes with the chosen code.
-   `report --json` requires a version 11 reader. A skipped phase has
+   `report --json` requires a version 12 reader. A skipped phase has
    `related: null`. Otherwise `related.context` lists the inputs (empty
    for older runs), and a tree source of kind `context` names the policy
    repository, commit, path and quote. Older runs need their matching
