@@ -172,7 +172,7 @@ describe('the check of a statement', () => {
 
   it('takes the older words of a document that the change names, and marks them as older', () => {
     const older = source('file', { path: 'docs/plan.md', part: 'document' });
-    const unnamed = 'the file docs/plan.md already contained the quote before the change, and no text of the change names this document';
+    const unnamed = 'the file docs/plan.md already contained the quote before the change, and no text of the change names this document by its complete path from the root or by its complete title of 2 words or more';
     assert.equal(refusal('parse stops for null.', older), unnamed);
     const named = (text: string): Partial<ValueCheckInput>[] => [{ commits: [{ commit, message: text }] }, { pullRequest: { title: text, body: null, leftOut: 0 } }, { pullRequest: { title: 't', body: text, leftOut: 0 } }];
     for (const text of ['See docs/plan.md.', 'See https://github.com/acme/widgets/blob/main/docs/plan.md#parse', 'As The plan  of parse says.']) {
@@ -186,7 +186,7 @@ describe('the check of a statement', () => {
   it('does not read a heading of one word or a longer path as the name of a document', () => {
     const contents = { commits: [{ commit, message: 'docs: Edit the Contents\n\nSee docs/README.md.' }] };
     assert.equal(refusal('parse stops for null.', source('file', { path: 'docs/README.md', part: 'document' }), contents), null);
-    assert.match(refusal('parse stops for null.', source('file', { path: 'README.md', part: 'document' }), contents) ?? '', /no text of the change names this document$/);
+    assert.match(refusal('parse stops for null.', source('file', { path: 'README.md', part: 'document' }), contents) ?? '', /no text of the change names this document by its complete path from the root or by its complete title of 2 words or more$/);
   });
 });
 
@@ -206,7 +206,8 @@ describe('namesDocument', () => {
     assert.equal(names(`${link}main/docs/README.md`, 'README.md'), false);
     assert.equal(names(`${link}main/other/docs/plan.md`), false);
     assert.equal(names(`${link}main/docs/plan.md.bak`), false);
-    assert.equal(names('https://github.com/acme/widgets/tree/main/docs/plan.md'), false);
+    // The rubric of the valuer says that these do not count.
+    for (const text of ['https://github.com/acme/widgets/tree/main/docs/plan.md', `${link}feat/x/docs/plan.md`, '[the plan](./docs/plan.md)', '/docs/plan.md']) assert.equal(names(text), false, text);
   });
 
   it('takes the complete first heading of 2 words or more, as the change leaves it', () => {

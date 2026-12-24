@@ -26,8 +26,15 @@ These are the texts of the change, and no other text counts:
 - the title and the description of the pull request;
 - the commit messages of the change;
 - a document of the repository, in the words that the change adds to it.
-  When the title, the description or a commit message names the document
-  by its path or by its title, its older words count too;
+  Its older words count too, but only when the title, the description or
+  a commit message names the document in one of three ways: by its
+  complete path from the root of the repository with nothing joined
+  before it, such as `docs/x.md`; by a GitHub link in which that path
+  follows `/blob/` and one name of a branch or a commit; or by its
+  complete first heading, of two words or more. A relative link such as
+  `./docs/x.md`, a path with a slash before it, a `/tree/` link and a
+  link whose branch has a slash in its name do not count: when only older
+  words of such a document state the result, the value is `not-stated`;
 - a test or a comment that the change adds.
 
 The examples are for a finding that says: a reservation that a user

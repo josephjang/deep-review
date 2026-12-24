@@ -231,7 +231,7 @@ function checkedFile(given: NonNullable<ValuerEntry['addedInformation']['source'
   if (!spacedHolds(file.change, quote)) return { faults: [`${named} does not contain the quote`] };
   const older = file.base !== null && spacedHolds(file.base, quote);
   if (older && part !== 'document') return { faults: [`${named} already contained the quote before the change`] };
-  if (older && !file.named()) return { faults: [`${named} already contained the quote before the change, and no text of the change names this document`] };
+  if (older && !file.named()) return { faults: [`${named} already contained the quote before the change, and no text of the change names this document by its complete path from the root or by its complete title of 2 words or more`] };
   return { value: { source: { kind: 'file', path, part }, older } };
 }
 
