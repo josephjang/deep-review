@@ -28,7 +28,7 @@ const files: Readonly<Record<string, FileStates>> = {
 const asked: string[] = [];
 const input = (change: Partial<ValueCheckInput> = {}): ValueCheckInput => ({
   commits: [{ commit, message: 'fix: Guard parse\n\nparse returns 0 for a null text.' }, { commit: sibling, message: 'test: Cover null' }],
-  pullRequest: { title: 'Let parse take null', body: 'parse stops with an error\n  for a null text.' },
+  pullRequest: { title: 'Let parse take null', body: 'parse stops with an error\n  for a null text.', leftOut: 0 },
   fileOf: (path) => {
     asked.push(path);
     return files[path] ?? { base: null, change: null };
@@ -99,8 +99,8 @@ describe('the checks of the valuer\'s answer', () => {
     assert.equal(refusal('r a n', source('pull-request')), null, '3 characters that are not white space');
     assert.equal(refusal(' a \n', source('pull-request')), 'the quote has fewer than 3 characters that are not white space');
     const long = '\u{1F600}'.repeat(300);
-    assert.equal(refusal(long, source('pull-request'), { pullRequest: { title: 't', body: long } }), null, '300 characters, 600 units of UTF-16');
-    assert.equal(refusal(`${long}a`, source('pull-request'), { pullRequest: { title: 't', body: `${long}a` } }), 'the quote has more than 300 characters');
+    assert.equal(refusal(long, source('pull-request'), { pullRequest: { title: 't', body: long, leftOut: 0 } }), null, '300 characters, 600 units of UTF-16');
+    assert.equal(refusal(`${long}a`, source('pull-request'), { pullRequest: { title: 't', body: `${long}a`, leftOut: 0 } }), 'the quote has more than 300 characters');
   });
 
   it('take outside-fact only for a finding with an open fact (TD7)', () => {
@@ -130,7 +130,7 @@ describe('the check of a statement', () => {
     const reason = 'the title and the description of the pull request do not contain the quote';
     assert.equal(refusal('Parse stops with an error', source('pull-request')), reason, 'a difference of case is a difference');
     assert.equal(refusal('take null parse stops', source('pull-request')), reason, 'no quote spans the title and the description');
-    assert.equal(refusal('parse stops', source('pull-request'), { pullRequest: { title: 'Let parse take null', body: null } }), reason);
+    assert.equal(refusal('parse stops', source('pull-request'), { pullRequest: { title: 'Let parse take null', body: null, leftOut: 0 } }), reason);
     assert.equal(refusal('parse stops', source('pull-request'), { pullRequest: null }), reason);
   });
 
@@ -174,7 +174,7 @@ describe('the check of a statement', () => {
     const older = source('file', { path: 'docs/plan.md', part: 'document' });
     const unnamed = 'the file docs/plan.md already contained the quote before the change, and no text of the change names this document';
     assert.equal(refusal('parse stops for null.', older), unnamed);
-    const named = (text: string): Partial<ValueCheckInput>[] => [{ commits: [{ commit, message: text }] }, { pullRequest: { title: text, body: null } }, { pullRequest: { title: 't', body: text } }];
+    const named = (text: string): Partial<ValueCheckInput>[] => [{ commits: [{ commit, message: text }] }, { pullRequest: { title: text, body: null, leftOut: 0 } }, { pullRequest: { title: 't', body: text, leftOut: 0 } }];
     for (const text of ['See docs/plan.md.', 'See https://github.com/acme/widgets/blob/main/docs/plan.md#parse', 'As The plan  of parse says.']) {
       for (const change of named(text)) assert.deepEqual([(recordedStatement('parse stops for null.', older, change) as { older: boolean }).older], [true], `${text} in ${JSON.stringify(change)}`);
     }
@@ -192,7 +192,7 @@ describe('the check of a statement', () => {
 
 // TD16 of the review value of a finding.
 describe('namesDocument', () => {
-  const names = (text: string, path = 'docs/plan.md', document = '# Plan\n'): boolean => namesDocument({ commits: [], pullRequest: { title: 't', body: text } }, path, document);
+  const names = (text: string, path = 'docs/plan.md', document = '# Plan\n'): boolean => namesDocument({ commits: [], pullRequest: { title: 't', body: text, leftOut: 0 } }, path, document);
 
   it('needs the complete path', () => {
     for (const text of ['docs/plan.md', 'see (docs/plan.md)', '`docs/plan.md`', 'docs/plan.md.', 'docs/plan.md: the plan', 'docs/plan.md, and more', 'xdocs/plan.md and docs/plan.md']) assert.equal(names(text), true, text);

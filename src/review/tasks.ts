@@ -354,27 +354,30 @@ const fenced = (text: string): string[] => {
 export interface PullRequestText {
   readonly title: string;
   readonly body: string | null;
+  /** The bytes that the limit of the tasks cut from the end of the description, 0 for a whole or an empty one. */
+  readonly leftOut: number;
 }
 
-/** The texts of the pull request that a scope froze, the description read from the evidence store and cut at the limit of the tasks, so the checks of a quote read what the task gave; null for a change of no pull request. */
+/** The texts of the pull request that a scope froze, the description read from the evidence store and cut at the limit of the tasks, so the checks of a quote read what the task gave, with the count of the bytes left out; null for a change of no pull request. */
 export function pullRequestTextOf(request: ScopeState['pullRequest'], evidence: Pick<EvidenceStore, 'read'>): PullRequestText | null {
   if (request === null) return null;
-  return { title: request.title, body: request.body === null ? null : namerBodyOf(evidence.read(request.body).toString('utf8')).text };
+  if (request.body === null) return { title: request.title, body: null, leftOut: 0 };
+  const { text, leftOut } = namerBodyOf(evidence.read(request.body).toString('utf8'));
+  return { title: request.title, body: text, leftOut };
 }
 
-/** The title and the description of the pull request as the tasks of the namer and of the valuer give them, each in a fence of its own, the description cut at `namerBodyLimitBytes` with the count of what is left out. */
-function pullRequestLines(request: PullRequestText): string[] {
-  const body = request.body === null ? null : namerBodyOf(request.body);
+/** The title and the description of the pull request as the tasks of the namer and of the valuer give them, each in a fence of its own, the description as `pullRequestTextOf` cut it, with the count of what is left out. */
+function pullRequestLines({ title, body, leftOut }: PullRequestText): string[] {
   return [
     'The title of the pull request:',
     '',
-    ...fenced(request.title),
+    ...fenced(title),
     '',
     ...(body === null ? ['The pull request has no description.'] : [
       'The description of the pull request:',
       '',
-      ...fenced(body.text),
-      ...(body.leftOut === 0 ? [] : ['', `${String(body.leftOut)} byte${body.leftOut === 1 ? '' : 's'} at the end of the description are left out at the limit of ${String(namerBodyLimitBytes / 1024)} KiB.`]),
+      ...fenced(body),
+      ...(leftOut === 0 ? [] : ['', `${String(leftOut)} byte${leftOut === 1 ? '' : 's'} at the end of the description ${leftOut === 1 ? 'is' : 'are'} left out at the limit of ${String(namerBodyLimitBytes / 1024)} KiB.`]),
     ]),
   ];
 }
