@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { eventRegistry } from '../../src/checkpoint/events.ts';
+import { eventRegistry, type RelatedCited } from '../../src/checkpoint/events.ts';
 import { lookupEvent } from '../../src/checkpoint/registry.ts';
-import { checkRanEvent, writtenVersion } from '../../src/review/event-versions.ts';
-import { attemptFaults, budgetDegradingPhases, checkPhases, editingPhases, isCheckPhase, phases, worktreeMoments, type Phase } from '../../src/review/vocabulary.ts';
+import { checkRanEvent, citedVersion, writtenVersion } from '../../src/review/event-versions.ts';
+import { attemptFaults, budgetDegradingPhases, checkPhases, citationPlaceKinds, editingPhases, isCheckPhase, phases, worktreeMoments, type CitationPlaceKind, type Phase } from '../../src/review/vocabulary.ts';
 
 // The expressions each writer chose its version with before the table, as they were written at each site.
 const before = {
@@ -138,5 +138,35 @@ describe('the version each event that names a phase is written at', () => {
       const skipped = checkRanEvent({ phase, attempt: 1, kind: 'test', command: 'npm test', outcome: 'skipped', exitCode: null, signal: null, termination: null, startedAt: '2026-10-28T00:00:00.000Z', endedAt: '2026-10-28T00:00:00.000Z', stdout: null, stderr: null, error: 'build failed', replaces: null, skipReason: phase === 'base-checks' ? 'build-failed' : null });
       assert.ok(accepts(skipped.kind, skipped.version, skipped.payload), `check.ran ${phase}`);
     }
+  });
+});
+
+// The versions TD17 of the review value of a finding names.
+describe('the version the citations of related trees are written at', () => {
+  const citedIn = (kind: CitationPlaceKind): RelatedCited['citations'][number] => ({ text: 'git.example.com/shop/billing-db@1111111:src/close.sql:12', repository: 'git.example.com/shop/billing-db', commit: '1111111', path: 'src/close.sql', line: 12, place: { kind, id: 'RIPPLE-1' }, result: 'found' });
+  const accepts = (version: number, citations: RelatedCited['citations']): boolean => lookupEvent(eventRegistry, 'related.cited', version)?.schema.safeParse({ citations }).success ?? false;
+  const beforeValuer = citationPlaceKinds.filter((kind) => kind !== 'valuer');
+
+  it('is 1 with no citation in a text of the valuer, and 2 with one, wherever it stands among the others', () => {
+    for (const kind of beforeValuer) assert.equal(citedVersion([citedIn(kind)]), 1, kind);
+    assert.equal(citedVersion(beforeValuer.map(citedIn)), 1, 'one citation in each other kind of place');
+    assert.equal(citedVersion([citedIn('valuer')]), 2);
+    assert.equal(citedVersion([citedIn('valuer'), ...beforeValuer.map(citedIn)]), 2, 'the valuer first');
+    assert.equal(citedVersion([...beforeValuer.map(citedIn), citedIn('valuer')]), 2, 'the valuer last');
+  });
+
+  it('is the oldest version whose schema holds the place, for each kind of place of today', () => {
+    for (const kind of citationPlaceKinds) {
+      const citations = [citedIn(kind)];
+      const version = citedVersion(citations);
+      assert.ok(accepts(version, citations), `${kind} at version ${String(version)}`);
+      for (let older = 1; older < version; older += 1) assert.ok(!accepts(older, citations), `${kind} at the older version ${String(older)}`);
+    }
+  });
+
+  it('is the newest version for citations that no version accepts, whose schema then refuses the append', () => {
+    const newest = Math.max(...Object.keys(eventRegistry['related.cited']).map(Number));
+    assert.equal(citedVersion([]), newest);
+    assert.ok(!accepts(newest, []));
   });
 });
