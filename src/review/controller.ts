@@ -20,7 +20,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { Checkpoint, NewEvent } from '../checkpoint/checkpoint.ts';
 import type { Blocker, CheckRan, CheckStarted, ClaimsLost, DecisionsRecorded, ExplanationRecorded, FilesClaimed, FixPinnedV2, FixReopened, PlannedCheckV3, PullRequestFacts, ReviewConfiguration, ReviewConfigurationV25, ReviewConfigurationV28, ReviewLimits, ScopeRequest, SurveyRecorded, TreeRestored, TreeRevised } from '../checkpoint/events.ts';
-import { carriedEntriesLimitV1, isDocumentItem, reviewConfiguredV25, reviewConfiguredV28 } from '../checkpoint/events.ts';
+import { carriedEntriesLimitV1, eventRegistry, isDocumentItem } from '../checkpoint/events.ts';
 import { locateCheckpoint } from '../checkpoint/locate.ts';
 import { fixSettingsRecordOf, settingOf, settingsRecordV12Of, settingsRecordV14Of } from '../config/record.ts';
 import { earlierJudgments } from './earlier-judgments.ts';
@@ -60,7 +60,7 @@ import { gitContent } from './content.ts';
 import { existingUserRulesFiles, reviewerAuthorship } from './conventions.ts';
 import { drifted, expectedTreeOf, findDrift, phaseCheck, restoredFiles, worktreeChecked, writeBack, type DriftFound, type RestoredFile } from './drift.ts';
 import { checkRanEvent, citedVersion, writtenVersion } from './event-versions.ts';
-import { droppedExplanation } from './explanation.ts';
+import { droppedExplanation, reviewLanguage } from './explanation.ts';
 import { isFile, sameDirectory } from '../paths.ts';
 import { ReviewRefusedError } from './errors.ts';
 import { foldedWith } from './claim-events.ts';
@@ -834,7 +834,7 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
       // and the form of the review.
       state = append(checkpoint, state, [{ kind: 'review.configured', version: configure.version, payload: configure.payload }]);
       const pinnedNow = configure.payload;
-      const language = configure.version === 28 ? `; it explains its review in ${configure.payload.settings.values['review.language']}, its writer answering at version ${String(explanationVersionOf(state.review!))}` : '';
+      const language = state.review!.explanationStep ? `; it explains its review in ${reviewLanguage(state.review!)}, its writer answering at version ${String(explanationVersionOf(state.review!))}` : '';
       // A run of a pull request is configured read-only with --fix too, and this command continues it once its report is written (R1 of the review of a fix run): said by the rule runReview continues it by, not by the version of its configuration.
       const continues = (options.fix ?? null) !== null && continuesAfterReport(state, options.scope) ? `; ${continuedAfterReportWords}` : '';
       log(`run ${runId}: configured for ${pinnedNow.runtime} ${pinnedNow.version}, models ${pinnedNow.models.strong} and ${pinnedNow.models.fast}${pinnedNow.fix ? ', with the fix pass' : ''}${pinnedNow.codex === null ? '' : `, Codex Windows sandbox ${pinnedNow.codex.windowsSandbox}`}; the reviewer's own rules: ${pinnedNow.survey.userRules}${language}${continues}`);
@@ -1709,7 +1709,7 @@ async function openRun(context: OpenContext): Promise<OpenedRun> {
       // It also records that the run has the valuer, whose version has the fields of the one before (TD2 of the review value of a finding).
       configure = explains ? { version: 28, payload: { ...payload, settings: settingsRecordV14Of(resolved, payload) }, resolved } : { version: 25, payload: { ...payload, settings: settingsRecordV12Of(resolved, payload) }, resolved };
       // Checked before the run exists: a configuration the ledger would refuse must not leave a run with its scope and no configuration behind.
-      const recordable = (configure.version === 28 ? reviewConfiguredV28 : reviewConfiguredV25).safeParse(configure.payload);
+      const recordable = eventRegistry['review.configured'][configure.version].schema.safeParse(configure.payload);
       if (!recordable.success) throw new Error(`The engine built a configuration its ledger refuses, so no run is created: ${recordable.error.message}`);
     }
     const state = found ?? checkpoint.createRun({ worktree: context.worktree });
