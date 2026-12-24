@@ -135,10 +135,12 @@ describe('the check of a statement', () => {
   });
 
   it('finds the words in the message of the one commit whose name starts with the one given', () => {
-    assert.deepEqual(recordedStatement('parse returns 0 for a null text.', source('commit', { commit: 'ABABABA' })), { value: 'already-stated', basis: 'The text names the result.', quote: 'parse returns 0 for a null text.', source: { kind: 'commit', commit: 'abababa' }, older: false });
+    assert.deepEqual(recordedStatement('parse returns 0 for a null text.', source('commit', { commit: 'ABABABA' })), { value: 'already-stated', basis: 'The text names the result.', quote: 'parse returns 0 for a null text.', source: { kind: 'commit', commit }, older: false }, 'the record has the full name of the commit');
+    const message = 'fix: Guard parse';
+    assert.deepEqual((recordedStatement(message, source('commit', { commit: 'a' }), { commits: [{ commit, message }] }) as { source: unknown }).source, { kind: 'commit', commit }, 'one character is enough when it names one commit');
     assert.equal(refusal('parse returns 0', source('commit', { commit: 'abcdcdc' })), 'the message of the commit abcdcdc does not contain the quote');
     assert.equal(refusal('parse returns 0', source('commit')), 'the source is a commit and gives no name of a commit');
-    for (const [name, shown] of [['ab', 'ab'], ['1234567', '1234567'], ['HEAD', 'HEAD'], ['', 'a blank text']] as const) {
+    for (const [name, shown] of [['a', 'a'], ['ab', 'ab'], ['1234567', '1234567'], ['HEAD', 'HEAD'], ['', 'a blank text']] as const) {
       assert.equal(refusal('parse returns 0', source('commit', { commit: name })), `${shown} is not the start of the name of exactly one commit of the change`, name);
     }
   });
