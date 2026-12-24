@@ -60,3 +60,21 @@ describe('the files of a change that holds the working tree', () => {
     for (const path of ['ignored/README.md', 'docs/note.local.md', 'sub/README.md', 'docs/absent.md']) assert.equal(refusal(path), `the change holds no file at ${path}`);
   });
 });
+
+describe('a file that several entries quote', () => {
+  it('is read once for the answer, and each entry gets its own result', () => {
+    const asked: string[] = [];
+    const files = (path: string): FileStates => {
+      asked.push(path);
+      return { base: '# The plan\n\nparse stops for null.\n', change: '# The plan\n\nparse stops for null.\n\nA caller gets an error.\n' };
+    };
+    const older = stated('parse  stops for\nnull.', 'docs/plan.md');
+    const added = stated('A caller gets an error.', 'docs/plan.md');
+    const olderOf = ({ entries }: CheckedValues): (boolean | null)[] => entries.map(({ addedInformation }) => (addedInformation.value === 'already-stated' ? addedInformation.older : null));
+    assert.deepEqual(olderOf(check([older, added], files, 'As The plan says')), [true, false]);
+    assert.deepEqual(asked, ['docs/plan.md']);
+    const unnamed = check([older, older], files);
+    assert.deepEqual(unnamed.refused.map(({ id }) => id), ['RIPPLE-1', 'SWEEP-1'], 'a document that no text names is refused for each entry');
+    assert.deepEqual(asked, ['docs/plan.md', 'docs/plan.md'], 'the next answer reads the file again');
+  });
+});

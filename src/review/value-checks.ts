@@ -13,7 +13,7 @@ import type { ReviewState } from '../checkpoint/review-fold.ts';
 import { findingsToValue, hasOpenFact } from '../checkpoint/value-state.ts';
 import { spaced } from '../related/identity.ts';
 import { maxQuoteLength } from '../related/limits.ts';
-import { changeFileStates, characters, commitNamed, holds, shortestQuote, type FileStates } from '../related/names.ts';
+import { changeFileStates, characters, commitNamed, holds, shortestQuote, spacedHolds, type FileStates } from '../related/names.ts';
 import { documentPath, sourcePath } from '../related/paths.ts';
 import { filesNotIgnored, type CommitMessage } from '../scope/git.ts';
 import { changeShapeOf } from './brief.ts';
@@ -131,26 +131,58 @@ export function namesDocument(input: Pick<ValueCheckInput, 'commits' | 'pullRequ
   return heading !== null && heading.split(/\s+/).length >= 2 && texts.some((text) => namesHeading(text, heading));
 }
 
+/** A file as the checks of one answer search it: its 2 states with each run of white space as one space, and whether the change names it as a document. */
+interface SearchedFile {
+  readonly base: string | null;
+  readonly change: string | null;
+  readonly named: () => boolean;
+}
+
+/** What the checks of one answer read: the texts of the change, and each file as they search it. */
+interface AnswerCheckInput extends Pick<ValueCheckInput, 'commits' | 'pullRequest'> {
+  readonly searched: (path: string) => SearchedFile;
+}
+
+/** The input of the checks of one answer. Its entries can quote one large file many times, so each file is normalized once, and its first heading is searched for once, at the first entry that needs it. */
+function answerCheckInput(input: ValueCheckInput): AnswerCheckInput {
+  const files = new Map<string, SearchedFile>();
+  const searched = (path: string): SearchedFile => {
+    let file = files.get(path);
+    if (file === undefined) {
+      const { base, change } = input.fileOf(path);
+      let named: boolean | null = null;
+      file = {
+        base: base === null ? null : spaced(base),
+        change: change === null ? null : spaced(change),
+        named: () => (named ??= change !== null && namesDocument(input, path, change)),
+      };
+      files.set(path, file);
+    }
+    return file;
+  };
+  return { commits: input.commits, pullRequest: input.pullRequest, searched };
+}
+
 /** A source of the kind `file` (R7, TD16): the file as the change leaves it contains the quote, and the file before the change does not, unless it is a document that the change names, whose older words are recorded as `older`. */
-function checkedFile(given: NonNullable<ValuerEntry['addedInformation']['source']>, quote: string, input: ValueCheckInput): Checked<{ source: StatementSource; older: boolean }> {
+function checkedFile(given: NonNullable<ValuerEntry['addedInformation']['source']>, quote: string, input: AnswerCheckInput): Checked<{ source: StatementSource; older: boolean }> {
   const { path, part } = given;
   if (path === null || part === null) return { faults: [`the source is a file and gives no ${path === null ? 'path' : 'part'}`] };
   const named = `the file ${truncated(inlineText(path), 200)}`;
   if (path.length > valueLimitsV1.path) return { faults: [`the path of the source has more than ${String(valueLimitsV1.path)} characters`] };
   if (!sourcePath(path)) return { faults: [`${named} is not named by its path from the root of the repository`] };
   if (part === 'document' && !documentPath(path)) return { faults: [`${named} is no Markdown file, so it is no document`] };
-  const states = input.fileOf(path);
+  const file = input.searched(path);
   // With no file at the base either, a file can still be on disk, such as one that git ignores, so the reason speaks of the change alone.
-  if (states.change === null) return { faults: [`the change ${states.base === null ? 'holds' : 'leaves'} no file at ${truncated(inlineText(path), 200)}`] };
-  if (!holds(states.change, quote)) return { faults: [`${named} does not contain the quote`] };
-  const older = states.base !== null && holds(states.base, quote);
+  if (file.change === null) return { faults: [`the change ${file.base === null ? 'holds' : 'leaves'} no file at ${truncated(inlineText(path), 200)}`] };
+  if (!spacedHolds(file.change, quote)) return { faults: [`${named} does not contain the quote`] };
+  const older = file.base !== null && spacedHolds(file.base, quote);
   if (older && part !== 'document') return { faults: [`${named} already contained the quote before the change`] };
-  if (older && !namesDocument(input, path, states.change)) return { faults: [`${named} already contained the quote before the change, and no text of the change names this document`] };
+  if (older && !file.named()) return { faults: [`${named} already contained the quote before the change, and no text of the change names this document`] };
   return { value: { source: { kind: 'file', path, part }, older } };
 }
 
 /** The source of a statement, with only the fields of its kind, once its text contains the quote. */
-function checkedSource(given: NonNullable<ValuerEntry['addedInformation']['source']>, quote: string, input: ValueCheckInput): Checked<{ source: StatementSource; older: boolean }> {
+function checkedSource(given: NonNullable<ValuerEntry['addedInformation']['source']>, quote: string, input: AnswerCheckInput): Checked<{ source: StatementSource; older: boolean }> {
   switch (given.kind) {
     case 'pull-request': {
       const request = input.pullRequest;
@@ -170,7 +202,7 @@ function checkedSource(given: NonNullable<ValuerEntry['addedInformation']['sourc
 }
 
 /** The added information of an entry, with its statement and its source for `already-stated` and neither for `not-stated`. */
-function checkedAddedInformation({ value, basis, quote, source }: ValuerEntry['addedInformation'], input: ValueCheckInput): Checked<RecordedValue['addedInformation']> {
+function checkedAddedInformation({ value, basis, quote, source }: ValuerEntry['addedInformation'], input: AnswerCheckInput): Checked<RecordedValue['addedInformation']> {
   const faults = basisFaults('added information', basis);
   if (value === 'not-stated') {
     if (quote !== null || source !== null) faults.push(`the added information is \`not-stated\` and gives a ${quote === null ? 'source' : 'quote'}`);
@@ -185,7 +217,7 @@ function checkedAddedInformation({ value, basis, quote, source }: ValuerEntry['a
 }
 
 /** One entry of the answer as the record holds it, or its faults. */
-function checkedEntry(entry: ValuerEntry, finding: RankedFinding, review: Pick<ReviewState, 'candidates'>, input: ValueCheckInput): Checked<RecordedValue> {
+function checkedEntry(entry: ValuerEntry, finding: RankedFinding, review: Pick<ReviewState, 'candidates'>, input: AnswerCheckInput): Checked<RecordedValue> {
   const { actionability, actionCost } = entry;
   const addedInformation = checkedAddedInformation(entry.addedInformation, input);
   const faults = [...('faults' in addedInformation ? addedInformation.faults : []), ...basisFaults('actionability', actionability.basis), ...basisFaults('action cost', actionCost.basis)];
@@ -202,11 +234,12 @@ function checkedEntry(entry: ValuerEntry, finding: RankedFinding, review: Pick<R
  */
 export function checkValues(output: ValuerOutput, review: ReviewState, input: ValueCheckInput): CheckedValues {
   const findings = findingsToValue(review);
+  const answerInput = answerCheckInput(input);
   const entries: RecordedValue[] = [];
   const refused: ValuesRecorded['refused'] = [];
   for (const [index, finding] of findings.entries()) {
     const given = output.entries.filter((entry) => entry.index === index);
-    const checked = given.length === 1 ? checkedEntry(given[0]!, finding, review, input) : { faults: [given.length === 0 ? 'the answer has no entry for the finding' : `the answer has ${String(given.length)} entries for the finding`] };
+    const checked = given.length === 1 ? checkedEntry(given[0]!, finding, review, answerInput) : { faults: [given.length === 0 ? 'the answer has no entry for the finding' : `the answer has ${String(given.length)} entries for the finding`] };
     if ('value' in checked) entries.push(checked.value);
     else refused.push({ id: finding.id, reason: truncated(checked.faults.join('; '), maxRecordedTextLength) });
   }

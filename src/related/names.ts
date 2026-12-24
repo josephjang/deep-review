@@ -65,7 +65,10 @@ export { sourcePath };
 export const characters = (text: string): number => [...text].length;
 
 /** Whether a text holds the quote once both have each run of white space as one space; the quote is also trimmed at both ends. The check of a statement of the valuer reads its quotes with it too (R7 of the review value of a finding). */
-export const holds = (text: string, quote: string): boolean => spaced(text).includes(spaced(quote).trim());
+export const holds = (text: string, quote: string): boolean => spacedHolds(spaced(text), quote);
+
+/** `holds` for a text that `spaced` already gave, so a check that searches one text for many quotes normalizes it once. */
+export const spacedHolds = (spacedText: string, quote: string): boolean => spacedText.includes(spaced(quote).trim());
 
 /** The one commit of the change whose name starts with `prefix`, in lower case; null when the prefix is no hexadecimal text, and when no commit or more than one starts with it. */
 export function commitNamed(commits: readonly CommitMessage[], prefix: string): CommitMessage | null {
@@ -101,7 +104,7 @@ function checkSource(source: RelatedSource, input: NamerCheckInput, normalizedDo
   switch (source.kind) {
     case 'context': {
       const text = source.document === null ? null : normalizedDocument(source.document);
-      return { holds: text !== null && text.includes(spaced(source.quote).trim()), found: null };
+      return { holds: text !== null && spacedHolds(text, source.quote), found: null };
     }
     case 'commit': {
       const named = source.commit === null ? null : commitNamed(input.commits, source.commit);
