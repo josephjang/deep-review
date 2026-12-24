@@ -20,7 +20,7 @@ import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import { Checkpoint, evidenceDirectoryName } from '../checkpoint/checkpoint.ts';
 import { valuesRecordedV1, type RecordedValue, type ScopeState, type ValuesRecorded, type WorkerLaunch } from '../checkpoint/events.ts';
-import { firstUnknownEvent, foldRun, type RunState } from '../checkpoint/fold.ts';
+import type { RunState } from '../checkpoint/fold.ts';
 import type { ReviewState } from '../checkpoint/review-fold.ts';
 import { findingsToValue, valueOfFacts } from '../checkpoint/value-state.ts';
 import { EvidenceStore } from '../evidence/store.ts';
@@ -41,6 +41,7 @@ import type { RuntimeRegistry } from '../runtime/registry.ts';
 import { defaultRuntimes } from '../runtime/runtimes.ts';
 import { readRecordedRun, type RecordedRun } from './decider.ts';
 import { ReplayRefusedError } from './errors.ts';
+import { foldPrefix } from './fold-prefix.ts';
 import { replayPlaces } from './places.ts';
 import { runPool } from './pool.ts';
 import { foldedTreePlaces, makeReplayTrees, replayClones } from './related.ts';
@@ -146,10 +147,7 @@ interface DecidedRun {
 export function foldAtDecisions(run: RecordedRun): DecidedRun {
   const decided = run.events.findIndex((event) => event.kind === 'decisions.recorded');
   if (decided === -1) throw new ReplayRefusedError(`Run ${run.runId} recorded no decisions, so it has no finding for a valuer`);
-  const prefix = run.events.slice(0, decided + 1);
-  const unknown = firstUnknownEvent(prefix);
-  if (unknown !== null) throw new ReplayRefusedError(`Run ${run.runId} holds ${unknown.kind}@${String(unknown.version)} at sequence ${String(unknown.sequence)}, written by engine ${unknown.engine}, before or at its decisions, which this engine cannot read`);
-  const state = foldRun(prefix);
+  const state = foldPrefix(run, run.events.slice(0, decided + 1), 'before or at its decisions');
   const { review, scope } = state;
   if (review === null || scope === null) throw new Error(`Run ${run.runId} recorded decisions and holds no review`);
   const { pullRequest } = scope;
