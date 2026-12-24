@@ -12,7 +12,7 @@ import type { ReplayedValues } from '../../src/replay/valuer.ts';
 import { judgeValue } from '../../src/review/answer.ts';
 import { reviewValueTable, type ReviewValueTable } from '../../src/review/vocabulary.ts';
 import { deciderAnswer, valuerAnswer } from '../helpers/fake-runtime.ts';
-import { reviewScript } from '../helpers/fix-pass-fixture.ts';
+import { fixtureAccount, noLeads, reviewScript } from '../helpers/fix-pass-fixture.ts';
 import { pullRequestGh, pullRequestSource } from '../helpers/replay-pull-request.ts';
 import { fixAndAsk, formPullRequest, originDecisions, originOfValue, recordedValue, rewritten, statedResult, valuedPullRequest, valuerAnswers, valuerFails, withSeverity, worker, type History } from '../helpers/review-history.ts';
 import { reportText, ReviewSandbox } from '../helpers/review-sandbox.ts';
@@ -128,10 +128,30 @@ describe('value-of', () => {
     for (const history of [older, valuedPullRequest(valuerFails)]) assert.deepEqual(of(history, low), { ...of(lowMajor()), values: 'replay' });
     refuses(() => of(older), /^Run run-1 started no valuer, so it has no review value; --values gives the answer of a replay in its place$/);
     refuses(() => of(valuedPullRequest(valuerFails)), /^Run run-1 has a valuer that gave no facts: failed: .*, so it has no review value; /);
-    refuses(() => of(valuedPullRequest((same) => same, [{ ...originDecisions[1]!, id: 'RIPPLE-1' }, originDecisions[1]!])), /^Run run-1 recorded no answer of its valuer, so/);
+    refuses(() => of(valuedPullRequest((same) => same)), /^Run run-1 recorded no answer of its valuer, so it has no review value; --values gives the answer of a replay in its place$/);
     refuses(() => of(older, answer([stated('RIPPLE-1')])), /^The answer of --values does not fit run run-1: it records no review value and no refused entry for SWEEP-1$/);
     refuses(() => of(older, answer([stated('RIPPLE-1'), stated('SWEEP-1'), stated('SCAN-9')])), /it records the review value of SCAN-9, which the review does not ask about$/);
     refuses(() => of(older, answer([stated('RIPPLE-1'), recordedValue('SWEEP-1', { actionCost: { check: 'outside-fact', basis: 'b' } })])), /it records outside-fact for SWEEP-1, whose verdicts leave no fact open$/);
+  });
+
+  it('refuses a run that asks about none of its findings with that reason and no offer of a replay, with a valuer or an older engine and with --values too', () => {
+    const bothLeft = [{ ...originDecisions[1]!, id: 'RIPPLE-1' }, originDecisions[1]!];
+    const reason = /^Run run-1 asks about none of its findings, so no finding has a review value and the 2 sets of counts would be equal; npm run approval-of gives the conditions of an approval for it$/;
+    const given = { workerId: worker(95), entries: [recordedValue('RIPPLE-1'), recordedValue('SWEEP-1')], refused: [] } as unknown as ValuesRecorded;
+    for (const history of [valuedPullRequest((same) => same, bothLeft), formPullRequest('report', {}, bothLeft)]) {
+      refuses(() => of(history), reason);
+      refuses(() => of(history, given), reason);
+    }
+  });
+
+  it('does not say of a run that has not decided its findings yet that it asks about none of them', () => {
+    const { events } = valuedPullRequest((same) => same);
+    // Before the ranking, with a ranking whose phase did not finish, and with no decision after the phase finished.
+    const ranked = events.findIndex((event) => event.kind === 'ranking.recorded');
+    for (const last of [events.findIndex((event) => event.kind === 'review.configured'), ranked, events.findIndex((event, index) => index > ranked && event.kind === 'phase.finished')]) {
+      const until = events.slice(0, last + 1);
+      refuses(() => valueOfRun({ runId: 'run-1', events: until }, null, null), /^Run run-1 recorded no answer of its valuer, so/);
+    }
   });
 });
 
@@ -186,6 +206,14 @@ describe('value-of on a checkpoint', { timeout: 600_000 }, () => {
     writeFileSync(values, '{}');
     assert.match(printed('--values', values).stderr, /is not an answer that npm run replay-valuer checked/);
     assert.deepEqual(readdirSync(checkpoint), listed);
+  });
+
+  it('refuses a review that ranked no finding as one that asks about none of them, with no offer of a replay', async (t: TestContext) => {
+    const box = ReviewSandbox.forTest(t, { ...reviewScript, triage: { output: { candidates: [], leads: noLeads, change: fixtureAccount } }, sweep: { output: { candidates: [] } } });
+    reportText(await box.review('claude', { scope: pullRequestSource(box, pullRequestGh(box)) }));
+    const { ranking, valueStep, values } = box.run().review!;
+    assert.deepEqual([ranking, valueStep, values], [null, true, null]);
+    refuses(() => valueOfRecorded({ checkpoint: box.checkpoint.root, run: box.run().id, values: null, table: null }), /^Run \S+ asks about none of its findings, so no finding has a review value (?!.*--values)/);
   });
 
   it('reads a continued run as it was before its continuation, with a value that a person recorded after it', async (t: TestContext) => {
