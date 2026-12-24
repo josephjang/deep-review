@@ -299,8 +299,9 @@ function listWithin(items: readonly string[], limit: number): string {
  * check settings settle every kind, when `surveyStep` plans their
  * checks and records the run going on without it. The one place the role's rule lives: a unit degrades exactly
  * when this names what it records and no worker of it was lost
- * (`exhaustedOutcome`), and a phase added to the review does not compile
- * until it is given a rule here.
+ * (`exhaustedOutcome`), the run budget settles a unit with the same
+ * record (`budgetDegradations`), and a phase added to the review does not
+ * compile until it is given a rule here.
  */
 function degradationOf(review: ReviewState, unit: Unit): DegradationTarget | null {
   switch (unit.phase) {
@@ -465,14 +466,18 @@ export function checkUnavailableBlocker(unavailable: readonly UnavailableCheck[]
  * explanation's writer records the explanation with each part no answer
  * passed dropped (R18 of the review on the pull request), and its valuer
  * records that no worker gave its facts (R9 of the review value of a
- * finding).
+ * finding). What each unit records is its role's degradation
+ * (`degradationOf`), as after its second failure; only the cause of a
+ * unit not attempted differs. Throws for a unit whose role has none,
+ * which no phase that degrades at the budget has.
  */
 function budgetDegradations(review: ReviewState, units: readonly Unit[], live: Live, spent: string): Degradation[] {
   return units
     .filter((unit) => !settled(review, unit) && !live.running.has(unitName(unit.phase, unit.key)))
     .map((unit): Degradation => {
-      if (unit.phase !== 'explanation') return { kind: 'unit.unattempted', phase: unit.phase as EditingPhase, key: unit.key, cause: 'budget', reason: spent };
-      return isValuerUnit(unit) ? { kind: 'values.failed', reason: spent } : { kind: 'explanation.dropped', reason: spent };
+      const target = degradationOf(review, unit);
+      if (target === null) throw new Error(`The run budget settles ${unitName(unit.phase, unit.key)}, whose role records no degradation`);
+      return target.kind === 'unit.unattempted' ? { ...target, cause: 'budget', reason: spent } : { ...target, reason: spent };
     });
 }
 
