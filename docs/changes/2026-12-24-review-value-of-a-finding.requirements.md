@@ -492,7 +492,7 @@ A repository can keep its own directory of roles and name it with `--roles`. Aft
 
 ### R17: The skills and the README
 
-The README describes the review value, its 2 values, the 3 facts and the field of the report. It also describes version 12 of the JSON form, `answer --review-value` and the 2 scripts. It says that no part of a review uses the value, and that a directory of roles must declare the valuer. The step of the 2 skills that runs `deep-review answer` for the user also runs `answer --review-value` when the user gives a value. The text of a skill is a prompt, so this edit is a commit of its own.
+The README describes the review value, its 2 values, the 3 facts and the field of the report. It also describes version 12 of the JSON form, `answer --review-value` and the 2 scripts. It says that no part of a review uses the value, and that a directory of roles must declare the valuer. The 2 skills say which version of the JSON form `report --json` prints, and they say version 12 after this change. The step of the 2 skills that runs `deep-review answer` for the user also runs `answer --review-value` when the user gives a value. The text of a skill is a prompt, so this edit is a commit of its own.
 
 ### R18: The acceptance runs
 
