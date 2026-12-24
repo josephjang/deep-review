@@ -638,7 +638,7 @@ export class ContractSandbox {
       if (kind === 'values.failed') return [`failed: ${String(payload.reason)}`];
       if (kind !== 'values.recorded') return [];
       const { entries, refused } = payload as { entries: { id: string }[]; refused: { id: string }[] };
-      return [[...entries.map(({ id }) => `${id} ${reviewValueOf(review, id)?.read ?? 'no value'}`), ...refused.map(({ id }) => `${id} refused`)].join(', ')];
+      return [[...entries.map(({ id }) => `${id} ${reviewValueOf(review, id)?.fromFacts ?? 'no value'}`), ...refused.map(({ id }) => `${id} refused`)].join(', ')];
     });
     const heldReviews = this.ghScript === null ? [] : fakeGhHeld(this.ghScript).filter((review) => lastLineMarker(review.body)?.startsWith(`deep-review publication ${state.id} `) === true);
     const held = heldReviews.map((review) => review.id);

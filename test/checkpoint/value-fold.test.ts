@@ -147,7 +147,7 @@ describe('value.judged', () => {
 
   it('keeps what code read at that time, which a later engine with a different table does not refuse', () => {
     const stated = complete([recordedValue('RIPPLE-1', { addedInformation: statedResult() }), both[1]]);
-    assert.equal(reviewValueOf(stated.review(), 'RIPPLE-1')?.read, 'low');
+    assert.equal(reviewValueOf(stated.review(), 'RIPPLE-1')?.fromFacts, 'low');
     const review = stated.add('value.judged', judged({ read: 'high' })).review();
     assert.equal(review.personValues['RIPPLE-1']?.read, 'high');
   });

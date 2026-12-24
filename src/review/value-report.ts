@@ -62,14 +62,14 @@ export function reviewValueField(state: RunState, id: string, severity: Severity
   const value = reviewValueOf(state.review!, id);
   if (value === null) return null;
   const told = (text: string): string => closedText(sentenceText(said(text)));
-  const { facts, person, read, refused } = value;
+  const { facts, person, fromFacts, refused } = value;
   const recorded = person === null ? null : `Review value: \`${person.value}\`, recorded by a person on ${person.at}.${person.note === null ? '' : ` Note: ${told(person.note)}`}`;
   if (facts === null) return `${recorded ?? 'Review value: none.'} A model gave no valid facts for this finding: ${told(refused)}`;
   const words = factWords(facts, value.response, state.scope?.pullRequest?.title ?? null, told);
   const unexamined = 'A model gave these facts, and no verifier examined them.';
   const because = severity === 'critical' ? ', because the severity is `critical`' : '';
-  if (recorded === null) return `Review value: \`${read}\`${because}. ${unexamined} ${words}`;
+  if (recorded === null) return `Review value: \`${fromFacts}\`${because}. ${unexamined} ${words}`;
   return because === ''
-    ? `${recorded} deep-review read \`${read}\` from these facts, which a model gave and no verifier examined: ${words}`
-    : `${recorded} deep-review read \`${read}\`${because}. ${unexamined} ${words}`;
+    ? `${recorded} deep-review read \`${fromFacts}\` from these facts, which a model gave and no verifier examined: ${words}`
+    : `${recorded} deep-review read \`${fromFacts}\`${because}. ${unexamined} ${words}`;
 }

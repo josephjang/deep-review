@@ -43,7 +43,7 @@ describe('reviewValueOf', () => {
   it('gives the value of the facts, the 3 facts, the response, and no person', () => {
     const review = valuedPullRequest(valuerAnswers(both)).review();
     const { addedInformation, actionability, actionCost } = both[0]!;
-    assert.deepEqual(reviewValueOf(review, 'RIPPLE-1'), { value: 'high', by: 'facts', read: 'high', facts: { addedInformation, actionability, actionCost }, refused: null, response: 'edit', person: null });
+    assert.deepEqual(reviewValueOf(review, 'RIPPLE-1'), { value: 'high', by: 'facts', fromFacts: 'high', facts: { addedInformation, actionability, actionCost }, refused: null, response: 'edit', person: null });
     assert.equal(reviewValueOf(review, 'SWEEP-1')?.response, 'answer');
   });
 
@@ -51,28 +51,28 @@ describe('reviewValueOf', () => {
     const review = valuedPullRequest(valuerAnswers([recordedValue('RIPPLE-1', { addedInformation: statedResult() }), both[1]]))
       .add('value.judged', { id: 'RIPPLE-1', value: 'high', note: 'the text is wrong', read: 'low' }).review();
     const given = reviewValueOf(review, 'RIPPLE-1');
-    assert.deepEqual([given?.value, given?.by, given?.read, given?.person?.note, given?.person?.at], ['high', 'person', 'low', 'the text is wrong', review.personValues['RIPPLE-1']!.at]);
+    assert.deepEqual([given?.value, given?.by, given?.fromFacts, given?.person?.note, given?.person?.at], ['high', 'person', 'low', 'the text is wrong', review.personValues['RIPPLE-1']!.at]);
   });
 
   it('gives a finding with a refused entry its reason, no facts, and no value until a person records one', () => {
     const history = valuedPullRequest(valuerAnswers([both[0]], [{ id: 'SWEEP-1', reason: 'the basis is blank' }]));
-    assert.deepEqual(reviewValueOf(history.review(), 'SWEEP-1'), { value: null, by: null, read: null, facts: null, refused: 'the basis is blank', response: 'answer', person: null });
+    assert.deepEqual(reviewValueOf(history.review(), 'SWEEP-1'), { value: null, by: null, fromFacts: null, facts: null, refused: 'the basis is blank', response: 'answer', person: null });
     const judged = reviewValueOf(history.add('value.judged', { id: 'SWEEP-1', value: 'low', note: null, read: null }).review(), 'SWEEP-1');
-    assert.deepEqual([judged?.value, judged?.by, judged?.read, judged?.refused], ['low', 'person', null, 'the basis is blank']);
+    assert.deepEqual([judged?.value, judged?.by, judged?.fromFacts, judged?.refused], ['low', 'person', null, 'the basis is blank']);
   });
 
   it('has either facts with their value or the reason of a refused entry, and never both or neither', () => {
     const rest = { value: null, by: null, response: 'edit', person: null } as const;
     const given = facts(false, 'removes', 'cited-lines');
     const shapes: FindingValue[] = [
-      { ...rest, read: 'high', facts: given, refused: null },
-      { ...rest, read: null, facts: null, refused: 'r' },
+      { ...rest, fromFacts: 'high', facts: given, refused: null },
+      { ...rest, fromFacts: null, facts: null, refused: 'r' },
       // @ts-expect-error: a finding with facts has no refused entry
-      { ...rest, read: 'high', facts: given, refused: 'r' },
+      { ...rest, fromFacts: 'high', facts: given, refused: 'r' },
       // @ts-expect-error: a finding with no facts always says why
-      { ...rest, read: null, facts: null, refused: null },
+      { ...rest, fromFacts: null, facts: null, refused: null },
       // @ts-expect-error: facts always have the value that code read from them
-      { ...rest, read: null, facts: given, refused: null },
+      { ...rest, fromFacts: null, facts: given, refused: null },
     ];
     assert.equal(shapes.length, 5);
   });
