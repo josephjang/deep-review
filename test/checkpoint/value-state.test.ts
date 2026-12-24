@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { findingsToValue, hasOpenFact, openOf, reviewValueOf, valueOfFacts, type ValueFacts } from '../../src/checkpoint/value-state.ts';
+import { findingsToValue, hasOpenFact, openOf, reviewValueOf, valueOfFacts, type FindingValue, type ValueFacts } from '../../src/checkpoint/value-state.ts';
 import { actionabilityValues, actionCostChecks, addedInformationValues, reviewValueTable, severities, type ActionCostCheck, type Actionability, type ReviewValue } from '../../src/review/vocabulary.ts';
 import { answer, askDecision, fixAndAsk, formPullRequest, originOfValue, recordedValue, statedResult, valuedPullRequest, valuerAnswers, valuerFails } from '../helpers/review-history.ts';
 
@@ -59,6 +59,22 @@ describe('reviewValueOf', () => {
     assert.deepEqual(reviewValueOf(history.review(), 'SWEEP-1'), { value: null, by: null, read: null, facts: null, refused: 'the basis is blank', response: 'answer', person: null });
     const judged = reviewValueOf(history.add('value.judged', { id: 'SWEEP-1', value: 'low', note: null, read: null }).review(), 'SWEEP-1');
     assert.deepEqual([judged?.value, judged?.by, judged?.read, judged?.refused], ['low', 'person', null, 'the basis is blank']);
+  });
+
+  it('has either facts with their value or the reason of a refused entry, and never both or neither', () => {
+    const rest = { value: null, by: null, response: 'edit', person: null } as const;
+    const given = facts(false, 'removes', 'cited-lines');
+    const shapes: FindingValue[] = [
+      { ...rest, read: 'high', facts: given, refused: null },
+      { ...rest, read: null, facts: null, refused: 'r' },
+      // @ts-expect-error: a finding with facts has no refused entry
+      { ...rest, read: 'high', facts: given, refused: 'r' },
+      // @ts-expect-error: a finding with no facts always says why
+      { ...rest, read: null, facts: null, refused: null },
+      // @ts-expect-error: facts always have the value that code read from them
+      { ...rest, read: null, facts: given, refused: null },
+    ];
+    assert.equal(shapes.length, 5);
   });
 
   it('is null in a run with no valuer, after its failure, and for a finding it did not get', () => {
