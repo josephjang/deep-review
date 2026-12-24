@@ -9,13 +9,16 @@
  * `commitRun` is: the run is chosen under the checkpoint's start lock,
  * folded again under its own lock, and appended to there. `gradeRun` does
  * so for `answer --risk`, a person's grade of the risk of the change (R12
- * of the risk of a change).
+ * of the risk of a change), `judgeOrigin` for `answer --origin`, a
+ * person's origin of a finding, and `judgeValue` for `answer
+ * --review-value`, a person's review value of a finding.
  */
 import type { Checkpoint } from '../checkpoint/checkpoint.ts';
 import { answerWords, originOf, owedAnswers, sameAnswer, standingAnswer, type RecordedAnswer } from '../checkpoint/answer-state.ts';
 import { admits, departs, takesAnswer } from '../checkpoint/answer-fold.ts';
 import type { Answer, RecordedDecision } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
+import { reviewValueOf } from '../checkpoint/value-state.ts';
 import { sameDirectory } from '../paths.ts';
 import type { RuntimeAdapter } from '../runtime/adapter.ts';
 import { settleOpenSeries } from './commit.ts';
@@ -25,11 +28,12 @@ import { ReviewRefusedError } from './errors.ts';
 import { acquireRunLock, acquireStartLock } from './lock.ts';
 import { inlineText } from './markdown.ts';
 import type { PolicyFlags } from './policy.ts';
+import { chooseReportRun, type PassedOver } from './report-choice.ts';
 import { latestFirst, readableRuns, runIdOf } from './runs.ts';
 import { budgetBlocker } from './steps.ts';
 import { findingIdOf, findingNumbers, noFindingPastTheLast, rankedFindings, reviewStatus } from './state.ts';
 import type { ExpectedMatch } from './tree.ts';
-import type { OriginValue, RiskGrade } from './vocabulary.ts';
+import type { OriginValue, ReviewValue, RiskGrade } from './vocabulary.ts';
 
 /** What `answer` needs; the roles, platform, environment and preflight limits are the ones the pass's resume holds the run with, checked before the pass opens. */
 export interface AnswerOptions extends Pick<PinnedOptions, 'rolesRoot' | 'platform' | 'environment' | 'preflightOptions'> {
@@ -70,7 +74,7 @@ export interface AnswerOutcome {
 }
 
 /** Why a run takes `given`, an answer or a grade, from nobody here, or null when it does: complete, and of this worktree. */
-function whyNotComplete(run: RunState, worktree: string, given: 'an answer' | 'a grade' | 'an origin'): string | null {
+function whyNotComplete(run: RunState, worktree: string, given: 'an answer' | 'a grade' | 'an origin' | 'a review value'): string | null {
   const status = reviewStatus(run);
   if (status === 'active' || status === 'blocked') return `run ${run.id} is ${status}, and ${given} is given to a run that wrote its report; resume or abandon it first`;
   if (status === 'abandoned') return `run ${run.id} is abandoned`;
@@ -99,6 +103,24 @@ export function whyNotJudgeable(run: RunState, worktree: string): string | null 
   if (run.review.decisions === null) return `run ${run.id} was configured before the decision step, so it recorded no decision and has no origin to change; review the change again for a run that has`;
   if (rankedFindings(run.review).some(({ finding }) => originOf(run.review!, finding.id) === null)) return `run ${run.id} recorded its decisions before deep-review recorded the origin of a finding, so it has no origin to change; review the change again for a run that has`;
   return null;
+}
+
+/**
+ * Why a run cannot take a person's review value of a finding, or null when
+ * it can (R10 of the review value of a finding): complete, of this
+ * worktree, and with an answer of the valuer, which a run configured before
+ * the valuer, a run that fixes, a run of no pull request, a run that asks
+ * about no finding and a run whose valuer failed do not have.
+ */
+export function whyNotValued(run: RunState, worktree: string): string | null {
+  const incomplete = whyNotComplete(run, worktree, 'a review value');
+  if (incomplete !== null) return incomplete;
+  const values = run.review?.values ?? null;
+  if (values?.kind === 'recorded') return null;
+  if (values !== null) return `run ${run.id} has no review value, since its valuer gave no facts: ${values.reason}`;
+  return run.review?.valueStep === true
+    ? `run ${run.id} has no review value, since the review asks about none of its findings`
+    : `run ${run.id} has no review value, since it started no valuer; only a review of a pull request that does not start with --fix starts one, by an engine that has it`;
 }
 
 /** Why a run cannot take an answer, or null when it can: complete, of this worktree, decided, with findings. */
@@ -255,6 +277,59 @@ export function judgeOrigin(options: OriginOptions): JudgedOrigin {
       const judged = checkpoint.append(run.id, run.lastSequence, [{ kind: 'origin.judged', version: 1, payload: { id, value: options.value, note: options.note } }]);
       refreshedCopy(options, run.id);
       return { state: judged, id };
+    } finally {
+      release();
+    }
+  } finally {
+    releaseStart();
+  }
+}
+
+/** What `answer --review-value` needs: as `OriginOptions`, with the person's review value of the finding in place of an origin. */
+export interface ValueOptions extends Omit<OriginOptions, 'value'> {
+  /** The person's own review value of the finding. */
+  readonly value: ReviewValue;
+}
+
+/** The run once a person's review value is recorded, the finding it was recorded for, by its id, and the later runs of the worktree that are not complete, the latest first, none when the person named the run. */
+export interface JudgedValue extends JudgedOrigin {
+  readonly passedOver: readonly PassedOver[];
+}
+
+/**
+ * Record a person's review value of a finding (R10 of the review value of
+ * a finding) and give the run as it is then, with the id of the finding.
+ * The run is the one named, or the newest complete run of this worktree,
+ * and a newest one with no answer of the valuer is refused: the number of
+ * a finding belongs to one run, so the command goes back to no older run.
+ * The run is chosen under the start lock and folded again under its own, as
+ * `judgeOrigin` does, and the copy of the report is written again there.
+ * The event holds the value that code read from the facts, or null for a
+ * finding whose entry the engine refused. A value owes no edit, so it opens
+ * no pass, and a later value of the same finding applies over it.
+ */
+export function judgeValue(options: ValueOptions): JudgedValue {
+  const { checkpoint, worktree } = options;
+  const releaseStart = acquireStartLock(checkpoint.root);
+  try {
+    const { run: chosen, passedOver } = options.runId !== undefined
+      ? { run: checkpoint.fold(runIdOf(checkpoint, options.runId)), passedOver: [] }
+      : chooseReportRun(checkpoint, worktree, options.log, (run) => whyNotComplete(run, worktree, 'a review value') === null);
+    if (chosen === null) throw new ReviewRefusedError(`no run of worktree ${worktree} is complete, so none takes a review value; deep-review status --all lists the runs`);
+    const release = acquireRunLock(checkpoint.root, chosen.id);
+    try {
+      const run = checkpoint.fold(chosen.id);
+      const reason = whyNotValued(run, worktree);
+      if (reason !== null) throw new ReviewRefusedError(options.runId === undefined ? `${reason}; name another run with --run <id>` : reason);
+      const review = run.review!;
+      const id = findingIdOf(review, options.finding);
+      if (id === null) throw new ReviewRefusedError(noFindingPastTheLast(run.id, review, options.finding));
+      if (!findingNumbers(review).has(id)) throw new ReviewRefusedError(`run ${run.id} has no finding ${options.finding}`);
+      const recorded = reviewValueOf(review, id);
+      if (recorded === null) throw new ReviewRefusedError(`finding ${options.finding} of run ${run.id} has no review value, since the review asked nothing about it when its valuer started`);
+      const state = checkpoint.append(run.id, run.lastSequence, [{ kind: 'value.judged', version: 1, payload: { id, value: options.value, note: options.note, read: recorded.read } }]);
+      refreshedCopy(options, run.id);
+      return { state, id, passedOver };
     } finally {
       release();
     }
