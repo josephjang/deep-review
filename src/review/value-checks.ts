@@ -79,7 +79,8 @@ export function firstHeading(document: string): string | null {
   let paragraph: string[] = [];
   for (; at < lines.length; at += 1) {
     const line = lines[at]!;
-    const mark = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    // A line of 3 backticks or more with one more after them starts no fenced block: it is text with a code span, as CommonMark reads it.
+    const mark = /^ {0,3}(`{3,}(?!.*`)|~{3,})(.*)$/.exec(line);
     if (fence !== null) {
       if (mark !== null && mark[1]!.startsWith(fence) && mark[2]!.trim() === '') fence = null;
       continue;

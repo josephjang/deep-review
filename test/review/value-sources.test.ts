@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import type { FileStates } from '../../src/related/names.ts';
 import { valuerOutputSchema } from '../../src/review/schemas.ts';
-import { changeTextsOf, checkValues, namesDocument, type CheckedValues, type ValueCheckInput } from '../../src/review/value-checks.ts';
+import { changeTextsOf, checkValues, firstHeading, namesDocument, type CheckedValues, type ValueCheckInput } from '../../src/review/value-checks.ts';
 import { valuerAnswer, type ValuedFinding } from '../helpers/fake-runtime.ts';
 import { valuedPullRequest, valuerFails } from '../helpers/review-history.ts';
 import { commitAll, createRepository, temporaryDirectory, write } from '../helpers/repository.ts';
@@ -76,5 +76,21 @@ describe('a file that several entries quote', () => {
     const unnamed = check([older, older], files);
     assert.deepEqual(unnamed.refused.map(({ id }) => id), ['RIPPLE-1', 'SWEEP-1'], 'a document that no text names is refused for each entry');
     assert.deepEqual(asked, ['docs/plan.md', 'docs/plan.md'], 'the next answer reads the file again');
+  });
+});
+
+describe('the first heading below a line that starts with 3 backticks', () => {
+  it('is found when the line holds one more backtick after them, since such a line opens no fenced block', () => {
+    const cases: readonly (readonly [string, string | null])[] = [
+      ['```npm run x``` starts it.\n\n# The real title\n', 'The real title'], ['   ````a```` and more\n# The real title\n', 'The real title'], ['```js`\n# The real title\n', 'The real title'],
+      ['Text\n```x``` more\n===\n', 'Text ```x``` more'], ['~~~\n```x```\n# no\n~~~\n# The real title\n', 'The real title'],
+      ['```js\n# no\n```x```\n# no\n```\n# The real title\n', 'The real title'], ['~~~ a `b` c\n# no\n~~~\n# The real title\n', 'The real title'], ['~~~ a `b` c\n# no\n', null], ['````\n# no\n', null],
+    ];
+    for (const [document, heading] of cases) assert.equal(firstHeading(document), heading, JSON.stringify(document));
+  });
+
+  it('names its document, so the older words of the document are a statement', () => {
+    const files = (): FileStates => unchanged('```npm run x``` starts it.\n\n# The real title\n\nparse stops for null.\n');
+    assert.deepEqual(check([stated('parse stops for null.', 'docs/a.md'), {}], files, 'As The real title says').refused, []);
   });
 });
