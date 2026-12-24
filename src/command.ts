@@ -62,7 +62,7 @@ import { findingBlockOf } from './review/report.ts';
 import { briefJson } from './review/brief-json.ts';
 import { rolesPlaceholder } from './review/continue-command.ts';
 import { refreshReportCopy, reportCopyPath, reportInputOf, stoppedContinueCommand, type CopyContext } from './review/report-copy.ts';
-import { assessorSpendOf } from './review/spend.ts';
+import { roleSpendOf } from './review/spend.ts';
 import { renderStats } from './review/stats-report.ts';
 import { readableRuns, runIdOf } from './review/runs.ts';
 import { fixLines } from './review/fix-lines.ts';
@@ -1152,7 +1152,8 @@ function reportFormOf(values: Values): ReportForm {
  * fix pass (R9 of the report for the person), with `--brief` the
  * brief as a chat shows it, and with `--finding <number>` the block of
  * any finding (R7 of the report for the person); or with `--json`
- * version 7 of the JSON form, which names those runs in `notShown`. A
+ * the newest version of the JSON form, which names those runs in
+ * `notShown`. A
  * worktree with no run is refused with exit 2, naming `status`; one whose
  * runs have no report with the state of the newest, naming `status --all`;
  * and a run `--run` names with no current report with its state (R9),
@@ -1187,17 +1188,17 @@ function report(values: Values, io: CommandIo, root: string, worktree: string): 
       if (form === 'json') {
         // The command that continues a fix pass the run budget stopped, by the rule the copy's facts name it with; only it reads the engine's own roles.
         const local = { copy, record, repository: state.worktree, store: checkpoint.evidence.root, continueCommand: stoppedContinueCommand(state, context) };
-        io.stdout(`${JSON.stringify(briefJson(brief, local, choice.passedOver, review.related), null, 2)}\n`);
+        io.stdout(`${JSON.stringify(briefJson(brief, local, choice.passedOver, review), null, 2)}\n`);
         return 0;
       }
       let body: readonly string[];
       if (form === 'fixes') body = fixLines(state);
-      else if (form === 'stats') body = renderStats(state, reportInputOf(checkpoint, state, context).statistics, assessorSpendOf(state, context.adapter));
+      else if (form === 'stats') body = renderStats(state, reportInputOf(checkpoint, state, context).statistics, { assessor: roleSpendOf(state, 'assessor', context.adapter), valuer: roleSpendOf(state, 'valuer', context.adapter) });
       else if (form === 'brief') body = briefMarkdown(brief, 'chat');
       else if (form === 'finding') {
         const id = findingIdOf(review, values.finding!);
         if (id === null) throw new UsageError(noFindingPastTheLast(state.id, review, values.finding!));
-        const block = findingBlockOf(state, id);
+        const block = findingBlockOf(state, id, true);
         if (block === null) throw new UsageError(`run ${state.id} has no finding ${values.finding!}; deep-review report --run ${state.id} names each finding by its number`);
         body = block;
       } else body = briefChatForm(brief);

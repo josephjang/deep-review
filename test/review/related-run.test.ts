@@ -56,6 +56,7 @@ describe('a run with a permitted list', { concurrency: sandboxConcurrency }, () 
     assert.deepEqual(review.related!.citations.map((citation) => [citation.text, citation.place.kind, citation.result]), [[`${cited}:1`, 'triage', 'found'], [`${cited}:9`, 'triage', 'no-line']]);
     const citedAt = events.findIndex(([kind]) => kind === 'related.cited');
     assert.ok(citedAt > 0 && citedAt < events.findIndex(([kind]) => kind === 'report.written'), 'the citations are recorded before the report');
+    assert.deepEqual(box.checkpoint.ledger.events(state.id).filter((event) => event.kind === 'related.cited').map((event) => event.version), [1], 'no citation is in a text of the valuer');
     const report = box.checkpoint.evidence.read(review.report!.report).toString('utf8');
     assert.match(report, /^### Related repositories$/m);
     assert.ok(report.includes(`| ${identity} | ${commit.slice(0, 12)} | the remote | the tag v2.3.0 |`), report);

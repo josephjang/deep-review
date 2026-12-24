@@ -4,8 +4,7 @@
  * agent, or a check a pull request must pass. Its shape is a contract, so
  * `briefJsonV1` states it as a schema with a version, and a change of the
  * shape is a new version, as for an event of the ledger, and the engine
- * writes the newest alone, version 11 since the owner list of the related
- * repositories.
+ * writes the newest alone, version 12 since the review value of a finding.
  * Beside the brief it carries the local facts of the run, which the brief
  * itself never names: the paths of the copy and of the record, the
  * repository, the evidence store, and the command that continues a
@@ -18,9 +17,10 @@ import { leftReasonKinds } from './documents.ts';
 import type { PassedOver } from './report-choice.ts';
 import { needConditions } from './needs.ts';
 import { layers } from '../config/settings.ts';
-import { baseReadings, checkKinds, citationPlaceKinds, citationResults, commitMarks, demandKinds, demandReasons, existingResponses, origins, originSources, phases, relatedRevisionKinds, relatedSourceKinds, riskGrades, severities, validationMethods } from './vocabulary.ts';
+import { baseReadings, checkKinds, citationResults, commitMarks, demandKinds, demandReasons, existingResponses, origins, originSources, phases, relatedRevisionKinds, relatedSourceKinds, riskGrades, severities, validationMethods } from './vocabulary.ts';
 import { contextCausesV1 } from '../checkpoint/events.ts';
 import { documentOf, rejectedEntries, isUnconfirmed, lostTreeOf, permittedBy, resolvedEntries, treesAnyWorkerHad, type RelatedState } from '../checkpoint/related-state.ts';
+import { reviewValueOf, type FindingValue, type ValueReading } from '../checkpoint/value-state.ts';
 import { isRelatedGapCause } from '../related/gaps.ts';
 
 const text = z.string();
@@ -380,6 +380,9 @@ type JsonRevision = z.infer<typeof relatedRevision>;
  */
 const notReadCausesV9 = ['malformed', 'no-source', 'outside-list', 'needs-exact', 'duplicate', 'limit', 'unresolved', 'not-found', 'unreachable', 'timeout', 'checkout'] as const;
 
+/** The kinds of the place of a citation as versions 9 to 11 of the JSON form have them, written out as `notReadCausesV9` is, because a new kind is a new version. */
+const citationPlaceKindsV9 = ['candidate', 'finding', 'verdict', 'decision', 'triage', 'assessor', 'writer', 'fixer', 'documentation'] as const;
+
 /**
  * Version 9 of the JSON form of the brief (R14, TD13 of a review that
  * reads related repositories), a schema of its own: the fields of version
@@ -421,7 +424,7 @@ export const briefJsonV9 = z.strictObject({
       commit: text,
       path: text,
       line: z.number().int().min(1),
-      place: z.strictObject({ kind: z.enum(citationPlaceKinds), id: text }),
+      place: z.strictObject({ kind: z.enum(citationPlaceKindsV9), id: text }),
       result: z.enum(citationResults),
     })),
   }).nullable(),
@@ -480,12 +483,88 @@ export const briefJsonV11 = briefJsonV10.extend({
 });
 export type BriefJsonV11 = z.infer<typeof briefJsonV11>;
 
+const relatedV11 = briefJsonV11.shape.related.unwrap();
+const citationV11 = relatedV11.shape.citations.element;
+
+/**
+ * The words version 12 of the JSON form adds, written out as
+ * `notReadCausesV11` is: the kinds of the place of a citation, version 9's
+ * with the facts of the valuer, and each value of the record of a review
+ * value. A test holds them equal to today's vocabulary.
+ */
+export const citationPlaceKindsV12 = [...citationPlaceKindsV9, 'valuer'] as const;
+export const reviewValueWordsV12 = {
+  values: ['high', 'low'],
+  addedInformation: ['not-stated', 'already-stated'],
+  actionability: ['removes', 'limits'],
+  check: ['cited-lines', 'other-code', 'outside-fact'],
+  response: ['edit', 'answer'],
+  parts: ['document', 'test', 'comment'],
+} as const;
+
+const reviewValueV12 = z.enum(reviewValueWordsV12.values);
+const findingValueV12 = z.strictObject({
+  value: reviewValueV12.nullable(),
+  by: z.enum(['facts', 'person']).nullable(),
+  fromFacts: reviewValueV12.nullable(),
+  facts: z.strictObject({
+    addedInformation: z.strictObject({
+      value: z.enum(reviewValueWordsV12.addedInformation),
+      basis: text,
+      statement: z.strictObject({
+        quote: text,
+        source: z.discriminatedUnion('kind', [
+          z.strictObject({ kind: z.literal('pull-request') }),
+          z.strictObject({ kind: z.literal('commit'), commit: text }),
+          z.strictObject({ kind: z.literal('file'), path: text, part: z.enum(reviewValueWordsV12.parts) }),
+        ]),
+        older: z.boolean(),
+      }).nullable(),
+    }),
+    actionability: z.strictObject({ value: z.enum(reviewValueWordsV12.actionability), basis: text }),
+    actionCost: z.strictObject({ check: z.enum(reviewValueWordsV12.check), basis: text }),
+  }).nullable(),
+  response: z.enum(reviewValueWordsV12.response),
+  refused: text.nullable(),
+  person: z.strictObject({ value: reviewValueV12, note: text.nullable(), at: text }).nullable(),
+});
+
+/**
+ * Version 12 of the JSON form of the brief (R12, TD10 of the review value
+ * of a finding): version 11 with `reviewValue` in each finding and
+ * `valuer` for the run, and with one more kind of place of a citation, the
+ * facts of the valuer. `reviewValue` is null for a finding that the valuer
+ * did not get, as each of a run with no answer of the valuer; else it gives
+ * the value that applies and who gave it, `facts` or `person`; the value
+ * that code reads from the facts; the 3 facts, each with its basis, and
+ * the statement of a result that the change already states, with its
+ * source and whether the words are older than the change; the part
+ * `response` of the action cost, which code reads from the decision; the
+ * reason for which the engine refused the entry of the finding, which then
+ * has no facts and no value from them; and the value, the note and the
+ * time of a person. `valuer` says whether the run recorded an answer of
+ * the valuer, a failure with its reason, or none, as a run that started no
+ * valuer.
+ */
+export const briefJsonV12 = briefJsonV11.extend({
+  version: z.literal(12),
+  findings: z.array(briefJsonV11.shape.findings.element.extend({ reviewValue: findingValueV12.nullable() })),
+  valuer: z.strictObject({ state: z.enum(['recorded', 'failed', 'none']), reason: text.nullable() }),
+  related: relatedV11.extend({
+    citations: z.array(citationV11.extend({ place: citationV11.shape.place.extend({ kind: z.enum(citationPlaceKindsV12) }) })),
+  }).nullable(),
+});
+export type BriefJsonV12 = z.infer<typeof briefJsonV12>;
+
+/** The version that `report --json` prints, the newest (`briefJson`): a text that names the version, such as a skill's, is held to this one. */
+export const printedBriefJson = briefJsonV12;
+
 function policySource(related: RelatedState, source: { document: string | null; quote: string }) {
   const { repository, commit, path } = documentOf(related, source.document)!;
   return { kind: 'context' as const, repository, commit, path, quote: source.quote };
 }
 
-export function relatedJson(related: RelatedState | null): BriefJsonV11['related'] {
+export function relatedJson(related: RelatedState | null): BriefJsonV12['related'] {
   if (related === null) return null;
   const revision = (given: JsonRevision): JsonRevision => (given === null ? null : { kind: given.kind, name: given.name });
   const trees = treesAnyWorkerHad(related).map((tree) => {
@@ -507,7 +586,7 @@ export function relatedJson(related: RelatedState | null): BriefJsonV11['related
   const context = related.context.map(({ repository, commit, by, from, documents, cause, detail }) => ({
     repository, commit, by, from, documents: documents.length, bytes: documents.reduce((sum, doc) => sum + doc.blob.bytes, 0), cause, detail,
   }));
-  const notRead: NonNullable<BriefJsonV11['related']>['notRead'] = [];
+  const notRead: NonNullable<BriefJsonV12['related']>['notRead'] = [];
   for (const { place, entry, cause } of rejectedEntries(related)) {
     notRead.push({ place, repository: entry.repository, revision: revision(entry.revision), cause, detail: null, gap: isRelatedGapCause(cause) });
   }
@@ -539,6 +618,25 @@ function originJson(given: BriefFinding['origin']): BriefJsonV8['findings'][numb
 /** The demand of a finding as version 8 holds it. */
 const demandJson = (given: BriefFinding['demand']): BriefJsonV8['findings'][number]['demand'] => ({ kind: given.kind, reason: given.reason, setting: given.setting === null ? null : { ...given.setting }, kept: [...given.kept], later: given.later });
 
+/** The facts of a finding as version 12 holds them, the statement of a result apart from the basis. */
+function factsJson({ addedInformation: added, actionability, actionCost }: NonNullable<FindingValue['facts']>): NonNullable<NonNullable<BriefJsonV12['findings'][number]['reviewValue']>['facts']> {
+  return {
+    addedInformation: { value: added.value, basis: added.basis, statement: added.value === 'not-stated' ? null : { quote: added.quote, source: { ...added.source }, older: added.older } },
+    actionability: { ...actionability },
+    actionCost: { ...actionCost },
+  };
+}
+
+/** The review value of a finding as version 12 holds it, or null for one that the valuer did not get. */
+function reviewValueJson(given: FindingValue | null): BriefJsonV12['findings'][number]['reviewValue'] {
+  if (given === null) return null;
+  const { value, by, read, facts, response, refused, person } = given;
+  return { value, by, fromFacts: read, facts: facts === null ? null : factsJson(facts), response, refused, person: person === null ? null : { value: person.value, note: person.note, at: person.at } };
+}
+
+/** Whether the run has an answer of the valuer, as version 12 says it. */
+const valuerJson = (review: ValueReading): BriefJsonV12['valuer'] => (review.values === null ? { state: 'none', reason: null } : { state: review.values.kind, reason: review.values.kind === 'failed' ? review.values.reason : null });
+
 /** The risk of the brief as versions 6 and 7 hold it, every list copied. */
 function riskJson(risk: Brief['risk']): BriefJsonV6['risk'] {
   if (risk.state === 'older') return { state: 'older' };
@@ -564,11 +662,19 @@ function conditionsJson(conditions: Brief['conditions']): BriefJsonV6['condition
 
 const answerJson = (given: BriefAnswer | null): BriefJsonV6['questions'][number]['answer'] => (given === null ? null : { kind: given.kind, option: given.option, words: given.words, at: given.at, applied: given.applied });
 
-/** The brief as version 11 of its JSON form, with the run's local facts, the later runs `report` passed over (R13 of the report for the person) and the related repositories of the run (R14 of a review that reads related repositories; R10 of the related repositories of a listed owner). */
-export function briefJson(brief: Brief, local: BriefLocal, notShown: readonly PassedOver[], related: RelatedState | null): BriefJsonV11 {
+/**
+ * The brief as version 12 of its JSON form, with the run's local facts, the
+ * later runs `report` passed over (R13 of the report for the person), and
+ * from the review of the run its related repositories (R14 of a review that
+ * reads related repositories; R10 of the related repositories of a listed
+ * owner) and its review values (R12 of the review value of a finding),
+ * which the brief does not hold, since the writer's task and the posted
+ * review read the brief and must not have them (R15 of it).
+ */
+export function briefJson(brief: Brief, local: BriefLocal, notShown: readonly PassedOver[], review: ValueReading & { readonly related: RelatedState | null }): BriefJsonV12 {
   const { change } = brief;
   return {
-    version: 11,
+    version: printedBriefJson.shape.version.value,
     run: brief.run,
     title: brief.title,
     changeState: change.state,
@@ -576,7 +682,8 @@ export function briefJson(brief: Brief, local: BriefLocal, notShown: readonly Pa
     risk: riskJson(brief.risk),
     conditions: conditionsJson(brief.conditions),
     status: { ...brief.status, answered: [...brief.status.answered] },
-    findings: brief.findings.map((finding) => ({ ...finding, merged: [...finding.merged], origin: originJson(finding.origin), demand: demandJson(finding.demand) })),
+    findings: brief.findings.map((finding) => ({ ...finding, merged: [...finding.merged], origin: originJson(finding.origin), demand: demandJson(finding.demand), reviewValue: reviewValueJson(reviewValueOf(review, finding.id)) })),
+    valuer: valuerJson(review),
     needs: brief.needs.map((need) => ({ ...need, lines: [...need.lines] })),
     needsLine: brief.needsLine,
     // When a check passed and failed before its last run is for the words of the brief; its fault and meaning say what a program needs of it.
@@ -604,6 +711,6 @@ export function briefJson(brief: Brief, local: BriefLocal, notShown: readonly Pa
     local: { ...local },
     notShown: notShown.map((entry) => ({ run: entry.run, state: entry.state })),
     unmatchedJudgments: brief.unmatched.map((entry) => ({ run: entry.run, finding: entry.finding, number: entry.number, summary: entry.summary, place: entry.place === null ? null : { ...entry.place }, value: entry.value, note: entry.note, at: entry.at })),
-    related: relatedJson(related),
+    related: relatedJson(review.related),
   };
 }

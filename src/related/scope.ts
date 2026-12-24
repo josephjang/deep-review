@@ -42,7 +42,7 @@ export function revisionWords(revision: RelatedEntry['revision']): string {
 }
 
 /** Give each path and quote its own delimiter, even when a Git path contains backticks. */
-const sourceSpan = (value: string): string => codeSpan(inlineText(value).replaceAll(/[\u2028\u2029]/g, ' '));
+export const sourceSpan = (value: string): string => codeSpan(inlineText(value).replaceAll(/[\u2028\u2029]/g, ' '));
 
 /** Where the words of an entry are, as the section names the text. */
 export function sourceWords(source: RelatedSource, state: RelatedState): string {

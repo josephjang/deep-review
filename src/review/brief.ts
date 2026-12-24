@@ -8,8 +8,8 @@
  * each command computes it again, so it is current after an answer or a
  * commit, and the same engine computes the same brief from the same
  * ledger. The report, the chat form of a command and the JSON form each
- * render this one value, as version 7 of the JSON form; the shapes of the
- * versions before it are frozen in brief-json.ts.
+ * render this one value; the shapes of the versions of the JSON form are
+ * frozen in brief-json.ts.
  */
 import { answerWords, originOf, owedAnswers, personOriginLifts, standingAnswer, unmatchedJudgments, type FindingOrigin, type RecordedAnswer } from '../checkpoint/answer-state.ts';
 import { demandOf, type Demand } from '../checkpoint/demand-state.ts';
@@ -31,6 +31,7 @@ import { shortRunId } from './runs.ts';
 import { findingNumbers, ranAgain, rankedFindings, type ReportFinding } from './state.ts';
 import { droppedByOperator } from './survey-report.ts';
 import { relatedGapFacts, relatedGapText, type RelatedGapFacts } from '../related/gaps.ts';
+import { parseUnitLabel } from './labels.ts';
 import { documentationUnitKey, triageUnitKey, type Angle, type CheckOutcome, type EditingPhase, type Severity, type ValidationMethod } from './vocabulary.ts';
 
 /** The core of the change: the triage's whole account, uncut (R3), or why the run has none. */
@@ -705,7 +706,11 @@ export function angleRan(review: ReviewState, angle: Angle): boolean {
  * settings left out, the files too large to freeze, the checks with no
  * command, the steps the run budget stopped, a stop of the commits, a
  * documentation step that did not run, and the work a stop ended. What
- * needs the person is an item of "What needs you", not a gap.
+ * needs the person is an item of "What needs you", not a gap. A worker of
+ * the valuer that a stop ended is no gap: the part on what the review
+ * covered says that no worker judged the review value, and the brief, which
+ * the writer's task and the posted review read, is the one of a run with no
+ * valuer (R9, R15 of the review value of a finding).
  */
 function gapFactsOf(context: BriefContext): GapFacts[] {
   const { state, review } = context;
@@ -736,7 +741,7 @@ function gapFactsOf(context: BriefContext): GapFacts[] {
     if (review.documentationStep && cause !== null && cause !== 'no-edits') gaps.push({ kind: 'documentation', cause });
   }
   const workers = Object.values(state.workers);
-  const ended = workers.filter((worker) => (worker.status === 'lost' || (worker.status === 'finished' && endedByKill(worker.finish))) && !ranAgain(workers, worker));
+  const ended = workers.filter((worker) => parseUnitLabel(worker.launch.label)?.role !== 'valuer' && (worker.status === 'lost' || (worker.status === 'finished' && endedByKill(worker.finish))) && !ranAgain(workers, worker));
   if (ended.length > 0) gaps.push({ kind: 'workers', count: ended.length });
   // What the run did not read of its related repositories (R14 of a review that reads related repositories).
   gaps.push(...relatedGapFacts(review.related));

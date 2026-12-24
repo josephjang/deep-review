@@ -18,6 +18,7 @@ import { originOf, standingAnswers, unmatchedJudgments } from '../checkpoint/ans
 import { demandOf, leavingResponseOf } from '../checkpoint/demand-state.ts';
 import { budgetStoppedUnits, lastRestorationAt } from '../checkpoint/fix-state.ts';
 import type { RunState } from '../checkpoint/fold.ts';
+import { reviewValueOf } from '../checkpoint/value-state.ts';
 import { postedReviewOf } from '../checkpoint/publish-fold.ts';
 import { rawLocation, repositoryLocation, unverifiedGroupsOf, type CandidateState, type ReviewState } from '../checkpoint/review-fold.ts';
 import type { ArtifactReference } from '../evidence/store.ts';
@@ -34,6 +35,7 @@ import { budgetSpendNote, type BudgetSpend } from './spend.ts';
 import { conventionsReportSection, surveyLimitations } from './survey-report.ts';
 import { pullRequestIdentity } from '../related/identity.ts';
 import { relatedReportSection } from '../related/report.ts';
+import { reviewValueField, reviewValueParagraph } from './value-report.ts';
 import { angles, verdictBasisWords, type Angle, type Phase, type VerdictBasis } from './vocabulary.ts';
 
 /**
@@ -141,7 +143,8 @@ const statusWords: Readonly<Record<FindingStatus, string>> = {
  * the verifier gave it, then each field that has content: where, the
  * summary when it says more, the reason and the evidence of the verifier
  * with how it was established and the runs it cites (`citedRunLines`),
- * the decision (decision-report.ts), and the fix (fix-report.ts). The text
+ * the decision (decision-report.ts), the review value of a finding that the
+ * valuer got (value-report.ts), and the fix (fix-report.ts). The text
  * of a worker is quoted with the number added after an id of another
  * finding and each scratch directory of the run's workers written
  * `<scratch>`, and escaped.
@@ -152,6 +155,7 @@ function findingBlock(state: RunState, finding: BriefFinding, entry: ReportFindi
   const own = finding.number;
   const said = (text: string): string => inlineText(quoted(text, { numbers, own, scratch }));
   const merged = members.length === 0 ? '' : `; merged into it: ${members.map((member) => `${member.id} at ${shortLocation(member)}${marks(member, false)}`).join(', ')}`;
+  const value = reviewValueField(state, finding.id, entry.finding.severity, said);
   const fields = [
     `Where: ${shortLocation(primary)}${marks(primary, resolution.unverified)} (${finding.id}${merged})`,
     ...(firstSentence(entry.finding.summary) === inlineText(entry.finding.summary).trim() ? [] : [`Summary: ${said(entry.finding.summary)}`]),
@@ -159,6 +163,7 @@ function findingBlock(state: RunState, finding: BriefFinding, entry: ReportFindi
     `Evidence: ${resolution.evidence === null ? 'none; the verifier of this group failed twice' : said(resolution.evidence)}`,
     ...citedRunLines(resolution.basis, resolution.runs, said),
     ...(decision === null ? [] : decisionBlockLines(review, decision, { run: state.id, numbers, own, scratch, pullRequest: state.scope?.pullRequest != null }, entry.choices)),
+    ...(value === null ? [] : [value]),
     ...(review.fix === null ? [] : fixBlockLines(review, review.fix, finding.id, { numbers, own, scratch })),
   ];
   return [
@@ -172,8 +177,14 @@ function findingBlock(state: RunState, finding: BriefFinding, entry: ReportFindi
   ];
 }
 
-/** The block of one finding by its id or a merged one, as `report --finding` prints it (R7 of the report for the person); null for an id the run does not hold. */
-export function findingBlockOf(state: RunState, id: string): string[] | null {
+/**
+ * The block of one finding by its id or a merged one (R7 of the report for
+ * the person), or null for an id the run does not hold. With `explained`,
+ * as `report --finding` prints it, the paragraph on the review value comes
+ * before a block that has the field, since nothing else of the report is
+ * printed with it (R11 of the review value of a finding).
+ */
+export function findingBlockOf(state: RunState, id: string, explained = false): string[] | null {
   const review = state.review;
   if (review === null) return null;
   const numbers = findingNumbers(review);
@@ -181,7 +192,8 @@ export function findingBlockOf(state: RunState, id: string): string[] | null {
   if (number === undefined) return null;
   const finding = briefOf(state).findings.find((entry) => entry.number === number)!;
   const entry = entriesById(review).get(finding.id)!;
-  return findingBlock(state, finding, entry, review.decisions?.find((decision) => decision.id === finding.id) ?? null, numbers, scratchSpellings(state.workers));
+  const block = findingBlock(state, finding, entry, review.decisions?.find((decision) => decision.id === finding.id) ?? null, numbers, scratchSpellings(state.workers));
+  return explained && reviewValueOf(review, finding.id) !== null ? [reviewValueParagraph, '', ...block] : block;
 }
 
 /** The ranked findings of a review by the id of each, so a finding of the brief finds its entry by its id rather than by its place in either list. */
@@ -313,7 +325,9 @@ export function limitBlockLines(review: Pick<ReviewState, 'limitBlocks'>): strin
  * run did not examine as the brief says it, and the evidence behind it:
  * each group no verifier examined with its phase and why, the candidates
  * outside the change and the unlocated ones, and what the survey could not
- * do.
+ * do. That no worker judged the review value of the findings is said here
+ * alone, with why: the brief and each reader of its gaps stay as they are
+ * in a run with no valuer (R9, R15 of the review value of a finding).
  */
 function coveredSection(state: RunState, scope: ScopeState, review: ReviewState, brief: Brief, conventions: string[] | null): string[] {
   const ran = angles.filter((angle) => angleRan(review, angle));
@@ -325,6 +339,7 @@ function coveredSection(state: RunState, scope: ScopeState, review: ReviewState,
     // So does an assessment that failed (R13 of the risk of a change).
     ...brief.notExamined.filter((gap) => gap.kind !== 'angle').map((gap) => `- ${gap.text}${gap.kind === 'assessment' && brief.risk.state === 'failed' ? ` Why: ${inlineText(brief.risk.reason)}.` : ''}`),
   ];
+  if (review.values?.kind === 'failed') lines.push(`- No worker judged the review value of the findings, so no block of a finding gives one. Why: ${sentenceText(review.values.reason)}`);
   for (const group of unverifiedGroupsOf(review)) lines.push(`- Group ${group.groupId} of ${group.phase} was not verified (${inlineText(group.reason)}): its candidates are ${group.candidateIds.join(', ')}.`);
   const standing = Object.values(review.candidates).filter((candidate) => candidate.duplicateOf === null);
   const outside = standing.filter(outsideChange);
@@ -556,7 +571,8 @@ function unmatchedSection(review: ReviewState, said: (text: string) => string): 
  * Render the report from the fold (R1, R6, R8 of the report for the
  * person): the brief, which ends at Findings; the list for a later change,
  * when the run has one (R12 of what a review asks); one block per
- * finding, in rank order; the earlier judgments not matched, when the run
+ * finding, in rank order, with the paragraph on the review value before
+ * the first that has one (R11 of the review value of a finding); the earlier judgments not matched, when the run
  * has them (R24 of what a review asks); then the evidence: for a fix run Documentation updates,
  * Checks and Patches, then What the review covered, Refuted at
  * verification, and About this run. The run must be configured for review
@@ -574,11 +590,16 @@ export function renderReport(state: RunState, input: ReportInput): string {
   const refutedList = refuted(review);
   const scratch = scratchSpellings(state.workers);
   const said = (text: string): string => inlineText(quoted(text, { numbers, scratch }));
+  const firstValued = brief.findings.find((finding) => reviewValueOf(review, finding.id) !== null)?.id ?? null;
   const findingsSection = [
     '## Findings',
     '',
-    // The values a reason names are defined once before the first reason (finding 23 of the review of the severity rubric).
-    ...(brief.findings.length === 0 ? ['No finding survived verification.'] : [severityValuesParagraph, '', ...brief.findings.flatMap((finding) => [...findingBlock(state, finding, entries.get(finding.id)!, decidedFor.get(finding.id) ?? null, numbers, scratch), ''])]),
+    // The values a reason names are defined once before the first reason (finding 23 of the review of the severity rubric), and the review value once before the first block that gives one.
+    ...(brief.findings.length === 0 ? ['No finding survived verification.'] : [severityValuesParagraph, '', ...brief.findings.flatMap((finding) => [
+      ...(finding.id === firstValued ? [reviewValueParagraph, ''] : []),
+      ...findingBlock(state, finding, entries.get(finding.id)!, decidedFor.get(finding.id) ?? null, numbers, scratch),
+      '',
+    ])]),
   ];
   // The verifiers' prompt names this part, so it keeps its name and its form (R8 of the report for the person).
   const refutedSection = [

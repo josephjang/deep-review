@@ -230,6 +230,16 @@ function escapedPlain(text: string): string {
   return escaped;
 }
 
+/**
+ * A text in Markdown that more of the same line follows, with each backtick
+ * outside its code spans escaped (T8 of the review value of a finding): a
+ * run of backticks with no closer in the text is plain text on its own,
+ * and could find its closer in the words after it. The code spans of the
+ * text stay as they are.
+ */
+export const closedText = (text: string): string =>
+  codeParts(text).map((part) => (part.code ? part.text : part.text.replaceAll(/\\[\s\S]|`/g, (found) => (found === '`' ? '\\`' : found)))).join('');
+
 /** Whether a path is spelled for Windows: it begins with a drive letter or holds a backslash. */
 export const windowsPath = (path: string): boolean => /^[A-Za-z]:|\\/.test(path);
 

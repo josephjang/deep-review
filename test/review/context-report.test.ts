@@ -7,11 +7,12 @@ import { emptyRelatedState, type RelatedState } from '../../src/checkpoint/relat
 import { identityProblem } from '../../src/related/identity.ts';
 import { sourceWords } from '../../src/related/scope.ts';
 import { approvalOf } from '../../src/review/approval.ts';
-import { briefJson, briefJsonV9, briefJsonV11 } from '../../src/review/brief-json.ts';
+import { briefJsonV9, briefJsonV12 } from '../../src/review/brief-json.ts';
 import { briefChatForm, briefLineLimit, briefMarkdown, briefOf, chatLineLimit } from '../../src/review/brief.ts';
 import { pullRequestWordTables } from '../../src/review/pull-request-words.ts';
 import { renderReport } from '../../src/review/report.ts';
 import { writerTask } from '../../src/review/writer-task.ts';
+import { asV11, jsonOf } from '../helpers/brief-json.ts';
 import { formOf, machine, paddedAnswer, pullRequestRun, withSettings } from '../helpers/pull-request-review.ts';
 import { ReviewSandbox } from '../helpers/review-sandbox.ts';
 import { guidelines, identity, policyQuote } from '../helpers/related-sandbox.ts';
@@ -68,7 +69,7 @@ describe('selection evidence and coverage', () => {
     for (const output of [briefMarkdown(brief).join('\n'), briefChatForm(brief).join('\n'), renderReport(state, reportInput)]) {
       assert.ok(output.includes(text), output);
     }
-    const json = briefJson(brief, local, [], related);
+    const json = jsonOf(state, local, [], related);
     assert.equal(json.related!.context[0]!.repository, repository);
     assert.ok(json.notExamined.includes(text));
     for (const language of ['en', 'ko'] as const) {
@@ -91,8 +92,8 @@ describe('selection evidence and coverage', () => {
     for (const related of [selected, { ...selected, named: { ...named, entries: [] }, resolved: { entries: [], fetches: [] } }, { ...selected, context: [success, failed(2)] }, allFailed]) {
       const state = run(related);
       const brief = briefOf(state);
-      const json = briefJson(brief, local, [], related);
-      briefJsonV11.parse(json);
+      const json = jsonOf(state, local, [], related);
+      briefJsonV12.parse(json);
       assert.doesNotMatch(JSON.stringify(json.related), /sha256|evidence|\.jsonl/);
       const report = renderReport(state, reportInput);
       assert.ok(briefMarkdown(brief).length <= briefLineLimit && briefChatForm(brief).length <= chatLineLimit);
@@ -133,7 +134,7 @@ describe('selection evidence and coverage', () => {
     const brief = briefOf(state);
     const report = renderReport(state, reportInput);
     assert.doesNotMatch([task, report, ...briefMarkdown(brief), ...briefChatForm(brief)].join('\n'), /needs-exact|add the exact identity|wildcard/i);
-    assert.deepEqual(briefJson(brief, local, [], related).related!.notRead.map((row) => row.cause), ['timeout']);
+    assert.deepEqual(jsonOf(state, local, [], related).related!.notRead.map((row) => row.cause), ['timeout']);
     for (const language of ['en', 'ko'] as const) {
       const words = pullRequestWordTables[language];
       const body = formOf(run(related, language), null).body;
@@ -159,9 +160,9 @@ describe('selection evidence and coverage', () => {
   });
 
   it('keeps the three sources of version 9 frozen', () => {
-    const json = briefJson(briefOf(run(selected)), local, [], selected);
+    const json = jsonOf(run(selected), local, [], selected);
     const { trees, notRead, citations, failure } = json.related!;
-    const previous = (kind: string) => ({ ...json, version: 9, related: {
+    const previous = (kind: string) => ({ ...asV11(json), version: 9, related: {
       trees: trees.map(({ permittedBy: _permittedBy, ...tree }) => ({ ...tree, source: { kind, name: 'file', quote: 'text' } })), notRead, citations, failure,
     } });
     assert.ok(briefJsonV9.safeParse(previous('file')).success);
