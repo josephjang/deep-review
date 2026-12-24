@@ -281,6 +281,7 @@ describe('the language of the review', { timeout: 600_000, concurrency: sandboxC
     const kinds = kindsOf(box).map((event) => event.kind);
     assert.ok(kinds.indexOf('review.configured') < kinds.indexOf('worker.launched'), kinds.join(', '));
     assert.equal(recordedSettings(box).values['review.language'], 'ko');
+    assert.ok(box.logs.some((line) => line.startsWith(`run ${box.run().id}: configured for `) && line.endsWith('; it explains its review in ko, its writer answering at version 5')), box.logs.join('\n'));
     box.script({});
     reportText(await box.review('claude', { scope, configuration: sourceFor(box, { operator: 'schema = 1\nreview.language = "ja"\n' }) }));
     const state = box.run();
