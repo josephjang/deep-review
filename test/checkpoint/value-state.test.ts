@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { findingsToValue, hasOpenFact, reviewValueOf, valueOfFacts, type ValueFacts } from '../../src/checkpoint/value-state.ts';
+import { findingsToValue, hasOpenFact, openOf, reviewValueOf, valueOfFacts, type ValueFacts } from '../../src/checkpoint/value-state.ts';
 import { actionabilityValues, actionCostChecks, addedInformationValues, reviewValueTable, severities, type ActionCostCheck, type Actionability, type ReviewValue } from '../../src/review/vocabulary.ts';
 import { answer, askDecision, fixAndAsk, formPullRequest, originOfValue, recordedValue, statedResult, valuedPullRequest, valuerAnswers, valuerFails } from '../helpers/review-history.ts';
 
@@ -94,6 +94,21 @@ describe('findingsToValue', () => {
     const history = valuedPullRequest(valuerAnswers(both));
     assert.deepEqual(findingsToValue(history.review()).map((finding) => finding.id), ['RIPPLE-1', 'SWEEP-1']);
     assert.deepEqual(findingsToValue(history.add('origin.judged', { id: 'RIPPLE-1', value: 'existing', note: null }).review()).map((finding) => finding.id), ['RIPPLE-1', 'SWEEP-1']);
+  });
+});
+
+// R7, PD24, TD7 of the review value of a finding.
+describe('openOf', () => {
+  const verdict = { verdict: 'PLAUSIBLE', evidence: 'e', basis: null, runs: [], unconfirmed: null, authorChoice: null } as const;
+
+  it('gives the note of a PLAUSIBLE verdict, and a fact with no words for one that has none', () => {
+    for (const kind of ['fact', 'choice'] as const) assert.deepEqual(openOf({ ...verdict, unconfirmed: { kind, text: 't' } }), { kind, text: 't' });
+    assert.deepEqual(openOf(verdict), { kind: 'fact', text: null });
+  });
+
+  it('is null for each other verdict, and for a candidate with none', () => {
+    for (const other of ['CONFIRMED', 'REFUTED'] as const) assert.equal(openOf({ ...verdict, verdict: other }), null, other);
+    assert.equal(openOf(null), null);
   });
 });
 

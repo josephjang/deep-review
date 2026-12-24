@@ -15,7 +15,7 @@ import { allBatches, clusterClaims, exactPath, failedAtBaseline, failingBaseline
 import type { RunState } from '../checkpoint/fold.ts';
 import { poolCandidates, type CandidateState, type ReviewState } from '../checkpoint/review-fold.ts';
 import { lastSurvey } from '../checkpoint/survey-state.ts';
-import { findingsToValue } from '../checkpoint/value-state.ts';
+import { findingsToValue, openOf } from '../checkpoint/value-state.ts';
 import type { ArtifactReference, EvidenceStore } from '../evidence/store.ts';
 import { hasDocuments, namedVersion } from '../checkpoint/related-state.ts';
 import { checkNamerAnswer, type NamerCheckInput } from '../related/names.ts';
@@ -264,9 +264,7 @@ export function deciderFindings(review: ReviewState): DeciderTaskFinding[] {
  * The findings that the valuer gets as its task numbers them (R1, R2 of
  * the review value of a finding), in the order that `checkValues` reads its
  * indexes in, each with every candidate of it, what keeps the verdict of
- * each from CONFIRMED, and its decision. A verdict recorded with no words
- * for that is marked as a fact, as `hasOpenFact` counts it, and a candidate
- * that no verifier examined has no mark.
+ * each from CONFIRMED, as `openOf` gives it, and its decision.
  */
 export function valuerFindings(review: ReviewState): ValuerTaskFinding[] {
   const ranked = new Map(rankedFindings(review).map((entry) => [entry.finding.id, entry]));
@@ -279,11 +277,7 @@ export function valuerFindings(review: ReviewState): ValuerTaskFinding[] {
       severity: finding.severity,
       summary: finding.summary,
       reason: finding.reason,
-      candidates: [entry.primary, ...entry.members].map((candidate) => {
-        const { verdict } = candidate;
-        const open = verdict === null || verdict.verdict !== 'PLAUSIBLE' ? null : verdict.unconfirmed === null ? { kind: 'fact' as const, text: null } : verdict.unconfirmed;
-        return { ...taskCandidate(candidate), open };
-      }),
+      candidates: [entry.primary, ...entry.members].map((candidate) => ({ ...taskCandidate(candidate), open: openOf(candidate.verdict) })),
       decision,
     };
   });

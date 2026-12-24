@@ -10,7 +10,7 @@
 import { reviewValueTable, type ActionResponse, type ReviewValue, type ReviewValueTable, type Severity } from '../review/vocabulary.ts';
 import { actsOf, demandOf, type DemandState } from './demand-state.ts';
 import type { RankedFinding, RecordedValue, ValueJudged, ValuesRecorded } from './events.ts';
-import type { ReviewState } from './review-fold.ts';
+import type { RecordedVerdict, ReviewState } from './review-fold.ts';
 
 /** What the unit of the valuer gave: its answer as recorded, or the reason for which the run has none (R9). */
 export type ValuesState = { readonly kind: 'recorded'; readonly values: ValuesRecorded } | { readonly kind: 'failed'; readonly reason: string };
@@ -46,20 +46,27 @@ export type ValueReading = DemandState & Pick<ReviewState, 'values' | 'personVal
 /** The findings that the valuer gets (R1): those that act as decided, in the order of the ranking. */
 export const findingsToValue = (review: DemandState): RankedFinding[] => (review.ranking ?? []).filter((finding) => actsOf(review, finding.id));
 
+/** What keeps a verdict from `CONFIRMED` (R7, TD7): a fact or a choice, with the words of its verifier, or null when the verdict has no note of it. */
+export interface OpenVerdict {
+  readonly kind: 'fact' | 'choice';
+  readonly text: string | null;
+}
+
 /**
- * Whether a finding has an open fact, which the value `outside-fact` needs
- * (R7, TD7): a member with a recorded `PLAUSIBLE` verdict whose note of
- * what keeps it from `CONFIRMED` has the kind `fact`. A `PLAUSIBLE` verdict
- * with no note, as `verdicts.recorded@1` and `@2` record it, counts too. A
- * member that no verifier examined has no verdict, so it has no open fact,
- * though `resolutionOf` reads it as `PLAUSIBLE`. The phase and the fold
- * check the rule with this one function.
+ * What a recorded verdict leaves open (R7, TD7), or null for one that is
+ * not `PLAUSIBLE`: the note of its verifier. A `PLAUSIBLE` verdict with no
+ * note, as `verdicts.recorded@1` and `@2` record it, leaves a fact open. A
+ * candidate that no verifier examined has no verdict, so it leaves nothing
+ * open, though `resolutionOf` reads it as `PLAUSIBLE`.
  */
+export function openOf(verdict: RecordedVerdict | null): OpenVerdict | null {
+  if (verdict?.verdict !== 'PLAUSIBLE') return null;
+  return verdict.unconfirmed ?? { kind: 'fact', text: null };
+}
+
+/** Whether a finding has an open fact, which the value `outside-fact` needs (R7, TD7): a member whose verdict leaves a fact open, as `openOf` reads it for the task of the valuer too. */
 export function hasOpenFact(review: Pick<ReviewState, 'candidates'>, finding: Pick<RankedFinding, 'id' | 'members'>): boolean {
-  return [finding.id, ...finding.members].some((id) => {
-    const verdict = review.candidates[id]?.verdict ?? null;
-    return verdict !== null && verdict.verdict === 'PLAUSIBLE' && (verdict.unconfirmed === null || verdict.unconfirmed.kind === 'fact');
-  });
+  return [finding.id, ...finding.members].some((id) => openOf(review.candidates[id]?.verdict ?? null)?.kind === 'fact');
 }
 
 /**

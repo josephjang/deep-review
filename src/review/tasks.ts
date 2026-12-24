@@ -7,6 +7,7 @@
  */
 import { appliedOptionOf, type PlannedCheck, type SpelledHolder } from '../checkpoint/fix-state.ts';
 import { rawLocation, repositoryLocation, type CandidateState } from '../checkpoint/review-fold.ts';
+import type { OpenVerdict } from '../checkpoint/value-state.ts';
 import { assessmentLimitsV1, comparisonWordsLengthV1, settlementRulesV1, type Answer, type CandidateChoice, type CarriedEntry, type Lead, type RecordedDecision, type ScopeState, type SettledChoice, type SettlementCase, type SurveyedSources } from '../checkpoint/events.ts';
 import type { EvidenceStore } from '../evidence/store.ts';
 import type { CheckHint } from './checks/discover.ts';
@@ -1550,19 +1551,6 @@ const refusedLines = (refused: readonly string[]): string[] => (refused.length =
   ...refused.map((reason) => `- ${inlineText(reason)}`),
   '',
 ]);
-
-/**
- * What keeps a candidate's verdict from CONFIRMED, as the valuer's task
- * marks it (R7, TD7 of the review value of a finding): a fact or a choice,
- * with the words of its verifier, or null when they are not recorded, as
- * in a run configured before the review that reads as a report. The mark
- * for a fact is on exactly the candidates that `hasOpenFact` counts, so the
- * task permits `outside-fact` where the check does.
- */
-export interface OpenVerdict {
-  readonly kind: 'fact' | 'choice';
-  readonly text: string | null;
-}
 
 /** One finding as the valuer's task gives it (R1, R2 of the review value of a finding): its id, severity, summary and the reason of merge-rank, every candidate of it, primary first, with what keeps its verdict from CONFIRMED, and its decision. */
 export interface ValuerTaskFinding {
