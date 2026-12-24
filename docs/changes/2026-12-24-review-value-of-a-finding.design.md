@@ -99,6 +99,8 @@ An interruption is not a failure of the unit. Its causes are a limit of the prov
 
 The line of a failure is only in `coveredSection` of `src/review/report.ts`, the section that says what the review did not examine. The list `notExamined` of the brief does not get it. The top of the report, the short form, the task of the writer and the posted review read that list. R9 and R15 keep them as they are.
 
+`gapFactsOf` in `src/review/brief.ts` counts the workers that a stop ended and that did not run again. With this change, it does not count a worker of the role `valuer`. The line of `coveredSection` already says that the review value is not there, and why.
+
 ### The task and the prompt (R2 to R6, TD9)
 
 The role has 2 new fragments under `roles/fragments/`, a brief and a rubric. The brief says what the valuer is and what it must not do. The rubric has the 3 questions, their values, the examples of Tables 3 to 5 of the requirements, and the rule of R6. It also has the rule of R5 for evidence in more than one place.
@@ -384,7 +386,7 @@ A test fails the valuer 2 times. The run completes, the ledger has `values.faile
 
 A third test gives a fault in one entry on each of the 2 attempts. The ledger has `values.recorded` with the other entries, and the finding of the fault is in the list `refused` with the reason. The ledger has no `values.failed`. The report gives the fifth start of R11 for that finding.
 
-A fourth test stops the valuer at a limit of the provider after the writer gave its answer. The run stops with the blocker `worker-failed`, and it has none of the 2 events. The same command then completes the run. A fifth test has a lost worker first and an answer with one fault second, with the same result.
+A fourth test stops the valuer at a limit of the provider after the writer gave its answer. The run stops with the blocker `worker-failed`, and it has none of the 2 events. The same command then completes the run. When that command reaches the budget before the valuer starts, the run records `values.failed`, and `notExamined` is the same as with no valuer. A fifth test has a lost worker first and an answer with one fault second, with the same result.
 
 ### T6: No other part reads the review value
 
