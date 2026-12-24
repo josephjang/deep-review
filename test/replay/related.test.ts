@@ -1,5 +1,5 @@
 // The related trees of a replay (R21 of a review that reads related
-// repositories): each of the 4 replays that sends a prompt of the run to a
+// repositories): each of the 5 replays that sends a prompt of the run to a
 // worker makes the related trees of the run under its own output
 // directory, from the recorded store with no network, and gives its
 // worker the section of the related repositories with the directories of
@@ -16,6 +16,7 @@ import { assessorPromptFileName, replayAssessor, type AssessorReplayOptions } fr
 import { promptFileName, replayDecider } from '../../src/replay/decider.ts';
 import { ReplayRefusedError } from '../../src/replay/errors.ts';
 import { promptsDirectoryName, replayCheckpointDirectoryName, replayVerifier } from '../../src/replay/run.ts';
+import { replayValuer, valuerPromptFileName } from '../../src/replay/valuer.ts';
 import { replayWriter, writerPromptFileName } from '../../src/replay/writer.ts';
 import { storePath } from '../../src/related/store.ts';
 import { treePath, treesDirectory } from '../../src/related/trees.ts';
@@ -90,6 +91,10 @@ describe('the related trees of a replay', { timeout: 600_000 }, () => {
     const writer = newOutput('writer');
     await replayWriter({ ...common, checkpoint: box.checkpoint.root, run: runId, tree: box.repo, output: writer, rolesRoot: box.rolesRoot, printTask: true, environment });
     assertTree(readFileSync(join(writer, writerPromptFileName), 'utf8'), writer);
+
+    const valuer = newOutput('valuer');
+    await replayValuer({ ...common, checkpoint: box.checkpoint.root, run: runId, tree: box.repo, output: valuer, rolesRoot: box.rolesRoot, samples: 1, environment, scratchRoot: box.scratchRoot });
+    assertTree(readFileSync(join(valuer, valuerPromptFileName), 'utf8'), valuer);
 
     const assessed = newOutput('assessor');
     await assessor(assessed);

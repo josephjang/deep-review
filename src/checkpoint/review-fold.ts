@@ -110,7 +110,7 @@ import type { DecodedEvent, FoldDrafts, Reducer, RunState } from './fold.ts';
 import { recordedFormOf } from './settings-state.ts';
 import { emptySurveyState, surveyBlocker, type SurveyState } from './survey-state.ts';
 import { emptyRelatedState, type RelatedState } from './related-state.ts';
-import { findingsToValue, hasOpenFact, type PersonValue, type ValuesState } from './value-state.ts';
+import { valuesFault, type PersonValue, type ValuesState } from './value-state.ts';
 
 /**
  * A phase's status; `skipped` is set at configuration and never started:
@@ -998,22 +998,14 @@ function requireOpenValues(state: RunState | undefined, event: DecodedEvent): { 
 
 /**
  * The valuer's answer, once (R7, R9, TD6, TD7 of the review value of a
- * finding): it answers the valuer's unit of the explanation's phase. Its 2
- * lists together hold each finding that the review asks about as decided
- * and no other, and `outside-fact` is only for a finding with an open fact.
- * The phase alone checks the quote of a statement, since the ledger does
- * not hold the texts of the change.
+ * finding): it answers the valuer's unit of the explanation's phase, and
+ * it fits the run (`valuesFault`). The phase alone checks the quote of a
+ * statement, since the ledger does not hold the texts of the change.
  */
 const valuesRecorded: Reducer<ValuesRecorded> = (state, payload, event, drafts) => {
   const { current, review } = requireOpenValues(state, event);
-  const asked = new Map(findingsToValue(review).map((finding) => [finding.id, finding]));
-  const named = new Set([...payload.entries, ...payload.refused].map((entry) => entry.id));
-  const stray = [...named].find((id) => !asked.has(id));
-  if (stray !== undefined) throw invalid(event, `records the review value of ${stray}, which the review does not ask about`);
-  const missing = [...asked.keys()].filter((id) => !named.has(id));
-  if (missing.length > 0) throw invalid(event, `records no review value and no refused entry for ${missing.join(', ')}`);
-  const closed = payload.entries.find((entry) => entry.actionCost.check === 'outside-fact' && !hasOpenFact(review, asked.get(entry.id)!));
-  if (closed !== undefined) throw invalid(event, `records outside-fact for ${closed.id}, whose verdicts leave no fact open`);
+  const fault = valuesFault(review, payload);
+  if (fault !== null) throw invalid(event, fault);
   const units = answered(review, drafts, { phase: 'explanation', key: valueUnitKey }, payload.workerId);
   return withReview(current, { ...review, values: { kind: 'recorded', values: payload }, units }, event);
 };

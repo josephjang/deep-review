@@ -85,9 +85,9 @@ import { budgetSpendOf, progressWords, spendWords, statisticsOf, type BudgetSpen
 import { budgetStoppedRun, currentPhase, reviewStatus } from './state.ts';
 import { budgetBlocker, nextStep, truncated, type DueCheck, type Live, type Unit } from './steps.ts';
 import { checkSettingWords, resolveChecks, surveyFailure, type SurveyInputs } from './survey.ts';
-import { claimPathPlaceholder, namerBodyOf, snapshotIndexPlaceholder, type ChangeMessages, type PullRequestText } from './tasks.ts';
-import type { ValueCheckInput } from './value-checks.ts';
-import { changeFileStates, type NamerCheckInput } from '../related/names.ts';
+import { claimPathPlaceholder, pullRequestTextOf, snapshotIndexPlaceholder, type ChangeMessages, type PullRequestText } from './tasks.ts';
+import { changeTextsOf, type ValueCheckInput } from './value-checks.ts';
+import type { NamerCheckInput } from '../related/names.ts';
 import { RelatedHost } from '../related/host.ts';
 import { pullRequestIdentity } from '../related/identity.ts';
 import { citedTexts } from '../related/citations.ts';
@@ -912,16 +912,9 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
       }
     };
     /** The title and the description of the pull request as the tasks of the namer and of the valuer give them and the checks of both read them, the description cut at its limit; null in a run of no pull request. */
-    const pullRequestText = once((): PullRequestText | null => {
-      const request = scope.pullRequest;
-      if (request === null) return null;
-      return { title: request.title, body: request.body === null ? null : namerBodyOf(checkpoint.evidence.read(request.body).toString('utf8')).text };
-    });
-    /** The texts of the change that the checks of a quote read: the commits, the pull request as the task gave it, and both states of each file. */
-    const changeTexts = (): ValueCheckInput => {
-      const messages = changeMessages();
-      return { commits: messages.kind === 'read' ? messages.messages : [], pullRequest: pullRequestText(), fileOf: changeFileStates(options.worktree, scope, changeShapeOf(scope) !== 'commit') };
-    };
+    const pullRequestText = once((): PullRequestText | null => pullRequestTextOf(scope.pullRequest, checkpoint.evidence));
+    /** The texts of the change that the checks of a quote read. */
+    const changeTexts = (): ValueCheckInput => changeTextsOf(options.worktree, scope, changeMessages(), pullRequestText());
     valueTexts = changeTexts;
     /** Check quotes against the change, the pull request as the task gave
      * it, both states of each file and the exact documents in the index. */
