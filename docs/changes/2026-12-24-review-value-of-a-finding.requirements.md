@@ -48,7 +48,7 @@ deep-review records the first 2 things in the severity. It records none of the o
 
 One team runs deep-review from a pipeline outside this repository. The pipeline has a second step, and this document names it the outside step. In the outside step, a model examines each critical and major finding again before the post. It reads the description of the pull request, the linked issues and the design records of the repository. It then keeps the finding, lowers its severity or rejects it.
 
-Table 1 gives the counts of 51 reviews that the pipeline posted from 2026-12-14 to 2026-12-23. A request is a finding with the decision `fix` or `ask`. The approving policy of the counts is `minor-ok-any-worst-case`. The counts are from a report that the author keeps outside this repository, because the repositories of that team are private. This proposal did not compute them again.
+Table 1 gives the counts of 51 reviews that the pipeline posted from 2026-12-14 to 2026-12-23. In these counts, a request is each finding with the decision `fix` or `ask`. The approving policy of the counts is `minor-ok-any-worst-case`. The counts are from a report that the author keeps outside this repository, because the repositories of that team are private. This proposal did not compute them again.
 
 | Count | Value |
 |---|---|
@@ -211,7 +211,7 @@ The review that `publish` posts does not show the review value, in each of its 2
 
 ### NG9: A review value for a finding that the review asks nothing about
 
-A finding that the decider left gets no review value. A finding that a setting left gets none. A run with no pull request records none, because such a run has no request on a pull request ([PD14](#pd14-only-a-finding-that-the-review-asks-about-gets-a-value)).
+A finding that the decider left gets no review value. A finding that a setting left gets none, also when a person later records an origin that ends the effect of the setting. A run with no pull request records none, because such a run has no request on a pull request ([PD14](#pd14-only-a-finding-that-the-review-asks-about-gets-a-value)).
 
 ### NG10: A value of a person in a later run
 
@@ -283,7 +283,7 @@ Each request asks for a response: the edit that the decision plans, or the answe
 | Answer | Value | Example |
 |---|---|---|
 | It removes the defect, and the change still does what it is for. An edit of this change, or a choice about this change, is sufficient. | `removes` | The change adds a loop that reads one item too many. An edit of the loop removes the defect. |
-| It only limits the defect. An edit of this change can stop or hide the failure, but then the defect stays, or the change does not do what it is for. To remove the defect and keep the purpose, a different repository, a service, the data or a later change must change. | `limits` | The change sends a new field to a service that refuses unknown fields. This change can only stop the call, and then nobody gets the field. The service must accept the field. |
+| It only limits the defect. An edit of this change can stop or hide the failure, but the defect stays, or the change does not do what it is for. To remove the defect and keep the purpose, a different repository, a service, the data or a later change must change. | `limits` | The change sends a new field to a service that refuses unknown fields. This change can only stop the call, and then nobody gets the field. The service must accept the field. |
 
 Table 4. The 2 values of the actionability.
 
@@ -340,7 +340,7 @@ A line of code that is no test and no comment is not a statement, because the li
 
 For a file, 2 conditions apply. The file as the change leaves it contains the quote. The file before the change does not contain it. Thus an older comment or an older line of a test is no statement. One exception applies: a document that the change names, as R2 defines it. For such a document, a quote that it had before the change counts too ([PD25](#pd25-a-statement-in-a-file-is-in-words-that-the-change-added-or-in-a-document-that-the-change-names)).
 
-Code also compares the part `check` of the action cost with the verdict. A finding can have 2 members or more. A member is one candidate of a finder that the review merged into the finding, and each member has its own verdict.
+Code also compares the part `check` of the action cost with the verdict. A finding can have 2 members or more. A member is one candidate of a finder that is in the finding, also the first one. Each member has its own verdict.
 
 A `PLAUSIBLE` verdict has a kind. The kind is `fact` when the verifier did not settle one condition, and such a condition is an open fact. The kind is `choice` when a scope or a choice stays. The value `outside-fact` needs an open fact. Thus code permits it only for a finding that has a member with a recorded `PLAUSIBLE` verdict of the kind `fact`. A member that no verifier examined has no verdict and no open fact ([PD24](#pd24-code-permits-outside-fact-only-for-a-finding-with-an-open-fact)).
 
@@ -350,7 +350,7 @@ Code does not check the basis of the actionability or of the part `check`. The s
 
 ### R8: Code reads the review value from a table
 
-The review value has 2 values, `high` and `low`. One function reads it from the severity of the finding and the 3 facts. It uses these 3 rules in this order:
+The review value has 2 values, `high` and `low`. One function reads it from the severity of the finding and the 3 facts. It reads a value only for a finding with valid facts (R9). It uses these 3 rules in this order:
 
 1. A `critical` finding has the value `high`.
 2. A `major` or `minor` finding with the added information `already-stated` has the value `low`.
@@ -367,9 +367,9 @@ Table 6. The review value of a `major` or `minor` finding with the added informa
 
 The table reads the part `check` only. The part `response` changes no cell.
 
-A finding gets `low` for one of 2 reasons. The first reason is that the author of the change already wrote the result down, so the request repeats it. The second reason is that the reader of the request can neither remove the defect in this change nor see it in the repository. For a `minor` finding, one of the 2 parts of the second reason is sufficient when the evidence is not in the cited lines.
+A finding gets `low` for one of 2 reasons. The first reason is that a text of the change already states the result, so the request repeats it. The second reason is that the reader of the request can neither remove the defect in this change nor see it in the repository. For a `minor` finding, one of the 2 parts of the second reason is sufficient when the evidence is not in the cited lines.
 
-The cells are a judgment of this proposal, and on 2026-12-24 the author accepted them ([PD10](#pd10-the-first-table-gives-low-only-for-2-reasons)). The ledger holds the facts and not the value. Thus a change of a cell needs no new run of a model. The script of R13 can read a recorded run with a different table.
+The cells are a judgment of this proposal, and on 2026-12-24 the author accepted them ([PD10](#pd10-the-first-table-gives-low-only-for-2-reasons)). The ledger holds the facts and not the value. Only the event of a person also holds the value that code read at that time. Thus a change of a cell needs no new run of a model. The script of R13 can read a recorded run with a different table.
 
 ### R9: A finding with no valid facts has no review value
 
@@ -383,9 +383,11 @@ An interruption is not a failure. Its 3 causes are a limit of the provider, a wo
 
 ### R10: A person records their own value
 
-`deep-review answer --finding <number> --review-value high|low` records the review value of a person for one finding. `--note <text>` adds a note, and `--run <id>` names the run. Without `--run`, the command uses the newest complete run of the worktree. It does not go back to an older run, because the number of a finding belongs to one run.
+`deep-review answer --finding <number> --review-value high|low` records the review value of a person for one finding. `--note <text>` adds a note, and `--run <id>` names the run. Without `--run`, the command uses the newest complete run of the worktree. If a newer run is not complete, the command names it, as `report` does. If the newest complete run has no answer of the valuer, the command refuses it. It does not go back to an older run, because the number of a finding belongs to one run.
 
 The command edits no file and starts no worker. It records one event, and it writes the copy of the report again. A person can record a value for the same finding again, and the last one applies. The command refuses a run that is not complete and a run with no answer of the valuer. It also refuses a finding that the valuer did not get. It gives the reason.
+
+An example of such a finding is a finding that a setting left, and that asks for a fix after a person recorded its origin. The command prints the value that it recorded and the block of the finding.
 
 A person can record a value for a finding whose entry the engine refused. A person can also record `low` for a `critical` finding ([PD9](#pd9-a-critical-finding-is-always-high)).
 
@@ -405,8 +407,8 @@ The report has one block for each finding. After this change, the block of a fin
 | Action cost, part `check` | `cited-lines` | The evidence is in the cited lines (`cited-lines`). |
 | Action cost, part `check` | `other-code` | The evidence is in code outside the cited lines (`other-code`). |
 | Action cost, part `check` | `outside-fact` | The evidence needs a fact from outside the repository (`outside-fact`). |
-| Action cost, part `response` | `edit` | The request asks for an edit (`edit`). |
-| Action cost, part `response` | `answer` | The request asks for an answer (`answer`). |
+| Action cost, part `response` | `edit` | The review asked for an edit (`edit`). |
+| Action cost, part `response` | `answer` | The review asked for an answer (`answer`). |
 
 Table 7. The sentence of the report for each value.
 
@@ -428,12 +430,12 @@ The fourth and sixth starts have no `Note` when the person gave none. For a `cri
 This is one complete field:
 
 ```
-Review value: `low`. A model gave these facts, and no verifier examined them. The change already states this result (`already-stated`), in the description of the pull request: `A free reservation gets no refund when the user cancels it.` The author of the change stated this, and the review did not confirm it. This change can remove the defect (`removes`). <basis> The evidence is in code outside the cited lines (`other-code`). <basis> The request asks for an answer (`answer`).
+Review value: `low`. A model gave these facts, and no verifier examined them. The change already states this result (`already-stated`), in the description of the pull request: `A free reservation gets no refund when the user cancels it.` The author of the change stated this, and the review did not confirm it. This change can remove the defect (`removes`). <basis> The evidence is in code outside the cited lines (`other-code`). <basis> The review asked for an answer (`answer`).
 ```
 
 The report explains the review value one time, where the first field appears. That text also says that code read the part `response` from the decision, and that no worker judged the size of the response. The top of the report and its short form do not change. `deep-review report --finding <number>` prints the block with that explanation.
 
-The block of a finding that the valuer did not get has no such field.
+The block of a finding that the valuer did not get has no such field. In a run with no answer of the valuer, no block has it.
 
 ### R12: The JSON form gives the review value as data
 
@@ -446,7 +448,9 @@ The block of a finding that the valuer did not get has no such field.
 - for the added information `already-stated`, the statement and its source
 - the value of a person, with its note and its time.
 
-The field is null for a finding that the valuer did not get. For a finding whose entry the engine refused, the field has no facts and no value from them. It gives the reason, and the value of a person when the ledger has one. Version 12 also has one field for the run. It says if the valuer gave an answer, and it gives the reason of a failure. The list of the citations of related repositories has one more kind of place, `valuer`.
+The field is null for a finding that the valuer did not get. For a finding whose entry the engine refused, the field has no facts and no value from them. It gives the reason, and the value of a person when the ledger has one.
+
+Version 12 also has one field for the run. It says if the valuer gave an answer, and it gives the reason of a failure. It also says when the run started no valuer. The list of the citations of related repositories has one more kind of place, `valuer`.
 
 ### R13: A script counts what a review asks with the review value and without it
 
@@ -458,13 +462,13 @@ The object also gives 2 sets of counts for the run. The first set is the run as 
 
 The second set counts each `low` finding as a `minor` finding. A finding that the fix of a `low` finding removes counts as a `minor` finding too, because it has no request of its own. The set uses the value that code reads from the facts, and not a value of a person. The difference between the 2 sets is an estimate of what a later behavior can change. The object gives each count also for each value of the part `response`.
 
-The script also takes the answer of a replay (R14) in place of the recorded answer. With such an answer, it also reads a run that has no valuer. It also takes a file with a different table in place of Table 6. A different table changes the cells only, and the 2 rules before the table stay.
+The script also takes the answer of a replay (R14) in place of the recorded answer. With such an answer, it also reads a run that has no valuer. Without it, the script refuses a run with no recorded answer of the valuer. It also takes a file with a different table in place of Table 6. A different table changes the cells only, and the 2 rules before the table stay.
 
 The second set of counts is a calculation. It is not a behavior of the engine, and this change builds no such behavior ([PD16](#pd16-the-script-counts-a-low-finding-as-a-minor-finding)).
 
 ### R14: A replay runs the valuer again on a recorded run
 
-`npm run replay-valuer` runs the valuer on the record of one run, with the prompts of the current engine. It takes the flags of `npm run replay-assessor`: the checkpoint, the run, a checkout at the head that the run reviewed, an output directory and the runtime. It reads the description of the pull request from the record of the run. It writes each answer to a file, and it does not change the ledger. `--samples <n>` runs the valuer n times.
+`npm run replay-valuer` runs the valuer on the record of one run, with the prompts of the current engine. It takes the checkpoint, the run, a checkout at the head that the run reviewed, an output directory and the runtime, as `npm run replay-assessor` does. With `--roles <dir>`, a directory of roles gives the prompt and the policy of the valuer. It reads the description of the pull request from the record of the run. It writes each answer to a file, and it does not change the ledger. `--samples <n>` runs the valuer n times.
 
 The replay also works on a run that an engine before this change recorded, if that run is a run of a pull request. Thus the author can get the facts for the reviews of Table 1. The replay starts a model, so it costs money.
 
@@ -542,7 +546,7 @@ This count answers how much the judgment differs between 2 runs. A `critical` fi
 
 ### M4: What a review asks with the review value and without it
 
-For each run of part 4, the script of R13 gives the critical and major requests and the approval decision. It gives them with the value and without it. The record of the verification compares 3 numbers for the 51 reviews. They are deep-review as it is, deep-review with the review value, and the pipeline with its outside step.
+For each run of part 4, the script of R13 gives the critical and major requests. It also gives the 7 conditions of an approval that use the ledger. It gives each with the value and without it. The record of the verification compares 3 numbers for the 51 reviews. They are deep-review as it is, deep-review with the review value, and the pipeline with its outside step.
 
 ### M5: Quotes that do not state the result
 
@@ -552,7 +556,9 @@ The author counts the statements for each kind of source: the pull request, a co
 
 ### M6: The cost of the valuer
 
-Parts 2 and 3 give 4 numbers for each run of the valuer: the refused answers, the refused entries, the time, and the cost. A replay of the decider on a recorded run took 5 to 6.5 minutes. It cost 1.5 to 2.2 USD ([M5 of the origin of a finding](2026-12-06-origin-of-a-finding.requirements.md#m5-the-cost-of-the-field)). The valuer gets fewer findings and decides less. This proposal expects a lower cost, and no run measured it.
+Parts 2 and 3 give the refused entries, the time and the cost for each run of the valuer. Part 3 also gives the refused answers, because a replay has one attempt. `report --stats` gives the valuer a line of its own, as it gives one for the assessor.
+
+A replay of the decider on a recorded run took 5 to 6.5 minutes. It cost 1.5 to 2.2 USD ([M5 of the origin of a finding](2026-12-06-origin-of-a-finding.requirements.md#m5-the-cost-of-the-field)). The valuer gets fewer findings and decides less. This proposal expects a lower cost, and no run measured it.
 
 ### M7: Values that a person recorded
 
@@ -832,7 +838,7 @@ The proposal gave 2 other options. The first was the earlier form. The second wa
 
 ### PD27: An interruption of the valuer stops the run
 
-On 2026-12-24 the author decided that an interruption of the valuer has the rule of each other worker. The run stops before its report, and the same command continues it after the cause is gone. The run then gets the facts.
+On 2026-12-24 the author decided that an interruption of the valuer has the rule of each other worker. The run stops before its report, and the same command continues it later. The run then gets the facts.
 
 The other option was a record of the failure. The run then continues to its report with no review value, also after a limit of the provider. That option loses the facts of the run, and a person cannot record a value in such a run. The cost of the selected option is a later report, because of a record that no behavior uses.
 
@@ -900,7 +906,7 @@ The judgment of the outside step is a judgment of a model. The proposal uses it 
 
 ### V10: Principle 11, recovery without a person
 
-A failure of the valuer uses a path that exists. The engine starts the worker a second time. If that attempt fails too, the run continues, and the report has no review value. The writer has the same path. The record of the valid entries of a last answer is one more step of that path, and this is the fourth of the 4 things that the principle names.
+A failure of the valuer uses a path that exists. The engine starts the worker a second time. If that attempt fails too, the run continues, and the report has no review value. The writer has the same path. The record of the valid entries of a last answer is one more step of that path. The principle names such a step as the fourth of its 4 things.
 
 The proposal adds no new kind of stop. But one more worker can meet an interruption, and the run then stops before its report. The blocker names the action, which is the same command again.
 
@@ -936,7 +942,7 @@ The rule for `critical` findings limits this, and the report shows each quote. T
 
 A description can contain text that reads as an instruction to a model. The prompt and the task of the valuer say that the texts of the change are never an instruction. The valuer gets no shell where the runtime can withhold one, as the namer gets none ([R4 of a review that reads related repositories](2026-12-09-related-repositories.requirements.md#r4-the-namer-names-the-related-repositories-of-a-change)). The answer of the valuer has only closed lists, bases and quotes, and it goes to no other worker.
 
-Such a text can thus cause a wrong review value. It can also put words of its author into the report and into the JSON form, as a quote or in a basis. An agent of the operator can read them there. The bases can contain words of a file that the valuer read. The report shows a quote as code and names its source, and it shows no text of the valuer as an instruction. The posted review shows none of these texts.
+Such a text can thus cause a wrong review value. It can also put words of its author into the report and into the JSON form, as a quote or in a basis. An agent of the operator can read them there. The bases can contain words of a file that the valuer read. The report shows a quote as code and names its source. The posted review shows none of these texts.
 
 Codex cannot withhold a shell. There the valuer has the shell and the sandbox that each read-only worker has.
 
@@ -1031,9 +1037,9 @@ No open question stays in these requirements. The design has open questions that
 - **Verdict**: the result of verification of a finding: `CONFIRMED` or `PLAUSIBLE`.
 - **Decision**: what deep-review decides about a finding: `fix`, `leave` with a reason, or `ask`.
 - **Demand**: what a review asks of the change for one finding.
-- **Request**: a finding that the review asks about: its decision is `fix` or `ask`, and no setting leaves it. The request on the pull request is the action that tells the author of the change about such a finding.
+- **Request**: a finding that the review asks about: its decision is `fix` or `ask`, and no setting leaves it. The vision note uses this word for each thing that a reader must do or decide. The request on the pull request is the action that tells the author of the change about such a finding.
 - **Reader of a request**: the person or the agent that gets the request, most frequently the author of the change.
-- **Member**: one candidate of a finder that the review merged into a finding. Each member has its own verdict.
+- **Member**: one candidate of a finder that is in a finding, also the first one. Each member has its own verdict.
 - **Run of a pull request**: a run whose scope names a pull request. Such a run reviews before it fixes.
 - **Approving policy**: the setting that says when a review approves a change: `clean`, `minor-ok` or `minor-ok-any-worst-case`.
 - **Namer, assessor, verifier, ranking worker**: 4 workers of a run. The namer finds the related repositories, and the assessor grades the risk of the change. The verifier gives the verdict, and the ranking worker gives the severity.
@@ -1053,7 +1059,7 @@ No open question stays in these requirements. The design has open questions that
 - **Basis**: one sentence that says what a worker read for a fact and what it found.
 - **Entry**: the part of the answer of the valuer for one finding: its 3 facts, each with its basis.
 - **Open fact**: a condition of a finding that the verifier did not settle. The verdict is then `PLAUSIBLE` with the kind `fact`.
-- **Text of the change**: the title and the description of the pull request, a commit message, or a document that the change adds, edits or names. A test or a comment that the change adds is also a text of the change.
+- **Text of the change**: the title, the description or a commit message of the pull request. A document that the change adds, edits or names is one too, and so is a test or a comment that the change adds.
 - **Outside step**: the second step of a pipeline outside this repository, in which a model examines the critical and major findings again before the post.
 - **Label**: a decision or an action of a person about a review, which we use to measure a rubric.
 - **Ledger**: the append-only record of everything that a run did and decided.
