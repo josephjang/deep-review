@@ -132,6 +132,21 @@ describe('the first heading below a block that is no plain paragraph', () => {
     ]);
   });
 
+  it('is found in a time in proportion to the length of a line, which the author of the change writes', () => {
+    const many = 100_000;
+    const started = performance.now();
+    each([
+      [`# a${' '.repeat(many)}b`, `a${' '.repeat(many)}b`], [`# a${' '.repeat(many)}#`, 'a'], [`${'`'.repeat(many)}x\`\n# Real title`, 'Real title'],
+      [`${'~'.repeat(many)}\rx`, null], [`#${' '.repeat(many)}\u2028x`, 'x'],
+    ]);
+    // Each of these lines took seconds when the time grew with the square of the length.
+    assert.ok(performance.now() - started < 2000, `${String(performance.now() - started)} ms`);
+  });
+
+  it('ends its line at each line ending of Markdown', () => {
+    each([['# Real title\rmore of it', 'Real title'], ['One two\r===\rmore', 'One two'], ['# Real title ## \r\nmore', 'Real title']]);
+  });
+
   it('names its document, and the words of a comment above it do not', () => {
     const files = (): FileStates => unchanged('<!--\n# hidden words\n-->\n# Real title\n\nparse stops for null.\n');
     const answer = [stated('parse stops for null.', 'docs/a.md'), {}];
