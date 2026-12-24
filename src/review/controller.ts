@@ -879,7 +879,7 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
         return { kind: 'read', messages: commitMessages(options.worktree, scope.base, scope.head), withTree: shape === 'commits-and-tree' };
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
-        log(`run ${runId}: could not read the commit messages of the change, so the workers whose tasks list them, the triage, the assessor, the writer and the valuer, read none from here on: ${reason}`);
+        log(`run ${runId}: could not read the commit messages of the change, so the workers whose tasks list them, the triage, the namer, the assessor, the writer and the valuer, read none from here on: ${reason}`);
         return { kind: 'unreadable', reason };
       }
     });
