@@ -159,7 +159,7 @@ The reducer checks each of these rules again, except the rules of the quote, bec
 
 ### The events (R1, R9, R10, TD3)
 
-`values.recorded@1` holds the id of the worker, and it answers the unit of the valuer. It holds the entries of the answer, with the id of each finding in place of its index.
+`values.recorded@1` holds the id of the worker, and it answers the unit of the valuer. It holds the entries of the answer, with the id of each finding in place of its index. For a source of the kind `commit`, it holds the full name of the commit in place of the start that the answer gave.
 
 The event also holds the list `refused`: the id of each finding with a refused entry, and the reason. `values.failed@1` holds a reason. `value.judged@1` holds the id of a finding, the value `high` or `low`, and a note or null. It also holds the value that code read from the facts at that time, or null for a finding of the list `refused`. Thus the label stays complete when a later engine has a different table.
 

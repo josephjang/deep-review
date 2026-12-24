@@ -5007,7 +5007,7 @@ export const valueLimitsV1 = { basis: 2000, quote: 600, path: 1000 } as const;
 /** The basis of one fact: one sentence, which is not blank. */
 const valueBasisSchemaV1 = z.string().min(1).max(valueLimitsV1.basis).regex(/\S/, 'a basis is not blank');
 
-/** Where the words of a statement are: the texts of the pull request, a commit message by the start of the commit's name, or a file by its path and the part that holds them. */
+/** Where the words of a statement are: the texts of the pull request, a commit message by the name of the commit, which the check of the answer records in full and the schema also takes as a start of it, or a file by its path and the part that holds them. */
 const statementSourceSchemaV1 = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal(vocabularyV23.statementSourceKinds[0]) }),
   z.strictObject({ kind: z.literal(vocabularyV23.statementSourceKinds[1]), commit: z.string().regex(/^[0-9a-f]{1,64}$/, 'a commit is the start of its name in lower case') }),
