@@ -28,7 +28,7 @@ describe('whyNotValued', () => {
 
   it('refuses a run that is not complete, one with no valuer, one whose valuer failed and one that asks about nothing, each with its reason', () => {
     assert.match(whyNotValued(configured().fold(), '/w')!, /^run run-1 is active, and a review value is given to a run that wrote its report; resume or abandon it first$/);
-    assert.match(whyNotValued(formPullRequest('report', {}, fixAndAsk).fold(), '/w')!, /^run run-1 has no review value, since it started no valuer; only a review of a pull request that does not start with --fix starts one/);
+    assert.match(whyNotValued(formPullRequest('report', {}, fixAndAsk).fold(), '/w')!, /^run run-1 has no review value, since it started no valuer; only a review of a pull request starts one, by an engine that has it$/);
     assert.equal(whyNotValued(valuedPullRequest(valuerFails).fold(), '/w'), 'run run-1 has no review value, since its valuer gave no facts: failed: The answer does not match the output schema');
     const nothing = valuedPullRequest((history) => history, [{ ...originDecisions[1]!, id: 'RIPPLE-1' }, originDecisions[1]!]);
     assert.equal(whyNotValued(nothing.fold(), '/w'), 'run run-1 has no review value, since the review asks about none of its findings');

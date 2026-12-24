@@ -109,8 +109,9 @@ export function whyNotJudgeable(run: RunState, worktree: string): string | null 
  * Why a run cannot take a person's review value of a finding, or null when
  * it can (R10 of the review value of a finding): complete, of this
  * worktree, and with an answer of the valuer, which a run configured before
- * the valuer, a run that fixes, a run of no pull request, a run that asks
- * about no finding and a run whose valuer failed do not have.
+ * the valuer, a run of no pull request, a run that asks about no finding
+ * and a run whose valuer failed do not have. A run of a pull request that
+ * starts with --fix has one, since its valuer runs before the fix pass.
  */
 export function whyNotValued(run: RunState, worktree: string): string | null {
   const incomplete = whyNotComplete(run, worktree, 'a review value');
@@ -120,7 +121,7 @@ export function whyNotValued(run: RunState, worktree: string): string | null {
   if (values !== null) return `run ${run.id} has no review value, since its valuer gave no facts: ${values.reason}`;
   return run.review?.valueStep === true
     ? `run ${run.id} has no review value, since the review asks about none of its findings`
-    : `run ${run.id} has no review value, since it started no valuer; only a review of a pull request that does not start with --fix starts one, by an engine that has it`;
+    : `run ${run.id} has no review value, since it started no valuer; only a review of a pull request starts one, by an engine that has it`;
 }
 
 /** Why a run cannot take an answer, or null when it can: complete, of this worktree, decided, with findings. */

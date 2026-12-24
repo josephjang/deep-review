@@ -48796,7 +48796,7 @@ function whyNotValued(run2, worktree) {
   const values = run2.review?.values ?? null;
   if (values?.kind === "recorded") return null;
   if (values !== null) return `run ${run2.id} has no review value, since its valuer gave no facts: ${values.reason}`;
-  return run2.review?.valueStep === true ? `run ${run2.id} has no review value, since the review asks about none of its findings` : `run ${run2.id} has no review value, since it started no valuer; only a review of a pull request that does not start with --fix starts one, by an engine that has it`;
+  return run2.review?.valueStep === true ? `run ${run2.id} has no review value, since the review asks about none of its findings` : `run ${run2.id} has no review value, since it started no valuer; only a review of a pull request starts one, by an engine that has it`;
 }
 function whyNotAnswerable(run2, worktree) {
   const incomplete = whyNotComplete(run2, worktree, "an answer");
