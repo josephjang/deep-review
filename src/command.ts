@@ -183,7 +183,7 @@ export interface CommandIo {
 const sourceEntry = fileURLToPath(new URL('./cli.ts', import.meta.url));
 
 /** The flags each command takes; any other given flag is refused by name. */
-const allowed: Record<string, readonly (keyof Values)[]> = {
+export const allowed: Record<string, readonly (keyof Values)[]> = {
   review: ['runtime', 'executable', 'executable-arg', 'strong-model', 'fast-model', 'last-commit', 'worktree', 'branch', 'base', 'pr', 'ref', 'from', 'to', 'merge-base', 'path', 'concurrency', 'budget-usd', 'repo', 'roles', 'fix', 'fresh', 'check', 'no-check', 'codex-windows-sandbox', 'set', 'config', 'no-repository-config', 'help'],
   status: ['run', 'json', 'all', 'every', 'repo', 'help'],
   // The flags of each subcommand of config are in `configAllowed`, which `configCommand` checks.
@@ -623,8 +623,11 @@ function reviewEnded(outcome: ReviewOutcome, io: CommandIo): number {
   return 2;
 }
 
-/** The flags of `answer` that apply to a finding or to the pass that edits, and so never to a grade, which is about the run and owes no edit. */
-const answerOnlyFlags = ['finding', 'option', 'accept', 'reject', 'record-only', 'budget-usd', 'roles', 'review-value'] as const satisfies readonly (keyof Values)[];
+/** The flags of `answer` that are not in `accepted`, those one of its modes takes, so that the mode refuses each other flag by name, a later one among them. */
+const answerFlagsBeside = (accepted: readonly (keyof Values)[]): readonly (keyof Values)[] => allowed.answer!.filter((flag) => !accepted.includes(flag));
+
+/** The flags of `answer` that a grade does not take, since it is about the run and owes no edit: all but its own, the note and those that name the run. */
+const answerOnlyFlags = answerFlagsBeside(['risk', 'note', 'run', 'repo', 'help']);
 
 /**
  * Record a person's own grade of the risk of the change on a complete run
@@ -664,8 +667,8 @@ function gradeRisk(values: Values, io: CommandIo, root: string, worktree: string
   }
 }
 
-/** The flags of `answer` that an origin of a person does not take: those of an answer and its pass, the grade of the change and the review value of a finding. */
-const notWithOrigin = ['option', 'accept', 'reject', 'record-only', 'budget-usd', 'roles', 'risk', 'review-value'] as const satisfies readonly (keyof Values)[];
+/** The flags of `answer` that an origin of a person does not take: all but its own, the finding, the note and those that name the run. */
+const notWithOrigin = answerFlagsBeside(['origin', 'finding', 'note', 'run', 'repo', 'help']);
 
 /**
  * Record a person's own origin of a finding on a complete run (R8 of the
@@ -711,8 +714,8 @@ function recordOrigin(values: Values, io: CommandIo, root: string, worktree: str
   }
 }
 
-/** The flags of `answer` that a review value of a person does not take: those an origin does not take, and the origin; `--origin` and `--risk` are looked at first, and refuse `--review-value` themselves. */
-const notWithReviewValue = ['option', 'accept', 'reject', 'record-only', 'budget-usd', 'roles'] as const satisfies readonly (keyof Values)[];
+/** The flags of `answer` that a review value of a person does not take: all but its own, the finding, the note and those that name the run. */
+const notWithReviewValue = answerFlagsBeside(['review-value', 'finding', 'note', 'run', 'repo', 'help']);
 
 /**
  * Record a person's own review value of a finding on a complete run (R10
