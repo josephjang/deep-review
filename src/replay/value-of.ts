@@ -137,8 +137,15 @@ function noAnswer(review: ReviewState): string {
   return 'recorded no answer of its valuer';
 }
 
-/** The review with the values that the script reads: the recorded ones, or `given`, which must fit the run as a recorded answer does. */
+/** Whether the review asks about none of its findings, so no valuer, recorded or replayed, has a finding to value: it ranked none, which leaves its ranking null for good, or its decider left each one. A review that did not finish its ranking or its decisions is not such a review, since it can still ask. */
+function asksAboutNone(review: ReviewState): boolean {
+  const decided = review.phases['merge-rank'].status === 'completed' && (review.ranking ?? []).every((finding) => decisionOf(review, finding.id) !== undefined);
+  return decided && findingsToValue(review).length === 0;
+}
+
+/** The review with the values that the script reads: the recorded ones, or `given`, which must fit the run as a recorded answer does. A review that asks about none of its findings is refused with its own reason, since no replay can give it an answer. */
 function valuedReview(review: ReviewState, runId: string, given: ValuesRecorded | null): ReviewState {
+  if (asksAboutNone(review)) throw new ReplayRefusedError(`Run ${runId} asks about none of its findings, so no finding has a review value and the 2 sets of counts would be equal; npm run approval-of gives the conditions of an approval for it`);
   if (given === null) {
     if (review.values?.kind !== 'recorded') throw new ReplayRefusedError(`Run ${runId} ${noAnswer(review)}, so it has no review value; --values gives the answer of a replay in its place`);
     return review;
