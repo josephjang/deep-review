@@ -1575,7 +1575,7 @@ export interface ValuerTaskFinding {
   readonly decision: FixerDecision;
 }
 
-/** What the valuer's task names beside the findings: the title and the description of the pull request, null in a replay of a run with none, and the commit messages of the change. */
+/** What the valuer's task names beside the findings: the title and the description of the pull request, and the commit messages of the change. The pull request is null for a change of no pull request, as `pullRequestTextOf` gives it; no run and no replay with a valuer has such a change, since a run of one has no valuer and the replay refuses it. */
 export interface ValuerTaskTexts {
   readonly pullRequest: PullRequestText | null;
   readonly messages: ChangeMessages;
