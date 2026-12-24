@@ -25740,11 +25740,12 @@ var init_related_state = __esm({
 });
 
 // src/checkpoint/value-state.ts
+function openOf(verdict) {
+  if (verdict?.verdict !== "PLAUSIBLE") return null;
+  return verdict.unconfirmed ?? { kind: "fact", text: null };
+}
 function hasOpenFact(review2, finding) {
-  return [finding.id, ...finding.members].some((id) => {
-    const verdict = review2.candidates[id]?.verdict ?? null;
-    return verdict !== null && verdict.verdict === "PLAUSIBLE" && (verdict.unconfirmed === null || verdict.unconfirmed.kind === "fact");
-  });
+  return [finding.id, ...finding.members].some((id) => openOf(review2.candidates[id]?.verdict ?? null)?.kind === "fact");
 }
 function valuesFault(review2, values) {
   const asked = new Map(findingsToValue(review2).map((finding) => [finding.id, finding]));
@@ -25772,11 +25773,15 @@ function reviewValueOf(review2, id, table = reviewValueTable) {
   const entry = entries.find((candidate) => candidate.id === id) ?? null;
   const reason = refused.find((candidate) => candidate.id === id)?.reason ?? null;
   const severity = review2.ranking?.find((finding) => finding.id === id)?.severity;
-  if (entry === null && reason === null || severity === void 0) return null;
-  const facts = entry === null ? null : { addedInformation: entry.addedInformation, actionability: entry.actionability, actionCost: entry.actionCost };
-  const read2 = facts === null ? null : valueOfFacts(severity, facts, table);
+  if (severity === void 0) return null;
   const person = Object.hasOwn(review2.personValues, id) ? review2.personValues[id] : null;
-  return { value: person?.value ?? read2, by: person !== null ? "person" : read2 !== null ? "facts" : null, read: read2, facts, refused: reason, response: responseOfDemand(review2, id), person };
+  if (entry !== null) {
+    const facts = { addedInformation: entry.addedInformation, actionability: entry.actionability, actionCost: entry.actionCost };
+    const fromFacts = valueOfFacts(severity, facts, table);
+    return { value: person?.value ?? fromFacts, by: person === null ? "facts" : "person", fromFacts, facts, refused: null, response: responseOfDemand(review2, id), person };
+  }
+  if (reason === null) return null;
+  return { value: person?.value ?? null, by: person === null ? null : "person", fromFacts: null, facts: null, refused: reason, response: responseOfDemand(review2, id), person };
 }
 var findingsToValue;
 var init_value_state = __esm({
@@ -25911,10 +25916,10 @@ function configure(state, payload, event, { surveyed, decided, documented, compa
   };
   return withReview(current, review2, event);
 }
-function explainedConfiguration(state, payload, event, { reportForm, coreForm, writtenForm, assessed, worstCaseLimits = false, valued = false }, fixVersion, permitted = null, owners = []) {
+function explainedConfiguration(state, payload, event, steps, fixVersion, permitted = null, owners = []) {
   if (payload.fix) throw invalid(event, `is configured to explain its review in a run that fixes, which records version ${fixVersion}`);
   if (state !== void 0 && state.scope !== null && state.scope.pullRequest === null) throw invalid(event, "is configured to explain its review for a pull request, but its scope names none");
-  return configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: true, reportForm, coreForm, writtenForm, assessed, worstCaseLimits, valued }, permitted, owners);
+  return configure(state, { ...payload, fixSettings: null }, event, { surveyed: true, decided: true, documented: true, compared: true, cited: true, explained: true, ...steps }, permitted, owners);
 }
 function reopened(review2, drafts, phase, key) {
   const { units, ofPhase } = writableUnits(review2, drafts, phase);
@@ -33157,8 +33162,9 @@ function checkUnavailableBlocker(unavailable, continued) {
 }
 function budgetDegradations(review2, units, live2, spent) {
   return units.filter((unit) => !settled2(review2, unit) && !live2.running.has(unitName(unit.phase, unit.key))).map((unit) => {
-    if (unit.phase !== "explanation") return { kind: "unit.unattempted", phase: unit.phase, key: unit.key, cause: "budget", reason: spent };
-    return isValuerUnit(unit) ? { kind: "values.failed", reason: spent } : { kind: "explanation.dropped", reason: spent };
+    const target = degradationOf(review2, unit);
+    if (target === null) throw new Error(`The run budget settles ${unitName(unit.phase, unit.key)}, whose role records no degradation`);
+    return target.kind === "unit.unattempted" ? { ...target, cause: "budget", reason: spent } : { ...target, reason: spent };
   });
 }
 function budgetBlocker(spend, budgetUsd) {
@@ -34179,10 +34185,15 @@ function checkRanEvent({ skipReason: skipReason2, ...ran }) {
   const version2 = writtenVersion("check.ran", [ran.phase]);
   return { kind: "check.ran", version: version2, payload: version2 < 4 ? ran : { ...ran, skipReason: skipReason2 } };
 }
+function citedVersion(citations) {
+  const versions = Object.entries(eventRegistry["related.cited"]).map(([version2, { schema }]) => ({ version: Number(version2), schema })).sort((a, b) => a.version - b.version);
+  return (versions.find(({ schema }) => schema.safeParse({ citations }).success) ?? versions.at(-1)).version;
+}
 var floors, phaseVersions, carriedVersions;
 var init_event_versions = __esm({
   "src/review/event-versions.ts"() {
     "use strict";
+    init_events();
     floors = {
       "phase.started": 5,
       "phase.finished": 6,
@@ -39119,17 +39130,14 @@ function checkSource(source, input2, normalizedDocument) {
   switch (source.kind) {
     case "context": {
       const text3 = source.document === null ? null : normalizedDocument(source.document);
-      return { holds: text3 !== null && text3.includes(spaced(source.quote).trim()), found: null };
+      return { holds: text3 !== null && spacedHolds(text3, source.quote), found: null };
     }
     case "commit": {
       const named = source.commit === null ? null : commitNamed(input2.commits, source.commit);
       return { holds: named !== null && holds(named.message, source.quote), found: null };
     }
-    case "pull-request": {
-      const request = input2.pullRequest;
-      if (request === null) return { holds: false, found: null };
-      return { holds: holds(request.title, source.quote) || request.body !== null && holds(request.body, source.quote), found: null };
-    }
+    case "pull-request":
+      return { holds: pullRequestHolds(input2.pullRequest, source.quote), found: null };
     case "file": {
       if (source.path === null || !sourcePath(source.path)) return { holds: false, found: null };
       const states = input2.fileOf(source.path);
@@ -39251,7 +39259,7 @@ function changeFileStates(worktree, scope, withTree) {
     return states;
   };
 }
-var maxSourceFileBytes, shortestQuote, characters, holds;
+var maxSourceFileBytes, shortestQuote, characters, holds, spacedHolds, pullRequestHolds;
 var init_names = __esm({
   "src/related/names.ts"() {
     "use strict";
@@ -39265,7 +39273,9 @@ var init_names = __esm({
     maxSourceFileBytes = 1024 * 1024;
     shortestQuote = 3;
     characters = (text3) => [...text3].length;
-    holds = (text3, quote) => spaced(text3).includes(spaced(quote).trim());
+    holds = (text3, quote) => spacedHolds(spaced(text3), quote);
+    spacedHolds = (spacedText, quote) => spacedText.includes(spaced(quote).trim());
+    pullRequestHolds = (request, quote) => request !== null && (holds(request.title, quote) || request.body !== null && holds(request.body, quote));
   }
 });
 
@@ -42734,20 +42744,21 @@ function namerBodyOf(body) {
 }
 function pullRequestTextOf(request, evidence) {
   if (request === null) return null;
-  return { title: request.title, body: request.body === null ? null : namerBodyOf(evidence.read(request.body).toString("utf8")).text };
+  if (request.body === null) return { title: request.title, body: null, leftOut: 0 };
+  const { text: text3, leftOut } = namerBodyOf(evidence.read(request.body).toString("utf8"));
+  return { title: request.title, body: text3, leftOut };
 }
-function pullRequestLines(request) {
-  const body = request.body === null ? null : namerBodyOf(request.body);
+function pullRequestLines({ title, body, leftOut }) {
   return [
     "The title of the pull request:",
     "",
-    ...fenced(request.title),
+    ...fenced(title),
     "",
     ...body === null ? ["The pull request has no description."] : [
       "The description of the pull request:",
       "",
-      ...fenced(body.text),
-      ...body.leftOut === 0 ? [] : ["", `${String(body.leftOut)} byte${body.leftOut === 1 ? "" : "s"} at the end of the description are left out at the limit of ${String(namerBodyLimitBytes / 1024)} KiB.`]
+      ...fenced(body),
+      ...leftOut === 0 ? [] : ["", `${String(leftOut)} byte${leftOut === 1 ? "" : "s"} at the end of the description ${leftOut === 1 ? "is" : "are"} left out at the limit of ${String(namerBodyLimitBytes / 1024)} KiB.`]
     ]
   ];
 }
@@ -43402,9 +43413,27 @@ var init_tasks = __esm({
 });
 
 // src/review/value-checks.ts
+function worktreeFilesOf(worktree, scope) {
+  const statesOf = changeFileStates(worktree, scope, true);
+  let listed2 = null;
+  return (path) => {
+    listed2 ??= new Set(filesNotIgnored(worktree));
+    const states = statesOf(path);
+    return listed2.has(path) ? states : { ...states, change: null };
+  };
+}
 function basisFaults(fact, basis) {
   if (basis.trim() === "") return [`the basis of the ${fact} is blank`];
   return basis.length > valueLimitsV1.basis ? [`the basis of the ${fact} has more than ${String(valueLimitsV1.basis)} characters`] : [];
+}
+function itemContent(line, afterParagraph) {
+  const item = /^( {0,3}(?:[-*+]|(\d{1,9})[.)]))(?:([ \t]+)(.*))?$/.exec(line);
+  if (item === null) return null;
+  const [, mark = "", number5, space = "", text3 = ""] = item;
+  if (afterParagraph && (text3.trim() === "" || number5 !== void 0 && Number(number5) !== 1)) return null;
+  const end = columnsOf(mark);
+  const content = columnsOf(mark + space);
+  return text3 === "" || content - end > 4 ? end + 1 : content;
 }
 function firstHeading(document) {
   const lines = document.replace(/^\uFEFF/, "").split(/\r?\n/);
@@ -43414,33 +43443,63 @@ function firstHeading(document) {
     if (end !== -1) at = end + 1;
   }
   let fence = null;
+  let comment = false;
   let paragraph = [];
+  let block = null;
+  let continues = false;
   for (; at < lines.length; at += 1) {
     const line = lines[at];
-    const mark = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    const mark = /^ {0,3}(`{3,}(?!.*`)|~{3,})(.*)$/.exec(line);
     if (fence !== null) {
       if (mark !== null && mark[1].startsWith(fence) && mark[2].trim() === "") fence = null;
       continue;
     }
-    if (mark !== null) {
-      fence = mark[1];
+    if (comment) {
+      comment = !line.includes("-->");
+      continue;
+    }
+    const indent = columnsOf(/^[ \t]*/.exec(line)[0]);
+    if (mark !== null || /^ {0,3}<!--/.test(line)) {
+      if (mark !== null) fence = mark[1];
+      else comment = !line.includes("-->");
       paragraph = [];
+      if (block !== null && indent < block) block = null;
+      continues = false;
+      continue;
+    }
+    if (line.trim() === "") {
+      paragraph = [];
+      if (block === Infinity) block = null;
+      continues = false;
       continue;
     }
     const heading = /^ {0,3}#{1,6}(?:[ \t]+(.*))?$/.exec(line);
     if (heading !== null) return (heading[1] ?? "").replace(/(^|[ \t]+)#+[ \t]*$/, "").trim();
     if (paragraph.length > 0 && /^ {0,3}(=+|-+)[ \t]*$/.test(line)) return paragraph.join(" ").trim();
-    if (line.trim() === "" || paragraph.length === 0 && /^(\s{4}|\t| {0,3}([-*+>|<]|\d+[.)]))/.test(line)) paragraph = [];
-    else paragraph.push(line.trim());
+    if (block !== null && indent >= block) {
+      continues = true;
+      continue;
+    }
+    if (!continues) block = null;
+    if (/^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/.test(line)) {
+      paragraph = [];
+      block = null;
+      continue;
+    }
+    const opened = itemContent(line, paragraph.length > 0) ?? (opensOtherBlock(line) ? Infinity : null);
+    if (opened !== null) {
+      paragraph = [];
+      block = opened;
+      continues = true;
+      continue;
+    }
+    if (block === null && (paragraph.length > 0 || indent < 4)) paragraph.push(line.trim());
   }
   return null;
 }
-function namesPath(text3, path) {
-  for (let at = text3.indexOf(path); at !== -1; at = text3.indexOf(path, at + 1)) {
-    const before = text3.slice(0, at);
-    const after = text3.slice(at + path.length);
-    const starts = !/[\p{L}\p{N}_\-./]$/u.test(before) || /\/blob\/[^/\s]+\/$/.test(before);
-    if (starts && !/^(?:[\p{L}\p{N}_\-/]|\.[\p{L}\p{N}])/u.test(after)) return true;
+function standsIn(text3, name, whole) {
+  for (let at = text3.indexOf(name); at !== -1; at = text3.indexOf(name, at + 1)) {
+    if (whole(text3.slice(0, at), text3.slice(at + name.length))) return true;
   }
   return false;
 }
@@ -43448,7 +43507,25 @@ function namesDocument(input2, path, document) {
   const texts = [...input2.pullRequest === null ? [] : [input2.pullRequest.title, input2.pullRequest.body ?? ""], ...input2.commits.map((commit2) => commit2.message)];
   if (texts.some((text3) => namesPath(text3, path))) return true;
   const heading = firstHeading(document);
-  return heading !== null && heading.split(/\s+/).length >= 2 && texts.some((text3) => holds(text3, heading));
+  return heading !== null && heading.split(/\s+/).length >= 2 && texts.some((text3) => namesHeading(text3, heading));
+}
+function answerCheckInput(input2) {
+  const files = /* @__PURE__ */ new Map();
+  const searched = (path) => {
+    let file2 = files.get(path);
+    if (file2 === void 0) {
+      const { base, change } = input2.fileOf(path);
+      let named = null;
+      file2 = {
+        base: base === null ? null : spaced(base),
+        change: change === null ? null : spaced(change),
+        named: () => named ??= change !== null && namesDocument(input2, path, change)
+      };
+      files.set(path, file2);
+    }
+    return file2;
+  };
+  return { commits: input2.commits, pullRequest: input2.pullRequest, searched };
 }
 function checkedFile(given, quote, input2) {
   const { path, part } = given;
@@ -43457,27 +43534,24 @@ function checkedFile(given, quote, input2) {
   if (path.length > valueLimitsV1.path) return { faults: [`the path of the source has more than ${String(valueLimitsV1.path)} characters`] };
   if (!sourcePath(path)) return { faults: [`${named} is not named by its path from the root of the repository`] };
   if (part === "document" && !documentPath(path)) return { faults: [`${named} is no Markdown file, so it is no document`] };
-  const states = input2.fileOf(path);
-  if (states.change === null) return { faults: [`the change leaves no file at ${truncated(inlineText(path), 200)}`] };
-  if (!holds(states.change, quote)) return { faults: [`${named} does not contain the quote`] };
-  const older = states.base !== null && holds(states.base, quote);
+  const file2 = input2.searched(path);
+  if (file2.change === null) return { faults: [`the change ${file2.base === null ? "holds" : "leaves"} no file at ${truncated(inlineText(path), 200)}`] };
+  if (!spacedHolds(file2.change, quote)) return { faults: [`${named} does not contain the quote`] };
+  const older = file2.base !== null && spacedHolds(file2.base, quote);
   if (older && part !== "document") return { faults: [`${named} already contained the quote before the change`] };
-  if (older && !namesDocument(input2, path, states.change)) return { faults: [`${named} already contained the quote before the change, and no text of the change names this document`] };
+  if (older && !file2.named()) return { faults: [`${named} already contained the quote before the change, and no text of the change names this document by its complete path from the root or by its complete title of 2 words or more`] };
   return { value: { source: { kind: "file", path, part }, older } };
 }
 function checkedSource(given, quote, input2) {
   switch (given.kind) {
-    case "pull-request": {
-      const request = input2.pullRequest;
-      const contains = request !== null && (holds(request.title, quote) || request.body !== null && holds(request.body, quote));
-      return contains ? { value: { source: { kind: "pull-request" }, older: false } } : { faults: ["the title and the description of the pull request do not contain the quote"] };
-    }
+    case "pull-request":
+      return pullRequestHolds(input2.pullRequest, quote) ? { value: { source: { kind: "pull-request" }, older: false } } : { faults: ["the title and the description of the pull request do not contain the quote"] };
     case "commit": {
       if (given.commit === null) return { faults: ["the source is a commit and gives no name of a commit"] };
       const commit2 = given.commit.toLowerCase();
       const named = commitNamed(input2.commits, commit2);
       if (named === null) return { faults: [`${truncated(inlineText(given.commit), 80) || "a blank text"} is not the start of the name of exactly one commit of the change`] };
-      return holds(named.message, quote) ? { value: { source: { kind: "commit", commit: commit2 }, older: false } } : { faults: [`the message of the commit ${commit2} does not contain the quote`] };
+      return holds(named.message, quote) ? { value: { source: { kind: "commit", commit: named.commit }, older: false } } : { faults: [`the message of the commit ${commit2} does not contain the quote`] };
     }
     case "file":
       return checkedFile(given, quote, input2);
@@ -43506,11 +43580,12 @@ function checkedEntry(entry, finding, review2, input2) {
 }
 function checkValues(output2, review2, input2) {
   const findings = findingsToValue(review2);
+  const answerInput = answerCheckInput(input2);
   const entries = [];
   const refused = [];
   for (const [index2, finding] of findings.entries()) {
     const given = output2.entries.filter((entry) => entry.index === index2);
-    const checked = given.length === 1 ? checkedEntry(given[0], finding, review2, input2) : { faults: [given.length === 0 ? "the answer has no entry for the finding" : `the answer has ${String(given.length)} entries for the finding`] };
+    const checked = given.length === 1 ? checkedEntry(given[0], finding, review2, answerInput) : { faults: [given.length === 0 ? "the answer has no entry for the finding" : `the answer has ${String(given.length)} entries for the finding`] };
     if ("value" in checked) entries.push(checked.value);
     else refused.push({ id: finding.id, reason: truncated(checked.faults.join("; "), maxRecordedTextLength) });
   }
@@ -43524,15 +43599,17 @@ function valueFaults({ refused, strays }, review2) {
   ];
   return faults.length === 0 ? null : faultsMessage(faults);
 }
-var changeTextsOf;
+var changeTextsOf, columnsOf, opensOtherBlock, namesPath, namesHeading;
 var init_value_checks = __esm({
   "src/review/value-checks.ts"() {
     "use strict";
     init_events();
     init_value_state();
+    init_identity();
     init_limits();
     init_names();
     init_paths();
+    init_git();
     init_brief();
     init_markdown();
     init_schemas3();
@@ -43541,8 +43618,12 @@ var init_value_checks = __esm({
     changeTextsOf = (worktree, scope, messages, pullRequest) => ({
       commits: messages.kind === "read" ? messages.messages : [],
       pullRequest,
-      fileOf: changeFileStates(worktree, scope, changeShapeOf(scope) !== "commit")
+      fileOf: changeShapeOf(scope) === "commit" ? changeFileStates(worktree, scope, false) : worktreeFilesOf(worktree, scope)
     });
+    columnsOf = (text3) => [...text3].reduce((columns, character) => character === "	" ? columns + 4 - columns % 4 : columns + 1, 0);
+    opensOtherBlock = (line) => /^ {0,3}(?:[>|]|:?-+:?[ \t]*\||<(?:[!?]|\/?[a-z][a-z\d-]*(?:[\s/>]|$)))/i.test(line);
+    namesPath = (text3, path) => standsIn(text3, path, (before, after) => (!/[\p{L}\p{N}_\-./]$/u.test(before) || /\/blob\/[^/\s]+\/$/.test(before)) && !/^(?:[\p{L}\p{N}_\-/]|\.[\p{L}\p{N}])/u.test(after));
+    namesHeading = (text3, heading) => standsIn(spaced(text3), spaced(heading), (before, after) => !/(?:[\p{L}\p{N}_]|[\p{L}\p{N}][.-])$/u.test(before) && !/^(?:[\p{L}\p{N}_]|[.-][\p{L}\p{N}])/u.test(after));
   }
 });
 
@@ -44790,11 +44871,7 @@ function valuerFindings(review2) {
       severity: finding.severity,
       summary: finding.summary,
       reason: finding.reason,
-      candidates: [entry.primary, ...entry.members].map((candidate) => {
-        const { verdict } = candidate;
-        const open2 = verdict === null || verdict.verdict !== "PLAUSIBLE" ? null : verdict.unconfirmed === null ? { kind: "fact", text: null } : verdict.unconfirmed;
-        return { ...taskCandidate(candidate), open: open2 };
-      }),
+      candidates: [entry.primary, ...entry.members].map((candidate) => ({ ...taskCandidate(candidate), open: openOf(candidate.verdict) })),
       decision
     };
   });
@@ -45587,21 +45664,22 @@ function placeOf(source, quote, title) {
 }
 function addedInformationWords(given, title, told) {
   if (given.value === "not-stated") return `${valueSentences.addedInformation["not-stated"]} ${told(given.basis)}`;
-  const span = `${sourceSpan(given.quote)}${sentenceText(given.quote) === given.quote ? "" : "."}`;
+  const shown = inlineText(given.quote).trim();
+  const span = `${sourceSpan(shown)}${sentenceText(shown) === shown ? "" : "."}`;
   return valueSentences.addedInformation[given.older ? "already-stated-before" : "already-stated"](placeOf(given.source, given.quote, title), span);
 }
 function reviewValueField(state, id, severity, said2) {
   const value = reviewValueOf(state.review, id);
   if (value === null) return null;
   const told = (text3) => closedText(sentenceText(said2(text3)));
-  const { facts, person, read: read2 } = value;
+  const { facts, person, fromFacts, refused } = value;
   const recorded = person === null ? null : `Review value: \`${person.value}\`, recorded by a person on ${person.at}.${person.note === null ? "" : ` Note: ${told(person.note)}`}`;
-  if (facts === null) return `${recorded ?? "Review value: none."} A model gave no valid facts for this finding: ${told(value.refused)}`;
+  if (facts === null) return `${recorded ?? "Review value: none."} A model gave no valid facts for this finding: ${told(refused)}`;
   const words2 = factWords(facts, value.response, state.scope?.pullRequest?.title ?? null, told);
   const unexamined = "A model gave these facts, and no verifier examined them.";
   const because = severity === "critical" ? ", because the severity is `critical`" : "";
-  if (recorded === null) return `Review value: \`${read2}\`${because}. ${unexamined} ${words2}`;
-  return because === "" ? `${recorded} deep-review read \`${read2}\` from these facts, which a model gave and no verifier examined: ${words2}` : `${recorded} deep-review read \`${read2}\`${because}. ${unexamined} ${words2}`;
+  if (recorded === null) return `Review value: \`${fromFacts}\`${because}. ${unexamined} ${words2}`;
+  return because === "" ? `${recorded} deep-review read \`${fromFacts}\` from these facts, which a model gave and no verifier examined: ${words2}` : `${recorded} deep-review read \`${fromFacts}\`${because}. ${unexamined} ${words2}`;
 }
 var reviewValueParagraph, factWords;
 var init_value_report = __esm({
@@ -47774,7 +47852,7 @@ async function runPass(options2, log, continuing) {
     if (configure2 !== null) {
       state = append(checkpoint, state, [{ kind: "review.configured", version: configure2.version, payload: configure2.payload }]);
       const pinnedNow = configure2.payload;
-      const language = configure2.version === 28 ? `; it explains its review in ${configure2.payload.settings.values["review.language"]}, its writer answering at version ${String(explanationVersionOf(state.review))}` : "";
+      const language = state.review.explanationStep ? `; it explains its review in ${reviewLanguage(state.review)}, its writer answering at version ${String(explanationVersionOf(state.review))}` : "";
       const continues = (options2.fix ?? null) !== null && continuesAfterReport(state, options2.scope) ? `; ${continuedAfterReportWords}` : "";
       log(`run ${runId}: configured for ${pinnedNow.runtime} ${pinnedNow.version}, models ${pinnedNow.models.strong} and ${pinnedNow.models.fast}${pinnedNow.fix ? ", with the fix pass" : ""}${pinnedNow.codex === null ? "" : `, Codex Windows sandbox ${pinnedNow.codex.windowsSandbox}`}; the reviewer's own rules: ${pinnedNow.survey.userRules}${language}${continues}`);
       for (const line of configuredLines(runId, configure2.resolved)) log(line);
@@ -47800,7 +47878,7 @@ async function runPass(options2, log, continuing) {
         return { kind: "read", messages: commitMessages(options2.worktree, scope.base, scope.head), withTree: shape === "commits-and-tree" };
       } catch (error62) {
         const reason = error62 instanceof Error ? error62.message : String(error62);
-        log(`run ${runId}: could not read the commit messages of the change, so the workers whose tasks list them, the triage, the assessor, the writer and the valuer, read none from here on: ${reason}`);
+        log(`run ${runId}: could not read the commit messages of the change, so the workers whose tasks list them, the triage, the namer, the assessor, the writer and the valuer, read none from here on: ${reason}`);
         return { kind: "unreadable", reason };
       }
     });
@@ -48122,7 +48200,7 @@ async function runPass(options2, log, continuing) {
             if (cited.length > 0) {
               const missed = cited.filter((citation) => citation.result !== "found").length;
               log(`phase report: ${String(cited.length)} citation${cited.length === 1 ? "" : "s"} of related trees checked${missed === 0 ? "" : `, ${String(missed)} not found as written`}`);
-              state = append(checkpoint, state, [{ kind: "related.cited", version: cited.some((citation) => citation.place.kind === "valuer") ? 2 : 1, payload: { citations: cited } }]);
+              state = append(checkpoint, state, [{ kind: "related.cited", version: citedVersion(cited), payload: { citations: cited } }]);
             }
           }
           const fixState = state.review.fix;
@@ -48323,7 +48401,7 @@ async function openRun(context) {
       const { checks, fixes, survey, ...rest2 } = policyResolved;
       const payload = { ...rest2, roles: [...policyResolved.roles], executable, executableArgs, version: version2, fix: fix !== null, checks: fix === null ? null : checks, fixes: fix === null ? null : fixes, survey };
       configure2 = explains ? { version: 28, payload: { ...payload, settings: settingsRecordV14Of(resolved, payload) }, resolved } : { version: 25, payload: { ...payload, settings: settingsRecordV12Of(resolved, payload) }, resolved };
-      const recordable = (configure2.version === 28 ? reviewConfiguredV28 : reviewConfiguredV25).safeParse(configure2.payload);
+      const recordable = eventRegistry["review.configured"][configure2.version].schema.safeParse(configure2.payload);
       if (!recordable.success) throw new Error(`The engine built a configuration its ledger refuses, so no run is created: ${recordable.error.message}`);
     }
     const state = found ?? checkpoint.createRun({ worktree: context.worktree });
@@ -48910,7 +48988,7 @@ function judgeValue(options2) {
       if (!findingNumbers(review2).has(id)) throw new ReviewRefusedError(`run ${run2.id} has no finding ${options2.finding}`);
       const recorded = reviewValueOf(review2, id);
       if (recorded === null) throw new ReviewRefusedError(`finding ${options2.finding} of run ${run2.id} has no review value, since the review asked nothing about it when its valuer started`);
-      const state = checkpoint.append(run2.id, run2.lastSequence, [{ kind: "value.judged", version: 1, payload: { id, value: options2.value, note: options2.note, read: recorded.read } }]);
+      const state = checkpoint.append(run2.id, run2.lastSequence, [{ kind: "value.judged", version: 1, payload: { id, value: options2.value, note: options2.note, read: recorded.fromFacts } }]);
       refreshedCopy(options2, run2.id);
       return { state, id, passedOver };
     } finally {
@@ -51822,8 +51900,8 @@ function factsJson({ addedInformation: added, actionability, actionCost }) {
 }
 function reviewValueJson(given) {
   if (given === null) return null;
-  const { value, by, read: read2, facts, response, refused, person } = given;
-  return { value, by, fromFacts: read2, facts: facts === null ? null : factsJson(facts), response, refused, person: person === null ? null : { value: person.value, note: person.note, at: person.at } };
+  const { value, by, fromFacts, facts, response, refused, person } = given;
+  return { value, by, fromFacts, facts: facts === null ? null : factsJson(facts), response, refused, person: person === null ? null : { value: person.value, note: person.note, at: person.at } };
 }
 function riskJson(risk) {
   if (risk.state === "older") return { state: "older" };
@@ -52280,12 +52358,12 @@ function angleRow(review2, angle) {
 function assessorLine(review2, spend) {
   if (!review2.assessmentStep) return [];
   const status3 = review2.assessment === null ? "not run" : review2.assessment.kind === "recorded" ? "run" : `not run (${inlineText(shownFailure(review2.assessment.reason))})`;
-  return ["", `The assessor of the risk: ${status3}; ${spendWords2(spend)}.`];
+  return ["", `The assessor of the risk: ${status3}; ${roleSpendWords(spend)}.`];
 }
 function valuerLine(review2, spend) {
   if (!review2.valueStep) return [];
   const status3 = review2.values === null ? "not run, since the review asks about no finding" : review2.values.kind === "recorded" ? "run" : `not run (${inlineText(review2.values.reason)})`;
-  return ["", `The valuer of the findings: ${status3}; ${spendWords2(spend)}.`];
+  return ["", `The valuer of the findings: ${status3}; ${roleSpendWords(spend)}.`];
 }
 function heldBy(fix) {
   const rounds = [1, 2].flatMap((round) => planOfRound(fix, round) === null ? [] : [{ round, held: holdersKeyedBy(fix, round, exactPath) }]);
@@ -52355,7 +52433,7 @@ function renderStats(state, statistics, spent) {
   ];
   return parts.flatMap((part, index2) => index2 === 0 ? part : ["", ...part]);
 }
-var count2, costCell, spendWords2;
+var count2, costCell, roleSpendWords;
 var init_stats_report = __esm({
   "src/review/stats-report.ts"() {
     "use strict";
@@ -52368,7 +52446,7 @@ var init_stats_report = __esm({
     init_vocabulary();
     count2 = (value) => value === null ? "-" : String(value);
     costCell = (spend) => `${usd2(spend.costUsd)}${spend.costUnreported === null || spend.costUnreported === 0 ? "" : ` (${counted(spend.costUnreported, "worker", "workers")} unreported)`}`;
-    spendWords2 = (spend) => `${counted(spend.workers, "worker", "workers")}, ${spend.seconds.toFixed(1)} wall seconds, ${spend.costUsd === null ? "no cost reported" : `cost ${costCell(spend)} USD`}`;
+    roleSpendWords = (spend) => `${counted(spend.workers, "worker", "workers")}, ${spend.seconds.toFixed(1)} wall seconds, ${spend.costUsd === null ? "no cost reported" : `cost ${costCell(spend)} USD`}`;
   }
 });
 
@@ -52575,6 +52653,7 @@ var init_status = __esm({
 var command_exports = {};
 __export(command_exports, {
   UsageError: () => UsageError,
+  allowed: () => allowed,
   answerOf: () => answerOf2,
   fixRequestOf: () => fixRequestOf,
   flagLayerOfValues: () => flagLayerOfValues,
@@ -53435,7 +53514,7 @@ async function abandon(values, io, root, worktree) {
     checkpoint.close();
   }
 }
-var usage, options, sourceEntry, allowed, UsageError, scopeModeFlagCount, githubName, branchNamed, answerOnlyFlags, notWithOrigin, notWithReviewValue, configAllowed, findingGiven;
+var usage, options, sourceEntry, allowed, UsageError, scopeModeFlagCount, githubName, branchNamed, answerFlagsBeside, answerOnlyFlags, notWithOrigin, notWithReviewValue, configAllowed, findingGiven;
 var init_command2 = __esm({
   "src/command.ts"() {
     "use strict";
@@ -53596,9 +53675,10 @@ exit codes: 0 a report (the short form of its brief, then the path of its copy, 
     scopeModeFlagCount = (values) => [values["last-commit"] === true, values.worktree === true, values.branch === true, values.pr !== void 0, values.ref !== void 0, values.from !== void 0 || values.to !== void 0].filter(Boolean).length;
     githubName = /^[A-Za-z0-9_.-]+$/;
     branchNamed = (values, scope) => values.branch === true || scopeModeFlagCount(values) === 0 && scope.scopeDefault.value === "branch";
-    answerOnlyFlags = ["finding", "option", "accept", "reject", "record-only", "budget-usd", "roles", "review-value"];
-    notWithOrigin = ["option", "accept", "reject", "record-only", "budget-usd", "roles", "risk", "review-value"];
-    notWithReviewValue = ["option", "accept", "reject", "record-only", "budget-usd", "roles"];
+    answerFlagsBeside = (accepted) => allowed.answer.filter((flag) => !accepted.includes(flag));
+    answerOnlyFlags = answerFlagsBeside(["risk", "note", "run", "repo", "help"]);
+    notWithOrigin = answerFlagsBeside(["origin", "finding", "note", "run", "repo", "help"]);
+    notWithReviewValue = answerFlagsBeside(["review-value", "finding", "note", "run", "repo", "help"]);
     configAllowed = {
       show: [...allowed.review.filter((flag) => flag !== "fresh"), "json"],
       explain: ["help"],
