@@ -447,7 +447,7 @@ The object also gives 2 sets of counts for the run. The first set is the run as 
 
 The second set counts each `low` finding as a `minor` finding. A finding that the fix of a `low` finding removes counts as a `minor` finding too, because it has no request of its own. The set uses the value that code reads from the facts, and not a value of a person. The difference between the 2 sets is an estimate of what a later behavior can change. The object gives each count also for each value of the part `response`. A finding that was left has no such part. When it prevents an approval, only the total counts it.
 
-The script also takes the answer of a replay (R14) in place of the recorded answer. With such an answer, it also reads a run that has no valuer. Without it, the script refuses a run with no recorded answer of the valuer. It also takes a file with a different table in place of Table 6. A different table changes the cells only, and the 2 rules before the table stay.
+The script also takes the answer of a replay (R14) in place of the recorded answer. With such an answer, it also reads a run that has no valuer. Without it, the script refuses a run with no recorded answer of the valuer. With and without such an answer, the script refuses a run that asks about none of its findings, and it gives that reason. No finding of such a run has a review value, so the 2 sets would be equal. The script also takes a file with a different table in place of Table 6. A different table changes the cells only, and the 2 rules before the table stay.
 
 The second set of counts is a calculation. It is not a behavior of the engine, and this change builds no such behavior ([PD16](#pd16-the-script-counts-a-low-finding-as-a-minor-finding)).
 
