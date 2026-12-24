@@ -247,8 +247,10 @@ The valuer gets 4 kinds of text of the change:
 
 - the title and the description of the pull request, as GitHub gave them when the run started
 - the commit messages of the change
-- each document that the change adds or names, which the valuer reads in the repository
+- each document that the change adds, edits or names, which the valuer reads in the repository
 - each test and each comment that the change adds, which the valuer reads in the repository.
+
+In a document that the change edits and does not name, only the words that the change added can be a statement (R7).
 
 Code takes the title and the description from the record of the run, and it puts them between fences. A label says that the account that opened the pull request wrote them. Code does not change their words, so the valuer can quote them exactly. It gives at most 32 KiB of the description, as the task of the namer does.
 
@@ -580,6 +582,8 @@ The cost of this decision is in [NG3](#ng3-a-change-to-the-severity) and [RK8](#
 On 2026-12-24 the author decided what the valuer reads. It reads the description of the pull request, the commit messages, and the documents that the change adds or names. A text lowers the review value only when it states the result that the finding names. It changes no severity and no verdict, and it removes no finding. The record says that the author of the change stated the result and that the review did not confirm it.
 
 The proposal gave 2 other options. In the first, the valuer does not get the description. Then a statement that is only in the description has no effect. In the second, this change has no fact for the added information. Then the question that started this work, what a review does with an intended change, stays open.
+
+A document that the change edits is in this list too, for the words that the change added. R7 already permits such words.
 
 On the same day the author added the tests and the comments that the change adds ([PD21](#pd21-a-test-or-a-comment-that-the-change-adds-can-hold-a-statement)).
 
@@ -1038,7 +1042,7 @@ No open question stays in these requirements. The design has open questions that
 - **Basis**: one sentence that says what a worker read for a fact and what it found.
 - **Entry**: the part of the answer of the valuer for one finding: its 3 facts, each with its basis.
 - **Open fact**: a condition of a finding that the verifier did not settle. The verdict is then `PLAUSIBLE` with the kind `fact`.
-- **Text of the change**: the title and the description of the pull request, a commit message, or a document that the change adds or names. A test or a comment that the change adds is also a text of the change.
+- **Text of the change**: the title and the description of the pull request, a commit message, or a document that the change adds, edits or names. A test or a comment that the change adds is also a text of the change.
 - **Outside step**: the second step of a pipeline outside this repository, in which a model examines the critical and major findings again before the post.
 - **Label**: a decision or an action of a person about a review, which we use to measure a rubric.
 - **Ledger**: the append-only record of everything that a run did and decided.
