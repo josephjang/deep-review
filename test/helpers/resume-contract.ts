@@ -36,6 +36,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, w
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { RunState } from '../../src/checkpoint/fold.ts';
+import { reviewValueOf } from '../../src/checkpoint/value-state.ts';
 import { operatorConfigPath } from '../../src/config/files.ts';
 import { baseLockReason } from '../../src/review/checks/base.ts';
 import { withoutVariables } from '../../src/runtime/environment.ts';
@@ -222,7 +223,8 @@ export const baseScenario: Scenario = {
  * The scenario of a pull request (R18 of the review on the pull request):
  * `review --pr 42`, read-only, of the change of the fix pass, which the
  * decider decides to fix twice, so the writer explains two findings, and
- * marks each unexplained, as the fake writer does.
+ * marks each unexplained, as the fake writer does; and the valuer gives the
+ * facts of the same two findings beside it.
  */
 export const pullRequestScenario: Scenario = { name: 'pull-request', script: reviewScript, checks: {}, pullRequest: true };
 
@@ -403,6 +405,8 @@ export interface Outcome {
   readonly decisions: readonly string[];
   /** The explanation the run recorded (R18 of the review on the pull request): who recorded it, the writer or the engine, and each part it dropped and each finding it marks unexplained; none for a run that does not explain its review. */
   readonly explanation: readonly string[];
+  /** What the run recorded of its valuer, as the value read from the facts of each finding or `refused` for a refused entry, or its failure (R9 of the review value of a finding): one record, whatever stopped the run, and none in a run with no valuer. */
+  readonly values: readonly string[];
   /** The reviews of the run the stand-in for `gh` holds, by the marker on the last line of each body, and the reviews the ledger records as posted, each by its id (R13 of the review on the pull request); and of each, the approvals: the reviews held with the event `APPROVE`, and the reviews posted whose publication asked for an approval or whose record holds the state `APPROVED` (R8 of the review that approves). */
   readonly reviews: { readonly held: readonly number[]; readonly posted: readonly number[]; readonly heldApprovals: readonly number[]; readonly postedApprovals: readonly number[] };
   /** The bytes of each file of the change and of each file a fixer writes. */
@@ -612,7 +616,7 @@ export class ContractSandbox {
       return last === undefined ? [] : [`${phase} ${kind} ${last.outcome}`];
     }));
     const events = this.box.events(state.id);
-    const degraded = events.flatMap(([kind, payload]) => (kind === 'angle.failed' || kind === 'assessment.failed' || kind === 'group.unverified' || kind === 'unit.unattempted' ? [`${kind} ${String(payload.angle ?? payload.groupId ?? payload.key ?? '')}`.trimEnd()] : []));
+    const degraded = events.flatMap(([kind, payload]) => (kind === 'angle.failed' || kind === 'assessment.failed' || kind === 'values.failed' || kind === 'group.unverified' || kind === 'unit.unattempted' ? [`${kind} ${String(payload.angle ?? payload.groupId ?? payload.key ?? '')}`.trimEnd()] : []));
     const files = Object.fromEntries(['src/a.ts', 'src/b.ts', personFile, 'src/gone.ts', documentFile].map((path) => {
       const file = join(this.box.repo, ...path.split('/'));
       return [path, existsSync(file) ? readFileSync(file, 'utf8') : null];
@@ -630,6 +634,12 @@ export class ContractSandbox {
     });
     const recorded = state.explanation;
     const explanation = recorded === null ? [] : [recorded.workerId === null ? 'recorded by the engine' : 'recorded from the writer', ...recorded.dropped.map((part) => `dropped ${part.part === 'finding' ? `finding ${part.finding}` : part.part}`), ...recorded.unexplained.map((id) => `unexplained ${id}`)];
+    const values = events.flatMap(([kind, payload]) => {
+      if (kind === 'values.failed') return [`failed: ${String(payload.reason)}`];
+      if (kind !== 'values.recorded') return [];
+      const { entries, refused } = payload as { entries: { id: string }[]; refused: { id: string }[] };
+      return [[...entries.map(({ id }) => `${id} ${reviewValueOf(review, id)?.read ?? 'no value'}`), ...refused.map(({ id }) => `${id} refused`)].join(', ')];
+    });
     const heldReviews = this.ghScript === null ? [] : fakeGhHeld(this.ghScript).filter((review) => lastLineMarker(review.body)?.startsWith(`deep-review publication ${state.id} `) === true);
     const held = heldReviews.map((review) => review.id);
     const heldApprovals = heldReviews.filter((review) => review.event === 'APPROVE').map((review) => review.id);
@@ -638,7 +648,7 @@ export class ContractSandbox {
     const postedApprovals = postedPublications.filter((publication) => ('event' in publication.prepared && publication.prepared.event === 'APPROVE') || ('state' in publication.posted && publication.posted.state === 'APPROVED')).map((publication) => publication.posted.review.id);
     const related = events.flatMap(([kind, payload]) => relatedLine(kind, payload));
     const hostCalls = this.ghScript === null ? [] : fakeGhCalls(this.ghScript).flatMap((call) => call.args.filter((arg) => hostQuestion.test(arg)));
-    return { ran, state, events, report, revised, checks, degraded, comparisons, cited, baseTrees: this.baseTrees(state.id), assessments, carried, decisions, explanation, reviews: { held, posted, heldApprovals, postedApprovals }, files, related, hostCalls, relatedTrees: this.relatedTrees(state.id) };
+    return { ran, state, events, report, revised, checks, degraded, comparisons, cited, baseTrees: this.baseTrees(state.id), assessments, carried, decisions, explanation, values, reviews: { held, posted, heldApprovals, postedApprovals }, files, related, hostCalls, relatedTrees: this.relatedTrees(state.id) };
   }
 
   /** The related trees the run `runId` left: the entries of `git worktree list` of the store locked with its reason, and the directories of its trees. */
@@ -1046,6 +1056,8 @@ export function brokenParts(stopped: Stopped, expected: Reference): Map<Contract
   if (JSON.stringify(outcome.decisions) !== JSON.stringify(expected.outcome.decisions)) falsehoods.push(`the decisions ${JSON.stringify(outcome.decisions)} where the run with no stop has ${JSON.stringify(expected.outcome.decisions)}`);
   // A stop never drops a part of the explanation nor marks a finding unexplained that the run with no stop explains (R18 of the review on the pull request).
   if (JSON.stringify(outcome.explanation) !== JSON.stringify(expected.outcome.explanation)) falsehoods.push(`the explanation ${outcome.explanation.join(', ')} where the run with no stop has ${expected.outcome.explanation.join(', ')}`);
+  // A stop never leaves a run without the answer of its valuer, nor gives it a second one (R9 of the review value of a finding).
+  if (JSON.stringify(outcome.values) !== JSON.stringify(expected.outcome.values)) falsehoods.push(`the review values ${JSON.stringify(outcome.values)} where the run with no stop has ${JSON.stringify(expected.outcome.values)}`);
   const cited = outcome.cited.filter((run) => !expected.outcome.cited.includes(run));
   // A stop never names or resolves the related repositories twice, nor loses a tree the run with no stop reads (R17 of a review that reads related repositories).
   if (JSON.stringify(outcome.related) !== JSON.stringify(expected.outcome.related)) falsehoods.push(`the related repositories ${JSON.stringify(outcome.related)} where the run with no stop has ${JSON.stringify(expected.outcome.related)}`);
