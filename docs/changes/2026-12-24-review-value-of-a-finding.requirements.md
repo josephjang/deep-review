@@ -280,10 +280,14 @@ Each request asks for a response: the edit that the decision plans, or the answe
 
 | Answer | Value | Example |
 |---|---|---|
-| It removes the defect. An edit of this change, or a choice about this change, is sufficient. | `removes` | The change adds a loop that reads one item too many. An edit of the loop removes the defect. |
-| It only limits the defect. An edit of this change can stop or hide the failure, but the defect stays. To remove it, a different repository, a service, the data or a later change must change. | `limits` | The change sends a new field to a service that refuses unknown fields. This change can only stop the call. The service must accept the field. |
+| It removes the defect, and the change still does what it is for. An edit of this change, or a choice about this change, is sufficient. | `removes` | The change adds a loop that reads one item too many. An edit of the loop removes the defect. |
+| It only limits the defect. An edit of this change can stop or hide the failure, but then the defect stays, or the change does not do what it is for. To remove the defect and keep the purpose, a different repository, a service, the data or a later change must change. | `limits` | The change sends a new field to a service that refuses unknown fields. This change can only stop the call, and then nobody gets the field. The service must accept the field. |
 
 Table 4. The 2 values of the actionability.
+
+An edit that takes the function out of the change is thus not sufficient for `removes` ([PD29](#pd29-the-value-removes-keeps-the-purpose-of-the-change)). The valuer reads the purpose from the account of the change that each worker after the triage gets. It does not use the title or the description for this question (R2).
+
+A question has 2 options or more, and they can do different things to the defect. The valuer then uses the option that does the most.
 
 The author of the change can act with each of the 2 values. The value `limits` does not say that the request has no use. It says that this change alone does not remove the defect.
 
@@ -632,7 +636,7 @@ The action cost of a request has 2 parts: the check of the finding and the respo
 
 The part `response` is not a fact of the valuer. Code reads it from the decision, and the record does not hold the size of the response ([PD22](#pd22-the-action-cost-has-2-parts-and-the-size-of-the-response-waits)).
 
-Two values are near to parts of the record that exist. The kind `fact` of a `PLAUSIBLE` verdict says that the verifier did not settle one condition. The value `outside-fact` adds that code of the repository cannot settle it. The kind `choice` says that a scope or a choice stays, and the step `scope` of the decider keeps a fix inside the change. The value `limits` says something different: the edit inside the change does not remove the defect.
+Two values are near to parts of the record that exist. The kind `fact` of a `PLAUSIBLE` verdict says that the verifier did not settle one condition. The value `outside-fact` adds that code of the repository cannot settle it. The kind `choice` says that a scope or a choice stays, and the step `scope` of the decider keeps a fix inside the change. The value `limits` says something different: no edit inside the change removes the defect and keeps the purpose of the change.
 
 The action in the name "action cost" is the action of deep-review, which is the request here. A later value of a fix has an action cost too: the code that the fix adds ([PD20](#pd20-the-complexity-of-many-fixes-waits-for-the-value-of-a-fix)).
 
@@ -824,6 +828,12 @@ The other option was a record of the failure. The run then continues to its repo
 On 2026-12-24 the author decided that the farthest place counts when the evidence of a finding is in more than one place. The value then says what the check costs the reader.
 
 The other option was the place of the wrong result alone. Then `outside-fact` is almost never recorded, and its cells of Table 6 have almost no use. The cost of the selected option is more findings with `outside-fact`, and thus possibly more findings with the value `low`. M1 counts the wrong ones.
+
+### PD29: The value `removes` keeps the purpose of the change
+
+On 2026-12-24 the author decided that `removes` has 2 conditions. The defect is gone, and the change still does what it is for.
+
+The other option was `removes` for each edit that makes the defect go away. Then almost each defect that a change made has the value `removes`, because the author of the change can take the change back. The fact then separates no findings. The cost of the selected option is one more judgment, the purpose of the change. The answers of 2 runs can thus differ more, and M3 counts this for each fact.
 
 ## Against the vision note
 
