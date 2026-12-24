@@ -88,8 +88,9 @@ const opensOtherBlock = (line: string): boolean => /^ {0,3}(?:[>|]|:?-+:?[ \t]*\
 /**
  * The text of the first heading of a document in Markdown, or null for one
  * with none: an ATX heading, or the paragraph above a line of `=` or `-`.
- * The front matter and each fenced block have none, and a line of a list
- * item, a quote, a table or HTML is no line of such a paragraph.
+ * The front matter, each fenced block and each HTML comment that begins a
+ * line have none, and a line of a list item, a quote, a table or HTML is no
+ * line of such a paragraph.
  */
 export function firstHeading(document: string): string | null {
   const lines = document.replace(/^\uFEFF/, '').split(/\r?\n/);
@@ -99,10 +100,12 @@ export function firstHeading(document: string): string | null {
     if (end !== -1) at = end + 1;
   }
   let fence: string | null = null;
+  // Whether the lines being read are in an HTML comment, which ends with the line that holds its end mark, or with the document.
+  let comment = false;
   let paragraph: string[] = [];
   // The block that is no plain paragraph and holds the lines being read, by the column from which a line belongs to it after a blank line: that of the content of a list item, and none for a quote, a table or HTML, which a blank line ends.
   let block: number | null = null;
-  // Whether a line with less indentation can continue that block, as it does with no blank line and no fenced block between them.
+  // Whether a line with less indentation can continue that block, as it does with no blank line, no fenced block and no comment between them.
   let continues = false;
   for (; at < lines.length; at += 1) {
     const line = lines[at]!;
@@ -112,9 +115,14 @@ export function firstHeading(document: string): string | null {
       if (mark !== null && mark[1]!.startsWith(fence) && mark[2]!.trim() === '') fence = null;
       continue;
     }
+    if (comment) {
+      comment = !line.includes('-->');
+      continue;
+    }
     const indent = columnsOf(/^[ \t]*/.exec(line)![0]);
-    if (mark !== null) {
-      fence = mark[1]!;
+    if (mark !== null || /^ {0,3}<!--/.test(line)) {
+      if (mark !== null) fence = mark[1]!;
+      else comment = !line.includes('-->');
       paragraph = [];
       if (block !== null && indent < block) block = null;
       continues = false;

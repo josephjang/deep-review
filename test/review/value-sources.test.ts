@@ -123,6 +123,22 @@ describe('the first heading below a block that is no plain paragraph', () => {
     ]);
   });
 
+  it('is no line of an HTML comment, which ends at the line with its end mark', () => {
+    each([
+      ['<!--\n# hidden words\n-->\n# Real title', 'Real title'], ['<!-- # hidden words\n\n# more of them\n--> # and these\n# Real title', 'Real title'], ['<!--\nhidden words\n---\n-->\n# Real title', 'Real title'],
+      ['<!-- hidden words -->\n# Real title', 'Real title'], ['   <!-- hidden words -->\nReal title\n===\n', 'Real title'], ['Some text\n<!-- hidden words -->\n---\n', null], ['- item one\n\n  <!-- hidden words -->\n  more of it\n---\n', null],
+      ['<!--\n# hidden words\n', null], ['<!--\n```\n-->\n# Real title', 'Real title'],
+      ['```\n<!--\n```\n# Real title', 'Real title'], ['    <!--\n# Real title', 'Real title'], ['Some text <!--\n# Real title\n-->\n', 'Real title'],
+    ]);
+  });
+
+  it('names its document, and the words of a comment above it do not', () => {
+    const files = (): FileStates => unchanged('<!--\n# hidden words\n-->\n# Real title\n\nparse stops for null.\n');
+    const answer = [stated('parse stops for null.', 'docs/a.md'), {}];
+    assert.deepEqual(check(answer, files, 'As Real title says').refused, []);
+    assert.deepEqual(check(answer, files, 'Read the hidden words').refused.map(({ id }) => id), ['RIPPLE-1']);
+  });
+
   it('names its document, and the words of the list do not', () => {
     const files = (): FileStates => unchanged('- item one\n  continued item text\n---\n# Real Title\n\nparse stops for null.\n');
     const answer = [stated('parse stops for null.', 'docs/a.md'), {}];
