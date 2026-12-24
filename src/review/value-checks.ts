@@ -15,7 +15,7 @@ import { spaced } from '../related/identity.ts';
 import { maxQuoteLength } from '../related/limits.ts';
 import { changeFileStates, characters, commitNamed, holds, shortestQuote, type FileStates } from '../related/names.ts';
 import { documentPath, sourcePath } from '../related/paths.ts';
-import type { CommitMessage } from '../scope/git.ts';
+import { filesNotIgnored, type CommitMessage } from '../scope/git.ts';
 import { changeShapeOf } from './brief.ts';
 import { inlineText } from './markdown.ts';
 import { faultsMessage, type ValuerOutput } from './schemas.ts';
@@ -34,11 +34,22 @@ export interface ValueCheckInput {
 }
 
 /** The texts of the change `scope` as the checks read them: `messages` and `pullRequest` as the task gave them, and the 2 states of each file in `worktree`, whose uncommitted files count for a change that holds them. */
-export const changeTextsOf = (worktree: string, scope: ScopeState, messages: ChangeMessages, pullRequest: PullRequestText | null): ValueCheckInput => ({
+export const changeTextsOf = (worktree: string, scope: Pick<ScopeState, 'mode' | 'base' | 'head'>, messages: ChangeMessages, pullRequest: PullRequestText | null): ValueCheckInput => ({
   commits: messages.kind === 'read' ? messages.messages : [],
   pullRequest,
-  fileOf: changeFileStates(worktree, scope, changeShapeOf(scope) !== 'commit'),
+  fileOf: changeShapeOf(scope) === 'commit' ? changeFileStates(worktree, scope, false) : worktreeFilesOf(worktree, scope),
 });
+
+/** The 2 states of a path for a change that holds the working tree (TD6). A file counts as left by the change only when git tracks it or lists it as untracked and not ignored: an ignored file, such as one of a dependency, and a file inside a submodule are in no commit of the change. Git lists the files once, for the first path that is asked for. */
+function worktreeFilesOf(worktree: string, scope: Pick<ScopeState, 'base' | 'head'>): (path: string) => FileStates {
+  const statesOf = changeFileStates(worktree, scope, true);
+  let listed: ReadonlySet<string> | null = null;
+  return (path) => {
+    listed ??= new Set(filesNotIgnored(worktree));
+    const states = statesOf(path);
+    return listed.has(path) ? states : { ...states, change: null };
+  };
+}
 
 type ValuerEntry = ValuerOutput['entries'][number];
 
@@ -129,7 +140,8 @@ function checkedFile(given: NonNullable<ValuerEntry['addedInformation']['source'
   if (!sourcePath(path)) return { faults: [`${named} is not named by its path from the root of the repository`] };
   if (part === 'document' && !documentPath(path)) return { faults: [`${named} is no Markdown file, so it is no document`] };
   const states = input.fileOf(path);
-  if (states.change === null) return { faults: [`the change leaves no file at ${truncated(inlineText(path), 200)}`] };
+  // With no file at the base either, a file can still be on disk, such as one that git ignores, so the reason speaks of the change alone.
+  if (states.change === null) return { faults: [`the change ${states.base === null ? 'holds' : 'leaves'} no file at ${truncated(inlineText(path), 200)}`] };
   if (!holds(states.change, quote)) return { faults: [`${named} does not contain the quote`] };
   const older = states.base !== null && holds(states.base, quote);
   if (older && part !== 'document') return { faults: [`${named} already contained the quote before the change`] };

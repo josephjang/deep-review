@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import type { FileStates } from '../../src/related/names.ts';
 import { valuerOutputSchema } from '../../src/review/schemas.ts';
-import { checkValues, namesDocument, type CheckedValues, type ValueCheckInput } from '../../src/review/value-checks.ts';
+import { changeTextsOf, checkValues, namesDocument, type CheckedValues, type ValueCheckInput } from '../../src/review/value-checks.ts';
 import { valuerAnswer, type ValuedFinding } from '../helpers/fake-runtime.ts';
 import { valuedPullRequest, valuerFails } from '../helpers/review-history.ts';
+import { commitAll, createRepository, temporaryDirectory, write } from '../helpers/repository.ts';
 
 /** A run whose review asks about RIPPLE-1, index 0, and SWEEP-1, index 1. */
 const review = valuedPullRequest(valuerFails).review();
@@ -36,5 +38,25 @@ describe('the first heading that names a document', () => {
     const answer = [stated('parse stops for null.', 'docs/r1.md'), {}];
     assert.deepEqual(check(answer, files, 'prepare Release 12').refused, [{ id: 'RIPPLE-1', reason: 'the file docs/r1.md already contained the quote before the change, and no text of the change names this document' }]);
     assert.deepEqual(check(answer, files, 'prepare Release 1').refused, []);
+  });
+});
+
+// R7, TD6 of the review value of a finding.
+describe('the files of a change that holds the working tree', () => {
+  it('are those git tracks or lists as untracked, and no ignored file and no file of a submodule', (t) => {
+    const repo = createRepository(join(temporaryDirectory(t, 'dr-value-'), 'repo'));
+    write(repo, '.gitignore', 'ignored/\n*.local.md\n');
+    write(repo, 'docs/tracked.md', '# Contents\n');
+    const base = commitAll(repo, 'base');
+    write(repo, 'docs/tracked.md', '# Contents\n\nparse stops for null.\n');
+    const submodule = createRepository(join(repo, 'sub'));
+    write(submodule, 'README.md', 'parse stops for null.\n');
+    commitAll(submodule, 'the commit of the submodule');
+    const head = commitAll(repo, 'head');
+    for (const path of ['docs/untracked.md', 'ignored/README.md', 'docs/note.local.md']) write(repo, path, 'parse stops for null.\n');
+    const { fileOf } = changeTextsOf(repo, { mode: 'range', base, head }, { kind: 'read', messages: [], withTree: false }, null);
+    const refusal = (path: string): string | null => check([stated('parse stops for null.', path), {}], fileOf).refused[0]?.reason ?? null;
+    for (const path of ['docs/tracked.md', 'docs/untracked.md']) assert.equal(refusal(path), null, path);
+    for (const path of ['ignored/README.md', 'docs/note.local.md', 'sub/README.md', 'docs/absent.md']) assert.equal(refusal(path), `the change holds no file at ${path}`);
   });
 });
