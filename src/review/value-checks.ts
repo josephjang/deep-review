@@ -67,7 +67,30 @@ function basisFaults(fact: string, basis: string): string[] {
   return basis.length > valueLimitsV1.basis ? [`the basis of the ${fact} has more than ${String(valueLimitsV1.basis)} characters`] : [];
 }
 
-/** The text of the first heading of a document in Markdown, or null for one with none: an ATX heading, or the paragraph above a line of `=` or `-`; the front matter and each fenced block have none. */
+/** The columns that a text at the start of a line of Markdown takes, with a tab up to the next multiple of 4. */
+const columnsOf = (text: string): number => [...text].reduce((columns, character) => (character === '\t' ? columns + 4 - (columns % 4) : columns + 1), 0);
+
+/** The column where the content of a list item begins, when a line opens one, or null. As CommonMark reads it, a mark needs white space or the end of the line after it, and only an item with text, whose number is 1 if it has a number, ends a paragraph above it. */
+function itemContent(line: string, afterParagraph: boolean): number | null {
+  const item = /^( {0,3}(?:[-*+]|(\d{1,9})[.)]))(?:([ \t]+)(.*))?$/.exec(line);
+  if (item === null) return null;
+  const [, mark = '', number, space = '', text = ''] = item;
+  if (afterParagraph && (text.trim() === '' || (number !== undefined && Number(number) !== 1))) return null;
+  const end = columnsOf(mark);
+  const content = columnsOf(mark + space);
+  // An item with no text, or one that begins with indented code, has its content one column after the mark.
+  return text === '' || content - end > 4 ? end + 1 : content;
+}
+
+/** Whether a line is one of a quote, of a table (a row that begins with `|`, or the line below the names of its columns), or of HTML, for which a tag is enough and a link in `<` and `>` is not. */
+const opensOtherBlock = (line: string): boolean => /^ {0,3}(?:[>|]|:?-+:?[ \t]*\||<(?:[!?]|\/?[a-z][a-z\d-]*(?:[\s/>]|$)))/i.test(line);
+
+/**
+ * The text of the first heading of a document in Markdown, or null for one
+ * with none: an ATX heading, or the paragraph above a line of `=` or `-`.
+ * The front matter and each fenced block have none, and a line of a list
+ * item, a quote, a table or HTML is no line of such a paragraph.
+ */
 export function firstHeading(document: string): string | null {
   const lines = document.replace(/^\uFEFF/, '').split(/\r?\n/);
   let at = 0;
@@ -77,6 +100,10 @@ export function firstHeading(document: string): string | null {
   }
   let fence: string | null = null;
   let paragraph: string[] = [];
+  // The block that is no plain paragraph and holds the lines being read, by the column from which a line belongs to it after a blank line: that of the content of a list item, and none for a quote, a table or HTML, which a blank line ends.
+  let block: number | null = null;
+  // Whether a line with less indentation can continue that block, as it does with no blank line and no fenced block between them.
+  let continues = false;
   for (; at < lines.length; at += 1) {
     const line = lines[at]!;
     // A line of 3 backticks or more with one more after them starts no fenced block: it is text with a code span, as CommonMark reads it.
@@ -85,17 +112,43 @@ export function firstHeading(document: string): string | null {
       if (mark !== null && mark[1]!.startsWith(fence) && mark[2]!.trim() === '') fence = null;
       continue;
     }
+    const indent = columnsOf(/^[ \t]*/.exec(line)![0]);
     if (mark !== null) {
       fence = mark[1]!;
       paragraph = [];
+      if (block !== null && indent < block) block = null;
+      continues = false;
+      continue;
+    }
+    if (line.trim() === '') {
+      paragraph = [];
+      if (block === Infinity) block = null;
+      continues = false;
       continue;
     }
     const heading = /^ {0,3}#{1,6}(?:[ \t]+(.*))?$/.exec(line);
     if (heading !== null) return (heading[1] ?? '').replace(/(^|[ \t]+)#+[ \t]*$/, '').trim();
     if (paragraph.length > 0 && /^ {0,3}(=+|-+)[ \t]*$/.test(line)) return paragraph.join(' ').trim();
-    // A list item, a quote, a table, HTML and indented code start no paragraph that a line below can turn into a heading.
-    if (line.trim() === '' || (paragraph.length === 0 && /^(\s{4}|\t| {0,3}([-*+>|<]|\d+[.)]))/.test(line))) paragraph = [];
-    else paragraph.push(line.trim());
+    if (block !== null && indent >= block) {
+      continues = true;
+      continue;
+    }
+    if (!continues) block = null;
+    // A line of 3 or more `-`, `*` or `_` is a rule between blocks, also below a list or a quote.
+    if (/^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/.test(line)) {
+      paragraph = [];
+      block = null;
+      continue;
+    }
+    const opened = itemContent(line, paragraph.length > 0) ?? (opensOtherBlock(line) ? Infinity : null);
+    if (opened !== null) {
+      paragraph = [];
+      block = opened;
+      continues = true;
+      continue;
+    }
+    // A line that continues the block, and indented code, start no paragraph that a line below can turn into a heading.
+    if (block === null && (paragraph.length > 0 || indent < 4)) paragraph.push(line.trim());
   }
   return null;
 }

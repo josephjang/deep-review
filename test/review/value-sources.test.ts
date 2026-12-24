@@ -94,3 +94,39 @@ describe('the first heading below a line that starts with 3 backticks', () => {
     assert.deepEqual(check([stated('parse stops for null.', 'docs/a.md'), {}], files, 'As The real title says').refused, []);
   });
 });
+
+describe('the first heading below a block that is no plain paragraph', () => {
+  const each = (cases: readonly (readonly [string, string | null])[]): void => {
+    for (const [document, heading] of cases) assert.equal(firstHeading(document), heading, JSON.stringify(document));
+  };
+
+  it('is no line of a list item, also not one that continues the item or follows a paragraph', () => {
+    each([
+      ['- item one\n  continued item text\n---\n# Real Title', 'Real Title'], ['- item one\ncontinued with no indent\n---\n# Real Title', 'Real Title'], ['- item one\ncontinued\n===\n', null],
+      ['Some text\n- item one\n---', null], ['Some text\n1. item one\n---', null], ['Some text\n* item one\n+ item 2\n---\n# Real Title', 'Real Title'],
+      ['- item one\n\n  Its second paragraph\n---\n# Real Title', 'Real Title'], ['- item one\n\n  Its second paragraph\ncontinued\n---\n', null],['1.  item one\n\n    Its second paragraph\n---\n', null], ['-\titem one\n\n\tIts second paragraph\n---\n', null], ['- item one\n\n  ```\n  code\n  ```\n  more of it\n---\n', null],
+    ]);
+  });
+
+  it('is no line of a quote, a table or HTML up to the blank line below it', () => {
+    each([
+      ['> quote\ncontinued\n---\n# Real Title', 'Real Title'], ['Some text\n> quote\n---\n', null], ['Some text\n| a | b |\n| - | - |\n---\n', null], ['a | b\n--- | ---\nc | d\n---\n', null],
+      ['<div>\ninside it\n---\n</div>\n', null], ['> quote\n\nOne two\n===\n', 'One two'], ['<br>\n\n  One two\n---\n', 'One two'],
+    ]);
+  });
+
+  it('is a paragraph that ends the block, or that only looks like a block', () => {
+    each([
+      ['- item one\n\nOne two\n---\n', 'One two'], ['- item one\n---\nOne two\n===\n', 'One two'], ['- item one\n```\ncode\n```\nOne two\n===\n', 'One two'], ['***\nOne two\n===\n', 'One two'], ['Some text\n* * *\nOne two\n===\n', 'One two'],
+      ['**One two**\n===', '**One two**'], ['*One* two\n---\n', '*One* two'], ['-One two\n===\n', '-One two'], ['<https://a.example> says\n---\n', '<https://a.example> says'],
+      ['Some text of\n1986. A year\n===\n', 'Some text of 1986. A year'], ['Some text\n    - no item\n===\n', 'Some text - no item'], ['    code\nOne two\n===\n', 'One two'],
+    ]);
+  });
+
+  it('names its document, and the words of the list do not', () => {
+    const files = (): FileStates => unchanged('- item one\n  continued item text\n---\n# Real Title\n\nparse stops for null.\n');
+    const answer = [stated('parse stops for null.', 'docs/a.md'), {}];
+    assert.deepEqual(check(answer, files, 'As Real Title says').refused, []);
+    assert.deepEqual(check(answer, files, 'Read the continued item text').refused.map(({ id }) => id), ['RIPPLE-1']);
+  });
+});
