@@ -328,7 +328,7 @@ export function judgeValue(options: ValueOptions): JudgedValue {
       if (!findingNumbers(review).has(id)) throw new ReviewRefusedError(`run ${run.id} has no finding ${options.finding}`);
       const recorded = reviewValueOf(review, id);
       if (recorded === null) throw new ReviewRefusedError(`finding ${options.finding} of run ${run.id} has no review value, since the review asked nothing about it when its valuer started`);
-      const state = checkpoint.append(run.id, run.lastSequence, [{ kind: 'value.judged', version: 1, payload: { id, value: options.value, note: options.note, read: recorded.read } }]);
+      const state = checkpoint.append(run.id, run.lastSequence, [{ kind: 'value.judged', version: 1, payload: { id, value: options.value, note: options.note, read: recorded.fromFacts } }]);
       refreshedCopy(options, run.id);
       return { state, id, passedOver };
     } finally {

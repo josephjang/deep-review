@@ -630,8 +630,8 @@ function factsJson({ addedInformation: added, actionability, actionCost }: NonNu
 /** The review value of a finding as version 12 holds it, or null for one that the valuer did not get. */
 function reviewValueJson(given: FindingValue | null): BriefJsonV12['findings'][number]['reviewValue'] {
   if (given === null) return null;
-  const { value, by, read, facts, response, refused, person } = given;
-  return { value, by, fromFacts: read, facts: facts === null ? null : factsJson(facts), response, refused, person: person === null ? null : { value: person.value, note: person.note, at: person.at } };
+  const { value, by, fromFacts, facts, response, refused, person } = given;
+  return { value, by, fromFacts, facts: facts === null ? null : factsJson(facts), response, refused, person: person === null ? null : { value: person.value, note: person.note, at: person.at } };
 }
 
 /** Whether the run has an answer of the valuer, as version 12 says it. */

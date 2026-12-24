@@ -36,8 +36,8 @@ export type FindingValue = {
   readonly response: ActionResponse;
   readonly person: PersonValue | null;
 } & (
-  | { readonly read: ReviewValue; readonly facts: ValueFacts; readonly refused: null }
-  | { readonly read: null; readonly facts: null; readonly refused: string }
+  | { readonly fromFacts: ReviewValue; readonly facts: ValueFacts; readonly refused: null }
+  | { readonly fromFacts: null; readonly facts: null; readonly refused: string }
 );
 
 /** What the review value reads of the review state. */
@@ -116,9 +116,9 @@ export function reviewValueOf(review: ValueReading, id: string, table: ReviewVal
   const person = Object.hasOwn(review.personValues, id) ? review.personValues[id]! : null;
   if (entry !== null) {
     const facts = { addedInformation: entry.addedInformation, actionability: entry.actionability, actionCost: entry.actionCost };
-    const read = valueOfFacts(severity, facts, table);
-    return { value: person?.value ?? read, by: person === null ? 'facts' : 'person', read, facts, refused: null, response: responseOfDemand(review, id), person };
+    const fromFacts = valueOfFacts(severity, facts, table);
+    return { value: person?.value ?? fromFacts, by: person === null ? 'facts' : 'person', fromFacts, facts, refused: null, response: responseOfDemand(review, id), person };
   }
   if (reason === null) return null;
-  return { value: person?.value ?? null, by: person === null ? null : 'person', read: null, facts: null, refused: reason, response: responseOfDemand(review, id), person };
+  return { value: person?.value ?? null, by: person === null ? null : 'person', fromFacts: null, facts: null, refused: reason, response: responseOfDemand(review, id), person };
 }

@@ -200,8 +200,8 @@ export function valueOfRun(recorded: RecordedRun, given: ValuesRecorded | null, 
   const cells = table ?? reviewValueTable;
   const numbers = findingNumbers(review);
   const ranked = new Map(rankedFindings(review).map((entry) => [entry.finding.id, entry]));
-  const valued = findingsToValue(review).map((finding) => ({ finding, read: reviewValueOf(review, finding.id, cells)! }));
-  const lowAsMinor = withLowAsMinor(review, new Set(valued.filter(({ read }) => read.read === 'low').map(({ finding }) => finding.id)));
+  const valued = findingsToValue(review).map((finding) => ({ finding, value: reviewValueOf(review, finding.id, cells)! }));
+  const lowAsMinor = withLowAsMinor(review, new Set(valued.filter(({ value }) => value.fromFacts === 'low').map(({ finding }) => finding.id)));
   const demands = (id: string): DemandInSets => {
     const [demand, demandWithLowAsMinor] = [demandOf(review, id), demandOf(lowAsMinor, id)];
     return { demand, demandWithLowAsMinor, demandDiffers: demand.kind !== demandWithLowAsMinor.kind };
@@ -211,7 +211,7 @@ export function valueOfRun(recorded: RecordedRun, given: ValuesRecorded | null, 
     runId: recorded.runId,
     values: given === null ? 'run' : 'replay',
     table: table === null ? 'engine' : 'file',
-    findings: valued.map(({ finding, read }): ValuedFinding => {
+    findings: valued.map(({ finding, value }): ValuedFinding => {
       const { primary, members } = ranked.get(finding.id)!;
       return {
         finding: finding.id,
@@ -222,11 +222,11 @@ export function valueOfRun(recorded: RecordedRun, given: ValuesRecorded | null, 
           const { verdict, unverified } = resolutionOf(candidate)!;
           return { candidate: candidate.id, verdict, unverified };
         }),
-        facts: read.facts,
-        refused: read.refused,
-        response: read.response,
-        fromFacts: read.read,
-        person: read.person === null ? null : { value: read.person.value, note: read.person.note, at: read.person.at },
+        facts: value.facts,
+        refused: value.refused,
+        response: value.response,
+        fromFacts: value.fromFacts,
+        person: value.person === null ? null : { value: value.person.value, note: value.person.note, at: value.person.at },
         ...demands(finding.id),
       };
     }),

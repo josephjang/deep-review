@@ -876,7 +876,7 @@ describe('golden checkpoints', () => {
       assert.deepEqual(versions, [['review.configured', 28], ['values.recorded', 1], ['related.cited', 2], ['value.judged', 1], ['value.judged', 1], ['value.judged', 1]]);
       const given = (valued.review.ranking ?? []).map((finding) => {
         const value = reviewValueOf(valued.review!, finding.id);
-        return [finding.id, value?.value, value?.by, value?.read, value?.response, value?.refused, value?.person?.note ?? null];
+        return [finding.id, value?.value, value?.by, value?.fromFacts, value?.response, value?.refused, value?.person?.note ?? null];
       });
       assert.deepEqual(given, [
         ['SCAN-4', 'high', 'person', 'low', 'edit', null, 'the document is old, and no reader of the change knows it'],
