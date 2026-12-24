@@ -142,7 +142,7 @@ One of these faults of an entry also fails a first attempt:
 
 On its last attempt, the unit does not fail for a fault of an entry. The phase records each entry with no fault. It records each other finding of the task in a list `refused`, with the reason ([TD15](#td15-on-its-last-attempt-the-valuer-keeps-each-valid-entry)).
 
-The check of the quote uses `holds` of `src/related/names.ts`, which this change exports, with the same texts that the task gave. For a source of the kind `file`, the check is new code. `changeFileStates` gives it the file at the base and the file as the change leaves it. The quote must be in the second text. It must not be in the first text, unless the change names the file ([TD16](#td16-the-change-names-a-file-by-its-path-or-by-its-first-heading)). The entry records if the first text had the quote, so M5 reads that count from the ledger.
+The check of the quote uses `holds` of `src/related/names.ts`, which this change exports, with the same texts that the task gave. For a source of the kind `file`, the check is new code. `changeFileStates` gives it the file at the base and the file as the change leaves it. The quote must be in the second text. It must not be in the first text, unless the file is a document that the change names ([TD16](#td16-the-change-names-a-document-by-its-path-or-by-its-first-heading)). The entry records if the first text had the quote, so M5 reads that count from the ledger.
 
 The reducer checks each of these rules again, except the rules of the quote, because the ledger does not hold the texts of the change.
 
@@ -313,13 +313,17 @@ The writer has a wider rule. It takes each part of its explanation from the firs
 
 On 2026-12-24 the author decided against that rule for this change (PD23 of the requirements). The event has the same shape with each of the 2 rules. Thus a later change can select the rule of the writer with no new version.
 
-### TD16: The change names a file by its path or by its first heading
+### TD16: The change names a document by its path or by its first heading
 
-R2 of the requirements says when the change names a document. Code searches 3 kinds of text: the title of the pull request, its description and each commit message. It searches them for the path of the file from the root of the repository. A link to the file contains that path, so a link also names the file.
+R2 of the requirements says when the change names a document. A document is a path that `documentPath` of `src/related/paths.ts` accepts. No other file can have the exception of R7.
 
-For a Markdown file, code also searches the same texts for the first heading of the file. A heading of one word names no file, because a text can contain that word for a different reason. Each search uses `holds`.
+Code searches 3 kinds of text: the title of the pull request, its description as the task gave it, and each commit message. It searches them for the path of the document from the root of the repository. The path must be complete. Before it, there is no letter, no digit and none of the characters `_`, `-`, `.` and `/`. After it, there is no letter, no digit and none of the characters `_`, `-` and `/`. A period can follow the path only if no letter and no digit follows the period.
 
-A wrong match permits a quote from before the change, and such a quote can give a wrong `low`. Thus the test is narrow. It matches only the complete path and the complete heading.
+A link of GitHub to the document also names it. In such a link, the path follows `/blob/` and one name of a commit or of a branch. Thus `docs/README.md` does not name the `README.md` of the root.
+
+Code also searches the same texts for the first heading of the document as the change leaves it, with `holds`. A heading of one word names no document, because a text can contain that word for a different reason. A heading in a language that writes no spaces between words has one word for this test.
+
+A wrong match permits a quote from before the change, and such a quote can give a wrong `low`. Thus the test is narrow. It matches only the complete path and the complete heading. A name that the test does not find gives `not-stated`, which is the direction that R6 prefers.
 
 ### TD17: A citation in a text of the valuer needs a new version of `related.cited`
 
@@ -359,7 +363,7 @@ A test reads the rubric of the valuer and holds its values to the lists of the v
 
 The section "The answer and its checks" lists the faults. For each fault, one test gives an answer with that fault to the phase on a first attempt, and the attempt fails. A second test gives the same fault to the reducer as an event, except for the quote. They make sure of R7.
 
-The quote has tests for each kind of source. For a file, one quote is new in the change, and the phase accepts it. A second quote is from before the change, and the phase refuses it. The phase accepts that second quote when the change names the file by its path, and when it names the file by its first heading. A heading of one word does not name the file.
+The quote has tests for each kind of source. For a file, one quote is new in the change, and the phase accepts it. A second quote is from before the change, and the phase refuses it. The phase accepts that second quote when the file is a document that the change names by its path, by a link of GitHub or by its first heading. A heading of one word does not name the document, and `docs/README.md` does not name `README.md`. The phase refuses an older comment of a file of code, also when a commit message gives the path of that file.
 
 The tests of `outside-fact` have a member of each kind of `unconfirmed`. They also have a member with a verdict of version 2, which has no such field.
 
