@@ -122,6 +122,15 @@ import {
   reviewVocabularyV20,
   reviewVocabularyV21,
   reviewVocabularyV22,
+  reviewVocabularyV23,
+  relatedCitedV1,
+  relatedCitedV2,
+  reviewConfiguredV27,
+  reviewConfiguredV28,
+  valueJudgedV1,
+  valueLimitsV1,
+  valuesFailedV1,
+  valuesRecordedV1,
   relatedNamedV2,
   relatedNamedV3,
   relatedReadersV1,
@@ -234,7 +243,14 @@ import {
   languageRules,
   publishForms,
   shortFields,
+  actionabilityValues,
+  actionCostChecks,
+  addedInformationValues,
+  reviewValues,
+  statementParts,
+  statementSourceKinds,
 } from '../../src/review/vocabulary.ts';
+import { maxQuoteLength } from '../../src/related/limits.ts';
 
 // The review events freeze the vocabulary they record. If a test against
 // today's vocabulary fails, the vocabulary changed: leave the frozen copies
@@ -1561,7 +1577,7 @@ describe('the review vocabulary frozen by the v19 events', () => {
   const spend = { workers: 1, seconds: 1, costUsd: null, costUnreported: null, inputTokens: null, cachedInputTokens: null, outputTokens: null };
   const blob = { sha256: 'a'.repeat(64), bytes: 1 };
 
-  it('is today\'s vocabulary, word for word and in order, less the 2 causes that version 21 adds', () => {
+  it('is today\'s vocabulary, word for word and in order, less the 2 causes that version 21 adds and the texts of the valuer that version 23 adds', () => {
     assert.deepEqual(reviewVocabularyV19, {
       ...reviewVocabularyV18,
       phases,
@@ -1571,7 +1587,7 @@ describe('the review vocabulary frozen by the v19 events', () => {
       revisionKinds: relatedRevisionKinds,
       sourceKinds: relatedSourceKinds,
       citationResults,
-      citationPlaceKinds,
+      citationPlaceKinds: citationPlaceKinds.filter((kind) => kind !== 'valuer'),
     });
   });
 
@@ -1695,5 +1711,80 @@ describe('the review vocabulary frozen by the v22 events', () => {
     assert.equal(accepts({ workerId: null, answer: null, dropped: parts(...unanswered.slice(0, -1)) }), false, 'with no answer, each short text of the review is dropped too');
     assert.equal(accepts({ workerId: null, answer: null, dropped: parts(...unanswered), language: [{ ...failure('short-finding') }] }), false);
     assert.equal(explanationRecordedV6.safeParse({ workerId, answer: blob, dropped: [], unexplained: [] }).success, false, 'the list is required');
+  });
+});
+
+// Version 23 of the review events records the values of the 3 facts of the
+// valuer, the sources of a statement, the 2 review values and the texts of
+// the valuer among those that hold a citation (TD3, TD17 of the review value
+// of a finding); the same rule holds them to today's.
+describe('the review vocabulary frozen by the v23 events', () => {
+  const workerId = '00000000-0000-4000-8000-000000000001';
+  const entry = (change: Record<string, unknown> = {}): Record<string, unknown> => ({ id: 'RIPPLE-1', addedInformation: { value: 'not-stated', basis: 'b' }, actionability: { value: 'removes', basis: 'b' }, actionCost: { check: 'cited-lines', basis: 'b' }, ...change });
+  const stated = (change: Record<string, unknown> = {}): Record<string, unknown> => entry({ addedInformation: { value: 'already-stated', basis: 'b', quote: 'the words', source: { kind: 'pull-request' }, older: false, ...change } });
+  const accepts = (entries: readonly unknown[], refused: readonly unknown[] = []): boolean => valuesRecordedV1.safeParse({ workerId, entries, refused }).success;
+
+  it('is today\'s vocabulary, word for word and in order', () => {
+    assert.deepEqual(reviewVocabularyV23, { ...reviewVocabularyV22, addedInformationValues, actionabilityValues, actionCostChecks, statementSourceKinds, statementParts, reviewValues, citationPlaceKinds });
+  });
+
+  it('records review.configured@28 exactly as version 27: the version alone says the run has the valuer', () => {
+    assert.equal(reviewConfiguredV28, reviewConfiguredV27);
+  });
+
+  it('holds each fact to a value of its list and a basis that is not blank', () => {
+    assert.equal(accepts([entry()]), true);
+    for (const value of actionabilityValues) assert.equal(accepts([entry({ actionability: { value, basis: 'b' } })]), true, value);
+    for (const check of actionCostChecks) assert.equal(accepts([entry({ actionCost: { check, basis: 'b' } })]), true, check);
+    assert.equal(accepts([entry({ actionability: { value: 'cited-lines', basis: 'b' } })]), false);
+    for (const basis of ['', ' \n ', 'x'.repeat(valueLimitsV1.basis + 1)]) {
+      assert.equal(accepts([entry({ actionability: { value: 'removes', basis } })]), false, JSON.stringify(basis.slice(0, 5)));
+      assert.equal(accepts([entry({ actionCost: { check: 'cited-lines', basis } })]), false);
+      assert.equal(accepts([entry({ addedInformation: { value: 'not-stated', basis } })]), false);
+    }
+    assert.equal(accepts([entry({ actionCost: { check: 'cited-lines', response: 'edit', basis: 'b' } })]), false, 'the part response is no field: code reads it from the decision (TD14)');
+    assert.equal(accepts([{ ...entry(), value: 'high' }]), false, 'nor is the review value (TD4)');
+  });
+
+  it('gives a statement its quote and its source, which not-stated never has, and older words to a document alone', () => {
+    assert.equal(accepts([stated()]), true);
+    assert.equal(accepts([stated({ source: { kind: 'commit', commit: 'a1b2c3d' } })]), true);
+    for (const part of statementParts) assert.equal(accepts([stated({ source: { kind: 'file', path: 'docs/parse.md', part } })]), true, part);
+    assert.equal(accepts([stated({ source: { kind: 'file', path: 'docs/parse.md', part: 'document' }, older: true })]), true);
+    assert.equal(accepts([stated({ source: { kind: 'file', path: 'src/a.ts', part: 'comment' }, older: true })]), false, 'an older comment is no statement');
+    assert.equal(accepts([stated({ older: true })]), false);
+    assert.equal(accepts([stated({ source: { kind: 'commit', commit: 'HEAD' } })]), false);
+    assert.equal(accepts([stated({ source: { kind: 'file', path: 'docs/parse.md' } })]), false, 'a file says which part holds the words');
+    assert.equal(accepts([stated({ quote: '  ' })]), false);
+    assert.equal(accepts([entry({ addedInformation: { value: 'already-stated', basis: 'b' } })]), false);
+    assert.equal(accepts([entry({ addedInformation: { value: 'not-stated', basis: 'b', quote: 'the words', source: { kind: 'pull-request' }, older: false } })]), false);
+    assert.equal(accepts([stated({ quote: '\u{1f600}'.repeat(maxQuoteLength) })]), true, 'the longest quote the phase accepts fits, with 2 UTF-16 units for each of its characters');
+  });
+
+  it('has each finding in one of the 2 lists, once, and at least one finding', () => {
+    const refused = (id: string): object => ({ id, reason: 'r' });
+    assert.equal(accepts([entry()], [refused('SWEEP-1')]), true);
+    assert.equal(accepts([], [refused('SWEEP-1')]), true, 'the engine refused each entry');
+    assert.equal(accepts([], []), false);
+    assert.equal(accepts([entry()], [refused('RIPPLE-1')]), false, 'a finding in both lists');
+    assert.equal(accepts([entry(), entry()]), false);
+    assert.equal(accepts([], [refused('SWEEP-1'), refused('SWEEP-1')]), false);
+  });
+
+  it('holds a person\'s value to a finding, a value, a note or null, and what code read or null', () => {
+    const judged = { id: 'RIPPLE-1', value: 'high', note: null, read: 'low' };
+    assert.equal(valueJudgedV1.safeParse(judged).success, true);
+    assert.equal(valueJudgedV1.safeParse({ ...judged, value: 'low', note: 'n', read: null }).success, true);
+    for (const change of [{ value: 'medium' }, { read: 'none' }, { note: '' }, { id: 'nobody' }]) assert.equal(valueJudgedV1.safeParse({ ...judged, ...change }).success, false, JSON.stringify(change));
+    assert.equal(valuesFailedV1.safeParse({ reason: 'r' }).success, true);
+    assert.equal(valuesFailedV1.safeParse({ reason: '' }).success, false);
+  });
+
+  it('records a citation in a text of the valuer from version 2 of related.cited alone', () => {
+    const cited = (kind: string): object => ({ citations: [{ text: 't', repository: 'github.com/acme/client', commit: '1111111', path: 'src/a.ts', line: 1, place: { kind, id: workerId }, result: 'found' }] });
+    for (const kind of citationPlaceKinds) {
+      assert.equal(relatedCitedV1.safeParse(cited(kind)).success, kind !== 'valuer', kind);
+      assert.equal(relatedCitedV2.safeParse(cited(kind)).success, true, kind);
+    }
   });
 });

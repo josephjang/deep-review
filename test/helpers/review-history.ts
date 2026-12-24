@@ -1414,3 +1414,51 @@ export const namedEntry = (repository: string, change: Record<string, unknown> =
 
 /** The commit of a resolved entry at `place`, from the remote unless `change` says otherwise. */
 export const resolvedEntry = (place: number, change: Record<string, unknown> = {}): Record<string, unknown> => ({ place, commit: String(place).repeat(40), by: 'remote', cause: null, detail: null, ...change });
+
+/** The decisions at version 3 of a run that asks for 2 responses: the fix of RIPPLE-1 and an answer for SWEEP-1. */
+export const fixAndAsk: readonly Record<string, unknown>[] = [originDecisions[0]!, { ...askDecision('SWEEP-1', false), settled: [], origin: originOfValue('existing') }];
+
+/** The facts of the finding `id` as `values.recorded@1` holds them: no text of the change states its result, an edit removes the defect, and the cited lines show it, but for `change`. */
+export const recordedValue = (id: string, change: Record<string, unknown> = {}): Record<string, unknown> => ({
+  id,
+  addedInformation: { value: 'not-stated', basis: `No text of the change names the result of ${id}.` },
+  actionability: { value: 'removes', basis: 'A guard at src/a.ts:4 removes the failure.' },
+  actionCost: { check: 'cited-lines', basis: 'src/a.ts:4 shows the read and the failure.' },
+  ...change,
+});
+
+/** The added information of a finding whose result the description of the pull request states, but for `change`. */
+export const statedResult = (change: Record<string, unknown> = {}): Record<string, unknown> => ({ value: 'already-stated', basis: 'The description names the result.', quote: 'parse stops with an error', source: { kind: 'pull-request' }, older: false, ...change });
+
+/** The valuer's unit answered at once: `entries` recorded, and each of `refused` with its reason. */
+export const valuerAnswers = (entries: readonly unknown[], refused: readonly unknown[] = []) => (history: History): History =>
+  history.worker(90, 'valuer explanation:value').add('values.recorded', { workerId: worker(90), entries, refused });
+
+/** The valuer's unit after 2 failed attempts, its failure recorded. */
+export const valuerFails = (history: History): History => {
+  for (const n of [91, 92]) {
+    history.worker(n, 'valuer explanation:value', { outcome: 'failed', output: null, error: 'The answer does not match the output schema' });
+    history.add('attempt.failed', { phase: 'explanation', key: 'value', workerId: worker(n), reason: 'failed: The answer does not match the output schema', fault: 'unit' }, 9);
+  }
+  return history.add('values.failed', { reason: 'failed: The answer does not match the output schema' });
+};
+
+/**
+ * The same history as a run configured at `review.configured@28` (TD2 of
+ * the review value of a finding): a configuration at version 27 recorded
+ * at version 28, with what `settle` adds for the valuer's unit after the
+ * writer's answer, before the explanation's phase finishes.
+ */
+export function withValuer(history: History, settle: (history: History) => History = (same) => same): History {
+  let result = new History();
+  for (const event of history.events) {
+    if (event.kind === 'review.configured') assert.equal(event.version, 27, 'a run configured at version 28 was configured at version 27 before');
+    if (event.kind === 'phase.finished' && (event.payload as { readonly phase: string }).phase === 'explanation') result = settle(result);
+    result.add(event.kind, event.payload, event.kind === 'review.configured' ? 28 : event.version);
+  }
+  return result;
+}
+
+/** A read-only run of a pull request at version 28 with the form report, whose decider decided as `decided` says, with RIPPLE-1, CONFIRMED, ranked at `severity` and SWEEP-1 minor and unverified, to its report. */
+export const valuedPullRequest = (settle: (history: History) => History, decided: readonly Record<string, unknown>[] = fixAndAsk, severity = 'major'): History =>
+  withValuer(withSeverity(formPullRequest('report', {}, decided), 'RIPPLE-1', severity), settle);

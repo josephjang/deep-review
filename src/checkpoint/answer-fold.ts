@@ -13,7 +13,7 @@
  */
 import { answerPhases, unitName, type Phase } from '../review/vocabulary.ts';
 import { sameAnswer, standingAnswer, answerWords, madeTheEdit, type AnswerPass, type RecordedAnswer } from './answer-state.ts';
-import type { Answer, AnswerPassed, AnswerRecorded, OriginJudged, OriginsCarried, RecordedDecision, RiskGraded } from './events.ts';
+import type { Answer, AnswerPassed, AnswerRecorded, OriginJudged, OriginsCarried, RecordedDecision, RiskGraded, ValueJudged } from './events.ts';
 import { appliedOptionOf, lastFixesAnswerOf, passLeftEdits, type FixState } from './fix-state.ts';
 import type { Reducer } from './fold.ts';
 import { invalid, requireReview, withReview, type ReviewState } from './review-fold.ts';
@@ -151,6 +151,29 @@ const originJudged: Reducer<OriginJudged> = (state, payload, event) => {
 };
 
 /**
+ * A person's review value of a finding (R10, TD3 of the review value of a
+ * finding): on an active run whose report is written and whose valuer
+ * answered, for a finding that the valuer got, one with a refused entry
+ * among them. `read`, the value that code read from the facts, is null for
+ * such an entry and for no other; which of the 2 values it is, the fold
+ * does not check, since a later engine can have a different table. A later
+ * one for the same finding takes the place of an earlier one in the state,
+ * and the ledger keeps both; nothing moves.
+ */
+const valueJudged: Reducer<ValueJudged> = (state, payload, event) => {
+  const { current, review } = requireReview(state, event);
+  if (current.status !== 'active') throw invalid(event, `judges the review value of a finding of a run that is ${current.status}`);
+  if (!review.valueStep) throw invalid(event, 'judges the review value of a finding of a run configured with no valuer');
+  if (review.report === null) throw invalid(event, 'judges the review value of a finding while its report is not written');
+  if (review.values?.kind !== 'recorded') throw invalid(event, 'judges the review value of a finding of a run with no answer of the valuer');
+  const { entries, refused } = review.values.values;
+  const isRefused = refused.some((entry) => entry.id === payload.id);
+  if (!isRefused && !entries.some((entry) => entry.id === payload.id)) throw invalid(event, `judges the review value of ${payload.id}, which the valuer did not get`);
+  if (isRefused !== (payload.read === null)) throw invalid(event, isRefused ? `judges the review value of ${payload.id} with a value read from its facts, though the engine refused its entry` : `judges the review value of ${payload.id} with no value read from its facts`);
+  return withReview(current, { ...review, personValues: { ...review.personValues, [payload.id]: { ...payload, at: event.recordedAt } } }, event);
+};
+
+/**
  * The earlier judgments of a run's pull request (R22, TD7 of what a review
  * asks): once, on an active run whose scope names a pull request, before
  * its decisions. No entry names the run itself, since a run carries only
@@ -174,5 +197,6 @@ export const answerReducers = {
   'answer.pass@1': answerPass,
   'risk.graded@1': riskGraded,
   'origin.judged@1': originJudged,
+  'value.judged@1': valueJudged,
   'origins.carried@1': originsCarried,
 } as const;

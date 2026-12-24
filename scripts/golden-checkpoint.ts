@@ -3815,7 +3815,15 @@ try {
       { finding: 'SCAN-3', place: 'minor-list', reason: 'on-the-diff' },
     ],
   };
-  const minorReview = (worktree: string, prefix: string, configuration: object, version: number, prepared: { readonly version: number; readonly fields: object }, review: number, content: MinorContent = minorContent): void => {
+  /** What a run with the valuer records beside the rest: its phase `related`, what the unit of the valuer gives after the writer's answer, with the outcome of their phase, what the report's phase records before the report, and the values a person records after it. */
+  interface ValuedContent {
+    readonly relate: (history: ReviewHistory) => void;
+    readonly value: (history: ReviewHistory) => void;
+    readonly outcome: 'completed' | 'degraded';
+    readonly cite: (history: ReviewHistory) => void;
+    readonly judge: (history: ReviewHistory) => void;
+  }
+  const minorReview = (worktree: string, prefix: string, configuration: object, version: number, prepared: { readonly version: number; readonly fields: object }, review: number, content: MinorContent = minorContent, valued: ValuedContent | null = null): void => {
     const minorCreated = checkpoint.createRun({ worktree });
     const minorRun = new ReviewHistory(checkpoint, minorCreated.id, checkpoint.append(minorCreated.id, minorCreated.lastSequence, [{ kind: 'scope.captured', version: 3, payload: { ...pullRequestScope, pullRequest: { ...pullRequestScope.pullRequest, body: null } } }]).lastSequence);
     minorRun.add('review.configured', configuration, version);
@@ -3823,7 +3831,7 @@ try {
       minorRun.launch(`${prefix}05`, 'assessor finders:assessment');
       minorRun.finishWorker(`${prefix}05`);
       minorRun.add('assessment.recorded', { workerId: minorRun.id(`${prefix}05`), ...lowAnswer });
-    }, 'completed');
+    }, 'completed', () => valued?.relate(minorRun));
     minorRun.phaseV6('deduplication', () => {});
     minorRun.phaseV6('verification', () => {
       minorRun.add('verification.planned', { phase: 'verification', groups: [{ id: 'g1', candidateIds: content.verdicts.map(({ id }) => id) }] });
@@ -3847,14 +3855,17 @@ try {
     minorRun.launch(`${prefix}40`, 'writer explanation:explanation');
     minorRun.finishWorker(`${prefix}40`);
     minorRun.add('explanation.recorded', { workerId: minorRun.id(`${prefix}40`), answer: checkpoint.evidence.put(`${JSON.stringify(content.answer)}\n`), ...content.explained }, content.explanationVersion);
-    minorRun.add('phase.finished', { phase: 'explanation', attempt: 1, outcome: content.explained.dropped.length === 0 ? 'completed' : 'degraded', blocker: null }, 9);
+    valued?.value(minorRun);
+    minorRun.add('phase.finished', { phase: 'explanation', attempt: 1, outcome: valued?.outcome ?? (content.explained.dropped.length === 0 ? 'completed' : 'degraded'), blocker: null }, 9);
     minorRun.phaseV6('report', () => {
+      valued?.cite(minorRun);
       minorRun.add('report.written', {
         report: checkpoint.evidence.put('# Deep review report\n\nfixture report of a run of a pull request that records the settings of the minor findings\n'),
         statistics: { phases: [...reviewVocabularyV11.phases.slice(0, reviewVocabularyV11.phases.indexOf('explanation') + 1), 'report' as const].map((phase) => ({ phase, ...documentedSpend(({ survey: 1, triage: 1, finders: 10, verification: 1, sweep: 1, 'merge-rank': 1, decision: 1, explanation: 1 } as Partial<Record<Phase, number>>)[phase] ?? 0) })), total: documentedSpend(17), budgetApplied: true },
         patches: [],
       }, 8);
     });
+    valued?.judge(minorRun);
     minorRun.add('publish.prepared', {
       ...approvalPublication(minorCreated.id, 1, 'COMMENT', { ...approvalCondition, findings: { holds: false, findings: content.asked, answers: [], left: [] }, account: null, author: null }, ['findings']),
       places: content.places,
@@ -4041,6 +4052,93 @@ try {
       { finding: 'SCAN-1', place: 'not-in-the-review', reason: 'on-the-diff' },
       { finding: 'SCAN-5', place: 'not-in-the-review', reason: 'left' },
     ],
+  });
+  // Two runs configured at version 28, with the valuer (R1, R7, R9, R10, TD2,
+  // TD3, TD15, TD17 of the review value of a finding), each the run of the
+  // form report with a permitted list, so it has the phase related. In the
+  // first, the valuer gives the facts of 3 findings: the result of the major
+  // SCAN-4 is in a document that the change names, in words older than the
+  // change; SCAN-1 can only be limited, and its evidence is in other code, in
+  // a related repository; and SCAN-2, whose verdict leaves a fact open, needs
+  // that fact. The engine refused the entry of SCAN-3 on the last attempt. A
+  // person records a value for SCAN-4, then a second one, and one for
+  // SCAN-3. The second run has 2 failed attempts of the valuer and no facts.
+  const valuedConfiguration = {
+    ...withForm('report'),
+    settings: {
+      ...withForm('report').settings,
+      values: { ...withForm('report').settings.values, 'related.repositories': permitted },
+      layers: { ...withForm('report').settings.layers, 'related.repositories': 'repository' },
+    },
+  };
+  const relateBilling = (prefix: string) => (history: ReviewHistory): void => {
+    relatedPhase(history, 1, () => {
+      history.launch(`${prefix}50`, 'namer related:related');
+      history.finishWorker(`${prefix}50`);
+      history.add('related.named', { workerId: history.id(`${prefix}50`), entries: [accepted[0]!], note: '' });
+      history.add('related.resolved', { entries: [{ place: 1, commit: '1'.repeat(40), by: 'remote', cause: null, detail: null }], fetches: [{ place: 1, from: 'remote', startedAt: time(1), endedAt: time(2) }] });
+    });
+  };
+  const citedLine = 'git.example.com/shop/billing-db@1111111:sql/close_month.sql:12';
+  const fact = <T extends object>(value: T, basis: string): T & { readonly basis: string } => ({ ...value, basis });
+  minorReview('/fixture/review-value', '39', valuedConfiguration, 28, { version: 6, fields: { form: 'report' } }, 2_400_000_108, minorContent, {
+    relate: relateBilling('39'),
+    value: (history) => {
+      history.launch('3941', 'valuer explanation:value');
+      history.finishWorker('3941');
+      history.add('attempt.failed', { phase: 'explanation', key: 'value', workerId: history.id('3941'), reason: 'The answer names no entry for finding [3]', fault: 'unit' }, 9);
+      history.launch('3942', 'valuer explanation:value');
+      history.finishWorker('3942');
+      history.add('values.recorded', {
+        workerId: history.id('3942'),
+        entries: [
+          {
+            id: 'SCAN-4',
+            addedInformation: fact({ value: 'already-stated', quote: 'An empty input stops the caller.', source: { kind: 'file', path: 'docs/changed.md', part: 'document' }, older: true }, 'docs/changed.md:3 names the result for an empty input.'),
+            actionability: fact({ value: 'removes' }, 'A guard in changed() at src/changed.ts:4 removes the failure.'),
+            actionCost: fact({ check: 'cited-lines' }, 'src/changed.ts:4 shows the read of the null.'),
+          },
+          {
+            id: 'SCAN-1',
+            addedInformation: fact({ value: 'not-stated' }, 'No text of the change names the input of changed().'),
+            actionability: fact({ value: 'limits' }, 'The name comes from a caller in a different repository.'),
+            actionCost: fact({ check: 'other-code' }, `The caller at ${citedLine} gives the name.`),
+          },
+          {
+            id: 'SCAN-2',
+            addedInformation: fact({ value: 'already-stated', quote: 'log the raw value', source: { kind: 'commit', commit: fixScope.head.slice(0, 12) }, older: false }, 'The commit message says that the function logs the raw value.'),
+            actionability: fact({ value: 'removes' }, 'An edit of the log call at src/changed.ts:2 removes the value.'),
+            actionCost: fact({ check: 'outside-fact' }, 'Only the configuration of the log service says who reads the log.'),
+          },
+        ],
+        refused: [{ id: 'SCAN-3', reason: 'the source of the statement does not contain the quote' }],
+      });
+    },
+    outcome: 'completed',
+    cite: (history) => {
+      history.add('related.cited', { citations: [
+        { text: citedLine, repository: 'git.example.com/shop/billing-db', commit: '1111111', path: 'sql/close_month.sql', line: 12, place: { kind: 'valuer', id: history.id('3942') }, result: 'found' },
+      ] }, 2);
+    },
+    judge: (history) => {
+      history.add('value.judged', { id: 'SCAN-4', value: 'low', note: null, read: 'low' });
+      history.add('value.judged', { id: 'SCAN-4', value: 'high', note: 'the document is old, and no reader of the change knows it', read: 'low' });
+      history.add('value.judged', { id: 'SCAN-3', value: 'low', note: null, read: null });
+    },
+  });
+  minorReview('/fixture/review-value-failed', '40', valuedConfiguration, 28, { version: 6, fields: { form: 'report' } }, 2_400_000_109, minorContent, {
+    relate: relateBilling('40'),
+    value: (history) => {
+      for (const tag of ['4041', '4042']) {
+        history.launch(tag, 'valuer explanation:value');
+        history.finishWorker(tag, 'failed');
+        history.add('attempt.failed', { phase: 'explanation', key: 'value', workerId: history.id(tag), reason: 'failed: The answer does not match the output schema', fault: 'unit' }, 9);
+      }
+      history.add('values.failed', { reason: 'failed: The answer does not match the output schema' });
+    },
+    outcome: 'degraded',
+    cite: () => {},
+    judge: () => {},
   });
   const evidence = checkpoint.evidence.put('fixture evidence\r\nwith two lines\n');
   const expected = { runs: checkpoint.listRuns(), evidence: [evidence, scope.patch, finish.stdout, finish.stderr] };

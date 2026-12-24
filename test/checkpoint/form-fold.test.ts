@@ -13,6 +13,7 @@ import {
   askDecision,
   assessedPullRequest,
   assessorAnswers,
+  fixAndAsk,
   formPullRequest,
   lowRisk,
   minorPullRequest,
@@ -77,9 +78,6 @@ const placed = (form: string, places: readonly Place[]): Record<string, unknown>
 /** A publication with no form, as versions 4 and 5 hold it. */
 const withoutForm = (places: readonly Place[]): Record<string, unknown> => Object.fromEntries(Object.entries(placed('report', places)).filter(([name]) => name !== 'form'));
 
-/** RIPPLE-1, minor and CONFIRMED, to fix, and SWEEP-1, minor and never verified, asked. */
-const fixAndAsk: readonly Record<string, unknown>[] = [originDecisions[0]!, { ...askDecision('SWEEP-1', false), settled: [], origin: originOfValue('existing') }];
-
 const lineAndBody: readonly Place[] = [['RIPPLE-1', 'line', 'on-the-diff'], ['SWEEP-1', 'body', 'no-place']];
 
 // R1, R19, TD1 of the review that gives requests.
@@ -134,7 +132,7 @@ describe('the version of explanation.recorded around the form of the review', ()
   it('is 6 in a run with requests and 5 in a run with report, and the fold refuses the other one', () => {
     assert.equal(formPullRequest('requests').fold().explanation?.version, 6);
     assert.equal(formPullRequest('report').fold().explanation?.version, 5);
-    refuses(explained(formPullRequest('requests'), 5, withoutLanguage), /records an explanation at version 5, which a run configured at review\.configured@27 with publish\.form = requests records at version 6/);
+    refuses(explained(formPullRequest('requests'), 5, withoutLanguage), /records an explanation at version 5, which a run configured at review\.configured@27 or later with publish\.form = requests records at version 6/);
     refuses(explained(formPullRequest('report'), 6, (payload) => ({ ...payload, language: [] })), /records an explanation at version 6, which a run configured at review\.configured@15 or later records at version 5/);
   });
 

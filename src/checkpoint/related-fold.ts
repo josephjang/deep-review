@@ -220,4 +220,5 @@ export const relatedReducers = {
   'related.failed@1': relatedFailed,
   'related.lost@1': relatedLost,
   'related.cited@1': relatedCited,
+  'related.cited@2': relatedCited,
 } as const;

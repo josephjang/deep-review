@@ -5,7 +5,7 @@
  * merge of an answer, checked part by part in `explanation-checks.ts`,
  * with the earlier one of its unit, and what `explanation.recorded`
  * records of them; `writer-task.ts` gives the writer's task. A run
- * configured at `review.configured@27` with the form `requests` has its
+ * configured at `review.configured@27` or `@28` with the form `requests` has its
  * writer answer in the sixth form, which adds the short texts of that form
  * (R13, TD5 of the review that gives requests), recorded at version 6; any
  * other run configured at `review.configured@15` or later keeps the fifth

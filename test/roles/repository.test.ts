@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { join, parse, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { fixerOutputSchema, namerOutputSchema, surveyorCheckSchema, surveyorOutputSchema, verifierOutputSchema } from '../../src/review/schemas.ts';
-import { decisionKinds, fixStatuses, leaveReasons, relatedRevisionKinds, relatedSourceKinds, riskGrades, settleSteps, severities, validationMethods, verdicts } from '../../src/review/vocabulary.ts';
+import { actionabilityValues, actionCostChecks, addedInformationValues, decisionKinds, fixStatuses, leaveReasons, relatedRevisionKinds, relatedSourceKinds, riskGrades, settleSteps, severities, statementParts, statementSourceKinds, validationMethods, verdicts } from '../../src/review/vocabulary.ts';
+import { maxQuoteLength } from '../../src/related/limits.ts';
 import { assembleRoles, fragmentsDirectoryName, manifestFileName, repositoryRolesRoot } from '../../src/roles/assemble.ts';
 
 /** Every role the engine knows, in manifest order: the surveyor, the namer, the ten finder angles, the assessor and the phase roles around them. */
@@ -443,6 +444,19 @@ describe('the repository\'s roles/', () => {
       'Evidence in a related repository that the run read is `other-code`',
       'You do not give the other part of the action cost',
     ]) assert.ok(words.includes(rule), `the rubric says: ${rule}`);
+  });
+
+  it('gives each question of the valuer exactly the values the engine records, in their order, and its source and its limit as the engine checks them (R4 to R7 of the review value of a finding)', () => {
+    const rubric = fragment('valuer-rubric.md');
+    const information = sectionOf(rubric, '### The added information');
+    const source = information.indexOf('`source` says where the quote is:');
+    assert.ok(source > 0);
+    assert.deepEqual(labelsOf(information.slice(0, source)), [...addedInformationValues]);
+    assert.deepEqual(labelsOf(information.slice(source)), ['kind', 'commit', 'path', 'part']);
+    assert.deepEqual(labelsOf(sectionOf(rubric, '### The actionability')), [...actionabilityValues]);
+    assert.deepEqual(labelsOf(sectionOf(rubric, '### The action cost')), [...actionCostChecks]);
+    for (const word of [...statementSourceKinds, ...statementParts]) assert.ok(information.slice(source).includes(`\`${word}\``), `the source names \`${word}\``);
+    assert.ok(information.replace(/\s+/g, ' ').includes(`It is at most ${String(maxQuoteLength)} characters`), 'the rubric gives the limit of a quote');
   });
 
   /**
