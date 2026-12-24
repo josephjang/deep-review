@@ -224,7 +224,7 @@ The change is a series of commits, and `npm run check` passes at each:
 1. The 2 fragments of the role, with its entry in the manifest. This commit changes no other text. The manifest can declare a role that no review runs.
 2. The lists of the values, the 3 kinds of event, version 28 of `review.configured` and the reducers. Also `reviewValueOf`, the table with its test, and the golden fixture.
 3. The role in `reviewRoles` and its entry in the policy, in one commit. The policy must name exactly the roles of `reviewRoles`. Also the answer schema, the checks of the phase, the unit, the task and the fake runtime of the tests.
-4. The report and the JSON form.
+4. The report and the JSON form. Also the sentence of the 2 skills that names the version of the JSON form, with its test, which then reads the version that the engine prints.
 5. `answer --review-value`.
 6. The scripts `value-of` and `replay-valuer`.
 7. The contract test of resumable runs, the README and the skills, and the build of `dist/`. The text of the skills is a commit of its own.
