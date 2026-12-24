@@ -181,7 +181,7 @@ Each reader of the review value calls this function: the report, the JSON form, 
 
 ### The report and the JSON form (R11, R12, TD10)
 
-`findingBlock` in `src/review/report.ts` builds the block of a finding. It gets one more field, `Review value` of R11, after the lines of the decision and before the lines of the fix. The sentences of Table 7 of the requirements are data in `src/review/vocabulary.ts`, one for each row. Code builds the field from the start that applies, these sentences and each basis of the valuer.
+`findingBlock` in `src/review/report.ts` builds the block of a finding. It gets one more field, `Review value` of R11, after the lines of the decision and before the lines of the fix. The sentences of Table 7 of the requirements are data in `src/review/vocabulary.ts`, one for each row. Code builds the field from the start that applies, these sentences and each basis of the valuer. Each basis, reason and note goes through `said`, as each other text of the block does. A quote is a code span with a delimiter of its own, as `sourceSpan` in `src/related/scope.ts` makes it.
 
 The section of the report that lists the findings gets one paragraph before the first block that has the field. The paragraph explains the review value and the 2 parts of the action cost. `coveredSection` in the same file gets one line when the run has `values.failed`. `report --finding` prints the block with that paragraph.
 
@@ -396,7 +396,7 @@ Tests of `answer --review-value` make sure of R10. They hold the event, the valu
 
 ### T8: The report and the JSON form
 
-Tests hold the 6 starts of the field of R11 and each sentence of Table 7. They also hold the paragraph that explains the review value, and the line of a failure. Each field with facts shows the 2 parts of the action cost. They also hold the field `reviewValue` of version 12. A run of an older fixture prints no field and a null.
+Tests hold the 6 starts of the field of R11 and each sentence of Table 7. They also hold the paragraph that explains the review value, and the line of a failure. Each field with facts shows the 2 parts of the action cost. A quote and a basis with signs of Markdown do not change the text after them. They also hold the field `reviewValue` of version 12. A run of an older fixture prints no field and a null.
 
 A test gives a basis with a citation of a related repository. One citation names a line that exists, and one does not. The run records `related.cited@2`, and the report marks the second one.
 
