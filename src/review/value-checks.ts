@@ -11,6 +11,7 @@
 import { valueLimitsV1, type RankedFinding, type RecordedValue, type ScopeState, type StatementSource, type ValuesRecorded } from '../checkpoint/events.ts';
 import type { ReviewState } from '../checkpoint/review-fold.ts';
 import { findingsToValue, hasOpenFact } from '../checkpoint/value-state.ts';
+import { spaced } from '../related/identity.ts';
 import { maxQuoteLength } from '../related/limits.ts';
 import { changeFileStates, characters, commitNamed, holds, shortestQuote, type FileStates } from '../related/names.ts';
 import { documentPath, sourcePath } from '../related/paths.ts';
@@ -87,21 +88,28 @@ export function firstHeading(document: string): string | null {
   return null;
 }
 
-/** Whether a text names a document by its complete path (TD16): no character of a longer path before it, or a link of GitHub, whose path follows `/blob/` and one name; and none after it, where a period counts only with a letter or a digit after it. */
-function namesPath(text: string, path: string): boolean {
-  for (let at = text.indexOf(path); at !== -1; at = text.indexOf(path, at + 1)) {
-    const before = text.slice(0, at);
-    const after = text.slice(at + path.length);
-    const starts = !/[\p{L}\p{N}_\-./]$/u.test(before) || /\/blob\/[^/\s]+\/$/.test(before);
-    if (starts && !/^(?:[\p{L}\p{N}_\-/]|\.[\p{L}\p{N}])/u.test(after)) return true;
+/** Whether a text contains `name` at a place where the text before it and the text after it let it stand as a whole. */
+function standsIn(text: string, name: string, whole: (before: string, after: string) => boolean): boolean {
+  for (let at = text.indexOf(name); at !== -1; at = text.indexOf(name, at + 1)) {
+    if (whole(text.slice(0, at), text.slice(at + name.length))) return true;
   }
   return false;
 }
 
+/** Whether a text names a document by its complete path (TD16): no character of a longer path before it, or a link of GitHub, whose path follows `/blob/` and one name; and none after it, where a period counts only with a letter or a digit after it. */
+const namesPath = (text: string, path: string): boolean =>
+  standsIn(text, path, (before, after) => (!/[\p{L}\p{N}_\-./]$/u.test(before) || /\/blob\/[^/\s]+\/$/.test(before)) && !/^(?:[\p{L}\p{N}_\-/]|\.[\p{L}\p{N}])/u.test(after));
+
+/** Whether a text names a document by its complete heading (TD16), with each run of white space as one space: no letter, digit or `_` directly before or after it, and no `.` or `-` that joins it to a letter or a digit, so `Release 1` stands in "prepare Release 1." and not in "Release 12" or "Release 1.2". */
+const namesHeading = (text: string, heading: string): boolean =>
+  standsIn(spaced(text), spaced(heading), (before, after) => !/(?:[\p{L}\p{N}_]|[\p{L}\p{N}][.-])$/u.test(before) && !/^(?:[\p{L}\p{N}_]|[.-][\p{L}\p{N}])/u.test(after));
+
 /**
  * Whether the change names a document (R2, TD16): its title, its
  * description or a commit message contains the complete path of the
- * document, or its complete first heading as the change leaves it. A
+ * document, or its complete first heading as the change leaves it, as
+ * words of their own: a letter of any script next to the heading makes it
+ * part of a longer word, since a wrong match can give a wrong `low`. A
  * heading of one word names nothing, since a text can contain that word
  * for a different reason.
  */
@@ -109,7 +117,7 @@ export function namesDocument(input: Pick<ValueCheckInput, 'commits' | 'pullRequ
   const texts = [...(input.pullRequest === null ? [] : [input.pullRequest.title, input.pullRequest.body ?? '']), ...input.commits.map((commit) => commit.message)];
   if (texts.some((text) => namesPath(text, path))) return true;
   const heading = firstHeading(document);
-  return heading !== null && heading.split(/\s+/).length >= 2 && texts.some((text) => holds(text, heading));
+  return heading !== null && heading.split(/\s+/).length >= 2 && texts.some((text) => namesHeading(text, heading));
 }
 
 /** A source of the kind `file` (R7, TD16): the file as the change leaves it contains the quote, and the file before the change does not, unless it is a document that the change names, whose older words are recorded as `older`. */
