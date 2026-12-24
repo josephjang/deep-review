@@ -342,7 +342,7 @@ For a file, 2 conditions apply. The file as the change leaves it contains the qu
 
 Code also compares the part `check` of the action cost with the verdict. A finding can have 2 members or more. A member is one candidate of a finder that the review merged into the finding, and each member has its own verdict.
 
-A `PLAUSIBLE` verdict has a kind. The kind is `fact` when the verifier did not settle one condition, and such a condition is an open fact. The kind is `choice` when a scope or a choice stays. The value `outside-fact` needs an open fact. Thus code permits it only for a finding that has a member with a `PLAUSIBLE` verdict of the kind `fact` ([PD24](#pd24-code-permits-outside-fact-only-for-a-finding-with-an-open-fact)).
+A `PLAUSIBLE` verdict has a kind. The kind is `fact` when the verifier did not settle one condition, and such a condition is an open fact. The kind is `choice` when a scope or a choice stays. The value `outside-fact` needs an open fact. Thus code permits it only for a finding that has a member with a recorded `PLAUSIBLE` verdict of the kind `fact`. A member that no verifier examined has no verdict and no open fact ([PD24](#pd24-code-permits-outside-fact-only-for-a-finding-with-an-open-fact)).
 
 The answer of the valuer has one entry for each finding. When an entry fails one of these checks, the engine refuses the answer, and the valuer answers again. R9 says what follows a second failure.
 
@@ -807,6 +807,8 @@ On the same day the author also decided that a person can record a value for a f
 On 2026-12-24 the author decided the check of R7. An earlier draft refused `outside-fact` only when each member was `CONFIRMED`. That rule permitted the value for each `PLAUSIBLE` verdict, also for the kind `choice`, which has no open fact. In the recorded runs of NG4, 463 of the 581 `PLAUSIBLE` verdicts have the kind `choice`.
 
 A wrong `outside-fact` can give a wrong `low`, the error that costs the most (R6). The engine also holds the check for version 1 of the event, so a later, different rule needs a new version. Thus the strict rule comes first.
+
+The rule has one limit. A finding can be `CONFIRMED` because of one member and have a second member with an open fact. Code then permits `outside-fact`, although the first member shows the defect. The rule of R5 for the farthest place is only in the prompt there.
 
 ### PD25: A statement in a file is in words that the change added, or in a document that the change names
 

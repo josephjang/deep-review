@@ -265,7 +265,9 @@ For a file, the phase reads the 2 texts that `changeFileStates` gives. A file th
 
 The rule of R7 permits the value `outside-fact` only for a finding that has a member with an open fact. Such a member has the verdict `PLAUSIBLE`, and its field `unconfirmed` has the kind `fact`. `verdicts.recorded@3` gives this field for each `PLAUSIBLE` verdict. The phase and the reducer check the rule with the same function.
 
-A run with `valueStep` has no verdict of version 1 or 2. The replay also checks an answer for a run with such verdicts, and those have no field `unconfirmed`. For a member with no such field, the function permits `outside-fact` when the verdict is `PLAUSIBLE`. The reducer keeps this rule for version 1 of the event, so a later, different rule needs a new version.
+A run with `valueStep` has no verdict of version 1 or 2. The replay also checks an answer for a run with such verdicts, and those have no field `unconfirmed`. For a verdict of these 2 versions, the function permits `outside-fact` when the verdict is `PLAUSIBLE`.
+
+The function reads the recorded verdict of each candidate, and not `resolutionOf`. That function gives `PLAUSIBLE` also for a candidate that no verifier examined, and such a candidate has no open fact. The reducer keeps this rule for version 1 of the event, so a later, different rule needs a new version.
 
 ### TD8: The valuer gets no shell where the runtime can withhold one
 
@@ -369,7 +371,7 @@ The section "The answer and its checks" lists the faults. For each fault, one te
 
 The quote has tests for each kind of source. They also give a quote that is too short, a quote that is too long, an absolute path and a path with `..`. Each of them fails the entry, and none stops the engine. For a file, one quote is new in the change, and the phase accepts it. A second quote is from before the change, and the phase refuses it. The phase accepts that second quote when the file is a document that the change names by its path, by a link of GitHub or by its first heading. A heading of one word does not name the document, and `docs/README.md` does not name `README.md`. The phase refuses an older comment of a file of code, also when a commit message gives the path of that file.
 
-The tests of `outside-fact` have a member of each kind of `unconfirmed`. They also have a member with a verdict of version 2, which has no such field.
+The tests of `outside-fact` have a member of each kind of `unconfirmed`. They also have a member with a verdict of version 2, which has no such field. A member that no verifier examined does not permit the value.
 
 ### T4: The findings that the valuer gets
 
