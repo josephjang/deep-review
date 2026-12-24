@@ -42,6 +42,7 @@ import { defaultRuntimes } from '../runtime/runtimes.ts';
 import { readRecordedRun, type RecordedRun } from './decider.ts';
 import { ReplayRefusedError } from './errors.ts';
 import { replayPlaces } from './places.ts';
+import { runPool } from './pool.ts';
 import { foldedTreePlaces, makeReplayTrees, replayClones } from './related.ts';
 import { replayCheckpointDirectoryName, treeDifferences, writeWhole } from './run.ts';
 import { changeMessagesOf, scopeBlockOf } from './writer.ts';
@@ -281,20 +282,7 @@ export async function replayValuer(options: ValuerReplayOptions): Promise<Valuer
       }
       write(valuerSamplesFileName, resultsOf());
     };
-    const queue = Array.from({ length: options.samples }, (_, index) => index + 1);
-    /** What a sample threw, which is no failure of its worker: the first ends the replay, once the samples in flight are written. */
-    const refusals: unknown[] = [];
-    const worker = async (): Promise<void> => {
-      for (let sample = queue.shift(); sample !== undefined && refusals.length === 0; sample = queue.shift()) {
-        try {
-          await take(sample);
-        } catch (error) {
-          refusals.push(error);
-        }
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(resolved.concurrency, options.samples) }, worker));
-    if (refusals.length > 0) throw refusals[0];
+    await runPool(Array.from({ length: options.samples }, (_, index) => index + 1), resolved.concurrency, take);
   } finally {
     replay.close();
   }
