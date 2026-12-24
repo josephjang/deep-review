@@ -17,28 +17,28 @@
 // facts before a merge). The fixed set of a pull request holds the
 // writer of a read-only run of `review --pr` while it runs, after it
 // answered and before its answer is recorded, and after the record (R18,
-// "A stop" of the design of the review on the pull request), and `publish`
-// after it records the publication and before the post, and after the post
-// and before its record (R13). The fixed set of a fix run of a pull request
-// holds the step between the read-only report of `review --pr --fix` and
-// the continuation of its run into the fix pass (R4 of the review of a fix
-// run). The fixed set of a run whose review approves holds the two points
-// of its `publish` (R8 of the review that approves). The fixed set of a
-// later run of a pull request holds the point after it records the
-// earlier judgments of the pull request and before its decider starts, in
-// a run that carries a person's origin and in one that carries none while
-// a person records one at the stop (R22, R23 of what a review asks).
-// The fixed set of a run with a permitted list holds the point after the
-// namer's answer is recorded and the point after the related commits are
-// recorded with their trees made; a run whose namer fails 2 times is
-// stopped after it records the failure, and a fix run of a pull request
-// with a permitted list between its two passes. A run that loses its
-// related tree is stopped twice by name (R10, R17 of a review that reads
-// related repositories). The fixed set of a run of a pull request with an
-// owner list holds the point after the namer's answer is recorded and
-// before code asks GitHub, and the point after the record of what GitHub
-// answered and before code finds a commit (R9 of the related repositories
-// of a listed owner).
+// "A stop" of the design of the review on the pull request), the valuer
+// that runs beside it at the same three points (R9 of the review value of
+// a finding), and `publish` after it records the publication and before
+// the post, and after the post and before its record (R13). The fixed set of
+// a fix run of a pull request holds the step between the read-only report of
+// `review --pr --fix` and the continuation of its run into the fix pass (R4
+// of the review of a fix run). The fixed set of a run whose review approves
+// holds the two points of its `publish` (R8 of the review that approves). The
+// fixed set of a later run of a pull request holds the point after it records
+// the earlier judgments of the pull request and before its decider starts, in
+// a run that carries a person's origin and in one that carries none while a
+// person records one at the stop (R22, R23 of what a review asks). The fixed
+// set of a run with a permitted list holds the point after the namer's answer
+// is recorded and the point after the related commits are recorded with their
+// trees made; a run whose namer fails 2 times is stopped after it records the
+// failure, and a fix run of a pull request with a permitted list between its
+// two passes. A run that loses its related tree is stopped twice by name
+// (R10, R17 of a review that reads related repositories). The fixed set of a
+// run of a pull request with an owner list holds the point after the namer's
+// answer is recorded and before code asks GitHub, and the point after the
+// record of what GitHub answered and before code finds a commit (R9 of the
+// related repositories of a listed owner).
 // `npm run resume-test` runs every point of the first three.
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
@@ -108,6 +108,10 @@ const pullRequestPoints = [
   // The writer's end, after it answered and before its finish and its explanation are recorded, in one append, and after that append.
   'before worker.finished writer explanation:explanation',
   'worker.finished writer explanation:explanation',
+  // The valuer while it runs beside the writer, its end before its finish and its facts are recorded, in one append, and after that append (R9 of the review value of a finding).
+  'child valuer explanation:value#1',
+  'before worker.finished valuer explanation:value',
+  'worker.finished valuer explanation:value',
   // `publish` after it records the publication and before the post, and after the post and before its record (R13).
   'post before',
   'post after',
@@ -197,6 +201,10 @@ describe('the contract of resumable runs, in the explanation of a pull request',
     const { outcome } = expected();
     assert.equal(outcome.state.review!.explanationStep, true, 'the run explains its review');
     assert.deepEqual(outcome.explanation, ['recorded from the writer', 'unexplained SCAN-1', 'unexplained SCAN-2']);
+  });
+
+  it('records the facts of the same two findings once in the run with no stop, from its valuer (R9 of the review value of a finding)', () => {
+    assert.deepEqual(expected().outcome.values, ['SCAN-1 high, SCAN-2 high']);
   });
 
   it('posts the run with no stop as one review, whose URL publish prints last', () => {
