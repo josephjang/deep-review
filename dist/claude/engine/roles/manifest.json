@@ -140,6 +140,11 @@
       "worker-scope.md",
       "writer-explanation.md"
     ],
+    "valuer": [
+      "valuer-brief.md",
+      "worker-scope.md",
+      "valuer-rubric.md"
+    ],
     "fixer": [
       "fixer-role.md",
       "fixer-brief.md",
