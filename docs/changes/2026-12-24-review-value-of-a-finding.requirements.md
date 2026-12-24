@@ -300,7 +300,7 @@ The valuer gives the part `check`. It answers one question: where is the evidenc
 | Answer | Value | Example |
 |---|---|---|
 | In the lines that the finding cites and the lines of the change near them. | `cited-lines` | The finding cites the loop, and the loop shows that it reads one item too many. |
-| In code of the repository that the change does not edit, and the evidence of the finding cites that code. | `other-code` | A caller in a file that the change does not edit passes an empty list, and the new function fails for an empty list. |
+| In other code of the repository, outside the cited lines and the lines near them. The change can edit that code or not. The evidence of the finding cites that code. | `other-code` | A caller in a file that the change does not edit passes an empty list, and the new function fails for an empty list. |
 | In a fact that the repository does not hold. The verifier did not settle that fact, and code of the repository cannot settle it. | `outside-fact` | The failure occurs only if the payment service sends an amount of 0 before the final amount. |
 
 Table 5. The 3 values of the part `check` of the action cost.
@@ -398,7 +398,7 @@ The report has one block for each finding. After this change, the block of a fin
 | Actionability | `removes` | This change can remove the defect (`removes`). |
 | Actionability | `limits` | This change can only limit the defect (`limits`). |
 | Action cost, part `check` | `cited-lines` | The evidence is in the cited lines (`cited-lines`). |
-| Action cost, part `check` | `other-code` | The evidence is in code that the change does not edit (`other-code`). |
+| Action cost, part `check` | `other-code` | The evidence is in code outside the cited lines (`other-code`). |
 | Action cost, part `check` | `outside-fact` | The evidence needs a fact from outside the repository (`outside-fact`). |
 | Action cost, part `response` | `edit` | The request asks for an edit (`edit`). |
 | Action cost, part `response` | `answer` | The request asks for an answer (`answer`). |
@@ -423,7 +423,7 @@ The fourth and sixth starts have no `Note` when the person gave none. For a `cri
 This is one complete field:
 
 ```
-Review value: `low`. A model gave these facts, and no verifier examined them. The change already states this result (`already-stated`), in the description of the pull request: "A free reservation gets no refund when the user cancels it." The author of the change stated this, and the review did not confirm it. This change can remove the defect (`removes`). <basis> The evidence is in code that the change does not edit (`other-code`). <basis> The request asks for an answer (`answer`).
+Review value: `low`. A model gave these facts, and no verifier examined them. The change already states this result (`already-stated`), in the description of the pull request: "A free reservation gets no refund when the user cancels it." The author of the change stated this, and the review did not confirm it. This change can remove the defect (`removes`). <basis> The evidence is in code outside the cited lines (`other-code`). <basis> The request asks for an answer (`answer`).
 ```
 
 The report explains the review value one time, where the first field appears. That text also says that code read the part `response` from the decision, and that no worker judged the size of the response. The top of the report and its short form do not change. `deep-review report --finding <number>` prints the block with that explanation.
