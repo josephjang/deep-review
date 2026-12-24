@@ -46,7 +46,7 @@ function angleRow(review: ReviewState, angle: Angle): string {
 }
 
 /** What one role spent, as its line of the statistics says it: its workers, their wall seconds and their cost. */
-const spendWords = (spend: Spend): string => `${counted(spend.workers, 'worker', 'workers')}, ${spend.seconds.toFixed(1)} wall seconds, ${spend.costUsd === null ? 'no cost reported' : `cost ${costCell(spend)} USD`}`;
+const roleSpendWords = (spend: Spend): string => `${counted(spend.workers, 'worker', 'workers')}, ${spend.seconds.toFixed(1)} wall seconds, ${spend.costUsd === null ? 'no cost reported' : `cost ${costCell(spend)} USD`}`;
 
 /**
  * The line under the angles of a run that assesses the risk of its change
@@ -58,7 +58,7 @@ const spendWords = (spend: Spend): string => `${counted(spend.workers, 'worker',
 function assessorLine(review: ReviewState, spend: Spend): string[] {
   if (!review.assessmentStep) return [];
   const status = review.assessment === null ? 'not run' : review.assessment.kind === 'recorded' ? 'run' : `not run (${inlineText(shownFailure(review.assessment.reason))})`;
-  return ['', `The assessor of the risk: ${status}; ${spendWords(spend)}.`];
+  return ['', `The assessor of the risk: ${status}; ${roleSpendWords(spend)}.`];
 }
 
 /**
@@ -70,7 +70,7 @@ function assessorLine(review: ReviewState, spend: Spend): string[] {
 function valuerLine(review: ReviewState, spend: Spend): string[] {
   if (!review.valueStep) return [];
   const status = review.values === null ? 'not run, since the review asks about no finding' : review.values.kind === 'recorded' ? 'run' : `not run (${inlineText(review.values.reason)})`;
-  return ['', `The valuer of the findings: ${status}; ${spendWords(spend)}.`];
+  return ['', `The valuer of the findings: ${status}; ${roleSpendWords(spend)}.`];
 }
 
 /**
