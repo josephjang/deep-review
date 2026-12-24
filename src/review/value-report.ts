@@ -12,7 +12,7 @@ import type { RunState } from '../checkpoint/fold.ts';
 import { reviewValueOf, type FindingValue, type ValueFacts } from '../checkpoint/value-state.ts';
 import { holds } from '../related/names.ts';
 import { shownCommitLength, sourceSpan } from '../related/scope.ts';
-import { closedText, sentenceText } from './markdown.ts';
+import { closedText, inlineText, sentenceText } from './markdown.ts';
 import { valueSentences, type Severity } from './vocabulary.ts';
 
 /** What the review value means, once in the report, before the first block with the field; code read the part `response`, and no worker judged the size of the response (PD22 of the review value of a finding). */
@@ -33,8 +33,10 @@ function placeOf(source: StatementSource, quote: string, title: string | null): 
 /** The added information in its sentence: with the basis when the change states nothing, and with the statement as code and its source in place of the basis when it does. */
 function addedInformationWords(given: ValueFacts['addedInformation'], title: string | null, told: (text: string) => string): string {
   if (given.value === 'not-stated') return `${valueSentences.addedInformation['not-stated']} ${told(given.basis)}`;
+  // The record keeps the quote as the model gave it; the report shows it on one line, with no blanks at its ends.
+  const shown = inlineText(given.quote).trim();
   // A quote that ends a sentence keeps its own stop, as `sentenceText` reads it.
-  const span = `${sourceSpan(given.quote)}${sentenceText(given.quote) === given.quote ? '' : '.'}`;
+  const span = `${sourceSpan(shown)}${sentenceText(shown) === shown ? '' : '.'}`;
   return valueSentences.addedInformation[given.older ? 'already-stated-before' : 'already-stated'](placeOf(given.source, given.quote, title), span);
 }
 

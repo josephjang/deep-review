@@ -127,8 +127,23 @@ describe('the field of the review value in the block of a finding (R11, Table 7)
     const refused = fieldOf(refusing('the file docs/`a.md does not contain the quote').fold())!;
     assert.ok(refused.endsWith('the file docs/\\`a.md does not contain the quote.'), refused);
     assert.equal(closedText('a `b` \\` c ` d'), 'a `b` \\` c \\` d', 'a code span and an escaped tick stay as they are');
-    // A quote that ends a sentence has no second stop.
-    assert.ok(fieldOf(valued({ addedInformation: statedResult({ quote: 'It stops.' }) }).fold())!.includes(': `It stops.` The author'));
+  });
+
+  it('ends a quote with one stop, its own when it has one, whatever line breaks and blanks the recorded quote has', () => {
+    const cases: [quote: string, shown: string][] = [
+      ['It stops.', '`It stops.`'],
+      ['A free reservation\ngets no refund.', '`A free reservation gets no refund.`'],
+      ['gets no refund. ', '`gets no refund.`'],
+      ['\n  gets no refund.\n', '`gets no refund.`'],
+      ['A free reservation\ngets no refund', '`A free reservation gets no refund`.'],
+      [' gets no refund ', '`gets no refund`.'],
+    ];
+    for (const [quote, shown] of cases) {
+      const state = valued({ addedInformation: statedResult({ quote }) }).fold();
+      const field = fieldOf(state)!;
+      assert.ok(field.includes(`in the description of the pull request: ${shown} The author`), `${JSON.stringify(quote)}\nin ${field}`);
+      assert.equal(jsonOf(state, local).findings[0]!.reviewValue!.facts!.addedInformation.statement!.quote, quote, 'the JSON form keeps the quote as recorded');
+    }
   });
 
   it('writes the number of another finding and no scratch directory in a basis, as the rest of the block does', () => {
