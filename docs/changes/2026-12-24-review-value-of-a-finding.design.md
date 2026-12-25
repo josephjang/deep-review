@@ -507,7 +507,7 @@ deep-review reviewed the pull request of this change, [#181](https://github.com/
 
 The valuer got the 30 findings with the decision `fix`. It gave valid facts for each of them in its first answer, in 157 seconds and for 2.46 USD. The value was `high` for 28 findings and `low` for 2 minor findings. For these 2, the change can only limit the defect, and the evidence is in other code.
 
-The added information was `not-stated` for each finding, so this run has no statement to read for [M5](2026-12-24-review-value-of-a-finding.requirements.md#m5-quotes-that-do-not-state-the-result). Part 2 must show if the valuer finds a statement. The author did not read the 30 values at the time of this record.
+The added information was `not-stated` for each finding, so this run has no statement to read for [M5](2026-12-24-review-value-of-a-finding.requirements.md#m5-quotes-that-do-not-state-the-result). Part 2 shows if the valuer finds a statement. The author read the 30 values and agreed with each of them, so the run has no value of a person.
 
 The run did not reach the 5 cases that the test strategy names. The tests with a fake runtime are the only check of these cases.
 
@@ -515,6 +515,20 @@ A separate read of the fixes found one more defect. The time to find the first h
 
 After the fixes, `npm run lint`, `npm run typecheck`, `npm run verify` and the 2 sets of tests ran again, on the sources of the commit "chore(dist): rebuild the plugins for the linear heading check". `npm test` passed with 5753 tests: 5740 passed, 13 were skipped and none failed. The contract test passed with 192 tests and no failure. Lint and typecheck also passed at each commit of the fixes.
 
-### The other acceptance runs (parts 2, 4 and 5 of R18)
+### The replays of the valuer (part 2 of R18)
 
-These runs did not start yet.
+`npm run replay-valuer` ran the valuer 2 times on each of 6 recorded runs of pull requests, with the engine of the commit "docs(changes): record the review of the review value's pull request". Three runs are reviews of this repository: #146, #171 and #177 (runs `00161e91`, `95916e7c` and `fe6cde91`). Three runs are reviews of pull requests in test repositories (runs `309cf145`, `08316fb3` and `59e36115`). Earlier engines recorded the 6 runs, and none of them has a valuer of its own. The author keeps the records and the answers outside the repository.
+
+The replay of #146 used Codex, and the other 5 used Claude Code. Each of the 12 answers gave valid facts for each finding of its run. One answer took between 17 and 113 seconds. The 10 answers of Claude Code cost 5.66 USD. Codex gives no cost.
+
+For [M3](2026-12-24-review-value-of-a-finding.requirements.md#m3-the-same-finding-in-2-answers-of-the-valuer), the 6 runs have 52 findings: 6 critical, 5 major and 41 minor. The review value differs between the 2 answers for one finding, which is minor. The added information differs for 3 findings, 2 critical and one minor. The part `check` of the action cost differs for 3 minor findings. The actionability differs for none.
+
+The 104 values of the 2 answers are 93 `high` and 11 `low`, and each `low` is on a minor finding. Thus the 2 sets of counts of `value-of` have the same critical and major requests for each of these runs.
+
+For [M5](2026-12-24-review-value-of-a-finding.requirements.md#m5-quotes-that-do-not-state-the-result), 5 of the 104 answers for a finding are `already-stated`, on 4 different findings. For 3 of these 4 findings, only one of the 2 answers is `already-stated`. Two quotes come from the description of a pull request, one from a commit message and 2 from documents. No quote comes from a test or a comment, and no file had one of the quotes before the change.
+
+The author read the 5 quotes, and one of them does not state the result. That quote is a line of a skill, which is the line that the finding is about. The other quote for the same finding has the same words from a design document, and it states the result.
+
+### The other acceptance runs (parts 4 and 5 of R18)
+
+Part 5 is not necessary, because a run of part 2 used Codex. Part 4 did not start. The merge does not wait for it, and a later commit adds its counts.
