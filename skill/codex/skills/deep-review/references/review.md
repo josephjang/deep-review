@@ -72,10 +72,10 @@
    and do not wait for an answer. A user who sees a wrong scope stops the
    review before it has spent much; until its fixes phase the run has
    edited nothing. When the user stops it because its scope is wrong,
-   close it with `abandon --reason <text>` before you run the corrected
-   request, so that the next review starts a new run rather than resume
-   this one. When `config show` exits with code 2, show stderr verbatim
-   and stop, as step 7 says for a refusal.
+   end its command, then `abandon` it as this SKILL.md says, before you
+   run the corrected request, so that the next review starts a new run
+   rather than resume this one. When `config show` exits with code 2,
+   show stderr verbatim and stop, as step 7 says for a refusal.
 
    Run the review from the repository, with the longest timeout you can,
    and wait for it to exit:

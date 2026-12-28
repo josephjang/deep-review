@@ -78,4 +78,8 @@ The skill names `/stop` and the behavior of an interrupted turn. Codex can chang
 
 ## Verification
 
-No checks have run yet.
+`npm run check` passes on Linux with the change: 5,754 tests, 5,741 pass, no failure, and 13 tests are skipped. `npm run verify` passes. The tests of the skill texts in `test/skills.test.ts` read the order in both skills, and the 3 requirements in the Codex `SKILL.md`. They also check that each file of the Codex skill stays below its limit of bytes: `SKILL.md` has 4,432 and `references/review.md` has 7,977.
+
+Tests that existed before show the behavior of the engine on which the text relies. `test/cli.test.ts` shows that `abandon` refuses a run that another process holds, that the refusal gives the process id, and that `abandon` closes the run after the release. `test/review/lock.test.ts` shows that a real SIGTERM releases the lock. The source of Codex gives "stop all background terminals" as the description of `/stop`.
+
+No session of the interactive `codex` ran with the new text. Thus no real run shows yet that a model follows it after Esc.

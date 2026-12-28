@@ -63,3 +63,14 @@ skill's name, never post to the pull request another way, and never
 edit the code yourself: no `git commit`, no amend, no push. The same
 `main.mjs` with `status` in place of `review` prints the state of the
 active run, and with `abandon --reason <text>` closes it.
+
+To stop a review, end its command before you run `abandon`, since
+`abandon` refuses a run whose engine still runs. A turn that the user
+interrupted, as with Esc, leaves the command running as a background
+terminal: interrupt it there, and wait until it has exited. If you
+cannot reach it, run `abandon`: its `lock-held` refusal names the
+engine by its process id. Step 7 does not stop you here: when that
+process is the `main.mjs` of this review, end it with `kill <pid>`, on
+Windows with `taskkill /PID <pid> /T /F`, and once it has exited run
+`abandon` again. If you cannot end it, ask the user to do so with
+`/stop`, which ends every background terminal of the session.
