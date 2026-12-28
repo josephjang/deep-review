@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { constants } from 'node:os';
 import { resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { engineBundleName, engineDirectoryName } from '../src/build/bundle.ts';
@@ -244,7 +245,7 @@ describe('the skill texts', () => {
         assert.match(step3, /Then, in the same reply, start the review at once;\s+the message does not end your turn: do not ask the user to confirm,\s+and do not wait for an answer\./);
         assert.match(step3, /A user who sees a wrong scope stops the\s+review/);
         // A stopped run stays active, and the next review would resume it with the wrong scope.
-        // Esc leaves the engine running, so this abandon can meet lock-held; the Codex skill does not say to end it first: https://github.com/josephjang/deep-review/issues/76
+        // Esc leaves the engine running, and abandon ends it itself (R1, R8 of an abandon that ends the engine).
         assert.match(step3, /When the user stops it because its scope is wrong,\s+close it with `abandon --reason <text>` before you run the corrected\s+request, so that the next review starts a new run rather than resume\s+this one\./);
       } else {
         // The message comes after the review starts, as the last text of the turn, where the model writes text and not its thinking (R13, PD10 of the questions in the chat).
@@ -256,9 +257,11 @@ describe('the skill texts', () => {
         assert.match(step3, /The user does not see the commands' output, so this message is where\s+they see the scope: copy the lines you kept into a code block,\s+character for character, and below it say whether the run fixes\./);
         assert.match(step3, /For an active run, say that the\s+review continues that run with the scope and the settings it recorded\s+and ignores the scope flags\. Then end the turn: the review goes on,\s+and when it exits you go on with step 4\./);
         assert.doesNotMatch(step3, /before your next tool call|in the same reply/);
-        // abandon refuses a run whose engine holds its lock, so the background command stops first.
-        assert.match(step3, /When\s+the user stops it because its scope is wrong, stop the background\s+command first, since `abandon` refuses a run whose engine still runs;\s+then close the run with `abandon --reason <text>` before you run the\s+corrected request, so that the next review starts a new run rather\s+than resume this one\./);
-        assert.ok(read('src/review/lock.ts').includes('is running run'), 'abandon refuses a run another engine holds');
+        // The background command stops first, since abandon finds no run to close while a review has none yet (PD5 of an abandon that ends the engine).
+        assert.match(step3, /When\s+the user stops it because its scope is wrong, stop the background\s+command first, which also ends a review that has no run yet;\s+then close the run with `abandon --reason <text>` before you run the\s+corrected request, so that the next review starts a new run rather\s+than resume this one\./);
+        // That refusal exits 1, which step 8 would stop on, so the step says to go on to the corrected request.
+        assert.match(step3, /When `abandon` exits with code 1 and says\s+`no active run to abandon`, the stop ended a review that had no run\s+yet: step 8 does not stop you there; go on to the corrected request\./);
+        assert.ok(read('src/command.ts').includes("'no active run to abandon'"), 'abandon refuses when there is no run');
       }
       // The lines the skill names are lines status prints, and the resume is the one the engine logs.
       const command = read('src/command.ts');
@@ -455,7 +458,7 @@ describe('the skill texts', () => {
       // Step 3's first sentence ends here with `exit:`; the Codex skill goes on, on that line, with where engine/main.mjs is, so the shared text wraps apart only here.
       '   repository and wait for it to exit:\n',
       // The review starts in the background first, and the message with the scope ends the turn (R13 of the questions in the chat).
-      '   When `config show` exits with code 2, show stderr verbatim and stop,\n   as step 7 says for a refusal. When it exits 0, keep its `Scope:` line\n   and the `budget.usd` line under its `Settings:` for the message below.\n   When `status` prints a `Run ` line instead, that run is active and the\n   review below resumes it: run no `config show`, and keep the `Run `,\n   `Scope:` and `Settings:` lines of `status` for the message below.\n\n   Then start the review at once, from the repository, as a background\n   shell command with the longest timeout you can: do not ask the user\n   to confirm, and do not wait for an answer.\n\n   node "${CLAUDE_PLUGIN_ROOT}/engine/main.mjs" review --runtime claude <scope flags> [--fix]\n\n   Once it runs, write the user a message as the last text of this turn.\n   The user does not see the commands\' output, so this message is where\n   they see the scope: copy the lines you kept into a code block,\n   character for character, and below it say whether the run fixes. For\n   a fix run, also say that the engine\'s workers will edit the working\n   tree, that it runs the check commands it chose from the repository,\n   and that the run commits nothing. For an active run, say that the\n   review continues that run with the scope and the settings it recorded\n   and ignores the scope flags. Then end the turn: the review goes on,\n   and when it exits you go on with step 4.\n   A user who sees a wrong scope stops the review before it has spent\n   much; a run that reviews edits nothing until its fixes phase. When\n   the user stops it because its scope is wrong, stop the background\n   command first, since `abandon` refuses a run whose engine still runs;\n   then close the run with `abandon --reason <text>` before you run the\n   corrected request, so that the next review starts a new run rather\n   than resume this one.\n\n',
+      '   When `config show` exits with code 2, show stderr verbatim and stop,\n   as step 7 says for a refusal. When it exits 0, keep its `Scope:` line\n   and the `budget.usd` line under its `Settings:` for the message below.\n   When `status` prints a `Run ` line instead, that run is active and the\n   review below resumes it: run no `config show`, and keep the `Run `,\n   `Scope:` and `Settings:` lines of `status` for the message below.\n\n   Then start the review at once, from the repository, as a background\n   shell command with the longest timeout you can: do not ask the user\n   to confirm, and do not wait for an answer.\n\n   node "${CLAUDE_PLUGIN_ROOT}/engine/main.mjs" review --runtime claude <scope flags> [--fix]\n\n   Once it runs, write the user a message as the last text of this turn.\n   The user does not see the commands\' output, so this message is where\n   they see the scope: copy the lines you kept into a code block,\n   character for character, and below it say whether the run fixes. For\n   a fix run, also say that the engine\'s workers will edit the working\n   tree, that it runs the check commands it chose from the repository,\n   and that the run commits nothing. For an active run, say that the\n   review continues that run with the scope and the settings it recorded\n   and ignores the scope flags. Then end the turn: the review goes on,\n   and when it exits you go on with step 4.\n   A user who sees a wrong scope stops the review before it has spent\n   much; a run that reviews edits nothing until its fixes phase. When\n   the user stops it because its scope is wrong, stop the background\n   command first, which also ends a review that has no run yet;\n   then close the run with `abandon --reason <text>` before you run the\n   corrected request, so that the next review starts a new run rather\n   than resume this one. When `abandon` exits with code 1 and says\n   `no active run to abandon`, the stop ended a review that had no run\n   yet: step 8 does not stop you there; go on to the corrected request.\n\n',
       // Codex reports no cost, so it has no run budget (R17 of resumable runs).
       '   A fix run that the run budget stopped continues the same way: run the\n   same command with `--budget-usd` above the spend that the engine names,\n   and it reviews nothing again.\n',
       '   When stderr has a line that says the run budget stopped the fix pass,\n   show that line to the user as printed and offer to run the command it\n   names.\n',
@@ -474,6 +477,8 @@ describe('the skill texts', () => {
       'Most of this skill is in 4 reference files in `references/`, in this\nskill\'s directory, the one that holds this SKILL.md. In a reference\nfile, "this skill\'s directory" is that directory and "this SKILL.md" is\nthis file, and each rule of this file applies to its commands. Before\nthe first command of the engine, for any request, read\n`references/review.md` to its end, unless its text is in front of you\nnow. Then read each other file of the request below to its end, with\nthe same condition:\n\n- to start, resume, fix or stop a review, or to run `status` or\n  `abandon`: only `references/review.md`\n- to show the active run\'s result, one\n  finding, the brief, the fixes or the statistics with `report`\n  without selecting a run: only `references/review.md`\n- a report request that names a run or asks about a finished run:\n  `references/other-requests.md` in addition to `references/review.md`,\n  including its `--run` selection and `status --all` discovery rules\n- to commit the fixes, or to record an answer or the user\'s grade of\n  the risk: `references/answers.md`\n- a `check-unavailable` blocker: `references/check-unavailable.md` and\n  `references/other-requests.md`\n- a finished run, a post of the review on the pull request, or the\n  configuration: `references/other-requests.md`\n\nIf a required installed skill resource, such as a reference file or\n`engine/main.mjs`, does not exist, tell the user to start the skill\nagain with `$deep-review:deep-review`, and stop. This rule does not apply\nto configuration files that the requested operation creates: follow\nthe `config init` instructions even when those files do not exist.\n\n',
       '   as the configuration paragraph of this skill says, set its `checks.<kind>`\n',
       'Never review, fix, revert or commit the change another way under this\nskill\'s name, never post to the pull request another way, and never\nedit the code yourself: no `git commit`, no amend, no push. The same\n`main.mjs` with `status` in place of `review` prints the state of the\nactive run, and with `abandon --reason <text>` closes it.\n',
+      // The Claude skill stops its background command first, in step 3; a new Codex session cannot reach the command, so abandon ends the engine (R8, PD5 of an abandon that ends the engine).
+      '\nRun `abandon --reason <text>` when the scope is wrong or the user wants\nthe run closed. It ends the engine of the run itself, also one that an\ninterrupted turn left running, so end no process yourself. The review\ncommand then exits with code 143, and step 8 does not stop you there.\nWhen `abandon` finds no active run while the review command still runs,\nthat review has no run yet: wait until `status` shows it, then run\n`abandon` again. After a pause, leave the run active: the same review\ncommand continues it.\n',
     ],
   };
 
@@ -573,6 +578,16 @@ describe('the split of the Codex skill', () => {
     assert.match(text, /^7\. Exit code 2: the run is blocked or was refused/m);
     assert.match(text, /^8\. Any other exit code: show stderr verbatim and stop\.$/m);
     assert.doesNotMatch(text, /node "/, 'SKILL.md has no command of the engine, so the model reads review.md or runs nothing');
+  });
+
+  it('says in SKILL.md when to run abandon, and names no process to end (R8 of an abandon that ends the engine)', () => {
+    const text = read(codexSkillPath);
+    assert.match(text, /Run `abandon --reason <text>` when the scope is wrong or the user wants\s+the run closed\. It ends the engine of the run itself/);
+    // The code the review command exits with is the one the engine ends with on a request.
+    assert.match(text, /exits with code 143/);
+    assert.equal(128 + constants.signals.SIGTERM, 143);
+    assert.ok(read('src/review/controller.ts').includes("exitBySignal('SIGTERM')"));
+    for (const file of [codexSkillPath, ...referenceFiles.map((name) => `${referencesDirectory}/${name}`)]) assert.doesNotMatch(read(file), /\bkill\b|taskkill|\/stop\b|\/ps\b|process id/, file);
   });
 
   it('routes named and finished-run reports through run selection in addition to review.md', () => {

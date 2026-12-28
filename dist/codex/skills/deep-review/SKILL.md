@@ -63,3 +63,12 @@ skill's name, never post to the pull request another way, and never
 edit the code yourself: no `git commit`, no amend, no push. The same
 `main.mjs` with `status` in place of `review` prints the state of the
 active run, and with `abandon --reason <text>` closes it.
+
+Run `abandon --reason <text>` when the scope is wrong or the user wants
+the run closed. It ends the engine of the run itself, also one that an
+interrupted turn left running, so end no process yourself. The review
+command then exits with code 143, and step 8 does not stop you there.
+When `abandon` finds no active run while the review command still runs,
+that review has no run yet: wait until `status` shows it, then run
+`abandon` again. After a pause, leave the run active: the same review
+command continues it.

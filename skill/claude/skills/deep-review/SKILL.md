@@ -91,10 +91,12 @@ Bash tool from then on.
    A user who sees a wrong scope stops the review before it has spent
    much; a run that reviews edits nothing until its fixes phase. When
    the user stops it because its scope is wrong, stop the background
-   command first, since `abandon` refuses a run whose engine still runs;
+   command first, which also ends a review that has no run yet;
    then close the run with `abandon --reason <text>` before you run the
    corrected request, so that the next review starts a new run rather
-   than resume this one.
+   than resume this one. When `abandon` exits with code 1 and says
+   `no active run to abandon`, the stop ended a review that had no run
+   yet: step 8 does not stop you there; go on to the corrected request.
 
    A review takes many minutes, a fix run longer. Do not poll the
    ledger, read the checkpoint or inspect the workers while it runs; the
