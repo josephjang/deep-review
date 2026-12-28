@@ -124,4 +124,8 @@ An engine can see the request just before `abandon` removes it at the limit. The
 
 ## Verification
 
-No checks have run yet.
+`npm run check`, `npm run verify` and the contract test of resumable runs pass on Linux with the change. CI runs all of them on Linux, macOS and Windows.
+
+`test/abandon.test.ts` runs real commands on fake workers. One review runs a finder and one runs a fixer when `abandon` asks them to end. In both, the engine exits with code 143, the held worker and its child process end, and the run is closed. The edit of an earlier fixer stays in the tree, and `abandon` says so. The same file covers a holder that does not end, a review without the request such as the pass of an `answer`, an old request, the wait for the start lock, and a run of another worktree. No test signals the engine, so the result on Windows comes from the request.
+
+The tests in "Problem" used the interactive `codex` 0.180.0 on Linux. A prototype of this solution also ran there: in a new session, one `abandon` closed the run, in 1 of 1 tries. No session of Codex ran with the final engine and the final text of the skill yet. The author repeats those tests on the final head of the pull request. No session of Codex ran on Windows.
