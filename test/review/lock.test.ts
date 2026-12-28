@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { ReviewRefusedError } from '../../src/review/errors.ts';
-import { acquireRunLock, acquireStartLock, holderPath, lockHolder, lockPath, releaseOnExit, startLockPath } from '../../src/review/lock.ts';
+import { acquireRunLock, acquireStartLock, endRequestPath, holderPath, isLockHeld, lockHolder, lockPath, onEndRequest, releaseOnExit, startLockPath, takeRunLockByRequest, waitForLock } from '../../src/review/lock.ts';
 import { blockerActions } from '../../src/review/vocabulary.ts';
-import { until } from '../helpers/launcher.ts';
+import { sleep, until } from '../helpers/launcher.ts';
 
 const lockHeld = (pattern: RegExp) => (error: unknown): boolean => error instanceof ReviewRefusedError && error.code === 'lock-held' && pattern.test(error.message);
 
@@ -216,6 +216,113 @@ describe('releasing the run lock however the engine ends', { timeout: 60_000 }, 
     const { code } = await holder.closed;
     assert.equal(code, 143);
     assert.equal(lockHolder(lockPath(root, 'r1')), null, 'the signal listener released the lock and removed the side file');
+    assert.equal(runLockFree(root, 'r1'), true);
+  });
+});
+
+describe('a request to end beside the run lock (R1 to R5 of an abandon that ends the engine)', { timeout: 60_000 }, () => {
+  let root: string;
+  beforeEach(() => {
+    root = realpathSync.native(mkdtempSync(join(tmpdir(), 'deep-review-lock-')));
+  });
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('asks a holder that looks for the request, takes the lock once it is let go, and removes the request', async () => {
+    let ends = 0;
+    const release = onEndRequest(root, 'r1', acquireRunLock(root, 'r1'), () => {
+      ends += 1;
+      release();
+    });
+    let asked = 0;
+    const taken = await takeRunLockByRequest(root, 'r1', 30_000, () => {
+      asked += 1;
+    });
+    assert.deepEqual({ asked, ends }, { asked: 1, ends: 1 });
+    assert.equal(lockHolder(lockPath(root, 'r1')), process.pid);
+    assert.equal(existsSync(endRequestPath(root, 'r1')), false);
+    taken();
+  });
+
+  it('asks nobody when the lock is free', async () => {
+    const taken = await takeRunLockByRequest(root, 'r1', 0, () => assert.fail('the lock is free'));
+    taken();
+  });
+
+  it('counts only a lock-held refusal as one to wait out', () => {
+    assert.equal(isLockHeld(new ReviewRefusedError('held', 'lock-held')), true);
+    assert.equal(isLockHeld(new ReviewRefusedError('not a lock', null)), false);
+    assert.equal(isLockHeld(new ReviewRefusedError('other', 'scope-empty')), false);
+    assert.equal(isLockHeld(Object.assign(new Error('held'), { code: 'lock-held' })), false);
+    assert.equal(isLockHeld(undefined), false);
+  });
+
+  it('gives at once, and asks nobody, a refusal that is not lock-held', async () => {
+    acquireRunLock(root, 'r1')();
+    writeFileSync(lockPath(root, 'r1'), '12345\n');
+    const notALock = (error: unknown): boolean => error instanceof ReviewRefusedError && error.code === null && /r1\.lock is not a lock this engine made/.test(error.message);
+    const started = performance.now();
+    await assert.rejects(waitForLock(() => acquireRunLock(root, 'r1'), 30_000), notALock);
+    await assert.rejects(takeRunLockByRequest(root, 'r1', 30_000, () => assert.fail('nobody holds the lock')), notALock);
+    assert.ok(performance.now() - started < 10_000, 'neither waited for the deadline');
+    assert.equal(existsSync(endRequestPath(root, 'r1')), false);
+  });
+
+  it('gives the refusal of a holder that looks for no request, and removes the request', async () => {
+    const release = acquireRunLock(root, 'r1');
+    try {
+      await assert.rejects(takeRunLockByRequest(root, 'r1', 200, () => assert.equal(existsSync(endRequestPath(root, 'r1')), true)), lockHeld(/is running run r1/));
+      assert.equal(existsSync(endRequestPath(root, 'r1')), false);
+    } finally {
+      release();
+    }
+  });
+
+  it('gives the lock it took though the request cannot be removed', async () => {
+    const release = acquireRunLock(root, 'r1');
+    const request = endRequestPath(root, 'r1');
+    // A directory with an entry in place of the request, which the removal refuses as Windows refuses a file another process holds open.
+    const taken = await takeRunLockByRequest(root, 'r1', 30_000, () => {
+      rmSync(request);
+      mkdirSync(request);
+      writeFileSync(join(request, 'entry'), '');
+      release();
+    });
+    assert.equal(lockHolder(lockPath(root, 'r1')), process.pid);
+    taken();
+    assert.equal(runLockFree(root, 'r1'), true);
+  });
+
+  it('removes the request when a signal ends the asking process during its wait, so the holder is not ended after all', async () => {
+    const release = acquireRunLock(root, 'r1');
+    try {
+      const lock = pathToFileURL(resolve(import.meta.dirname, '../../src/review/lock.ts')).href;
+      // The signal's event is emitted by the process itself, which is how a Windows console's Ctrl-C reaches it.
+      const code = [
+        `import { takeRunLockByRequest } from ${JSON.stringify(lock)};`,
+        `await takeRunLockByRequest(${JSON.stringify(root)}, 'r1', 30_000, () => setTimeout(() => process.emit('SIGINT', 'SIGINT'), 50));`,
+      ].join('\n');
+      const child = spawn(process.execPath, ['--input-type=module', '-e', code], { stdio: ['ignore', 'ignore', 'inherit'] });
+      const exitCode = await new Promise<number | null>((done) => child.once('close', done));
+      assert.equal(exitCode, 130);
+      assert.equal(existsSync(endRequestPath(root, 'r1')), false, 'the signal listener removed the request');
+    } finally {
+      release();
+    }
+  });
+
+  it('removes a request left for an earlier holder, and looks for none once released', async () => {
+    acquireRunLock(root, 'r1')();
+    writeFileSync(endRequestPath(root, 'r1'), '');
+    let ends = 0;
+    const release = onEndRequest(root, 'r1', acquireRunLock(root, 'r1'), () => (ends += 1));
+    assert.equal(existsSync(endRequestPath(root, 'r1')), false);
+    await sleep(500);
+    release();
+    writeFileSync(endRequestPath(root, 'r1'), '');
+    await sleep(500);
+    assert.equal(ends, 0);
     assert.equal(runLockFree(root, 'r1'), true);
   });
 });

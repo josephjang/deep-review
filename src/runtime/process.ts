@@ -370,6 +370,13 @@ class LiveProcesses {
     for (const child of this.#children) killTreeNow(child);
   }
 
+  /** Kill every live tree and count none as live any more, so the exit that follows does not kill them again. */
+  endAll(): void {
+    this.#killAll();
+    this.#children.clear();
+    if (this.#listening) this.#listen(false);
+  }
+
   readonly #onExit = (): void => {
     this.#killAll();
   };
@@ -416,6 +423,16 @@ export function superviseChild(child: ChildProcess): void {
     // After a successful spawn an error (a failed kill) is not the end; 'close' still follows.
     if (child.pid === undefined) release();
   });
+}
+
+/**
+ * End every process under supervision with its tree, now, for an engine
+ * that ends itself next (R2 of an abandon that ends the engine): called
+ * before the run's lock is released, so whoever takes the lock meets no
+ * worker still at work in the tree.
+ */
+export function endSupervised(): void {
+  live.endAll();
 }
 
 /** What a tree kill did. */

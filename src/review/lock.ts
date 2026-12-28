@@ -24,11 +24,19 @@
  * lock is taken and removed before it is released, so it is best effort:
  * absent for an instant after a take, and stale after a hard kill until
  * the next holder writes its own.
+ *
+ * Beside a run's lock, `<lock>.end` is a request to the holder to end (R1
+ * of an abandon that ends the engine): `abandon` writes it and waits for
+ * the lock (`takeRunLockByRequest`), and the `review` command looks for it
+ * while it holds the lock (`onEndRequest`). A file rather than a signal,
+ * since Windows delivers no SIGTERM and a sandbox can hide the engine's
+ * process, while whoever can take the lock can write beside it.
  */
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { constants } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { setTimeout as delay } from 'node:timers/promises';
 import { blockerActions } from './vocabulary.ts';
 import { ReviewRefusedError } from './errors.ts';
 
@@ -52,6 +60,11 @@ export function lockPath(checkpointRoot: string, runId: string): string {
 /** The side file beside the lock at `path` that names its holder's pid. */
 export function holderPath(path: string): string {
   return `${path}.pid`;
+}
+
+/** The side file beside the run's lock that asks its holder to end. */
+export function endRequestPath(checkpointRoot: string, runId: string): string {
+  return `${lockPath(checkpointRoot, runId)}.end`;
 }
 
 /**
@@ -145,6 +158,93 @@ function acquireLock(path: string, holding: string): ReleaseLock {
   return release;
 }
 
+/** How often an engine looks for a request to end, and how often a command that waits for a lock tries to take it. */
+const requestPollMs = 200;
+const lockPollMs = 100;
+
+/**
+ * Call `end` once when a request to end appears beside the run's lock,
+ * which the caller holds (R2 of an abandon that ends the engine), until the
+ * returned release lets the lock go. A request already there when the watch
+ * starts was left for an earlier holder, by an `abandon` killed hard while
+ * it waited or whose removal failed, and is removed (R5): `abandon` writes
+ * one under the start lock, which the caller holds from before it took the
+ * run's lock, so none of the present can be there yet. The timer keeps no
+ * process running.
+ */
+export function onEndRequest(checkpointRoot: string, runId: string, release: ReleaseLock, end: () => void): ReleaseLock {
+  const request = endRequestPath(checkpointRoot, runId);
+  try {
+    rmSync(request, { force: true });
+  } catch (error) {
+    release();
+    throw error;
+  }
+  const timer = setInterval(() => {
+    if (!existsSync(request)) return;
+    clearInterval(timer);
+    end();
+  }, requestPollMs);
+  timer.unref();
+  return () => {
+    clearInterval(timer);
+    release();
+  };
+}
+
+/** Whether `error` is the refusal of a lock another engine holds, the one refusal that a later try can get past. */
+export function isLockHeld(error: unknown): boolean {
+  return error instanceof ReviewRefusedError && error.code === 'lock-held';
+}
+
+/** Take a lock with `acquire`, trying again while another engine holds it, and give its refusal once `waitMs` have passed. */
+export async function waitForLock(acquire: () => ReleaseLock, waitMs: number): Promise<ReleaseLock> {
+  const deadline = performance.now() + waitMs;
+  for (;;) {
+    try {
+      return acquire();
+    } catch (error) {
+      if (!isLockHeld(error) || performance.now() >= deadline) throw error;
+    }
+    await delay(lockPollMs);
+  }
+}
+
+/**
+ * Take the run's lock, asking an engine that holds it to end (R1, R4 of an
+ * abandon that ends the engine): the request is written beside the lock,
+ * `asked` is called, and the lock is tried for `waitMs`. A holder that does
+ * not end by then, one that looks for no request, keeps the lock, and the
+ * `lock-held` refusal is given as `acquireRunLock` gives it. The request is
+ * removed either way, and also when a signal or an exit ends this process
+ * while it waits. The caller holds the start lock, so no later engine takes
+ * the run meanwhile.
+ */
+export async function takeRunLockByRequest(checkpointRoot: string, runId: string, waitMs: number, asked: () => void): Promise<ReleaseLock> {
+  const acquire = (): ReleaseLock => acquireRunLock(checkpointRoot, runId);
+  try {
+    return acquire();
+  } catch (error) {
+    if (!isLockHeld(error)) throw error;
+  }
+  const request = endRequestPath(checkpointRoot, runId);
+  writeFileSync(request, '');
+  // Removed also when a signal or an exit ends this process during the wait, so a cancelled abandon does not end the holder after all.
+  const removeRequest = releaseOnExit(() => {
+    try {
+      rmSync(request, { force: true });
+    } catch {
+      // A failed removal does not replace the lock taken or the refusal: a request left over ends no later engine, since a review removes it when it takes the lock (R5).
+    }
+  });
+  try {
+    asked();
+    return await waitForLock(acquire, waitMs);
+  } finally {
+    removeRequest();
+  }
+}
+
 /**
  * The signals that end the engine by default: those the launcher hooks on
  * POSIX (src/runtime/process.ts), and on Windows the console's Ctrl-C,
@@ -152,8 +252,8 @@ function acquireLock(path: string, holding: string): ReleaseLock {
  */
 const endingSignals: readonly NodeJS.Signals[] = process.platform === 'win32' ? ['SIGINT', 'SIGBREAK', 'SIGHUP'] : ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT'];
 
-/** End the process as the signal would have, after the lock is released: the conventional 128 + its number, running the exit listeners that kill the workers' trees. */
-function exitBySignal(signal: NodeJS.Signals): void {
+/** End the process as the signal would have, with the conventional 128 + its number. The exit then runs the exit listeners that are left, which release a lock still held and kill the trees of workers still tracked. */
+export function exitBySignal(signal: NodeJS.Signals): void {
   process.exit(128 + (constants.signals[signal] as number | undefined ?? 0));
 }
 

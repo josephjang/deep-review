@@ -342,7 +342,14 @@ of the checkpoint, newest first, each with the first eight characters
 of its id, its state, its scope and the copy of its current report,
 and counts the others; `status --all --every` lists every run. Both
 count the runs this engine cannot read, which a newer one lists.
-`deep-review abandon --reason <text>` closes an active or blocked run.
+`deep-review abandon --reason <text>` closes an active or blocked run
+of this worktree, and with `--run <id>` a run of any worktree of the
+repository. While a `review` runs it, `abandon` first asks that engine
+to end, waits up to 30 seconds for it, and then closes the run; the
+review ends its workers and exits with code 143. A `commit`, an
+`answer` or a `publish` is not ended in the middle: `abandon` waits for
+it too, and past the limit refuses with `lock-held`. Edits that the
+fixes made stay in the working tree, which `abandon` says.
 Each command that takes `--run` takes the whole id or its first eight
 or more characters.
 The engine ships as one esbuild bundle, `engine/main.mjs`, in both

@@ -372,6 +372,9 @@ function superviseChild(child) {
     if (child.pid === void 0) release();
   });
 }
+function endSupervised() {
+  live.endAll();
+}
 function taskkillPath() {
   return join2(process.env.SystemRoot ?? process.env.windir ?? "C:\\Windows", "System32", "taskkill.exe");
 }
@@ -426,6 +429,12 @@ var init_process = __esm({
       }
       #killAll() {
         for (const child of this.#children) killTreeNow(child);
+      }
+      /** Kill every live tree and count none as live any more, so the exit that follows does not kill them again. */
+      endAll() {
+        this.#killAll();
+        this.#children.clear();
+        if (this.#listening) this.#listen(false);
       }
       #onExit = () => {
         this.#killAll();
@@ -35193,10 +35202,11 @@ var init_fix_events = __esm({
 });
 
 // src/review/lock.ts
-import { mkdirSync as mkdirSync6, readFileSync as readFileSync14, rmSync as rmSync5, writeFileSync as writeFileSync6 } from "node:fs";
+import { existsSync as existsSync7, mkdirSync as mkdirSync6, readFileSync as readFileSync14, rmSync as rmSync5, writeFileSync as writeFileSync6 } from "node:fs";
 import { constants } from "node:os";
 import { join as join22 } from "node:path";
 import { DatabaseSync as DatabaseSync2 } from "node:sqlite";
+import { setTimeout as delay } from "node:timers/promises";
 function startLockPath(checkpointRoot) {
   return join22(checkpointRoot, "start.lock");
 }
@@ -35205,6 +35215,9 @@ function lockPath(checkpointRoot, runId) {
 }
 function holderPath(path) {
   return `${path}.pid`;
+}
+function endRequestPath(checkpointRoot, runId) {
+  return `${lockPath(checkpointRoot, runId)}.end`;
 }
 function lockHolder(path) {
   let text3;
@@ -35268,6 +35281,61 @@ function acquireLock(path, holding) {
   }
   return release;
 }
+function onEndRequest(checkpointRoot, runId, release, end) {
+  const request = endRequestPath(checkpointRoot, runId);
+  try {
+    rmSync5(request, { force: true });
+  } catch (error62) {
+    release();
+    throw error62;
+  }
+  const timer = setInterval(() => {
+    if (!existsSync7(request)) return;
+    clearInterval(timer);
+    end();
+  }, requestPollMs);
+  timer.unref();
+  return () => {
+    clearInterval(timer);
+    release();
+  };
+}
+function isLockHeld(error62) {
+  return error62 instanceof ReviewRefusedError && error62.code === "lock-held";
+}
+async function waitForLock(acquire, waitMs) {
+  const deadline = performance.now() + waitMs;
+  for (; ; ) {
+    try {
+      return acquire();
+    } catch (error62) {
+      if (!isLockHeld(error62) || performance.now() >= deadline) throw error62;
+    }
+    await delay(lockPollMs);
+  }
+}
+async function takeRunLockByRequest(checkpointRoot, runId, waitMs, asked) {
+  const acquire = () => acquireRunLock(checkpointRoot, runId);
+  try {
+    return acquire();
+  } catch (error62) {
+    if (!isLockHeld(error62)) throw error62;
+  }
+  const request = endRequestPath(checkpointRoot, runId);
+  writeFileSync6(request, "");
+  const removeRequest = releaseOnExit(() => {
+    try {
+      rmSync5(request, { force: true });
+    } catch {
+    }
+  });
+  try {
+    asked();
+    return await waitForLock(acquire, waitMs);
+  } finally {
+    removeRequest();
+  }
+}
 function exitBySignal(signal) {
   process.exit(128 + (constants.signals[signal] ?? 0));
 }
@@ -35288,7 +35356,7 @@ function releaseOnExit(release, end = exitBySignal) {
   for (const signal of endingSignals) process.on(signal, onSignal);
   return dispose;
 }
-var locksDirectoryName, sqliteBusy, sqliteNotADatabase, endingSignals;
+var locksDirectoryName, sqliteBusy, sqliteNotADatabase, requestPollMs, lockPollMs, endingSignals;
 var init_lock = __esm({
   "src/review/lock.ts"() {
     "use strict";
@@ -35297,6 +35365,8 @@ var init_lock = __esm({
     locksDirectoryName = "runs";
     sqliteBusy = 5;
     sqliteNotADatabase = 26;
+    requestPollMs = 200;
+    lockPollMs = 100;
     endingSignals = process.platform === "win32" ? ["SIGINT", "SIGBREAK", "SIGHUP"] : ["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT"];
   }
 });
@@ -36734,7 +36804,7 @@ var init_runtimes = __esm({
 
 // src/runtime/launcher.ts
 import { randomUUID as randomUUID3 } from "node:crypto";
-import { existsSync as existsSync7, mkdirSync as mkdirSync7, readFileSync as readFileSync15, rmSync as rmSync7, statSync as statSync7, writeFileSync as writeFileSync7 } from "node:fs";
+import { existsSync as existsSync8, mkdirSync as mkdirSync7, readFileSync as readFileSync15, rmSync as rmSync7, statSync as statSync7, writeFileSync as writeFileSync7 } from "node:fs";
 import { join as join24, resolve as resolve11 } from "node:path";
 async function runWorker(checkpoint, runId, input2, options2 = {}) {
   const invocation = parseInvocation(input2);
@@ -36915,7 +36985,7 @@ function appendFresh(checkpoint, runId, event, check2) {
   }
 }
 function readIfPresent(path) {
-  return existsSync7(path) ? readFileSync15(path) : null;
+  return existsSync8(path) ? readFileSync15(path) : null;
 }
 function truncate(error62) {
   if (error62.length <= maxErrorLength) return error62;
@@ -37168,7 +37238,7 @@ var init_claims_directories = __esm({
 
 // src/review/configuration.ts
 import { execFileSync as execFileSync2 } from "node:child_process";
-import { existsSync as existsSync8 } from "node:fs";
+import { existsSync as existsSync9 } from "node:fs";
 import { join as join25 } from "node:path";
 function unconfiguredSource(options2) {
   const values = dedicatedFlagValues({
@@ -37266,7 +37336,7 @@ function configuredLines(runId, resolved) {
     ...resolved.repository.state === "skipped" ? [`run ${runId}: the repository's file was skipped by --no-repository-config, so the run does not apply the policy of the repository`] : [],
     ...resolved.repository.edited ? [`run ${runId}: this change edits .deep-review/config.toml; the edit applies to later changes, and this review reads the file as its base holds it`] : [],
     ...resolved.ignored.map((entry) => `run ${runId}: ignored ${entry.name} in ${entry.path}: ${entry.reason}`),
-    ...tools.filter((directory) => !existsSync8(directory)).map((directory) => `run ${runId}: tools.path names ${directory}, which does not exist yet; it goes first on PATH anyway`)
+    ...tools.filter((directory) => !existsSync9(directory)).map((directory) => `run ${runId}: tools.path names ${directory}, which does not exist yet; it goes first on PATH anyway`)
   ];
 }
 function missingWords(layer, now) {
@@ -46070,7 +46140,7 @@ var init_report2 = __esm({
 });
 
 // src/review/report-copy.ts
-import { existsSync as existsSync9, mkdirSync as mkdirSync10, rmSync as rmSync10 } from "node:fs";
+import { existsSync as existsSync10, mkdirSync as mkdirSync10, rmSync as rmSync10 } from "node:fs";
 import { homedir as homedir5 } from "node:os";
 import { dirname as dirname5, join as join31 } from "node:path";
 function reportCopyPath(checkpointRoot, state) {
@@ -46097,7 +46167,7 @@ function reportInputOf(checkpoint, state, context) {
   };
 }
 function removeStaleCopy(path, runId, log) {
-  if (!existsSync9(path)) return;
+  if (!existsSync10(path)) return;
   try {
     rmSync10(path, { force: true });
     log(`run ${runId}: removed the copy of the report at ${path}, which is older than the report`);
@@ -46505,7 +46575,7 @@ var init_host = __esm({
 
 // src/related/store.ts
 import { createHash as createHash8 } from "node:crypto";
-import { existsSync as existsSync10, mkdirSync as mkdirSync11, readdirSync as readdirSync8, renameSync as renameSync5, rmSync as rmSync11, statSync as statSync8 } from "node:fs";
+import { existsSync as existsSync11, mkdirSync as mkdirSync11, readdirSync as readdirSync8, renameSync as renameSync5, rmSync as rmSync11, statSync as statSync8 } from "node:fs";
 import { join as join32 } from "node:path";
 import { DatabaseSync as DatabaseSync3 } from "node:sqlite";
 function removeLeftLocks(directory) {
@@ -46567,13 +46637,13 @@ async function renameWhenFree(from, to, rename) {
 }
 async function ensureStore(git3, checkpointRoot, identity, platform = process.platform, rename = renameSync5) {
   const path = storePath(checkpointRoot, identity);
-  if (existsSync10(path)) {
-    if (existsSync10(join32(path, "HEAD"))) return { kind: "made", path };
+  if (existsSync11(path)) {
+    if (existsSync11(join32(path, "HEAD"))) return { kind: "made", path };
     const outcome = await git3.run(path, ["rev-parse", "--git-dir"]);
     return outcome.ok ? { kind: "made", path } : { kind: "failed", outcome, what: "git rev-parse" };
   }
   return withStoreLock(checkpointRoot, identity, async () => {
-    if (existsSync10(path)) return { kind: "made", path };
+    if (existsSync11(path)) return { kind: "made", path };
     const directory = storeDirectory(checkpointRoot);
     const prefix = `${storeName(identity)}${makingInfix}`;
     mkdirSync11(directory, { recursive: true });
@@ -46767,7 +46837,7 @@ var init_citations = __esm({
 });
 
 // src/related/clones.ts
-import { existsSync as existsSync11, lstatSync as lstatSync10, readdirSync as readdirSync9, readFileSync as readFileSync17, statSync as statSync9 } from "node:fs";
+import { existsSync as existsSync12, lstatSync as lstatSync10, readdirSync as readdirSync9, readFileSync as readFileSync17, statSync as statSync9 } from "node:fs";
 import { isAbsolute as isAbsolute9, join as join33, resolve as resolve13 } from "node:path";
 function gitDirectoryOf(path) {
   const dotGit = join33(path, ".git");
@@ -46789,7 +46859,7 @@ function gitDirectoryOf(path) {
     if (named === null) return null;
     return isAbsolute9(named[1]) ? named[1] : resolve13(path, named[1]);
   }
-  const isBare = ["HEAD", "objects", "refs"].every((name) => existsSync11(join33(path, name)));
+  const isBare = ["HEAD", "objects", "refs"].every((name) => existsSync12(join33(path, name)));
   return isBare ? path : null;
 }
 function findClones(paths) {
@@ -47289,7 +47359,7 @@ var init_context_index = __esm({
 });
 
 // src/related/trees.ts
-import { existsSync as existsSync12, mkdirSync as mkdirSync13, readFileSync as readFileSync18, rmSync as rmSync13, statSync as statSync10 } from "node:fs";
+import { existsSync as existsSync13, mkdirSync as mkdirSync13, readFileSync as readFileSync18, rmSync as rmSync13, statSync as statSync10 } from "node:fs";
 import { isAbsolute as isAbsolute10, join as join35, resolve as resolve14 } from "node:path";
 function failedWith2(error62) {
   if (error62 instanceof StoreLockTimeout) return { kind: "failed", detail: "a second process used the store of the repository past the time limit of its lock" };
@@ -47326,7 +47396,7 @@ function treeGitDirectory(store, path) {
 async function removeTreeLocked(context, store, path) {
   const failed2 = removeDirectory(path, "the related tree");
   if (failed2 !== null) return failed2;
-  if (existsSync12(store)) await context.git.run(store, ["worktree", "remove", "-f", "-f", "--", path], void 0, relatedCheckoutTimeoutMs);
+  if (existsSync13(store)) await context.git.run(store, ["worktree", "remove", "-f", "-f", "--", path], void 0, relatedCheckoutTimeoutMs);
   return null;
 }
 function removeDirectory(path, what) {
@@ -47386,7 +47456,7 @@ var init_trees = __esm({
 });
 
 // src/related/run.ts
-import { existsSync as existsSync13 } from "node:fs";
+import { existsSync as existsSync14 } from "node:fs";
 var RelatedRun;
 var init_run2 = __esm({
   "src/related/run.ts"() {
@@ -47538,7 +47608,7 @@ var init_run2 = __esm({
         this.#prepared = false;
         const { checkpointRoot, runId } = this.#options;
         if (related.requested.length > 0) this.#removeContextIndex();
-        const trees = (related.named?.entries ?? []).flatMap((entry, index2) => entry.state === "accepted" ? [{ place: index2 + 1, repository: entry.repository }] : []).filter((tree) => existsSync13(treePath(checkpointRoot, runId, tree.place)) || existsSync13(storePath(checkpointRoot, tree.repository)));
+        const trees = (related.named?.entries ?? []).flatMap((entry, index2) => entry.state === "accepted" ? [{ place: index2 + 1, repository: entry.repository }] : []).filter((tree) => existsSync14(treePath(checkpointRoot, runId, tree.place)) || existsSync14(storePath(checkpointRoot, tree.repository)));
         await removeTrees(this.#trees(), trees);
       }
     };
@@ -48314,7 +48384,7 @@ async function openRun(context) {
       throw new ReviewRefusedError(`run ${found.id} is active in worktree ${found.worktree}, not ${context.worktree}; run the command there, or abandon the run with \`deep-review abandon --run ${found.id} --reason <text>\``);
     }
     if (found !== null) {
-      release = releaseOnExit(acquireRunLock(checkpoint.root, found.id));
+      release = takeRunLock(context, found.id);
       found = refoldUnderLock(checkpoint, found.id, log);
       if (found !== null && !isResumable(found)) {
         const refolded = found;
@@ -48339,7 +48409,7 @@ async function openRun(context) {
     if (found === null && fixing) {
       const chosen = chooseContinuation(runs, context, scopeRequestOf2);
       if (chosen !== null) {
-        release = releaseOnExit(acquireRunLock(checkpoint.root, chosen.id));
+        release = takeRunLock(context, chosen.id);
         const refolded = refoldUnderLock(checkpoint, chosen.id, log);
         if (refolded !== null && reviewStatus(refolded) === "complete" && refolded.review?.fix === null) {
           return { state: refolded, release, capture: null, configure: null, continuation: await continuationOf(refolded, context) };
@@ -48406,7 +48476,7 @@ async function openRun(context) {
     }
     const state = found ?? checkpoint.createRun({ worktree: context.worktree });
     if (found === null) {
-      release = releaseOnExit(acquireRunLock(checkpoint.root, state.id));
+      release = takeRunLock(context, state.id);
       log(`run ${state.id}: created`);
     }
     return { state, release, capture, configure: configure2, continuation: null };
@@ -48417,9 +48487,19 @@ async function openRun(context) {
     releaseStart();
   }
 }
+function takeRunLock(context, runId) {
+  const { root } = context.checkpoint;
+  const release = acquireRunLock(root, runId);
+  if (context.endsOnRequest !== true) return releaseOnExit(release);
+  return releaseOnExit(onEndRequest(root, runId, release, () => {
+    context.log(`run ${runId}: deep-review abandon asked this engine to end; it ends its workers and exits`);
+    endSupervised();
+    exitBySignal("SIGTERM");
+  }));
+}
 async function openContinuing(context, continuing) {
   const { checkpoint, log } = context;
-  const releaseStart = releaseOnExit(acquireStartLock(checkpoint.root));
+  const releaseStart = releaseOnExit(await waitForLock(() => acquireStartLock(checkpoint.root), continuingStartWaitMs));
   try {
     const other = activeRunAmong(readableRuns(checkpoint, log).filter((run3) => run3.id !== continuing.runId));
     if (other !== null) throw new ReviewRefusedError(`run ${other.id} is active in worktree ${other.worktree}, so run ${continuing.runId} is not continued into the fix pass beside it; let run ${other.id} finish, or abandon it with \`deep-review abandon --run ${other.id} --reason <text>\``);
@@ -48488,7 +48568,7 @@ async function reopenRun(runs, context) {
   const { checkpoint, log } = context;
   const chosen = reopenCandidate(runs, context);
   if (chosen === null) return null;
-  const release = releaseOnExit(acquireRunLock(checkpoint.root, chosen.id));
+  const release = takeRunLock(context, chosen.id);
   try {
     const run2 = refoldUnderLock(checkpoint, chosen.id, log);
     if (run2 !== null && isResumable(run2)) return { kind: "active", state: run2, release };
@@ -48695,7 +48775,7 @@ function reenterPhase(checkpoint, state, adapter, log) {
   log(`phase ${phase}: re-entered (attempt ${String(attempt)})${review2.blocker === null ? "" : `, clearing the ${review2.blocker.code} blocker`}; ${progressWords(state, adapter, Date.now())}`);
   return append(checkpoint, state, [{ kind: "phase.started", version: writtenVersion("phase.started", [phase]), payload: { phase, attempt } }]);
 }
-var differingPaths, seconds, usd3, fileCount, revisionSummary, checkLine, presurveyRulesFileNames, driftList, continuedAfterReportWords, budgetStopped, spendBound;
+var differingPaths, seconds, usd3, fileCount, revisionSummary, checkLine, presurveyRulesFileNames, driftList, continuedAfterReportWords, continuingStartWaitMs, budgetStopped, spendBound;
 var init_controller = __esm({
   "src/review/controller.ts"() {
     "use strict";
@@ -48715,6 +48795,7 @@ var init_controller = __esm({
     init_launcher();
     init_kill_marks();
     init_preflight();
+    init_process();
     init_scratch();
     init_errors8();
     init_gh();
@@ -48782,6 +48863,7 @@ var init_controller = __esm({
     presurveyRulesFileNames = ["CLAUDE.md", "CLAUDE.local.md", "AGENTS.md"];
     driftList = (found) => [...found.head === null ? [] : [`HEAD (${found.head.actual}, expected ${found.head.expected})`], ...found.files.map((file2) => `${file2.path} (${file2.outcome})`)].join(", ");
     continuedAfterReportWords = "once its report is written, this command continues it into the fix pass when its decisions send a finding to a fixer";
+    continuingStartWaitMs = 3e4;
     budgetStopped = (run2, worktree) => budgetStoppedRun(run2) && sameDirectory(run2.worktree, worktree);
     spendBound = (spendUsd) => (Math.ceil(spendUsd * 100 - 1e-9) / 100).toFixed(2);
   }
@@ -52667,7 +52749,7 @@ __export(command_exports, {
   scopeRequestOf: () => scopeRequestOf,
   usage: () => usage
 });
-import { existsSync as existsSync14, mkdirSync as mkdirSync14, writeFileSync as writeFileSync10 } from "node:fs";
+import { existsSync as existsSync15, mkdirSync as mkdirSync14, writeFileSync as writeFileSync10 } from "node:fs";
 import { dirname as dirname9, join as join38, relative as relative5, resolve as resolve16 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -53242,7 +53324,7 @@ async function configCommand(values, rest2, io) {
     const layer = chosen2[0];
     const path = layer === "repository" ? repositoryConfigFile(location.worktree) : layer === "clone" ? cloneConfigPath(location.commonDir) : operatorConfigPath(io.environment, process.platform);
     if (path === null) throw new ReviewRefusedError("the operator's file is under APPDATA, which has no value here; set it, or write the file by hand");
-    if (existsSync14(path)) throw new ReviewRefusedError(`${path} exists, and config init writes only a new file; edit it, or remove it first`);
+    if (existsSync15(path)) throw new ReviewRefusedError(`${path} exists, and config init writes only a new file; edit it, or remove it first`);
     mkdirSync14(dirname9(path), { recursive: true });
     writeFileSync10(path, initText(layer, readPolicy(values.roles ?? engineRolesRoot())), { flag: "wx" });
     io.stdout(`${path}
@@ -53284,7 +53366,7 @@ async function configCommand(values, rest2, io) {
   return 0;
 }
 function openCheckpoint(root, create) {
-  if (!create && !existsSync14(join38(root, ledgerFileName))) return null;
+  if (!create && !existsSync15(join38(root, ledgerFileName))) return null;
   return Checkpoint.open(root, { engine: engineIdentity() });
 }
 function invocationOf(values, io, worktree, commonDir) {
@@ -53355,7 +53437,8 @@ async function review(values, io, root, worktree, commonDir) {
       // Made only when the run asks GitHub about a related repository, from pass 1 as it reads the files then, with the token of the command, which no worker gets (R12 of the related repositories of a listed owner).
       github: () => githubOf(source.scopeSettings(), io, worktree),
       log: (line) => io.stderr(`${line}
-`)
+`),
+      endsOnRequest: true
     });
     return reviewEnded(outcome, io);
   } finally {
@@ -53391,7 +53474,7 @@ function status2(values, io, root, worktree) {
       });
       const copyOf = (state2) => {
         const copy2 = reportCopyPath(checkpoint.root, state2);
-        return existsSync14(copy2) ? copy2 : null;
+        return existsSync15(copy2) ? copy2 : null;
       };
       const lines = [...runListLines(runs, worktree, copyOf, values.every === true), ...unreadable === 0 ? [] : [unreadableRunsLine(unreadable)]];
       io.stdout(lines.length === 0 ? "No active run.\n" : `${lines.join("\n")}
@@ -53406,7 +53489,7 @@ function status2(values, io, root, worktree) {
     const context = copyContextOf(io, state);
     const copy = reportCopyPath(checkpoint.root, state);
     const commits = state.scope === null ? null : commitCount(worktree, state.scope.base, state.scope.head, state.scope.request.paths, state.scope.request.exclude);
-    const described = describeRun(state, context.adapter, (reference) => checkpoint.evidence.pathOf(reference), { continuation: context, reportCopy: existsSync14(copy) ? copy : null, commits });
+    const described = describeRun(state, context.adapter, (reference) => checkpoint.evidence.pathOf(reference), { continuation: context, reportCopy: existsSync15(copy) ? copy : null, commits });
     io.stdout(values.json === true ? `${JSON.stringify(described.json, null, 2)}
 ` : `${described.lines.join("\n")}
 `);
@@ -53481,20 +53564,33 @@ function report(values, io, root, worktree) {
     checkpoint.close();
   }
 }
+function requireOpen2(state) {
+  const status3 = reviewStatus(state);
+  if (status3 === "complete" || status3 === "abandoned") throw new UsageError(`run ${state.id} is ${status3}; only an active or blocked run can be abandoned`);
+}
 async function abandon(values, io, root, worktree) {
   if (values.reason === void 0 || values.reason.trim() === "") throw new UsageError("--reason <text> is required");
   const checkpoint = openCheckpoint(root, false);
   if (checkpoint === null) throw new UsageError("this repository has no checkpoint, so there is no run to abandon");
   try {
-    const releaseStart = acquireStartLock(checkpoint.root);
+    const waitMs = io.abandonWaitMs ?? defaultAbandonWaitMs;
+    const releaseStart = await waitForLock(() => acquireStartLock(checkpoint.root), waitMs);
     try {
       const found = resolveRun(checkpoint, values.run, io);
       if (found === null) throw new UsageError("no active run to abandon");
-      const release = acquireRunLock(checkpoint.root, found.id);
+      if (values.run === void 0 && !sameDirectory(found.worktree, worktree)) {
+        throw new ReviewRefusedError(`run ${found.id} is active in worktree ${found.worktree}, not ${worktree}; to close it from here, run \`deep-review abandon --run ${found.id} --reason <text>\``);
+      }
+      requireOpen2(found);
+      const release = await takeRunLockByRequest(checkpoint.root, found.id, waitMs, () => {
+        io.stderr(`run ${found.id}: an engine is running it; asked it to end, waiting up to ${String(Math.ceil(waitMs / 1e3))} s
+`);
+      });
+      let editing;
       try {
         const state = checkpoint.fold(found.id);
-        const status3 = reviewStatus(state);
-        if (status3 === "complete" || status3 === "abandoned") throw new UsageError(`run ${state.id} is ${status3}; only an active or blocked run can be abandoned`);
+        requireOpen2(state);
+        editing = state.review !== null && (state.review.phases.fixes.attempt > 0 || (state.review.fix?.revisions.length ?? 0) > 0);
         checkpoint.append(state.id, state.lastSequence, [{ kind: "run.abandoned", version: 1, payload: { reason: values.reason } }]);
         removeBaseTrees({ runId: state.id, worktree, scratch: join38(defaultScratchRoot(), checkpointScratchKey(checkpoint)), checkpointRoot: checkpoint.root, environment: io.environment, log: (line) => io.stderr(`run ${state.id}: ${line}
 `) });
@@ -53506,6 +53602,8 @@ async function abandon(values, io, root, worktree) {
       }
       io.stdout(`run ${found.id} abandoned: ${values.reason}
 `);
+      if (editing) io.stdout(`any edits its workers made stay in the working tree of ${found.worktree}, uncommitted and perhaps unfinished
+`);
       return 0;
     } finally {
       releaseStart();
@@ -53514,7 +53612,7 @@ async function abandon(values, io, root, worktree) {
     checkpoint.close();
   }
 }
-var usage, options, sourceEntry, allowed, UsageError, scopeModeFlagCount, githubName, branchNamed, answerFlagsBeside, answerOnlyFlags, notWithOrigin, notWithReviewValue, configAllowed, findingGiven;
+var usage, options, defaultAbandonWaitMs, sourceEntry, allowed, UsageError, scopeModeFlagCount, githubName, branchNamed, answerFlagsBeside, answerOnlyFlags, notWithOrigin, notWithReviewValue, configAllowed, findingGiven;
 var init_command2 = __esm({
   "src/command.ts"() {
     "use strict";
@@ -53654,6 +53752,7 @@ exit codes: 0 a report (the short form of its brief, then the path of its copy, 
       clone: { type: "boolean" },
       help: { type: "boolean", short: "h" }
     };
+    defaultAbandonWaitMs = 3e4;
     sourceEntry = fileURLToPath(new URL("./cli.ts", import.meta.url));
     allowed = {
       review: ["runtime", "executable", "executable-arg", "strong-model", "fast-model", "last-commit", "worktree", "branch", "base", "pr", "ref", "from", "to", "merge-base", "path", "concurrency", "budget-usd", "repo", "roles", "fix", "fresh", "check", "no-check", "codex-windows-sandbox", "set", "config", "no-repository-config", "help"],
