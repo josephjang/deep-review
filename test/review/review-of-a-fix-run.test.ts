@@ -3,6 +3,7 @@ import { describe, it, type TestContext } from 'node:test';
 import type { Gh } from '../../src/github/gh.ts';
 import { resolvePullRequestScope, type ScopeSource } from '../../src/review/controller.ts';
 import { ReviewRefusedError } from '../../src/review/errors.ts';
+import { acquireStartLock } from '../../src/review/lock.ts';
 import { reviewStatus } from '../../src/review/state.ts';
 import type { NamedScope } from '../../src/scope/capture.ts';
 import { fakeGhCalls, fakeGhWith, type FakeGhStep } from '../helpers/fake-gh.ts';
@@ -106,5 +107,23 @@ describe('the continuation of the same command beside another active run (R4 of 
     box.checkpoint.append(created.id, created.lastSequence, [{ kind: 'run.abandoned', version: 1, payload: { reason: 'another command' } }]);
     reportText(await box.fix('claude', { scope: pullRequestSource(box, gh) }));
     assert.notEqual(box.checkpoint.fold(reviewed.id).review!.continuedFrom, null, 'the same run, continued once the other run was abandoned');
+  });
+
+  it('waits for the start lock that another command holds, as an abandon does while it waits for the run, rather than refuse (R2 of an abandon that ends the engine)', async (t) => {
+    const box = ReviewSandbox.forTest(t, fixingScript);
+    const { gh } = fakeGhWith(t, pullRequestSteps(box));
+    let held = false;
+    // Another command takes the start lock once the read-only report is written, before the same command continues its run, and lets it go a moment later.
+    const log = (line: string): void => {
+      box.logs.push(line);
+      if (held || !/^run \S+: report written to /.test(line)) return;
+      held = true;
+      setTimeout(acquireStartLock(box.checkpoint.root), 400);
+    };
+    reportText(await box.fix('claude', { scope: pullRequestSource(box, gh), log }));
+    assert.ok(held, 'the start lock was held');
+    const runs = box.checkpoint.foldRuns();
+    assert.equal(runs.length, 1, 'no second run');
+    assert.notEqual(runs[0]!.review!.continuedFrom, null, 'the same run, continued into the fix pass');
   });
 });

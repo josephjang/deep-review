@@ -6,6 +6,7 @@ import { delimiter, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { Checkpoint, isUnreadable } from '../src/checkpoint/checkpoint.ts';
 import { locateCheckpoint } from '../src/checkpoint/locate.ts';
+import { main } from '../src/command.ts';
 import { briefJsonV12 } from '../src/review/brief-json.ts';
 import { acquireRunLock, acquireStartLock } from '../src/review/lock.ts';
 import { shortRunId } from '../src/review/runs.ts';
@@ -593,12 +594,17 @@ describe('the deep-review command', { timeout: 900_000, concurrency: sandboxConc
     box.script({ triage: { exit: 2 } });
     assert.equal((await run(box, ...claudeFlags(box, '--last-commit'))).status, 2);
     const runId = box.run().id;
-    // This test process holds the lock, as a running engine would; the command runs in a process of its own.
+    // This test process holds the lock and looks for no request to end, as an engine before that request does. The abandon runs in this process too, for a wait shorter than the command's own; SQLite refuses a second connection of one process as it refuses another process.
+    const abandonHeld = async (): Promise<Finished> => {
+      const texts = { stdout: '', stderr: '' };
+      const status = await main(['abandon', '--reason', 'stuck'], { stdout: (text) => (texts.stdout += text), stderr: (text) => (texts.stderr += text), environment: environment(box), cwd: box.repo, abandonWaitMs: 300 });
+      return { status, ...texts };
+    };
     const release = acquireRunLock(box.checkpoint.root, runId);
     try {
-      const held = await run(box, 'abandon', '--reason', 'stuck');
+      const held = await abandonHeld();
       assert.equal(held.status, 2, held.stderr);
-      assert.ok(held.stderr.startsWith(`blocked (lock-held): engine ${String(process.pid)} is running run ${runId} (lock `), held.stderr);
+      assert.ok(held.stderr.startsWith(`run ${runId}: an engine is running it; asked it to end, waiting up to 1 s\nblocked (lock-held): engine ${String(process.pid)} is running run ${runId} (lock `), held.stderr);
       assert.ok(held.stderr.endsWith('; wait for that engine to finish; the lock clears itself when its process ends\n'), held.stderr);
       const review = await run(box, ...claudeFlags(box));
       assert.equal(review.status, 2, review.stderr);
@@ -606,10 +612,10 @@ describe('the deep-review command', { timeout: 900_000, concurrency: sandboxConc
     } finally {
       release();
     }
-    // An engine between finding its run and locking it holds the start lock; abandon waits its turn too.
+    // An engine between finding its run and locking it holds the start lock; abandon waits its turn too, and asks nobody to end.
     const starting = acquireStartLock(box.checkpoint.root);
     try {
-      const held = await run(box, 'abandon', '--reason', 'stuck');
+      const held = await abandonHeld();
       assert.equal(held.status, 2, held.stderr);
       assert.ok(held.stderr.startsWith(`blocked (lock-held): engine ${String(process.pid)} is starting or ending a run in this repository`), held.stderr);
     } finally {

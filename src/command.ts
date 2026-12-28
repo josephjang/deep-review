@@ -45,7 +45,7 @@ import { ReviewRefusedError } from './review/errors.ts';
 import { githubExecutableAdvice, resolveExecutable } from './review/executable.ts';
 import type { Gh } from './github/gh.ts';
 import { pullRequestPathOf, type PullRequestName } from './github/pull-request.ts';
-import { acquireRunLock, acquireStartLock, type ReleaseLock } from './review/lock.ts';
+import { acquireRunLock, acquireStartLock, takeRunLockByRequest, waitForLock, type ReleaseLock } from './review/lock.ts';
 import { assembleRoles } from './roles/assemble.ts';
 import { codexWindowsSandboxFlagProblem, invocationFlagProblem, maxConcurrency, readPolicy, rolesDigest, type PolicyFlags } from './review/policy.ts';
 import { findingIdOf, findingNumberPattern, findingNumbers, noFindingPastTheLast, reviewStatus } from './review/state.ts';
@@ -68,7 +68,7 @@ import { readableRuns, runIdOf } from './review/runs.ts';
 import { fixLines } from './review/fix-lines.ts';
 import { chooseReportRun, noReportWords, notShownLines, type ReportChoice } from './review/report-choice.ts';
 import { describeRun, listedRuns, runListLines, unreadableRunsLine, type StatusContinuation } from './review/status.ts';
-import { canonicalPath, isInside } from './paths.ts';
+import { canonicalPath, isInside, sameDirectory } from './paths.ts';
 import { isWindowsSandbox, windowsSandboxes } from './runtime/codex.ts';
 import { defaultRuntimes } from './runtime/runtimes.ts';
 import { resolveScopeRequest, scopeEnds, type NamedScope } from './scope/capture.ts';
@@ -177,7 +177,17 @@ export interface CommandIo {
    * sources by default, for a caller that runs `main` in its own process.
    */
   readonly engineEntry?: string;
+  /** How long `abandon` waits for a lock another engine holds, by default `defaultAbandonWaitMs`. */
+  readonly abandonWaitMs?: number;
 }
+
+/**
+ * How long `abandon` waits for an engine to end (R4 of an abandon that ends
+ * the engine). An engine sees the request between two steps of its own, and
+ * a step can be a git command over the whole repository; on Windows it then
+ * ends each worker's tree in turn with `taskkill`.
+ */
+const defaultAbandonWaitMs = 30_000;
 
 /** The entry of the sources, which `main` names when its caller gives none. */
 const sourceEntry = fileURLToPath(new URL('./cli.ts', import.meta.url));
@@ -1093,6 +1103,7 @@ async function review(values: Values, io: CommandIo, root: string, worktree: str
       // Made only when the run asks GitHub about a related repository, from pass 1 as it reads the files then, with the token of the command, which no worker gets (R12 of the related repositories of a listed owner).
       github: () => githubOf(source.scopeSettings(), io, worktree),
       log: (line) => io.stderr(`${line}\n`),
+      endsOnRequest: true,
     });
     return reviewEnded(outcome, io);
   } finally {
@@ -1266,23 +1277,45 @@ function report(values: Values, io: CommandIo, root: string, worktree: string): 
   }
 }
 
+/** Refuse to abandon a run that is over: a complete run keeps its report and its status, though the ledger could still take the event, since a review run is never closed. */
+function requireOpen(state: RunState): void {
+  const status = reviewStatus(state);
+  if (status === 'complete' || status === 'abandoned') throw new UsageError(`run ${state.id} is ${status}; only an active or blocked run can be abandoned`);
+}
+
+/**
+ * `deep-review abandon`: close the run `--run` names, or the active run of
+ * this worktree, ending the engine that runs it first (R1 of an abandon that
+ * ends the engine). An active run of another worktree is closed only by its
+ * id, since the checkpoint is shared by every worktree of the repository
+ * and the person may not know of that review (R6).
+ */
 async function abandon(values: Values, io: CommandIo, root: string, worktree: string): Promise<number> {
   if (values.reason === undefined || values.reason.trim() === '') throw new UsageError('--reason <text> is required');
   const checkpoint = openCheckpoint(root, false);
   if (checkpoint === null) throw new UsageError('this repository has no checkpoint, so there is no run to abandon');
   try {
-    // Under the start lock, as a review finds or creates its run: an engine resuming the run cannot slip between the find and the append.
-    const releaseStart = acquireStartLock(checkpoint.root);
+    const waitMs = io.abandonWaitMs ?? defaultAbandonWaitMs;
+    // Under the start lock, as a review finds or creates its run: an engine resuming the run cannot slip between the find and the append. A review holds it only until its run is open, so this waits for that run rather than refuse.
+    const releaseStart = await waitForLock(() => acquireStartLock(checkpoint.root), waitMs);
     try {
       const found = resolveRun(checkpoint, values.run, io);
       if (found === null) throw new UsageError('no active run to abandon');
-      const release = acquireRunLock(checkpoint.root, found.id);
+      if (values.run === undefined && !sameDirectory(found.worktree, worktree)) {
+        throw new ReviewRefusedError(`run ${found.id} is active in worktree ${found.worktree}, not ${worktree}; to close it from here, run \`deep-review abandon --run ${found.id} --reason <text>\``);
+      }
+      // Before an engine is asked to end: one that holds a run no abandon can close, such as `publish` of a complete run, is left alone.
+      requireOpen(found);
+      const release = await takeRunLockByRequest(checkpoint.root, found.id, waitMs, () => {
+        io.stderr(`run ${found.id}: an engine is running it; asked it to end, waiting up to ${String(Math.ceil(waitMs / 1000))} s\n`);
+      });
+      let editing: boolean;
       try {
         // Folded again under the run's lock: an engine that held it until a moment ago may have written the report since.
         const state = checkpoint.fold(found.id);
-        const status = reviewStatus(state);
-        // A complete run keeps its report and its status; the ledger could still take the event, since a review run is never closed.
-        if (status === 'complete' || status === 'abandoned') throw new UsageError(`run ${state.id} is ${status}; only an active or blocked run can be abandoned`);
+        requireOpen(state);
+        // An attempt survives the reopening of a phase, so a pass over earlier edits counts too.
+        editing = state.review !== null && (state.review.phases.fixes.attempt > 0 || (state.review.fix?.revisions.length ?? 0) > 0);
         checkpoint.append(state.id, state.lastSequence, [{ kind: 'run.abandoned', version: 1, payload: { reason: values.reason } }]);
         // The run never resumes, so no later command of it removes the worktrees of the base a stop or a crash left (R1, R11 of the facts before a merge).
         removeBaseTrees({ runId: state.id, worktree, scratch: join(defaultScratchRoot(), checkpointScratchKey(checkpoint)), checkpointRoot: checkpoint.root, environment: io.environment, log: (line) => io.stderr(`run ${state.id}: ${line}\n`) });
@@ -1293,6 +1326,7 @@ async function abandon(values: Values, io: CommandIo, root: string, worktree: st
         release();
       }
       io.stdout(`run ${found.id} abandoned: ${values.reason}\n`);
+      if (editing) io.stdout(`any edits its workers made stay in the working tree of ${found.worktree}, uncommitted and perhaps unfinished\n`);
       return 0;
     } finally {
       releaseStart();

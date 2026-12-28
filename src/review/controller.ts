@@ -39,7 +39,7 @@ import { PreflightError, UnsupportedCapabilityError } from '../runtime/errors.ts
 import { ioDirectoryName, runWorker, type WorkerReceipt } from '../runtime/launcher.ts';
 import { killMarkWords } from '../runtime/kill-marks.ts';
 import { preflight, type PreflightOptions } from '../runtime/preflight.ts';
-import type { ProcessRunner } from '../runtime/process.ts';
+import { endSupervised, type ProcessRunner } from '../runtime/process.ts';
 import type { RuntimeRegistry } from '../runtime/registry.ts';
 import type { PinnedRuntimeOptions } from '../runtime/runtimes.ts';
 import { checkpointScratchKey, defaultScratchRoot } from '../runtime/scratch.ts';
@@ -68,7 +68,7 @@ import { continueCommand, namedRoles, rolesPlaceholder } from './continue-comman
 import { headOf, resetSettledIndex, seriesSettleOf, unstagedLine } from './commit.ts';
 import { attemptOwner, attemptRevisionEvents, checkRevision, type RevisionContext } from './fix-events.ts';
 import { parseUnitLabel } from './labels.ts';
-import { acquireRunLock, acquireStartLock, releaseOnExit, type ReleaseLock } from './lock.ts';
+import { acquireRunLock, acquireStartLock, exitBySignal, onEndRequest, releaseOnExit, waitForLock, type ReleaseLock } from './lock.ts';
 import { planPathOf } from './documents.ts';
 import { patchSeries } from './patch.ts';
 import { contributionOf, invocationFor, type DocumentationPatch, type PhaseContext, type WriterLaunch } from './phases.ts';
@@ -268,6 +268,12 @@ export interface ReviewOptions {
   readonly home?: string;
   /** Progress, one line at a time; stderr by default. */
   readonly log?: (line: string) => void;
+  /**
+   * Whether an `abandon` of the run ends this process (`takeRunLock`), as
+   * the `review` command lets it. The pass of an `answer` command does not,
+   * nor does a caller that runs a review inside a process of its own.
+   */
+  readonly endsOnRequest?: boolean;
   /** The limits of the preflight's probes, at startup and before every worker, and what runs them; the preflight's own by default. */
   readonly preflightOptions?: PreflightOptions;
   /** What runs each worker's and each check's process; `runProcess` by default. */
@@ -1602,7 +1608,7 @@ async function openRun(context: OpenContext): Promise<OpenedRun> {
       throw new ReviewRefusedError(`run ${found.id} is active in worktree ${found.worktree}, not ${context.worktree}; run the command there, or abandon the run with \`deep-review abandon --run ${found.id} --reason <text>\``);
     }
     if (found !== null) {
-      release = releaseOnExit(acquireRunLock(checkpoint.root, found.id));
+      release = takeRunLock(context, found.id);
       // Read again under the lock: what the find returned may predate the last appends of the engine that held it, which may be a build that declares events this one does not.
       found = refoldUnderLock(checkpoint, found.id, log);
       if (found !== null && !isResumable(found)) {
@@ -1632,7 +1638,7 @@ async function openRun(context: OpenContext): Promise<OpenedRun> {
     if (found === null && fixing) {
       const chosen = chooseContinuation(runs, context, scopeRequestOf);
       if (chosen !== null) {
-        release = releaseOnExit(acquireRunLock(checkpoint.root, chosen.id));
+        release = takeRunLock(context, chosen.id);
         const refolded = refoldUnderLock(checkpoint, chosen.id, log);
         if (refolded !== null && reviewStatus(refolded) === 'complete' && refolded.review?.fix === null) {
           // The pin is returned, not appended under the start lock as a new run is created: https://github.com/josephjang/deep-review/issues/44
@@ -1714,7 +1720,7 @@ async function openRun(context: OpenContext): Promise<OpenedRun> {
     }
     const state = found ?? checkpoint.createRun({ worktree: context.worktree });
     if (found === null) {
-      release = releaseOnExit(acquireRunLock(checkpoint.root, state.id));
+      release = takeRunLock(context, state.id);
       log(`run ${state.id}: created`);
     }
     return { state, release: release!, capture, configure, continuation: null };
@@ -1725,6 +1731,26 @@ async function openRun(context: OpenContext): Promise<OpenedRun> {
     releaseStart();
   }
 }
+
+/**
+ * Take the run's lock for this engine until it ends (`releaseOnExit`). With
+ * `endsOnRequest`, an `abandon` of the run ends the engine as a SIGTERM
+ * would (R2 of an abandon that ends the engine): its workers end first, then
+ * the exit releases the lock, so the next engine meets neither.
+ */
+function takeRunLock(context: Pick<OpenContext, 'checkpoint' | 'endsOnRequest' | 'log'>, runId: string): ReleaseLock {
+  const { root } = context.checkpoint;
+  const release = acquireRunLock(root, runId);
+  if (context.endsOnRequest !== true) return releaseOnExit(release);
+  return releaseOnExit(onEndRequest(root, runId, release, () => {
+    context.log(`run ${runId}: deep-review abandon asked this engine to end; it ends its workers and exits`);
+    endSupervised();
+    exitBySignal('SIGTERM');
+  }));
+}
+
+/** How long a second pass waits for the start lock, of the order of the wait of an `abandon` that holds it. */
+const continuingStartWaitMs = 30_000;
 
 /**
  * Open the run that the first pass of this command brought to its
@@ -1746,7 +1772,8 @@ async function openRun(context: OpenContext): Promise<OpenedRun> {
  */
 async function openContinuing(context: OpenContext, continuing: Continuing): Promise<OpenedRun> {
   const { checkpoint, log } = context;
-  const releaseStart = releaseOnExit(acquireStartLock(checkpoint.root));
+  // Waits rather than refuse: an `abandon` of this run holds the start lock while it waits for the run's lock, which this engine holds, and meanwhile the watch on that lock ends this engine as the abandon asks (R2 of an abandon that ends the engine).
+  const releaseStart = releaseOnExit(await waitForLock(() => acquireStartLock(checkpoint.root), continuingStartWaitMs));
   try {
     const other = activeRunAmong(readableRuns(checkpoint, log).filter((run) => run.id !== continuing.runId));
     if (other !== null) throw new ReviewRefusedError(`run ${other.id} is active in worktree ${other.worktree}, so run ${continuing.runId} is not continued into the fix pass beside it; let run ${other.id} finish, or abandon it with \`deep-review abandon --run ${other.id} --reason <text>\``);
@@ -1870,7 +1897,7 @@ async function reopenRun(runs: readonly RunState[], context: OpenContext): Promi
   const { checkpoint, log } = context;
   const chosen = reopenCandidate(runs, context);
   if (chosen === null) return null;
-  const release = releaseOnExit(acquireRunLock(checkpoint.root, chosen.id));
+  const release = takeRunLock(context, chosen.id);
   try {
     const run = refoldUnderLock(checkpoint, chosen.id, log);
     if (run !== null && isResumable(run)) return { kind: 'active', state: run, release };
