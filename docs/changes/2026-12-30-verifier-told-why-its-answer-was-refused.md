@@ -8,7 +8,7 @@ A verifier is a worker that judges a group of candidates, which are possible def
 
 The engine holds each answer of a verifier to a set of rules. For example, only a verdict that rests on a run of code cites a run. When one verdict breaks a rule, the engine refuses the whole answer and runs the group a second time. After a second refusal the group is unverified: each of its candidates goes on as `PLAUSIBLE`, also a candidate that both answers refuted.
 
-The second verifier got the same task as the first one, with no word about the refusal, so it could make the same mistake. Issue #183 records this from a real run. In a group of 5 candidates, both answers cited a probe for a verdict that did not rest on a run, and the engine refused both for the same reason. Both answers had refuted one of the candidates, and the report still showed it as a finding.
+The second verifier got the same task as the first one, with no word about the refusal, so it could make the same mistake. Issue #183 records this from a real run. In a group of 5 candidates, both answers cited a probe for a verdict that did not rest on a run. The engine refused both for that reason. Both answers had refuted one of the candidates, and the report still showed it as a finding.
 
 ## Goals
 
@@ -34,7 +34,7 @@ The engine still discards the whole answer when one verdict breaks a rule. To ke
 
 ### R1: The task of a later attempt names each refusal
 
-When the engine refused an earlier answer for a group, the task of the next verifier ends with the section "What failed in the earlier answer". The section gives each refusal, and it tells the verifier to give the whole answer again. This applies to both verification phases: the one after the finders and the one after the sweep, which is the later search for gaps.
+This requirement applies when the engine refused an earlier answer for a group. The task of the next verifier then ends with the section "What failed in the earlier answer". The section gives each refusal, and it tells the verifier to give the whole answer again. This applies to both verification phases: the one after the finders and the one after the sweep, which is the later search for gaps.
 
 ### R2: The section says whose runs and files a refusal names
 
@@ -84,6 +84,6 @@ It learns that one verdict of the earlier answer broke a rule, and sometimes the
 
 `npm run check` and `npm run verify` pass on Linux with the change. CI runs them, and the contract test of resumable runs, on Linux, macOS and Windows.
 
-`test/review/phases.test.ts` holds R1 and R3: the task of the next verifier names the refusal in both verification phases, a timeout adds nothing, and a resume starts without the section. `test/review/tasks.test.ts` holds R2, and that the text before the section is the task of the first attempt, byte for byte. `test/review/runs-on-the-record.test.ts` runs a review with a fake verifier whose first answer is refused, and reads the prompts that the engine sent to both verifiers. `test/replay/recorded.test.ts` holds R4.
+`test/review/phases.test.ts` holds R1 and R3. It checks that the task of the next verifier names the refusal in both verification phases. It also checks that a timeout adds nothing and that a resume starts without the section. `test/review/tasks.test.ts` holds R2, and that the text before the section is the task of the first attempt, byte for byte. `test/review/runs-on-the-record.test.ts` runs a review with a fake verifier whose first answer is refused, and reads the prompts that the engine sent to both verifiers. `test/replay/recorded.test.ts` holds R4.
 
 No real run has reached a refused answer of a verifier with this change yet, so this case has no proof from a real run.
