@@ -173,7 +173,7 @@ An `ask` whose default option keeps the code is `held` with each response, so th
 
 `src/review/status.ts` and the log line of the fix plan give the count of the held findings with the words "no fixer sees, as decided". They give the findings that a setting leaves as a count of its own, by the same 2 rules.
 
-Superseded 2026-12-29: the words are now "given to no fixer, as decided". The count includes the findings left as superseded, and the fixer of the finding that supersedes one is shown it (#28).
+Superseded 2026-12-29: the words are now "given to no fixer, as decided". The count includes the findings left as superseded. When a fixer gets the finding that supersedes one, it is shown that one too (#28).
 
 A later `origin.judged@1` does not change the recorded plan. `findingStatusOf` compares the plan with the current demand. A finding that the plan left by a setting, and whose demand is now `edit`, is `not-fixed`. Its line in the report names the cause and the action of R21.
 
