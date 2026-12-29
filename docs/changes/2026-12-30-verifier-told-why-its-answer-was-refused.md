@@ -2,7 +2,7 @@
 
 ## Summary
 
-A verifier is a worker that judges a group of candidates, which are possible defects that a review found. When the engine refuses its answer, the engine starts a second verifier for the same group. With this proposal, the task of the second verifier says why the first answer was refused. The decider and the valuer, two other workers, get this information already. `npm run replay`, which runs the verifiers of a recorded run again, always sends the task of the first attempt.
+A verifier is a worker that judges a group of candidates, which are possible defects that a review found. When the engine refuses its answer, the engine starts a second verifier for the same group. With this proposal, the task of the second verifier says why the first answer was refused. The decider and the valuer, two other workers, get this information already. `npm run replay`, which runs the verifiers of a recorded run again, sends a task that names no refusal.
 
 ## Problem
 
@@ -44,9 +44,11 @@ A refusal can name a command, a probe file or a scratch directory of the earlier
 
 A timeout, a crash or an answer outside the output schema adds nothing to the task, as for the decider. After a resume of a stopped phase, the group gets fresh attempts, and the first of them is told nothing.
 
-### R4: A replay sends the prompt of the first attempt
+### R4: A replay sends a prompt that names no refusal
 
-`npm run replay` sends each group the prompt that its first verifier got. Before this change it sent the prompt of the attempt whose answer the run recorded, or of the last attempt. That was correct while each attempt got the same task. Now a later prompt can hold a refusal, which is no part of the question that the replay measures.
+`npm run replay` sends each group the prompt of the attempt whose answer the run recorded. When none answered, it is the prompt of the last attempt. This is as before this change, but now that prompt can hold a refusal, which is no part of the question that the replay measures. In that case the replay sends the nearest earlier prompt of the group that names no refusal.
+
+The replay does not always send the prompt of the first attempt. After a stop and a resume, the engine writes the task again, and the new task names no refusal. It can differ from the first one: a related repository can be lost, or a newer engine can use other words. The recorded verdicts answer the new task. With the first one, the replay could need a repository that the answering verifier never read, or compare verdicts that answer two different prompts.
 
 ## Product and technical decisions
 
@@ -84,6 +86,6 @@ It learns that one verdict of the earlier answer broke a rule, and sometimes the
 
 `npm run check` and `npm run verify` pass on Linux with the change. CI runs them, and the contract test of resumable runs, on Linux, macOS and Windows.
 
-`test/review/phases.test.ts` holds R1 and R3. It checks that the task of the next verifier names the refusal in both verification phases. It also checks that a timeout adds nothing and that a resume starts without the section. `test/review/tasks.test.ts` holds R2, and that the text before the section is the task of the first attempt, byte for byte. `test/review/runs-on-the-record.test.ts` runs a review with a fake verifier whose first answer is refused, and reads the prompts that the engine sent to both verifiers. `test/replay/recorded.test.ts` holds R4.
+`test/review/phases.test.ts` holds R1 and R3. It checks that the task of the next verifier names the refusal in both verification phases. It also checks that a timeout adds nothing and that a resume starts without the section. `test/review/tasks.test.ts` holds R2, and that the text before the section is the task of the first attempt, byte for byte. `test/review/runs-on-the-record.test.ts` runs a review with a fake verifier whose first answer is refused, and reads the prompts that the engine sent to both verifiers. `test/replay/recorded.test.ts` holds R4. It checks that the answered prompt is taken when it names no refusal. It also checks that otherwise the nearest earlier prompt without a refusal is taken.
 
 No real run with this change is recorded here yet, so the case of a refused verifier has no proof from a real run.
