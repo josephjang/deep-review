@@ -52,6 +52,12 @@ When a review amends a proposal, each finding of high or medium severity is its 
 
 A run's log shows what the engine did, not why. Before calling a refusal, a retry or a degraded phase a defect, read the code path end to end and the proposal under `docs/changes/` that its comments cite by requirement or decision number (such as R11 and PD10 of commit series integrity). Say what the design intends first, and only then whether the run departed from it. Do not propose an issue or a fix from log lines and a few search hits.
 
+## Reviewing a pull request of this repository
+
+These rules are for an agent that runs the engine directly to review a pull request of this repository, such as the change-to-merge skill. The deep-review skill always runs the engine of its own installed copy, so they do not apply to it.
+
+Review with the engine in the pull request, not with an installed copy: `dist/claude/engine/main.mjs` for `--runtime claude`, and `dist/codex/skills/deep-review/engine/main.mjs` for `--runtime codex`. The build check of a fix pass, `checks.build` in `.deep-review/config.toml`, runs `npm run build` and writes `dist/` again in the worktree. So `publish` and `answer` run a copy of the engine from the head of the pull request, extracted to a directory outside the worktree, for example with `git archive HEAD dist/claude | tar -x -C <directory>`. Keep the engine of a run for all of its commands.
+
 ## Writing conventions
 
 Reader-facing text (docs, comments, commit messages) is English and reads as human-typed: avoid characters people rarely type by hand, such as em dashes, the middle dot and the ellipsis character. Skill text under `skill/` is different: it is a prompt, its exact bytes are the product, and `npm run verify` compares them byte for byte. Do not reformat it for style. The role prompt fragments under `roles/fragments/` are prompts in the same sense: their bytes are what every worker in a role that names them receives, and a change to one changes those roles' prompts and hashes. Do not reformat them for style either.
