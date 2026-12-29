@@ -19,6 +19,9 @@ const evidencePath = (blob: { sha256: string; bytes: number }): string => `/evid
 
 const patches = [reference('1'), reference('2'), reference('3')];
 
+/** The second decision, left as superseded by the first. */
+const superseded = { ...decisions[1], leave: { reason: 'superseded', supersededBy: 'RIPPLE-1' } };
+
 describe('the report of a fix run', () => {
   const render = (state: RunState = fixRun().fold()): string => renderReport(state, { ...reportInput, statistics: fixStatistics, fix: { patches, continueCommand: null } });
 
@@ -313,8 +316,6 @@ describe('the report of a fix run with the decision step (R8 of the decision ste
     assert.match(report, /0 left by decision, 1 asked, kept as is;/);
   });
 
-  const superseded = { ...decisions[1], leave: { reason: 'superseded', supersededBy: 'RIPPLE-1' } };
-
   it('names the superseding finding of a finding left as superseded, and what its fixer reported', () => {
     assert.match(render(decidedOf(fixRun(), [decisions[0], superseded]).fold()), /^- Fix: none of its own; its removal was finding 1's fix, whose fixer reported it applied\.$/m);
   });
@@ -376,7 +377,6 @@ describe('status of a fix run with the decision step', () => {
   });
 
   it('counts a superseded finding as given to no fixer, not as unseen, since the fixer of the superseding finding is shown it (R7)', () => {
-    const superseded = { ...decisions[1], leave: { reason: 'superseded', supersededBy: 'RIPPLE-1' } };
     const { lines } = describeRun(decidedOf(fixRun(), [decisions[0], superseded]).fold(), claudeAdapter, evidencePath);
     assert.ok(lines.some((line) => line.startsWith('Fix pass: ') && line.endsWith('; 1 given to no fixer, as decided')), lines.join('\n'));
   });
