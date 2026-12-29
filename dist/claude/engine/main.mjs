@@ -24569,7 +24569,7 @@ function candidateIdPrefix(phase, key) {
 function singleUnitKey(phase) {
   return phase === "triage" ? triageUnitKey : phase;
 }
-var finderAngles, finderAngleSchema2, angles, angleSchema2, angleClasses, reviewRoles, isFinderRole, phases, phaseSchema2, fixPhases, answerPhases, checkPhases, checkPhaseSchema, editingPhases, editingPhaseSchema, treeCheckPhases, isCheckPhase, isTreeCheckPhase, isEditingPhase, fixPassEditingPhases, answeredUnits, answersFindings, repairUnitKey, documentationUnitKey, budgetDegradingPhases, isBudgetDegradingPhase, claimingPhases, isClaimingPhase, clusterIdSchema, batchKeySchema, checkOutcomes, checkOutcomeSchema, failedOrTimedOut, candidatePhases, candidatePhaseSchema2, deduplicationPhases, deduplicationPhaseSchema2, verificationPhases, verificationPhaseSchema2, phaseOutcomes, phaseOutcomeSchema2, recordedBlockerCodes, recordedBlockerCodeSchema2, lostClaimWords, blockerActions, continuedCheckUnavailableAction, surveyWorkerFailedAction, surveyWorkerFailedActions, checkKinds, checkKindSchema, checkOrigins, checkOriginSchema, checkBases, checkBaseSchema, conventionLevels, conventionLevelSchema, userRulesSettings, userRulesSettingSchema, fixStatuses, fixStatusSchema, baseReadings, baseReadingSchema, baseSkipReasons, baseSkipReasonKeys, validationMethods, validationMethodSchema, suiteResults, suiteResultSchema, verdicts, verdictSchema2, verdictBases, verdictBasisSchema, verdictBasisWords, languageRules, changeConditions, riskGrades, riskGradeSchema, unconfirmedKinds, findingKinds, findingPlaces, minorValues, minorValueSchema, defaultMinorValue, publishForms, publishFormSchema, defaultPublishForm, approvalPolicies, approvalPolicySchema, reviewStates, decisionKinds, decisionKindSchema, demandKinds, demandKindSchema, demandReasons, demandReasonSchema, existingResponses, existingResponseSchema, criticalResponses, criticalResponseSchema, addedInformationValues, actionabilityValues, actionCostChecks, statementSourceKinds, statementParts, reviewValues, reviewValueSchema, reviewValueTable, valueSentences, decisionCountWords, leaveReasons, leaveReasonSchema, leaveReasonWords, origins, originSchema, originSources, settleSteps, settleStepSchema, settleStepWords, settledChoiceWords, severities, severitySchema2, candidateIdSchema2, groupIdSchema2, sweepIdPrefix, triageUnitKey, assessmentUnitKey, valueUnitKey, unitKeySchema2, maxRecordedTextLength, unitName, namedCauses, resolvedCauses, relatedCauses, visibilities, relatedRevisionKinds, relatedSourceKinds, indexedSourceKinds, commitMarks, citationResults, namerUnitKey;
+var finderAngles, finderAngleSchema2, angles, angleSchema2, angleClasses, reviewRoles, isFinderRole, phases, phaseSchema2, fixPhases, answerPhases, checkPhases, checkPhaseSchema, editingPhases, editingPhaseSchema, treeCheckPhases, isCheckPhase, isTreeCheckPhase, isEditingPhase, fixPassEditingPhases, answeredUnits, answersFindings, repairUnitKey, documentationUnitKey, budgetDegradingPhases, isBudgetDegradingPhase, claimingPhases, isClaimingPhase, clusterIdSchema, batchKeySchema, checkOutcomes, checkOutcomeSchema, failedOrTimedOut, candidatePhases, candidatePhaseSchema2, deduplicationPhases, deduplicationPhaseSchema2, verificationPhases, verificationPhaseSchema2, phaseOutcomes, phaseOutcomeSchema2, recordedBlockerCodes, recordedBlockerCodeSchema2, lostClaimWords, blockerActions, continuedCheckUnavailableAction, surveyWorkerFailedAction, surveyWorkerFailedActions, checkKinds, checkKindSchema, checkOrigins, checkOriginSchema, checkBases, checkBaseSchema, conventionLevels, conventionLevelSchema, userRulesSettings, userRulesSettingSchema, fixStatuses, fixStatusSchema, baseReadings, baseReadingSchema, baseSkipReasons, baseSkipReasonKeys, validationMethods, validationMethodSchema, suiteResults, suiteResultSchema, verdicts, verdictSchema2, verdictBases, verdictBasisSchema, verdictBasisWords, languageRules, changeConditions, riskGrades, riskGradeSchema, unconfirmedKinds, findingKinds, findingPlaces, minorValues, minorValueSchema, defaultMinorValue, publishForms, publishFormSchema, defaultPublishForm, approvalPolicies, approvalPolicySchema, reviewStates, decisionKinds, decisionKindSchema, demandKinds, demandKindSchema, demandReasons, demandReasonSchema, existingResponses, existingResponseSchema, criticalResponses, criticalResponseSchema, addedInformationValues, actionabilityValues, actionCostChecks, statementSourceKinds, statementParts, reviewValues, reviewValueSchema, reviewValueTable, valueSentences, decisionCountWords, heldCountWords, leaveReasons, leaveReasonSchema, leaveReasonWords, origins, originSchema, originSources, settleSteps, settleStepSchema, settleStepWords, settledChoiceWords, severities, severitySchema2, candidateIdSchema2, groupIdSchema2, sweepIdPrefix, triageUnitKey, assessmentUnitKey, valueUnitKey, unitKeySchema2, maxRecordedTextLength, unitName, namedCauses, resolvedCauses, relatedCauses, visibilities, relatedRevisionKinds, relatedSourceKinds, indexedSourceKinds, commitMarks, citationResults, namerUnitKey;
 var init_vocabulary = __esm({
   "src/review/vocabulary.ts"() {
     "use strict";
@@ -24765,6 +24765,7 @@ var init_vocabulary = __esm({
       }
     };
     decisionCountWords = (counts) => `${String(counts.fix)} to fix, ${String(counts.leave)} to leave, ${String(counts.ask)} to ask the author`;
+    heldCountWords = (bySetting) => `given to no fixer, as decided${bySetting === null ? "" : `; ${String(bySetting)} left by a setting`}`;
     leaveReasons = ["outside-change-not-regression", "superseded", "intended", "settled"];
     leaveReasonSchema = external_exports.enum(leaveReasons);
     leaveReasonWords = {
@@ -48104,8 +48105,7 @@ async function runPass(options2, log, continuing) {
         case "plan-fixes": {
           const { asDecided, bySetting } = heldFindings(state.review, step.plan);
           const held = asDecided.length;
-          const left = bySetting?.length ?? null;
-          log(`phase fixes: ${String(step.plan.clusters.length)} cluster${step.plan.clusters.length === 1 ? "" : "s"} in ${String(step.plan.batches.length)} batch${step.plan.batches.length === 1 ? "" : "es"} planned; ${String(held)} finding${held === 1 ? "" : "s"} given to no fixer, as decided${left === null ? "" : `; ${String(left)} left by a setting`}`);
+          log(`phase fixes: ${String(step.plan.clusters.length)} cluster${step.plan.clusters.length === 1 ? "" : "s"} in ${String(step.plan.batches.length)} batch${step.plan.batches.length === 1 ? "" : "es"} planned; ${String(held)} finding${held === 1 ? "" : "s"} ${heldCountWords(bySetting?.length ?? null)}`);
           state = append(checkpoint, state, [{ kind: "fixes.planned", version: 1, payload: step.plan }]);
           break;
         }
@@ -52667,8 +52667,8 @@ function fixStatus(state, review2) {
     return { key: batch.key, cluster: batch.cluster, state: batchState, findings: batch.findingIds };
   });
   const held = (fix.plan?.routes ?? []).filter((route) => route.route === "held").map((route) => route.id);
-  const heldWords = review2.phases.decision.status === "skipped" ? "held for the author" : "given to no fixer, as decided";
   const { asDecided, bySetting } = fix.plan === null ? { asDecided: [], bySetting: null } : heldFindings(review2, fix.plan);
+  const heldWords = review2.phases.decision.status === "skipped" ? "held for the author" : heldCountWords(bySetting?.length ?? null);
   const shown = checkPhases.filter((phase) => (phase !== "answer-checks" || review2.answerPasses.length > 0) && (phase !== "base-checks" || fix.checks.runs["base-checks"].length > 0));
   const checks = (fix.checks.planned?.checks ?? []).map((check2) => ({
     kind: check2.kind,
@@ -52683,7 +52683,7 @@ function fixStatus(state, review2) {
   const claimingClusters = new Set(fix.claims.map((claim3) => claim3.cluster)).size;
   const late = fix.claims.filter((claim3) => claim3.claimedAt === null).length;
   const lines = [
-    fix.plan === null ? "Fix pass: not planned yet" : `Fix pass: ${batches.length === 0 ? "no batch" : batches.map((batch) => `${batch.key} ${batch.state}`).join(", ")}; ${String(asDecided.length)} ${heldWords}${bySetting === null ? "" : `; ${String(bySetting.length)} left by a setting`}`,
+    fix.plan === null ? "Fix pass: not planned yet" : `Fix pass: ${batches.length === 0 ? "no batch" : batches.map((batch) => `${batch.key} ${batch.state}`).join(", ")}; ${String(asDecided.length)} ${heldWords}`,
     ...fix.plan === null ? [] : [`Claims: ${String(fix.claims.length)} by ${String(claimingClusters)} cluster${claimingClusters === 1 ? "" : "s"}, ${String(late)} late, ${String(fix.lostClaims.length)} lost`],
     ...checks.map((check2) => `Check ${check2.kind}: ${check2.command === null ? "not available" : shown.map((phase) => `${phase} ${check2.outcomes[phase] ?? "-"}${check2.earlier.includes(phase) ? " (an earlier tree)" : ""}`).join(", ")}`)
   ];
