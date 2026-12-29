@@ -799,8 +799,9 @@ describe('the verifier of a run with runs on the record', () => {
     const history = planned(true);
     const first = taskIn(history);
     assert.ok(!first.includes(heading));
-    history.add('attempt.failed', failure(41, 'timeout: The worker ran past its timeout'));
-    assert.equal(taskIn(history), first, 'a failure no structural check made is not the answer\'s to change');
+    // On a history of its own: a group gets two attempts, so after a timeout and a refusal no verifier is launched.
+    const timedOut = planned(true).add('attempt.failed', failure(41, 'timeout: The worker ran past its timeout'));
+    assert.equal(taskIn(timedOut), first, 'a failure no structural check made is not the answer\'s to change');
     history.add('attempt.failed', failure(42, `structural check: ${refusal}`));
     const second = taskIn(history);
     assert.ok(second.startsWith(`${first}\n\n${heading}\n`), second);
