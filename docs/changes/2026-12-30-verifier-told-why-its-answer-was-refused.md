@@ -1,0 +1,85 @@
+# Change Proposal: a verifier is told why the earlier answer was refused
+
+## Summary
+
+A verifier is a worker that judges a group of candidates, which are possible defects that a review found. When the engine refuses its answer, the engine starts a second verifier for the same group. With this proposal, the task of the second verifier says why the first answer was refused. The decider and the valuer, two other workers, get this information already. `npm run replay`, which runs the verifiers of a recorded run again, always sends the task of the first attempt.
+
+## Problem
+
+The engine holds each answer of a verifier to a set of rules. For example, only a verdict that rests on a run of code cites a run. When one verdict breaks a rule, the engine refuses the whole answer and runs the group a second time. After a second refusal the group is unverified: each of its candidates goes on as `PLAUSIBLE`, also a candidate that both answers refuted.
+
+The second verifier got the same task as the first one, with no word about the refusal, so it could make the same mistake. Issue #183 records this from a real run. In a group of 5 candidates, both answers cited a probe for a verdict that did not rest on a run, and the engine refused both for the same reason. Both answers had refuted one of the candidates, and the report still showed it as a finding.
+
+## Goals
+
+A second verifier knows each reason for which the engine refused an earlier answer for its group.
+
+A first verifier gets the same task as before this change.
+
+## Non-Goals
+
+### NG1: No verdict of a refused answer is kept
+
+The engine still discards the whole answer when one verdict breaks a rule. To keep the other verdicts is a separate decision, as issue #183 says.
+
+### NG2: No change to the rules or to the words of a refusal
+
+`checkVerdicts` still stops at the first fault that it finds, so a refusal names one fault and not each fault of the answer. Issue #157 asks for better words in one of the refusals.
+
+### NG3: A replay names no refusal to its second attempt
+
+`npm run replay` gives a group a second attempt with the same prompt, as before. It measures how verifiers judge one recorded prompt, and a changed prompt would add a second variable to the sample.
+
+## Requirements
+
+### R1: The task of a later attempt names each refusal
+
+When the engine refused an earlier answer for a group, the task of the next verifier ends with the section "What failed in the earlier answer". The section gives each refusal, and it tells the verifier to give the whole answer again. This applies to both verification phases: the one after the finders and the one after the sweep, which is the later search for gaps.
+
+### R2: The section says whose runs and files a refusal names
+
+A refusal can name a command, a probe file or a scratch directory of the earlier verifier. The section says that these belong to that verifier. The next one has another scratch directory and its own record of runs, so it must make each run that it cites.
+
+### R3: Only a refusal by a rule is named
+
+A timeout, a crash or an answer outside the output schema adds nothing to the task, as for the decider. After a resume of a stopped phase, the group gets fresh attempts, and the first of them is told nothing.
+
+### R4: A replay sends the prompt of the first attempt
+
+`npm run replay` sends each group the prompt that its first verifier got. Before this change it sent the prompt of the attempt whose answer the run recorded, or of the last attempt. That was correct while each attempt got the same task. Now a later prompt can hold a refusal, which is no part of the question that the replay measures.
+
+## Product and technical decisions
+
+### PD1: The existing section, with words for a verifier
+
+The section is the one that the decider and the valuer get, built from the failed attempts that the ledger already holds. No new event is necessary. Its text said "every finding of it", so the verifier gets its own words, "every verdict of it". The bytes of the tasks of the decider and the valuer do not change.
+
+### PD2: The section is the last part of the task
+
+The candidates come before it. If the section came first, the list of candidates would look like a part of it.
+
+## Against the vision note
+
+This section compares the proposal with [the vision note of 2026-12-23](../2026-12-23-vision.md).
+
+### V1: Principle 11, recovery without a person
+
+The principle permits a recovery when a real run showed the failure, or when the recovery is one more step of a path that exists. Both are true here.
+
+### V2: Principle 12, a real run is the gate
+
+The refusal is rare, so a real run probably does not reach it. The Verification section says what the real run reached.
+
+## Risks
+
+### RK1: The second verifier can still fail
+
+The reason makes the same mistake less likely, but it does not prevent a different one. The result is then the same as before this change: the group is unverified.
+
+### RK2: The second verifier is less independent
+
+It learns that one verdict of the earlier answer broke a rule, and sometimes the basis or the value of that verdict. It does not get the evidence or the other verdicts. The proposal accepts this, because the alternative is often no verdict at all.
+
+## Verification
+
+No checks have run yet.
