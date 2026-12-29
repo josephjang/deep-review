@@ -54,7 +54,7 @@ The replay does not always send the prompt of the first attempt. After a stop an
 
 ### PD1: The existing section, with words for a verifier
 
-The section is the one that the decider and the valuer get, built from the failed attempts that the ledger already holds. No new event is necessary. Its text said "every finding of it", so the verifier gets its own words, "every verdict of it". The bytes of the tasks of the decider and the valuer do not change.
+The section is the one that the decider and the valuer get, built from the failed attempts that the ledger already holds. No new event is necessary. Its text said "every finding of it", so the verifier gets its own words, "every verdict of it". The bytes of the tasks of the decider and the valuer do not change, with one exception. A refusal can quote a NUL character from an answer, and the engine cannot start a worker with a prompt that holds one. All three tasks write it as the text `\u0000`.
 
 ### PD2: The section is the last part of the task
 

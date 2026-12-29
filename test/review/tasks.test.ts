@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import type { CandidateState } from '../../src/checkpoint/review-fold.ts';
 import type { RecordedDecision } from '../../src/checkpoint/events.ts';
 import { changeLineLimit } from '../../src/review/brief.ts';
-import { accountLimits, assessorTask, claimPathPlaceholder, commitMessagesLimitBytes, commitMessagesSection, commitSubjectsLimitBytes, deciderTask, deduplicationTask, describeLocation, documentationTask, finderTask, fixerTask, mergeRankTask, namesRefusal, namerBodyLimitBytes, namerBodyOf, namerTask, pullRequestTextOf, repairTask, snapshotIndexPlaceholder, surveyTask, sweepTask, triageTask, unelevatedSandboxRule, verifierTask, type AnsweredFinding, type AnswerPassTaskInput, type ChangeMessages, type DocumentationTaskDecided, type DocumentationTaskInput, type FixerBatchTaskInput, type FixerDecision, type FixerTaskFinding, type RepairTaskBase, type RepairTaskCheck, type SurveyTaskInput } from '../../src/review/tasks.ts';
+import { accountLimits, assessorTask, claimPathPlaceholder, commitMessagesLimitBytes, commitMessagesSection, commitSubjectsLimitBytes, deciderTask, deduplicationTask, describeLocation, documentationTask, finderTask, fixerTask, mergeRankTask, namesRefusal, namerBodyLimitBytes, namerBodyOf, namerTask, pullRequestTextOf, repairTask, snapshotIndexPlaceholder, surveyTask, sweepTask, triageTask, unelevatedSandboxRule, valuerTask, verifierTask, type AnsweredFinding, type AnswerPassTaskInput, type ChangeMessages, type DocumentationTaskDecided, type DocumentationTaskInput, type FixerBatchTaskInput, type FixerDecision, type FixerTaskFinding, type RepairTaskBase, type RepairTaskCheck, type SurveyTaskInput } from '../../src/review/tasks.ts';
 import type { CommitMessage } from '../../src/scope/git.ts';
 import { finderAngles } from '../../src/review/vocabulary.ts';
 import { assembleRoles, repositoryRolesRoot } from '../../src/roles/assemble.ts';
@@ -345,6 +345,19 @@ describe('the task texts', () => {
     const next = verifierTask('g1', [outside], citing, ['The verdict for index 0 is traced and cites a run, which only a verdict that rests on a run does', 'No verdict\nfor index 0']);
     assert.ok(next.startsWith(`${first}\n\n### What failed in the earlier answer\n\n`), next);
     assert.match(next.slice(first.length), /\n\nThe engine refused an earlier answer to this task for these faults\. Another verifier gave that answer, .*make each run you cite yourself\. Give the whole answer, every verdict of it, and keep none of these faults:\n\n- The verdict for index 0 is traced and cites a run, which only a verdict that rests on a run does\n- No verdict for index 0$/);
+  });
+
+  it('writes a NUL that a refusal quotes as visible text, in the task of each role that is told of a refusal', () => {
+    const refusal = 'The verdict for index 0 cites a run that the record of its shell runs does not hold: tr \'\0\' \'\\n\' < a\0b';
+    const tasks = [
+      verifierTask('g1', [outside], { scratch: true, notes: true }, [refusal]),
+      deciderTask([{ id: 'A-1', severity: 'minor', verdict: 'CONFIRMED', summary: 's', reason: 'r', candidates: [] }], [refusal]),
+      valuerTask([], { pullRequest: null, messages: { kind: 'read', messages: [], withTree: false } }, [refusal]),
+    ];
+    for (const task of tasks) {
+      assert.ok(!task.includes('\0'), 'the launcher refuses a prompt with a NUL');
+      assert.ok(task.includes('\n- The verdict for index 0 cites a run that the record of its shell runs does not hold: tr \'\\u0000\' \'\\n\' < a\\u0000b'), task);
+    }
   });
 
   it('tells a prompt that names a refusal from a first task, also one whose candidate holds the heading of the section', () => {

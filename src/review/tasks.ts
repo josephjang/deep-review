@@ -1552,14 +1552,16 @@ const refusedOpening = '### What failed in the earlier answer\n\nThe engine refu
 /**
  * The section of a unit's next task that names what the engine refused its
  * earlier answers for, after a blank line: its opening, then `lead`, the
- * words for its role, and each refusal. Nothing for a unit whose answers
- * the engine refused none of.
+ * words for its role, and each refusal. A refusal can quote a NUL from the
+ * answer; it is written as the visible text `\u0000`, since no command line
+ * can carry the character and the launcher refuses a prompt that holds it.
+ * Nothing for a unit whose answers the engine refused none of.
  */
 const refusedSection = (refused: readonly string[], lead: string): string[] => (refused.length === 0 ? [] : [
   '',
   `${refusedOpening} ${lead}`,
   '',
-  ...refused.map((reason) => `- ${inlineText(reason)}`),
+  ...refused.map((reason) => `- ${inlineText(reason).replaceAll('\0', '\\u0000')}`),
 ]);
 
 /**
