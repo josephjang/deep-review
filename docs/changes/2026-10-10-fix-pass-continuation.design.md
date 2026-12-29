@@ -228,6 +228,7 @@ flowchart TD
   `run <id>: continued into the fix pass; its read-only report is
   <path>; spent <x> USD of the <y> USD run budget` (or `no run budget`,
   or `no cost reported`).
+  Superseded 2026-12-29: `openRun` appends the pin itself, while it holds the start lock and the run's lock (#44). Changed limits are in the same append. `openRun` then logs the line and returns the state, with no `continuation`.
 
 ### The pin event and the fold (R6)
 
@@ -356,6 +357,7 @@ sequenceDiagram
   flags).checks` in the pin and the survey phase stays completed; the
   controller logs each planned check with its origin as `plan-checks`
   does.
+  Superseded 2026-12-29: `openRun` logs each planned check, after the line of the continuation.
 - A read-only run that went on without its survey (`survey.failure !==
   null`) has no answer to extend and cannot record one (`requireOpenSurvey`
   refuses after the failure). `openRun` refuses its continuation unless
@@ -679,6 +681,8 @@ engine's did not: a continuation appends its pin after `openRun` has
 released the start lock, while the run is still complete, so another
 engine can create a second active run in the worktree in between. It
 is filed as #44, and the code links it.
+
+Superseded 2026-12-29: `openRun` now appends the pin before it releases the start lock, so the race of #44 is closed. The code no longer links #44. See the note in "Choosing the run".
 
 The metric of the requirements: the read-only pass cost 34.76 USD and
 the continuation 23.71 USD. A fresh fix run of the same change would

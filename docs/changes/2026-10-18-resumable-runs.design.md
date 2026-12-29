@@ -36,6 +36,8 @@ After a cut check, the engine writes back only the files that the run expects (R
 
 `fix.pinned` is appended after the start lock is released (#44), and this design does not change it. The new event `fix.reopened` avoids that order (TD8). The answer pass keeps its block at the budget (TD8 of answers).
 
+Superseded 2026-12-29: `fix.pinned` is now appended before the start lock is released ("Choosing the run" of `2026-10-10-fix-pass-continuation.design.md`).
+
 ## Context
 
 All paths and symbols were verified at `97ecac0`.
@@ -471,6 +473,8 @@ A write back inside the start check of the tree was rejected. The check reports,
 ### TD8: One append under both locks, in `openRun`
 
 `fix.pinned` is appended after the start lock is released, and #44 tracks the race that this opens. `fix.reopened` is appended before `openRun` releases the start lock, so no other engine can create a run beside it. The limits are in the same append, so a stop between two appends cannot leave a reopened run at the old budget.
+
+Superseded 2026-12-29: `fix.pinned` is now appended before `openRun` releases the start lock too, so the race of #44 is closed. See "Choosing the run" of `2026-10-10-fix-pass-continuation.design.md`.
 
 ### TD9: The run is found by the named mode and request, before the check of the tree
 
