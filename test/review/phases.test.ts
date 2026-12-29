@@ -22,7 +22,7 @@ import type { RunState } from '../../src/checkpoint/fold.ts';
 import type { ReviewState } from '../../src/checkpoint/review-fold.ts';
 import { deciderAnswer, fixerAnswer } from '../helpers/fake-runtime.ts';
 import { LauncherSandbox } from '../helpers/launcher.ts';
-import { answer, askDecision, permittedList, relatedConfigured, surveyAnswer, baselined, checkRun, decidedFixRun, documentationAnswer, documentationAnswered, documentationItems, endCheck, fixAnswer, fixRevision, noSecondRound, passToReport, ranOnBase, withBaseChecks, withCitedRuns, withDocumentationStep, withPullRequest, withReportForm, type History, finish, launch, checksPhase, configuration, configured, continuedRun, continuedSurvey, decidedOf, decisions, fixPlan, fixRun, found, mergeRanked, pin, ranked, ranking, readOnlyReported, reported, surveyConfigured, surveyConfiguredFix, swept, triaged, verified, withDecisions, withFixPass, withSurvey, worker } from '../helpers/review-history.ts';
+import { answer, askDecision, candidate, permittedList, relatedConfigured, surveyAnswer, baselined, checkRun, decidedFixRun, documentationAnswer, documentationAnswered, documentationItems, endCheck, fixAnswer, fixRevision, noSecondRound, passToReport, ranOnBase, withBaseChecks, withCitedRuns, withDocumentationStep, withPullRequest, withReportForm, type History, finish, launch, checksPhase, configuration, configured, continuedRun, continuedSurvey, decidedOf, decisions, fixPlan, fixRun, found, mergeRanked, pin, ranked, ranking, readOnlyReported, reported, surveyConfigured, surveyConfiguredFix, swept, triaged, verified, withDecisions, withFixPass, withSurvey, worker } from '../helpers/review-history.ts';
 import { markerHash } from '../../src/review/claims.ts';
 
 const reference = { sha256: 'a'.repeat(64), bytes: 1 };
@@ -788,6 +788,34 @@ describe('the verifier of a run with runs on the record', () => {
       assert.equal(event?.version, 1);
       assert.deepEqual((event!.payload as { verdicts: unknown[] }).verdicts, [{ id: 'RIPPLE-1', verdict: 'REFUTED', evidence: 'e' }]);
     });
+  });
+
+  it('tells the next verifier of a group what the engine refused an earlier answer for, in both verification phases, and nothing of another failure or after a resume', () => {
+    const refusal = 'The verdict for index 0 is traced and cites a run, which only a verdict that rests on a run does';
+    const heading = '### What failed in the earlier answer';
+    const failure = (n: number, reason: string, phase = 'verification', key = 'g1'): Record<string, unknown> => ({ phase, key, workerId: worker(n), reason });
+    const taskIn = (history: History): string => taskFor(verifier, history.review(), { readerScratch: true });
+
+    const history = planned(true);
+    const first = taskIn(history);
+    assert.ok(!first.includes(heading));
+    history.add('attempt.failed', failure(41, 'timeout: The worker ran past its timeout'));
+    assert.equal(taskIn(history), first, 'a failure no structural check made is not the answer\'s to change');
+    history.add('attempt.failed', failure(42, `structural check: ${refusal}`));
+    const second = taskIn(history);
+    assert.ok(second.startsWith(`${first}\n\n${heading}\n`), second);
+    assert.ok(second.endsWith(`\n- ${refusal}`), second);
+    history.finish('verification', 'blocked', 1, { code: 'worker-failed', detail: 'stopped', action: 'resume' }).start('verification', 2);
+    assert.equal(taskIn(history), first, 'a resume gives the group fresh attempts');
+
+    // The two phases number their groups from g1 each, so a refusal reaches only the group of its own phase.
+    const sweeping = verified()
+      .start('sweep').worker(30, 'sweep sweep:sweep').add('candidates.recorded', { phase: 'sweep', key: 'sweep', workerId: worker(30), candidates: [candidate('SWEEP-1', 'SCAN')], leads: null }).finish('sweep')
+      .start('sweep-deduplication').worker(31, 'deduplication sweep-deduplication:sweep-deduplication').add('deduplication.recorded', { phase: 'sweep-deduplication', workerId: worker(31), groups: [] }).finish('sweep-deduplication')
+      .start('sweep-verification').add('verification.planned', { phase: 'sweep-verification', groups: [{ id: 'g1', candidateIds: ['SWEEP-1'] }] })
+      .add('attempt.failed', failure(43, 'structural check: No verdict for index 0 of the 1 candidates in the group', 'sweep-verification'));
+    assert.match(taskFor(unit('sweep-verification', 'g1', 'verifier'), sweeping.review()), /\n- No verdict for index 0 of the 1 candidates in the group$/, 'also in a run configured before runs on the record');
+    assert.ok(!taskFor(verifier, sweeping.review()).includes(heading));
   });
 
   // R7, R9, TD1 of the review that reads as a report.

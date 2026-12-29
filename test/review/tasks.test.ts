@@ -338,6 +338,15 @@ describe('the task texts', () => {
     assert.doesNotMatch(verifierTask('g1', [outside]), /When your rubric has you run a probe/, 'no citing, no probe sentence');
   });
 
+  it('ends the task of a verifier after a refused answer with what the engine refused it for, and changes nothing before it', () => {
+    const citing = { scratch: true, notes: true };
+    const first = verifierTask('g1', [outside], citing);
+    assert.equal(verifierTask('g1', [outside], citing, []), first);
+    const next = verifierTask('g1', [outside], citing, ['The verdict for index 0 is traced and cites a run, which only a verdict that rests on a run does', 'No verdict\nfor index 0']);
+    assert.ok(next.startsWith(`${first}\n\n### What failed in the earlier answer\n\n`), next);
+    assert.match(next.slice(first.length), /Another verifier gave that answer, .*make each run you cite yourself\. Give the whole answer, every verdict of it, and keep none of these faults:\n\n- The verdict for index 0 is traced and cites a run, which only a verdict that rests on a run does\n- No verdict for index 0$/);
+  });
+
   it('gives the sweep the verified and refuted lists and the angles not run', () => {
     const task = sweepTask({
       verified: [{ candidate: candidate('RIPPLE-1', 'RIPPLE'), verdict: 'CONFIRMED', unverified: false }, { candidate: unlocated, verdict: 'PLAUSIBLE', unverified: true }],

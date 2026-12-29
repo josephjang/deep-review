@@ -52,7 +52,11 @@ describe('a review with runs on the record', { timeout: 600_000, concurrency: sa
     const failed = events.filter((event) => event.kind === 'attempt.failed').map((event) => (event.payload as { reason: string }).reason);
     assert.deepEqual(failed, ['structural check: The verdict for index 0 cites a run that the record of its shell runs does not hold: node probe-9.mjs']);
     assert.ok(box.logs.some((line) => line.includes('node probe-9.mjs')), 'the log names the run not found');
-    assert.equal(box.run().review!.candidates['SCAN-1']!.verdict?.basis, 'ran');
+    const state = box.run();
+    assert.equal(state.review!.candidates['SCAN-1']!.verdict?.basis, 'ran');
+    const [first, second] = Object.values(state.workers).filter((worker) => worker.launch.label === 'verifier verification:g1').map((worker) => box.checkpoint.evidence.read(worker.launch.prompt).toString('utf8'));
+    assert.ok(!first!.includes('### What failed in the earlier answer'), 'the first verifier is told of no refusal');
+    assert.ok(second!.includes('### What failed in the earlier answer') && second!.includes('- The verdict for index 0 cites a run that the record of its shell runs does not hold: node probe-9.mjs'), String(second));
   });
 
   it('leaves a group unverified when the second answer also cites a run its record does not hold', async (t) => {
