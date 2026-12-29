@@ -100,7 +100,8 @@ export interface AssessorReplayOptions {
 /**
  * The launch whose prompt the samples are sent: of the worker that the
  * recorded assessment names, or of the unit's last worker when the
- * assessment failed, since every attempt of a unit is sent one task.
+ * assessment failed, since the assessor's task names no earlier refusal
+ * and each of its attempts is sent the same task.
  */
 function recordedLaunch(state: RunState): WorkerLaunch {
   const review = state.review;
