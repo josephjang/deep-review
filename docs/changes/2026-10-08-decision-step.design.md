@@ -484,6 +484,8 @@ checks exported (#27), and were abandoned. The superseded finding's
 "No fixer saw it", which the first run fixed and the second did not, is
 left as found (#28).
 
+Superseded 2026-12-29: the report, `status` and the log line of the fix plan no longer say that no fixer saw a superseded finding (#28). The report names the finding whose fix was to remove it, and what became of that fix.
+
 ## Risks & Migration
 
 - A run configured before this change and still active resumes only
