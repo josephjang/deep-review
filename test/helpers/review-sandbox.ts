@@ -10,7 +10,8 @@ import { Checkpoint, type ListedRun, type NewEvent } from '../../src/checkpoint/
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import { locateCheckpoint } from '../../src/checkpoint/locate.ts';
 import { claimsDirectoryFor } from '../../src/review/claims.ts';
-import { runReview, type ReviewOptions, type ReviewOutcome, type ScopeSource } from '../../src/review/controller.ts';
+import { findActiveRun, runReview, type ReviewOptions, type ReviewOutcome, type ScopeSource } from '../../src/review/controller.ts';
+import { acquireStartLock, isLockHeld } from '../../src/review/lock.ts';
 import type { ScopeRequest } from '../../src/checkpoint/events.ts';
 import { flagCheckSettings, type CheckSettings } from '../../src/review/checks/discover.ts';
 import { policyFileName, readPolicy, type PolicyFile } from '../../src/review/policy.ts';
@@ -99,6 +100,51 @@ export const afterFind = (checkpoint: Checkpoint, act: (target: Checkpoint) => v
     },
   });
   return { checkpoint: proxy, acted: () => acted };
+};
+
+/** `checkpoint` with `act` called before each append that holds an event of `kind`, with the checkpoint as it is then: what another engine would meet at that moment. */
+export const beforeAppend = (checkpoint: Checkpoint, kind: string, act: (target: Checkpoint) => void): Checkpoint => new Proxy(checkpoint, {
+  get(target, property): unknown {
+    if (property === 'append') {
+      return (...args: Parameters<Checkpoint['append']>): ReturnType<Checkpoint['append']> => {
+        if (args[2].some((event) => event.kind === kind)) act(target);
+        return target.append(...args);
+      };
+    }
+    const value: unknown = Reflect.get(target, property, target);
+    return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+  },
+});
+
+/**
+ * What an engine started beside a continuation meets (issue 44): whether
+ * the start lock was held at each append of the pin, and the active run
+ * found under the start lock once it can be taken again, which is at the
+ * line the continuation logs after it.
+ */
+export const besideContinuation = (box: ReviewSandbox): { checkpoint: Checkpoint; log: (line: string) => void; heldAtPin: boolean[]; activeAfter: (string | null)[] } => {
+  const heldAtPin: boolean[] = [];
+  const activeAfter: (string | null)[] = [];
+  const checkpoint = beforeAppend(box.checkpoint, 'fix.pinned', () => {
+    try {
+      acquireStartLock(box.checkpoint.root)();
+      heldAtPin.push(false);
+    } catch (error) {
+      if (!isLockHeld(error)) throw error;
+      heldAtPin.push(true);
+    }
+  });
+  const log = (line: string): void => {
+    box.logs.push(line);
+    if (!/^run \S+: continued into the fix pass; /.test(line)) return;
+    const release = acquireStartLock(box.checkpoint.root);
+    try {
+      activeAfter.push(findActiveRun(box.checkpoint, () => {})?.id ?? null);
+    } finally {
+      release();
+    }
+  };
+  return { checkpoint, log, heldAtPin, activeAfter };
 };
 
 /**

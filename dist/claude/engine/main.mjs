@@ -47928,7 +47928,6 @@ async function runPass(options2, log, continuing) {
       for (const line of configuredLines(runId, configure2.resolved)) log(line);
     }
     if (continuation !== null) {
-      state = append(checkpoint, state, [{ kind: "fix.pinned", version: 2, payload: continuation.pin }]);
       log(`run ${runId}: continued into the fix pass; its read-only report is ${continuation.report}; ${spendWords(budgetSpendOf(state, adapter).usd, limitsInForce(state.review.configuration, options2.flags, adapter).runBudgetUsd)}`);
       for (const check2 of continuation.pin.plannedChecks ?? []) log(`run ${runId}: check ${check2.kind}: ${checkLine(check2)}`);
     }
@@ -48412,7 +48411,7 @@ async function openRun(context) {
         release = takeRunLock(context, chosen.id);
         const refolded = refoldUnderLock(checkpoint, chosen.id, log);
         if (refolded !== null && reviewStatus(refolded) === "complete" && refolded.review?.fix === null) {
-          return { state: refolded, release, capture: null, configure: null, continuation: await continuationOf(refolded, context) };
+          return { release, capture: null, configure: null, ...await pinContinuation(refolded, context) };
         }
         if (refolded !== null && isResumable(refolded)) found = refolded;
         else {
@@ -48509,7 +48508,7 @@ async function openContinuing(context, continuing) {
     const scope = run2.scope;
     const moved = treeMismatch(scope, findDrift(run2, context.worktree, context.match).files.map((file2) => file2.path), head(context.worktree));
     if (moved !== null) throw new ReviewRefusedError(`run ${run2.id} is not continued into the fix pass: ${moved}; restore the files it reviewed and check out its head ${scope.head}`);
-    return { state: run2, release: continuing.release, capture: null, configure: null, continuation: await continuationOf(run2, context) };
+    return { release: continuing.release, capture: null, configure: null, ...await pinContinuation(run2, context) };
   } finally {
     releaseStart();
   }
@@ -48653,6 +48652,11 @@ async function continuationOf(run2, context) {
     pin: { checks: { timeoutMs: policyOverridesOf(resolved).checksTimeoutMs ?? policy.checks.timeoutMs }, fixes: { batchSize: policy.fixes.batchSize }, plannedChecks, settings: fixSettingsRecordOf(resolved) },
     report: context.checkpoint.evidence.pathOf(review2.report.report)
   };
+}
+async function pinContinuation(run2, context) {
+  const continuation = await continuationOf(run2, context);
+  const state = append(context.checkpoint, run2, [{ kind: "fix.pinned", version: 2, payload: continuation.pin }]);
+  return { state, continuation };
 }
 function refuseOtherRuntime(runId, pinned, runtime, way) {
   if (pinned.runtime !== runtime) throw new ReviewRefusedError(`run ${runId} is pinned to runtime ${pinned.runtime}, not ${runtime}; run it with --runtime ${pinned.runtime}, or ${way}`);

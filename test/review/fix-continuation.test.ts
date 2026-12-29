@@ -16,7 +16,7 @@ import { deciderAnswer, fixerAnswer, type Script } from '../helpers/fake-runtime
 import { fixedA, fixedB, reviewScript } from '../helpers/fix-pass-fixture.ts';
 import { fakeClaude, until } from '../helpers/launcher.ts';
 import { commitAll, git, write } from '../helpers/repository.ts';
-import { afterFind, fakeCheckCommand, loadedRunnerTimeoutMs, reportText, ReviewSandbox, sandboxConcurrency, scopeSource } from '../helpers/review-sandbox.ts';
+import { afterFind, besideContinuation, fakeCheckCommand, loadedRunnerTimeoutMs, reportText, ReviewSandbox, sandboxConcurrency, scopeSource } from '../helpers/review-sandbox.ts';
 import { quietSurvey, reported, withSurvey } from '../helpers/review-history.ts';
 import { ReviewRefusedError } from '../../src/review/errors.ts';
 
@@ -182,6 +182,16 @@ describe('the continuation of a finished read-only run', { timeout: 900_000, con
     logLine(box, new RegExp(`^run ${finished.id}: resuming$`));
     assert.equal(box.events(finished.id).filter(([kind]) => kind === 'fix.pinned').length, 1, 'this engine pinned nothing more');
     assert.notEqual(box.run().review!.report, null);
+  });
+
+  it('pins the run while it holds the start lock, so an engine that starts beside it finds the continued run active and creates none', async (t) => {
+    const box = ReviewSandbox.forTest(t, continuedScript);
+    await readOnly(box);
+    const finished = box.run();
+    const { checkpoint, log, heldAtPin, activeAfter } = besideContinuation(box);
+    reportText(await box.fix('claude', { checkpoint, log }));
+    assert.deepEqual(heldAtPin, [true], 'the start lock was held when the pin was appended');
+    assert.deepEqual(activeAfter, [finished.id], 'the next engine to take the start lock finds the continued run');
   });
 
   it('counts the user\'s edits outside the --path filter since the read-only report as their own work, which no revision takes and the report names nowhere (R2)', async (t) => {
