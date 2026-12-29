@@ -6,7 +6,7 @@ import { isReplayable, recordedGroups } from '../../src/replay/recorded.ts';
 import { agreementOf, countsOf, disagreements, judgedVerdict, nextSampleName, verdictOutcome, parseResults, recordedResults, recordedSampleName, renderSummary, sampledVerdict, withSample, withSpend, withVerdicts, type ReplayResults, type ReplaySample, type SampledVerdict } from '../../src/replay/samples.ts';
 import type { Verdict } from '../../src/review/vocabulary.ts';
 import { twiceVerified } from '../helpers/replay-history.ts';
-import { worker } from '../helpers/review-history.ts';
+import { finish, rewritten, worker } from '../helpers/review-history.ts';
 
 const refused = (pattern: RegExp) => (error: unknown): boolean => {
   assert.ok(error instanceof ReplayRefusedError, String(error));
@@ -71,6 +71,24 @@ describe('recordedResults', () => {
     const older = JSON.stringify(results).replaceAll('"basis":null,', '');
     assert.doesNotMatch(older, /basis/);
     assert.deepEqual(parseResults(older), results);
+  });
+
+  it('names the CLI version of the verifier that gave the first group\'s verdicts, and that of the first launch when none did', () => {
+    // Workers 21 and 32 are the first verifiers of their groups; the CLI was updated before 22 and 33 were launched.
+    const updated = [worker(22), worker(33)];
+    const run = rewritten(twiceVerified(), (kind, payload) => {
+      if (kind === 'worker.launched' && updated.includes(payload.workerId as string)) return { ...payload, version: '2.1.289' };
+      if (kind === 'worker.finished' && payload.workerId === worker(21)) return finish(worker(21));
+      if (kind === 'attempt.failed' && payload.workerId === worker(21)) return { ...payload, reason: 'structural check: No verdict for index 1 of the 2 candidates in the group' };
+      return undefined;
+    }).fold();
+    const [answered, unverified] = recordedGroups(run).filter(isReplayable);
+    assert.deepEqual([answered!.launch.version, unverified!.launch.version], ['2.1.283', '2.1.283']);
+
+    const results = recordedResults(run, [answered!, unverified!], { spend, rolePromptSha256 });
+    assert.equal(results.candidates[0]!.samples[recordedSampleName]!.workerId, worker(22));
+    assert.equal(results.samples[0]!.version, '2.1.289');
+    assert.equal(recordedResults(run, [unverified!], { spend, rolePromptSha256 }).samples[0]!.version, '2.1.283');
   });
 
   it('gives a candidate the run recorded no verdict for no recorded entry, and refuses a run with no group to replay', () => {

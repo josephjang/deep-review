@@ -53,7 +53,7 @@ const sampleSchema = z.strictObject({
   roleText: z.enum(roleTextChoices),
   /** The SHA-256 of the role prompt the sample's verifiers were sent, which tells two samples under different prompts apart; null in results written before it was kept. */
   rolePromptSha256: z.string().regex(/^[0-9a-f]{64}$/).nullable().default(null),
-  /** The version of the runtime's CLI that the sample's workers were launched on, or null until one has been. */
+  /** The version of the runtime's CLI that the sample's workers were launched on, or null until one has been; when they ran on more than one, the first worker's of a replay, and the one `recordedResults` picks of the recorded run. */
   version: z.string().min(1).nullable(),
   /** What the sample's workers spent, or null until they have all settled. */
   spend: spendSchema.nullable(),
@@ -135,14 +135,21 @@ export function sampledVerdict(candidate: CandidateState, resolution: Pick<Resol
  * The results a replay of a run starts from: every candidate of the groups
  * it can replay, in their order, each with the verdict the run recorded
  * for it as the `recorded` sample, whose settings are the recorded
- * verifiers' and whose spend and role prompt the caller read from the run. A candidate the run recorded no verdict for, because it
- * stopped first, has no entry there.
+ * verifiers' and whose spend and role prompt the caller read from the run.
+ * The sample's CLI version is that of the verifier that gave the first
+ * group's verdicts, which can be a later one than the group's first launch,
+ * or that of the first launch when no verifier answered the group. A
+ * candidate the run recorded no verdict for, because it stopped first, has
+ * no entry there.
  */
 export function recordedResults(state: RunState, groups: readonly ReplayableGroup[], recorded: Pick<ReplaySample, 'spend' | 'rolePromptSha256'>): ReplayResults {
   const first = groups[0];
   const { review, scope } = state;
   if (review === null || scope === null || first === undefined) throw new ReplayRefusedError(`Run ${state.id} launched no verifier, so it has no verification to replay`);
-  const sample: ReplaySample = { name: recordedSampleName, origin: 'recorded', runtime: first.launch.runtime, model: first.launch.model, effort: first.launch.effort, roleText: 'recorded', rolePromptSha256: recorded.rolePromptSha256, version: first.launch.version, spend: recorded.spend };
+  const answeredBy = (group: ReplayableGroup): string | null => review.units[group.phase][group.id]?.answeredBy ?? null;
+  const firstAnswer = answeredBy(first);
+  const { version } = (firstAnswer === null ? undefined : state.workers[firstAnswer]?.launch) ?? first.launch;
+  const sample: ReplaySample = { name: recordedSampleName, origin: 'recorded', runtime: first.launch.runtime, model: first.launch.model, effort: first.launch.effort, roleText: 'recorded', rolePromptSha256: recorded.rolePromptSha256, version, spend: recorded.spend };
   const candidates = groups.flatMap((group) => group.candidates.map((candidate): ReplayCandidate => {
     const resolution = resolutionOf(candidate);
     return {
@@ -152,7 +159,7 @@ export function recordedResults(state: RunState, groups: readonly ReplayableGrou
       group: group.id,
       location: describeLocation(candidate),
       summary: candidate.summary,
-      samples: resolution === null ? {} : { [recordedSampleName]: sampledVerdict(candidate, resolution, resolution.unverified ? null : review.units[group.phase][group.id]?.answeredBy ?? null) },
+      samples: resolution === null ? {} : { [recordedSampleName]: sampledVerdict(candidate, resolution, resolution.unverified ? null : answeredBy(group)) },
     };
   }));
   return {
