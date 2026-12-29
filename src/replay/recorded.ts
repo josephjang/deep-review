@@ -1,7 +1,7 @@
 /**
  * What a recorded run holds that a verifier replay needs: each planned
  * verification group with its candidates, and the launch whose frozen
- * prompt the group's verifier was sent.
+ * prompt the group's first verifier was sent.
  */
 import type { WorkerLaunch } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
@@ -21,9 +21,9 @@ export interface RecordedGroup {
   /** The group's candidates, in the order its verifier's task numbered them. */
   readonly candidates: readonly CandidateState[];
   /**
-   * The launch whose prompt a replay sends again: the one whose answer the
-   * run recorded, else the group's last, since every attempt of a group is
-   * sent the same task; null when the run launched no verifier for it.
+   * The launch whose prompt a replay sends again: the group's first, since
+   * the task of a later attempt can name what the engine refused an earlier
+   * answer for; null when the run launched no verifier for it.
    */
   readonly launch: WorkerLaunch | null;
 }
@@ -43,9 +43,7 @@ export function recordedGroups(state: RunState): RecordedGroup[] {
   const launches = Object.values(state.workers).map((worker) => ({ launch: worker.launch, unit: parseUnitLabel(worker.launch.label) }));
   return verificationPhases.flatMap((phase) =>
     (review.plans[phase] ?? []).map((group): RecordedGroup => {
-      const answeredBy = review.units[phase][group.id]?.answeredBy ?? null;
-      const ofGroup = launches.filter(({ unit }) => unit !== null && unit.role === verifierRole && unit.phase === phase && unit.key === group.id).map(({ launch }) => launch);
-      const launch = ofGroup.find((candidate) => candidate.workerId === answeredBy) ?? ofGroup.at(-1) ?? null;
-      return { phase, id: group.id, candidates: groupCandidates(review, phase, group.id), launch };
+      const first = launches.find(({ unit }) => unit !== null && unit.role === verifierRole && unit.phase === phase && unit.key === group.id);
+      return { phase, id: group.id, candidates: groupCandidates(review, phase, group.id), launch: first?.launch ?? null };
     }));
 }

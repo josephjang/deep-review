@@ -6,25 +6,25 @@ import { twiceVerified, verifierLabel } from '../helpers/replay-history.ts';
 import { History, swept, verified, worker } from '../helpers/review-history.ts';
 
 describe('recordedGroups', () => {
-  it('gives each planned group its candidates in the plan\'s order and the launch whose answer the run recorded', () => {
+  it('gives each planned group its candidates in the plan\'s order and its first launch, also when a later one answered', () => {
     const groups = recordedGroups(twiceVerified().fold());
     assert.deepEqual(groups.map(groupKey), ['verification:g1', 'sweep-verification:g1']);
     const [first] = groups;
     assert.deepEqual(first!.candidates.map((candidate) => candidate.id), ['SCAN-1', 'RIPPLE-1']);
-    // Worker 21 failed first; the answer on the ledger is worker 22's.
-    assert.equal(first!.launch?.workerId, worker(22));
+    // Worker 21 failed first; the answer on the ledger is worker 22's, whose task could name a refusal.
+    assert.equal(first!.launch?.workerId, worker(21));
     assert.equal(first!.launch?.label, verifierLabel('verification', 'g1'));
   });
 
-  it('keeps the answering launch when the ledger holds a later launch under the same label', () => {
+  it('keeps the first launch when the ledger holds a later launch under the same label', () => {
     const state = verified().worker(52, verifierLabel('verification', 'g1')).fold();
     assert.equal(recordedGroups(state)[0]!.launch?.workerId, worker(21));
   });
 
-  it('gives a group that went unverified its last launch, since every attempt of a group is sent one task', () => {
+  it('gives a group that went unverified its first launch too', () => {
     const sweep = recordedGroups(twiceVerified().fold())[1]!;
     assert.deepEqual(sweep.candidates.map((candidate) => candidate.id), ['SWEEP-1', 'SWEEP-2']);
-    assert.equal(sweep.launch?.workerId, worker(33));
+    assert.equal(sweep.launch?.workerId, worker(32));
     assert.equal(isReplayable(sweep), true);
   });
 
