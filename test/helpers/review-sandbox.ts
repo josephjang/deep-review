@@ -10,7 +10,8 @@ import { Checkpoint, type ListedRun, type NewEvent } from '../../src/checkpoint/
 import type { RunState } from '../../src/checkpoint/fold.ts';
 import { locateCheckpoint } from '../../src/checkpoint/locate.ts';
 import { claimsDirectoryFor } from '../../src/review/claims.ts';
-import { runReview, type ReviewOptions, type ReviewOutcome, type ScopeSource } from '../../src/review/controller.ts';
+import { findActiveRun, runReview, type ReviewOptions, type ReviewOutcome, type ScopeSource } from '../../src/review/controller.ts';
+import { acquireStartLock, isLockHeld, type ReleaseLock } from '../../src/review/lock.ts';
 import type { ScopeRequest } from '../../src/checkpoint/events.ts';
 import { flagCheckSettings, type CheckSettings } from '../../src/review/checks/discover.ts';
 import { policyFileName, readPolicy, type PolicyFile } from '../../src/review/policy.ts';
@@ -99,6 +100,45 @@ export const afterFind = (checkpoint: Checkpoint, act: (target: Checkpoint) => v
     },
   });
   return { checkpoint: proxy, acted: () => acted };
+};
+
+/** Whether a lock is free: this process takes it and lets it go at once, where a lock still held, by another connection in this process too, is refused. */
+export const lockFree = (acquire: () => ReleaseLock): boolean => {
+  try {
+    acquire()();
+    return true;
+  } catch (error) {
+    if (isLockHeld(error)) return false;
+    throw error;
+  }
+};
+
+/**
+ * What an engine started beside a continuation meets (issue 44): whether
+ * the start lock was held at each append of the pin, and the active run
+ * found under the start lock at the first append after the pin, when the
+ * start lock can be taken again.
+ */
+export const besideContinuation = (box: ReviewSandbox): { checkpoint: Checkpoint; heldAtPin: boolean[]; activeAfter: (string | null)[] } => {
+  const heldAtPin: boolean[] = [];
+  const activeAfter: (string | null)[] = [];
+  let pinned = false;
+  const checkpoint = appending(box.checkpoint, (events) => {
+    if (events.some((event) => event.kind === 'fix.pinned')) {
+      pinned = true;
+      heldAtPin.push(!lockFree(() => acquireStartLock(box.checkpoint.root)));
+      return;
+    }
+    if (!pinned) return;
+    pinned = false;
+    const release = acquireStartLock(box.checkpoint.root);
+    try {
+      activeAfter.push(findActiveRun(box.checkpoint, () => {})?.id ?? null);
+    } finally {
+      release();
+    }
+  });
+  return { checkpoint, heldAtPin, activeAfter };
 };
 
 /**

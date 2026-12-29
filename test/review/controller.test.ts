@@ -21,14 +21,14 @@ import { InvalidPolicyError, ReviewRefusedError } from '../../src/review/errors.
 import { maxConcurrency, policyFileName } from '../../src/review/policy.ts';
 import { fakeClaude, until } from '../helpers/launcher.ts';
 import { finish, launch, worker } from '../helpers/review-history.ts';
-import { acquireRunLock, acquireStartLock, type ReleaseLock } from '../../src/review/lock.ts';
+import { acquireRunLock, acquireStartLock } from '../../src/review/lock.ts';
 import { shortRunId } from '../../src/review/runs.ts';
 import { describeRun } from '../../src/review/status.ts';
 import { policyWords } from '../../src/review/survey.ts';
 import { answerPhases, fixPhases, phases, type FinderRole } from '../../src/review/vocabulary.ts';
 import { paddedVersionBytes } from '../helpers/fake-probe.ts';
 import { assessorAnswer, deciderAnswer, type Script } from '../helpers/fake-runtime.ts';
-import { afterFind, cliEntry, fakeCheckCommand, loadedRunnerTimeoutMs, otherEngine, appending, reportText, ReviewSandbox, sandboxConcurrency, scopeSource } from '../helpers/review-sandbox.ts';
+import { afterFind, cliEntry, fakeCheckCommand, loadedRunnerTimeoutMs, lockFree, otherEngine, appending, reportText, ReviewSandbox, sandboxConcurrency, scopeSource } from '../helpers/review-sandbox.ts';
 import { statsText } from '../helpers/stats.ts';
 import { commitAll, git, write } from '../helpers/repository.ts';
 
@@ -88,17 +88,6 @@ const fullScript: Script = {
 const frozenLaunch = (checkpoint: Checkpoint, workerId: string, label: string): Record<string, unknown> => ({ ...launch(workerId, label), prompt: checkpoint.evidence.put('a prompt'), schema: checkpoint.evidence.put('{}') });
 /** A worker finish as another writer appends it, its outputs frozen in the checkpoint's evidence store. */
 const frozenFinish = (checkpoint: Checkpoint, workerId: string): Record<string, unknown> => ({ ...finish(workerId), stdout: checkpoint.evidence.put('out'), stderr: checkpoint.evidence.put(''), output: checkpoint.evidence.put('{}') });
-
-/** Whether a lock is free: this process takes it and lets it go at once, where a lock still held, by another connection in this process too, is refused. */
-const lockFree = (acquire: () => ReleaseLock): boolean => {
-  try {
-    acquire()();
-    return true;
-  } catch (error) {
-    if (error instanceof ReviewRefusedError && error.code === 'lock-held') return false;
-    throw error;
-  }
-};
 
 describe('runReview', { timeout: 600_000, concurrency: sandboxConcurrency }, () => {
 
