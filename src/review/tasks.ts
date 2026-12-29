@@ -568,8 +568,8 @@ function citingParagraph({ scratch }: VerifierCiting): string {
  */
 const notesParagraph = 'Give each verdict `unconfirmed` and `authorChoice`. A PLAUSIBLE verdict gives in `unconfirmed` what keeps it from CONFIRMED: `kind` `fact` for a condition you could not settle here, or `choice` for a defect that is there with a choice that remains, and in `text` that fact or choice in one sentence; a CONFIRMED or REFUTED verdict gives `unconfirmed` as null. `authorChoice` names in one sentence the choice between two behaviors that the code and its tests leave to the author, or is null when they leave none. An answer that gives a PLAUSIBLE verdict no `unconfirmed`, or another verdict one, is discarded whole and the group is run again.';
 
-/** A verifier's task over one group; with `citing`, the task of a run with runs on the record, which asks for each verdict's basis and runs, and in a run whose review reads as a report its two notes. */
-export function verifierTask(groupId: string, candidates: readonly CandidateState[], citing: VerifierCiting | null = null): string {
+/** A verifier's task over one group; with `citing`, the task of a run with runs on the record, which asks for each verdict's basis and runs, and in a run whose review reads as a report its two notes; after a refused answer, last, what the engine refused it for. */
+export function verifierTask(groupId: string, candidates: readonly CandidateState[], citing: VerifierCiting | null = null, refused: readonly string[] = []): string {
   const list = candidates.map((candidate, index) => candidateItem(index, candidate)).join('\n');
   return [
     `Group ${groupId}: ${String(candidates.length)} candidate${candidates.length === 1 ? '' : 's'}, numbered [0] to [${String(candidates.length - 1)}], each with the angle it came from. Read the code each points at, then return exactly one verdict per index, CONFIRMED, PLAUSIBLE or REFUTED by the rubric of that candidate's angle, with one \`evidence\` line quoting or citing the lines that justify it. An answer that misses an index is discarded whole and the group is run again. Judge each candidate on its own claim; a candidate marked unlocated still gets a verdict, from whatever code you can find for it.`,
@@ -577,6 +577,7 @@ export function verifierTask(groupId: string, candidates: readonly CandidateStat
     ...(citing?.notes === true ? ['', notesParagraph] : []),
     '',
     list,
+    ...(refused.length === 0 ? [] : ['', ...refusedSection(refused, verifierRefusalLead)]),
   ].join('\n');
 }
 
@@ -1542,13 +1543,21 @@ export function deciderTask(findings: readonly DeciderTaskFinding[], refused: re
   ].join('\n');
 }
 
-/** What the engine refused the earlier answers of a unit for, as a section of its next task; none for a unit whose answers it refused none of. */
-const refusedLines = (refused: readonly string[]): string[] => (refused.length === 0 ? [] : [
+/** The section of a unit's next task that names what the engine refused its earlier answers for, under the sentences `lead`. */
+const refusedSection = (refused: readonly string[], lead: string): string[] => [
   '### What failed in the earlier answer',
   '',
-  'The engine refused an earlier answer to this task for these faults. Give your whole answer again, every finding of it, and keep none of them:',
+  lead,
   '',
   ...refused.map((reason) => `- ${inlineText(reason)}`),
+];
+
+/** What a verifier is told of the refusals. A refusal can name a run, a probe or a scratch directory, and each attempt has its own. */
+const verifierRefusalLead = 'The engine refused an earlier answer to this task for these faults. Another verifier gave that answer, so a run, a file or a directory that a fault names is that verifier\'s and not yours: make each run you cite yourself. Give the whole answer, every verdict of it, and keep none of these faults:';
+
+/** That section for a task that goes on after it, of a unit that answers for findings; none for a unit whose answers the engine refused none of. */
+const refusedLines = (refused: readonly string[]): string[] => (refused.length === 0 ? [] : [
+  ...refusedSection(refused, 'The engine refused an earlier answer to this task for these faults. Give your whole answer again, every finding of it, and keep none of them:'),
   '',
 ]);
 

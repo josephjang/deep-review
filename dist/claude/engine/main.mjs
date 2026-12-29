@@ -42929,14 +42929,15 @@ function probeSentence(scratch) {
 function citingParagraph({ scratch }) {
   return `Give each verdict a \`basis\`: \`ran\` when a run of code showed the result, \`traced\` when you followed the code line by line to it, \`read\` when the lines alone settle the claim. A verdict whose basis is \`ran\` cites in \`runs\` each run it rests on, at most three, each with the \`command\` as you ran it and, in \`printed\`, one to five lines of what it printed that show the result, each copied exactly from its output; a verdict of another basis cites none. Each cited run is looked up in the record of the shell commands you ran, by the lines it printed, and an answer that cites a run not there is discarded whole and the group is run again. ${probeSentence(scratch)}`;
 }
-function verifierTask(groupId, candidates, citing = null) {
+function verifierTask(groupId, candidates, citing = null, refused = []) {
   const list = candidates.map((candidate, index2) => candidateItem(index2, candidate)).join("\n");
   return [
     `Group ${groupId}: ${String(candidates.length)} candidate${candidates.length === 1 ? "" : "s"}, numbered [0] to [${String(candidates.length - 1)}], each with the angle it came from. Read the code each points at, then return exactly one verdict per index, CONFIRMED, PLAUSIBLE or REFUTED by the rubric of that candidate's angle, with one \`evidence\` line quoting or citing the lines that justify it. An answer that misses an index is discarded whole and the group is run again. Judge each candidate on its own claim; a candidate marked unlocated still gets a verdict, from whatever code you can find for it.`,
     ...citing === null ? [] : ["", citingParagraph(citing)],
     ...citing?.notes === true ? ["", notesParagraph] : [],
     "",
-    list
+    list,
+    ...refused.length === 0 ? [] : ["", ...refusedSection(refused, verifierRefusalLead)]
   ].join("\n");
 }
 function sweepTask(inputs) {
@@ -43392,7 +43393,7 @@ function mergeRankTask(inputs) {
     list
   ].join("\n");
 }
-var kindsToChooseLine, elevatedLookup, fieldNote, commitSubjectsLimitBytes, commitMessagesLimitBytes, shownCommitLength2, utf8Bytes, unreadableMessagesWords, accountLimits, publicInterfaceWords, wideEffectWords, namerBodyLimitBytes, fenced, assessorTextLimit, notesParagraph, snapshotIndexPlaceholder, claimPathPlaceholder, scratchRule, unelevatedSandboxRule, citingValidationWords, citingValidationRule, probeRule, fileList, verdictWords, evidenceWords, settledLines, answeredRule, decidedRule, repairTailBytes, settleStepMeanings, originMeanings, originPart, settlementCaseWords, refusedLines;
+var kindsToChooseLine, elevatedLookup, fieldNote, commitSubjectsLimitBytes, commitMessagesLimitBytes, shownCommitLength2, utf8Bytes, unreadableMessagesWords, accountLimits, publicInterfaceWords, wideEffectWords, namerBodyLimitBytes, fenced, assessorTextLimit, notesParagraph, snapshotIndexPlaceholder, claimPathPlaceholder, scratchRule, unelevatedSandboxRule, citingValidationWords, citingValidationRule, probeRule, fileList, verdictWords, evidenceWords, settledLines, answeredRule, decidedRule, repairTailBytes, settleStepMeanings, originMeanings, originPart, settlementCaseWords, refusedSection, verifierRefusalLead, refusedLines;
 var init_tasks = __esm({
   "src/review/tasks.ts"() {
     "use strict";
@@ -43472,12 +43473,16 @@ var init_tasks = __esm({
       "outside-change-not-regression": "`leave` as `outside-change-not-regression`",
       ask: "`ask`"
     };
-    refusedLines = (refused) => refused.length === 0 ? [] : [
+    refusedSection = (refused, lead) => [
       "### What failed in the earlier answer",
       "",
-      "The engine refused an earlier answer to this task for these faults. Give your whole answer again, every finding of it, and keep none of them:",
+      lead,
       "",
-      ...refused.map((reason) => `- ${inlineText(reason)}`),
+      ...refused.map((reason) => `- ${inlineText(reason)}`)
+    ];
+    verifierRefusalLead = "The engine refused an earlier answer to this task for these faults. Another verifier gave that answer, so a run, a file or a directory that a fault names is that verifier's and not yours: make each run you cite yourself. Give the whole answer, every verdict of it, and keep none of these faults:";
+    refusedLines = (refused) => refused.length === 0 ? [] : [
+      ...refusedSection(refused, "The engine refused an earlier answer to this task for these faults. Give your whole answer again, every finding of it, and keep none of them:"),
       ""
     ];
   }
@@ -45223,9 +45228,10 @@ function taskFor(unit, review2, options2 = {}) {
     case "verification":
     case "sweep-verification": {
       const group = groupCandidates(review2, unit.phase, unit.key);
-      if (!review2.citedRuns) return verifierTask(unit.key, group);
+      const refused = refusedVerdicts(review2, unit.phase, unit.key);
+      if (!review2.citedRuns) return verifierTask(unit.key, group, null, refused);
       if (options2.readerScratch === void 0 || options2.readerScratch === null) throw new Error("The verifier's task of a run with runs on the record says where to write a probe, and needs to know whether it has a scratch directory");
-      return verifierTask(unit.key, group, { scratch: options2.readerScratch, notes: review2.reportForm });
+      return verifierTask(unit.key, group, { scratch: options2.readerScratch, notes: review2.reportForm }, refused);
     }
     case "sweep":
       return sweepTask({
@@ -45503,7 +45509,7 @@ function contributionEvent(unit, receipt, review2, context) {
       throw new Error(`The ${unit.phase} phase has no worker`);
   }
 }
-var shellless, refusedDecisions, refusedValues, withoutAccount;
+var shellless, refusedDecisions, refusedValues, refusedVerdicts, withoutAccount;
 var init_phases = __esm({
   "src/review/phases.ts"() {
     "use strict";
@@ -45542,6 +45548,7 @@ var init_phases = __esm({
     shellless = (unit) => unit.phase === "explanation" || unit.phase === "related";
     refusedDecisions = (review2) => refusedAnswers(review2, "decision", singleUnitKey("decision"));
     refusedValues = (review2) => refusedAnswers(review2, "explanation", valueUnitKey);
+    refusedVerdicts = (review2, phase, groupId) => refusedAnswers(review2, phase, groupId);
     withoutAccount = (review2, recorded) => ({ kind: "candidates.recorded", version: review2.assessmentStep ? 3 : 2, payload: { ...recorded, change: null } });
   }
 });
