@@ -1,13 +1,14 @@
 /**
  * What a recorded run holds that a verifier replay needs: each planned
  * verification group with its candidates, and the launch whose frozen
- * prompt the group's first verifier was sent.
+ * prompt a replay sends again.
  */
 import type { WorkerLaunch } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import type { CandidateState } from '../checkpoint/review-fold.ts';
 import { unitLabel } from '../review/labels.ts';
 import { groupCandidates } from '../review/phases.ts';
+import { namesRefusal } from '../review/tasks.ts';
 import { verificationPhases, type VerificationPhase } from '../review/vocabulary.ts';
 import { ReplayRefusedError } from './errors.ts';
 
@@ -21,9 +22,12 @@ export interface RecordedGroup {
   /** The group's candidates, in the order its verifier's task numbered them. */
   readonly candidates: readonly CandidateState[];
   /**
-   * The launch whose prompt a replay sends again: the group's first, since
-   * the task of a later attempt can name what the engine refused an earlier
-   * answer for; null when the run launched no verifier for it.
+   * The launch whose prompt a replay sends again: the one whose answer the
+   * run recorded, or the group's last when none answered. When its prompt
+   * names what the engine refused an earlier answer for, which is no part
+   * of what a replay measures, it is the nearest earlier launch whose
+   * prompt names no refusal. Null when the run launched no verifier for
+   * the group.
    */
   readonly launch: WorkerLaunch | null;
 }
@@ -36,14 +40,29 @@ export const isReplayable = (group: RecordedGroup): group is ReplayableGroup => 
 /** `<phase>:<group id>`, which names a group across a run's two verification phases, whose group ids both start at `g1`. */
 export const groupKey = (group: Pick<RecordedGroup, 'phase' | 'id'>): string => `${group.phase}:${group.id}`;
 
-/** Every verification group a recorded run planned, first pool then sweep, in the plan's order. */
-export function recordedGroups(state: RunState): RecordedGroup[] {
+/**
+ * The launch of `RecordedGroup.launch` among a group's launches, in launch
+ * order. It reads the prompts and not the failures the fold holds for the
+ * group, since a re-entry of the phase clears those of an answered group
+ * too. A first attempt names no refusal, so when every prompt seems to name
+ * one, a candidate's own text holds the section, and the first launch is
+ * taken.
+ */
+function replayedLaunch(launches: readonly WorkerLaunch[], answeredBy: string | null, promptOf: (launch: WorkerLaunch) => string): WorkerLaunch | null {
+  const answered = launches.findIndex((launch) => launch.workerId === answeredBy);
+  const upToAnswer = answered === -1 ? launches : launches.slice(0, answered + 1);
+  return upToAnswer.findLast((launch) => !namesRefusal(promptOf(launch))) ?? upToAnswer[0] ?? null;
+}
+
+/** Every verification group a recorded run planned, first pool then sweep, in the plan's order; `promptOf` reads the prompt a launch froze. */
+export function recordedGroups(state: RunState, promptOf: (launch: WorkerLaunch) => string): RecordedGroup[] {
   const review = state.review;
   if (review === null) throw new ReplayRefusedError(`Run ${state.id} is not a review, so it has no verification to replay`);
   const launches = Object.values(state.workers).map((worker) => worker.launch);
   return verificationPhases.flatMap((phase) =>
     (review.plans[phase] ?? []).map((group): RecordedGroup => {
       const label = unitLabel(verifierRole, phase, group.id);
-      return { phase, id: group.id, candidates: groupCandidates(review, phase, group.id), launch: launches.find((launch) => launch.label === label) ?? null };
+      const answeredBy = review.units[phase][group.id]?.answeredBy ?? null;
+      return { phase, id: group.id, candidates: groupCandidates(review, phase, group.id), launch: replayedLaunch(launches.filter((launch) => launch.label === label), answeredBy, promptOf) };
     }));
 }

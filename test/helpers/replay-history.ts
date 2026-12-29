@@ -2,10 +2,20 @@
 // synthetic histories of review-history.ts: a first pool whose one group
 // was answered on its verifier's second attempt, and a sweep pool whose one
 // group went unverified after two launched verifiers failed.
+import type { WorkerLaunch } from '../../src/checkpoint/events.ts';
+import { verifierTask } from '../../src/review/tasks.ts';
 import { found, unlocated, candidate, worker, type History } from './review-history.ts';
 
 /** The label of a verifier's launch for a group. */
 export const verifierLabel = (phase: string, group: string): string => `verifier ${phase}:${group}`;
+
+/**
+ * Reads the prompt of a launch, as `recordedGroups` asks for it, for a
+ * history whose launches all name one made-up blob: a verifier's task,
+ * which names a refusal for the workers given and none for any other.
+ */
+export const promptReader = (toldOfRefusal: readonly string[] = []) => (launch: WorkerLaunch): string =>
+  verifierTask('g1', [], null, toldOfRefusal.includes(launch.workerId) ? ['No verdict for index 1 of the 2 candidates in the group'] : []);
 
 const failedWorker = { outcome: 'failed', output: null, error: 'The answer does not match the output schema' };
 

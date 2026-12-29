@@ -137,10 +137,10 @@ export function sampledVerdict(candidate: CandidateState, resolution: Pick<Resol
  * for it as the `recorded` sample, whose settings are the recorded
  * verifiers' and whose spend and role prompt the caller read from the run.
  * The sample's CLI version is that of the verifier that gave the first
- * group's verdicts, which can be a later one than the group's first launch,
- * or that of the first launch when no verifier answered the group. A
- * candidate the run recorded no verdict for, because it stopped first, has
- * no entry there.
+ * group's verdicts, which can be a later launch than the one whose prompt a
+ * replay sends, or that of the latter when no verifier answered the group.
+ * A candidate the run recorded no verdict for, because it stopped first,
+ * has no entry there.
  */
 export function recordedResults(state: RunState, groups: readonly ReplayableGroup[], recorded: Pick<ReplaySample, 'spend' | 'rolePromptSha256'>): ReplayResults {
   const first = groups[0];

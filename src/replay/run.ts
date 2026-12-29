@@ -443,7 +443,8 @@ export async function replayVerifier(options: ReplayOptions): Promise<ReplayOutc
   const state = source.fold(options.runId);
   const scope = state.scope;
   if (scope === null) throw new ReplayRefusedError(`Run ${state.id} captured no scope, so it has nothing to replay`);
-  const all = recordedGroups(state);
+  const promptOf = (launch: WorkerLaunch): string => source.evidence.read(launch.prompt).toString('utf8');
+  const all = recordedGroups(state, promptOf);
   const replayable = all.filter(isReplayable);
   const unreplayable = all.filter((group) => !isReplayable(group)).map(groupKey);
   if (replayable.length === 0) throw new ReplayRefusedError(`Run ${state.id} launched no verifier, so it has no verification to replay`);
@@ -466,7 +467,7 @@ export async function replayVerifier(options: ReplayOptions): Promise<ReplayOutc
   const blobs: FrozenBlob[] = collectArtifactReferences(scope).map((reference) => ({ sha256: reference.sha256, path: source.evidence.pathOf(reference) }));
   // A replayed verifier is a reading worker launched with no scratch directory of its own, so it gets one exactly when its runtime can allow a reading worker one (`chooseScratch`); a run with runs on the record asks it for a probe to match.
   const probeScratch = state.review?.citedRuns === true ? adapter.capabilities.readOnlyScratch : null;
-  const prompted: PromptedGroup[] = groups.map((group) => ({ group, prompt: replayPrompt(source.evidence.read(group.launch.prompt).toString('utf8'), { scratch: group.launch.scratch, tree, blobs, roleText, probeScratch, relatedDirectoryOf: (place) => treePath(output, state.id, place) }) }));
+  const prompted: PromptedGroup[] = groups.map((group) => ({ group, prompt: replayPrompt(promptOf(group.launch), { scratch: group.launch.scratch, tree, blobs, roleText, probeScratch, relatedDirectoryOf: (place) => treePath(output, state.id, place) }) }));
   const places = [...new Set(prompted.flatMap(({ prompt }) => treePlacesOf(prompt)))].sort((a, b) => a - b);
   /** Make the related trees the prompts name, in the output directory, before any prompt is written or sent. */
   const makeTrees = (): Promise<void> => makeReplayTrees({
@@ -490,7 +491,7 @@ export async function replayVerifier(options: ReplayOptions): Promise<ReplayOutc
     existingResults(output, state, groups) ??
     recordedResults(state, replayable, {
       spend: spendOfWorkers(state, runtimes.get(replayable[0]!.launch.runtime), sourceVerifiers),
-      rolePromptSha256: rolePromptHash(source.evidence.read(replayable[0]!.launch.prompt).toString('utf8')),
+      rolePromptSha256: rolePromptHash(promptOf(replayable[0]!.launch)),
     });
 
   log(`replaying run ${state.id}: ${String(groups.length)} of ${String(replayable.length)} groups, ${String(groups.reduce((sum, group) => sum + group.candidates.length, 0))} candidates, on ${adapter.name} ${settings.model} at effort ${settings.effort}, role prompt ${options.roleText}, in ${tree}`);

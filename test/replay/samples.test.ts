@@ -5,7 +5,7 @@ import { ReplayRefusedError } from '../../src/replay/errors.ts';
 import { isReplayable, recordedGroups } from '../../src/replay/recorded.ts';
 import { agreementOf, countsOf, disagreements, judgedVerdict, nextSampleName, verdictOutcome, parseResults, recordedResults, recordedSampleName, renderSummary, sampledVerdict, withSample, withSpend, withVerdicts, type ReplayResults, type ReplaySample, type SampledVerdict } from '../../src/replay/samples.ts';
 import type { Verdict } from '../../src/review/vocabulary.ts';
-import { twiceVerified } from '../helpers/replay-history.ts';
+import { promptReader, twiceVerified } from '../helpers/replay-history.ts';
 import { finish, rewritten, worker } from '../helpers/review-history.ts';
 
 const refused = (pattern: RegExp) => (error: unknown): boolean => {
@@ -23,7 +23,7 @@ const rolePromptSha256 = 'a'.repeat(64);
 /** The recorded results of the synthetic run: SCAN-1 confirmed and RIPPLE-1 refuted by worker 22, SWEEP-1 (design, unlocated) and SWEEP-2 unverified. */
 const recorded = (): ReplayResults => {
   const run = state();
-  return recordedResults(run, recordedGroups(run).filter(isReplayable), { spend, rolePromptSha256 });
+  return recordedResults(run, recordedGroups(run, promptReader()).filter(isReplayable), { spend, rolePromptSha256 });
 };
 
 const replaySample = (name: string, runtime = 'claude'): ReplaySample => ({ name, origin: 'replay', runtime, model: 'opus', effort: 'high', roleText: 'recorded', rolePromptSha256, version: null, spend: null });
@@ -73,16 +73,17 @@ describe('recordedResults', () => {
     assert.deepEqual(parseResults(older), results);
   });
 
-  it('names the CLI version of the verifier that gave the first group\'s verdicts, and that of the first launch when none did', () => {
-    // Workers 21 and 32 are the first verifiers of their groups; the CLI was updated before 22 and 33 were launched.
+  it('names the CLI version of the verifier that gave the first group\'s verdicts, and that of the launch whose prompt a replay sends when none did', () => {
+    // The answers of workers 21 and 32 were refused, so the tasks of 22 and 33 name the refusal; the CLI was updated before those two were launched.
     const updated = [worker(22), worker(33)];
     const run = rewritten(twiceVerified(), (kind, payload) => {
       if (kind === 'worker.launched' && updated.includes(payload.workerId as string)) return { ...payload, version: '2.1.289' };
-      if (kind === 'worker.finished' && payload.workerId === worker(21)) return finish(worker(21));
-      if (kind === 'attempt.failed' && payload.workerId === worker(21)) return { ...payload, reason: 'structural check: No verdict for index 1 of the 2 candidates in the group' };
+      const refusedAnswer = [worker(21), worker(32)].includes(payload.workerId as string);
+      if (kind === 'worker.finished' && refusedAnswer) return finish(payload.workerId as string);
+      if (kind === 'attempt.failed' && refusedAnswer) return { ...payload, reason: 'structural check: No verdict for index 1 of the 2 candidates in the group' };
       return undefined;
     }).fold();
-    const [answered, unverified] = recordedGroups(run).filter(isReplayable);
+    const [answered, unverified] = recordedGroups(run, promptReader(updated)).filter(isReplayable);
     assert.deepEqual([answered!.launch.version, unverified!.launch.version], ['2.1.283', '2.1.283']);
 
     const results = recordedResults(run, [answered!, unverified!], { spend, rolePromptSha256 });
@@ -97,7 +98,7 @@ describe('recordedResults', () => {
     const before = history.events.findIndex((event) => event.kind === 'group.unverified');
     history.events.splice(before);
     const run = history.fold();
-    const results = recordedResults(run, recordedGroups(run).filter(isReplayable), { spend, rolePromptSha256 });
+    const results = recordedResults(run, recordedGroups(run, promptReader()).filter(isReplayable), { spend, rolePromptSha256 });
     assert.deepEqual(results.candidates.map((candidate) => Object.keys(candidate.samples)), [[recordedSampleName], [recordedSampleName], [], []]);
     assert.throws(() => recordedResults(state(), [], { spend, rolePromptSha256 }), refused(/launched no verifier, so it has no verification to replay$/));
   });

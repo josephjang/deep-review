@@ -5,7 +5,7 @@ import { labeledOutcome, parseLabels, renderScores, scoreOf, type Label, type La
 import { isReplayable, recordedGroups } from '../../src/replay/recorded.ts';
 import { recordedResults, recordedSampleName, sampledVerdict, withSample, withVerdicts, type ReplayResults, type ReplaySample, type SampledVerdict } from '../../src/replay/samples.ts';
 import type { Verdict } from '../../src/review/vocabulary.ts';
-import { twiceVerified } from '../helpers/replay-history.ts';
+import { promptReader, twiceVerified } from '../helpers/replay-history.ts';
 import { worker } from '../helpers/review-history.ts';
 
 const refused = (pattern: RegExp) => (error: unknown): boolean => {
@@ -23,7 +23,7 @@ const refused = (pattern: RegExp) => (error: unknown): boolean => {
  */
 function results(): ReplayResults {
   const run = twiceVerified().fold();
-  const recorded = recordedResults(run, recordedGroups(run).filter(isReplayable), { spend: { workers: 4, seconds: 10, costUsd: 1 }, rolePromptSha256: 'a'.repeat(64) });
+  const recorded = recordedResults(run, recordedGroups(run, promptReader()).filter(isReplayable), { spend: { workers: 4, seconds: 10, costUsd: 1 }, rolePromptSha256: 'a'.repeat(64) });
   return withVerdicts(withSample(recorded, replaySample('claude-1')), 'claude-1', new Map([given('SCAN-1', 'CONFIRMED'), given('RIPPLE-1', 'PLAUSIBLE'), given('SWEEP-1', 'CONFIRMED')]));
 }
 

@@ -1546,20 +1546,28 @@ export function deciderTask(findings: readonly DeciderTaskFinding[], refused: re
   ].join('\n');
 }
 
+/** How the section on the refusals of a task starts: its heading, a blank line and the sentence every unit with a refused answer is told. */
+const refusedOpening = '### What failed in the earlier answer\n\nThe engine refused an earlier answer to this task for these faults.';
+
 /**
  * The section of a unit's next task that names what the engine refused its
- * earlier answers for, after a blank line: the sentence every such unit is
- * told, then `lead`, the words for its role, and each refusal. Nothing for
- * a unit whose answers the engine refused none of.
+ * earlier answers for, after a blank line: its opening, then `lead`, the
+ * words for its role, and each refusal. Nothing for a unit whose answers
+ * the engine refused none of.
  */
 const refusedSection = (refused: readonly string[], lead: string): string[] => (refused.length === 0 ? [] : [
   '',
-  '### What failed in the earlier answer',
-  '',
-  `The engine refused an earlier answer to this task for these faults. ${lead}`,
+  `${refusedOpening} ${lead}`,
   '',
   ...refused.map((reason) => `- ${inlineText(reason)}`),
 ]);
+
+/**
+ * Whether a prompt holds that section. The whole opening is matched, since
+ * the detail of a candidate can be text of many lines and hold the heading
+ * alone.
+ */
+export const namesRefusal = (prompt: string): boolean => prompt.includes(`\n\n${refusedOpening} `);
 
 /** What the decider and the valuer, which answer for findings, are told of the refusals. */
 const findingsRefusalLead = 'Give your whole answer again, every finding of it, and keep none of them:';
