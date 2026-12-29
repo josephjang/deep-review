@@ -300,6 +300,9 @@ export const refusedDecisions = (review: ReviewState): string[] => refusedAnswer
 /** What the engine refused the valuer's earlier answer for (R7 of the review value of a finding): each entry with a fault, with the fault. */
 export const refusedValues = (review: ReviewState): string[] => refusedAnswers(review, 'explanation', valueUnitKey);
 
+/** What the engine refused the earlier answers of a verification group for (R1 of the change that tells a verifier why an answer was refused). */
+const refusedVerdicts = (review: ReviewState, phase: VerificationPhase, groupId: string): string[] => refusedAnswers(review, phase, groupId);
+
 /**
  * What a fixer is told of the author's answer to a finding (R4, R5, R7 of
  * answers, TD9), from its standing answer, by its kind: for an option the
@@ -691,9 +694,10 @@ export function taskFor(unit: Unit, review: ReviewState, options: TaskOptions = 
     case 'verification':
     case 'sweep-verification': {
       const group = groupCandidates(review, unit.phase, unit.key);
-      if (!review.citedRuns) return verifierTask(unit.key, group);
+      const refused = refusedVerdicts(review, unit.phase, unit.key);
+      if (!review.citedRuns) return verifierTask(unit.key, group, null, refused);
       if (options.readerScratch === undefined || options.readerScratch === null) throw new Error('The verifier\'s task of a run with runs on the record says where to write a probe, and needs to know whether it has a scratch directory');
-      return verifierTask(unit.key, group, { scratch: options.readerScratch, notes: review.reportForm });
+      return verifierTask(unit.key, group, { scratch: options.readerScratch, notes: review.reportForm }, refused);
     }
     case 'sweep':
       return sweepTask({
