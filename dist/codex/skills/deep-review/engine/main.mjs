@@ -48105,7 +48105,7 @@ async function runPass(options2, log, continuing) {
           const { asDecided, bySetting } = heldFindings(state.review, step.plan);
           const held = asDecided.length;
           const left = bySetting?.length ?? null;
-          log(`phase fixes: ${String(step.plan.clusters.length)} cluster${step.plan.clusters.length === 1 ? "" : "s"} in ${String(step.plan.batches.length)} batch${step.plan.batches.length === 1 ? "" : "es"} planned; ${String(held)} finding${held === 1 ? "" : "s"} no fixer sees, as decided${left === null ? "" : `; ${String(left)} left by a setting`}`);
+          log(`phase fixes: ${String(step.plan.clusters.length)} cluster${step.plan.clusters.length === 1 ? "" : "s"} in ${String(step.plan.batches.length)} batch${step.plan.batches.length === 1 ? "" : "es"} planned; ${String(held)} finding${held === 1 ? "" : "s"} given to no fixer, as decided${left === null ? "" : `; ${String(left)} left by a setting`}`);
           state = append(checkpoint, state, [{ kind: "fixes.planned", version: 1, payload: step.plan }]);
           break;
         }
@@ -52667,7 +52667,7 @@ function fixStatus(state, review2) {
     return { key: batch.key, cluster: batch.cluster, state: batchState, findings: batch.findingIds };
   });
   const held = (fix.plan?.routes ?? []).filter((route) => route.route === "held").map((route) => route.id);
-  const heldWords = review2.phases.decision.status === "skipped" ? "held for the author" : "no fixer sees, as decided";
+  const heldWords = review2.phases.decision.status === "skipped" ? "held for the author" : "given to no fixer, as decided";
   const { asDecided, bySetting } = fix.plan === null ? { asDecided: [], bySetting: null } : heldFindings(review2, fix.plan);
   const shown = checkPhases.filter((phase) => (phase !== "answer-checks" || review2.answerPasses.length > 0) && (phase !== "base-checks" || fix.checks.runs["base-checks"].length > 0));
   const checks = (fix.checks.planned?.checks ?? []).map((check2) => ({

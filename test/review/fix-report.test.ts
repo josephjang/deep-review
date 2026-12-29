@@ -367,12 +367,18 @@ describe('the outcome left by a setting (R21 of what a review asks)', () => {
 });
 
 describe('status of a fix run with the decision step', () => {
-  it('counts the decisions, and words the findings no fixer sees as decided, not as held', () => {
+  it('counts the decisions, and words the findings given to no fixer as decided, not as held', () => {
     const history = decidedOf(fixRun()).add('report.written', { report: reference('e', 2048), statistics: fixStatistics, patches: [reference('1'), reference('2'), reference('3')] }, 2).finish('report');
     const described = describeRun(history.fold(), claudeAdapter, evidencePath);
     assert.ok(described.lines.includes('Decisions: 1 to fix, 1 to leave, 0 to ask the author'), described.lines.join('\n'));
-    assert.ok(described.lines.includes('Fix pass: c1-1 answered; 1 no fixer sees, as decided'), described.lines.join('\n'));
+    assert.ok(described.lines.includes('Fix pass: c1-1 answered; 1 given to no fixer, as decided'), described.lines.join('\n'));
     assert.deepEqual((described.json as { decisions: unknown }).decisions, { fix: 1, leave: 1, ask: 0 });
+  });
+
+  it('counts a superseded finding as given to no fixer, not as unseen, since the fixer of the superseding finding is shown it (R7)', () => {
+    const superseded = { ...decisions[1], leave: { reason: 'superseded', supersededBy: 'RIPPLE-1' } };
+    const { lines } = describeRun(decidedOf(fixRun(), [decisions[0], superseded]).fold(), claudeAdapter, evidencePath);
+    assert.ok(lines.some((line) => line.startsWith('Fix pass: ') && line.endsWith('; 1 given to no fixer, as decided')), lines.join('\n'));
   });
 });
 

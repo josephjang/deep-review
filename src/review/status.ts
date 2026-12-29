@@ -184,7 +184,7 @@ function fixStatus(state: RunState, review: ReviewState): { lines: string[]; jso
   });
   const held = (fix.plan?.routes ?? []).filter((route) => route.route === 'held').map((route) => route.id);
   // A run with the decision step keeps a finding from every fixer by its decision; one configured before it held a finding for the author by verdict and angle.
-  const heldWords = review.phases.decision.status === 'skipped' ? 'held for the author' : 'no fixer sees, as decided';
+  const heldWords = review.phases.decision.status === 'skipped' ? 'held for the author' : 'given to no fixer, as decided';
   // A run that records the responses counts apart the findings a setting left, by the rule of the fix report and the fix plan log (R21 of what a review asks).
   const { asDecided, bySetting } = fix.plan === null ? { asDecided: [], bySetting: null } : heldFindings(review, fix.plan);
   // The answer pass's checks are named once the run has had an answer pass, which alone runs them (R5 of answers), and the checks on the base once a kind ran there (R8 of the facts before a merge).
