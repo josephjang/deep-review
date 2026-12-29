@@ -782,6 +782,9 @@ export function decisionCounts(decisions: readonly { readonly decision: Decision
 /** The counts of `decisionCounts` as the log, `status` and the report word them. */
 export const decisionCountWords = (counts: Readonly<Record<DecisionKind, number>>): string => `${String(counts.fix)} to fix, ${String(counts.leave)} to leave, ${String(counts.ask)} to ask the author`;
 
+/** What the log line of the fix plan and `status` both say after their count of the held findings: `bySetting` is the count a setting left, null for a run that records no responses. */
+export const heldCountWords = (bySetting: number | null): string => `given to no fixer, as decided${bySetting === null ? '' : `; ${String(bySetting)} left by a setting`}`;
+
 /**
  * Why a finding is left, and no other reason (R3 of the decision step;
  * R3 of the settled choice): acting on it would edit only code outside

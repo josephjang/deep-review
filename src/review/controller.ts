@@ -95,7 +95,7 @@ import { documentOf, hasDocuments, resolvedVersion } from '../checkpoint/related
 import { RelatedRun } from '../related/run.ts';
 import { treePath } from '../related/trees.ts';
 import type { ExpectedMatch } from './tree.ts';
-import { blockerActions, checkKinds, decisionCounts, decisionCountWords, isEditingPhase, isTreeCheckPhase, lostClaimWords, maxRecordedTextLength, pinnedRuntimeAction, unitName, wayOut, type CheckKind, type CheckPhase, type Phase, type PinnedUse, type TreeCheckPhase } from './vocabulary.ts';
+import { blockerActions, checkKinds, decisionCounts, decisionCountWords, heldCountWords, isEditingPhase, isTreeCheckPhase, lostClaimWords, maxRecordedTextLength, pinnedRuntimeAction, unitName, wayOut, type CheckKind, type CheckPhase, type Phase, type PinnedUse, type TreeCheckPhase } from './vocabulary.ts';
 
 /**
  * The request a run captures: the scope request, and the pull request
@@ -1126,8 +1126,7 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
           // A run that records the responses counts apart the findings a setting leaves (R21 of what a review asks).
           const { asDecided, bySetting } = heldFindings(state.review!, step.plan);
           const held = asDecided.length;
-          const left = bySetting?.length ?? null;
-          log(`phase fixes: ${String(step.plan.clusters.length)} cluster${step.plan.clusters.length === 1 ? '' : 's'} in ${String(step.plan.batches.length)} batch${step.plan.batches.length === 1 ? '' : 'es'} planned; ${String(held)} finding${held === 1 ? '' : 's'} given to no fixer, as decided${left === null ? '' : `; ${String(left)} left by a setting`}`);
+          log(`phase fixes: ${String(step.plan.clusters.length)} cluster${step.plan.clusters.length === 1 ? '' : 's'} in ${String(step.plan.batches.length)} batch${step.plan.batches.length === 1 ? '' : 'es'} planned; ${String(held)} finding${held === 1 ? '' : 's'} ${heldCountWords(bySetting?.length ?? null)}`);
           state = append(checkpoint, state, [{ kind: 'fixes.planned', version: 1, payload: step.plan }]);
           break;
         }

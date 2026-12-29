@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { angleClasses, angles, answeredUnits, answerPhases, answersFindings, budgetDegradingPhases, angleSchema, claimingPhases, candidateIdPrefix, candidatePhases, checkKinds, checkOutcomes, checkPhases, clusterIdSchema, decisionCounts, decisionCountWords, decisionKinds, deduplicationPhases, demandKinds, demandReasons, documentationUnitKey, editingPhases, failedOrTimedOut, finderAngles, finderAngleSchema, fixPhases, isBudgetDegradingPhase, isCheckPhase, isClaimingPhase, isEditingPhase, isFinderRole, isTreeCheckPhase, leaveReasons, lostClaimWords, phases, reviewRoles, roleOfAngle, settledChoiceWords, settleSteps, singleUnitKey, triageUnitKey, verificationPhases } from '../../src/review/vocabulary.ts';
+import { angleClasses, angles, answeredUnits, answerPhases, answersFindings, budgetDegradingPhases, angleSchema, claimingPhases, candidateIdPrefix, candidatePhases, checkKinds, checkOutcomes, checkPhases, clusterIdSchema, decisionCounts, decisionCountWords, decisionKinds, deduplicationPhases, demandKinds, demandReasons, documentationUnitKey, editingPhases, failedOrTimedOut, finderAngles, finderAngleSchema, fixPhases, heldCountWords, isBudgetDegradingPhase, isCheckPhase, isClaimingPhase, isEditingPhase, isFinderRole, isTreeCheckPhase, leaveReasons, lostClaimWords, phases, reviewRoles, roleOfAngle, settledChoiceWords, settleSteps, singleUnitKey, triageUnitKey, verificationPhases } from '../../src/review/vocabulary.ts';
 
 describe('the angles', () => {
   it('are SCAN, run by the triage, then the nine finder angles in launch order', () => {
@@ -78,6 +78,12 @@ describe('the decisions', () => {
     assert.deepEqual(counts, { fix: 1, leave: 0, ask: 2 });
     assert.equal(decisionCountWords(counts), '1 to fix, 0 to leave, 2 to ask the author');
     assert.equal(decisionCountWords(decisionCounts([])), '0 to fix, 0 to leave, 0 to ask the author');
+  });
+
+  it('word the findings given to no fixer in the one phrase the fix plan log and status share, with the count a setting left, zero included, only for a run that records the responses', () => {
+    assert.equal(heldCountWords(null), 'given to no fixer, as decided');
+    assert.equal(heldCountWords(0), 'given to no fixer, as decided; 0 left by a setting');
+    assert.equal(heldCountWords(2), 'given to no fixer, as decided; 2 left by a setting');
   });
 
   it('give a demand of 4 kinds and 9 reasons (R1 of what a review asks)', () => {
