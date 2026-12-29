@@ -344,7 +344,7 @@ describe('the task texts', () => {
     assert.equal(verifierTask('g1', [outside], citing, []), first);
     const next = verifierTask('g1', [outside], citing, ['The verdict for index 0 is traced and cites a run, which only a verdict that rests on a run does', 'No verdict\nfor index 0']);
     assert.ok(next.startsWith(`${first}\n\n### What failed in the earlier answer\n\n`), next);
-    assert.match(next.slice(first.length), /Another verifier gave that answer, .*make each run you cite yourself\. Give the whole answer, every verdict of it, and keep none of these faults:\n\n- The verdict for index 0 is traced and cites a run, which only a verdict that rests on a run does\n- No verdict for index 0$/);
+    assert.match(next.slice(first.length), /\n\nThe engine refused an earlier answer to this task for these faults\. Another verifier gave that answer, .*make each run you cite yourself\. Give the whole answer, every verdict of it, and keep none of these faults:\n\n- The verdict for index 0 is traced and cites a run, which only a verdict that rests on a run does\n- No verdict for index 0$/);
   });
 
   it('gives the sweep the verified and refuted lists and the angles not run', () => {
@@ -428,6 +428,18 @@ describe('the task texts', () => {
   it('tells a decider after a refused answer what the engine refused it for, and to give the whole answer again (R9 of the settled choice)', () => {
     const task = deciderTask([{ id: 'A-1', severity: 'minor', verdict: 'CONFIRMED', summary: 's', reason: 'r', candidates: [] }], ['Decision [0] is a leave as settled and settles no choice, which a leave as settled always does']);
     assert.match(task, /^### What failed in the earlier answer\n\nThe engine refused an earlier answer to this task for these faults\. Give your whole answer again, every finding of it, and keep none of them:\n\n- Decision \[0\] is a leave as settled and settles no choice, which a leave as settled always does$/m);
+  });
+
+  it('puts what the engine refused between two blank lines of the decider\'s task, before the answer it returns, and changes nothing else, with earlier judgments or without', () => {
+    const findings = [{ id: 'A-1', severity: 'minor' as const, verdict: 'CONFIRMED' as const, summary: 's', reason: 'r', candidates: [] }];
+    const earlier = [{ number: 1, run: 'run-1', finding: 'B-1', place: null, summary: 's', at: 'src/a.ts:1', value: 'existing' as const, note: null, decider: { value: 'existing' as const, basis: 'b' }, follows: null }];
+    const section = '\n\n### What failed in the earlier answer\n\nThe engine refused an earlier answer to this task for these faults. Give your whole answer again, every finding of it, and keep none of them:\n\n- first fault\n- second fault';
+    for (const carried of [[], earlier]) {
+      const first = deciderTask(findings, [], carried);
+      const at = first.indexOf('\n\nFor each finding, by index, return: `decision`;');
+      assert.ok(at > 0, first);
+      assert.equal(deciderTask(findings, ['first fault', 'second\nfault'], carried), `${first.slice(0, at)}${section}${first.slice(at)}`);
+    }
   });
 });
 
