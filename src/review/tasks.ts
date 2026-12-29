@@ -1543,21 +1543,21 @@ export function deciderTask(findings: readonly DeciderTaskFinding[], refused: re
   ].join('\n');
 }
 
-/** The section of a unit's next task that names what the engine refused its earlier answers for, under the sentences `lead`. */
+/** The section of a unit's next task that names what the engine refused its earlier answers for, under the sentence all of them share and then `lead`, what only that unit is told. */
 const refusedSection = (refused: readonly string[], lead: string): string[] => [
   '### What failed in the earlier answer',
   '',
-  lead,
+  `The engine refused an earlier answer to this task for these faults. ${lead}`,
   '',
   ...refused.map((reason) => `- ${inlineText(reason)}`),
 ];
 
 /** What a verifier is told of the refusals. A refusal can name a run, a probe or a scratch directory, and each attempt has its own. */
-const verifierRefusalLead = 'The engine refused an earlier answer to this task for these faults. Another verifier gave that answer, so a run, a file or a directory that a fault names is that verifier\'s and not yours: make each run you cite yourself. Give the whole answer, every verdict of it, and keep none of these faults:';
+const verifierRefusalLead = 'Another verifier gave that answer, so a run, a file or a directory that a fault names is that verifier\'s and not yours: make each run you cite yourself. Give the whole answer, every verdict of it, and keep none of these faults:';
 
 /** That section for a task that goes on after it, of a unit that answers for findings; none for a unit whose answers the engine refused none of. */
 const refusedLines = (refused: readonly string[]): string[] => (refused.length === 0 ? [] : [
-  ...refusedSection(refused, 'The engine refused an earlier answer to this task for these faults. Give your whole answer again, every finding of it, and keep none of them:'),
+  ...refusedSection(refused, 'Give your whole answer again, every finding of it, and keep none of them:'),
   '',
 ]);
 
