@@ -6,7 +6,7 @@
 import type { WorkerLaunch } from '../checkpoint/events.ts';
 import type { RunState } from '../checkpoint/fold.ts';
 import type { CandidateState } from '../checkpoint/review-fold.ts';
-import { parseUnitLabel } from '../review/labels.ts';
+import { unitLabel } from '../review/labels.ts';
 import { groupCandidates } from '../review/phases.ts';
 import { verificationPhases, type VerificationPhase } from '../review/vocabulary.ts';
 import { ReplayRefusedError } from './errors.ts';
@@ -40,10 +40,10 @@ export const groupKey = (group: Pick<RecordedGroup, 'phase' | 'id'>): string => 
 export function recordedGroups(state: RunState): RecordedGroup[] {
   const review = state.review;
   if (review === null) throw new ReplayRefusedError(`Run ${state.id} is not a review, so it has no verification to replay`);
-  const launches = Object.values(state.workers).map((worker) => ({ launch: worker.launch, unit: parseUnitLabel(worker.launch.label) }));
+  const launches = Object.values(state.workers).map((worker) => worker.launch);
   return verificationPhases.flatMap((phase) =>
     (review.plans[phase] ?? []).map((group): RecordedGroup => {
-      const first = launches.find(({ unit }) => unit !== null && unit.role === verifierRole && unit.phase === phase && unit.key === group.id);
-      return { phase, id: group.id, candidates: groupCandidates(review, phase, group.id), launch: first?.launch ?? null };
+      const label = unitLabel(verifierRole, phase, group.id);
+      return { phase, id: group.id, candidates: groupCandidates(review, phase, group.id), launch: launches.find((launch) => launch.label === label) ?? null };
     }));
 }
