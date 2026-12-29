@@ -70,7 +70,7 @@ The principle permits a recovery when a real run showed the failure, or when the
 
 ### V2: Principle 12, a real run is the gate
 
-The refusal is rare, so a real run probably does not reach it. No real run of this change is on record yet. The principle asks for one before the change is accepted. The Verification section will name that run and each case that it did not reach.
+The refusal is rare, so a real run probably does not reach it. The Verification section names the real run of this change and each case that it did not reach.
 
 ## Risks
 
@@ -88,4 +88,6 @@ It learns that one verdict of the earlier answer broke a rule, and sometimes the
 
 `test/review/phases.test.ts` holds R1 and R3. It checks that the task of the next verifier names the refusal in both verification phases. It also checks that a timeout adds nothing and that a resume starts without the section. `test/review/tasks.test.ts` holds R2, and that the text before the section is the task of the first attempt, byte for byte. `test/review/runs-on-the-record.test.ts` runs a review with a fake verifier whose first answer is refused, and reads the prompts that the engine sent to both verifiers. `test/replay/recorded.test.ts` holds R4. It checks that the answered prompt is taken when it names no refusal. It also checks that otherwise the nearest earlier prompt without a refusal is taken.
 
-No real run with this change is recorded here yet, so the case of a refused verifier has no proof from a real run.
+One real run accepts the change: the review of the pull request of this change, on Claude Code 2.1.358 with the engine of the pull request, before the fixes of that review. It reached its report. Each of its 12 verification groups, 10 after the finders and 2 after the sweep, had an accepted answer from its first verifier.
+
+The real run did not reach these cases, and only the tests above cover them: a refused answer of a verifier, a second verifier that is told of it, and a refusal that quotes a NUL character. No replay of a recorded run ran on a real runtime with this change.
