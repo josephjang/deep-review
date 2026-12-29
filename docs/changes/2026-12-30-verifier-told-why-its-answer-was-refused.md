@@ -68,7 +68,7 @@ The principle permits a recovery when a real run showed the failure, or when the
 
 ### V2: Principle 12, a real run is the gate
 
-The refusal is rare, so a real run probably does not reach it. The Verification section says what the real run reached.
+The refusal is rare, so a real run probably does not reach it. No real run of this change is on record yet. The principle asks for one before the change is accepted. The Verification section will name that run and each case that it did not reach.
 
 ## Risks
 
@@ -86,4 +86,4 @@ It learns that one verdict of the earlier answer broke a rule, and sometimes the
 
 `test/review/phases.test.ts` holds R1 and R3. It checks that the task of the next verifier names the refusal in both verification phases. It also checks that a timeout adds nothing and that a resume starts without the section. `test/review/tasks.test.ts` holds R2, and that the text before the section is the task of the first attempt, byte for byte. `test/review/runs-on-the-record.test.ts` runs a review with a fake verifier whose first answer is refused, and reads the prompts that the engine sent to both verifiers. `test/replay/recorded.test.ts` holds R4.
 
-No real run has reached a refused answer of a verifier with this change yet, so this case has no proof from a real run.
+No real run with this change is recorded here yet, so the case of a refused verifier has no proof from a real run.
