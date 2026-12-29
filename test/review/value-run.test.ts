@@ -49,8 +49,6 @@ const gapsOf = (state: RunState): [string[], string[]] => {
 const workersOf = (state: RunState, name = label) => Object.values(state.workers).filter((worker) => worker.launch.label === name);
 const kindsOf = (box: ReviewSandbox, runId: string, kind: string): { version: number; payload: Record<string, unknown> }[] =>
   box.checkpoint.ledger.events(runId).filter((event) => event.kind === kind).map((event) => ({ version: event.version, payload: JSON.parse(event.payload) as Record<string, unknown> }));
-/** The prompts of the workers with a label, in the order of their launches. */
-const promptsOf = (box: ReviewSandbox, state: RunState, name = label): string[] => workersOf(state, name).map((worker) => box.checkpoint.evidence.read(worker.launch.prompt).toString('utf8'));
 
 // R1, R2, R7, T4, T14 of the review value of a finding.
 describe('the valuer of a run of a pull request', { timeout: 600_000, concurrency: sandboxConcurrency }, () => {
@@ -84,7 +82,7 @@ describe('the valuer of a run of a pull request', { timeout: 600_000, concurrenc
     reportText(await review({ configuration: settingsOf(box, ['findings.existing.minor="leave"']) }));
     const state = box.run();
     assert.deepEqual(state.review!.ranking!.map((finding) => finding.id), ['SCAN-1', 'SCAN-2', 'SCAN-3', 'SCAN-4', 'SCAN-5']);
-    const [prompt] = promptsOf(box, state);
+    const [prompt] = box.promptsOf(state, label);
     assert.match(prompt!, /^The 2 findings that the review asks .*, numbered \[0\] to \[1\], /m);
     assert.deepEqual(prompt!.match(/^\[\d+\] \S+/gm), ['[0] SCAN-1', '[1] SCAN-2']);
     assert.deepEqual((kindsOf(box, state.id, 'values.recorded')[0]!.payload.entries as { id: string }[]).map((entry) => entry.id), ['SCAN-1', 'SCAN-2']);
@@ -136,7 +134,7 @@ describe('a valuer that gives no valid facts', { timeout: 600_000, concurrency: 
     assert.deepEqual(kindsOf(box, state.id, 'values.failed'), []);
     const { entries, refused } = kindsOf(box, state.id, 'values.recorded')[0]!.payload as { entries: { id: string }[]; refused: unknown };
     assert.deepEqual([entries.map((entry) => entry.id), refused], [['SCAN-1'], [{ id: 'SCAN-2', reason }]]);
-    const [first, second] = promptsOf(box, state);
+    const [first, second] = box.promptsOf(state, label);
     assert.doesNotMatch(first!, /What failed in the earlier answer/);
     assert.ok(second!.includes(`\n- The answer breaks 2 rules: Entry [2] names no finding of the task, whose findings are numbered [0] to [1]; Finding [1]: ${reason}\n`), second ?? 'no second attempt');
     assert.ok(box.logs.includes('worker valuer explanation:value: the answer has an entry for [2], which is no finding of its task; not kept'), box.logs.join('\n'));

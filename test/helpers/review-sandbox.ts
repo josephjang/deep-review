@@ -478,6 +478,11 @@ export class ReviewSandbox {
     return this.checkpoint.evidence.read(worker.launch.prompt).toString('utf8');
   }
 
+  /** The frozen prompts of every worker with the given label, as text, in the order of their launches; none when no worker has it. */
+  promptsOf(state: RunState, label: string): string[] {
+    return Object.values(state.workers).filter((worker) => worker.launch.label === label).map((worker) => this.checkpoint.evidence.read(worker.launch.prompt).toString('utf8'));
+  }
+
   /** Where keep() puts its copy: beside the sandbox, so restore() can replace the whole sandbox from it. */
   get #kept(): string {
     return `${this.directory}.kept`;

@@ -54,7 +54,7 @@ describe('a review with runs on the record', { timeout: 600_000, concurrency: sa
     assert.ok(box.logs.some((line) => line.includes('node probe-9.mjs')), 'the log names the run not found');
     const state = box.run();
     assert.equal(state.review!.candidates['SCAN-1']!.verdict?.basis, 'ran');
-    const [first, second] = Object.values(state.workers).filter((worker) => worker.launch.label === 'verifier verification:g1').map((worker) => box.checkpoint.evidence.read(worker.launch.prompt).toString('utf8'));
+    const [first, second] = box.promptsOf(state, 'verifier verification:g1');
     assert.ok(!first!.includes('### What failed in the earlier answer'), 'the first verifier is told of no refusal');
     assert.ok(second!.includes('### What failed in the earlier answer') && second!.includes('- The verdict for index 0 cites a run that the record of its shell runs does not hold: node probe-9.mjs'), String(second));
   });
