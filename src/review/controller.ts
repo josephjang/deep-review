@@ -2015,7 +2015,9 @@ async function continuationOf(run: RunState, context: OpenContext): Promise<FixP
 /**
  * Continue a finished read-only run into the fix pass, and log it. The run
  * is first held to every check of a continuation (`continuationOf`), so a
- * refusal appends nothing. The pin then makes the run active again.
+ * refusal appends nothing. The pin then makes the run active again. The
+ * limits in force are in the same append when they differ from the
+ * recorded ones, so a stop cannot leave the run active at the old budget.
  * The caller holds the start lock and the run's lock. Thus the run is
  * active before another engine can look for one, and no second run is
  * created beside it.
@@ -2024,10 +2026,12 @@ async function pinContinuation(run: RunState, context: OpenContext): Promise<Run
   const { checkpoint, flags, adapter, log } = context;
   const pin = await continuationOf(run, context);
   const limits = limitsInForce(run.review!.configuration, flags, adapter);
-  const state = append(checkpoint, run, [{ kind: 'fix.pinned', version: 2, payload: pin }]);
+  const change = limitsChangeOf(run, limits);
+  const state = append(checkpoint, run, [{ kind: 'fix.pinned', version: 2, payload: pin }, ...(change === null ? [] : [change.event])]);
   const report = checkpoint.evidence.pathOf(state.review!.continuedFrom!.report.report);
   log(`run ${run.id}: continued into the fix pass; its read-only report is ${report}; ${spendWords(budgetSpendOf(state, adapter).usd, limits.runBudgetUsd)}`);
   for (const check of pin.plannedChecks ?? []) log(`run ${run.id}: check ${check.kind}: ${checkLine(check)}`);
+  if (change !== null) log(change.line);
   return state;
 }
 
@@ -2241,12 +2245,22 @@ export function budgetReached(run: RunState, flags: Pick<PolicyFlags, 'budgetUsd
  */
 export const spendBound = (spendUsd: number): string => (Math.ceil(spendUsd * 100 - 1e-9) / 100).toFixed(2);
 
+/** The event that records `limits` on the run and the log line that names them, or null when the run has these limits already. */
+function limitsChangeOf(state: RunState, limits: ReviewLimits): { readonly event: NewEvent; readonly line: string } | null {
+  const current = state.review!.limits;
+  if (current.concurrency === limits.concurrency && current.runBudgetUsd === limits.runBudgetUsd) return null;
+  return {
+    event: { kind: 'limits.changed', version: 1, payload: limits },
+    line: `run ${state.id}: limits in force: concurrency ${String(limits.concurrency)}, ${limits.runBudgetUsd === null ? 'no run budget' : `run budget ${limits.runBudgetUsd.toFixed(2)} USD`}`,
+  };
+}
+
 /** Record the limits this invocation puts in force when they differ from the ones the run has, so the planner, `status` and the report read the ones in force. */
 function recordLimits(checkpoint: Checkpoint, state: RunState, limits: ReviewLimits, log: (line: string) => void): RunState {
-  const current = state.review!.limits;
-  if (current.concurrency === limits.concurrency && current.runBudgetUsd === limits.runBudgetUsd) return state;
-  log(`run ${state.id}: limits in force: concurrency ${String(limits.concurrency)}, ${limits.runBudgetUsd === null ? 'no run budget' : `run budget ${limits.runBudgetUsd.toFixed(2)} USD`}`);
-  return append(checkpoint, state, [{ kind: 'limits.changed', version: 1, payload: limits }]);
+  const change = limitsChangeOf(state, limits);
+  if (change === null) return state;
+  log(change.line);
+  return append(checkpoint, state, [change.event]);
 }
 
 /**
