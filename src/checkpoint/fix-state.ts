@@ -1078,12 +1078,12 @@ export function heldFindings(review: DemandState, plan: PlannedRoutes): HeldFind
 
 /**
  * A finding's route by its decision alone (R6 of the decision step), the
- * rule for a finding nobody answered: a
- * `fix` goes to a fixer, and so does an `ask` whose applied default edits
- * the code, which the fixer applies while the question waits for the
- * author; a `leave`, and an `ask` whose default keeps the code as it is,
- * are `held` and given to no fixer. The fixer of the finding that supersedes
- * a left one is shown it, to check that its fix removed it (R7).
+ * rule for a finding nobody answered. A `fix` goes to a fixer. So does an
+ * `ask` whose applied default edits the code; the fixer applies it while
+ * the question waits for the author. A `leave`, and an `ask` whose default
+ * keeps the code as it is, are `held` and given to no fixer. When a fixer
+ * gets the finding that supersedes a left one, it is shown the left one
+ * too (R7). It checks that its fix removed the left one.
  */
 function routeOfDecision(decision: RoutedDecision): FixesPlanned['routes'][number]['route'] {
   switch (decision.decision) {
