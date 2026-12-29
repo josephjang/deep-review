@@ -568,6 +568,9 @@ function citingParagraph({ scratch }: VerifierCiting): string {
  */
 const notesParagraph = 'Give each verdict `unconfirmed` and `authorChoice`. A PLAUSIBLE verdict gives in `unconfirmed` what keeps it from CONFIRMED: `kind` `fact` for a condition you could not settle here, or `choice` for a defect that is there with a choice that remains, and in `text` that fact or choice in one sentence; a CONFIRMED or REFUTED verdict gives `unconfirmed` as null. `authorChoice` names in one sentence the choice between two behaviors that the code and its tests leave to the author, or is null when they leave none. An answer that gives a PLAUSIBLE verdict no `unconfirmed`, or another verdict one, is discarded whole and the group is run again.';
 
+/** What a verifier is told of the refusals. A refusal can name a run, a probe or a scratch directory, and each attempt has its own. */
+const verifierRefusalLead = 'Another verifier gave that answer, so a run, a file or a directory that a fault names is that verifier\'s and not yours: make each run you cite yourself. Give the whole answer, every verdict of it, and keep none of these faults:';
+
 /** A verifier's task over one group; with `citing`, the task of a run with runs on the record, which asks for each verdict's basis and runs, and in a run whose review reads as a report its two notes; after a refused answer, last, what the engine refused it for. */
 export function verifierTask(groupId: string, candidates: readonly CandidateState[], citing: VerifierCiting | null = null, refused: readonly string[] = []): string {
   const list = candidates.map((candidate, index) => candidateItem(index, candidate)).join('\n');
@@ -1551,9 +1554,6 @@ const refusedSection = (refused: readonly string[], lead: string): string[] => [
   '',
   ...refused.map((reason) => `- ${inlineText(reason)}`),
 ];
-
-/** What a verifier is told of the refusals. A refusal can name a run, a probe or a scratch directory, and each attempt has its own. */
-const verifierRefusalLead = 'Another verifier gave that answer, so a run, a file or a directory that a fault names is that verifier\'s and not yours: make each run you cite yourself. Give the whole answer, every verdict of it, and keep none of these faults:';
 
 /** That section for a task that goes on after it, of a unit that answers for findings; none for a unit whose answers the engine refused none of. */
 const refusedLines = (refused: readonly string[]): string[] => (refused.length === 0 ? [] : [
