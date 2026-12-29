@@ -221,13 +221,15 @@ flowchart TD
   executable's preflight, with `--fresh` as the way out. The
   decision-step guard inside it cannot fire, since a candidate was
   configured with the step.
-- `openRun` returns, in place of `configure`, a `continuation:
-  { pin: FixPinned, report: string } | null`; the controller appends the
-  pin where it appends the configuration today, before `recordLimits`,
-  which the fold accepts again once the report is cleared, and logs
-  `run <id>: continued into the fix pass; its read-only report is
-  <path>; spent <x> USD of the <y> USD run budget` (or `no run budget`,
-  or `no cost reported`).
+- `openRun` then appends the pin while it still holds the start lock and
+  the run's lock, so the run is active before another engine can look
+  for one, as a run that `openRun` creates is. It returns the state with
+  the pin and, in place of `configure`, a `continuation:
+  { pin: FixPinned, report: string } | null`, from which the controller
+  logs before `recordLimits`, which the fold accepts again once the
+  report is cleared: `run <id>: continued into the fix pass; its
+  read-only report is <path>; spent <x> USD of the <y> USD run budget`
+  (or `no run budget`, or `no cost reported`).
 
 ### The pin event and the fold (R6)
 
@@ -678,7 +680,9 @@ A review of the change made by hand before the gate found what the
 engine's did not: a continuation appends its pin after `openRun` has
 released the start lock, while the run is still complete, so another
 engine can create a second active run in the worktree in between. It
-is filed as #44, and the code links it.
+is filed as #44, and the code links it. The change that resolves #44
+appends the pin before `openRun` releases the start lock, as the section
+"Choosing the run" now says.
 
 The metric of the requirements: the read-only pass cost 34.76 USD and
 the continuation 23.71 USD. A fresh fix run of the same change would
