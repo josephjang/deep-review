@@ -1399,7 +1399,7 @@ A session of Codex in a checkout of deep-review can replace the installed Codex 
 
 `npm run replay` measures the verifier on what a real run recorded. It
 reads one run from a checkpoint, takes every verification group the run
-planned, and sends each the prompt its verifier was sent then to a fresh
+planned, and sends each the prompt its first verifier was sent then to a fresh
 verifier on the runtime named, in a clean checkout of the commit the run
 reviewed. The prompt differs from the recorded bytes only in the
 repository's path, the directory its frozen blobs are read from and the
