@@ -82,4 +82,8 @@ It learns that one verdict of the earlier answer broke a rule, and sometimes the
 
 ## Verification
 
-No checks have run yet.
+`npm run check` and `npm run verify` pass on Linux with the change. CI runs them, and the contract test of resumable runs, on Linux, macOS and Windows.
+
+`test/review/phases.test.ts` holds R1 and R3: the task of the next verifier names the refusal in both verification phases, a timeout adds nothing, and a resume starts without the section. `test/review/tasks.test.ts` holds R2, and that the text before the section is the task of the first attempt, byte for byte. `test/review/runs-on-the-record.test.ts` runs a review with a fake verifier whose first answer is refused, and reads the prompts that the engine sent to both verifiers. `test/replay/recorded.test.ts` holds R4.
+
+No real run has reached a refused answer of a verifier with this change yet, so this case has no proof from a real run.
