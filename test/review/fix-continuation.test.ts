@@ -16,7 +16,7 @@ import { deciderAnswer, fixerAnswer, type Script } from '../helpers/fake-runtime
 import { fixedA, fixedB, reviewScript } from '../helpers/fix-pass-fixture.ts';
 import { fakeClaude, until } from '../helpers/launcher.ts';
 import { commitAll, git, write } from '../helpers/repository.ts';
-import { afterFind, besideContinuation, fakeCheckCommand, loadedRunnerTimeoutMs, reportText, ReviewSandbox, sandboxConcurrency, scopeSource } from '../helpers/review-sandbox.ts';
+import { afterFind, appending, besideContinuation, fakeCheckCommand, loadedRunnerTimeoutMs, reportText, ReviewSandbox, sandboxConcurrency, scopeSource } from '../helpers/review-sandbox.ts';
 import { quietSurvey, reported, withSurvey } from '../helpers/review-history.ts';
 import { ReviewRefusedError } from '../../src/review/errors.ts';
 
@@ -192,6 +192,26 @@ describe('the continuation of a finished read-only run', { timeout: 900_000, con
     reportText(await box.fix('claude', { checkpoint }));
     assert.deepEqual(heldAtPin, [true], 'the start lock was held when the pin was appended');
     assert.deepEqual(activeAfter, [finished.id], 'the next engine to take the start lock finds the continued run');
+  });
+
+  it('records the limits that the command changes in the append of the pin, and logs them once, so a stop cannot leave the continued run active at the old budget (TD8 of resumable runs)', async (t) => {
+    const box = ReviewSandbox.forTest(t, continuedScript);
+    await readOnly(box);
+    const finished = box.run();
+    assert.notEqual(finished.review!.limits.runBudgetUsd, 100, 'the command changes the budget');
+    box.logs.length = 0;
+    const appends: string[][] = [];
+    reportText(await box.fix('claude', { flags: { budgetUsd: 100 }, checkpoint: appending(box.checkpoint, (events) => appends.push(events.map((event) => event.kind))) }));
+    assert.deepEqual(appends[0], ['fix.pinned', 'limits.changed'], 'the pin and the limits are one append');
+    assert.equal(appends.flat().filter((kind) => kind === 'limits.changed').length, 1, 'the limits are recorded once');
+    const state = box.run();
+    assert.equal(state.id, finished.id, 'the run was continued');
+    assert.deepEqual(state.review!.limits, { ...finished.review!.limits, runBudgetUsd: 100 });
+    const inForce = `run ${finished.id}: limits in force: concurrency ${String(finished.review!.limits.concurrency)}, run budget 100.00 USD`;
+    assert.deepEqual(box.logs.filter((line) => line.includes(': limits in force: ')), [inForce], 'the limits are logged once');
+    const continued = box.logs.findIndex((line) => line.startsWith(`run ${finished.id}: continued into the fix pass; `));
+    const checks = box.logs.flatMap((line, index) => (line.startsWith(`run ${finished.id}: check `) ? [index] : []));
+    assert.ok(continued !== -1 && continued < checks[0]! && checks[3]! < box.logs.indexOf(inForce), `the continuation, its checks, then the limits, in\n${box.logs.join('\n')}`);
   });
 
   it('counts the user\'s edits outside the --path filter since the read-only report as their own work, which no revision takes and the report names nowhere (R2)', async (t) => {

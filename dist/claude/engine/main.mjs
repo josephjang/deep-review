@@ -48650,10 +48650,12 @@ async function pinContinuation(run2, context) {
   const { checkpoint, flags, adapter, log } = context;
   const pin = await continuationOf(run2, context);
   const limits = limitsInForce(run2.review.configuration, flags, adapter);
-  const state = append(checkpoint, run2, [{ kind: "fix.pinned", version: 2, payload: pin }]);
+  const change = limitsChangeOf(run2, limits);
+  const state = append(checkpoint, run2, [{ kind: "fix.pinned", version: 2, payload: pin }, ...change === null ? [] : [change.event]]);
   const report2 = checkpoint.evidence.pathOf(state.review.continuedFrom.report.report);
   log(`run ${run2.id}: continued into the fix pass; its read-only report is ${report2}; ${spendWords(budgetSpendOf(state, adapter).usd, limits.runBudgetUsd)}`);
   for (const check2 of pin.plannedChecks ?? []) log(`run ${run2.id}: check ${check2.kind}: ${checkLine(check2)}`);
+  if (change !== null) log(change.line);
   return state;
 }
 function refuseOtherRuntime(runId, pinned, runtime, way) {
@@ -48750,11 +48752,19 @@ function budgetReached(run2, flags, adapter) {
   const { runBudgetUsd } = limitsInForce(run2.review.configuration, flags, adapter);
   return spend.usd !== null && runBudgetUsd !== null && spend.usd >= runBudgetUsd ? { spend: { ...spend, usd: spend.usd }, runBudgetUsd } : null;
 }
-function recordLimits(checkpoint, state, limits, log) {
+function limitsChangeOf(state, limits) {
   const current = state.review.limits;
-  if (current.concurrency === limits.concurrency && current.runBudgetUsd === limits.runBudgetUsd) return state;
-  log(`run ${state.id}: limits in force: concurrency ${String(limits.concurrency)}, ${limits.runBudgetUsd === null ? "no run budget" : `run budget ${limits.runBudgetUsd.toFixed(2)} USD`}`);
-  return append(checkpoint, state, [{ kind: "limits.changed", version: 1, payload: limits }]);
+  if (current.concurrency === limits.concurrency && current.runBudgetUsd === limits.runBudgetUsd) return null;
+  return {
+    event: { kind: "limits.changed", version: 1, payload: limits },
+    line: `run ${state.id}: limits in force: concurrency ${String(limits.concurrency)}, ${limits.runBudgetUsd === null ? "no run budget" : `run budget ${limits.runBudgetUsd.toFixed(2)} USD`}`
+  };
+}
+function recordLimits(checkpoint, state, limits, log) {
+  const change = limitsChangeOf(state, limits);
+  if (change === null) return state;
+  log(change.line);
+  return append(checkpoint, state, [change.event]);
 }
 function recordLostWorkers(checkpoint, state, context, log) {
   const reason = "the engine exited while the worker ran";
