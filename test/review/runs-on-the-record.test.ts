@@ -17,8 +17,9 @@ const oneCandidate: Script = {
   triage: { output: { candidates: [{ file: 'src/a.ts', line: 2, summary: 'text is dereferenced when null', detail: 'parse(null) throws' }], leads: noLeads, change: null } },
 };
 
-/** A verifier's answer that rests on a run it never made. */
-const unmadeRun = { output: { verdicts: [{ index: 0, verdict: 'CONFIRMED', evidence: 'the probe threw', basis: 'ran', runs: [{ command: 'node probe-9.mjs', printed: ['TypeError: never printed'], probe: null }] }] } };
+/** A verifier's answer that rests on a run of `command` it never made. */
+const unmadeRunOf = (command: string) => ({ output: { verdicts: [{ index: 0, verdict: 'CONFIRMED', evidence: 'the probe threw', basis: 'ran', runs: [{ command, printed: ['TypeError: never printed'], probe: null }] }] } });
+const unmadeRun = unmadeRunOf('node probe-9.mjs');
 
 /** The events of run `runId` as kind, version and payload, in ledger order. */
 const ledgerOf = (box: ReviewSandbox, runId: string): { kind: string; version: number; payload: unknown }[] => box.checkpoint.ledger.events(runId).map((event) => ({ kind: event.kind, version: event.version, payload: JSON.parse(event.payload) as unknown }));
@@ -57,6 +58,16 @@ describe('a review with runs on the record', { timeout: 600_000, concurrency: sa
     const [first, second] = box.promptsOf(state, 'verifier verification:g1');
     assert.ok(!first!.includes('### What failed in the earlier answer'), 'the first verifier is told of no refusal');
     assert.ok(second!.includes('### What failed in the earlier answer') && second!.includes('- The verdict for index 0 cites a run that the record of its shell runs does not hold: node probe-9.mjs'), String(second));
+  });
+
+  it('reaches the report when a refused answer cites a command that holds a NUL, which the next verifier is shown as text', async (t) => {
+    const box = ReviewSandbox.forTest(t, { ...oneCandidate, 'verifier:verification:g1': [unmadeRunOf('tr \'\0\' x'), {}] });
+    assert.equal((await box.review('claude')).kind, 'report', box.logs.join('\n'));
+    const state = box.run();
+    assert.equal(state.review!.candidates['SCAN-1']!.verdict?.basis, 'ran');
+    const prompts = box.promptsOf(state, 'verifier verification:g1');
+    assert.equal(prompts.length, 2);
+    assert.ok(prompts[1]!.includes('does not hold: tr \'\\u0000\' x'), String(prompts[1]));
   });
 
   it('leaves a group unverified when the second answer also cites a run its record does not hold', async (t) => {
