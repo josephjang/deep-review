@@ -660,7 +660,7 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
   }
   let state = opened.state;
   const runId = state.id;
-  const { release, capture, configure, continuation } = opened;
+  const { release, capture, configure } = opened;
   // A run of a pull request launches its workers and its checks without the variables that hold a token for gh, since they run the code of the change; only the engine's own calls of gh need them, which are the reads of the pull request before here and the questions about related repositories, whose gh the command makes from its own environment (R15 of the review on the pull request; R9 of the related repositories of a listed owner).
   const ofPullRequest = (capture === null ? state.scope?.pullRequest ?? null : capture.pullRequest) !== null;
   const environment = ofPullRequest ? withoutVariables(commandEnvironment, ghTokenVariables, platform) : commandEnvironment;
@@ -845,13 +845,6 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
       const continues = (options.fix ?? null) !== null && continuesAfterReport(state, options.scope) ? `; ${continuedAfterReportWords}` : '';
       log(`run ${runId}: configured for ${pinnedNow.runtime} ${pinnedNow.version}, models ${pinnedNow.models.strong} and ${pinnedNow.models.fast}${pinnedNow.fix ? ', with the fix pass' : ''}${pinnedNow.codex === null ? '' : `, Codex Windows sandbox ${pinnedNow.codex.windowsSandbox}`}; the reviewer's own rules: ${pinnedNow.survey.userRules}${language}${continues}`);
       for (const line of configuredLines(runId, configure.resolved)) log(line);
-    }
-    if (continuation !== null) {
-      // Where a new run's configuration is pinned, before the limits are recorded, which the fold accepts again once the pin clears the report (R6 of fix pass continuation).
-      // This is after openRun released the start lock, while the run is still complete, so another engine may create a second active run in between: https://github.com/josephjang/deep-review/issues/44
-      state = append(checkpoint, state, [{ kind: 'fix.pinned', version: 2, payload: continuation.pin }]);
-      log(`run ${runId}: continued into the fix pass; its read-only report is ${continuation.report}; ${spendWords(budgetSpendOf(state, adapter).usd, limitsInForce(state.review!.configuration, options.flags, adapter).runBudgetUsd)}`);
-      for (const check of continuation.pin.plannedChecks ?? []) log(`run ${runId}: check ${check.kind}: ${checkLine(check)}`);
     }
     const configuration = state.review!.configuration;
     // What every worker launches with, from what the run pinned, however long ago it was configured.
@@ -1484,8 +1477,6 @@ interface OpenedRun {
   readonly capture: { readonly request: ScopeRequest; readonly exclude: readonly string[]; readonly base: string; readonly pullRequest: CapturedPullRequest | null } | null;
   /** The configuration to pin, for a run not yet configured, at the version that says what the run plans, with the settings it was resolved from; null for one whose configuration is pinned. */
   readonly configure: ({ readonly version: 25; readonly payload: ReviewConfigurationV25 } | { readonly version: 28; readonly payload: ReviewConfigurationV28 }) & { readonly resolved: ResolvedSettings } | null;
-  /** The continuation to pin, for a finished read-only run this command continues into the fix pass, with where its read-only report is; null otherwise (R1 of fix pass continuation). */
-  readonly continuation: { readonly pin: FixPinnedV2; readonly report: string } | null;
 }
 
 /**
@@ -1573,7 +1564,8 @@ function nothingToFix(run: RunState): string | null {
  * of this change is continued instead of a run created (R1, R2 of fix
  * pass continuation): the newest that qualifies and whose scope the
  * command names as it is (`chooseContinuation`), taken under its lock
- * and read again, as a found run is. One that another engine continued
+ * and read again, as a found run is, and pinned before the start lock is
+ * released (`pinContinuation`). One that another engine continued
  * meanwhile is resumable now and is resumed; one that no longer qualifies
  * for another reason is let go, and a run is created.
  *
@@ -1628,7 +1620,7 @@ async function openRun(context: OpenContext): Promise<OpenedRun> {
     if (found === null && fixing) {
       // A fix run the run budget stopped comes before a read-only run to continue (R11 of resumable runs).
       const reopened = await reopenRun(runs, context);
-      if (reopened?.kind === 'reopened') return { state: reopened.state, release: reopened.release, capture: null, configure: null, continuation: null };
+      if (reopened?.kind === 'reopened') return { state: reopened.state, release: reopened.release, capture: null, configure: null };
       // Another engine reopened it between the find and the lock: it is this worktree's active run now, and is resumed rather than joined by a second.
       if (reopened?.kind === 'active') {
         found = reopened.state;
@@ -1641,8 +1633,7 @@ async function openRun(context: OpenContext): Promise<OpenedRun> {
         release = takeRunLock(context, chosen.id);
         const refolded = refoldUnderLock(checkpoint, chosen.id, log);
         if (refolded !== null && reviewStatus(refolded) === 'complete' && refolded.review?.fix === null) {
-          // The pin is returned, not appended under the start lock as a new run is created: https://github.com/josephjang/deep-review/issues/44
-          return { state: refolded, release, capture: null, configure: null, continuation: await continuationOf(refolded, context) };
+          return { state: await pinContinuation(refolded, context), release, capture: null, configure: null };
         }
         // Another engine continued it between the find and the lock: it is this worktree's active run now, and is resumed rather than joined by a second.
         if (refolded !== null && isResumable(refolded)) found = refolded;
@@ -1723,7 +1714,7 @@ async function openRun(context: OpenContext): Promise<OpenedRun> {
       release = takeRunLock(context, state.id);
       log(`run ${state.id}: created`);
     }
-    return { state, release: release!, capture, configure, continuation: null };
+    return { state, release: release!, capture, configure };
   } catch (error) {
     release?.();
     throw error;
@@ -1765,10 +1756,9 @@ const continuingStartWaitMs = 30_000;
  * complete read-only run, when `notContinuable` names a reason, or when
  * its files no longer hold what it froze or `HEAD` is not its head
  * (`treeMismatch`), then held to every check of a continuation
- * (`continuationOf`), and the start lock is released. It never creates a
- * run and reads nothing from GitHub; a refusal appends nothing, so the run
- * stays complete and continuable. The pin is appended after, as for any
- * continuation: https://github.com/josephjang/deep-review/issues/44
+ * and pinned (`pinContinuation`), and the start lock is released. It never
+ * creates a run and reads nothing from GitHub; a refusal appends nothing,
+ * so the run stays complete and continuable.
  */
 async function openContinuing(context: OpenContext, continuing: Continuing): Promise<OpenedRun> {
   const { checkpoint, log } = context;
@@ -1783,7 +1773,7 @@ async function openContinuing(context: OpenContext, continuing: Continuing): Pro
     const scope = run.scope!;
     const moved = treeMismatch(scope, findDrift(run, context.worktree, context.match).files.map((file) => file.path), gitHead(context.worktree));
     if (moved !== null) throw new ReviewRefusedError(`run ${run.id} is not continued into the fix pass: ${moved}; restore the files it reviewed and check out its head ${scope.head}`);
-    return { state: run, release: continuing.release, capture: null, configure: null, continuation: await continuationOf(run, context) };
+    return { state: await pinContinuation(run, context), release: continuing.release, capture: null, configure: null };
   } finally {
     releaseStart();
   }
@@ -1992,7 +1982,7 @@ function logAnswersNotCarried(runs: readonly RunState[], context: OpenContext): 
  * policy's batch size, the settings' plan of the checks when they settle
  * every kind, and the fix side of the settings with their layers.
  */
-async function continuationOf(run: RunState, context: OpenContext): Promise<{ pin: FixPinnedV2; report: string }> {
+async function continuationOf(run: RunState, context: OpenContext): Promise<FixPinnedV2> {
   const review = run.review!;
   // The refusals that read only the ledger come first, so a run refused anyway is not first refused for a configuration file, its executable, nor its preflight spawned.
   const nothing = nothingToFix(run);
@@ -2019,10 +2009,26 @@ async function continuationOf(run: RunState, context: OpenContext): Promise<{ pi
   await resumePinned(run, review.configuration, context, 'continue', toolsPath);
   const plannedChecks = unsettled.length === 0 ? [...resolveChecks(null, settled).checks] : null;
   // The settings' check timeout as a new run's policy takes it, so both passes pin it the same way.
-  return {
-    pin: { checks: { timeoutMs: policyOverridesOf(resolved).checksTimeoutMs ?? policy.checks.timeoutMs }, fixes: { batchSize: policy.fixes.batchSize }, plannedChecks, settings: fixSettingsRecordOf(resolved) },
-    report: context.checkpoint.evidence.pathOf(review.report!.report),
-  };
+  return { checks: { timeoutMs: policyOverridesOf(resolved).checksTimeoutMs ?? policy.checks.timeoutMs }, fixes: { batchSize: policy.fixes.batchSize }, plannedChecks, settings: fixSettingsRecordOf(resolved) };
+}
+
+/**
+ * Continue a finished read-only run into the fix pass, and log it. The run
+ * is first held to every check of a continuation (`continuationOf`), so a
+ * refusal appends nothing. The pin then makes the run active again.
+ * The caller holds the start lock and the run's lock. Thus the run is
+ * active before another engine can look for one, and no second run is
+ * created beside it.
+ */
+async function pinContinuation(run: RunState, context: OpenContext): Promise<RunState> {
+  const { checkpoint, flags, adapter, log } = context;
+  const pin = await continuationOf(run, context);
+  const limits = limitsInForce(run.review!.configuration, flags, adapter);
+  const state = append(checkpoint, run, [{ kind: 'fix.pinned', version: 2, payload: pin }]);
+  const report = checkpoint.evidence.pathOf(state.review!.continuedFrom!.report.report);
+  log(`run ${run.id}: continued into the fix pass; its read-only report is ${report}; ${spendWords(budgetSpendOf(state, adapter).usd, limits.runBudgetUsd)}`);
+  for (const check of pin.plannedChecks ?? []) log(`run ${run.id}: check ${check.kind}: ${checkLine(check)}`);
+  return state;
 }
 
 /** Refuse a run pinned to another runtime than the command's, naming the flag and `way` out. */

@@ -10,7 +10,7 @@ import { fakeGhCalls, fakeGhWith, type FakeGhStep } from '../helpers/fake-gh.ts'
 import { fixerAnswer, type Script } from '../helpers/fake-runtime.ts';
 import { fixedA, fixedB, reviewScript } from '../helpers/fix-pass-fixture.ts';
 import { git } from '../helpers/repository.ts';
-import { reportText, ReviewSandbox, sandboxConcurrency } from '../helpers/review-sandbox.ts';
+import { besideContinuation, reportText, ReviewSandbox, sandboxConcurrency } from '../helpers/review-sandbox.ts';
 
 /** The review of fix-pass-fixture.ts, which decides two fixes and leaves one finding, with a fixer for each of its two clusters. */
 const fixingScript: Script = {
@@ -107,6 +107,15 @@ describe('the continuation of the same command beside another active run (R4 of 
     box.checkpoint.append(created.id, created.lastSequence, [{ kind: 'run.abandoned', version: 1, payload: { reason: 'another command' } }]);
     reportText(await box.fix('claude', { scope: pullRequestSource(box, gh) }));
     assert.notEqual(box.checkpoint.fold(reviewed.id).review!.continuedFrom, null, 'the same run, continued once the other run was abandoned');
+  });
+
+  it('pins the run it continues while it holds the start lock, so an engine that starts beside it finds the continued run active and creates none', async (t) => {
+    const box = ReviewSandbox.forTest(t, fixingScript);
+    const { gh } = fakeGhWith(t, pullRequestSteps(box));
+    const { checkpoint, heldAtPin, activeAfter } = besideContinuation(box);
+    reportText(await box.fix('claude', { scope: pullRequestSource(box, gh), checkpoint }));
+    assert.deepEqual(heldAtPin, [true], 'the start lock was held when the pin was appended');
+    assert.deepEqual(activeAfter, [box.run().id], 'the next engine to take the start lock finds the continued run');
   });
 
   it('waits for the start lock that another command holds, as an abandon does while it waits for the run, rather than refuse (R2 of an abandon that ends the engine)', async (t) => {
