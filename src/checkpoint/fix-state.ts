@@ -1082,7 +1082,8 @@ export function heldFindings(review: DemandState, plan: PlannedRoutes): HeldFind
  * `fix` goes to a fixer, and so does an `ask` whose applied default edits
  * the code, which the fixer applies while the question waits for the
  * author; a `leave`, and an `ask` whose default keeps the code as it is,
- * are `held`, and no fixer sees them.
+ * are `held` and given to no fixer. The fixer of the finding that supersedes
+ * a left one is shown it, to check that its fix removed it (R7).
  */
 function routeOfDecision(decision: RoutedDecision): FixesPlanned['routes'][number]['route'] {
   switch (decision.decision) {

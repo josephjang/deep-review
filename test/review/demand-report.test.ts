@@ -152,7 +152,7 @@ describe('the findings a setting leaves in the report, status and the JSON form'
   it('counts apart in status the findings the fix plan left by a setting', () => {
     const history = respondingFixRun({ major: 'follow-up' }, [ripple(), sweepLeft]);
     const status = describeRun(history.fold(), claudeAdapter, (blob) => blob.sha256).lines;
-    assert.ok(status.includes('Fix pass: no batch; 1 no fixer sees, as decided; 1 left by a setting'), status.join('\n'));
+    assert.ok(status.includes('Fix pass: no batch; 1 given to no fixer, as decided; 1 left by a setting'), status.join('\n'));
     assert.match(renderReport(history.fold(), { ...reportInput, statistics: fixStatistics, fix: { patches: [], continueCommand: null } }), /1 left by decision, 0 asked, kept as is, 1 left by a setting;/);
   });
 

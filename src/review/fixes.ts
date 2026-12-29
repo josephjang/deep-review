@@ -16,7 +16,7 @@ import type { CandidateState } from '../checkpoint/review-fold.ts';
 import { unlocatedSpellingIn } from './grouping.ts';
 import type { ReportFinding } from './state.ts';
 
-/** One ranked finding's route, as `fixes.planned@1` records it: `fixer`, or `held`, which no fixer sees. */
+/** One ranked finding's route, as `fixes.planned@1` records it: `fixer`, or `held`, which is given to no fixer; one left as superseded is shown to the fixer of the finding that supersedes it (R7 of the decision step). */
 export type PlannedRoute = FixesPlanned['routes'][number];
 
 /** The findings that share files, in rank order, and the files their fixers own. */

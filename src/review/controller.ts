@@ -1127,7 +1127,7 @@ async function runPass(options: ReviewOptions, log: (line: string) => void, cont
           const { asDecided, bySetting } = heldFindings(state.review!, step.plan);
           const held = asDecided.length;
           const left = bySetting?.length ?? null;
-          log(`phase fixes: ${String(step.plan.clusters.length)} cluster${step.plan.clusters.length === 1 ? '' : 's'} in ${String(step.plan.batches.length)} batch${step.plan.batches.length === 1 ? '' : 'es'} planned; ${String(held)} finding${held === 1 ? '' : 's'} no fixer sees, as decided${left === null ? '' : `; ${String(left)} left by a setting`}`);
+          log(`phase fixes: ${String(step.plan.clusters.length)} cluster${step.plan.clusters.length === 1 ? '' : 's'} in ${String(step.plan.batches.length)} batch${step.plan.batches.length === 1 ? '' : 'es'} planned; ${String(held)} finding${held === 1 ? '' : 's'} given to no fixer, as decided${left === null ? '' : `; ${String(left)} left by a setting`}`);
           state = append(checkpoint, state, [{ kind: 'fixes.planned', version: 1, payload: step.plan }]);
           break;
         }
