@@ -1,4 +1,4 @@
-# Change Proposal: a verifier is told how the engine finds a cited run
+# Change Proposal: tell a verifier how the engine finds a cited run
 
 ## Summary
 
@@ -8,7 +8,7 @@ A verifier is a worker that judges a group of candidates, which are possible def
 
 The engine finds a cited run by two rules, which are R4 of [runs on the record](2026-10-31-runs-on-the-record.requirements.md). The cited lines must stand in the order in which the run printed them. When the verifier cites a probe, the command of the run must hold the file name of the probe.
 
-The task of a verifier says only that a run is looked up by the lines it printed. A verifier can thus make a run, judge correctly from it, and cite it in a form that the engine cannot find. The engine then discards the whole answer, and a second verifier judges the group again.
+The task of a verifier says only that the engine looks a run up by the lines it printed. A verifier can thus make a run, judge correctly from it, and cite it in a form that the engine cannot find. The engine then discards the whole answer, and a second verifier judges the group again.
 
 Issue #185 records three such refusals in one real run. Two verifiers copied each line exactly, but they put a line for comparison after the lines that showed the defect. The output had that line first. The third verifier ran two probes in one shell loop that built their names, so the command held neither name. The second answer passed in all three groups.
 
@@ -24,13 +24,13 @@ A verifier knows both rules before it runs a probe and before it cites a run.
 
 ### NG2: No change to the words of a refusal
 
-The refusal still does not name the line that was not found. Issue #157 asks for that.
+The refusal still does not name the line that the engine did not find. Issue #157 asks for that.
 
 ## Requirements
 
 ### R1: The task of a verifier states the order of the lines and the name of the probe
 
-The task tells the verifier to name the file of a probe in the command that runs it. A loop or a variable must not build that name. The task also tells the verifier to copy the cited lines in the order in which the run printed them. It gives the reason: a run is found only by these two things. This applies to each verifier that is asked to cite runs, with or without a scratch directory.
+The task tells the verifier to name the file of a probe in the command that runs it. A loop or a variable must not build that name. The task also tells the verifier to copy the cited lines in the order in which the run printed them. It gives the reason: the engine finds a run only by these two things. This applies to each verifier whose task asks it to cite runs, with or without a scratch directory.
 
 ### R2: The task of a fixer does not change
 
@@ -66,7 +66,7 @@ The Verification section names the real run of this change and what it did not r
 
 ### RK1: A verifier can still break a rule
 
-An instruction makes the fault less likely, but it does not prevent it. The result is then the same as before this change: the engine refuses the answer, and the next verifier is told why.
+An instruction makes the fault less likely, but it does not prevent it. The result is then the same as before this change: the engine refuses the answer and tells the next verifier why.
 
 ## Verification
 
