@@ -279,12 +279,16 @@ function stagedOutside(worktree: string, paths: ReadonlySet<string>): string[] {
 
 /**
  * Refuse when git has no author or no committer identity for a commit
- * here, which `commit-tree` would fail on after the first tree is written.
- * git itself is asked, so the variables, the settings and the detection
- * that `commit-tree` takes an identity from all count. The dates are left
- * out, since one git cannot read is not settled by setting an identity;
- * and a git that did not start or was ended at its timeout gave no
- * answer, so it throws as any failed call does.
+ * here. `commit-tree` would fail on that after the first tree is written.
+ *
+ * The check asks git itself, so every source that `commit-tree` takes an
+ * identity from counts: the variables, the settings and the detection. It
+ * ignores the dates, since an identity does not correct a date that git
+ * cannot read.
+ *
+ * Only a git that exits with a status gave an answer. A git that did not
+ * start, or that its timeout ended, gave none, so the call throws as any
+ * failed call does.
  */
 function requireIdentity(worktree: string): void {
   for (const who of ['author', 'committer'] as const) {
