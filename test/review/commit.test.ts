@@ -12,6 +12,7 @@ import { reportCopyPath } from '../../src/review/report-copy.ts';
 import { shortRunId } from '../../src/review/runs.ts';
 import { ReviewRefusedError } from '../../src/review/errors.ts';
 import { acquireRunLock } from '../../src/review/lock.ts';
+import { withoutVariables } from '../../src/runtime/environment.ts';
 import { freezeLimitBytes } from '../../src/scope/capture.ts';
 import { deciderAnswer, fixerAnswer, type Script } from '../helpers/fake-runtime.ts';
 import { baseEnvironment, type Finished, node } from '../helpers/launcher.ts';
@@ -483,8 +484,14 @@ describe('deep-review commit', { timeout: 900_000, concurrency: sandboxConcurren
     it('refuses with exit 2 before any object is written when git has no author or no committer identity, and makes every commit once it has one', async () => {
       // No setting of this machine and no variable gives an identity, and git may not derive one from the system.
       // LC_ALL keeps git's messages, which it translates, in the English this test asserts.
-      const environment: NodeJS.ProcessEnv = { ...baseEnvironment, HOME: box.home, USERPROFILE: box.home, GIT_CONFIG_GLOBAL: join(box.home, 'no-gitconfig'), GIT_CONFIG_NOSYSTEM: '1', LC_ALL: 'C' };
-      for (const name of ['GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL', 'EMAIL']) Reflect.deleteProperty(environment, name);
+      const environment: NodeJS.ProcessEnv = {
+        ...withoutVariables(baseEnvironment, ['GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL', 'EMAIL'], process.platform),
+        HOME: box.home,
+        USERPROFILE: box.home,
+        GIT_CONFIG_GLOBAL: join(box.home, 'no-gitconfig'),
+        GIT_CONFIG_NOSYSTEM: '1',
+        LC_ALL: 'C',
+      };
       git(box.repo, 'config', '--unset-all', 'user.name');
       git(box.repo, 'config', '--unset-all', 'user.email');
       git(box.repo, 'config', 'user.useConfigOnly', 'true');
