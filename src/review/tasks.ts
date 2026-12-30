@@ -553,18 +553,20 @@ export function probeSentence(scratch: boolean): string {
 }
 
 /**
- * How the engine finds a cited run (`findRun`, R4 of runs on the record),
- * in the task of each worker that cites runs: a verifier's and that of a
- * worker that edits. It stands beside `probeSentence` and not in it, since
- * replay finds that sentence in the prompts of older runs by its bytes.
+ * How the engine finds a cited run (`findRun`, R4 of runs on the record).
+ * The task of each worker that cites runs holds this sentence: a
+ * verifier's task and that of a worker that edits. It stands beside
+ * `probeSentence` and not in it, since replay finds that sentence in the
+ * prompts of older runs by its bytes.
  */
 export const foundRunRule = 'Name a probe\'s file in the command that runs it, not through a loop or a variable that builds the name, and copy the cited lines in the order the run printed them, since a run is found only by its probe\'s name and its lines in that order.';
 
 /**
  * The paragraph of a verifier's task that asks for each verdict's basis
- * and the runs it rests on (R2, R3, R4, PD6 of runs on the record), and
- * says how a run is found, since a run not found discards the answer. It
- * asks for no probe the rubric does not: the rubric says when to run one.
+ * and the runs it rests on. It implements R2, R3, R4 and PD6 of runs on
+ * the record. It also says how the engine finds a run, since the engine
+ * discards an answer that cites a run it does not find. It asks for no
+ * probe the rubric does not: the rubric says when to run one.
  */
 function citingParagraph({ scratch }: VerifierCiting): string {
   return `Give each verdict a \`basis\`: \`ran\` when a run of code showed the result, \`traced\` when you followed the code line by line to it, \`read\` when the lines alone settle the claim. A verdict whose basis is \`ran\` cites in \`runs\` each run it rests on, at most three, each with the \`command\` as you ran it and, in \`printed\`, one to five lines of what it printed that show the result, each copied exactly from its output; a verdict of another basis cites none. Each cited run is looked up in the record of the shell commands you ran, by the lines it printed, and an answer that cites a run not there is discarded whole and the group is run again. ${foundRunRule} ${probeSentence(scratch)}`;

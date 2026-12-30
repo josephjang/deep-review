@@ -2,7 +2,7 @@
 
 ## Summary
 
-A verifier is a worker that judges a group of candidates, which are possible defects that a review found. When a verdict rests on a run of code, the verifier cites that run, and the engine looks it up in the record of the verifier's shell commands. With this proposal, the task of a verifier states the two rules of that lookup which it left out: the order of the cited lines and the name of the probe. A probe is a small program that a worker writes to test a claim. The task of a fixer, the worker that edits the code, states both rules already.
+A verifier is a worker that judges a group of candidates, which are possible defects that a review found. When a verdict rests on a run of code, the verifier cites that run. The engine then looks the run up in the record of the verifier's shell commands. With this proposal, the task of a verifier states the two rules of that lookup which it left out. They are the order of the cited lines and the name of the probe. A probe is a small program that a worker writes to test a claim. The task of a fixer, the worker that edits the code, states both rules already.
 
 ## Problem
 
@@ -30,7 +30,7 @@ The refusal still does not name the line that was not found. Issue #157 asks for
 
 ### R1: The task of a verifier states the order of the lines and the name of the probe
 
-The task tells the verifier to name the file of a probe in the command that runs it, and not through a loop or a variable that builds the name. It also tells the verifier to copy the cited lines in the order in which the run printed them. It gives the reason: a run is found only by these two things. This applies to each verifier that is asked to cite runs, with or without a scratch directory.
+The task tells the verifier to name the file of a probe in the command that runs it. A loop or a variable must not build that name. The task also tells the verifier to copy the cited lines in the order in which the run printed them. It gives the reason: a run is found only by these two things. This applies to each verifier that is asked to cite runs, with or without a scratch directory.
 
 ### R2: The task of a fixer does not change
 
@@ -44,7 +44,7 @@ The two tasks describe one lookup. `foundRunRule` in `src/review/tasks.ts` holds
 
 ### PD2: The sentence is not part of the probe sentence
 
-`probeSentence` in the same file tells a verifier how to run a probe. It has one text for a verifier with a scratch directory and one for a verifier without. `npm run replay`, which runs the verifiers of a recorded run again, finds that text in the recorded prompt by its exact bytes, and replaces it when the new verifier has another kind of scratch directory. With a changed text, a replay of an older run would not find it, and the prompt would contradict the directory that the verifier has. The new sentence thus stands before the probe sentence, and the probe sentence keeps its bytes.
+`probeSentence` in the same file tells a verifier how to run a probe. It has one text for a verifier with a scratch directory and one for a verifier without. `npm run replay` runs the verifiers of a recorded run again. It finds that text in the recorded prompt by its exact bytes. It replaces the text when the new verifier has another kind of scratch directory. With a changed text, a replay of an older run would not find it, and the prompt would contradict the directory that the verifier has. The new sentence thus stands before the probe sentence, and the probe sentence keeps its bytes.
 
 ### PD3: A verifier without a scratch directory gets the same sentence
 
@@ -72,6 +72,6 @@ An instruction makes the fault less likely, but it does not prevent it. The resu
 
 `npm run check` and `npm run verify` pass on Linux with the change. CI runs them, and the contract test of resumable runs, on Linux, macOS and Windows.
 
-`test/review/tasks.test.ts` holds R1, R2 and PD1. It builds the task of a verifier with a scratch directory and without one, and the task of a fixer, and checks that each holds the shared sentence one time. The test that pins the text of the fixer's paragraph did not change. `test/review/cited-runs.test.ts` checks that the sentence agrees with the lookup: `findRun` finds no run for lines in another order, or for a probe whose name a loop built. `test/replay/prompt.test.ts` and `test/replay/run.test.ts` pass without a change, so a replay still replaces the probe sentence (PD2).
+`test/review/tasks.test.ts` holds R1, R2 and PD1. It builds the task of a verifier with a scratch directory and without one, and the task of a fixer. It checks that each task holds the shared sentence one time. The test that pins the text of the fixer's paragraph did not change. `test/review/cited-runs.test.ts` checks that the sentence agrees with the lookup: `findRun` finds no run for lines in another order, or for a probe whose name a loop built. `test/replay/prompt.test.ts` and `test/replay/run.test.ts` pass without a change, so a replay still replaces the probe sentence (PD2).
 
 The real run of this change is the review of its pull request with the engine of the pull request. The description of the pull request gives the result, and the cases that the run did not reach.
