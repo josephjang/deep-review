@@ -14,6 +14,7 @@ import { contributionOf, groupCandidates, invocationFor, standingSurvey, taskFor
 import type { SurveyInputs } from '../../src/review/survey.ts';
 import { fixerOutputSchema, namerOutputSchema, outputSchemaOf, repairOutputSchema, verifierOutputSchemaV2, verifierOutputSchemaV3 } from '../../src/review/schemas.ts';
 import { fixPlanOf, type Unit } from '../../src/review/steps.ts';
+import { foundRunRule } from '../../src/review/tasks.ts';
 import { reviewRoles, type ReviewRole } from '../../src/review/vocabulary.ts';
 import type { ShellRun } from '../../src/runtime/adapter.ts';
 import type { WorkerReceipt } from '../../src/runtime/launcher.ts';
@@ -707,7 +708,7 @@ describe('the verifier of a run with runs on the record', () => {
     const invocation = invocationFor(verifier, context(planned(true).fold()));
     assert.equal(invocation.outputSchema, verifierOutputSchemaV2);
     assert.match(invocation.prompt, /Give each verdict a `basis`: `ran` when a run of code showed the result, `traced` when you followed the code line by line to it, `read` when the lines alone settle the claim\./);
-    assert.match(invocation.prompt, /an answer that cites a run not there is discarded whole and the group is run again\. Name a probe's file in the command that runs it, not through a loop or a variable that builds the name, and copy the cited lines in the order the run printed them, since a run is found only by its probe's name and its lines in that order\. When your rubric has you run a probe, write it as a file in your scratch directory, of at most 64 KiB, run that file, and give its path in `probe`/);
+    assert.ok(invocation.prompt.includes(`an answer that cites a run not there is discarded whole and the group is run again. ${foundRunRule} When your rubric has you run a probe, write it as a file in your scratch directory, of at most 64 KiB, run that file, and give its path in \`probe\``), invocation.prompt);
     assert.match(invocationFor(verifier, context(planned(true).fold(), false)).prompt, /When your rubric has you run a probe, run it as a command: you have no scratch directory to write a file in, so give `probe` as null\./);
   });
 
