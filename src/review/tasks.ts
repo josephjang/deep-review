@@ -562,6 +562,15 @@ export function probeSentence(scratch: boolean): string {
 export const foundRunRule = 'Name a probe\'s file in the command that runs it, not through a loop or a variable that builds the name, and copy the cited lines in the order the run printed them, since a run is found only by its probe\'s name and its lines in that order.';
 
 /**
+ * The description of the lookup of a cited run, which the task of a
+ * verifier and that of a worker that edits share. `consequence` is the
+ * clause that differs: what the result of the lookup leads to.
+ */
+function citedRunLookup(consequence: string): string {
+  return `Each cited run is looked up in the record of the shell commands you ran, by the lines it printed, and ${consequence}. ${foundRunRule}`;
+}
+
+/**
  * The paragraph of a verifier's task that asks for each verdict's basis
  * and the runs it rests on. It implements R2, R3, R4 and PD6 of runs on
  * the record. It also says how the engine finds a run, since the engine
@@ -569,7 +578,7 @@ export const foundRunRule = 'Name a probe\'s file in the command that runs it, n
  * probe the rubric does not: the rubric says when to run one.
  */
 function citingParagraph({ scratch }: VerifierCiting): string {
-  return `Give each verdict a \`basis\`: \`ran\` when a run of code showed the result, \`traced\` when you followed the code line by line to it, \`read\` when the lines alone settle the claim. A verdict whose basis is \`ran\` cites in \`runs\` each run it rests on, at most three, each with the \`command\` as you ran it and, in \`printed\`, one to five lines of what it printed that show the result, each copied exactly from its output; a verdict of another basis cites none. Each cited run is looked up in the record of the shell commands you ran, by the lines it printed, and an answer that cites a run not there is discarded whole and the group is run again. ${foundRunRule} ${probeSentence(scratch)}`;
+  return `Give each verdict a \`basis\`: \`ran\` when a run of code showed the result, \`traced\` when you followed the code line by line to it, \`read\` when the lines alone settle the claim. A verdict whose basis is \`ran\` cites in \`runs\` each run it rests on, at most three, each with the \`command\` as you ran it and, in \`printed\`, one to five lines of what it printed that show the result, each copied exactly from its output; a verdict of another basis cites none. ${citedRunLookup('an answer that cites a run not there is discarded whole and the group is run again')} ${probeSentence(scratch)}`;
 }
 
 /**
@@ -755,7 +764,7 @@ export const citingValidationWords = 'In each validation entry, cite in `runs`';
  * of runs on the record (R12) the runs not found were fixers' runs whose
  * probe a shell loop named or whose lines were cited out of order.
  */
-const citingValidationRule = `${citingValidationWords} each shell run the entry rests on, at most four, each with the \`command\` as you ran it, in \`printed\` one to five lines of what it printed that show the result, each copied exactly from its output, and in \`probe\` the path of the file it ran in your scratch directory, or null for a run of anything else; an entry that rests on no run, such as a reading of the source, cites none. Each cited run is looked up in the record of the shell commands you ran, by the lines it printed, and the report says beside the entry which of its runs the record shows and names each it does not. ${foundRunRule}`;
+const citingValidationRule = `${citingValidationWords} each shell run the entry rests on, at most four, each with the \`command\` as you ran it, in \`printed\` one to five lines of what it printed that show the result, each copied exactly from its output, and in \`probe\` the path of the file it ran in your scratch directory, or null for a run of anything else; an entry that rests on no run, such as a reading of the source, cites none. ${citedRunLookup('the report says beside the entry which of its runs the record shows and names each it does not')}`;
 
 /**
  * What a fixer's task, in a run with runs on the record, says of a probe
