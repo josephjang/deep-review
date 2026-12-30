@@ -292,9 +292,19 @@ function stagedOutside(worktree: string, paths: ReadonlySet<string>): string[] {
  * call does.
  */
 function requireIdentity(worktree: string): void {
+  const env: NodeJS.ProcessEnv = {
+    GIT_AUTHOR_DATE: undefined,
+    GIT_COMMITTER_DATE: undefined,
+    // These traces can write to stderr after git's reason, which is read as
+    // the last line. 0 also turns off a trace2 target that a setting names.
+    GIT_TRACE2: '0',
+    GIT_TRACE2_PERF: '0',
+    GIT_TRACE2_EVENT: '0',
+    GIT_TRACE_PERFORMANCE: '0',
+  };
   for (const [who, variable] of [['author', 'GIT_AUTHOR_IDENT'], ['committer', 'GIT_COMMITTER_IDENT']] as const) {
     try {
-      git(worktree, ['var', variable], { env: { GIT_AUTHOR_DATE: undefined, GIT_COMMITTER_DATE: undefined } });
+      git(worktree, ['var', variable], { env });
     } catch (error) {
       const { cause } = error as Error;
       // 128 is the status git dies with when it refuses an identity.

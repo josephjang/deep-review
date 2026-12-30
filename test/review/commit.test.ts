@@ -505,6 +505,13 @@ describe('deep-review commit', { timeout: 900_000, concurrency: sandboxConcurren
       assert.match(unset.stderr, refusal('author'));
       assert.deepEqual(state(), before, 'no object, no moved HEAD and no event');
 
+      // Each of these traces writes to stderr after git's reason, and none of them takes its place in the refusal.
+      for (const trace of ['GIT_TRACE2', 'GIT_TRACE2_PERF', 'GIT_TRACE2_EVENT', 'GIT_TRACE_PERFORMANCE']) {
+        const traced = await run({ [trace]: '1' });
+        assert.equal(traced.status, 2, traced.stderr);
+        assert.match(traced.stderr, /^refused: git has no author identity for the commits \(no (?:name|email) was given and auto-detection is disabled\); /, `${trace}: ${traced.stderr}`);
+      }
+
       // An author from the environment, as git takes it, still leaves the committer.
       const author = await run({ GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 'test@example.invalid' });
       assert.equal(author.status, 2, author.stderr);
