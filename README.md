@@ -707,7 +707,9 @@ is committed by the run. Afterwards, on request, `deep-review commit`
 builds one commit per revision from the same bytes with git's plumbing,
 the captured change first in `--worktree` mode with
 `--change-message`, moves the branch once and resets the index, writing
-no file and running no hook. See
+no file and running no hook. When git has no author or committer
+identity, the command refuses before it builds anything; set `user.name`
+and `user.email` and run it again. See
 `docs/changes/2026-10-01-fix-pass.requirements.md` and its design.
 
 ## Answers

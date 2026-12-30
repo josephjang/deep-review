@@ -2,13 +2,13 @@
 
 ## Summary
 
-`deep-review commit` makes the commits of a run that fixed a change. Git needs an identity for each commit: the name and the email address of its author and of its committer. When git has none, the command ends today with a stack trace and exit code 1. With this proposal, the command refuses with exit code 2 before it writes any git object, and it names the settings that the operator must set.
+`deep-review commit` makes the commits of a run that fixed a change. Git needs an identity for each commit: the name and the email address of its author and of its committer. When git has none, the command ends today with a stack trace and exit code 1. With this proposal, the command refuses with exit code 2 and names the settings that the operator must set. It does so before it writes any git object.
 
 ## Problem
 
 A fresh clone can have no `user.name` and no `user.email`, for example when the operator keeps them only in the configuration of another worktree. Issue #116 records this from the fix pass of a real run. `git commit-tree` failed with "Author identity unknown", and the engine showed the failure as an error of its own, with a JavaScript stack trace.
 
-The usage text gives exit code 2 to a refusal, with the blocker and the action of the operator on stderr, and exit code 1 to any other error. The operator can clear a missing identity with 2 settings, so it is a refusal. No work was lost: the same command made all 31 commits after the clone had an identity.
+The usage text gives exit code 2 to a refusal, with the blocker and the action of the operator on stderr. Any other error has exit code 1. The operator can clear a missing identity with 2 settings, so it is a refusal. No work was lost: the same command made all 31 commits after the clone had an identity.
 
 ## Goals
 
@@ -42,7 +42,7 @@ The command writes no object, does not move the branch, and records no series of
 
 ### PD1: Ask git, and do not read the settings
 
-The command runs `git var GIT_AUTHOR_IDENT` and `git var GIT_COMMITTER_IDENT`. Git applies the same rules there as in `git commit-tree`: the variables such as `GIT_AUTHOR_NAME`, the settings such as `author.email`, and the name and address that git can detect from the system. A repository in which `git commit-tree` works is thus not refused.
+The command runs `git var GIT_AUTHOR_IDENT` and `git var GIT_COMMITTER_IDENT`. Git applies the same rules there as in `git commit-tree`. It reads variables such as `GIT_AUTHOR_NAME` and settings such as `author.email`, and it can detect a name and an address from the system. A repository in which `git commit-tree` works is thus not refused.
 
 Rejected: a read of `user.name` and `user.email`. It would refuse an operator who gives the identity in another way.
 
@@ -76,4 +76,8 @@ When `GIT_AUTHOR_NAME` is set but empty, git refuses the identity whatever `user
 
 ## Verification
 
-No checks have run yet.
+`npm run check` and `npm run verify` pass on Linux with the change. CI runs the tests on Linux, macOS and Windows.
+
+`test/review/commit.test.ts` runs the real command on a completed fix run of fake workers. The repository has no `user.name` and no `user.email`, the global and the system configuration of git are out of reach, and `user.useConfigOnly` is set. The command exits with code 2 and prints the one line of R2. `HEAD`, the count of git objects, the working tree and the record of the run stay the same. With an author from the variables and no committer, the refusal names the committer. With the identity set, a date that git cannot read stays an error with exit code 1, and the same command then makes every commit. Before the change, the same test failed with the stack trace of the issue.
+
+No test makes git end at its time limit during this check (PD2). The description of the pull request says what the real run reached.

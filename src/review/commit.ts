@@ -278,13 +278,37 @@ function stagedOutside(worktree: string, paths: ReadonlySet<string>): string[] {
 }
 
 /**
+ * Refuse when git has no author or no committer identity for a commit
+ * here, which `commit-tree` would fail on after the first tree is written.
+ * git itself is asked, so the variables, the settings and the detection
+ * that `commit-tree` takes an identity from all count. The dates are left
+ * out, since one git cannot read is not settled by setting an identity;
+ * and a git that did not start or was ended at its timeout gave no
+ * answer, so it throws as any failed call does.
+ */
+function requireIdentity(worktree: string): void {
+  for (const who of ['author', 'committer'] as const) {
+    try {
+      git(worktree, ['var', `GIT_${who.toUpperCase()}_IDENT`], { env: { GIT_AUTHOR_DATE: undefined, GIT_COMMITTER_DATE: undefined } });
+    } catch (error) {
+      const { cause } = error as Error;
+      if (typeof (cause as { status?: unknown }).status !== 'number') throw error;
+      // git gives a page of advice before its reason, which is its last line.
+      const reason = gitFailureDetail(cause).split(/\r?\n/).at(-1)!.replace(/^fatal: /, '');
+      throw new ReviewRefusedError(`git has no ${who} identity for the commits (${reason}); set user.name and user.email with git config, in this repository or with --global for every repository, and run the command again`);
+    }
+  }
+}
+
+/**
  * Refuse, naming the reason, before any object is written: a HEAD that is
  * not the run's head, the scope's head or, once the run has commits, the
  * last of them (R8 of answers); a path the series commits, each revision's
  * and in worktree mode for the first series every path of the change,
  * whose content differs from what the run recorded last, as git would
  * store each (R22 of the fix pass); a change message missing where the
- * series commits the change first, or given where it does not.
+ * series commits the change first, or given where it does not; and last a
+ * git with no identity to make the commits with (`requireIdentity`).
  */
 function refuse(run: RunState, worktree: string, changeMessage: string | undefined, match: ExpectedMatch): void {
   const scope = run.scope!;
@@ -306,6 +330,7 @@ function refuse(run: RunState, worktree: string, changeMessage: string | undefin
   if (differs.length > 0) {
     throw new ReviewRefusedError(`the worktree no longer holds what run ${run.id} recorded at ${differs.map((file) => `${file.path} (${file.outcome})`).join(', ')}; undo those edits, or commit the patch series by hand`);
   }
+  requireIdentity(worktree);
 }
 
 /** What settling a run's open series of commits did: the run as it stands after, and the series it completed, if it completed one. */

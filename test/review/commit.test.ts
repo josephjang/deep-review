@@ -480,6 +480,41 @@ describe('deep-review commit', { timeout: 900_000, concurrency: sandboxConcurren
       assert.equal((await run()).status, 2, 'a second invocation is refused');
     });
 
+    it('refuses with exit 2 before any object is written when git has no author or no committer identity, and makes every commit once it has one', async () => {
+      // No setting of this machine and no variable gives an identity, and git may not derive one from the system.
+      const environment: NodeJS.ProcessEnv = { ...baseEnvironment, HOME: box.home, USERPROFILE: box.home, GIT_CONFIG_GLOBAL: join(box.home, 'no-gitconfig'), GIT_CONFIG_NOSYSTEM: '1' };
+      for (const name of ['GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL', 'EMAIL']) Reflect.deleteProperty(environment, name);
+      git(box.repo, 'config', '--unset-all', 'user.name');
+      git(box.repo, 'config', '--unset-all', 'user.email');
+      git(box.repo, 'config', 'user.useConfigOnly', 'true');
+      const run = (env: NodeJS.ProcessEnv = {}): Promise<Finished> => node([cli, 'commit'], { cwd: box.repo, env: { ...environment, ...env } });
+      const state = (): unknown => [git(box.repo, 'rev-parse', 'HEAD'), git(box.repo, 'count-objects'), git(box.repo, 'status', '--porcelain'), box.checkpoint.ledger.lastSequence(runId)];
+      const before = state();
+      const refusal = (who: string): RegExp => new RegExp(`^refused: git has no ${who} identity for the commits \\(.+\\); set user\\.name and user\\.email with git config, in this repository or with --global for every repository, and run the command again\n$`);
+
+      const unset = await run();
+      assert.equal(unset.status, 2, unset.stderr);
+      assert.match(unset.stderr, refusal('author'));
+      assert.deepEqual(state(), before, 'no object, no moved HEAD and no event');
+
+      // An author from the environment, as git takes it, still leaves the committer.
+      const author = await run({ GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 'test@example.invalid' });
+      assert.equal(author.status, 2, author.stderr);
+      assert.match(author.stderr, refusal('committer'));
+      assert.deepEqual(state(), before);
+
+      git(box.repo, 'config', 'user.name', 'Test');
+      git(box.repo, 'config', 'user.email', 'test@example.invalid');
+      // A date git cannot read is no missing identity: the settings the refusal names would not correct it.
+      const dated = await run({ GIT_AUTHOR_DATE: 'no date' });
+      assert.equal(dated.status, 1, dated.stderr);
+      assert.match(dated.stderr, /invalid date format/);
+
+      const made = await run();
+      assert.equal(made.status, 0, made.stderr);
+      assert.match(made.stdout, /^[0-9a-f]{12} fix\(a\): Return 0 for a null text\n[0-9a-f]{12} fix\(b\): Import parse\n$/);
+    });
+
     it('passes over a run this engine cannot read when it picks the run, commits the newest one it can, and refuses the unreadable run by name', () => {
       // Newer in the ledger than the fix run, so a choice of the newest run that ignored readability would take it.
       const unreadable = box.unreadableRun();
