@@ -291,9 +291,9 @@ function stagedOutside(worktree: string, paths: ReadonlySet<string>): string[] {
  * failed call does.
  */
 function requireIdentity(worktree: string): void {
-  for (const who of ['author', 'committer'] as const) {
+  for (const [who, variable] of [['author', 'GIT_AUTHOR_IDENT'], ['committer', 'GIT_COMMITTER_IDENT']] as const) {
     try {
-      git(worktree, ['var', `GIT_${who.toUpperCase()}_IDENT`], { env: { GIT_AUTHOR_DATE: undefined, GIT_COMMITTER_DATE: undefined } });
+      git(worktree, ['var', variable], { env: { GIT_AUTHOR_DATE: undefined, GIT_COMMITTER_DATE: undefined } });
     } catch (error) {
       const { cause } = error as Error;
       if (typeof (cause as { status?: unknown }).status !== 'number') throw error;
