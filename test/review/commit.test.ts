@@ -481,7 +481,7 @@ describe('deep-review commit', { timeout: 900_000, concurrency: sandboxConcurren
       assert.equal((await run()).status, 2, 'a second invocation is refused');
     });
 
-    it('refuses with exit 2 before any object is written when git has no author or no committer identity, and makes every commit once it has one', async () => {
+    it('refuses with exit 2 before any object is written when git has no author or no committer identity, keeps a date git cannot read an error with exit 1, and makes every commit once it has an identity', async () => {
       // No setting of this machine and no variable gives an identity, and git may not derive one from the system.
       // LC_ALL keeps git's messages, which it translates, in the English this test asserts.
       const environment: NodeJS.ProcessEnv = {
