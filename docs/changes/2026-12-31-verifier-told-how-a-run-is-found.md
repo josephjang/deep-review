@@ -70,4 +70,8 @@ An instruction makes the fault less likely, but it does not prevent it. The resu
 
 ## Verification
 
-No checks have run yet.
+`npm run check` and `npm run verify` pass on Linux with the change. CI runs them, and the contract test of resumable runs, on Linux, macOS and Windows.
+
+`test/review/tasks.test.ts` holds R1, R2 and PD1. It builds the task of a verifier with a scratch directory and without one, and the task of a fixer, and checks that each holds the shared sentence one time. The test that pins the text of the fixer's paragraph did not change. `test/review/cited-runs.test.ts` checks that the sentence agrees with the lookup: `findRun` finds no run for lines in another order, or for a probe whose name a loop built. `test/replay/prompt.test.ts` and `test/replay/run.test.ts` pass without a change, so a replay still replaces the probe sentence (PD2).
+
+The real run of this change is the review of its pull request with the engine of the pull request. The description of the pull request gives the result, and the cases that the run did not reach.
