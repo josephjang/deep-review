@@ -298,7 +298,9 @@ function requireIdentity(worktree: string): void {
       const { cause } = error as Error;
       if (typeof (cause as { status?: unknown }).status !== 'number') throw error;
       // git gives a page of advice before its reason, which is its last line.
-      const reason = gitFailureDetail(cause).split(/\r?\n/).at(-1)!.replace(/^fatal: /, '');
+      // It translates the label `fatal: ` of that line, and some languages
+      // end the label with a full-width colon, so the first colon ends it.
+      const reason = gitFailureDetail(cause).split(/\r?\n/).at(-1)!.replace(/^[^:\uFF1A]*[:\uFF1A]\s*/u, '');
       throw new ReviewRefusedError(`git has no ${who} identity for the commits (${reason}); set user.name and user.email with git config, in this repository or with --global for every repository, and run the command again`);
     }
   }
