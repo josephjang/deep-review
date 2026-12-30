@@ -35769,13 +35769,23 @@ function stagedOutside(worktree, paths) {
   return git2(worktree, ["diff", "--cached", "--name-only", "-z", "HEAD"]).split("\0").filter((path) => path.length > 0 && !paths.has(path));
 }
 function requireIdentity(worktree) {
-  for (const who of ["author", "committer"]) {
+  const env = {
+    GIT_AUTHOR_DATE: void 0,
+    GIT_COMMITTER_DATE: void 0,
+    // These traces can write to stderr after git's reason, which is read as
+    // the last line. 0 also turns off a trace2 target that a setting names.
+    GIT_TRACE2: "0",
+    GIT_TRACE2_PERF: "0",
+    GIT_TRACE2_EVENT: "0",
+    GIT_TRACE_PERFORMANCE: "0"
+  };
+  for (const [who, variable] of [["author", "GIT_AUTHOR_IDENT"], ["committer", "GIT_COMMITTER_IDENT"]]) {
     try {
-      git2(worktree, ["var", `GIT_${who.toUpperCase()}_IDENT`], { env: { GIT_AUTHOR_DATE: void 0, GIT_COMMITTER_DATE: void 0 } });
+      git2(worktree, ["var", variable], { env });
     } catch (error62) {
       const { cause } = error62;
-      if (typeof cause.status !== "number") throw error62;
-      const reason = gitFailureDetail(cause).split(/\r?\n/).at(-1).replace(/^fatal: /, "");
+      if (cause.status !== 128) throw error62;
+      const reason = gitFailureDetail(cause).split(/\r?\n/).at(-1).replace(/^[^:\uFF1A]*[:\uFF1A]\s*/u, "");
       throw new ReviewRefusedError(`git has no ${who} identity for the commits (${reason}); set user.name and user.email with git config, in this repository or with --global for every repository, and run the command again`);
     }
   }
@@ -35784,7 +35794,7 @@ function refuse(run2, worktree, changeMessage, match) {
   const scope = run2.scope;
   const fix = run2.review.fix;
   const series = seriesOf(run2);
-  const head2 = git2(worktree, ["rev-parse", "HEAD"]).trim();
+  const head2 = headOf(worktree);
   if (head2 !== series.head) {
     const which = fix.commits.length === 0 ? `the head run ${run2.id} reviewed` : `the last commit made for run ${run2.id}`;
     throw new ReviewRefusedError(`HEAD is ${head2}, not ${series.head}, ${which}; check that commit out, or commit the patch series by hand`);
