@@ -60,7 +60,7 @@ The lookup is what makes a cited run evidence, and it does not become weaker. On
 
 ### V2: Principle 12, a real run is the gate
 
-The Verification section names the real run of this change and what it did not reach.
+The Verification section names the real run of this change. The description of the pull request gives its result and names the cases that the run did not reach.
 
 ## Risks
 
