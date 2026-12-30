@@ -35768,6 +35768,18 @@ function recordedPaths(run2, series) {
 function stagedOutside(worktree, paths) {
   return git2(worktree, ["diff", "--cached", "--name-only", "-z", "HEAD"]).split("\0").filter((path) => path.length > 0 && !paths.has(path));
 }
+function requireIdentity(worktree) {
+  for (const who of ["author", "committer"]) {
+    try {
+      git2(worktree, ["var", `GIT_${who.toUpperCase()}_IDENT`], { env: { GIT_AUTHOR_DATE: void 0, GIT_COMMITTER_DATE: void 0 } });
+    } catch (error62) {
+      const { cause } = error62;
+      if (typeof cause.status !== "number") throw error62;
+      const reason = gitFailureDetail(cause).split(/\r?\n/).at(-1).replace(/^fatal: /, "");
+      throw new ReviewRefusedError(`git has no ${who} identity for the commits (${reason}); set user.name and user.email with git config, in this repository or with --global for every repository, and run the command again`);
+    }
+  }
+}
 function refuse(run2, worktree, changeMessage, match) {
   const scope = run2.scope;
   const fix = run2.review.fix;
@@ -35788,6 +35800,7 @@ function refuse(run2, worktree, changeMessage, match) {
   if (differs.length > 0) {
     throw new ReviewRefusedError(`the worktree no longer holds what run ${run2.id} recorded at ${differs.map((file2) => `${file2.path} (${file2.outcome})`).join(", ")}; undo those edits, or commit the patch series by hand`);
   }
+  requireIdentity(worktree);
 }
 function seriesSettleOf(run2, head2) {
   const open2 = run2.review?.fix?.openSeries ?? null;
