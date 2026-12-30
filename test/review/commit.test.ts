@@ -482,7 +482,8 @@ describe('deep-review commit', { timeout: 900_000, concurrency: sandboxConcurren
 
     it('refuses with exit 2 before any object is written when git has no author or no committer identity, and makes every commit once it has one', async () => {
       // No setting of this machine and no variable gives an identity, and git may not derive one from the system.
-      const environment: NodeJS.ProcessEnv = { ...baseEnvironment, HOME: box.home, USERPROFILE: box.home, GIT_CONFIG_GLOBAL: join(box.home, 'no-gitconfig'), GIT_CONFIG_NOSYSTEM: '1' };
+      // LC_ALL keeps git's messages, which it translates, in the English this test asserts.
+      const environment: NodeJS.ProcessEnv = { ...baseEnvironment, HOME: box.home, USERPROFILE: box.home, GIT_CONFIG_GLOBAL: join(box.home, 'no-gitconfig'), GIT_CONFIG_NOSYSTEM: '1', LC_ALL: 'C' };
       for (const name of ['GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL', 'EMAIL']) Reflect.deleteProperty(environment, name);
       git(box.repo, 'config', '--unset-all', 'user.name');
       git(box.repo, 'config', '--unset-all', 'user.email');
