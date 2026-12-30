@@ -286,9 +286,10 @@ function stagedOutside(worktree: string, paths: ReadonlySet<string>): string[] {
  * ignores the dates, since an identity does not correct a date that git
  * cannot read.
  *
- * Only a git that exits with a status gave an answer. A git that did not
- * start, or that its timeout ended, gave none, so the call throws as any
- * failed call does.
+ * Only exit status 128 is the answer that an identity is missing. A git
+ * that did not start, that a signal or its timeout ended, or that exited
+ * with another status did not give it, so the call throws as any failed
+ * call does.
  */
 function requireIdentity(worktree: string): void {
   for (const [who, variable] of [['author', 'GIT_AUTHOR_IDENT'], ['committer', 'GIT_COMMITTER_IDENT']] as const) {
@@ -296,7 +297,8 @@ function requireIdentity(worktree: string): void {
       git(worktree, ['var', variable], { env: { GIT_AUTHOR_DATE: undefined, GIT_COMMITTER_DATE: undefined } });
     } catch (error) {
       const { cause } = error as Error;
-      if (typeof (cause as { status?: unknown }).status !== 'number') throw error;
+      // 128 is the status git dies with when it refuses an identity.
+      if ((cause as { status?: unknown }).status !== 128) throw error;
       // git gives a page of advice before its reason, which is its last line.
       // It translates the label `fatal: ` of that line, and some languages
       // end the label with a full-width colon, so the first colon ends it.
