@@ -52,9 +52,9 @@ Rejected: a refusal made from the failure of `git commit-tree`. At that point th
 
 A git that ends at its time limit, or that does not start, stays an error with exit code 1. The check also ignores `GIT_AUTHOR_DATE` and `GIT_COMMITTER_DATE`. A wrong date makes `git var` fail too, but the action of this refusal would not correct it.
 
-### PD3: The check is the last of the refusals
+### PD3: The check is the last one before the commits are built
 
-Most of the earlier refusals say that the run cannot be committed as the repository stands, for example because `HEAD` moved. Others are about `--change-message`, and the operator clears them with another command line. They all come first, so that nobody sets an identity for a run that is then refused for another reason. One refusal still follows this check: a file that is too large for the run to keep. It also comes before any object.
+Most of the earlier refusals say that the run cannot be committed as the repository stands, for example because `HEAD` moved. Others are about `--change-message`, and the operator clears them with another command line. They all come first, so that nobody sets an identity for a run that is then refused for another reason. Two refusals still follow this check. One is a file that is too large for the run to keep, and it also comes before any object. The other is a branch that moved while the command built the commits. It comes after the objects are written, because the command learns of it only when it moves the branch.
 
 ## Against the vision note
 
