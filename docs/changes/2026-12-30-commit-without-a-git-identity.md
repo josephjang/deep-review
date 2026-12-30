@@ -50,7 +50,9 @@ Rejected: a refusal made from the failure of `git commit-tree`. At that point th
 
 ### PD2: Only an answer of git is a refusal
 
-A git that ends at its time limit, or that does not start, stays an error with exit code 1. The check also ignores `GIT_AUTHOR_DATE` and `GIT_COMMITTER_DATE`. A wrong date makes `git var` fail too, but the action of this refusal would not correct it.
+Git ends `git var` with exit status 128 when it refuses an identity, so only this status is a refusal. A git that exits with another status stays an error with exit code 1. The same is true of a git that a signal or its time limit ends, or that does not start. Git can also end with 128 for another reason, such as no memory. The command cannot tell that case apart, but the refusal still shows the reason that git gave.
+
+The check also ignores `GIT_AUTHOR_DATE` and `GIT_COMMITTER_DATE`. A wrong date makes `git var` fail too, but the action of this refusal would not correct it.
 
 ### PD3: The check is the last one before the commits are built
 
@@ -78,6 +80,8 @@ When `GIT_AUTHOR_NAME` is set but empty, git refuses the identity whatever `user
 
 `npm run check` and `npm run verify` pass on Linux with the change. CI runs the tests on Linux, macOS and Windows.
 
-`test/review/commit.test.ts` runs the real command on a completed fix run of fake workers. The repository has no `user.name` and no `user.email`, the global and the system configuration of git are out of reach, and `user.useConfigOnly` is set. The command exits with code 2 and prints the one line of R2. `HEAD`, the count of git objects, the working tree and the record of the run stay the same. With an author from the variables and no committer, the refusal names the committer. With the identity set, a date that git cannot read stays an error with exit code 1, and the same command then makes every commit. Before the change, the same test failed with the stack trace of the issue.
+`test/review/commit.test.ts` runs the real command on a completed fix run of fake workers. The repository has no `user.name` and no `user.email`, the global and the system configuration of git are out of reach, and `user.useConfigOnly` is set. The command exits with code 2 and prints the one line of R2. `HEAD`, the count of git objects, the working tree and the record of the run stay the same. With an author from the variables and no committer, the refusal names the committer. When git writes a trace to stderr, the refusal still gives the reason of git and not a line of the trace. With the identity set, a date that git cannot read stays an error with exit code 1, and the same command then makes every commit. Before the change, the same test failed with the stack trace of the issue.
+
+`test/review/commit-identity.test.ts` puts a fake git before the real one, and the fake one ends each `git var` in a chosen way. Exit status 128 gives the refusal with exit code 2. Exit status 1, exit status 129 and the signal SIGKILL each give an error with exit code 1 and no refusal. This test does not run on Windows, because the engine does not take the first git of `PATH` there.
 
 No test makes git end at its time limit during this check (PD2). The description of the pull request says what the real run reached.
