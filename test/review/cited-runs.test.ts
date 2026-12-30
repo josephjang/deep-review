@@ -71,6 +71,12 @@ describe('findRun', () => {
     for (const probe of ['/', '\\', '']) assert.equal(findRun(named('python a.py'), cited(['hello'], probe)), null, JSON.stringify(probe));
   });
 
+  it('finds no run for a probe whose name a loop built, since the command never spells it', () => {
+    const looped = [run('for n in 1 2; do node $S/probe-sweep$n.mjs; done', 'threw\n', 1)];
+    assert.equal(findRun(looped, cited(['threw'], '/tmp/scratch/probe-sweep1.mjs')), null);
+    assert.deepEqual(findRun(looped, cited(['threw'])), { at: 1, exitCode: 1 }, 'the name alone is what is missing');
+  });
+
   it('takes the last of two runs that match, the one the worker saw last', () => {
     const rerun = [run('node probe.mjs', 'threw\n', 1), run('node probe.mjs', 'threw\n', 2)];
     assert.deepEqual(findRun(rerun, cited(['threw'], 'probe.mjs')), { at: 2, exitCode: 2 });

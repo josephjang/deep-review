@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import type { CandidateState } from '../../src/checkpoint/review-fold.ts';
 import type { RecordedDecision } from '../../src/checkpoint/events.ts';
 import { changeLineLimit } from '../../src/review/brief.ts';
-import { accountLimits, assessorTask, claimPathPlaceholder, commitMessagesLimitBytes, commitMessagesSection, commitSubjectsLimitBytes, deciderTask, deduplicationTask, describeLocation, documentationTask, finderTask, fixerTask, mergeRankTask, namesRefusal, namerBodyLimitBytes, namerBodyOf, namerTask, pullRequestTextOf, repairTask, snapshotIndexPlaceholder, surveyTask, sweepTask, triageTask, unelevatedSandboxRule, valuerTask, verifierTask, type AnsweredFinding, type AnswerPassTaskInput, type ChangeMessages, type DocumentationTaskDecided, type DocumentationTaskInput, type FixerBatchTaskInput, type FixerDecision, type FixerTaskFinding, type RepairTaskBase, type RepairTaskCheck, type SurveyTaskInput } from '../../src/review/tasks.ts';
+import { accountLimits, assessorTask, claimPathPlaceholder, commitMessagesLimitBytes, commitMessagesSection, commitSubjectsLimitBytes, deciderTask, deduplicationTask, describeLocation, documentationTask, finderTask, fixerTask, foundRunRule, mergeRankTask, namesRefusal, namerBodyLimitBytes, namerBodyOf, namerTask, pullRequestTextOf, repairTask, snapshotIndexPlaceholder, surveyTask, sweepTask, triageTask, unelevatedSandboxRule, valuerTask, verifierTask, type AnsweredFinding, type AnswerPassTaskInput, type ChangeMessages, type DocumentationTaskDecided, type DocumentationTaskInput, type FixerBatchTaskInput, type FixerDecision, type FixerTaskFinding, type RepairTaskBase, type RepairTaskCheck, type SurveyTaskInput } from '../../src/review/tasks.ts';
 import type { CommitMessage } from '../../src/scope/git.ts';
 import { finderAngles } from '../../src/review/vocabulary.ts';
 import { assembleRoles, repositoryRolesRoot } from '../../src/roles/assemble.ts';
@@ -331,9 +331,9 @@ describe('the task texts', () => {
 
   it('asks a verifier with a scratch directory to keep each cited probe in a file of its own, unchanged after its cited run (R4 of runs on the record)', () => {
     const scratch = verifierTask('g1', [outside], { scratch: true, notes: false });
-    assert.match(scratch, /an answer that cites a run not there is discarded whole and the group is run again\. When your rubric has you run a probe, write it as a file in your scratch directory, of at most 64 KiB, run that file, and give its path in `probe`; give `probe` as null for a run of anything else\. Write each probe you cite as a file of its own, with a name no other probe of your answer uses, and do not change that file after the run you cite: the engine keeps the file as it is when you finish\.\n/);
+    assert.match(scratch, /an answer that cites a run not there is discarded whole and the group is run again\. Name a probe's file in the command that runs it, not through a loop or a variable that builds the name, and copy the cited lines in the order the run printed them, since a run is found only by its probe's name and its lines in that order\. When your rubric has you run a probe, write it as a file in your scratch directory, of at most 64 KiB, run that file, and give its path in `probe`; give `probe` as null for a run of anything else\. Write each probe you cite as a file of its own, with a name no other probe of your answer uses, and do not change that file after the run you cite: the engine keeps the file as it is when you finish\.\n/);
     const reading = verifierTask('g1', [outside], { scratch: false, notes: false });
-    assert.match(reading, /group is run again\. When your rubric has you run a probe, run it as a command: you have no scratch directory to write a file in, so give `probe` as null\.\n/);
+    assert.match(reading, /group is run again\. Name a probe's file in the command that runs it, not through a loop or a variable that builds the name, and copy the cited lines in the order the run printed them, since a run is found only by its probe's name and its lines in that order\. When your rubric has you run a probe, run it as a command: you have no scratch directory to write a file in, so give `probe` as null\.\n/);
     assert.doesNotMatch(reading, /a file of its own/);
     assert.doesNotMatch(verifierTask('g1', [outside]), /When your rubric has you run a probe/, 'no citing, no probe sentence');
   });
@@ -686,6 +686,17 @@ describe('the fixer\'s task', () => {
     assert.match(unprobed, /^In each validation entry, cite in `runs`/m);
     assert.doesNotMatch(unprobed, /verifier ran a probe/, 'no probe, no paragraph on it');
     assert.doesNotMatch(fixerTask(input), /how its verifier established it|cite in `runs`/, 'a run before runs on the record');
+  });
+
+  it('tells a verifier, with or without a scratch directory, and a fixer in one sentence how a cited run is found (R4 of runs on the record)', () => {
+    assert.match(foundRunRule, /Name a probe's file in the command that runs it, not through a loop or a variable/);
+    assert.match(foundRunRule, /copy the cited lines in the order the run printed them/);
+    for (const task of [
+      verifierTask('g1', [outside], { scratch: true, notes: false }),
+      verifierTask('g1', [outside], { scratch: false, notes: false }),
+      fixerTask({ ...input, citing: true }),
+    ]) assert.equal(task.split(foundRunRule).length, 2, task);
+    assert.ok(!verifierTask('g1', [outside]).includes(foundRunRule), 'no citing, no rule of a cited run');
   });
 
   it('tells the fixer what was decided for each finding: the approach, what was rejected, a rule departed from, and an ask\'s default and question (R7 of the decision step)', () => {
