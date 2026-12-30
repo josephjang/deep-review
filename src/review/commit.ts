@@ -307,14 +307,18 @@ function requireIdentity(worktree: string): void {
 }
 
 /**
- * Refuse, naming the reason, before any object is written: a HEAD that is
- * not the run's head, the scope's head or, once the run has commits, the
- * last of them (R8 of answers); a path the series commits, each revision's
- * and in worktree mode for the first series every path of the change,
- * whose content differs from what the run recorded last, as git would
- * store each (R22 of the fix pass); a change message missing where the
- * series commits the change first, or given where it does not; and last a
- * git with no identity to make the commits with (`requireIdentity`).
+ * Refuse, naming the reason, before any object is written. The reasons, in
+ * the order of the checks:
+ *
+ * - `HEAD` is not the run's head. That is the scope's head or, once the run
+ *   has commits, the last of them (R8 of answers).
+ * - The change message is missing where the series commits the change
+ *   first, or given where it does not.
+ * - A path the series commits differs from what the run recorded last,
+ *   compared as git would store each (R22 of the fix pass). The paths are
+ *   those of each revision. The first series in worktree mode adds every
+ *   path of the change.
+ * - git has no identity to make the commits with (`requireIdentity`).
  */
 function refuse(run: RunState, worktree: string, changeMessage: string | undefined, match: ExpectedMatch): void {
   const scope = run.scope!;
