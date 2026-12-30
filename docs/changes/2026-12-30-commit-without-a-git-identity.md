@@ -54,7 +54,7 @@ A git that ends at its time limit, or that does not start, stays an error with e
 
 ### PD3: The check is the last of the refusals
 
-The other refusals say that the run cannot be committed here at all, for example because `HEAD` moved. They come first, so that nobody sets an identity for a run that is then refused for another reason. One refusal still follows this check: a file that is too large for the run to keep. It also comes before any object.
+Most of the earlier refusals say that the run cannot be committed as the repository stands, for example because `HEAD` moved. Others are about `--change-message`, and the operator clears them with another command line. They all come first, so that nobody sets an identity for a run that is then refused for another reason. One refusal still follows this check: a file that is too large for the run to keep. It also comes before any object.
 
 ## Against the vision note
 
