@@ -324,7 +324,7 @@ function refuse(run: RunState, worktree: string, changeMessage: string | undefin
   const scope = run.scope!;
   const fix = run.review!.fix!;
   const series = seriesOf(run);
-  const head = git(worktree, ['rev-parse', 'HEAD']).trim();
+  const head = headOf(worktree);
   if (head !== series.head) {
     const which = fix.commits.length === 0 ? `the head run ${run.id} reviewed` : `the last commit made for run ${run.id}`;
     throw new ReviewRefusedError(`HEAD is ${head}, not ${series.head}, ${which}; check that commit out, or commit the patch series by hand`);
