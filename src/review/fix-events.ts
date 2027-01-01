@@ -377,8 +377,8 @@ function capitalizesSubjects(worktree: string): boolean {
  * revisions, one per finding its snapshots tell apart, attributed to that
  * finding, and one naming none for what it left after its last snapshot.
  * The paths are the unit's owned files, the files its cluster claimed, and
- * every path its snapshots listed or, for an attempt that `failed`, git
- * reports changed, that no other cluster of its round has held, by the
+ * every path its snapshots listed or, for an attempt not `lost` with its
+ * engine, git reports changed, that no other cluster of its round has held, by the
  * plan or by a claim, settled or not, nor a sibling is claiming now, less the strays the run had already
  * listed, which the attempt did not make, the files git ignores, and the
  * tracked files outside the change it neither owns nor claimed: those are
