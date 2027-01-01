@@ -345,19 +345,24 @@ export function attemptEndOf(receipt: Pick<WorkerReceipt, 'outcome' | 'cause' | 
 /** How many recent commits show the letter case of the repository's subjects. */
 const subjectWindow = 50;
 
+/** A type and scope before a description, in any common spelling, with the spaces after the colon. */
+const descriptionPrefix = /^[A-Za-z][a-z0-9]*(?:[-_./][a-z0-9]+)*(?:\([^()]+\))?!?: +/;
+
 /**
- * Whether the recent commits of the repository start the description of
- * their subject with a capital letter more often than with a lowercase one
- * (R1, PD1 of the messages of unfinished attempts). The description is what
- * follows a conventional type and scope, or the whole subject; a first
- * character with no case counts for neither.
+ * Whether the recent commits start their description with a capital letter
+ * more often than with a lowercase one. R1, PD1 and RK2 of the messages of
+ * unfinished attempts give the rule. The description is what follows a type
+ * and scope, or the whole subject. The type can start with a capital letter
+ * and can have digits and joined parts, as in `Fix`, `i18n` and
+ * `drivers/net`. The scope can hold spaces, as in `feat(api, ui)`. The key
+ * of a ticket, such as `ABC-123`, is no type, so its own first letter
+ * counts. A first character with no case counts for neither.
  */
 function capitalizesSubjects(worktree: string): boolean {
   let balance = 0;
   for (const subject of gitApi.recentSubjects(worktree, subjectWindow) ?? []) {
-    const prefix = conventionalSubject.exec(subject)?.[0];
-    // The match ends with the first character of the description.
-    const [first = ''] = prefix === undefined ? subject : subject.slice(prefix.length - 1);
+    const prefix = descriptionPrefix.exec(subject)?.[0] ?? '';
+    const [first = ''] = subject.slice(prefix.length);
     if (first !== first.toLowerCase()) balance += 1;
     else if (first !== first.toUpperCase()) balance -= 1;
   }

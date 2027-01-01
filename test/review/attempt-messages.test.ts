@@ -101,6 +101,22 @@ describe('the messages of an attempt that ended without a recorded answer', () =
     assert.deepEqual(subjects(), ['chore: keep the edits an unfinished attempt made for RIPPLE-1', 'chore: keep the partial edits of batch c1-1'], 'a tie, with subjects that start with no case');
   });
 
+  // Each history is two such subjects after the repository's first commit, "initial", so the letter that is read decides.
+  for (const [subject, keep] of [
+    ['feat(api, ui): Add x', 'Keep'],
+    ['i18n: Add x', 'Keep'],
+    ['build-deps: Add x', 'Keep'],
+    ['drivers/net: Add x', 'Keep'],
+    ['feat(api)!: Add x', 'Keep'],
+    ['Fix: add x', 'keep'],
+    ['ABC-123: fix x', 'Keep'],
+  ] as const) {
+    it(`read the letter after a type and scope in any common spelling, and that of a ticket's key: ${subject} (PD1, RK2)`, () => {
+      commits(subject, subject);
+      assert.deepEqual(subjects(), [`chore: ${keep} the edits an unfinished attempt made for RIPPLE-1`, `chore: ${keep} the partial edits of batch c1-1`]);
+    });
+  }
+
   it('read no more than the last 50 subjects, so an old style ends (PD1)', () => {
     commits(...Array.from({ length: 60 }, (_, index) => `fix: Old ${String(index)}`), ...Array.from({ length: 26 }, (_, index) => `fix: new ${String(index)}`));
     assert.match(subjects()[0]!, /^chore: keep /);
