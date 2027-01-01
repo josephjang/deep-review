@@ -48,7 +48,7 @@ The events `attempt.failed` and `worker.lost` record the full reason, as today. 
 
 ### PD1: Read the letter case from the history
 
-The engine reads the subjects of the last 50 commits of `HEAD` in the worktree, without merge commits. It removes a conventional type and scope from each subject, and looks at the first character that is left. A character with no case, such as a digit or a Korean letter, counts for neither side. The command has `--no-show-signature` and `--encoding` for the reasons that `commitMessages` in `src/scope/git.ts` gives, so a configured `log.showSignature` adds no lines.
+The engine reads the subjects of the last 50 commits of `HEAD` in the worktree, without merge commits. It removes a type and scope from each subject, and looks at the first character that is left. The type can start with a capital letter and can have digits and joined parts, as in `Fix`, `i18n` and `drivers/net`. The scope can hold spaces, as in `feat(api, ui)`. The key of a ticket, such as `ABC-123`, is no type, and it stays (RK2). A character with no case, such as a digit or a Korean letter, counts for neither side. The command has `--no-show-signature` and `--encoding` for the reasons that `commitMessages` in `src/scope/git.ts` gives, so a configured `log.showSignature` adds no lines.
 
 The prompt of a fixer already asks for a message "in the style the repository's `git log` shows". The messages of the engine then follow the rule that the messages of the fixers follow. This gives a capital letter in the history that the comments on the issue describe. It gives a lowercase letter in the history of today, where 49 of the last 50 commits of this repository had one on 2027-01-02.
 
@@ -143,12 +143,12 @@ A test gives `contributionOf` a worker whose error holds the localized output of
 
 ### T2: The subject follows the history
 
-Tests use real repositories with a capitalized history, a lowercase history, a history with no majority, and no readable history. They check both subjects in each.
+Tests use real repositories with a capitalized history, a lowercase history, a history with no majority, and no readable history. They check both subjects in each. Other tests check the spellings of a type and scope that PD1 names, and the key of a ticket.
 
 ## Verification
 
 `npm run check`, `npm run verify` and `npm run test:contract` pass on Linux with the change. CI runs the tests on Linux, macOS and Windows.
 
-`test/review/attempt-messages.test.ts` uses fake workers and a real git. A fixer that ended at its time limit has an error with the output of `taskkill` in Korean. The test reads the whole message for the edits of a finding and for the edits that no finding accounts for. Neither holds the output, and the recorded failure holds all of it (T1). The same file checks the words of each kind of end. It also checks a capitalized history, a lowercase one, and one with no majority. Two more tests check a history that is longer than 50 commits, and one that git cannot read (T2).
+`test/review/attempt-messages.test.ts` uses fake workers and a real git. A fixer that ended at its time limit has an error with the output of `taskkill` in Korean. The test reads the whole message for the edits of a finding and for the edits that no finding accounts for. Neither holds the output, and the recorded failure holds all of it (T1). The same file checks the words of each kind of end. It also checks a capitalized history, a lowercase one, and one with no majority. Two more tests check a history that is longer than 50 commits, and one that git cannot read (T2). One test for each spelling of a type and scope, and for the key of a ticket, checks which letter counts (T2).
 
 `test/runtime/codex.test.ts` and `test/runtime/launcher.test.ts` check that the two new kinds are marked where the code detects them.
