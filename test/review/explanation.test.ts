@@ -23,6 +23,7 @@ import { claudeTools } from '../../src/runtime/claude.ts';
 import type { WorkerReceipt } from '../../src/runtime/launcher.ts';
 import { askDecision, changeReading, configuration, decidedOf, decisions, History, launch, mergeRanked, pullRequestFacts, pullRequestScope, readOnlyReported, withBaseChecks, withCitedRuns, withCoreForm, withWrittenForm, withDocumentationStep, withPullRequest, withReportForm, worker } from '../helpers/review-history.ts';
 import { commitAll, createRepository, remove, write } from '../helpers/repository.ts';
+import { workerReceipt } from '../helpers/worker-receipt.ts';
 
 /** Ten numbered lines, as the base's `src/a.ts` holds them. */
 const numbered = (count: number, word = 'line'): string => Array.from({ length: count }, (_, index) => `${word} ${String(index + 1)}`).join('\n') + '\n';
@@ -372,24 +373,7 @@ function atCommits(history: History, fixture: Fixture): History {
 const decided = (fixture: Fixture, sweep: unknown = decisions[1]): History =>
   atCommits(withPullRequest(withCitedRuns(withBaseChecks(withDocumentationStep(decidedOf(mergeRanked(), [decisions[0], sweep]), null)))), fixture);
 
-const receipt = (output: unknown, workerId = worker(62), change: Partial<WorkerReceipt> = {}): WorkerReceipt => {
-  const reference = { sha256: 'a'.repeat(64), bytes: 1 };
-  return {
-    workerId,
-    outcome: 'completed',
-    error: null,
-    cause: null,
-    detail: null,
-    finish: null,
-    process: { exitCode: 0, signal: null, termination: 'exited', startedAt: '2026-11-01T00:00:00.000Z', endedAt: '2026-11-01T00:00:01.000Z' },
-    runtime: { name: 'claude', version: '2.1.283', sessionIds: [], usage: null },
-    denials: [],
-    runs: [],
-    output,
-    evidence: { prompt: reference, schema: reference, stdout: reference, stderr: reference, finalMessage: null, output: reference },
-    ...change,
-  };
-};
+const receipt = (output: unknown): WorkerReceipt => workerReceipt(output, { workerId: worker(62) });
 
 const writerUnit = { phase: 'explanation', key: 'explanation', role: 'writer' } as const;
 
