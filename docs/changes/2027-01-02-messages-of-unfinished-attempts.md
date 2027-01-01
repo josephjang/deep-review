@@ -74,7 +74,7 @@ Two kinds are not data today: a runtime that refuses to run commands, and an ans
 | The budget of the worker | the worker stopped at its budget |
 | A usage limit or a rate limit of the provider | a limit of the provider stopped the worker |
 | A kill from outside the engine | a kill from outside the engine ended the worker |
-| A lost claims directory, in which fixers reserve files | the claims directory was removed while the worker ran |
+| A lost claims directory, in which fixers reserve files | the directory in which the workers reserve files was removed while the worker ran |
 | An answer that a structural check refused | the engine refused the worker's answer |
 | A runtime that refused to run the commands of the worker | the runtime refused to run the worker's commands |
 | An answer that the output schema refused | the worker's answer did not have the required form |
@@ -93,7 +93,7 @@ This section compares the proposal with [the vision note of 2026-12-23](../2026-
 
 ### V1: Principle 6, easy to understand, with little context
 
-The principle asks for a commit message that says why. The fixed sentence says why the edits are partial, in words that need no knowledge of the runtime.
+The principle asks for a commit message that says why. The fixed sentence says why the edits are partial, in words that a reader who does not know deep-review can follow.
 
 ### V2: Principle 1, evidence, not trust
 
