@@ -439,9 +439,10 @@ export function attemptRevisionEvents(context: RevisionContext, phase: EditingPh
   const why = attemptEndWords[end];
   return { claims: settle.events, revisions: revisions.map((revision): NewEvent => {
     const id = revision.findings[0];
+    const opening = `An attempt of ${who} ended without a recorded answer${id === undefined ? '' : ` after snapshotting ${id}`}: ${why}.`;
     const message = id === undefined
-      ? { subject: `chore: ${keep} the partial edits of ${who}`, body: truncated(`An attempt of ${who} ended without a recorded answer: ${why}.\n\nThe files are recorded as it left them after its last snapshot; no finding accounts for them.`, bodyLength) }
-      : { subject: truncated(`chore: ${keep} the edits an unfinished attempt made for ${id}`, subjectLength), body: truncated(`An attempt of ${who} ended without a recorded answer after snapshotting ${id}: ${why}.\n\nThe files are recorded as its snapshot of ${id} held them.`, bodyLength) };
+      ? { subject: `chore: ${keep} the partial edits of ${who}`, body: truncated(`${opening}\n\nThe files are recorded as it left them after its last snapshot; no finding accounts for them.`, bodyLength) }
+      : { subject: truncated(`chore: ${keep} the edits an unfinished attempt made for ${id}`, subjectLength), body: truncated(`${opening}\n\nThe files are recorded as its snapshot of ${id} held them.`, bodyLength) };
     const payload: TreeRevised = { phase, source: { kind: 'attempt', key, workerId }, change: { findings: [...revision.findings], message }, files: [...revision.files] };
     return { kind: 'tree.revised', version: writtenVersion('tree.revised', [phase]), payload };
   }) };
