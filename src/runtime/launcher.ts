@@ -60,7 +60,7 @@ export interface WorkerReceipt {
   readonly output: unknown;
   /** Why a failed worker failed when it was no fault of its unit's, or null (R4 of resumable runs). */
   readonly cause: FailureCause | null;
-  /** What a failed worker failed at, or that the engine could not record its result, when a commit message names it, or null. In memory only: `error` is the record. */
+  /** Which kind of failure the launcher or the adapter detected, when it is one of `FailureDetail`, or null. In memory only: `error` is the record. */
   readonly detail: FailureDetail | null;
   /** The `worker.finished` the caller appends with what the worker contributed when it asked for it (`deferFinish`), or null when the launcher appended it. */
   readonly finish: NewEvent | null;
