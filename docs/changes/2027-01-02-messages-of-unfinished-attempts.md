@@ -8,9 +8,9 @@ With `--fix`, deep-review starts fixers, which are models that edit the code. A 
 
 Issue #9 records two defects in the messages that `attemptRevisionEvents` in `src/review/fix-events.ts` writes.
 
-The first defect is the subject. It is `chore: keep the edits an unfinished attempt made for <id>` for the edits of one finding. It is `chore: keep the partial edits of <unit>` for the edits that no finding accounts for. When the issue was written, the commits of this repository had a capital letter after the type, and these two subjects did not. The author rewrote them by hand.
+The first defect is the subject. It is `chore: keep the edits an unfinished attempt made for <id>` for the edits of one finding. It is `chore: keep the partial edits of <unit>` for the edits that no finding accounts for. When the issue was written, the commits of this repository had a capital letter after the type, and these two subjects did not. The author rewrote them by hand in that run. Later subjects of this kind reached `main` as they were.
 
-The second defect is the body. It holds the reason of the failure as the engine recorded it, up to 1000 characters. A real run on Windows put the output of `taskkill` there, in the language of the system and with unreadable characters. An answer that the output schema refuses and an error of the model provider reach the commit in the same way.
+The second defect is the body. It holds the reason of the failure as the engine recorded it, up to 1000 characters. A real run on Windows put the output of `taskkill` there, in the language of the system and with unreadable characters: commit `60c4de01` on `main` holds it. The engine now decodes that output correctly, but it still puts it in the message. An answer that the output schema refuses and an error of the model provider reach the commit in the same way.
 
 ## Goals
 
@@ -20,11 +20,11 @@ The author can keep these commits without a rewrite. A reader of the history lea
 
 ### NG1: The other messages that the engine writes
 
-The engine also writes `chore: apply the <kind> check's rewrite` for the edits of a check, and `Keep the edits made for <id>` in one rare case of an answer. The issue does not ask for a change of the first one. The owner called the path of the second one fixed. Both stay as they are.
+The engine also writes `chore: apply the <kind> check's rewrite` for the edits of a check, and `Keep the edits made for <id>` in one rare case of an answer. The issue does not ask for a change of the first one. The owner called the path of the second one fixed. It also writes `<type>: Apply <ids>` for the edits of several findings. All three stay as they are. Thus a repository with capital letters can get `chore: Keep the partial edits of batch c1-1` beside `chore: apply the build check's rewrite`.
 
 ### NG2: The type of the subject
 
-The subject keeps the type `chore`, also in a repository that writes no types. The issue names only the letter case as the open defect of the subject.
+The subject keeps the type `chore`, also in a repository that writes no types. The comment of the owner says that these subjects "have a type", and it names only the letter case as their defect.
 
 ### NG3: The messages on existing ledgers
 
@@ -48,9 +48,9 @@ The events `attempt.failed` and `worker.lost` record the full reason, as today. 
 
 ### PD1: Read the letter case from the history
 
-The engine reads the subjects of the last 50 commits of `HEAD` in the worktree, without merge commits. It removes a conventional type and scope from each subject, and looks at the first character that is left. A subject that starts with another character than a letter counts for neither side.
+The engine reads the subjects of the last 50 commits of `HEAD` in the worktree, without merge commits. It removes a conventional type and scope from each subject, and looks at the first character that is left. A character with no case, such as a digit or a Korean letter, counts for neither side. The options of the command are those of `commitMessages` in `src/scope/git.ts`, so a configured `log.showSignature` adds no lines.
 
-The prompt of a fixer already asks for a message "in the style the repository's `git log` shows". The messages of the engine then follow the rule that the messages of the fixers follow. This gives a capital letter in the history that the comments on the issue describe. It gives a lowercase letter in the history of today, where each of the last 50 commits of this repository has one.
+The prompt of a fixer already asks for a message "in the style the repository's `git log` shows". The messages of the engine then follow the rule that the messages of the fixers follow. This gives a capital letter in the history that the comments on the issue describe. It gives a lowercase letter in the history of today, where 49 of the last 50 commits of this repository had one on 2027-01-02.
 
 A history that gives no majority keeps the form of today. The same is true when git cannot read the history, because a letter must not stop a fix pass.
 
@@ -101,7 +101,7 @@ The principle does not permit a summary that replaces its evidence in the record
 
 ### V3: Principle 12, a real run is the gate
 
-The review of the pull request with the code is the real run. It reaches this change only when one of its fixers ends without an answer. The description of the pull request says if that occurred.
+The tests use fake workers and a real git. The review of the pull request of this change is the real run. It reaches the new messages only when one of its fixers ends without a recorded answer. The description of the pull request names each kind of end that the run did not reach, and does not count it as passed.
 
 ## The recorded decision that changes
 
@@ -109,19 +109,21 @@ The review of the pull request with the code is the real run. It reaches this ch
 
 ## Does the design need the approval of the owner?
 
-The work order of this change gives three reasons that need an approval.
+The owner delegated the approval of this design, unless one of three conditions is true. An independent reviewer checked the answers.
 
 ### A1: Is the damage of a wrong choice not affordable? No
 
 Only the text of later commits changes. A test shows a wrong text, and a revert takes the change back.
 
-### A2: Does the design change a recorded decision? Yes
+### A2: Does the design change a recorded decision that no comment of the owner settles? No
 
-It changes the statement of the fix pass that the section above names. The comments of the owner say that the lowercase subject is a defect. They do not say what must happen in a repository whose commits are lowercase, as they are here now. So the comments do not settle the new rule.
+It changes the statement of the fix pass that the section above names, but only for a repository whose commits have capital letters. The comments of the owner on issue #9 name the lowercase subject in such a repository as the defect. In a repository with lowercase commits, the recorded subject stays.
+
+The rule that selects the letter is a choice that the comments leave open. PD1 gives the other ways and the reason for this one.
 
 ### A3: Does the design leave out a part of the issue? No
 
-It covers both subjects and the body, which the last comment of the owner names as open.
+It covers both subjects and the body, which the last comment of the owner names as open. That comment says that the other messages of the issue are fixed.
 
 ## Risks
 
@@ -131,7 +133,7 @@ A repository can change its style, as this one did. For some time after such a c
 
 ### RK2: A name at the start of a subject counts as a capital letter
 
-A subject such as `fix: README names the flag` counts as a capital letter. The majority of 50 commits makes this rare case harmless.
+A subject such as `fix: README names the flag` counts as a capital letter. One such subject does not change the majority of 50 commits. A repository that starts each subject with the key of a ticket, such as `ABC-123: fix the parser`, gets a capital letter. The cost is the same one letter.
 
 ## Test strategy
 
