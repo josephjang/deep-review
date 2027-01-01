@@ -494,9 +494,10 @@ export type FailureCause = 'cut' | 'limit';
 
 /**
  * What a failed worker failed at, as data beside its reason (PD2 of the
- * messages of unfinished attempts): `no-shell`, a runtime that refused to
- * run the worker's commands, or `schema`, an answer without the required
- * form. Unlike a cause, it changes nothing about how the failure counts.
+ * messages of unfinished attempts). `no-shell` is a runtime that refused
+ * to run the worker's commands. `schema` is an answer that the output
+ * schema refused; one that the adapter rejects earlier does not get it.
+ * Unlike a cause, a detail changes nothing about how the failure counts.
  */
 export type FailureDetail = 'no-shell' | 'schema';
 
