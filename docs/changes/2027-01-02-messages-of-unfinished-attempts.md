@@ -72,7 +72,7 @@ Two kinds are not data today: a runtime that refuses to run commands, and an ans
 |---|---|
 | The time limit of the worker | the worker ran past its timeout |
 | The budget of the worker | the worker stopped at its budget |
-| A usage limit of the provider | a usage limit of the provider stopped the worker |
+| A usage limit or a rate limit of the provider | a limit of the provider stopped the worker |
 | A kill from outside the engine | a kill from outside the engine ended the worker |
 | A lost claims directory, in which fixers reserve files | the claims directory was removed while the worker ran |
 | An answer that a structural check refused | the engine refused the worker's answer |
