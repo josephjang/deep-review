@@ -94,7 +94,7 @@ export function commitMessages(repo: string, base: string, head: string): Commit
 
 /**
  * The subjects of the last `count` commits of `HEAD`, newest first and
- * without merge commits, or null when git cannot read them: they only set
+ * without merge commits, or null when git cannot read them. They only set
  * the style of a message, so a history git cannot read fails nothing.
  * `--no-show-signature` and `--encoding` are there for the reasons
  * `commitMessages` gives.

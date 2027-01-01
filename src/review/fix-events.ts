@@ -317,9 +317,9 @@ export interface AttemptEvents {
  * How an attempt ended without a recorded answer, in the words its commit
  * message gives (R2, PD2 of the messages of unfinished attempts). The words
  * are fixed: the recorded reason can hold the output of a tool or of a
- * runtime, which no commit message repeats. An attempt `lost` with an
- * engine that a stop ended is recorded by the next engine (R10 of
- * resumable runs); each other one ended while its engine lived.
+ * runtime, which no commit message repeats. The next engine records an
+ * attempt `lost` with an engine that a stop ended (R10 of resumable runs).
+ * Each other attempt ended while its engine lived.
  */
 const attemptEndWords = {
   timeout: 'the worker ran past its timeout',

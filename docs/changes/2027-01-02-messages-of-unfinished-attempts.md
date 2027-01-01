@@ -10,7 +10,7 @@ Issue #9 records two defects in the messages that `attemptRevisionEvents` in `sr
 
 The first defect is the subject. It is `chore: keep the edits an unfinished attempt made for <id>` for the edits of one finding. It is `chore: keep the partial edits of <unit>` for the edits that no finding accounts for. When the issue was written, the commits of this repository had a capital letter after the type, and these two subjects did not. The author rewrote them by hand in that run. Later subjects of this kind reached `main` as they were.
 
-The second defect is the body. It holds the reason of the failure as the engine recorded it, up to 1000 characters. A real run on Windows put the output of `taskkill` there, in the language of the system and with unreadable characters: commit `60c4de01` on `main` holds it. The engine now decodes that output correctly, but it still puts it in the message. An answer that the output schema refuses and an error of the model provider reach the commit in the same way.
+The second defect is the body. It holds the reason of the failure as the engine recorded it, up to 1000 characters. A real run on Windows put the output of `taskkill` there, in the language of the system and with unreadable characters. Commit `60c4de01` on `main` holds it. The engine now decodes that output correctly, but it still puts it in the message. An answer that the output schema refuses and an error of the model provider reach the commit in the same way.
 
 ## Goals
 
@@ -34,11 +34,11 @@ A recorded event never changes. A run that recorded such a message before this c
 
 ### R1: The subject follows the letter case of the repository
 
-The first letter after `chore: ` is a capital letter when more of the recent commits start their description with a capital letter than with a lowercase letter. In all other cases, it is a lowercase letter, as today. The rest of both subjects does not change.
+The first letter after `chore: ` follows the recent commits. It is a capital letter when more of them start their description with a capital letter than with a lowercase letter. In all other cases, it is a lowercase letter, as today. The rest of both subjects does not change.
 
 ### R2: The body names the failure in a fixed sentence
 
-The body says that the attempt ended without a recorded answer, and how it ended, in a sentence that the engine holds for each kind of end. It holds no text from a tool, from a runtime, from a model or from an exception. The sentences about what the files hold stay as they are.
+The body says that the attempt ended without a recorded answer, and how it ended. The engine holds one sentence for each kind of end. The body holds no text from a tool, from a runtime, from a model or from an exception. The sentences about what the files hold stay as they are.
 
 ### R3: The record keeps the full reason
 
@@ -149,6 +149,6 @@ Tests use real repositories with a capitalized history, a lowercase history, a h
 
 `npm run check`, `npm run verify` and `npm run test:contract` pass on Linux with the change. CI runs the tests on Linux, macOS and Windows.
 
-`test/review/attempt-messages.test.ts` uses fake workers and a real git. A fixer that ended at its time limit has an error with the output of `taskkill` in Korean. The test reads the whole message for the edits of a finding and for the edits that no finding accounts for. Neither holds the output, and the recorded failure holds all of it (T1). The same file checks the words of each kind of end. It also checks a capitalized history, a lowercase one, one with no majority, one that is longer than 50 commits, and one that git cannot read (T2).
+`test/review/attempt-messages.test.ts` uses fake workers and a real git. A fixer that ended at its time limit has an error with the output of `taskkill` in Korean. The test reads the whole message for the edits of a finding and for the edits that no finding accounts for. Neither holds the output, and the recorded failure holds all of it (T1). The same file checks the words of each kind of end. It also checks a capitalized history, a lowercase one, and one with no majority. Two more tests check a history that is longer than 50 commits, and one that git cannot read (T2).
 
 `test/runtime/codex.test.ts` and `test/runtime/launcher.test.ts` check that the two new kinds are marked where the code detects them.
