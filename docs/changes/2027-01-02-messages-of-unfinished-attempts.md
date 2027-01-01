@@ -62,7 +62,9 @@ Rejected: a setting. Code can read the answer from the repository.
 
 ### PD2: One sentence for each kind of end
 
-The engine selects the sentence from the outcome and the cause that it already has as data. It does not read the text of the reason.
+The engine selects the sentence from a kind of end that it holds as data. It does not read the text of the reason.
+
+Two kinds are not data today: a runtime that refuses to run commands, and an answer that the output schema refuses. The code that detects each of them now marks it on the result of the worker, which is in memory only. The first kind matters most. On `main`, 19 commits hold the edits of an unfinished attempt, and the runtime refused the commands in 11 of them.
 
 | How the attempt ended | The words in the body |
 |---|---|
@@ -72,7 +74,9 @@ The engine selects the sentence from the outcome and the cause that it already h
 | A kill from outside the engine | a kill from outside the engine ended the worker |
 | A lost claims directory, in which fixers reserve files | the claims directory was removed while the worker ran |
 | An answer that a structural check refused | the engine refused the worker's answer |
-| Any other failure | the worker failed before the engine could record an answer |
+| A runtime that refused to run the commands of the worker | the runtime refused to run the worker's commands |
+| An answer that the output schema refused | the worker's answer did not have the required form |
+| Any other failure | the worker failed |
 | A stop of the engine | the engine exited while the worker ran |
 
 For example, a body starts with "An attempt of batch c2-1 ended without an answer: the worker ran past its timeout."
