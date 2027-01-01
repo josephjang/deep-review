@@ -109,11 +109,11 @@ describe('the committed roles/policy.json', () => {
   it('resolves for Codex with no per-worker budget and no run budget, since Codex caps nothing and reports no cost', () => {
     const resolved = resolvePolicy(committed, roles, codexAdapter, {}, 'win32');
     assert.equal(resolved.runtime, 'codex');
-    // The fast tier is the workhorse codex-cli 0.160.0's catalog lists first, near Astra on agentic coding (the survey's gate, 2026-10-04).
-    assert.deepEqual(resolved.models, { strong: 'gpt-6-astra', fast: 'gpt-6.1-sol' });
+    assert.deepEqual(resolved.models, { strong: 'gpt-6.3-astra', fast: 'gpt-6.2-sol' });
     assert.equal(resolved.runBudgetUsd, null);
     assert.ok(resolved.roles.every((role) => role.budgetUsd === null));
-    assert.equal(pinnedRole(resolved.roles, 'triage').model, 'gpt-6-astra');
+    assert.equal(pinnedRole(resolved.roles, 'triage').model, 'gpt-6.3-astra');
+    assert.equal(pinnedRole(resolved.roles, 'finder-RIPPLE').model, 'gpt-6.2-sol');
     assert.deepEqual(resolved.codex, { windowsSandbox: 'none' }, 'on Windows the run pins the policy\'s sandbox');
     assert.deepEqual(resolvePolicy(committed, roles, codexAdapter, {}, 'linux'), { ...resolved, codex: null }, 'off Windows only the sandbox differs: the run pins none');
   });

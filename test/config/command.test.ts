@@ -47,7 +47,8 @@ describe('the config command\'s text', () => {
     }
     assert.doesNotMatch(initText('repository', policy), /^# tools\.path = /m, 'the repository\'s file cannot set an operator-only setting');
     assert.match(initText('operator', policy), /^# budget\.usd = 60$/m, 'the role policy\'s default');
-    assert.match(initText('operator', policy), /^# runtimes\.codex\.strong = "gpt-6-astra"$/m, 'a runtime\'s own default');
+    assert.match(initText('operator', policy), /^# runtimes\.codex\.strong = "gpt-6.3-astra"$/m, 'a runtime\'s own default');
+    assert.match(initText('operator', policy), /^# runtimes\.codex\.fast = "gpt-6.2-sol"$/m, 'a runtime\'s own default');
     assert.match(initText('clone', policy), /^# checks\.test = "npm test"$/m, 'an example where the engine decides');
   });
 
