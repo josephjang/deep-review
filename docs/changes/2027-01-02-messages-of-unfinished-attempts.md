@@ -66,6 +66,8 @@ The engine selects the sentence from a kind of end that it holds as data. It doe
 
 Two kinds are not data today: a runtime that refuses to run commands, and an answer that the output schema refuses. The code that detects each of them now marks it on the result of the worker, which is in memory only. The first kind matters most. On `main`, 19 commits hold the edits of an unfinished attempt, and the runtime refused the commands in 11 of them.
 
+`contributionOf` in `src/review/phases.ts` and `recordLostWorkers` in `src/review/controller.ts` know how the attempt ended. Each passes the kind to `attemptRevisionEvents` in place of the text of the reason, so the text cannot reach the body. A lost claims directory comes before every other kind, as it does for the recorded failure today.
+
 | How the attempt ended | The words in the body |
 |---|---|
 | The time limit of the worker | the worker ran past its timeout |
@@ -135,7 +137,7 @@ A subject such as `fix: README names the flag` counts as a capital letter. The m
 
 ### T1: The body holds no raw output
 
-A test gives a failed attempt an error that holds the localized output of `taskkill`. It does so for the edits of a finding and for the edits that no finding accounts for. Neither body holds any part of that output, and the recorded failure holds all of it. Another test checks the sentence for each kind of end.
+A test gives `contributionOf` a worker whose error holds the localized output of `taskkill`. It does so for the edits of a finding and for the edits that no finding accounts for. Neither body holds any part of that output, and the recorded failure holds all of it. Another test checks the sentence for each kind of end.
 
 ### T2: The subject follows the history
 
