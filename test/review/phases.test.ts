@@ -23,25 +23,11 @@ import type { RunState } from '../../src/checkpoint/fold.ts';
 import type { ReviewState } from '../../src/checkpoint/review-fold.ts';
 import { deciderAnswer, fixerAnswer } from '../helpers/fake-runtime.ts';
 import { LauncherSandbox } from '../helpers/launcher.ts';
-import { answer, askDecision, candidate, permittedList, relatedConfigured, surveyAnswer, baselined, checkRun, decidedFixRun, documentationAnswer, documentationAnswered, documentationItems, endCheck, fixAnswer, fixRevision, noSecondRound, passToReport, ranOnBase, withBaseChecks, withCitedRuns, withDocumentationStep, withPullRequest, withReportForm, type History, finish, launch, checksPhase, configuration, configured, continuedRun, continuedSurvey, decidedOf, decisions, fixPlan, fixRun, found, mergeRanked, pin, ranked, ranking, readOnlyReported, reported, surveyConfigured, surveyConfiguredFix, swept, triaged, verified, withDecisions, withFixPass, withSurvey, worker } from '../helpers/review-history.ts';
+import { answer, askDecision, candidate, permittedList, relatedConfigured, surveyAnswer, baselined, checkRun, decidedFixRun, documentationAnswer, documentationAnswered, documentationItems, endCheck, fixAnswer, fixRevision, noSecondRound, passToReport, ranOnBase, withBaseChecks, withCitedRuns, withDocumentationStep, withPullRequest, withReportForm, type History, finish, launch, checksPhase, configuration, configured, continuedRun, continuedSurvey, decidedOf, decisions, fixPlan, fixRun, found, mergeRanked, pin, ranked, ranking, readOnlyReported, reference, reported, surveyConfigured, surveyConfiguredFix, swept, triaged, verified, withDecisions, withFixPass, withSurvey, worker } from '../helpers/review-history.ts';
+import { workerReceipt } from '../helpers/worker-receipt.ts';
 import { markerHash } from '../../src/review/claims.ts';
 
-const reference = { sha256: 'a'.repeat(64), bytes: 1 };
-const receipt = (output: unknown, change: Partial<WorkerReceipt> = {}): WorkerReceipt => ({
-  workerId: '00000000-0000-4000-8000-0000000000aa',
-  outcome: 'completed',
-  error: null,
-  cause: null,
-  detail: null,
-  finish: null,
-  process: { exitCode: 0, signal: null, termination: 'exited', startedAt: '2026-09-27T00:00:00.000Z', endedAt: '2026-09-27T00:00:01.000Z' },
-  runtime: { name: 'claude', version: '2.1.283', sessionIds: [], usage: null },
-  denials: [],
-  runs: [],
-  output,
-  evidence: { prompt: reference, schema: reference, stdout: reference, stderr: reference, finalMessage: null, output: reference },
-  ...change,
-});
+const receipt = (output: unknown, change: Partial<WorkerReceipt> = {}): WorkerReceipt => workerReceipt(output, { workerId: '00000000-0000-4000-8000-0000000000aa', ...change });
 const unit = (phase: Unit['phase'], key: string, role: ReviewRole): Unit => ({ phase, key, role });
 /** What an invocation knows for its survey in these tests: Linux, no flag, no user-level rules file and no hint. */
 const noSurveyInputs: SurveyInputs = { platform: 'linux', checkSettings: noCheckSettings, userFiles: [], hints: [], authorship: { identity: 'unset' } };
@@ -577,7 +563,7 @@ describe('the documentation step\'s task', () => {
   it('gives the repair the step\'s files as the step\'s, beside the fixers\', and what the step did (R9)', () => {
     const history = planned().worker(55, 'documentation documentation:documentation')
       .add('fix.recorded', documentationAnswer(worker(55), [['doc-1', 'applied'], ['search', 'already-applied']], { findings: [{ id: 'doc-1', status: 'applied', file: 'docs/parse.md', line: null, note: 'docs/parse.md says parse guards the null', message: { subject: 'docs: Say parse guards the null', body: 'Why.' }, files: ['docs/parse.md'], corrections: [], validation: [], requiredFiles: [] }, { id: 'search', status: 'already-applied', file: '.', line: null, note: 'nothing else is stale', message: null, files: [], corrections: [], validation: [], requiredFiles: [] }] }), 3)
-      .add('tree.revised', { phase: 'documentation', source: { kind: 'fix', key: 'documentation', workerId: worker(55) }, change: { findings: ['doc-1'], message: { subject: 'docs: Say parse guards the null', body: 'Why.' } }, files: [{ path: 'docs/parse.md', status: 'modified', before: { blob: reference }, beforeSymlink: false, symlink: false, after: { blob: patch } }] }, 3)
+      .add('tree.revised', { phase: 'documentation', source: { kind: 'fix', key: 'documentation', workerId: worker(55) }, change: { findings: ['doc-1'], message: { subject: 'docs: Say parse guards the null', body: 'Why.' } }, files: [{ path: 'docs/parse.md', status: 'modified', before: { blob: reference('a') }, beforeSymlink: false, symlink: false, after: { blob: patch } }] }, 3)
       .add('worktree.checked', endCheck('documentation'), 7).finish('documentation');
     const repairing = checksPhase(history, 'checks', { test: 'failed' }).start('repair');
     const text = taskFor(unit('repair', 'repair', 'fixer'), repairing.review(), { editing, evidence });

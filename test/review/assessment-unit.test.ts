@@ -14,6 +14,7 @@ import type { WorkerReceipt } from '../../src/runtime/launcher.ts';
 import { assessorAnswer } from '../helpers/fake-runtime.ts';
 import { assessorAnswers, assessorFails, changeReading, changeReadingV2, configuration, launch, readOnlyReported, withAssessment, withBaseChecks, withCitedRuns, withDocumentationStep, worker, type History } from '../helpers/review-history.ts';
 import { git, repositoryWith, temporaryDirectory } from '../helpers/repository.ts';
+import { workerReceipt } from '../helpers/worker-receipt.ts';
 
 const idle: Live = { running: new Set(), spend: { usd: 0, charged: 0, lost: 0 }, evidencePath: () => '/evidence', checkSettings: noCheckSettings, claimsLost: null };
 const assessor: Unit = { phase: 'finders', key: 'assessment', role: 'assessor' };
@@ -123,13 +124,7 @@ describe('what a run that assesses asks of its workers (R1, R7, PD8, TD5, TD6 of
 });
 
 describe('what a run that assesses records (R9, TD5 of the risk of a change)', () => {
-  const reference = { sha256: 'a'.repeat(64), bytes: 1 };
-  const receipt = (output: unknown): WorkerReceipt => ({
-    workerId: worker(90), outcome: 'completed', error: null, cause: null, detail: null, finish: null,
-    process: { exitCode: 0, signal: null, termination: 'exited', startedAt: '2026-12-03T00:00:00.000Z', endedAt: '2026-12-03T00:00:01.000Z' },
-    runtime: { name: 'claude', version: '2.1.283', sessionIds: [], usage: null }, denials: [], runs: [], output,
-    evidence: { prompt: reference, schema: reference, stdout: reference, stderr: reference, finalMessage: null, output: reference },
-  });
+  const receipt = (output: unknown): WorkerReceipt => workerReceipt(output, { workerId: worker(90) });
   /** The one event that the unit's answer becomes in a run that assesses the one change of src/a.ts. */
   function recorded(t: TestContext, unit: Unit, output: unknown, history = findersStarted()): NewEvent {
     const worktree = repositoryWith(temporaryDirectory(t, 'deep-review-assessor-'), { 'src/a.ts': 'one\n' });

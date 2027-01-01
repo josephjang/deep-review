@@ -14,6 +14,7 @@ import { reviewRoles, type Phase } from '../../src/review/vocabulary.ts';
 import type { WorkerReceipt } from '../../src/runtime/launcher.ts';
 import { valuerAnswer } from '../helpers/fake-runtime.ts';
 import { configuration, fixAndAsk, formPullRequest, launch, leftExisting, pullRequestFacts, recordedValue, reranked, unconfirmedFact, valuedPullRequest, valuerAnswers, valuerFails, worker, type History } from '../helpers/review-history.ts';
+import { workerReceipt } from '../helpers/worker-receipt.ts';
 
 const idle: Live = { running: new Set(), spend: { usd: 0, charged: 0, lost: 0 }, evidencePath: () => '/evidence', checkSettings: noCheckSettings, claimsLost: null };
 const writer: Unit = { phase: 'explanation', key: 'explanation', role: 'writer' };
@@ -212,13 +213,7 @@ describe('the launch of the valuer', () => {
 
 // T3, T5: R7, R9, TD15 of the review value of a finding.
 describe('the answer of the valuer', () => {
-  const reference = { sha256: 'a'.repeat(64), bytes: 1 };
-  const receipt = (output: unknown): WorkerReceipt => ({
-    workerId: worker(95), outcome: 'completed', error: null, cause: null, detail: null, finish: null,
-    process: { exitCode: 0, signal: null, termination: 'exited', startedAt: '2026-12-24T00:00:00.000Z', endedAt: '2026-12-24T00:00:01.000Z' },
-    runtime: { name: 'claude', version: '2.1.283', sessionIds: [], usage: null }, denials: [], runs: [], output,
-    evidence: { prompt: reference, schema: reference, stdout: reference, stderr: reference, finalMessage: null, output: reference },
-  });
+  const receipt = (output: unknown): WorkerReceipt => workerReceipt(output, { workerId: worker(95) });
   const contribution = (history: History, output: unknown, log: string[] = []): NewEvent => {
     const events = contributionOf(valuer, receipt(output), {
       state: history.fold(), worktree: '/w', evidence: { put: () => { throw new Error('freezes nothing'); }, read: () => { throw new Error('reads nothing'); } },
