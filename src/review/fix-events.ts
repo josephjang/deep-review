@@ -319,13 +319,14 @@ export interface AttemptEvents {
  * are fixed: the recorded reason can hold the output of a tool or of a
  * runtime, which no commit message repeats. The next engine records an
  * attempt `lost` with an engine that a stop ended (R10 of resumable runs).
- * Each other attempt ended while its engine lived.
+ * Each other attempt ended while its engine lived. The words of `cut` name
+ * a crash too: a kill mark does not say who ended the worker.
  */
 const attemptEndWords = {
   timeout: 'the worker ran past its timeout',
   budget: 'the worker stopped at its budget',
   limit: 'a limit of the provider stopped the worker',
-  cut: 'a kill from outside the engine ended the worker',
+  cut: 'the worker crashed or was killed',
   'claims-lost': 'the directory in which the workers reserve files was removed while the worker ran',
   refused: 'the engine refused the worker\'s answer',
   'no-shell': 'the runtime refused to run the worker\'s commands',
