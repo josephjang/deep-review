@@ -214,7 +214,7 @@ describe('the launch of the valuer', () => {
 describe('the answer of the valuer', () => {
   const reference = { sha256: 'a'.repeat(64), bytes: 1 };
   const receipt = (output: unknown): WorkerReceipt => ({
-    workerId: worker(95), outcome: 'completed', error: null, cause: null, finish: null,
+    workerId: worker(95), outcome: 'completed', error: null, cause: null, detail: null, finish: null,
     process: { exitCode: 0, signal: null, termination: 'exited', startedAt: '2026-12-24T00:00:00.000Z', endedAt: '2026-12-24T00:00:01.000Z' },
     runtime: { name: 'claude', version: '2.1.283', sessionIds: [], usage: null }, denials: [], runs: [], output,
     evidence: { prompt: reference, schema: reference, stdout: reference, stderr: reference, finalMessage: null, output: reference },

@@ -125,7 +125,7 @@ describe('what a run that assesses asks of its workers (R1, R7, PD8, TD5, TD6 of
 describe('what a run that assesses records (R9, TD5 of the risk of a change)', () => {
   const reference = { sha256: 'a'.repeat(64), bytes: 1 };
   const receipt = (output: unknown): WorkerReceipt => ({
-    workerId: worker(90), outcome: 'completed', error: null, cause: null, finish: null,
+    workerId: worker(90), outcome: 'completed', error: null, cause: null, detail: null, finish: null,
     process: { exitCode: 0, signal: null, termination: 'exited', startedAt: '2026-12-03T00:00:00.000Z', endedAt: '2026-12-03T00:00:01.000Z' },
     runtime: { name: 'claude', version: '2.1.283', sessionIds: [], usage: null }, denials: [], runs: [], output,
     evidence: { prompt: reference, schema: reference, stdout: reference, stderr: reference, finalMessage: null, output: reference },

@@ -202,8 +202,8 @@ export type DecodedResult =
   | { readonly kind: 'answer'; readonly value: unknown }
   /** The runtime stopped at the budget it was given, and why it says so. */
   | { readonly kind: 'budget'; readonly error: string }
-  /** Why the outputs are not a successful answer. */
-  | { readonly kind: 'failed'; readonly error: string }
+  /** Why the outputs are not a successful answer, with `detail` when the runtime refused to run every command of the worker. */
+  | { readonly kind: 'failed'; readonly error: string; readonly detail?: 'no-shell' }
   /** A limit of the provider stopped the worker, no fault of its unit's (R14 of resumable runs): what the runtime said, and the reset it names, or null. */
   | { readonly kind: 'limit'; readonly error: string; readonly reset: string | null };
 

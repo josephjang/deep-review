@@ -979,6 +979,11 @@ describe('workerVerdict', () => {
     const rejected = workerVerdict(invocation, exited(0), { kind: 'answer', value: { answer: 42 } });
     assert.equal(rejected.outcome, 'failed');
     assert.match(rejected.error ?? '', /^The answer does not match the output schema: /);
+    assert.equal(rejected.detail, 'schema');
+  });
+
+  it('keeps the detail of a runtime that refused the worker\'s commands', () => {
+    assert.deepEqual(workerVerdict(invocation, exited(0), { kind: 'failed', error: 'no shell', detail: 'no-shell' }), { outcome: 'failed', error: 'no shell', output: null, detail: 'no-shell' });
   });
 });
 

@@ -60,6 +60,8 @@ export interface WorkerReceipt {
   readonly output: unknown;
   /** Why a failed worker failed when it was no fault of its unit's, or null (R4 of resumable runs). */
   readonly cause: FailureCause | null;
+  /** What a failed worker failed at, when the engine names it in a commit message, or null. In memory only: `error` is the record. */
+  readonly detail: FailureDetail | null;
   /** The `worker.finished` the caller appends with what the worker contributed when it asked for it (`deferFinish`), or null when the launcher appended it. */
   readonly finish: NewEvent | null;
   readonly evidence: {
@@ -269,6 +271,7 @@ export async function runWorker(checkpoint: Checkpoint, runId: string, input: In
     runs: settled.runs,
     output: settled.output,
     cause: settled.cause,
+    detail: settled.detail,
     finish: options.deferFinish === true ? finished : null,
     evidence: { prompt: promptReference, schema: schemaReference, stdout: finish.stdout, stderr: finish.stderr, finalMessage: finish.finalMessage, output: finish.output },
   };
@@ -428,6 +431,7 @@ interface Settled {
   readonly runs: readonly ShellRun[] | null;
   readonly output: unknown;
   readonly cause: FailureCause | null;
+  readonly detail: FailureDetail | null;
   /** Some process file could not be frozen, so the io directory holds its only copy. */
   readonly keepProcessFiles: boolean;
 }
@@ -488,12 +492,20 @@ const undecoded = (sessionIds: readonly string[], error: string): Decoded => ({ 
  */
 export type FailureCause = 'cut' | 'limit';
 
+/**
+ * What a failed worker failed at, as data beside its reason (PD2 of the
+ * messages of unfinished attempts): `no-shell`, a runtime that refused to
+ * run the worker's commands, or `schema`, an answer without the required
+ * form. Unlike a cause, it changes nothing about how the failure counts.
+ */
+export type FailureDetail = 'no-shell' | 'schema';
+
 /** How a worker ended, as the ledger records it: an answer only when completed, and a reason otherwise, with the cause of a failure that was no fault of its unit's. */
 export type Verdict =
-  | { readonly outcome: 'completed'; readonly error: null; readonly output: unknown; readonly cause?: undefined }
-  | { readonly outcome: Exclude<WorkerOutcome, 'completed'>; readonly error: string; readonly output: null; readonly cause?: FailureCause };
+  | { readonly outcome: 'completed'; readonly error: null; readonly output: unknown; readonly cause?: undefined; readonly detail?: undefined }
+  | { readonly outcome: Exclude<WorkerOutcome, 'completed'>; readonly error: string; readonly output: null; readonly cause?: FailureCause; readonly detail?: FailureDetail };
 
-const failedWith = (error: string): Verdict => ({ outcome: 'failed', error, output: null });
+const failedWith = (error: string, detail?: FailureDetail): Verdict => ({ outcome: 'failed', error, output: null, ...(detail === undefined ? {} : { detail }) });
 
 /**
  * Decide the outcome (R5, TD5). What happened to the process comes first: a
@@ -516,12 +528,12 @@ export function workerVerdict(invocation: Invocation, result: ProcessResult, dec
     case 'limit':
       return { outcome: 'failed', error: decoded.error, output: null, cause: 'limit' };
     case 'failed':
-      return failedWith(decoded.error);
+      return failedWith(decoded.error, decoded.detail);
     case 'answer': {
       if (result.signal !== null) return failedWith(`The worker was ended by signal ${result.signal}`);
       if (result.exitCode !== 0) return failedWith(`The worker exited with code ${String(result.exitCode)}`);
       const validated = invocation.outputSchema.safeParse(decoded.value);
-      return validated.success ? { outcome: 'completed', error: null, output: validated.data } : failedWith(`The answer does not match the output schema: ${z.prettifyError(validated.error)}`);
+      return validated.success ? { outcome: 'completed', error: null, output: validated.data } : failedWith(`The answer does not match the output schema: ${z.prettifyError(validated.error)}`, 'schema');
     }
   }
 }
@@ -567,7 +579,7 @@ function settleOutputs(checkpoint: Checkpoint, adapter: RuntimeAdapter, invocati
   const strange = decoded.sessionIds.filter((id) => !sessionIdSchema.safeParse(id).success);
   known.sessionIds = sessionIds;
 
-  const { outcome, error, output, cause } = withUnrecordableSessions(workerVerdict(invocation, result, decoded.result), strange);
+  const { outcome, error, output, cause, detail } = withUnrecordableSessions(workerVerdict(invocation, result, decoded.result), strange);
 
   const outputJson = outcome === 'completed' ? JSON.stringify(output) : undefined;
   return {
@@ -592,6 +604,7 @@ function settleOutputs(checkpoint: Checkpoint, adapter: RuntimeAdapter, invocati
     runs: decoded.runs,
     output,
     cause: cause ?? null,
+    detail: detail ?? null,
     keepProcessFiles: false,
   };
 }
@@ -673,6 +686,7 @@ function launcherFailure(result: ProcessResult, error: unknown, known: Known, io
     runs: null,
     output: null,
     cause: null,
+    detail: null,
     keepProcessFiles: !known.frozen,
   };
 }

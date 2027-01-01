@@ -147,4 +147,8 @@ Tests use real repositories with a capitalized history, a lowercase history, a h
 
 ## Verification
 
-No checks have run yet.
+`npm run check`, `npm run verify` and `npm run test:contract` pass on Linux with the change. CI runs the tests on Linux, macOS and Windows.
+
+`test/review/attempt-messages.test.ts` uses fake workers and a real git. A fixer that ended at its time limit has an error with the output of `taskkill` in Korean. The test reads the whole message for the edits of a finding and for the edits that no finding accounts for. Neither holds the output, and the recorded failure holds all of it (T1). The same file checks the words of each kind of end. It also checks a capitalized history, a lowercase one, one with no majority, one that is longer than 50 commits, and one that git cannot read (T2).
+
+`test/runtime/codex.test.ts` and `test/runtime/launcher.test.ts` check that the two new kinds are marked where the code detects them.
