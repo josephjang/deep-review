@@ -30080,8 +30080,8 @@ function decodeCodex(_invocation, plan, outputs) {
   const refusals = [...outputs.stderr.matchAll(refusedCommand)].map((match) => match[1].trim());
   if ((refusals.length > 0 || facts.commandsNotRun.length > 0) && !facts.ranCommand) {
     const first = refusals[0] ?? `the command ${refusedCommandExcerpt(facts.commandsNotRun[0])} failed with no exit code`;
-    const detail = first.length > 500 ? `${first.slice(0, 497)}...` : first;
-    return decoded({ kind: "failed", error: `Codex refused to run commands in its sandbox, so the worker had no working shell: ${detail}`, detail: "no-shell" });
+    const excerpt = first.length > 500 ? `${first.slice(0, 497)}...` : first;
+    return decoded({ kind: "failed", error: `Codex refused to run commands in its sandbox, so the worker had no working shell: ${excerpt}`, detail: "no-shell" });
   }
   if (facts.threads !== 1) {
     const said2 = facts.threads === 0 ? outputs.stderr.trim() : "";
@@ -35139,11 +35139,28 @@ function attemptEndOf(receipt) {
   if (receipt.outcome === "timeout" || receipt.outcome === "budget") return receipt.outcome;
   return receipt.cause ?? receipt.detail ?? "failed";
 }
+function faultOf(end) {
+  switch (end) {
+    case "claims-lost":
+      return "environment";
+    case "cut":
+    case "limit":
+      return end;
+    case "timeout":
+    case "budget":
+    case "refused":
+    case "no-shell":
+    case "schema":
+    case "unrecorded":
+    case "failed":
+      return "unit";
+  }
+}
 function capitalizesSubjects(worktree) {
   let balance = 0;
   for (const subject of recentSubjects(worktree, subjectWindow) ?? []) {
-    const prefix = conventionalSubject.exec(subject)?.[0];
-    const [first = ""] = prefix === void 0 ? subject : subject.slice(prefix.length - 1);
+    const prefix = descriptionPrefix.exec(subject)?.[0] ?? "";
+    const [first = ""] = subject.slice(prefix.length);
     if (first !== first.toLowerCase()) balance += 1;
     else if (first !== first.toUpperCase()) balance -= 1;
   }
@@ -35173,9 +35190,10 @@ function attemptRevisionEvents(context, phase, key, workerId, end) {
   const why = attemptEndWords[end];
   return { claims: settle4.events, revisions: revisions.map((revision) => {
     const id = revision.findings[0];
-    const message = id === void 0 ? { subject: `chore: ${keep} the partial edits of ${who}`, body: truncated(`An attempt of ${who} ended without a recorded answer: ${why}.
+    const opening = `An attempt of ${who} ended without a recorded answer${id === void 0 ? "" : ` after snapshotting ${id}`}: ${why}.`;
+    const message = id === void 0 ? { subject: `chore: ${keep} the partial edits of ${who}`, body: truncated(`${opening}
 
-The files are recorded as it left them after its last snapshot; no finding accounts for them.`, bodyLength) } : { subject: truncated(`chore: ${keep} the edits an unfinished attempt made for ${id}`, subjectLength), body: truncated(`An attempt of ${who} ended without a recorded answer after snapshotting ${id}: ${why}.
+The files are recorded as it left them after its last snapshot; no finding accounts for them.`, bodyLength) } : { subject: truncated(`chore: ${keep} the edits an unfinished attempt made for ${id}`, subjectLength), body: truncated(`${opening}
 
 The files are recorded as its snapshot of ${id} held them.`, bodyLength) };
     const payload = { phase, source: { kind: "attempt", key, workerId }, change: { findings: [...revision.findings], message }, files: [...revision.files] };
@@ -35197,7 +35215,7 @@ function checkRevision(context, phase, kind, command, manifest) {
   };
   return { kind: "tree.revised", version: writtenVersion("tree.revised", [phase]), payload };
 }
-var comparesWithBase, subjectLength, bodyLength, keyOfSettle, conventionalSubject, attemptEndWords, subjectWindow;
+var comparesWithBase, subjectLength, bodyLength, keyOfSettle, conventionalSubject, attemptEndWords, subjectWindow, descriptionPrefix;
 var init_fix_events = __esm({
   "src/review/fix-events.ts"() {
     "use strict";
@@ -35225,15 +35243,17 @@ var init_fix_events = __esm({
       timeout: "the worker ran past its timeout",
       budget: "the worker stopped at its budget",
       limit: "a limit of the provider stopped the worker",
-      cut: "a kill from outside the engine ended the worker",
+      cut: "the worker crashed or was killed",
       "claims-lost": "the directory in which the workers reserve files was removed while the worker ran",
       refused: "the engine refused the worker's answer",
       "no-shell": "the runtime refused to run the worker's commands",
       schema: "the worker's answer did not have the required form",
+      unrecorded: "the engine could not record the worker's result",
       failed: "the worker failed",
       lost: "the engine exited while the worker ran"
     };
     subjectWindow = 50;
+    descriptionPrefix = /^[A-Za-z][a-z0-9]*(?:[-_./][a-z0-9]+)*(?:\([^()]+\))?!?: +/;
   }
 });
 
@@ -37086,7 +37106,7 @@ function workerVerdict(invocation, result, decoded) {
 function withUnrecordableSessions(verdict, unrecordable) {
   if (unrecordable.length === 0) return verdict;
   const note = `the runtime reported session ids the ledger cannot hold: ${JSON.stringify(unrecordable).slice(0, 500)}`;
-  return verdict.outcome === "completed" ? failedWith(`The answer is not recorded because ${note}`) : { ...verdict, error: `${verdict.error}; ${note}` };
+  return verdict.outcome === "completed" ? failedWith(`The answer is not recorded because ${note}`, "unrecorded") : { ...verdict, error: `${verdict.error}; ${note}` };
 }
 function settle3(checkpoint, adapter, invocation, plan, result, io, empty) {
   const known = { stdout: empty, stderr: empty, finalMessage: null, frozen: false, sessionIds: [] };
@@ -37189,7 +37209,7 @@ function launcherFailure(result, error62, known, io) {
     runs: null,
     output: null,
     cause: null,
-    detail: null,
+    detail: "unrecorded",
     keepProcessFiles: !known.frozen
   };
 }
@@ -45450,8 +45470,8 @@ function matchedDecisions(output2, findings, carried) {
   });
 }
 function contributionOf(unit, receipt, context) {
-  if (unit.phase === "fixes" && context.claimsLost) return failedWithEdits(unit, receipt, "the claims directory was removed while the unit ran", context, "claims-lost", "environment");
-  if (receipt.outcome !== "completed") return failedWithEdits(unit, receipt, `${receipt.outcome}: ${receipt.error ?? "no reason recorded"}`, context, attemptEndOf(receipt), receipt.cause ?? "unit");
+  if (unit.phase === "fixes" && context.claimsLost) return failedWithEdits(unit, receipt, "the claims directory was removed while the unit ran", context, "claims-lost");
+  if (receipt.outcome !== "completed") return failedWithEdits(unit, receipt, `${receipt.outcome}: ${receipt.error ?? "no reason recorded"}`, context, attemptEndOf(receipt));
   const review2 = requireReview3(context.state);
   try {
     return isEditingPhase(unit.phase) ? fixAnswerEvents(unit, receipt, context) : [contributionEvent(unit, receipt, review2, context)];
@@ -45460,8 +45480,8 @@ function contributionOf(unit, receipt, context) {
     throw error62;
   }
 }
-function failedWithEdits(unit, receipt, reason, context, end, fault = "unit") {
-  const failure2 = failed(unit, receipt, reason, fault);
+function failedWithEdits(unit, receipt, reason, context, end) {
+  const failure2 = failed(unit, receipt, reason, faultOf(end));
   if (!isEditingPhase(unit.phase)) return [failure2];
   const attempt = attemptRevisionEvents(context, unit.phase, unit.key, receipt.workerId, end);
   return [...attempt.claims, failure2, ...attempt.revisions];
