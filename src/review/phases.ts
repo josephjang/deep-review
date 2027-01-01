@@ -29,7 +29,7 @@ import { leftDocumentsOf } from './documents.ts';
 import { StructuralCheckError, structuralCheckPrefix } from './errors.ts';
 import { writtenVersion } from './event-versions.ts';
 import { writerContribution, type ExplanationEvent } from './explanation.ts';
-import { attemptEndOf, attemptRevisionEvents, comparesWithBase, fixAnswerEvents, type AnswerContext, type AttemptEnd, type RevisionContext } from './fix-events.ts';
+import { attemptEndOf, attemptRevisionEvents, comparesWithBase, faultOf, fixAnswerEvents, type AnswerContext, type FailedEnd, type RevisionContext } from './fix-events.ts';
 import { unitLabel } from './labels.ts';
 import { normalizeLocations, worktreeLookup } from './locations.ts';
 import { pinnedRole, pinnedWindowsSandbox } from './policy.ts';
@@ -927,9 +927,9 @@ export interface ContributionContext extends AnswerContext {
  */
 export function contributionOf(unit: Unit, receipt: WorkerReceipt, context: ContributionContext): NewEvent[] {
   // A fixer that ran without its claims directory is not answered, whatever it returned: its edits are kept, and the failure is its environment's (R12 of commit series integrity).
-  if (unit.phase === 'fixes' && context.claimsLost) return failedWithEdits(unit, receipt, 'the claims directory was removed while the unit ran', context, 'claims-lost', 'environment');
+  if (unit.phase === 'fixes' && context.claimsLost) return failedWithEdits(unit, receipt, 'the claims directory was removed while the unit ran', context, 'claims-lost');
   // A worker a kill from outside ended with a kill mark is an interruption of its unit, as a lost one is (R4 of resumable runs), and one a limit of the provider stopped is no fault of its unit's either (R14); every other failure is the unit's. A fixer's edits are kept in each case.
-  if (receipt.outcome !== 'completed') return failedWithEdits(unit, receipt, `${receipt.outcome}: ${receipt.error ?? 'no reason recorded'}`, context, attemptEndOf(receipt), receipt.cause ?? 'unit');
+  if (receipt.outcome !== 'completed') return failedWithEdits(unit, receipt, `${receipt.outcome}: ${receipt.error ?? 'no reason recorded'}`, context, attemptEndOf(receipt));
   const review = requireReview(context.state);
   try {
     return isEditingPhase(unit.phase) ? fixAnswerEvents(unit, receipt, context) : [contributionEvent(unit, receipt, review, context)];
@@ -943,11 +943,11 @@ export function contributionOf(unit: Unit, receipt: WorkerReceipt, context: Cont
  * A failed attempt, for an editing unit preceded by the claims its settle
  * records (R3 of commit series integrity) and followed by the revisions of
  * what the attempt left (R20 of the fix pass), which the fold takes after
- * the failure. The failure records `reason` in full; the messages of the
- * revisions name only `end`.
+ * the failure. The failure records `reason` in full and the fault that
+ * follows from `end`; the messages of the revisions name only `end`.
  */
-function failedWithEdits(unit: Unit, receipt: WorkerReceipt, reason: string, context: RevisionContext, end: AttemptEnd, fault: AttemptFault = 'unit'): NewEvent[] {
-  const failure = failed(unit, receipt, reason, fault);
+function failedWithEdits(unit: Unit, receipt: WorkerReceipt, reason: string, context: RevisionContext, end: FailedEnd): NewEvent[] {
+  const failure = failed(unit, receipt, reason, faultOf(end));
   if (!isEditingPhase(unit.phase)) return [failure];
   const attempt = attemptRevisionEvents(context, unit.phase, unit.key, receipt.workerId, end);
   return [...attempt.claims, failure, ...attempt.revisions];
