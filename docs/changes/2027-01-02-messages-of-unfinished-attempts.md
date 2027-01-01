@@ -48,7 +48,7 @@ The events `attempt.failed` and `worker.lost` record the full reason, as today. 
 
 ### PD1: Read the letter case from the history
 
-The engine reads the subjects of the last 50 commits of `HEAD` in the worktree, without merge commits. It removes a conventional type and scope from each subject, and looks at the first character that is left. A character with no case, such as a digit or a Korean letter, counts for neither side. The options of the command are those of `commitMessages` in `src/scope/git.ts`, so a configured `log.showSignature` adds no lines.
+The engine reads the subjects of the last 50 commits of `HEAD` in the worktree, without merge commits. It removes a conventional type and scope from each subject, and looks at the first character that is left. A character with no case, such as a digit or a Korean letter, counts for neither side. The command has `--no-show-signature` and `--encoding` for the reasons that `commitMessages` in `src/scope/git.ts` gives, so a configured `log.showSignature` adds no lines.
 
 The prompt of a fixer already asks for a message "in the style the repository's `git log` shows". The messages of the engine then follow the rule that the messages of the fixers follow. This gives a capital letter in the history that the comments on the issue describe. It gives a lowercase letter in the history of today, where 49 of the last 50 commits of this repository had one on 2027-01-02.
 
