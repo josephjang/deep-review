@@ -79,7 +79,7 @@ describe('the messages of an attempt that ended without a recorded answer', () =
     };
     assert.equal(words(receipt({ outcome: 'budget' })), 'the worker stopped at its budget');
     assert.equal(words(receipt({ cause: 'limit' })), 'a limit of the provider stopped the worker');
-    assert.equal(words(receipt({ cause: 'cut' })), 'a kill from outside the engine ended the worker');
+    assert.equal(words(receipt({ cause: 'cut' })), 'the worker crashed or was killed', 'a signal does not say who sent it');
     assert.equal(words(receipt({ detail: 'no-shell' })), 'the runtime refused to run the worker\'s commands');
     assert.equal(words(receipt({ detail: 'schema' })), 'the worker\'s answer did not have the required form');
     assert.equal(words(receipt({ detail: 'unrecorded' })), 'the engine could not record the worker\'s result');

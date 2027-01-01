@@ -73,7 +73,7 @@ Three kinds are not data today: a runtime that refuses to run commands, an answe
 | The time limit of the worker | the worker ran past its timeout |
 | The budget of the worker | the worker stopped at its budget |
 | A usage limit or a rate limit of the provider | a limit of the provider stopped the worker |
-| A kill from outside the engine | a kill from outside the engine ended the worker |
+| A crash by a signal, or a kill from outside the engine | the worker crashed or was killed |
 | A lost claims directory, in which fixers reserve files | the directory in which the workers reserve files was removed while the worker ran |
 | An answer that a structural check refused | the engine refused the worker's answer |
 | A runtime that refused to run the commands of the worker | the runtime refused to run the worker's commands |
@@ -81,6 +81,8 @@ Three kinds are not data today: a runtime that refuses to run commands, an answe
 | A failure of the engine to store or record the result of the worker | the engine could not record the worker's result |
 | Any other failure | the worker failed |
 | A stop of the engine | the engine exited while the worker ran |
+
+The data does not tell a crash by a signal from a kill from outside the engine, so one sentence covers both.
 
 For example, a body starts with "An attempt of batch c2-1 ended without a recorded answer: the worker ran past its timeout."
 
