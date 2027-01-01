@@ -125,10 +125,11 @@ describe('the messages of an attempt that ended without a recorded answer', () =
 
   it('keep the lowercase letter when git cannot read the history (PD1)', () => {
     const state = edited();
+    // A lost attempt keeps only its own files past its last snapshot, so notes.md gives no closing revision here and src/a.ts must.
+    write(repo, 'src/a.ts', 'a, changed again\n');
     git(repo, 'update-ref', '-d', 'HEAD');
     const messages = messagesOf(attemptRevisionEvents(contextOf(state), 'fixes', 'c1-1', worker(60), 'lost').revisions);
-    assert.ok(messages.length > 0);
-    for (const message of messages) assert.match(message.subject, /^chore: keep /);
+    assert.deepEqual(messages.map((message) => message.subject), ['chore: keep the edits an unfinished attempt made for RIPPLE-1', 'chore: keep the partial edits of batch c1-1']);
   });
 });
 
