@@ -343,6 +343,7 @@ describe('runWorker', () => {
       const receipt = await box.run(box.codex(), { FAKE_THREAD: 'not a session id' });
       assert.equal(receipt.outcome, 'failed');
       assert.match(receipt.error ?? '', /The answer is not recorded because the runtime reported session ids the ledger cannot hold: \["not a session id"\]/);
+      assert.equal(receipt.detail, 'unrecorded', 'the worker answered, and the engine could not record it');
       assert.equal(receipt.output, null);
       assert.equal(receipt.evidence.output, null);
       assert.deepEqual(receipt.runtime.sessionIds, []);
@@ -355,6 +356,7 @@ describe('runWorker', () => {
       const receipt = await box.run(box.codex({ outputSchema: throwingSchema }));
       assert.equal(receipt.outcome, 'failed');
       assert.match(receipt.error ?? '', /^The launcher could not settle the worker's outputs: /);
+      assert.equal(receipt.detail, 'unrecorded');
       assert.deepEqual(receipt.runtime.sessionIds, [freshThread], 'a fresh Codex thread is known only from the stream');
       const read = (reference: { sha256: string; bytes: number }): string => box.checkpoint.evidence.read(reference).toString('utf8');
       assert.match(read(receipt.evidence.stdout), /"thread\.started"/, 'the stdout recorded is what the worker printed');
@@ -383,6 +385,7 @@ describe('runWorker', () => {
       assert.equal(receipt.outcome, 'failed');
       assert.equal(receipt.process.termination, 'exited');
       assert.ok(receipt.error?.startsWith(`The launcher could not freeze the worker's outputs, whose process files are kept in ${io}: no space left on device`), receipt.error ?? '');
+      assert.equal(receipt.detail, 'unrecorded', 'the launcher failed, not the worker');
       const empty = { sha256: sha256Hex(Buffer.alloc(0)), bytes: 0 };
       assert.deepEqual(receipt.evidence.stdout, empty);
       assert.deepEqual(receipt.evidence.stderr, empty);
@@ -1000,6 +1003,7 @@ describe('withUnrecordableSessions', () => {
       outcome: 'failed',
       error: `The answer is not recorded because ${note}`,
       output: null,
+      detail: 'unrecorded',
     });
   });
 
@@ -1010,6 +1014,7 @@ describe('withUnrecordableSessions', () => {
       output: null,
     });
     assert.deepEqual(withUnrecordableSessions({ outcome: 'budget', error: 'spent', output: null }, ['not a session id']), { outcome: 'budget', error: `spent; ${note}`, output: null });
+    assert.deepEqual(withUnrecordableSessions({ outcome: 'failed', error: 'no form', output: null, detail: 'schema' }, ['not a session id']), { outcome: 'failed', error: `no form; ${note}`, output: null, detail: 'schema' });
   });
 
   it('cuts a long list of ids to 500 characters', () => {

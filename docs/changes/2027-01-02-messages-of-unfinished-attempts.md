@@ -64,7 +64,7 @@ Rejected: a setting. Code can read the answer from the repository.
 
 The engine selects the sentence from a kind of end that it holds as data. It does not read the text of the reason.
 
-Two kinds are not data today: a runtime that refuses to run commands, and an answer that the output schema refuses. The code that detects each of them now marks it on the result of the worker, which is in memory only. The first kind matters most. On `main`, 19 commits hold the edits of an unfinished attempt, and the runtime refused the commands in 11 of them.
+Three kinds are not data today: a runtime that refuses to run commands, an answer that the output schema refuses, and a failure of the engine to store or record the result of the worker. The code that detects each of them now marks it on the result of the worker, which is in memory only. The first kind matters most. On `main`, 19 commits hold the edits of an unfinished attempt, and the runtime refused the commands in 11 of them. The third kind has its own sentence because the worker may have given a valid answer, for example when the disk is full. "The worker failed" would then be false.
 
 `contributionOf` in `src/review/phases.ts` and `recordLostWorkers` in `src/review/controller.ts` know how the attempt ended. Each passes the kind to `attemptRevisionEvents` in place of the text of the reason, so the text cannot reach the body. A lost claims directory comes before every other kind, as it does for the recorded failure today.
 
@@ -78,6 +78,7 @@ Two kinds are not data today: a runtime that refuses to run commands, and an ans
 | An answer that a structural check refused | the engine refused the worker's answer |
 | A runtime that refused to run the commands of the worker | the runtime refused to run the worker's commands |
 | An answer that the output schema refused | the worker's answer did not have the required form |
+| A failure of the engine to store or record the result of the worker | the engine could not record the worker's result |
 | Any other failure | the worker failed |
 | A stop of the engine | the engine exited while the worker ran |
 
@@ -151,4 +152,4 @@ Tests use real repositories with a capitalized history, a lowercase history, a h
 
 `test/review/attempt-messages.test.ts` uses fake workers and a real git. A fixer that ended at its time limit has an error with the output of `taskkill` in Korean. The test reads the whole message for the edits of a finding and for the edits that no finding accounts for. Neither holds the output, and the recorded failure holds all of it (T1). The same file checks the words of each kind of end. It also checks a capitalized history, a lowercase one, and one with no majority. Two more tests check a history that is longer than 50 commits, and one that git cannot read (T2). One test for each spelling of a type and scope, and for the key of a ticket, checks which letter counts (T2).
 
-`test/runtime/codex.test.ts` and `test/runtime/launcher.test.ts` check that the two new kinds are marked where the code detects them.
+`test/runtime/codex.test.ts` and `test/runtime/launcher.test.ts` check that the three new kinds are marked where the code detects them.

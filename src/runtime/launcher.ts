@@ -60,7 +60,7 @@ export interface WorkerReceipt {
   readonly output: unknown;
   /** Why a failed worker failed when it was no fault of its unit's, or null (R4 of resumable runs). */
   readonly cause: FailureCause | null;
-  /** What a failed worker failed at, when the engine names it in a commit message, or null. In memory only: `error` is the record. */
+  /** What a failed worker failed at, or that the engine could not record its result, when a commit message names it, or null. In memory only: `error` is the record. */
   readonly detail: FailureDetail | null;
   /** The `worker.finished` the caller appends with what the worker contributed when it asked for it (`deferFinish`), or null when the launcher appended it. */
   readonly finish: NewEvent | null;
@@ -493,13 +493,15 @@ const undecoded = (sessionIds: readonly string[], error: string): Decoded => ({ 
 export type FailureCause = 'cut' | 'limit';
 
 /**
- * What a failed worker failed at, as data beside its reason (PD2 of the
+ * What failed in a failed worker, as data beside its reason (PD2 of the
  * messages of unfinished attempts). `no-shell` is a runtime that refused
  * to run the worker's commands. `schema` is an answer that the output
  * schema refused; one that the adapter rejects earlier does not get it.
+ * `unrecorded` is a result that the engine could not store or record: the
+ * worker itself may have finished with a valid answer.
  * Unlike a cause, a detail changes nothing about how the failure counts.
  */
-export type FailureDetail = 'no-shell' | 'schema';
+export type FailureDetail = 'no-shell' | 'schema' | 'unrecorded';
 
 /** How a worker ended, as the ledger records it: an answer only when completed, and a reason otherwise, with the cause of a failure that was no fault of its unit's. */
 export type Verdict =
@@ -547,7 +549,7 @@ export function workerVerdict(invocation: Invocation, result: ProcessResult, dec
 export function withUnrecordableSessions(verdict: Verdict, unrecordable: readonly string[]): Verdict {
   if (unrecordable.length === 0) return verdict;
   const note = `the runtime reported session ids the ledger cannot hold: ${JSON.stringify(unrecordable).slice(0, 500)}`;
-  return verdict.outcome === 'completed' ? failedWith(`The answer is not recorded because ${note}`) : { ...verdict, error: `${verdict.error}; ${note}` };
+  return verdict.outcome === 'completed' ? failedWith(`The answer is not recorded because ${note}`, 'unrecorded') : { ...verdict, error: `${verdict.error}; ${note}` };
 }
 
 /**
@@ -687,7 +689,7 @@ function launcherFailure(result: ProcessResult, error: unknown, known: Known, io
     runs: null,
     output: null,
     cause: null,
-    detail: null,
+    detail: 'unrecorded',
     keepProcessFiles: !known.frozen,
   };
 }
