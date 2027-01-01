@@ -30,7 +30,7 @@ import { changedListed, readSnapshot, snapshotPaths, snapshotsDirectoryName, typ
 import * as gitApi from '../scope/git.ts';
 import { truncated, type Unit } from './steps.ts';
 import { changedPaths, expectedAt, headStates, reviseFrom, revisionsFromSnapshots, unfinishedRevisions, worktreeReader, type BaseReader, type ExpectedMatch, type FindingRevision } from './tree.ts';
-import { isClaimingPhase, type CheckKind, type EditingPhase, type Phase, type TreeCheckPhase } from './vocabulary.ts';
+import { isClaimingPhase, type AttemptFault, type CheckKind, type EditingPhase, type Phase, type TreeCheckPhase } from './vocabulary.ts';
 
 /**
  * What turning work into events needs: the fold it is recorded against,
@@ -338,10 +338,36 @@ const attemptEndWords = {
 
 export type AttemptEnd = keyof typeof attemptEndWords;
 
+/** An end that `attempt.failed` records: each one but `lost`, which `worker.lost` records with no fault. */
+export type FailedEnd = Exclude<AttemptEnd, 'lost'>;
+
 /** How the attempt of a worker that did not complete ended, from the outcome, the cause and the detail of its receipt. */
-export function attemptEndOf(receipt: Pick<WorkerReceipt, 'outcome' | 'cause' | 'detail'>): AttemptEnd {
+export function attemptEndOf(receipt: Pick<WorkerReceipt, 'outcome' | 'cause' | 'detail'>): FailedEnd {
   if (receipt.outcome === 'timeout' || receipt.outcome === 'budget') return receipt.outcome;
   return receipt.cause ?? receipt.detail ?? 'failed';
+}
+
+/**
+ * Whose fault an attempt that ended this way was, as its `attempt.failed`
+ * records it. The switch has no default, so a new end does not compile
+ * until it has a fault.
+ */
+export function faultOf(end: FailedEnd): AttemptFault {
+  switch (end) {
+    case 'claims-lost':
+      return 'environment';
+    case 'cut':
+    case 'limit':
+      return end;
+    case 'timeout':
+    case 'budget':
+    case 'refused':
+    case 'no-shell':
+    case 'schema':
+    case 'unrecorded':
+    case 'failed':
+      return 'unit';
+  }
 }
 
 /** How many recent commits show the letter case of the repository's subjects. */

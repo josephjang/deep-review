@@ -91,6 +91,17 @@ describe('the messages of an attempt that ended without a recorded answer', () =
     assert.match(lost[0]!.body, /: the engine exited while the worker ran\.\n/);
   });
 
+  it('leave the fault that the failure records to follow from the same end', () => {
+    const state = edited();
+    const fault = (answer: WorkerReceipt, claimsLost = false): string =>
+      (contributionOf(unit, answer, contextOf(state, claimsLost)).find((event) => event.kind === 'attempt.failed')!.payload as { fault: string }).fault;
+    assert.equal(fault(receipt({ outcome: 'timeout' }), true), 'environment', 'a lost claims directory is no fault of the unit');
+    assert.equal(fault(receipt({ cause: 'cut' })), 'cut');
+    assert.equal(fault(receipt({ cause: 'limit' })), 'limit');
+    const units = [receipt({ outcome: 'timeout' }), receipt({ outcome: 'budget' }), receipt({ detail: 'no-shell' }), receipt({ detail: 'schema' }), receipt({ detail: 'unrecorded' }), receipt({}), receipt({ outcome: 'completed', error: null, output: fixerAnswer([]) })];
+    assert.deepEqual(units.map((answer) => fault(answer)), units.map(() => 'unit'));
+  });
+
   it('take a capital letter where most recent subjects have one, with or without a type (R1)', () => {
     commits('feat(api): Add the parser', 'Fix the lexer', 'docs: say how', 'Name the token');
     assert.deepEqual(subjects(), ['chore: Keep the edits an unfinished attempt made for RIPPLE-1', 'chore: Keep the partial edits of batch c1-1']);
