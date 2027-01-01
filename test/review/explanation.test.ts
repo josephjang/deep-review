@@ -379,6 +379,7 @@ const receipt = (output: unknown, workerId = worker(62), change: Partial<WorkerR
     outcome: 'completed',
     error: null,
     cause: null,
+    detail: null,
     finish: null,
     process: { exitCode: 0, signal: null, termination: 'exited', startedAt: '2026-11-01T00:00:00.000Z', endedAt: '2026-11-01T00:00:01.000Z' },
     runtime: { name: 'claude', version: '2.1.283', sessionIds: [], usage: null },

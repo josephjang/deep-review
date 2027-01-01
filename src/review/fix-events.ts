@@ -314,11 +314,55 @@ export interface AttemptEvents {
 }
 
 /**
- * How an attempt ended without an answer: `failed` while the engine
- * lived, or `lost` with an engine that a stop ended, which the next
- * engine records (R10 of resumable runs).
+ * How an attempt ended without a recorded answer, in the words its commit
+ * message gives (R2, PD2 of the messages of unfinished attempts). The words
+ * are fixed: the recorded reason can hold the output of a tool or of a
+ * runtime, which no commit message repeats. An attempt `lost` with an
+ * engine that a stop ended is recorded by the next engine (R10 of
+ * resumable runs); each other one ended while its engine lived.
  */
-export type AttemptEnd = 'failed' | 'lost';
+const attemptEndWords = {
+  timeout: 'the worker ran past its timeout',
+  budget: 'the worker stopped at its budget',
+  limit: 'a limit of the provider stopped the worker',
+  cut: 'a kill from outside the engine ended the worker',
+  'claims-lost': 'the directory in which the workers reserve files was removed while the worker ran',
+  refused: 'the engine refused the worker\'s answer',
+  'no-shell': 'the runtime refused to run the worker\'s commands',
+  schema: 'the worker\'s answer did not have the required form',
+  failed: 'the worker failed',
+  lost: 'the engine exited while the worker ran',
+} as const;
+
+export type AttemptEnd = keyof typeof attemptEndWords;
+
+/** How the attempt of a worker that did not complete ended, from the outcome, the cause and the detail of its receipt. */
+export function attemptEndOf(receipt: Pick<WorkerReceipt, 'outcome' | 'cause' | 'detail'>): AttemptEnd {
+  if (receipt.outcome === 'timeout' || receipt.outcome === 'budget') return receipt.outcome;
+  return receipt.cause ?? receipt.detail ?? 'failed';
+}
+
+/** How many recent commits show the letter case of the repository's subjects. */
+const subjectWindow = 50;
+
+/**
+ * Whether the recent commits of the repository start the description of
+ * their subject with a capital letter more often than with a lowercase one
+ * (R1, PD1 of the messages of unfinished attempts). The description is what
+ * follows a conventional type and scope, or the whole subject; a first
+ * character with no case counts for neither.
+ */
+function capitalizesSubjects(worktree: string): boolean {
+  let balance = 0;
+  for (const subject of gitApi.recentSubjects(worktree, subjectWindow) ?? []) {
+    const prefix = conventionalSubject.exec(subject)?.[0];
+    // The match ends with the first character of the description.
+    const [first = ''] = prefix === undefined ? subject : subject.slice(prefix.length - 1);
+    if (first !== first.toLowerCase()) balance += 1;
+    else if (first !== first.toUpperCase()) balance -= 1;
+  }
+  return balance > 0;
+}
 
 /**
  * The events of what an attempt of an editing unit left when it ended
@@ -359,7 +403,7 @@ export type AttemptEnd = 'failed' | 'lost';
  * expected tree then holds the attempt's work, so the retry's snapshots
  * attribute only its own.
  */
-export function attemptRevisionEvents(context: RevisionContext, phase: EditingPhase, key: string, workerId: string, reason: string, end: AttemptEnd): AttemptEvents {
+export function attemptRevisionEvents(context: RevisionContext, phase: EditingPhase, key: string, workerId: string, end: AttemptEnd): AttemptEvents {
   const { state, worktree, evidence } = context;
   const ids = unitIds(state, phase, key);
   const scratch = state.workers[workerId]?.launch.scratch ?? null;
@@ -384,12 +428,13 @@ export function attemptRevisionEvents(context: RevisionContext, phase: EditingPh
   const ownKeys = new Set(own.map(keyOf));
   const revisions = unfinishedRevisions(evidence, sources, expected, baseOf(context), [...own, ...listed], ids, context.match, end === 'lost' ? (path) => ownKeys.has(keyOf(path)) : null);
   const who = attemptOwner(phase, key);
-  const why = truncated(reason, 1000);
+  const keep = revisions.length > 0 && capitalizesSubjects(worktree) ? 'Keep' : 'keep';
+  const why = attemptEndWords[end];
   return { claims: settle.events, revisions: revisions.map((revision): NewEvent => {
     const id = revision.findings[0];
     const message = id === undefined
-      ? { subject: `chore: keep the partial edits of ${who}`, body: truncated(`An attempt of ${who} ended without an answer: ${why}\n\nThe files are recorded as it left them after its last snapshot; no finding accounts for them.`, bodyLength) }
-      : { subject: truncated(`chore: keep the edits an unfinished attempt made for ${id}`, subjectLength), body: truncated(`An attempt of ${who} ended without an answer after snapshotting ${id}: ${why}\n\nThe files are recorded as its snapshot of ${id} held them.`, bodyLength) };
+      ? { subject: `chore: ${keep} the partial edits of ${who}`, body: truncated(`An attempt of ${who} ended without a recorded answer: ${why}.\n\nThe files are recorded as it left them after its last snapshot; no finding accounts for them.`, bodyLength) }
+      : { subject: truncated(`chore: ${keep} the edits an unfinished attempt made for ${id}`, subjectLength), body: truncated(`An attempt of ${who} ended without a recorded answer after snapshotting ${id}: ${why}.\n\nThe files are recorded as its snapshot of ${id} held them.`, bodyLength) };
     const payload: TreeRevised = { phase, source: { kind: 'attempt', key, workerId }, change: { findings: [...revision.findings], message }, files: [...revision.files] };
     return { kind: 'tree.revised', version: writtenVersion('tree.revised', [phase]), payload };
   }) };

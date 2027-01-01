@@ -93,6 +93,20 @@ export function commitMessages(repo: string, base: string, head: string): Commit
 }
 
 /**
+ * The subjects of the last `count` commits of `HEAD`, newest first and
+ * without merge commits, or null when git cannot read them: they only set
+ * the style of a message, so a history git cannot read fails nothing. The
+ * options are those of `commitMessages`.
+ */
+export function recentSubjects(repo: string, count: number): string[] | null {
+  try {
+    return gitText(repo, ['log', `-${String(count)}`, '--no-merges', '--no-show-signature', '--encoding=UTF-8', '--format=%s', 'HEAD', '--']).split('\n').filter((line) => line !== '');
+  } catch {
+    return null;
+  }
+}
+
+/**
  * The full ids of the commits of a change from `base` to `head`, as
  * `commitMessages` reads them (TD3 of the core of the change on the pull
  * request): the commits `head` reaches and `base` does not; `head` alone

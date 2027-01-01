@@ -882,6 +882,7 @@ describe('codex decode', () => {
       '2026-09-27T00:07:28.455002Z ERROR codex_core::tools::router: error=exec_command failed: CreateProcess { message: "UnsupportedOperation(\\"second\\")" }\n';
     const decoded = codexAdapter.decode(invocation(), plan(), textOutputs(stream(...happy()), refused, message));
     assert.match(failure(decoded), /refused to run commands.*cannot reopen writable descendants/);
+    assert.equal(decoded.result.kind === 'failed' ? decoded.result.detail : null, 'no-shell');
     assert.deepEqual(decoded.sessionIds, [thread]);
     assert.deepEqual(decoded.usage, usage);
   });
