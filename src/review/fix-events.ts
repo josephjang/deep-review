@@ -330,6 +330,7 @@ const attemptEndWords = {
   refused: 'the engine refused the worker\'s answer',
   'no-shell': 'the runtime refused to run the worker\'s commands',
   schema: 'the worker\'s answer did not have the required form',
+  unrecorded: 'the engine could not record the worker\'s result',
   failed: 'the worker failed',
   lost: 'the engine exited while the worker ran',
 } as const;

@@ -82,6 +82,7 @@ describe('the messages of an attempt that ended without a recorded answer', () =
     assert.equal(words(receipt({ cause: 'cut' })), 'a kill from outside the engine ended the worker');
     assert.equal(words(receipt({ detail: 'no-shell' })), 'the runtime refused to run the worker\'s commands');
     assert.equal(words(receipt({ detail: 'schema' })), 'the worker\'s answer did not have the required form');
+    assert.equal(words(receipt({ detail: 'unrecorded' })), 'the engine could not record the worker\'s result');
     assert.equal(words(receipt({})), 'the worker failed');
     const unfit = receipt({ outcome: 'completed', error: null, output: fixerAnswer([]) });
     assert.equal(words(unfit), 'the engine refused the worker\'s answer');
