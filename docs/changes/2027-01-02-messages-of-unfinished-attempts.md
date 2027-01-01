@@ -38,7 +38,7 @@ The first letter after `chore: ` is a capital letter when more of the recent com
 
 ### R2: The body names the failure in a fixed sentence
 
-The body says how the attempt ended, in a sentence that the engine holds for each kind of end. It holds no text from a tool, from a runtime, from a model or from an exception. The sentences about what the files hold stay as they are.
+The body says that the attempt ended without a recorded answer, and how it ended, in a sentence that the engine holds for each kind of end. It holds no text from a tool, from a runtime, from a model or from an exception. The sentences about what the files hold stay as they are.
 
 ### R3: The record keeps the full reason
 
@@ -81,7 +81,7 @@ Two kinds are not data today: a runtime that refuses to run commands, and an ans
 | Any other failure | the worker failed |
 | A stop of the engine | the engine exited while the worker ran |
 
-For example, a body starts with "An attempt of batch c2-1 ended without an answer: the worker ran past its timeout."
+For example, a body starts with "An attempt of batch c2-1 ended without a recorded answer: the worker ran past its timeout."
 
 Rejected: the reason without the output of the tool. The reason is one string, and the output of a tool can be at different places in it. Code that removes the output must know each such place, and a new one would reach a commit again.
 
