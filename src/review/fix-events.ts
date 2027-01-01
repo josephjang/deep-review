@@ -2,8 +2,8 @@
  * The events the fix pass's work becomes (R4, R5, R6, TD6 of the fix
  * pass; R3, R5, R6 of commit series integrity): a fixer's or the repair
  * worker's answer as `fix.recorded` and one `tree.revised` per finding its
- * snapshots tell apart; an attempt that ended without an answer as the
- * revisions its snapshots and the files it left give; a check that wrote
+ * snapshots tell apart; an attempt that ended without a recorded answer as
+ * the revisions its snapshots and the files it left give; a check that wrote
  * to expected files as a revision attributed to it. A fixes-phase unit's
  * answer or attempt is preceded by the claims its round's directory holds
  * that the ledger does not (`settleClaims`). Each reads the worktree and
@@ -307,7 +307,7 @@ export function attemptOwner(phase: EditingPhase, key: string): string {
   }
 }
 
-/** What an attempt that ended without an answer leaves on the ledger: the claims its settle records, which go before its failure or loss, and the revisions of its edits, which go after. */
+/** What an attempt that ended without a recorded answer leaves on the ledger: the claims its settle records, which go before its failure or loss, and the revisions of its edits, which go after. */
 export interface AttemptEvents {
   readonly claims: readonly NewEvent[];
   readonly revisions: readonly NewEvent[];
@@ -372,7 +372,7 @@ function capitalizesSubjects(worktree: string): boolean {
 
 /**
  * The events of what an attempt of an editing unit left when it ended
- * without an answer (R20, TD19 of the fix pass; R3, R5 of commit series
+ * without a recorded answer (R20, TD19 of the fix pass; R3, R5 of commit series
  * integrity), to append with its `attempt.failed` or `worker.lost`: the
  * claims the round's directory holds that the ledger does not, and the
  * revisions, one per finding its snapshots tell apart, attributed to that
