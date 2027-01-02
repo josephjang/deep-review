@@ -503,7 +503,7 @@ function needsOf(finding: FindingView): NeedLine[] {
 const firstLine = ({ fixed }: Page, finding: FindingView, title: string | null): string => {
   const n = String(finding.finding.number);
   const name = title === null ? filled(fixed.findingName, { n }) : filled(fixed.findingTitle, { n, title });
-  return `${boldLine(name)} (${valueList([finding.finding.severity, fixed.checked[checkedOf(finding)]])})`;
+  return `${boldLine(name)} (${valueList([finding.finding.severity, fixed.checked[checkedOf(finding)], ...(finding.inPart === null ? [] : [fixed.partNotConfirmed])])})`;
 };
 
 /** The place of a finding in the body: its line as a link to the code (R11); none for a finding with no place, whose line about the place says so. */
@@ -610,11 +610,27 @@ function removedLines(page: Page, finding: FindingView): string[] {
   return removed.map((other) => filled(page.fixed.alsoRemoves, { n: String(other.finding.number), severity: other.finding.severity }));
 }
 
-/** What deep-review did not confirm of a finding that a verifier examined and gave a reason for (R11). */
+/**
+ * What deep-review did not confirm of a finding (R11): the fact or the
+ * choice of a finding that a verifier examined and did not confirm, or the
+ * facts of one that is confirmed in part, with a sentence for a part that
+ * no verifier examined (R5 of the unconfirmed part of a merged finding).
+ */
 function unconfirmedBlock(page: Page, finding: FindingView, say: Speaker): string[] {
+  const { fixed } = page;
+  const written = page.short.findings.get(finding.finding.id)?.unconfirmed ?? null;
+  if (finding.inPart !== null) {
+    const { unconfirmed: parts } = finding.inPart;
+    const unexamined = parts.some(({ resolution }) => resolution.unverified);
+    // A candidate that no verifier examined has no reason, so its summary says which part it is.
+    const recorded = parts.flatMap(({ candidate, resolution }) => (resolution.unverified ? [candidate.summary] : resolution.unconfirmed === null ? [] : [resolution.unconfirmed.text]));
+    if (written === null && recorded.length === 0) return [];
+    const text = labeled(page, fixed.unconfirmedLabel, written, () => recorded.map((words) => say.sentence(words)).join(' '), say);
+    return unexamined ? [[...text, fixed.partNotExamined].join(' ')] : text;
+  }
   const { unconfirmed } = finding;
   if (checkedOf(finding) !== 'not-confirmed' || unconfirmed === null) return [];
-  return labeled(page, page.fixed.unconfirmedLabel, page.short.findings.get(finding.finding.id)?.unconfirmed ?? null, () => say.sentence(unconfirmed.text), say);
+  return labeled(page, fixed.unconfirmedLabel, written, () => say.sentence(unconfirmed.text), say);
 }
 
 /** The condition that closes the thread of a finding, or that completes one in the body (R11): the writer's for a fix, and code's after an answer, after a rejection, and while a question or a fix against a rule is open. None for a new review, and for a fix with no short text. */

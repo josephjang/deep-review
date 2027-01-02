@@ -4,13 +4,16 @@
 // it, the files GitHub gives, and the machine the cleaning works against.
 import assert from 'node:assert/strict';
 import type { RunState } from '../../src/checkpoint/fold.ts';
+import { recordedMinorOf } from '../../src/checkpoint/publish-fold.ts';
+import { recordedFormOf } from '../../src/checkpoint/settings-state.ts';
 import type { PullRequestFile } from '../../src/github/pull-request.ts';
 import type { WriterAnswer, RecordedFinding } from '../../src/review/explanation.ts';
 import { pullRequestForm, type PullRequestForm } from '../../src/review/pull-request-form.ts';
 import { pullRequestWordTables, type PullRequestWords } from '../../src/review/pull-request-words.ts';
-import { individualValues, placeFindings, type PullRequestFormInput } from '../../src/review/pull-request-view.ts';
+import { individualValues, placeFindings, recordedValuesOf, type PullRequestFormInput } from '../../src/review/pull-request-view.ts';
+import { dryRunLines, formOfReview } from '../../src/review/publish.ts';
 import type { MachineContext } from '../../src/review/public-text.ts';
-import { answerableDecisions, candidate, decisions, changeReading, explanation, History, pullRequestScope, readOnlyReported, reranked, rewritten, settingsBlockV2, withBaseChecks, withCitedRuns, withDocumentationStep, withPullRequest, worker } from './review-history.ts';
+import { answerableDecisions, candidate, decisions, changeReading, explanation, History, pullRequestScope, readOnlyReported, reranked, rewritten, settingsBlockV2, withBaseChecks, withCitedRuns, withDocumentationStep, withMergedConfirmed, withPullRequest, worker } from './review-history.ts';
 
 /** The start of the fold of what is the same in each review, whose title names its 3 parts as a full body gives them, to read the fold as a section of the body (R12 of the review body that gives the status first). */
 export const aboutStart = (words: PullRequestWords = pullRequestWordTables.en): string => `<details><summary>${words.aboutLabel}: ${words.aboutParts.how}, ${words.aboutParts.words}, ${words.aboutParts.trust}</summary>`;
@@ -49,17 +52,28 @@ export const korean = (history: History): History => rewritten(history, (kind, p
   return { ...payload, settings: { ...settings, values: { ...settings.values, 'review.language': 'ko' }, layers: { ...settings.layers, 'review.language': 'repository' } } };
 });
 
+/** What a run here gives SWEEP-2, the candidate merged into RIPPLE-1: a CONFIRMED verdict, or no verifier, as the histories beside this one have it. */
+type MergedCandidate = 'confirmed' | 'unexamined';
+
 /** The run before its pull request: decided as `decided` says, with a refuted candidate, its report written. */
-const decidedRun = (decided: readonly unknown[]): History => withCitedRuns(withBaseChecks(withDocumentationStep(withRefuted(readOnlyReported(decided)), null)));
+const decidedRun = (decided: readonly unknown[], merged: MergedCandidate = 'confirmed'): History => {
+  const reported = readOnlyReported(decided);
+  return withCitedRuns(withBaseChecks(withDocumentationStep(withRefuted(merged === 'confirmed' ? withMergedConfirmed(reported) : reported), null)));
+};
 
 /**
  * A read-only run of the pull request, decided as `decided` says, a fix
  * against a written rule on RIPPLE-1 and a question on SWEEP-1 by
  * default, with a refuted candidate, explained as `recorded` records it,
- * its report written.
+ * its report written. A verifier confirmed both candidates of RIPPLE-1,
+ * so the finding is not confirmed in part, unless `merged` says that none
+ * examined SWEEP-2, the one merged into it.
  */
-export const pullRequestRun = (decided: readonly unknown[] = answerableDecisions(), recorded: Record<string, unknown> = explanation(worker(60))): History =>
-  withPullRequest(decidedRun(decided), (history) => history.worker(60, 'writer explanation:explanation').add('explanation.recorded', recorded));
+export const pullRequestRun = (decided: readonly unknown[] = answerableDecisions(), recorded: Record<string, unknown> = explanation(worker(60)), merged: MergedCandidate = 'confirmed'): History =>
+  withPullRequest(decidedRun(decided, merged), (history) => history.worker(60, 'writer explanation:explanation').add('explanation.recorded', recorded));
+
+/** The run of `pullRequestRun` whose merged candidate SWEEP-2 no verifier examined, for what the review says of such a candidate, and for a test that makes RIPPLE-1 PLAUSIBLE and reads a finding with no CONFIRMED candidate. */
+export const runWithUnexaminedMember = (decided: readonly unknown[] = answerableDecisions()): History => pullRequestRun(decided, undefined, 'unexamined');
 
 /** A read-only run of the pull request as an engine before the explanation recorded one: its scope captured at version 3 and configured at version 9, so it plans no writer. */
 export function pullRequestRunBeforeExplanation(): History {
@@ -124,7 +138,7 @@ export function answerWithArea(diagram: string | null): WholeAnswer {
 }
 
 /** Three findings with long left grounds and minor/refuted summaries, and RIPPLE-1 with no merged members. */
-export const longFindingHistory = (): History => rewritten(pullRequestRun([decisions[0], { ...decisions[1], grounds: 'g'.repeat(1000) }, { ...decisions[0], id: 'SWEEP-2' }]), (kind, payload) => {
+export const longFindingHistory = (): History => rewritten(runWithUnexaminedMember([decisions[0], { ...decisions[1], grounds: 'g'.repeat(1000) }, { ...decisions[0], id: 'SWEEP-2' }]), (kind, payload) => {
   if (kind === 'ranking.recorded') {
     const findings = (payload.findings as Record<string, unknown>[]).map((finding) => (finding.id === 'RIPPLE-1' ? { ...finding, members: [] } : finding));
     return { ...payload, findings: [...findings, { id: 'SWEEP-2', members: [], severity: 'minor', summary: 's'.repeat(400), reason: 'r' }] };
@@ -203,4 +217,13 @@ export function sampleBoundaries(render: (pad: number) => PullRequestForm, limit
     seed = above;
     return { below, at, above };
   });
+}
+
+/** The dry run of `state` in the form it recorded, or `report` for a run that recorded none, as `publish` makes it. */
+export function dryRunOf(state: RunState, answer: WriterAnswer | null = null): string[] {
+  const review = state.review!;
+  const form = recordedFormOf(review)?.value ?? 'report';
+  const places = placeFindings(review, filesWith(), recordedValuesOf(review), form);
+  const made = formOfReview(form, { state, fixPass: 'to-come', answer, places, machine, engine: '0.0.0+dev', serial: 1, approval: null });
+  return dryRunLines(state, places, made, [], null, recordedMinorOf(review));
 }

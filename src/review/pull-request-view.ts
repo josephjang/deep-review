@@ -23,7 +23,7 @@ import { reviewLanguage, type ConditionSentence, type Core, type LeftLine, type 
 import type { NamedId } from './finding-names.ts';
 import type { MachineContext } from './public-text.ts';
 import { pullRequestWords, type PullRequestWords } from './pull-request-words.ts';
-import { acceptedByTheChange, choicesShown, mergeRankInput, rankedFindings, refuted, type ReportFinding } from './state.ts';
+import { acceptedByTheChange, choicesShown, confirmedInPart, mergeRankInput, rankedFindings, refuted, type MixedVerdicts, type ReportFinding } from './state.ts';
 import { verdictBases, type ExistingResponse, type FindingKind, type MinorValue, type PlaceReason, type PublishForm, type Severity, type VerdictBasis } from './vocabulary.ts';
 
 /** Where a finding points in the repository: its path from the root and its line at the head. */
@@ -84,7 +84,8 @@ export function recordedValuesOf(review: Pick<ReviewState, 'configuration'>): Mi
  * or that does not act by its demand as decided (`actsOf`), as one a
  * setting leaves or the fix of another finding removes. A question gets
  * the value for the questions. A fix gets the value for the fixes, but
- * `counted` only when its verdict is CONFIRMED, its decision names no
+ * `counted` only when its verdict is CONFIRMED and not in part (R9 of the
+ * unconfirmed part of a merged finding), its decision names no
  * departure from a written rule, and it needs nothing from a person: no
  * origin of a person contradicts its decision and no choice of a verifier
  * is unsettled, the tests of `needOf`; each other fix gets `listed`. It
@@ -98,7 +99,7 @@ export function minorValueOf(review: ReviewState, entry: ReportFinding, values: 
   if (decision?.decision === 'ask') return values.ask;
   if (decision?.decision !== 'fix') return null;
   if (values.fix !== 'counted') return values.fix;
-  const confirmed = entry.resolution.verdict === 'CONFIRMED';
+  const confirmed = entry.resolution.verdict === 'CONFIRMED' && confirmedInPart(entry) === null;
   const unsettled = choicesShown(entry.choices, decision.settled).filter((shown) => shown.settled === null).length;
   return confirmed && decision.departure === null && demandOf(review, id).reason !== 'contradicted' && unsettled === 0 ? 'counted' : 'listed';
 }
@@ -272,6 +273,8 @@ export interface FindingView {
   readonly left: LeftLine | null;
   /** The verifier's reason for a PLAUSIBLE verdict (R7); null says that it gave none. */
   readonly unconfirmed: Unconfirmed | null;
+  /** The candidates of a finding that is confirmed in part, by what their verdicts establish (`confirmedInPart`), or null for each other finding, whose text says nothing of them. */
+  readonly inPart: MixedVerdicts | null;
   /** Every candidate, primary first, with the choice its verifier left to the author or null (R9), which the review shows beside the decision (PD8, PD9 of the settled choice). */
   readonly choices: readonly CandidateChoice[];
 }
@@ -487,6 +490,7 @@ export function formViewOf(input: PullRequestFormInput): FormView {
       kind: explained.kind === 'explained' ? explained.value.kind : null,
       left: answer?.left?.find((line) => line.id === finding.id) ?? null,
       unconfirmed: entry.resolution.unconfirmed,
+      inPart: confirmedInPart(entry),
       choices: entry.choices,
     };
   });
@@ -524,8 +528,14 @@ export function formViewOf(input: PullRequestFormInput): FormView {
 /** Whether a finding asks a person to act by its demand as decided (`demandActs`): a decided fix or a question, which goes on its line or in full in the body. */
 export const acts = (view: FindingView): boolean => demandActs(view.demand.decided);
 
+/** Whether a finding is a fix that acts. */
+const actingFix = (view: FindingView): boolean => view.decision?.decision === 'fix' && acts(view);
+
 /** Whether a finding is a fix that acts and whose verdict is plausible, which the approval block, the floor and the reasons to look each count. */
-export const plausibleFix = (view: FindingView): boolean => view.decision?.decision === 'fix' && acts(view) && view.finding.verdict === 'PLAUSIBLE';
+export const plausibleFix = (view: FindingView): boolean => actingFix(view) && view.finding.verdict === 'PLAUSIBLE';
+
+/** Whether a finding is a fix that acts and that is confirmed in part, which the same 3 places count on its own (R8 of the unconfirmed part of a merged finding). */
+export const fixInPart = (view: FindingView): boolean => actingFix(view) && view.inPart !== null;
 
 /** Whether a finding's question waits on a person: it has no answer, or an answer with no option. */
 export const openQuestion = (view: FindingView): boolean => view.question !== null && (view.question.answer === null || view.question.answer.option === null);
