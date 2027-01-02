@@ -68,7 +68,7 @@ The writer is the worker that writes the text of the posted review. Its task has
 
 ### R6: The statistics
 
-`report --stats` has one row for each of the 11 searches, with the number of candidates that the search returned. The row of a search at the limit says so. A search with no recorded answer has no number.
+`report --stats` has one row for each of the 11 searches, with the number of candidates that the search returned. The row of a search at the limit says so. A search with no recorded answer has no number. The heading of the table is `Searches` and its first column is `Search`, in place of `Angles` and `Angle`, because the sweep has a row too.
 
 Table 1. The words of the entry.
 
