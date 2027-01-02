@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { angleClasses, angles, answeredUnits, answerPhases, answersFindings, budgetDegradingPhases, angleSchema, claimingPhases, candidateIdPrefix, candidatePhases, checkKinds, checkOutcomes, checkPhases, clusterIdSchema, decisionCounts, decisionCountWords, decisionKinds, deduplicationPhases, demandKinds, demandReasons, documentationUnitKey, editingPhases, failedOrTimedOut, finderAngles, finderAngleSchema, fixPhases, heldCountWords, isBudgetDegradingPhase, isCheckPhase, isClaimingPhase, isEditingPhase, isFinderRole, isTreeCheckPhase, leaveReasons, lostClaimWords, phases, reviewRoles, roleOfAngle, settledChoiceWords, settleSteps, singleUnitKey, triageUnitKey, verificationPhases } from '../../src/review/vocabulary.ts';
 
@@ -16,6 +17,14 @@ describe('the angles', () => {
     assert.deepEqual(Object.keys(angleClasses).sort(), [...angles].sort());
     assert.deepEqual(angles.filter((angle) => angleClasses[angle] === 'design'), ['DESIGN', 'DUPLICATION', 'ALTITUDE']);
     assert.deepEqual(angles.filter((angle) => angleClasses[angle] === 'correctness'), ['SCAN', 'REMOVALS', 'RIPPLE', 'FOOTGUNS', 'WRAPPERS', 'EFFICIENCY', 'CONVENTIONS']);
+  });
+
+  it('have in the design class the angles that the design rubric of the verifier names, since the class says how a PLAUSIBLE verdict with no kind is read (PD13 of the unconfirmed part of a merged finding)', () => {
+    const rubrics = readFileSync(new URL('../../roles/fragments/rubrics.md', import.meta.url), 'utf8');
+    const section = rubrics.slice(rubrics.indexOf('### Rubric for the design & cleanup angles'));
+    const named = /^Angles (.+?)\. CONFIRMED and PLAUSIBLE/m.exec(section)![1]!.match(/[A-Z]{2,}/g);
+    assert.deepEqual(named, angles.filter((angle) => angleClasses[angle] === 'design'));
+    assert.match(section, /^\| PLAUSIBLE \| there \|/m, 'a PLAUSIBLE verdict of these angles says that the problem is there');
   });
 });
 

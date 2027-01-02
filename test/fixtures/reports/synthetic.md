@@ -26,9 +26,11 @@ A finding's severity is read from three values that its reason names, each with 
 
 ### 1. null dereference
 
-Left as is. Major, CONFIRMED.
+Left as is. Major, CONFIRMED in part.
 
 - Where: src/a.ts:4 (RIPPLE-1; merged into it: SWEEP-2 at src/a.ts:7)
+- Verdict of RIPPLE-1: CONFIRMED. The evidence below is the evidence of this candidate.
+- Verdict of SWEEP-2: PLAUSIBLE. No verifier examined it, since its verifier failed twice. It says: SWEEP-2 summary
 - Reason: same root cause at lines 4 and 7
 - Evidence: line 4 dereferences null
 

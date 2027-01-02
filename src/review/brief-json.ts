@@ -682,7 +682,8 @@ export function briefJson(brief: Brief, local: BriefLocal, notShown: readonly Pa
     risk: riskJson(brief.risk),
     conditions: conditionsJson(brief.conditions),
     status: { ...brief.status, answered: [...brief.status.answered] },
-    findings: brief.findings.map((finding) => ({ ...finding, merged: [...finding.merged], origin: originJson(finding.origin), demand: demandJson(finding.demand), reviewValue: reviewValueJson(reviewValueOf(review, finding.id)) })),
+    // Version 12 has no field for a finding that is confirmed in part, here and in `fixes` (PD8 of the unconfirmed part of a merged finding).
+    findings: brief.findings.map(({ inPart: _, ...finding }) => ({ ...finding, merged: [...finding.merged], origin: originJson(finding.origin), demand: demandJson(finding.demand), reviewValue: reviewValueJson(reviewValueOf(review, finding.id)) })),
     valuer: valuerJson(review),
     needs: brief.needs.map((need) => ({ ...need, lines: [...need.lines] })),
     needsLine: brief.needsLine,
@@ -690,7 +691,7 @@ export function briefJson(brief: Brief, local: BriefLocal, notShown: readonly Pa
     checks: brief.checks.map((check) => ({ kind: check.kind, before: check.before, last: check.last === null ? null : { ...check.last }, base: check.base === null ? null : { ...check.base }, fault: check.fault, meaning: check.meaning, comparedBy: check.comparedBy })),
     baseChecks: brief.baseChecks,
     base: brief.base,
-    fixes: brief.fixes.map((fix) => ({ ...fix, kinds: [...fix.kinds], patches: [...fix.patches] })),
+    fixes: brief.fixes.map(({ inPart: _, ...fix }) => ({ ...fix, kinds: [...fix.kinds], patches: [...fix.patches] })),
     notExamined: brief.notExamined.map((gap) => gap.text),
     leftAs: brief.leftAs,
     questions: brief.questions.map((question) => ({

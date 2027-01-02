@@ -177,6 +177,27 @@ export const reranked = (history: History, ranked: (finding: Record<string, unkn
   return undefined;
 });
 
+/**
+ * The history whose merged candidate SWEEP-2 a verifier confirmed, in a
+ * group of its own: both candidates of finding 1 are then CONFIRMED. The
+ * histories here leave SWEEP-2 with no verifier, so without this finding 1
+ * is confirmed in part (PD1 of the unconfirmed part of a merged finding),
+ * which a test about something else does not need in its texts. The
+ * verdict has the version and the fields of the one of RIPPLE-1.
+ */
+export function withMergedConfirmed(history: History): History {
+  const result = new History();
+  const given = history.events.find((event) => event.kind === 'verdicts.recorded')!;
+  const verdict = { ...(given.payload as { readonly verdicts: readonly Record<string, unknown>[] }).verdicts[0]!, id: 'SWEEP-2', verdict: 'CONFIRMED', evidence: 'line 7 dereferences null too' };
+  for (const event of history.events) {
+    const payload = event.payload as Record<string, unknown>;
+    const planned = event.kind === 'verification.planned' && payload.phase === 'sweep-verification';
+    result.add(event.kind, planned ? { ...payload, groups: [{ id: 'g1', candidateIds: ['SWEEP-1'] }, { id: 'g2', candidateIds: ['SWEEP-2'] }] } : event.payload, event.version);
+    if (planned) result.worker(34, 'verifier sweep-verification:g2', {}, 0, 0).add('verdicts.recorded', { phase: 'sweep-verification', groupId: 'g2', workerId: worker(34), verdicts: [verdict] }, given.version);
+  }
+  return result;
+}
+
 /** A run created, scoped and configured, before any phase. */
 export const configured = (): History => new History().add('run.created', { worktree: '/w' }).add('scope.captured', scope).add('review.configured', configurationV1);
 

@@ -447,7 +447,7 @@ describe('the brief for the person', () => {
     assert.deepEqual(left.needs.filter((need) => need.condition === 'unfinished-edits').map((need) => need.lines[0]), ['**Patch 2 holds edits of a fixer that did not finish, for finding 1.** No later fixer of the same work answered. If you do nothing, `deep-review commit` commits the edits as they are.']);
     const finished = briefOf({ ...state, review: { ...state.review!, fix: { ...fix, revisions: [answered, attempt('c1-1')] } } } as RunState);
     assert.ok(!finished.needs.some((need) => need.condition === 'unfinished-edits'));
-    assert.equal(finished.needs.find((need) => need.condition === 'uncommitted')!.lines[0], `**Review the 2 uncommitted patches, then commit them.** Read first patch 2, edits of a fixer that did not finish, which a later fixer of the same work completed. If you do nothing, the fixes stay uncommitted in your working tree. To commit them: \`deep-review commit --run ${run(state)}\`.`);
+    assert.equal(finished.needs.find((need) => need.condition === 'uncommitted')!.lines[0], `**Review the 2 uncommitted patches, then commit them.** Read first patch 2, edits of a fixer that did not finish, which a later fixer of the same work completed and patch 1, the fix of finding 1, which deep-review confirmed only in part. If you do nothing, the fixes stay uncommitted in your working tree. To commit them: \`deep-review commit --run ${run(state)}\`.`);
   });
 
   it('gives a document left out of date an item with its facts, and names the fix of a finding the verifier did not confirm to read first (R2)', () => {
@@ -478,7 +478,7 @@ describe('the brief for the person', () => {
     const brief = briefOf(answerable());
     assert.equal(brief.needs.at(-1)!.lines[0], '**Apply the 1 fix that deep-review decided.** This run only reviewed. If you do nothing, the change stays as it is. To fix, ask your agent to continue this review with fixes, or run `deep-review review --fix` on the same change with the same runtime.');
     const lines = briefMarkdown(brief);
-    assert.deepEqual(lines.slice(lines.indexOf('## What deep-review would fix')), ['## What deep-review would fix', '', '| Finding | The planned fix |', '|---|---|', '| [1](#finding-1), Major, against a written rule | guard the null once, before parse reads it |']);
+    assert.deepEqual(lines.slice(lines.indexOf('## What deep-review would fix')), ['## What deep-review would fix', '', '| Finding | The planned fix |', '|---|---|', '| [1](#finding-1), Major, against a written rule, confirmed in part | guard the null once, before parse reads it |', '', 'A finding confirmed in part has a part that deep-review did not confirm, which `report --finding <number>` gives.']);
     assert.match(lines[lines.indexOf('## Before you merge') + 2]!, /^No check ran: this run only reviewed\. The major findings stay open: finding 1\./);
   });
 
@@ -490,15 +490,15 @@ describe('the brief for the person', () => {
       const findings = answer.findings.map((finding) => ({ ...finding, validation: methods.map((method) => ({ method, source: 'test/a.test.ts', evidence: 'it ran', runs: [] })) }));
       return briefOf({ ...state, review: { ...state.review!, fix: { ...fix, answers: { ...fix.answers, fixes: { 'c1-1': { ...answer, findings } } } } } } as RunState);
     };
-    const row = (brief: Brief, form: 'report' | 'chat' = 'report'): string => briefMarkdown(brief, form).at(-1)!;
-    assert.equal(row(validated(['limited', 'old-code', 'existing'])), '| [1](#finding-1), Major, against a written rule | fix: Guard the null | a new test fails on the code before the fix; existing tests and checks rerun; a limited check | 1 |');
-    assert.equal(row(validated([]), 'chat'), '| 1, Major, against a written rule | fix: Guard the null | none reported | 1 |');
+    const row = (brief: Brief, form: 'report' | 'chat' = 'report'): string => briefMarkdown(brief, form).at(-3)!;
+    assert.equal(row(validated(['limited', 'old-code', 'existing'])), '| [1](#finding-1), Major, against a written rule, confirmed in part | fix: Guard the null | a new test fails on the code before the fix; existing tests and checks rerun; a limited check | 1 |');
+    assert.equal(row(validated([]), 'chat'), '| 1, Major, against a written rule, confirmed in part | fix: Guard the null | none reported | 1 |');
     assert.ok(briefMarkdown(validated([])).includes('| Finding | The fix | How its fixer reports checking it | Patch |'), 'the heading says the fixer reports it');
   });
 
   it('shows at most ten fixes, and names the others in one row, marking a plausible one, which it says the verifier did not confirm (R5)', () => {
     const brief = briefOf(decidedFixRun().fold());
-    const fixes = Array.from({ length: 12 }, (_, index) => ({ finding: index + 1, severity: 'minor' as const, plausible: index === 11, againstRule: false, subject: `fix ${String(index + 1)}`, kinds: [], patches: [index + 1] }));
+    const fixes = Array.from({ length: 12 }, (_, index) => ({ finding: index + 1, severity: 'minor' as const, plausible: index === 11, inPart: false, againstRule: false, subject: `fix ${String(index + 1)}`, kinds: [], patches: [index + 1] }));
     const lines = briefMarkdown({ ...brief, fixes });
     const table = lines.slice(lines.indexOf('## What deep-review fixed')).filter((line) => line.startsWith('| ') && !line.startsWith('| Finding'));
     assert.equal(table.length, 11);
@@ -528,7 +528,7 @@ describe('the brief for the person', () => {
       { rank: 8 as const, condition: 'uncommitted' as const, finding: null, check: null, document: null, patch: null, lines: [long('commit')] },
     ];
     const checks = (['build', 'typecheck', 'lint', 'test'] as const).map((kind) => ({ ...brief.checks[0]!, kind }));
-    const fixes = Array.from({ length: 20 }, (_, index) => ({ finding: index + 1, severity: 'minor' as const, plausible: true, againstRule: false, subject: long('subject'), kinds: [], patches: [index + 1] }));
+    const fixes = Array.from({ length: 20 }, (_, index) => ({ finding: index + 1, severity: 'minor' as const, plausible: true, inPart: false, againstRule: false, subject: long('subject'), kinds: [], patches: [index + 1] }));
     const none = { holds: false, what: null, files: [] };
     const risk: Brief['risk'] = { state: 'assessed', grade: 'low', worstCase: 'high', summary: long('summary'), reasons: Array.from({ length: 6 }, () => ({ fact: long('reason'), files: ['src/a.ts'] })), unconfirmed: Array.from({ length: 4 }, () => ({ fact: long('fact'), looked: long('looked'), effect: long('effect') })), person: { grade: 'high', note: long('note'), at: '2026-12-03T00:00:00.000Z' } };
     const full: Brief = { ...brief, risk, conditions: { state: 'judged', judge: 'assessor', publicInterface: none, wideEffect: none }, title: long('title'), needs, checks, fixes, notExamined: Array.from({ length: 30 }, () => ({ kind: 'excluded' as const, text: long('gap'), facts: { kind: 'excluded' as const, patterns: ['gap/**'], count: 1 } })) };
