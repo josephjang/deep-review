@@ -256,7 +256,7 @@ export async function replayMergeRank(options: MergeRankReplayOptions): Promise<
     return { ranking: null, facts };
   }
 
-  const { attempts: launched, spend } = await runAttempts({
+  const { attempts: launched, accepted, spend } = await runAttempts({
     options,
     runtimes,
     adapter,
@@ -277,14 +277,13 @@ export async function replayMergeRank(options: MergeRankReplayOptions): Promise<
   const changes = treeDifferences(state, tree);
   if (changes.length > 0) log(`the workers left the tree changed: ${changes.join('; ')}`);
   const attempts = launched.map(({ attempt, workerId, checked, spend: { seconds, costUsd, inputTokens, cachedInputTokens, outputTokens } }): MergeRankAttempt => ({ attempt, workerId, outcome: checked.kind, reason: checked.kind === 'accepted' ? null : checked.reason, seconds, costUsd, inputTokens, cachedInputTokens, outputTokens }));
-  const last = launched.at(-1)!.checked;
-  if (last.kind !== 'accepted') {
+  if (accepted === null) {
     const failed: MergeRankFacts = { ...facts, attempts, spend };
     writeJson(mergeRankFactsFileName, failed);
     log(`no answer was accepted in ${String(maxReplayAttempts)} attempts, so there is no ranking to compare`);
     return { ranking: null, facts: failed };
   }
-  const ranking = last.value;
+  const ranking = accepted.value;
   const replayed = factsOf(ranking);
   const comparison = compareRankings(recordedRanking, ranking);
   const measured: MergeRankFacts = { ...facts, attempts, spend, replayed, comparison };
