@@ -88,8 +88,8 @@ describe('the launch of a replayed worker', { timeout: 600_000 }, () => {
 
     assert.deepEqual([failed!.attempt, failed!.outcome], [1, 'failed']);
     assert.match(failed!.reason!, /^failed: /);
-    assert.deepEqual(accepted, { attempt: 2, workerId: attempts[1]!.workerId, outcome: 'accepted', reason: null, seconds: attempts[1]!.spend.seconds, costUsd: 0.25 });
-    assert.deepEqual(Object.keys(accepted!), ['attempt', 'workerId', 'outcome', 'reason', 'seconds', 'costUsd'], 'the order of the fields in facts.json');
+    assert.deepEqual(accepted, { attempt: 2, workerId: attempts[1]!.workerId, outcome: 'accepted', reason: null, seconds: attempts[1]!.spend.seconds, costUsd: 0.25, inputTokens: 7, cachedInputTokens: 0, outputTokens: 2 });
+    assert.deepEqual(Object.keys(accepted!), ['attempt', 'workerId', 'outcome', 'reason', 'seconds', 'costUsd', 'inputTokens', 'cachedInputTokens', 'outputTokens'], 'the order of the fields in facts.json');
   });
 
   it('launches no worker after an accepted answer, and has no accepted answer when the check refuses each one', async () => {
