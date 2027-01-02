@@ -124,7 +124,7 @@ export function compareSweeps(recorded: readonly SweepCandidate[], replayed: rea
   return { rule: placeRule, recorded: ofRecorded, replayed: ofReplayed, recordedWithoutMatch: without(ofRecorded), replayedWithoutMatch: without(ofReplayed) };
 }
 
-/** One sweep of the comparison: what gave it, its facts, and what its worker and its checks spent, each null when no worker ran. */
+/** One sweep of the comparison: what gave it, its facts, what its worker spent, and what its checks spent, or null when no worker ran for them. */
 export interface SweepSide extends ComparedWorker {
   readonly facts: SweepFacts;
   readonly spend: Spend;
