@@ -322,10 +322,10 @@ qualify, or an active run that belongs to another worktree or runtime.
 A run can stop with its findings on the record and no report yet. The
 line of the action, and the refusal of `report`, then also say how many
 findings the record holds, whether each has its decision, and that
-`status --run <id> --json` gives them, in `review.ranking` and
-`review.decisions`. When the run wrote a report before the step it
-stopped in, as `review --pr <n> --fix` does before it fixes, they give
-the path of that report instead. See
+`status --run <id> --json` gives them, in `review.ranking` and, once
+they are recorded, their decisions in `review.decisions`. When the run
+wrote a report before the step it stopped in, as `review --pr <n> --fix`
+does before it fixes, they give the path of that report instead. See
 `docs/changes/2027-01-02-decisions-of-a-stopped-run.md`.
 While it runs, stderr has a line per phase and per worker: each phase
 line ends with the time since the run was created and the spend so far
