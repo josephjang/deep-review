@@ -1,5 +1,5 @@
 // The related trees of a replay (R21 of a review that reads related
-// repositories): each of the 5 replays that sends a prompt of the run to a
+// repositories): each of the 6 replays that sends a prompt of the run to a
 // worker makes the related trees of the run under its own output
 // directory, from the recorded store with no network, and gives its
 // worker the section of the related repositories with the directories of
@@ -16,6 +16,7 @@ import { assessorPromptFileName, replayAssessor, type AssessorReplayOptions } fr
 import { promptFileName } from '../../src/replay/attempts.ts';
 import { replayDecider } from '../../src/replay/decider.ts';
 import { ReplayRefusedError } from '../../src/replay/errors.ts';
+import { replayMergeRank } from '../../src/replay/merge-rank.ts';
 import { promptsDirectoryName, replayCheckpointDirectoryName, replayVerifier } from '../../src/replay/run.ts';
 import { replayValuer, valuerPromptFileName } from '../../src/replay/valuer.ts';
 import { replayWriter, writerPromptFileName } from '../../src/replay/writer.ts';
@@ -68,6 +69,7 @@ describe('the related trees of a replay', { timeout: 600_000 }, () => {
     const options: AssessorReplayOptions = { ...common, checkpoint: box.checkpoint.root, run: runId, tree: box.repo, output, rolesRoot: box.rolesRoot, samples: 1, environment, scratchRoot: box.scratchRoot };
     return replayAssessor(options);
   };
+  const mergeRank = (output: string): Promise<unknown> => replayMergeRank({ ...common, checkpoint: box.checkpoint.root, run: runId, tree: box.repo, output, rolesRoot: box.rolesRoot, printTask: true, environment });
 
   /** Whether `prompt` gives the related tree at the replay's directory, and the tree holds the file of the commit. */
   function assertTree(prompt: string, output: string): void {
@@ -84,6 +86,10 @@ describe('the related trees of a replay', { timeout: 600_000 }, () => {
   it('makes the tree from the recorded store in each replay, and gives each worker the section with the directory of the replay, with nothing written to the recorded checkpoint', async () => {
     const ledger = readFileSync(join(box.checkpoint.root, ledgerFileName));
     const store = readdirSync(storePath(box.checkpoint.root, identity), { recursive: true }).sort();
+
+    const ranked = newOutput('merge-rank');
+    await mergeRank(ranked);
+    assertTree(readFileSync(join(ranked, promptFileName(1)), 'utf8'), ranked);
 
     const decider = newOutput('decider');
     await replayDecider({ ...common, checkpoint: box.checkpoint.root, run: runId, tree: box.repo, output: decider, rolesRoot: box.rolesRoot, printTask: true, environment });
@@ -134,16 +140,21 @@ describe('the related trees of a replay', { timeout: 600_000 }, () => {
 
   it('refuses with the identity and the commit when no source gives the commit, and takes it from a clone that the configuration of this machine names', async () => {
     rmSync(storePath(box.checkpoint.root, identity), { recursive: true, force: true });
-    await assert.rejects(assessor(newOutput('refused')), (error: unknown) => {
-      assert.ok(error instanceof ReplayRefusedError, String(error));
-      assert.match(error.message, new RegExp(`^The replay cannot make the related tree of ${identity.replaceAll('.', '\\.')} at ${commit}: `));
-      return true;
-    });
+    // The assessor's replay takes the places from the recorded prompt, and merge-rank's from the fold.
+    for (const replay of [assessor, mergeRank]) {
+      await assert.rejects(replay(newOutput('refused')), (error: unknown) => {
+        assert.ok(error instanceof ReplayRefusedError, String(error));
+        assert.match(error.message, new RegExp(`^The replay cannot make the related tree of ${identity.replaceAll('.', '\\.')} at ${commit}: `));
+        return true;
+      });
+    }
     const operator = join(box.directory, 'xdg', 'deep-review');
     mkdirSync(operator, { recursive: true });
     writeFileSync(join(operator, 'config.toml'), `schema = 1\n\n[related]\nclones = [${JSON.stringify(clone)}]\n`);
-    const output = newOutput('clone');
-    await assessor(output);
-    assertTree(readFileSync(join(output, assessorPromptFileName), 'utf8'), output);
+    for (const [replay, promptFile] of [[assessor, assessorPromptFileName], [mergeRank, promptFileName(1)]] as const) {
+      const output = newOutput('clone');
+      await replay(output);
+      assertTree(readFileSync(join(output, promptFile), 'utf8'), output);
+    }
   });
 });
