@@ -178,7 +178,7 @@ The entry makes a posted body longer by one line. A body that was almost at its 
 
 ### T1: Each surface
 
-The tests give a run no search at the limit, one, several, and the sweep alone. They give it the entry with another entry beside it, and a sweep whose candidates name an angle that returned 11. They read the report, the brief, the chat form, the JSON, the task of the writer and `--stats`. They read the posted review in the 2 forms and the 2 languages, in the full body and in the shortest form. For the form `requests`, the check of the rules of the language reads the entry with the real names. It reads it for each single search, for the 5 searches of the largest recorded case, for the 3 searches with the longest names, and for all 11 searches.
+The tests give a run no search at the limit, one, several, and the sweep alone. They give it the entry with another entry beside it, and a sweep whose candidates name an angle that returned 11. They read the report, the brief, the chat form, the JSON, the task of the writer and `--stats`. They read the posted review in the 2 forms and the 2 languages, in the full body and in the shortest form. For the form `requests`, the check of the rules of the language reads the entry with the real names. It reads it for each single search, for the 5 searches of the largest recorded case, for the 3 searches with the longest names, and for all 11 searches. In the shortest form of `requests`, a test reads that the entry comes after each other gap.
 
 The tests also read an approving review, a run in which one search failed, and a run of the first version of the event. `report` refuses a run that stopped before its sweep. For such a run, the tests read the functions that give the entry and the statistics.
 
@@ -188,9 +188,9 @@ A script renders each surface of the recorded reviews with the code before this 
 
 ## Verification
 
-`npm run check` and `npm run verify` pass with this change: 5988 tests pass, 0 fail, and 13 run only on Windows. The tests of this change are in `test/review/candidate-limit.test.ts`. To test them, 6 rules of the code were broken one at a time, such as the count by search. At least one of the tests failed each time.
+Before the review of this change, `npm run check` and `npm run verify` passed: 5988 tests passed, 0 failed, and 13 run only on Windows. The fixes of the review add 1 test. The tests of this change are in `test/review/candidate-limit.test.ts`, and the added test, for the order in the shortest form of `requests`, is in `test/review/requests-gaps.test.ts`. To test the tests of the first file, 6 rules of the code were broken one at a time, such as the count by search. At least one of the tests failed each time.
 
-For T2, a script rendered 68 recorded reviews with the code before this change and with the code after it. Of these reviews, 28 have a search at the limit. The script compared 573 texts: each surface of T1, with the full posted bodies. In the 40 other reviews, each text is the same, byte for byte, `--stats` aside. In the 28 reviews, each text has the entry, and only the differences that T2 permits.
+For T2, a script rendered 68 recorded reviews with the code before this change and with the code after it. Of these reviews, 28 have a search at the limit. The script compared 573 texts: each surface of T1, with the full posted bodies. In the 40 other reviews, each text is the same, byte for byte, `--stats` aside. In the 28 reviews, each text has the entry, and only the differences that T2 permits. This comparison is also from before the review of this change, so it did not read what the fixes changed. These are the names of more than 3 searches in `requests`, the place of the entry in its shortest form, and the heading of the searches in `--stats`.
 
 2 tasks of the writer are not in the comparison, because the clone no longer has the commits of these 2 reviews. The author keeps the recorded reviews and the script outside the repository.
 
