@@ -351,6 +351,14 @@ describe('replayDecider', { timeout: 600_000 }, () => {
     assert.ok(!existsSync(output));
   });
 
+  it('refuses a model that is named and empty, before it writes anything', async () => {
+    for (const printTask of [true, false]) {
+      const output = newDirectory('empty-model');
+      await assert.rejects(replay({ output, model: '', printTask }), { name: 'ReplayRefusedError', message: 'The model named is empty; name one, or leave --model out to take the default' });
+      assert.ok(!existsSync(output));
+    }
+  });
+
   it('counts the recorded decisions and says which parts of the prompt are the recorded ones, with no worker and no change to the recorded checkpoint', async () => {
     const root = checkpointOf(recordedRows());
     const before = directoryContents(root);
