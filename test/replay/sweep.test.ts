@@ -11,6 +11,8 @@ import { ReplayRefusedError } from '../../src/replay/errors.ts';
 import { replayCheckpointDirectoryName } from '../../src/replay/run.ts';
 import { checkFileNames } from '../../src/replay/sweep-checks.ts';
 import { comparisonFileName, replaySweep, sweepFactsFileName, type SweepReplayFacts, type SweepReplayOptions, type SweepReplayOutcome } from '../../src/replay/sweep.ts';
+import { RuntimeRegistry } from '../../src/runtime/registry.ts';
+import { defaultRuntimes } from '../../src/runtime/runtimes.ts';
 import { directoryContents } from '../helpers/directory-contents.ts';
 import { deciderAnswer, type Script } from '../helpers/fake-runtime.ts';
 import { found, reviewScript } from '../helpers/fix-pass-fixture.ts';
@@ -213,6 +215,7 @@ describe('replaySweep', { timeout: 600_000 }, () => {
 
     assert.ok(!complete, 'a candidate has no verdict');
     assert.deepEqual([facts.replayed!.verdicts.CONFIRMED, facts.replayed!.unverified, facts.replayed!.notJudged, facts.checks!.stopped], [1, 1, 0, null]);
+    assert.deepEqual([facts.checks!.withoutVerdict, facts.checks!.partial], [['SWEEP-3'], null], 'the checks ended, so the counts are whole');
     const ofGroup = (key: string) => facts.checks!.attempts.filter(({ unit }) => unit === `sweep-verification:${key}`).map(({ attempt, outcome }) => [attempt, outcome]);
     assert.deepEqual([ofGroup('g1'), ofGroup('g2')], [[[1, 'refused'], [2, 'accepted']], [[1, 'failed'], [2, 'failed']]]);
     assert.match(text(output, checkFileNames({ phase: 'sweep-verification', key: 'g1' }, 2).prompt), /### What failed in the earlier answer\n\nThe engine refused an earlier answer to this task for these faults\./, 'the second verifier is told what the first answer was refused for');
@@ -228,6 +231,9 @@ describe('replaySweep', { timeout: 600_000 }, () => {
     assert.deepEqual([facts.replayed!.candidates, facts.replayed!.notJudged, facts.checks!.attempts.length], [3, 3, 2]);
     const markdown = text(output, comparisonFileName);
     assert.match(markdown, /^The checks stopped before their end, so some replayed candidates have no verdict: the deduplication worker /m);
+    assert.match(markdown, /^- sweep-deduplication:sweep-deduplication, attempt 2: failed: \S.*$/m);
+    assert.deepEqual(facts.checks!.withoutVerdict, ['SWEEP-1', 'SWEEP-2', 'SWEEP-3']);
+    assert.ok(markdown.includes(`\n\n${facts.checks!.partial!}\n`) && facts.checks!.partial!.endsWith(' 3 got no verdict: SWEEP-1, SWEEP-2, SWEEP-3.'), markdown);
     assert.match(markdown, /^The deduplication runs on claude \S+ at effort \S+ \([^)]+\); --model /m);
     assert.doesNotMatch(markdown, /each verifier|that of the verifier/, 'no verifier was launched');
   });
@@ -242,15 +248,69 @@ describe('replaySweep', { timeout: 600_000 }, () => {
     assert.equal(sentence, `The checks stopped before their end, so some replayed candidates have no verdict: ${stopped.split(/\s*\n\s*/).join(' ')}`);
   });
 
-  it('ends the checks with an error that is no failure of a worker once the workers in flight have ended, and keeps what the sweep gave', async () => {
+  it('ends the checks with an error that is no failure of a worker once the workers in flight have ended, and writes what they all gave', async () => {
     const output = newDirectory('error');
+    let pending = '';
     const log = (line: string): void => {
+      if (line.startsWith('sweep-deduplication:')) pending = text(output, comparisonFileName);
       if (line.startsWith('sweep-verification:g1, ')) throw new Error('the log is closed');
     };
     await assert.rejects(replay(sweepScript, { output, verify: true, log }), /^Error: the log is closed$/);
-    assert.ok(existsSync(join(output, checkFileNames({ phase: 'sweep-verification', key: 'g2' }, 1).answer)), 'the other verifier ended');
-    assert.deepEqual([factsIn(output).replayed!.candidates, factsIn(output).checks], [3, null]);
-    assert.ok(text(output, comparisonFileName).includes('| CONFIRMED | 1 | not checked |'));
+    assert.match(pending, /^The replayed candidates had no verdict when this file was written, /m);
+    assert.ok(pending.includes('| USD | 0.63 | not known |') && !pending.includes('With `--verify`'), pending);
+
+    const { replayed, checks } = factsIn(output);
+    assert.deepEqual([replayed!.folded, replayed!.verdicts, replayed!.notJudged], [1, { CONFIRMED: 1, PLAUSIBLE: 0, REFUTED: 1 }, 0]);
+    assert.deepEqual(checks!.attempts.map(({ unit, outcome }) => [unit, outcome]).sort(), [['sweep-deduplication:sweep-deduplication', 'accepted'], ['sweep-verification:g1', 'accepted'], ['sweep-verification:g2', 'accepted']]);
+    assert.deepEqual([checks!.stopped, checks!.withoutVerdict, checks!.partial, checks!.spend!.costUsd], ['the log is closed', [], null, 0.63]);
+    const markdown = text(output, comparisonFileName);
+    for (const line of ['| CONFIRMED | 1 | 1 |', '| USD | 0.63 | 0.63 |', 'The checks stopped before their end, and no replayed candidate lacks a verdict: the log is closed\n']) assert.ok(markdown.includes(line), `${line}\n\nin\n\n${markdown}`);
+  });
+
+  it('writes the verdict of the other verifier, the cost and the reason when a verifier cannot be launched, and names the candidate without a verdict', async () => {
+    const output = newDirectory('not-launched');
+    const claude = defaultRuntimes().get('claude');
+    const refused = new Error('the version check\n  did not finish');
+    const runtimes = new RuntimeRegistry([{
+      ...claude,
+      command: (invocation, plan) => {
+        if (invocation.label === firstGroupLabel) throw refused;
+        return claude.command(invocation, plan);
+      },
+    }]);
+    await assert.rejects(replay(sweepScript, { output, verify: true, runtimes }), (error: unknown) => error === refused);
+
+    const { replayed, checks } = factsIn(output);
+    assert.deepEqual([replayed!.folded, replayed!.verdicts, replayed!.notJudged], [1, { CONFIRMED: 0, PLAUSIBLE: 0, REFUTED: 1 }, 1]);
+    assert.deepEqual(checks!.attempts.map(({ unit }) => unit).sort(), ['sweep-deduplication:sweep-deduplication', 'sweep-verification:g2']);
+    const partial = 'The counts of the verdicts cover only a part of the replayed candidates. Of the 2 that were not folded into another one, 1 got no verdict: SWEEP-1.';
+    assert.deepEqual([checks!.stopped, checks!.withoutVerdict, checks!.partial, checks!.spend!.workers, checks!.spend!.costUsd], [refused.message, ['SWEEP-1'], partial, 2, 0.38]);
+    const markdown = text(output, comparisonFileName);
+    for (const line of ['| REFUTED | 1 | 1 |', '| With no verdict | 0 | 1 |', '| USD | 0.63 | 0.38 |', `so some replayed candidates have no verdict: the version check did not finish\n\n${partial}\n\nThe attempts of the checkers until then:\n\n- sweep-deduplication:sweep-deduplication, attempt 1: accepted\n- sweep-verification:g2, attempt 1: accepted\n\n## `]) assert.ok(markdown.includes(line), `${line}\n\nin\n\n${markdown}`);
+  });
+
+  it('counts the cost of a verifier whose answer could not be written, and throws the first error when the facts cannot be written either', async () => {
+    const answer = checkFileNames({ phase: 'sweep-verification', key: 'g1' }, 1).answer;
+    /** Replay with a directory in the place of each file named, made once the deduplication ended, so that no file can be renamed to it. */
+    const blocking = async (names: readonly string[]) => {
+      const output = newDirectory('blocked-file');
+      const lines: string[] = [];
+      const log = (line: string): void => {
+        lines.push(line);
+        if (!line.startsWith('sweep-deduplication:')) return;
+        for (const name of names) {
+          rmSync(join(output, name), { force: true });
+          mkdirSync(join(output, name));
+        }
+      };
+      await assert.rejects(replay(sweepScript, { output, verify: true, log }), (error: unknown) => error instanceof Error && error.message.includes(answer));
+      return { output, lines };
+    };
+    const { checks, replayed } = factsIn((await blocking([answer])).output);
+    assert.deepEqual([checks!.attempts.length, checks!.spend!.workers, checks!.spend!.costUsd, checks!.withoutVerdict, replayed!.verdicts.REFUTED], [2, 3, 0.63, ['SWEEP-1'], 1]);
+
+    const { lines } = await blocking([answer, sweepFactsFileName]);
+    assert.ok(lines.at(-1)!.startsWith('what the checks gave could not be written in full: ') && lines.at(-1)!.includes(sweepFactsFileName), lines.join('\n'));
   });
 
   it('accepts as many candidates as one answer may hold and says that the limit was reached, and launches one more worker after an answer with one more', async () => {

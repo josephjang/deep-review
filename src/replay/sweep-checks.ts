@@ -75,15 +75,18 @@ export interface CheckAttempt extends AttemptRecord {
   readonly unit: string;
 }
 
-/** What the checks gave. */
+/** What the checks gave, up to their end or to where they stopped. */
 export interface SweepChecks {
   /** The run as the checks left it, each candidate with what became of it. */
   readonly state: RunState;
+  /** The launches whose answer was taken. An error that ends the checks can leave a worker without a record here. */
   readonly attempts: readonly CheckAttempt[];
-  /** What the workers spent together, or null when no candidate needed one. */
+  /** What the workers in the checkpoint of the replay spent together, also one with no record in `attempts`, or null when none ran. */
   readonly spend: Spend | null;
-  /** Why the checks stopped before their end, as a review would stop, or null. */
+  /** Why the checks stopped before their end, as a review would stop or with the message of `failure`, or null. */
   readonly stopped: string | null;
+  /** The error that ended the checks and is no failure of a worker, or null. The caller throws it once it has written what the checks gave. */
+  readonly failure: { readonly error: unknown } | null;
 }
 
 /** The files of the output directory with the prompt and the answer of a checker's attempt. */
@@ -115,7 +118,9 @@ export const readerContext = (state: RunState, worktree: string, evidence: Evide
  * start of each phase and before each answer is taken. The run budget of
  * the recorded run does not apply, since the replay is no part of that
  * run. An error that is no failure of a worker, such as a preflight
- * that fails, ends the checks once the workers in flight have ended.
+ * that fails, ends the checks once the workers in flight have ended. It is
+ * returned beside what the checks gave until then and not thrown, so that
+ * no verdict that a worker was paid for is lost.
  */
 export async function checkSweep(input: SweepChecksInput): Promise<SweepChecks> {
   const { options, adapter, platform, tree, write } = input;
@@ -177,54 +182,59 @@ export async function checkSweep(input: SweepChecksInput): Promise<SweepChecks> 
     // The spend of `usd: null` is what keeps the run budget of the recorded run out of the replay: the planner compares only a spend that it is given.
     const live = (): Live => ({ running: new Set(inFlight.keys()), spend: { usd: null, charged: 0, lost: 0 }, evidencePath: (reference) => recorded.pathOf(reference), checkSettings: noCheckSettings, claimsLost: null });
     let stopped: string | null = null;
-    for (let done = false; !done;) {
-      if (errors.length > 0) {
-        await Promise.all(inFlight.values());
-        throw errors[0];
+    let failure: SweepChecks['failure'] = null;
+    try {
+      for (let done = false; !done;) {
+        if (errors.length > 0) throw errors[0];
+        const step = nextStep(state.review!, live());
+        switch (step.kind) {
+          case 'start-phase':
+            if (checkPhases.includes(step.phase)) record({ kind: 'phase.started', version: writtenVersion('phase.started', [step.phase]), payload: { phase: step.phase, attempt: step.attempt } });
+            else done = true;
+            break;
+          case 'check-worktree':
+            // The planner stops the phase when the tree differs here, since the worker of the sweep or a checker of the phase before may have changed it.
+            recordTreeCheck(phaseCheck(state, tree, step.phase, step.attempt, step.moment, rawMatch).payload);
+            break;
+          case 'plan-verification':
+            record({ kind: 'verification.planned', version: 1, payload: { phase: step.phase, groups: step.groups } });
+            break;
+          case 'launch':
+            for (const unit of step.units) {
+              const name = unitName(unit.phase, unit.key);
+              inFlight.set(name, check(unit).catch((error: unknown) => void errors.push(error)).finally(() => void inFlight.delete(name)));
+            }
+            break;
+          case 'await':
+            await Promise.race(inFlight.values());
+            break;
+          case 'degrade':
+            for (const degradation of step.degradations) {
+              if (degradation.kind !== 'group.unverified') throw new Error(`The checks of a sweep met ${degradation.kind}`);
+              options.log(`group ${degradation.groupId} of the verification is unverified: ${degradation.reason}`);
+              record({ kind: 'group.unverified', version: 1, payload: { phase: degradation.phase, groupId: degradation.groupId, reason: degradation.reason } });
+            }
+            break;
+          case 'finish-phase':
+            record({ kind: 'phase.finished', version: writtenVersion('phase.finished', [step.phase]), payload: { phase: step.phase, attempt: step.attempt, outcome: step.outcome, blocker: step.blocker } });
+            break;
+          case 'blocked':
+            stopped = step.blocker.detail;
+            done = true;
+            break;
+          default:
+            throw new Error(`The checks of a sweep met the step ${step.kind}`);
+        }
       }
-      const step = nextStep(state.review!, live());
-      switch (step.kind) {
-        case 'start-phase':
-          if (checkPhases.includes(step.phase)) record({ kind: 'phase.started', version: writtenVersion('phase.started', [step.phase]), payload: { phase: step.phase, attempt: step.attempt } });
-          else done = true;
-          break;
-        case 'check-worktree':
-          // The planner stops the phase when the tree differs here, since the worker of the sweep or a checker of the phase before may have changed it.
-          recordTreeCheck(phaseCheck(state, tree, step.phase, step.attempt, step.moment, rawMatch).payload);
-          break;
-        case 'plan-verification':
-          record({ kind: 'verification.planned', version: 1, payload: { phase: step.phase, groups: step.groups } });
-          break;
-        case 'launch':
-          for (const unit of step.units) {
-            const name = unitName(unit.phase, unit.key);
-            inFlight.set(name, check(unit).catch((error: unknown) => void errors.push(error)).finally(() => void inFlight.delete(name)));
-          }
-          break;
-        case 'await':
-          await Promise.race(inFlight.values());
-          break;
-        case 'degrade':
-          for (const degradation of step.degradations) {
-            if (degradation.kind !== 'group.unverified') throw new Error(`The checks of a sweep met ${degradation.kind}`);
-            options.log(`group ${degradation.groupId} of the verification is unverified: ${degradation.reason}`);
-            record({ kind: 'group.unverified', version: 1, payload: { phase: degradation.phase, groupId: degradation.groupId, reason: degradation.reason } });
-          }
-          break;
-        case 'finish-phase':
-          record({ kind: 'phase.finished', version: writtenVersion('phase.finished', [step.phase]), payload: { phase: step.phase, attempt: step.attempt, outcome: step.outcome, blocker: step.blocker } });
-          break;
-        case 'blocked':
-          stopped = step.blocker.detail;
-          done = true;
-          break;
-        default:
-          throw new Error(`The checks of a sweep met the step ${step.kind}`);
-      }
+      const changes = treeDifferences(input.state, tree);
+      if (changes.length > 0) options.log(`after the checks, the tree is not as the run reviewed it: ${changes.join('; ')}`);
+    } catch (error) {
+      await Promise.all(inFlight.values());
+      failure = { error };
+      stopped = error instanceof Error ? error.message : String(error);
     }
-    const changes = treeDifferences(input.state, tree);
-    if (changes.length > 0) options.log(`after the checks, the tree is not as the run reviewed it: ${changes.join('; ')}`);
-    return { state, attempts, spend: attempts.length === 0 ? null : spendOf(settledWorkers(replay.fold(run.id)), adapter), stopped };
+    const workers = settledWorkers(replay.fold(run.id));
+    return { state, attempts, spend: workers.length === 0 ? null : spendOf(workers, adapter), stopped, failure };
   } finally {
     replay.close();
   }

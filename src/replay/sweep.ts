@@ -25,7 +25,7 @@ import { conventionsKnown } from '../checkpoint/survey-state.ts';
 import type { EvidenceStore } from '../evidence/store.ts';
 import { parseUnitLabel, unitLabel } from '../review/labels.ts';
 import { matchRepositoryPath, normalizeFileName, worktreeLookup } from '../review/locations.ts';
-import { capitalized, counted, inlineText } from '../review/markdown.ts';
+import { capitalized, counted, idList, inlineText } from '../review/markdown.ts';
 import { contributionOf, taskFor, unitOutputSchema } from '../review/phases.ts';
 import { composeWorkerPrompt } from '../review/prompts.ts';
 import { maxCandidates } from '../review/schemas.ts';
@@ -43,7 +43,7 @@ import { withRoleText } from './prompt.ts';
 import { makeFoldedReplayTrees } from './related.ts';
 import { writeWhole } from './run.ts';
 import { logToolsPath, replayedRole, settingsFacts, workerLine, type ReplayedSettingsFacts, type ReplaySettings } from './settings.ts';
-import { checkerRoles, checkSweep, isSweepCheck, readerContext, type CheckAttempt, type Checker, type CheckerRole } from './sweep-checks.ts';
+import { checkerRoles, checkSweep, isSweepCheck, readerContext, type CheckAttempt, type Checker, type CheckerRole, type SweepChecks } from './sweep-checks.ts';
 import { compareSweeps, renderSweepComparison, sweepFacts, type PathOf, type SweepComparison, type SweepFacts } from './sweep-facts.ts';
 import { scopeBlockOf } from './writer.ts';
 
@@ -104,6 +104,22 @@ export interface CheckerFacts {
   readonly rolePromptAsRecorded: boolean | null;
 }
 
+/** How the new candidates were checked. */
+export interface ChecksFacts {
+  /** What each checker would run with, also one that was not launched. */
+  readonly roles: Readonly<Record<CheckerRole, CheckerFacts>>;
+  /** The launches whose answer was taken. An error that ended the checks can leave a worker without a record here. */
+  readonly attempts: readonly CheckAttempt[];
+  /** What their workers spent together, also one with no record in `attempts`, or null when none ran. */
+  readonly spend: Spend | null;
+  /** Why the checks stopped before their end, or null. */
+  readonly stopped: string | null;
+  /** The new candidates that got no verdict. A folded one is not among them, since it goes with the one kept in its place. */
+  readonly withoutVerdict: readonly string[];
+  /** For checks that stopped, the words that the counts of the verdicts cover only a part of the candidates, and which ones they leave out. Null when the checks ended, or when no candidate lacks a verdict. */
+  readonly partial: string | null;
+}
+
 /** What the replay of a run measured. */
 export interface SweepReplayFacts extends ReplayedSettingsFacts {
   readonly sameAsRecorded: SameAsRecorded | NotCompared;
@@ -126,14 +142,8 @@ export interface SweepReplayFacts extends ReplayedSettingsFacts {
   readonly spend: Spend | null;
   /** The facts of the new candidates, null when no answer was accepted. Nothing ranks or decides them, so each `finding` is null. */
   readonly replayed: SweepFacts | null;
-  /**
-   * How the new candidates were checked, or null without `verify` and when no
-   * answer was accepted. `roles` gives what each checker would run with, also
-   * one that was not launched, and `attempts` gives the launches. `spend` is
-   * null when none was needed. `stopped` says why the checks stopped before
-   * their end, or is null.
-   */
-  readonly checks: { readonly roles: Readonly<Record<CheckerRole, CheckerFacts>>; readonly attempts: readonly CheckAttempt[]; readonly spend: Spend | null; readonly stopped: string | null } | null;
+  /** How the new candidates were checked. Null without `verify`, when no answer was accepted, and until the checks have ended. */
+  readonly checks: ChecksFacts | null;
   readonly comparison: SweepComparison | null;
 }
 
@@ -224,8 +234,18 @@ const checkersWords = (runtime: string, roles: Readonly<Record<CheckerRole, Chec
   return `${words.join(' and ')}; --model and --effort set the worker of the sweep only, and not these`;
 };
 
+/** What the facts say of the checks, which gave the new candidates as `replayed` counts them. */
+function checksFacts(roles: ChecksFacts['roles'], { attempts, spend, stopped }: SweepChecks, replayed: SweepFacts): ChecksFacts {
+  const standing = replayed.list.filter(({ duplicateOf }) => duplicateOf === null);
+  const withoutVerdict = standing.filter(({ verdict }) => verdict === null).map(({ id }) => id);
+  const partial = stopped === null || withoutVerdict.length === 0
+    ? null
+    : `The counts of the verdicts cover only a part of the replayed candidates. Of the ${String(standing.length)} that were not folded into another one, ${String(withoutVerdict.length)} got no verdict: ${idList(withoutVerdict)}.`;
+  return { roles, attempts, spend, stopped, withoutVerdict, partial };
+}
+
 /** What ran to check the new candidates, as the lines of the comparison say it: only the checkers that were launched. */
-function launchedLines(runtime: string, { roles, attempts }: NonNullable<SweepReplayFacts['checks']>): string[] {
+function launchedLines(runtime: string, { roles, attempts }: ChecksFacts): string[] {
   const launched = checkerRoles.filter((key) => attempts.some(({ unit }) => unit.startsWith(unitName(phaseOfChecker[key], ''))));
   if (launched.length === 0) return [];
   const rolePrompts = launched.map((key) => {
@@ -240,9 +260,18 @@ function launchedLines(runtime: string, { roles, attempts }: NonNullable<SweepRe
 }
 
 /** How the new candidates were checked, as the lines of the comparison say it. */
-function checksLines(runtime: string, checks: NonNullable<SweepReplayFacts['checks']>): string[] {
+function checksLines(runtime: string, checks: ChecksFacts): string[] {
   const launched = launchedLines(runtime, checks);
-  if (checks.stopped !== null) return [...launched, ...(launched.length === 0 ? [] : ['']), `The checks stopped before their end, so some replayed candidates have no verdict: ${inlineText(checks.stopped)}`];
+  const { stopped, partial, attempts } = checks;
+  if (stopped !== null) {
+    return [
+      ...launched,
+      ...(launched.length === 0 ? [] : ['']),
+      `The checks stopped before their end, ${partial === null ? 'and no replayed candidate lacks a verdict' : 'so some replayed candidates have no verdict'}: ${inlineText(stopped)}`,
+      ...(partial === null ? [] : ['', partial]),
+      ...(attempts.length === 0 ? [] : ['', 'The attempts of the checkers until then:', '', ...attempts.map(({ unit: name, attempt, outcome, reason }) => `- ${name}, attempt ${String(attempt)}: ${outcome}${reason === null ? '' : `: ${inlineText(reason)}`}`)]),
+    ];
+  }
   return launched.length === 0 ? ['The new sweep gave no candidate, so no worker checked any.'] : launched;
 }
 
@@ -256,6 +285,19 @@ export interface SweepReplayOutcome {
   readonly complete: boolean;
 }
 
+/** Run `act` before an error that the caller then throws. An error of `act` goes to the log and no further, so it does not hide that first one. */
+function beforeThrowing(act: () => void, log: (line: string) => void): void {
+  try {
+    act();
+  } catch (error) {
+    try {
+      log(`what the checks gave could not be written in full: ${error instanceof Error ? error.message : String(error)}`);
+    } catch {
+      // The log fails too, as it does when its stream is closed. The first error is still thrown.
+    }
+  }
+}
+
 /**
  * Replay the sweep of a recorded run. In order: read the run up to the
  * answer of its sweep and refuse one that `foldBeforeSweep` refuses;
@@ -267,8 +309,9 @@ export interface SweepReplayOutcome {
  * up to `maxReplayAttempts` workers, and compare the candidates of an
  * accepted answer with the recorded ones. With `verify`, these candidates
  * are then checked as a review checks them. The facts and the comparison
- * are written before the checks and again after them, so an error in the
- * checks loses nothing that the sweep was paid for.
+ * are written before the checks and again after them. An error that ends
+ * the checks is thrown after this second writing, so it loses nothing that
+ * the sweep or a checker was paid for.
  */
 export async function replaySweep(options: SweepReplayOptions): Promise<SweepReplayOutcome> {
   const { log } = options;
@@ -363,18 +406,20 @@ export async function replaySweep(options: SweepReplayOptions): Promise<SweepRep
     return { facts: failed, complete: false };
   }
 
-  /** Write the facts and the comparison of the new sweep as `replayedRun` holds it. */
-  const measure = (replayedRun: RunState, checked: SweepReplayFacts['checks']): MeasuredSweepFacts => {
+  /** Write the facts and the comparison of the new sweep as `replayedRun` holds it, with what its checks gave, or null when none ended. */
+  const measure = (replayedRun: RunState, given: SweepChecks | null): MeasuredSweepFacts => {
     const replayed = sweepFacts(replayedRun.review!, pathOf);
+    const checked = given === null || checking === null ? null : checksFacts(checking.facts, given, replayed);
+    const checksPending = checking !== null && checked === null;
     const comparison = compareSweeps(recordedSweep.list, replayed.list);
     const measured: MeasuredSweepFacts = { ...facts, attempts, spend, replayed, checks: checked, comparison };
     writeFacts(measured);
     write(comparisonFileName, renderSweepComparison(
       state.id,
       { ...facts.recorded, facts: recordedSweep },
-      { runtime: facts.runtime, model: facts.model, effort: facts.effort, facts: replayed, spend, checksSpend: checked?.spend ?? null, checksSpendNotKnown: null },
+      { runtime: facts.runtime, model: facts.model, effort: facts.effort, facts: replayed, spend, checksSpend: checked?.spend ?? null, checksSpendNotKnown: checksPending ? 'they had not ended when this file was written' : null },
       comparison,
-      { same, recordedMissing: facts.recorded.missing, checks: checked === null ? null : checksLines(adapter.name, checked) },
+      { same, recordedMissing: facts.recorded.missing, checks: checked === null ? null : checksLines(adapter.name, checked), checksPending },
     ));
     return measured;
   };
@@ -382,14 +427,22 @@ export async function replaySweep(options: SweepReplayOptions): Promise<SweepRep
   log(`the replayed sweep: ${factsLine(found.replayed)}`);
   if (checking === null) return { facts: found, complete: true };
 
-  const { state: checkedRun, attempts: checkAttempts, spend: checksSpend, stopped } = await checkSweep({
+  const given = await checkSweep({
     options, runtimes, adapter, platform, tree, output, write,
     checkers: checking.checkers,
     state: accepted.value,
     scopeBlock: block,
   });
-  const verified = measure(checkedRun, { roles: checking.facts, attempts: checkAttempts, spend: checksSpend, stopped });
-  log(`the replayed sweep, checked: ${factsLine(verified.replayed)}`);
-  if (stopped !== null) log(`the checks stopped before their end: ${stopped}`);
+  const measureChecked = (): MeasuredSweepFacts => {
+    const measured = measure(given.state, given);
+    log(`the replayed sweep, checked: ${factsLine(measured.replayed)}`);
+    if (given.stopped !== null) log(`the checks stopped before their end: ${given.stopped}`);
+    return measured;
+  };
+  if (given.failure !== null) {
+    beforeThrowing(measureChecked, log);
+    throw given.failure.error;
+  }
+  const verified = measureChecked();
   return { facts: verified, complete: verified.replayed.unverified + verified.replayed.notJudged === 0 };
 }

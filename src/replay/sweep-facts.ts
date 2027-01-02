@@ -157,6 +157,8 @@ export interface SweepNotes {
   readonly recordedMissing: string | null;
   /** How the new candidates were checked, in sentences, or null when they were not. */
   readonly checks: readonly string[] | null;
+  /** Whether these checks were asked for and had not ended when the comparison was written, so that it does not say that they were left out. */
+  readonly checksPending: boolean;
 }
 
 /** What became of a candidate, in words, or null when nothing judged it. */
@@ -169,6 +171,11 @@ function outcomeWords({ duplicateOf, verdict, unverified, finding }: SweepCandid
   return words.length === 0 ? null : words.join(', ');
 }
 
+/** Why the new candidates have no verdict, when nothing says how they were checked. */
+const notCheckedLine = (pending: boolean): string => (pending
+  ? 'The replayed candidates had no verdict when this file was written, since their deduplication and their verification had not ended.'
+  : 'The replayed candidates were not checked. With `--verify`, they go through the deduplication and the verification of a sweep.');
+
 /** The section on what the checks of each side spent, with the reason for a side whose cost is not known. */
 function checksCostLines(recorded: SweepSide, replayed: SweepSide): string[] {
   const spendOfSide = ({ checksSpend, checksSpendNotKnown }: SweepSide): SideSpend => (checksSpendNotKnown === null ? checksSpend : 'not known');
@@ -177,7 +184,7 @@ function checksCostLines(recorded: SweepSide, replayed: SweepSide): string[] {
 }
 
 /** The comparison as Markdown: the counts of both sweeps, then the candidates by place, with both summaries where there are two, since only a person can say whether they describe one defect. */
-export function renderSweepComparison(run: string, recorded: SweepSide, replayed: SweepSide, comparison: SweepComparison, { same, recordedMissing, checks }: SweepNotes): string {
+export function renderSweepComparison(run: string, recorded: SweepSide, replayed: SweepSide, comparison: SweepComparison, { same, recordedMissing, checks, checksPending }: SweepNotes): string {
   const row = (name: string, read: (facts: SweepFacts) => number | string, checked = true): string[] => [name, String(read(recorded.facts)), checked && checks === null ? 'not checked' : String(read(replayed.facts))];
   const byId = (side: SweepSide): ReadonlyMap<string, SweepCandidate> => new Map(side.facts.list.map((candidate) => [candidate.id, candidate]));
   const [recordedById, replayedById] = [byId(recorded), byId(replayed)];
@@ -206,7 +213,7 @@ export function renderSweepComparison(run: string, recorded: SweepSide, replayed
     ]),
     '',
     ...(recordedMissing === null ? [] : [`Not all is known of the recorded candidates: ${recordedMissing}.`, '']),
-    ...(checks === null ? ['The replayed candidates were not checked. With `--verify`, they go through the deduplication and the verification of a sweep.'] : checks),
+    ...(checks ?? [notCheckedLine(checksPending)]),
     '',
     '## The candidates by place',
     '',
