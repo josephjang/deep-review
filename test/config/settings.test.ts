@@ -127,6 +127,10 @@ describe('the settings registry', () => {
     assert.ok(isSettingPrefix('publish.minor'), 'a file holds the 3 as the keys all, fix and ask of the table [publish.minor]');
   });
 
+  it('says in the description of publish.minor.fix that counted leaves out no fix of a finding that is confirmed in part (R9 of the unconfirmed part of a merged finding)', () => {
+    assert.match(settings['publish.minor.fix'].describe, /counted gives no text of such a finding when its verdict is CONFIRMED and not CONFIRMED in part, /);
+  });
+
   it('names a declared setting in each field general, with the owner and the values of the setting that names it (R16, TD11 of the minor findings in the posted review)', () => {
     const named = settingNames.filter((name) => generalOf(name) !== null);
     assert.deepEqual(named, ['publish.minor.fix', 'publish.minor.ask']);
