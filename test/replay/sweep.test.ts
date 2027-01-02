@@ -389,6 +389,19 @@ describe('replaySweep', { timeout: 600_000 }, () => {
     assert.ok(!ranked.markdown.includes('not known: '), ranked.markdown);
   });
 
+  it('says that the cost of the recorded checks is not known, and never a part of it, for a run that was killed while a checker ran', async () => {
+    const finished = (label: string): number => {
+      const { workerId } = Object.values(box.run().workers).find((worker) => worker.launch.label === label)!.launch;
+      return rows.findIndex((row) => row.kind === 'worker.finished' && (JSON.parse(row.payload) as { workerId: string }).workerId === workerId);
+    };
+    for (const end of [finished(deduplicationLabel), Math.max(finished(firstGroupLabel), finished(secondGroupLabel))]) {
+      const output = newDirectory('killed');
+      const { facts: { recorded } } = await replay({ sweep: sweepScript.sweep! }, { output, checkpoint: checkpointOf(rows.slice(0, end)) });
+      assert.deepEqual([recorded.checksSpend, recorded.checksSpendNotKnown], [null, `run ${runId} recorded no end of 1 worker of these checks`]);
+      assert.ok(text(output, comparisonFileName).includes('| Workers | not known | no worker ran |'));
+    }
+  });
+
   it('runs the sweep and the checkers each with the settings of the recorded worker of the role, or with the policy on another runtime, and gives the flags to the sweep alone', async () => {
     const checkerLabels = Object.values(box.run().workers).map((worker) => worker.launch.label!).filter((label) => /^(deduplication|verifier) /.test(label));
     const root = launchedWith(checkerLabels, { model: 'recorded-checker', effort: 'low' });

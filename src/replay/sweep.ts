@@ -197,10 +197,12 @@ function missingOutcomes({ after, notRead }: SweptRun, sweep: SweepFacts): strin
   return notRead ?? `run ${after.id} recorded no ${after.review!.ranking === null ? 'ranking' : 'decisions'}`;
 }
 
-/** Why the cost of the checks of the recorded candidates is not known, or null when it is. It is not known when an event that this engine cannot read came before their last phase ended. Workers may have run after that event. A blocked phase has not ended, since the run can enter it again. */
+/** Why the cost of the checks of the recorded candidates is not known, or null when it is. It is not known when an event that this engine cannot read came before their last phase ended. Workers may have run after that event. A blocked phase has not ended, since the run can enter it again. It is not known either when the run recorded no end of one of their workers. The engine was then killed, or the run still goes on. */
 function checksSpendNotKnown({ after, notRead }: SweptRun): string | null {
   const { status } = after.review!.phases['sweep-verification'];
-  return status === 'pending' || status === 'running' || status === 'blocked' ? notRead : null;
+  if (notRead !== null && (status === 'pending' || status === 'running' || status === 'blocked')) return notRead;
+  const running = Object.values(after.workers).filter((worker) => worker.status === 'running' && isSweepCheck(worker.launch)).length;
+  return running === 0 ? null : `run ${after.id} recorded no end of ${counted(running, 'worker', 'workers')} of these checks`;
 }
 
 /** The checkers of the new candidates by role, and the facts of each. */
