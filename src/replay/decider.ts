@@ -89,9 +89,11 @@ const stampOf = (path: string): string => [path, logOf(path)].map((file) => {
  * exist and the log holds events, as while a run writes. SQLite then takes
  * one snapshot (`VACUUM INTO`), which neither a new event nor a checkpoint
  * of the log can tear. Any other ledger is copied as a file, with the log
- * that an interrupted run left, and copied again when it changed meanwhile.
+ * that an interrupted run left, and copied again when it changed meanwhile,
+ * as when a run closes it and SQLite removes the log before its copy.
+ * `copyFile` is given by a test that changes the ledger between two copies.
  */
-function snapshotLedger(path: string, copy: string): void {
+export function snapshotLedger(path: string, copy: string, copyFile: (from: string, to: string) => void = copyFileSync): void {
   const target = join(copy, ledgerFileName);
   for (;;) {
     const stamp = stampOf(path);
@@ -105,9 +107,14 @@ function snapshotLedger(path: string, copy: string): void {
       }
       return;
     }
-    copyFileSync(path, target);
-    if (logged) copyFileSync(logOf(path), logOf(target));
-    if (stampOf(path) === stamp) return;
+    try {
+      copyFile(path, target);
+      if (logged) copyFile(logOf(path), logOf(target));
+      if (stampOf(path) === stamp) return;
+    } catch (error) {
+      // A file that is gone is a change like any other, and one that is missing with no change would be missing again.
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || stampOf(path) === stamp) throw error;
+    }
     for (const file of [target, logOf(target)]) rmSync(file, { force: true });
   }
 }
