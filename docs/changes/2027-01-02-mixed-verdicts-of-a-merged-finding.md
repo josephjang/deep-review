@@ -62,7 +62,9 @@ After the line `Where:`, the block of each mixed finding has one line for each c
 
 ### R3: A reason that the ledger does not have
 
-When no verifier examined a candidate, its line in the report says so. When the run is older than the kinds, the line gives the evidence of the candidate, because its verifier wrote the reason there. The posted review says in a fixed sentence which of the two cases it is.
+When no verifier examined a candidate, its line in the report says so. When the run is older than the kinds, the line gives the evidence of the candidate, because its verifier wrote the reason there. The posted review says in a fixed sentence that no verifier examined a part. The form `report` has a fixed sentence for an older run too. The form `requests` needs none, because a run that is older than the kinds never has that form.
+
+For a candidate that no verifier examined, no reason says which part of the finding it is. Its line in the report thus gives its summary too. In the posted review, the text of the writer says which part it is, before the fixed sentence. When the writer gave no text, the recorded summary of the candidate is in its place, with the cleaning and the limits of each other recorded text.
 
 ### R4: The form `report` of the posted review says that a finding is confirmed in part
 
@@ -80,7 +82,7 @@ A candidate with the kind `choice` has a problem that is there. To call it not c
 
 ### R7: The writer knows which part is not confirmed
 
-The task of the writer gives the verdict of a finding that is confirmed in part as `CONFIRMED in part`. It says what the verdict of each candidate establishes. It tells the writer to state as a fact only what the record establishes. It asks for the text `unconfirmed`, and for the short text `unconfirmed` in a run of the form `requests`, when a verifier recorded the fact. The check of the answer holds the writer to the same list, and its failure text says that the finding is confirmed in part.
+The task of the writer gives the verdict of a finding that is confirmed in part as `CONFIRMED in part`. It says what the verdict of each candidate establishes. It tells the writer to state as a fact only what the record establishes. It asks for the text `unconfirmed` of each such finding, and for the short text `unconfirmed` in a run of the form `requests`. This includes a finding whose only unconfirmed candidate is one that no verifier examined, because only the writer can say which part that is in the language of the review. The check of the answer holds the writer to the same list, and its failure text says that the finding is confirmed in part.
 
 ### R8: The lists of the fixes name a fix of a finding that is confirmed in part
 
